@@ -46,18 +46,19 @@ one device/virt/virtio-common virtio-common-aw-mesa-drm-labels.patch 'AWAI-3600:
 one device/virt/virtio-common virtio-common-awai-pc-gpu-sysfs.patch 'AWAI-4090 Awai PC, Ryzen 5 6600H iGPU'
 one device/virt/virtio-common virtio-common-awai-apps.patch 'AWAI-4094: preinstall Awai Home and Awai Store'
 
-# AWAI-4094: lower Launcher3's HOME filter to -1 (builds Launcher3QuickStep; the Launcher3
-# module's own manifest is patched too). Home stays non-privileged at 0.
+# Lower the built-in Launcher3 HOME priority and keep its taskbar functional with Awai Home.
 launcher3="$src/packages/apps/Launcher3"
-launcher3_patch="$here/patches/launcher3-home-priority-fallback.patch"
 [ -d "$launcher3" ] || { echo "no $launcher3" >&2; exit 1; }
-if git -C "$launcher3" apply --reverse --check "$launcher3_patch" 2>/dev/null; then
-  echo "packages/apps/Launcher3: already applied"
-else
-  git -C "$launcher3" apply --check "$launcher3_patch"
-  git -C "$launcher3" apply "$launcher3_patch"
-  echo "packages/apps/Launcher3: HOME priority fallback applied"
-fi
+for name in launcher3-home-priority-fallback.patch launcher3-taskbar-single-app-without-recents.patch; do
+  patch="$here/patches/$name"
+  if git -C "$launcher3" apply --reverse --check "$patch" 2>/dev/null; then
+    echo "packages/apps/Launcher3 $name: already applied"
+  else
+    git -C "$launcher3" apply --check "$patch"
+    git -C "$launcher3" apply "$patch"
+    echo "packages/apps/Launcher3 $name: applied"
+  fi
+done
 
 one device/virt/virt-common virt-common-awai-pc.patch 'awai_find_part'
 one device/virt/virt-common virt-common-awai-boot-name.patch 'AWAI-3747: use the release name'

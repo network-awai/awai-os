@@ -1,0 +1,63 @@
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
+index ba7d96c..b8e9405 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
+@@ -2113,10 +2113,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+      */
+     private void launchFromInAppTaskbar(@Nullable RecentsViewInteractor recents,
+             @Nullable View launchingIconView, List<? extends ItemInfo> itemInfos) {
+-        boolean launchedFromExternalDisplay =
+-                DesktopExperienceFlags.ENABLE_TASKBAR_CONNECTED_DISPLAYS.isTrue()
+-                        && !isPrimaryDisplay();
+-        if (recents == null && !launchedFromExternalDisplay) {
++        // A default Home without a Recents view can still launch a single app on the primary
++        // display. Keep the connected-display gate when no Recents view is available there.
++        if (recents == null && !isPrimaryDisplay()
++                && !DesktopExperienceFlags.ENABLE_TASKBAR_CONNECTED_DISPLAYS.isTrue()) {
+             return;
+         }
+
+diff --git a/quickstep/tests/multivalentTests/src/com/android/launcher3/taskbar/TaskbarActivityContextTest.kt b/quickstep/tests/multivalentTests/src/com/android/launcher3/taskbar/TaskbarActivityContextTest.kt
+index 48df37c..0263a38 100644
+--- a/quickstep/tests/multivalentTests/src/com/android/launcher3/taskbar/TaskbarActivityContextTest.kt
++++ b/quickstep/tests/multivalentTests/src/com/android/launcher3/taskbar/TaskbarActivityContextTest.kt
+@@ -27,6 +27,7 @@ import android.os.Process
+ import android.os.UserHandle
+ import android.view.View
+ import androidx.test.ext.junit.runners.AndroidJUnit4
++import com.android.launcher3.model.data.AppInfo
+ import com.android.launcher3.model.data.WorkspaceItemInfo
+ import com.android.launcher3.taskbar.TaskbarControllerTestUtil.runOnTaskbarUiThreadSync
+ import com.android.launcher3.taskbar.rules.MockedRecentsModelHelper
+@@ -169,6 +170,31 @@ class TaskbarActivityContextTest {
+             .startMainActivity(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
+     }
+
++    @Test
++    fun allAppsIconClicked_withoutRecents_startsActivity() {
++        val component = ComponentName("fakePackage", "fakePackage.MainActivity")
++        val appInfo =
++            AppInfo(
++                component,
++                "Test app",
++                Process.myUserHandle(),
++                Intent(Intent.ACTION_MAIN)
++                    .addCategory(Intent.CATEGORY_LAUNCHER)
++                    .setComponent(component),
++            )
++        val icon = View(context).apply { tag = appInfo }
++
++        runOnTaskbarUiThreadSync {
++            activityContext.setUIController(TaskbarUIController())
++            activityContext.onTaskbarIconClicked(icon)
++        }
++
++        val intentCaptor = argumentCaptor<Intent>()
++        verify(spiedActivityContext).startActivity(intentCaptor.capture(), any<Bundle>())
++        Assert.assertEquals(component, intentCaptor.lastValue.component)
++        verify(activityManagerWrapper, never()).startActivityFromRecents(any<TaskKey>(), any())
++    }
++
+     @Test
+     @TaskbarMode(DESKTOP_TASKBAR)
+     fun newTaskbarIconClicked_onFreeFormDisplay_startsDesktopLaunchIntentTransition() {
