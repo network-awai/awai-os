@@ -67,8 +67,9 @@ for range requests.
    as `OTA_URL`. The local filename must match the URL.
 
 3. Generate the index with Python 3.11+ and Node.js. The command uses the Awai
-   release public key to verify the manifest, invokes `updater-feed.py make-index`
-   logic for ZIP integrity and metadata. Before writing the index, it compares
+   release public key to verify the manifest and compares its signed source
+   revision with the approved source commit from the signing record. It uses
+   `updater-feed.py make-index` logic for ZIP integrity and metadata. Before writing the index, it compares
    the public ZIP header, the signed payload metadata, the payload properties
    and the payload tail with the same byte ranges in the local ZIP. It also
    verifies the length and SHA-256 of the full public response.
@@ -77,6 +78,7 @@ for range requests.
    python3.11 deploy/ota-feed/scripts/publish-index.py "$ASSET" \
      --artifact-url "$OTA_URL" --sha256 "$SIGNED_OTA_SHA256" \
      --manifest "$STAGING_DIR/ota-manifest.json" --manifest-signature "$OTA_MANIFEST_SIGNATURE" \
+     --source-revision "$SOURCE_REVISION" \
      --device virtio_x86_64 --incr "$INSTALLED_BUILD" \
      --release-type "$RELEASE_TYPE" --version "$RELEASE_VERSION"
    ```

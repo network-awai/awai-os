@@ -6,7 +6,7 @@
 //   node manifest.mjs make-pc <image-file> <source-revision> <out.json>
 //   node manifest.mjs verify-pc <manifest.json> <manifest.sig> <public-key-file> <image-dir>
 //   node manifest.mjs make-ota <ota.zip> <source-revision> <out.json>
-//   node manifest.mjs verify-ota <manifest.json> <manifest.sig> <public-key-file>
+//   node manifest.mjs verify-ota <manifest.json> <manifest.sig> <public-key-file> [expected-source-revision]
 import {createHash, createPublicKey, verify} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {lstat, readFile, readdir, stat, writeFile} from 'node:fs/promises';
@@ -76,7 +76,7 @@ async function makePc(imagePath, revision, out, kind = pcKind) {
   console.log(out);
 }
 
-async function check(manifestPath, sigPath, keyPath, dir, expectedKind) {
+async function check(manifestPath, sigPath, keyPath, dir, expectedKind, expectedRevision) {
   const bytes = await readFile(manifestPath);
   const raw = Buffer.from((await readFile(keyPath, 'utf8')).trim(), 'base64');
   assert.equal(raw.length, 32, 'Ed25519 raw public key expected');
@@ -91,6 +91,10 @@ async function check(manifestPath, sigPath, keyPath, dir, expectedKind) {
     assert.equal(manifest.target, 'pc-x86_64', 'unexpected PC target');
     assert.equal(manifest.keyId, keyId, 'unexpected release key id');
     assert.match(manifest.sourceRevision, revisionPattern, 'full source revision required');
+    if (expectedRevision !== undefined) {
+      assert.match(expectedRevision, revisionPattern, 'full expected source revision required');
+      assert.equal(manifest.sourceRevision, expectedRevision, 'signed OTA source revision differs from the approved revision');
+    }
     assert(manifest.files && typeof manifest.files === 'object' && !Array.isArray(manifest.files), 'image pins required');
     const entries = Object.entries(manifest.files);
     assert.equal(entries.length, 1, 'exactly one image pin required');
@@ -124,5 +128,12 @@ else if (command === 'make-pc' && args.length === 3) await makePc(...args);
 else if (command === 'verify' && (args.length === 3 || args.length === 4)) await check(...args);
 else if (command === 'verify-pc' && args.length === 4) await check(...args, pcKind);
 else if (command === 'make-ota' && args.length === 3) await makePc(...args, otaKind);
-else if (command === 'verify-ota' && args.length === 3) await check(...args, undefined, otaKind);
-else { console.error('usage: make <dir> <report> <revision> <out> | verify <manifest> <sig> <pubkey> [dir] | make-pc <image> <revision> <out> | verify-pc <manifest> <sig> <pubkey> <dir>'); process.exit(2); }
+else if (command === 'verify-ota' && (args.length === 3 || args.length === 4)) {
+  const [manifest, sig, key, expectedRevision] = args;
+  await check(manifest, sig, key, undefined, otaKind, expectedRevision);
+} else {
+  console.error('usage: make <dir> <report> <revision> <out> | verify <manifest> <sig> <pubkey> [dir] | ' +
+    'make-pc <image> <revision> <out> | verify-pc <manifest> <sig> <pubkey> <dir> | make-ota <zip> <revision> <out> | ' +
+    'verify-ota <manifest> <sig> <pubkey> [expected-source-revision]');
+  process.exit(2);
+}

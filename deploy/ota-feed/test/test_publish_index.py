@@ -45,18 +45,20 @@ class PublishIndexTest(unittest.TestCase):
             with self.subTest(url=url, size=size), self.assertRaises(ValueError):
                 publisher.validate_artifact(url, name, sha, size)
 
-    def test_manifest_verification_requires_an_exact_signed_pin(self):
+    def test_manifest_verification_requires_exact_revision_and_signed_pin(self):
         sha = "a" * 64
         name = f"{sha}.zip"
+        revision = "c" * 40
         with patch.object(publisher.subprocess, "run") as run:
             run.return_value.returncode = 1
-            with self.assertRaisesRegex(ValueError, "signature or format"):
-                publisher.verify_manifest("manifest", "signature", name, sha, 123)
+            with self.assertRaisesRegex(ValueError, "signature, format or source revision"):
+                publisher.verify_manifest("manifest", "signature", name, sha, 123, revision)
             run.return_value.returncode = 0
             run.return_value.stdout = json.dumps({name: {"bytes": 124, "sha256": sha}})
             with self.assertRaisesRegex(ValueError, "signed OTA manifest differs"):
-                publisher.verify_manifest("manifest", "signature", name, sha, 123)
-            publisher.verify_manifest("manifest", "signature", name, sha, 124)
+                publisher.verify_manifest("manifest", "signature", name, sha, 123, revision)
+            publisher.verify_manifest("manifest", "signature", name, sha, 124, revision)
+            self.assertEqual(run.call_args.args[0][-1], revision)
 
     def asset_transport(self, transform=lambda span, data: data):
         scratch = TemporaryDirectory()
@@ -168,6 +170,29 @@ class PublishIndexTest(unittest.TestCase):
                 str(ota), "--artifact-url", url, "--release-type", "RELEASE", "--version", "23.2",
                 "--manifest", "manifest", "--manifest-signature", "signature",
             ]
+            revision = "c" * 40
+            with patch("sys.argv", base + args + ["--sha256", digest]), patch.object(
+                publisher, "verify_asset",
+            ) as verify_asset, patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                with self.assertRaises(SystemExit):
+                    publisher.main()
+                self.assertIn("--source-revision", stderr.getvalue())
+                verify_asset.assert_not_called()
+                self.assertEqual(audit.read_text(), "{}")
+            args += ["--source-revision", revision]
+            with patch("sys.argv", base + args + ["--sha256", digest]), patch.object(
+                publisher, "verify_asset",
+            ) as verify_asset, patch.object(
+                publisher, "verify_manifest", side_effect=ValueError("signed source revision differs"),
+            ) as verify_manifest, patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                with self.assertRaises(SystemExit):
+                    publisher.main()
+                self.assertIn("signed source revision differs", stderr.getvalue())
+                verify_manifest.assert_called_once_with(Path("manifest"), Path("signature"),
+                    ota.name, digest, size, revision)
+                verify_asset.assert_not_called()
+                self.assertEqual(audit.read_text(), "{}")
+                self.assertFalse((root / "src/indexes.js").exists())
             with patch("sys.argv", base + args + ["--sha256", digest]), patch.object(
                 publisher, "verify_asset",
             ) as verify_asset, patch.object(publisher, "verify_manifest"):

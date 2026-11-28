@@ -55,14 +55,14 @@ def validate_artifact(url, filename, sha256, size):
     raise ValueError("use an exact GitHub release asset or commit-pinned Awai repository raw URL")
 
 
-def verify_manifest(manifest, signature, filename, sha256, size):
+def verify_manifest(manifest, signature, filename, sha256, size, source_revision):
     result = subprocess.run(
         ["node", str(RELEASE_SIGNING / "manifest.mjs"), "verify-ota", str(manifest), str(signature),
-         str(RELEASE_SIGNING / "keys/release-2026-11.pub")],
+         str(RELEASE_SIGNING / "keys/release-2026-11.pub"), source_revision],
         capture_output=True, text=True,
     )
     if result.returncode:
-        raise ValueError("OTA release manifest signature or format verification failed")
+        raise ValueError("OTA release manifest signature, format or source revision verification failed")
     if json.loads(result.stdout) != {filename: {"bytes": size, "sha256": sha256}}:
         raise ValueError("signed OTA manifest differs from the ZIP name, size or signing-record digest")
 
@@ -111,6 +111,7 @@ def main():
     parser.add_argument("--artifact-url", help="published GitHub release asset or commit-pinned raw URL")
     parser.add_argument("--manifest", type=Path, help="Awai OS OTA release manifest")
     parser.add_argument("--manifest-signature", type=Path, help="detached signature for the OTA manifest")
+    parser.add_argument("--source-revision", help="approved source commit from the signing record")
     parser.add_argument("--release-type")
     parser.add_argument("--version")
     parser.add_argument("--sha256", help="OTA SHA-256 from the trusted signing record")
@@ -131,9 +132,11 @@ def main():
             offers = []
         else:
             if not all((args.ota_zip, args.artifact_url, args.release_type, args.version, args.sha256,
-                        args.manifest, args.manifest_signature)):
+                        args.manifest, args.manifest_signature, args.source_revision)):
                 parser.error("provide a ZIP, --artifact-url, --release-type, --version, --sha256, "
-                             "--manifest and --manifest-signature")
+                             "--manifest, --manifest-signature and --source-revision")
+            if not re.fullmatch(r"[0-9a-f]{40}", args.source_revision):
+                parser.error("--source-revision must be 40 lowercase hex characters")
             if not re.fullmatch(r"[0-9a-f]{64}", args.sha256):
                 parser.error("--sha256 must be 64 lowercase hex characters")
             size = args.ota_zip.stat().st_size
@@ -141,7 +144,8 @@ def main():
             validate_artifact(url, args.ota_zip.name, args.sha256, size)
             if args.source_build is not None and args.source_build != args.incr:
                 parser.error("the delta must be offered at its source incremental feed path")
-            verify_manifest(args.manifest, args.manifest_signature, args.ota_zip.name, args.sha256, size)
+            verify_manifest(args.manifest, args.manifest_signature, args.ota_zip.name, args.sha256, size,
+                            args.source_revision)
             offers = updater.make_index(
                 args.ota_zip, url, args.sha256, args.device, args.release_type,
                 args.version, args.source_build, require_streaming=True,

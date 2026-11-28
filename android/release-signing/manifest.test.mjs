@@ -55,6 +55,15 @@ test('PC manifest verification requires authentic metadata and matching image by
   assert.deepEqual(JSON.parse(verifiedOta.stdout), {
     'candidate.zip': {bytes:3, sha256:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'},
   });
+  const pinned = cli('verify-ota', manifest, signature, publicKeyPath, revision);
+  assert.equal(pinned.status, 0, pinned.stderr);
+  assert.deepEqual(JSON.parse(pinned.stdout), JSON.parse(verifiedOta.stdout));
+  const mismatched = cli('verify-ota', manifest, signature, publicKeyPath, 'b'.repeat(40));
+  assert.notEqual(mismatched.status, 0);
+  assert.equal(mismatched.stdout, '');
+  assert.match(mismatched.stderr, /signed OTA source revision differs/);
+  assert.match(cli('verify-ota', manifest, signature, publicKeyPath, revision.slice(0, 8)).stderr,
+    /full expected source revision required/);
 });
 
 test('historical derived manifest still verifies with the existing public key', () => {
