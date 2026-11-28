@@ -10,6 +10,7 @@ const html = Buffer.from('<!doctype html><title>Itonami Store</title>');
 const css = Buffer.from('body{color:black}');
 const logo = Buffer.from('logo');
 const apk = Buffer.from('signed APK fixture');
+const localFiles = {'index.html': html, 'style.css': css, 'logo.png': logo};
 const revision = 'a'.repeat(40);
 const appUrl = `https://raw.githubusercontent.com/network-awai/awai-os/${revision}/store/distribution/rel-20261129-r115/itonami.apk`;
 const manifest = {
@@ -30,36 +31,43 @@ function response(body, statusCode = 200, headers = {}) {
 
 function openFixture(replace = () => null) {
   return async (url, headers) => {
-    const extra = replace(url, headers);
-    if (extra) return extra;
-    if (url === appUrl) return response(apk);
     const path = new URL(url).pathname;
-    if (path === '/site-manifest.json') return response(manifestBytes);
-    if (path === '/style.css') return response(css);
-    if (path === '/logo.png') return response(logo);
+    const type = path === '/site-manifest.json' ? 'application/json' :
+      path === '/style.css' ? 'text/css' : path === '/logo.png' ? 'image/png' : 'text/html; charset=UTF-8';
+    const extra = replace(url, headers);
+    if (extra) {
+      extra.headers = {'content-type': type, ...extra.headers};
+      return extra;
+    }
+    const received = {'content-type': type};
+    if (url === appUrl) return response(apk);
+    if (path === '/site-manifest.json') return response(manifestBytes, 200, received);
+    if (path === '/style.css') return response(css, 200, received);
+    if (path === '/logo.png') return response(logo, 200, received);
     if (path === '/' || path === '/index.html') {
       return headers['accept-encoding'] === 'gzip'
-        ? response(gzipSync(html), 200, {'content-encoding': 'gzip'})
-        : response(html);
+        ? response(gzipSync(html), 200, {...received, 'content-encoding': 'gzip'})
+        : response(html, 200, received);
     }
     assert.fail('unexpected URL ' + url);
   };
 }
 
-test('checks two HTML paths, four Accept profiles and gzip, plus site assets and all APK bytes', async () => {
+test('checks two paths and every Accept and encoding pair, plus site assets and APK bytes', async () => {
   const requests = [];
   const fixture = openFixture((url, headers) => { requests.push([url, headers]); });
-  const receipt = await verifyPublication(manifestBytes, {open: fixture});
+  const receipt = await verifyPublication(manifestBytes, {localFiles, open: fixture});
   assert.equal(receipt.ok, true);
   assert.equal(receipt.mode, 'published');
-  assert.equal(receipt.results.length, 14);
+  assert.equal(receipt.results.length, 20);
   assert.equal(receipt.manifestSha256, hash(manifestBytes));
   assert.equal(receipt.pointerSequence, 6);
   assert.equal(receipt.catalogRevision, 115);
   const htmlRequests = requests.filter(([url]) => ['/', '/index.html'].includes(new URL(url).pathname));
-  assert.equal(htmlRequests.length, 10);
-  assert.equal(htmlRequests.filter(([, headers]) => !Object.hasOwn(headers, 'accept')).length, 2);
-  assert.equal(htmlRequests.filter(([, headers]) => headers['accept-encoding'] === 'gzip').length, 2);
+  assert.equal(htmlRequests.length, 16);
+  assert.equal(htmlRequests.filter(([, headers]) => !Object.hasOwn(headers, 'accept')).length, 4);
+  assert.equal(htmlRequests.filter(([, headers]) => headers['accept-encoding'] === 'gzip').length, 8);
+  assert.equal(receipt.results.filter(result => result.profile && result.contentEncoding === 'gzip').length, 8);
 });
 
 test('reports HTML rewriting and a changed remote manifest while retaining separate download evidence', async () => {
@@ -67,14 +75,56 @@ test('reports HTML rewriting and a changed remote manifest while retaining separ
     if (url.endsWith('/site-manifest.json')) return response(Buffer.from('{}'));
     if (url.endsWith('/index.html') && headers.accept === 'text/html' &&
         headers['accept-encoding'] === 'identity') {
-      return response(Buffer.concat([html, Buffer.from('<script></script>')]));
+      const changed = Buffer.from(html);
+      changed[1] ^= 1;
+      return response(changed);
     }
   });
-  const receipt = await verifyPublication(manifestBytes, {open: fixture});
+  const receipt = await verifyPublication(manifestBytes, {localFiles, open: fixture});
   assert.equal(receipt.ok, false);
   assert.deepEqual(receipt.results.filter(result => !result.ok).map(result => [result.target, result.reason]),
     [['/site-manifest.json', 'size'], ['/index.html', 'digest']]);
   assert.equal(receipt.results.at(-1).ok, true);
+});
+
+test('distinguishes edge-injected analytics and a broken gzip, and permits identity fallback', async () => {
+  const fixture = openFixture((url, headers) => {
+    if (url.endsWith('/index.html') && !Object.hasOwn(headers, 'accept') &&
+        headers['accept-encoding'] === 'gzip') {
+      const content = Buffer.concat([html, Buffer.from('<script src="https://static.cloudflareinsights.com/beacon.min.js"></script>')]);
+      return response(gzipSync(content), 200, {'content-encoding': 'gzip'});
+    }
+    if (url.endsWith('/index.html') && headers.accept === 'text/html' &&
+        headers['accept-encoding'] === 'gzip') {
+      return response(Buffer.from('broken'), 200, {'content-encoding': 'gzip'});
+    }
+    if (url.endsWith('/index.html') && headers.accept === '*/*' &&
+        headers['accept-encoding'] === 'gzip') return response(html);
+  });
+  const receipt = await verifyPublication(manifestBytes, {localFiles, open: fixture});
+  assert.equal(receipt.ok, false);
+  const [tagged, broken] = receipt.results.filter(result => !result.ok);
+  assert.equal(tagged.reason, 'analytics-tag');
+  assert.equal(tagged.rumTag, true);
+  assert.equal(tagged.contentEncoding, 'gzip');
+  assert.equal(broken.profile, 'html-accept');
+  assert.equal(broken.reason, 'readback');
+  assert(receipt.results.some(result => result.target === '/index.html' && result.accept === '*/*' &&
+    result.requestedEncoding === 'gzip' && result.contentEncoding === 'identity' && result.ok));
+});
+
+test('requires fixed local output and rejects an unexpected public media type', async () => {
+  const open = async () => assert.fail('should not make a request for unpinned local files');
+  await assert.rejects(verifyPublication(manifestBytes, {
+    localFiles: {...localFiles, 'index.html': Buffer.from('other')}, open,
+  }), /local production file differs from manifest/);
+
+  const fixture = openFixture(url => url.endsWith('/logo.png')
+    ? response(logo, 200, {'content-type': 'text/html; charset=utf-8'}) : null);
+  const receipt = await verifyPublication(manifestBytes, {localFiles, open: fixture});
+  assert.equal(receipt.ok, false);
+  assert.deepEqual(receipt.results.filter(result => !result.ok).map(result => [result.target, result.reason]),
+    [['/logo.png', 'content-type']]);
 });
 
 test('download preflight checks only the pin and refuses redirects, short and oversized APKs', async () => {

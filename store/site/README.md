@@ -111,9 +111,10 @@ node store/site/verify-publication.mjs <production-output-directory>
 
 The command checks every immutable APK URL for the expected size and SHA-256.
 After publication it also compares the public manifest and static assets to
-the local output and checks both `/` and `/index.html` with browser and
-non-browser Accept headers, including an omitted Accept header and gzip.
-It hashes the decompressed response when the server uses gzip. It returns a
+the local output by byte length, SHA-256 and media type and checks both `/` and `/index.html` with all four Accept variants
+(omitted, wildcard, HTML and browser navigation) for both identity and gzip.
+It hashes the decompressed response when the server uses gzip and reports a
+Cloudflare analytics tag if it appears in the HTML. It returns a
 JSON readback receipt and fails if any URL returns a redirect, unexpected
 content or a non-200 status. Run it with the manifest from the build, before
 copying any response from the public site into the local output directory.

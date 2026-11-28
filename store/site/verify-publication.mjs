@@ -10,6 +10,7 @@ import {requireReleasePath} from './release-input.mjs';
 const SITE = 'https://store.itonami.app';
 const FILES = ['index.html', 'style.css', 'logo.png'];
 const SHA256 = /^[0-9a-f]{64}$/;
+const RUM_BEACON = Buffer.from('static.cloudflareinsights.com/beacon.min.js');
 const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -40,18 +41,32 @@ function downloadChecks(manifest) {
   });
 }
 
-function siteChecks(manifest, manifestBytes) {
+function siteChecks(manifest, manifestBytes, localFiles) {
+  for (const file of FILES) {
+    const bytes = localFiles?.[file];
+    if (!Buffer.isBuffer(bytes) || digest(bytes) !== manifest.files[file]) {
+      throw new Error(`local production file differs from manifest: ${file}`);
+    }
+  }
   const files = [
-    {target: '/site-manifest.json', sha256: digest(manifestBytes), bytes: manifestBytes.length},
-    ...FILES.slice(1).map(file => ({target: '/' + file, sha256: manifest.files[file]})),
+    {target: '/site-manifest.json', sha256: digest(manifestBytes), bytes: manifestBytes.length,
+      mediaType: 'application/json'},
+    {target: '/style.css', sha256: manifest.files['style.css'], bytes: localFiles['style.css'].length,
+      mediaType: 'text/css'},
+    {target: '/logo.png', sha256: manifest.files['logo.png'], bytes: localFiles['logo.png'].length,
+      mediaType: 'image/png'},
   ];
-  const html = ['/', '/index.html'].flatMap(target => [
+  const profiles = [
     {profile: 'default-accept', accept: '*/*'},
     {profile: 'no-accept'},
     {profile: 'browser-accept', accept: BROWSER_ACCEPT},
     {profile: 'html-accept', accept: 'text/html'},
-    {profile: 'html-gzip', accept: 'text/html', encoding: 'gzip'},
-  ].map(profile => ({target, sha256: manifest.files['index.html'], ...profile})));
+  ];
+  const html = ['/', '/index.html'].flatMap(target => profiles.flatMap(profile =>
+    ['identity', 'gzip'].map(encoding => ({
+      target, sha256: manifest.files['index.html'], bytes: localFiles['index.html'].length,
+      mediaType: 'text/html', ...profile, encoding,
+    }))));
   return [...files, ...html].map(check => ({...check, url: SITE + check.target}));
 }
 
@@ -62,18 +77,30 @@ function request(url, headers) {
 }
 
 async function readback(check, open) {
-  const {target, url, profile, accept, encoding, sha256, bytes} = check;
-  const result = {target, url, ...(profile ? {profile} : {})};
+  const {target, url, profile, accept, encoding, sha256, bytes, mediaType} = check;
+  const requestedEncoding = encoding ?? 'identity';
+  const result = {target, url, ...(profile ? {profile, accept: accept ?? null} : {}),
+    requestedEncoding};
   try {
-    const headers = {'accept-encoding': encoding ?? 'identity'};
+    const headers = {'accept-encoding': requestedEncoding};
     if (accept) headers.accept = accept;
     const response = await open(url, headers);
     result.status = response.statusCode;
+    const transferEncoding = response.headers['content-encoding'] ?? 'identity';
+    Object.assign(result, {contentEncoding: transferEncoding, contentType: response.headers['content-type'],
+      vary: response.headers.vary, cacheControl: response.headers['cache-control'],
+      cacheStatus: response.headers['cf-cache-status'],
+      ipfsPath: response.headers['x-ipfs-path']});
     if (response.statusCode !== 200) {
       response.destroy();
       return {...result, ok: false, reason: 'status'};
     }
-    const transferEncoding = response.headers['content-encoding'] ?? 'identity';
+    const [servedType, ...parameters] = (result.contentType ?? '').toLowerCase().split(';').map(value => value.trim());
+    if (mediaType && (servedType !== mediaType || (mediaType === 'text/html' &&
+        !parameters.some(value => /^charset\s*=\s*"?utf-8"?$/.test(value))))) {
+      response.destroy();
+      return {...result, ok: false, reason: 'content-type'};
+    }
     if (transferEncoding !== 'identity' && transferEncoding !== 'gzip') {
       response.destroy();
       return {...result, ok: false, reason: 'encoding'};
@@ -85,20 +112,27 @@ async function readback(check, open) {
     }
     const hash = createHash('sha256');
     let actualBytes = 0;
+    let scanTail = Buffer.alloc(0);
+    if (profile) result.rumTag = false;
     try {
       for await (const chunk of body) {
         actualBytes += chunk.length;
-        if (bytes !== undefined && actualBytes > bytes) {
-          return {...result, ok: false, reason: 'size', bytes: actualBytes};
-        }
         hash.update(chunk);
+        if (profile && !result.rumTag) {
+          const scanned = Buffer.concat([scanTail, chunk]);
+          result.rumTag = scanned.includes(RUM_BEACON);
+          scanTail = scanned.subarray(-(RUM_BEACON.length - 1));
+        }
+        if (actualBytes > bytes) {
+          return {...result, ok: false, reason: result.rumTag ? 'analytics-tag' : 'size', bytes: actualBytes};
+        }
       }
     } finally {
       if (body !== response) response.destroy();
     }
     const actualSha256 = hash.digest('hex');
-    const reason = bytes !== undefined && actualBytes !== bytes ? 'size' :
-      actualSha256 !== sha256 ? 'digest' : null;
+    const reason = actualBytes !== bytes ? 'size' :
+      result.rumTag ? 'analytics-tag' : actualSha256 !== sha256 ? 'digest' : null;
     return {...result, bytes: actualBytes, sha256: actualSha256, ok: reason === null,
       ...(reason ? {reason} : {})};
   } catch (error) {
@@ -106,10 +140,10 @@ async function readback(check, open) {
   }
 }
 
-export async function verifyPublication(manifestBytes, {downloadsOnly = false, open = request} = {}) {
+export async function verifyPublication(manifestBytes, {downloadsOnly = false, localFiles, open = request} = {}) {
   const manifest = JSON.parse(manifestBytes);
   const downloads = downloadChecks(manifest);
-  const checks = downloadsOnly ? downloads : [...siteChecks(manifest, manifestBytes), ...downloads];
+  const checks = downloadsOnly ? downloads : [...siteChecks(manifest, manifestBytes, localFiles), ...downloads];
   const startedAt = new Date().toISOString();
   const results = [];
   for (const check of checks) results.push(await readback(check, open));
@@ -126,8 +160,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exitCode = 2;
   } else {
     try {
+      const downloadsOnly = mode === '--downloads-only';
+      const localFiles = downloadsOnly ? undefined :
+        Object.fromEntries(FILES.map(file => [file, readFileSync(join(directory, file))]));
       const receipt = await verifyPublication(readFileSync(join(directory, 'site-manifest.json')),
-        {downloadsOnly: mode === '--downloads-only'});
+        {downloadsOnly, localFiles});
       console.log(JSON.stringify(receipt, null, 2));
       if (!receipt.ok) process.exitCode = 1;
     } catch (error) {
