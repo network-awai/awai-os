@@ -114,8 +114,11 @@ After publication it also compares the public manifest and static assets to
 the local output by byte length, SHA-256 and media type and checks both `/` and `/index.html` with all four Accept variants
 (omitted, wildcard, HTML and browser navigation) for both identity and gzip.
 It hashes the decompressed response when the server uses gzip and reports a
-Cloudflare analytics tag if it appears in the HTML. It returns a
-JSON readback receipt and fails if any URL returns a redirect, unexpected
+Cloudflare analytics tag if it appears in the HTML. Every Store file must send
+`Cache-Control: no-transform`. If the server negotiates gzip, both HTML
+representations must send `Vary: Accept-Encoding`. Identity-only requests
+must receive identity. The command returns a JSON readback receipt and fails
+if any URL returns a redirect, unexpected
 content or a non-200 status. Run it with the manifest from the build, before
 copying any response from the public site into the local output directory.
 

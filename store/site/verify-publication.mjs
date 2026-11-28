@@ -14,6 +14,10 @@ const RUM_BEACON = Buffer.from('static.cloudflareinsights.com/beacon.min.js');
 const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const hasHeaderToken = (value, token) =>
+  (value ?? '').split(',').some(part => part.trim().toLowerCase() === token);
+const hasNoTransform = value =>
+  hasHeaderToken((value ?? '').replace(/"(?:[^"\\]|\\.)*"/g, '""'), 'no-transform');
 
 function downloadChecks(manifest) {
   if (manifest.schema !== 'awai.store-site.v1' || manifest.development !== false ||
@@ -91,6 +95,7 @@ async function readback(check, open) {
       vary: response.headers.vary, cacheControl: response.headers['cache-control'],
       cacheStatus: response.headers['cf-cache-status'],
       ipfsPath: response.headers['x-ipfs-path']});
+    if (mediaType) result.noTransform = hasNoTransform(result.cacheControl);
     if (response.statusCode !== 200) {
       response.destroy();
       return {...result, ok: false, reason: 'status'};
@@ -131,8 +136,12 @@ async function readback(check, open) {
       if (body !== response) response.destroy();
     }
     const actualSha256 = hash.digest('hex');
-    const reason = actualBytes !== bytes ? 'size' :
+    let reason = actualBytes !== bytes ? 'size' :
       result.rumTag ? 'analytics-tag' : actualSha256 !== sha256 ? 'digest' : null;
+    if (!reason && mediaType) {
+      if (!result.noTransform) reason = 'cache-control-no-transform';
+      else if (requestedEncoding === 'identity' && transferEncoding !== 'identity') reason = 'encoding-negotiation';
+    }
     return {...result, bytes: actualBytes, sha256: actualSha256, ok: reason === null,
       ...(reason ? {reason} : {})};
   } catch (error) {
@@ -147,6 +156,16 @@ export async function verifyPublication(manifestBytes, {downloadsOnly = false, l
   const startedAt = new Date().toISOString();
   const results = [];
   for (const check of checks) results.push(await readback(check, open));
+  // Vary must also be present on identity responses when this URL serves gzip.
+  const compressedPaths = new Set(results.filter(result => result.profile && result.status === 200 &&
+    result.requestedEncoding === 'gzip' && result.contentEncoding === 'gzip').map(result => result.target));
+  for (const result of results) {
+    if (result.ok && result.profile && compressedPaths.has(result.target) &&
+        !hasHeaderToken(result.vary, 'accept-encoding')) {
+      result.ok = false;
+      result.reason = 'vary-accept-encoding';
+    }
+  }
   return {schema: 'awai.store-publication-readback.v1', ok: results.every(result => result.ok),
     mode: downloadsOnly ? 'downloads' : 'published', sourceRevision: manifest.sourceRevision,
     pointerSequence: manifest.pointerSequence, catalogRevision: manifest.catalogRevision,

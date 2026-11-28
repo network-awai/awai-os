@@ -34,12 +34,13 @@ function openFixture(replace = () => null) {
     const path = new URL(url).pathname;
     const type = path === '/site-manifest.json' ? 'application/json' :
       path === '/style.css' ? 'text/css' : path === '/logo.png' ? 'image/png' : 'text/html; charset=UTF-8';
+    const received = {'content-type': type, 'cache-control': 'public, max-age=300, No-Transform',
+      ...(type.startsWith('text/html') ? {vary: 'Accept, Accept-Encoding'} : {})};
     const extra = replace(url, headers);
     if (extra) {
-      extra.headers = {'content-type': type, ...extra.headers};
+      extra.headers = {...received, ...extra.headers};
       return extra;
     }
-    const received = {'content-type': type};
     if (url === appUrl) return response(apk);
     if (path === '/site-manifest.json') return response(manifestBytes, 200, received);
     if (path === '/style.css') return response(css, 200, received);
@@ -125,6 +126,52 @@ test('requires fixed local output and rejects an unexpected public media type', 
   assert.equal(receipt.ok, false);
   assert.deepEqual(receipt.results.filter(result => !result.ok).map(result => [result.target, result.reason]),
     [['/logo.png', 'content-type']]);
+});
+
+test('requires a real no-transform directive for Store files even when the bytes match', async () => {
+  const fixture = openFixture(url => {
+    if (url.endsWith('/style.css')) return response(css, 200, {'cache-control': 'public, max-age=300'});
+    if (url.endsWith('/logo.png')) return response(logo, 200, {'cache-control': 'private="first,no-transform,last"'});
+  });
+  const receipt = await verifyPublication(manifestBytes, {localFiles, open: fixture});
+  assert.equal(receipt.ok, false);
+  const failures = receipt.results.filter(row => !row.ok);
+  assert.deepEqual(failures.map(row => [row.target, row.reason, row.noTransform, row.sha256]), [
+    ['/style.css', 'cache-control-no-transform', false, hash(css)],
+    ['/logo.png', 'cache-control-no-transform', false, hash(logo)],
+  ]);
+});
+
+test('requires Vary on both negotiated representations and honors identity-only requests', async () => {
+  const fixture = openFixture((url, headers) => {
+    const path = new URL(url).pathname;
+    if (!['/', '/index.html'].includes(path)) return null;
+    const encoding = headers['accept-encoding'];
+    if (headers.accept === '*/*' && path === '/') {
+      if (encoding === 'identity') return response(html, 200, {vary: 'Accept'});
+    } else if (headers.accept === 'text/html' && path === '/index.html' && encoding === 'gzip') {
+      return response(gzipSync(html), 200, {'content-encoding': 'gzip', vary: ''});
+    } else if (headers.accept === 'text/html' && path === '/' && encoding === 'identity') {
+      return response(gzipSync(html), 200, {'content-encoding': 'gzip'});
+    } else if (headers.accept === '*/*' && path === '/index.html') {
+      return response(html, 200, {vary: undefined});
+    }
+  });
+  const receipt = await verifyPublication(manifestBytes, {localFiles, open: fixture});
+  assert.equal(receipt.ok, false);
+  assert.deepEqual(receipt.results.filter(row => !row.ok).map(row =>
+    [row.target, row.accept, row.requestedEncoding, row.reason, row.sha256]), [
+    ['/', '*/*', 'identity', 'vary-accept-encoding', hash(html)],
+    ['/', 'text/html', 'identity', 'encoding-negotiation', hash(html)],
+    ['/index.html', '*/*', 'identity', 'vary-accept-encoding', hash(html)],
+    ['/index.html', '*/*', 'gzip', 'vary-accept-encoding', hash(html)],
+    ['/index.html', 'text/html', 'gzip', 'vary-accept-encoding', hash(html)],
+  ]);
+  const identityOnly = openFixture(url => ['/', '/index.html'].includes(new URL(url).pathname)
+    ? response(html, 200, {vary: undefined}) : null);
+  const identityReceipt = await verifyPublication(manifestBytes, {localFiles, open: identityOnly});
+  assert.equal(identityReceipt.ok, true);
+  assert.equal(identityReceipt.results.filter(row => row.profile && row.contentEncoding === 'identity').length, 16);
 });
 
 test('download preflight checks only the pin and refuses redirects, short and oversized APKs', async () => {
