@@ -93,6 +93,31 @@ and development APK identity are refused in this mode. A failed check prevents o
 The production manifest sets `development: false` and includes each APK’s version, bytes, hash and
 verified signer. Build output does not upload or change the public site. The production publishing and device acceptance steps remain in the release procedure.
 
+## Read back production distribution
+
+Use the local `site-manifest.json` from the verified production build as the
+expected manifest. Once the pinned commit is served and before changing the
+Store site, verify the downloads:
+
+```sh
+node store/site/verify-publication.mjs <production-output-directory> --downloads-only
+```
+
+After publication, check the public site and its downloads together:
+
+```sh
+node store/site/verify-publication.mjs <production-output-directory>
+```
+
+The command checks every immutable APK URL for the expected size and SHA-256.
+After publication it also compares the public manifest and static assets to
+the local output and checks both `/` and `/index.html` with browser and
+non-browser Accept headers, including an omitted Accept header and gzip.
+It hashes the decompressed response when the server uses gzip. It returns a
+JSON readback receipt and fails if any URL returns a redirect, unexpected
+content or a non-200 status. Run it with the manifest from the build, before
+copying any response from the public site into the local output directory.
+
 ## Publishing
 
 `store.itonami.app` is served by the name plane of the `yataverse-bytes` Worker (Cloudflare account
