@@ -275,31 +275,32 @@ def main():
     sign_catalog_key=[key,args.key_alias]+([args.keystore_pass_env] if args.keystore_pass_env else [])
     def apk_key_sign(data,key_out,sig_out,**kw):
         return run([args.java/'java','-cp',out,'SignCatalog',key,data,key_out,sig_out,*sign_catalog_key[1:]],**kw)
-    # AWAI-3775: the Store trusts a root and a root-signed key list, and the bundled catalog is signed by a listed
-    # catalog key, never by the APK key. Defaults: the published development list (store/keys/store-root.der and
-    # store/latest/keys-envelope.json) and the development catalog key in ~/.android/awai-store-dev.
-    if not args.key_list:
-        args.key_list=out/'key-list';args.key_list.mkdir(exist_ok=True)
-        shutil.copyfile(ROOT/'store/keys/store-root.der',args.key_list/'store-root.der')
-        published=json.loads((ROOT/'store/latest/keys-envelope.json').read_text())
-        (args.key_list/'keys.txt').write_bytes(published['raw'].encode('ascii'))
-        (args.key_list/'keys.sig').write_bytes(base64.b64decode(published['signature']))
-    if not args.catalog_keystore:
-        if args.catalog_key_alias or args.catalog_pass_env:ap.error('--catalog-key-alias and --catalog-pass-env need --catalog-keystore')
-        if not DEV_CATALOG_KEYSTORE.is_file() or not DEV_KEY_PASSWORD.is_file():
-            raise SystemExit(f'missing the development catalog key {DEV_CATALOG_KEYSTORE}: see store/keys/README.md, or give --key-list and --catalog-keystore')
-        # Read into this process's environment only; SignCatalog reads it from there, never from the command line.
-        os.environ['AWAI_STORE_DEV_PASS']=DEV_KEY_PASSWORD.read_text().strip()
-        args.catalog_keystore,args.catalog_key_alias,args.catalog_pass_env=DEV_CATALOG_KEYSTORE,'catalog','AWAI_STORE_DEV_PASS'
-    if not (args.catalog_key_alias and args.catalog_pass_env):
-        ap.error('--catalog-keystore needs --catalog-key-alias and --catalog-pass-env')
-    if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', args.catalog_pass_env) or not os.environ.get(args.catalog_pass_env):
-        ap.error('--catalog-pass-env takes the name of a set environment variable')
-    if args.catalog_keystore.resolve()==key.resolve() and args.catalog_key_alias==args.key_alias:
-        ap.error('the catalog key must not be the APK signing key')
-    key_list=json.loads(run(['python3',ROOT/'android/key-list.py','verify','--dir',args.key_list],capture_output=True).stdout)
-    def catalog_sign(data,key_out,sig_out,**kw):
-        return run([args.java/'java','-cp',out,'SignCatalog',args.catalog_keystore,data,key_out,sig_out,args.catalog_key_alias,args.catalog_pass_env],**kw)
+    if not args.unsigned_home:
+        # AWAI-3775: the Store trusts a root and a root-signed key list, and the bundled catalog is signed by a listed
+        # catalog key, never by the APK key. Defaults: the published development list (store/keys/store-root.der and
+        # store/latest/keys-envelope.json) and the development catalog key in ~/.android/awai-store-dev.
+        if not args.key_list:
+            args.key_list=out/'key-list';args.key_list.mkdir(exist_ok=True)
+            shutil.copyfile(ROOT/'store/keys/store-root.der',args.key_list/'store-root.der')
+            published=json.loads((ROOT/'store/latest/keys-envelope.json').read_text())
+            (args.key_list/'keys.txt').write_bytes(published['raw'].encode('ascii'))
+            (args.key_list/'keys.sig').write_bytes(base64.b64decode(published['signature']))
+        if not args.catalog_keystore:
+            if args.catalog_key_alias or args.catalog_pass_env:ap.error('--catalog-key-alias and --catalog-pass-env need --catalog-keystore')
+            if not DEV_CATALOG_KEYSTORE.is_file() or not DEV_KEY_PASSWORD.is_file():
+                raise SystemExit(f'missing the development catalog key {DEV_CATALOG_KEYSTORE}: see store/keys/README.md, or give --key-list and --catalog-keystore')
+            # Read into this process's environment only; SignCatalog reads it from there, never from the command line.
+            os.environ['AWAI_STORE_DEV_PASS']=DEV_KEY_PASSWORD.read_text().strip()
+            args.catalog_keystore,args.catalog_key_alias,args.catalog_pass_env=DEV_CATALOG_KEYSTORE,'catalog','AWAI_STORE_DEV_PASS'
+        if not (args.catalog_key_alias and args.catalog_pass_env):
+            ap.error('--catalog-keystore needs --catalog-key-alias and --catalog-pass-env')
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', args.catalog_pass_env) or not os.environ.get(args.catalog_pass_env):
+            ap.error('--catalog-pass-env takes the name of a set environment variable')
+        if args.catalog_keystore.resolve()==key.resolve() and args.catalog_key_alias==args.key_alias:
+            ap.error('the catalog key must not be the APK signing key')
+        key_list=json.loads(run(['python3',ROOT/'android/key-list.py','verify','--dir',args.key_list],capture_output=True).stdout)
+        def catalog_sign(data,key_out,sig_out,**kw):
+            return run([args.java/'java','-cp',out,'SignCatalog',args.catalog_keystore,data,key_out,sig_out,args.catalog_key_alias,args.catalog_pass_env],**kw)
     required=[jar,tools/'aapt2',tools/'d8',tools/'zipalign',args.java/'javac']
     if not args.unsigned_home:
         required.extend([tools/'apksigner',key])
