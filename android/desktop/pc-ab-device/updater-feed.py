@@ -170,7 +170,7 @@ def zip_data_range(file, entry):
     return entry.header_offset + 30 + name_length + extra_length, entry.file_size
 
 
-def validate_stream_ranges(file, ota, properties, package_size):
+def parse_stream_ranges(properties, package_size):
     ranges = {}
     for item in properties.split(","):
         match = re.fullmatch(r"([^:\s]+):([0-9]+):([0-9]+)", item.strip())
@@ -180,7 +180,11 @@ def validate_stream_ranges(file, ota, properties, package_size):
         if offset >= package_size or offset + size > package_size:
             raise ValueError(f"{match[1]}: streaming range exceeds the OTA ZIP")
         ranges[match[1]] = offset, size
+    return ranges
 
+
+def validate_stream_ranges(file, ota, properties, package_size):
+    ranges = parse_stream_ranges(properties, package_size)
     payload_offset, payload_size = zip_data_range(file, ota.getinfo("payload.bin"))
     properties_range = zip_data_range(file, ota.getinfo("payload_properties.txt"))
     file.seek(payload_offset)

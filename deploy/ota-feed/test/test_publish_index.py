@@ -58,28 +58,64 @@ class PublishIndexTest(unittest.TestCase):
                 publisher.verify_manifest("manifest", "signature", name, sha, 123)
             publisher.verify_manifest("manifest", "signature", name, sha, 124)
 
-    def test_follows_asset_redirect_and_preserves_range(self):
-        url = f"{publisher.RELEASE}/pilot-1/{'a' * 64}.zip"
-        content = b"verified bytes" * 12
+    def asset_transport(self, transform=lambda span, data: data):
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        package = Path(scratch.name) / "asset.zip"
+        content = bytes(range(240))
+        package.write_bytes(content)
+        digest = hashlib.sha256(content).hexdigest()
+        url = f"{publisher.RELEASE}/pilot-1/{digest}.zip"
+        ranges = "payload.bin:110:60,payload_metadata.bin:110:24,payload_properties.txt:190:8"
         calls = []
 
         def transport(request, *, timeout):
-            if isinstance(request, str):
-                request = Request(request)
             location = "https://release-assets.githubusercontent.com/files/test?se=stub"
             redirected = publisher.AssetRedirect().redirect_request(
                 request, None, 302, "Found", {}, location,
             )
             self.assertEqual(redirected.full_url, location)
-            calls.append(redirected.get_header("Range"))
-            if calls[-1]:
-                return response(content[:100], 206, {"Content-Range": f"bytes 0-99/{len(content)}"})
-            return response(content, 200, {"Content-Length": str(len(content))})
+            self.assertEqual(redirected.get_header("Accept-encoding"), "identity")
+            span = redirected.get_header("Range")
+            calls.append(span)
+            if span:
+                start, end = map(int, span.removeprefix("bytes=").split("-"))
+                data = transform(span, content[start:end + 1])
+                return response(data, 206, {"Content-Range": f"bytes {start}-{end}/{len(content)}"})
+            return response(transform(None, content), 200, {"Content-Length": str(len(content))})
 
+        return (package, url, digest, len(content), ranges), transport, calls
+
+    def test_follows_asset_redirect_and_preserves_every_streaming_range(self):
+        args, transport, calls = self.asset_transport()
         with patch.object(publisher, "build_opener") as opener:
             opener.return_value.open.side_effect = transport
-            publisher.verify_asset(url, hashlib.sha256(content).hexdigest(), len(content))
-        self.assertEqual(calls, ["bytes=0-99", None])
+            publisher.verify_asset(*args)
+        self.assertEqual(calls, ["bytes=0-99", "bytes=110-133", "bytes=190-197", "bytes=110-169", None])
+
+    def test_rejects_modified_streaming_metadata_with_correct_shape(self):
+        def transform(span, data):
+            return b"x" * len(data) if span == "bytes=110-133" else data
+
+        args, transport, calls = self.asset_transport(transform)
+        with patch.object(publisher, "build_opener") as opener:
+            opener.return_value.open.side_effect = transport
+            with self.assertRaisesRegex(ValueError, "payload_metadata.bin: public range differs"):
+                publisher.verify_asset(*args)
+        self.assertEqual(calls, ["bytes=0-99", "bytes=110-133"])
+
+    def test_rejects_truncated_and_oversized_streaming_range(self):
+        for truncate, message in ((True, "public range differs"), (False, "public range exceeded")):
+            def transform(span, data):
+                if span != "bytes=190-197":
+                    return data
+                return data[:-1] if truncate else data + b"x"
+
+            args, transport, _ = self.asset_transport(transform)
+            with self.subTest(truncate=truncate), patch.object(publisher, "build_opener") as opener:
+                opener.return_value.open.side_effect = transport
+                with self.assertRaisesRegex(ValueError, message):
+                    publisher.verify_asset(*args)
 
     def test_rejects_unexpected_redirect_targets(self):
         request = Request(f"{publisher.RELEASE}/pilot-1/{'a' * 64}.zip")
@@ -88,25 +124,20 @@ class PublishIndexTest(unittest.TestCase):
                 publisher.AssetRedirect().redirect_request(request, None, 302, "Found", {}, target)
 
     def test_rejects_public_bytes_with_wrong_digest(self):
-        url = f"{publisher.RELEASE}/pilot-1/{'a' * 64}.zip"
+        args, transport, _ = self.asset_transport(lambda span, data: data if span else b"x" * len(data))
         with patch.object(publisher, "build_opener") as opener:
-            opener.return_value.open.side_effect = [
-                response(b"x" * 100, 206, {"Content-Range": "bytes 0-99/128"}),
-                response(b"x" * 128, 200, {
-                    "Content-Length": "128", "ETag": hashlib.sha256(b"y" * 128).hexdigest(),
-                }),
-            ]
+            opener.return_value.open.side_effect = transport
             with self.assertRaisesRegex(ValueError, "differs from the signed ZIP"):
-                publisher.verify_asset(url, hashlib.sha256(b"y" * 128).hexdigest(), 128)
+                publisher.verify_asset(*args)
 
     def test_rejects_wrong_range_total(self):
-        url = f"{publisher.RELEASE}/pilot-1/{'a' * 64}.zip"
+        args, _, _ = self.asset_transport()
         with patch.object(publisher, "build_opener") as opener:
             opener.return_value.open.return_value = response(
-                b"x" * 100, 206, {"Content-Range": "bytes 0-99/129"},
+                b"x" * 100, 206, {"Content-Range": "bytes 0-99/241"},
             )
             with self.assertRaisesRegex(ValueError, "expected byte range"):
-                publisher.verify_asset(url, "a" * 64, 128)
+                publisher.verify_asset(*args)
 
     def test_publish_then_withdraw_using_verified_index_metadata(self):
         with TemporaryDirectory() as scratch:
@@ -141,7 +172,9 @@ class PublishIndexTest(unittest.TestCase):
                 publisher, "verify_asset",
             ) as verify_asset, patch.object(publisher, "verify_manifest"):
                 publisher.main()
-                verify_asset.assert_called_once_with(url, digest, size)
+                verify_asset.assert_called_once_with(ota, url, digest, size,
+                    f"payload_metadata.bin:{payload_offset}:24,payload.bin:{payload_offset}:24,"
+                    f"payload_properties.txt:{properties_offset}:{len(properties)}")
             key = "virtio_x86_64/200"
             asset = json.loads(audit.read_text())[key][0]["files"][0]
             self.assertEqual((asset["url"], asset["sha256"], asset["size"]), (url, digest, size))

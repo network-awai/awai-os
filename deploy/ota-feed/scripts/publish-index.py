@@ -67,14 +67,36 @@ def verify_manifest(manifest, signature, filename, sha256, size):
         raise ValueError("signed OTA manifest differs from the ZIP name, size or signing-record digest")
 
 
-def verify_asset(url, sha256, size):
+def verify_range(opener, url, source, size, name, offset, length):
+    end = offset + length - 1
+    request = Request(url, headers={"Range": f"bytes={offset}-{end}", "Accept-Encoding": "identity"})
+    with opener.open(request, timeout=30) as response:
+        if (response.status != 206 or response.headers.get("Content-Range") != f"bytes {offset}-{end}/{size}"):
+            raise ValueError(f"{name}: public asset did not return the expected byte range and size")
+        source.seek(offset)
+        remaining = length
+        while remaining:
+            chunk = response.read(min(remaining, 64 * 1024))
+            if not chunk or chunk != source.read(len(chunk)):
+                raise ValueError(f"{name}: public range differs from the signed ZIP")
+            remaining -= len(chunk)
+        if response.read(1):
+            raise ValueError(f"{name}: public range exceeded the declared length")
+
+
+def verify_asset(package, url, sha256, size, properties):
+    ranges = updater.parse_stream_ranges(properties, size)
+    payload_offset, payload_size = ranges["payload.bin"]
+    tail_size = min(payload_size, 4096)
+    probes = [("ZIP header", 0, min(size, 100)),
+              ("payload_metadata.bin", *ranges["payload_metadata.bin"]),
+              ("payload_properties.txt", *ranges["payload_properties.txt"]),
+              ("payload tail", payload_offset + payload_size - tail_size, tail_size)]
     opener = build_opener(AssetRedirect())
-    with opener.open(Request(url, headers={"Range": "bytes=0-99"}), timeout=30) as response:
-        end = min(size, 100) - 1
-        if (response.status != 206 or response.headers.get("Content-Range") != f"bytes 0-{end}/{size}"
-                or len(response.read(101)) != end + 1):
-            raise ValueError("public release asset did not return the expected byte range and size")
-    with opener.open(url, timeout=30) as response:
+    with package.open("rb") as source:
+        for name, offset, length in probes:
+            verify_range(opener, url, source, size, name, offset, length)
+    with opener.open(Request(url, headers={"Accept-Encoding": "identity"}), timeout=30) as response:
         if (response.status != 200 or response.headers.get("Content-Length") != str(size)
                 or hashlib.file_digest(response, "sha256").hexdigest() != sha256):
             raise ValueError("public release asset differs from the signed ZIP")
@@ -124,7 +146,8 @@ def main():
                 args.ota_zip, url, args.sha256, args.device, args.release_type,
                 args.version, args.source_build, require_streaming=True,
             )
-            verify_asset(url, args.sha256, offers[0]["files"][0]["size"])
+            asset = offers[0]["files"][0]
+            verify_asset(args.ota_zip, url, args.sha256, asset["size"], asset["ota_property_files"])
 
         audit = args.root / "indexes" / "indexes.json"
         indexes = json.loads(audit.read_text(encoding="utf-8"))

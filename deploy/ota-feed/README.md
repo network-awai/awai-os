@@ -68,8 +68,10 @@ for range requests.
 
 3. Generate the index with Python 3.11+ and Node.js. The command uses the Awai
    release public key to verify the manifest, invokes `updater-feed.py make-index`
-   logic for ZIP integrity and metadata, then verifies public Range, length and
-   the SHA-256 of the full public response before writing the index.
+   logic for ZIP integrity and metadata. Before writing the index, it compares
+   the public ZIP header, the signed payload metadata, the payload properties
+   and the payload tail with the same byte ranges in the local ZIP. It also
+   verifies the length and SHA-256 of the full public response.
 
    ```sh
    python3.11 deploy/ota-feed/scripts/publish-index.py "$ASSET" \
