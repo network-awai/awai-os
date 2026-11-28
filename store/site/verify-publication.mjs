@@ -10,6 +10,7 @@ import {requireReleasePath} from './release-input.mjs';
 const SITE = 'https://store.itonami.app';
 const FILES = ['index.html', 'style.css', 'logo.png'];
 const SHA256 = /^[0-9a-f]{64}$/;
+const ENTITY_TAG = /^(?:W\/)?"[!#-~\x80-\xff]*"$/;
 const RUM_BEACON = Buffer.from('static.cloudflareinsights.com/beacon.min.js');
 const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 
@@ -80,7 +81,7 @@ function request(url, headers) {
   });
 }
 
-async function readback(check, open) {
+async function readback(check, open, previous = null) {
   const {target, url, profile, accept, encoding, sha256, bytes, mediaType} = check;
   const requestedEncoding = encoding ?? 'identity';
   const result = {target, url, ...(profile ? {profile, accept: accept ?? null} : {}),
@@ -88,14 +89,36 @@ async function readback(check, open) {
   try {
     const headers = {'accept-encoding': requestedEncoding};
     if (accept) headers.accept = accept;
+    if (previous) {
+      headers['cache-control'] = 'no-cache';
+      if (ENTITY_TAG.test(previous.etag ?? '')) {
+        result.ifNoneMatch = headers['if-none-match'] = previous.etag;
+      }
+    }
     const response = await open(url, headers);
     result.status = response.statusCode;
     const transferEncoding = response.headers['content-encoding'] ?? 'identity';
     Object.assign(result, {contentEncoding: transferEncoding, contentType: response.headers['content-type'],
-      vary: response.headers.vary, cacheControl: response.headers['cache-control'],
-      cacheStatus: response.headers['cf-cache-status'],
+      vary: response.headers.vary, cacheControl: response.headers['cache-control'], etag: response.headers.etag,
+      age: response.headers.age, cacheStatus: response.headers['cf-cache-status'],
       ipfsPath: response.headers['x-ipfs-path']});
     if (mediaType) result.noTransform = hasNoTransform(result.cacheControl);
+    if (response.statusCode === 304 && previous) {
+      const weakTag = tag => tag.replace(/^W\//, '');
+      if (!result.ifNoneMatch || !ENTITY_TAG.test(result.etag ?? '') ||
+          weakTag(result.etag) !== weakTag(result.ifNoneMatch)) {
+        response.destroy();
+        return {...result, ok: false, reason: 'revalidation-etag'};
+      }
+      if (!result.noTransform) {
+        response.destroy();
+        return {...result, ok: false, reason: 'cache-control-no-transform'};
+      }
+      for await (const chunk of response) {
+        if (chunk.length) return {...result, ok: false, reason: 'revalidation-body'};
+      }
+      return {...result, ok: true, reusedSha256: previous.sha256};
+    }
     if (response.statusCode !== 200) {
       response.destroy();
       return {...result, ok: false, reason: 'status'};
@@ -155,15 +178,30 @@ export async function verifyPublication(manifestBytes, {downloadsOnly = false, l
   const checks = downloadsOnly ? downloads : [...siteChecks(manifest, manifestBytes, localFiles), ...downloads];
   const startedAt = new Date().toISOString();
   const results = [];
-  for (const check of checks) results.push(await readback(check, open));
-  // Vary must also be present on identity responses when this URL serves gzip.
-  const compressedPaths = new Set(results.filter(result => result.profile && result.status === 200 &&
+  const revalidations = [];
+  for (const check of checks) {
+    const result = await readback(check, open);
+    if (result.ok && check.mediaType) {
+      result.revalidation = await readback(check, open, result);
+      revalidations.push(result.revalidation);
+    }
+    results.push(result);
+  }
+  const responses = [...results, ...revalidations];
+  // Vary must also be present on identity and 304 responses when this URL serves gzip.
+  const compressedPaths = new Set(responses.filter(result => result.profile && result.status === 200 &&
     result.requestedEncoding === 'gzip' && result.contentEncoding === 'gzip').map(result => result.target));
-  for (const result of results) {
+  for (const result of responses) {
     if (result.ok && result.profile && compressedPaths.has(result.target) &&
         !hasHeaderToken(result.vary, 'accept-encoding')) {
       result.ok = false;
       result.reason = 'vary-accept-encoding';
+    }
+  }
+  for (const result of results) {
+    if (result.ok && result.revalidation && !result.revalidation.ok) {
+      result.ok = false;
+      result.reason = 'cache-revalidation';
     }
   }
   return {schema: 'awai.store-publication-readback.v1', ok: results.every(result => result.ok),

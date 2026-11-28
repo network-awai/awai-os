@@ -116,8 +116,12 @@ the local output by byte length, SHA-256 and media type and checks both `/` and 
 It hashes the decompressed response when the server uses gzip and reports a
 Cloudflare analytics tag if it appears in the HTML. Every Store file must send
 `Cache-Control: no-transform`. If the server negotiates gzip, both HTML
-representations must send `Vary: Accept-Encoding`. Identity-only requests
-must receive identity. The command returns a JSON readback receipt and fails
+representations and their 304 responses must send `Vary: Accept-Encoding`.
+Identity-only requests must receive identity. After each successful Store
+GET, the verifier rechecks the same representation with `Cache-Control: no-cache`.
+It uses `If-None-Match` when the first response includes a valid ETag. A 304
+must match that validator and preserve the cache policy. A 200 must match the
+same fixed bytes again. Each recheck appears in the JSON receipt. The command fails
 if any URL returns a redirect, unexpected
 content or a non-200 status. Run it with the manifest from the build, before
 copying any response from the public site into the local output directory.

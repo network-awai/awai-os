@@ -64,7 +64,11 @@ test('checks two paths and every Accept and encoding pair, plus site assets and 
   assert.equal(receipt.manifestSha256, hash(manifestBytes));
   assert.equal(receipt.pointerSequence, 6);
   assert.equal(receipt.catalogRevision, 115);
-  const htmlRequests = requests.filter(([url]) => ['/', '/index.html'].includes(new URL(url).pathname));
+  const htmlRequests = requests.filter(([url, headers]) =>
+    ['/', '/index.html'].includes(new URL(url).pathname) && !headers['cache-control']);
+  assert.equal(requests.filter(([, headers]) => headers['cache-control'] === 'no-cache').length, 19);
+  assert.equal(requests.filter(([url]) => url === appUrl).length, 1);
+  assert.equal(receipt.results.filter(result => result.revalidation?.ok && result.revalidation.status === 200).length, 19);
   assert.equal(htmlRequests.length, 16);
   assert.equal(htmlRequests.filter(([, headers]) => !Object.hasOwn(headers, 'accept')).length, 4);
   assert.equal(htmlRequests.filter(([, headers]) => headers['accept-encoding'] === 'gzip').length, 8);
@@ -191,6 +195,51 @@ test('download preflight checks only the pin and refuses redirects, short and ov
     assert.equal(receipt.results.length, 1);
     assert.equal(receipt.results[0].reason, expectedReason);
   }
+});
+
+test('revalidates matching ETags and accepts a newly verified full response without a validator', async () => {
+  const fixture = openFixture((url, headers) => {
+    if (!url.endsWith('/index.html') || headers.accept !== '*/*') return null;
+    if (headers['cache-control']) {
+      assert.equal(headers['cache-control'], 'no-cache');
+      assert.equal(headers['if-none-match'], 'W/"index-r115"');
+      return response(Buffer.alloc(0), 304, {etag: '"index-r115"', age: '0'});
+    }
+    return response(html, 200, {etag: 'W/"index-r115"'});
+  });
+  const receipt = await verifyPublication(manifestBytes, {localFiles, open: fixture});
+  assert.equal(receipt.ok, true);
+  const matches = receipt.results.filter(row => row.revalidation?.status === 304);
+  assert.equal(matches.length, 2);
+  assert(matches.every(row => row.revalidation.reusedSha256 === hash(html)));
+  assert(matches.every(row => row.revalidation.ifNoneMatch === 'W/"index-r115"'));
+  const fallback = receipt.results.find(row => row.target === '/style.css').revalidation;
+  assert.equal(fallback.status, 200);
+  assert.equal(fallback.sha256, hash(css));
+  assert.equal(fallback.ifNoneMatch, undefined);
+});
+
+test('rejects stale or invalid cache revalidation even when the original bytes match', async () => {
+  const fixture = openFixture((url, headers) => {
+    if (!url.endsWith('/index.html') || headers['accept-encoding'] !== 'identity') return null;
+    const etag = '"index-r115"';
+    if (!headers['cache-control']) {
+      return headers.accept === '*/*' ? response(html) : response(html, 200, {etag});
+    }
+    if (!Object.hasOwn(headers, 'accept')) return response(Buffer.alloc(0), 304, {etag: '"index-r114"'});
+    if (headers.accept === '*/*') return response(Buffer.alloc(0), 304, {etag});
+    if (headers.accept === 'text/html') return response(Buffer.alloc(0), 304, {etag, vary: 'Accept'});
+    return response(Buffer.alloc(html.length), 200, {etag: '"index-r114"'});
+  });
+  const receipt = await verifyPublication(manifestBytes, {localFiles, open: fixture});
+  assert.equal(receipt.ok, false);
+  assert.deepEqual(receipt.results.filter(row => !row.ok).map(row =>
+    [row.profile, row.sha256, row.reason, row.revalidation.reason]), [
+    ['default-accept', hash(html), 'cache-revalidation', 'revalidation-etag'],
+    ['no-accept', hash(html), 'cache-revalidation', 'revalidation-etag'],
+    ['browser-accept', hash(html), 'cache-revalidation', 'digest'],
+    ['html-accept', hash(html), 'cache-revalidation', 'vary-accept-encoding'],
+  ]);
 });
 
 test('does not send requests for development manifests or invalid immutable APK URLs', async () => {
