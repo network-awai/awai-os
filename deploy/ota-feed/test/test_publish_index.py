@@ -141,6 +141,79 @@ class PublishIndexTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "expected byte range"):
                 publisher.verify_asset(*args)
 
+    def audited_feed(self, offers):
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        root = Path(scratch.name)
+        (root / "indexes").mkdir()
+        (root / "src").mkdir()
+        indexes = {"virtio_x86_64/200": offers}
+        rendered = publisher.render_index(indexes)
+        (root / "indexes/indexes.json").write_text(rendered + "\n")
+        (root / "src/indexes.js").write_text(publisher.HEADER + rendered + ";\n")
+        return root
+
+    def test_deployed_readback_requires_exact_index_and_preserves_files(self):
+        offers = [{"files": [{"size": 1, "sha256": "a" * 64}], "datetime": 1800000000}]
+        root = self.audited_feed(offers)
+        key = "virtio_x86_64/200"
+        index = root / "indexes/indexes.json"
+        worker = root / "src/indexes.js"
+        before = (index.read_bytes(), worker.read_bytes())
+        headers = {"Content-Type": "application/json", "Cache-Control": "no-store"}
+        body = json.dumps(offers, separators=(",", ":")).encode()
+        with patch.object(publisher, "build_opener") as opener:
+            opener.return_value.open.return_value = response(body, 200, headers)
+            result = publisher.verify_deployed(root, key)
+            self.assertEqual(result, {"url": f"{publisher.FEED}/{key}/builds.json",
+                "status": 200, "offers": 1, "responseSha256": hashlib.sha256(body).hexdigest()})
+            request = opener.return_value.open.call_args.args[0]
+            self.assertEqual((request.full_url, request.get_header("Cache-control")),
+                (result["url"], "no-cache"))
+            self.assertEqual(request.get_header("User-agent"), "Awai-OTA-Feed-Verifier/1.0")
+            self.assertIsInstance(opener.call_args.args[0], publisher.FeedRedirect)
+        for wrong in (b"[]", body.replace(b'"size":1', b'"size":true'),
+                      body.replace(b'"size":1', b'"size":9,"size":1')):
+            with self.subTest(wrong=wrong), patch.object(publisher, "build_opener") as opener:
+                opener.return_value.open.return_value = response(wrong, 200, headers)
+                with self.assertRaisesRegex(ValueError, "differs|duplicate"):
+                    publisher.verify_deployed(root, key)
+                self.assertEqual(before, (index.read_bytes(), worker.read_bytes()))
+
+    def test_deployed_readback_rejects_missing_or_stale_local_entry_before_network(self):
+        root = self.audited_feed([])
+        with patch.object(publisher, "build_opener") as opener:
+            with self.assertRaisesRegex(ValueError, "no explicit audited pilot entry"):
+                publisher.verify_deployed(root, "virtio_x86_64/201")
+            (root / "src/indexes.js").write_text(publisher.HEADER + "{};\n")
+            with self.assertRaisesRegex(ValueError, "Worker index differs"):
+                publisher.verify_deployed(root, "virtio_x86_64/200")
+            opener.assert_not_called()
+
+    def test_deployed_readback_verifies_empty_withdrawal_and_rejects_bad_responses(self):
+        root = self.audited_feed([])
+        key = "virtio_x86_64/200"
+        headers = {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}
+        for body, status, response_headers, failure in (
+            (b"[]", 200, headers, None),
+            (b"[]", 206, headers, "complete JSON"),
+            (b"[]", 200, {**headers, "Content-Type": "text/html"}, "complete JSON"),
+            (b"[]", 200, {**headers, "Content-Encoding": "gzip"}, "complete JSON"),
+            (b"[]", 200, {**headers, "Cache-Control": 'private="a,no-store,b"'}, "missing Cache-Control"),
+            (b"[]", 200, {**headers, "Content-Length": "4"}, "length differs"),
+            (b" " * (publisher.INDEX_LIMIT + 1), 200, headers, "allowed JSON size"),
+        ):
+            with self.subTest(status=status, failure=failure), patch.object(publisher, "build_opener") as opener:
+                opener.return_value.open.return_value = response(body, status, response_headers)
+                if failure:
+                    with self.assertRaisesRegex(ValueError, failure):
+                        publisher.verify_deployed(root, key)
+                else:
+                    self.assertEqual(publisher.verify_deployed(root, key)["offers"], 0)
+        request = Request(f"{publisher.FEED}/{key}/builds.json")
+        with self.assertRaisesRegex(ValueError, "unexpected pilot feed redirect"):
+            publisher.FeedRedirect().redirect_request(request, None, 302, "Found", {}, request.full_url)
+
     def test_publish_then_withdraw_using_verified_index_metadata(self):
         with TemporaryDirectory() as scratch:
             root = Path(scratch)
