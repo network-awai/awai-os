@@ -113,10 +113,12 @@ The command checks every immutable APK URL for the expected size and SHA-256.
 After publication it also compares the public manifest and static assets to
 the local output by byte length, SHA-256 and media type and checks both `/` and `/index.html` with all four Accept variants
 (omitted, wildcard, HTML and browser navigation) for both identity and gzip.
-It hashes the decompressed response when the server uses gzip and reports a
-Cloudflare analytics tag if it appears in the HTML. Every Store file must send
-`Cache-Control: no-transform`. If the server negotiates gzip, both HTML
-representations and their 304 responses must send `Vary: Accept-Encoding`.
+It also sends Chrome's navigation Accept and compression headers to both HTML
+URLs. Use Node.js 22.15 or newer for streaming gzip, deflate, Brotli and zstd
+decoding before hashing. The verifier reports a Cloudflare analytics tag if it
+appears in the HTML. Every Store file must send `Cache-Control: no-transform`.
+If an HTML URL negotiates compression, its compressed and identity responses
+and their 304 responses must send `Vary: Accept-Encoding`.
 Identity-only requests must receive identity. After each successful Store
 GET, the verifier rechecks the same representation with `Cache-Control: no-cache`.
 It uses `If-None-Match` when the first response includes a valid ETag. A 304

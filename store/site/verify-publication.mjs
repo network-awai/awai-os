@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {get} from 'node:https';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {createGunzip} from 'node:zlib';
+import zlib from 'node:zlib';
 import {requireReleasePath} from './release-input.mjs';
 
 const SITE = 'https://store.itonami.app';
@@ -13,6 +13,13 @@ const SHA256 = /^[0-9a-f]{64}$/;
 const ENTITY_TAG = /^(?:W\/)?"[!#-~\x80-\xff]*"$/;
 const RUM_BEACON = Buffer.from('static.cloudflareinsights.com/beacon.min.js');
 const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+const CHROME_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,' +
+  'image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7';
+const CHROME_ENCODINGS = 'gzip, deflate, br, zstd';
+const DECODERS = new Map([
+  ['gzip', zlib.createGunzip], ['deflate', zlib.createInflate],
+  ['br', zlib.createBrotliDecompress], ['zstd', zlib.createZstdDecompress],
+]);
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const hasHeaderToken = (value, token) =>
@@ -67,11 +74,13 @@ function siteChecks(manifest, manifestBytes, localFiles) {
     {profile: 'browser-accept', accept: BROWSER_ACCEPT},
     {profile: 'html-accept', accept: 'text/html'},
   ];
-  const html = ['/', '/index.html'].flatMap(target => profiles.flatMap(profile =>
-    ['identity', 'gzip'].map(encoding => ({
-      target, sha256: manifest.files['index.html'], bytes: localFiles['index.html'].length,
-      mediaType: 'text/html', ...profile, encoding,
-    }))));
+  const variants = profiles.flatMap(profile =>
+    ['identity', 'gzip'].map(encoding => ({...profile, encoding})));
+  variants.push({profile: 'chrome-navigation', accept: CHROME_ACCEPT, encoding: CHROME_ENCODINGS});
+  const html = ['/', '/index.html'].flatMap(target => variants.map(variant => ({
+    target, sha256: manifest.files['index.html'], bytes: localFiles['index.html'].length,
+    mediaType: 'text/html', ...variant,
+  })));
   return [...files, ...html].map(check => ({...check, url: SITE + check.target}));
 }
 
@@ -97,7 +106,7 @@ async function readback(check, open, previous = null) {
     }
     const response = await open(url, headers);
     result.status = response.statusCode;
-    const transferEncoding = response.headers['content-encoding'] ?? 'identity';
+    const transferEncoding = (response.headers['content-encoding'] ?? 'identity').trim().toLowerCase();
     Object.assign(result, {contentEncoding: transferEncoding, contentType: response.headers['content-type'],
       vary: response.headers.vary, cacheControl: response.headers['cache-control'], etag: response.headers.etag,
       age: response.headers.age, cacheStatus: response.headers['cf-cache-status'],
@@ -129,11 +138,12 @@ async function readback(check, open, previous = null) {
       response.destroy();
       return {...result, ok: false, reason: 'content-type'};
     }
-    if (transferEncoding !== 'identity' && transferEncoding !== 'gzip') {
+    const decoder = DECODERS.get(transferEncoding);
+    if (transferEncoding !== 'identity' && !decoder) {
       response.destroy();
       return {...result, ok: false, reason: 'encoding'};
     }
-    const body = transferEncoding === 'gzip' ? createGunzip() : response;
+    const body = decoder ? decoder() : response;
     if (body !== response) {
       response.once('error', error => body.destroy(error));
       response.pipe(body);
@@ -163,7 +173,9 @@ async function readback(check, open, previous = null) {
       result.rumTag ? 'analytics-tag' : actualSha256 !== sha256 ? 'digest' : null;
     if (!reason && mediaType) {
       if (!result.noTransform) reason = 'cache-control-no-transform';
-      else if (requestedEncoding === 'identity' && transferEncoding !== 'identity') reason = 'encoding-negotiation';
+      else if (transferEncoding !== 'identity' && !hasHeaderToken(requestedEncoding, transferEncoding)) {
+        reason = 'encoding-negotiation';
+      }
     }
     return {...result, bytes: actualBytes, sha256: actualSha256, ok: reason === null,
       ...(reason ? {reason} : {})};
@@ -188,9 +200,10 @@ export async function verifyPublication(manifestBytes, {downloadsOnly = false, l
     results.push(result);
   }
   const responses = [...results, ...revalidations];
-  // Vary must also be present on identity and 304 responses when this URL serves gzip.
+  // Vary must also be present on identity and 304 responses when this URL serves compressed bytes.
   const compressedPaths = new Set(responses.filter(result => result.profile && result.status === 200 &&
-    result.requestedEncoding === 'gzip' && result.contentEncoding === 'gzip').map(result => result.target));
+    result.contentEncoding !== 'identity' &&
+    hasHeaderToken(result.requestedEncoding, result.contentEncoding)).map(result => result.target));
   for (const result of responses) {
     if (result.ok && result.profile && compressedPaths.has(result.target) &&
         !hasHeaderToken(result.vary, 'accept-encoding')) {

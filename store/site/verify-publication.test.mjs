@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {Readable} from 'node:stream';
 import test from 'node:test';
-import {gzipSync} from 'node:zlib';
+import {brotliCompressSync, deflateSync, gzipSync, zstdCompressSync} from 'node:zlib';
 import {verifyPublication} from './verify-publication.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -60,16 +60,20 @@ test('checks two paths and every Accept and encoding pair, plus site assets and 
   const receipt = await verifyPublication(manifestBytes, {localFiles, open: fixture});
   assert.equal(receipt.ok, true);
   assert.equal(receipt.mode, 'published');
-  assert.equal(receipt.results.length, 20);
+  assert.equal(receipt.results.length, 22);
   assert.equal(receipt.manifestSha256, hash(manifestBytes));
   assert.equal(receipt.pointerSequence, 6);
   assert.equal(receipt.catalogRevision, 115);
   const htmlRequests = requests.filter(([url, headers]) =>
     ['/', '/index.html'].includes(new URL(url).pathname) && !headers['cache-control']);
-  assert.equal(requests.filter(([, headers]) => headers['cache-control'] === 'no-cache').length, 19);
+  assert.equal(requests.filter(([, headers]) => headers['cache-control'] === 'no-cache').length, 21);
   assert.equal(requests.filter(([url]) => url === appUrl).length, 1);
-  assert.equal(receipt.results.filter(result => result.revalidation?.ok && result.revalidation.status === 200).length, 19);
-  assert.equal(htmlRequests.length, 16);
+  assert.equal(receipt.results.filter(result => result.revalidation?.ok && result.revalidation.status === 200).length, 21);
+  assert.equal(htmlRequests.length, 18);
+  const chrome = htmlRequests.filter(([, headers]) => headers['accept-encoding'] === 'gzip, deflate, br, zstd');
+  assert.equal(chrome.length, 2);
+  assert(chrome.every(([, headers]) => headers.accept.includes('image/avif,image/webp') &&
+    headers.accept.includes('application/signed-exchange')));
   assert.equal(htmlRequests.filter(([, headers]) => !Object.hasOwn(headers, 'accept')).length, 4);
   assert.equal(htmlRequests.filter(([, headers]) => headers['accept-encoding'] === 'gzip').length, 8);
   assert.equal(receipt.results.filter(result => result.profile && result.contentEncoding === 'gzip').length, 8);
@@ -116,6 +120,41 @@ test('distinguishes edge-injected analytics and a broken gzip, and permits ident
   assert.equal(broken.reason, 'readback');
   assert(receipt.results.some(result => result.target === '/index.html' && result.accept === '*/*' &&
     result.requestedEncoding === 'gzip' && result.contentEncoding === 'identity' && result.ok));
+});
+
+test('decodes the Chrome navigation response and its recheck across supported codings', async () => {
+  const fixture = openFixture((url, headers) => {
+    if (headers['accept-encoding'] !== 'gzip, deflate, br, zstd') return null;
+    const index = url.endsWith('/index.html');
+    const [encoding, compress] = headers['cache-control']
+      ? index ? ['gzip', gzipSync] : ['deflate', deflateSync]
+      : index ? ['br', brotliCompressSync] : ['zstd', zstdCompressSync];
+    return response(compress(html), 200, {'content-encoding': encoding});
+  });
+  const receipt = await verifyPublication(manifestBytes, {localFiles, open: fixture});
+  assert.equal(receipt.ok, true);
+  const browser = receipt.results.filter(row => row.profile === 'chrome-navigation');
+  assert.deepEqual(browser.map(row => [row.contentEncoding, row.revalidation.contentEncoding]),
+    [['zstd', 'deflate'], ['br', 'gzip']]);
+  assert(browser.every(row => row.sha256 === hash(html) && row.revalidation.sha256 === hash(html)));
+});
+
+test('reports altered decoded zstd and corrupt Brotli on browser navigation', async () => {
+  const fixture = openFixture((url, headers) => {
+    if (headers['accept-encoding'] !== 'gzip, deflate, br, zstd') return null;
+    const changed = Buffer.from(html);
+    changed[1] ^= 1;
+    return url.endsWith('/index.html')
+      ? response(Buffer.from('invalid Brotli'), 200, {'content-encoding': 'br'})
+      : response(zstdCompressSync(changed), 200, {'content-encoding': 'zstd'});
+  });
+  const receipt = await verifyPublication(manifestBytes, {localFiles, open: fixture});
+  assert.equal(receipt.ok, false);
+  assert.deepEqual(receipt.results.filter(row => !row.ok).map(row =>
+    [row.profile, row.contentEncoding, row.reason]), [
+    ['chrome-navigation', 'zstd', 'digest'],
+    ['chrome-navigation', 'br', 'readback'],
+  ]);
 });
 
 test('requires fixed local output and rejects an unexpected public media type', async () => {
@@ -175,7 +214,7 @@ test('requires Vary on both negotiated representations and honors identity-only 
     ? response(html, 200, {vary: undefined}) : null);
   const identityReceipt = await verifyPublication(manifestBytes, {localFiles, open: identityOnly});
   assert.equal(identityReceipt.ok, true);
-  assert.equal(identityReceipt.results.filter(row => row.profile && row.contentEncoding === 'identity').length, 16);
+  assert.equal(identityReceipt.results.filter(row => row.profile && row.contentEncoding === 'identity').length, 18);
 });
 
 test('download preflight checks only the pin and refuses redirects, short and oversized APKs', async () => {
