@@ -10,7 +10,8 @@ import network.awai.platform.AccountGate.Decision;
 /** OS-reviewed eligibility is independent of Store signing and broker consent. */
 final class AccountEligibility {
     // Reviewed rules must bind the product, action, version and digest.
-    // AWAI-4084 has supplied no reviewed rules for this release.
+    // No account-gated targets have reviewed rules for this release.
+    // The offline calendar's all-ages, region-neutral baseline lives in AccountGate.
     private static final Map<String, Rule> REVIEWED_TARGETS = Collections.emptyMap();
     private static final CountryPolicy COUNTRY_POLICY = null;
 

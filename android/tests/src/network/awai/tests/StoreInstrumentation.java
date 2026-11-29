@@ -114,7 +114,7 @@ public final class StoreInstrumentation extends Instrumentation {
     }
     private void accountEligibility(Context c, Catalog catalog) throws Exception {
         if (!"1".equals(options.getString("withAccountService"))) return;
-        String id = "network.itonami.yotei";
+        String id = AccountGate.TORIHIKI;
         for (AccountGate.Action action : new AccountGate.Action[]{AccountGate.Action.DISPLAY, AccountGate.Action.INSTALL,
                 AccountGate.Action.AUTO_UPDATE}) {
             Bundle request = new Bundle();
@@ -127,6 +127,10 @@ public final class StoreInstrumentation extends Instrumentation {
                     "eligibility IPC contains one decision");
             check(AccountGate.Decision.UNCLASSIFIED.name().equals(response.getString("decision")),
                     "unreviewed signed app remains restricted");
+            check(AccountGate.store(c, catalog, id, action) == AccountGate.Decision.UNCLASSIFIED,
+                    "Store does not bypass the restricted app decision");
+            check(AccountGate.store(c, catalog, AccountGate.YOTEI, action) == AccountGate.Decision.ALLOW,
+                    "verified offline calendar remains available");
         }
     }
     @Override public void onCreate(Bundle args){super.onCreate(args);options=args;start();}

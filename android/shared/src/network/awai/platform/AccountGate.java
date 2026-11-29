@@ -1,9 +1,13 @@
 package network.awai.platform;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Bundle;
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 /** Native Store callers use the account service's decision only. */
 public final class AccountGate {
@@ -11,6 +15,7 @@ public final class AccountGate {
     public static final String METHOD = "evaluate-v1";
     public static final String STORE = "network.awai.store";
     public static final String TORIHIKI = "network.itonami.torihiki";
+    public static final String YOTEI = "network.itonami.yotei";
     private static final Uri URI = Uri.parse("content://" + AUTHORITY);
 
     public enum Action { DISPLAY, INSTALL, AUTO_UPDATE, USE }
@@ -22,7 +27,13 @@ public final class AccountGate {
         if (!STORE.equals(context.getPackageName()) || action == Action.USE) return Decision.UNAVAILABLE;
         try {
             JSONObject app = catalog.app(id);
-            return request(context, id, action, app.getLong("versionCode"), catalog.artifact(id).getString("sha256"));
+            JSONObject artifact = catalog.artifact(id);
+            // The existing offline calendar is safe at the most restrictive age
+            // baseline. Its classification applies to this signed release only.
+            if (YOTEI.equals(id) && catalog.matchesBundledCalendar(app) &&
+                    noDeclaredOperations(app) && artifact.getString("signerSha256").equals(hostSigner(context)))
+                return Decision.ALLOW;
+            return request(context, id, action, app.getLong("versionCode"), artifact.getString("sha256"));
         } catch (Exception unavailable) {
             return Decision.UNAVAILABLE;
         }
@@ -34,13 +45,53 @@ public final class AccountGate {
                 request(context, TORIHIKI, Action.USE, 0, null) == Decision.ALLOW;
     }
 
-    public static boolean requiresReviewedLaunch(String id) {
+    public static boolean canLaunch(Context context, String id) {
+        if (YOTEI.equals(id)) {
+            try {
+                PackageInfo installed = context.getPackageManager().getPackageInfo(id,
+                        PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_PERMISSIONS);
+                return isOfflineCalendar(context, installed);
+            } catch (Exception unavailable) {
+                return false;
+            }
+        }
         try {
             Catalog.assetFor(id);
-            return true;
-        } catch (SecurityException outsideStore) {
             return false;
+        } catch (SecurityException outsideStore) {
+            return true;
         }
+    }
+
+    /** Validated APK identity, digest and version still precede this permission check. */
+    static void requireCandidateCapabilities(Context context, String id, PackageInfo candidate) throws Exception {
+        if (YOTEI.equals(id) && !isOfflineCalendar(context, candidate))
+            throw new SecurityException("account-eligibility");
+    }
+
+    private static boolean noDeclaredOperations(JSONObject app) {
+        if (!app.has("operations")) return true; // existing signed bundled entry
+        JSONArray operations = app.optJSONArray("operations");
+        return operations != null && operations.length() == 0;
+    }
+
+    private static boolean isOfflineCalendar(Context context, PackageInfo apk) throws Exception {
+        return apk != null && YOTEI.equals(apk.packageName) && apk.getLongVersionCode() > 0 &&
+                (apk.requestedPermissions == null || apk.requestedPermissions.length == 0) &&
+                signer(apk).equals(hostSigner(context));
+    }
+
+    private static String hostSigner(Context context) throws Exception {
+        return signer(context.getPackageManager().getPackageInfo(
+                context.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES));
+    }
+
+    private static String signer(PackageInfo apk) throws Exception {
+        if (apk.signingInfo == null || apk.signingInfo.hasMultipleSigners())
+            throw new SecurityException("package-signer");
+        Signature[] signers = apk.signingInfo.getApkContentsSigners();
+        if (signers == null || signers.length != 1) throw new SecurityException("package-signer");
+        return Integrity.sha256(signers[0].toByteArray());
     }
 
     private static Decision request(Context c, String id, Action action, long version, String digest) {

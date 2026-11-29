@@ -56,11 +56,18 @@ operation, version and artifact digest. A geographic rule also needs current,
 independently verified jurisdiction evidence and a matching unexpired reviewed
 policy. The eligibility evaluator does not consult the country preference.
 
-No reviewed Store classifications or market policies are enabled. The Android
-Store withholds these listings and install/update actions. Home withholds
-catalog-managed launches and their Yotei agenda preview pending verified
-installed-artifact provenance. The bundled Torihiki host withholds its own
-display and intercepted requests before network use. Android Settings,
+Yotei's built-in offline calendar is the all-ages, region-neutral baseline.
+Home checks the installed package ID, positive version, exact Home signer and
+absence of requested permissions before showing, launching or reading its
+signature-protected agenda. Store accepts the exact artifact from its signed
+bundle, binds version, digest, size and signer, and verifies the actual
+APK requests no permissions before installation. Ordinary Android apps outside
+the Store catalog retain the existing launcher path.
+Other Store apps with unknown classification and Torihiki remain restricted.
+Itonami includes access to network, audio, accessibility and other capabilities.
+Its general entry and restricted operations need their own review before applying
+a baseline rule. No country-specific grants are enabled. The bundled Torihiki
+host withholds its display and intercepted requests before network use. Android Settings,
 alternate launchers, previously installed independent APKs, sideloading,
 other service endpoints, and the separate web Store remain outside these
 control points. Application removal and data destruction are outside eligibility

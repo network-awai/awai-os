@@ -6,6 +6,7 @@ import network.awai.systembars.SystemBars;
 import android.content.*;
 import android.content.pm.*;
 import android.content.res.Configuration;
+import android.database.Cursor;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -139,7 +140,7 @@ public abstract class HostActivity extends Activity {
         List<ResolveInfo> found=getPackageManager().queryIntentActivities(query,0);
         found.sort((a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));
         JSONArray out=new JSONArray();Set<String> seen=new HashSet<>();
-        for(ResolveInfo r:found){String id=r.activityInfo.packageName;if(!seen.add(id)||AccountGate.requiresReviewedLaunch(id))continue;
+        for(ResolveInfo r:found){String id=r.activityInfo.packageName;if(!seen.add(id)||!AccountGate.canLaunch(this,id))continue;
             JSONObject item=new JSONObject();item.put("id",id);item.put("label",r.loadLabel(getPackageManager()).toString());
             Drawable drawable=r.loadIcon(getPackageManager());Bitmap image=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);
             drawable.setBounds(0,0,64,64);drawable.draw(new Canvas(image));ByteArrayOutputStream bytes=new ByteArrayOutputStream();image.compress(Bitmap.CompressFormat.PNG,100,bytes);image.recycle();
@@ -147,7 +148,7 @@ public abstract class HostActivity extends Activity {
         }cachedApps=out;return out;
     }
     private void launchPackage(String id) {
-        try { if(AccountGate.requiresReviewedLaunch(id))throw new SecurityException();
+        try { if(!AccountGate.canLaunch(this,id))throw new SecurityException();
             boolean allowed=false;JSONArray list=launchable();for(int i=0;i<list.length();i++)if(id.equals(list.getJSONObject(i).getString("id")))allowed=true;
             if(!allowed)throw new SecurityException();Intent target=getPackageManager().getLaunchIntentForPackage(id);if(target==null)throw new SecurityException();startActivity(target);
         }catch(Exception e){message("このアプリは起動できません。");}
@@ -288,12 +289,18 @@ public abstract class HostActivity extends Activity {
                     o.put("eligibleApps", eligible);
                 } catch (Exception invalidCatalog) { /* catalog() reports refusal independently */ }
             }
+            JSONArray agenda=new JSONArray();
+            if ("home".equals(mode()) && AccountGate.canLaunch(HostActivity.this, AccountGate.YOTEI)) {
+                recordInstalled(installed, AccountGate.YOTEI);
+                try (Cursor events=getContentResolver().query(Uri.parse("content://network.itonami.yotei.agenda/events"),null,null,null,null)) {
+                    if (events != null && events.moveToFirst()) agenda=new JSONArray(events.getString(0));
+                } catch (Exception absent) { /* Local preview is optional. */ }
+            }
             String storage = storageKind();
             o.put("storageKind", storage);
             o.put("temporaryStorage", "temporary".equals(storage));
             o.put("motionReduced",Settings.Global.getFloat(getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f || getSystemService(PowerManager.class).isPowerSaveMode());
             o.put("installed",installed);RoleManager roles=getSystemService(RoleManager.class);o.put("isDefaultHome",roles!=null&&roles.isRoleHeld(RoleManager.ROLE_HOME));
-            JSONArray agenda=new JSONArray();
             o.put("agenda",agenda);o.put("catalogOnline","store".equals(mode())&&Catalog.hasOnline(HostActivity.this));String msg=getSharedPreferences("host",0).getString("message","");o.put("message",msg);getSharedPreferences("host",0).edit().remove("message").apply();return o.toString();
         }catch(Exception e){return "{\"mode\":\""+mode()+"\",\"platform\":\"android\",\"runtime\":\"android\",\"apps\":[],\"installed\":{},\"agenda\":[]}";}}
         /** The key list this Store uses, for the page's own catalog check (AWAI-3775). */
