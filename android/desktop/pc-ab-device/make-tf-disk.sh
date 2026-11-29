@@ -130,6 +130,29 @@ if any(names[name] != 1 for name in partitions):
     sys.exit("expected one partition for each required payload")
 ranges = {name: (int(start), int(end)) for start, end, name in rows if name in partitions}
 
+def write_payload(image, source, expected, hole_tool):
+    chunk_bytes = 4 << 20
+    zeroes = bytes(chunk_bytes)
+    for chunk in iter(lambda: source.read(chunk_bytes), b""):
+        expected.update(chunk)
+        if hole_tool and chunk == zeroes[:len(chunk)]:
+            # Seeking alone would leave stale bytes from the stock image. Punching a
+            # hole clears this exact range, including its partial filesystem blocks.
+            image.flush()
+            result = subprocess.run(
+                [hole_tool, "--punch-hole", "--offset", str(image.tell()),
+                 "--length", str(len(chunk)), "--", image.name],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            if result.returncode == 0:
+                image.seek(len(chunk), os.SEEK_CUR)
+                continue
+            hole_tool = None
+        image.write(chunk)
+    return hole_tool
+
+
+hole_tool = shutil.which("fallocate")
 with disk.open("r+b") as image:
     disk_size = disk.stat().st_size
     for name, member in partitions.items():
@@ -142,9 +165,7 @@ with disk.open("r+b") as image:
         actual = hashlib.sha256()
         image.seek(start*512)
         with payload.open("rb") as source:
-            for chunk in iter(lambda: source.read(8 << 20), b""):
-                image.write(chunk)
-                expected.update(chunk)
+            hole_tool = write_payload(image, source, expected, hole_tool)
         image.flush()
         image.seek(start*512)
         remaining = size
