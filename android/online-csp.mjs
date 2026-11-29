@@ -61,7 +61,7 @@ export function loadOnlineCatalogApkLimits() {
     throw Error('online-pins: unrecognized Catalog APK limit fallback');
   }
   for (const rule of rules) {
-    const parts = rule.match(/^if \(([\s\S]+)\) return (.+)$/);
+    const parts = rule.match(/^if\s*\(([\s\S]+)\)\s+return\s+(.+)$/);
     if (!parts) throw Error('online-pins: unrecognized Catalog APK limit');
     const [, condition, value] = parts;
     if (condition === 'previewAsset(id) != null' && value === 'MAX_PREVIEW_APK_BYTES') continue;
