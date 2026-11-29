@@ -46,6 +46,51 @@ export function loadOnlineCatalogAssets() {
   return id => assets.get(id) ?? (CATALOG_APP_RE.test(id) ? `packages/${id.slice('network.itonami.'.length)}.apk` : null);
 }
 
+// Read the device's APK limits at build time, keeping the global pointer cap separate.
+export function loadOnlineCatalogApkLimits() {
+  const src = readCatalogSource();
+  const body = src.match(/public static int maxApkBytes\(String id\) throws SecurityException \{([\s\S]*?)^    \}/m)?.[1];
+  const registry = src.match(/String REGISTRY_ASSOC = "([^"]+)";/)?.[1];
+  const local = src.match(/List<String> LOCAL_APPS = [^\n]*\.asList\(([\s\S]*?)\)\);/)?.[1];
+  if (!body || !registry || !local) throw Error('online-pins: unable to read Catalog APK limits');
+
+  const limits = new Map();
+  let catalogLimit;
+  const rules = body.replace(/\/\/[^\n]*/g, '').split(';').map(rule => rule.trim()).filter(Boolean);
+  if (rules.pop() !== 'throw new SecurityException("unknown-app")') {
+    throw Error('online-pins: unrecognized Catalog APK limit fallback');
+  }
+  for (const rule of rules) {
+    const parts = rule.match(/^if \(([\s\S]+)\) return (.+)$/);
+    if (!parts) throw Error('online-pins: unrecognized Catalog APK limit');
+    const [, condition, value] = parts;
+    if (condition === 'previewAsset(id) != null' && value === 'MAX_PREVIEW_APK_BYTES') continue;
+    const bytes = (value === 'MAX_CATALOG_APP_BYTES'
+      ? src.match(/int MAX_CATALOG_APP_BYTES = (\d+) \* 1024 \* 1024;/)
+      : value.match(/^(\d+) \* 1024 \* 1024$/))?.[1] * 1024 * 1024;
+    if (!Number.isSafeInteger(bytes) || bytes < 1) throw Error('online-pins: invalid Catalog APK limit');
+
+    if (condition === 'catalogSuffix(id) != null') {
+      catalogLimit = bytes;
+      continue;
+    }
+    let ids;
+    if (condition === 'REGISTRY_ASSOC.equals(id)') ids = [registry];
+    else if (condition === 'localSuffix(id) != null') {
+      ids = JSON.parse(`[${local}]`).map(suffix => `network.itonami.${suffix}`);
+    } else {
+      ids = condition.split(/\s*\|\|\s*/).map(choice => {
+        const id = choice.match(/^"([^"]+)"\.equals\(id\)$/)?.[1];
+        if (!id) throw Error('online-pins: unrecognized Catalog APK limit condition');
+        return id;
+      });
+    }
+    for (const id of ids) if (!limits.has(id)) limits.set(id, bytes);
+  }
+  if (!catalogLimit) throw Error('online-pins: missing catalog APK limit');
+  return id => limits.get(id) ?? (CATALOG_APP_RE.test(id) ? catalogLimit : null);
+}
+
 /**
  * Minimal strict RFC 8259 JSON parser aligned with OnlinePins.java and android/build.py:
  * inside the strict pins subtree, enforces exact signed int64 bounds via BigInt, finite doubles,

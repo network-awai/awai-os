@@ -16,7 +16,7 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {verifyKeyList, authentic, CATALOG, POINTER} from '../../android/client/key-list.js';
-import {loadOnlineCatalogAssets, parseStrictJson, validateStrictPins} from '../../android/online-csp.mjs';
+import {loadOnlineCatalogApkLimits, loadOnlineCatalogAssets, parseStrictJson, validateStrictPins} from '../../android/online-csp.mjs';
 import {releaseFiles, releaseSigners, requireReleasePath, verifyReleaseApk} from './release-input.mjs';
 
 export const DEV_SIGNER = '2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29';
@@ -95,6 +95,7 @@ export async function verifyStore({pointerBytes, rootDer, keysBytes, read, now, 
     validateStrictPins(parseStrictJson(raw, {strictKey: 'pins'}).pins);
   }
   const catalogAsset = approved ? loadOnlineCatalogAssets() : null;
+  const catalogApkLimit = approved ? loadOnlineCatalogApkLimits() : null;
   if (!pins || !/^[0-9a-f]{40}$/.test(pins.revision) || !pins.apks || typeof pins.apks !== 'object') fail('pins-shape');
 
   const catalogPath = pinPath(pins.catalog, 'catalog-pin');
@@ -125,7 +126,11 @@ export async function verifyStore({pointerBytes, rootDer, keysBytes, read, now, 
     let download = null;
     if (apk && pin) {
       const path = pinPath(pin, 'apk-pin');
-      if (approved) requireReleasePath(path);
+      if (approved) {
+        requireReleasePath(path);
+        const limit = catalogApkLimit(app.id);
+        if (limit === null || !Number.isSafeInteger(apk.bytes) || apk.bytes < 1 || apk.bytes > limit) fail('catalog-apk-size');
+      }
       if (pin.sha256 !== apk.sha256 || apk.bytes > pin.maxBytes || !/^[0-9a-f]{64}$/.test(apk.signerSha256 || '')) fail('apk-pin-mismatch');
       const bytes = read(path);
       if (bytes && (bytes.length !== apk.bytes || sha256(bytes) !== apk.sha256)) fail('apk-digest');

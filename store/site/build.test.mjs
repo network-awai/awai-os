@@ -329,6 +329,23 @@ test('production shares the Android Store pin limits and exact app IDs', async (
     raw.replace('"maxBytes":131072', '"maxBytes":131072,"maxBytes":131072')})), /pins-duplicate-key/);
 });
 
+test('production enforces each Android catalog APK size ceiling', async () => {
+  for (const [appId, asset, mib] of [
+    ['network.itonami.agenttrace', 'packages/agent-trace.apk', 2],
+    ['network.itonami.torihiki', 'packages/torihiki.apk', 20],
+    ['network.itonami.yotei', 'packages/yotei.apk', 40],
+    ['network.itonami.ki', 'packages/ki.apk', 40],
+    ['network.itonami.isco2423', 'packages/isco2423.apk', 64],
+  ]) {
+    const limit = mib * 1024 * 1024;
+    const fixture = {appId, apkAsset: asset, maxBytes: 64 * 1024 * 1024};
+    const {store} = await buildSite(releaseFixture({...fixture, apkBytes: Buffer.alloc(limit)}));
+    assert.equal(store.apps[0].download.bytes, limit, appId);
+    await assert.rejects(buildSite(releaseFixture({...fixture, apkBytes: Buffer.alloc(limit + 1)})),
+      {message: 'catalog-apk-size'}, appId);
+  }
+});
+
 test('production accepts the exact Aozora package but refuses an unlisted similar ID', async () => {
   const good = await buildSite(releaseFixture({appId: 'app.aozora', apkAsset: 'packages/aozora.apk'}));
   assert.equal(good.store.apps[0].id, 'app.aozora');
