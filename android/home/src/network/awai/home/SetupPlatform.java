@@ -118,18 +118,25 @@ public final class SetupPlatform {
         return o;
     }
 
+    private static Boolean relink(JSONObject state, SharedPreferences.Editor edit, String action, int stage) throws Exception {
+        String account = state.getString("account");
+        boolean complete = state.getBoolean("complete");
+        if ("relink".equals(action) && "linked".equals(account)) {
+            if (complete) return edit.putString("account","deferred").commit();
+            return edit.putInt("stage",4).putBoolean("complete",false).putString("account","unlinked").commit();
+        }
+        if ("link-after-setup".equals(action) && stage == 7 && complete && "deferred".equals(account))
+            return edit.putString("account","linked").commit();
+        return null;
+    }
+
     public static synchronized boolean transition(Context c,String action,int expected) {
         try {
             JSONObject s=snapshot(c);int stage=s.getInt("stage");
             if(expected!=stage)return false;
             SharedPreferences.Editor e=c.getSharedPreferences("android-setup-v1",0).edit();
-            if("relink".equals(action)&&"linked".equals(s.getString("account"))) {
-                if(s.getBoolean("complete"))return e.putString("account","deferred").commit();
-                return e.putInt("stage",4).putBoolean("complete",false).putString("account","unlinked").commit();
-            }
-            if("link-after-setup".equals(action)&&stage==7&&s.getBoolean("complete")
-                    &&"deferred".equals(s.getString("account")))
-                return e.putString("account","linked").commit();
+            Boolean linked = relink(s, e, action, stage);
+            if (linked != null) return linked;
             if(s.getBoolean("complete"))return false;
             if("back".equals(action)&&stage>0)e.putInt("stage",backward(stage-1));
             else if("defer".equals(action)&&stage==4)e.putString("account","deferred").putInt("stage",5);
@@ -149,8 +156,10 @@ public final class SetupPlatform {
         try{
             JSONObject s=pcSnapshot(c);int stage=s.getInt("stage");
             if(expected!=stage) return false;
-            if(s.getBoolean("complete")) return false;
             SharedPreferences.Editor e=c.getSharedPreferences("pc-setup-v1",0).edit();
+            Boolean linked = relink(s, e, action, stage);
+            if (linked != null) return linked;
+            if(s.getBoolean("complete")) return false;
             if("back".equals(action)){
                 if(stage==0) return false;
                 e.putInt("stage",pcBackward(stage));

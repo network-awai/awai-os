@@ -77,7 +77,7 @@ public final class AutoInstall {
             if (!refusals.isEmpty()) return new Result(refusals, -1);
 
             Set<String> ops = k.operations;
-            int session = commit(c, id, verified);
+            int session = commit(c, catalog, id, verified);
             prefs.edit().putLong("bytes-day", now / 86400).putLong("bytes-used", bytesToday(prefs, now) + verified.length())
                     .putString("pending-ops-" + session, encodeOps(ops)).putInt("auto-session", session).commit();
             return new Result(Collections.<String>emptyList(), session);
@@ -116,7 +116,7 @@ public final class AutoInstall {
         } catch (Exception ignored) { /* unknown stays unknown */ }
     }
 
-    private static int commit(Context c, String id, File verified) throws Exception {
+    private static int commit(Context c, Catalog catalog, String id, File verified) throws Exception {
         PackageInstaller installer = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(id);
@@ -133,6 +133,8 @@ public final class AutoInstall {
             Intent callback = new Intent(c, InstallReceiver.class).setAction(c.getPackageName() + ".AUTO_INSTALL_RESULT")
                     .putExtra("auto", true).putExtra("package", id);
             PendingIntent status = PendingIntent.getBroadcast(c, sessionId, callback, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            if (AccountGate.store(c, catalog, id, AccountGate.Action.AUTO_UPDATE) != AccountGate.Decision.ALLOW)
+                throw new SecurityException("account-eligibility");
             session.commit(status.getIntentSender());
         } catch (Exception e) {
             installer.abandonSession(sessionId);

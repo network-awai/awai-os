@@ -175,9 +175,11 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     if kind == 'home':
         perms = '<uses-permission android:name="network.awai.permission.READ_AGENDA"/><uses-permission android:name="android.permission.SET_WALLPAPER"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.INTERNET"/>'
         perms += ('<uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>'
+                  '<permission android:name="network.awai.permission.ACCOUNT_ELIGIBILITY" android:protectionLevel="signature"/>'
                   '<permission android:name="network.awai.permission.HOST_ACCOUNT" android:protectionLevel="signature"/>')
         extra = ('<activity android:name="network.awai.home.AppearanceActivity" android:exported="false" android:label="Awai の外観"/>'
                  '<activity android:name="network.awai.home.AccountBrokerActivity" android:exported="true" android:excludeFromRecents="true" android:label="Awai アカウント"/>'
+                 '<provider android:name="network.awai.home.AccountEligibilityProvider" android:authorities="network.awai.home.eligibility" android:exported="true" android:permission="network.awai.permission.ACCOUNT_ELIGIBILITY"/>'
                  '<provider android:name="network.awai.home.HostAccountProvider" android:authorities="network.awai.home.account" android:exported="true" android:permission="network.awai.permission.HOST_ACCOUNT"/>')
         # AWAI-4094: the platform has no default-HOME config (roles.xml gives HOME no
         # defaultHolders), so RoleControllerServiceImpl falls back to the unique
@@ -199,6 +201,10 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
         extra = '<provider android:name="network.itonami.yotei.AgendaProvider" android:authorities="network.itonami.yotei.agenda" android:exported="true" android:readPermission="network.awai.permission.READ_AGENDA" android:writePermission="network.awai.permission.READ_AGENDA"/>'
     if kind == 'torihiki':
         perms = '<uses-permission android:name="android.permission.INTERNET"/>'
+    eligibility_query = ''
+    if kind in ('store', 'torihiki'):
+        perms += '<uses-permission android:name="network.awai.permission.ACCOUNT_ELIGIBILITY"/>'
+        eligibility_query = '<provider android:authorities="network.awai.home.eligibility"/>'
     theme='AwaiHomeTheme' if kind=='home' else 'AwaiTheme'
     appicon = {'home': '@drawable/awai_mark', 'yotei': '@drawable/yotei_crest'}.get(
         kind, '@android:drawable/ic_menu_today')
@@ -211,7 +217,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
       <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
       <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.APP_BROWSER"/></intent>
       <intent><action android:name="android.intent.action.DIAL"/></intent><intent><action android:name="android.media.action.STILL_IMAGE_CAMERA"/></intent>
-      <package android:name="network.awai.drive"/><package android:name="network.awai.yataverse"/><package android:name="network.itonami.yotei"/><package android:name="network.itonami.torihiki"/><package android:name="network.awai.store"/>{listed}<provider android:authorities="network.itonami.yotei.agenda"/></queries>
+      <package android:name="network.awai.drive"/><package android:name="network.awai.yataverse"/><package android:name="network.itonami.yotei"/><package android:name="network.itonami.torihiki"/><package android:name="network.awai.store"/>{listed}{eligibility_query}<provider android:authorities="network.itonami.yotei.agenda"/></queries>
       <application android:theme="@style/{theme}" android:label="{title}" android:icon="{appicon}"{round_icon} android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="{str(debuggable).lower()}" android:enableOnBackInvokedCallback="true">
       <activity android:name="{activity}" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>{home}</activity>{extra}</application></manifest>'''

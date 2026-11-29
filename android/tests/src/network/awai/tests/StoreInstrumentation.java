@@ -2,6 +2,8 @@ package network.awai.tests;
 import android.app.Instrumentation;
 import android.os.Bundle;
 import android.content.Context;
+import android.net.Uri;
+import network.awai.platform.AccountGate;
 import network.awai.platform.Catalog;
 import network.awai.platform.Integrity;
 import network.awai.platform.KeyList;
@@ -16,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 
 public final class StoreInstrumentation extends Instrumentation {
     private int assertions;
+    private Bundle options;
     private void check(boolean value,String name){assertions++;if(!value)throw new AssertionError(name);}
     private interface Action{void run() throws Exception;}
     private void refuses(Action action,String name)throws Exception{boolean failed=false;try{action.run();}catch(Exception expected){failed=true;}check(failed,name);}
@@ -109,12 +112,30 @@ public final class StoreInstrumentation extends Instrumentation {
         refusesPointer(badSha,pair,now,1,"pointer bad digest");
         refuses(()->LatestPointer.verifyEnvelope(new byte[LatestPointer.MAX_ENVELOPE_BYTES+1],list(1,now,catalogKey,pair),now,1),"pointer envelope size");
     }
-    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    private void accountEligibility(Context c, Catalog catalog) throws Exception {
+        if (!"1".equals(options.getString("withAccountService"))) return;
+        String id = "network.itonami.yotei";
+        for (AccountGate.Action action : new AccountGate.Action[]{AccountGate.Action.DISPLAY, AccountGate.Action.INSTALL,
+                AccountGate.Action.AUTO_UPDATE}) {
+            Bundle request = new Bundle();
+            request.putString("action", action.name());
+            request.putLong("version", catalog.app(id).getLong("versionCode"));
+            request.putString("digest", catalog.artifact(id).getString("sha256"));
+            Bundle response = c.getContentResolver().call(Uri.parse("content://" + AccountGate.AUTHORITY),
+                    AccountGate.METHOD, id, request);
+            check(response != null && response.keySet().equals(java.util.Collections.singleton("decision")),
+                    "eligibility IPC contains one decision");
+            check(AccountGate.Decision.UNCLASSIFIED.name().equals(response.getString("decision")),
+                    "unreviewed signed app remains restricted");
+        }
+    }
+    @Override public void onCreate(Bundle args){super.onCreate(args);options=args;start();}
     @Override public void onStart(){Bundle result=new Bundle();try{
         root=rsa();catalogKey=rsa();
         Context c=getTargetContext();byte[] raw=Integrity.read(c.getAssets().open("catalog.json"),131072),sig=Integrity.read(c.getAssets().open("catalog.sig"),4096);KeyList trust=StoreTrust.load(c);
         check(trust.authentic(KeyList.CATALOG,raw,sig),"metadata signature");
         Catalog catalog=new Catalog(c);check(catalog.app("network.itonami.yotei").getLong("versionCode")>0,"version");
+        accountEligibility(c, catalog);
         byte[] apk=catalog.verifiedApk(c,"network.itonami.yotei");check(apk.length>0,"APK bytes and package/signer/version");
         if(catalog.json().contains("\"network.itonami.app\"")){
         byte[] second=catalog.verifiedApk(c,"network.itonami.app");check(second.length>20*1024*1024,"itonami APK bytes and package/signer/version");

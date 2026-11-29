@@ -19,17 +19,20 @@ import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
+import network.awai.platform.Integrity;
+import java.nio.charset.StandardCharsets;
 
 /** Same-user, same-signer IPC to the account already linked in Awai Home. */
 public final class HostAccountProvider extends ContentProvider {
     private static final String APP = "network.itonami.app";
     private static final String ORIGIN = "https://appassets.androidplatform.net/awai/";
     private static final String NONCE = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
-    private final Handler main = new Handler(Looper.getMainLooper());
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private final Semaphore issuing = new Semaphore(1);
 
     @Override public boolean onCreate() { return true; }
@@ -45,16 +48,8 @@ public final class HostAccountProvider extends ContentProvider {
                     packages.checkSignatures(uid, android.os.Process.myUid()) != PackageManager.SIGNATURE_MATCH ||
                     !unlocked(context) || !issuing.tryAcquire()) return null;
             try {
-                String request = new JSONObject().put("app", APP).put("uid", uid).put("nonce", nonce).toString();
-                CompletableFuture<String> result = new CompletableFuture<>();
-                main.post(() -> readLink(context, request, result));
-                String proof;
-                try {
-                    proof = result.get(5, TimeUnit.SECONDS);
-                } finally {
-                    result.complete("");
-                }
-                if (proof.isEmpty() || !unlocked(context)) return null;
+                String proof = readVerifiedProof(context, uid, nonce);
+                if (proof.isEmpty()) return null;
                 Bundle response = new Bundle();
                 response.putString("proof", proof);
                 return response;
@@ -69,19 +64,50 @@ public final class HostAccountProvider extends ContentProvider {
         }
     }
 
-    private static boolean unlocked(Context context) {
+    static boolean unlocked(Context context) {
         KeyguardManager keyguard = context.getSystemService(KeyguardManager.class);
-        return keyguard != null && keyguard.isDeviceSecure() && !keyguard.isDeviceLocked();
+        android.os.UserManager user = context.getSystemService(android.os.UserManager.class);
+        return user != null && user.isUserUnlocked() &&
+                keyguard != null && keyguard.isDeviceSecure() && !keyguard.isDeviceLocked();
     }
 
-    private void readLink(Context context, String request, CompletableFuture<String> result) {
+    // Internal consumer of the bundled verifier. The claim is derived from a
+    // verified link and possession of its device key, never a bridge argument.
+    static String profileKey(Context context) throws Exception {
+        String nonce = UUID.randomUUID().toString();
+        int uid = android.os.Process.myUid();
+        JSONObject proof = new JSONObject(readVerifiedProof(context, uid, nonce));
+        JSONObject claim = proof.getJSONObject("claim");
+        String did = claim.getString("accountDid");
+        if (!"awai.host-account.v1".equals(proof.getString("schema")) ||
+                !APP.equals(claim.getString("app")) || uid != claim.getInt("uid") ||
+                !nonce.equals(claim.getString("nonce")) || claim.getLong("expires") <= System.currentTimeMillis() ||
+                !did.matches("did:(key:z[1-9A-HJ-NP-Za-km-z]{20,110}|pkh:eip155:[0-9]+:0x[0-9a-fA-F]{40})"))
+            throw new SecurityException("account-unavailable");
+        return Integrity.sha256(did.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String readVerifiedProof(Context context, int uid, String nonce) throws Exception {
+        if (!unlocked(context) || Looper.myLooper() == Looper.getMainLooper()) return "";
+        String request = new JSONObject().put("app", APP).put("uid", uid).put("nonce", nonce).toString();
+        CompletableFuture<String> result = new CompletableFuture<>();
+        MAIN.post(() -> readLink(context, request, result));
+        try {
+            String proof = result.get(5, TimeUnit.SECONDS);
+            return unlocked(context) ? proof : "";
+        } finally {
+            result.complete("");
+        }
+    }
+
+    private static void readLink(Context context, String request, CompletableFuture<String> result) {
         if (result.isDone() || !unlocked(context)) {
             result.complete("");
             return;
         }
         try {
             WebView web = new WebView(context);
-            result.whenComplete((value, error) -> main.post(() -> {
+            result.whenComplete((value, error) -> MAIN.post(() -> {
                 web.removeJavascriptInterface("AwaiAccountBroker");
                 web.destroy();
             }));
