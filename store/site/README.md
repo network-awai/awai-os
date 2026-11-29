@@ -47,8 +47,10 @@ An app is listed with a download link only when all of these hold. Any failure s
 - `logo.png` is the Figma component `Awai / Site logo 02 master` exported at 128 px.
 - The page sends nothing until the person follows a link. Each download link names its host and
   shows the SHA-256 and signer next to it. There is no request-time handler, per-user state or proxy.
-- The default build displays the development channel. The production build uses separate signed inputs
-  and checks the APKs against their approved signers before showing a release download.
+- The default build displays the development channel. The production build uses separate signed inputs.
+  It checks each APK's approved signer and verifies that its package ID, version code and version name
+  match the catalog before showing a release download. The page and its manifest report the APK's
+  minimum Android API level and the native ABIs reported by `aapt2`.
 - It does not offer the Store APK itself, an iOS build or a desktop build. None is published.
 - It shows each app's publisher from the signed catalog as 配布元 and writes the same value
   into `site-manifest.json`. Production catalogs carry `Awai Network LLC`, defined once in

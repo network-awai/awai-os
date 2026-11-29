@@ -23,6 +23,10 @@ export const DEV_SIGNER = '2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce
 const PIN_URL = /^https:\/\/raw\.githubusercontent\.com\/network-awai\/awai-os\/([0-9a-f]{40})\/(store\/distribution\/[A-Za-z0-9._\/-]+)$/;
 const MAX_LIFETIME = 31 * 24 * 60 * 60;
 const DEV_ROOT_SHA256 = '8707b4bbca6d14338f6ef29e816a2141594b7f9a9e70f338258b00682bec0e5b';
+const ANDROID_VERSIONS = {
+  24: '7.0', 25: '7.1', 26: '8.0', 27: '8.1', 28: '9', 29: '10', 30: '11',
+  31: '12', 32: '12L', 33: '13', 34: '14', 35: '15', 36: '16', 37: '17',
+};
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const fail = code => { throw new Error(code); };
@@ -125,10 +129,10 @@ export async function verifyStore({pointerBytes, rootDer, keysBytes, read, now, 
       if (pin.sha256 !== apk.sha256 || apk.bytes > pin.maxBytes || !/^[0-9a-f]{64}$/.test(apk.signerSha256 || '')) fail('apk-pin-mismatch');
       const bytes = read(path);
       if (bytes && (bytes.length !== apk.bytes || sha256(bytes) !== apk.sha256)) fail('apk-digest');
-      if (approved) verifyReleaseApk(app, apk, bytes, Object.hasOwn(approved, app.id) ? approved[app.id] : null,
-        release.inspectApk, DEV_SIGNER);
+      const compatibility = approved ? verifyReleaseApk(app, apk, bytes,
+        Object.hasOwn(approved, app.id) ? approved[app.id] : null, release.inspectApk, DEV_SIGNER) : {};
       download = {url: pin.url, sha256: apk.sha256, bytes: apk.bytes, signerSha256: apk.signerSha256,
-        developmentSigner: !approved && apk.signerSha256 === signer, bytesChecked: Boolean(bytes)};
+        developmentSigner: !approved && apk.signerSha256 === signer, bytesChecked: Boolean(bytes), ...compatibility};
     } else if (pin) fail('apk-pin-mismatch');
     else if (approved) fail('release-apk-missing');
     return {id: app.id, name: String(app.name), description: String(app.description || ''), publisher: app.publisher,
@@ -152,6 +156,12 @@ function appHtml(app) {
     ['版', `${esc(app.versionName)}（versionCode ${esc(app.versionCode)}）`],
   ];
   if (d) rows.push(['大きさ', esc(size(d.bytes))]);
+  if (d?.minSdkVersion !== undefined) {
+    const api = d.minSdkVersion;
+    const version = ANDROID_VERSIONS[api];
+    rows.push(['必要な Android', version ? `Android ${version} 以降（API ${api}）` : `Android API ${api} 以上`]);
+    if (d.nativeAbis.length) rows.push(['APK に含まれる ABI', esc(d.nativeAbis.join(', '))]);
+  }
   rows.push(['外部との通信', operations]);
   if (d) rows.push(['SHA-256', esc(d.sha256)],
     ['署名者', `${esc(d.signerSha256)}${d.developmentSigner ? '（開発用の鍵）' : '（リリース用の鍵）'}`]);
@@ -212,7 +222,7 @@ ${production
 <h2 id="how">入手のしかた</h2>
 <dl class="stacked">
 <div><dt>Awai OS</dt><dd>Itonami Store が入っています。Store を開いてアプリを選びます。</dd></div>
-<div><dt>Android</dt><dd>Android 13 以降が必要です。一覧から APK を取得して入れられます。Store 本体の一般向けの配布は準備中です。</dd></div>
+<div><dt>Android</dt><dd>${production ? '必要な Android のバージョンはアプリごとに表示しています。' : 'Android 13 以降が必要です。'}一覧から APK を取得して入れられます。Store 本体の一般向けの配布は準備中です。</dd></div>
 <div><dt>iPhone・iPad</dt><dd>提供していません。</dd></div>
 <div><dt>Mac・Windows・Linux</dt><dd>提供していません。</dd></div>
 </dl>
@@ -257,7 +267,8 @@ export async function buildSite(input) {
     trust: store.trust, development: store.development,
     apps: store.apps.map(a => ({id: a.id, publisher: a.publisher, versionCode: a.versionCode,
       sha256: a.download?.sha256 ?? null, url: a.download?.url ?? null,
-      ...(store.development ? {} : {versionName: a.versionName, bytes: a.download.bytes, signerSha256: a.download.signerSha256})})),
+      ...(store.development ? {} : {versionName: a.versionName, bytes: a.download.bytes, signerSha256: a.download.signerSha256,
+        minSdkVersion: a.download.minSdkVersion, nativeAbis: a.download.nativeAbis})})),
     files: Object.fromEntries(Object.entries(files).map(([name, bytes]) => [name, sha256(bytes)]))};
   files['site-manifest.json'] = Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8');
   return {store, files};

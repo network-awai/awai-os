@@ -37,9 +37,11 @@ export function verifyReleaseApk(app, apk, bytes, approval, inspectApk, devSigne
   }
   const observed = inspectApk(bytes);
   if (observed.packageId !== app.id || observed.versionCode !== app.versionCode ||
+      observed.versionName !== app.versionName ||
       observed.debuggable !== false || observed.signerSha256 !== approval) {
     throw new Error('release-apk-identity');
   }
+  return {minSdkVersion: observed.minSdkVersion, nativeAbis: observed.nativeAbis};
 }
 
 function inspectArchive(bytes, buildTools) {
@@ -57,9 +59,16 @@ function inspectArchive(bytes, buildTools) {
     const signing = run('apksigner', ['verify', '--print-certs', apk]);
     const signers = [...signing.matchAll(/^Signer #\d+ certificate SHA-256 digest: ([0-9a-f]{64})\s*$/gm)];
     const badging = run('aapt2', ['dump', 'badging', apk]);
-    const pkg = /^package: name='([^']+)' versionCode='([0-9]+)'/m.exec(badging);
-    if (signers.length !== 1 || !pkg) throw new Error('release-apk-inspection');
-    return {packageId: pkg[1], versionCode: Number(pkg[2]), signerSha256: signers[0][1],
+    const pkg = /^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^'\r\n]*)'(?=[ \t]+\w+='|[ \t]*$)/m.exec(badging);
+    const minSdk = /^minSdkVersion:'([^']*)'$/m.exec(badging);
+    const minSdkVersion = minSdk ? Number(minSdk[1]) : 1;
+    if (signers.length !== 1 || !pkg || !Number.isSafeInteger(minSdkVersion) || minSdkVersion < 1) {
+      throw new Error('release-apk-inspection');
+    }
+    const nativeCode = /^native-code:(.*)$/m.exec(badging)?.[1] ?? '';
+    const nativeAbis = [...nativeCode.matchAll(/'([a-z0-9_-]+)'/g)].map(match => match[1]);
+    return {packageId: pkg[1], versionCode: Number(pkg[2]), versionName: pkg[3],
+      minSdkVersion, nativeAbis, signerSha256: signers[0][1],
       debuggable: /^application-debuggable\b/m.test(badging)};
   } finally {
     rmSync(dir, {recursive: true, force: true});

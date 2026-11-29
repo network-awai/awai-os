@@ -244,7 +244,8 @@ const releaseFixture = (options = {}) => {
   const approvals = {schema: 'awai.store-site.approvals.v1', rootSha256: sha256(input.rootDer),
     apkSigners: {[appId]: signer}};
   return {...input, release: {approvals, inspectApk: () =>
-    ({packageId: appId, versionCode: 1, signerSha256: signer, debuggable: false})}};
+    ({packageId: appId, versionCode: 1, versionName: '1', minSdkVersion: 35,
+      nativeAbis: ['arm64-v8a', 'x86_64'], signerSha256: signer, debuggable: false})}};
 };
 
 test('production page and manifest require an independent root, approved signer and inspected APK', async () => {
@@ -260,6 +261,11 @@ test('production page and manifest require an independent root, approved signer 
   assert.equal(manifest.apps[0].signerSha256, store.apps[0].download.signerSha256);
   assert.equal(manifest.apps[0].bytes, store.apps[0].download.bytes);
   assert.equal(manifest.apps[0].versionName, store.apps[0].versionName);
+  assert.equal(manifest.apps[0].minSdkVersion, 35);
+  assert.deepEqual(manifest.apps[0].nativeAbis, ['arm64-v8a', 'x86_64']);
+  assert.match(html, /Android 15 以降（API 35）/);
+  assert.match(html, /arm64-v8a, x86_64/);
+  assert.doesNotMatch(html, /Android 13 以降が必要です/);
 });
 
 test('production refuses the checked-in development root even when listed as approved', async () => {
@@ -303,7 +309,8 @@ test('production refuses approvals with no corresponding catalog app', async () 
 });
 
 test('production compares verified archive identity, version, signer and debuggability', async () => {
-  for (const mismatch of [{packageId: 'app.aozora'}, {versionCode: 2}, {signerSha256: 'c'.repeat(64)}, {debuggable: true}]) {
+  for (const mismatch of [{packageId: 'app.aozora'}, {versionCode: 2}, {versionName: 'old'},
+    {signerSha256: 'c'.repeat(64)}, {debuggable: true}]) {
     const input = releaseFixture();
     const good = input.release.inspectApk();
     input.release.inspectApk = () => ({...good, ...mismatch});
