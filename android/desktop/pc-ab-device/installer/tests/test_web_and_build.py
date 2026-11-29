@@ -241,24 +241,28 @@ class Launcher(unittest.TestCase):
 
     def test_forced_text_mode(self):
         r = self.run_start("--text")
-        self.assertIn("text mode requested", r.stderr)
+        self.assertIn("text mode requested", (self.last_tmp / "work/start.log").read_text())
+        self.assertEqual(r.stderr, "")
         self.assertIn("Offline PC installer", r.stdout)
 
-    def test_missing_x_falls_back_to_text_with_one_line_reason(self):
+    def test_missing_x_falls_back_to_text_with_a_private_reason(self):
         r = self.run_start(tools=())
-        self.assertRegex(r.stderr, r"AWAI INSTALLER: screen installer unavailable \(xinit not found\); using the text installer\.")
-        self.assertEqual(len([l for l in r.stderr.splitlines() if l.startswith("AWAI INSTALLER")]), 1)
+        self.assertIn("xinit not found", (self.last_tmp / "work/start.log").read_text())
+        self.assertEqual(r.stderr, "")
+        self.assertNotIn("xinit", r.stdout)
         self.assertIn("Offline PC installer", r.stdout)
 
     def test_missing_gtk_bindings_fall_back_to_text_with_the_reason(self):
         r = self.run_start(gtk=False)
-        self.assertIn("Python GTK 3 bindings not available", r.stderr)
+        self.assertIn("Python GTK 3 bindings not available", (self.last_tmp / "work/start.log").read_text())
+        self.assertEqual(r.stderr, "")
         self.assertIn("Offline PC installer", r.stdout)
         self.assertFalse((self.last_tmp / "xinit.log").exists(), "X must not be started without the bindings")
 
     def test_a_window_that_keeps_dying_is_restarted_then_the_text_installer_takes_over(self):
         r = self.run_start()
-        self.assertIn("X or the GTK window stopped 3 times", r.stderr)
+        self.assertIn("X or the GTK window stopped 3 times", (self.last_tmp / "work/start.log").read_text())
+        self.assertEqual(r.stderr, "")
         self.assertIn("Offline PC installer", r.stdout)
         calls = (self.last_tmp / "xinit.log").read_text().splitlines()
         self.assertEqual(len(calls), 3, "start.sh restarts the window after each exit")
@@ -378,11 +382,13 @@ class BootMenus(unittest.TestCase):
         names = list(ours)
         self.assertEqual(names[:2], ["Install Awai OS", "Install Awai OS (text)"])
         base = stock["Boot SystemRescue using default options"]
-        self.assertEqual(ours["Install Awai OS"], base)  # default entry = stock default line for line
-        text = dict(base, linux=base["linux"] + " awai.installer=text")
+        quiet = " quiet loglevel=3 systemd.show_status=error rd.systemd.show_status=error"
+        self.assertEqual(ours["Install Awai OS"], dict(base, linux=base["linux"] + quiet))
+        text = dict(base, linux=base["linux"] + " awai.installer=text" + quiet)
         self.assertEqual(ours["Install Awai OS (text)"], text)
         nomodeset = stock["Boot SystemRescue using basic display drivers (nomodeset)"]
-        self.assertEqual(ours["Install Awai OS (basic display, nomodeset)"], nomodeset)
+        self.assertEqual(ours["Install Awai OS (basic display, nomodeset)"],
+                         dict(nomodeset, linux=nomodeset["linux"] + quiet))
         for entry in [e for n, e in ours.items() if n.startswith("Install")]:
             self.assertIn("/sysresccd/boot/x86_64/vmlinuz archisobasedir=sysresccd $archiso_param iomem=relaxed", entry["linux"])
             self.assertEqual(entry["initrd"], base["initrd"])
@@ -408,7 +414,8 @@ class BootMenus(unittest.TestCase):
                                  ("Install Awai OS (basic display, nomodeset)", "", stock["Boot SystemRescue using basic display drivers (nomodeset)"])):
             self.assertEqual(g(ours[name], "linux"), g(src, "linux"))
             self.assertEqual(g(ours[name], "initrd"), g(src, "initrd"))
-            self.assertEqual(g(ours[name], "append"), g(src, "append") + extra)
+            quiet = " quiet loglevel=3 systemd.show_status=error rd.systemd.show_status=error"
+            self.assertEqual(g(ours[name], "append"), g(src, "append") + extra + quiet)
         head = (INSTALLER / "boot" / "sysresccd_head.cfg").read_text()
         self.assertIn("TIMEOUT 50", head)
         self.assertIn("MENU TITLE Awai OS Meiji installer", head)

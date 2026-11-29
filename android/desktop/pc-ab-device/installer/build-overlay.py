@@ -30,7 +30,8 @@ SHA = re.compile(r"[0-9a-f]{64}")
 # boot menus replaced in the image (GRUB for UEFI, syslinux for BIOS); kernel/initrd lines are the stock ones
 BOOT_FILES = [("boot/grub/grubsrcd.cfg", "grubsrcd.cfg"), ("boot/syslinux/sysresccd_head.cfg", "sysresccd_head.cfg"),
               ("boot/syslinux/sysresccd_sys.cfg", "sysresccd_sys.cfg")]
-INSTALLER_FILES = ["core.py", "controller.py", "gui.py", "keys.py", "strings.py", "text_installer.py", "start.sh", "xsession.sh"]
+INSTALLER_FILES = ["core.py", "controller.py", "diagnostics.py", "agent.py", "gui.py", "keys.py",
+                   "strings.py", "text_installer.py", "start.sh", "xsession.sh"]
 
 
 class BuildError(SystemExit):
