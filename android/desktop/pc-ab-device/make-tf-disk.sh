@@ -55,11 +55,22 @@ if ! build_super_image "$target_files" "$workspace/super.img" > "$workspace/supe
     tail -n 15 "$workspace/super.log" >&2
     exit 1
 fi
-if file -b "$workspace/super.img" | grep -q sparse; then
-    simg2img "$workspace/super.img" "$workspace/super.raw"
-else
-    mv -- "$workspace/super.img" "$workspace/super.raw"
-fi
+python3 - "$workspace/super.img" "$workspace/super.raw" <<'PYTHON'
+from pathlib import Path
+import subprocess
+import sys
+
+image, raw = map(Path, sys.argv[1:])
+with image.open("rb") as source:
+    magic = source.read(4)
+if len(magic) != 4:
+    sys.exit("build_super_image did not produce a complete image header")
+# Android sparse images start with little-endian magic 0xED26FF3A.
+if magic == bytes.fromhex("3aff26ed"):
+    subprocess.run(["simg2img", str(image), str(raw)], check=True)
+else:
+    image.rename(raw)
+PYTHON
 
 cp --sparse=always -- "$stock_disk" "$candidate"
 python3 - "$candidate" "$workspace" "$target_files" <<'PY'
