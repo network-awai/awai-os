@@ -69,8 +69,9 @@ for range requests.
 3. Generate the index with Python 3.11+ and Node.js. The command uses the Awai
    release public key to verify the manifest and compares its signed source
    revision with the approved source commit from the signing record. It uses
-   `updater-feed.py make-index` logic for ZIP integrity and metadata. Before
-   writing the index, it compares
+   `updater-feed.py make-index` logic for ZIP integrity and metadata. The ZIP
+   must declare a target incremental build that differs from `--incr`, the
+   installed build in the feed path. Before writing the index, it compares
    the public ZIP header, the signed payload metadata, the payload properties
    and the payload tail with the same byte ranges in the local ZIP. Both the
    ranged and full responses must use the identity representation and declare

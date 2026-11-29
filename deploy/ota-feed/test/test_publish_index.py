@@ -257,6 +257,7 @@ class PublishIndexTest(unittest.TestCase):
                 archive.writestr("payload_properties.txt", properties)
                 archive.writestr("META-INF/com/android/metadata", (
                     "ota-type=AB\npre-device=virtio_x86_64\npost-timestamp=1800000000\n"
+                    "post-build-incremental=next-build\n"
                     f"ota-property-files=payload_metadata.bin:{payload_offset}:24,"
                     f"payload.bin:{payload_offset}:24,payload_properties.txt:{properties_offset}:{len(properties)}\n"
                 ))
@@ -289,6 +290,17 @@ class PublishIndexTest(unittest.TestCase):
                 self.assertIn("signed source revision differs", stderr.getvalue())
                 verify_manifest.assert_called_once_with(Path("manifest"), Path("signature"),
                     ota.name, digest, size, revision)
+                verify_asset.assert_not_called()
+                self.assertEqual(audit.read_text(), "{}")
+                self.assertFalse((root / "src/indexes.js").exists())
+            same_build = base[:-1] + ["next-build"] + args + ["--sha256", digest]
+            with patch("sys.argv", same_build), patch.object(publisher, "verify_manifest"), patch.object(
+                publisher, "verify_asset",
+            ) as verify_asset, patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                with self.assertRaises(SystemExit) as rejected:
+                    publisher.main()
+                self.assertEqual(rejected.exception.code, 1)
+                self.assertIn("equals the installed build", stderr.getvalue())
                 verify_asset.assert_not_called()
                 self.assertEqual(audit.read_text(), "{}")
                 self.assertFalse((root / "src/indexes.js").exists())

@@ -225,6 +225,7 @@ def main():
             offers = updater.make_index(
                 args.ota_zip, url, args.sha256, args.device, args.release_type,
                 args.version, args.source_build, require_streaming=True,
+                installed_build=args.incr,
             )
             asset = offers[0]["files"][0]
             verify_asset(args.ota_zip, url, args.sha256, asset["size"], asset["ota_property_files"])

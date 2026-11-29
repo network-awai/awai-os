@@ -202,7 +202,8 @@ def validate_stream_ranges(file, ota, properties, package_size):
             raise ValueError(f"{name}: streaming range differs from the OTA ZIP")
 
 
-def make_index(package, url, expected_sha256, device, release_type, version, source_build, *, require_streaming=False):
+def make_index(package, url, expected_sha256, device, release_type, version, source_build, *,
+               require_streaming=False, installed_build=None):
     if (urlsplit(url).path.rsplit("/", 1)[-1] != package.name
         or PLACEHOLDER.search(url) or package.suffix != ".zip"):
         raise ValueError("package URL must name the exact OTA ZIP and contain no placeholders")
@@ -229,6 +230,12 @@ def make_index(package, url, expected_sha256, device, release_type, version, sou
     required_source = metadata.get("pre-build-incremental")
     if required_source != source_build or (source_build is None and metadata.get("pre-build")):
         raise ValueError("OTA source build does not match the selected feed")
+    if installed_build is not None:
+        target = metadata.get("post-build-incremental")
+        if not target:
+            raise ValueError("OTA metadata has no target incremental build")
+        if target == installed_build:
+            raise ValueError("OTA target incremental equals the installed build in the feed path")
     timestamp = int(metadata.get("post-timestamp", "0"))
     if timestamp <= 0:
         raise ValueError("OTA metadata has no valid target timestamp")
