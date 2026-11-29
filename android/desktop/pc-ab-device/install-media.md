@@ -51,7 +51,10 @@ The command compares every entry in `META/ab_partitions.txt`. For a physical
 slot partition, it reads the byte count declared by the target-files image
 from the start of the partition. For a logical partition, it checks the full
 raw image from the selected super metadata slot. A physical mismatch skips
-logical extraction and blocks the source parity check. When extraction is
-needed, scratch must have room for the super partition and its extracted data.
-Keep the JSON beside the OTA qualification record. Source parity establishes
+logical extraction and blocks the source parity check. The verifier stages
+super as a sparse file and extracts one logical partition at a time. Use
+`--reserve-bytes` to leave the release filesystem's operating reserve available
+while allocating scratch. For example, use `--reserve-bytes 37580963840` on a
+release filesystem with a 35 GiB reserve. Keep the JSON beside the OTA
+qualification record. Source parity establishes
 the file input for subsequent signed incremental apply and recovery tests.

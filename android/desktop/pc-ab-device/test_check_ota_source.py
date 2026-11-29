@@ -1,5 +1,7 @@
 from importlib.util import module_from_spec, spec_from_file_location
+import io
 from pathlib import Path
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -41,14 +43,16 @@ class OtaSourceTest(unittest.TestCase):
             table["system_a"] = (2, 9)
         args = SimpleNamespace(disk=self.disk, target_files=self.zip, slot="a", scratch=self.root,
                                disk_sha256=ota_source.file_digest(self.disk), target_sha256=ota_source.file_digest(self.zip),
-                               lpunpack=self.tool, lpunpack_sha256=ota_source.file_digest(self.tool))
+                               lpunpack=self.tool, lpunpack_sha256=ota_source.file_digest(self.tool), reserve_bytes=0)
         return args, table
 
     def measured(self, args, table, contents):
+        def unpack_fixture(command, **_):
+            (command[-1] / f"{command[4]}.img").write_bytes(contents)
+
         with patch.object(ota_source, "ranges", return_value=table), patch.object(
-            ota_source, "unpack_logical", return_value=self.root
+            ota_source.subprocess, "run", side_effect=unpack_fixture
         ) as unpack:
-            (self.root / "system_a.img").write_bytes(contents)
             result = ota_source.check(args)
             return result, unpack
 
@@ -58,7 +62,7 @@ class OtaSourceTest(unittest.TestCase):
         self.assertTrue(result["incrementalSourceMatches"])
         self.assertEqual(result["slot"], "a")
         self.assertEqual({row["status"] for row in result["partitions"].values()}, {"PASS"})
-        self.assertEqual(list(unpack.call_args.args[3]), ["system_a"])
+        self.assertEqual(unpack.call_args.args[0][1:5], ["--slot", "0", "--partition", "system_a"])
 
     def test_boot_mismatch_skips_large_logical_readback(self):
         args, table = self.case(boot=b"boot drift")
@@ -86,6 +90,41 @@ class OtaSourceTest(unittest.TestCase):
                 args, table = self.case(**kwargs)
                 with self.assertRaisesRegex(ValueError, error):
                     self.measured(args, table, self.logical)
+
+    def test_sparse_staging_preserves_offset_zeros_and_final_length(self):
+        args, _ = self.case()
+        payload = b"x" * ota_source.CHUNK + bytes(ota_source.CHUNK + 512)
+        media = io.BytesIO(bytes(512) + payload)
+        destination = self.root / "super.raw"
+        ota_source.stage_super(args, media, (1, len(payload) // 512), destination)
+        self.assertEqual(destination.read_bytes(), payload)
+
+    def test_reserve_refusal_skips_extraction_and_removes_scratch(self):
+        args, table = self.case()
+        args.reserve_bytes = 1 << 60
+        with patch.object(ota_source, "ranges", return_value=table), patch.object(
+            ota_source.subprocess, "run"
+        ) as unpack, self.assertRaisesRegex(ValueError, "free bytes for media scratch and reserve"):
+            ota_source.check(args)
+        unpack.assert_not_called()
+        self.assertEqual(list(self.root.glob("awai-media-source-*")), [])
+
+    def test_oversized_extract_cannot_exceed_file_limit(self):
+        args, table = self.case()
+        self.tool.write_text(
+            "#!/usr/bin/env python3\n"
+            "from pathlib import Path\n"
+            "import sys\n"
+            "with (Path(sys.argv[-1]) / 'system_a.img').open('wb') as output:\n"
+            "    output.truncate(32 << 20)\n"
+        )
+        self.tool.chmod(0o700)
+        args.lpunpack_sha256 = ota_source.file_digest(self.tool)
+        with patch.object(ota_source, "ranges", return_value=table), self.assertRaises(
+            subprocess.CalledProcessError
+        ):
+            ota_source.check(args)
+        self.assertEqual(list(self.root.glob("awai-media-source-*")), [])
 
     def test_digest_check_precedes_disk_interpretation(self):
         args, _ = self.case()

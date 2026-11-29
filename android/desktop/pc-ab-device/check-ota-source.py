@@ -7,6 +7,7 @@ from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
 import re
+import resource
 import shutil
 import subprocess
 import tempfile
@@ -111,24 +112,51 @@ def measure(archive, entry, media, offset, available, *, exact_size=False):
     return {**row, "mediaSha256": actual, "status": "PASS"}
 
 
-def unpack_logical(args, media, super_range, names, destination):
+def require_scratch(args, allocation):
+    # Leave room for allocation rounding and filesystem metadata.
+    required = args.reserve_bytes + allocation + CHUNK
+    if shutil.disk_usage(args.scratch).free < required:
+        raise ValueError(f"need at least {required} free bytes for media scratch and reserve")
+
+
+def stage_super(args, media, super_range, image):
     start, end = super_range
-    size = (end - start + 1) * installer.SECTOR
-    if shutil.disk_usage(args.scratch).free < 2 * size:
-        raise ValueError(f"need at least {2 * size} bytes for super and extracted logical images")
-    require_digest(args.lpunpack, args.lpunpack_sha256)
-    image = destination / "super.raw"
+    zeroes = bytes(CHUNK)
+    require_scratch(args, 0)
     with image.open("xb") as target:
         for data in installer.read_range(media, start, end):
-            target.write(data)
+            if data == zeroes[:len(data)]:
+                target.seek(len(data), 1)
+            else:
+                require_scratch(args, len(data))
+                target.write(data)
+        target.truncate((end - start + 1) * installer.SECTOR)
+
+
+def unpack_logical(args, media, super_range, entries, destination, archive):
+    require_digest(args.lpunpack, args.lpunpack_sha256)
+    image = destination / "super.raw"
+    stage_super(args, media, super_range, image)
     output = destination / "logical"
     output.mkdir()
-    flags = [item for name in names for item in ("--partition", name)]
-    subprocess.run([str(args.lpunpack.resolve()), "--slot", str("ab".index(args.slot)), *flags, image, output],
-                   check=True, stdout=subprocess.DEVNULL)
-    if {file.name for file in output.iterdir()} != {f"{name}.img" for name in names}:
-        raise ValueError("lpunpack did not return the requested logical partitions")
-    return output
+    tool = str(args.lpunpack.resolve())
+    slot = str("ab".index(args.slot))
+    rows = {}
+    for name, entry in entries.items():
+        # A malformed extent may claim more bytes than the pinned source image.
+        # Bound this subprocess to the source size plus one chunk for size diagnostics.
+        limit = entry.file_size + CHUNK
+        require_scratch(args, limit)
+        subprocess.run([tool, "--slot", slot, "--partition", name, image, output],
+                       check=True, stdout=subprocess.DEVNULL,
+                       preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit)))
+        extracted = output / f"{name}.img"
+        if set(output.iterdir()) != {extracted}:
+            raise ValueError(f"lpunpack did not return {name}")
+        with extracted.open("rb") as raw:
+            rows[name] = measure(archive, entry, raw, 0, extracted.stat().st_size, exact_size=True)
+        extracted.unlink()
+    return rows
 
 
 def check(args):
@@ -159,11 +187,7 @@ def check(args):
                              for name in logical})
             else:
                 with tempfile.TemporaryDirectory(prefix="awai-media-source-", dir=args.scratch) as temporary:
-                    images = unpack_logical(args, media, gpt["super"], logical, Path(temporary))
-                    for name, entry in logical.items():
-                        image = images / f"{name}.img"
-                        with image.open("rb") as raw:
-                            rows[name] = measure(archive, entry, raw, 0, image.stat().st_size, exact_size=True)
+                    rows.update(unpack_logical(args, media, gpt["super"], logical, Path(temporary), archive))
     matches = all(row["status"] == "PASS" for row in rows.values())
     return {"diskSha256": args.disk_sha256, "targetFilesSha256": args.target_sha256,
             "slot": args.slot, "incrementalSourceMatches": matches, "partitions": rows}
@@ -176,8 +200,13 @@ def main():
     for option in ("disk-sha256", "target-sha256", "lpunpack-sha256"):
         parser.add_argument(f"--{option}", required=True)
     parser.add_argument("--slot", choices=("a", "b"), required=True)
+    parser.add_argument("--reserve-bytes", type=int, default=0,
+                        help="free scratch filesystem bytes to leave available")
+    args = parser.parse_args()
+    if args.reserve_bytes < 0:
+        parser.error("--reserve-bytes must be nonnegative")
     try:
-        result = check(parser.parse_args())
+        result = check(args)
     except (OSError, ValueError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
         parser.exit(1, f"OTA source parity unavailable: {error}\n")
     print(json.dumps(result, indent=2, sort_keys=True))
