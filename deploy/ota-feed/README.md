@@ -72,8 +72,10 @@ for range requests.
    `updater-feed.py make-index` logic for ZIP integrity and metadata. Before
    writing the index, it compares
    the public ZIP header, the signed payload metadata, the payload properties
-   and the payload tail with the same byte ranges in the local ZIP. It also
-   verifies the length and SHA-256 of the full public response.
+   and the payload tail with the same byte ranges in the local ZIP. Both the
+   ranged and full responses must use the identity representation and declare
+   consistent bounds. The full response must also match the ZIP's length and
+   SHA-256.
 
    ```sh
    python3.11 deploy/ota-feed/scripts/publish-index.py "$ASSET" \

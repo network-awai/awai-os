@@ -3,6 +3,7 @@ import io
 import json
 import struct
 import unittest
+from email.message import Message
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,7 +19,9 @@ spec.loader.exec_module(publisher)
 def response(content, status, headers):
     stream = io.BytesIO(content)
     stream.status = status
-    stream.headers = headers
+    stream.headers = Message()
+    for name, value in headers.items() if isinstance(headers, dict) else headers:
+        stream.headers[name] = value
     return stream
 
 
@@ -140,6 +143,29 @@ class PublishIndexTest(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "expected byte range"):
                 publisher.verify_asset(*args)
+
+    def test_rejects_encoded_or_ambiguous_representations_even_with_exact_bytes(self):
+        args, transport, _ = self.asset_transport()
+        for test_range, headers, message in (
+            (True, [("Content-Encoding", "gzip")], "identity representation"),
+            (False, [("Content-Encoding", "gzip")], "identity representation"),
+            (True, [("Content-Encoding", "identity"), ("Content-Encoding", "gzip")], "identity representation"),
+            (True, [("Content-Range", "bytes 0-99/240")], "expected byte range"),
+            (True, [("Content-Length", "99")], "range length"),
+            (False, [("Content-Length", "239")], "full response headers"),
+            (False, [("Content-Range", "bytes 0-239/240")], "full response headers"),
+        ):
+            def mutate(request, *, timeout):
+                result = transport(request, timeout=timeout)
+                if bool(request.get_header("Range")) == test_range:
+                    for name, value in headers:
+                        result.headers[name] = value
+                return result
+
+            with self.subTest(test_range=test_range, headers=headers), patch.object(publisher, "build_opener") as opener:
+                opener.return_value.open.side_effect = mutate
+                with self.assertRaisesRegex(ValueError, message):
+                    publisher.verify_asset(*args)
 
     def audited_feed(self, offers):
         scratch = TemporaryDirectory()

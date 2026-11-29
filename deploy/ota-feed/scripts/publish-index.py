@@ -119,12 +119,22 @@ def verify_manifest(manifest, signature, filename, sha256, size, source_revision
         raise ValueError("signed OTA manifest differs from the ZIP name, size or signing-record digest")
 
 
+def require_identity_asset(response, name):
+    encodings = [value.strip().lower() for value in response.headers.get_all("Content-Encoding", [])]
+    if encodings not in ([], ["identity"]):
+        raise ValueError(f"{name}: public asset must use an identity representation")
+
+
 def verify_range(opener, url, source, size, name, offset, length):
     end = offset + length - 1
     request = Request(url, headers={"Range": f"bytes={offset}-{end}", "Accept-Encoding": "identity"})
     with opener.open(request, timeout=30) as response:
-        if (response.status != 206 or response.headers.get("Content-Range") != f"bytes {offset}-{end}/{size}"):
+        require_identity_asset(response, name)
+        if (response.status != 206
+                or response.headers.get_all("Content-Range") != [f"bytes {offset}-{end}/{size}"]):
             raise ValueError(f"{name}: public asset did not return the expected byte range and size")
+        if response.headers.get_all("Content-Length", []) not in ([], [str(length)]):
+            raise ValueError(f"{name}: public response declared a different or ambiguous range length")
         source.seek(offset)
         remaining = length
         while remaining:
@@ -149,8 +159,11 @@ def verify_asset(package, url, sha256, size, properties):
         for name, offset, length in probes:
             verify_range(opener, url, source, size, name, offset, length)
     with opener.open(Request(url, headers={"Accept-Encoding": "identity"}), timeout=30) as response:
-        if (response.status != 200 or response.headers.get("Content-Length") != str(size)
-                or hashlib.file_digest(response, "sha256").hexdigest() != sha256):
+        require_identity_asset(response, "ZIP")
+        if (response.status != 200 or response.headers.get_all("Content-Length") != [str(size)]
+                or response.headers.get_all("Content-Range")):
+            raise ValueError("public release asset has unexpected full response headers")
+        if hashlib.file_digest(response, "sha256").hexdigest() != sha256:
             raise ValueError("public release asset differs from the signed ZIP")
 
 
