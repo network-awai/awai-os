@@ -520,6 +520,8 @@ class Overlay(unittest.TestCase):
         self.assertEqual((awai / "awai-pc-install.py").read_bytes(), (PC_AB / "awai-pc-install.py").read_bytes())
         self.assertEqual((awai / "install-image.sha256").read_text(), f"{self.sha(self.zst)}  awai-pc-install.img\n")
         self.assertEqual((awai / "archive.sha256").read_text(), f"{self.sha(self.zst)}  awai-pc-install.img.zst\n")
+        for name in ("agent.py", "diagnostics.py"):
+            self.assertEqual((awai / "installer" / name).read_bytes(), (INSTALLER / name).read_bytes())
         for f in ("core.py", "controller.py", "gui.py", "keys.py", "strings.py", "text_installer.py", "start.sh", "xsession.sh", "assets/logo.png", "fonts/NotoSansJP-Regular.ttf", "fonts/NotoSansJP-Medium.ttf", "fonts/NotoSansJP-Bold.ttf", "fonts/OFL.txt"):
             self.assertTrue((awai / "installer" / f).is_file(), f)
         for f in ("boot/grub/grubsrcd.cfg", "boot/syslinux/sysresccd_head.cfg", "boot/syslinux/sysresccd_sys.cfg"):
