@@ -113,13 +113,14 @@ node store/site/verify-publication.mjs <production-output-directory>
 
 The command checks every immutable APK URL for the expected size and SHA-256.
 After publication it also compares the public manifest and static assets to
-the local output by byte length, SHA-256 and media type and checks both `/` and `/index.html` with all four Accept variants
-(omitted, wildcard, HTML and browser navigation) for both identity and gzip.
+the local output by decoded length, SHA-256 and media type for both identity and
+gzip requests. It checks the same encoding pair for `/` and `/index.html` with
+four Accept variants (omitted, wildcard, HTML and browser navigation).
 It also sends Chrome's navigation Accept and compression headers to both HTML
 URLs. Use Node.js 22.15 or newer for streaming gzip, deflate, Brotli and zstd
 decoding before hashing. The verifier reports a Cloudflare analytics tag if it
 appears in the HTML. Every Store file must send `Cache-Control: no-transform`.
-If an HTML URL negotiates compression, its compressed and identity responses
+If a Store URL negotiates compression, its compressed and identity responses
 and their 304 responses must send `Vary: Accept-Encoding`.
 Identity-only requests must receive identity. After each successful Store
 GET, the verifier rechecks the same representation with `Cache-Control: no-cache`.

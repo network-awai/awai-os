@@ -81,7 +81,10 @@ function siteChecks(manifest, manifestBytes, localFiles) {
     target, sha256: manifest.files['index.html'], bytes: localFiles['index.html'].length,
     mediaType: 'text/html', ...variant,
   })));
-  return [...files, ...html].map(check => ({...check, url: SITE + check.target}));
+  return [
+    ...files.flatMap(file => ['identity', 'gzip'].map(encoding => ({...file, encoding}))),
+    ...html,
+  ].map(check => ({...check, url: SITE + check.target}));
 }
 
 function request(url, headers) {
@@ -201,11 +204,11 @@ export async function verifyPublication(manifestBytes, {downloadsOnly = false, l
   }
   const responses = [...results, ...revalidations];
   // Vary must also be present on identity and 304 responses when this URL serves compressed bytes.
-  const compressedPaths = new Set(responses.filter(result => result.profile && result.status === 200 &&
+  const compressedPaths = new Set(responses.filter(result => Object.hasOwn(result, 'noTransform') && result.status === 200 &&
     result.contentEncoding !== 'identity' &&
     hasHeaderToken(result.requestedEncoding, result.contentEncoding)).map(result => result.target));
   for (const result of responses) {
-    if (result.ok && result.profile && compressedPaths.has(result.target) &&
+    if (result.ok && compressedPaths.has(result.target) &&
         !hasHeaderToken(result.vary, 'accept-encoding')) {
       result.ok = false;
       result.reason = 'vary-accept-encoding';
