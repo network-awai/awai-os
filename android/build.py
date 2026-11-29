@@ -228,6 +228,8 @@ def main():
     ap.add_argument('--agent-trace-online', action='store_true', help='Admit the feed-enabled agent trace APK with INTERNET')
     ap.add_argument('--agent-trace-sha256', help='Expected SHA-256 from the source app build receipt')
     ap.add_argument('--bundle-registry-assoc', action='store_true', help='Bundle the pinned release-signed Registry Assoc APK')
+    ap.add_argument('--approved-yotei', action='append', default=[], metavar='SHA256=APK',
+                    help='Pin an already approved offline Yotei APK without changing its signer')
     ap.add_argument('--unsigned-home', action='store_true', help='Build a non-debuggable Home APK for a separate APK signing service')
     ap.add_argument('--dapp-distribution', type=pathlib.Path)
     ap.add_argument('--store-package', choices=['network.awai.store','network.awai.store.p2p.preview'], default='network.awai.store')
@@ -358,6 +360,36 @@ def main():
         probe=out/'probe';probe.write_bytes(b'fingerprint')
         fp=apk_key_sign(probe,out/'apk-key.der',out/'probe.sig',capture_output=True).stdout.strip()
         if not re.fullmatch(r'[a-f0-9]{64}',fp):raise SystemExit('signing key could not be read')
+    def calendar_approval(apk, expected):
+        if not re.fullmatch(r'[a-f0-9]{64}', expected) or not apk.is_file() or digest(apk) != expected:
+            raise SystemExit('approved Yotei APK digest mismatch')
+        signers = re.findall(r'certificate SHA-256 digest: ([a-f0-9]{64})',
+                             run([tools/'apksigner','verify','--print-certs',apk],capture_output=True).stdout)
+        badging = run([tools/'aapt2','dump','badging',apk],capture_output=True).stdout
+        package = re.search(r"^package: name='network\.itonami\.yotei' versionCode='([1-9][0-9]*)'([^\n]*)",
+                            badging, re.M)
+        if (len(signers) != 1 or not package or " split='" in package.group(2) or
+                re.search(r'^uses-permission',badging,re.M) or not 0 < apk.stat().st_size <= 40 * 1024 * 1024):
+            raise SystemExit('approved Yotei must be a signed, standalone offline APK without requested permissions')
+        return {'versionCode':int(package.group(1)), 'signerSha256':signers[0],
+                'sha256':expected, 'bytes':apk.stat().st_size}
+
+    calendar_approvals = {}
+    policy_path = ROOT/'android/home/reviewed-calendar-approvals.json'
+    policy = json.loads(policy_path.read_text())
+    if policy['schema'] != 'awai.android.calendar-approvals.v1':
+        raise SystemExit('unsupported Yotei approval schema')
+    for item in policy['apks']:
+        if (not re.fullmatch(r'[a-f0-9]{64}', item['sha256']) or
+                not re.fullmatch(r'[a-f0-9]{64}', item['signerSha256']) or not item['versionCode'] > 0 or
+                not 0 < item['bytes'] <= 40 * 1024 * 1024):
+            raise SystemExit('invalid reviewed Yotei approval')
+        calendar_approvals[item['sha256']] = item
+    for spec in args.approved_yotei:
+        expected, separator, path = spec.partition('=')
+        if not separator or not path: ap.error('--approved-yotei expects SHA256=APK')
+        calendar_approvals[expected] = calendar_approval(pathlib.Path(path), expected)
+
     def build(kind,pkg,activity):
         stage=out/f'{kind}-v{args.version}';stage.mkdir(exist_ok=True);classes=stage/'classes';classes.mkdir(exist_ok=True);gen=stage/'gen';gen.mkdir(exist_ok=True);dex=stage/'dex';dex.mkdir(exist_ok=True)
         # Explicitly rebuild only this task's generated outputs; unrelated workspace data is untouched.
@@ -378,7 +410,15 @@ def main():
         if kind=='home':
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://relay.awai.network")
             (staged_assets/'index.html').write_text(html)
-        files=sorted(str(p.relative_to(staged_assets)).replace(os.sep,'/')for p in staged_assets.rglob('*')if p.is_file()and p.name not in ['assets.list','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig']and not str(p.relative_to(staged_assets)).startswith('packages/'))
+        approvals_asset = staged_assets/'calendar-approvals.json'
+        if kind in ('home', 'store'):
+            approvals = json.dumps({'schema':'awai.android.calendar-approvals.v1',
+                                    'apks':list(calendar_approvals.values())},separators=(',', ':'))
+            if len(approvals) > 8192: raise SystemExit('Yotei approval asset exceeds native bound')
+            approvals_asset.write_text(approvals, encoding='ascii')
+        else:
+            approvals_asset.unlink(missing_ok=True)
+        files=sorted(str(p.relative_to(staged_assets)).replace(os.sep,'/')for p in staged_assets.rglob('*')if p.is_file()and p.name not in ['assets.list','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig','calendar-approvals.json']and not str(p.relative_to(staged_assets)).startswith('packages/'))
         (staged_assets/'assets.list').write_text('\n'.join(files)+'\n')
         run([tools/'aapt2','compile','--dir',resources,'-o',stage/'resources.zip'])
         run([tools/'aapt2','link','-o',stage/'resources.apk','--manifest',xml,'-I',jar,'--java',gen,'-R',stage/'resources.zip','-A',staged_assets,'--auto-add-overlay'])
@@ -410,7 +450,8 @@ def main():
     # --store-only reuses the Yotei APK of an earlier full build in the same output directory, and builds it when there is none.
     previous_yotei=out/f'yotei-v{args.version}.apk'
     yotei=previous_yotei if args.store_only and previous_yotei.is_file() else build('yotei','network.itonami.yotei','network.itonami.yotei.YoteiActivity')
-    run([tools/'apksigner','verify',yotei],stdout=subprocess.DEVNULL)
+    calendar_digest = digest(yotei)
+    calendar_approvals[calendar_digest] = calendar_approval(yotei, calendar_digest)
     torihiki=build('torihiki','network.itonami.torihiki','network.itonami.torihiki.TorihikiActivity')
     packages=assets/'packages';packages.mkdir(exist_ok=True);shutil.copyfile(yotei,packages/'yotei.apk');shutil.copyfile(torihiki,packages/'torihiki.apk')
     revision=args.catalog_revision if args.catalog_revision is not None else args.version

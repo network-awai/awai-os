@@ -57,12 +57,22 @@ independently verified jurisdiction evidence and a matching unexpired reviewed
 policy. The eligibility evaluator does not consult the country preference.
 
 Yotei's built-in offline calendar is the all-ages, region-neutral baseline.
-Home checks the installed package ID, positive version, exact Home signer and
-absence of requested permissions before showing, launching or reading its
-signature-protected agenda. Store accepts the exact artifact from its signed
-bundle, binds version, digest, size and signer, and verifies the actual
-APK requests no permissions before installation. Ordinary Android apps outside
-the Store catalog retain the existing launcher path.
+Home checks the installed package ID and lack of requested permissions, then
+matches the installed APK's version, byte count, digest and single signer to its
+bundled approval list. The fixed Yotei v16 approval comes from the verified
+Store catalog and nested APK in Organizer #244/e10635. An APK can match this
+approval when Home has a different signer. The agenda preview also requires
+Android's existing signature permission `READ_AGENDA`. Home omits the preview
+when Android denies that permission.
+
+A full build pins the calendar artifact it just built. A separately signed
+Home build accepts an already reviewed Yotei artifact through
+`--approved-yotei SHA256=APK`. The build checks its exact bytes, signer,
+package, version and offline permission surface. Use the final signed
+artifact's digest for new approvals. Store verifies the exact bundled
+version, digest, size and signer against its signed catalog and checks the
+actual APK requests no permissions. Ordinary Android apps outside the Store
+catalog retain the existing launcher path.
 Other Store apps with unknown classification and Torihiki remain restricted.
 Itonami includes access to network, audio, accessibility and other capabilities.
 Its general entry and restricted operations need their own review before applying
@@ -74,6 +84,11 @@ control points. Application removal and data destruction are outside eligibility
 enforcement. Host-side enforcement at the independent service/API and global
 launch enforcement require their respective owners. There is no country-policy
 grant from the shared Android host in this release.
+
+The Store-to-Home IPC remains same-signer. Split-signature installations
+refuse those requests. A future positive account-gated rule needs a reviewed
+Store authorization for the actual signing roles and its own positive-path
+verification.
 
 ## Correction and market qualification
 

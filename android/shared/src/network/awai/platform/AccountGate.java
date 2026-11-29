@@ -6,6 +6,9 @@ import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Bundle;
+import java.io.File;
+import java.io.FileInputStream;
+import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 import org.json.JSONArray;
 
@@ -50,7 +53,7 @@ public final class AccountGate {
             try {
                 PackageInfo installed = context.getPackageManager().getPackageInfo(id,
                         PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_PERMISSIONS);
-                return isOfflineCalendar(context, installed);
+                return isOfflineCalendar(installed) && matchesApprovedCalendar(context, installed);
             } catch (Exception unavailable) {
                 return false;
             }
@@ -65,7 +68,7 @@ public final class AccountGate {
 
     /** Validated APK identity, digest and version still precede this permission check. */
     static void requireCandidateCapabilities(Context context, String id, PackageInfo candidate) throws Exception {
-        if (YOTEI.equals(id) && !isOfflineCalendar(context, candidate))
+        if (YOTEI.equals(id) && (!isOfflineCalendar(candidate) || !signer(candidate).equals(hostSigner(context))))
             throw new SecurityException("account-eligibility");
     }
 
@@ -75,10 +78,34 @@ public final class AccountGate {
         return operations != null && operations.length() == 0;
     }
 
-    private static boolean isOfflineCalendar(Context context, PackageInfo apk) throws Exception {
+    private static boolean isOfflineCalendar(PackageInfo apk) {
         return apk != null && YOTEI.equals(apk.packageName) && apk.getLongVersionCode() > 0 &&
-                (apk.requestedPermissions == null || apk.requestedPermissions.length == 0) &&
-                signer(apk).equals(hostSigner(context));
+                (apk.requestedPermissions == null || apk.requestedPermissions.length == 0);
+    }
+
+    private static boolean matchesApprovedCalendar(Context context, PackageInfo apk) throws Exception {
+        if (apk.applicationInfo == null || apk.applicationInfo.sourceDir == null ||
+                (apk.applicationInfo.splitSourceDirs != null && apk.applicationInfo.splitSourceDirs.length > 0))
+            return false;
+        File base = new File(apk.applicationInfo.sourceDir);
+        long size = base.length();
+        int budget = Catalog.maxApkBytes(YOTEI);
+        if (size <= 0 || size > budget) return false;
+        JSONObject manifest = new JSONObject(new String(
+                Integrity.read(context.getAssets().open("calendar-approvals.json"), 8192), StandardCharsets.UTF_8));
+        if (!"awai.android.calendar-approvals.v1".equals(manifest.getString("schema"))) return false;
+        JSONArray apks = manifest.getJSONArray("apks");
+        String installedSigner = signer(apk);
+        String installedDigest = null;
+        for (int i = 0; i < apks.length(); i++) {
+            JSONObject approval = apks.getJSONObject(i);
+            if (approval.getLong("versionCode") != apk.getLongVersionCode() || approval.getLong("bytes") != size ||
+                    !approval.getString("signerSha256").equals(installedSigner)) continue;
+            if (installedDigest == null)
+                installedDigest = Integrity.sha256(Integrity.read(new FileInputStream(base), budget));
+            if (installedDigest.equals(approval.getString("sha256"))) return true;
+        }
+        return false;
     }
 
     private static String hostSigner(Context context) throws Exception {

@@ -135,17 +135,27 @@ public abstract class HostActivity extends Activity {
     private Catalog trustedCatalog() throws Exception { return new Catalog(this); }
     private void message(String msg) { getSharedPreferences("host",0).edit().putString("message",msg).apply();runOnUiThread(()->{if(ready)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null);}); }
     private JSONArray launchable() throws Exception {
-        if(cachedApps!=null)return cachedApps;
-        Intent query=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> found=getPackageManager().queryIntentActivities(query,0);
-        found.sort((a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));
-        JSONArray out=new JSONArray();Set<String> seen=new HashSet<>();
-        for(ResolveInfo r:found){String id=r.activityInfo.packageName;if(!seen.add(id)||!AccountGate.canLaunch(this,id))continue;
-            JSONObject item=new JSONObject();item.put("id",id);item.put("label",r.loadLabel(getPackageManager()).toString());
-            Drawable drawable=r.loadIcon(getPackageManager());Bitmap image=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);
-            drawable.setBounds(0,0,64,64);drawable.draw(new Canvas(image));ByteArrayOutputStream bytes=new ByteArrayOutputStream();image.compress(Bitmap.CompressFormat.PNG,100,bytes);image.recycle();
-            item.put("icon","data:image/png;base64,"+android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP));out.put(item);
-        }cachedApps=out;return out;
+        JSONArray installed = cachedApps;
+        if (installed == null) {
+            Intent query=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> found=getPackageManager().queryIntentActivities(query,0);
+            found.sort((a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));
+            installed=new JSONArray();Set<String> seen=new HashSet<>();
+            for(ResolveInfo r:found){String id=r.activityInfo.packageName;if(!seen.add(id))continue;
+                JSONObject item=new JSONObject();item.put("id",id);item.put("label",r.loadLabel(getPackageManager()).toString());
+                Drawable drawable=r.loadIcon(getPackageManager());Bitmap image=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);
+                drawable.setBounds(0,0,64,64);drawable.draw(new Canvas(image));ByteArrayOutputStream bytes=new ByteArrayOutputStream();image.compress(Bitmap.CompressFormat.PNG,100,bytes);image.recycle();
+                item.put("icon","data:image/png;base64,"+android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP));installed.put(item);
+            }
+            cachedApps=installed;
+        }
+        // Cache launcher metadata only. An installed APK may have been replaced.
+        JSONArray eligible = new JSONArray();
+        for (int i = 0; i < installed.length(); i++) {
+            JSONObject app = installed.getJSONObject(i);
+            if (AccountGate.canLaunch(this, app.getString("id"))) eligible.put(app);
+        }
+        return eligible;
     }
     private void launchPackage(String id) {
         try { if(!AccountGate.canLaunch(this,id))throw new SecurityException();
@@ -292,9 +302,11 @@ public abstract class HostActivity extends Activity {
             JSONArray agenda=new JSONArray();
             if ("home".equals(mode()) && AccountGate.canLaunch(HostActivity.this, AccountGate.YOTEI)) {
                 recordInstalled(installed, AccountGate.YOTEI);
-                try (Cursor events=getContentResolver().query(Uri.parse("content://network.itonami.yotei.agenda/events"),null,null,null,null)) {
-                    if (events != null && events.moveToFirst()) agenda=new JSONArray(events.getString(0));
-                } catch (Exception absent) { /* Local preview is optional. */ }
+                if (checkSelfPermission("network.awai.permission.READ_AGENDA") == PackageManager.PERMISSION_GRANTED) {
+                    try (Cursor events=getContentResolver().query(Uri.parse("content://network.itonami.yotei.agenda/events"),null,null,null,null)) {
+                        if (events != null && events.moveToFirst()) agenda=new JSONArray(events.getString(0));
+                    } catch (Exception absent) { /* Local preview is optional. */ }
+                }
             }
             String storage = storageKind();
             o.put("storageKind", storage);
