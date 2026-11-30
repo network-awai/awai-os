@@ -170,8 +170,44 @@ attaching, and never delete R2 objects while switching.
 ## Local tests
 
 ```sh
-node --test deploy/ota-feed/test/worker.test.js android/release-signing/manifest.test.mjs
+node --test deploy/ota-feed/test/*.test.js android/release-signing/manifest.test.mjs
 PYTHONDONTWRITEBYTECODE=1 python3.11 -m unittest discover -s deploy/ota-feed/test
 sh deploy/ota-feed/test/test-updater-policy.sh
 node deploy/ota-feed/serve.mjs
 ```
+
+## First-unit OTA integration boundary
+
+`src/first-unit.js` exposes an isolated first-unit route and apply gate.
+The public pilot Worker keeps its current routes and data. The first-unit
+handler takes an origin and one pinned model, installed build and ZIP digest
+from trusted configuration. Its index points back to the gated ZIP route.
+Keep private artifacts in private storage and serve bytes through that gate,
+including HEAD and each Range request. A resumed range can bind to the ZIP
+digest ETag with `If-Range`; a mismatched validator gets no package bytes.
+
+The host authenticates each request and supplies its verified app-scoped
+device subject and enrollment generation separately from the request. The
+apply host supplies the same kind of authenticated identity from its trusted
+session. The grant reader resolves current eligibility for the fixed
+model/build/digest and returns the eligible subject, generation, state and
+expiry in epoch milliseconds. An unavailable decision denies access. The
+same gate checks again after package verification and immediately before
+handing off to A/B. A denied apply returns only a status and a fixed reason,
+such as `{"status":"denied","reason":"stopped"}`. The A/B adapter still owns
+durable acceptance receipts and interrupted-update recovery.
+
+The manifest verifier must validate the release signature and approved source
+revision and return the verified ZIP pin. The apply gate copies the downloaded
+bytes into an immutable Blob, checks the signed size and SHA-256, and passes the
+same input object to the Android package-signature and A/B adapters. The
+fixture exercises an Ed25519 manifest signature, with substitutes for the
+Android signature verifier and A/B installer.
+
+Production integration still needs the device authentication and enrollment
+authority, authoritative grant storage and audit handling, private routing
+and object storage, and native signature and A/B adapters. Serialize the final
+authorization and A/B acceptance against stop and revocation at that boundary.
+Qualify an immutable storage handle and streaming verification before using
+production-sized ZIPs. The Blob implementation reads the whole fixture for
+SHA-256. No private route is registered by the public Worker configuration.
