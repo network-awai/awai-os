@@ -108,6 +108,15 @@ Product qualification also requires the production signer, the stock disk A/B vb
 layout, and a boot test of the UEFI trust chain and dm-verity. The fstab selection does
 not change what the loader reports to Android.
 
+The x86_64 [UEFI inventory probe](uefi-capabilities.c) reports Secure Boot and Setup
+Mode, plus the presence of EFI RNG, TCG2, GBL AVB, and GBL Boot Control. It prints
+to the firmware console and returns to the boot manager. A `present` response
+means that the firmware exposed the protocol interface. Verify boot-key trust,
+rollback behavior, and slot switching with a separate boot acceptance test.
+Build the probe with GNU-EFI's x86_64 headers, startup object, linker script and
+libraries. Apply the diagnostic boot signature before distributing it to a
+Secure Boot system.
+
 ## Shipping debug lockdown (AWAI-3682)
 
 **State: patches only. Not built, not booted.** `apply.sh` does not call this; run it yourself on the
