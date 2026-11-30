@@ -1,0 +1,34 @@
+#include "gbl-efi-provider.h"
+#include <assert.h>
+#include <stdio.h>
+
+int main(void)
+{
+    int media, different_media;
+    const struct awai_efi_disk_identity selected = {&media, {1, 2, 3}};
+    struct awai_efi_provider provider = {.disk = selected};
+    struct awai_efi_registrar registrar = {0};
+
+    assert(awai_efi_same_disk(&selected, &provider.disk));
+    provider.disk.media = &different_media;
+    assert(!awai_efi_same_disk(&selected, &provider.disk));
+    provider.disk = selected;
+    ++provider.disk.gpt_guid[15];
+    assert(!awai_efi_same_disk(&selected, &provider.disk));
+    const struct awai_efi_disk_identity zero = {.media = &media};
+    assert(!awai_efi_same_disk(&zero, &zero));
+
+    provider.disk = selected;
+    struct awai_avb_platform platform = {.disk = &different_media};
+    provider.platform = &platform;
+    const unsigned locations[] = {1};
+    assert(!awai_efi_start_provider(&selected, &provider, &registrar, NULL, 0, locations, 1));
+    platform.disk = &media;
+    GblEfiBootControlProtocol boot = {.revision = GBL_EFI_BOOT_CONTROL_PROTOCOL_REVISION};
+    GblEfiAvbProtocol avb = {.revision = GBL_EFI_AVB_PROTOCOL_REVISION};
+    provider.boot_control = &boot;
+    provider.avb = &avb;
+    assert(!awai_efi_start_provider(&selected, &provider, &registrar, NULL, 0, locations, 1));
+    assert(!registrar.handle);
+    puts("PASS disk identity, missing backend and incomplete EFI provider stay unpublished");
+}
