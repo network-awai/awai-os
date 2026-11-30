@@ -338,9 +338,10 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public String autoUpdateState(){
             if(!"store".equals(mode()))return "{}";
             try{UpdatePolicy.Approval a=loadApproval();long now=System.currentTimeMillis()/1000;JSONObject o=new JSONObject();
-                o.put("enabled",a.enabled);o.put("active",a.enabled&&a.grantedAt<=now&&a.expiresAt>now);
+                boolean hasFeed=AutoUpdater.hasDevelopmentFeed(HostActivity.this);
+                o.put("enabled",hasFeed&&a.enabled);o.put("active",hasFeed&&a.enabled&&a.grantedAt<=now&&a.expiresAt>now);
                 o.put("expiresAt",a.expiresAt);o.put("unmeteredOnly",a.unmeteredOnly);o.put("excluded",new JSONArray(a.excludedApps));
-                o.put("developmentKey",true);
+                o.put("developmentKey",hasFeed);
                 android.app.job.JobScheduler js=getSystemService(android.app.job.JobScheduler.class);
                 o.put("running",js!=null&&js.getPendingJob(AutoUpdater.JOB_ID)!=null);
                 o.put("log",new JSONArray(AutoUpdater.logJson(HostActivity.this)));return o.toString();
@@ -375,6 +376,11 @@ public abstract class HostActivity extends Activity {
         d.show();
     }
     private void confirmAutoUpdate(boolean unmeteredOnly){
+        if(!AutoUpdater.hasDevelopmentFeed(this)){
+            AutoUpdater.sync(this);
+            message("この Store には自動更新の配布先が設定されていません。");
+            return;
+        }
         long now=System.currentTimeMillis()/1000;
         String until=java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG,Locale.JAPAN).format(new Date((now+UpdatePolicy.MAX_APPROVAL_SECONDS)*1000));
         String body="対象: この Store で追加したアプリの更新\n"
@@ -394,6 +400,7 @@ public abstract class HostActivity extends Activity {
         });
     }
     private void confirmAutoUpdateFor(String id){
+        if(!AutoUpdater.hasDevelopmentFeed(this))return;
         String name=id;
         try{name=trustedCatalog().app(id).getString("name");}catch(Exception unknown){return;}
         UpdatePolicy.Approval a=loadApproval();if(!a.enabled||!a.excludedApps.contains(id))return;

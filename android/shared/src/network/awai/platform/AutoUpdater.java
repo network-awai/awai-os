@@ -34,6 +34,24 @@ public final class AutoUpdater {
     static final int MAX_LOG = 50;
     static final String CHANNEL = "auto-update";
 
+    // The URLs below point only to the development key list and pointer. The installed APK's
+    // verified Store root must match that feed before approval can schedule background requests.
+    private static final String DEVELOPMENT_ROOT_SHA256 =
+            "8707b4bbca6d14338f6ef29e816a2141594b7f9a9e70f338258b00682bec0e5b";
+
+    static boolean hasDevelopmentFeed(Context context) {
+        try {
+            byte[] root = Integrity.read(context.getAssets().open("store-root.der"), 4096);
+            return matchesDevelopmentRoot(root);
+        } catch (Exception missingOrInvalidRoot) {
+            return false;
+        }
+    }
+
+    static boolean matchesDevelopmentRoot(byte[] root) throws java.security.GeneralSecurityException {
+        return root != null && DEVELOPMENT_ROOT_SHA256.equals(Integrity.sha256(root));
+    }
+
     /** Keeps the scheduled job in line with the approval: scheduled while active, cancelled otherwise. */
     public static void sync(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
@@ -41,7 +59,7 @@ public final class AutoUpdater {
         UpdatePolicy.Approval a = approval(c);
         long now = System.currentTimeMillis() / 1000;
         boolean hasInternet = c.checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED;
-        if (!hasInternet || !UpdatePolicy.approvalRefusals(a, "network.awai.store.check", now).isEmpty()) {
+        if (!hasInternet || !hasDevelopmentFeed(c) || !UpdatePolicy.approvalRefusals(a, "network.awai.store.check", now).isEmpty()) {
             js.cancel(JOB_ID);
             return;
         }
@@ -56,6 +74,10 @@ public final class AutoUpdater {
 
     /** One full check. Never throws; every outcome is logged. */
     public static void run(Context c) {
+        if (!hasDevelopmentFeed(c)) {
+            sync(c);
+            return;
+        }
         long now = System.currentTimeMillis() / 1000;
         UpdatePolicy.Approval a = approval(c);
         if (!UpdatePolicy.approvalRefusals(a, "network.awai.store.check", now).isEmpty()) {
