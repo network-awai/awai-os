@@ -29,6 +29,7 @@ _CATALOG_APP_RE = re.compile(r'network\.itonami\.[a-z][a-z0-9]{1,62}')
 _ONLINE_PIN_REV_RE = re.compile(r'[0-9a-f]{40}')
 _ONLINE_PIN_SHA_RE = re.compile(r'[0-9a-f]{64}')
 _ONLINE_PIN_REL_PATH_RE = re.compile(r'[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*')
+_ONLINE_PIN_RELEASE_PATH_RE = re.compile(r'rel-[0-9]{8}-r[0-9]+/')
 _ONLINE_PIN_ROOT_KEYS = frozenset(('revision', 'catalog', 'apks'))
 _ONLINE_PIN_ENTRY_KEYS = frozenset(('url', 'sha256', 'maxBytes'))
 
@@ -104,7 +105,7 @@ def parse_strict_pins_json(raw_text):
     _check_json_tree(parsed)
     return parsed
 
-def _check_online_pin_entry(entry, rev, ceiling, label):
+def _check_online_pin_entry(entry, rev, ceiling, label, production):
     if type(entry) is not dict or set(entry.keys()) != _ONLINE_PIN_ENTRY_KEYS:
         raise ValueError(f'pins-shape ({label})')
     url = entry.get('url')
@@ -114,6 +115,8 @@ def _check_online_pin_entry(entry, rev, ceiling, label):
     rel = url[len(prefix):]
     if not _ONLINE_PIN_REL_PATH_RE.fullmatch(rel) or any(seg in ('.', '..') for seg in rel.split('/')):
         raise ValueError(f'pins-url ({label})')
+    if production and not _ONLINE_PIN_RELEASE_PATH_RE.match(rel):
+        raise ValueError(f'pins-release-url ({label})')
     u = urllib.parse.urlsplit(url)
     if u.scheme != 'https' or u.netloc != 'raw.githubusercontent.com' or u.query or u.fragment:
         raise ValueError(f'pins-url ({label})')
@@ -125,7 +128,7 @@ def _check_online_pin_entry(entry, rev, ceiling, label):
     if type(max_bytes) is not int or max_bytes < 1 or max_bytes > ceiling:
         raise ValueError(f'pins-budget ({label})')
 
-def validate_online_pins_bytes(raw_bytes, catalog_java=None):
+def validate_online_pins_bytes(raw_bytes, catalog_java=None, *, production=False):
     """Validate online-pins.json bytes with the same rules enforced on device by OnlinePins.java / HostActivity.java."""
     if not isinstance(raw_bytes, (bytes, bytearray)) or len(raw_bytes) == 0:
         raise ValueError('pins-empty')
@@ -141,7 +144,7 @@ def validate_online_pins_bytes(raw_bytes, catalog_java=None):
     rev = pins.get('revision')
     if type(rev) is not str or not _ONLINE_PIN_REV_RE.fullmatch(rev):
         raise ValueError('pins-revision')
-    _check_online_pin_entry(pins.get('catalog'), rev, MAX_ONLINE_CATALOG_BYTES, 'catalog')
+    _check_online_pin_entry(pins.get('catalog'), rev, MAX_ONLINE_CATALOG_BYTES, 'catalog', production)
     apks = pins.get('apks')
     if type(apks) is not dict or len(apks) < 1 or len(apks) > MAX_ONLINE_PIN_APPS:
         raise ValueError('pins-apps-count')
@@ -149,7 +152,7 @@ def validate_online_pins_bytes(raw_bytes, catalog_java=None):
     for app_id, entry in apks.items():
         if type(app_id) is not str or (app_id not in explicit_ids and not _CATALOG_APP_RE.fullmatch(app_id)):
             raise ValueError(f'unknown-app ({app_id})')
-        _check_online_pin_entry(entry, rev, MAX_ONLINE_APK_BYTES, app_id)
+        _check_online_pin_entry(entry, rev, MAX_ONLINE_APK_BYTES, app_id, production)
     serialized = json.dumps(pins, separators=(',', ':'))
     serialized_bytes = serialized.encode('utf-8')
     if len(serialized_bytes) > MAX_ONLINE_PIN_BYTES:
@@ -246,6 +249,10 @@ def main():
         if (not args.release or not args.key_list or args.home_only or args.unsigned_home or args.dapp_distribution
                 or args.store_package != 'network.awai.store'):
             ap.error('--product-update-channel requires the product Store release and an explicit key list')
+        # The native background job only updates apps already installed. The first Store
+        # installation uses the catalog and APK pins in the web UI.
+        if not args.online_pins:
+            ap.error('--product-update-channel requires --online-pins for initial Store installations')
         root_der = args.key_list/'store-root.der'
         if not root_der.is_file() or digest(root_der) != 'a67d9d2cdadf353524d8b16c8f36d666a8d4004772d835994d1031ee2e347d6f':
             ap.error('--product-update-channel requires the provisioned product Store root')
@@ -268,7 +275,8 @@ def main():
     pins_online, pins_serialized = (None, 'null')
     if args.online_pins:
         try:
-            pins_online, pins_serialized = validate_online_pins_bytes(args.online_pins.read_bytes())
+            pins_online, pins_serialized = validate_online_pins_bytes(
+                args.online_pins.read_bytes(), production=args.product_update_channel is not None)
         except (OSError, ValueError) as exc:
             raise SystemExit(f'invalid --online-pins ({args.online_pins}): {exc}')
     out=args.out.resolve();out.mkdir(parents=True,exist_ok=True);tools=args.sdk/'build-tools/36.1.0';jar=args.sdk/'platforms/android-37.0/android.jar'
