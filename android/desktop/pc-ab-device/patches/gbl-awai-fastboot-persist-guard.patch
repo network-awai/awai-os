@@ -1,0 +1,13 @@
+diff --git a/gbl/libgbl/src/fastboot/mod.rs b/gbl/libgbl/src/fastboot/mod.rs
+--- a/gbl/libgbl/src/fastboot/mod.rs
++++ b/gbl/libgbl/src/fastboot/mod.rs
+@@ -1428,4 +1428,9 @@
+         gbl_ops: &mut impl GblOps<'a>,
+     ) -> Result<MiscVirtualAbMessage, Error> {
++        // Awai PC's Android and recovery HAL use persist as the merge authority.
++        // Keep the independent misc path closed until the shared provider is wired.
++        if cfg!(all(target_arch = "x86_64", target_os = "uefi")) {
++            return Err(Error::InvalidState);
++        }
+         self.wait_pending_misc_task().await;
+         let tasks = self.tasks;
