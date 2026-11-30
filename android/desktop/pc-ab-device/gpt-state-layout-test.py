@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass, replace
 import json
+import hashlib
+import os
 from pathlib import Path
 import struct
 import tempfile
@@ -174,6 +176,129 @@ class LayoutTest(unittest.TestCase):
         unaligned = replace(FIXTURE.state, start=4097)
         with self.assertRaisesRegex(ValueError, "aligned"):
             self.check((FIXTURE.esp, unaligned), contract=replace(FIXTURE, state=unaligned))
+
+
+class SyntheticRecords:
+    """Two data/commit pairs. Sync order is exercised on host files only."""
+
+    def __init__(self, disk):
+        self.disk = disk
+        part = admit(disk, FIXTURE, (512, 4096))
+        self.start = part.start * FIXTURE.logical
+        self.block = FIXTURE.physical
+        if self.start + 4 * self.block > (part.end + 1) * FIXTURE.logical:
+            raise ValueError("records exceed state partition")
+
+    def at(self, slot, marker):
+        return self.start + (2 * slot + int(marker)) * self.block
+
+    def write(self, payload, offset, short=False):
+        self.disk.seek(offset)
+        self.disk.write(payload[:len(payload) // 2] if short else payload)
+        self.disk.flush()
+        os.fsync(self.disk.fileno())
+
+    def read_slot(self, slot):
+        self.disk.seek(self.at(slot, False))
+        data, marker = self.disk.read(self.block), self.disk.read(self.block)
+        if marker != self.marker(data):
+            return None
+        try:
+            result = json.loads(data.rstrip(bytes(1)))
+        except (ValueError, UnicodeError):
+            return None
+        if (not isinstance(result, dict) or type(result.get("generation")) is not int
+                or result["generation"] < 1 or result.get("abi") != FIXTURE.abi):
+            return None
+        return result
+
+    def marker(self, data):
+        # Put an identical stamp at both ends so the fault harness can detect
+        # a prefix-only marker write even over an initially empty record.
+        stamp = b"AWAI-TEST-COMMIT" + hashlib.sha256(data).digest()
+        return stamp + bytes(self.block - 2 * len(stamp)) + stamp
+
+    def latest(self):
+        records = [(value["generation"], slot, value)
+                   for slot in range(2) if (value := self.read_slot(slot)) is not None]
+        if not records:
+            raise ValueError("no committed generation")
+        if len(records) == 2 and records[0][0] == records[1][0] and records[0][2] != records[1][2]:
+            raise ValueError("conflicting committed generation")
+        return max(records, key=lambda item: item[:2])
+
+    def install(self, slot, state, fault=None):
+        data = json.dumps(state, sort_keys=True).encode()
+        if len(data) > self.block:
+            raise ValueError("record too large")
+        data = data.ljust(self.block, bytes(1))
+        self.write(data, self.at(slot, False), short=fault == "short-data")
+        if fault in ("short-data", "after-data"):
+            raise InterruptedError
+        self.write(self.marker(data), self.at(slot, True), short=fault == "short-marker")
+        if fault in ("short-marker", "lost-response"):
+            raise InterruptedError
+
+    def consume(self, operation, expected_generation, fault=None):
+        generation, slot, state = self.latest()
+        if operation in state["receipts"]:
+            original, result = state["receipts"][operation]
+            if original != expected_generation:
+                raise ValueError("operation ID reused")
+            return result
+        if generation != expected_generation or state["remaining"] <= 0:
+            raise ValueError("stale generation or exhausted")
+        state["generation"] += 1
+        state["remaining"] -= 1
+        state["receipts"][operation] = [expected_generation, state["remaining"]]
+        self.install(1 - slot, state, fault)
+        return state["remaining"]
+
+
+class RecordTest(unittest.TestCase):
+    initial = {"abi": 1, "generation": 1, "remaining": 3, "receipts": {},
+               "merge": "none", "successful": "a", "unknown": {"vendor": "keep"}}
+
+    def test_faults_and_reopen(self):
+        for fault in ("short-data", "after-data", "short-marker", "lost-response"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "fixture.img"
+                with path.open("w+b") as disk:
+                    write_fixture(disk, (FIXTURE.esp, FIXTURE.state))
+                    records = SyntheticRecords(disk)
+                    records.install(0, self.initial)
+                    disk.seek(0)
+                    before = disk.read()
+                    with self.assertRaises(InterruptedError):
+                        records.consume("attempt-1", 1, fault)
+                with path.open("r+b") as disk:
+                    records = SyntheticRecords(disk)
+                    new = dict(self.initial, generation=2, remaining=2, receipts={"attempt-1": [1, 2]})
+                    self.assertEqual(records.latest()[2], new if fault == "lost-response" else self.initial)
+                    self.assertEqual(records.read_slot(0), self.initial)
+                    self.assertEqual(records.consume("attempt-1", 1), 2)
+                    self.assertEqual(records.consume("attempt-1", 1), 2)
+                    with self.assertRaises(ValueError):
+                        records.consume("attempt-1", 2)
+                    self.assertEqual(records.latest()[2], new)
+                    disk.seek(0)
+                    after = disk.read()
+                    start, end = records.start, (FIXTURE.state.end + 1) * FIXTURE.logical
+                    self.assertEqual(after[:start], before[:start])
+                    self.assertEqual(after[end:], before[end:])
+                    self.assertEqual(after[start + 4 * records.block:end],
+                                     before[start + 4 * records.block:end])
+
+    def test_no_unambiguous_commit(self):
+        with tempfile.TemporaryFile() as disk:
+            write_fixture(disk, (FIXTURE.esp, FIXTURE.state))
+            records = SyntheticRecords(disk)
+            with self.assertRaisesRegex(ValueError, "no committed"):
+                records.latest()
+            records.install(0, self.initial)
+            records.install(1, dict(self.initial, remaining=0))
+            with self.assertRaisesRegex(ValueError, "conflicting"):
+                records.latest()
 
 
 if __name__ == "__main__":
