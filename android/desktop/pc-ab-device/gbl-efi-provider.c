@@ -10,6 +10,21 @@ bool awai_efi_same_disk(const struct awai_efi_disk_identity *selected,
         && memcmp(selected->gpt_guid, provider->gpt_guid, sizeof(zero_guid)) == 0;
 }
 
+static bool provider_bound(const struct awai_efi_disk_identity *selected,
+                           const struct awai_efi_provider *provider)
+{
+    return provider && awai_efi_same_disk(selected, &provider->disk)
+        && provider->platform && provider->platform->disk == selected->media;
+}
+
+bool awai_efi_read_selected(const struct awai_efi_disk_identity *selected,
+                            const struct awai_efi_provider *provider, unsigned slot,
+                            const char *partition, uint64_t offset, void *out, size_t size)
+{
+    return provider_bound(selected, provider)
+        && awai_avb_read(provider->platform, slot, partition, offset, out, size);
+}
+
 static bool boot_control_valid(const GblEfiBootControlProtocol *boot)
 {
     return boot && boot->revision == GBL_EFI_BOOT_CONTROL_PROTOCOL_REVISION
@@ -32,8 +47,9 @@ bool awai_efi_start_provider(const struct awai_efi_disk_identity *selected,
                              const struct awai_gpt_entry *entries, size_t entry_count,
                              const unsigned *locations, size_t location_count)
 {
-    if (!provider || !registrar || !awai_efi_same_disk(selected, &provider->disk)
-        || !provider->platform || provider->platform->disk != selected->media
+    if (!registrar || !provider_bound(selected, provider)
+        || !provider->persist || !provider->persist_has_atomic_replace
+        || !provider->persist_has_atomic_replace(selected->media, provider->persist)
         || !boot_control_valid(provider->boot_control) || !avb_valid(provider->avb))
         return false;
 

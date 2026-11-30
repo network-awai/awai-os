@@ -15,6 +15,9 @@ struct awai_efi_provider {
     struct awai_efi_disk_identity disk;
     const struct awai_avb_platform *platform;
     const void *persist;
+    /* Firmware platform attests the selected persist backend supports durable,
+     * atomic compare-and-replace; an ordinary write+flush cannot attest this. */
+    bool (*persist_has_atomic_replace)(const void *media, const void *persist);
     /* Tables and callback contexts must live while the EFI handle is published. */
     GblEfiBootControlProtocol *boot_control;
     GblEfiAvbProtocol *avb;
@@ -22,6 +25,10 @@ struct awai_efi_provider {
 
 bool awai_efi_same_disk(const struct awai_efi_disk_identity *selected,
                         const struct awai_efi_disk_identity *provider);
+
+bool awai_efi_read_selected(const struct awai_efi_disk_identity *selected,
+                            const struct awai_efi_provider *provider, unsigned slot,
+                            const char *partition, uint64_t offset, void *out, size_t size);
 
 bool awai_efi_start_provider(const struct awai_efi_disk_identity *selected,
                              const struct awai_efi_provider *provider,
