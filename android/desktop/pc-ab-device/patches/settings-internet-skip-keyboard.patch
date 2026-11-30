@@ -1,19 +1,31 @@
 diff --git a/src/com/android/settings/network/NetworkProviderSettings.java b/src/com/android/settings/network/NetworkProviderSettings.java
 --- a/src/com/android/settings/network/NetworkProviderSettings.java
 +++ b/src/com/android/settings/network/NetworkProviderSettings.java
-@@ -452,6 +452,15 @@
-                             activity.setResult(Activity.RESULT_OK);
-                             activity.finish();
+@@ -64,2 +64,3 @@
+ import android.view.ViewGroup;
++import android.widget.Button;
+ import android.widget.Toast;
+@@ -98,2 +99,3 @@
+ import com.android.settings.troubleshooting.TroubleshootingUtils;
++import com.android.settings.widget.FocusIndicatorDrawable;
+ import com.android.settings.widget.GearPreference;
+@@ -454,2 +456,19 @@
                          });
 +                // Keep the setup footer reachable from the floating Back button by keyboard.
 +                // A forward link also supplies the reverse link for Shift+Tab.
-+                View skip = mFooterBarMixin.getSecondaryButtonView();
++                Button skip = mFooterBarMixin.getSecondaryButtonView();
 +                View back = layout.findManagedViewById(
 +                        com.google.android.setupdesign.R.id.sud_floating_back_button);
 +                if (skip != null && back != null) {
 +                    skip.setFocusable(true);
 +                    back.setNextFocusForwardId(skip.getId());
++                    // Use the footer text color for a theme-aware inset focus ring.
++                    skip.setForeground(new FocusIndicatorDrawable.Builder(skip.getContext())
++                            .withColorInt(skip.getCurrentTextColor())
++                            .withCornerRadius(999)
++                            .withInset(3)
++                            .withStateSet(new int[] {
++                                    android.R.attr.state_enabled, android.R.attr.state_focused})
++                            .build());
 +                }
              } else {
-                 AccessibilitySetupWizardUtils.updateGlifPreferenceLayout(getContext(), layout,
-                         title, "" /* description */, icon);
