@@ -43,7 +43,22 @@ public final class ProductionPointerAssertions {
         refuse(CATALOG, APK.replace("/network-awai/awai-os/", "/network-awai/other/"), pointer, keys, "pointer-url");
         refuse(CATALOG, RELEASE + "../itonami.apk", pointer, keys, "pointer-url");
         refuse(CATALOG, APK, catalog, keys, "pointer-signature");
-        return 8;
+        String approvedSha = Integrity.sha256(new byte[]{1});
+        require(APK.equals(AutoUpdater.approvedProductPin(accepted, APP, approvedSha).url),
+                "interactive approval selects the current signed APK");
+        refuseSelection(accepted, APP, Integrity.sha256(new byte[]{2}));
+        refuseSelection(accepted, "network.awai.gaka", approvedSha);
+        return 11;
+    }
+
+    private static void refuseSelection(LatestPointer pointer, String app, String sha) {
+        try {
+            AutoUpdater.approvedProductPin(pointer, app, sha);
+        } catch (SecurityException refused) {
+            require("product-selection-changed".equals(refused.getMessage()), "unexpected selection refusal");
+            return;
+        }
+        throw new AssertionError("expected selection refusal");
     }
 
     private static void refuse(String catalog, String apk, KeyPair signer, KeyList keys, String reason)

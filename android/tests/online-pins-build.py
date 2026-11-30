@@ -75,13 +75,6 @@ def main():
             check(f'product initial pins reject development {label}', str(refused).startswith('pins-release-url'))
         finally:
             pin['url'] = old
-    without_pins = subprocess.run([
-        sys.executable, str(ROOT / 'android/build.py'), '--store-only', '--release',
-        '--key-list', 'unused-key-list', '--product-update-channel', 'shipping',
-    ], capture_output=True, text=True)
-    check('product-channel CLI requires initial pins before build', without_pins.returncode == 2
-          and '--product-update-channel requires --online-pins' in without_pins.stderr)
-
     # 1. Exact integer maxBytes type checks (reject 1024.0, 1e3, bool, string, out-of-range).
     rejects_bytes('decimal apk maxBytes (1024.0)', good_one.replace('1048576', '1024.0').encode('utf-8'))
     rejects_bytes('decimal catalog maxBytes (1024.0)', good_one.replace('16965', '1024.0').encode('utf-8'))

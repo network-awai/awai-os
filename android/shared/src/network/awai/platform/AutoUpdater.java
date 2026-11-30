@@ -70,25 +70,7 @@ public final class AutoUpdater {
         }
         SharedPreferences prefs = c.getSharedPreferences(AutoInstall.PREFS, 0);
         try {
-            KeyList key = StoreTrust.load(c);
-            // A newer key list replaces or withdraws role keys. A refused or unreachable list keeps the one in use.
-            try { KeyList fetched = StoreTrust.admit(c, fetch(feed.base + "keys-envelope.json", StoreTrust.MAX_ENVELOPE_BYTES));
-                if (fetched.sequence > key.sequence) log(c, "keys", null, "sequence " + fetched.sequence);
-                key = fetched; }
-            catch (Exception notAdopted) {
-                log(c, notAdopted instanceof SecurityException ? "keys-refused" : "keys-unreachable", null, code(notAdopted));
-                if (!feed.development) return;
-            }
-            String pointerFloor = "pointer-sequence" + feed.scope;
-            long floor = prefs.getLong(pointerFloor, 0);
-            LatestPointer p = LatestPointer.verifyEnvelope(fetch(feed.base + "pointer-envelope.json",
-                    LatestPointer.MAX_ENVELOPE_BYTES), key, now, floor, !feed.development);
-            if (!prefs.edit().putLong(pointerFloor, p.sequence).commit()) throw new SecurityException("pointer-store");
-
-            byte[] envelope = fetch(p.catalog.url, (int) p.catalog.maxBytes);
-            p.checkCatalog(envelope);
-            admitCatalog(c, envelope, key, now, p);
-            log(c, "catalog", null, "sequence " + p.sequence);
+            LatestPointer p = refreshCatalog(c, feed, now);
 
             Catalog catalog = new Catalog(c);
             JSONArray apps = new JSONObject(catalog.json()).getJSONArray("apps");
@@ -104,7 +86,7 @@ public final class AutoUpdater {
                 if (!p.apks.containsKey(id)) { log(c, "refused", id, "not-in-pointer"); refused++; continue; }
                 LatestPointer.Pin pin = p.apks.get(id);
                 if (bytesToday(prefs, now) + pin.maxBytes > AutoInstall.DAILY_BYTE_BUDGET) { log(c, "refused", id, "daily-budget"); refused++; continue; }
-                if (catalog.isOnlineDelivery(id)) stage(c, p, id, pin);
+                if (catalog.isOnlineDelivery(id)) stage(c, p, id, pin, true);
                 AutoInstall.Result r = AutoInstall.attempt(c, id);
                 if (r.refusals.isEmpty()) { log(c, "installing", id, app.getString("versionName")); installed++; }
                 else { log(c, "refused", id, join(r.refusals)); refused++; }
@@ -114,6 +96,54 @@ public final class AutoUpdater {
         } catch (Exception e) {
             log(c, "error", null, code(e));
         }
+    }
+
+    static synchronized LatestPointer refreshCatalog(Context c, UpdateFeed feed, long now) throws Exception {
+        KeyList key = currentKeys(c, feed);
+        LatestPointer pointer = loadPointer(c, feed, key, now);
+        byte[] envelope = fetch(pointer.catalog.url, (int) pointer.catalog.maxBytes);
+        pointer.checkCatalog(envelope);
+        admitCatalog(c, envelope, key, now, pointer);
+        log(c, "catalog", null, "sequence " + pointer.sequence);
+        return pointer;
+    }
+
+    /** Called only after an explicit native confirmation for the selected APK. */
+    static synchronized void stageProductApk(Context c, UpdateFeed feed, String id, String approvedSha)
+            throws Exception {
+        if (feed.development) throw new SecurityException("product-feed");
+        long now = System.currentTimeMillis() / 1000;
+        LatestPointer pointer = loadPointer(c, feed, currentKeys(c, feed), now);
+        LatestPointer.Pin pin = approvedProductPin(pointer, id, approvedSha);
+        stage(c, pointer, id, pin, false);
+    }
+
+    static LatestPointer.Pin approvedProductPin(LatestPointer pointer, String id, String approvedSha) {
+        LatestPointer.Pin pin = pointer.apks.get(id);
+        if (pin == null || !pin.sha256.equals(approvedSha)) throw new SecurityException("product-selection-changed");
+        return pin;
+    }
+
+    private static KeyList currentKeys(Context c, UpdateFeed feed) throws Exception {
+        KeyList current = StoreTrust.load(c);
+        try {
+            KeyList fetched = StoreTrust.admit(c, fetch(feed.base + "keys-envelope.json", StoreTrust.MAX_ENVELOPE_BYTES));
+            if (fetched.sequence > current.sequence) log(c, "keys", null, "sequence " + fetched.sequence);
+            return fetched;
+        } catch (Exception notAdopted) {
+            log(c, notAdopted instanceof SecurityException ? "keys-refused" : "keys-unreachable", null, code(notAdopted));
+            if (!feed.development) throw notAdopted;
+            return current;
+        }
+    }
+
+    private static LatestPointer loadPointer(Context c, UpdateFeed feed, KeyList key, long now) throws Exception {
+        SharedPreferences prefs = c.getSharedPreferences(AutoInstall.PREFS, 0);
+        String pointerFloor = "pointer-sequence" + feed.scope;
+        LatestPointer pointer = LatestPointer.verifyEnvelope(fetch(feed.base + "pointer-envelope.json",
+                LatestPointer.MAX_ENVELOPE_BYTES), key, now, prefs.getLong(pointerFloor, 0), !feed.development);
+        if (!prefs.edit().putLong(pointerFloor, pointer.sequence).commit()) throw new SecurityException("pointer-store");
+        return pointer;
     }
 
     private static String code(Exception e) {
@@ -144,7 +174,8 @@ public final class AutoUpdater {
         if (!Catalog.saveOnline(c, raw, signature, revision)) throw new SecurityException("catalog-store");
     }
 
-    private static void stage(Context c, LatestPointer p, String id, LatestPointer.Pin pin) throws Exception {
+    private static synchronized void stage(Context c, LatestPointer p, String id, LatestPointer.Pin pin,
+                              boolean automatic) throws Exception {
         File target = new File(c.getFilesDir(), Catalog.onlineFileFor(id));
         if (target.isFile()) { // already staged and still the pinned bytes
             try { p.checkApk(id, Integrity.read(new java.io.FileInputStream(target), (int) pin.maxBytes)); return; }
@@ -152,9 +183,11 @@ public final class AutoUpdater {
         }
         byte[] bytes = fetch(pin.url, (int) pin.maxBytes);
         p.checkApk(id, bytes);
-        SharedPreferences prefs = c.getSharedPreferences(AutoInstall.PREFS, 0);
-        long now = System.currentTimeMillis() / 1000;
-        prefs.edit().putLong("download-day", now / 86400).putLong("download-bytes", bytesToday(prefs, now) + bytes.length).commit();
+        if (automatic) {
+            SharedPreferences prefs = c.getSharedPreferences(AutoInstall.PREFS, 0);
+            long now = System.currentTimeMillis() / 1000;
+            prefs.edit().putLong("download-day", now / 86400).putLong("download-bytes", bytesToday(prefs, now) + bytes.length).commit();
+        }
         File temporary = File.createTempFile("auto-", ".apk", c.getFilesDir());
         try (FileOutputStream out = new FileOutputStream(temporary)) { out.write(bytes); out.getFD().sync(); }
         if (!temporary.renameTo(target)) { temporary.delete(); throw new SecurityException("stage"); }

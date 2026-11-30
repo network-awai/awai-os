@@ -264,7 +264,9 @@ public abstract class HostActivity extends Activity {
             o.put("motionReduced",Settings.Global.getFloat(getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f || getSystemService(PowerManager.class).isPowerSaveMode());
             o.put("installed",installed);RoleManager roles=getSystemService(RoleManager.class);o.put("isDefaultHome",roles!=null&&roles.isRoleHeld(RoleManager.ROLE_HOME));
             JSONArray agenda=new JSONArray();if("home".equals(mode())){try(Cursor c=getContentResolver().query(Uri.parse("content://network.itonami.yotei.agenda/events"),null,null,null,null)){if(c!=null&&c.moveToFirst())agenda=new JSONArray(c.getString(0));}catch(Exception absent){}}
-            o.put("agenda",agenda);o.put("catalogOnline","store".equals(mode())&&Catalog.hasOnline(HostActivity.this));String msg=getSharedPreferences("host",0).getString("message","");o.put("message",msg);getSharedPreferences("host",0).edit().remove("message").apply();return o.toString();
+            o.put("agenda",agenda);o.put("catalogOnline","store".equals(mode())&&Catalog.hasOnline(HostActivity.this));
+            UpdateFeed feed="store".equals(mode())?UpdateFeed.read(HostActivity.this):null;
+            o.put("productFeed",feed!=null&&!feed.development);String msg=getSharedPreferences("host",0).getString("message","");o.put("message",msg);getSharedPreferences("host",0).edit().remove("message").apply();return o.toString();
         }catch(Exception e){return "{\"mode\":\""+mode()+"\",\"platform\":\"android\",\"runtime\":\"android\",\"apps\":[],\"installed\":{},\"agenda\":[]}";}}
         /** The key list this Store uses, for the page's own catalog check (AWAI-3775). */
         @JavascriptInterface public String keyList(){if(!"store".equals(mode()))return "{}";try{KeyList k=StoreTrust.load(HostActivity.this);
@@ -354,6 +356,7 @@ public abstract class HostActivity extends Activity {
             try{Catalog.assetFor(id);}catch(SecurityException unknown){return;}
             saveApproval(UpdateApprovalRecord.exclude(loadApproval(),id));message("このアプリは自動更新の対象外にしました。");}
         @JavascriptInterface public void requestAutoUpdateFor(String id){if(!"store".equals(mode()))return;runOnUiThread(()->confirmAutoUpdateFor(id));}
+        @JavascriptInterface public void refreshProductCatalog(){if("store".equals(mode()))runOnUiThread(HostActivity.this::confirmProductCatalogRefresh);}
         @JavascriptInterface public void prepareInstall(String id){if(!"store".equals(mode()))return;runOnUiThread(()->confirmInstall(id));}
         @JavascriptInterface public void persistEvents(String json){if(!"yotei".equals(mode())||json==null||json.length()>131072)return;
             try{JSONArray events=new JSONArray(json);if(events.length()>200)return;for(int i=0;i<events.length();i++){JSONObject e=events.getJSONObject(i);if(e.getString("title").length()>160||e.getString("id").length()>80||e.getLong("at")<=0)return;}
@@ -413,6 +416,20 @@ public abstract class HostActivity extends Activity {
             saveApproval(UpdateApprovalRecord.include(loadApproval(),id));message("自動更新の対象に戻しました。");
         });
     }
+    private void confirmProductCatalogRefresh() {
+        UpdateFeed feed = UpdateFeed.read(this);
+        if (feed == null || feed.development) return;
+        confirmNative("製品カタログを確認しますか？",
+                "取得先: " + feed.base + "\n配布情報の確認に IP アドレスが伝わります。アプリの追加は別に確認します。",
+                "確認する", () -> new Thread(() -> {
+                    try {
+                        AutoUpdater.refreshCatalog(this, feed, System.currentTimeMillis() / 1000);
+                        message("署名済み製品カタログを確認しました。");
+                    } catch (Exception unavailable) {
+                        message("製品カタログを確認できませんでした。");
+                    }
+                }, "awai-product-catalog").start());
+    }
     private void confirmInstall(String id){
         if(installing)return;
         try{Catalog catalog=trustedCatalog();JSONObject app=catalog.app(id),a=catalog.artifact(id);
@@ -425,19 +442,45 @@ public abstract class HostActivity extends Activity {
             try { previous = getPackageManager().getPackageInfo(id, 0).versionName; }
             catch (PackageManager.NameNotFoundException absent) { /* fresh install */ }
             String operation = previous == null ? "追加" : "更新";
-            new AlertDialog.Builder(this).setTitle(app.getString("name")+" の"+operation+"を確認")
-                .setMessage("配布元: "+app.getString("publisher")+"\n版: "+(previous==null?"":previous+" → ")+app.getString("versionName")+"\n取得先: "+(onlineDelivery?"オンライン配信・検証済みキャッシュ":"この Store に同梱")+"\n外部への送信: なし"+(onlineDelivery?"（取得時に配信先へ IP 等が伝わります）":"")+("network.itonami.torihiki".equals(id)?"\nアプリ使用時: devnet ノードへ読み取り・署名した devnet 取引（送信ごとに確認）":"")+"\n\n署名と SHA-256 を確認した後、Android のインストール画面に進みます。\n\nSHA-256\n"+a.getString("sha256"))
-                .setPositiveButton("今回の"+operation+"に進む",(d,w)->install(id)).setNegativeButton("今は追加しない",null).show();
+            long revision = catalog.valueRevision();
+            String approvedApp = app.toString();
+            String approvedSha = a.getString("sha256");
+            UpdateFeed feed = onlineDelivery ? UpdateFeed.read(this) : null;
+            boolean product = feed != null && !feed.development;
+            String source = product ? feed.base : onlineDelivery ? "オンライン配信・検証済みキャッシュ" : "この Store に同梱";
+            String title = app.getString("name") + " の" + operation + "を確認";
+            String body = "配布元: "+app.getString("publisher")+"\n版: "+(previous==null?"":previous+" → ")+app.getString("versionName")
+                    +"\n取得先: "+source+"\n外部への送信: なし"+(onlineDelivery?"（取得時に配信先へ IP 等が伝わります）":"")
+                    +("network.itonami.torihiki".equals(id)?"\nアプリ使用時: devnet ノードへ読み取り・署名した devnet 取引（送信ごとに確認）":"")
+                    +"\n\n署名と SHA-256 を確認した後、Android のインストール画面に進みます。\n\nSHA-256\n"+approvedSha;
+            Runnable installSelected = () -> install(id, approvedApp, revision, approvedSha, product ? feed : null);
+            if (product) {
+                confirmNative(title, body, "今回の"+operation+"に進む", installSelected);
+            } else {
+                new AlertDialog.Builder(this).setTitle(title).setMessage(body)
+                        .setPositiveButton("今回の"+operation+"に進む",(d,w)->installSelected.run())
+                        .setNegativeButton("今は追加しない",null).show();
+            }
         }catch(Exception invalid){message("配布元またはカタログを確認できません。追加を停止しました。");}
     }
-    private void install(String id){installing=true;new Thread(()->{
+    private void install(String id, String approvedApp, long revision, String approvedSha, UpdateFeed productFeed) {
+        if (installing) return;
+        installing=true;new Thread(()->{
         PackageInstaller installer=getPackageManager().getPackageInstaller();int sessionId=-1;File verified=null;
-        try{verified=trustedCatalog().verifiedApkFile(this,id);PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        try {
+            Catalog catalog = approvedCatalog(id, approvedApp, revision, approvedSha);
+            if (productFeed != null) {
+                try { verifyStaged(catalog, id); }
+                catch (Exception absentOrStale) { AutoUpdater.stageProductApk(this, productFeed, id, approvedSha); }
+                catalog = approvedCatalog(id, approvedApp, revision, approvedSha);
+            }
+            verified=catalog.verifiedApkFile(this,id);
+            PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setAppPackageName(id);params.setSize(verified.length());params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);sessionId=installer.createSession(params);
             try(PackageInstaller.Session session=installer.openSession(sessionId)){
                 try(InputStream input=new FileInputStream(verified);OutputStream out=session.openWrite("base.apk",0,verified.length())){byte[] buffer=new byte[65536];int n;while((n=input.read(buffer))!=-1)out.write(buffer,0,n);session.fsync(out);}
                 getSharedPreferences("host",0).edit().putInt("install-session",sessionId).apply();
-                AutoInstall.rememberPending(this,sessionId,trustedCatalog().app(id),verified);
+                AutoInstall.rememberPending(this,sessionId,catalog.app(id),verified);
                 Intent callback=new Intent(this,InstallReceiver.class).setAction(getPackageName()+".INSTALL_RESULT").putExtra("package",id);
                 PendingIntent status=PendingIntent.getBroadcast(this,sessionId,callback,PendingIntent.FLAG_MUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
                 session.commit(status.getIntentSender());
@@ -445,4 +488,13 @@ public abstract class HostActivity extends Activity {
         }catch(Exception invalid){if(sessionId>=0)installer.abandonSession(sessionId);message("ファイルの署名または整合性を確認できません。追加を停止しました。");}
         finally{if(verified!=null&&!verified.delete())verified.deleteOnExit();installing=false;}
     },"awai-install").start();}
+    private Catalog approvedCatalog(String id, String approvedApp, long revision, String approvedSha) throws Exception {
+        Catalog catalog = trustedCatalog();
+        if (catalog.valueRevision() != revision || !approvedApp.equals(catalog.app(id).toString())
+                || !approvedSha.equals(catalog.artifact(id).getString("sha256"))) {
+            throw new SecurityException("product-selection-changed");
+        }
+        return catalog;
+    }
+
 }

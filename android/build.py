@@ -249,10 +249,6 @@ def main():
         if (not args.release or not args.key_list or args.home_only or args.unsigned_home or args.dapp_distribution
                 or args.store_package != 'network.awai.store'):
             ap.error('--product-update-channel requires the product Store release and an explicit key list')
-        # The native background job only updates apps already installed. The first Store
-        # installation uses the catalog and APK pins in the web UI.
-        if not args.online_pins:
-            ap.error('--product-update-channel requires --online-pins for initial Store installations')
         root_der = args.key_list/'store-root.der'
         if not root_der.is_file() or digest(root_der) != 'a67d9d2cdadf353524d8b16c8f36d666a8d4004772d835994d1031ee2e347d6f':
             ap.error('--product-update-channel requires the provisioned product Store root')
