@@ -33,7 +33,7 @@ struct awai_shared_persist {
     bool (*legacy_writers_fenced)(void *context);
     bool (*durable_commit_order_proven)(void *context);
     bool (*read_committed)(void *context, struct awai_shared_snapshot *out);
-    /* Commit state and operation receipt together. A repeated ID must match
+    /* Commit state and operation receipt together at expected generation + 1. A repeated ID must match
      * the original full request; a stale/conflicting request must not write. */
     enum awai_shared_commit_result (*commit)(
         void *context, const struct awai_shared_operation_id *id,

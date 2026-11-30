@@ -1,0 +1,46 @@
+diff --git a/grub/libgrub_boot_control/GrubBootControl.cpp b/grub/libgrub_boot_control/GrubBootControl.cpp
+--- a/grub/libgrub_boot_control/GrubBootControl.cpp
++++ b/grub/libgrub_boot_control/GrubBootControl.cpp
+@@ -13,4 +13,13 @@
+
+ #include <GrubBootControl.h>
++
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++#include "shared-persist-hal.h"
++// The platform must bind a stable ID and exact expected snapshot to the
++// authenticated operation, including on caller retry.
++extern "C" const awai_shared_persist *awai_android_set_active_request(
++    int slot, const void **media, awai_shared_operation_id *id, awai_shared_snapshot *expected)
++    __attribute__((weak));
++#endif
+
+ #if defined(__ANDROID_VENDOR__) || defined(__ANDROID_RECOVERY__) || defined(__ANDROID_APEX__)
+@@ -191,4 +200,28 @@
+     if (!IsValidSlot(slot)) return INVALID_SLOT;
+
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++    lock_guard<mutex> lock(mMapMutex);
++    const void *media = nullptr;
++    awai_shared_operation_id id{};
++    awai_shared_snapshot expected{};
++    const auto *shared = awai_android_set_active_request
++        ? awai_android_set_active_request(slot, &media, &id, &expected) : nullptr;
++    if (!awai_shared_persist_ready(shared, media)) return COMMAND_FAILED;
++
++    GrubEnvMap next;
++    if (!libgrub_editenv::ParseStringToMap(string(expected.env, sizeof(expected.env)), &next)) {
++        return COMMAND_FAILED;
++    }
++    const auto merge = next.find(GetItemKeyForGlobal(kItemGlobalSnapshotMergeStatus));
++    if (merge == next.end() || merge->second != "none") return COMMAND_FAILED;
++    next.insert_or_assign(GetItemKeyForSlot(slot, kItemSlotRetryCount), "");
++    next.insert_or_assign(GetItemKeyForSlot(slot, kItemSlotIsBootable), "true");
++    next.insert_or_assign(GetItemKeyForGlobal(kItemGlobalActiveSlot), GetStringFromSlotNumber(slot));
++    const auto replacement = libgrub_editenv::GenerateStringFromMap(next);
++    if (!awai_hal_commit_confirmed(shared, media, id, expected, replacement)) return COMMAND_FAILED;
++    mMap = std::move(next);
++    return 0;
++#endif
++
+     // Ensure GRUB would consider the slot as bootable next time
+     SetItemValueForSlot(slot, kItemSlotRetryCount, "", false);
