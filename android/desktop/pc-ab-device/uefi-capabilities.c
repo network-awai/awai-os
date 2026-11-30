@@ -1,7 +1,22 @@
 /* Read-only firmware inventory for Awai Desktop AVB bring-up (GNU-EFI, x86_64). */
 #include <efi.h>
+#include <efigpt.h>
 #include <efilib.h>
 #include "grub-slot-state.h"
+
+/* UEFI Partition Information Protocol, absent from GNU-EFI's headers. */
+struct partition_info {
+    UINT32 revision;
+    UINT32 type;
+    UINT8 system;
+    UINT8 reserved[7];
+    EFI_PARTITION_ENTRY gpt;
+};
+
+#define EFI_PARTITION_INFO_REVISION 0x1000
+#define EFI_PARTITION_INFO_GPT 2
+
+_Static_assert(offsetof(struct partition_info, gpt) == 16, "UEFI GPT entry offset");
 
 static EFI_GUID global_variables = {
     0x8be4df61, 0x93ca, 0x11d2, {0xaa, 0x0d, 0x00, 0xe0, 0x98, 0x03, 0x2b, 0x8c}
@@ -63,48 +78,56 @@ static EFI_STATUS read_slot_file(EFI_BOOT_SERVICES *boot, EFI_HANDLE handle,
 
 static void report_slot_state(EFI_BOOT_SERVICES *boot)
 {
-    EFI_GUID filesystem_guid = EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID;
+    EFI_GUID partition_info_guid = {
+        0x8cf2f62c, 0xbc9b, 0x4821, {0x80, 0x8d, 0xec, 0x9e, 0xc4, 0x21, 0xa1, 0xa0}
+    };
+    EFI_GUID linux_partition = {
+        0x0fc63daf, 0x8483, 0x4772, {0x8e, 0x79, 0x3d, 0x69, 0xd8, 0x47, 0x7d, 0xe4}
+    };
     EFI_HANDLE *handles;
     UINTN count;
-    struct awai_slot_state candidate, state;
-    EFI_STATUS failure = EFI_SUCCESS;
-    UINTN found = 0;
+    EFI_HANDLE persist = NULL;
+    struct awai_slot_state state;
     EFI_STATUS status = uefi_call_wrapper(boot->LocateHandleBuffer, 5,
-        ByProtocol, &filesystem_guid, NULL, &count, &handles);
+        ByProtocol, &partition_info_guid, NULL, &count, &handles);
 
-    if (status == EFI_NOT_FOUND) {
-        Print(L"grub_slot_state=absent\r\n");
-        return;
-    }
     if (EFI_ERROR(status)) {
         Print(L"grub_slot_state=indeterminate (%r)\r\n", status);
         return;
     }
     for (UINTN i = 0; i < count; ++i) {
-        status = read_slot_file(boot, handles[i], &candidate);
-        if (status == EFI_SUCCESS) {
-            state = candidate;
-            ++found;
-        } else if (status != EFI_NOT_FOUND) {
-            failure = status;
+        struct partition_info *info;
+        status = uefi_call_wrapper(boot->HandleProtocol, 3,
+            handles[i], &partition_info_guid, (VOID **)&info);
+        if (EFI_ERROR(status) || info->revision < EFI_PARTITION_INFO_REVISION ||
+            info->type != EFI_PARTITION_INFO_GPT || info->system ||
+            CompareGuid(&info->gpt.PartitionTypeGUID, &linux_partition) != 0 ||
+            CompareMem(info->gpt.PartitionName, L"persist", sizeof(L"persist")) != 0)
+            continue;
+        if (persist != NULL) {
+            uefi_call_wrapper(boot->FreePool, 1, handles);
+            Print(L"grub_slot_state=ambiguous\r\n");
+            return;
         }
+        persist = handles[i];
     }
     uefi_call_wrapper(boot->FreePool, 1, handles);
-    if (found > 1) {
-        Print(L"grub_slot_state=ambiguous\r\n");
-    } else if (EFI_ERROR(failure)) {
-        Print(L"grub_slot_state=indeterminate (%r)\r\n", failure);
-    } else if (found == 0) {
+    if (persist == NULL) {
         Print(L"grub_slot_state=absent\r\n");
-    } else {
-        Print(L"grub_active_slot=%c\r\n", (UINTN)('a' + state.active));
-        Print(L"grub_current_slot=%c\r\n", (UINTN)('a' + state.current));
-        Print(L"grub_no_auto_slot_switch=%d\r\n", (UINTN)state.no_auto_slot_switch);
-        for (UINTN slot = 0; slot < 2; ++slot) {
-            Print(L"grub_slot_%c=bootable:%d,successful:%d,attempts:%d\r\n",
-                (UINTN)('a' + slot), (UINTN)state.slot[slot].bootable,
-                (UINTN)state.slot[slot].successful, (UINTN)state.slot[slot].attempts);
-        }
+        return;
+    }
+    status = read_slot_file(boot, persist, &state);
+    if (EFI_ERROR(status)) {
+        Print(L"grub_slot_state=unreadable (%r)\r\n", status);
+        return;
+    }
+    Print(L"grub_active_slot=%c\r\n", (UINTN)('a' + state.active));
+    Print(L"grub_current_slot=%c\r\n", (UINTN)('a' + state.current));
+    Print(L"grub_no_auto_slot_switch=%d\r\n", (UINTN)state.no_auto_slot_switch);
+    for (UINTN slot = 0; slot < 2; ++slot) {
+        Print(L"grub_slot_%c=bootable:%d,successful:%d,attempts:%d\r\n",
+            (UINTN)('a' + slot), (UINTN)state.slot[slot].bootable,
+            (UINTN)state.slot[slot].successful, (UINTN)state.slot[slot].attempts);
     }
 }
 
