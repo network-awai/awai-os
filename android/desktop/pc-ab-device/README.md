@@ -122,6 +122,11 @@ Build the probe with GNU-EFI's x86_64 headers, startup object, linker script and
 libraries. Apply the diagnostic boot signature before distributing it to a
 Secure Boot system.
 
+The opt-in AVB disk build uses FAT16 for its new 16 MiB `persist.img`. OVMF can
+read this through EFI Simple File System using the existing GPT layout.
+Existing devices require a separate migration that preserves the contents
+and slot state of their persist partition.
+
 ## Shipping debug lockdown (AWAI-3682)
 
 **State: patches only. Not built, not booted.** `apply.sh` does not call this; run it yourself on the

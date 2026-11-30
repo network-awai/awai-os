@@ -76,3 +76,50 @@ diff --git a/configs/scripts/write_disk_partitions.py b/configs/scripts/write_di
 +                            sys.exit(f"ERROR: vbmeta{ab_slot_suffix} readback mismatch")
 +                    continue
                  image_size_byte = os.path.getsize(image_path)
+diff --git a/build/tasks/30-create_images.mk b/build/tasks/30-create_images.mk
+--- a/build/tasks/30-create_images.mk
++++ b/build/tasks/30-create_images.mk
+@@ -9,12 +9,17 @@
+ # $(2): list of contents to include
+ # $(3): volume label
+ # $(4): image size in MB (optional)
+-define create-fat32image
++# $(5): mformat options
++define create-fat-image
+-	[ $(4) ] && [ $(4) -gt 0 ] && img_size=$(4) || \
++	[ $(4) ] && [ $(4) -gt 0 ] && img_size=$(4) || \
+-		img_size=$$(python3 $(VIRT_COMMON_PATH)/build/tools/calc_fat32_img_size.py --label $(3) $(2)); \
++		img_size=$$(python3 $(VIRT_COMMON_PATH)/build/tools/calc_fat32_img_size.py --label $(3) $(2)); \
+-		/bin/dd if=/dev/zero of=$(1) bs=1M count=$$img_size
++		/bin/dd if=/dev/zero of=$(1) bs=1M count=$$img_size
+-	$(BOOTMGR_TOOLS_64_EXEC_ENV) $(BOOTMGR_TOOLS_BIN_DIR)/mformat -F -i $(1) -v "$(3)" ::
++	$(BOOTMGR_TOOLS_64_EXEC_ENV) $(BOOTMGR_TOOLS_BIN_DIR)/mformat $(5) -i $(1) -v "$(3)" ::
+-	$(foreach content,$(2),$(BOOTMGR_TOOLS_64_EXEC_ENV) $(BOOTMGR_TOOLS_BIN_DIR)/mcopy -i $(1) -s $(content) :: &&)true
++	$(foreach content,$(2),$(BOOTMGR_TOOLS_64_EXEC_ENV) $(BOOTMGR_TOOLS_BIN_DIR)/mcopy -i $(1) -s $(content) :: &&)true
+ endef
+-
++
++define create-fat32image
++	$(call create-fat-image,$(1),$(2),$(3),$(4),-F)
++endef
++
+ endif # USES_DEVICE_VIRT_VIRT_COMMON
+diff --git a/build/tasks/33-persistimage.mk b/build/tasks/33-persistimage.mk
+--- a/build/tasks/33-persistimage.mk
++++ b/build/tasks/33-persistimage.mk
+@@ -9,7 +9,11 @@
+-
++
+ $(INSTALLED_PERSISTIMAGE_TARGET): $(INSTALLED_PERSISTIMAGE_TARGET_DEPS)
+-	$(hide) mkdir -p $(dir $@)
++	$(hide) mkdir -p $(dir $@)
++ifeq ($(AWAI_PC_AVB_BUILD),true)
++	$(call create-fat-image,$@,$(INSTALLED_PERSISTIMAGE_TARGET_DEPS),persist,16,-c 4)
++else
+-	$(call create-fat32image,$@,$(INSTALLED_PERSISTIMAGE_TARGET_DEPS),persist,16)
++	$(call create-fat32image,$@,$(INSTALLED_PERSISTIMAGE_TARGET_DEPS),persist,16)
++endif
+-
++
+ .PHONY: persistimage
+ persistimage: $(INSTALLED_PERSISTIMAGE_TARGET)
