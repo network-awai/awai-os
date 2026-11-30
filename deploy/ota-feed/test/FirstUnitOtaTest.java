@@ -101,6 +101,55 @@ public final class FirstUnitOtaTest {
         }
     }
 
+    private static void entryPoints(Path root) throws IOException {
+        Fixture fixture = new Fixture(root, "entry-points");
+        FirstUnitEntry.Enrollment[] supplied = {null};
+        FirstUnitEntry entry = new FirstUnitEntry(URI.create("https://private.test"), "pc", "source",
+                DIGEST, TARGET.build(), TARGET.timestamp(), 36, () -> supplied[0]);
+        FirstUnitOta.Installer prepare = (file, offer, authorized) -> {
+            check(file.length() == offer.bytes() && PcPackagePolicy.matchesDigest(file, offer.sha256()));
+            return authorized.getAsBoolean() ? ACCEPTED : DENIED;
+        };
+        FirstUnitOta.Installer apply = (file, offer, authorized) -> {
+            // The Android adapter passes the prepared payload via the pinned descriptor.
+            check(file.length() == offer.bytes() && PcPackagePolicy.matchesDigest(file, offer.sha256()));
+            return FirstUnitOta.handoff(
+                    () -> { fixture.recorded = TARGET; return true; }, authorized,
+                    () -> fixture.submits++, () -> { fixture.accepted = true; return true; },
+                    () -> { fixture.recorded = null; return true; });
+        };
+
+        check(entry.discover(SOURCE) == null);
+        check(entry.run(entry.id(), fixture.directory, apply, () -> true, true) == DENIED);
+        supplied[0] = new FirstUnitEntry.Enrollment("fixture", 0, fixture);
+        check(entry.discover(SOURCE) == null);
+        check(entry.run(entry.id(), fixture.directory, apply, () -> true, true) == DENIED);
+
+        supplied[0] = new FirstUnitEntry.Enrollment("fixture", 2, fixture);
+        fixture.authenticated = false;
+        check(entry.discover(SOURCE) == null);
+        check(entry.run(entry.id(), fixture.directory, apply, () -> true, true) == DENIED);
+        fixture.authenticated = true;
+        check(entry.discover(SOURCE).equals(fixture.offer));
+        check(entry.run(entry.id(), fixture.directory, apply, () -> true, true) == INVALID);
+        check(fixture.offset == -1 && fixture.submits == 0);
+        check(entry.run(entry.id(), fixture.directory, prepare, () -> true, false) == ACCEPTED);
+        check(fixture.submits == 0 && fixture.recorded == null);
+
+        fixture.allowed = false;
+        check(entry.run(entry.id(), fixture.directory, apply, () -> true, true) == DENIED);
+        check(fixture.submits == 0 && fixture.recorded == null);
+        fixture.allowed = true;
+        check(entry.run(entry.id(), fixture.directory, (file, offer, authorized) -> {
+            supplied[0] = new FirstUnitEntry.Enrollment("other-subject", 2, fixture);
+            return apply.install(file, offer, authorized);
+        }, () -> true, true) == DENIED);
+        check(fixture.submits == 0 && fixture.recorded == null);
+        supplied[0] = new FirstUnitEntry.Enrollment("fixture", 2, fixture);
+        check(entry.run(entry.id(), fixture.directory, apply, () -> true, true) == ACCEPTED);
+        check(fixture.submits == 1 && fixture.accepted && TARGET.equals(fixture.recorded));
+    }
+
     private static void check(boolean matched) {
         if (!matched) throw new AssertionError();
     }
@@ -153,6 +202,7 @@ public final class FirstUnitOtaTest {
         check(restarted.run() == PENDING && restarted.submits == 0);
         restarted.booted = TARGET;
         check(restarted.run() == INSTALLED && restarted.submits == 0);
+        entryPoints(root);
         System.out.println("First-unit Android OTA host fixture: resume, reject, durable intent/receipt, restart, no replay passed");
     }
 }

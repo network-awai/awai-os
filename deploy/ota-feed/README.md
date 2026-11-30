@@ -226,11 +226,19 @@ Android signature verifier and A/B installer.
 
 ### Android Updater
 
-`configure-release` also applies the first-unit Android patch. Its dedicated
-`ABUpdateInstaller.runFirstUnitOta` entry takes a trusted private HTTPS origin
-and an app-scoped enrollment TLS socket factory. It retrieves the index and
-ZIP with that credential, rejects redirects, and resumes only on the exact
-digest validator, length and range. The download stays in app-private staging.
+`configure-release` also applies the first-unit Android patch. Trusted
+in-process bootstrap configures `UpdaterApplication.firstUnitMode` with the
+private HTTPS origin, release digest, target incremental build, timestamp,
+SDK and an app-scoped enrollment credential provider. With that configuration
+the existing Updates refresh uses the authenticated private index. The
+existing Download and Resume actions stage and verify the ZIP. The existing
+Install confirmation calls UpdaterService and applies only a staged package.
+The default application mode continues to use the public pilot. A configured
+private mode with unavailable credentials shows no remote offer. Private ZIPs
+stay in app-private staging and cannot be exported from the update screen.
+
+The dedicated transport rejects redirects and resumes only on the exact digest
+validator, length and range.
 The descriptor pins the input for the size and SHA-256 checks,
 `RecoverySystem.verifyPackage`, signed OTA metadata checks and A/B handoff
 via the existing UpdateEngine. The signed target must have a newer timestamp
@@ -246,14 +254,25 @@ held for reconciliation and is never submitted again. The private path performs
 no automatic reboot. Public pilot, normal UI and Recovery keep their existing
 entry points. The current first-unit transaction is single-use.
 
-The host regression covers staging, transport validation and the handoff
-sequence with substitute signature, durable store and A/B ports. The Android
-adapter calls the real platform APIs, but full APK, descriptor-backed Binder
-handoff, persistence across Android restarts and device verification remain open.
+The host regression covers discovery, Download, Install, staging, transport
+validation and the handoff sequence with substitute signature, durable store
+and A/B ports. The Android adapter calls the real platform APIs. APK, rendered
+UI, descriptor-backed Binder handoff, persistence across Android restarts and
+device verification remain open.
 [Android UpdateEngine API](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/core/java/android/os/UpdateEngine.java)
 
-Production integration still needs a private Updater caller and enrolled
-credential provider, approved edge mTLS configuration, authoritative grant
+For standalone APK qualification, start with a clean Updater checkout at
+`1445c6104ffb33123d4e449a60e3c054ed5a9ee0`, apply
+`configure-release` with the existing pilot feed, and use JDK 21, Android SDK
+36 and the pinned Gradle 9.2.0 wrapper. Run the Updater's
+`pull-system-libs.sh <matching Soong out>` before `./gradlew :app:assembleDebug`.
+The debug package is `org.lineageos.updater.dev`. The matching platform build
+must supply `framework.jar`, `SettingsLib.jar` and `SpaLib.jar`. An Android
+SDK installation by itself cannot supply those inputs or the privileges needed
+for device execution.
+
+Production integration still needs trusted bootstrap configuration and an
+enrolled credential provider, approved edge mTLS configuration, authoritative grant
 storage and audit handling, and private routing and R2. A HEAD and a local
 Binder call are separate operations. Qualify that boundary against stop and
 revocation before rollout. The checked-in Worker configuration has no
