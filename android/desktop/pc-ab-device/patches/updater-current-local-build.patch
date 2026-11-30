@@ -1,0 +1,52 @@
+diff --git a/app/src/main/java/org/lineageos/updater/updates/action/UpdateActionHandler.kt b/app/src/main/java/org/lineageos/updater/updates/action/UpdateActionHandler.kt
+index 8c0ab12dc77a3a51db9ca3bf1a4b4cd2c696a6ac..df185c3d5d37ae5d9810c6fe570be175da8ef07d 100644
+--- a/app/src/main/java/org/lineageos/updater/updates/action/UpdateActionHandler.kt
++++ b/app/src/main/java/org/lineageos/updater/updates/action/UpdateActionHandler.kt
+@@ -133,0 +134,5 @@ class UpdateActionHandler(
++                    InstallUtils.BlockedReason.ALREADY_INSTALLED -> {
++                        title = activity.getString(R.string.awai_update_already_installed_title)
++                        message = AnnotatedString(activity.getString(R.string.awai_update_already_installed))
++                    }
++
+diff --git a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt b/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
+index 1b97368a411c14eda3ea7ab897e33f110ae9a7c2..844670cd56ac584686f2c0ff2fc90831fe6bbe71 100644
+--- a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
++++ b/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
+@@ -191,0 +192 @@ class UpdateItemStateMapper(
++                InstallUtils.BlockedReason.ALREADY_INSTALLED -> R.string.awai_update_already_installed
+diff --git a/app/src/main/java/org/lineageos/updater/util/InstallUtils.kt b/app/src/main/java/org/lineageos/updater/util/InstallUtils.kt
+index 4a0da3cb077a54e492d3aededb09e0e19f67716d..99ae16f39d9f79d856e079bb2456b64a420c3f1e 100644
+--- a/app/src/main/java/org/lineageos/updater/util/InstallUtils.kt
++++ b/app/src/main/java/org/lineageos/updater/util/InstallUtils.kt
+@@ -7,0 +8 @@ package org.lineageos.updater.util
++import org.lineageos.updater.controller.PcMaintenance
+@@ -21 +22 @@ object InstallUtils {
+-        NONE, DOWNGRADE, VERSION_UNSUPPORTED
++        NONE, ALREADY_INSTALLED, DOWNGRADE, VERSION_UNSUPPORTED
+@@ -25,0 +27,4 @@ object InstallUtils {
++        PcMaintenance.isSupported && update.downloadId == Update.LOCAL_ID &&
++                update.timestamp > 0 && update.timestamp == DeviceInfoUtils.buildDateTimestamp ->
++            BlockedReason.ALREADY_INSTALLED
++
+diff --git a/app/src/main/res/values-ja/awai_update_policy.xml b/app/src/main/res/values-ja/awai_update_policy.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a926afc3b5a8e6e4bf13810bc5171b4e7df11ae3
+--- /dev/null
++++ b/app/src/main/res/values-ja/awai_update_policy.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="awai_update_already_installed_title">適用済み</string>
++    <string name="awai_update_already_installed">この Awai OS ビルドは適用済みです。</string>
++</resources>
+diff --git a/app/src/main/res/values/awai_update_policy.xml b/app/src/main/res/values/awai_update_policy.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..108110156ca72f360d9ff632ea308b5e7a8a97ef
+--- /dev/null
++++ b/app/src/main/res/values/awai_update_policy.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="awai_update_already_installed_title">Already installed</string>
++    <string name="awai_update_already_installed">This Awai OS build is already installed.</string>
++</resources>

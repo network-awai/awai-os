@@ -64,23 +64,29 @@ def configure_release(checkout, url):
     patch_dir = Path(__file__).resolve().parent / "patches"
     apply = [*git, "apply", "--unidiff-zero"]
     maintenance = str(patch_dir / "updater-pc-maintenance.patch")
-    if subprocess.run([*apply, "--reverse", "--check", maintenance],
-                      capture_output=True).returncode == 0:
+    current_build = str(patch_dir / "updater-current-local-build.patch")
+    missing = [
+        patch for patch in (maintenance, current_build)
+        if subprocess.run([*apply, "--reverse", "--check", patch],
+                          capture_output=True).returncode != 0
+    ]
+    if not missing:
         configure(checkout, url)
         return
 
     pending = []
-    for name in ("updater-empty-feed-withdrawal.patch", "updater-serialize-ab-preparation.patch"):
-        patch = str(patch_dir / name)
-        if subprocess.run([*apply, "--reverse", "--check", patch],
-                          capture_output=True).returncode != 0:
-            subprocess.run([*apply, "--check", patch], check=True)
-            pending.append(patch)
+    if maintenance in missing:
+        for name in ("updater-empty-feed-withdrawal.patch", "updater-serialize-ab-preparation.patch"):
+            patch = str(patch_dir / name)
+            if subprocess.run([*apply, "--reverse", "--check", patch],
+                              capture_output=True).returncode != 0:
+                subprocess.run([*apply, "--check", patch], check=True)
+                pending.append(patch)
     if pending:
         subprocess.run([*apply, *pending], check=True)
     try:
-        subprocess.run([*apply, "--check", maintenance], check=True)
-        subprocess.run([*apply, maintenance], check=True)
+        subprocess.run([*apply, "--check", *missing], check=True)
+        subprocess.run([*apply, *missing], check=True)
     except subprocess.CalledProcessError:
         if pending:
             subprocess.run([*apply, "--reverse", *pending], check=True)
