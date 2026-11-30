@@ -224,11 +224,37 @@ same input object to the Android package-signature and A/B adapters. The
 fixture exercises an Ed25519 manifest signature, with substitutes for the
 Android signature verifier and A/B installer.
 
-Production integration still needs approved edge mTLS configuration,
-device authentication and enrollment authority, authoritative grant storage
-and audit handling, private routing and object storage, and native signature
-and A/B adapters. Serialize the final
-authorization and A/B acceptance against stop and revocation at that boundary.
-Qualify an immutable storage handle and streaming verification before using
-production-sized ZIPs. The apply fixture reads the whole Blob for SHA-256.
-The checked-in Worker configuration has no private route or bindings.
+### Android Updater
+
+`configure-release` also applies the first-unit Android patch. Its dedicated
+`ABUpdateInstaller.runFirstUnitOta` entry takes a trusted private HTTPS origin
+and an app-scoped enrollment TLS socket factory. It retrieves the index and
+ZIP with that credential, rejects redirects, and resumes only on the exact
+digest validator, length and range. The download stays in app-private staging.
+The descriptor pins the input for the size and SHA-256 checks,
+`RecoverySystem.verifyPackage`, signed OTA metadata checks and A/B handoff
+via the existing UpdateEngine. The signed target must have a newer timestamp
+and a different incremental build. The signed metadata also binds the device
+and, for incremental OTAs, the source build.
+
+The installer persists a pending intent before a fresh authorized HEAD.
+A denial makes zero Binder calls. A returning A/B call writes an acceptance
+receipt with the existing installing marker. After a crash or restart, the
+installer reconciles against the installed incremental build and timestamp
+and reconnects to a known active installation. An ambiguous intent remains
+held for reconciliation and is never submitted again. The private path performs
+no automatic reboot. Public pilot, normal UI and Recovery keep their existing
+entry points. The current first-unit transaction is single-use.
+
+The host regression covers staging, transport validation and the handoff
+sequence with substitute signature, durable store and A/B ports. The Android
+adapter calls the real platform APIs, but full APK, descriptor-backed Binder
+handoff, persistence across Android restarts and device verification remain open.
+[Android UpdateEngine API](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/core/java/android/os/UpdateEngine.java)
+
+Production integration still needs a private Updater caller and enrolled
+credential provider, approved edge mTLS configuration, authoritative grant
+storage and audit handling, and private routing and R2. A HEAD and a local
+Binder call are separate operations. Qualify that boundary against stop and
+revocation before rollout. The checked-in Worker configuration has no
+private route or bindings.

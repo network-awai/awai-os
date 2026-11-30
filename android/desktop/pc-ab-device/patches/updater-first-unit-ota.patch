@@ -1,0 +1,422 @@
+diff --git a/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java b/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
+index 59f7bfa..c289c90 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
++++ b/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
+@@ -8,0 +9,2 @@ import android.content.SharedPreferences;
++import android.content.res.AssetFileDescriptor;
++import android.os.ParcelFileDescriptor;
+@@ -9,0 +12 @@ import android.os.PowerManager;
++import android.os.RecoverySystem;
+@@ -32,0 +36 @@ import java.io.InputStreamReader;
++import java.net.URI;
+@@ -33,0 +38 @@ import java.nio.charset.StandardCharsets;
++import java.security.GeneralSecurityException;
+@@ -34,0 +40 @@ import java.util.ArrayList;
++import java.util.HashMap;
+@@ -35,0 +42 @@ import java.util.List;
++import java.util.Map;
+@@ -39,0 +47,2 @@ import java.util.zip.ZipFile;
++import javax.net.ssl.SSLSocketFactory;
++
+@@ -46,0 +56,6 @@ class ABUpdateInstaller {
++    private static final String FIRST_UNIT_PREFIX = "first-unit:";
++    private static final String FIRST_UNIT_ID = "first_unit_ota_id";
++    private static final String FIRST_UNIT_BUILD = "first_unit_ota_build";
++    private static final String FIRST_UNIT_TIMESTAMP = "first_unit_ota_timestamp";
++    private static final String FIRST_UNIT_ACCEPTED = "first_unit_ota_accepted";
++
+@@ -70,0 +86,8 @@ class ABUpdateInstaller {
++                if (mDownloadId != null && mDownloadId.startsWith(FIRST_UNIT_PREFIX)) {
++                    if (status == UpdateEngine.UpdateStatusConstants.UPDATED_NEED_REBOOT) {
++                        installationDone(true);
++                    } else if (status == UpdateEngine.UpdateStatusConstants.IDLE) {
++                        installationDone(false);
++                    }
++                    return;
++                }
+@@ -498,0 +522,153 @@ class ABUpdateInstaller {
++
++    /**
++     * Dedicated entry for an enrolled PC. Invoke on a background thread with
++     * a trusted private origin and the app's enrollment TLS socket factory.
++     */
++    FirstUnitOta.Result runFirstUnitOta(URI origin, SSLSocketFactory sockets,
++            BooleanSupplier running) throws IOException {
++        String device = DeviceInfoUtils.getDevice();
++        String build = DeviceInfoUtils.getBuildVersionIncremental();
++        if (!DeviceInfoUtils.isABDevice() || origin == null || sockets == null ||
++                !"https".equals(origin.getScheme()) || origin.getHost() == null ||
++                "ota.awai.network".equalsIgnoreCase(origin.getHost()) || origin.getRawUserInfo() != null ||
++                origin.getRawQuery() != null || origin.getRawFragment() != null ||
++                (origin.getPort() != -1 && origin.getPort() != 443) ||
++                !(origin.getRawPath().isEmpty() || origin.getRawPath().equals("/")) ||
++                !device.matches("[A-Za-z0-9_-]{1,64}") || !build.matches("[A-Za-z0-9._-]{1,128}")) {
++            return FirstUnitOta.Result.DENIED;
++        }
++        FirstUnitOta.Result prior = reconcileFirstUnit();
++        if (prior != null) return prior;
++        URI index = origin.resolve("/v1/pc/first-unit/" + device + "/" + build + "/builds.json");
++        return FirstUnitOta.run(index, new File(mContext.getFilesDir(), "first-unit-ota"),
++                new FirstUnitTransport(sockets), this::installFirstUnit, running);
++    }
++
++    private static FirstUnitOta.Target bootedTarget() {
++        return new FirstUnitOta.Target(DeviceInfoUtils.getBuildVersionIncremental(),
++                DeviceInfoUtils.getBuildDateTimestamp());
++    }
++
++    private synchronized FirstUnitOta.Result reconcileFirstUnit() {
++        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
++        String id = prefs.getString(FIRST_UNIT_ID, null);
++        if (id == null) return null;
++        FirstUnitOta.Target recorded = new FirstUnitOta.Target(prefs.getString(FIRST_UNIT_BUILD, ""),
++                prefs.getLong(FIRST_UNIT_TIMESTAMP, 0));
++        FirstUnitOta.Result state = FirstUnitOta.reconcile(recorded, bootedTarget(),
++                prefs.getBoolean(FIRST_UNIT_ACCEPTED, false));
++        if (state == FirstUnitOta.Result.INSTALLED) {
++            SharedPreferences.Editor editor = prefs.edit();
++            if (id.equals(prefs.getString(PREF_INSTALLING_AB_ID, null))) editor.remove(PREF_INSTALLING_AB_ID);
++            if (id.equals(prefs.getString(Constants.PREF_NEEDS_REBOOT_ID, null))) editor.remove(Constants.PREF_NEEDS_REBOOT_ID);
++            if (!editor.commit()) return FirstUnitOta.Result.PENDING;
++        } else if (state == FirstUnitOta.Result.ACCEPTED && isInstallingUpdate(mContext, id) &&
++                !isWaitingForReboot(mContext, id)) {
++            reconnect();
++        }
++        return state;
++    }
++
++    private synchronized FirstUnitOta.Result installFirstUnit(File file, FirstUnitOta.Offer offer,
++            BooleanSupplier authorized) throws IOException {
++        FirstUnitOta.Result prior = reconcileFirstUnit();
++        if (prior != null) return prior;
++        String id = FIRST_UNIT_PREFIX + offer.sha256();
++        if (!reservePreparation(id)) return FirstUnitOta.Result.BUSY;
++        try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) {
++            // All readers open the same inode pinned by this read-only descriptor.
++            File descriptorPath = new File("/proc/self/fd/" + fd.getFd());
++            if (fd.getStatSize() != offer.bytes() || !PcPackagePolicy.matchesDigest(descriptorPath, offer.sha256())) {
++                return FirstUnitOta.Result.INVALID;
++            }
++            try {
++                RecoverySystem.verifyPackage(descriptorPath, null, null);
++            } catch (GeneralSecurityException e) {
++                return FirstUnitOta.Result.INVALID;
++            }
++            try (ZipFile zip = new ZipFile(descriptorPath)) {
++                Map<String, String> metadata = firstUnitMetadata(zip);
++                FirstUnitOta.Target target = firstUnitTarget(metadata);
++                if (target == null || !target.newerThan(bootedTarget())) return FirstUnitOta.Result.INVALID;
++                ZipEntry payload = zip.getEntry(Constants.AB_PAYLOAD_BIN_PATH);
++                ZipEntry properties = zip.getEntry(Constants.AB_PAYLOAD_PROPERTIES_PATH);
++                if (payload == null || payload.getMethod() != ZipEntry.STORED || payload.getSize() <= 0 ||
++                        properties == null || properties.getSize() <= 0 || properties.getSize() > 65_536) {
++                    return FirstUnitOta.Result.INVALID;
++                }
++                long offset = firstUnitPayloadOffset(metadata, payload.getSize());
++                if (offset < 0 || offset > offer.bytes() - payload.getSize()) return FirstUnitOta.Result.INVALID;
++                String[] headers = readFirstUnitEntry(zip, properties).split("\r?\n");
++                AssetFileDescriptor asset = new AssetFileDescriptor(fd, offset, payload.getSize());
++                if (!mBound) mBound = mUpdateEngine.bind(mUpdateEngineCallback);
++                if (!mBound) return FirstUnitOta.Result.BUSY;
++                applyPerformanceMode(mUserPreferencesRepository.getAbPerfModeBlocking());
++                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
++                // A Binder error can leave acceptance ambiguous. Keep pending and never replay it.
++                return FirstUnitOta.handoff(
++                        () -> prefs.edit().putString(FIRST_UNIT_ID, id)
++                                .putString(FIRST_UNIT_BUILD, target.build())
++                                .putLong(FIRST_UNIT_TIMESTAMP, target.timestamp())
++                                .putBoolean(FIRST_UNIT_ACCEPTED, false).commit(),
++                        authorized,
++                        () -> mUpdateEngine.applyPayload(asset, headers),
++                        () -> prefs.edit().putBoolean(FIRST_UNIT_ACCEPTED, true)
++                                .putString(PREF_INSTALLING_AB_ID, id).commit(),
++                        () -> prefs.edit().remove(FIRST_UNIT_ID).remove(FIRST_UNIT_BUILD)
++                                .remove(FIRST_UNIT_TIMESTAMP).remove(FIRST_UNIT_ACCEPTED).commit());
++            }
++        } finally {
++            finishPreparation();
++        }
++    }
++
++    private static String readFirstUnitEntry(ZipFile zip, ZipEntry entry) throws IOException {
++        try (InputStream data = zip.getInputStream(entry)) {
++            byte[] bytes = data.readNBytes(65_537);
++            if (bytes.length > 65_536) throw new IOException("Oversized OTA metadata");
++            return new String(bytes, StandardCharsets.UTF_8);
++        }
++    }
++
++    private static Map<String, String> firstUnitMetadata(ZipFile zip) throws IOException {
++        ZipEntry entry = zip.getEntry("META-INF/com/android/metadata");
++        if (entry == null || entry.getSize() <= 0 || entry.getSize() > 65_536) return null;
++        Map<String, String> metadata = new HashMap<>();
++        for (String line : readFirstUnitEntry(zip, entry).split("\r?\n")) {
++            int separator = line.indexOf('=');
++            if (separator < 1 || metadata.putIfAbsent(line.substring(0, separator),
++                    line.substring(separator + 1)) != null) return null;
++        }
++        return metadata;
++    }
++
++    private static long firstUnitPayloadOffset(Map<String, String> metadata, long payloadSize) {
++        long offset = -1;
++        for (String value : metadata.getOrDefault("ota-property-files", "").split(",")) {
++            if (!value.startsWith(Constants.AB_PAYLOAD_BIN_PATH + ":")) continue;
++            String[] parts = value.split(":", -1);
++            if (offset >= 0 || parts.length != 3) return -1;
++            try {
++                offset = Long.parseLong(parts[1]);
++                if (offset <= 0 || Long.parseLong(parts[2]) != payloadSize) return -1;
++            } catch (NumberFormatException e) {
++                return -1;
++            }
++        }
++        return offset;
++    }
++
++    private static FirstUnitOta.Target firstUnitTarget(Map<String, String> metadata) {
++        if (metadata == null || !"AB".equals(metadata.get("ota-type")) ||
++                !List.of(metadata.getOrDefault("pre-device", "").split("\\|")).contains(DeviceInfoUtils.getDevice())) return null;
++        String source = metadata.get("pre-build-incremental");
++        if (source != null && !source.equals(DeviceInfoUtils.getBuildVersionIncremental())) return null;
++        String target = metadata.getOrDefault("post-build-incremental", "");
++        if (!target.matches("[A-Za-z0-9._-]{1,128}")) return null;
++        try {
++            return new FirstUnitOta.Target(target, Long.parseLong(metadata.getOrDefault("post-timestamp", "")));
++        } catch (NumberFormatException e) {
++            return null;
++        }
++    }
++
+diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitOta.java b/app/src/main/java/org/lineageos/updater/controller/FirstUnitOta.java
+new file mode 100644
+index 0000000..c1c489a
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitOta.java
+@@ -0,0 +1,133 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.updater.controller;
++
++import java.io.File;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.RandomAccessFile;
++import java.net.URI;
++import java.nio.channels.FileLock;
++import java.nio.channels.OverlappingFileLockException;
++import java.nio.file.Files;
++import java.util.function.BooleanSupplier;
++
++/** Private OTA download transaction. The app owns the staging directory and credentials. */
++final class FirstUnitOta {
++    enum Result { DENIED, STOPPED, INVALID, BUSY, ACCEPTED, PENDING, INSTALLED }
++
++    record Offer(URI url, long bytes, String sha256) {
++        String etag() { return "\"" + sha256 + "\""; }
++    }
++
++    record Target(String build, long timestamp) {
++        boolean newerThan(Target current) {
++            return current.timestamp > 0 && !build.isEmpty() && !build.equals(current.build)
++                    && timestamp > current.timestamp;
++        }
++    }
++
++    interface Transport {
++        Offer index(URI index) throws IOException;
++        Reply zip(Offer offer, long offset) throws IOException;
++        boolean authorized(Offer offer) throws IOException;
++    }
++
++    interface Reply extends AutoCloseable {
++        boolean authenticated();
++        int status();
++        String header(String name);
++        InputStream body() throws IOException;
++        @Override void close();
++    }
++
++    interface Installer {
++        Result install(File file, Offer offer, BooleanSupplier authorized) throws IOException;
++    }
++
++    static Result reconcile(Target recorded, Target booted, boolean accepted) {
++        if (recorded == null) return null;
++        if (recorded.equals(booted)) return Result.INSTALLED;
++        return accepted ? Result.ACCEPTED : Result.PENDING;
++    }
++
++    static Result handoff(BooleanSupplier pending, BooleanSupplier authorized,
++            Runnable submit, BooleanSupplier accepted, BooleanSupplier withdraw) {
++        if (!pending.getAsBoolean()) return Result.PENDING;
++        if (!authorized.getAsBoolean()) return withdraw.getAsBoolean() ? Result.DENIED : Result.PENDING;
++        try {
++            submit.run();
++        } catch (RuntimeException e) {
++            return Result.PENDING;
++        }
++        return accepted.getAsBoolean() ? Result.ACCEPTED : Result.PENDING;
++    }
++
++    static Result run(URI index, File directory, Transport transport, Installer installer,
++            BooleanSupplier running) throws IOException {
++        if (!running.getAsBoolean()) return Result.STOPPED;
++        if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("OTA directory");
++        try (RandomAccessFile lockFile = new RandomAccessFile(new File(directory, ".lock"), "rw");
++             FileLock lock = lockFile.getChannel().tryLock()) {
++            if (lock == null) return Result.BUSY;
++            Offer offer = transport.index(index);
++            if (offer == null) return Result.DENIED;
++            if (offer.bytes <= 0 || offer.sha256 == null || !offer.sha256.matches("[a-f0-9]{64}") ||
++                    !index.resolve(offer.sha256 + ".zip").equals(offer.url)) return Result.INVALID;
++            File part = new File(directory, offer.sha256 + ".part");
++            long offset = part.length();
++            if (offset > offer.bytes) {
++                Files.delete(part.toPath());
++                return Result.INVALID;
++            }
++            if (offset < offer.bytes && !download(part, offset, offer, transport, running)) {
++                return running.getAsBoolean() ? Result.DENIED : Result.STOPPED;
++            }
++            if (!running.getAsBoolean()) return Result.STOPPED;
++            if (!part.setReadOnly()) throw new IOException("Could not seal staging file");
++            Result result = installer.install(part, offer, () -> {
++                if (!running.getAsBoolean()) return false;
++                try {
++                    return transport.authorized(offer) && running.getAsBoolean();
++                } catch (IOException e) {
++                    return false;
++                }
++            });
++            if (result == Result.INVALID) Files.delete(part.toPath());
++            return result;
++        } catch (OverlappingFileLockException e) {
++            return Result.BUSY;
++        }
++    }
++
++    private static boolean download(File part, long offset, Offer offer, Transport transport,
++            BooleanSupplier running) throws IOException {
++        long remaining = offer.bytes - offset;
++        try (Reply reply = transport.zip(offer, offset)) {
++            String encoding = reply.header("Content-Encoding");
++            String range = reply.header("Content-Range");
++            String expectedRange = offset == 0 ? null
++                    : "bytes " + offset + "-" + (offer.bytes - 1) + "/" + offer.bytes;
++            if (!reply.authenticated() || reply.status() != (offset == 0 ? 200 : 206) ||
++                    (encoding != null && !encoding.equals("identity")) ||
++                    !offer.etag().equals(reply.header("ETag")) ||
++                    !Long.toString(remaining).equals(reply.header("Content-Length")) ||
++                    !java.util.Objects.equals(range, expectedRange)) return false;
++            try (InputStream stream = reply.body(); RandomAccessFile file = new RandomAccessFile(part, "rw")) {
++                file.seek(offset);
++                byte[] buffer = new byte[64 * 1024];
++                while (remaining > 0 && running.getAsBoolean()) {
++                    int count = stream.read(buffer, 0, (int) Math.min(buffer.length, remaining));
++                    if (count < 0) throw new IOException("Truncated OTA response");
++                    file.write(buffer, 0, count);
++                    remaining -= count;
++                }
++                if (remaining == 0 && stream.read() != -1) {
++                    file.setLength(offset);
++                    throw new IOException("Oversized OTA response");
++                }
++                file.getFD().sync();
++                return remaining == 0;
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitTransport.java b/app/src/main/java/org/lineageos/updater/controller/FirstUnitTransport.java
+new file mode 100644
+index 0000000..aa10e6b
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitTransport.java
+@@ -0,0 +1,87 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.updater.controller;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.io.IOException;
++import java.io.InputStream;
++import java.net.URI;
++import java.nio.charset.StandardCharsets;
++
++import javax.net.ssl.HttpsURLConnection;
++import javax.net.ssl.SSLSocketFactory;
++
++/** Per-enrollment transport. The caller supplies an app-scoped mTLS credential. */
++final class FirstUnitTransport implements FirstUnitOta.Transport {
++    private final SSLSocketFactory sockets;
++
++    FirstUnitTransport(SSLSocketFactory sockets) {
++        this.sockets = java.util.Objects.requireNonNull(sockets);
++    }
++
++    @Override
++    public FirstUnitOta.Offer index(URI index) throws IOException {
++        try (FirstUnitOta.Reply reply = open(index, "GET", null, 0)) {
++            if (!reply.authenticated() || reply.status() != 200) return null;
++            try (InputStream body = reply.body()) {
++                byte[] data = body.readNBytes(16_385);
++                if (data.length > 16_384) throw new IOException("OTA index exceeds limit");
++                JSONArray list = new JSONArray(new String(data, StandardCharsets.UTF_8));
++                if (list.length() == 0) return null;
++                JSONArray files = list.getJSONObject(0).getJSONArray("files");
++                if (list.length() != 1 || files.length() != 1) throw new IOException("Ambiguous OTA index");
++                JSONObject file = files.getJSONObject(0);
++                return new FirstUnitOta.Offer(URI.create(file.getString("url")), file.getLong("size"),
++                        file.getString("sha256"));
++            } catch (JSONException | IllegalArgumentException e) {
++                throw new IOException("Invalid OTA index", e);
++            }
++        }
++    }
++
++    @Override
++    public FirstUnitOta.Reply zip(FirstUnitOta.Offer offer, long offset) throws IOException {
++        return open(offer.url(), "GET", offer, offset);
++    }
++
++    @Override
++    public boolean authorized(FirstUnitOta.Offer offer) throws IOException {
++        try (FirstUnitOta.Reply reply = open(offer.url(), "HEAD", offer, 0)) {
++            return reply.authenticated() && reply.status() == 200 &&
++                    offer.etag().equals(reply.header("ETag")) &&
++                    Long.toString(offer.bytes()).equals(reply.header("Content-Length"));
++        }
++    }
++
++    private FirstUnitOta.Reply open(URI url, String method, FirstUnitOta.Offer offer, long offset)
++            throws IOException {
++        HttpsURLConnection connection = (HttpsURLConnection) url.toURL().openConnection();
++        connection.setSSLSocketFactory(sockets);
++        connection.setInstanceFollowRedirects(false);
++        connection.setUseCaches(false);
++        connection.setConnectTimeout(15_000);
++        connection.setReadTimeout(30_000);
++        connection.setRequestMethod(method);
++        connection.setRequestProperty("Accept-Encoding", "identity");
++        if (offset > 0) {
++            connection.setRequestProperty("Range", "bytes=" + offset + "-");
++            connection.setRequestProperty("If-Range", offer.etag());
++        }
++        final int status;
++        try {
++            status = connection.getResponseCode();
++        } catch (IOException e) {
++            connection.disconnect();
++            throw e;
++        }
++        return new FirstUnitOta.Reply() {
++            @Override public boolean authenticated() { return connection.getLocalCertificates() != null; }
++            @Override public int status() { return status; }
++            @Override public String header(String name) { return connection.getHeaderField(name); }
++            @Override public InputStream body() throws IOException { return connection.getInputStream(); }
++            @Override public void close() { connection.disconnect(); }
++        };
++    }
++}
