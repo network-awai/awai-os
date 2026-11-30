@@ -9,4 +9,12 @@ bool awai_finish_verified_activation(Verify verify, Finish finish, Persist persi
     return verify() && finish() && persist() && activate();
 }
 
+template <typename Digest, typename Slot>
+bool awai_ota_proof_matches(const Digest &proof, const Digest &requested,
+                            Slot verified_source, Slot verified_target, Slot source, Slot target)
+{
+    return proof.size() == 32 && proof == requested && source != target
+        && verified_source == source && verified_target == target;
+}
+
 #endif

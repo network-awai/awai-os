@@ -1,0 +1,77 @@
+diff --git a/payload_consumer/install_plan.h b/payload_consumer/install_plan.h
+--- a/payload_consumer/install_plan.h
++++ b/payload_consumer/install_plan.h
+@@ -99,4 +99,8 @@
+   };
+   std::vector<Payload> payloads;
++  // Set only by successful AVB-mode signature verification, never by headers.
++  brillo::Blob awai_verified_digest;
++  BootControlInterface::Slot awai_verified_source{BootControlInterface::kInvalidSlot};
++  BootControlInterface::Slot awai_verified_target{BootControlInterface::kInvalidSlot};
+
+   // The partition slots used for the update.
+diff --git a/payload_consumer/delta_performer.cc b/payload_consumer/delta_performer.cc
+--- a/payload_consumer/delta_performer.cc
++++ b/payload_consumer/delta_performer.cc
+@@ -1405,4 +1405,7 @@
+     const brillo::Blob& update_check_response_hash,
+     const uint64_t update_check_response_size) {
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++  install_plan_->awai_verified_digest.clear();
++#endif
+   // Verifies the download size.
+   if (update_check_response_size !=
+@@ -1426,5 +1429,15 @@
+
+   // NOLINTNEXTLINE(whitespace/braces)
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++#ifdef __ANDROID_RECOVERY__
++  // Recovery verifies the enclosing ZIP in a different process. Until that
++  // evidence is passed through a trusted channel, do not produce a proof.
++  return ErrorCode::kDownloadPayloadPubKeyVerificationError;
++#endif
++  auto payload_verifier = PayloadVerifier::CreateInstanceFromZipPath(update_certificates_path_);
++  const bool perform_verification = true;
++#else
+   auto [payload_verifier, perform_verification] = CreatePayloadVerifier();
++#endif
+   if (!perform_verification) {
+     LOG(WARNING) << "Not verifying signed delta payload -- missing public key.";
+@@ -1449,4 +1462,9 @@
+     return ErrorCode::kDownloadPayloadPubKeyVerificationError;
+   }
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++  install_plan_->awai_verified_digest = payload_hash_calculator_.raw_hash();
++  install_plan_->awai_verified_source = install_plan_->source_slot;
++  install_plan_->awai_verified_target = install_plan_->target_slot;
++#endif
+ #endif
+
+diff --git a/payload_consumer/postinstall_runner_action.cc b/payload_consumer/postinstall_runner_action.cc
+--- a/payload_consumer/postinstall_runner_action.cc
++++ b/payload_consumer/postinstall_runner_action.cc
+@@ -550,5 +550,12 @@
+       if (!awai_finish_verified_activation(
+               [&] {
+-                return awai_ota_has_verified_intent && awai_ota_commit_pending
++                return install_plan_.payloads.size() == 1 &&
++                    awai_ota_proof_matches(install_plan_.awai_verified_digest,
++                                           install_plan_.payloads[0].hash,
++                                           install_plan_.awai_verified_source,
++                                           install_plan_.awai_verified_target,
++                                           install_plan_.source_slot,
++                                           install_plan_.target_slot) &&
++                    awai_ota_has_verified_intent && awai_ota_commit_pending
+                     && awai_ota_has_verified_intent(&install_plan_);
+               },
+diff --git a/download_action.cc b/download_action.cc
+--- a/download_action.cc
++++ b/download_action.cc
+@@ -243,4 +243,7 @@
+
+ void DownloadAction::TransferComplete(HttpFetcher* fetcher, bool successful) {
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++  install_plan_.awai_verified_digest.clear();
++#endif
+   if (delta_performer_) {
+     LOG_IF(WARNING, delta_performer_->Close() != 0)
