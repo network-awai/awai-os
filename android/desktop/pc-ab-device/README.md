@@ -128,6 +128,38 @@ read this through EFI Simple File System using the existing GPT layout.
 Existing devices require a separate migration that preserves the contents
 and slot state of their persist partition.
 
+### Host-tested Boot Control and AVB adapter core
+
+`avb-platform.c` reads the existing GRUB state, maps the retry count to remaining
+tries and stages an explicit active-slot change. It preserves the current slot,
+other-slot fields and unrecognized GRUB fields. It requires a persistent
+compare-and-replace and readback, and rejects the change if the snapshot merge
+state is missing or differs from `none`. The firmware adapter must bind the
+persist callbacks to the unique GPT `persist` on the selected boot disk.
+Normal-attempt persistence, automatic fallback and integration with the
+Android-side success acknowledgement still need firmware integration.
+
+The AVB read adapter resolves a supported image name to an exact selected-slot
+partition and checks bounds. The partition callbacks must bind physical and
+logical partitions to the same disk. The expected public key is a firmware
+trust input. The rollback callbacks must use a protected per-location store
+with durable compare-and-advance and fail on unprovisioned locations. The GBL
+caller must restrict advancement to a successfully verified known-good boot.
+Without the rollback callbacks the core rejects index operations.
+
+The host fixture uses memory-backed callbacks. It does not register EFI
+protocols, verify a signature, exercise an authenticated storage backend,
+or provide an EFI binary. Produce the firmware adapter and bind it to a
+buildable, pinned GBL revision before an EFI build. The AOSP manifest pin
+`b8c945e5` only has the GBL signing-tool subtree. The source-build reference
+`5faf20c5` includes GBL and its Linux x86_64 Bazel workspace.
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror -Wno-unused-function \
+  avb-platform.c avb-platform-test.c -o /path/to/task-output/avb-platform-test
+/path/to/task-output/avb-platform-test
+```
+
 ## Shipping debug lockdown (AWAI-3682)
 
 **State: patches only. Not built, not booted.** `apply.sh` does not call this; run it yourself on the
