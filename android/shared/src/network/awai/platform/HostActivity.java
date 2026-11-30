@@ -338,10 +338,11 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public String autoUpdateState(){
             if(!"store".equals(mode()))return "{}";
             try{UpdatePolicy.Approval a=loadApproval();long now=System.currentTimeMillis()/1000;JSONObject o=new JSONObject();
-                boolean hasFeed=AutoUpdater.hasDevelopmentFeed(HostActivity.this);
+                UpdateFeed feed=UpdateFeed.read(HostActivity.this);
+                boolean hasFeed=feed!=null;
                 o.put("enabled",hasFeed&&a.enabled);o.put("active",hasFeed&&a.enabled&&a.grantedAt<=now&&a.expiresAt>now);
                 o.put("expiresAt",a.expiresAt);o.put("unmeteredOnly",a.unmeteredOnly);o.put("excluded",new JSONArray(a.excludedApps));
-                o.put("developmentKey",hasFeed);
+                o.put("developmentKey",hasFeed&&feed.development);
                 android.app.job.JobScheduler js=getSystemService(android.app.job.JobScheduler.class);
                 o.put("running",js!=null&&js.getPendingJob(AutoUpdater.JOB_ID)!=null);
                 o.put("log",new JSONArray(AutoUpdater.logJson(HostActivity.this)));return o.toString();
@@ -366,8 +367,8 @@ public abstract class HostActivity extends Activity {
         File file = catalog.verifiedApkFile(this, id);
         if (!file.delete()) file.deleteOnExit();
     }
-    private UpdatePolicy.Approval loadApproval(){return UpdateApprovalRecord.decode(getSharedPreferences("auto-update",0).getString("approval",null));}
-    private void saveApproval(UpdatePolicy.Approval a){getSharedPreferences("auto-update",0).edit().putString("approval",UpdateApprovalRecord.encode(a)).commit();}
+    private UpdatePolicy.Approval loadApproval(){return AutoUpdater.approval(this);}
+    private boolean saveApproval(UpdatePolicy.Approval a){return AutoUpdater.saveApproval(this,a);}
     /** Native, outside page control. Allow is armed after 600 ms, as in the consent dialog. */
     private void confirmNative(String title,String body,String allow,Runnable onAllow){
         AlertDialog d=new AlertDialog.Builder(this).setTitle(title).setMessage(body)
@@ -376,7 +377,8 @@ public abstract class HostActivity extends Activity {
         d.show();
     }
     private void confirmAutoUpdate(boolean unmeteredOnly){
-        if(!AutoUpdater.hasDevelopmentFeed(this)){
+        UpdateFeed feed=UpdateFeed.read(this);
+        if(feed==null){
             AutoUpdater.sync(this);
             message("この Store には自動更新の配布先が設定されていません。");
             return;
@@ -384,15 +386,18 @@ public abstract class HostActivity extends Activity {
         long now=System.currentTimeMillis()/1000;
         String until=java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG,Locale.JAPAN).format(new Date((now+UpdatePolicy.MAX_APPROVAL_SECONDS)*1000));
         String body="対象: この Store で追加したアプリの更新\n"
-            +"取得先: raw.githubusercontent.com（network-awai/awai-os の署名済み配布ファイル）\n"
+            +"取得先: "+feed.base+"（署名済み配布ファイル）\n"
             +"操作: 署名済みの鍵の一覧とカタログの読み取り（1 日 1 回まで）と、更新ファイルの取得・インストール\n"
             +"伝わる情報: IP アドレス、確認の時刻、追加済みのアプリ\n"
             +"条件: 同じ配布元の署名で、より新しい版で、新しい権限や通信先を追加しない更新だけ。それ以外の更新は、これまでどおり毎回確認します。\n"
             +"回線: "+(unmeteredOnly?"従量制でない回線（Wi-Fi など）のみ":"すべての回線")+"\n"
             +"期限: "+until+" まで（90 日）。Store の「更新」からいつでも止められます。\n\n"
-            +"この版の配布は開発用の署名鍵です。本番の鍵はまだありません。";
+            +(feed.development?"この版は開発用の署名鍵で配布されます。":"この版は製品用の署名鍵で配布されます。");
         confirmNative("自動更新を有効にしますか？",body,"自動更新を有効にする",()->{
-            saveApproval(UpdateApprovalRecord.grant(System.currentTimeMillis()/1000,unmeteredOnly,loadApproval().excludedApps));
+            if(!saveApproval(UpdateApprovalRecord.grant(System.currentTimeMillis()/1000,unmeteredOnly,loadApproval().excludedApps))){
+                message("自動更新の設定を保存できませんでした。");
+                return;
+            }
             AutoUpdater.sync(this);
             if(checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},11);
@@ -400,7 +405,7 @@ public abstract class HostActivity extends Activity {
         });
     }
     private void confirmAutoUpdateFor(String id){
-        if(!AutoUpdater.hasDevelopmentFeed(this))return;
+        if(UpdateFeed.read(this)==null)return;
         String name=id;
         try{name=trustedCatalog().app(id).getString("name");}catch(Exception unknown){return;}
         UpdatePolicy.Approval a=loadApproval();if(!a.enabled||!a.excludedApps.contains(id))return;

@@ -50,15 +50,25 @@ public final class LatestPointer {
 
     /** Verifies the envelope bytes as fetched from {@link #URL}. */
     public static LatestPointer verifyEnvelope(byte[] envelope, KeyList keys, long now, long sequenceFloor) throws Exception {
+        return verifyEnvelope(envelope, keys, now, sequenceFloor, false);
+    }
+
+    static LatestPointer verifyEnvelope(byte[] envelope, KeyList keys, long now, long sequenceFloor,
+                                        boolean production) throws Exception {
         if (envelope == null || envelope.length > MAX_ENVELOPE_BYTES) throw new SecurityException("pointer-size");
         JSONObject e = new JSONObject(new String(envelope, StandardCharsets.UTF_8));
         if (e.length() != 2) throw new SecurityException("pointer-shape");
         String raw = e.getString("raw"), signature = e.getString("signature");
         if (raw.length() > MAX_RAW_CHARS || signature.length() > 8192) throw new SecurityException("pointer-size");
-        return verify(raw.getBytes(StandardCharsets.UTF_8), java.util.Base64.getMimeDecoder().decode(signature), keys, now, sequenceFloor);
+        return verify(raw.getBytes(StandardCharsets.UTF_8), java.util.Base64.getMimeDecoder().decode(signature), keys, now, sequenceFloor, production);
     }
 
     public static LatestPointer verify(byte[] raw, byte[] signature, KeyList keys, long now, long sequenceFloor) throws Exception {
+        return verify(raw, signature, keys, now, sequenceFloor, false);
+    }
+
+    private static LatestPointer verify(byte[] raw, byte[] signature, KeyList keys, long now,
+                                        long sequenceFloor, boolean production) throws Exception {
         if (raw == null || raw.length > MAX_RAW_CHARS * 4) throw new SecurityException("pointer-size");
         if (!keys.authentic(KeyList.POINTER, raw, signature)) throw new SecurityException("pointer-signature");
         JSONObject v = new JSONObject(new String(raw, StandardCharsets.UTF_8));
@@ -71,14 +81,14 @@ public final class LatestPointer {
         JSONObject pins = v.getJSONObject("pins");
         String revision = pins.getString("revision");
         if (!revision.matches("[0-9a-f]{40}")) throw new SecurityException("pointer-revision");
-        Pin catalog = pin(pins.getJSONObject("catalog"), revision, MAX_CATALOG_BYTES);
+        Pin catalog = pin(pins.getJSONObject("catalog"), revision, MAX_CATALOG_BYTES, production);
         JSONObject apkPins = pins.getJSONObject("apks");
         if (apkPins.length() < 1 || apkPins.length() > MAX_APPS) throw new SecurityException("pointer-apps");
         Map<String, Pin> apks = new LinkedHashMap<>();
         for (Iterator<String> ids = apkPins.keys(); ids.hasNext(); ) {
             String id = ids.next();
             int budget = Catalog.maxApkBytes(id); // unknown ids refuse
-            apks.put(id, pin(apkPins.getJSONObject(id), revision, budget));
+            apks.put(id, pin(apkPins.getJSONObject(id), revision, budget, production));
         }
         return new LatestPointer(sequence, issuedAt, expiresAt, revision, catalog, Collections.unmodifiableMap(apks));
     }
@@ -98,15 +108,19 @@ public final class LatestPointer {
             throw new SecurityException(code);
     }
 
-    private static Pin pin(JSONObject p, String revision, long ceiling) throws Exception {
+    private static Pin pin(JSONObject p, String revision, long ceiling, boolean production) throws Exception {
         String url = p.getString("url"), sha = p.getString("sha256");
         long maxBytes = exactLong(p, "maxBytes");
         URI u = new URI(url);
+        String distribution = "/" + revision + "/store/distribution/";
         if (!"https".equals(u.getScheme()) || !"raw.githubusercontent.com".equals(u.getHost()) || u.getPort() != -1
                 || u.getRawUserInfo() != null || u.getRawQuery() != null || u.getRawFragment() != null
                 || !url.startsWith("https://raw.githubusercontent.com/network-awai/awai-os/" + revision + "/store/distribution/")
-                || url.contains("/../") || url.contains("/./") || url.contains("%") || url.contains("\\"))
+                || !u.normalize().equals(u) || url.contains("%") || url.contains("\\"))
             throw new SecurityException("pointer-url");
+        if (production && !u.getRawPath().substring(distribution.length())
+                .matches("rel-[0-9]{8}-r[0-9]+/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*"))
+            throw new SecurityException("pointer-release-url");
         if (!sha.matches("[0-9a-f]{64}")) throw new SecurityException("pointer-digest");
         if (maxBytes < 1 || maxBytes > ceiling) throw new SecurityException("pointer-budget");
         return new Pin(url, sha, maxBytes);

@@ -58,7 +58,7 @@ public final class AutoInstall {
 
             SharedPreferences prefs = c.getSharedPreferences(PREFS, 0);
             long now = System.currentTimeMillis() / 1000;
-            UpdatePolicy.Approval approval = UpdateApprovalRecord.decode(prefs.getString("approval", null));
+            UpdatePolicy.Approval approval = AutoUpdater.approval(c);
             String installer = null;
             try { InstallSourceInfo source = pm.getInstallSourceInfo(id); installer = source.getInstallingPackageName(); }
             catch (Exception unknown) { /* not installed by us */ }

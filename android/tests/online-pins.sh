@@ -22,7 +22,8 @@ if [ -n "$jar" ]; then
   mkdir -p "$cat_out"
   javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$jar" -d "$cat_out" \
     "$src/Integrity.java" "$src/KeyList.java" "$src/StoreTrust.java" \
-    "$src/OnlinePins.java" "$src/LatestPointer.java" "$src/Catalog.java" \
-    "$root/android/tests/jvm-pins/CatalogOnlinePinsCheck.java"
+    "$src/OnlinePins.java" "$src/LatestPointer.java" "$src/Catalog.java" "$src/UpdateFeed.java" \
+    "$root/android/tests/jvm-pins/CatalogOnlinePinsCheck.java" "$root/android/tests/jvm-pins/UpdateFeedTest.java"
   java -cp "$cat_out:$jar" CatalogOnlinePinsCheck "$root"
+  java -cp "$cat_out:$jar" network.awai.platform.UpdateFeedTest
 fi

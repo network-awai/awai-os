@@ -34,24 +34,6 @@ public final class AutoUpdater {
     static final int MAX_LOG = 50;
     static final String CHANNEL = "auto-update";
 
-    // The URLs below point only to the development key list and pointer. The installed APK's
-    // verified Store root must match that feed before approval can schedule background requests.
-    private static final String DEVELOPMENT_ROOT_SHA256 =
-            "8707b4bbca6d14338f6ef29e816a2141594b7f9a9e70f338258b00682bec0e5b";
-
-    static boolean hasDevelopmentFeed(Context context) {
-        try {
-            byte[] root = Integrity.read(context.getAssets().open("store-root.der"), 4096);
-            return matchesDevelopmentRoot(root);
-        } catch (Exception missingOrInvalidRoot) {
-            return false;
-        }
-    }
-
-    static boolean matchesDevelopmentRoot(byte[] root) throws java.security.GeneralSecurityException {
-        return root != null && DEVELOPMENT_ROOT_SHA256.equals(Integrity.sha256(root));
-    }
-
     /** Keeps the scheduled job in line with the approval: scheduled while active, cancelled otherwise. */
     public static void sync(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
@@ -59,7 +41,7 @@ public final class AutoUpdater {
         UpdatePolicy.Approval a = approval(c);
         long now = System.currentTimeMillis() / 1000;
         boolean hasInternet = c.checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED;
-        if (!hasInternet || !hasDevelopmentFeed(c) || !UpdatePolicy.approvalRefusals(a, "network.awai.store.check", now).isEmpty()) {
+        if (!hasInternet || UpdateFeed.read(c) == null || !UpdatePolicy.approvalRefusals(a, "network.awai.store.check", now).isEmpty()) {
             js.cancel(JOB_ID);
             return;
         }
@@ -74,7 +56,8 @@ public final class AutoUpdater {
 
     /** One full check. Never throws; every outcome is logged. */
     public static void run(Context c) {
-        if (!hasDevelopmentFeed(c)) {
+        UpdateFeed feed = UpdateFeed.read(c);
+        if (feed == null) {
             sync(c);
             return;
         }
@@ -89,13 +72,18 @@ public final class AutoUpdater {
         try {
             KeyList key = StoreTrust.load(c);
             // A newer key list replaces or withdraws role keys. A refused or unreachable list keeps the one in use.
-            try { KeyList fetched = StoreTrust.admit(c, fetch(StoreTrust.URL, StoreTrust.MAX_ENVELOPE_BYTES));
+            try { KeyList fetched = StoreTrust.admit(c, fetch(feed.base + "keys-envelope.json", StoreTrust.MAX_ENVELOPE_BYTES));
                 if (fetched.sequence > key.sequence) log(c, "keys", null, "sequence " + fetched.sequence);
                 key = fetched; }
-            catch (Exception notAdopted) { log(c, notAdopted instanceof SecurityException ? "keys-refused" : "keys-unreachable", null, code(notAdopted)); }
-            long floor = prefs.getLong("pointer-sequence", 0);
-            LatestPointer p = LatestPointer.verifyEnvelope(fetch(LatestPointer.URL, LatestPointer.MAX_ENVELOPE_BYTES), key, now, floor);
-            prefs.edit().putLong("pointer-sequence", p.sequence).commit();
+            catch (Exception notAdopted) {
+                log(c, notAdopted instanceof SecurityException ? "keys-refused" : "keys-unreachable", null, code(notAdopted));
+                if (!feed.development) return;
+            }
+            String pointerFloor = "pointer-sequence" + feed.scope;
+            long floor = prefs.getLong(pointerFloor, 0);
+            LatestPointer p = LatestPointer.verifyEnvelope(fetch(feed.base + "pointer-envelope.json",
+                    LatestPointer.MAX_ENVELOPE_BYTES), key, now, floor, !feed.development);
+            if (!prefs.edit().putLong(pointerFloor, p.sequence).commit()) throw new SecurityException("pointer-store");
 
             byte[] envelope = fetch(p.catalog.url, (int) p.catalog.maxBytes);
             p.checkCatalog(envelope);
@@ -199,7 +187,15 @@ public final class AutoUpdater {
     }
 
     static UpdatePolicy.Approval approval(Context c) {
-        return UpdateApprovalRecord.decode(c.getSharedPreferences(AutoInstall.PREFS, 0).getString("approval", null));
+        UpdateFeed feed = UpdateFeed.read(c);
+        return UpdateApprovalRecord.decode(feed == null ? null
+                : c.getSharedPreferences(AutoInstall.PREFS, 0).getString("approval" + feed.scope, null));
+    }
+
+    static boolean saveApproval(Context c, UpdatePolicy.Approval approval) {
+        UpdateFeed feed = UpdateFeed.read(c);
+        return feed != null && c.getSharedPreferences(AutoInstall.PREFS, 0).edit()
+                .putString("approval" + feed.scope, UpdateApprovalRecord.encode(approval)).commit();
     }
 
     /** Appends one entry to the person-visible log: {at, kind, id, detail}; keeps the last 50. */

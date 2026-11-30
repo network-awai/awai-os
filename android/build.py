@@ -234,10 +234,21 @@ def main():
     # AWAI-3775: the Store trusts a root and a root-signed key list; the catalog is signed by a listed catalog key,
     # not by the APK key. Without --key-list the Store pins the APK key for both, as before.
     ap.add_argument('--key-list', type=pathlib.Path, help='directory with store-root.der, keys.txt and keys.sig (android/key-list.py sign)')
+    ap.add_argument('--product-update-channel', help='approved channel under store/latest/ for the product Store background updater')
     ap.add_argument('--catalog-keystore', type=pathlib.Path, help='keystore of a catalog key listed in --key-list')
     ap.add_argument('--catalog-key-alias')
     ap.add_argument('--catalog-pass-env', help='name of the environment variable that holds the catalog keystore password')
     args=ap.parse_args()
+    if args.product_update_channel is not None:
+        channel = args.product_update_channel
+        if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,62}', channel) or channel in ('dev', 'development'):
+            ap.error('--product-update-channel requires a product channel slug')
+        if (not args.release or not args.key_list or args.home_only or args.unsigned_home or args.dapp_distribution
+                or args.store_package != 'network.awai.store'):
+            ap.error('--product-update-channel requires the product Store release and an explicit key list')
+        root_der = args.key_list/'store-root.der'
+        if not root_der.is_file() or digest(root_der) != 'a67d9d2cdadf353524d8b16c8f36d666a8d4004772d835994d1031ee2e347d6f':
+            ap.error('--product-update-channel requires the provisioned product Store root')
     if args.dapp_distribution and (args.online_pins or args.store_package != 'network.awai.store.p2p.preview'):
         ap.error('dapp bundle requires the isolated offline preview Store')
     if args.store_only and (args.home_only or args.unsigned_home):
@@ -355,11 +366,17 @@ def main():
     def build(kind,pkg,activity):
         stage=out/f'{kind}-v{args.version}';stage.mkdir(exist_ok=True);classes=stage/'classes';classes.mkdir(exist_ok=True);gen=stage/'gen';gen.mkdir(exist_ok=True);dex=stage/'dex';dex.mkdir(exist_ok=True)
         # Explicitly rebuild only this task's generated outputs; unrelated workspace data is untouched.
-        xml=stage/'AndroidManifest.xml';xml.write_text(manifest(pkg,activity,args.version,kind,bool(pins_online),debuggable=not (args.unsigned_home or args.release),
+        update_channel = args.product_update_channel if kind == 'store' else None
+        xml=stage/'AndroidManifest.xml';xml.write_text(manifest(pkg,activity,args.version,kind,bool(pins_online or update_channel),debuggable=not (args.unsigned_home or args.release),
                                                                 query_packages=store_query_packages(pins_online) if kind=='store' else ()))
         staged_assets=stage/'assets'
         shutil.copytree(assets,staged_assets,dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('packages','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig') if kind!='store' else None)
+        update_feed = staged_assets/'product-update-feed.txt'
+        if update_channel:
+            update_feed.write_text(update_channel, encoding='ascii')
+        else:
+            update_feed.unlink(missing_ok=True)
         if kind!='store':
             (staged_assets/'catalog-data.js').write_text('window.ItonamiCatalog={apps:[]};\n')
             (staged_assets/'online-data.js').write_text('window.ItonamiOnlinePins=null;\n')
