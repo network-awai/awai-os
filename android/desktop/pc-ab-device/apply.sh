@@ -59,6 +59,17 @@ else
   echo "packages/apps/Launcher3: HOME priority fallback applied"
 fi
 
+# Link the expressive Internet setup footer into PC keyboard navigation.
+settings="$src/packages/apps/Settings"
+settings_patch="$here/patches/settings-internet-skip-keyboard.patch"
+if git -C "$settings" apply --reverse --check "$settings_patch" 2>/dev/null; then
+  echo "packages/apps/Settings: Internet setup keyboard link already applied"
+else
+  git -C "$settings" apply --check "$settings_patch"
+  git -C "$settings" apply "$settings_patch"
+  echo "packages/apps/Settings: Internet setup keyboard link applied"
+fi
+
 one device/virt/virt-common virt-common-awai-pc.patch 'awai_find_part'
 one device/virt/virt-common virt-common-awai-boot-name.patch 'AWAI-3747: use the release name'
 

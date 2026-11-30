@@ -1,0 +1,19 @@
+diff --git a/src/com/android/settings/network/NetworkProviderSettings.java b/src/com/android/settings/network/NetworkProviderSettings.java
+--- a/src/com/android/settings/network/NetworkProviderSettings.java
++++ b/src/com/android/settings/network/NetworkProviderSettings.java
+@@ -452,6 +452,15 @@
+                             activity.setResult(Activity.RESULT_OK);
+                             activity.finish();
+                         });
++                // Keep the setup footer reachable from the floating Back button by keyboard.
++                // A forward link also supplies the reverse link for Shift+Tab.
++                View skip = mFooterBarMixin.getSecondaryButtonView();
++                View back = layout.findManagedViewById(
++                        com.google.android.setupdesign.R.id.sud_floating_back_button);
++                if (skip != null && back != null) {
++                    skip.setFocusable(true);
++                    back.setNextFocusForwardId(skip.getId());
++                }
+             } else {
+                 AccessibilitySetupWizardUtils.updateGlifPreferenceLayout(getContext(), layout,
+                         title, "" /* description */, icon);
