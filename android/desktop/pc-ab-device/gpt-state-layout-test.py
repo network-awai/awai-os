@@ -1,6 +1,8 @@
 """Synthetic GPT admission checks. This fixture allocates no product GUID or space."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+import json
+from pathlib import Path
 import struct
 import tempfile
 import unittest
@@ -36,11 +38,18 @@ class Contract:
     abi: int = 1
 
 
-FIXTURE = Contract(
-    uuid.UUID(int=1),
-    Partition(ESP_TYPE, uuid.UUID(int=2), 2048, 4095),
-    Partition(TEST_STATE_TYPE, uuid.UUID(int=3), 4096, 6143),
-)
+def fixture_contract():
+    data = json.loads(Path(__file__).with_name("gpt-state-layout-fixture.json").read_text())
+    data["disk"] = uuid.UUID(data["disk"])
+    for role in ("esp", "state"):
+        part = data[role]
+        data[role] = Partition(
+            uuid.UUID(part["kind"]), uuid.UUID(part["identifier"]), part["start"], part["end"],
+        )
+    return Contract(**data)
+
+
+FIXTURE = fixture_contract()
 SECTORS = 32768
 ENTRIES = 128
 
@@ -143,7 +152,6 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(self.check(self.parts), FIXTURE.state)
 
     def test_missing_duplicate_and_overlap(self):
-        from dataclasses import replace
         for parts in (
             self.parts[:1],
             self.parts + (replace(FIXTURE.state, identifier=uuid.UUID(int=4), start=8192, end=10239),),
@@ -158,7 +166,6 @@ class LayoutTest(unittest.TestCase):
             self.check(self.parts, backup=self.parts[:1])
 
     def test_geometry_abi_identity_and_alignment(self):
-        from dataclasses import replace
         with self.assertRaises(ValueError):
             self.check(self.parts, blocks=(512, 512))
         for contract in (replace(FIXTURE, abi=2), replace(FIXTURE, disk=uuid.UUID(int=4))):
