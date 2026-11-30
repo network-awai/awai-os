@@ -71,6 +71,52 @@ class FixtureWriter:
 
         return self.transact(operation_id, request, update, crash)
 
+    def ota_pending(self, operation_id, request, *, writer, verified_digest, crash=None):
+        self.ota_authorize(writer, request, verified_digest)
+
+        def update(state):
+            self.ota_check_baseline(state, request)
+            if state["pending"] is not None:
+                raise ValueError("another operation is pending")
+            state["pending"] = {"id": operation_id, "request": request}
+            return state["remaining"]
+
+        return self.transact("pending:" + operation_id, request, update, crash)
+
+    def ota_activate(self, slot, operation_id, request, *, writer, verified_digest, crash=None):
+        self.ota_authorize(writer, request, verified_digest)
+        if slot != request["target"][0]:
+            raise ValueError("slot-only HAL argument does not match authenticated intent")
+
+        def update(state):
+            self.ota_check_baseline(state, request)
+            if state["pending"] != {"id": operation_id, "request": request}:
+                raise ValueError("no matching pending operation")
+            state["active"] = slot
+            state["remaining"] = 3
+            state["generation"] += 1
+            state["activation_count"] += 1
+            state["pending"] = None
+            return state["remaining"]
+
+        return self.transact("activate:" + operation_id, request, update, crash)
+
+    @staticmethod
+    def ota_authorize(writer, request, verified_digest):
+        if (writer not in {"normal-ota", "recovery"} or not verified_digest
+                or verified_digest != request["digest"]):
+            raise ValueError("unverified update or writer")
+
+    @staticmethod
+    def ota_check_baseline(state, request):
+        if (state["mode"] != "shared" or state["merge"] != "none"
+                or state["media"] != request["media"]
+                or state["generation"] != request["expected"]
+                or state["running"] != request["source"]
+                or state["prepared"] != request["target"]
+                or request["source"][0] == request["target"][0]):
+            raise ValueError("stale or mismatched activation baseline")
+
     def transact(self, operation_id, request, update, crash):
         if not self.transaction_supported:
             raise OSError("transaction capability unavailable")
@@ -176,6 +222,69 @@ class FileFaultTest(unittest.TestCase):
                 self.assertEqual(writer.consume("attempt-1", 2, writer="efi"), 2)
                 self.assertEqual(writer.consume("attempt-1", 2, writer="recovery-hal-shared"), 2)
                 self.assertEqual(writer.read()["remaining"], 2)
+
+    def test_ota_recovery_pending_receipt(self):
+        request = {"digest": "a" * 64, "media": "fixture-disk", "expected": 2,
+                   "source": ["a", 3], "target": ["b", 7]}
+        for first, second in (("normal-ota", "recovery"), ("recovery", "normal-ota")):
+            for stage, fault_point in (
+                ("pending", "before-rename"), ("pending", "after-sync"),
+                ("activate", "partial-file"), ("activate", "after-sync"),
+            ):
+                with self.subTest(first=first, stage=stage, fault=fault_point), tempfile.TemporaryDirectory() as tmp:
+                    writer = self.fixture(Path(tmp))
+                    old = dict(writer.read(), media="fixture-disk", running=["a", 3],
+                               prepared=["b", 7], pending=None, active="a", activation_count=0,
+                               remaining=1, rollback_floor=7, b_successful=False)
+                    with writer.state.open("wb") as initial:
+                        initial.write(pack(old))
+                        initial.flush()
+                        os.fsync(initial.fileno())
+                    def prepare(actor, **kwargs):
+                        return writer.ota_pending("fixed-id", request, writer=actor,
+                                                  verified_digest=request["digest"], **kwargs)
+                    def activate(actor, **kwargs):
+                        return writer.ota_activate("b", "fixed-id", request, writer=actor,
+                                                   verified_digest=request["digest"], **kwargs)
+                    if stage == "activate":
+                        prepare(first)
+                    else:
+                        with self.assertRaises(ValueError):
+                            activate(first)
+                    child = os.fork()
+                    if child == 0:
+                        (prepare if stage == "pending" else activate)(first, crash=fault_point)
+                        os._exit(74)
+                    _, status = os.waitpid(child, 0)
+                    self.assertEqual(os.waitstatus_to_exitcode(status), 73)
+
+                    writer = FixtureWriter(Path(tmp), transaction_supported=True)
+                    reopened = writer.read()
+                    if stage == "pending":
+                        self.assertEqual(reopened["active"], "a")
+                        self.assertEqual(reopened["pending"] is not None, fault_point == "after-sync")
+                        prepare(second)
+                    else:
+                        self.assertEqual(reopened["active"], "b" if fault_point == "after-sync" else "a")
+                    self.assertEqual(activate(second), 3)
+                    self.assertEqual(activate(first), 3)
+                    new = writer.read()
+                    self.assertEqual((new["generation"], new["activation_count"], new["active"]),
+                                     (3, 1, "b"))
+                    self.assertEqual((new["rollback_floor"], new["b_successful"]), (7, False))
+                    self.assertEqual(new["known_successful"], "a")
+                    for changed in (dict(request, media="other"), dict(request, target=["b", 8]),
+                                    dict(request, digest="b" * 64), dict(request, expected=1)):
+                        with self.assertRaises(ValueError):
+                            writer.ota_activate("b", "fixed-id", changed, writer=second,
+                                                verified_digest=changed["digest"])
+                    with self.assertRaises(ValueError):
+                        writer.ota_pending("new-id", request, writer=second,
+                                           verified_digest=request["digest"])
+                    with self.assertRaises(ValueError):
+                        writer.ota_activate("a", "fixed-id", request, writer=second,
+                                            verified_digest=request["digest"])
+                    self.assertEqual(writer.read(), new)
 
     def test_missing_capability_refuses_write(self):
         with tempfile.TemporaryDirectory() as tmp:
