@@ -1,0 +1,13 @@
+diff --git a/virt-common.mk b/virt-common.mk
+--- a/virt-common.mk
++++ b/virt-common.mk
+@@ -212,4 +212,9 @@
+     android.software.opengles.deqp.level-latest.prebuilt.xml
+
++# The same Boot Control library is used by Android and Recovery.
++ifeq ($(AWAI_PC_AVB_BUILD),true)
++$(call soong_config_set,awai_grub_boot,require_shared_persist,true)
++endif
++
+ # Recovery
+ PRODUCT_COPY_FILES += \

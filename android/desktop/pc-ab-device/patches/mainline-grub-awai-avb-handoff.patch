@@ -1,0 +1,86 @@
+diff --git a/grub/libgrub_boot_control/Android.bp b/grub/libgrub_boot_control/Android.bp
+--- a/grub/libgrub_boot_control/Android.bp
++++ b/grub/libgrub_boot_control/Android.bp
+@@ -4,6 +4,24 @@
+ //
+
++soong_config_module_type {
++    name: "awai_grub_boot_config",
++    module_type: "cc_defaults",
++    config_namespace: "awai_grub_boot",
++    bool_variables: ["require_shared_persist"],
++    properties: ["cflags"],
++}
++
++awai_grub_boot_config {
++    name: "awai_grub_boot_defaults",
++    soong_config_variables: {
++        require_shared_persist: {
++            cflags: ["-DAWAI_REQUIRE_SHARED_PERSIST"],
++        },
++    },
++}
++
+ cc_library {
+     name: "libgrub_boot_control",
++    defaults: ["awai_grub_boot_defaults"],
+     srcs: [
+         "GrubBootControl.cpp",
+diff --git a/grub/libgrub_boot_control/GrubBootControlUtil.cpp b/grub/libgrub_boot_control/GrubBootControlUtil.cpp
+--- a/grub/libgrub_boot_control/GrubBootControlUtil.cpp
++++ b/grub/libgrub_boot_control/GrubBootControlUtil.cpp
+@@ -34,4 +34,10 @@
+     CHECK(!mSlots.empty()) << "No slot";
+
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++    // No shared writer is connected. Never create, repair, or open for write.
++    mFd = unique_fd(TEMP_FAILURE_RETRY(open(grubenv_path.c_str(), O_RDONLY)));
++    CHECK(mFd.ok()) << "Shared persist is unavailable";
++    CHECK(LoadFdToMap(mFd, &mMap)) << "Failed to parse shared persist";
++#else
+     mFd = unique_fd(TEMP_FAILURE_RETRY(open(grubenv_path.c_str(), O_RDWR)));
+     if (mFd.ok()) {
+@@ -43,8 +49,11 @@
+         CHECK(CommitGrubVars());
+     }
++#endif
+ }
+
+ GrubBootControl::~GrubBootControl() {
++#if !defined(__ANDROID__) || !defined(AWAI_REQUIRE_SHARED_PERSIST)
+     CommitGrubVars();
++#endif
+ }
+
+@@ -55,4 +64,7 @@
+
+ bool GrubBootControl::CommitGrubVarsLocked() {
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++    return false;
++#endif
+     if (lseek(mFd, 0, SEEK_SET) == -1) LOG(FATAL) << "lseek error";
+
+@@ -104,4 +116,7 @@
+
+ bool GrubBootControl::SetItemValueForGlobal(string item, string value, bool commit) {
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++    return false;
++#endif
+     const string key = GetItemKeyForGlobal(item);
+     lock_guard<mutex> lock(mMapMutex);
+@@ -127,4 +142,7 @@
+
+ bool GrubBootControl::SetItemValueForSlot(int slot, string item, string value, bool commit) {
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++    return false;
++#endif
+     const string key = GetItemKeyForSlot(slot, item);
+     lock_guard<mutex> lock(mMapMutex);
+@@ -134,4 +152,7 @@
+
+ bool GrubBootControl::SetItemValueForAllSlots(string item, string value, bool commit) {
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++    return false;
++#endif
+     lock_guard<mutex> lock(mMapMutex);
+     for (int i = 0; i < getNumberSlots(); i++) {
