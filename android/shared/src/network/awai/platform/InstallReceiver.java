@@ -10,9 +10,12 @@ public final class InstallReceiver extends BroadcastReceiver {
         String id=intent.getStringExtra("package");
         if(intent.getBooleanExtra("auto",false)){
             // AWAI-3663: an automatic update. Never open the installer screen from the background.
-            if(session<0||session!=context.getSharedPreferences(AutoInstall.PREFS,0).getInt("auto-session",-2))return;
+            if(!AutoInstall.isPendingAutomatic(context,session,id))return;
             if(result==PackageInstaller.STATUS_PENDING_USER_ACTION){
-                context.getPackageManager().getPackageInstaller().abandonSession(session);
+                try { context.getPackageManager().getPackageInstaller().abandonSession(session); }
+                catch (RuntimeException unavailable) {
+                    android.util.Log.w("AwaiAutoInstall", "Unable to abandon session " + session, unavailable);
+                }
                 AutoInstall.finished(context,session,false,id);
                 AutoUpdater.log(context,"needs-approval",id,"android-asked");
                 AutoUpdater.notify(context,"更新の確認が必要です","Android が確認を求めました。Store の「更新」から確認してください。");

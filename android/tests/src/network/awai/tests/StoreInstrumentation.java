@@ -2,6 +2,7 @@ package network.awai.tests;
 import android.app.Instrumentation;
 import android.os.Bundle;
 import android.content.Context;
+import network.awai.platform.AutomaticInstallReceiptAssertions;
 import network.awai.platform.Catalog;
 import network.awai.platform.Integrity;
 import network.awai.platform.KeyList;
@@ -181,6 +182,7 @@ public final class StoreInstrumentation extends Instrumentation {
         latestPointer();
         roles();
         catalogRule();
+        assertions += AutomaticInstallReceiptAssertions.check(getTargetContext());
         result.putString("stream","Awai Android store integrity: "+assertions+" assertions passed\n");finish(-1,result);
     }catch(Throwable e){result.putString("stream","FAIL: "+e.getClass().getSimpleName()+" "+e.getMessage());finish(0,result);}}
 }

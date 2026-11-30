@@ -42,7 +42,7 @@ public final class AutoInstall {
         Result(List<String> refusals, int sessionId) { this.refusals = refusals; this.sessionId = sessionId; }
     }
 
-    public static Result attempt(Context c, String id) {
+    public static synchronized Result attempt(Context c, String id) {
         File verified = null;
         try {
             Catalog catalog = new Catalog(c);
@@ -76,10 +76,7 @@ public final class AutoInstall {
             List<String> refusals = UpdatePolicy.refusals(approval, i, k, d);
             if (!refusals.isEmpty()) return new Result(refusals, -1);
 
-            Set<String> ops = k.operations;
-            int session = commit(c, id, verified);
-            prefs.edit().putLong("bytes-day", now / 86400).putLong("bytes-used", bytesToday(prefs, now) + verified.length())
-                    .putString("pending-ops-" + session, encodeOps(ops)).putInt("auto-session", session).commit();
+            int session = commit(c, id, verified, k.operations, prefs, now);
             return new Result(Collections.<String>emptyList(), session);
         } catch (Exception e) {
             String m = e.getMessage();
@@ -91,13 +88,21 @@ public final class AutoInstall {
         }
     }
 
+    static boolean isPendingAutomatic(Context c, int session, String id) {
+        if (session < 0 || id == null) return false;
+        SharedPreferences prefs = c.getSharedPreferences(PREFS, 0);
+        String expected = prefs.getString("auto-package-" + session, null);
+        // A callback sealed by the previously installed Store can still arrive during an upgrade.
+        return expected != null ? expected.equals(id) : prefs.getInt("auto-session", -2) == session;
+    }
+
     /** Called by {@link InstallReceiver} with a session's final status (automatic or person-confirmed). */
     static void finished(Context c, int session, boolean success, String id) {
         SharedPreferences prefs = c.getSharedPreferences(PREFS, 0);
         SharedPreferences.Editor e = prefs.edit();
         if (prefs.getInt("auto-session", -2) == session) e.remove("auto-session");
         String ops = prefs.getString("pending-ops-" + session, null);
-        e.remove("pending-ops-" + session);
+        e.remove("pending-ops-" + session).remove("auto-package-" + session);
         if (success && id != null) { if (ops != null) e.putString("installed-ops-" + id, ops); else e.remove("installed-ops-" + id); }
         e.commit();
     }
@@ -116,13 +121,19 @@ public final class AutoInstall {
         } catch (Exception ignored) { /* unknown stays unknown */ }
     }
 
-    private static int commit(Context c, String id, File verified) throws Exception {
+    private static int commit(Context c, String id, File verified, Set<String> operations,
+                              SharedPreferences prefs, long now) throws Exception {
         PackageInstaller installer = c.getPackageManager().getPackageInstaller();
+        for (PackageInstaller.SessionInfo pending : installer.getMySessions()) {
+            if (id.equals(pending.getAppPackageName())) throw new SecurityException("update-already-pending");
+        }
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(id);
         params.setSize(verified.length());
         params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
         int sessionId = installer.createSession(params);
+        long used = bytesToday(prefs, now);
+        boolean recorded = false;
         try (PackageInstaller.Session session = installer.openSession(sessionId)) {
             try (InputStream in = new FileInputStream(verified); OutputStream out = session.openWrite("base.apk", 0, verified.length())) {
                 byte[] buffer = new byte[65536];
@@ -133,9 +144,18 @@ public final class AutoInstall {
             Intent callback = new Intent(c, InstallReceiver.class).setAction(c.getPackageName() + ".AUTO_INSTALL_RESULT")
                     .putExtra("auto", true).putExtra("package", id);
             PendingIntent status = PendingIntent.getBroadcast(c, sessionId, callback, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            // The result can arrive as soon as commit hands the session to Android.
+            recorded = prefs.edit().putLong("bytes-day", now / 86400)
+                    .putLong("bytes-used", used + verified.length())
+                    .putString("pending-ops-" + sessionId, encodeOps(operations))
+                    .putString("auto-package-" + sessionId, id).commit();
+            if (!recorded) throw new SecurityException("update-receipt-store");
             session.commit(status.getIntentSender());
         } catch (Exception e) {
-            installer.abandonSession(sessionId);
+            finished(c, sessionId, false, id);
+            if (recorded) prefs.edit().putLong("bytes-used", used).commit();
+            try { installer.abandonSession(sessionId); }
+            catch (RuntimeException abandonFailure) { e.addSuppressed(abandonFailure); }
             throw e;
         }
         return sessionId;
