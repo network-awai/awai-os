@@ -9,6 +9,8 @@
 struct awai_avb_platform {
     void *disk;
     bool (*read_persist)(void *disk, char *block);
+    /* Atomically compare the whole block and durably replace it. False may
+     * mean the completion was lost. The caller must not undo it blindly. */
     bool (*replace_persist)(void *disk, const char *expected, const char *replacement);
     bool (*partition_size)(void *disk, const char *name, uint64_t *size);
     bool (*read_partition)(void *disk, const char *name, uint64_t offset,
@@ -32,6 +34,14 @@ struct awai_boot_slot {
 bool awai_boot_get_state(const struct awai_avb_platform *platform, struct awai_slot_state *state);
 bool awai_boot_slot_info(const struct awai_slot_state *state, unsigned slot,
                          struct awai_boot_slot *info);
+enum awai_persist_result {
+    AWAI_PERSIST_REJECTED,
+    AWAI_PERSIST_COMMITTED,
+    AWAI_PERSIST_UNCONFIRMED,
+};
+
+enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform *platform,
+                                                  unsigned slot);
 bool awai_boot_set_active(const struct awai_avb_platform *platform, unsigned slot);
 bool awai_avb_read(const struct awai_avb_platform *platform, unsigned slot, const char *partition,
                    uint64_t offset, void *data, size_t size);

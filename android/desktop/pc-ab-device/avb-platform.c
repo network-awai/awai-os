@@ -32,14 +32,15 @@ static bool append(char *output, size_t *used, const char *data, size_t size)
     return true;
 }
 
-bool awai_boot_set_active(const struct awai_avb_platform *platform, unsigned slot)
+enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform *platform,
+                                                  unsigned slot)
 {
     char before[AWAI_GRUBENV_SIZE], after[AWAI_GRUBENV_SIZE];
     struct awai_slot_state state;
-    if (slot > 1 || !platform->read_persist || !platform->replace_persist
+    if (!platform || slot > 1 || !platform->read_persist || !platform->replace_persist
         || !platform->read_persist(platform->disk, before)
         || !awai_read_slot_state(before, sizeof(before), &state))
-        return false;
+        return AWAI_PERSIST_REJECTED;
 
     char bootable[] = "abootctrl_slot_a_is_bootable";
     char successful[] = "abootctrl_slot_a_is_successful";
@@ -57,7 +58,7 @@ bool awai_boot_set_active(const struct awai_avb_platform *platform, unsigned slo
             while (cursor < end && *cursor == '#')
                 ++cursor;
             if (cursor != end)
-                return false;
+                return AWAI_PERSIST_REJECTED;
             break;
         }
         const char *equal = memchr(cursor, '=', newline - cursor);
@@ -67,7 +68,7 @@ bool awai_boot_set_active(const struct awai_avb_platform *platform, unsigned slo
             size_t key_length = equal - cursor;
             if (awai_text_equals(cursor, key_length, "abootctrl_global_snapshot_merge_status")) {
                 if (merge_none || !awai_text_equals(equal + 1, newline - equal - 1, "none"))
-                    return false;
+                    return AWAI_PERSIST_REJECTED;
                 merge_none = true;
             } else if (awai_text_equals(cursor, key_length, "abootctrl_global_active_slot")) {
                 value = &suffix;
@@ -86,19 +87,28 @@ bool awai_boot_set_active(const struct awai_avb_platform *platform, unsigned slo
             if (!append(after, &used, cursor, equal + 1 - cursor)
                 || !append(after, &used, value, value_length)
                 || !append(after, &used, "\n", 1))
-                return false;
+                return AWAI_PERSIST_REJECTED;
         } else if (!append(after, &used, cursor, newline + 1 - cursor)) {
-            return false;
+            return AWAI_PERSIST_REJECTED;
         }
         cursor = newline + 1;
     }
     memset(after + used, '#', sizeof(after) - used);
-    return merge_none && awai_read_slot_state(after, sizeof(after), &state)
-        && state.active == slot && state.slot[slot].bootable && !state.slot[slot].successful
-        && !state.slot[slot].attempts
-        && platform->replace_persist(platform->disk, before, after)
-        && platform->read_persist(platform->disk, before)
-        && memcmp(before, after, sizeof(after)) == 0;
+    if (!merge_none || !awai_read_slot_state(after, sizeof(after), &state)
+        || state.active != slot || !state.slot[slot].bootable || state.slot[slot].successful
+        || state.slot[slot].attempts)
+        return AWAI_PERSIST_REJECTED;
+
+    if (!platform->replace_persist(platform->disk, before, after)
+        || !platform->read_persist(platform->disk, before)
+        || memcmp(before, after, sizeof(after)) != 0)
+        return AWAI_PERSIST_UNCONFIRMED;
+    return AWAI_PERSIST_COMMITTED;
+}
+
+bool awai_boot_set_active(const struct awai_avb_platform *platform, unsigned slot)
+{
+    return awai_boot_update_active(platform, slot) == AWAI_PERSIST_COMMITTED;
 }
 
 bool awai_avb_read(const struct awai_avb_platform *platform, unsigned slot, const char *partition,

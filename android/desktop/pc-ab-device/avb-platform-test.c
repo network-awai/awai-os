@@ -8,12 +8,17 @@ struct fixture {
     char block[AWAI_GRUBENV_SIZE];
     bool conflict;
     bool discard;
+    bool lose_completion;
+    bool lose_readback;
+    unsigned writes;
     uint64_t rollback[2];
 };
 
 static bool persist_read(void *disk, char *out)
 {
     struct fixture *fixture = disk;
+    if (fixture->lose_readback && fixture->writes)
+        return false;
     memcpy(out, fixture->block, sizeof(fixture->block));
     return true;
 }
@@ -21,11 +26,12 @@ static bool persist_read(void *disk, char *out)
 static bool persist_replace(void *disk, const char *expected, const char *replacement)
 {
     struct fixture *fixture = disk;
+    ++fixture->writes;
     if (fixture->conflict || memcmp(fixture->block, expected, sizeof(fixture->block)) != 0)
         return false;
     if (!fixture->discard)
         memcpy(fixture->block, replacement, sizeof(fixture->block));
-    return true;
+    return !fixture->lose_completion;
 }
 
 static bool partition_size(void *disk, const char *name, uint64_t *out)
@@ -108,6 +114,26 @@ int main(void)
     assert(awai_boot_slot_info(&state, 0, &info) && info.priority == 2 && info.remaining_tries == 1);
     assert(awai_boot_slot_info(&state, 1, &info) && info.priority == 0 && info.remaining_tries == 0);
 
+    char original[AWAI_GRUBENV_SIZE];
+    memcpy(original, fixture.block, sizeof(original));
+    fixture.conflict = true;
+    assert(awai_boot_update_active(&platform, 1) == AWAI_PERSIST_UNCONFIRMED);
+    assert(fixture.writes == 1 && memcmp(original, fixture.block, sizeof(original)) == 0);
+    fixture.conflict = false;
+
+    fixture.lose_completion = true;
+    assert(awai_boot_update_active(&platform, 1) == AWAI_PERSIST_UNCONFIRMED);
+    assert(fixture.writes == 2 && awai_boot_get_state(&platform, &state) && state.active == 1);
+    fixture.lose_completion = false;
+    fixture.writes = 0;
+    fixture.lose_readback = true;
+    assert(awai_boot_update_active(&platform, 0) == AWAI_PERSIST_UNCONFIRMED);
+    assert(fixture.writes == 1);
+    fixture.lose_readback = false;
+    assert(awai_boot_get_state(&platform, &state) && state.active == 0 && state.current == 0);
+    puts("PASS interruption before commit and lost completion/readback; fresh read recovers state");
+
+    initialize(&fixture);
     fixture.conflict = true;
     assert(!awai_boot_set_active(&platform, 1));
     fixture.conflict = false;
@@ -124,7 +150,9 @@ int main(void)
     assert(merge);
     const size_t merge_value = (size_t)(merge - text) + strlen("snapshot_merge_status=");
     memcpy(&fixture.block[merge_value], "busy", 4);
-    assert(!awai_boot_set_active(&platform, 0));
+    unsigned writes = fixture.writes;
+    assert(awai_boot_update_active(&platform, 0) == AWAI_PERSIST_REJECTED);
+    assert(fixture.writes == writes && memcmp(&fixture.block[merge_value], "busy", 4) == 0);
     fixture.block[0] = '!';
     assert(!awai_boot_get_state(&platform, &state));
     assert(!awai_boot_set_active(&platform, 0));
