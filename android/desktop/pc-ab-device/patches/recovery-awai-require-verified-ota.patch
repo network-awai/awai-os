@@ -1,0 +1,49 @@
+diff --git a/install/Android.bp b/install/Android.bp
+--- a/install/Android.bp
++++ b/install/Android.bp
+@@ -97,4 +97,25 @@
+ }
+
++soong_config_module_type {
++    name: "awai_recovery_pending_config",
++    module_type: "cc_defaults",
++    config_namespace: "awai_grub_boot",
++    bool_variables: ["require_shared_persist"],
++    properties: ["target.android.cflags"],
++}
++
++awai_recovery_pending_config {
++    name: "awai_recovery_pending_defaults",
++    soong_config_variables: {
++        require_shared_persist: {
++            target: {
++                android: {
++                    cflags: ["-DAWAI_REQUIRE_SHARED_PERSIST"],
++                },
++            },
++        },
++    },
++}
++
+ cc_library_static {
+     name: "libinstall",
+@@ -102,4 +123,5 @@
+
+     defaults: [
++        "awai_recovery_pending_defaults",
+         "libinstall_defaults",
+     ],
+diff --git a/install/install.cpp b/install/install.cpp
+--- a/install/install.cpp
++++ b/install/install.cpp
+@@ -665,6 +665,10 @@
+   if (!verify_package(package, ui)) {
+     log_buffer->push_back(android::base::StringPrintf("error: %d", kZipVerificationFailure));
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++    return INSTALL_CORRUPT;
++#else
+     if (!ui->IsTextVisible() || !ask_to_continue_unverified(ui->GetDevice())) {
+         return INSTALL_CORRUPT;
+     }
++#endif
+   }

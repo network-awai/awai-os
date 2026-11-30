@@ -1,0 +1,76 @@
+diff --git a/Android.bp b/Android.bp
+--- a/Android.bp
++++ b/Android.bp
+@@ -240,6 +240,28 @@
+ }
+
++soong_config_module_type {
++    name: "awai_ota_pending_config",
++    module_type: "cc_defaults",
++    config_namespace: "awai_grub_boot",
++    bool_variables: ["require_shared_persist"],
++    properties: ["target.android.cflags"],
++}
++
++awai_ota_pending_config {
++    name: "awai_ota_pending_defaults",
++    soong_config_variables: {
++        require_shared_persist: {
++            target: {
++                android: {
++                    cflags: ["-DAWAI_REQUIRE_SHARED_PERSIST"],
++                },
++            },
++        },
++    },
++}
++
+ cc_defaults {
+     name: "libpayload_consumer_defaults",
++    defaults: ["awai_ota_pending_defaults"],
+     host_supported: true,
+     recovery_available: true,
+diff --git a/payload_consumer/postinstall_runner_action.cc b/payload_consumer/postinstall_runner_action.cc
+--- a/payload_consumer/postinstall_runner_action.cc
++++ b/payload_consumer/postinstall_runner_action.cc
+@@ -76,5 +76,18 @@
+ }  // namespace
+
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++#include "ota-pending-gate.h"
++#endif
++
+ namespace chromeos_update_engine {
++
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++// These providers must use authenticated verification evidence and the same
++// Boot Control state store. Missing providers must not select a slot.
++extern "C" bool awai_ota_has_verified_intent(const InstallPlan *)
++    __attribute__((weak));
++extern "C" bool awai_ota_commit_pending(const InstallPlan *)
++    __attribute__((weak));
++#endif
+
+ using std::string;
+@@ -534,7 +547,21 @@
+   if (error_code == ErrorCode::kSuccess) {
+     if (install_plan_.switch_slot_on_reboot) {
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++      if (!awai_finish_verified_activation(
++              [&] {
++                return awai_ota_has_verified_intent && awai_ota_commit_pending
++                    && awai_ota_has_verified_intent(&install_plan_);
++              },
++              [&] {
++                return boot_control_->GetDynamicPartitionControl()->FinishUpdate(
++                    install_plan_.powerwash_required);
++              },
++              [&] { return awai_ota_commit_pending(&install_plan_); },
++              [&] { return boot_control_->SetActiveBootSlot(install_plan_.target_slot); })) {
++#else
+       if (!boot_control_->GetDynamicPartitionControl()->FinishUpdate(
+               install_plan_.powerwash_required) ||
+           !boot_control_->SetActiveBootSlot(install_plan_.target_slot)) {
++#endif
+         error_code = ErrorCode::kPostinstallRunnerError;
+       } else {
