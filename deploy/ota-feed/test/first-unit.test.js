@@ -109,8 +109,9 @@ test("another unit on the same model/build and request-supplied identity get no 
 test("authorized apply hands the exact immutable verified input and preserves the A/B receipt", async () => {
   const data = fixture();
   const ota = await createFirstUnitOta(data.options);
-  const response = ota.fetch(request(zipUrl), first);
-  const downloaded = new Uint8Array(await response.arrayBuffer());
+  const downloaded = Buffer.concat(await Promise.all(operations.slice(-2).map(async operation =>
+    Buffer.from(await ota.fetch(operation, first).arrayBuffer()),
+  )));
   const pending = ota.apply(first, sha256, downloaded);
   downloaded.fill(0);
   assert.equal(await pending, data.receipt);

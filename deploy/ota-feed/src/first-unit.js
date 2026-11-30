@@ -125,8 +125,9 @@ export async function createFirstUnitOta({
       const rejected = reason => Object.freeze({ status: "denied", reason });
       const initialDenial = denial(identity, candidateDigest);
       if (initialDenial) return rejected(initialDenial);
-      const input = Object.freeze({ zip: new Blob([downloadedZip]), ...pin });
+      let input;
       try {
+        input = Object.freeze({ zip: Object.freeze(new Blob([downloadedZip])), ...pin });
         if (!await matchesPin(input.zip, pin) || await verifyPackage(input) !== true) {
           return rejected("verification-failed");
         }
