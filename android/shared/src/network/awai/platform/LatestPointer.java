@@ -112,13 +112,14 @@ public final class LatestPointer {
         String url = p.getString("url"), sha = p.getString("sha256");
         long maxBytes = exactLong(p, "maxBytes");
         URI u = new URI(url);
-        String distribution = "/" + revision + "/store/distribution/";
+        String distribution = "/network-awai/awai-os/" + revision + "/store/distribution/";
+        String path = u.getRawPath();
         if (!"https".equals(u.getScheme()) || !"raw.githubusercontent.com".equals(u.getHost()) || u.getPort() != -1
                 || u.getRawUserInfo() != null || u.getRawQuery() != null || u.getRawFragment() != null
-                || !url.startsWith("https://raw.githubusercontent.com/network-awai/awai-os/" + revision + "/store/distribution/")
+                || path == null || !path.startsWith(distribution)
                 || !u.normalize().equals(u) || url.contains("%") || url.contains("\\"))
             throw new SecurityException("pointer-url");
-        if (production && !u.getRawPath().substring(distribution.length())
+        if (production && !path.substring(distribution.length())
                 .matches("rel-[0-9]{8}-r[0-9]+/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*"))
             throw new SecurityException("pointer-release-url");
         if (!sha.matches("[0-9a-f]{64}")) throw new SecurityException("pointer-digest");

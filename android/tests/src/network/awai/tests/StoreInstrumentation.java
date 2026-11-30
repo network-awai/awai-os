@@ -8,6 +8,7 @@ import network.awai.platform.Integrity;
 import network.awai.platform.KeyList;
 import network.awai.platform.StoreTrust;
 import network.awai.platform.LatestPointer;
+import network.awai.platform.ProductionPointerAssertions;
 import network.awai.platform.StorageProfile;
 import java.util.Arrays;
 import java.security.KeyPairGenerator;
@@ -183,6 +184,7 @@ public final class StoreInstrumentation extends Instrumentation {
         roles();
         catalogRule();
         assertions += AutomaticInstallReceiptAssertions.check(getTargetContext());
+        assertions += ProductionPointerAssertions.check();
         result.putString("stream","Awai Android store integrity: "+assertions+" assertions passed\n");finish(-1,result);
     }catch(Throwable e){result.putString("stream","FAIL: "+e.getClass().getSimpleName()+" "+e.getMessage());finish(0,result);}}
 }
