@@ -92,8 +92,8 @@ public final class KeyList {
         return verify(raw, signature, rootSpki, now, sequenceFloor, true);
     }
 
-    /** Authenticates the packaged floor without making an expired list available for role checks. */
-    static long bundledSequence(byte[] raw, byte[] signature, byte[] rootSpki, long now) throws Exception {
+    /** Authenticates sequence metadata without allowing an expired list to verify role signatures. */
+    static long authenticatedSequence(byte[] raw, byte[] signature, byte[] rootSpki, long now) throws Exception {
         return verify(raw, signature, rootSpki, now, 0, false).sequence;
     }
 
