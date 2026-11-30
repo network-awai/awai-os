@@ -1,4 +1,4 @@
-#include "shared-persist.h"
+#include "shared-persist-hal.h"
 #include <cassert>
 
 struct Evidence {
@@ -24,6 +24,20 @@ int main()
     };
     awai_shared_snapshot snapshot{};
     awai_shared_operation_id id{{1}};
+    std::string map = "previous";
+    const auto parse = [](const std::string &env, std::string *out) {
+        *out = env;
+        return env.size() == AWAI_SHARED_PERSIST_ENV_BYTES;
+    };
+    assert(!awai_hal_load_committed(nullptr, &media, &map, parse) && map == "previous");
+    assert(awai_hal_load_committed(&shared, &media, &map, parse));
+    assert(map.size() == AWAI_SHARED_PERSIST_ENV_BYTES);
+    const auto invalid = [](const std::string &, std::string *out) {
+        *out = "bad";
+        return false;
+    };
+    assert(!awai_hal_load_committed(&shared, &media, &map, invalid));
+    assert(map.size() == AWAI_SHARED_PERSIST_ENV_BYTES);
     assert(awai_shared_persist_ready(&shared, &media));
     assert(awai_shared_persist_read(&shared, &media, &snapshot) && snapshot.generation == 1);
     assert(awai_shared_persist_commit(&shared, &media, &id, &snapshot, snapshot.env)
