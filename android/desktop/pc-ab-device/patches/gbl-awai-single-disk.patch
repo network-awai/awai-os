@@ -1,0 +1,41 @@
+diff --git a/gbl/efi/src/lib.rs b/gbl/efi/src/lib.rs
+--- a/gbl/efi/src/lib.rs
++++ b/gbl/efi/src/lib.rs
+@@ -130,4 +130,16 @@
+         TargetOs::Android => {
++            // Awai PC passes only the same disk that backs its Boot Control provider.
++            #[cfg(target_arch = "x86_64")]
++            let [boot_disk] = disks.as_slice() else {
++                return Err(liberror::Error::InvalidInput);
++            };
++            #[cfg(target_arch = "x86_64")]
++            let android_disks = core::slice::from_ref(boot_disk);
++            #[cfg(not(target_arch = "x86_64"))]
++            let android_disks = &disks[..];
++
+             let load = utils::get_boot_buffer(&entry)?;
+-            let mut ops = Ops::new(&entry, &disks[..], Some(Os::Android), get_sp());
++            let mut ops = Ops::new(&entry, android_disks, Some(Os::Android), get_sp());
++            #[cfg(target_arch = "x86_64")]
++            ops.check_awai_pc_protocols()?;
+             let (ramdisk, fdt, kernel, remains) = android_boot::efi_android_load(&mut ops, load)?;
+diff --git a/gbl/efi/src/ops.rs b/gbl/efi/src/ops.rs
+--- a/gbl/efi/src/ops.rs
++++ b/gbl/efi/src/ops.rs
+@@ -243,2 +243,16 @@
+
++    /// Verify required protocols before Android can select or load a slot.
++    #[cfg(all(target_arch = "x86_64", not(test)))]
++    pub(crate) fn check_awai_pc_protocols(&mut self) -> Result<()> {
++        if self.open_boot_control_protocol()?.get_slot_count()? != 2 {
++            return Err(Error::InvalidInput);
++        }
++        let status = self.avb_read_device_status().map_err(avb_error_to_efi_error)?;
++        if status.is_unlocked || status.is_unlocked_critical {
++            return Err(Error::InvalidInput);
++        }
++        self.avb_read_rollback_index(0).map_err(avb_error_to_efi_error)?;
++        Ok(())
++    }
++
+     /// Helper for opening GblAvfProtocol.
