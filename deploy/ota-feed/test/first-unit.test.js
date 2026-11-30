@@ -62,7 +62,7 @@ const operations = [
 
 test("first unit gets the pinned index, ZIP HEAD, full ZIP, and exact resumable ranges", async () => {
   const ota = await createFirstUnitOta(fixture().options);
-  const responses = operations.map(operation => ota.fetch(operation, first));
+  const responses = await Promise.all(operations.map(operation => ota.fetch(operation, first)));
   assert.deepEqual(responses.map(response => response.status), [200, 200, 200, 200, 206, 206]);
   for (const response of responses) assert.equal(response.headers.get("cache-control"), "private, no-store");
   const [index, indexHead, full, zipHead, partial, resume] = responses;
@@ -81,7 +81,7 @@ test("first unit gets the pinned index, ZIP HEAD, full ZIP, and exact resumable 
     { Range: "bytes=0-7,8-9" }, { Range: `bytes=${bytes}-` }, { Range: "bytes=-0" },
     { Range: "bytes=8-", "If-Range": '"old"' }, { "If-Range": etag },
   ]) {
-    assert.equal(ota.fetch(request(zipUrl, "GET", headers), first).status, 416);
+    assert.equal((await ota.fetch(request(zipUrl, "GET", headers), first)).status, 416);
   }
 });
 
@@ -90,17 +90,17 @@ test("another unit on the same model/build and request-supplied identity get no 
   const ota = await createFirstUnitOta(data.options);
   for (const identity of [second, null, { ...first, generation: 1 }]) {
     for (const operation of operations) {
-      const response = ota.fetch(operation, identity);
+      const response = await ota.fetch(operation, identity);
       assert.equal(response.status, 403);
       assert.equal(await response.text(), "");
     }
     assert.equal((await ota.apply(identity, sha256, zip)).status, "denied");
   }
-  assert.equal(ota.fetch(request(indexUrl, "GET", {
+  assert.equal((await ota.fetch(request(indexUrl, "GET", {
     "X-Device-Subject": first.subject, "X-Enrollment-Generation": String(first.generation),
-  })).status, 403);
+  }))).status, 403);
   const otherDigest = "0".repeat(64);
-  assert.equal(ota.fetch(request(new URL(`${otherDigest}.zip`, indexUrl)), first).status, 404);
+  assert.equal((await ota.fetch(request(new URL(`${otherDigest}.zip`, indexUrl)), first)).status, 404);
   assert.deepEqual(await ota.apply(first, otherDigest, zip), { status: "denied", reason: "digest-mismatch" });
   assert.equal(data.starts.length, 0);
   assert.equal(data.verified.length, 0);
@@ -110,7 +110,7 @@ test("authorized apply hands the exact immutable verified input and preserves th
   const data = fixture();
   const ota = await createFirstUnitOta(data.options);
   const downloaded = Buffer.concat(await Promise.all(operations.slice(-2).map(async operation =>
-    Buffer.from(await ota.fetch(operation, first).arrayBuffer()),
+    Buffer.from(await (await ota.fetch(operation, first)).arrayBuffer()),
   )));
   const pending = ota.apply(first, sha256, downloaded);
   downloaded.fill(0);
@@ -136,7 +136,7 @@ test("stopped, revoked, expired, rotated and unavailable deny all operations and
     [new Error("internal lookup detail"), "authorization-unavailable"],
   ]) {
     data.setGrant(grant);
-    for (const operation of operations) assert.equal(ota.fetch(operation, first).status, 403);
+    for (const operation of operations) assert.equal((await ota.fetch(operation, first)).status, 403);
     assert.deepEqual(await ota.apply(first, sha256, zip), { status: "denied", reason });
   }
   assert.equal(data.starts.length, 0);
@@ -152,7 +152,7 @@ test("stop during package verification denies at apply start with zero handoffs"
     return new Promise(resolve => { completeVerification = resolve; });
   };
   const ota = await createFirstUnitOta(data.options);
-  const acquired = await ota.fetch(request(zipUrl), first).blob();
+  const acquired = await (await ota.fetch(request(zipUrl), first)).blob();
   const applying = ota.apply(first, sha256, acquired);
   await verifying;
   data.setGrant({ state: "stopped" });

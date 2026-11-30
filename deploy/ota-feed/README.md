@@ -178,13 +178,33 @@ node deploy/ota-feed/serve.mjs
 
 ## First-unit OTA integration boundary
 
-`src/first-unit.js` exposes an isolated first-unit route and apply gate.
-The public pilot Worker keeps its current routes and data. The first-unit
-handler takes an origin and one pinned model, installed build and ZIP digest
-from trusted configuration. Its index points back to the gated ZIP route.
-Keep private artifacts in private storage and serve bytes through that gate,
-including HEAD and each Range request. A resumed range can bind to the ZIP
-digest ETag with `If-Range`; a mismatched validator gets no package bytes.
+`src/worker.js` dispatches first-unit requests only on the HTTPS origin in
+`FIRST_UNIT_ORIGIN`. The public pilot host keeps its current routes and
+data. The private index points back to the gated ZIP route. The Worker
+accepts these inputs from its environment:
+
+- `FIRST_UNIT_ARTIFACT` is JSON with `device`, `installedBuild`, `sha256`,
+  `bytes`, R2 `key` and upload `version`. Prepare this pin from the signed
+  release record and the exact verified upload.
+- `FIRST_UNIT_BUCKET` is a private R2 binding. The Worker checks the
+  configured upload version and size on HEAD and GET and serves ranged
+  reads directly from the binding. Replacement versions fail closed.
+  A resumed range can bind to the ZIP digest ETag with `If-Range`. A
+  mismatched validator gets no package bytes.
+- `FIRST_UNIT_AUTHORITY` is an internal service binding. It maps the
+  fingerprint from verified, non-revoked Cloudflare `request.cf.tlsClientAuth`
+  metadata to an app-scoped identity. The POST takes the fingerprint, private
+  origin, model, installed build and digest, and returns `{identity, grant}`
+  from the current enrollment and authoritative allowlist. The service must
+  enforce the designated issuer and credential scope. Client headers and
+  query parameters supply no identity. The same authority is checked
+  again after storage access and before the Worker returns the response.
+
+The Worker entry point tests use a synthetic R2 binding and test-only
+connection metadata to exercise this path in Node. Release provisioning
+must tie the signed pin to the checked upload version before serving.
+[R2 binding API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)
+[Cloudflare client certificate variables](https://developers.cloudflare.com/ssl/client-certificates/client-certificate-variables/)
 
 The host authenticates each request and supplies its verified app-scoped
 device subject and enrollment generation separately from the request. The
@@ -204,10 +224,11 @@ same input object to the Android package-signature and A/B adapters. The
 fixture exercises an Ed25519 manifest signature, with substitutes for the
 Android signature verifier and A/B installer.
 
-Production integration still needs the device authentication and enrollment
-authority, authoritative grant storage and audit handling, private routing
-and object storage, and native signature and A/B adapters. Serialize the final
+Production integration still needs approved edge mTLS configuration,
+device authentication and enrollment authority, authoritative grant storage
+and audit handling, private routing and object storage, and native signature
+and A/B adapters. Serialize the final
 authorization and A/B acceptance against stop and revocation at that boundary.
 Qualify an immutable storage handle and streaming verification before using
-production-sized ZIPs. The Blob implementation reads the whole fixture for
-SHA-256. No private route is registered by the public Worker configuration.
+production-sized ZIPs. The apply fixture reads the whole Blob for SHA-256.
+The checked-in Worker configuration has no private route or bindings.
