@@ -1,4 +1,4 @@
-#include "avb-platform.h"
+#include "gbl-registration.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -82,6 +82,16 @@ static void initialize(struct fixture *fixture)
     memcpy(fixture->block, contents, strlen(contents));
 }
 
+static bool publish_pair(void *context, const struct awai_gbl_guid *boot_guid,
+                         void *boot_control, const struct awai_gbl_guid *avb_guid, void *avb)
+{
+    unsigned *calls = context;
+    assert(boot_control && avb);
+    assert(boot_guid->data1 == 0xd382db1b && avb_guid->data1 == 0x6bc66b9a);
+    ++*calls;
+    return *calls == 1;
+}
+
 int main(void)
 {
     struct fixture fixture = {.rollback = {7, 42}};
@@ -152,4 +162,30 @@ int main(void)
     assert(awai_avb_read_index(&platform, 0, &value) && value == 8);
     assert(awai_avb_read_index(&platform, 1, &value) && value == 42);
     puts("PASS simulated rollback floor, missing backend, unknown location and conflicting write");
+
+    const struct awai_gpt_entry entries[] = {
+        {&fixture, &value, "persist", false},
+        {&fixture, &state, "persist", true},
+        {&platform, &value, "persist", true},
+    };
+    assert(!awai_gbl_find_persist(entries, 1, &fixture));
+    assert(awai_gbl_find_persist(entries, 2, &fixture) == &state);
+    assert(!awai_gbl_find_persist(entries, 3, &fixture));
+    assert(!awai_gbl_find_persist(entries, 2, &platform));
+    initialize(&fixture);
+    unsigned calls = 0;
+    const struct awai_gbl_registration registration = {
+        .context = &calls, .persist = &state, .publish_pair = publish_pair,
+        .boot_control = &state, .avb = &value,
+    };
+    const unsigned locations[] = {1, 2};
+    assert(!awai_gbl_publish(&platform, &registration, entries, 3, locations, 1) && calls == 0);
+    platform.advance_index = NULL;
+    assert(!awai_gbl_publish(&platform, &registration, entries, 2, locations, 1) && calls == 0);
+    platform.advance_index = index_advance;
+    assert(!awai_gbl_publish(&platform, &registration, entries, 2, locations, 2) && calls == 0);
+    assert(awai_gbl_publish(&platform, &registration, entries, 2, locations, 1) && calls == 1);
+    assert(!awai_gbl_publish(&platform, &registration, entries, 2, locations, 1) && calls == 2);
+    puts("PASS bound GPT persist, missing and unprovisioned rollback, paired publication");
+
 }

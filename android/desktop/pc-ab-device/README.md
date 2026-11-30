@@ -147,6 +147,13 @@ with durable compare-and-advance and fail on unprovisioned locations. The GBL
 caller must restrict advancement to a successfully verified known-good boot.
 Without the rollback callbacks the core rejects index operations.
 
+`gbl-registration.c` checks that the adapter's persist handle is the unique
+Linux data partition named `persist` on the chosen disk. It checks rollback
+location 0 and the configured chain locations before attempting paired
+publication with the Boot Control and AVB protocol GUIDs. The firmware
+publisher must reject competing providers, supply the pinned ABI tables, and
+install both protocols on one handle atomically.
+
 The host fixture uses memory-backed callbacks. It does not register EFI
 protocols, verify a signature, exercise an authenticated storage backend,
 or provide an EFI binary. Produce the firmware adapter and bind it to a
@@ -156,7 +163,7 @@ buildable, pinned GBL revision before an EFI build. The AOSP manifest pin
 
 ```sh
 cc -std=c11 -Wall -Wextra -Werror -Wno-unused-function \
-  avb-platform.c avb-platform-test.c -o /path/to/task-output/avb-platform-test
+  avb-platform.c gbl-registration.c avb-platform-test.c -o /path/to/task-output/avb-platform-test
 /path/to/task-output/avb-platform-test
 ```
 
