@@ -1,0 +1,56 @@
+diff --git a/build/tasks/20-grub.mk b/build/tasks/20-grub.mk
+--- a/build/tasks/20-grub.mk
++++ b/build/tasks/20-grub.mk
+@@ -7,4 +7,7 @@
+
+ COMMON_GRUB_PATH := $(VIRT_COMMON_PATH)/bootmgr/grub
++ifeq ($(AWAI_PC_AVB_BUILD),true)
++AWAI_GRUB_WRITER_GUARD := $(COMMON_GRUB_PATH)/awai-avb-writer-guard.cfg
++endif
+
+ ifeq ($(TARGET_BOOT_MANAGER),grub)
+@@ -13,8 +16,8 @@
+ else
+ INSTALLED_VIRT_ESPIMAGE_TARGET_DEPS += \
+-    $(TARGET_GRUB_BOOT_CONFIGS)
++    $(TARGET_GRUB_BOOT_CONFIGS) $(AWAI_GRUB_WRITER_GUARD)
+
+ INSTALLED_ESPIMAGE_INSTALL_TARGET_DEPS += \
+-    $(TARGET_GRUB_INSTALL_CONFIGS)
++    $(TARGET_GRUB_INSTALL_CONFIGS) $(AWAI_GRUB_WRITER_GUARD)
+
+ TARGET_GRUB_HOST_PREBUILT_TAG ?= $(HOST_PREBUILT_TAG)
+@@ -84,5 +87,5 @@
+ 	touch $(3)/fsroot/boot/grub/.is_esp_part_on_android_$(4)_device
+
+-	cat $(5) > $(3)/fsroot/boot/grub/grub.cfg
++	cat $(if $(AWAI_GRUB_WRITER_GUARD),$(AWAI_GRUB_WRITER_GUARD),$(5)) > $(3)/fsroot/boot/grub/grub.cfg
+ 	$(call process-bootmgr-cfg-common,$(3)/fsroot/boot/grub/grub.cfg)
+ 	$(call install-grub-theme,$(3)/fsroot,$(3)/fsroot/boot/grub/grub.cfg)
+diff --git a/virt-common.mk b/virt-common.mk
+--- a/virt-common.mk
++++ b/virt-common.mk
+@@ -216,6 +216,6 @@
+     $(VIRT_COMMON_PATH)/configs/init/init.recovery.virt.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.virt.rc \
+     $(VIRT_COMMON_PATH)/configs/init/ueventd.virt.rc:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/ueventd.virt.rc \
+-    $(VIRT_COMMON_PATH)/configs/scripts/create_partition_table.sh:$(TARGET_COPY_OUT_RECOVERY)/root/system/bin/create_partition_table.sh \
+-    $(VIRT_COMMON_PATH)/configs/scripts/flash_persist_partition.sh:$(TARGET_COPY_OUT_RECOVERY)/root/system/bin/flash_persist_partition.sh \
++    $(VIRT_COMMON_PATH)/configs/scripts/$(if $(filter true,$(AWAI_PC_AVB_BUILD)),awai-avb-writer-guard.sh,create_partition_table.sh):$(TARGET_COPY_OUT_RECOVERY)/root/system/bin/create_partition_table.sh \
++    $(VIRT_COMMON_PATH)/configs/scripts/$(if $(filter true,$(AWAI_PC_AVB_BUILD)),awai-avb-writer-guard.sh,flash_persist_partition.sh):$(TARGET_COPY_OUT_RECOVERY)/root/system/bin/flash_persist_partition.sh \
+     device/google/cuttlefish/shared/config/cgroups.json:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/cgroups.json
+
+diff --git a/bootmgr/grub/awai-avb-writer-guard.cfg b/bootmgr/grub/awai-avb-writer-guard.cfg
+new file mode 100644
+--- /dev/null
++++ b/bootmgr/grub/awai-avb-writer-guard.cfg
+@@ -0,0 +1,2 @@
++echo "Awai AVB requires the shared Boot Control provider."
++exit
+diff --git a/configs/scripts/awai-avb-writer-guard.sh b/configs/scripts/awai-avb-writer-guard.sh
+new file mode 100644
+--- /dev/null
++++ b/configs/scripts/awai-avb-writer-guard.sh
+@@ -0,0 +1,3 @@
++#!/system/bin/sh
++printf "%s\n" "Awai AVB installer requires the shared persist provider." >&2
++exit 1
