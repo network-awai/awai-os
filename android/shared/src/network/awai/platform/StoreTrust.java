@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 import org.json.JSONObject;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 /**
  * Which keys this Store trusts for its catalog and its latest pointer (AWAI-3775).
@@ -24,16 +25,18 @@ public final class StoreTrust {
     static final String PREFS = "store-keys";
 
     /** The list to use now. Records its sequence as the floor when it is higher than the saved one. */
-    public static KeyList load(Context c) throws Exception {
+    public static synchronized KeyList load(Context c) throws Exception {
         AssetManager assets = c.getAssets();
         byte[] root = Integrity.read(assets.open("store-root.der"), 4096);
         byte[] raw = Integrity.read(assets.open("keys.txt"), KeyList.MAX_BYTES);
         byte[] sig = Integrity.read(assets.open("keys.sig"), 4096);
         SharedPreferences p = c.getSharedPreferences(PREFS, 0);
-        long floor = p.getLong("highest", 0);
+        long now = System.currentTimeMillis() / 1000;
+        long floor = Math.max(p.getLong("highest", 0), KeyList.bundledSequence(raw, sig, root, now));
         byte[] savedRaw = decode(p.getString("raw", null)), savedSig = decode(p.getString("signature", null));
-        KeyList k = KeyList.choose(raw, sig, savedRaw, savedSig, root, System.currentTimeMillis() / 1000, floor);
-        if (k.sequence > floor) p.edit().putLong("highest", k.sequence).commit();
+        KeyList k = KeyList.choose(raw, sig, savedRaw, savedSig, root, now, floor);
+        if (k.sequence > p.getLong("highest", 0) && !p.edit().putLong("highest", k.sequence).commit())
+            throw new SecurityException("keys-store");
         return k;
     }
 
@@ -41,17 +44,26 @@ public final class StoreTrust {
      * Verifies a fetched list envelope ({@code {"raw": "...", "signature": "base64"}}) against the bundled root
      * and the saved floor, and keeps it when its sequence is above the one in use. Returns the list in use.
      */
-    public static KeyList admit(Context c, byte[] envelope) throws Exception {
+    public static synchronized KeyList admit(Context c, byte[] envelope) throws Exception {
         if (envelope == null || envelope.length > MAX_ENVELOPE_BYTES) throw new SecurityException("keys-size");
-        KeyList current = load(c);
         JSONObject e = new JSONObject(new String(envelope, StandardCharsets.UTF_8));
         if (e.length() != 2) throw new SecurityException("keys-shape");
         byte[] raw = e.getString("raw").getBytes(StandardCharsets.US_ASCII);
         byte[] sig = java.util.Base64.getMimeDecoder().decode(e.getString("signature"));
-        byte[] root = Integrity.read(c.getAssets().open("store-root.der"), 4096);
+        AssetManager assets = c.getAssets();
+        byte[] root = Integrity.read(assets.open("store-root.der"), 4096);
+        byte[] bundledRaw = Integrity.read(assets.open("keys.txt"), KeyList.MAX_BYTES);
+        byte[] bundledSig = Integrity.read(assets.open("keys.sig"), 4096);
         SharedPreferences p = c.getSharedPreferences(PREFS, 0);
-        KeyList fetched = KeyList.verify(raw, sig, root, System.currentTimeMillis() / 1000, p.getLong("highest", 0));
-        if (fetched.sequence <= current.sequence) return current;
+        long now = System.currentTimeMillis() / 1000;
+        long bundledFloor = KeyList.bundledSequence(bundledRaw, bundledSig, root, now);
+        long floor = Math.max(p.getLong("highest", 0), bundledFloor);
+        KeyList fetched = KeyList.verify(raw, sig, root, now, floor);
+        if (fetched.sequence == floor) {
+            byte[] existing = floor == bundledFloor ? bundledRaw : decode(p.getString("raw", null));
+            if (!Arrays.equals(existing, raw)) throw new SecurityException("keys-sequence-conflict");
+            return fetched;
+        }
         if (!p.edit().putString("raw", encode(fetched.raw())).putString("signature", encode(fetched.signature()))
                 .putLong("highest", fetched.sequence).commit()) throw new SecurityException("keys-store");
         return fetched;

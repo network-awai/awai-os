@@ -125,15 +125,12 @@ public final class AutoUpdater {
     }
 
     private static KeyList currentKeys(Context c, UpdateFeed feed) throws Exception {
-        KeyList current = StoreTrust.load(c);
         try {
-            KeyList fetched = StoreTrust.admit(c, fetch(feed.base + "keys-envelope.json", StoreTrust.MAX_ENVELOPE_BYTES));
-            if (fetched.sequence > current.sequence) log(c, "keys", null, "sequence " + fetched.sequence);
-            return fetched;
+            return StoreTrust.admit(c, fetch(feed.base + "keys-envelope.json", StoreTrust.MAX_ENVELOPE_BYTES));
         } catch (Exception notAdopted) {
             log(c, notAdopted instanceof SecurityException ? "keys-refused" : "keys-unreachable", null, code(notAdopted));
             if (!feed.development) throw notAdopted;
-            return current;
+            return StoreTrust.load(c);
         }
     }
 
@@ -159,7 +156,7 @@ public final class AutoUpdater {
                 android.util.Base64.decode(signature, android.util.Base64.DEFAULT), key, now);
         Catalog.checkOnline(candidate);
         long revision = candidate.getLong("revision");
-        if (revision < new Catalog(c).valueRevision()) throw new SecurityException("catalog-rollback");
+        if (revision < Catalog.revisionFloor(c)) throw new SecurityException("catalog-rollback");
         JSONArray listed = candidate.getJSONArray("apps");
         for (Map.Entry<String, LatestPointer.Pin> pin : p.apks.entrySet()) {
             String digest = null;

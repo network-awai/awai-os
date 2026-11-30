@@ -30,27 +30,34 @@ public final class Catalog {
     public final boolean online;
     private final boolean bundledAssoc;
     public Catalog(Context context) throws Exception {
-        byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), 131072);
-        byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
+        byte[] bytes = bundledBytes(context);
+        long floor = revisionFloor(context, bytes);
+        long now = System.currentTimeMillis() / 1000;
         KeyList keys = StoreTrust.load(context);
-        JSONObject bundled=verifyMetadata(bytes,sig,keys,System.currentTimeMillis()/1000);
-        android.content.SharedPreferences saved=context.getSharedPreferences("online",0);
-        JSONObject admitted=null;
-        if(hasOnline(context)){
-            byte[] onlineBytes=savedRaw(saved);
-            byte[] onlineSig=android.util.Base64.decode(saved.getString("signature",""),android.util.Base64.DEFAULT);
-            try{admitted=verifyMetadata(onlineBytes,onlineSig,keys,System.currentTimeMillis()/1000);}
-            catch(SecurityException e){
-                // A catalog admitted under keys this Store no longer trusts (for example the single development key
-                // before AWAI-3775) is dropped, not trusted. The revision floor is kept, so the bundled catalog
-                // must still be at least as new as anything admitted before.
-                if(!"catalog-signature".equals(e.getMessage()))throw e;
-                saved.edit().remove("raw").remove("raw64").remove("signature").commit();
+        JSONObject bundled = null;
+        SecurityException bundledRefusal = null;
+        try {
+            byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
+            bundled = verifyMetadata(bytes, sig, keys, now);
+        } catch (SecurityException e) {
+            if (!"catalog-signature".equals(e.getMessage()) && !"catalog-expired".equals(e.getMessage())) throw e;
+            bundledRefusal = e;
+        }
+        android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
+        JSONObject admitted = null;
+        if (hasOnline(context)) {
+            byte[] onlineBytes = savedRaw(saved);
+            byte[] onlineSig = android.util.Base64.decode(saved.getString("signature", ""), android.util.Base64.DEFAULT);
+            try {
+                admitted = verifyMetadata(onlineBytes, onlineSig, keys, now);
+            } catch (SecurityException e) {
+                if (!"catalog-signature".equals(e.getMessage()) && !"catalog-expired".equals(e.getMessage())) throw e;
             }
         }
-        online=admitted!=null;
+        online = admitted != null && admitted.getLong("revision") >= floor;
+        if (!online && bundled == null) throw bundledRefusal;
         value = online ? admitted : bundled;
-        if(value.getLong("revision")<Math.max(bundled.getLong("revision"),saved.getLong("highest",0)))throw new SecurityException("catalog-rollback");
+        if (value.getLong("revision") < floor) throw new SecurityException("catalog-rollback");
         JSONArray activeApps = value.getJSONArray("apps");
         for (int i = 0; i < activeApps.length(); i++) {
             JSONObject entry = activeApps.getJSONObject(i);
@@ -58,7 +65,7 @@ public final class Catalog {
                 throw new SecurityException("preview-offline-only");
             entry.remove("bundledDelivery");
         }
-        JSONObject local = findApp(bundled.getJSONArray("apps"), REGISTRY_ASSOC);
+        JSONObject local = bundled == null ? null : findApp(bundled.getJSONArray("apps"), REGISTRY_ASSOC);
         JSONObject active = findApp(activeApps, REGISTRY_ASSOC);
         bundledAssoc = local != null && (active == null || sameBundle(active, local));
         if (online && bundledAssoc) {
@@ -70,13 +77,29 @@ public final class Catalog {
             }
         }
     }
+    private static byte[] bundledBytes(Context context) throws Exception {
+        return Integrity.read(context.getAssets().open("catalog.json"), 131072);
+    }
+
+    static long revisionFloor(Context context) throws Exception {
+        return revisionFloor(context, bundledBytes(context));
+    }
+
+    private static long revisionFloor(Context context, byte[] bundled) throws Exception {
+        // The APK-authenticated asset contributes a floor even after its catalog signature expires or rotates out.
+        long packagedRevision = new JSONObject(new String(bundled, StandardCharsets.UTF_8)).getLong("revision");
+        return Math.max(packagedRevision, context.getSharedPreferences("online", 0).getLong("highest", 0));
+    }
+
     /**
      * Keeps an admitted online catalog. The raw bytes are stored as base64: SharedPreferences' XML file does not
      * keep a string's trailing whitespace exactly (a raw ending in a newline came back with indentation added), and
      * the signature covers every byte. Older Stores wrote "raw" as text; it is still read, and dropped if it no
      * longer verifies.
      */
-    public static boolean saveOnline(Context context, String raw, String signature, long revision) {
+    public static synchronized boolean saveOnline(Context context, String raw, String signature, long revision)
+            throws Exception {
+        if (revision < revisionFloor(context)) throw new SecurityException("catalog-rollback");
         return context.getSharedPreferences("online", 0).edit().remove("raw")
                 .putString("raw64", android.util.Base64.encodeToString(raw.getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP))
                 .putString("signature", signature).putLong("highest", revision).commit();
