@@ -1,3 +1,43 @@
+diff --git a/gbl/efi/BUILD b/gbl/efi/BUILD
+--- a/gbl/efi/BUILD
++++ b/gbl/efi/BUILD
+@@ -15,5 +15,6 @@
+ load("@gbl//licensing:licenses.bzl", "merged_license")
+-load("@gbl//toolchain:gbl_toolchain.bzl", "build_with_platform", "dev_test", "extract_pdb_file", "rename_output")
++load("@gbl//toolchain:gbl_toolchain.bzl", "build_with_platform", "dev_test", "extract_pdb_file", "link_static_cc_library", "rename_output")
+ load("@gbl_config//:variables.bzl", "IMG_ARCHIVE_TAG")
+ load("@gbl_llvm_prebuilts//:info.bzl", "gbl_llvm_tool_path")
++load("@rules_cc//cc:cc_library.bzl", "cc_library")
+ load("@rules_pkg//pkg:install.bzl", "pkg_install")
+@@ -39,2 +40,22 @@
+     srcs = glob(["src/**/*.rs"]),
++)
++
++cc_library(
++    name = "awai_efi_provider_c",
++    srcs = [
++        "awai/avb-platform.c",
++        "awai/gbl-registration.c",
++        "awai/gbl-efi-registration.c",
++        "awai/gbl-efi-provider.c",
++    ],
++    hdrs = glob(["awai/*.h"]),
++    deps = [
++        "@gbl//libc:headers",
++        "@gbl//libefi_types:efi_c_headers",
++    ],
++)
++
++link_static_cc_library(
++    name = "awai_efi_provider_staticlib",
++    cc_library = ":awai_efi_provider_c",
+ )
+@@ -77,2 +98,5 @@
+         "@gbl//toolchain:prod": [],
++    }) + select({
++        "@gbl//toolchain:gbl_rust_uefi_x86_64": [":awai_efi_provider_staticlib"],
++        "//conditions:default": [],
+     }),
 diff --git a/gbl/efi/src/lib.rs b/gbl/efi/src/lib.rs
 --- a/gbl/efi/src/lib.rs
 +++ b/gbl/efi/src/lib.rs
@@ -50,9 +90,10 @@ diff --git a/gbl/efi/src/awai_provider.rs b/gbl/efi/src/awai_provider.rs
 new file mode 100644
 --- /dev/null
 +++ b/gbl/efi/src/awai_provider.rs
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,63 @@
 +//! Awai PC provider entry. No provider is available before protected NV is wired.
 +use crate::efi_blocks::EfiGblDisk;
++use core::{ffi::c_void, ptr};
 +use efi::EfiEntry;
 +use liberror::{Error, Result};
 +use libgbl::partition::read_unique_partition_sync;
@@ -74,12 +115,35 @@ new file mode 100644
 +type PartitionRead<'a> = dyn Fn(&str, u64, &mut [u8]) -> Result<()> + 'a;
 +type Register = fn(&EfiEntry, &PartitionRead<'_>) -> Result<()>;
 +
++unsafe extern "C" {
++    fn awai_efi_start_provider(
++        selected: *const c_void,
++        provider: *const c_void,
++        registrar: *mut c_void,
++        entries: *const c_void,
++        entry_count: usize,
++        locations: *const core::ffi::c_uint,
++        location_count: usize,
++    ) -> bool;
++}
++
 +fn register(
 +    entry: &EfiEntry,
 +    read: &PartitionRead<'_>,
 +    protected_registrar: Option<Register>,
 +) -> Result<()> {
-+    protected_registrar.ok_or(Error::Unsupported)?(entry, read)
++    if let Some(register) = protected_registrar {
++        return register(entry, read);
++    }
++
++    // SAFETY: the C ABI explicitly rejects absent inputs and dereferences none.
++    // Until a protected provider can supply a real request, the entry refuses boot.
++    let _ = unsafe {
++        awai_efi_start_provider(
++            ptr::null(), ptr::null(), ptr::null_mut(), ptr::null(), 0, ptr::null(), 0,
++        )
++    };
++    Err(Error::Unsupported)
 +}
 +
 +pub(crate) fn register_selected_disk(entry: &EfiEntry, disk: &EfiGblDisk<'_>) -> Result<()> {
