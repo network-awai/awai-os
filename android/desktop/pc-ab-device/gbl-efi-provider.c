@@ -50,6 +50,7 @@ bool awai_efi_start_provider(const struct awai_efi_disk_identity *selected,
     if (!registrar || !provider_bound(selected, provider)
         || !provider->persist || !provider->persist_has_atomic_replace
         || !provider->persist_has_atomic_replace(selected->media, provider->persist)
+        || !awai_shared_persist_ready(provider->shared_persist, selected->media)
         || !boot_control_valid(provider->boot_control) || !avb_valid(provider->avb))
         return false;
 

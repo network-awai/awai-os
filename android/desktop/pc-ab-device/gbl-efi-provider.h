@@ -2,6 +2,7 @@
 #define AWAI_GBL_EFI_PROVIDER_H
 
 #include "gbl-efi-registration.h"
+#include "shared-persist.h"
 #include <uefi/protocols/gbl_efi_avb_protocol.h>
 #include <uefi/protocols/gbl_efi_boot_control_protocol.h>
 
@@ -15,6 +16,7 @@ struct awai_efi_provider {
     struct awai_efi_disk_identity disk;
     const struct awai_avb_platform *platform;
     const void *persist;
+    const struct awai_shared_persist *shared_persist;
     /* Firmware platform attests the selected persist backend supports durable,
      * atomic compare-and-replace; an ordinary write+flush cannot attest this. */
     bool (*persist_has_atomic_replace)(const void *media, const void *persist);
