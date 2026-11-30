@@ -1,7 +1,12 @@
 diff --git a/gbl/efi/src/lib.rs b/gbl/efi/src/lib.rs
 --- a/gbl/efi/src/lib.rs
 +++ b/gbl/efi/src/lib.rs
-@@ -130,4 +130,16 @@
+@@ -26,2 +26,4 @@
+ mod efi_blocks;
++#[cfg(all(target_arch = "x86_64", not(test)))]
++mod awai_provider;
+ #[cfg(feature = "fuchsia")]
+@@ -130,4 +132,18 @@
          TargetOs::Android => {
 +            // Awai PC passes only the same disk that backs its Boot Control provider.
 +            #[cfg(target_arch = "x86_64")]
@@ -10,6 +15,8 @@ diff --git a/gbl/efi/src/lib.rs b/gbl/efi/src/lib.rs
 +            };
 +            #[cfg(target_arch = "x86_64")]
 +            let android_disks = core::slice::from_ref(boot_disk);
++            #[cfg(target_arch = "x86_64")]
++            awai_provider::register_selected_disk(&entry, boot_disk)?;
 +            #[cfg(not(target_arch = "x86_64"))]
 +            let android_disks = &disks[..];
 +
@@ -39,3 +46,47 @@ diff --git a/gbl/efi/src/ops.rs b/gbl/efi/src/ops.rs
 +    }
 +
      /// Helper for opening GblAvfProtocol.
+diff --git a/gbl/efi/src/awai_provider.rs b/gbl/efi/src/awai_provider.rs
+new file mode 100644
+--- /dev/null
++++ b/gbl/efi/src/awai_provider.rs
+@@ -0,0 +1,39 @@
++//! Awai PC provider entry. No provider is available before protected NV is wired.
++use crate::efi_blocks::EfiGblDisk;
++use efi::EfiEntry;
++use liberror::{Error, Result};
++use libgbl::partition::read_unique_partition_sync;
++
++// Synchronous physical GPT partition reads on the exact disk handed to Ops.
++// Shared logical partitions continue through GBL's existing super resolver.
++fn read_selected_partition(
++    disk: &EfiGblDisk<'_>,
++    partition: &str,
++    offset: u64,
++    out: &mut [u8],
++) -> Result<()> {
++    if partition.is_empty() {
++        return Err(Error::InvalidInput);
++    }
++    read_unique_partition_sync(core::slice::from_ref(disk), partition, offset, out)
++}
++
++type PartitionRead<'a> = dyn Fn(&str, u64, &mut [u8]) -> Result<()> + 'a;
++type Register = fn(&EfiEntry, &PartitionRead<'_>) -> Result<()>;
++
++fn register(
++    entry: &EfiEntry,
++    read: &PartitionRead<'_>,
++    protected_registrar: Option<Register>,
++) -> Result<()> {
++    protected_registrar.ok_or(Error::Unsupported)?(entry, read)
++}
++
++pub(crate) fn register_selected_disk(entry: &EfiEntry, disk: &EfiGblDisk<'_>) -> Result<()> {
++    let read = |name: &str, offset: u64, out: &mut [u8]| {
++        read_selected_partition(disk, name, offset, out)
++    };
++    // Only a build-linked, validated provider may replace None. Firmware
++    // protocol discovery is not a substitute for protected storage.
++    register(entry, &read, None)
++}
