@@ -67,14 +67,22 @@ for range requests.
    as `OTA_URL`. The local filename must match the URL.
 
 3. Generate the index with Python 3.11+ and Node.js. The command uses the Awai
-   release public key to verify the manifest, invokes `updater-feed.py make-index`
-   logic for ZIP integrity and metadata, then verifies public Range, length and
-   the SHA-256 of the full public response before writing the index.
+   release public key to verify the manifest and compares its signed source
+   revision with the approved source commit from the signing record. It uses
+   `updater-feed.py make-index` logic for ZIP integrity and metadata. The ZIP
+   must declare a target incremental build that differs from `--incr`, the
+   installed build in the feed path. Before writing the index, it compares
+   the public ZIP header, the signed payload metadata, the payload properties
+   and the payload tail with the same byte ranges in the local ZIP. Both the
+   ranged and full responses must use the identity representation and declare
+   consistent bounds. The full response must also match the ZIP's length and
+   SHA-256.
 
    ```sh
    python3.11 deploy/ota-feed/scripts/publish-index.py "$ASSET" \
      --artifact-url "$OTA_URL" --sha256 "$SIGNED_OTA_SHA256" \
      --manifest "$STAGING_DIR/ota-manifest.json" --manifest-signature "$OTA_MANIFEST_SIGNATURE" \
+     --source-revision "$SOURCE_REVISION" \
      --device virtio_x86_64 --incr "$INSTALLED_BUILD" \
      --release-type "$RELEASE_TYPE" --version "$RELEASE_VERSION"
    ```
@@ -84,12 +92,20 @@ for range requests.
    rerun with `--withdraw --device virtio_x86_64 --incr "$INSTALLED_BUILD"` in
    place of the publication arguments.
 
-4. Deploy the index Worker and verify the exact device/build path.
+4. Deploy the index Worker, then check the exact device/build path against the
+   audit index from the deployed revision. Run the same check after a withdrawal.
 
    ```sh
    wrangler deploy -c deploy/ota-feed/wrangler.jsonc
-   curl -fsS -D- "https://ota.awai.network/v1/pc/pilot/virtio_x86_64/$INSTALLED_BUILD/builds.json"
+   python3.11 deploy/ota-feed/scripts/publish-index.py --verify-deployed \
+     --device virtio_x86_64 --incr "$INSTALLED_BUILD"
    ```
+
+   The readback checks the local Worker index against the audit, then requires
+   HTTP 200, JSON, `Cache-Control: no-store`, and an exact match for the
+   audited offers. It reports the response digest and does not write an index.
+   An explicit empty entry can confirm that the endpoint offers no update.
+   The result does not identify a deployed Worker version.
 
 ## Deploy record and rollback
 

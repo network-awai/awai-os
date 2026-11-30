@@ -146,9 +146,12 @@ class UpdaterFeedTest(unittest.TestCase):
                         archive.writestr("payload_properties.txt", b"fixture")
                     digest = sha256(package.read_bytes()).hexdigest()
                     output = updater.make_index(package, url, digest, "awai_pc", "RELEASE", "24.0", source)
-                with self.assertRaisesRegex(ValueError, "missing OTA streaming ranges"):
-                    updater.make_index(package, url, digest, "awai_pc", "RELEASE", "24.0", source,
-                                       require_streaming=True)
+                    with self.assertRaisesRegex(ValueError, "missing OTA streaming ranges"):
+                        updater.make_index(package, url, digest, "awai_pc", "RELEASE", "24.0", source,
+                                           require_streaming=True)
+                    with self.assertRaisesRegex(ValueError, "no target incremental build"):
+                        updater.make_index(package, url, digest, "awai_pc", "RELEASE", "24.0", source,
+                                           installed_build="build-1")
                     self.assertEqual(output, [{
                         "type": "RELEASE", "version": "24.0", "datetime": 1800000000,
                         "files": [{"filename": package.name, "sha256": digest, "size": package.stat().st_size,
