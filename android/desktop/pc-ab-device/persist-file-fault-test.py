@@ -23,6 +23,8 @@ def fault(requested, reached):
 
 
 class FixtureWriter:
+    legacy_paths = frozenset({"grub", "installer", "android-hal", "recovery-hal", "misc-fastboot"})
+
     def __init__(self, directory, *, transaction_supported):
         self.directory = directory
         self.state = directory / "state"
@@ -41,13 +43,40 @@ class FixtureWriter:
         finally:
             os.close(fd)
 
-    def consume(self, operation_id, generation, *, crash=None):
+    def consume(self, operation_id, generation, *, writer="efi", crash=None):
+        if writer not in {"efi", "android-hal-shared", "recovery-hal-shared", "fastboot-shared"}:
+            raise ValueError("legacy writer is not admitted")
+        request = {"slot": "b", "generation": generation}
+
+        def update(state):
+            if (state["mode"] != "shared" or generation != state["generation"]
+                    or state["remaining"] == 0):
+                raise ValueError("not migrated, stale generation or no attempts left")
+            state["remaining"] -= 1
+            return state["remaining"]
+
+        return self.transact(operation_id, request, update, crash)
+
+    def migrate(self, operation_id, baseline_sha, blocked_paths, *, crash=None):
+        if blocked_paths != self.legacy_paths:
+            raise ValueError("legacy writer isolation incomplete")
+        request = {"cutover": baseline_sha}
+
+        def update(state):
+            if (state["mode"] != "legacy"
+                    or hashlib.sha256(pack(state)).hexdigest() != baseline_sha):
+                raise ValueError("stale or already migrated baseline")
+            state["mode"] = "shared"
+            return state["remaining"]
+
+        return self.transact(operation_id, request, update, crash)
+
+    def transact(self, operation_id, request, update, crash):
         if not self.transaction_supported:
             raise OSError("transaction capability unavailable")
         with (self.directory / "lock").open("a+b") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             state = self.read()
-            request = {"slot": "b", "generation": generation}
             receipt = state["receipts"].get(operation_id)
             if receipt is not None:
                 if receipt["request"] != request:
@@ -56,11 +85,9 @@ class FixtureWriter:
                 # syncing the directory. Complete that step before acknowledging.
                 self.sync_directory()
                 return receipt["remaining"]
-            if generation != state["generation"] or state["remaining"] == 0:
-                raise ValueError("stale generation or no attempts left")
-            state["remaining"] -= 1
+            remaining = update(state)
             state["receipts"][operation_id] = {
-                "request": request, "remaining": state["remaining"],
+                "request": request, "remaining": remaining,
             }
 
             payload = pack(state)
@@ -77,17 +104,17 @@ class FixtureWriter:
             fault(crash, "after-rename")
             self.sync_directory()
             fault(crash, "after-sync")
-            return state["remaining"]
+            return remaining
 
 
 class FileFaultTest(unittest.TestCase):
-    old = {"generation": 2, "remaining": 3, "merge": "none",
+    old = {"mode": "shared", "generation": 2, "remaining": 3, "merge": "none",
            "known_successful": "a", "unknown": {"vendor": "keep"}, "receipts": {}}
 
-    def fixture(self, path, *, supported=True):
+    def fixture(self, path, *, supported=True, mode="shared"):
         writer = FixtureWriter(path, transaction_supported=supported)
         with writer.state.open("wb") as initial:
-            initial.write(pack(self.old))
+            initial.write(pack(dict(self.old, mode=mode)))
             initial.flush()
             os.fsync(initial.fileno())
         writer.sync_directory()
@@ -114,6 +141,41 @@ class FileFaultTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     reader.consume("attempt-1", 3)
                 self.assertEqual(reader.read(), new)
+
+    def test_cutover_fences_legacy_writers_and_replays(self):
+        for point in ("before-rename", "after-sync"):
+            with self.subTest(point=point), tempfile.TemporaryDirectory() as tmp:
+                writer = self.fixture(Path(tmp), mode="legacy")
+                old = writer.read()
+                baseline = hashlib.sha256(pack(old)).hexdigest()
+                with self.assertRaises(ValueError):
+                    writer.consume("attempt-1", 2)
+                with self.assertRaises(ValueError):
+                    writer.migrate("cutover", baseline, writer.legacy_paths - {"installer"})
+                with self.assertRaises(ValueError):
+                    writer.migrate("cutover", "wrong digest", writer.legacy_paths)
+                self.assertEqual(writer.read(), old)
+
+                pid = os.fork()
+                if pid == 0:
+                    writer.migrate("cutover", baseline, writer.legacy_paths, crash=point)
+                    os._exit(74)
+                _, status = os.waitpid(pid, 0)
+                self.assertEqual(os.waitstatus_to_exitcode(status), 73)
+                new = dict(old, mode="shared", receipts={
+                    "cutover": {"request": {"cutover": baseline}, "remaining": 3},
+                })
+                self.assertEqual(writer.read(), old if point == "before-rename" else new)
+                self.assertEqual(writer.migrate("cutover", baseline, writer.legacy_paths), 3)
+                self.assertEqual(writer.read(), new)
+                for legacy in writer.legacy_paths:
+                    with self.assertRaises(ValueError):
+                        writer.consume("attempt-1", 2, writer=legacy)
+                self.assertEqual(writer.read(), new)
+
+                self.assertEqual(writer.consume("attempt-1", 2, writer="efi"), 2)
+                self.assertEqual(writer.consume("attempt-1", 2, writer="recovery-hal-shared"), 2)
+                self.assertEqual(writer.read()["remaining"], 2)
 
     def test_missing_capability_refuses_write(self):
         with tempfile.TemporaryDirectory() as tmp:
