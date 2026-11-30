@@ -1,7 +1,7 @@
 diff --git a/grub/libgrub_boot_control/Android.bp b/grub/libgrub_boot_control/Android.bp
 --- a/grub/libgrub_boot_control/Android.bp
 +++ b/grub/libgrub_boot_control/Android.bp
-@@ -4,6 +4,24 @@
+@@ -4,6 +4,28 @@
  //
 
 +soong_config_module_type {
@@ -9,14 +9,18 @@ diff --git a/grub/libgrub_boot_control/Android.bp b/grub/libgrub_boot_control/An
 +    module_type: "cc_defaults",
 +    config_namespace: "awai_grub_boot",
 +    bool_variables: ["require_shared_persist"],
-+    properties: ["cflags"],
++    properties: ["target.android.cflags"],
 +}
 +
 +awai_grub_boot_config {
 +    name: "awai_grub_boot_defaults",
 +    soong_config_variables: {
 +        require_shared_persist: {
-+            cflags: ["-DAWAI_REQUIRE_SHARED_PERSIST"],
++            target: {
++                android: {
++                    cflags: ["-DAWAI_REQUIRE_SHARED_PERSIST"],
++                },
++            },
 +        },
 +    },
 +}

@@ -1,0 +1,13 @@
+diff --git a/lineage_virtio_x86_64.mk b/lineage_virtio_x86_64.mk
+--- a/lineage_virtio_x86_64.mk
++++ b/lineage_virtio_x86_64.mk
+@@ -14,4 +14,9 @@
+ $(call inherit-product, device/virt/virtio_x86_64/device.mk)
+
++# Android Boot Control and its recovery variant share the same library.
++ifeq ($(AWAI_PC_AVB_BUILD),true)
++$(call soong_config_set,awai_grub_boot,require_shared_persist,true)
++endif
++
+ PRODUCT_NAME := lineage_virtio_x86_64
+ PRODUCT_DEVICE := virtio_x86_64
