@@ -1,0 +1,24 @@
+diff --git a/Android.bp b/Android.bp
+index f0fc802..cdc9353 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -730,4 +730,5 @@ cc_binary {
+     name: "update_engine_sideload",
+     defaults: [
++        "awai_ota_pending_defaults",
+         "ue_defaults",
+         "update_metadata-protos_exports",
+diff --git a/aosp/sideload_main.cc b/aosp/sideload_main.cc
+index 68086ad..86827e2 100644
+--- a/aosp/sideload_main.cc
++++ b/aosp/sideload_main.cc
+@@ -192,3 +192,9 @@ int main(int argc, char** argv) {
+   brillo::FlagHelper::Init(argc, argv, "Update Engine Sideload");
+
++#if defined(__ANDROID__) && defined(AWAI_REQUIRE_SHARED_PERSIST)
++  // The legacy argv contract has no authenticated, immutable input handoff.
++  LOG(ERROR) << "Awai AVB requires a verified Recovery input handoff";
++  return static_cast<int>(chromeos_update_engine::ErrorCode::kError);
++#endif
++
+   LOG(INFO) << "Update Engine Sideloading starting";
