@@ -1,0 +1,27 @@
+diff --git a/configs/fstab/Android.bp b/configs/fstab/Android.bp
+--- a/configs/fstab/Android.bp
++++ b/configs/fstab/Android.bp
+@@ -1,2 +1,9 @@
++genrule {
++    name: "gen_fstab_virt_ab_avb",
++    srcs: [":fstab.virt-ab"],
++    out: ["fstab.virt-ab-avb"],
++    cmd: "sed 's/logical,first_stage_mount,slotselect/logical,first_stage_mount,slotselect,avb=vbmeta/' $(in) > $(out)",
++}
++
+ soong_config_module_type {
+     name: "virtio_fstab_genrule",
+@@ -12,4 +19,5 @@
+         "a",
+         "ab",
++        "ab_avb",
+     ],
+ }
+@@ -29,4 +37,7 @@
+             ab: {
+                 srcs: [":fstab.virt-ab"],
++            },
++            ab_avb: {
++                srcs: [":gen_fstab_virt_ab_avb"],
+             },
+             conditions_default: {

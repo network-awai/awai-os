@@ -88,6 +88,26 @@ Launcher3 fallback and the unrun checks are in
 [home-default-20261125.md](home-default-20261125.md). `Launcher3QuickStep` still comes from
 `build/make` `handheld_system_ext.mk:27`.
 
+## PC AVB metadata build (AWAI-3714)
+
+Apply `apply-pc-avb-build.sh <source tree root>` to the dedicated x86_64 A/B checkout.
+For an evaluation build, set the following make inputs before building `target-files-package`:
+
+- `AWAI_PC_AVB_BUILD=true`
+- `AWAI_PC_AVB_KEY_PATH` pointing to an explicit RSA-4096 evaluation key, relative to the Android source tree
+- `AWAI_PC_AVB_ROLLBACK_INDEX` set to the evaluation image's rollback index
+
+This requests AOSP's SHA256_RSA4096 AVB metadata, selects SHA-256 for the PC logical partitions'
+hashtrees, and includes `vbmeta` in the A/B OTA partition list. The same setting selects
+the fstab variant which adds `avb=vbmeta` to the ext4 and EROFS first-stage logical mounts.
+An unset option keeps the existing build and fstab settings.
+
+Before booting this variant, deploy a loader that verifies the selected slot with the
+expected key and rollback index and supplies its authenticated vbmeta boot parameters.
+Product qualification also requires the production signer, the stock disk A/B vbmeta
+layout, and a boot test of the UEFI trust chain and dm-verity. The fstab selection does
+not change what the loader reports to Android.
+
 ## Shipping debug lockdown (AWAI-3682)
 
 **State: patches only. Not built, not booted.** `apply.sh` does not call this; run it yourself on the
@@ -676,6 +696,14 @@ On the 7735H, after installing an image built with the patch, with no key presse
 
 A user build has no shell, so steps 2 to 4 need the build's approved debug route (AWAI-3682); otherwise
 record them as not observed.
+
+## Stock disk for the PC AVB evaluation build (AWAI-3715)
+
+Apply `apply-pc-avb-disk.sh <source tree root>` alongside the PC AVB build configuration
+(AWAI-3714). With `AWAI_PC_AVB_BUILD=true` on the x86_64 A/B build, `diskimage-vda` depends on
+`vbmeta.img`, reserves two 1 MiB GPT partitions after BIOS, and reads back `vbmeta.img` from each
+slot after writing it. The existing 11 GPT entries keep their positions. These slots hold the root
+vbmeta image. UEFI trust establishment and device acceptance remain in AWAI-3612.
 
 ## Known gaps
 
