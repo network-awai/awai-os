@@ -105,8 +105,9 @@ An unset option keeps the existing build and fstab settings.
 Before booting this variant, deploy a loader that verifies the selected slot with the
 expected key and rollback index and supplies its authenticated vbmeta boot parameters.
 Product qualification also requires the production signer, the stock disk A/B vbmeta
-layout, and a boot test of the UEFI trust chain and dm-verity. The fstab selection does
-not change what the loader reports to Android.
+layout, and a boot test of the UEFI trust chain and dm-verity. The AVB variant omits
+the inherited verified-boot-state kernel argument so Android receives the state
+from the loader's verification result.
 
 The x86_64 [UEFI inventory probe](uefi-capabilities.c) reports Secure Boot and Setup
 Mode, plus the presence of EFI RNG, TCG2, GBL AVB, and GBL Boot Control. It prints

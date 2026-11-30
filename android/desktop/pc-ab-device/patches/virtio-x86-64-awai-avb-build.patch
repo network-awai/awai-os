@@ -1,7 +1,7 @@
 diff --git a/BoardConfig.mk b/BoardConfig.mk
 --- a/BoardConfig.mk
 +++ b/BoardConfig.mk
-@@ -50 +50,37 @@
+@@ -50 +50,41 @@
  TARGET_VM_UTM_TEMPLATE_DIR := $(DEVICE_PATH)/vm_templates/utm
 +
 +# AWAI-3714: opt in to AOSP system AVB metadata generation for the PC A/B build.
@@ -23,6 +23,10 @@ diff --git a/BoardConfig.mk b/BoardConfig.mk
 +# Android init resolves both ext4 and EROFS first-stage mounts through the
 +# selected slot's top-level vbmeta on the opt-in PC product.
 +$(call soong_config_set,VIRTIO_FSTAB,PARTITION_SCHEME,ab_avb)
++
++# The verified loader supplies the measured boot state. Drop the stock
++# placeholder so the vendor command line cannot override the loader.
++BOARD_KERNEL_CMDLINE := $(filter-out androidboot.verifiedbootstate=%,$(BOARD_KERNEL_CMDLINE))
 +
 +BOARD_AVB_ENABLE := true
 +BOARD_AVB_ALGORITHM := SHA256_RSA4096
