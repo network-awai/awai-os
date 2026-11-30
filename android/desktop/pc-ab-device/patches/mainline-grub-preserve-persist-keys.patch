@@ -1,0 +1,14 @@
+diff --git a/grub/libgrub_boot_control/GrubBootControlUtil.cpp b/grub/libgrub_boot_control/GrubBootControlUtil.cpp
+--- a/grub/libgrub_boot_control/GrubBootControlUtil.cpp
++++ b/grub/libgrub_boot_control/GrubBootControlUtil.cpp
+@@ -59,8 +59,6 @@
+     if (TEMP_FAILURE_RETRY(WriteFdFromMap(mFd, mMap))) return true;
+
+-    // The environment block is likely full because of variables that are not
+-    // ours, drop them and try again
+-    RemoveUnusedElementsFromMapLocked();
+-    if (TEMP_FAILURE_RETRY(WriteFdFromMap(mFd, mMap))) return true;
++    // Do not discard unrecognized keys on encode/write failure.
++    // No retry may omit keys that belong to another reader of persist.
+
+     LOG(ERROR) << "Failed to commit grub vars";
