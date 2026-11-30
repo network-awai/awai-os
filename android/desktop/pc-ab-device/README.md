@@ -114,6 +114,10 @@ Mode, plus the presence of EFI RNG, TCG2, GBL AVB, and GBL Boot Control. It prin
 to the firmware console and returns to the boot manager. A `present` response
 means that the firmware exposed the protocol interface. Verify boot-key trust,
 rollback behavior, and slot switching with a separate boot acceptance test.
+The probe also reads the existing GRUB A/B state from `grubenv_abootctrl` when the
+firmware exposes a filesystem containing it. `grub_slot_state=absent` can occur
+when the firmware does not expose the Awai persist partition as a filesystem.
+The slot report is diagnostic and does not establish boot trust.
 Build the probe with GNU-EFI's x86_64 headers, startup object, linker script and
 libraries. Apply the diagnostic boot signature before distributing it to a
 Secure Boot system.

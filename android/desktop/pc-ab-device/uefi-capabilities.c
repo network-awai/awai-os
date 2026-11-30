@@ -1,6 +1,7 @@
 /* Read-only firmware inventory for Awai Desktop AVB bring-up (GNU-EFI, x86_64). */
 #include <efi.h>
 #include <efilib.h>
+#include "grub-slot-state.h"
 
 static EFI_GUID global_variables = {
     0x8be4df61, 0x93ca, 0x11d2, {0xaa, 0x0d, 0x00, 0xe0, 0x98, 0x03, 0x2b, 0x8c}
@@ -32,6 +33,81 @@ static void report_boolean_variable(EFI_RUNTIME_SERVICES *runtime, CHAR16 *name)
     }
 }
 
+static EFI_STATUS read_slot_file(EFI_BOOT_SERVICES *boot, EFI_HANDLE handle,
+                                 struct awai_slot_state *state)
+{
+    EFI_GUID filesystem_guid = EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID;
+    EFI_FILE_IO_INTERFACE *filesystem;
+    EFI_FILE_HANDLE root, file;
+    char block[AWAI_GRUBENV_SIZE + 1];
+    UINTN size = sizeof(block);
+    EFI_STATUS status = uefi_call_wrapper(boot->HandleProtocol, 3,
+        handle, &filesystem_guid, (VOID **)&filesystem);
+
+    if (EFI_ERROR(status))
+        return status;
+    status = uefi_call_wrapper(filesystem->OpenVolume, 2, filesystem, &root);
+    if (EFI_ERROR(status))
+        return status;
+    status = uefi_call_wrapper(root->Open, 5, root, &file,
+        L"\\grubenv_abootctrl", EFI_FILE_MODE_READ, 0);
+    if (!EFI_ERROR(status)) {
+        status = uefi_call_wrapper(file->Read, 3, file, &size, block);
+        uefi_call_wrapper(file->Close, 1, file);
+        if (!EFI_ERROR(status) && !awai_read_slot_state(block, size, state))
+            status = EFI_COMPROMISED_DATA;
+    }
+    uefi_call_wrapper(root->Close, 1, root);
+    return status;
+}
+
+static void report_slot_state(EFI_BOOT_SERVICES *boot)
+{
+    EFI_GUID filesystem_guid = EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID;
+    EFI_HANDLE *handles;
+    UINTN count;
+    struct awai_slot_state candidate, state;
+    EFI_STATUS failure = EFI_SUCCESS;
+    UINTN found = 0;
+    EFI_STATUS status = uefi_call_wrapper(boot->LocateHandleBuffer, 5,
+        ByProtocol, &filesystem_guid, NULL, &count, &handles);
+
+    if (status == EFI_NOT_FOUND) {
+        Print(L"grub_slot_state=absent\r\n");
+        return;
+    }
+    if (EFI_ERROR(status)) {
+        Print(L"grub_slot_state=indeterminate (%r)\r\n", status);
+        return;
+    }
+    for (UINTN i = 0; i < count; ++i) {
+        status = read_slot_file(boot, handles[i], &candidate);
+        if (status == EFI_SUCCESS) {
+            state = candidate;
+            ++found;
+        } else if (status != EFI_NOT_FOUND) {
+            failure = status;
+        }
+    }
+    uefi_call_wrapper(boot->FreePool, 1, handles);
+    if (found > 1) {
+        Print(L"grub_slot_state=ambiguous\r\n");
+    } else if (EFI_ERROR(failure)) {
+        Print(L"grub_slot_state=indeterminate (%r)\r\n", failure);
+    } else if (found == 0) {
+        Print(L"grub_slot_state=absent\r\n");
+    } else {
+        Print(L"grub_active_slot=%c\r\n", (UINTN)('a' + state.active));
+        Print(L"grub_current_slot=%c\r\n", (UINTN)('a' + state.current));
+        Print(L"grub_no_auto_slot_switch=%d\r\n", (UINTN)state.no_auto_slot_switch);
+        for (UINTN slot = 0; slot < 2; ++slot) {
+            Print(L"grub_slot_%c=bootable:%d,successful:%d,attempts:%d\r\n",
+                (UINTN)('a' + slot), (UINTN)state.slot[slot].bootable,
+                (UINTN)state.slot[slot].successful, (UINTN)state.slot[slot].attempts);
+        }
+    }
+}
+
 EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 {
     InitializeLib(image, table);
@@ -48,6 +124,7 @@ EFI_STATUS efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
         }
         Print(L"%s=%s\r\n", protocols[index].name, result);
     }
+    report_slot_state(table->BootServices);
     Print(L"AWAI_UEFI_CAPABILITIES_END\r\n");
     return EFI_SUCCESS;
 }
