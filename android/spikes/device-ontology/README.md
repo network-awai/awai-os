@@ -1,6 +1,6 @@
 # KOTOBA-1000 — Awai OS の端末・搭載アプリ読み取り試作
 
-[KOTOBA-1000](https://linear.app/kotobalabs/issue/KOTOBA-1000) と [Kanji #448](https://github.com/kotoba-lang/kanji/issues/448) の Awai OS 側。対象は現在の Android ユーザー／プロファイルと、既存 Home が版を読める明示対象 1 件。
+[KOTOBA-1000](https://linear.app/kotobalabs/issue/KOTOBA-1000) と Kanji #448 の Awai OS 側。対象は現在の Android ユーザー／プロファイルと、既存 Home が版を読める明示対象 1 件。
 
 ## 既存の読み取り境界
 
@@ -14,3 +14,13 @@
 候補は固定スナップショットでの Device → Installation → AppVersion と出典の読み取り。共有契約の型名・バージョン・エラー・fixture は Kotoba 側の固定参照が揃ってから照合する。[KOTOBA-985 #896 の固定 head](https://github.com/kotoba-lang/kotoba-lang/tree/e54169fcd0941741848be288e7d359e809e072c8) は型と出典の設計資料。候補抽出と型付き照会の設計参考は [NVIDIA Auto Ontology](https://github.com/NVIDIA/auto-ontology) と [Palantir Ontology SDK](https://www.palantir.com/docs/foundry/ontology-sdk/overview)。
 
 ローカル入口では、ホストが所有する呼出元と現在プロファイルを基準に、対象 1 件と公開可能な項目に絞る。版の確認には既存のパッケージ情報読み取りを使う。対象不在・許可不足・判定不能は区別する。外部送信、状態書き込み、アプリ起動を伴わない。合成 JVM 検証と Android ホスト実行の証拠は別に記録する。
+
+## ローカル認可試作の再実行
+
+```sh
+bash android/spikes/device-ontology/check.sh "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platforms/android-36/android.jar"
+```
+
+試作内のネイティブ入口は、実 `HostActivity` のパッケージ ID と mode、および現在のプロセスユーザーを使って認可する。許可されたときだけ明示対象の PackageManager を 1 回読む。Yotei の Provider、APK 起動、外部ネットワーク、状態書き込みへの呼び出しはない。既存の APK ソース収集範囲の外に置き、外部から到達できる IPC や WebView メソッドは追加していない。
+
+JVM の同じ認可入口で、Home の許可（64-bit の版）、Store の拒否、別プロファイル、対象未許可・未指定、対象不在、OS 権限拒否・判定不能の 8 ケースを確認した。先行拒否の PackageManager 代役呼び出しは 0 回。すべての拒否・不在・判定不能の結果にパッケージ情報が含まれないことも確認した。Android SDK を使ったコンパイルは実 `HostActivity` と型を突き合わせる。Android フレームワーク上の入口実行、実プロファイルと PackageManager の可視性、共有契約の誤型・未知版、共有 fixture の適合は未検証。
