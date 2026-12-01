@@ -92,6 +92,51 @@ class TargetGuards(Base):
     def test_clean_nvme_is_eligible(self):
         self.assertEqual(self.problems(), [])
 
+    def test_confirmed_overwrite_replaces_existing_gpt(self):
+        target = self.w.dev / "nvme0n1"
+        old = {"number": 12, "start": 2048, "end": 4095, "type": "8300", "name": "userdata"}
+        gpt = target.with_suffix(".gpt.json")
+        contents = json.dumps({"parts": [old], "guids": {}})
+        gpt.write_text(contents)
+        self.w.edit_disk("nvme0n1", children=[{}])
+        name = target.name
+        media = str(self.w.media)
+        ident = core.identity(self.w.host, name)
+        req = {"device": name, "confirmed": True, "identity": ident}
+        self.assertRefused(self.w.run(req), "has-partitions")
+        self.assertEqual(gpt.read_text(), contents)
+        req["identity"] = core.confirm_target(self.w.host, media, name, allow_overwrite=True)
+        self.assertTrue(req["identity"]["overwrite"])
+        self.assertEqual(self.w.run(req)["state"], "done")
+        record = json.loads((self.w.work / "install-record.json").read_text())
+        self.assertEqual(record["replaced"], [old])
+        self.assertFalse(record["existingUnchanged"])
+        self.assertEqual(len(record["newPartitionReadback"]), 11)
+        self.assertNotIn(12, [p["number"] for p in json.loads(gpt.read_text())["parts"]])
+
+    def test_overwrite_confirmation_cannot_allow_used_or_unidentified_disks(self):
+        name = "nvme0n1"
+        media = str(self.w.media)
+        for children, serial, wwn in (([{"mount": "/data"}], "SN", None),
+                                      ([{}, {"type": "crypt"}], "SN", None),
+                                      ([{}], None, None)):
+            with self.subTest(children=children, serial=serial):
+                self.w.edit_disk(name, children=children, serial=serial, wwn=wwn)
+                entry = next(d for d in core.list_disks(self.w.host, media) if d["name"] == name)
+                self.assertFalse(entry["eligible"])
+                with self.assertRaises(core.Refusal):
+                    core.confirm_target(self.w.host, media, name, allow_overwrite=True)
+                self.assertNothingWritten()
+
+    def test_overwrite_refuses_when_boot_media_ancestry_is_unresolved(self):
+        self.w.edit_disk("nvme0n1", children=[{}])
+        self.w.update(boot={"source": "/dev/sda1", "chain": []})
+        name = "nvme0n1"
+        media = str(self.w.media)
+        with self.assertRaises(core.Refusal):
+            core.confirm_target(self.w.host, media, name, allow_overwrite=True)
+        self.assertNothingWritten()
+
     def test_only_whole_nvme_names(self):
         self.assertIn("not-nvme", self.problems("sda"))
         self.w.world["disks"]["nvme0n1p1"] = fakes.disk()

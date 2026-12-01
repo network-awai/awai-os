@@ -89,8 +89,8 @@ class Controller:
         eligible = [d for d in self.disks if d["eligible"]]
         if self.selected and not any(d["name"] == self.selected for d in eligible):
             self.selected = None
-        if self.selected is None and len(eligible) == 1:
-            self.selected = eligible[0]["name"]  # exactly one empty SSD: nothing to choose, so it is already chosen
+        if self.selected is None and len(eligible) == 1 and not eligible[0]["overwrite"]:
+            self.selected = eligible[0]["name"]
         self.ticket = None
         self.confirming = False
         self.screen = "pick" if eligible else "none"
@@ -115,7 +115,7 @@ class Controller:
             if core.write_started(self.work):
                 return self._refuse("record-exists")
             try:
-                ident = core.confirm_target(self.host, self.media, name)
+                ident = core.confirm_target(self.host, self.media, name, allow_overwrite=True)
             except core.Refusal as e:
                 return self._refuse(e.code)
             self.ticket = {"id": secrets.token_urlsafe(16), "device": name, "identity": ident, "asked": False}
@@ -229,12 +229,13 @@ class Controller:
         for d in self.disks:
             shown = ["boot-medium"] if "boot-medium" in d["problems"] else d["problems"]
             reasons = "、".join(dict.fromkeys(T["reasons"].get(p, T["reasons"]["inspect-failed"]) for p in shown))  # one line per distinct reason
-            who = identify(d) if many and d["eligible"] else ""
-            sub = f" {T['dot']} ".join(x for x in (gib(d["size"]), T["free"] if d["eligible"] else reasons, who) if x)
+            who = identify(d) if d["eligible"] and (many or d["overwrite"]) else ""
+            usage = T["used"] if d["overwrite"] else T["free"] if d["eligible"] else reasons
+            sub = f" {T['dot']} ".join(x for x in (gib(d["size"]), usage, who) if x)
             sel = self.selected == d["name"]
             out.append({"name": d["name"], "title": disk_title(d), "sub": sub, "eligible": d["eligible"], "selected": sel,
                         "tag": T["offTag"] if not d["eligible"] else (T["selTag"] if sel else T["okTag"]), "path": "/dev/" + d["name"],
-                        "model": d.get("model", ""), "size": d["size"], "who": identify(d)})
+                        "model": d.get("model", ""), "size": d["size"], "who": identify(d), "overwrite": d["overwrite"]})
         return out
 
     def disk(self, name):
