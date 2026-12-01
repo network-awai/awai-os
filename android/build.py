@@ -284,19 +284,24 @@ def main():
         published=json.loads((ROOT/'store/latest/keys-envelope.json').read_text())
         (args.key_list/'keys.txt').write_bytes(published['raw'].encode('ascii'))
         (args.key_list/'keys.sig').write_bytes(base64.b64decode(published['signature']))
-    if not args.catalog_keystore:
-        if args.catalog_key_alias or args.catalog_pass_env:ap.error('--catalog-key-alias and --catalog-pass-env need --catalog-keystore')
-        if not DEV_CATALOG_KEYSTORE.is_file() or not DEV_KEY_PASSWORD.is_file():
-            raise SystemExit(f'missing the development catalog key {DEV_CATALOG_KEYSTORE}: see store/keys/README.md, or give --key-list and --catalog-keystore')
-        # Read into this process's environment only; SignCatalog reads it from there, never from the command line.
-        os.environ['AWAI_STORE_DEV_PASS']=DEV_KEY_PASSWORD.read_text().strip()
-        args.catalog_keystore,args.catalog_key_alias,args.catalog_pass_env=DEV_CATALOG_KEYSTORE,'catalog','AWAI_STORE_DEV_PASS'
-    if not (args.catalog_key_alias and args.catalog_pass_env):
-        ap.error('--catalog-keystore needs --catalog-key-alias and --catalog-pass-env')
-    if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', args.catalog_pass_env) or not os.environ.get(args.catalog_pass_env):
-        ap.error('--catalog-pass-env takes the name of a set environment variable')
-    if args.catalog_keystore.resolve()==key.resolve() and args.catalog_key_alias==args.key_alias:
-        ap.error('the catalog key must not be the APK signing key')
+    # An unsigned Home build signs no catalog and no APK, so it never reads a catalog key or its password.
+    # The published key list is still verified below; every signing build keeps the full requirement.
+    if args.unsigned_home:
+        if args.catalog_keystore or args.catalog_key_alias or args.catalog_pass_env:ap.error('--unsigned-home signs no catalog; omit the catalog key options')
+    else:
+        if not args.catalog_keystore:
+            if args.catalog_key_alias or args.catalog_pass_env:ap.error('--catalog-key-alias and --catalog-pass-env need --catalog-keystore')
+            if not DEV_CATALOG_KEYSTORE.is_file() or not DEV_KEY_PASSWORD.is_file():
+                raise SystemExit(f'missing the development catalog key {DEV_CATALOG_KEYSTORE}: see store/keys/README.md, or give --key-list and --catalog-keystore')
+            # Read into this process's environment only; SignCatalog reads it from there, never from the command line.
+            os.environ['AWAI_STORE_DEV_PASS']=DEV_KEY_PASSWORD.read_text().strip()
+            args.catalog_keystore,args.catalog_key_alias,args.catalog_pass_env=DEV_CATALOG_KEYSTORE,'catalog','AWAI_STORE_DEV_PASS'
+        if not (args.catalog_key_alias and args.catalog_pass_env):
+            ap.error('--catalog-keystore needs --catalog-key-alias and --catalog-pass-env')
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', args.catalog_pass_env) or not os.environ.get(args.catalog_pass_env):
+            ap.error('--catalog-pass-env takes the name of a set environment variable')
+        if args.catalog_keystore.resolve()==key.resolve() and args.catalog_key_alias==args.key_alias:
+            ap.error('the catalog key must not be the APK signing key')
     key_list=json.loads(run(['python3',ROOT/'android/key-list.py','verify','--dir',args.key_list],capture_output=True).stdout)
     def catalog_sign(data,key_out,sig_out,**kw):
         return run([args.java/'java','-cp',out,'SignCatalog',args.catalog_keystore,data,key_out,sig_out,args.catalog_key_alias,args.catalog_pass_env],**kw)
