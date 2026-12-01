@@ -1,5 +1,5 @@
 diff --git a/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt b/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
-index f8fd572..3198b1d 100644
+index f8fd572..469abfe 100644
 --- a/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
 +++ b/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
 @@ -12,0 +13 @@ import kotlinx.coroutines.MainScope
@@ -9,6 +9,8 @@ index f8fd572..3198b1d 100644
 +    internal val firstUnitMode by lazy { FirstUnitMode(this) }
 @@ -43,0 +47 @@ class UpdaterApplication : Application() {
 +        .also { it.firstUnitMode = firstUnitMode }
+@@ -47,0 +52 @@ class UpdaterApplication : Application() {
++        firstUnitMode.bootstrap(resources.getBoolean(R.bool.awai_first_unit_private))
 diff --git a/app/src/main/java/org/lineageos/updater/UpdatesActivity.java b/app/src/main/java/org/lineageos/updater/UpdatesActivity.java
 index 2213f44..25ae79f 100644
 --- a/app/src/main/java/org/lineageos/updater/UpdatesActivity.java
@@ -193,12 +195,289 @@ index 59f7bfa..c054ffa 100644
 +        }
 +    }
 +
+diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitAndroidEnrollment.java b/app/src/main/java/org/lineageos/updater/controller/FirstUnitAndroidEnrollment.java
+new file mode 100644
+index 0000000..f78540e
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitAndroidEnrollment.java
+@@ -0,0 +1,148 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.updater.controller;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.io.IOException;
++import java.net.Socket;
++import java.net.URI;
++import java.security.GeneralSecurityException;
++import java.security.KeyStore;
++import java.security.MessageDigest;
++import java.security.Principal;
++import java.security.PrivateKey;
++import java.security.cert.Certificate;
++import java.security.cert.X509Certificate;
++import java.time.Clock;
++import java.util.Arrays;
++
++import javax.net.ssl.SSLContext;
++import javax.net.ssl.SSLEngine;
++import javax.net.ssl.SSLSocketFactory;
++import javax.net.ssl.X509ExtendedKeyManager;
++
++final class FirstUnitAndroidEnrollment implements FirstUnitEnrollment.Store {
++    private static final String STATE = "enrollment_v1";
++    private final SharedPreferences storage;
++
++    static FirstUnitEnrollment open(Context context) {
++        return new FirstUnitEnrollment(new FirstUnitAndroidEnrollment(context),
++                FirstUnitAndroidEnrollment::approvedAlias, Clock.systemUTC());
++    }
++
++    private FirstUnitAndroidEnrollment(Context context) {
++        storage = context.createDeviceProtectedStorageContext()
++                .getSharedPreferences("awai_first_unit_enrollment", Context.MODE_PRIVATE);
++    }
++
++    @Override public FirstUnitEnrollment.State read() throws IOException {
++        String raw = storage.getString(STATE, null);
++        if (raw == null) return null;
++        try {
++            if (raw.length() > 8192) throw new IOException("Invalid enrollment state");
++            JSONObject json = new JSONObject(raw);
++            FirstUnitEnrollment.Phase phase = FirstUnitEnrollment.Phase.valueOf(string(json, "phase"));
++            long generation = integer(json, "generation");
++            FirstUnitEnrollment.Grant grant = null;
++            if (phase == FirstUnitEnrollment.Phase.ACTIVE) {
++                grant = new FirstUnitEnrollment.Grant(URI.create(string(json, "origin")),
++                        string(json, "digest"), string(json, "target"), integer(json, "timestamp"),
++                        Math.toIntExact(integer(json, "sdk")), string(json, "subject"), generation, integer(json, "expiresAt"),
++                        string(json, "alias"), string(json, "fingerprint"));
++            }
++            return new FirstUnitEnrollment.State(phase, generation, grant);
++        } catch (JSONException | RuntimeException e) {
++            throw new IOException("Invalid enrollment state", e);
++        }
++    }
++
++    private static String string(JSONObject json, String name) throws JSONException {
++        if (json.get(name) instanceof String value) return value;
++        throw new JSONException("Invalid enrollment field");
++    }
++
++    private static long integer(JSONObject json, String name) throws JSONException {
++        Object value = json.get(name);
++        if (value instanceof Integer number) return number.longValue();
++        if (value instanceof Long number) return number;
++        throw new JSONException("Invalid enrollment field");
++    }
++
++    @Override public boolean commit(FirstUnitEnrollment.State state) throws IOException {
++        try {
++            JSONObject json = new JSONObject().put("phase", state.phase().name())
++                    .put("generation", state.generation());
++            FirstUnitEnrollment.Grant grant = state.grant();
++            if (grant != null) {
++                json.put("origin", grant.origin().toString()).put("digest", grant.digest()).put("target", grant.target())
++                        .put("timestamp", grant.timestamp()).put("sdk", grant.sdk()).put("subject", grant.subject())
++                        .put("expiresAt", grant.expiresAt()).put("alias", grant.alias())
++                        .put("fingerprint", grant.fingerprint());
++            }
++            return storage.edit().putString(STATE, json.toString()).commit();
++        } catch (JSONException e) {
++            throw new IOException("Could not persist enrollment", e);
++        }
++    }
++
++    private static SSLSocketFactory approvedAlias(FirstUnitEnrollment.Grant grant) throws IOException {
++        String alias = grant.alias();
++        try {
++            KeyStore store = KeyStore.getInstance("AndroidKeyStore");
++            store.load(null);
++            if (!(store.getEntry(alias, null) instanceof KeyStore.PrivateKeyEntry entry)) return null;
++            Certificate[] certificates = entry.getCertificateChain();
++            X509Certificate[] chain = new X509Certificate[certificates.length];
++            if (chain.length == 0) return null;
++            for (int i = 0; i < chain.length; i++) {
++                if (!(certificates[i] instanceof X509Certificate certificate)) return null;
++                certificate.checkValidity();
++                chain[i] = certificate;
++            }
++            byte[] hash = MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded());
++            StringBuilder fingerprint = new StringBuilder(64);
++            for (byte value : hash) {
++                fingerprint.append(Character.forDigit((value & 0xff) >>> 4, 16));
++                fingerprint.append(Character.forDigit(value & 0xf, 16));
++            }
++            if (!grant.fingerprint().contentEquals(fingerprint)) return null;
++            SSLContext tls = SSLContext.getInstance("TLS");
++            tls.init(new X509ExtendedKeyManager[]{new SingleAlias(alias, entry.getPrivateKey(), chain).manager()},
++                    null, null);
++            return tls.getSocketFactory();
++        } catch (GeneralSecurityException e) {
++            throw new IOException("Enrollment key unavailable", e);
++        }
++    }
++
++    private record SingleAlias(String name, PrivateKey key, X509Certificate[] chain) {
++        private X509ExtendedKeyManager manager() {
++            return new X509ExtendedKeyManager() {
++                @Override public String[] getClientAliases(String type, Principal[] issuers) {
++                    boolean algorithm = key.getAlgorithm().equalsIgnoreCase(type);
++                    boolean issuer = issuers == null || issuers.length == 0 ||
++                            Arrays.stream(chain).anyMatch(cert ->
++                                    Arrays.asList(issuers).contains(cert.getIssuerX500Principal()));
++                    return algorithm && issuer ? new String[]{name} : null;
++                }
++                @Override public String chooseClientAlias(String[] types, Principal[] issuers, Socket socket) {
++                    for (String type : types) if (getClientAliases(type, issuers) != null) return name;
++                    return null;
++                }
++                @Override public String chooseEngineClientAlias(String[] types, Principal[] issuers, SSLEngine engine) {
++                    return chooseClientAlias(types, issuers, null);
++                }
++                @Override public String[] getServerAliases(String type, Principal[] issuers) { return null; }
++                @Override public String chooseServerAlias(String type, Principal[] issuers, Socket socket) { return null; }
++                @Override public X509Certificate[] getCertificateChain(String alias) {
++                    return name.equals(alias) ? chain.clone() : null;
++                }
++                @Override public PrivateKey getPrivateKey(String alias) { return name.equals(alias) ? key : null; }
++            };
++        }
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitEnrollment.java b/app/src/main/java/org/lineageos/updater/controller/FirstUnitEnrollment.java
+new file mode 100644
+index 0000000..4470293
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitEnrollment.java
+@@ -0,0 +1,117 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.updater.controller;
++
++import java.io.IOException;
++import java.net.URI;
++import java.time.Clock;
++import java.util.Objects;
++import javax.net.ssl.SSLSocketFactory;
++
++/** Local enrollment state. Approval and remote revocation authority belong to the caller. */
++final class FirstUnitEnrollment {
++    enum Phase { PENDING, ACTIVE, REVOKED, CLEARED }
++
++    record Grant(URI origin, String digest, String target, long timestamp, int sdk,
++                 String subject, long generation, long expiresAt, String alias, String fingerprint) {
++        Grant {
++            FirstUnitEntry.validatePin(origin, digest, target, timestamp, sdk);
++            if (subject == null || subject.isBlank() || subject.length() > 256 || generation <= 0 ||
++                    expiresAt <= 0 || alias == null || !alias.matches("[A-Za-z0-9._:-]{1,128}") ||
++                    fingerprint == null || !fingerprint.matches("[a-f0-9]{64}")) {
++                throw new IllegalArgumentException("Invalid enrollment");
++            }
++        }
++    }
++
++    record State(Phase phase, long generation, Grant grant) {
++        State {
++            Objects.requireNonNull(phase);
++            if (generation < 0 || (phase == Phase.ACTIVE
++                    ? grant == null || grant.generation() != generation : grant != null)) {
++                throw new IllegalArgumentException("Invalid enrollment state");
++            }
++        }
++    }
++
++    interface Store {
++        State read() throws IOException;
++        boolean commit(State state) throws IOException;
++    }
++
++    interface Approval {
++        // The trusted enrollment caller resolves explicit approval against its
++        // authority, including current generation and the exact allowed alias.
++        Grant approvedGrant() throws IOException;
++    }
++
++    interface Keys {
++        SSLSocketFactory open(Grant grant) throws IOException;
++    }
++
++    private final Store store;
++    private final Keys keys;
++    private final Clock clock;
++    private boolean held;
++
++    FirstUnitEnrollment(Store store, Keys keys, Clock clock) {
++        this.store = store;
++        this.keys = keys;
++        this.clock = clock;
++    }
++
++    synchronized Grant current() {
++        if (held) return null;
++        try {
++            State state = store.read();
++            if (state == null || state.phase() != Phase.ACTIVE ||
++                    state.grant().expiresAt() <= clock.millis()) return null;
++            return state.grant();
++        } catch (IOException | RuntimeException e) {
++            return null;
++        }
++    }
++
++    synchronized SSLSocketFactory credential(Grant expected) {
++        if (expected == null || !expected.equals(current())) return null;
++        try {
++            return keys.open(expected);
++        } catch (IOException | RuntimeException e) {
++            return null;
++        }
++    }
++
++    synchronized boolean register(Approval authority) {
++        held = true;
++        try {
++            State previous = store.read();
++            long generation = previous == null ? 0 : previous.generation();
++            if (!store.commit(new State(Phase.PENDING, generation, null))) return false;
++            Grant approved = authority.approvedGrant();
++            if (approved == null || approved.generation() <= generation ||
++                    approved.expiresAt() <= clock.millis() || keys.open(approved) == null) return false;
++            if (!store.commit(new State(Phase.ACTIVE, approved.generation(), approved))) return false;
++            held = false;
++            return true;
++        } catch (IOException | RuntimeException e) {
++            return false;
++        }
++    }
++
++    synchronized boolean revoke() {
++        return withdraw(Phase.REVOKED);
++    }
++
++    synchronized boolean clear() {
++        return withdraw(Phase.CLEARED);
++    }
++
++    private boolean withdraw(Phase phase) {
++        held = true;
++        try {
++            State previous = store.read();
++            return store.commit(new State(phase, previous == null ? 0 : previous.generation(), null));
++        } catch (IOException | RuntimeException e) {
++            return false;
++        }
++    }
++}
 diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitEntry.java b/app/src/main/java/org/lineageos/updater/controller/FirstUnitEntry.java
 new file mode 100644
-index 0000000..1ee0c5f
+index 0000000..ccfbdad
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitEntry.java
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,92 @@
 +// SPDX-License-Identifier: Apache-2.0
 +package org.lineageos.updater.controller;
 +
@@ -222,14 +501,10 @@ index 0000000..1ee0c5f
 +
 +    FirstUnitEntry(URI origin, String model, String source, String digest, String targetBuild,
 +            long timestamp, int sdk, Supplier<Enrollment> provider) {
-+        if (!"https".equals(origin.getScheme()) || origin.getHost() == null ||
-+                "ota.awai.network".equalsIgnoreCase(origin.getHost()) || origin.getRawUserInfo() != null ||
-+                origin.getRawQuery() != null || origin.getRawFragment() != null ||
-+                (origin.getPort() != -1 && origin.getPort() != 443) ||
-+                !(origin.getRawPath().isEmpty() || origin.getRawPath().equals("/")) ||
-+                !model.matches("[A-Za-z0-9_-]{1,64}") || !source.matches("[A-Za-z0-9._-]{1,128}") ||
-+                !digest.matches("[a-f0-9]{64}") || !targetBuild.matches("[A-Za-z0-9._-]{1,128}") ||
-+                timestamp <= 0 || sdk <= 0) throw new IllegalArgumentException("Invalid first-unit pin");
++        validatePin(origin, digest, targetBuild, timestamp, sdk);
++        if (!model.matches("[A-Za-z0-9_-]{1,64}") || !source.matches("[A-Za-z0-9._-]{1,128}")) {
++            throw new IllegalArgumentException("Invalid device or source build");
++        }
 +        this.index = origin.resolve("/v1/pc/first-unit/" + model + "/" + source + "/builds.json");
 +        this.digest = digest;
 +        this.target = new FirstUnitOta.Target(targetBuild, timestamp);
@@ -237,18 +512,34 @@ index 0000000..1ee0c5f
 +        this.provider = provider;
 +    }
 +
++    static void validatePin(URI origin, String digest, String targetBuild, long timestamp, int sdk) {
++        if (!"https".equals(origin.getScheme()) || origin.getHost() == null ||
++                "ota.awai.network".equalsIgnoreCase(origin.getHost()) || origin.getRawUserInfo() != null ||
++                origin.getRawQuery() != null || origin.getRawFragment() != null ||
++                (origin.getPort() != -1 && origin.getPort() != 443) ||
++                !(origin.getRawPath().isEmpty() || origin.getRawPath().equals("/")) ||
++                !digest.matches("[a-f0-9]{64}") || !targetBuild.matches("[A-Za-z0-9._-]{1,128}") ||
++                timestamp <= 0 || sdk <= 0) throw new IllegalArgumentException("Invalid first-unit pin");
++    }
++
 +    String id() { return PREFIX + digest; }
 +
 +    FirstUnitOta.Offer discover(FirstUnitOta.Target current) throws IOException {
 +        Enrollment enrollment = currentEnrollment();
 +        if (enrollment == null || !target.newerThan(current)) return null;
-+        return pinnedOffer(enrollment);
++        FirstUnitOta.Offer offer = pinnedOffer(enrollment);
++        return sameEnrollment(enrollment, currentEnrollment()) ? offer : null;
 +    }
 +
 +    private Enrollment currentEnrollment() {
 +        Enrollment enrollment = provider.get();
 +        return enrollment != null && enrollment.subject() != null && !enrollment.subject().isEmpty() &&
 +                enrollment.generation() > 0 && enrollment.transport() != null ? enrollment : null;
++    }
++
++    private static boolean sameEnrollment(Enrollment expected, Enrollment current) {
++        return current != null && current.generation() == expected.generation() &&
++                current.subject().equals(expected.subject());
 +    }
 +
 +    private FirstUnitOta.Offer pinnedOffer(Enrollment enrollment) throws IOException {
@@ -272,8 +563,8 @@ index 0000000..1ee0c5f
 +
 +            @Override public boolean authorized(FirstUnitOta.Offer offer) throws IOException {
 +                Enrollment current = currentEnrollment();
-+                return current != null && current.generation() == enrollment.generation() &&
-+                        current.subject().equals(enrollment.subject()) && current.transport().authorized(offer);
++                return sameEnrollment(enrollment, current) && current.transport().authorized(offer)
++                        && sameEnrollment(enrollment, currentEnrollment());
 +            }
 +        };
 +        return FirstUnitOta.run(index, directory, transport, installer, running, !apply);
@@ -281,10 +572,10 @@ index 0000000..1ee0c5f
 +}
 diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitMode.kt b/app/src/main/java/org/lineageos/updater/controller/FirstUnitMode.kt
 new file mode 100644
-index 0000000..2e1a272
+index 0000000..bbf654a
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitMode.kt
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,206 @@
 +// SPDX-License-Identifier: Apache-2.0
 +package org.lineageos.updater.controller
 +
@@ -303,7 +594,9 @@ index 0000000..2e1a272
 +    internal data class Credential(val subject: String, val generation: Long, val sockets: SSLSocketFactory)
 +
 +    @Volatile private var entry: FirstUnitEntry? = null
-+    val enabled: Boolean get() = entry != null
++    @Volatile private var privateMode = false
++    private val enrollment by lazy { FirstUnitAndroidEnrollment.open(application) }
++    val enabled: Boolean get() = privateMode || entry != null
 +    val offer = MutableStateFlow<Update?>(null)
 +    private val busy = AtomicBoolean(false)
 +    private val running = AtomicBoolean(false)
@@ -316,8 +609,45 @@ index 0000000..2e1a272
 +        ABUpdateInstaller.getInstance(application, controller, application.userPreferencesRepository)
 +    @Volatile private var offeredId: String? = null
 +
-+    // Called by trusted in-process enrollment/bootstrap code before update checks.
-+    // The production provider is intentionally not installed by the stock app.
++    // Select the build's mode before any repository or service can check the feed.
++    fun bootstrap(privateBuild: Boolean) {
++        if (!privateBuild) return
++        privateMode = true
++        try {
++            val grant = enrollment.current() ?: return
++            configure(grant.origin(), grant.digest(), grant.target(), grant.timestamp(), grant.sdk()) {
++                enrollment.credential(grant)?.let { Credential(grant.subject(), grant.generation(), it) }
++            }
++        } catch (_: RuntimeException) {
++            // Stay in private mode if the protected store or pin cannot be used.
++        }
++    }
++
++    // Internal import boundary. The release's trusted enrollment code must
++    // resolve the explicit approval before returning an approved grant.
++    fun registerEnrollment(approval: FirstUnitEnrollment.Approval): Boolean =
++        changeEnrollment { it.register(approval) }
++
++    fun revokeEnrollment(): Boolean = changeEnrollment { it.revoke() }
++
++    fun clearEnrollment(): Boolean = changeEnrollment { it.clear() }
++
++    private fun changeEnrollment(change: (FirstUnitEnrollment) -> Boolean): Boolean {
++        if (!privateMode) return false
++        withdrawOffer()
++        return try {
++            change(enrollment)
++        } catch (_: RuntimeException) {
++            false
++        }
++    }
++
++    private fun withdrawOffer() {
++        offeredId = null
++        offer.value = null
++        running.set(false)
++    }
++
 +    @Synchronized
 +    fun configure(origin: URI, digest: String, targetBuild: String, timestamp: Long,
 +                  sdk: Int, credentials: () -> Credential?) {
@@ -803,3 +1133,14 @@ index b720df5..fe9fe08 100644
 @@ -46 +46 @@ class UpdatesCheckWorker(
 -                if (followUp || inputData.getBoolean(PERIODIC, false)) {
 +                if (!application.firstUnitMode.enabled && (followUp || inputData.getBoolean(PERIODIC, false))) {
+diff --git a/app/src/main/res/values/awai_first_unit.xml b/app/src/main/res/values/awai_first_unit.xml
+new file mode 100644
+index 0000000..f968b09
+--- /dev/null
++++ b/app/src/main/res/values/awai_first_unit.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- The release build owns mode selection, independently of persisted enrollment. -->
++    <bool name="awai_first_unit_private">false</bool>
++</resources>

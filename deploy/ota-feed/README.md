@@ -226,11 +226,24 @@ Android signature verifier and A/B installer.
 
 ### Android Updater
 
-`configure-release` also applies the first-unit Android patch. Trusted
-in-process bootstrap configures `UpdaterApplication.firstUnitMode` with the
-private HTTPS origin, release digest, target incremental build, timestamp,
-SDK and an app-scoped enrollment credential provider. With that configuration
-the existing Updates refresh uses the authenticated private index. The
+`configure-release` also applies the first-unit Android patch.
+`UpdaterApplication.onCreate` selects the build's mode before update checks
+start. The packaged `awai_first_unit_private` resource defaults to false.
+A private build reads its explicit enrollment from app-private,
+device-protected preferences. Mode selection survives removal of the enrollment
+record, so a missing or invalid enrollment leaves the private feed empty.
+
+The trusted in-process enrollment caller must obtain explicit approval for
+the private HTTPS origin, release digest, target build, timestamp and SDK,
+and the device subject, current generation, expiry, Android Keystore alias
+and leaf certificate fingerprint. The app commits pending before consulting
+that approval port and activates only after checking the approved key entry.
+Cancel and clear remove the grant while retaining the local generation floor.
+After activation, Updater reads the registration on the next app startup.
+Offer and apply checks reopen the approved alias and compare its leaf
+fingerprint. The private key remains in Android Keystore.
+
+In private mode the existing Updates refresh uses the authenticated private index. The
 existing Download and Resume actions stage and verify the ZIP. The existing
 Install confirmation calls UpdaterService and applies only a staged package.
 The default application mode continues to use the public pilot. A configured
@@ -271,9 +284,13 @@ must supply `framework.jar`, `SettingsLib.jar` and `SpaLib.jar`. An Android
 SDK installation by itself cannot supply those inputs or the privileges needed
 for device execution.
 
-Production integration still needs trusted bootstrap configuration and an
-enrolled credential provider, approved edge mTLS configuration, authoritative grant
-storage and audit handling, and private routing and R2. A HEAD and a local
+Production integration still needs the trusted registration caller and
+approval authority, an enrolled app-accessible Keystore key and an approved
+private release resource overlay. The local generation floor persists across
+normal restarts and logical clear. Full app-data removal requires fresh
+authority approval against the current generation. Edge mTLS, authoritative
+revocation and audit handling, private routing and R2 still need deployment
+and qualification. A HEAD and a local
 Binder call are separate operations. Qualify that boundary against stop and
 revocation before rollout. The checked-in Worker configuration has no
 private route or bindings.
