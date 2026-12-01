@@ -63,6 +63,12 @@ def configure_release(checkout, url):
         raise ValueError("unexpected Updater source revision")
     patch_dir = Path(__file__).resolve().parent / "patches"
     apply = [*git, "apply", "--unidiff-zero"]
+    first_unit = str(patch_dir / "updater-first-unit-ota.patch")
+    # The final layer edits lines introduced by the maintenance patch.
+    if subprocess.run([*apply, "--reverse", "--check", first_unit],
+                      capture_output=True).returncode == 0:
+        configure(checkout, url)
+        return
     maintenance = str(patch_dir / "updater-pc-maintenance.patch")
     current_build = str(patch_dir / "updater-current-local-build.patch")
     missing = [
@@ -71,6 +77,7 @@ def configure_release(checkout, url):
                           capture_output=True).returncode != 0
     ]
     if not missing:
+        subprocess.run([*apply, first_unit], check=True)
         configure(checkout, url)
         return
 
@@ -87,6 +94,11 @@ def configure_release(checkout, url):
     try:
         subprocess.run([*apply, "--check", *missing], check=True)
         subprocess.run([*apply, *missing], check=True)
+        try:
+            subprocess.run([*apply, first_unit], check=True)
+        except subprocess.CalledProcessError:
+            subprocess.run([*apply, "--reverse", *missing], check=True)
+            raise
     except subprocess.CalledProcessError:
         if pending:
             subprocess.run([*apply, "--reverse", *pending], check=True)

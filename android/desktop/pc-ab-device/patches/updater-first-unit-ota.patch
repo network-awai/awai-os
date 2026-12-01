@@ -1,0 +1,1146 @@
+diff --git a/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt b/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
+index f8fd572..469abfe 100644
+--- a/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
++++ b/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
+@@ -12,0 +13 @@ import kotlinx.coroutines.MainScope
++import org.lineageos.updater.controller.FirstUnitMode
+@@ -36,0 +38,2 @@ class UpdaterApplication : Application() {
++    @get:JvmName("getFirstUnitMode")
++    internal val firstUnitMode by lazy { FirstUnitMode(this) }
+@@ -43,0 +47 @@ class UpdaterApplication : Application() {
++        .also { it.firstUnitMode = firstUnitMode }
+@@ -47,0 +52 @@ class UpdaterApplication : Application() {
++        firstUnitMode.bootstrap(resources.getBoolean(R.bool.awai_first_unit_private))
+diff --git a/app/src/main/java/org/lineageos/updater/UpdatesActivity.java b/app/src/main/java/org/lineageos/updater/UpdatesActivity.java
+index 2213f44..25ae79f 100644
+--- a/app/src/main/java/org/lineageos/updater/UpdatesActivity.java
++++ b/app/src/main/java/org/lineageos/updater/UpdatesActivity.java
+@@ -213,0 +214 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
++        if (update == null) return;
+@@ -228,0 +230 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
++        if (UpdaterController.isFirstUnit(update.getDownloadId())) return;
+diff --git a/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java b/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
+index 59f7bfa..c054ffa 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
++++ b/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
+@@ -8,0 +9,2 @@ import android.content.SharedPreferences;
++import android.content.res.AssetFileDescriptor;
++import android.os.ParcelFileDescriptor;
+@@ -9,0 +12 @@ import android.os.PowerManager;
++import android.os.RecoverySystem;
+@@ -33,0 +37 @@ import java.nio.charset.StandardCharsets;
++import java.security.GeneralSecurityException;
+@@ -34,0 +39 @@ import java.util.ArrayList;
++import java.util.HashMap;
+@@ -35,0 +41 @@ import java.util.List;
++import java.util.Map;
+@@ -39,0 +46 @@ import java.util.zip.ZipFile;
++
+@@ -46,0 +54,5 @@ class ABUpdateInstaller {
++    private static final String FIRST_UNIT_ID = "first_unit_ota_id";
++    private static final String FIRST_UNIT_BUILD = "first_unit_ota_build";
++    private static final String FIRST_UNIT_TIMESTAMP = "first_unit_ota_timestamp";
++    private static final String FIRST_UNIT_ACCEPTED = "first_unit_ota_accepted";
++
+@@ -70,0 +83,8 @@ class ABUpdateInstaller {
++                if (mDownloadId != null && mDownloadId.startsWith(FirstUnitEntry.PREFIX)) {
++                    if (status == UpdateEngine.UpdateStatusConstants.UPDATED_NEED_REBOOT) {
++                        installationDone(true);
++                    } else if (status == UpdateEngine.UpdateStatusConstants.IDLE) {
++                        installationDone(false);
++                    }
++                    return;
++                }
+@@ -498,0 +519,143 @@ class ABUpdateInstaller {
++
++    FirstUnitOta.Result runFirstUnitOta(FirstUnitEntry entry, String id,
++            boolean apply, BooleanSupplier running) throws IOException {
++        FirstUnitOta.Result prior = reconcileFirstUnit();
++        if (prior != null) return prior;
++        return entry.run(id, new File(mContext.getFilesDir(), "first-unit-ota"),
++                (file, offer, authorized) -> installFirstUnit(file, offer, entry.target, entry.sdk, authorized, apply),
++                running, apply);
++    }
++
++    private static FirstUnitOta.Target bootedTarget() {
++        return new FirstUnitOta.Target(DeviceInfoUtils.getBuildVersionIncremental(),
++                DeviceInfoUtils.getBuildDateTimestamp());
++    }
++
++    synchronized FirstUnitOta.Result reconcileFirstUnit() {
++        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
++        String id = prefs.getString(FIRST_UNIT_ID, null);
++        if (id == null) return null;
++        FirstUnitOta.Target recorded = new FirstUnitOta.Target(prefs.getString(FIRST_UNIT_BUILD, ""),
++                prefs.getLong(FIRST_UNIT_TIMESTAMP, 0));
++        FirstUnitOta.Result state = FirstUnitOta.reconcile(recorded, bootedTarget(),
++                prefs.getBoolean(FIRST_UNIT_ACCEPTED, false));
++        if (state == FirstUnitOta.Result.INSTALLED) {
++            SharedPreferences.Editor editor = prefs.edit();
++            if (id.equals(prefs.getString(PREF_INSTALLING_AB_ID, null))) editor.remove(PREF_INSTALLING_AB_ID);
++            if (id.equals(prefs.getString(Constants.PREF_NEEDS_REBOOT_ID, null))) editor.remove(Constants.PREF_NEEDS_REBOOT_ID);
++            if (!editor.commit()) return FirstUnitOta.Result.PENDING;
++        } else if (state == FirstUnitOta.Result.ACCEPTED && isInstallingUpdate(mContext, id) &&
++                !isWaitingForReboot(mContext, id)) {
++            reconnect();
++        }
++        return state;
++    }
++
++    private synchronized FirstUnitOta.Result installFirstUnit(File file, FirstUnitOta.Offer offer,
++            FirstUnitOta.Target provisioned, int sdk, BooleanSupplier authorized, boolean apply) throws IOException {
++        FirstUnitOta.Result prior = reconcileFirstUnit();
++        if (prior != null) return prior;
++        String id = FirstUnitEntry.PREFIX + offer.sha256();
++        if (!reservePreparation(id)) return FirstUnitOta.Result.BUSY;
++        try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) {
++            // All readers open the same inode pinned by this read-only descriptor.
++            File descriptorPath = new File("/proc/self/fd/" + fd.getFd());
++            if (fd.getStatSize() != offer.bytes() || !PcPackagePolicy.matchesDigest(descriptorPath, offer.sha256())) {
++                return FirstUnitOta.Result.INVALID;
++            }
++            try {
++                RecoverySystem.verifyPackage(descriptorPath, null, null);
++            } catch (GeneralSecurityException e) {
++                return FirstUnitOta.Result.INVALID;
++            }
++            try (ZipFile zip = new ZipFile(descriptorPath)) {
++                Map<String, String> metadata = firstUnitMetadata(zip);
++                FirstUnitOta.Target target = firstUnitTarget(metadata);
++                if (!provisioned.equals(target) || !target.newerThan(bootedTarget()) ||
++                        !Integer.toString(sdk).equals(metadata.get("post-sdk-level"))) {
++                    return FirstUnitOta.Result.INVALID;
++                }
++                ZipEntry payload = zip.getEntry(Constants.AB_PAYLOAD_BIN_PATH);
++                ZipEntry properties = zip.getEntry(Constants.AB_PAYLOAD_PROPERTIES_PATH);
++                if (payload == null || payload.getMethod() != ZipEntry.STORED || payload.getSize() <= 0 ||
++                        properties == null || properties.getSize() <= 0 || properties.getSize() > 65_536) {
++                    return FirstUnitOta.Result.INVALID;
++                }
++                long offset = firstUnitPayloadOffset(metadata, payload.getSize());
++                if (offset < 0 || offset > offer.bytes() - payload.getSize()) return FirstUnitOta.Result.INVALID;
++                String[] headers = readFirstUnitEntry(zip, properties).split("\r?\n");
++                if (!apply) return authorized.getAsBoolean() ? FirstUnitOta.Result.ACCEPTED
++                        : FirstUnitOta.Result.DENIED;
++                AssetFileDescriptor asset = new AssetFileDescriptor(fd, offset, payload.getSize());
++                if (!mBound) mBound = mUpdateEngine.bind(mUpdateEngineCallback);
++                if (!mBound) return FirstUnitOta.Result.BUSY;
++                applyPerformanceMode(mUserPreferencesRepository.getAbPerfModeBlocking());
++                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
++                // A Binder error can leave acceptance ambiguous. Keep pending and never replay it.
++                return FirstUnitOta.handoff(
++                        () -> prefs.edit().putString(FIRST_UNIT_ID, id)
++                                .putString(FIRST_UNIT_BUILD, target.build())
++                                .putLong(FIRST_UNIT_TIMESTAMP, target.timestamp())
++                                .putBoolean(FIRST_UNIT_ACCEPTED, false).commit(),
++                        authorized,
++                        () -> mUpdateEngine.applyPayload(asset, headers),
++                        () -> prefs.edit().putBoolean(FIRST_UNIT_ACCEPTED, true)
++                                .putString(PREF_INSTALLING_AB_ID, id).commit(),
++                        () -> prefs.edit().remove(FIRST_UNIT_ID).remove(FIRST_UNIT_BUILD)
++                                .remove(FIRST_UNIT_TIMESTAMP).remove(FIRST_UNIT_ACCEPTED).commit());
++            }
++        } finally {
++            finishPreparation();
++        }
++    }
++
++    private static String readFirstUnitEntry(ZipFile zip, ZipEntry entry) throws IOException {
++        try (InputStream data = zip.getInputStream(entry)) {
++            byte[] bytes = data.readNBytes(65_537);
++            if (bytes.length > 65_536) throw new IOException("Oversized OTA metadata");
++            return new String(bytes, StandardCharsets.UTF_8);
++        }
++    }
++
++    private static Map<String, String> firstUnitMetadata(ZipFile zip) throws IOException {
++        ZipEntry entry = zip.getEntry("META-INF/com/android/metadata");
++        if (entry == null || entry.getSize() <= 0 || entry.getSize() > 65_536) return null;
++        Map<String, String> metadata = new HashMap<>();
++        for (String line : readFirstUnitEntry(zip, entry).split("\r?\n")) {
++            int separator = line.indexOf('=');
++            if (separator < 1 || metadata.putIfAbsent(line.substring(0, separator),
++                    line.substring(separator + 1)) != null) return null;
++        }
++        return metadata;
++    }
++
++    private static long firstUnitPayloadOffset(Map<String, String> metadata, long payloadSize) {
++        long offset = -1;
++        for (String value : metadata.getOrDefault("ota-property-files", "").split(",")) {
++            if (!value.startsWith(Constants.AB_PAYLOAD_BIN_PATH + ":")) continue;
++            String[] parts = value.split(":", -1);
++            if (offset >= 0 || parts.length != 3) return -1;
++            try {
++                offset = Long.parseLong(parts[1]);
++                if (offset <= 0 || Long.parseLong(parts[2]) != payloadSize) return -1;
++            } catch (NumberFormatException e) {
++                return -1;
++            }
++        }
++        return offset;
++    }
++
++    private static FirstUnitOta.Target firstUnitTarget(Map<String, String> metadata) {
++        if (metadata == null || !"AB".equals(metadata.get("ota-type")) ||
++                !List.of(metadata.getOrDefault("pre-device", "").split("\\|")).contains(DeviceInfoUtils.getDevice())) return null;
++        String source = metadata.get("pre-build-incremental");
++        if (source != null && !source.equals(DeviceInfoUtils.getBuildVersionIncremental())) return null;
++        String target = metadata.getOrDefault("post-build-incremental", "");
++        if (!target.matches("[A-Za-z0-9._-]{1,128}")) return null;
++        try {
++            return new FirstUnitOta.Target(target, Long.parseLong(metadata.getOrDefault("post-timestamp", "")));
++        } catch (NumberFormatException e) {
++            return null;
++        }
++    }
++
+diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitAndroidEnrollment.java b/app/src/main/java/org/lineageos/updater/controller/FirstUnitAndroidEnrollment.java
+new file mode 100644
+index 0000000..f78540e
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitAndroidEnrollment.java
+@@ -0,0 +1,148 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.updater.controller;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.io.IOException;
++import java.net.Socket;
++import java.net.URI;
++import java.security.GeneralSecurityException;
++import java.security.KeyStore;
++import java.security.MessageDigest;
++import java.security.Principal;
++import java.security.PrivateKey;
++import java.security.cert.Certificate;
++import java.security.cert.X509Certificate;
++import java.time.Clock;
++import java.util.Arrays;
++
++import javax.net.ssl.SSLContext;
++import javax.net.ssl.SSLEngine;
++import javax.net.ssl.SSLSocketFactory;
++import javax.net.ssl.X509ExtendedKeyManager;
++
++final class FirstUnitAndroidEnrollment implements FirstUnitEnrollment.Store {
++    private static final String STATE = "enrollment_v1";
++    private final SharedPreferences storage;
++
++    static FirstUnitEnrollment open(Context context) {
++        return new FirstUnitEnrollment(new FirstUnitAndroidEnrollment(context),
++                FirstUnitAndroidEnrollment::approvedAlias, Clock.systemUTC());
++    }
++
++    private FirstUnitAndroidEnrollment(Context context) {
++        storage = context.createDeviceProtectedStorageContext()
++                .getSharedPreferences("awai_first_unit_enrollment", Context.MODE_PRIVATE);
++    }
++
++    @Override public FirstUnitEnrollment.State read() throws IOException {
++        String raw = storage.getString(STATE, null);
++        if (raw == null) return null;
++        try {
++            if (raw.length() > 8192) throw new IOException("Invalid enrollment state");
++            JSONObject json = new JSONObject(raw);
++            FirstUnitEnrollment.Phase phase = FirstUnitEnrollment.Phase.valueOf(string(json, "phase"));
++            long generation = integer(json, "generation");
++            FirstUnitEnrollment.Grant grant = null;
++            if (phase == FirstUnitEnrollment.Phase.ACTIVE) {
++                grant = new FirstUnitEnrollment.Grant(URI.create(string(json, "origin")),
++                        string(json, "digest"), string(json, "target"), integer(json, "timestamp"),
++                        Math.toIntExact(integer(json, "sdk")), string(json, "subject"), generation, integer(json, "expiresAt"),
++                        string(json, "alias"), string(json, "fingerprint"));
++            }
++            return new FirstUnitEnrollment.State(phase, generation, grant);
++        } catch (JSONException | RuntimeException e) {
++            throw new IOException("Invalid enrollment state", e);
++        }
++    }
++
++    private static String string(JSONObject json, String name) throws JSONException {
++        if (json.get(name) instanceof String value) return value;
++        throw new JSONException("Invalid enrollment field");
++    }
++
++    private static long integer(JSONObject json, String name) throws JSONException {
++        Object value = json.get(name);
++        if (value instanceof Integer number) return number.longValue();
++        if (value instanceof Long number) return number;
++        throw new JSONException("Invalid enrollment field");
++    }
++
++    @Override public boolean commit(FirstUnitEnrollment.State state) throws IOException {
++        try {
++            JSONObject json = new JSONObject().put("phase", state.phase().name())
++                    .put("generation", state.generation());
++            FirstUnitEnrollment.Grant grant = state.grant();
++            if (grant != null) {
++                json.put("origin", grant.origin().toString()).put("digest", grant.digest()).put("target", grant.target())
++                        .put("timestamp", grant.timestamp()).put("sdk", grant.sdk()).put("subject", grant.subject())
++                        .put("expiresAt", grant.expiresAt()).put("alias", grant.alias())
++                        .put("fingerprint", grant.fingerprint());
++            }
++            return storage.edit().putString(STATE, json.toString()).commit();
++        } catch (JSONException e) {
++            throw new IOException("Could not persist enrollment", e);
++        }
++    }
++
++    private static SSLSocketFactory approvedAlias(FirstUnitEnrollment.Grant grant) throws IOException {
++        String alias = grant.alias();
++        try {
++            KeyStore store = KeyStore.getInstance("AndroidKeyStore");
++            store.load(null);
++            if (!(store.getEntry(alias, null) instanceof KeyStore.PrivateKeyEntry entry)) return null;
++            Certificate[] certificates = entry.getCertificateChain();
++            X509Certificate[] chain = new X509Certificate[certificates.length];
++            if (chain.length == 0) return null;
++            for (int i = 0; i < chain.length; i++) {
++                if (!(certificates[i] instanceof X509Certificate certificate)) return null;
++                certificate.checkValidity();
++                chain[i] = certificate;
++            }
++            byte[] hash = MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded());
++            StringBuilder fingerprint = new StringBuilder(64);
++            for (byte value : hash) {
++                fingerprint.append(Character.forDigit((value & 0xff) >>> 4, 16));
++                fingerprint.append(Character.forDigit(value & 0xf, 16));
++            }
++            if (!grant.fingerprint().contentEquals(fingerprint)) return null;
++            SSLContext tls = SSLContext.getInstance("TLS");
++            tls.init(new X509ExtendedKeyManager[]{new SingleAlias(alias, entry.getPrivateKey(), chain).manager()},
++                    null, null);
++            return tls.getSocketFactory();
++        } catch (GeneralSecurityException e) {
++            throw new IOException("Enrollment key unavailable", e);
++        }
++    }
++
++    private record SingleAlias(String name, PrivateKey key, X509Certificate[] chain) {
++        private X509ExtendedKeyManager manager() {
++            return new X509ExtendedKeyManager() {
++                @Override public String[] getClientAliases(String type, Principal[] issuers) {
++                    boolean algorithm = key.getAlgorithm().equalsIgnoreCase(type);
++                    boolean issuer = issuers == null || issuers.length == 0 ||
++                            Arrays.stream(chain).anyMatch(cert ->
++                                    Arrays.asList(issuers).contains(cert.getIssuerX500Principal()));
++                    return algorithm && issuer ? new String[]{name} : null;
++                }
++                @Override public String chooseClientAlias(String[] types, Principal[] issuers, Socket socket) {
++                    for (String type : types) if (getClientAliases(type, issuers) != null) return name;
++                    return null;
++                }
++                @Override public String chooseEngineClientAlias(String[] types, Principal[] issuers, SSLEngine engine) {
++                    return chooseClientAlias(types, issuers, null);
++                }
++                @Override public String[] getServerAliases(String type, Principal[] issuers) { return null; }
++                @Override public String chooseServerAlias(String type, Principal[] issuers, Socket socket) { return null; }
++                @Override public X509Certificate[] getCertificateChain(String alias) {
++                    return name.equals(alias) ? chain.clone() : null;
++                }
++                @Override public PrivateKey getPrivateKey(String alias) { return name.equals(alias) ? key : null; }
++            };
++        }
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitEnrollment.java b/app/src/main/java/org/lineageos/updater/controller/FirstUnitEnrollment.java
+new file mode 100644
+index 0000000..4470293
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitEnrollment.java
+@@ -0,0 +1,117 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.updater.controller;
++
++import java.io.IOException;
++import java.net.URI;
++import java.time.Clock;
++import java.util.Objects;
++import javax.net.ssl.SSLSocketFactory;
++
++/** Local enrollment state. Approval and remote revocation authority belong to the caller. */
++final class FirstUnitEnrollment {
++    enum Phase { PENDING, ACTIVE, REVOKED, CLEARED }
++
++    record Grant(URI origin, String digest, String target, long timestamp, int sdk,
++                 String subject, long generation, long expiresAt, String alias, String fingerprint) {
++        Grant {
++            FirstUnitEntry.validatePin(origin, digest, target, timestamp, sdk);
++            if (subject == null || subject.isBlank() || subject.length() > 256 || generation <= 0 ||
++                    expiresAt <= 0 || alias == null || !alias.matches("[A-Za-z0-9._:-]{1,128}") ||
++                    fingerprint == null || !fingerprint.matches("[a-f0-9]{64}")) {
++                throw new IllegalArgumentException("Invalid enrollment");
++            }
++        }
++    }
++
++    record State(Phase phase, long generation, Grant grant) {
++        State {
++            Objects.requireNonNull(phase);
++            if (generation < 0 || (phase == Phase.ACTIVE
++                    ? grant == null || grant.generation() != generation : grant != null)) {
++                throw new IllegalArgumentException("Invalid enrollment state");
++            }
++        }
++    }
++
++    interface Store {
++        State read() throws IOException;
++        boolean commit(State state) throws IOException;
++    }
++
++    interface Approval {
++        // The trusted enrollment caller resolves explicit approval against its
++        // authority, including current generation and the exact allowed alias.
++        Grant approvedGrant() throws IOException;
++    }
++
++    interface Keys {
++        SSLSocketFactory open(Grant grant) throws IOException;
++    }
++
++    private final Store store;
++    private final Keys keys;
++    private final Clock clock;
++    private boolean held;
++
++    FirstUnitEnrollment(Store store, Keys keys, Clock clock) {
++        this.store = store;
++        this.keys = keys;
++        this.clock = clock;
++    }
++
++    synchronized Grant current() {
++        if (held) return null;
++        try {
++            State state = store.read();
++            if (state == null || state.phase() != Phase.ACTIVE ||
++                    state.grant().expiresAt() <= clock.millis()) return null;
++            return state.grant();
++        } catch (IOException | RuntimeException e) {
++            return null;
++        }
++    }
++
++    synchronized SSLSocketFactory credential(Grant expected) {
++        if (expected == null || !expected.equals(current())) return null;
++        try {
++            return keys.open(expected);
++        } catch (IOException | RuntimeException e) {
++            return null;
++        }
++    }
++
++    synchronized boolean register(Approval authority) {
++        held = true;
++        try {
++            State previous = store.read();
++            long generation = previous == null ? 0 : previous.generation();
++            if (!store.commit(new State(Phase.PENDING, generation, null))) return false;
++            Grant approved = authority.approvedGrant();
++            if (approved == null || approved.generation() <= generation ||
++                    approved.expiresAt() <= clock.millis() || keys.open(approved) == null) return false;
++            if (!store.commit(new State(Phase.ACTIVE, approved.generation(), approved))) return false;
++            held = false;
++            return true;
++        } catch (IOException | RuntimeException e) {
++            return false;
++        }
++    }
++
++    synchronized boolean revoke() {
++        return withdraw(Phase.REVOKED);
++    }
++
++    synchronized boolean clear() {
++        return withdraw(Phase.CLEARED);
++    }
++
++    private boolean withdraw(Phase phase) {
++        held = true;
++        try {
++            State previous = store.read();
++            return store.commit(new State(phase, previous == null ? 0 : previous.generation(), null));
++        } catch (IOException | RuntimeException e) {
++            return false;
++        }
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitEntry.java b/app/src/main/java/org/lineageos/updater/controller/FirstUnitEntry.java
+new file mode 100644
+index 0000000..ccfbdad
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitEntry.java
+@@ -0,0 +1,92 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.updater.controller;
++
++import java.io.File;
++import java.io.IOException;
++import java.net.URI;
++import java.util.function.BooleanSupplier;
++import java.util.function.Supplier;
++
++/** App-owned policy for the normal discovery, Download and Install entry points. */
++final class FirstUnitEntry {
++    static final String PREFIX = "first-unit:";
++
++    record Enrollment(String subject, long generation, FirstUnitOta.Transport transport) {}
++
++    final URI index;
++    final FirstUnitOta.Target target;
++    final int sdk;
++    private final String digest;
++    private final Supplier<Enrollment> provider;
++
++    FirstUnitEntry(URI origin, String model, String source, String digest, String targetBuild,
++            long timestamp, int sdk, Supplier<Enrollment> provider) {
++        validatePin(origin, digest, targetBuild, timestamp, sdk);
++        if (!model.matches("[A-Za-z0-9_-]{1,64}") || !source.matches("[A-Za-z0-9._-]{1,128}")) {
++            throw new IllegalArgumentException("Invalid device or source build");
++        }
++        this.index = origin.resolve("/v1/pc/first-unit/" + model + "/" + source + "/builds.json");
++        this.digest = digest;
++        this.target = new FirstUnitOta.Target(targetBuild, timestamp);
++        this.sdk = sdk;
++        this.provider = provider;
++    }
++
++    static void validatePin(URI origin, String digest, String targetBuild, long timestamp, int sdk) {
++        if (!"https".equals(origin.getScheme()) || origin.getHost() == null ||
++                "ota.awai.network".equalsIgnoreCase(origin.getHost()) || origin.getRawUserInfo() != null ||
++                origin.getRawQuery() != null || origin.getRawFragment() != null ||
++                (origin.getPort() != -1 && origin.getPort() != 443) ||
++                !(origin.getRawPath().isEmpty() || origin.getRawPath().equals("/")) ||
++                !digest.matches("[a-f0-9]{64}") || !targetBuild.matches("[A-Za-z0-9._-]{1,128}") ||
++                timestamp <= 0 || sdk <= 0) throw new IllegalArgumentException("Invalid first-unit pin");
++    }
++
++    String id() { return PREFIX + digest; }
++
++    FirstUnitOta.Offer discover(FirstUnitOta.Target current) throws IOException {
++        Enrollment enrollment = currentEnrollment();
++        if (enrollment == null || !target.newerThan(current)) return null;
++        FirstUnitOta.Offer offer = pinnedOffer(enrollment);
++        return sameEnrollment(enrollment, currentEnrollment()) ? offer : null;
++    }
++
++    private Enrollment currentEnrollment() {
++        Enrollment enrollment = provider.get();
++        return enrollment != null && enrollment.subject() != null && !enrollment.subject().isEmpty() &&
++                enrollment.generation() > 0 && enrollment.transport() != null ? enrollment : null;
++    }
++
++    private static boolean sameEnrollment(Enrollment expected, Enrollment current) {
++        return current != null && current.generation() == expected.generation() &&
++                current.subject().equals(expected.subject());
++    }
++
++    private FirstUnitOta.Offer pinnedOffer(Enrollment enrollment) throws IOException {
++        FirstUnitOta.Offer offer = enrollment.transport().index(index);
++        return offer != null && digest.equals(offer.sha256()) && offer.bytes() > 0 &&
++                index.resolve(digest + ".zip").equals(offer.url()) ? offer : null;
++    }
++
++    FirstUnitOta.Result run(String id, File directory, FirstUnitOta.Installer installer,
++            BooleanSupplier running, boolean apply) throws IOException {
++        Enrollment enrollment = currentEnrollment();
++        if (!id().equals(id) || enrollment == null) return FirstUnitOta.Result.DENIED;
++        FirstUnitOta.Transport transport = new FirstUnitOta.Transport() {
++            @Override public FirstUnitOta.Offer index(URI uri) throws IOException {
++                return pinnedOffer(enrollment);
++            }
++
++            @Override public FirstUnitOta.Reply zip(FirstUnitOta.Offer offer, long offset) throws IOException {
++                return enrollment.transport().zip(offer, offset);
++            }
++
++            @Override public boolean authorized(FirstUnitOta.Offer offer) throws IOException {
++                Enrollment current = currentEnrollment();
++                return sameEnrollment(enrollment, current) && current.transport().authorized(offer)
++                        && sameEnrollment(enrollment, currentEnrollment());
++            }
++        };
++        return FirstUnitOta.run(index, directory, transport, installer, running, !apply);
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitMode.kt b/app/src/main/java/org/lineageos/updater/controller/FirstUnitMode.kt
+new file mode 100644
+index 0000000..bbf654a
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitMode.kt
+@@ -0,0 +1,206 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.updater.controller
++
++import kotlinx.coroutines.flow.MutableStateFlow
++import org.lineageos.updater.UpdaterApplication
++import org.lineageos.updater.data.Update
++import org.lineageos.updater.data.UpdateStatus
++import org.lineageos.updater.deviceinfo.DeviceInfoUtils
++import org.lineageos.updater.util.InstallUtils
++import java.io.IOException
++import java.net.URI
++import java.util.concurrent.atomic.AtomicBoolean
++import javax.net.ssl.SSLSocketFactory
++
++internal class FirstUnitMode(private val application: UpdaterApplication) {
++    internal data class Credential(val subject: String, val generation: Long, val sockets: SSLSocketFactory)
++
++    @Volatile private var entry: FirstUnitEntry? = null
++    @Volatile private var privateMode = false
++    private val enrollment by lazy { FirstUnitAndroidEnrollment.open(application) }
++    val enabled: Boolean get() = privateMode || entry != null
++    val offer = MutableStateFlow<Update?>(null)
++    private val busy = AtomicBoolean(false)
++    private val running = AtomicBoolean(false)
++    private val discardRequested = AtomicBoolean(false)
++    @Volatile private var operation: Boolean? = null
++    fun isDownloading() = operation == false
++    fun isApplying() = operation == true
++
++    private fun installer(controller: UpdaterController) =
++        ABUpdateInstaller.getInstance(application, controller, application.userPreferencesRepository)
++    @Volatile private var offeredId: String? = null
++
++    // Select the build's mode before any repository or service can check the feed.
++    fun bootstrap(privateBuild: Boolean) {
++        if (!privateBuild) return
++        privateMode = true
++        try {
++            val grant = enrollment.current() ?: return
++            configure(grant.origin(), grant.digest(), grant.target(), grant.timestamp(), grant.sdk()) {
++                enrollment.credential(grant)?.let { Credential(grant.subject(), grant.generation(), it) }
++            }
++        } catch (_: RuntimeException) {
++            // Stay in private mode if the protected store or pin cannot be used.
++        }
++    }
++
++    // Internal import boundary. The release's trusted enrollment code must
++    // resolve the explicit approval before returning an approved grant.
++    fun registerEnrollment(approval: FirstUnitEnrollment.Approval): Boolean =
++        changeEnrollment { it.register(approval) }
++
++    fun revokeEnrollment(): Boolean = changeEnrollment { it.revoke() }
++
++    fun clearEnrollment(): Boolean = changeEnrollment { it.clear() }
++
++    private fun changeEnrollment(change: (FirstUnitEnrollment) -> Boolean): Boolean {
++        if (!privateMode) return false
++        withdrawOffer()
++        return try {
++            change(enrollment)
++        } catch (_: RuntimeException) {
++            false
++        }
++    }
++
++    private fun withdrawOffer() {
++        offeredId = null
++        offer.value = null
++        running.set(false)
++    }
++
++    @Synchronized
++    fun configure(origin: URI, digest: String, targetBuild: String, timestamp: Long,
++                  sdk: Int, credentials: () -> Credential?) {
++        configure(FirstUnitEntry(origin, DeviceInfoUtils.device, DeviceInfoUtils.buildVersionIncremental,
++            digest, targetBuild, timestamp, sdk) {
++            credentials()?.let { FirstUnitEntry.Enrollment(it.subject, it.generation, FirstUnitTransport(it.sockets)) }
++        })
++    }
++
++    @Synchronized
++    fun configure(route: FirstUnitEntry) {
++        check(entry == null)
++        entry = route
++    }
++
++    fun refresh() {
++        val route = entry ?: return
++        // Service operations own status while they are running.
++        if (!busy.compareAndSet(false, true)) return
++        try {
++            val current = FirstUnitOta.Target(DeviceInfoUtils.buildVersionIncremental, DeviceInfoUtils.buildDateTimestamp)
++            val pin = if (DeviceInfoUtils.isABDevice) route.discover(current) else null
++            val controller = UpdaterController.getInstance(application)
++            val prior = installer(controller).reconcileFirstUnit()
++            val held = prior == FirstUnitOta.Result.PENDING || prior == FirstUnitOta.Result.INSTALLED
++            offeredId = if (pin == null || held) null else route.id()
++            val previous = offer.value
++            offer.value = if (pin == null || held) null else Update.Builder()
++                .setAvailableOnline(true).setDownloadId(route.id()).setDownloadUrl(pin.url().toString())
++                .setFileSize(pin.bytes()).setTimestamp(route.target.timestamp()).setOsSdkLevel(route.sdk)
++                .setVersion(route.target.build()).setName(route.target.build())
++                .setStatus(when {
++                    prior == FirstUnitOta.Result.ACCEPTED && controller.isWaitingForReboot(route.id()) ->
++                        UpdateStatus.UPDATED_NEED_REBOOT
++                    prior == FirstUnitOta.Result.ACCEPTED && controller.isInstallingUpdate(route.id()) ->
++                        UpdateStatus.INSTALLING
++                    prior == FirstUnitOta.Result.ACCEPTED -> UpdateStatus.INSTALLATION_FAILED
++                    else -> previous?.status ?: UpdateStatus.UPDATE_AVAILABLE
++                }).build()
++        } catch (e: IOException) {
++            offeredId = null
++            offer.value = null
++            throw e
++        } finally {
++            busy.set(false)
++        }
++    }
++
++    fun stop(discard: Boolean) {
++        if (!isDownloading()) return
++        if (discard) discardRequested.set(true)
++        running.set(false)
++    }
++
++    private fun discardFile(id: String): Boolean =
++        java.io.File(application.filesDir, "first-unit-ota/" +
++                id.removePrefix(FirstUnitEntry.PREFIX) + ".part").let { !it.exists() || it.delete() }
++
++    fun discard(controller: UpdaterController, id: String) {
++        val route = entry ?: return
++        if (route.id() != id || !busy.compareAndSet(false, true)) return
++        try {
++            val update = controller.getUpdate(id) ?: return
++            if (installer(controller).reconcileFirstUnit() == null && discardFile(id)) {
++                publish(controller, update.withStatus(UpdateStatus.DELETED))
++            }
++        } finally {
++            busy.set(false)
++        }
++    }
++
++    fun download(controller: UpdaterController, id: String) = operate(controller, id, false)
++
++    fun apply(controller: UpdaterController, id: String) = operate(controller, id, true)
++
++    private fun operate(controller: UpdaterController, id: String, apply: Boolean) {
++        val route = entry ?: return
++        if (!DeviceInfoUtils.isABDevice || id != offeredId || !busy.compareAndSet(false, true)) return
++        val update = controller.getUpdate(id)
++        if (update == null || !InstallUtils.canInstall(update) || (apply &&
++                (update.status != UpdateStatus.VERIFIED ||
++                    !application.batteryMonitor.currentBatteryState.isLevelOk || InstallUtils.isScratchMounted()))) {
++            busy.set(false)
++            return
++        }
++        discardRequested.set(false)
++        running.set(true)
++        operation = apply
++        publish(controller, update.withStatus(if (apply) UpdateStatus.VERIFYING else UpdateStatus.STARTING))
++        Thread({
++            try {
++                val outcome = installer(controller).runFirstUnitOta(route, id, apply) { running.get() }
++                if (!apply && discardRequested.get() && discardFile(id)) {
++                    publish(controller, update.withStatus(UpdateStatus.DELETED))
++                    return@Thread
++                }
++                when (outcome) {
++                    FirstUnitOta.Result.DENIED, FirstUnitOta.Result.INSTALLED -> {
++                        publish(controller, update.withStatus(UpdateStatus.PAUSED_ERROR).withDownloadUrl(null))
++                        offeredId = null
++                        offer.value = null
++                    }
++                    FirstUnitOta.Result.ACCEPTED ->
++                        publish(controller, update.withStatus(when {
++                            !apply -> UpdateStatus.VERIFIED
++                            controller.isWaitingForReboot(id) -> UpdateStatus.UPDATED_NEED_REBOOT
++                            else -> UpdateStatus.INSTALLING
++                        }))
++                    FirstUnitOta.Result.PENDING -> {
++                        offeredId = null
++                        offer.value = null
++                        publish(controller, update.withStatus(UpdateStatus.INSTALLATION_FAILED).withDownloadUrl(null))
++                    }
++                    FirstUnitOta.Result.INVALID ->
++                        publish(controller, update.withStatus(UpdateStatus.VERIFICATION_FAILED))
++                    FirstUnitOta.Result.STOPPED, FirstUnitOta.Result.BUSY ->
++                        publish(controller, update.withStatus(if (apply) UpdateStatus.VERIFIED else UpdateStatus.PAUSED))
++                }
++            } catch (_: IOException) {
++                publish(controller, update.withStatus(if (apply) UpdateStatus.INSTALLATION_FAILED else UpdateStatus.PAUSED_ERROR))
++            } finally {
++                running.set(false)
++                operation = null
++                busy.set(false)
++            }
++        }, "FirstUnitOta").start()
++    }
++
++    private fun publish(controller: UpdaterController, update: Update) {
++        controller.setUpdate(update.downloadId, update)
++        if (offeredId == update.downloadId) offer.value = update
++        controller.notifyUpdateChange(update.downloadId)
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitOta.java b/app/src/main/java/org/lineageos/updater/controller/FirstUnitOta.java
+new file mode 100644
+index 0000000..562a3f5
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitOta.java
+@@ -0,0 +1,139 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.updater.controller;
++
++import java.io.File;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.RandomAccessFile;
++import java.net.URI;
++import java.nio.channels.FileLock;
++import java.nio.channels.OverlappingFileLockException;
++import java.nio.file.Files;
++import java.util.function.BooleanSupplier;
++
++/** Private OTA download transaction. The app owns the staging directory and credentials. */
++final class FirstUnitOta {
++    enum Result { DENIED, STOPPED, INVALID, BUSY, ACCEPTED, PENDING, INSTALLED }
++
++    record Offer(URI url, long bytes, String sha256) {
++        String etag() { return "\"" + sha256 + "\""; }
++    }
++
++    record Target(String build, long timestamp) {
++        boolean newerThan(Target current) {
++            return current.timestamp > 0 && !build.isEmpty() && !build.equals(current.build)
++                    && timestamp > current.timestamp;
++        }
++    }
++
++    interface Transport {
++        Offer index(URI index) throws IOException;
++        Reply zip(Offer offer, long offset) throws IOException;
++        boolean authorized(Offer offer) throws IOException;
++    }
++
++    interface Reply extends AutoCloseable {
++        boolean authenticated();
++        int status();
++        String header(String name);
++        InputStream body() throws IOException;
++        @Override void close();
++    }
++
++    interface Installer {
++        Result install(File file, Offer offer, BooleanSupplier authorized) throws IOException;
++    }
++
++    static Result reconcile(Target recorded, Target booted, boolean accepted) {
++        if (recorded == null) return null;
++        if (recorded.equals(booted)) return Result.INSTALLED;
++        return accepted ? Result.ACCEPTED : Result.PENDING;
++    }
++
++    static Result handoff(BooleanSupplier pending, BooleanSupplier authorized,
++            Runnable submit, BooleanSupplier accepted, BooleanSupplier withdraw) {
++        if (!pending.getAsBoolean()) return Result.PENDING;
++        if (!authorized.getAsBoolean()) return withdraw.getAsBoolean() ? Result.DENIED : Result.PENDING;
++        try {
++            submit.run();
++        } catch (RuntimeException e) {
++            return Result.PENDING;
++        }
++        return accepted.getAsBoolean() ? Result.ACCEPTED : Result.PENDING;
++    }
++
++    static Result run(URI index, File directory, Transport transport, Installer installer,
++            BooleanSupplier running) throws IOException {
++        return run(index, directory, transport, installer, running, true);
++    }
++
++    static Result run(URI index, File directory, Transport transport, Installer installer,
++            BooleanSupplier running, boolean allowDownload) throws IOException {
++        if (!running.getAsBoolean()) return Result.STOPPED;
++        if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("OTA directory");
++        try (RandomAccessFile lockFile = new RandomAccessFile(new File(directory, ".lock"), "rw");
++             FileLock lock = lockFile.getChannel().tryLock()) {
++            if (lock == null) return Result.BUSY;
++            Offer offer = transport.index(index);
++            if (offer == null) return Result.DENIED;
++            if (offer.bytes <= 0 || offer.sha256 == null || !offer.sha256.matches("[a-f0-9]{64}") ||
++                    !index.resolve(offer.sha256 + ".zip").equals(offer.url)) return Result.INVALID;
++            File part = new File(directory, offer.sha256 + ".part");
++            long offset = part.length();
++            if (offset > offer.bytes) {
++                Files.delete(part.toPath());
++                return Result.INVALID;
++            }
++            if (offset < offer.bytes && !allowDownload) return Result.INVALID;
++            if (offset < offer.bytes && !download(part, offset, offer, transport, running)) {
++                return running.getAsBoolean() ? Result.DENIED : Result.STOPPED;
++            }
++            if (!running.getAsBoolean()) return Result.STOPPED;
++            if (!part.setReadOnly()) throw new IOException("Could not seal staging file");
++            Result result = installer.install(part, offer, () -> {
++                if (!running.getAsBoolean()) return false;
++                try {
++                    return transport.authorized(offer) && running.getAsBoolean();
++                } catch (IOException e) {
++                    return false;
++                }
++            });
++            if (result == Result.INVALID) Files.delete(part.toPath());
++            return result;
++        } catch (OverlappingFileLockException e) {
++            return Result.BUSY;
++        }
++    }
++
++    private static boolean download(File part, long offset, Offer offer, Transport transport,
++            BooleanSupplier running) throws IOException {
++        long remaining = offer.bytes - offset;
++        try (Reply reply = transport.zip(offer, offset)) {
++            String encoding = reply.header("Content-Encoding");
++            String range = reply.header("Content-Range");
++            String expectedRange = offset == 0 ? null
++                    : "bytes " + offset + "-" + (offer.bytes - 1) + "/" + offer.bytes;
++            if (!reply.authenticated() || reply.status() != (offset == 0 ? 200 : 206) ||
++                    (encoding != null && !encoding.equals("identity")) ||
++                    !offer.etag().equals(reply.header("ETag")) ||
++                    !Long.toString(remaining).equals(reply.header("Content-Length")) ||
++                    !java.util.Objects.equals(range, expectedRange)) return false;
++            try (InputStream stream = reply.body(); RandomAccessFile file = new RandomAccessFile(part, "rw")) {
++                file.seek(offset);
++                byte[] buffer = new byte[64 * 1024];
++                while (remaining > 0 && running.getAsBoolean()) {
++                    int count = stream.read(buffer, 0, (int) Math.min(buffer.length, remaining));
++                    if (count < 0) throw new IOException("Truncated OTA response");
++                    file.write(buffer, 0, count);
++                    remaining -= count;
++                }
++                if (remaining == 0 && stream.read() != -1) {
++                    file.setLength(offset);
++                    throw new IOException("Oversized OTA response");
++                }
++                file.getFD().sync();
++                return remaining == 0;
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/controller/FirstUnitTransport.java b/app/src/main/java/org/lineageos/updater/controller/FirstUnitTransport.java
+new file mode 100644
+index 0000000..aa10e6b
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/FirstUnitTransport.java
+@@ -0,0 +1,87 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.updater.controller;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.io.IOException;
++import java.io.InputStream;
++import java.net.URI;
++import java.nio.charset.StandardCharsets;
++
++import javax.net.ssl.HttpsURLConnection;
++import javax.net.ssl.SSLSocketFactory;
++
++/** Per-enrollment transport. The caller supplies an app-scoped mTLS credential. */
++final class FirstUnitTransport implements FirstUnitOta.Transport {
++    private final SSLSocketFactory sockets;
++
++    FirstUnitTransport(SSLSocketFactory sockets) {
++        this.sockets = java.util.Objects.requireNonNull(sockets);
++    }
++
++    @Override
++    public FirstUnitOta.Offer index(URI index) throws IOException {
++        try (FirstUnitOta.Reply reply = open(index, "GET", null, 0)) {
++            if (!reply.authenticated() || reply.status() != 200) return null;
++            try (InputStream body = reply.body()) {
++                byte[] data = body.readNBytes(16_385);
++                if (data.length > 16_384) throw new IOException("OTA index exceeds limit");
++                JSONArray list = new JSONArray(new String(data, StandardCharsets.UTF_8));
++                if (list.length() == 0) return null;
++                JSONArray files = list.getJSONObject(0).getJSONArray("files");
++                if (list.length() != 1 || files.length() != 1) throw new IOException("Ambiguous OTA index");
++                JSONObject file = files.getJSONObject(0);
++                return new FirstUnitOta.Offer(URI.create(file.getString("url")), file.getLong("size"),
++                        file.getString("sha256"));
++            } catch (JSONException | IllegalArgumentException e) {
++                throw new IOException("Invalid OTA index", e);
++            }
++        }
++    }
++
++    @Override
++    public FirstUnitOta.Reply zip(FirstUnitOta.Offer offer, long offset) throws IOException {
++        return open(offer.url(), "GET", offer, offset);
++    }
++
++    @Override
++    public boolean authorized(FirstUnitOta.Offer offer) throws IOException {
++        try (FirstUnitOta.Reply reply = open(offer.url(), "HEAD", offer, 0)) {
++            return reply.authenticated() && reply.status() == 200 &&
++                    offer.etag().equals(reply.header("ETag")) &&
++                    Long.toString(offer.bytes()).equals(reply.header("Content-Length"));
++        }
++    }
++
++    private FirstUnitOta.Reply open(URI url, String method, FirstUnitOta.Offer offer, long offset)
++            throws IOException {
++        HttpsURLConnection connection = (HttpsURLConnection) url.toURL().openConnection();
++        connection.setSSLSocketFactory(sockets);
++        connection.setInstanceFollowRedirects(false);
++        connection.setUseCaches(false);
++        connection.setConnectTimeout(15_000);
++        connection.setReadTimeout(30_000);
++        connection.setRequestMethod(method);
++        connection.setRequestProperty("Accept-Encoding", "identity");
++        if (offset > 0) {
++            connection.setRequestProperty("Range", "bytes=" + offset + "-");
++            connection.setRequestProperty("If-Range", offer.etag());
++        }
++        final int status;
++        try {
++            status = connection.getResponseCode();
++        } catch (IOException e) {
++            connection.disconnect();
++            throw e;
++        }
++        return new FirstUnitOta.Reply() {
++            @Override public boolean authenticated() { return connection.getLocalCertificates() != null; }
++            @Override public int status() { return status; }
++            @Override public String header(String name) { return connection.getHeaderField(name); }
++            @Override public InputStream body() throws IOException { return connection.getInputStream(); }
++            @Override public void close() { connection.disconnect(); }
++        };
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java b/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java
+index 8626bb3..c519a8d 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java
++++ b/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java
+@@ -334,0 +335,3 @@ public class UpdaterController {
++        if (isFirstUnit(updateInfo.getDownloadId())) {
++            return mDownloads.putIfAbsent(updateInfo.getDownloadId(), new DownloadEntry(updateInfo)) == null;
++        }
+@@ -397,0 +401,4 @@ public class UpdaterController {
++        if (isFirstUnit(downloadId)) {
++            firstUnitMode().download(this, downloadId);
++            return;
++        }
+@@ -438,0 +446,4 @@ public class UpdaterController {
++        if (isFirstUnit(downloadId)) {
++            firstUnitMode().download(this, downloadId);
++            return;
++        }
+@@ -486,0 +498,4 @@ public class UpdaterController {
++        if (isFirstUnit(downloadId)) {
++            firstUnitMode().stop(false);
++            return;
++        }
+@@ -517,0 +533,4 @@ public class UpdaterController {
++        if (isFirstUnit(downloadId)) {
++            firstUnitMode().discard(this, downloadId);
++            return;
++        }
+@@ -544,0 +564,4 @@ public class UpdaterController {
++        if (isFirstUnit(downloadId)) {
++            firstUnitMode().stop(true);
++            return;
++        }
+@@ -598,0 +622,8 @@ public class UpdaterController {
++    public static boolean isFirstUnit(String id) {
++        return id != null && id.startsWith(FirstUnitEntry.PREFIX);
++    }
++
++    private FirstUnitMode firstUnitMode() {
++        return ((UpdaterApplication) mContext).getFirstUnitMode();
++    }
++
+@@ -599,0 +631,4 @@ public class UpdaterController {
++        if (isFirstUnit(downloadId)) {
++            Update update = getUpdate(downloadId);
++            return update != null && update.getStatus() == UpdateStatus.STARTING;
++        }
+@@ -606 +641 @@ public class UpdaterController {
+-        return mActiveDownloads > 0;
++        return mActiveDownloads > 0 || firstUnitMode().isDownloading();
+@@ -610 +645 @@ public class UpdaterController {
+-        return !mVerifyingUpdates.isEmpty();
++        return !mVerifyingUpdates.isEmpty() || firstUnitMode().isApplying();
+@@ -614 +649,3 @@ public class UpdaterController {
+-        return mVerifyingUpdates.contains(downloadId);
++        Update update = isFirstUnit(downloadId) ? getUpdate(downloadId) : null;
++        return mVerifyingUpdates.contains(downloadId) ||
++                (update != null && update.getStatus() == UpdateStatus.VERIFYING);
+diff --git a/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java b/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java
+index 58eb810..89856a5 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java
++++ b/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java
+@@ -99,0 +100 @@ public class UpdaterService extends Service {
++                    if (update == null) return;
+@@ -107 +108 @@ public class UpdaterService extends Service {
+-                    handleDownloadProgressChange(update);
++                    if (update != null) handleDownloadProgressChange(update);
+@@ -109,0 +111 @@ public class UpdaterService extends Service {
++                    if (update == null) return;
+@@ -191,0 +194,4 @@ public class UpdaterService extends Service {
++            if (UpdaterController.isFirstUnit(downloadId)) {
++                ((UpdaterApplication) getApplication()).getFirstUnitMode().apply(mUpdaterController, downloadId);
++                return START_STICKY;
++            }
+diff --git a/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt b/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
+index 421e289..80c7ada 100644
+--- a/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
++++ b/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
+@@ -10,0 +11,2 @@ import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.combine
++import org.lineageos.updater.controller.FirstUnitMode
+@@ -29 +31,10 @@ class UpdatesRepository(
+-    fun observeLocalUpdates(): Flow<List<Update>> = localDataSource.observeUpdates()
++    internal lateinit var firstUnitMode: FirstUnitMode
++
++    fun observeLocalUpdates(): Flow<List<Update>> = if (!::firstUnitMode.isInitialized) {
++        localDataSource.observeUpdates()
++    } else {
++        combine(localDataSource.observeUpdates(), firstUnitMode.offer) { updates, privateOffer ->
++            if (!firstUnitMode.enabled) updates else
++                updates.filter { it.downloadId == Update.LOCAL_ID } + listOfNotNull(privateOffer)
++        }
++    }
+@@ -41,0 +53,4 @@ class UpdatesRepository(
++        if (::firstUnitMode.isInitialized && firstUnitMode.enabled) {
++            withContext(Dispatchers.IO) { firstUnitMode.refresh() }
++            return System.currentTimeMillis()
++        }
+diff --git a/app/src/main/java/org/lineageos/updater/updates/state/UpdateOperationState.kt b/app/src/main/java/org/lineageos/updater/updates/state/UpdateOperationState.kt
+index 0d8d3eb..c38061f 100644
+--- a/app/src/main/java/org/lineageos/updater/updates/state/UpdateOperationState.kt
++++ b/app/src/main/java/org/lineageos/updater/updates/state/UpdateOperationState.kt
+@@ -113 +113,2 @@ data class UpdateOperationState(
+-                canExport = phase == UpdateOperationPhase.VERIFIED && !isLocal,
++                canExport = phase == UpdateOperationPhase.VERIFIED && !isLocal &&
++                        !UpdaterController.isFirstUnit(downloadId),
+diff --git a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
+index b720df5..fe9fe08 100644
+--- a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
++++ b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
+@@ -46 +46 @@ class UpdatesCheckWorker(
+-                if (followUp || inputData.getBoolean(PERIODIC, false)) {
++                if (!application.firstUnitMode.enabled && (followUp || inputData.getBoolean(PERIODIC, false))) {
+diff --git a/app/src/main/res/values/awai_first_unit.xml b/app/src/main/res/values/awai_first_unit.xml
+new file mode 100644
+index 0000000..f968b09
+--- /dev/null
++++ b/app/src/main/res/values/awai_first_unit.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- The release build owns mode selection, independently of persisted enrollment. -->
++    <bool name="awai_first_unit_private">false</bool>
++</resources>

@@ -170,8 +170,144 @@ attaching, and never delete R2 objects while switching.
 ## Local tests
 
 ```sh
-node --test deploy/ota-feed/test/worker.test.js android/release-signing/manifest.test.mjs
+node --test deploy/ota-feed/test/*.test.js android/release-signing/manifest.test.mjs
 PYTHONDONTWRITEBYTECODE=1 python3.11 -m unittest discover -s deploy/ota-feed/test
 sh deploy/ota-feed/test/test-updater-policy.sh
 node deploy/ota-feed/serve.mjs
 ```
+
+## First-unit OTA integration boundary
+
+`src/worker.js` dispatches first-unit requests only on the HTTPS origin in
+`FIRST_UNIT_ORIGIN`. The public pilot host keeps its current routes and
+data. The private index points back to the gated ZIP route. The Worker
+accepts these inputs from its environment:
+
+- `FIRST_UNIT_ARTIFACT` is JSON with `device`, `installedBuild`, `sha256`,
+  `bytes`, R2 `key` and upload `version`. Prepare this pin from the signed
+  release record and the exact verified upload.
+- `FIRST_UNIT_BUCKET` is a private R2 binding. The Worker checks the
+  configured upload version and size on HEAD and GET and serves ranged
+  reads directly from the binding. Replacement versions fail closed.
+  A resumed range can bind to the ZIP digest ETag with `If-Range`. A
+  mismatched validator gets no package bytes.
+- `FIRST_UNIT_AUTHORITY` is an internal service binding. It maps the
+  fingerprint from verified, non-revoked Cloudflare `request.cf.tlsClientAuth`
+  metadata to an app-scoped identity. The POST takes the fingerprint, private
+  origin, model, installed build and digest, and returns `{identity, grant}`
+  from the current enrollment and authoritative allowlist. The service must
+  enforce the designated issuer and credential scope. Client headers and
+  query parameters supply no identity. The same authority is checked
+  again after storage access and before the Worker returns the response.
+
+The Worker entry point tests use a synthetic R2 binding and test-only
+connection metadata to exercise this path in Node. Release provisioning
+must tie the signed pin to the checked upload version before serving.
+[R2 binding API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)
+[Cloudflare client certificate variables](https://developers.cloudflare.com/ssl/client-certificates/client-certificate-variables/)
+
+The authority Worker in `src/first-unit-authority.js` is a service binding
+target only. Its deployment requires `workers_dev = false`, disabled preview
+URLs and no routes or custom domains. Restrict the service binding to the
+trusted delivery Worker. The authority's internal URL alone does not authenticate
+the caller. Bind its policy database as `FIRST_UNIT_POLICY`. Every decision
+opens a fresh `first-primary` session for a single lookup.
+[D1 sessions](https://developers.cloudflare.com/d1/worker-api/d1-database/#withsession)
+
+The authority endpoint only reads. The designated stop operator uses the
+separate `operators/stop-first-unit.sql` statement through an approved write
+path. Bind the exact origin, device, installed build, digest, fingerprint,
+subject and generation. One returned row confirms the exact active grant was
+stopped. Zero rows means no matching active grant was changed. The operator
+identity and restricted write permissions remain deployment prerequisites.
+After a stop commits, new requests and requests awaiting their final authority
+check are denied. A response already authorized and streaming can finish.
+
+The host authenticates each request and supplies its verified app-scoped
+device subject and enrollment generation separately from the request. The
+apply host supplies the same kind of authenticated identity from its trusted
+session. The grant reader resolves current eligibility for the fixed
+model/build/digest and returns the eligible subject, generation, state and
+expiry in epoch milliseconds. An unavailable decision denies access. The
+same gate checks again after package verification and immediately before
+handing off to A/B. A denied apply returns only a status and a fixed reason,
+such as `{"status":"denied","reason":"stopped"}`. The A/B adapter still owns
+durable acceptance receipts and interrupted-update recovery.
+
+The manifest verifier must validate the release signature and approved source
+revision and return the verified ZIP pin. The apply gate copies the downloaded
+bytes into an immutable Blob, checks the signed size and SHA-256, and passes the
+same input object to the Android package-signature and A/B adapters. The
+fixture exercises an Ed25519 manifest signature, with substitutes for the
+Android signature verifier and A/B installer.
+
+### Android Updater
+
+`configure-release` also applies the first-unit Android patch.
+`UpdaterApplication.onCreate` selects the build's mode before update checks
+start. The packaged `awai_first_unit_private` resource defaults to false.
+A private build reads its explicit enrollment from app-private,
+device-protected preferences. Mode selection survives removal of the enrollment
+record, so a missing or invalid enrollment leaves the private feed empty.
+
+The trusted in-process enrollment caller must obtain explicit approval for
+the private HTTPS origin, release digest, target build, timestamp and SDK,
+and the device subject, current generation, expiry, Android Keystore alias
+and leaf certificate fingerprint. The app commits pending before consulting
+that approval port and activates only after checking the approved key entry.
+Cancel and clear remove the grant while retaining the local generation floor.
+After activation, Updater reads the registration on the next app startup.
+Offer and apply checks reopen the approved alias and compare its leaf
+fingerprint. The private key remains in Android Keystore.
+
+In private mode the existing Updates refresh uses the authenticated private index. The
+existing Download and Resume actions stage and verify the ZIP. The existing
+Install confirmation calls UpdaterService and applies only a staged package.
+The default application mode continues to use the public pilot. A configured
+private mode with unavailable credentials shows no remote offer. Private ZIPs
+stay in app-private staging and cannot be exported from the update screen.
+
+The dedicated transport rejects redirects and resumes only on the exact digest
+validator, length and range.
+The descriptor pins the input for the size and SHA-256 checks,
+`RecoverySystem.verifyPackage`, signed OTA metadata checks and A/B handoff
+via the existing UpdateEngine. The signed target must have a newer timestamp
+and a different incremental build. The signed metadata also binds the device
+and, for incremental OTAs, the source build.
+
+The installer persists a pending intent before a fresh authorized HEAD.
+A denial makes zero Binder calls. A returning A/B call writes an acceptance
+receipt with the existing installing marker. After a crash or restart, the
+installer reconciles against the installed incremental build and timestamp
+and reconnects to a known active installation. An ambiguous intent remains
+held for reconciliation and is never submitted again. The private path performs
+no automatic reboot. Public pilot, normal UI and Recovery keep their existing
+entry points. The current first-unit transaction is single-use.
+
+The host regression covers discovery, Download, Install, staging, transport
+validation and the handoff sequence with substitute signature, durable store
+and A/B ports. The Android adapter calls the real platform APIs. APK, rendered
+UI, descriptor-backed Binder handoff, persistence across Android restarts and
+device verification remain open.
+[Android UpdateEngine API](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/core/java/android/os/UpdateEngine.java)
+
+For standalone APK qualification, start with a clean Updater checkout at
+`1445c6104ffb33123d4e449a60e3c054ed5a9ee0`, apply
+`configure-release` with the existing pilot feed, and use JDK 21, Android SDK
+36 and the pinned Gradle 9.2.0 wrapper. Run the Updater's
+`pull-system-libs.sh <matching Soong out>` before `./gradlew :app:assembleDebug`.
+The debug package is `org.lineageos.updater.dev`. The matching platform build
+must supply `framework.jar`, `SettingsLib.jar` and `SpaLib.jar`. An Android
+SDK installation by itself cannot supply those inputs or the privileges needed
+for device execution.
+
+Production integration still needs the trusted registration caller and
+approval authority, an enrolled app-accessible Keystore key and an approved
+private release resource overlay. The local generation floor persists across
+normal restarts and logical clear. Full app-data removal requires fresh
+authority approval against the current generation. Edge mTLS, authoritative
+revocation and audit handling, private routing and R2 still need deployment
+and qualification. A HEAD and a local
+Binder call are separate operations. Qualify that boundary against stop and
+revocation before rollout. The checked-in Worker configuration has no
+private route or bindings.
