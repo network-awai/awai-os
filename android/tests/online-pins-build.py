@@ -184,6 +184,7 @@ def main():
                 '-cp', str(android_jar), '-d', str(jvm_classes),
                 str(src / 'Integrity.java'), str(src / 'KeyList.java'), str(src / 'StoreTrust.java'),
                 str(src / 'OnlinePins.java'), str(src / 'LatestPointer.java'), str(src / 'Catalog.java'),
+                str(src / 'UpdateFeed.java'),
                 str(ROOT / 'android/tests/jvm-pins/CatalogOnlinePinsCheck.java'),
             ], check=True)
 
