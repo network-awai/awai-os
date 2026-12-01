@@ -20,6 +20,11 @@ struct awai_efi_provider {
     /* Firmware platform attests the selected persist backend supports durable,
      * atomic compare-and-replace; an ordinary write+flush cannot attest this. */
     bool (*persist_has_atomic_replace)(const void *media, const void *persist);
+    /* The build-linked backend must confirm provisioning and current read/
+     * advance authorization for implicit location zero and all chain locations.
+     * The proof must apply to the very context used by read_index/advance_index.
+     * This check must not provision, advance an index, or accept a fallback. */
+    bool (*protected_nv_ready)(const void *rollback, const unsigned *locations, size_t count);
     /* Tables and callback contexts must live while the EFI handle is published. */
     GblEfiBootControlProtocol *boot_control;
     GblEfiAvbProtocol *avb;
