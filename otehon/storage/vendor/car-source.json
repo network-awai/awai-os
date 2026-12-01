@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/network-awai/network-awai-apex",
+  "revision": "9c9a6b09e92ba1802449041311bdc804076654b7",
+  "pullRequest": 181,
+  "sourceFixPullRequest": 180,
+  "extractedFromPullRequest": 147,
+  "status": "merged to owning main; PR 147 runtime is not a dependency",
+  "path": "src/awai/fs/car.cljc",
+  "sha256": "b4233a14b1ffc22920223faaa451c9d99888d180519757cc4d30c86ddcd8553e",
+  "profile": "CARv2 without optional on-disk index; raw leaves plus existing DAG-CBOR pack root",
+  "integerFixPullRequest": 204
+}
