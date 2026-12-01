@@ -11,7 +11,7 @@
 
 ## 試作の範囲
 
-候補は固定スナップショットでの Device → Installation → AppVersion と出典の読み取り。共有契約の型名・バージョン・エラー・fixture は Kotoba 側の固定参照が揃ってから照合する。[KOTOBA-985 #896 の固定 head](https://github.com/kotoba-lang/kotoba-lang/tree/e54169fcd0941741848be288e7d359e809e072c8) は型と出典の設計資料。候補抽出と型付き照会の設計参考は [NVIDIA Auto Ontology](https://github.com/NVIDIA/auto-ontology) と [Palantir Ontology SDK](https://www.palantir.com/docs/foundry/ontology-sdk/overview)。
+Kotoba の共有候補 v0.1 は固定スナップショットでの Device → Installation → AppRelease と出典の読み取り。[KOTOBA-985 #896 の固定 head](https://github.com/kotoba-lang/kotoba-lang/tree/e54169fcd0941741848be288e7d359e809e072c8) は型と出典の設計資料。候補抽出と型付き照会の設計参考は [NVIDIA Auto Ontology](https://github.com/NVIDIA/auto-ontology) と [Palantir Ontology SDK](https://www.palantir.com/docs/foundry/ontology-sdk/overview)。
 
 ローカル入口では、ホストが所有する呼出元と現在プロファイルを基準に、対象 1 件と公開可能な項目に絞る。版の確認には既存のパッケージ情報読み取りを使う。対象不在・許可不足・判定不能は区別する。外部送信、状態書き込み、アプリ起動を伴わない。合成 JVM 検証と Android ホスト実行の証拠は別に記録する。
 
@@ -23,4 +23,28 @@ bash android/spikes/device-ontology/check.sh "${ANDROID_HOME:-$HOME/Library/Andr
 
 試作内のネイティブ入口は、実 `HostActivity` のパッケージ ID と mode、および現在のプロセスユーザーを使って認可する。許可されたときだけ明示対象の PackageManager を 1 回読む。Yotei の Provider、APK 起動、外部ネットワーク、状態書き込みへの呼び出しはない。既存の APK ソース収集範囲の外に置き、外部から到達できる IPC や WebView メソッドは追加していない。
 
-JVM の同じ認可入口で、Home の許可（64-bit の版）、Store の拒否、別プロファイル、対象未許可・未指定、対象不在、OS 権限拒否・判定不能の 8 ケースを確認した。先行拒否の PackageManager 代役呼び出しは 0 回。すべての拒否・不在・判定不能の結果にパッケージ情報が含まれないことも確認した。Android SDK を使ったコンパイルは実 `HostActivity` と型を突き合わせる。Android フレームワーク上の入口実行、実プロファイルと PackageManager の可視性、共有契約の誤型・未知版、共有 fixture の適合は未検証。
+JVM の同じ認可入口で、Home の許可（64-bit の版）、Store の拒否、別プロファイル、対象未許可・未指定、対象不在、OS 権限拒否・判定不能の 8 ケースを確認した。先行拒否の PackageManager 代役呼び出しは 0 回。すべての拒否・不在・判定不能の結果にパッケージ情報が含まれないことも確認した。Android SDK を使ったコンパイルは実 `HostActivity` と型を突き合わせる。Android フレームワーク上の入口実行、実プロファイルと PackageManager の可視性は未検証。
+
+## 共有 v0.1 のオフライン照合
+
+[Kotoba Draft #1386](https://github.com/kotoba-lang/kotoba/pull/1386) の [fixture 固定コミット](https://github.com/kotoba-lang/kotoba/tree/ebd59f3b500e36069f82f60e649ed0d05228f16c/examples/device-app-ontology) を使用。schema は `device-app-ontology/schema/v0.1`、fixture は `device-app-ontology/fixture/v0.1`。6 ファイルの正確なバイト列を [SHA-256 一覧](fixture-sha256.txt) と照合する。原本を手元に用意した後、照会ランナーはディスク上の合成 JSON だけを読む。
+
+```sh
+python3 -I android/spikes/device-ontology/check-fixture.py .agent-output/kotoba-fixture
+```
+
+合成スナップショットの照会結果は、全レコード・順序・出典を含め manifest の期待値と比較した。4 個の snapshot/source CID はバイト列から再計算した。
+
+| ケース | オフライン照会の観測 | Home 認可への適用 |
+| --- | --- | --- |
+| initial-001-personal | Notes と Reader、出典 /assertions/0 | 2 件の一括読み取りは範囲外。両 app ID とも Home の明示対象外 |
+| initial-001-work | Notes、出典 /assertions/1 | work の結果は現在プロファイルの証明を持たず、Notes も明示対象外 |
+| initial-002-personal | 観測済み空リスト | 明示対象の指定なし。Android 上のパッケージ不在とは別 |
+| updated-001-personal | 更新版 Notes、出典 /assertions/0 | Notes は明示対象外。release CID を Android 版へ読み替えない |
+| updated-001-work | Notes、出典 /assertions/1 | work の結果は現在プロファイルの証明を持たず、Notes も明示対象外 |
+| updated-002-personal | 観測済み空リスト | 明示対象の指定なし。Android 上のパッケージ不在とは別 |
+| unobserved-scope | unobserved | 根拠となる観測が無いため Android 不在に変換する根拠も無い |
+| swapped-root | basis-mismatch | 照会拒否。Home に渡せる結果なし |
+| swapped-source | provenance-mismatch | 照会拒否。Home に渡せる結果なし |
+
+追加のローカルケースは DeviceId に release CID 文字列を入れる型誤りと、schema・mapping・vocabulary の未知版。Home のネイティブ入口は固定の OS メタデータ 2 項目だけを返す。項目選択の引数は設けていない。個別の合成 app/release と実 Android パッケージ/版の対応を証明する資料はこの fixture に含まれないため、結果を Home の読み取り権限へ変換しない。共有候補のオフライン照合は Kotoba Native 実行や実 Android ホスト実行とは独立した検証。
