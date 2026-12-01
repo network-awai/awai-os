@@ -7,6 +7,7 @@ import android.os.Process;
 import android.os.UserHandle;
 
 import network.awai.home.HomeActivity;
+import org.kotoba.deviceapp.v01.DeviceAppClient.*;
 
 /** Runs against a synthetic Home APK on a disposable Android emulator. */
 public final class AndroidReadProbe extends Instrumentation {
@@ -27,7 +28,8 @@ public final class AndroidReadProbe extends Instrumentation {
             UserHandle other = UserHandle.getUserHandleForUid(98700000);
             check(home, other, InstalledAppRead.TARGET, InstalledAppRead.Status.PROFILE_DENIED);
             check(home, current, "invalid.example.notes", InstalledAppRead.Status.TARGET_DENIED);
-            InstalledAppRead.Result available = AndroidInstalledAppRead.read(home, current, InstalledAppRead.TARGET);
+            AndroidInstalledAppRead.OntologyRead read = read(home, current, InstalledAppRead.TARGET);
+            InstalledAppRead.Result available = read.packageRead;
             if (!available.status.name().equals(expectedPackageResult)) {
                 throw new AssertionError("expected " + expectedPackageResult + ", got " + available.status);
             }
@@ -36,18 +38,42 @@ public final class AndroidReadProbe extends Instrumentation {
                         || !Long.valueOf(42).equals(available.versionCode))) {
                 throw new AssertionError("unexpected synthetic package result");
             }
+            if (available.status == InstalledAppRead.Status.FOUND) {
+                if (!(read.ontology instanceof Success success) || !success.apps().isEmpty()) {
+                    throw new AssertionError("SDK did not return a scoped success");
+                }
+                AndroidInstalledAppRead.OntologyRead invalid = AndroidInstalledAppRead.readOntology(
+                    home, current, InstalledAppRead.TARGET, new DeviceId("example.invalid:fixture-device"),
+                    new ScopeId("personal"), new SnapshotBasis("unknown-version-fixture", "{}", "{}"));
+                if (!(invalid.ontology instanceof Refusal refusal) || refusal.error() != QueryError.UNKNOWN_VERSION) {
+                    throw new AssertionError("SDK did not decode UNKNOWN_VERSION");
+                }
+                result.putString("ontology", "generated SDK parsed wire fixture; target filter returned zero rows");
+                result.putString("ontologyRefusal", "UNKNOWN_VERSION");
+            } else if (read.ontology != null) {
+                throw new AssertionError("ontology result on absent target");
+            }
             result.putString("packageResult", available.status.name());
             result.putString("negativeChecks", "PROFILE_DENIED TARGET_DENIED");
             finish(-1, result);
-        } catch (RuntimeException | AssertionError failure) {
+        } catch (TransportError | RuntimeException | AssertionError failure) {
             result.putString("failure", failure.toString());
             finish(1, result);
         }
     }
 
-    private static void check(HomeActivity home, UserHandle profile, String target, InstalledAppRead.Status expected) {
-        InstalledAppRead.Result result = AndroidInstalledAppRead.read(home, profile, target);
-        if (result.status != expected || result.packageId != null || result.versionCode != null) {
+    private static AndroidInstalledAppRead.OntologyRead read(HomeActivity home, UserHandle profile, String target)
+            throws TransportError {
+        return AndroidInstalledAppRead.readOntology(home, profile, target,
+            new DeviceId("example.invalid:fixture-device"), new ScopeId("personal"),
+            new SnapshotBasis("synthetic-root", "{}", "{}"));
+    }
+
+    private static void check(HomeActivity home, UserHandle profile, String target, InstalledAppRead.Status expected)
+            throws TransportError {
+        AndroidInstalledAppRead.OntologyRead read = read(home, profile, target);
+        InstalledAppRead.Result result = read.packageRead;
+        if (result.status != expected || result.packageId != null || result.versionCode != null || read.ontology != null) {
             throw new AssertionError("expected " + expected + ", got " + result.status);
         }
     }

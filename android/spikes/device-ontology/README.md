@@ -17,6 +17,15 @@ Kotoba の共有候補 v0.1 は固定スナップショットでの Device → I
 
 ## ローカル認可試作の再実行
 
+[Kotoba #1387 の固定版](https://github.com/kotoba-lang/kotoba/pull/1387) から生成済み Java を 1 ファイル用意する。配布 head は `5bde88fac1b1127baffc46d318828e8b8e8c9373`、[生成元](https://github.com/kotoba-lang/kotoba/tree/488e699af72bb9d01721dd3327393dd01242d802/examples/device-app-ontology/sdk) は `488e699af72bb9d01721dd3327393dd01242d802`。バイト列を SHA-256 `f245f2435b8de93f9142675245abc0a22b6dd635eedc30e6f110809fedf297ff` で検証する。取得手順と実行手順は分かれており、検証と照会はローカルで完結する。
+
+```sh
+mkdir -p .agent-output/sdk
+sdk=https://raw.githubusercontent.com/kotoba-lang/kotoba/5bde88fac1b1127baffc46d318828e8b8e8c9373/examples/device-app-ontology/sdk
+curl -fsS "$sdk/generated/java/org/kotoba/deviceapp/v01/DeviceAppClient.java" -o .agent-output/sdk/DeviceAppClient.java
+curl -fsS "$sdk/test/WrongType.java" -o .agent-output/sdk/WrongType.java
+```
+
 ```sh
 bash android/spikes/device-ontology/check.sh "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platforms/android-36/android.jar"
 ```
@@ -51,7 +60,7 @@ python3 -I android/spikes/device-ontology/check-fixture.py .agent-output/kotoba-
 
 ## 隔離 Android のホスト入口試験
 
-Android SDK 36 と Build Tools 36.0.0 で `python3 -I android/spikes/device-ontology/build-android-probe.py` を実行する。成果物は `.agent-output/ontology-probe/`。Home APK は実際の `HomeActivity` と `HostActivity`、合成の最小アセット、計測用 instrumentation を含む。Home の WebView 初期化に既存の INTERNET 宣言を使う。アセットは外部リソースを参照せず、試験では隔離 AVD の Wi-Fi とモバイル通信を無効にした。合成 Yotei APK は版コード 42 のメタデータのみを持つ。
+JDK 17 以上、Android SDK 36、Build Tools 36.0.0、NDK 27.0.12077973 で `python3 -I android/spikes/device-ontology/build-android-probe.py` を実行する。成果物は `.agent-output/ontology-probe/`。Home APK は実際の `HomeActivity` と `HostActivity`、合成の最小アセット、計測用 instrumentation を含む。Home の WebView 初期化に既存の INTERNET 宣言を使う。アセットは外部リソースを参照せず、試験では隔離 AVD の Wi-Fi とモバイル通信を無効にした。合成 Yotei APK は版コード 42 のメタデータのみを持つ。
 
 空の Android 35 AVD を使い、接続先をその AVD のシリアルに固定する。以下は `emulator-5586` を使用した実行例。
 
@@ -66,4 +75,8 @@ adb -s emulator-5586 shell am instrument -w -e expectedPackageResult FOUND netwo
 
 両回とも `INSTRUMENTATION_CODE: -1`。同じ入口で `ABSENT` と `FOUND`（版コード 42）、各回で `PROFILE_DENIED` と `TARGET_DENIED` を観測した。別プロファイルは存在しない UserHandle を使った拒否試験。実際の複数プロファイル、実機と製品 APK、異なる呼出元・OS 権限不足・判定不能の Android 実行は範囲外。後者の判定経路は JVM の代役で確認した。
 
-Kotoba Native 側は [#1386 の同一 head 証跡](https://github.com/kotoba-lang/kotoba/actions/runs/46565705695/job/142364140286)（`d1e26778adad12df5ab9c4a8361b2eb988cb9aaa`）。共有 fixture は上記の別 pin のまま。生成 Java SDK の統合には Kotoba 担当から生成元、生成物の pin および利用 API の受領が必要。
+Kotoba Native 側は [#1386 の同一 head 証跡](https://github.com/kotoba-lang/kotoba/actions/runs/46565705695/job/142364140286)（`d1e26778adad12df5ab9c4a8361b2eb988cb9aaa`）。共有 fixture は上記の別 pin のまま。[上流の三言語 SDK CI](https://github.com/kotoba-lang/kotoba/actions/runs/46575146249/job/142395644293) は固定 head で成功。
+
+`AndroidInstalledAppRead.readOntology` は既存 Home の読み取りを先に実行する。結果が `FOUND` の場合だけ、ホストが選ぶ固定の APK 内パスで生成 `DeviceAppClient.installedApps` を呼び、成功結果を明示対象の app ID で絞る。PackageManager が返す版コードと共有 ontology の release CID は個別の値として扱う。試験用 APK には Android ARM64 の合成 wire peer を同梱した。生成 SDK の実プロセス呼び出し、wire パースと対象フィルタ、`Refusal(UNKNOWN_VERSION)` を同じ入口で観測した。不在または認可拒否では ontology 結果を返さない。descriptor と製品 APK の組み立て経路に変更はない。
+
+型拒否は SDK 36 用コンパイルの後、`javac --release 17 -XDrawDiagnostics -cp .agent-output/device-ontology/android -d .agent-output/ontology-probe .agent-output/sdk/WrongType.java` で再実行できる。期待は ScopeId を DeviceId に渡す箇所のコンパイルエラー。ログは `.agent-output/ontology-probe/sdk-{fixture,jvm,wrong-type,absent,present}.log`。Android で実行した backend は合成 wire peer。共有9例はローカル Python と上流 Kotoba Native/SDK CI の証拠があり、Android 版 Kotoba Native での共有9例は未検証。
