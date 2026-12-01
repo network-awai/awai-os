@@ -23,7 +23,7 @@ bash android/spikes/device-ontology/check.sh "${ANDROID_HOME:-$HOME/Library/Andr
 
 試作内のネイティブ入口は、実 `HostActivity` のパッケージ ID と mode、および現在のプロセスユーザーを使って認可する。許可されたときだけ明示対象の PackageManager を 1 回読む。Yotei の Provider、APK 起動、外部ネットワーク、状態書き込みへの呼び出しはない。既存の APK ソース収集範囲の外に置き、外部から到達できる IPC や WebView メソッドは追加していない。
 
-JVM の同じ認可入口で、Home の許可（64-bit の版）、Store の拒否、別プロファイル、対象未許可・未指定、対象不在、OS 権限拒否・判定不能の 8 ケースを確認した。先行拒否の PackageManager 代役呼び出しは 0 回。すべての拒否・不在・判定不能の結果にパッケージ情報が含まれないことも確認した。Android SDK を使ったコンパイルは実 `HostActivity` と型を突き合わせる。Android フレームワーク上の入口実行、実プロファイルと PackageManager の可視性は未検証。
+JVM の同じ認可入口で、Home の許可（64-bit の版）、Store の拒否、別プロファイル、対象未許可・未指定、対象不在、OS 権限拒否・判定不能の 8 ケースを確認した。先行拒否の PackageManager 代役呼び出しは 0 回。すべての拒否・不在・判定不能の結果にパッケージ情報が含まれないことも確認した。Android SDK を使ったコンパイルは実 `HostActivity` と型を突き合わせる。Android フレームワーク上の結果は次節に記録する。
 
 ## 共有 v0.1 のオフライン照合
 
@@ -48,3 +48,22 @@ python3 -I android/spikes/device-ontology/check-fixture.py .agent-output/kotoba-
 | swapped-source | provenance-mismatch | 照会拒否。Home に渡せる結果なし |
 
 追加のローカルケースは DeviceId に release CID 文字列を入れる型誤りと、schema・mapping・vocabulary の未知版。Home のネイティブ入口は固定の OS メタデータ 2 項目だけを返す。項目選択の引数は設けていない。個別の合成 app/release と実 Android パッケージ/版の対応を証明する資料はこの fixture に含まれないため、結果を Home の読み取り権限へ変換しない。共有候補のオフライン照合は Kotoba Native 実行や実 Android ホスト実行とは独立した検証。
+
+## 隔離 Android のホスト入口試験
+
+Android SDK 36 と Build Tools 36.0.0 で `python3 -I android/spikes/device-ontology/build-android-probe.py` を実行する。成果物は `.agent-output/ontology-probe/`。Home APK は実際の `HomeActivity` と `HostActivity`、合成の最小アセット、計測用 instrumentation を含む。Home の WebView 初期化に既存の INTERNET 宣言を使う。アセットは外部リソースを参照せず、試験では隔離 AVD の Wi-Fi とモバイル通信を無効にした。合成 Yotei APK は版コード 42 のメタデータのみを持つ。
+
+空の Android 35 AVD を使い、接続先をその AVD のシリアルに固定する。以下は `emulator-5586` を使用した実行例。
+
+```sh
+adb -s emulator-5586 shell svc wifi disable
+adb -s emulator-5586 shell svc data disable
+adb -s emulator-5586 install --no-incremental .agent-output/ontology-probe/home.apk
+adb -s emulator-5586 shell am instrument -w -e expectedPackageResult ABSENT network.awai.home/network.awai.platform.AndroidReadProbe
+adb -s emulator-5586 install --no-incremental .agent-output/ontology-probe/yotei-fixture.apk
+adb -s emulator-5586 shell am instrument -w -e expectedPackageResult FOUND network.awai.home/network.awai.platform.AndroidReadProbe
+```
+
+両回とも `INSTRUMENTATION_CODE: -1`。同じ入口で `ABSENT` と `FOUND`（版コード 42）、各回で `PROFILE_DENIED` と `TARGET_DENIED` を観測した。別プロファイルは存在しない UserHandle を使った拒否試験。実際の複数プロファイル、実機と製品 APK、異なる呼出元・OS 権限不足・判定不能の Android 実行は範囲外。後者の判定経路は JVM の代役で確認した。
+
+Kotoba Native 側は [#1386 の同一 head 証跡](https://github.com/kotoba-lang/kotoba/actions/runs/46565705695/job/142364140286)（`d1e26778adad12df5ab9c4a8361b2eb988cb9aaa`）。共有 fixture は上記の別 pin のまま。生成 Java SDK の統合には Kotoba 担当から生成元、生成物の pin および利用 API の受領が必要。
