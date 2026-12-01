@@ -9,16 +9,20 @@ diff --git a/src/com/android/settings/network/NetworkProviderSettings.java b/src
  import com.android.settings.troubleshooting.TroubleshootingUtils;
 +import com.android.settings.widget.FocusIndicatorDrawable;
  import com.android.settings.widget.GearPreference;
-@@ -454,2 +456,19 @@
+@@ -454,2 +456,23 @@
                          });
 +                // Keep the setup footer reachable from the floating Back button by keyboard.
 +                // A forward link also supplies the reverse link for Shift+Tab.
 +                Button skip = mFooterBarMixin.getSecondaryButtonView();
 +                View back = layout.findManagedViewById(
 +                        com.google.android.setupdesign.R.id.sud_floating_back_button);
-+                if (skip != null && back != null) {
++                if (skip != null) {
 +                    skip.setFocusable(true);
-+                    back.setNextFocusForwardId(skip.getId());
++                    if (back != null) {
++                        back.setNextFocusForwardId(skip.getId());
++                        back.setNextFocusDownId(skip.getId());
++                        skip.setNextFocusUpId(back.getId());
++                    }
 +                    // Use the footer text color for a theme-aware inset focus ring.
 +                    skip.setForeground(new FocusIndicatorDrawable.Builder(skip.getContext())
 +                            .withColorInt(skip.getCurrentTextColor())
