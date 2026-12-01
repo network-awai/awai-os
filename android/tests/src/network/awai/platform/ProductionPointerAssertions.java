@@ -43,12 +43,22 @@ public final class ProductionPointerAssertions {
         refuse(CATALOG, APK.replace("/network-awai/awai-os/", "/network-awai/other/"), pointer, keys, "pointer-url");
         refuse(CATALOG, RELEASE + "../itonami.apk", pointer, keys, "pointer-url");
         refuse(CATALOG, APK, catalog, keys, "pointer-signature");
+        String limitedRepository = "https://store-qa.example.net/awai/releases/";
+        String limitedCatalog = limitedRepository + CATALOG.substring(UpdateFeed.REPOSITORY.length());
+        String limitedApk = limitedRepository + APK.substring(UpdateFeed.REPOSITORY.length());
+        LatestPointer limited = LatestPointer.verifyEnvelope(envelope(limitedCatalog, limitedApk, pointer),
+                keys, NOW, 1, true, limitedRepository);
+        require(limitedApk.equals(limited.apks.get(APP).url), "limited signed APK URL preserved");
+        refuse(limitedCatalog, limitedApk, pointer, keys, "pointer-url");
+        refuse(limitedCatalog, APK, pointer, keys, "pointer-url", limitedRepository);
+        refuse(limitedCatalog, limitedApk.replace(REVISION, "f" + REVISION.substring(1)),
+                pointer, keys, "pointer-url", limitedRepository);
         String approvedSha = Integrity.sha256(new byte[]{1});
         require(APK.equals(AutoUpdater.approvedProductPin(accepted, APP, approvedSha).url),
                 "interactive approval selects the current signed APK");
         refuseSelection(accepted, APP, Integrity.sha256(new byte[]{2}));
         refuseSelection(accepted, "network.awai.gaka", approvedSha);
-        return 11;
+        return 15;
     }
 
     private static void refuseSelection(LatestPointer pointer, String app, String sha) {
@@ -63,8 +73,13 @@ public final class ProductionPointerAssertions {
 
     private static void refuse(String catalog, String apk, KeyPair signer, KeyList keys, String reason)
             throws Exception {
+        refuse(catalog, apk, signer, keys, reason, UpdateFeed.REPOSITORY);
+    }
+
+    private static void refuse(String catalog, String apk, KeyPair signer, KeyList keys,
+                               String reason, String repository) throws Exception {
         try {
-            LatestPointer.verifyEnvelope(envelope(catalog, apk, signer), keys, NOW, 1, true);
+            LatestPointer.verifyEnvelope(envelope(catalog, apk, signer), keys, NOW, 1, true, repository);
         } catch (SecurityException refused) {
             require(reason.equals(refused.getMessage()), "expected " + reason + ", got " + refused.getMessage());
             return;

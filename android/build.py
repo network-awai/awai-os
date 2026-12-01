@@ -25,6 +25,9 @@ MAX_ONLINE_APK_BYTES = 64 * 1024 * 1024
 INT64_MIN = -(1 << 63)
 INT64_MAX = (1 << 63) - 1
 ONLINE_PIN_PREFIX = 'https://raw.githubusercontent.com/network-awai/awai-os/'
+_PRODUCT_UPDATE_BASE_RE = re.compile(
+    r'https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+'
+    r'[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?/(?:[A-Za-z0-9_-]+/)*')
 _CATALOG_APP_RE = re.compile(r'network\.itonami\.[a-z][a-z0-9]{1,62}')
 _ONLINE_PIN_REV_RE = re.compile(r'[0-9a-f]{40}')
 _ONLINE_PIN_SHA_RE = re.compile(r'[0-9a-f]{64}')
@@ -238,10 +241,19 @@ def main():
     # not by the APK key. Without --key-list the Store pins the APK key for both, as before.
     ap.add_argument('--key-list', type=pathlib.Path, help='directory with store-root.der, keys.txt and keys.sig (android/key-list.py sign)')
     ap.add_argument('--product-update-channel', help='approved channel under store/latest/ for the product Store background updater')
+    ap.add_argument('--product-update-base', help='approved HTTPS repository prefix for the product channel')
     ap.add_argument('--catalog-keystore', type=pathlib.Path, help='keystore of a catalog key listed in --key-list')
     ap.add_argument('--catalog-key-alias')
     ap.add_argument('--catalog-pass-env', help='name of the environment variable that holds the catalog keystore password')
     args=ap.parse_args()
+    if args.product_update_base is not None:
+        repository = args.product_update_base
+        if not args.product_update_channel:
+            ap.error('--product-update-base requires --product-update-channel')
+        if len(repository) > 512 or not _PRODUCT_UPDATE_BASE_RE.fullmatch(repository):
+            ap.error('--product-update-base requires a canonical HTTPS host and path ending in /')
+        if repository != ONLINE_PIN_PREFIX and args.online_pins:
+            ap.error('a custom product feed uses signed native pointers, without a separate WebView feed')
     if args.product_update_channel is not None:
         channel = args.product_update_channel
         if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,62}', channel) or channel in ('dev', 'development'):
@@ -378,7 +390,9 @@ def main():
                         ignore=shutil.ignore_patterns('packages','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig') if kind!='store' else None)
         update_feed = staged_assets/'product-update-feed.txt'
         if update_channel:
-            update_feed.write_text(update_channel, encoding='ascii')
+            product_base = args.product_update_base
+            configuration = update_channel if not product_base else update_channel + '\n' + product_base
+            update_feed.write_text(configuration, encoding='ascii')
         else:
             update_feed.unlink(missing_ok=True)
         if kind!='store':

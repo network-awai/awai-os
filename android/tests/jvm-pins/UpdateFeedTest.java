@@ -22,7 +22,36 @@ public final class UpdateFeedTest {
                 "shipping\n", "https://raw.githubusercontent.com", "shipping?x"}) {
             check(UpdateFeed.resolve(PRODUCT, channel) == null, "invalid production channel");
         }
-        System.out.println("16 UpdateFeed checks, 0 failures");
+
+        String repository = "https://store-qa.example.net/awai/releases/";
+        String revision = "0123456789abcdef0123456789abcdef01234567";
+        String distribution = repository + revision + "/store/distribution/";
+        String release = distribution + "rel-20261201-r17/";
+        UpdateFeed limited = UpdateFeed.resolve(PRODUCT, "shipping\n" + repository);
+        check(limited != null && limited.base.equals(repository + "main/store/latest/shipping/"),
+                "limited feed has a fixed latest path");
+        check(!limited.scope.equals(product.scope), "new repository cannot inherit consent or its pointer floor");
+        check(product.scope.equals(UpdateFeed.resolve(PRODUCT, "shipping\n" + UpdateFeed.REPOSITORY).scope),
+                "explicit public default retains the existing consent and floor");
+        check(UpdateFeed.resolve(DEV, "shipping\n" + repository) == null, "development root cannot use a product base");
+        check(limited.permitsFetch(limited.base + "keys-envelope.json"), "exact mutable key list accepted");
+        check(limited.permitsFetch(limited.base + "pointer-envelope.json"), "exact mutable pointer accepted");
+        check(limited.permitsFetch(release + "app.apk"), "commit-pinned release accepted");
+        for (String wrong : new String[]{limited.base + "catalog-envelope.json",
+                repository + "main/store/latest/preview/pointer-envelope.json",
+                distribution + "dev/app.apk", release + "../app.apk", release + "%2e%2e/app.apk",
+                release + "app.apk?key=1", release + "app.apk#part",
+                release.replace("/awai/releases/", "/awai/other/") + "app.apk",
+                release.replace("store-qa.example.net", "another.example.net") + "app.apk"}) {
+            check(!limited.permitsFetch(wrong), "unapproved fetch URL");
+        }
+        for (String wrong : new String[]{"http://store-qa.example.net/", "https://store-qa.example.net:443/",
+                "https://user@store-qa.example.net/", "https://store-qa.example.net/../",
+                "https://store-qa.example.net/a%2fb/", "https://store-qa.example.net/awai?flag/",
+                "https://store-qa.example.net/awai", repository + "\n"}) {
+            check(UpdateFeed.resolve(PRODUCT, "shipping\n" + wrong) == null, "invalid product repository");
+        }
+        System.out.println("UpdateFeed checks passed");
     }
 
     private static void check(boolean condition, String name) {
