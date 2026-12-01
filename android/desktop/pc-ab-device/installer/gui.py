@@ -842,11 +842,12 @@ class InstallerUI:
         self.render(force=True)
 
     def on_reboot(self):
+        from strings import T
         if self.too_soon():
             return
-        if self.c.reboot() == "refused":
-            from strings import T
-            self.c.message = T["rebootBusy"]
+        result = self.c.reboot()
+        if result != "done":
+            self.c.message = T["rebootBusy"] if result == "refused" else T["rebootFailed"]
         self.render(force=True)
 
     def on_power(self, button):
@@ -929,6 +930,9 @@ def main(argv=None):
 
     def on_key(_w, event):
         name = Gdk.keyval_name(event.keyval)
+        if keys.reboot_shortcut(name, int(event.state)):
+            ui.on_reboot()
+            return True
         if keys.swallow(name, int(event.state)):
             return True
         ensure_toplevel_focus(win)  # focus can be lost to key mashing or a lost X focus; the first Tab must still count
