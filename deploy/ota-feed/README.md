@@ -245,7 +245,14 @@ Android signature verifier and A/B installer.
 
 `configure-release` also applies the first-unit Android patch.
 `UpdaterApplication.onCreate` selects the build's mode before update checks
-start. The packaged `awai_first_unit_private` resource defaults to false.
+start. The packaged `awai_first_unit_private` resource defaults to false. The PC
+build accepts `AWAI_FIRST_UNIT_OTA_MODE=private` for the explicit first-unit
+variant. The normal build selects `public`, including on a reused source
+checkout. Private build artifacts use the separate
+`awai-virtio-g2-first-unit-private/` prefix.
+Verify the packaged mode on the fixed target-files with
+`updater-feed.py verify-target-files --first-unit-mode private` before enrollment.
+The receipt records the packaged Updater APK's SHA-256 and length.
 A private build reads its explicit enrollment from app-private,
 device-protected preferences. Mode selection survives removal of the enrollment
 record, so a missing or invalid enrollment leaves the private feed empty.

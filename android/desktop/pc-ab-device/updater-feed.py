@@ -19,8 +19,16 @@ from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
 
 STRINGS = Path("app/src/main/res/values/strings.xml")
+FIRST_UNIT = Path("app/src/main/res/values/awai_first_unit.xml")
+FIRST_UNIT_BOOL = re.compile(r'(<bool name="awai_first_unit_private">)(true|false)(</bool>)')
 RESOURCE = re.compile(r'(<string name="updater_server_url" translatable="false">)([^<]*)(</string>)')
 APK_DEFAULT = re.compile(r'^\s*resource [^\s]+ string/updater_server_url\n\s*\(\) "([^"]+)"', re.MULTILINE)
+APK_FIRST_UNIT = re.compile(
+    r'^[ \t]*resource \S+ bool/awai_first_unit_private[ \t]*\n(.*?)(?=^[ \t]*resource |\Z)',
+    re.MULTILINE | re.DOTALL,
+)
+APK_CONFIGURATION = re.compile(r'^[ \t]*\(([^)]*)\)[ \t]+([^\r\n]+)', re.MULTILINE)
+FIRST_UNIT_MODES = {"public": "false", "private": "true"}
 PLACEHOLDER = re.compile(r"\{(?:device|type|incr)\}")
 
 
@@ -55,7 +63,19 @@ def configure(checkout, url):
         path.write_text(content[:match.start(2)] + replacement + content[match.end(2):], encoding="utf-8")
 
 
-def configure_release(checkout, url):
+def configure_first_unit(checkout, mode):
+    path = checkout / FIRST_UNIT
+    content = path.read_text(encoding="utf-8")
+    matches = list(FIRST_UNIT_BOOL.finditer(content))
+    if len(matches) != 1:
+        raise ValueError(f"{path}: expected exactly one static awai_first_unit_private resource")
+    match, = matches
+    replacement = FIRST_UNIT_MODES[mode]
+    if match[2] != replacement:
+        path.write_text(content[:match.start(2)] + replacement + content[match.end(2):], encoding="utf-8")
+
+
+def configure_release(checkout, url, first_unit_mode="public"):
     revision = "1445c6104ffb33123d4e449a60e3c054ed5a9ee0"
     git = ["git", "-C", str(checkout)]
     actual = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
@@ -64,10 +84,18 @@ def configure_release(checkout, url):
     patch_dir = Path(__file__).resolve().parent / "patches"
     apply = [*git, "apply", "--unidiff-zero"]
     first_unit = str(patch_dir / "updater-first-unit-ota.patch")
-    # The final layer edits lines introduced by the maintenance patch.
-    if subprocess.run([*apply, "--reverse", "--check", first_unit],
-                      capture_output=True).returncode == 0:
+
+    def configure_variant():
         configure(checkout, url)
+        configure_first_unit(checkout, first_unit_mode)
+
+    # The final layer edits lines introduced by the maintenance patch.
+    # The selected build may have replaced the default in this one resource.
+    if (checkout / FIRST_UNIT).is_file() and subprocess.run(
+        [*apply, "--reverse", "--check", f"--exclude={FIRST_UNIT}", first_unit],
+        capture_output=True,
+    ).returncode == 0:
+        configure_variant()
         return
     maintenance = str(patch_dir / "updater-pc-maintenance.patch")
     current_build = str(patch_dir / "updater-current-local-build.patch")
@@ -78,7 +106,7 @@ def configure_release(checkout, url):
     ]
     if not missing:
         subprocess.run([*apply, first_unit], check=True)
-        configure(checkout, url)
+        configure_variant()
         return
 
     pending = []
@@ -103,7 +131,7 @@ def configure_release(checkout, url):
         if pending:
             subprocess.run([*apply, "--reverse", *pending], check=True)
         raise
-    configure(checkout, url)
+    configure_variant()
 
 
 def apk_resources(apk, aapt2):
@@ -111,9 +139,16 @@ def apk_resources(apk, aapt2):
     return result.stdout
 
 
-def verify_apk(apk, url, aapt2):
-    if APK_DEFAULT.findall(apk_resources(apk, aapt2)) != [url]:
+def verify_apk(apk, url, aapt2, first_unit_mode=None):
+    resources = apk_resources(apk, aapt2)
+    if APK_DEFAULT.findall(resources) != [url]:
         raise ValueError("built Updater default feed does not match the configured release URL")
+    if first_unit_mode is not None:
+        variants = APK_FIRST_UNIT.findall(resources)
+        if len(variants) != 1 or APK_CONFIGURATION.findall(variants[0]) != [
+            ("", FIRST_UNIT_MODES[first_unit_mode])
+        ]:
+            raise ValueError(f"built Updater does not have the requested {first_unit_mode} OTA mode")
 
 
 def verified_sha256(file, expected):
@@ -128,7 +163,7 @@ def properties(text):
     return dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
 
 
-def verify_target_files(package, expected_sha256, url, device, aapt2):
+def verify_target_files(package, expected_sha256, url, device, aapt2, first_unit_mode=None):
     with package.open("rb") as file:
         verified_sha256(file, expected_sha256)
         with ZipFile(file) as archive, tempfile.TemporaryDirectory() as stage:
@@ -170,12 +205,21 @@ def verify_target_files(package, expected_sha256, url, device, aapt2):
                     shutil.copyfileobj(content, output)
                 apk_paths[name] = destination
 
-            verify_apk(apk_paths["Updater"], url, aapt2)
+            updater = apk_paths["Updater"]
+            verify_apk(updater, url, aapt2, first_unit_mode)
+            updater_receipt = {}
+            if first_unit_mode is not None:
+                with updater.open("rb") as apk_file:
+                    updater_receipt = {
+                        "firstUnitOtaMode": first_unit_mode,
+                        "updaterApkSha256": hashlib.file_digest(apk_file, "sha256").hexdigest(),
+                        "updaterApkBytes": updater.stat().st_size,
+                    }
             if not re.search(r"\bresource \S+ layout/awai_welcome_activity\b",
                              apk_resources(apk_paths["LineageSetupWizard"], aapt2)):
                 raise ValueError("built SetupWizard does not include Awai Welcome")
-    return {"targetFilesSha256": expected_sha256, "device": device,
-            "feed": url, "abPartitions": sorted(partitions), "welcome": True}
+    return {"targetFilesSha256": expected_sha256, "device": device, "feed": url,
+            "abPartitions": sorted(partitions), "welcome": True, **updater_receipt}
 
 
 def zip_data_range(file, entry):
@@ -377,16 +421,19 @@ def main():
     release = subcommands.add_parser("configure-release")
     release.add_argument("checkout", type=Path)
     release.add_argument("feed", type=feed_url)
+    release.add_argument("--first-unit-mode", choices=FIRST_UNIT_MODES, default="public")
     apk = subcommands.add_parser("verify-apk")
     apk.add_argument("apk", type=Path)
     apk.add_argument("feed", type=feed_url)
     apk.add_argument("--aapt2", default="aapt2")
+    apk.add_argument("--first-unit-mode", choices=FIRST_UNIT_MODES)
     target = subcommands.add_parser("verify-target-files")
     target.add_argument("target_files", type=Path)
     target.add_argument("feed", type=feed_url)
     target.add_argument("--sha256", required=True, help="SHA-256 from the trusted signing record")
     target.add_argument("--device", required=True)
     target.add_argument("--aapt2", default="aapt2")
+    target.add_argument("--first-unit-mode", choices=FIRST_UNIT_MODES)
     ota = subcommands.add_parser("verify-ota")
     ota.add_argument("ota_zip", type=Path)
     ota.add_argument("certificate", type=Path)
@@ -422,12 +469,13 @@ def main():
         if args.command == "configure":
             configure(args.checkout, args.feed)
         elif args.command == "configure-release":
-            configure_release(args.checkout, args.feed)
+            configure_release(args.checkout, args.feed, args.first_unit_mode)
         elif args.command == "verify-apk":
-            verify_apk(args.apk, args.feed, args.aapt2)
+            verify_apk(args.apk, args.feed, args.aapt2, args.first_unit_mode)
         elif args.command == "verify-target-files":
             print(json.dumps(verify_target_files(
                 args.target_files, args.sha256, args.feed, args.device, args.aapt2,
+                args.first_unit_mode,
             ), indent=2))
         elif args.command == "verify-ota":
             print(json.dumps(verify_ota(

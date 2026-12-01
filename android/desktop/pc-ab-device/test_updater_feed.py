@@ -41,7 +41,8 @@ class UpdaterFeedTest(unittest.TestCase):
                         archive.writestr("SYSTEM_EXT/priv-app/LineageSetupWizard/LineageSetupWizard.apk", b"welcome")
                     def resources(apk, _aapt):
                         if apk.read_bytes() == b"updater":
-                            return f'  resource 0x7f12045b string/updater_server_url\n    () "{FEED}"\n'
+                            return (f'  resource 0x7f12045b string/updater_server_url\n    () "{FEED}"\n'
+                                    '  resource 0x7f050001 bool/awai_first_unit_private\n    () true\n')
                         return "  resource 0x7f12045b layout/awai_welcome_activity\n" if welcome else ""
                     digest = sha256(package.read_bytes()).hexdigest()
                     args = (package, digest, FEED, "virtio_x86_64", "aapt2")
@@ -51,6 +52,10 @@ class UpdaterFeedTest(unittest.TestCase):
                                 updater.verify_target_files(*args)
                         else:
                             self.assertEqual(updater.verify_target_files(*args)["targetFilesSha256"], digest)
+                            result = updater.verify_target_files(*args, first_unit_mode="private")
+                            self.assertEqual(result["firstUnitOtaMode"], "private")
+                            self.assertEqual(result["updaterApkBytes"], len(b"updater"))
+                            self.assertEqual(result["updaterApkSha256"], sha256(b"updater").hexdigest())
 
     def test_configuration_is_literal_and_idempotent(self):
         with TemporaryDirectory() as directory:
@@ -76,6 +81,46 @@ class UpdaterFeedTest(unittest.TestCase):
                     "https://release.example/feed#", "https://release.example/feed\0"):
             with self.subTest(url=url), self.assertRaises(argparse.ArgumentTypeError):
                 updater.feed_url(url)
+
+    def test_explicit_first_unit_mode_is_reversible(self):
+        with TemporaryDirectory() as directory:
+            checkout = Path(directory)
+            resource = checkout / updater.FIRST_UNIT
+            resource.parent.mkdir(parents=True)
+            baseline = '<resources><bool name="awai_first_unit_private">false</bool></resources>\n'
+            resource.write_text(baseline, encoding="utf-8")
+            updater.configure_first_unit(checkout, "private")
+            private = resource.read_text(encoding="utf-8")
+            self.assertEqual(private, baseline.replace("false", "true"))
+            updater.configure_first_unit(checkout, "private")
+            self.assertEqual(resource.read_text(encoding="utf-8"), private)
+            updater.configure_first_unit(checkout, "public")
+            self.assertEqual(resource.read_text(encoding="utf-8"), baseline)
+            resource.write_text("<resources/>", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "exactly one static"):
+                updater.configure_first_unit(checkout, "private")
+
+    def test_built_first_unit_mode_requires_a_single_default(self):
+        feed = f'  resource 0x7f12045b string/updater_server_url\n    () "{FEED}"\n'
+        resource = "  resource 0x7f050001 bool/awai_first_unit_private\n"
+        cases = (
+            ("private", resource + "    () true\n", True),
+            ("public", resource + "    () false\n", True),
+            ("private", resource + "    () false\n", False),
+            ("public", resource + "    () true\n", False),
+            ("private", "", False),
+            ("private", resource + "    () true\n    (night) false\n", False),
+            ("private", (resource + "    () true\n") * 2, False),
+        )
+        for mode, block, accepted in cases:
+            with self.subTest(mode=mode, block=block), patch.object(
+                updater, "apk_resources", return_value=feed + block
+            ):
+                if accepted:
+                    updater.verify_apk(Path("Updater.apk"), FEED, "aapt2", mode)
+                else:
+                    with self.assertRaisesRegex(ValueError, "requested"):
+                        updater.verify_apk(Path("Updater.apk"), FEED, "aapt2", mode)
 
     def test_built_feed_must_match_exactly(self):
         for url in (FEED, UPSTREAM):

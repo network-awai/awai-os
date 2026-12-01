@@ -229,6 +229,17 @@ test("dry-run prints the exact command list and executes nothing", async () => {
   assert.match(out, /^\[dry-run\] /m);
   assert.equal(stub.calls(), "");
   assert.equal(stub.kcalls(), "");
+
+  const privateMode = await run("bash", [buildInside], {
+    ...envFor(stub, work), DRY_RUN: "1", AWAI_FIRST_UNIT_OTA_MODE: "private",
+    PATH: `${stub.dir}:${process.env.PATH}`,
+  });
+  assert.equal(privateMode.code, 0, privateMode.stderr);
+  assert.match(privateMode.stdout, /updater-feed.py configure-release .*--first-unit-mode private/);
+  assert.equal((privateMode.stdout.match(/updater-feed.py verify-apk /g) ?? []).length, 2);
+  assert.match(privateMode.stdout, /rclone copy .*\/awai-virtio-g2-first-unit-private\/[^/]+\/v1\//);
+  assert.doesNotMatch(privateMode.stdout, /rclone copy .*\/awai-virtio-g2\//);
+  assert.equal(stub.calls(), "");
 });
 
 test("approved mode executes the same ordered command list end to end (real kit)", async () => {
@@ -839,6 +850,17 @@ test("job definition requires an explicit apps mode and carries it", async () =>
   const worker = pod.containers[0];
   const env = Object.fromEntries(worker.env.map((e) => [e.name, e.value]));
   for (const [k, v] of Object.entries(prebuilt)) assert.equal(env[k], v, k);
+  assert.equal(env.AWAI_FIRST_UNIT_OTA_MODE, "public");
+  const privateJob = await run("bash", [jobScript], {
+    ...base, ...prebuilt, RELEASE_TYPE: "user", AWAI_FIRST_UNIT_OTA_MODE: "private",
+  });
+  assert.equal(privateJob.code, 0, privateJob.stderr);
+  assert.deepEqual(
+    JSON.parse(privateJob.stdout).spec.template.spec.containers[0].env.find(
+      (e) => e.name === "AWAI_FIRST_UNIT_OTA_MODE",
+    ),
+    { name: "AWAI_FIRST_UNIT_OTA_MODE", value: "private" },
+  );
   assert.equal(env.AWAI_WITHOUT_APPS, "");
   assert.equal(env.AWAI_APKSIGNER, undefined);
   assert.deepEqual(worker.envFrom, [{ secretRef: { name: "release-artifacts-b2" } }]);
@@ -918,6 +940,7 @@ test("staged user Job requires the product integration, verifies APKs, and build
     ["product patch with a commented-out include", {}, /device-common.mk must include/, noInclude],
     ["product verifier discards the apksigner exit status", {}, /must check apksigner's exit status/, noExitGate],
     ["approved pair", {}, null],
+    ["approved first-unit pair", { AWAI_FIRST_UNIT_OTA_MODE: "private" }, null],
     ["product patch skipped by the apply step", { STUB_SKIP_PRODUCT_APPLY: "1" }, /integration was not applied/],
     ["missing APK", { STUB_MISSING: "1" }, /could not fetch AwaiStore\.apk/],
     ["wrong Home file hash", { AWAI_HOME_APK_SHA256: "0".repeat(64) }, /AwaiHome\.apk file SHA-256 mismatch/],
@@ -936,7 +959,12 @@ test("staged user Job requires the product integration, verifies APKs, and build
       for (const project of ["device/virt/virtio-common", "device/virt/virt-common", "vendor/lineage", "packages/apps/Launcher3"]) {
         mkdirSync(join(src, project), { recursive: true });
       }
-      writeFileSync(join(src, "device/virt/virtio-common/device-common.mk"), preimage);
+      const device = join(src, "device/virt/virtio-common");
+      // AOSP applies the patch at the root of its own Git project.
+      // Keep that boundary when TMPDIR is inside the outer worktree.
+      const init = await run(realGit, ["init", "-q", device]);
+      assert.equal(init.code, 0, init.stderr);
+      writeFileSync(join(device, "device-common.mk"), preimage);
       writeFileSync(join(src, "build", "envsetup.sh"), `breakfast() { :; }
 m() {
   [ -z "\${AWAI_ALLOW_UNVERIFIED_APKS:-}\${AWAI_WITHOUT_APPS:-}\${RCLONE_CONFIG_APKSTAGE_KEY:-}" ] || return 99
@@ -1014,6 +1042,13 @@ if [ "\${STUB_APKSIGNER:-}" = multiple ]; then echo "Signer #2 certificate SHA-2
       assert.equal(readFileSync(join(appsDir, "AwaiHome.apk"), "utf8"), home);
       assert.equal(readFileSync(join(appsDir, "AwaiStore.apk"), "utf8"), store);
       assert.equal(readFileSync(homeFile, "utf8"), "changed after download\n");
+      const privateMode = overrides.AWAI_FIRST_UNIT_OTA_MODE === "private";
+      const updaterMode = privateMode ? "private" : "public";
+      assert.match(stub.kcalls(), new RegExp(`updater-feed.py configure-release .* --first-unit-mode ${updaterMode}\\n`));
+      assert.equal((stub.kcalls().match(/^updater-feed\.py verify-apk /gm) || []).length, privateMode ? 2 : 0);
+      const artifactPrefix = privateMode ? "awai-virtio-g2-first-unit-private" : "awai-virtio-g2";
+      const manifest = JSON.parse(readFileSync(join(work, "upload/manifest.json"), "utf8"));
+      assert.equal(manifest.prefix, `${artifactPrefix}/fixture-run/`);
     });
   }
 });

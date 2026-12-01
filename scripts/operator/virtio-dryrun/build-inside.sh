@@ -42,6 +42,7 @@
 #   KIT_URL                kit tarball URL (required in approved mode)
 #   KIT_SHA256             kit tarball sha256 (required in approved mode)
 #   AWAI_FEED_URL          feed URL (required in every mode; no default)
+#   AWAI_FIRST_UNIT_OTA_MODE  public (default) or explicitly private
 #   FIRMWARE_GIT           firmware checkout (default <work>/firmware/src)
 #   AWAI_POOL_LABEL        B2 pool label (required in approved mode)
 #   BUILD_WORK_DIR         workspace root (default /root/build)
@@ -96,6 +97,15 @@ if [[ -z ${AWAI_FEED_URL:-} ]]; then
   exit 2
 fi
 
+AWAI_FIRST_UNIT_OTA_MODE=${AWAI_FIRST_UNIT_OTA_MODE:-public}
+case "$AWAI_FIRST_UNIT_OTA_MODE" in
+  public|private) ;;
+  *)
+    echo "AWAI4089_REFUSES: AWAI_FIRST_UNIT_OTA_MODE must be public or private." >&2
+    exit 2
+    ;;
+esac
+
 # Validate the explicit apps mode again inside the worker.
 source "$here/apk-inputs.sh"
 validate_apps_mode build
@@ -120,6 +130,11 @@ if (( APPROVED )); then
   fi
 fi
 POOL=${AWAI_POOL_LABEL:-<pool>}
+ARTIFACT_PREFIX=awai-virtio-g2/${POOL}
+if [[ "$AWAI_FIRST_UNIT_OTA_MODE" == private ]]; then
+  ARTIFACT_PREFIX=awai-virtio-g2-first-unit-private/${POOL}
+fi
+ARTIFACT_ROOT=art:awai-os-release-artifacts/$ARTIFACT_PREFIX
 
 stage() { printf 'AWAI4089_STAGE=%s %s\n' "$1" "$(date -u +%FT%TZ)"; }
 
@@ -262,7 +277,8 @@ else
 fi
 run apply-shipping-debug-lockdown.sh "$SRC"
 run pc-firmware.py prepare "$SRC" "$FIRMWARE_GIT"
-run updater-feed.py configure-release "$SRC/packages/apps/Updater" "$AWAI_FEED_URL"
+run updater-feed.py configure-release "$SRC/packages/apps/Updater" "$AWAI_FEED_URL" \
+  --first-unit-mode "$AWAI_FIRST_UNIT_OTA_MODE"
 
 # SetupWizard (Awai Welcome): pinned checkout + patch + resources/logo,
 # same inputs as same-build (scripts/operator/same-build/inputs).
@@ -310,19 +326,27 @@ run source build/envsetup.sh
 run breakfast virtio_x86_64 "$RELEASE_TYPE"
 stage breakfast
 run m target-files-package otatools diskimage-vda
+if [[ "$AWAI_FIRST_UNIT_OTA_MODE" == private ]]; then
+  run updater-feed.py verify-apk "$PRODUCT_OUT/system_ext/priv-app/Updater/Updater.apk" \
+    "$AWAI_FEED_URL" --aapt2 "$SRC/out/host/linux-x86/bin/aapt2" --first-unit-mode private
+fi
 run cp "$TF_V1_SRC" "$UP/v1/virtio-target-files-v1.zip"
 run mkdir -p "$UP/v1-tf"
 run cp "$UP/v1/virtio-target-files-v1.zip" "$UP/v1-tf/virtio-target-files-v1.zip"
-run rclone copy "$UP/v1-tf" art:awai-os-release-artifacts/awai-virtio-g2/${POOL}/v1/
+run rclone copy "$UP/v1-tf" "$ARTIFACT_ROOT/v1/"
 stage v1-target-files-upload
 run make-tf-disk.sh "$UP/v1/virtio-target-files-v1.zip" "$PRODUCT_OUT/disk-vda.img" "$UP/v1/virtio-install-image.img"
-run rclone copy "$UP/v1" art:awai-os-release-artifacts/awai-virtio-g2/${POOL}/v1/
+run rclone copy "$UP/v1" "$ARTIFACT_ROOT/v1/"
 stage v1-upload
 
 # v2 rebuild (BUILD_NUMBER change; precedent ~336s) + real OTA.
 # `env BUILD_NUMBER=... m ...` would NOT work: `env` only finds
 # executables, not the shell function `m`.
 run BUILD_NUMBER=awai-g2-v2 BUILD_DATETIME="$(date +%s)" m target-files-package
+if [[ "$AWAI_FIRST_UNIT_OTA_MODE" == private ]]; then
+  run updater-feed.py verify-apk "$PRODUCT_OUT/system_ext/priv-app/Updater/Updater.apk" \
+    "$AWAI_FEED_URL" --aapt2 "$SRC/out/host/linux-x86/bin/aapt2" --first-unit-mode private
+fi
 stage v2-build
 run cp "$TF_V1_SRC" "$UP/virtio-target-files.zip"
 run ota_from_target_files -k "$TESTKEY" "$TF_V1_SRC" "$UP/virtio-full-ota.zip"
@@ -331,11 +355,11 @@ stage ota
 
 # Collect: install image, manifest.json + SHA256SUMS, B2 upload, restore verify.
 run cp "$UP/v1/virtio-install-image.img" "$UP/virtio-install-image.img"
-run python3 -c 'import hashlib,json,os,sys; d=lambda p: (os.path.getsize(p), hashlib.sha256(open(p,"rb").read()).hexdigest()); root,out=sys.argv[1],sys.argv[2]; names=sys.argv[4:]; man={"prefix":"awai-virtio-g2/" + sys.argv[3] + "/","objects":[{"path":n,"size":d(os.path.join(root,n))[0],"sha256":d(os.path.join(root,n))[1]} for n in names]}; open(out,"w").write(json.dumps(man,indent=1))' "$UP" "$UP/manifest.json" "$POOL" virtio-target-files.zip virtio-install-image.img virtio-full-ota.zip virtio-incremental-ota.zip pinned-manifest.xml
+run python3 -c 'import hashlib,json,os,sys; d=lambda p: (os.path.getsize(p), hashlib.sha256(open(p,"rb").read()).hexdigest()); root,out=sys.argv[1],sys.argv[2]; names=sys.argv[4:]; man={"prefix":sys.argv[3] + "/","objects":[{"path":n,"size":d(os.path.join(root,n))[0],"sha256":d(os.path.join(root,n))[1]} for n in names]}; open(out,"w").write(json.dumps(man,indent=1))' "$UP" "$UP/manifest.json" "$ARTIFACT_PREFIX" virtio-target-files.zip virtio-install-image.img virtio-full-ota.zip virtio-incremental-ota.zip pinned-manifest.xml
 run bash -c 'cd '"$UP"' && sha256sum virtio-target-files.zip virtio-install-image.img virtio-full-ota.zip virtio-incremental-ota.zip pinned-manifest.xml manifest.json > SHA256SUMS'
-run rclone copy "$UP" art:awai-os-release-artifacts/awai-virtio-g2/${POOL}/
+run rclone copy "$UP" "$ARTIFACT_ROOT/"
 stage upload
-run rclone copy art:awai-os-release-artifacts/awai-virtio-g2/${POOL}/ "$BUILD_WORK_DIR/restore/"
+run rclone copy "$ARTIFACT_ROOT/" "$BUILD_WORK_DIR/restore/"
 run python3 -c 'import hashlib,json,os,sys; root=sys.argv[1]; man=json.load(open(os.path.join(root,"manifest.json"))); fails=[n for n in man["objects"] if (os.path.getsize(os.path.join(root,n["path"])), hashlib.sha256(open(os.path.join(root,n["path"]),"rb").read()).hexdigest()) != (n["size"], n["sha256"])]; print("AWAI4089_RESTORE_VERIFY", "ok" if not fails else fails); sys.exit(1 if fails else 0)' "$BUILD_WORK_DIR/restore"
 run bash -c 'cd '"$BUILD_WORK_DIR/restore"' && sha256sum -c SHA256SUMS'
 stage restore

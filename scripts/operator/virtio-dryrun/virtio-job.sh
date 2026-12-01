@@ -44,6 +44,15 @@ case "${RELEASE_TYPE:-}" in
     ;;
 esac
 
+AWAI_FIRST_UNIT_OTA_MODE=${AWAI_FIRST_UNIT_OTA_MODE:-public}
+case "$AWAI_FIRST_UNIT_OTA_MODE" in
+  public|private) ;;
+  *)
+    echo "AWAI4089_REFUSES: AWAI_FIRST_UNIT_OTA_MODE must be public or private." >&2
+    exit 2
+    ;;
+esac
+
 # Deadline: 8h per Job, minimum 28800 seconds.
 DEADLINE=${AWAI_VIRTIO_DEADLINE_SECONDS:-28800}
 if ! [[ $DEADLINE =~ ^[0-9]+$ ]] || (( DEADLINE < 28800 )); then
@@ -71,6 +80,7 @@ jq -n \
   --arg approved "${OWNER_APPROVED:-}" --arg release_type "$RELEASE_TYPE" \
   --arg kit_url "${KIT_URL:-}" --arg kit_sha256 "${KIT_SHA256:-}" \
   --arg feed_url "${AWAI_FEED_URL:-}" \
+  --arg first_unit_mode "$AWAI_FIRST_UNIT_OTA_MODE" \
   --arg without_apps "${AWAI_WITHOUT_APPS:-}" \
   --arg apk_stage "${AWAI_APK_STAGE:-}" \
   --arg home_sha "${AWAI_HOME_APK_SHA256:-}" --arg store_sha "${AWAI_STORE_APK_SHA256:-}" \
@@ -115,6 +125,7 @@ jq -n \
                  { name: "KIT_URL", value: $kit_url },
                  { name: "KIT_SHA256", value: $kit_sha256 },
                  { name: "AWAI_FEED_URL", value: $feed_url },
+                 { name: "AWAI_FIRST_UNIT_OTA_MODE", value: $first_unit_mode },
                  { name: "AWAI_WITHOUT_APPS", value: $without_apps },
                  { name: "AWAI_APK_STAGE", value: $apk_stage },
                  { name: "AWAI_HOME_APK_SHA256", value: $home_sha },
