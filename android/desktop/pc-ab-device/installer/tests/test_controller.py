@@ -271,11 +271,26 @@ class CardsAndSteps(Base):
         self.assertEqual(ctl.disk_title({"name": "sdb", "vendor": "", "model": ""}), "sdb")
 
     def test_no_eligible_disk_is_screen_none_with_every_reason_listed(self):
-        self.w.edit_disk("nvme0n1", children=[{}])
+        self.w.edit_disk("nvme0n1", children=[{"mount": "/data"}])
         self.c.refresh()
         self.assertEqual(self.c.screen, "none")
         self.assertEqual([c["tag"] for c in self.c.cards()], ["使えません", "使えません"])
-        self.assertIn("すでに使われています", self.c.cards()[0]["sub"])
+        self.assertIn("使用中です", self.c.cards()[0]["sub"])
+
+    def test_partitioned_disk_requires_explicit_selection_and_confirmation(self):
+        self.w.edit_disk("nvme0n1", children=[{}])
+        self.c.selected = None
+        self.c.refresh()
+        self.assertEqual(self.c.screen, "pick")
+        self.assertIsNone(self.c.selected)
+        self.assertTrue(self.c.cards()[0]["overwrite"])
+        self.c.select("nvme0n1")
+        self.assertTrue(self.c.review())
+        self.assertTrue(self.c.ticket["identity"]["overwrite"])
+        self.assertTrue(self.c.ask())
+        self.c.cancel()
+        self.assertFalse(self.c.start(True))
+        self.assertTrue(self.w.target_untouched())
 
     def test_rail_follows_the_screen(self):
         want = {"pick": 0, "none": 0, "review": 1, "progress": 2, "failed": 2, "done": 3}
