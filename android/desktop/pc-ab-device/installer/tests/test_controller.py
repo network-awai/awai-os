@@ -359,6 +359,21 @@ class Power(Base):
     def calls(self):
         return json.loads(self.w.world_file.read_text()).get("power_calls", [])
 
+    def test_reboot_from_disk_selection_is_idempotent(self):
+        self.assertIn(self.c.screen, ("pick", "none"))
+        self.assertEqual(self.c.reboot(), "done")
+        self.assertEqual(self.c.reboot(), "done")
+        self.assertTrue(self.c.busy())
+        self.assertEqual(self.calls(), [["reboot"]])
+
+    def test_reboot_refuses_an_open_install_confirmation(self):
+        self.c.select("nvme0n1")
+        self.assertEqual(self.c.selected, "nvme0n1")
+        self.assertTrue(self.c.review())
+        self.assertTrue(self.c.ask())
+        self.assertEqual(self.c.reboot(), "refused")
+        self.assertEqual(self.calls(), [])
+
     def test_power_off_asks_once_then_acts(self):
         self.assertEqual(self.c.power_press(), "armed")
         self.assertEqual(self.calls(), [])

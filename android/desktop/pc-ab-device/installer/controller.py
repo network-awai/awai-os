@@ -4,6 +4,7 @@
   the true install state (core.status), and the power-off question. The GTK front end only renders `view()` and forwards
   events; every refusal still comes from core.py, so nothing here can write a disk.
 """
+import fcntl
 import json
 import os
 import secrets
@@ -46,6 +47,7 @@ class Controller:
         self.worker_cmd = worker_cmd or [sys.executable, os.path.join(HERE, "core.py"), "worker", "--work-dir", work, "--media-dir", media]
         self.mutex = threading.Lock()
         self.proc = None
+        self.reboot_requested = False
         self.disks = []
         self.selected = None
         self.ticket = None
@@ -66,7 +68,7 @@ class Controller:
         return st
 
     def busy(self):
-        return self.starting() or core.lock_held(self.work) or self.state().get("state") == "running"
+        return self.reboot_requested or self.starting() or core.lock_held(self.work) or self.state().get("state") == "running"
 
     def sync(self):
         """Adopt the true state: a running/done/failed install decides the screen; otherwise the pick/review screens stay."""
@@ -211,10 +213,19 @@ class Controller:
         self.armed = False
 
     def reboot(self):
-        if self.busy():
-            return "refused"
-        r = self.host.run(["systemctl", "reboot"])
-        return "done" if r.returncode == 0 else "failed"
+        with self.mutex:
+            if self.reboot_requested:
+                return "done"
+            if self.confirming or self.screen == "progress" or self.busy():
+                return "refused"
+            with open(os.path.join(self.work, "lock"), "ab") as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    return "refused"
+                result = self.host.run(["systemctl", "reboot"])
+                self.reboot_requested = result.returncode == 0
+                return "done" if self.reboot_requested else "failed"
 
     # -- what a renderer needs -----------------------------------------------------------------------------------------------
     def cards(self):
