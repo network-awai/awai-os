@@ -206,6 +206,23 @@ must tie the signed pin to the checked upload version before serving.
 [R2 binding API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)
 [Cloudflare client certificate variables](https://developers.cloudflare.com/ssl/client-certificates/client-certificate-variables/)
 
+The authority Worker in `src/first-unit-authority.js` is a service binding
+target only. Its deployment requires `workers_dev = false`, disabled preview
+URLs and no routes or custom domains. Restrict the service binding to the
+trusted delivery Worker. The authority's internal URL alone does not authenticate
+the caller. Bind its policy database as `FIRST_UNIT_POLICY`. Every decision
+opens a fresh `first-primary` session for a single lookup.
+[D1 sessions](https://developers.cloudflare.com/d1/worker-api/d1-database/#withsession)
+
+The authority endpoint only reads. The designated stop operator uses the
+separate `operators/stop-first-unit.sql` statement through an approved write
+path. Bind the exact origin, device, installed build, digest, fingerprint,
+subject and generation. One returned row confirms the exact active grant was
+stopped. Zero rows means no matching active grant was changed. The operator
+identity and restricted write permissions remain deployment prerequisites.
+After a stop commits, new requests and requests awaiting their final authority
+check are denied. A response already authorized and streaming can finish.
+
 The host authenticates each request and supplies its verified app-scoped
 device subject and enrollment generation separately from the request. The
 apply host supplies the same kind of authenticated identity from its trusted
