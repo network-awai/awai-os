@@ -105,3 +105,15 @@ else
   git -C "$recovery" apply "$recovery_patch"
   echo "bootable/recovery: Awai menu applied"
 fi
+
+# Match Awai SetupWizard on the Internet page delegated to Android Settings.
+settings="$src/packages/apps/Settings"
+settings_patch="$here/patches/settings-network-awai-palette.patch"
+[ -d "$settings" ] || { echo "no $settings" >&2; exit 1; }
+if git -C "$settings" apply --reverse --check "$settings_patch" 2>/dev/null; then
+  echo "packages/apps/Settings: Awai setup palette already applied"
+else
+  git -C "$settings" apply --check "$settings_patch"
+  git -C "$settings" apply "$settings_patch"
+  echo "packages/apps/Settings: Awai setup palette applied"
+fi
