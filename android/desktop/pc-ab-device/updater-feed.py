@@ -197,15 +197,21 @@ def verify_mainline_generic_ab(archive, metadata):
 def verify_mainline_generic_avb(archive, partitions, directory, public_key, avbtool):
     if public_key is None:
         raise ValueError("Mainline Generic release verification requires --avb-public-key")
+    with public_key.open("rb") as pem:
+        if pem.readline(128).strip() not in (b"-----BEGIN PUBLIC KEY-----", b"-----BEGIN RSA PUBLIC KEY-----"):
+            raise ValueError("Mainline Generic release verification requires a public PEM key")
 
     for name in sorted(partitions):
         with archive.open(f"IMAGES/{name}.img") as source, (directory / f"{name}.img").open("wb") as target:
             shutil.copyfileobj(source, target)
     root = directory / "vbmeta.img"
-    env = {key: value for key, value in os.environ.items() if key != "PYTHONOPTIMIZE"}
+    env = {key: value for key, value in os.environ.items()
+           if key not in {"PYTHONOPTIMIZE", "ANDROID_SECURE_STORAGE_CMD"}}
     info = subprocess.check_output([avbtool, "info_image", "--image", str(root)], text=True, env=env)
     if not re.search(r"^Flags:[ \t]+0$", info, re.MULTILINE):
         raise ValueError("Mainline Generic root vbmeta must enable verification and hashtrees")
+    if not re.search(r"^Algorithm:[ \t]+SHA256_RSA(?:2048|4096|8192)$", info, re.MULTILINE):
+        raise ValueError("Mainline Generic root vbmeta requires a SHA256 RSA signature")
 
     subprocess.run([avbtool, "verify_image", "--image", str(root), "--key", str(public_key)],
                    text=True, stdout=subprocess.PIPE, env=env, check=True)

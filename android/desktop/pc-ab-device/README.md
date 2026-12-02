@@ -460,7 +460,8 @@ python3 android/desktop/pc-ab-device/updater-feed.py verify-target-files \
 This check reads the actual APK resources, A/B partition set and build
 properties for the selected device. It verifies the root AVB signature and
 the six boot and logical partition digests using the trusted RSA public key.
-Verify the Android signing certificates
+Supply a public PEM. This check does not invoke the signing backend or accept
+chained vbmeta images. Verify the Android signing certificates
 as part of the signing workflow. Confirm the installed build contacts the
 expected feed. Use the local signing environment with the build's AOSP releasetools on PATH
 to generate the full OTA and verify it before the output is made available:

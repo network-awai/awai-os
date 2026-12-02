@@ -139,17 +139,25 @@ class UpdaterFeedTest(unittest.TestCase):
             root = Path(directory)
             package = root / "target-files.zip"
             key = root / "release-public.pem"
+            not_public = root / "not-public.pem"
+            key.write_bytes(b"-----BEGIN PUBLIC KEY-----\n")
+            not_public.write_bytes(b"invalid test key envelope\n")
             with ZipFile(package, "w") as archive:
                 for partition in partitions:
                     archive.writestr(f"IMAGES/{partition}.img", partition.encode())
             with ZipFile(package) as archive:
+                with self.assertRaisesRegex(ValueError, "public PEM key"):
+                    updater.verify_mainline_generic_avb(archive, partitions, root, not_public, "avbtool")
                 for missing in (None, "system_dlkm", "vendor_dlkm"):
                     with self.subTest(missing=missing):
                         records = [{"name": part, "digest": "" if part == missing else "a1"}
                                    for part in updater.MAINLINE_GENERIC_AVB]
                         with patch.object(updater.subprocess, "check_output", side_effect=[
-                            "Flags:                    0\n", json.dumps({"partitions": records}),
-                        ]), patch.object(updater.subprocess, "run") as verify:
+                            "Algorithm:                SHA256_RSA2048\nFlags:                    0\n",
+                            json.dumps({"partitions": records}),
+                        ]), patch.object(updater.subprocess, "run") as verify, patch.dict(
+                            updater.os.environ, {"ANDROID_SECURE_STORAGE_CMD": "test-only"},
+                        ):
                             if missing:
                                 with self.assertRaisesRegex(ValueError, f"lacks digests for: {missing}"):
                                     updater.verify_mainline_generic_avb(archive, partitions, root, key, "avbtool")
@@ -159,6 +167,7 @@ class UpdaterFeedTest(unittest.TestCase):
                                 "avbtool", "verify_image", "--image", str(root / "vbmeta.img"), "--key", str(key),
                             ])
                             self.assertTrue(verify.call_args.kwargs["check"])
+                            self.assertNotIn("ANDROID_SECURE_STORAGE_CMD", verify.call_args.kwargs["env"])
 
     def test_mainline_generic_feed_rejects_an_ota_with_another_device_identity(self):
         with TemporaryDirectory() as directory:
