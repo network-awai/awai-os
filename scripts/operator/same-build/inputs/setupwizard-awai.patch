@@ -638,6 +638,17 @@ index 2c716dc..a0529c0 100644
 +        } else if (iconResId != -1) {
              getDrawable(iconResId)?.mutate()?.let { template.setIcon(it) }
          }
+diff --git a/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt b/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt
+--- a/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt
+@@ -19,5 +19,6 @@ class RestoreIntroActivity : SubBaseActivity() {
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+-        setDescriptionText(getString(R.string.intro_restore_subtitle, getString(R.string.os_name)))
++        val productName = if (usesAwaiDesktopTheme) R.string.awai_welcome_name else R.string.os_name
++        setDescriptionText(getString(R.string.intro_restore_subtitle, getString(productName)))
+         setNextText(R.string.intro_restore_button)
+     }
 diff --git a/app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt b/app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt
 index c347914..1f7c95f 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt
