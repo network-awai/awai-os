@@ -1,21 +1,23 @@
 # Stage the Generic x86_64 A/B build candidate
 
 Use a dedicated Repo checkout at the pinned manifest. The base manifest
-pins the kernel configuration fragments. Add the Generic A/B kernel
-source separately in that checkout:
+pins the Lineage kernel configuration fragments. Add the Generic A/B
+kernel and the Debian packaging source in that checkout:
 
 ```sh
 cd "$LINEAGE_SRC"
 mkdir -p .repo/local_manifests
 cp /path/to/awai-os/android/desktop/mainline-generic/ab/kernel-manifest.xml \
   .repo/local_manifests/awai-generic-kernel.xml
-repo sync --current-branch --optimized-fetch kernel/mainline/android-mainline
+repo sync --current-branch --optimized-fetch kernel/mainline/android-mainline external/debian-linux
 ```
 
 The overlay pins AOSP's Android Mainline 7.3.0 source, including the x86
-`gki_defconfig`, at the path expected by the Generic board. Build the
-kernel and its DLKM modules from the same checkout and record the source
-revision with the target-files. A new kernel still needs device qualification.
+`gki_defconfig`, at the path expected by the Generic board. The pinned
+Debian packaging checkout supplies the common and amd64 configuration
+files used by the board's `debian-filtered.config` rule. Build the kernel
+and its DLKM modules from the same checkout and record both source revisions
+with the target-files. A new kernel still needs device qualification.
 
 Store candidate inputs in a separate file with a Make-safe absolute path.
 Keep QA key material outside the shared source checkout. Make it available
