@@ -1,0 +1,19 @@
+diff --git a/product/generic.mk b/product/generic.mk
+--- a/product/generic.mk
++++ b/product/generic.mk
+@@ -98,10 +98,14 @@ PRODUCT_PACKAGES += \
+     android.hardware.media.c2-service-goldfish \
+     sh_vendor \
+     local_time.default \
+-    SdkSetup \
+     goldfish_overlay_connectivity_gsi \
+     RanchuCommonOverlay \
+     dlkm_loader
+
++# Awai must go through LineageSetupWizard on a fresh data partition.
++ifneq ($(TARGET_PRODUCT),lineage_sdk_awai_arm64)
++PRODUCT_PACKAGES += SdkSetup
++endif
++
+ # include minigbm regardless
+ PRODUCT_PACKAGES += \
