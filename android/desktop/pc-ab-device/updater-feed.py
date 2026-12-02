@@ -386,9 +386,12 @@ def verify_certificate(cert, cert_digest):
         raise ValueError("OTA certificate SHA-256 differs from the signing record")
 
 
-def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_digest, checker, *, require_streaming=False):
+def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_digest, checker, *,
+               require_streaming=False, require_mainline_generic=False):
     verify_certificate(cert, cert_digest)
     build = target_build(target, target_digest)
+    if require_mainline_generic and not is_mainline_generic(build):
+        raise ValueError("expected Mainline Generic target-files")
     with ota.open("rb") as file:
         ota_digest = hashlib.file_digest(file, "sha256").hexdigest()
         with ZipFile(file) as package:

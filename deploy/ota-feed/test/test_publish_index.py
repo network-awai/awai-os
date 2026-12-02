@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import struct
+import subprocess
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -173,6 +174,45 @@ class PublishIndexTest(unittest.TestCase):
             key = "virtio_x86_64/200"
             asset = json.loads(audit.read_text())[key][0]["files"][0]
             self.assertEqual((asset["url"], asset["sha256"], asset["size"]), (url, digest, size))
+
+            # The Generic path must finish actual Android verification before
+            # using the ZIP or contacting the public artifact origin.
+            generic = [*base[:3], "--device", "Generic_x86_64", "--incr", "200"]
+            generic_args = generic + args + ["--sha256", digest]
+            with patch("sys.argv", generic_args), patch.object(publisher, "verify_manifest"), patch.object(
+                publisher, "verify_asset",
+            ) as verify_asset, patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                with self.assertRaises(SystemExit):
+                    publisher.main()
+                self.assertIn("requires the OTA certificate and target-files", stderr.getvalue())
+                verify_asset.assert_not_called()
+
+            generic_args += [
+                "--ota-certificate", "ota.pem", "--ota-certificate-sha256", "1" * 64,
+                "--target-files", "target.zip", "--target-sha256", "2" * 64,
+            ]
+            for invalid in (subprocess.CalledProcessError(1, "AOSP checker"), {"otaSha256": "0" * 64}):
+                with patch("sys.argv", generic_args), patch.object(publisher, "verify_manifest"), patch.object(
+                    publisher, "verify_asset",
+                ) as verify_asset, patch.object(publisher.updater, "verify_ota") as verify_ota, patch(
+                    "sys.stderr", new_callable=io.StringIO,
+                ) as stderr:
+                    if isinstance(invalid, Exception):
+                        verify_ota.side_effect = invalid
+                        expected_error = "AOSP OTA signature verification failed"
+                    else:
+                        verify_ota.return_value = invalid
+                        expected_error = "different ZIP bytes"
+                    with self.assertRaises(SystemExit):
+                        publisher.main()
+                    self.assertIn(expected_error, stderr.getvalue())
+                    verify_ota.assert_called_once_with(
+                        ota, Path("ota.pem"), "1" * 64, Path("target.zip"), "2" * 64,
+                        None, None, "check_ota_package_signature",
+                        require_streaming=True, require_mainline_generic=True,
+                    )
+                    verify_asset.assert_not_called()
+                    self.assertNotIn("Generic_x86_64/200", json.loads(audit.read_text()))
 
             # A differently named, otherwise valid archive still has to match the signing-record digest.
             fake = ota.rename(root / f"{'0' * 64}.zip")
