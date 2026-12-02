@@ -29,10 +29,15 @@ privileged permission allowlist belong to the OS source product.
 3. The operating system holds the user-approved update settings and verified
    baseline. Reuse the existing `UpdatePolicy` rules. Check current approval,
    fixed origin, installer ownership, expiry, permitted network and byte
-   budget. Compare permissions and the existing Awai signed catalog's external
-   operations, endpoint origins and data categories with the installed
-   baseline. F-Droid metadata alone does not establish the operation baseline.
-   Route missing ownership or unknown metadata to Android confirmation.
+   budget. Verify the Awai catalog and its detached signature using the
+   installer's pinned Awai catalog trust. Reuse `Catalog.verifyMetadata` and
+   check the admitted Awai catalog revision floor. Require the catalog's
+   Android artifact to match the APK package, version, size, digest and signer
+   verified against the F-Droid index in step 2. Use the permissions from the
+   verified APK and the operations, endpoint origins and data categories from
+   that catalog entry to compare against the installed baseline. Reject
+   invalid signatures and mismatched artifact identities. Route missing
+   ownership or an unknown baseline to Android confirmation.
 4. Create an Android `PackageInstaller` session for the same Android user and
    package, write the verified service-owned APK and commit. If Android
    returns `STATUS_PENDING_USER_ACTION`, report `REQUIRES_USER_ACTION`; the
@@ -52,7 +57,9 @@ must not grant new background install authority.
 - Test that an ordinary app and a same-name Store with a different signing key
   have no install authority. Verify that missing approval, expired/replayed
   index, altered APK, wrong signer, another user and added permissions or
-  operations all leave the installed app unchanged.
+  operations all leave the installed app unchanged. A valid F-Droid signature
+  paired with an invalid, replayed or unrelated Awai catalog must also leave
+  the installed app unchanged.
 - Test an approved same-signer update, followed by the Android reboot and
   persistence of app data. Keep this result independent of the 7735HS OS OTA
   and A/B rollback checks.
