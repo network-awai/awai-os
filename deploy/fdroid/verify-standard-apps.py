@@ -6,6 +6,8 @@ import hashlib
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
+import shutil
+from tempfile import TemporaryDirectory
 import zipfile
 
 from fdroidserver import common, index
@@ -28,6 +30,27 @@ def repo_file(repo, name):
     return path
 
 
+def verify_entry(path, fingerprint):
+    # fdroidserver verifies the JAR signature, then reopens it to read the JSON.
+    with TemporaryDirectory(prefix=".awai-fdroid-entry-") as temporary:
+        entry = Path(temporary) / path.name
+        shutil.copyfile(path, entry)
+        with zipfile.ZipFile(entry) as jar:
+            if [name for name in jar.namelist() if not name.startswith("META-INF/")] != ["entry.json"]:
+                raise ValueError("entry.jar must contain one entry.json payload")
+        return index.get_index_from_jar(entry, fingerprint)
+
+
+def verify_repo_apk(path, size, pin, build_tools):
+    # The hash, package metadata and signing certificate must describe the same bytes.
+    with TemporaryDirectory(prefix=".awai-fdroid-apk-") as temporary:
+        apk = Path(temporary) / path.name
+        shutil.copyfile(path, apk)
+        if size != apk.stat().st_size:
+            raise ValueError(f"{pin['package']}: indexed file length differs")
+        stager.verify_apk(apk, pin, build_tools)
+
+
 def verify_snapshot(repo, lock, build_tools, fingerprint, *, allow_subset=False):
     if not stager.HEX256.fullmatch(fingerprint):
         raise ValueError("repository fingerprint must be 64 lowercase hex digits")
@@ -39,11 +62,7 @@ def verify_snapshot(repo, lock, build_tools, fingerprint, *, allow_subset=False)
 
     common.config = {"apksigner": str(build_tools / "apksigner")}
     common.fill_config_defaults(common.config)
-    entry_path = repo_file(repo, "entry.jar")
-    with zipfile.ZipFile(entry_path) as jar:
-        if [name for name in jar.namelist() if not name.startswith("META-INF/")] != ["entry.json"]:
-            raise ValueError("entry.jar must contain one entry.json payload")
-    entry, _, certificate = index.get_index_from_jar(entry_path, fingerprint)
+    entry, _, certificate = verify_entry(repo_file(repo, "entry.jar"), fingerprint)
     advertised = entry["index"]
     if advertised["name"] != "/index-v2.json":
         raise ValueError("signed entry must point to /index-v2.json")
@@ -86,13 +105,9 @@ def verify_snapshot(repo, lock, build_tools, fingerprint, *, allow_subset=False)
         name = f"{package}_{version}.apk"
         apk = repo_file(repo, name)
         metadata = selected["file"]
-        if (
-            metadata["name"] != f"/{name}"
-            or metadata["sha256"] != sha256
-            or metadata["size"] != apk.stat().st_size
-        ):
-            raise ValueError(f"{package}: indexed file name, length, or digest differs")
-        stager.verify_apk(apk, pin, build_tools)
+        if metadata["name"] != f"/{name}" or metadata["sha256"] != sha256:
+            raise ValueError(f"{package}: indexed file name or digest differs")
+        verify_repo_apk(apk, metadata["size"], pin, build_tools)
         receipt[package] = {
             "versionCode": version,
             "sha256": sha256,
