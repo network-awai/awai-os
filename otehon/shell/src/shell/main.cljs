@@ -18,6 +18,7 @@
             [shell.docks :refer [device-dock node-dock]]
             [shell.setup :refer [setup]]
             ["../setup-state.js" :refer [setupState]]
+            ["../screen-tools.js" :refer [registerCaptureDocument screenToolsAvailable]]
             ["../identity/host-account.js" :refer [readHostAccount]]
             ["../identity/device.js" :refer [clearSession deviceDid loadProofs loadSession saveProof sessionRetention]]
             ["../runtime.js" :refer [createBroker osOperations readPassport readWalletBalance]]
@@ -591,5 +592,7 @@
      [:f> app]]))
 
 (defn init []
+  (when (screenToolsAvailable)
+    (.catch (registerCaptureDocument) (fn [_] nil)))
   (let [root (rdom/create-root (.getElementById js/document "root"))]
     (rdom/render root [:f> theme-app])))

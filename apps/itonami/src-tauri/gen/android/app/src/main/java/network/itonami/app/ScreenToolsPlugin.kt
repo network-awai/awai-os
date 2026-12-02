@@ -15,6 +15,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import app.tauri.plugin.PluginManager
+import java.util.UUID
 
 @TauriPlugin
 class ScreenToolsPlugin(activity: Activity) : Plugin(activity) {
@@ -25,11 +26,52 @@ class ScreenToolsPlugin(activity: Activity) : Plugin(activity) {
     fun operation(invoke: Invoke) {
         val args = invoke.getArgs()
         val action = args.opt("action") as? String
+        when (action) {
+            "sensitive-document", "sensitive-enter", "sensitive-leave" -> {
+                val documentId = uuid(args.opt("documentId"))
+                val token = uuid(args.opt("token"))
+                val registration = action == "sensitive-document"
+                if (documentId == null || args.length() != (if (registration) 2 else 3) ||
+                    (!registration && token == null)) {
+                    invoke.reject("invalid-screen-operation")
+                    return
+                }
+                main.post { sensitiveOperation(action, documentId, token, invoke) }
+                return
+            }
+        }
         if (args.length() != 1 || action == null) {
             invoke.reject("invalid-screen-operation")
             return
         }
         main.post { execute(action, invoke) }
+    }
+
+    private fun uuid(value: Any?): String? {
+        val text = value as? String ?: return null
+        return text.takeIf { runCatching { UUID.fromString(it).toString() }.getOrNull() == it }
+    }
+
+    private fun sensitiveOperation(action: String, documentId: String, token: String?, invoke: Invoke) {
+        val owner = PluginManager.activity as? MainActivity
+        val view = owner?.captureWebView
+        if (owner == null || owner.isDestroyed || owner.isFinishing ||
+            view == null || !view.isHardwareAccelerated || view.rootView !== owner.window.decorView) {
+            invoke.reject("screen-operation-unavailable")
+            return
+        }
+        val complete = { invoke.resolve(ScreenRecordingService.result()) }
+        if (action == "sensitive-document") {
+            owner.setCaptureDocument(documentId, view)
+            complete()
+            return
+        }
+        if (owner.captureDocument != documentId || token == null) {
+            invoke.reject("screen-operation-unavailable")
+            return
+        }
+        if (action == "sensitive-enter") owner.enterSensitiveSurface(token, complete)
+        else owner.leaveSensitiveSurface(token, view, complete)
     }
 
     private fun execute(action: String, invoke: Invoke) {
@@ -52,6 +94,10 @@ class ScreenToolsPlugin(activity: Activity) : Plugin(activity) {
             return
         }
         if (action == "record-start") {
+            if (owner.isSensitiveSurfaceActive) {
+                invoke.reject("screen-operation-unavailable")
+                return
+            }
             if (ScreenRecordingService.isBusy()) {
                 invoke.reject("screen-recording-busy")
                 return
@@ -134,19 +180,20 @@ class ScreenToolsPlugin(activity: Activity) : Plugin(activity) {
         clearApproval(owner)
         val data = result.data
         if (result.resultCode != Activity.RESULT_OK || data == null || owner.isDestroyed ||
-            PluginManager.activity !== owner) {
+            PluginManager.activity !== owner || owner.isSensitiveSurfaceActive) {
             invoke.reject("screen-operation-denied")
             return
         }
-        if (!ScreenRecordingService.reserve()) {
+        val reservation = ScreenRecordingService.reserve()
+        if (reservation == null) {
             invoke.reject("screen-recording-busy")
             return
         }
         try {
-            owner.startForegroundService(ScreenRecordingService.startIntent(owner, data))
+            owner.startForegroundService(ScreenRecordingService.startIntent(owner, data, reservation))
             invoke.resolve(ScreenRecordingService.result())
         } catch (_: Exception) {
-            ScreenRecordingService.failStart()
+            ScreenRecordingService.failStart(reservation)
             invoke.reject("screen-capture-unavailable")
         }
     }

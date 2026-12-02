@@ -18,6 +18,7 @@ export const UI_COPY = {
     "screen-saving": "録画を保存中…",
     "screen-saved": "録画を Movies/Awai に保存しました。",
     "screen-failed": "録画を保存できませんでした。",
+    "screen-stopped-sensitive-surface": "サインイン画面を開いたため、録画を停止して破棄しました。",
     // Awai support panel (AWAI-3170, AWAI-3354)
     "supportTitle": "Awai を支援する",
     "supportNoticeTitle": "devnet：実際のお金・寄付ではありません",
@@ -339,6 +340,7 @@ export const UI_COPY = {
     "screen-saving": "Saving recording…",
     "screen-saved": "Recording saved in Movies/Awai.",
     "screen-failed": "The recording could not be saved.",
+    "screen-stopped-sensitive-surface": "Recording stopped and discarded when sign-in opened.",
     // Awai support panel (AWAI-3170, AWAI-3354)
     "supportTitle": "Support Awai",
     "supportNoticeTitle": "devnet: not real money and not a donation",
