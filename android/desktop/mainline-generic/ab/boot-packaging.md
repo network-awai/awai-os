@@ -6,8 +6,8 @@ generic ramdisk in `boot`; the vendor ramdisk carries
 `/system/etc/fstab.generic_awai_ab`. This layout keeps the generic ramdisk
 in `boot` and has no separate `init_boot` partition.
 
-For an isolated source-build candidate, place this directory under the
-Generic device tree and include `boot-image-board.mk` after the existing
+For an isolated source-build candidate, place this directory at
+`device/mainline/generic/awai-ab` and include `boot-image-board.mk` after the existing
 Generic x86_64 BoardConfig. Set `AWAI_GENERIC_AB_BOOT_PACKAGING=true`,
 provide the planned boot and vendor_boot partition sizes, and supply the
 candidate's AVB key path through `AWAI_GENERIC_AB_AVB_KEY_PATH`, SHA256 RSA

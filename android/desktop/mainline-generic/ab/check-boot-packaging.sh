@@ -19,7 +19,6 @@ fixture=$(mktemp -d "$output/generic-boot.XXXXXXXX")
 cd -- "$fixture"
 
 cat > fixture.mk <<'MAKE'
-my-dir = $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
 TARGET_DEVICE := Generic_x86_64
 TARGET_COPY_OUT_VENDOR_RAMDISK := vendor_ramdisk
 BOARD_BOOTIMAGE_PARTITION_SIZE := 1048576
@@ -37,7 +36,7 @@ check:
 	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init'
 	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.fstab_suffix=generic_awai_ab'
 	@test '$(BOARD_AVB_KEY_PATH)' = 'key.pem'
-	@test '$(PRODUCT_COPY_FILES)' = '$(PACKAGING)/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab'
+	@test '$(PRODUCT_COPY_FILES)' = 'device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab'
 MAKE
 if make --no-print-directory -f fixture.mk PACKAGING="$here" check > opt-in-negative.txt 2>&1; then
     echo "FAIL: candidate packaging must require opt-in" >&2
