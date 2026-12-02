@@ -22,10 +22,27 @@ export async function screenTool(action) {
   return invokeScreenTool({ action });
 }
 
+let documentRegistration;
+
+// The replacement document retires any old guards after its first safe frame.
+export function registerCaptureDocument() {
+  if (!documentRegistration) {
+    const documentId = crypto.randomUUID();
+    documentRegistration = invokeScreenTool({ action: "sensitive-document", documentId })
+      .then(() => documentId)
+      .catch((error) => {
+        documentRegistration = undefined;
+        throw error;
+      });
+  }
+  return documentRegistration;
+}
+
 // Keep each view or in-flight signing action independently protected until it exits.
 export function beginSensitiveSurface() {
   const token = crypto.randomUUID();
-  const transition = (action) => invokeScreenTool({ action, token });
+  const document = registerCaptureDocument();
+  const transition = (action) => document.then((documentId) => invokeScreenTool({ action, token, documentId }));
   const ready = transition("sensitive-enter");
   let released;
   return {

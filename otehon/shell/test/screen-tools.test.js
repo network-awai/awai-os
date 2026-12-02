@@ -32,7 +32,6 @@ test("opening Gaka uses one fixed local command and verifies the package result"
   await assert.rejects(openGaka(), /gaka-unavailable/);
 });
 
-
 test("sensitive acknowledgements gate use and cleanup across overlapping surfaces", async (t) => {
   const result = { schema: "awai.screen-tools.result.v1", state: "stopped-sensitive-surface" };
   const calls = [];
@@ -47,7 +46,15 @@ test("sensitive acknowledgements gate use and cleanup across overlapping surface
 
   const view = beginSensitiveSurface();
   const signing = beginSensitiveSurface();
-  const [first, second] = calls;
+  const [registration] = calls;
+  assert.equal(registration.command, "awai_screen_tools");
+  assert.equal(registration.action, "sensitive-document");
+  assert.equal(calls.length, 1);
+  registration.resolve(result);
+  await new Promise(setImmediate);
+  const [, first, second] = calls;
+  assert.equal(first.documentId, registration.documentId);
+  assert.equal(second.documentId, registration.documentId);
   assert.equal(first.command, "awai_screen_tools");
   assert.equal(first.action, "sensitive-enter");
   assert.equal(second.action, "sensitive-enter");
@@ -55,19 +62,21 @@ test("sensitive acknowledgements gate use and cleanup across overlapping surface
 
   const closeView = view.release();
   assert.equal(view.release(), closeView);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   first.resolve(result);
   await view.ready;
-  assert.equal(calls[2].action, "sensitive-leave");
-  assert.equal(calls[2].token, first.token);
-  calls[2].resolve(result);
+  await new Promise(setImmediate);
+  assert.equal(calls[3].action, "sensitive-leave");
+  assert.equal(calls[3].token, first.token);
+  calls[3].resolve(result);
   await closeView;
 
   const closeSigning = signing.release();
-  calls[1].reject(new Error("native-entry-failed"));
+  second.reject(new Error("native-entry-failed"));
   await assert.rejects(signing.ready, /native-entry-failed/);
-  assert.equal(calls[3].action, "sensitive-leave");
-  assert.equal(calls[3].token, second.token);
-  calls[3].resolve(result);
+  await new Promise(setImmediate);
+  assert.equal(calls[4].action, "sensitive-leave");
+  assert.equal(calls[4].token, second.token);
+  calls[4].resolve(result);
   await closeSigning;
 });

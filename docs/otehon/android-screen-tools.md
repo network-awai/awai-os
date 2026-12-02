@@ -38,7 +38,8 @@ sign-in. This covers first and returning sign-in, phone-link QR and confirmation
 code, and local wallet address, challenge and signature fields. Local wallet
 provider signing also holds its own guard until the request settles. When the
 last sensitive surface leaves, Android commits the updated WebView before
-clearing the flag.
+clearing the flag. A replacement WebView document retires the previous
+document’s guards after drawing, including during reload.
 
 Entering the first sensitive surface stops capture and discards unpublished
 output. The screen tools return `stopped-sensitive-surface` when this interrupts
@@ -91,6 +92,8 @@ any captures under the same run identifier and checksum the evidence files.
 4. Leave sign-in for normal content, verify secure-window release, and repeat
    the normal recording and playback control. When signing overlaps sign-in
    exit, verify the window stays protected until the signing request settles.
+   Reload from protected sign-in and verify normal capture is usable once the
+   replacement document shows ordinary content.
 
 Node and compiled shell tests provide simulated bridge and rendering evidence.
 The Android build binds the native sources to an APK. Runtime capture claims

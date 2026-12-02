@@ -26,18 +26,25 @@ async fn awai_screen_tools(
     app: tauri::AppHandle,
     action: String,
     token: Option<String>,
+    document_id: Option<String>,
 ) -> Result<serde_json::Value, String> {
-    let sensitive = matches!(action.as_str(), "sensitive-enter" | "sensitive-leave");
-    if sensitive != token.is_some() || (!sensitive && !matches!(action.as_str(), "status" | "record-start" | "record-stop" |
-        "home" | "settings" | "recents" | "accessibility-settings" | "open-gaka")) {
+    let valid = match action.as_str() {
+        "sensitive-document" => document_id.is_some() && token.is_none(),
+        "sensitive-enter" | "sensitive-leave" => document_id.is_some() && token.is_some(),
+        "status" | "record-start" | "record-stop" | "home" | "settings" | "recents"
+        | "accessibility-settings" | "open-gaka" => document_id.is_none() && token.is_none(),
+        _ => false,
+    };
+    if !valid {
         return Err("unsupported-screen-operation".into());
     }
     #[cfg(target_os = "android")]
     {
         use tauri::Manager;
-        let args = match token {
-            Some(token) => serde_json::json!({ "action": action, "token": token }),
-            None => serde_json::json!({ "action": action }),
+        let args = match (document_id, token) {
+            (Some(id), Some(token)) => serde_json::json!({ "action": action, "documentId": id, "token": token }),
+            (Some(id), None) => serde_json::json!({ "action": action, "documentId": id }),
+            _ => serde_json::json!({ "action": action }),
         };
         app.state::<AndroidScreenTools>()
             .0

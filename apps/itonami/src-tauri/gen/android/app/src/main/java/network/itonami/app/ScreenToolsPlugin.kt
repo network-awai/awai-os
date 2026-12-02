@@ -26,33 +26,52 @@ class ScreenToolsPlugin(activity: Activity) : Plugin(activity) {
     fun operation(invoke: Invoke) {
         val args = invoke.getArgs()
         val action = args.opt("action") as? String
-        if (action == "sensitive-enter" || action == "sensitive-leave") {
-            val token = args.opt("token") as? String
-            if (args.length() != 2 || token == null ||
-                runCatching { UUID.fromString(token).toString() }.getOrNull() != token) {
-                invoke.reject("invalid-screen-operation")
+        when (action) {
+            "sensitive-document", "sensitive-enter", "sensitive-leave" -> {
+                val documentId = uuid(args.opt("documentId"))
+                val token = uuid(args.opt("token"))
+                val registration = action == "sensitive-document"
+                if (documentId == null || args.length() != (if (registration) 2 else 3) ||
+                    (!registration && token == null)) {
+                    invoke.reject("invalid-screen-operation")
+                    return
+                }
+                main.post { sensitiveOperation(action, documentId, token, invoke) }
                 return
             }
-            main.post {
-                val owner = PluginManager.activity as? MainActivity
-                val view = owner?.captureWebView
-                if (owner == null || owner.isDestroyed || owner.isFinishing ||
-                    view == null || !view.isHardwareAccelerated ||
-                    view.rootView !== owner.window.decorView) {
-                    invoke.reject("screen-operation-unavailable")
-                } else {
-                    val complete = { invoke.resolve(ScreenRecordingService.result()) }
-                    if (action == "sensitive-enter") owner.enterSensitiveSurface(token, complete)
-                    else owner.leaveSensitiveSurface(token, view, complete)
-                }
-            }
-            return
         }
         if (args.length() != 1 || action == null) {
             invoke.reject("invalid-screen-operation")
             return
         }
         main.post { execute(action, invoke) }
+    }
+
+    private fun uuid(value: Any?): String? {
+        val text = value as? String ?: return null
+        return text.takeIf { runCatching { UUID.fromString(it).toString() }.getOrNull() == it }
+    }
+
+    private fun sensitiveOperation(action: String, documentId: String, token: String?, invoke: Invoke) {
+        val owner = PluginManager.activity as? MainActivity
+        val view = owner?.captureWebView
+        if (owner == null || owner.isDestroyed || owner.isFinishing ||
+            view == null || !view.isHardwareAccelerated || view.rootView !== owner.window.decorView) {
+            invoke.reject("screen-operation-unavailable")
+            return
+        }
+        val complete = { invoke.resolve(ScreenRecordingService.result()) }
+        if (action == "sensitive-document") {
+            owner.setCaptureDocument(documentId, view)
+            complete()
+            return
+        }
+        if (owner.captureDocument != documentId || token == null) {
+            invoke.reject("screen-operation-unavailable")
+            return
+        }
+        if (action == "sensitive-enter") owner.enterSensitiveSurface(token, complete)
+        else owner.leaveSensitiveSurface(token, view, complete)
     }
 
     private fun execute(action: String, invoke: Invoke) {

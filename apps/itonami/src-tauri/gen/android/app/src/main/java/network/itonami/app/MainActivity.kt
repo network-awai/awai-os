@@ -21,6 +21,22 @@ class MainActivity : TauriActivity() {
   captureWebView = webView
  }
 
+ internal var captureDocument: String? = null
+  private set
+
+ internal fun setCaptureDocument(documentId: String, webView: WebView) {
+  if (captureDocument == documentId) return
+  captureDocument = documentId
+  val previousSurfaces = sensitiveSurfaces.toSet()
+  if (previousSurfaces.isNotEmpty()) {
+   afterWebViewFrame(webView) {
+    if (sensitiveSurfaces.removeAll(previousSurfaces) && sensitiveSurfaces.isEmpty()) {
+     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+   }
+  }
+ }
+
  private val sensitiveSurfaces = mutableSetOf<String>()
  internal val isSensitiveSurfaceActive get() = sensitiveSurfaces.isNotEmpty()
 
@@ -40,15 +56,17 @@ class MainActivity : TauriActivity() {
    return
   }
   // React has already removed the view. Keep the flag through the frame reflecting that removal.
-  webView.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
-   override fun onComplete(requestId: Long) {
-    afterFrame(webView) {
-     if (sensitiveSurfaces.remove(token) && sensitiveSurfaces.isEmpty()) {
-      window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-     }
-     released()
-    }
+  afterWebViewFrame(webView) {
+   if (sensitiveSurfaces.remove(token) && sensitiveSurfaces.isEmpty()) {
+    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
    }
+   released()
+  }
+ }
+
+ private fun afterWebViewFrame(webView: WebView, done: () -> Unit) {
+  webView.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+   override fun onComplete(requestId: Long) = afterFrame(webView, done)
   })
  }
 
