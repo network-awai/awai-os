@@ -5,6 +5,21 @@
 // viewport width and height. Native code adopts progress from the retired PC
 // wizard (pc-setup-v1), so no device type is read here.
 import {createIdentity} from './identity.js';
+// #425 / App QA #507: Setup and Home resolve the device locale once, the same way.
+// Supported UI languages: en (en-US) and ja (ja-JP). Any other language uses the
+// fallback below (ja-JP, the language Setup already used for non-English devices).
+// The resolved tag drives the labels, the document language (screen readers) and
+// Intl date/time formatting.
+export const SUPPORTED_LOCALES=Object.freeze({en:'en-US',ja:'ja-JP'});
+export const FALLBACK_LOCALE='ja-JP';
+export function resolveLocale(deviceTag){
+  const tag=typeof deviceTag==='string'?deviceTag.trim():'';
+  const language=tag.split(/[-_]/)[0].toLowerCase();
+  const supported=Object.hasOwn(SUPPORTED_LOCALES,language);
+  const resolved=supported?SUPPORTED_LOCALES[language]:FALLBACK_LOCALE;
+  const lang=resolved.slice(0,2);
+  return Object.freeze({device:tag,tag:resolved,lang,english:lang==='en',supported});
+}
 export function createSetup({host,domain,root,button,el,icon,notify,render}) {
   let detail=false, accountLink=false, useQr=false;
   const identity=host&&JSON.parse(host.snapshot()).mode==='home'?createIdentity(render):null;
@@ -20,7 +35,7 @@ export function createSetup({host,domain,root,button,el,icon,notify,render}) {
     if(action==='linked'&&!identity?.account)return;
     const transition=accountLink&&action==='linked'?'link-after-setup':action;
     if(!s||!host.setupTransition(transition,s.stage)){
-      notify('設定を完了できません。接続と画面ロックを確認してください。');
+      notify(resolveLocale(s?.locale).english?'Setup could not continue. Check the connection and screen lock.':'設定を完了できません。接続と画面ロックを確認してください。');
       return;
     }
     closeAccountLink();
@@ -35,16 +50,18 @@ export function createSetup({host,domain,root,button,el,icon,notify,render}) {
   function show(){
     const s=read();
     if(s?.account==='linked'&&!identity?.account){
-      if(identity?.state.status==='loading'){root.append(el('p','page','アカウントを確認しています…'));return true;}
-      if(!host.setupTransition('relink',s.stage)){root.append(el('p','page','アカウント状態を確認できません。保存領域を確認して再起動してください。'));return true;}return show();
+      const said=resolveLocale(s.locale).english;
+      if(identity?.state.status==='loading'){root.append(el('p','page',said?'Checking your account…':'アカウントを確認しています…'));return true;}
+      if(!host.setupTransition('relink',s.stage)){root.append(el('p','page',said?'Account state could not be read. Check storage and restart.':'アカウント状態を確認できません。保存領域を確認して再起動してください。'));return true;}return show();
     }
     if(s?.complete&&!accountLink)return false;
     if(!s){root.append(el('p','page','Android の初期設定を読み取れません。ホームを開く前に再起動して確認してください。'));return true;}
     const stage=accountLink?4:s.stage;
-    const english=s.locale.startsWith('en');
+    const locale=resolveLocale(s.locale);
+    const english=locale.english;
     const titles=english?['Your place,\nfrom here.','Choose your language','Connect to a network','Check date and time','Bring your Awai\nto this PC.','Your data,\nyour choice.','Protect this PC','You’re ready.']:['あなたの場所を、\nここから。','言語を選択','ネットワークに接続','日時を確認','いつもの Awai を、\nこの PC に。','あなたが決める、\nデータの使い方。','この PC を保護','準備ができました。'];
     const subtitles=english?['Welcome to Awai OS Meiji.','Choose your system language and region.','Wi-Fi, Ethernet or phone tethering.','Use automatic time when connected.','Link your Awai account or set it up later.','Permissions are requested when needed.','Set an Android screen lock.','Start your Awai.']:['Awai OS Meiji へようこそ。','表示言語と地域を設定します。','Wi-Fi、有線 LAN、スマートフォンから。','接続できるときは自動で合わせます。','いつものアカウントを連携するか、あとで設定できます。','必要な権限は、機能を使うときに確認します。','画面ロックを設定して、安全にはじめましょう。','あなたの Awai を、はじめましょう。'];
-    document.documentElement.lang=english?'en':'ja';
+    document.documentElement.lang=locale.lang;
     const tr=(ja,en)=>english?en:ja;
     const page=el('section','setup-page');page.dataset.stage=domain.setupStage(stage);root.append(page);
     const bg=el('img','setup-background');bg.src='assets/awai-original-source-wallpaper.png';bg.alt='';page.append(bg);

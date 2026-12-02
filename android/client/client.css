@@ -14,6 +14,8 @@
   .startup img { border-radius:32px; }
   .startup h1 { font-size:2rem; letter-spacing:.06em; }
   #app { min-block-size:100dvh; }
+  /* #425: a control reached by keyboard focus or scroll is not left under the fixed status line. */
+  html { scroll-padding-block:1rem 5rem; }
   #status { position:fixed; inset-block-end:1.5rem; inset-inline:1.5rem; z-index:3; padding:.75rem 1rem; border-radius:1rem; background:var(--text); color:var(--background); pointer-events:none; }
   #status:empty { display:none; }
 }
@@ -102,17 +104,25 @@
       inline-size:min(100%,80rem);
       display:grid;
       grid-template-columns:repeat(2,minmax(0,1fr));
-      grid-template-rows:auto auto auto minmax(3rem,1fr) auto auto;
+      /* #425 / App QA #507: every Home child has its own cell. The conversation card and the
+         Yotei card no longer share one cell, and the Home actions (set as Home, link account)
+         sit beside them instead of after the dock, so at 1280x800 dp the whole Home, including
+         the account link, fits inside the WebView, which the host already insets by the real
+         system bar / taskbar. Taller content still scrolls; scroll-padding keeps focus visible. */
+      grid-template-rows:auto auto auto auto auto minmax(1rem,1fr) auto;
       column-gap:4rem;
       align-content:start;
     }
-    .home > .date { grid-column:1; grid-row:1; }
+    .home > .home-heading { grid-column:1; grid-row:1; }
     .home > .clock { grid-column:1; grid-row:2; }
-    .home > .card { grid-column:1; grid-row:3; min-inline-size:0; text-align:start; }
-    .home > .app-grid { grid-column:2; grid-row:1 / 4; align-self:center; }
-    .home > .space { grid-column:1 / -1; grid-row:4; }
-    .home > .home-bottom { grid-column:1 / -1; grid-row:5; inline-size:min(100%,45rem); justify-self:center; margin-block-start:0; }
-    .home > .button { grid-column:1 / -1; grid-row:6; }
+    .home > .card { min-inline-size:0; text-align:start; }
+    .home > .card.primary { grid-column:1; grid-row:3 / 6; align-self:start; }
+    .home > .yotei-card { grid-column:2; grid-row:3; }
+    .home > .home-choose { grid-column:2; grid-row:4; }
+    .home > .home-link { grid-column:2; grid-row:5; }
+    .home > .app-grid { grid-column:2; grid-row:1 / 3; align-self:center; }
+    .home > .space { grid-column:1 / -1; grid-row:6; }
+    .home > .home-bottom { grid-column:1 / -1; grid-row:7; inline-size:min(100%,45rem); justify-self:center; margin-block-start:0; }
   }
 @media (prefers-reduced-motion:no-preference) { button { transition:background-color .12s ease; } }
 }

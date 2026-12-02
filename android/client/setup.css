@@ -14,6 +14,12 @@
   .setup-labels { display:flex; flex-direction:column; gap:2px; inline-size:259px; max-inline-size:100%; font-size:16px; line-height:1.45; }
   .setup-labels small { font-size:12px; }
   .setup-actions { display:flex; justify-content:space-between; gap:24px; }
+  /* #425 / App QA #507: Back and the primary action (Get started / Next / Open Awai) stay in
+     the visible area at every viewport size. The host already insets the WebView by the real
+     system bar / taskbar, so sticking to the bottom of the viewport keeps both buttons above it
+     with their full label and target; the end of the panel is still reached by scrolling. */
+  .setup-actions { position:sticky; inset-block-end:0; z-index:1; background:var(--surface); padding-block:12px; margin-block:-12px; }
+  :root:has(.setup-page) { scroll-padding-block-end:7rem; }
   .setup-actions .button { inline-size:176px; min-inline-size:0; }
   .setup-lock-note { margin:0; font-size:14px; line-height:1.5; }
   .setup-status { position:absolute; inset-inline-start:max(32px,calc((100vw - 1216px)/2)); inset-block-end:40px; font-size:14px; }
