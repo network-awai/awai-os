@@ -156,8 +156,9 @@ def verify_mainline_generic_ab(archive, metadata):
     partitions = set(partition_list)
     if len(partitions) != len(partition_list) or any(not re.fullmatch(r"[a-z][a-z0-9_]*", p) for p in partitions):
         raise ValueError("Mainline Generic OTA partition names must be valid and unique")
-    if not {"boot", "vendor_boot", "vbmeta", "system", "vendor"} <= partitions:
-        raise ValueError("Mainline Generic OTA lacks boot, vendor_boot, vbmeta, system or vendor")
+    required_logical = {"system", "vendor", "system_dlkm", "vendor_dlkm"}
+    if not (required_logical | {"boot", "vendor_boot", "vbmeta"}) <= partitions:
+        raise ValueError("Mainline Generic OTA lacks boot, vendor_boot, vbmeta or a required logical partition")
     physical_names = {p[:-2] if p.endswith(("_a", "_b")) else p for p in partitions}
     if physical_names & MAINLINE_GENERIC_PROTECTED:
         raise ValueError("Mainline Generic OTA includes protected disk partitions")
@@ -169,7 +170,7 @@ def verify_mainline_generic_ab(archive, metadata):
     if (dynamic.get("use_dynamic_partitions") != "true"
         or dynamic.get("dynamic_partition_retrofit") == "true"
         or dynamic.get("super_metadata_device") != "super"
-        or not {"system", "vendor"} <= logical
+        or not required_logical <= logical
         or not logical <= partitions
         or logical.intersection(images)):
         raise ValueError("Mainline Generic OTA lacks a compatible single-super partition layout")
