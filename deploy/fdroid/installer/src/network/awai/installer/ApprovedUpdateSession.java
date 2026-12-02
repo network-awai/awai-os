@@ -54,8 +54,9 @@ final class ApprovedUpdateSession {
         boolean committed = false;
         try (PackageInstaller.Session session = installer.openSession(id)) {
             writeVerifiedApk(session, update);
-            if (stillApproved.getAsBoolean() && installedVersion(packages, update) == installedVersion) {
-                session.commit(receiver.register().getIntentSender());
+            PendingIntent status = receiver.register();
+            if (installedVersion(packages, update) == installedVersion && stillApproved.getAsBoolean()) {
+                session.commit(status.getIntentSender());
                 committed = true;
             }
         } finally {
