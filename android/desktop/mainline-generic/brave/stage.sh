@@ -13,7 +13,7 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 device="$src/device/mainline/generic"
 target="$src/vendor/awai/brave-dev"
 expected_revision=3d402dc58aa2086a960abd076204836259387a79
-expected_sha256=e26b7605b90fedf153ddbb5a72d80fc76817dcc81343aadc8ea26be38a3f2791
+expected_sha256=$(sed -n 's/^awai_brave_sha256 := //p' "$here/product.mk")
 expected_signer=9c2db70513515fdbfbbc585b3edf3d7123d4dc67c94ffd306361c1d79bbf18ac
 
 fail() {

@@ -32,7 +32,8 @@ Build Tools 36.1.0.
 ```
 
 The stager verifies the input and adds the module to the existing
-`lineage_Generic_x86_64` product. Build `AwaiBrave` or the full development
+`lineage_Generic_x86_64` product. The product build rechecks the staged
+APK's SHA-256 with `sha256sum`. Build `AwaiBrave` or the full development
 image from that checkout. For image acceptance, read back the installed APK,
 check the certificate, then open Brave from the launcher on the x86_64 test
 image. Android presents Brave as a standard product app and lets the user
