@@ -67,6 +67,23 @@ def verify_manifest(manifest, signature, filename, sha256, size):
         raise ValueError("signed OTA manifest differs from the ZIP name, size or signing-record digest")
 
 
+def verify_generic_ota(args):
+    if not all((args.ota_certificate, args.ota_certificate_sha256, args.target_files, args.target_sha256)):
+        raise ValueError("Mainline Generic publication requires the OTA certificate and target-files with their SHA-256 pins")
+    if bool(args.source_target_files) != bool(args.source_build) or bool(args.source_sha256) != bool(args.source_build):
+        raise ValueError("Mainline Generic deltas require source target-files and their SHA-256 pin")
+    for pin in (args.ota_certificate_sha256, args.target_sha256, args.source_sha256):
+        if pin is not None and not re.fullmatch(r"[0-9a-f]{64}", pin):
+            raise ValueError("OTA certificate and target-files pins must be lowercase SHA-256")
+    checked = updater.verify_ota(
+        args.artifact, args.ota_certificate, args.ota_certificate_sha256,
+        args.target_files, args.target_sha256, args.source_target_files, args.source_sha256, args.checker,
+        require_streaming=True, require_mainline_generic=True,
+    )
+    if checked["otaSha256"] != args.sha256:
+        raise ValueError("Android OTA verification and the signed release manifest name different ZIP bytes")
+
+
 def verify_asset(url, sha256, size):
     opener = build_opener(AssetRedirect())
     with opener.open(Request(url, headers={"Range": "bytes=0-99"}), timeout=30) as response:
@@ -116,6 +133,13 @@ def main():
     parser.add_argument("--version")
     parser.add_argument("--sha256", help="OTA SHA-256 from the trusted signing record")
     parser.add_argument("--source-build", help="delta source incremental, omitted for a full OTA")
+    parser.add_argument("--ota-certificate", type=Path, help="approved Android OTA certificate PEM")
+    parser.add_argument("--ota-certificate-sha256", help="Android OTA certificate DER SHA-256 from the signing record")
+    parser.add_argument("--target-files", type=Path, help="signed Mainline Generic target-files ZIP")
+    parser.add_argument("--target-sha256", help="signed target-files SHA-256 from the signing record")
+    parser.add_argument("--source-target-files", type=Path, help="installed target-files ZIP for a delta")
+    parser.add_argument("--source-sha256", help="installed target-files SHA-256 for a delta")
+    parser.add_argument("--checker", default="check_ota_package_signature", help="AOSP checker from the pinned release tools")
     parser.add_argument("--root", type=Path, default=HERE, help="deploy/ota-feed directory")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -148,6 +172,8 @@ def main():
                 if args.source_build is not None and args.source_build != args.incr:
                     parser.error("the delta must be offered at its source incremental feed path")
                 verify_manifest(args.manifest, args.manifest_signature, args.artifact.name, args.sha256, size)
+                if args.device == updater.MAINLINE_GENERIC_DEVICE:
+                    verify_generic_ota(args)
                 offers = updater.make_index(
                     args.artifact, url, args.sha256, args.device, args.release_type,
                     args.version, args.source_build, require_streaming=True,
@@ -164,6 +190,8 @@ def main():
         else:
             audit.write_text(rendered + "\n", encoding="utf-8")
             (args.root / "src" / "indexes.js").write_text(HEADER + rendered + ";\n", encoding="utf-8")
+    except subprocess.CalledProcessError:
+        parser.exit(1, "AOSP OTA signature verification failed\n")
     except (OSError, ValueError, BadZipFile, KeyError, struct.error) as error:
         parser.exit(1, f"{error}\n")
 

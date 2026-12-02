@@ -70,20 +70,26 @@ that installation.
    Use `https://raw.githubusercontent.com/network-awai/awai-os/<40-hex>/<path-to-zip>`
    as `OTA_URL`. The local filename must match the URL.
 
-3. Generate the index with Python 3.11+ and Node.js. The command uses the Awai
-   release public key to verify the manifest, invokes `updater-feed.py make-index`
-   logic for ZIP integrity and metadata, then verifies public Range, length and
-   the SHA-256 of the full public response before writing the index.
+3. Generate the index with Python 3.11+, Node.js and the pinned AOSP release
+   tools. The publisher checks the Awai manifest signature and requires
+   Android package and payload signatures over the same OTA, using the
+   Android OTA certificate and signed target-files from the release record.
+   It verifies the public byte range and full download before writing the index.
 
    ```sh
    python3.11 deploy/ota-feed/scripts/publish-index.py "$ASSET" \
      --artifact-url "$OTA_URL" --sha256 "$SIGNED_OTA_SHA256" \
      --manifest "$STAGING_DIR/ota-manifest.json" --manifest-signature "$OTA_MANIFEST_SIGNATURE" \
+     --ota-certificate "$ANDROID_OTA_CERT" --ota-certificate-sha256 "$ANDROID_OTA_CERT_SHA256" \
+     --target-files "$SIGNED_TARGET_FILES" --target-sha256 "$SIGNED_TARGET_FILES_SHA256" \
+     --checker "$AOSP_OTA_CHECKER" \
      --device Generic_x86_64 --incr "$INSTALLED_BUILD" \
      --release-type "$RELEASE_TYPE" --version "$RELEASE_VERSION"
    ```
 
-   For a delta, add `--source-build "$INSTALLED_BUILD"`. Review and commit the
+   For a delta, add `--source-build "$INSTALLED_BUILD"`,
+   `--source-target-files "$INSTALLED_TARGET_FILES"` and
+   `--source-sha256 "$INSTALLED_TARGET_FILES_SHA256"`. Review and commit the
    generated JSON audit and Worker index together. To withdraw the offer,
    rerun with `--withdraw --device Generic_x86_64 --incr "$INSTALLED_BUILD"` in
    place of the publication arguments.
