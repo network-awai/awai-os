@@ -39,11 +39,23 @@ printf 'captured_at_utc=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 printf 'product=%s\nincremental=%s\nslot=%s\nboot_completed=%s\n' \
     "$product" "$incremental" "$slot" "$boot_completed"
 printf '\nHOME role\n'
-adb -s "$serial" shell cmd role get-role-holders --user 0 android.app.role.HOME +    | tr -d '\r' || printf 'unavailable\n'
+adb -s "$serial" shell cmd role get-role-holders --user 0 android.app.role.HOME \
+    | tr -d '\r' || printf 'unavailable\n'
 printf '\nHOME resolver\n'
 adb -s "$serial" shell cmd package resolve-activity --brief --user 0 \
     -a android.intent.action.MAIN -c android.intent.category.HOME \
     | tr -d '\r' || printf 'unavailable\n'
+printf '\nSetup state\n'
+adb -s "$serial" shell '
+    printf "device_provisioned=%s\n" "$(settings get global device_provisioned)"
+    printf "user_setup_complete=%s\n" "$(settings --user 0 get secure user_setup_complete)"
+' | tr -d '\r' || printf 'unavailable\n'
+printf '\nResumed activities\n'
+adb -s "$serial" shell dumpsys -t 10 activity activities \
+    | grep -E '(topResumedActivity|mResumedActivity)[=:]' | tr -d '\r' || printf 'unavailable\n'
+printf '\nWindow focus\n'
+adb -s "$serial" shell dumpsys -t 10 window windows \
+    | grep -E '(mCurrentFocus|mFocusedApp)=' | tr -d '\r' || printf 'unavailable\n'
 printf '\nAwaiBoot log\n'
 adb -s "$serial" logcat -d -b main -v epoch -s AwaiBoot:I \
     | tail -n 120 || printf 'unavailable\n'
