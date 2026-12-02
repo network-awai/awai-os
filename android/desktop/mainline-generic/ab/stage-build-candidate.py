@@ -12,6 +12,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 GENERIC = "3d402dc58aa2086a960abd076204836259387a79"
 VENDOR = "a3baa61e40ab74294ca0063b81155f259c855e6b"
+ZSTD = "1bfdf8aef6bdec0e817c1f75aeaf382db22de668"
 PRODUCT = "lineage_Generic_x86_64_awai_ab"
 DEVICE = "device/mainline/generic"
 INIT = "services/generic_init/first_stage_init.cpp"
@@ -25,28 +26,29 @@ def original(repo, revision, path):
     return git(repo, "show", f"{revision}:{path}")
 
 
-def patch_init(source):
-    # Use the same merged source patch as the standalone init staging step.
-    with tempfile.TemporaryDirectory(prefix=".awai-init-", dir=source) as temp:
+def patched_source(source, path, before, patch):
+    with tempfile.TemporaryDirectory(prefix=".awai-patch-", dir=source) as temp:
         root = Path(temp)
-        target = root / INIT
-        target.parent.mkdir(parents=True)
-        before = original(source / "vendor/mainline", VENDOR, INIT)
+        # Prevent git apply from interpreting paths relative to an enclosing checkout.
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(before)
         subprocess.run(
-            ["git", "apply", "--no-index", str(HERE / "generic-init-first-stage.patch")],
+            ["git", "apply", "--no-index", str(HERE / patch)],
             cwd=root, check=True,
         )
         staged = target.read_bytes()
         if staged == before:
-            raise ValueError("the Generic init patch did not change the pinned source")
+            raise ValueError(f"{patch} did not change the pinned source")
         return staged
 
 
 def changes(source, config, action, ota_layout):
     device = source / DEVICE
     vendor = source / "vendor/mainline"
-    for repo, expected in [(device, GENERIC), (vendor, VENDOR)]:
+    zstd = source / "external/zstd"
+    for repo, expected in [(device, GENERIC), (vendor, VENDOR), (zstd, ZSTD)]:
         if git(repo, "rev-parse", "HEAD").decode().strip() != expected:
             raise ValueError(f"{repo}: expected pinned revision {expected}")
         # A symlink to another repository could write outside the candidate.
@@ -97,10 +99,13 @@ PRODUCT_DEVICE := Generic_x86_64
         for name in ["dynamic-super-board.mk", "dynamic-super-product.mk"]:
             yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
 
-    yield vendor / INIT, original(vendor, VENDOR, INIT), patch_init(source)
+    init = original(vendor, VENDOR, INIT)
+    yield vendor / INIT, init, patched_source(source, INIT, init, "generic-init-first-stage.patch")
     yield vendor / "services/generic_init/first_stage_awai_ab.h", None, (
         HERE / "first_stage_awai_ab.h"
     ).read_bytes()
+    bp = original(zstd, ZSTD, "Android.bp")
+    yield zstd / "Android.bp", bp, patched_source(source, "Android.bp", bp, "zstd-vendor-visibility.patch")
 
 
 def select_changes(source, config, action, ota_layout):
