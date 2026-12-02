@@ -43,16 +43,22 @@ into `PRODUCT/app/<module>/<module>.apk` in target-files. The generated
 `receipt.json` records each staged APK for final-image comparison. Android's
 usual first-launch permissions and per-operation consent still apply.
 
+The pinned Soong checker requires uncompressed JNI entries. If a first-party
+build emits compressed JNI, prepare and align the unsigned bytes before
+publisher signing. Compare the ZIP entry payloads and verify the signed
+artifact against a new lock before staging.
+
 ## App readiness
 
 | App | Package or runtime | APK evidence |
 | --- | --- | --- |
 | Itonami Store | `network.awai.store` | Previous PC image's v16 is signed by the Awai OS Production Store Release certificate and has no native libraries. Verified for staging. Its bundled catalog and app update behavior require runtime checks on this image. |
-| Itonami | `network.itonami.app` | Catalog r106 v1002 has x86_64 and a launcher entry. This artifact is debuggable, uses the development debug signer and contains compressed JNI. A signed non-debug x86_64 prebuilt compatible with Soong is needed. |
+| Itonami | `network.itonami.app` | [Catalog r106 v1002](https://github.com/network-awai/awai-os/blob/0dc2ae2f034be9853f01ff5de2f7e2543e805d98/store/distribution/dev-20261120-r106/itonami.apk) is debug-signed. The non-debug v1004 has the arm64-v8a and x86_64 ABIs and awaits publisher signing. |
 | Manimani | Itonami's default bot | Introduce the entry through Itonami and Awai Home according to the [runtime and Home responsibilities](../../../docs/otehon/home-itonami-manimani-responsibilities-20261122.md). The verified product sources define no independent Android package. |
 | Murakumo | `network.awai.murakumo` | The desktop build has a dual-ABI build path and unsigned v1000 evidence ([PR #545](https://github.com/network-awai/awai-os/pull/545)). A signed release APK and digest are needed. |
-| Gaka | `network.awai.gaka` | The published v1000 has only arm64-v8a. The dual-ABI v1001 has an unsigned build receipt. |
-| Dougaka | `network.itonami.dougaka` | The consent-fixed v1000 in `store/distribution/dev-20261123-r113` has only arm64-v8a. A signed x86_64 build is needed. |
+| Gaka | `network.awai.gaka` | [Catalog r112 v1000](https://github.com/network-awai/awai-os/blob/0dc2ae2f034be9853f01ff5de2f7e2543e805d98/store/distribution/dev-20261123-r112/gaka.apk) has only arm64-v8a. The non-debug v1001 has the arm64-v8a and x86_64 ABIs and awaits publisher signing. |
+| Dougaka | `network.itonami.dougaka` | [Catalog r113 v1000](https://github.com/network-awai/awai-os/blob/0dc2ae2f034be9853f01ff5de2f7e2543e805d98/store/distribution/dev-20261123-r113/dougaka.apk) has only arm64-v8a. A signed x86_64 build is needed. |
+| Awai Drive | `network.awai.drive` | The non-debug x86_64 release build from the [owning source](https://github.com/network-awai/app-drive/tree/f7b7e3d65c0b0672404575016150591b0ba60acd/tauri) produced unsigned v1000. It awaits publisher signing. |
 
 A staged APK is a build input. Device acceptance covers the final image's
 APK digests, the app list after setup, and launching each app on the 7735HS.
