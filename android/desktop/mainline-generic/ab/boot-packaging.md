@@ -10,7 +10,8 @@ For an isolated source-build candidate, place this directory under the
 Generic device tree and include `boot-image-board.mk` after the existing
 Generic x86_64 BoardConfig. Set `AWAI_GENERIC_AB_BOOT_PACKAGING=true`,
 provide the planned boot and vendor_boot partition sizes, and supply the
-candidate's AVB key path, SHA256 RSA signing algorithm and rollback index.
+candidate's AVB key path through `AWAI_GENERIC_AB_AVB_KEY_PATH`, SHA256 RSA
+signing algorithm and rollback index.
 Include `boot-image-product.mk` after the Generic device product so the
 vendor ramdisk contains the fstab. Pair it with the opt-in Generic init
 patch. These two fragments configure boot packaging and leave product
@@ -42,7 +43,9 @@ Use the AVB metadata from `AvbSlotVerifyData.cmdline` for Android's
 `androidboot.vbmeta.{hash_alg,size,digest}`. The loader provides the
 selected slot suffix, the boot partition's actual GPT PARTUUID and
 verified boot state, together with the Generic A/B marker. The immutable
-vendor bootconfig carries only the fstab suffix. Keep rollback index
+vendor bootconfig carries only the fstab suffix among those handoff values.
+The board fragment uses the filterable `BOARD_BOOTCONFIG` variable and
+rejects an additional `BOARD_BOOTCONFIG_FILE`. Keep rollback index
 writes tied to the platform's successful-boot policy. The fixture
 checks the signed rollback index in vbmeta and does not exercise protected
 storage, UEFI verification or Android's success/rollback flow.

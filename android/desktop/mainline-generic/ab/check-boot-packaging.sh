@@ -24,15 +24,19 @@ TARGET_DEVICE := Generic_x86_64
 TARGET_COPY_OUT_VENDOR_RAMDISK := vendor_ramdisk
 BOARD_BOOTIMAGE_PARTITION_SIZE := 1048576
 BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 1048576
-BOARD_KERNEL_CMDLINE := androidboot.verifiedbootstate=orange rdinit=/system/bin/generic_init
+BOARD_KERNEL_CMDLINE := androidboot.verifiedbootstate=orange androidboot.selinux=permissive rdinit=/system/bin/generic_init androidboot.slot_suffix=_b
+BOARD_BOOTCONFIG := androidboot.fstab_suffix=legacy androidboot.awai_ab_handoff=stale androidboot.boot_part_uuid=stale androidboot.vbmeta.digest=stale
+ifneq ($(PRODUCT_ONLY),true)
 include $(PACKAGING)/boot-image-board.mk
+endif
 include $(PACKAGING)/boot-image-product.mk
 .PHONY: check
 check:
 	@test '$(BOARD_BOOT_HEADER_VERSION):$(BOARD_KERNEL_PAGESIZE):$(BOARD_AVB_ENABLE)' = '4:4096:true'
 	@test '$(PRODUCT_BUILD_BOOT_IMAGE):$(PRODUCT_BUILD_VENDOR_BOOT_IMAGE):$(PRODUCT_BUILD_INIT_BOOT_IMAGE)' = 'true:true:false'
 	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init'
-	@test '$(BOARD_BOOTCONFIG)' = 'androidboot.fstab_suffix=generic_awai_ab'
+	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.fstab_suffix=generic_awai_ab'
+	@test '$(BOARD_AVB_KEY_PATH)' = 'key.pem'
 	@test '$(PRODUCT_COPY_FILES)' = '$(PACKAGING)/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab'
 MAKE
 if make --no-print-directory -f fixture.mk PACKAGING="$here" check > opt-in-negative.txt 2>&1; then
@@ -40,8 +44,39 @@ if make --no-print-directory -f fixture.mk PACKAGING="$here" check > opt-in-nega
     exit 1
 fi
 grep -q 'Set AWAI_GENERIC_AB_BOOT_PACKAGING=true' opt-in-negative.txt
+if make --no-print-directory -f fixture.mk PACKAGING="$here" PRODUCT_ONLY=true check > product-negative.txt 2>&1; then
+    echo "FAIL: product fragment must require opt-in independently" >&2
+    exit 1
+fi
+grep -q 'Set AWAI_GENERIC_AB_BOOT_PACKAGING=true' product-negative.txt
+if make --no-print-directory -f fixture.mk PACKAGING="$here" AWAI_GENERIC_AB_BOOT_PACKAGING=true \
+    BOARD_AVB_KEY_PATH=inherited-test-key.pem BOARD_AVB_ALGORITHM=SHA256_RSA2048 BOARD_AVB_ROLLBACK_INDEX=7 check > key-negative.txt 2>&1; then
+    echo "FAIL: candidate packaging must require a key" >&2
+    exit 1
+fi
+grep -q 'Supply the root AVB signing key' key-negative.txt
+if make --no-print-directory -f fixture.mk PACKAGING="$here" AWAI_GENERIC_AB_BOOT_PACKAGING=true \
+    AWAI_GENERIC_AB_AVB_KEY_PATH=key.pem BOARD_AVB_KEY_PATH=inherited-test-key.pem \
+    BOARD_AVB_ALGORITHM=SHA256_RSA2048 BOARD_AVB_ROLLBACK_INDEX=7 check > key-conflict.txt 2>&1; then
+    echo "FAIL: conflicting root key was accepted" >&2
+    exit 1
+fi
+grep -q 'Existing BOARD_AVB_KEY_PATH conflicts' key-conflict.txt
+if make --no-print-directory -f fixture.mk PACKAGING="$here" AWAI_GENERIC_AB_BOOT_PACKAGING=true \
+    AWAI_GENERIC_AB_AVB_KEY_PATH=external/avb/test/data/testkey_rsa4096.pem \
+    BOARD_AVB_ALGORITHM=SHA256_RSA4096 BOARD_AVB_ROLLBACK_INDEX=7 check > stock-key.txt 2>&1; then
+    echo "FAIL: a stock AOSP test key path was accepted" >&2
+    exit 1
+fi
+grep -q 'Stock AVB test-key paths are unavailable' stock-key.txt
+if make --no-print-directory -f fixture.mk PACKAGING="$here" AWAI_GENERIC_AB_BOOT_PACKAGING=true \
+    AWAI_GENERIC_AB_AVB_KEY_PATH=key.pem BOARD_AVB_ALGORITHM=NONE BOARD_AVB_ROLLBACK_INDEX=7 check > algorithm-negative.txt 2>&1; then
+    echo "FAIL: candidate packaging must reject unsigned AVB" >&2
+    exit 1
+fi
+grep -q 'Supply a SHA256 RSA root AVB signing algorithm' algorithm-negative.txt
 make --no-print-directory -f fixture.mk PACKAGING="$here" AWAI_GENERIC_AB_BOOT_PACKAGING=true \
-    BOARD_AVB_KEY_PATH=key.pem BOARD_AVB_ALGORITHM=SHA256_RSA2048 BOARD_AVB_ROLLBACK_INDEX=7 check
+    AWAI_GENERIC_AB_AVB_KEY_PATH=key.pem BOARD_AVB_ALGORITHM=SHA256_RSA2048 BOARD_AVB_ROLLBACK_INDEX=7 check
 echo "PASS: isolated build settings select signed v4 boot, vendor_boot and no init_boot"
 
 mkbootimg="$source_root/system/tools/mkbootimg/mkbootimg.py"
@@ -62,7 +97,7 @@ printf 'androidboot.fstab_suffix = "generic_awai_ab"\n' > vendor_bootconfig.txt
 python3 "$mkbootimg" --header_version 4 --kernel kernel --ramdisk generic_ramdisk.gz --output boot.img
 python3 "$mkbootimg" --header_version 4 --pagesize 4096 --vendor_boot vendor_boot.img \
     --vendor_cmdline 'rdinit=/system/bin/generic_init' --vendor_bootconfig vendor_bootconfig.txt \
-    --ramdisk_type PLATFORM --ramdisk_name generic --vendor_ramdisk_fragment vendor_ramdisk.gz
+    --vendor_ramdisk vendor_ramdisk.gz
 
 python3 "$unpack_bootimg" --boot_img boot.img --out unpacked/boot > boot-header.txt
 python3 "$unpack_bootimg" --boot_img vendor_boot.img --out unpacked/vendor > vendor-boot-header.txt

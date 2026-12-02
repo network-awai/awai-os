@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Inherit after device/mainline/generic/device.mk in the isolated candidate.
+ifneq ($(AWAI_GENERIC_AB_BOOT_PACKAGING),true)
+  $(error Set AWAI_GENERIC_AB_BOOT_PACKAGING=true in the isolated A/B candidate)
+endif
+
 PRODUCT_BUILD_BOOT_IMAGE := true
 PRODUCT_BUILD_VENDOR_BOOT_IMAGE := true
 PRODUCT_BUILD_INIT_BOOT_IMAGE := false
