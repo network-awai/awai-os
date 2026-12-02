@@ -7,7 +7,6 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 launcher="$src/packages/apps/Launcher3"
 expected_launcher=3e0e4f1955992788768547ae2c4115537bc957a6
 expected_device=3d402dc58aa2086a960abd076204836259387a79
-patch="$here/patches/launcher3-pin-taskbar-by-default.patch"
 
 if [ "$(git -C "$src/device/mainline/generic" rev-parse HEAD)" != "$expected_device" ] ||
    [ "$(git -C "$launcher" rev-parse HEAD)" != "$expected_launcher" ]; then
@@ -15,9 +14,16 @@ if [ "$(git -C "$src/device/mainline/generic" rev-parse HEAD)" != "$expected_dev
     exit 1
 fi
 
-if git -C "$launcher" apply --reverse --check "$patch" 2>/dev/null; then
-    printf '%s\n' 'Launcher3 taskbar default already applied.'
+set --
+for name in launcher3-pin-taskbar-by-default launcher3-show-pinned-taskbar-on-home; do
+    patch="$here/patches/$name.patch"
+    if ! git -C "$launcher" apply --reverse --check "$patch" 2>/dev/null; then
+        set -- "$@" "$patch"
+    fi
+done
+if [ "$#" -eq 0 ]; then
+    printf '%s\n' 'Launcher3 taskbar patches already applied.'
 else
-    git -C "$launcher" apply --check "$patch"
-    git -C "$launcher" apply "$patch"
+    git -C "$launcher" apply --check "$@"
+    git -C "$launcher" apply "$@"
 fi
