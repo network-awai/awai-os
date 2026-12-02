@@ -167,6 +167,42 @@ cc -std=c11 -Wall -Wextra -Werror -Wno-unused-function \
 /path/to/task-output/avb-platform-test
 ```
 
+### Shared persist over a synthetic FAT16 image (host only)
+
+`fat16-shared-persist.c` implements the shared persist ABI (`shared-persist.h`) for
+host tests only. It runs against a disposable 16 MiB FAT16 image that has the same
+geometry as the opt-in AVB `persist.img`. It is not a product backend and does
+not declare an Awai disk format. Two preallocated record files, `AWAIST0.REC` and
+`AWAIST1.REC`, each hold a generation, an operation receipt and the 1024-byte
+GRUB environment. A commit writes only the slot that does not hold the current
+record, in this order: payload, flush, a commit sector that binds the generation
+and payload CRC, flush.
+
+Writes are queued until flush. A simulated power loss can therefore apply any
+subset of the unflushed writes, including a write cut at a byte or sector
+boundary. `fat16-shared-persist-test.sh` checks the following:
+
+- After an interruption at any point, the image reads back either the old record
+  or the new record, never a mix. Nothing outside the two record extents changes.
+- Repeating the identical request completes it exactly once. A conflicting reuse
+  of the same ID, or a stale request, is rejected without writing.
+- A path that flushes the payload but never writes the commit sector reads back
+  the old record, and the ABI gate rejects it.
+- With the legacy writer guards found in `patches/`, each legacy writer is
+  refused. Without any one guard, the ABI refuses to read or commit.
+- As a negative control, an unguarded in-place GRUB writer tears the block.
+  After cutover, an unguarded writer splits authority between the GRUB block
+  and the committed record.
+- Two mutant backends, one that rewrites the same slot and one whose commit is
+  not bound to the payload, are detected by the same check.
+
+The test needs mtools, a C/C++ compiler and Python 3. It creates its files in a
+fresh `mktemp -d` directory and removes them on exit.
+
+```sh
+TMPDIR=/path/to/task-output ./fat16-shared-persist-test.sh
+```
+
 ## Shipping debug lockdown (AWAI-3682)
 
 **State: patches only. Not built, not booted.** `apply.sh` does not call this; run it yourself on the
