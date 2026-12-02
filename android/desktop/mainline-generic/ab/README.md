@@ -19,15 +19,32 @@ the platform's own libfstab parser:
 ```
 
 The test supplies the boot slot and checks the parsed mount targets and flags
-for both slots. It also checks that parsing fails if the slot is missing.
+for both slots. It verifies rejection of a missing slot, missing or malformed
+handoff, legacy metadata, wrong-slot mappings, and a fstab containing /data.
 
-The installed Generic image runs `generic_init`. In the pinned
-`vendor/mainline` revision `a3baa61e40ab74294ca0063b81155f259c855e6b`,
-`services/generic_init/first_stage_init.cpp` leaves `use_first_stage_mount`
-false. The standard fs_mgr path needs to be enabled for a dedicated A/B
-product with a versioned boot and vendor_boot. Verify those images and
-the selected boot chain before handing off to Linux. The fstab only
-governs mounts after Linux starts.
+Stage the opt-in first-stage init patch with
+`./stage-first-stage-candidate.sh "$LINEAGE_SRC"` on a separate checkout.
+The patch activates Generic init's previously unused fs_mgr path only when
+the candidate ramdisk contains the dedicated fstab at
+`/system/etc/fstab.generic_awai_ab` or
+`/first_stage_ramdisk/system/etc/fstab.generic_awai_ab` and the handoff
+includes the following values:
+
+- `androidboot.awai_ab_handoff=generic_x86_64_v1`
+- `androidboot.fstab_suffix=generic_awai_ab`
+- `androidboot.slot_suffix=_a` or `_b`
+- `androidboot.boot_part_uuid` set to the selected slot's boot GPT PARTUUID
+- `androidboot.verifiedbootstate=green` and the bootloader's
+  `androidboot.vbmeta.hash_alg=sha256`, `androidboot.vbmeta.size`,
+  and `androidboot.vbmeta.digest` values
+
+The patched init keeps the legacy path when both the candidate fstab and
+A/B handoff are absent. It checks the actual fstab selected by libfstab
+before discovering storage devices. A trusted bootloader must authenticate
+the root key, rollback index, boot and vendor_boot and derive the digest
+from the verified vbmeta chain. The init checks only the handoff format
+and fstab. The stock build still uses its existing packaging, and this
+candidate does not include a release boot or vendor_boot.
 
 A factory A/B layout on an empty disk can give the new data partitions
 the conventional GPT labels `metadata` and `userdata` and use a matching

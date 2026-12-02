@@ -5,7 +5,7 @@
 #include <set>
 #include <string>
 
-#include "fstab/fstab.h"
+#include "first_stage_awai_ab.h"
 
 bool FixtureBootConfig(const std::string& key, std::string* value)
         asm("__wrap__Z22fs_mgr_get_boot_configRKNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEPS5_");
@@ -31,7 +31,41 @@ bool FixtureBootConfig(const std::string& key, std::string* value) {
 int main(int argc, char** argv) {
     using android::fs_mgr::Fstab;
     using android::fs_mgr::ReadFstabFromFile;
+    using android::init::AwaiAbBoot;
+    using android::init::AwaiAbRoute;
+    using android::init::CheckAwaiAbFstab;
+    using android::init::SelectAwaiAbRoute;
     CHECK(argc == 2);
+
+    const AwaiAbBoot approved = {
+        "generic_x86_64_v1", "generic_awai_ab", "_a", "2856c8d4-c520-07ad-d6f7-9480dba29987",
+        "green", "sha256", "4096", std::string(64, 'a'),
+    };
+    CHECK(SelectAwaiAbRoute({}, false, true) == AwaiAbRoute::Legacy);
+    CHECK(SelectAwaiAbRoute({}, true, true) == AwaiAbRoute::Reject);
+    CHECK(SelectAwaiAbRoute(approved, false, true) == AwaiAbRoute::Reject);
+    CHECK(SelectAwaiAbRoute(approved, true, false) == AwaiAbRoute::Reject);
+    CHECK(SelectAwaiAbRoute(approved, true, true) == AwaiAbRoute::FirstStage);
+
+    auto bad = approved;
+    for (auto field : {&AwaiAbBoot::marker, &AwaiAbBoot::fstab_suffix, &AwaiAbBoot::slot,
+                       &AwaiAbBoot::boot_part_uuid, &AwaiAbBoot::verified_boot_state,
+                       &AwaiAbBoot::vbmeta_hash_alg, &AwaiAbBoot::vbmeta_size,
+                       &AwaiAbBoot::vbmeta_digest}) {
+        bad = approved;
+        (bad.*field).clear();
+        CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
+    }
+    bad = approved;
+    bad.slot = "_c";
+    CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
+    bad = approved;
+    bad.boot_part_uuid = "00000000-0000-0000-0000-000000000000";
+    CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
+    bad = approved;
+    bad.verified_boot_state = "orange";
+    CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
+    std::cout << "PASS: explicit A/B handoff and negative controls\n";
     Fstab fstab;
     CHECK(!ReadFstabFromFile(argv[1], &fstab));
     CHECK(fstab.empty());
@@ -59,6 +93,18 @@ int main(int argc, char** argv) {
             }
         }
         CHECK(remaining.empty());
+        CHECK(CheckAwaiAbFstab(fstab, suffix));
+        CHECK(!CheckAwaiAbFstab(fstab, suffix == std::string("_a") ? "_b" : "_a"));
+        auto unsafe_fstab = fstab;
+        unsafe_fstab.front().blk_device = "/dev/block/by-name/metadata";
+        CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
+        unsafe_fstab = fstab;
+        auto* system = android::fs_mgr::GetEntryForMountPoint(&unsafe_fstab, "/system");
+        system->fs_mgr_flags.avb = false;
+        CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
+        unsafe_fstab = fstab;
+        unsafe_fstab.emplace_back().mount_point = "/data";
+        CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
         std::cout << "PASS: " << suffix << " logical partitions, AVB flags and isolated metadata\n";
     }
 }
