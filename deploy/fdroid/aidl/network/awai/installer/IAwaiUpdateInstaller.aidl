@@ -10,7 +10,12 @@ interface IAwaiUpdateInstaller {
     const int REJECTED = 2;
     const int FAILED = 3;
 
-    long submitUpdate(String packageName, in ParcelFileDescriptor apk,
+    /**
+     * Submit read-only files. The installer verifies both signed metadata sources and
+     * requires both to identify the exact same APK before evaluating update approval.
+     */
+    long submitVerifiedUpdate(String packageName, in ParcelFileDescriptor apk,
         in ParcelFileDescriptor signedEntry, in ParcelFileDescriptor repositoryIndex,
+        in ParcelFileDescriptor awaiCatalog, in ParcelFileDescriptor awaiCatalogSignature,
         IInstallResult result);
 }
