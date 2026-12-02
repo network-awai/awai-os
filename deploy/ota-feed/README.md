@@ -91,6 +91,35 @@ for range requests.
    curl -fsS -D- "https://ota.awai.network/v1/pc/pilot/virtio_x86_64/$INSTALLED_BUILD/builds.json"
    ```
 
+## Publish a PC installer ISO
+
+The installer feed is `https://ota.awai.network/v1/pc/pilot/{device}/iso.json`.
+It returns `[]` when no installer is offered. An offer contains the stable release
+asset URL, the base64-encoded exact manifest bytes, and the base64-encoded
+detached Ed25519 signature. Installed PCs still use `builds.json` for A/B updates.
+
+1. After release acceptance, stage the verified ISO as `<sha256>.iso` and use
+   `node android/release-signing/manifest.mjs make-iso "$ISO" "$DEVICE" "$SOURCE_REVISION" "$MANIFEST"`.
+   Sign the manifest with the existing Awai release key and attach the ISO to
+   the Awai OS release as a GitHub release asset under 2 GiB.
+2. Generate the index. The publisher checks the signed device, local ISO bytes,
+   public download digest and public byte ranges before writing the same audit and
+   Worker index files used for OS OTA publication.
+
+   ```sh
+   python3.11 deploy/ota-feed/scripts/publish-index.py "$ISO" --iso \
+     --device "$DEVICE" --artifact-url "$ISO_URL" --sha256 "$ISO_SHA256" \
+     --manifest "$MANIFEST" --manifest-signature "$SIGNATURE"
+   ```
+
+3. Deploy and read back the device's `iso.json`. Before using or mounting an
+   ISO, decode `manifest` to the original JSON bytes and save `signature` in
+   base64. Run `node android/release-signing/manifest.mjs verify-iso "$MANIFEST" "$SIGNATURE" "$RELEASE_PUBLIC_KEY" "$ISO_DIRECTORY"`
+   and compare the returned `device` with the intended PC target.
+
+To withdraw the ISO without changing available OS updates, pass
+`--iso --withdraw --device "$DEVICE"` to the publisher and redeploy the index.
+
 ## Deploy record and rollback
 
 Production deploy of 2026-11-24 (measured). Worker `awai-ota-feed` in

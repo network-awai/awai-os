@@ -1,5 +1,5 @@
 #!/usr/bin/env python3.11
-"""Generate the pilot feed entry for an already published signed OTA ZIP."""
+"""Generate the pilot feed entry for a signed OTA ZIP or installer ISO."""
 
 import argparse
 import hashlib
@@ -77,18 +77,41 @@ def verify_asset(url, sha256, size):
     with opener.open(url, timeout=30) as response:
         if (response.status != 200 or response.headers.get("Content-Length") != str(size)
                 or hashlib.file_digest(response, "sha256").hexdigest() != sha256):
-            raise ValueError("public release asset differs from the signed ZIP")
+            raise ValueError("public release asset differs from the signed artifact")
+
+
+def iso_offer(iso, url, sha256, manifest, signature, device):
+    size = iso.stat().st_size
+    filename = f"{sha256}.iso"
+    if iso.name != filename or not re.fullmatch(
+            rf"{re.escape(RELEASE)}/[A-Za-z0-9][A-Za-z0-9._-]*/{re.escape(filename)}", url):
+        raise ValueError("stage the ISO under its SHA-256 filename and use its exact release asset URL")
+    if not 0 < size < ASSET_LIMIT:
+        raise ValueError("a GitHub release asset must be nonempty and under 2 GiB")
+    result = subprocess.run(
+        ["node", str(RELEASE_SIGNING / "manifest.mjs"), "verify-iso", str(manifest), str(signature),
+         str(RELEASE_SIGNING / "keys/release-2026-11.pub"), str(iso.parent)],
+        capture_output=True, text=True,
+    )
+    if result.returncode:
+        raise ValueError("installer ISO release manifest or local bytes failed verification")
+    verified = json.loads(result.stdout)
+    if verified["device"] != device or verified["files"] != {filename: {"bytes": size, "sha256": sha256}}:
+        raise ValueError("signed ISO manifest differs from the target device or installer pin")
+    verify_asset(url, sha256, size)
+    return [{"url": url, "manifest": verified["manifest"], "signature": verified["signature"]}]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("ota_zip", type=Path, nargs="?")
+    parser.add_argument("artifact", type=Path, nargs="?")
+    parser.add_argument("--iso", action="store_true", help="publish or withdraw an installer ISO")
     parser.add_argument("--withdraw", action="store_true")
     parser.add_argument("--device", required=True)
-    parser.add_argument("--incr", required=True, help="installed build's incremental version in the feed URL")
+    parser.add_argument("--incr", help="installed build's incremental version in the OTA feed URL")
     parser.add_argument("--artifact-url", help="published GitHub release asset or commit-pinned raw URL")
-    parser.add_argument("--manifest", type=Path, help="Awai OS OTA release manifest")
-    parser.add_argument("--manifest-signature", type=Path, help="detached signature for the OTA manifest")
+    parser.add_argument("--manifest", type=Path, help="Awai OS release manifest")
+    parser.add_argument("--manifest-signature", type=Path, help="detached signature for the release manifest")
     parser.add_argument("--release-type")
     parser.add_argument("--version")
     parser.add_argument("--sha256", help="OTA SHA-256 from the trusted signing record")
@@ -99,36 +122,42 @@ def main():
 
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", args.device):
         parser.error("invalid device segment")
-    if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", args.incr) or args.incr in (".", ".."):
+    if args.iso and any((args.incr, args.release_type, args.version, args.source_build)):
+        parser.error("--iso does not take OTA build or version arguments")
+    if not args.iso and (not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", args.incr or "") or args.incr in (".", "..")):
         parser.error("invalid incremental segment")
 
     try:
         if args.withdraw:
-            if args.ota_zip is not None:
-                parser.error("--withdraw does not take a ZIP")
+            if args.artifact is not None:
+                parser.error("--withdraw does not take an artifact")
             offers = []
         else:
-            if not all((args.ota_zip, args.artifact_url, args.release_type, args.version, args.sha256,
-                        args.manifest, args.manifest_signature)):
-                parser.error("provide a ZIP, --artifact-url, --release-type, --version, --sha256, "
-                             "--manifest and --manifest-signature")
+            if not all((args.artifact, args.artifact_url, args.sha256, args.manifest, args.manifest_signature)):
+                parser.error("provide an artifact, --artifact-url, --sha256, --manifest and --manifest-signature")
             if not re.fullmatch(r"[0-9a-f]{64}", args.sha256):
                 parser.error("--sha256 must be 64 lowercase hex characters")
-            size = args.ota_zip.stat().st_size
             url = args.artifact_url
-            validate_artifact(url, args.ota_zip.name, args.sha256, size)
-            if args.source_build is not None and args.source_build != args.incr:
-                parser.error("the delta must be offered at its source incremental feed path")
-            verify_manifest(args.manifest, args.manifest_signature, args.ota_zip.name, args.sha256, size)
-            offers = updater.make_index(
-                args.ota_zip, url, args.sha256, args.device, args.release_type,
-                args.version, args.source_build, require_streaming=True,
-            )
-            verify_asset(url, args.sha256, offers[0]["files"][0]["size"])
+            if args.iso:
+                offers = iso_offer(args.artifact, url, args.sha256, args.manifest, args.manifest_signature, args.device)
+            else:
+                if not all((args.release_type, args.version)):
+                    parser.error("OTA publication requires --release-type and --version")
+                size = args.artifact.stat().st_size
+                validate_artifact(url, args.artifact.name, args.sha256, size)
+                if args.source_build is not None and args.source_build != args.incr:
+                    parser.error("the delta must be offered at its source incremental feed path")
+                verify_manifest(args.manifest, args.manifest_signature, args.artifact.name, args.sha256, size)
+                offers = updater.make_index(
+                    args.artifact, url, args.sha256, args.device, args.release_type,
+                    args.version, args.source_build, require_streaming=True,
+                )
+                verify_asset(url, args.sha256, offers[0]["files"][0]["size"])
 
         audit = args.root / "indexes" / "indexes.json"
         indexes = json.loads(audit.read_text(encoding="utf-8"))
-        indexes[f"{args.device}/{args.incr}"] = offers
+        key = f"iso:{args.device}" if args.iso else f"{args.device}/{args.incr}"
+        indexes[key] = offers
         rendered = json.dumps(indexes, indent=2, sort_keys=True)
         if args.dry_run:
             print(rendered)

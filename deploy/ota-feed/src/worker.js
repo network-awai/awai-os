@@ -1,6 +1,7 @@
 import { INDEXES } from "./indexes.js";
 
 const INDEX = /^\/v1\/pc\/pilot\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9._-]{1,128})\/builds\.json$/;
+const ISO_INDEX = /^\/v1\/pc\/pilot\/([A-Za-z0-9_-]{1,64})\/iso\.json$/;
 const JSON_HEADERS = {
   "content-type": "application/json",
   "cache-control": "no-store",
@@ -18,13 +19,15 @@ export default {
     }
     const url = new URL(request.url);
     const match = INDEX.exec(url.pathname);
-    if (!match || url.search) {
+    const iso = ISO_INDEX.exec(url.pathname);
+    if ((!match && !iso) || url.search) {
       return new Response(head ? null : '{"error":"not-found"}', {
         status: 404,
         headers: JSON_HEADERS,
       });
     }
-    const offers = INDEXES[`${match[1]}/${match[2]}`] ?? [];
+    const key = iso ? `iso:${iso[1]}` : `${match[1]}/${match[2]}`;
+    const offers = INDEXES[key] ?? [];
     return new Response(head ? null : JSON.stringify(offers), { headers: JSON_HEADERS });
   },
 };
