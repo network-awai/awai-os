@@ -32,7 +32,8 @@ encryption metadata and compatible key handling.
    approved 7735HS development keys. Verify the target-files identity and
    package metadata before supplying an OTA to the device. Run
    `updater-feed.py verify-target-files --device Generic_x86_64` with
-   the dedicated Generic HTTPS feed. The Generic check expects a single
+   the dedicated Generic HTTPS feed and `--avb-public-key` from the signing
+   record. The Generic check expects a single
    `super` with A/B logical partitions, matching boot and AVB images, and
    the GRUB BootControl APEX. It rejects OTA writes to the original
    development layout, the new userdata and metadata partitions, and the

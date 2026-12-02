@@ -135,6 +135,8 @@ def verify_standard_apks(archive, expected_apks):
 
 
 MAINLINE_GENERIC_DEVICE = "Generic_x86_64"
+MAINLINE_GENERIC_LOGICAL = {"system", "vendor", "system_dlkm", "vendor_dlkm"}
+MAINLINE_GENERIC_AVB = MAINLINE_GENERIC_LOGICAL | {"boot", "vendor_boot"}
 MAINLINE_GENERIC_PROTECTED = {
     "efi", "bios", "esp", "awai_esp", "awai_generic", "misc", "persist",
     "metadata", "userdata", "awai_ab_metadata", "awai_ab_userdata", "super", "firmware",
@@ -156,8 +158,7 @@ def verify_mainline_generic_ab(archive, metadata):
     partitions = set(partition_list)
     if len(partitions) != len(partition_list) or any(not re.fullmatch(r"[a-z][a-z0-9_]*", p) for p in partitions):
         raise ValueError("Mainline Generic OTA partition names must be valid and unique")
-    required_logical = {"system", "vendor", "system_dlkm", "vendor_dlkm"}
-    if not (required_logical | {"boot", "vendor_boot", "vbmeta"}) <= partitions:
+    if not (MAINLINE_GENERIC_AVB | {"vbmeta"}) <= partitions:
         raise ValueError("Mainline Generic OTA lacks boot, vendor_boot, vbmeta or a required logical partition")
     physical_names = {p[:-2] if p.endswith(("_a", "_b")) else p for p in partitions}
     if physical_names & MAINLINE_GENERIC_PROTECTED:
@@ -170,7 +171,7 @@ def verify_mainline_generic_ab(archive, metadata):
     if (dynamic.get("use_dynamic_partitions") != "true"
         or dynamic.get("dynamic_partition_retrofit") == "true"
         or dynamic.get("super_metadata_device") != "super"
-        or not required_logical <= logical
+        or not MAINLINE_GENERIC_LOGICAL <= logical
         or not logical <= partitions
         or logical.intersection(images)):
         raise ValueError("Mainline Generic OTA lacks a compatible single-super partition layout")
@@ -193,7 +194,32 @@ def verify_mainline_generic_ab(archive, metadata):
                     raise ValueError(f"Mainline Generic target-files has an invalid {member} header")
 
 
-def verify_target_files(package, expected_sha256, url, device, aapt2, expected_apks=()):
+def verify_mainline_generic_avb(archive, partitions, directory, public_key, avbtool):
+    if public_key is None:
+        raise ValueError("Mainline Generic release verification requires --avb-public-key")
+
+    for name in sorted(partitions):
+        with archive.open(f"IMAGES/{name}.img") as source, (directory / f"{name}.img").open("wb") as target:
+            shutil.copyfileobj(source, target)
+    root = directory / "vbmeta.img"
+    env = {key: value for key, value in os.environ.items() if key != "PYTHONOPTIMIZE"}
+    info = subprocess.check_output([avbtool, "info_image", "--image", str(root)], text=True, env=env)
+    if not re.search(r"^Flags:[ \t]+0$", info, re.MULTILINE):
+        raise ValueError("Mainline Generic root vbmeta must enable verification and hashtrees")
+
+    subprocess.run([avbtool, "verify_image", "--image", str(root), "--key", str(public_key)],
+                   text=True, stdout=subprocess.PIPE, env=env, check=True)
+    digests = json.loads(subprocess.check_output(
+        [avbtool, "print_partition_digests", "--image", str(root), "--json"], text=True, env=env,
+    ))
+    covered = {p["name"] for p in digests["partitions"] if p["digest"]}
+    missing = MAINLINE_GENERIC_AVB - covered
+    if missing:
+        raise ValueError(f"Mainline Generic root vbmeta lacks digests for: {', '.join(sorted(missing))}")
+
+
+def verify_target_files(package, expected_sha256, url, device, aapt2, expected_apks=(),
+                        *, avb_public_key=None, avbtool="avbtool"):
     with package.open("rb") as file:
         verified_sha256(file, expected_sha256)
         with ZipFile(file) as archive, tempfile.TemporaryDirectory() as stage:
@@ -227,6 +253,7 @@ def verify_target_files(package, expected_sha256, url, device, aapt2, expected_a
 
             if device == MAINLINE_GENERIC_DEVICE:
                 verify_mainline_generic_ab(archive, metadata)
+                verify_mainline_generic_avb(archive, partitions, Path(stage), avb_public_key, avbtool)
 
             standard_apks = verify_standard_apks(archive, expected_apks)
             apk_paths = {}
@@ -249,6 +276,7 @@ def verify_target_files(package, expected_sha256, url, device, aapt2, expected_a
         result["standardApkSha256"] = standard_apks
     if device == MAINLINE_GENERIC_DEVICE:
         result["mainlineGenericAbLayoutChecked"] = True
+        result["mainlineGenericAvbVerified"] = True
     return result
 
 
@@ -461,6 +489,8 @@ def main():
     target.add_argument("--sha256", required=True, help="SHA-256 from the trusted signing record")
     target.add_argument("--device", required=True)
     target.add_argument("--aapt2", default="aapt2")
+    target.add_argument("--avb-public-key", type=Path, help="trusted Mainline Generic root AVB RSA public key (PEM)")
+    target.add_argument("--avbtool", default="avbtool")
     target.add_argument("--expect-apk", action="append", nargs=2, default=[],
                         metavar=("ZIP_ENTRY", "SHA256"), help="verify one preinstalled APK in the signed target-files")
     ota = subcommands.add_parser("verify-ota")
@@ -504,6 +534,7 @@ def main():
         elif args.command == "verify-target-files":
             print(json.dumps(verify_target_files(
                 args.target_files, args.sha256, args.feed, args.device, args.aapt2, args.expect_apk,
+                avb_public_key=args.avb_public_key, avbtool=args.avbtool,
             ), indent=2))
         elif args.command == "verify-ota":
             print(json.dumps(verify_ota(

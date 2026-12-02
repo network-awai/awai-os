@@ -56,6 +56,7 @@ command. For example:
 python3 android/desktop/pc-ab-device/updater-feed.py verify-target-files \
     "$SIGNED_TARGET_FILES" "$AWAI_OTA_FEED" \
     --sha256 "$SIGNED_TARGET_FILES_SHA256" --device "$GENERIC_OTA_DEVICE" \
+    --avb-public-key "$AVB_PUBLIC_KEY_PEM" \
     --expect-apk PRODUCT/app/AwaiStandardItonami/AwaiStandardItonami.apk "$ITONAMI_APK_SHA256"
 ```
 

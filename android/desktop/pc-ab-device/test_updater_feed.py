@@ -1,6 +1,7 @@
 import argparse
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
+import json
 from pathlib import Path
 import struct
 import subprocess
@@ -131,6 +132,33 @@ class UpdaterFeedTest(unittest.TestCase):
                             updater.target_build(package, digest)
                     else:
                         self.assertTrue(updater.is_mainline_generic(updater.target_build(package, digest)))
+
+    def test_mainline_generic_avb_requires_a_verified_digest_for_each_boot_partition(self):
+        partitions = updater.MAINLINE_GENERIC_AVB | {"vbmeta"}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "target-files.zip"
+            key = root / "release-public.pem"
+            with ZipFile(package, "w") as archive:
+                for partition in partitions:
+                    archive.writestr(f"IMAGES/{partition}.img", partition.encode())
+            with ZipFile(package) as archive:
+                for missing in (None, "system_dlkm", "vendor_dlkm"):
+                    with self.subTest(missing=missing):
+                        records = [{"name": part, "digest": "" if part == missing else "a1"}
+                                   for part in updater.MAINLINE_GENERIC_AVB]
+                        with patch.object(updater.subprocess, "check_output", side_effect=[
+                            "Flags:                    0\n", json.dumps({"partitions": records}),
+                        ]), patch.object(updater.subprocess, "run") as verify:
+                            if missing:
+                                with self.assertRaisesRegex(ValueError, f"lacks digests for: {missing}"):
+                                    updater.verify_mainline_generic_avb(archive, partitions, root, key, "avbtool")
+                            else:
+                                updater.verify_mainline_generic_avb(archive, partitions, root, key, "avbtool")
+                            self.assertEqual(verify.call_args.args[0], [
+                                "avbtool", "verify_image", "--image", str(root / "vbmeta.img"), "--key", str(key),
+                            ])
+                            self.assertTrue(verify.call_args.kwargs["check"])
 
     def test_mainline_generic_feed_rejects_an_ota_with_another_device_identity(self):
         with TemporaryDirectory() as directory:
