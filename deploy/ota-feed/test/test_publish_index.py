@@ -96,7 +96,7 @@ class PublishIndexTest(unittest.TestCase):
                     "Content-Length": "128", "ETag": hashlib.sha256(b"y" * 128).hexdigest(),
                 }),
             ]
-            with self.assertRaisesRegex(ValueError, "differs from the signed ZIP"):
+            with self.assertRaisesRegex(ValueError, "differs from the signed artifact"):
                 publisher.verify_asset(url, hashlib.sha256(b"y" * 128).hexdigest(), 128)
 
     def test_rejects_wrong_range_total(self):
@@ -107,6 +107,34 @@ class PublishIndexTest(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "expected byte range"):
                 publisher.verify_asset(url, "a" * 64, 128)
+
+    def test_iso_offer_requires_signed_device_pin_and_verified_download(self):
+        digest = hashlib.sha256(b"installer").hexdigest()
+        with TemporaryDirectory() as scratch:
+            iso = Path(scratch) / f"{digest}.iso"
+            iso.write_bytes(b"installer")
+            url = f"{publisher.RELEASE}/pilot-1/{iso.name}"
+            device = "Generic_x86_64"
+            with patch.object(publisher.subprocess, "run") as run, patch.object(publisher, "verify_asset") as asset:
+                verified = {
+                    "device": device, "files": {iso.name: {"bytes": 9, "sha256": digest}},
+                    "manifest": "signed-bytes", "signature": "signature",
+                }
+                run.return_value.returncode = 0
+                run.return_value.stdout = json.dumps(verified)
+                self.assertEqual(publisher.iso_offer(iso, url, digest, "manifest", "signature", device), [
+                    {"url": url, "manifest": "signed-bytes", "signature": "signature"},
+                ])
+                asset.assert_called_once_with(url, digest, 9)
+                asset.reset_mock()
+                with self.assertRaisesRegex(ValueError, "differs from the target device"):
+                    publisher.iso_offer(iso, url, digest, "manifest", "signature", "virtio_x86_64")
+                with self.assertRaisesRegex(ValueError, "exact release asset URL"):
+                    publisher.iso_offer(iso, url + "?x=1", digest, "manifest", "signature", device)
+                run.return_value.returncode = 1
+                with self.assertRaisesRegex(ValueError, "failed verification"):
+                    publisher.iso_offer(iso, url, digest, "manifest", "signature", device)
+                asset.assert_not_called()
 
     def test_publish_then_withdraw_using_verified_index_metadata(self):
         with TemporaryDirectory() as scratch:
