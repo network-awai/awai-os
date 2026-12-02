@@ -71,8 +71,16 @@ The service serializes approval changes with the final check and commit, and
 supports a single in-flight request per user and package. It emits a result
 without launching an activity or accepting a caller-supplied intent. Failures
 or process restarts abandon owned incomplete sessions and preserve the
-installed APK. Reinstalling the Store
-must not grant new background install authority.
+installed APK. Reinstalling the Store must not grant new background install
+authority.
+
+`InstallerCoordinator` connects the authenticated Binder, staged input
+files, Android's archive metadata, both signed proofs and the install
+session. Keep one coordinator per service user so its in-flight guard
+applies to every request. Its OS-owned `Authority` supplies package and
+repository pins and evaluates current approval and the installed baseline.
+The success callback receives verified metadata after Android reports
+success. It must not access the already consumed APK file.
 
 ## Acceptance
 

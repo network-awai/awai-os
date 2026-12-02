@@ -11,6 +11,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
 
 /** Service-owned copies of a Binder update request. The caller retains ownership of its descriptors. */
 final class InstallerInputs implements AutoCloseable {
@@ -20,15 +21,17 @@ final class InstallerInputs implements AutoCloseable {
 
     private final Path directory;
     final File apk;
+    final String apkDigest;
     final File signedEntry;
     final File repositoryIndex;
     final byte[] catalog;
     final byte[] catalogSignature;
 
-    private InstallerInputs(Path directory, File apk, File signedEntry, File repositoryIndex,
+    private InstallerInputs(Path directory, File apk, String apkDigest, File signedEntry, File repositoryIndex,
                             byte[] catalog, byte[] catalogSignature) {
         this.directory = directory;
         this.apk = apk;
+        this.apkDigest = apkDigest;
         this.signedEntry = signedEntry;
         this.repositoryIndex = repositoryIndex;
         this.catalog = catalog;
@@ -42,12 +45,14 @@ final class InstallerInputs implements AutoCloseable {
         Path temporary = Files.createTempDirectory(serviceDirectory.toPath(), "verified-update-",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         try {
-            File stagedApk = copy(apk, temporary.resolve("base.apk"), maxApkBytes);
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            File stagedApk = copy(apk, temporary.resolve("base.apk"), maxApkBytes, sha);
             File stagedEntry = copy(entry, temporary.resolve("entry.jar"), MAX_REPOSITORY_BYTES);
             File stagedIndex = copy(index, temporary.resolve("index-v2.json"), MAX_REPOSITORY_BYTES);
             byte[] catalogBytes = Files.readAllBytes(copy(catalog, temporary.resolve("catalog.json"), MAX_CATALOG_BYTES).toPath());
             byte[] signatureBytes = Files.readAllBytes(copy(signature, temporary.resolve("catalog.sig"), MAX_SIGNATURE_BYTES).toPath());
-            return new InstallerInputs(temporary, stagedApk, stagedEntry, stagedIndex, catalogBytes, signatureBytes);
+            return new InstallerInputs(temporary, stagedApk, FdroidUpdateProof.hex(sha.digest()),
+                    stagedEntry, stagedIndex, catalogBytes, signatureBytes);
         } catch (Exception error) {
             try {
                 remove(temporary);
@@ -59,6 +64,10 @@ final class InstallerInputs implements AutoCloseable {
     }
 
     private static File copy(ParcelFileDescriptor source, Path destination, long limit) throws Exception {
+        return copy(source, destination, limit, null);
+    }
+
+    private static File copy(ParcelFileDescriptor source, Path destination, long limit, MessageDigest sha) throws Exception {
         if (source == null) throw new SecurityException("installer-input-missing");
         FileDescriptor fd = source.getFileDescriptor();
         int flags = Os.fcntlInt(fd, OsConstants.F_GETFL, 0);
@@ -74,6 +83,7 @@ final class InstallerInputs implements AutoCloseable {
                 // pread does not use or advance the caller's shared descriptor position.
                 int count = Os.pread(fd, buffer, 0, (int) Math.min(buffer.length, size - offset), offset);
                 if (count <= 0) throw new SecurityException("installer-input-truncated");
+                if (sha != null) sha.update(buffer, 0, count);
                 output.write(buffer, 0, count);
                 offset += count;
             }
