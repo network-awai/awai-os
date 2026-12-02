@@ -39,6 +39,15 @@ final class FdroidUpdateProof {
     }
 
     /** The package, version and signer must come from OS inspection of the staged APK. */
+    static VerifiedUpdate verifyWithCatalog(InstallerInputs files, String repositoryPin,
+                                            long earliestTimestamp, long latestTimestamp, KeyList keys,
+                                            long now, long revisionFloor, String packageName,
+                                            long versionCode, String apkDigest, String apkSigner) throws Exception {
+        return verifyWithCatalog(files.signedEntry, files.repositoryIndex, files.apk, repositoryPin,
+                earliestTimestamp, latestTimestamp, files.catalog, files.catalogSignature, keys,
+                now, revisionFloor, packageName, versionCode, apkDigest, apkSigner);
+    }
+
     static VerifiedUpdate verifyWithCatalog(File signedEntry, File repositoryIndex, File apk,
                                             String repositoryPin, long earliestTimestamp, long latestTimestamp,
                                             byte[] catalog, byte[] catalogSignature, KeyList keys,

@@ -33,8 +33,11 @@ separate OS approval and the Android installation checks below.
    Reject shared UIDs, isolated callers and cross-user requests. A package
    string supplied by the caller cannot identify the caller. Keep the Store
    signing key separate from the OS platform key.
-2. Copy bounded inputs to service-private files and use those exact bytes for
-   checking and installation. Verify the repository signer and signed
+2. Use `InstallerInputs.stage` to copy bounded inputs into a service-private
+   directory. It accepts read-only descriptors for regular files and uses
+   positioned reads so the caller cannot redirect the copy with a shared
+   file offset. Use that staged APK for verification and installation.
+   Close the staged inputs to remove the files on completion. Verify the repository signer and signed
    `entry.jar`, the `index-v2.json` hash, the repository timestamp and the
    package/version/size/APK digest. Verify the APK signer using Android package
    metadata and compare against the current installed package as well as the

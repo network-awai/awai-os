@@ -1,5 +1,7 @@
 package network.awai.installer;
 
+import android.os.ParcelFileDescriptor;
+
 import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -75,12 +77,13 @@ public final class FdroidUpdateProofTest {
         } finally {
             Files.deleteIfExists(altered);
         }
-        checkCombinedProof(entry, index, apk, repoPin, timestamp, apkHash, apkSigner);
+        checkCombinedProof(entry, index, apk, repoPin, timestamp, apkHash, apkSigner,
+                args.length > 5 && "stage".equals(args[5]));
         System.out.println("F-Droid update proof accepted the signed fixture and rejected all seven negative cases");
     }
 
     private static void checkCombinedProof(File entry, File index, File apk, String pin, long timestamp,
-                                           String hash, String signer) throws Exception {
+                                           String hash, String signer, boolean stage) throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
         KeyPair root = generator.generateKeyPair();
@@ -115,6 +118,27 @@ public final class FdroidUpdateProofTest {
                 "network.awai.store", 17, hash, signer);
         if (verified.repositoryTimestamp != timestamp || verified.catalog.getLong("revision") != 5)
             throw new AssertionError("bound update metadata");
+        if (stage) {
+            Path fixture = Files.createTempDirectory(apk.toPath().getParent(), "staged-proof-");
+            Path rawPath = fixture.resolve("catalog.json");
+            Path signaturePath = fixture.resolve("catalog.sig");
+            try (ParcelFileDescriptor a = open(apk);
+                 ParcelFileDescriptor e = open(entry);
+                 ParcelFileDescriptor i = open(index);
+                 ParcelFileDescriptor c = open(Files.write(rawPath, raw).toFile());
+                 ParcelFileDescriptor s = open(Files.write(signaturePath, signature).toFile());
+                 InstallerInputs files = InstallerInputs.stage(fixture.toFile(), apk.length(), a, e, i, c, s)) {
+                FdroidUpdateProof.VerifiedUpdate staged = FdroidUpdateProof.verifyWithCatalog(
+                        files, pin, timestamp, timestamp, keys, now, 5, "network.awai.store", 17, hash, signer);
+                if (staged.repositoryTimestamp != timestamp || staged.catalog.getLong("revision") != 5)
+                    throw new AssertionError("bound staged update metadata");
+                System.out.println("Staged file descriptors passed both signed proofs on Android");
+            } finally {
+                Files.deleteIfExists(rawPath);
+                Files.deleteIfExists(signaturePath);
+                Files.delete(fixture);
+            }
+        }
         reject(() -> Catalog.verifyMetadata(raw, signature, keys, now), "Store self-entry in discovery catalog");
         reject(() -> FdroidUpdateProof.verifyWithCatalog(entry, index, apk, pin, timestamp, timestamp,
                 raw, signature, keys, now, 6, "network.awai.store", 17, hash, signer), "catalog rollback");
@@ -127,6 +151,10 @@ public final class FdroidUpdateProofTest {
                 unrelated, sign(catalogKey, unrelated), keys, now, 5, "network.awai.store", 17, hash, signer),
                 "valid catalog describing different bytes");
         System.out.println("Combined proof accepted the exact Store APK and rejected four catalog controls");
+    }
+
+    private static ParcelFileDescriptor open(File file) throws Exception {
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
     private static String spki(KeyPair key) {
