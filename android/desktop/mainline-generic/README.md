@@ -28,6 +28,10 @@ Start should open Language with 日本語 first. Selecting it should continue se
 in Japanese. Confirm that another language and the Accessibility button still
 work through the upstream flow.
 
+Use the Mainline Generic Welcome patch for this target. The earlier
+`scripts/operator/same-build` kit supplies its own SetupWizard patch for that
+build path. Both include the diagnostics opt-in default.
+
 ## OTA baseline
 
 The installed development disk has one Android system container next to EFI,

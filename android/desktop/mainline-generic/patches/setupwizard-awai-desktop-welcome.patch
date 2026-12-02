@@ -1,5 +1,5 @@
 diff --git a/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt b/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
-index 9b80d62..b6f9d5a 100644
+index 9b80d62..5d8b763 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
 @@ -62,7 +62,13 @@ class WelcomeActivity : SubBaseActivity() {
@@ -16,6 +16,21 @@ index 9b80d62..b6f9d5a 100644
 +                getString(R.string.setup_welcome_message, getString(productName))
              }
      }
+
+@@ -144,7 +150,13 @@ class WelcomeActivity : SubBaseActivity() {
+         }
+     }
+
+-    override val layoutResId = R.layout.welcome_activity
++    override val layoutResId
++        get() =
++            if (SetupWizardUtils.isManagedProfile(this)) {
++                R.layout.welcome_activity
++            } else {
++                R.layout.awai_welcome_activity
++            }
+
+     override val titleResId = -1
 
 diff --git a/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt b/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt
 index 1b72197..28cb51d 100644
@@ -45,6 +60,20 @@ index 1b72197..28cb51d 100644
                  section.setHeaderTitle("")
              }
              root.addChild(section)
+diff --git a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
+index 7e68e96..5f672b4 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
+@@ -72,8 +72,7 @@ class LineageSettingsActivity : BaseSetupWizardActivity() {
+
+     private fun updateMetricsOption() {
+         val myPageBundle = SetupWizardApp.settingsBundle
+-        val metricsChecked =
+-            !myPageBundle.containsKey(KEY_SEND_METRICS) || myPageBundle.getBoolean(KEY_SEND_METRICS)
++        val metricsChecked = myPageBundle.getBoolean(KEY_SEND_METRICS, false)
+         metricsItem.isChecked = metricsChecked
+         myPageBundle.putBoolean(KEY_SEND_METRICS, metricsChecked)
+     }
 diff --git a/app/src/main/res/drawable/awai_desktop_welcome_logo_surface.xml b/app/src/main/res/drawable/awai_desktop_welcome_logo_surface.xml
 new file mode 100644
 index 0000000..fdb4724
@@ -57,40 +86,58 @@ index 0000000..fdb4724
 +    <solid android:color="@android:color/white" />
 +    <corners android:radius="12dp" />
 +</shape>
-diff --git a/app/src/main/res/layout-w600dp/welcome_activity.xml b/app/src/main/res/layout-w600dp/welcome_activity.xml
-index 946b94d..d120bc6 100644
---- a/app/src/main/res/layout-w600dp/welcome_activity.xml
-+++ b/app/src/main/res/layout-w600dp/welcome_activity.xml
-@@ -9,11 +9,13 @@
-     android:id="@+id/setup_wizard_layout"
-     android:layout_width="match_parent"
-     android:layout_height="match_parent"
--    android:layout="@layout/welcome_template">
+diff --git a/app/src/main/res/layout-w600dp/awai_welcome_activity.xml b/app/src/main/res/layout-w600dp/awai_welcome_activity.xml
+new file mode 100644
+index 0000000..d120bc6
+--- /dev/null
++++ b/app/src/main/res/layout-w600dp/awai_welcome_activity.xml
+@@ -0,0 +1,100 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2016 The CyanogenMod Project
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<com.google.android.setupdesign.GlifLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/setup_wizard_layout"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
 +    android:layout="@layout/welcome_template"
 +    android:theme="@style/AwaiDesktopWelcomeTheme">
-
-     <LinearLayout
-         android:layout_width="match_parent"
-         android:layout_height="match_parent"
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
 +        android:background="@color/awai_desktop_welcome_background"
-         android:orientation="vertical">
-
-         <Space
-@@ -38,14 +40,17 @@
-                 android:layout_weight="1"
-                 android:orientation="vertical">
-
--                <com.google.android.setupdesign.view.SudLottieAnimationView
--                    android:id="@+id/brand_logo"
--                    android:layout_width="wrap_content"
++        android:orientation="vertical">
++
++        <Space
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="1" />
++
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:baselineAligned="false"
++            android:orientation="horizontal"
++            android:paddingStart="?attr/sudMarginStart"
++            android:paddingTop="@dimen/welcome_wide_row_padding_vertical"
++            android:paddingEnd="?attr/sudMarginEnd"
++            android:paddingBottom="@dimen/welcome_wide_row_padding_vertical">
++
++            <LinearLayout
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_gravity="bottom"
++                android:layout_weight="1"
++                android:orientation="vertical">
++
 +                <ImageView
 +                    android:id="@+id/awai_desktop_brand_logo"
 +                    android:layout_width="@dimen/welcome_wide_logo_height"
-                     android:layout_height="@dimen/welcome_wide_logo_height"
--                    android:adjustViewBounds="true"
--                    app:lottie_autoPlay="true"
--                    app:lottie_loop="true"
--                    app:lottie_rawRes="@raw/lottie_welcome" />
++                    android:layout_height="@dimen/welcome_wide_logo_height"
 +                    android:layout_marginBottom="8dp"
 +                    android:background="@drawable/awai_desktop_welcome_logo_surface"
 +                    android:clipToOutline="true"
@@ -98,43 +145,63 @@ index 946b94d..d120bc6 100644
 +                    android:importantForAccessibility="no"
 +                    android:scaleType="fitCenter"
 +                    android:src="@drawable/awai_desktop_welcome_mark" />
-
-                 <TextView
-                     android:id="@+id/welcome_title"
-@@ -54,7 +59,8 @@
-                     android:layout_height="wrap_content"
-                     android:hyphenationFrequency="none"
-                     android:includeFontPadding="false"
--                    android:paddingBottom="0dp" />
++
++                <TextView
++                    android:id="@+id/welcome_title"
++                    style="@style/WelcomeTitle"
++                    android:layout_width="wrap_content"
++                    android:layout_height="wrap_content"
++                    android:hyphenationFrequency="none"
++                    android:includeFontPadding="false"
 +                    android:paddingBottom="0dp"
 +                    android:textColor="@color/awai_desktop_welcome_ink" />
-             </LinearLayout>
-
-             <com.google.android.material.button.MaterialButton
-@@ -82,10 +88,13 @@
-                 android:minHeight="@dimen/welcome_footer_button_size"
-                 android:text="@string/start"
-                 android:textAppearance="?attr/textAppearanceTitleLarge"
++            </LinearLayout>
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/launch_accessibility"
++                style="@style/WelcomeIconButton"
++                android:layout_width="@dimen/welcome_footer_button_size"
++                android:layout_height="@dimen/welcome_footer_button_size"
++                android:layout_gravity="bottom"
++                android:layout_marginStart="@dimen/welcome_footer_button_spacing"
++                android:layout_marginEnd="@dimen/welcome_footer_button_spacing"
++                android:contentDescription="@string/accessibility_settings"
++                app:icon="@drawable/ic_accessibility"
++                app:iconSize="@dimen/welcome_accessibility_icon_size"
++                app:iconTint="?attr/colorOnSurface" />
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/start"
++                style="?attr/materialButtonStyle"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:layout_gravity="bottom"
++                android:insetTop="0dp"
++                android:insetBottom="0dp"
++                android:minWidth="@dimen/welcome_wide_start_button_min_width"
++                android:minHeight="@dimen/welcome_footer_button_size"
++                android:text="@string/start"
++                android:textAppearance="?attr/textAppearanceTitleLarge"
 +                android:textColor="@android:color/white"
 +                app:backgroundTint="@color/awai_desktop_welcome_accent"
-                 app:icon="@drawable/ic_arrow_forward"
-                 app:iconGravity="textStart"
-                 app:iconPadding="@dimen/welcome_start_button_icon_padding"
--                app:iconSize="@dimen/welcome_start_button_icon_size" />
++                app:icon="@drawable/ic_arrow_forward"
++                app:iconGravity="textStart"
++                app:iconPadding="@dimen/welcome_start_button_icon_padding"
 +                app:iconSize="@dimen/welcome_start_button_icon_size"
 +                app:iconTint="@android:color/white" />
-         </LinearLayout>
-     </LinearLayout>
- </com.google.android.setupdesign.GlifLayout>
++        </LinearLayout>
++    </LinearLayout>
++</com.google.android.setupdesign.GlifLayout>
 diff --git a/app/src/main/res/values/awai_desktop_welcome.xml b/app/src/main/res/values/awai_desktop_welcome.xml
 new file mode 100644
-index 0000000..ef527fe
+index 0000000..2853201
 --- /dev/null
 +++ b/app/src/main/res/values/awai_desktop_welcome.xml
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,14 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- SPDX-License-Identifier: Apache-2.0 -->
 +<resources>
++    <item type="layout" name="awai_welcome_activity">@layout/welcome_activity</item>
 +    <string name="awai_desktop_os_name" translatable="false">Awai OS</string>
 +    <color name="awai_desktop_welcome_background">#E8EEF6</color>
 +    <color name="awai_desktop_welcome_ink">#13233D</color>
