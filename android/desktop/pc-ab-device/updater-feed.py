@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -367,7 +368,28 @@ def make_index(package, url, expected_sha256, device, release_type, version, sou
     return [{"datetime": timestamp, "files": [artifact], "type": release_type, "version": version}]
 
 
-def target_build(package, digest):
+SYSTEM_OTA_CERTIFICATES = "SYSTEM/etc/security/otacerts.zip"
+OTA_CERTIFICATE_ZIP_LIMIT = 64 * 1024
+
+
+def verify_system_ota_certificate(target, expected):
+    archives = [entry for entry in target.infolist() if entry.filename == SYSTEM_OTA_CERTIFICATES]
+    if len(archives) != 1 or not 0 < archives[0].file_size <= OTA_CERTIFICATE_ZIP_LIMIT:
+        raise ValueError("expected one bounded system OTA certificate archive")
+    with ZipFile(io.BytesIO(target.read(archives[0]))) as certificates:
+        members = [entry for entry in certificates.infolist() if not entry.is_dir()]
+        if not members or sum(entry.file_size for entry in members) > OTA_CERTIFICATE_ZIP_LIMIT:
+            raise ValueError("invalid size of system OTA certificates")
+        pinned = any(
+            hashlib.sha256(ssl.PEM_cert_to_DER_cert(certificates.read(entry).decode("ascii"))).hexdigest()
+            == expected
+            for entry in members
+        )
+    if not pinned:
+        raise ValueError("system OTA certificate archive does not contain the pinned signing certificate")
+
+
+def target_build(package, digest, *, ota_certificate_sha256=None):
     with package.open("rb") as file:
         verified_sha256(file, digest)
         with ZipFile(file) as target:
@@ -377,6 +399,8 @@ def target_build(package, digest):
                 raise ValueError("expected A/B target-files")
             if is_mainline_generic(build):
                 verify_mainline_generic_ab(target, metadata)
+                if ota_certificate_sha256 is not None:
+                    verify_system_ota_certificate(target, ota_certificate_sha256)
             return build
 
 
@@ -389,7 +413,7 @@ def verify_certificate(cert, cert_digest):
 def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_digest, checker, *,
                require_streaming=False, require_mainline_generic=False):
     verify_certificate(cert, cert_digest)
-    build = target_build(target, target_digest)
+    build = target_build(target, target_digest, ota_certificate_sha256=cert_digest)
     if require_mainline_generic and not is_mainline_generic(build):
         raise ValueError("expected Mainline Generic target-files")
     with ota.open("rb") as file:
@@ -424,7 +448,7 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
     else:
         if source_digest is None:
             raise ValueError("source target-files SHA-256 is required for an incremental OTA")
-        before = target_build(source, source_digest)
+        before = target_build(source, source_digest, ota_certificate_sha256=cert_digest)
         if is_mainline_generic(before) != is_mainline_generic(build):
             raise ValueError("cannot incrementally update between Mainline Generic and another device")
         if (metadata.get("pre-build") != before["ro.build.fingerprint"] or
@@ -455,12 +479,13 @@ def generate_ota(args):
         raise FileExistsError(f"output already exists: {output}")
     certificate = args.key.parent / (args.key.name + ".x509.pem")
     verify_certificate(certificate, args.certificate_sha256)
-    target = target_build(args.target_files, args.target_sha256)
+    target = target_build(args.target_files, args.target_sha256, ota_certificate_sha256=args.certificate_sha256)
     command = [args.generator, "-k", str(args.key)]
     if (args.source_target_files is None) != (args.source_sha256 is None):
         raise ValueError("an incremental OTA requires both source target-files and its digest")
     if args.source_target_files is not None:
-        source = target_build(args.source_target_files, args.source_sha256)
+        source = target_build(args.source_target_files, args.source_sha256,
+                              ota_certificate_sha256=args.certificate_sha256)
         if is_mainline_generic(source) != is_mainline_generic(target):
             raise ValueError("cannot incrementally update between Mainline Generic and another device")
         if int(target["ro.build.date.utc"]) <= int(source["ro.build.date.utc"]):
