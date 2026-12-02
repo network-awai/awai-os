@@ -99,7 +99,8 @@ include {fragments}/boot-image-product.mk
 PRODUCT_DEVICE := Generic_x86_64
 """.encode()
 
-    for name in ["boot-image-board.mk", "boot-image-product.mk", "fstab.generic_awai_ab"]:
+    for name in ["boot-image-board.mk", "boot-image-product.mk", "fstab.generic_awai_ab",
+                 "init.awai_ab_persist.rc", "sepolicy/awai_ab_persist.te", "sepolicy/file_contexts"]:
         yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
 
     if ota_layout:
@@ -108,9 +109,8 @@ PRODUCT_DEVICE := Generic_x86_64
 
     init = original(vendor, VENDOR, INIT)
     yield vendor / INIT, init, patched_source(source, INIT, init, "generic-init-first-stage.patch")
-    yield vendor / "services/generic_init/first_stage_awai_ab.h", None, (
-        HERE / "first_stage_awai_ab.h"
-    ).read_bytes()
+    for name in ["first_stage_awai_ab.h", "first_stage_awai_ab_persist.h"]:
+        yield vendor / "services/generic_init" / name, None, (HERE / name).read_bytes()
     bp = original(zstd, ZSTD, "Android.bp")
     yield zstd / "Android.bp", bp, patched_source(source, "Android.bp", bp, "zstd-vendor-visibility.patch")
 

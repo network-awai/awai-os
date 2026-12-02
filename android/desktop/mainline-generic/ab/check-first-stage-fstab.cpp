@@ -6,6 +6,7 @@
 #include <string>
 
 #include "first_stage_awai_ab.h"
+#include "first_stage_awai_ab_persist.h"
 
 bool FixtureBootConfig(const std::string& key, std::string* value)
         asm("__wrap__Z22fs_mgr_get_boot_configRKNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEEPS5_");
@@ -32,14 +33,16 @@ int main(int argc, char** argv) {
     using android::fs_mgr::Fstab;
     using android::fs_mgr::ReadFstabFromFile;
     using android::init::AwaiAbBoot;
+    using android::init::AwaiAbPersistDeviceSelector;
     using android::init::AwaiAbRoute;
     using android::init::CheckAwaiAbFstab;
     using android::init::SelectAwaiAbRoute;
+    using android::init::Uevent;
     CHECK(argc == 2);
 
     const AwaiAbBoot approved = {
-        "generic_x86_64_v1", "generic_awai_ab", "_a", "41574149-0000-424f-8000-00000000000a",
-        "green", "sha256", "4096", std::string(64, 'a'),
+        "generic_x86_64_v2", "generic_awai_ab", "_a", "41574149-0000-424f-8000-00000000000a",
+        "green", "sha256", "4096", std::string(64, 'a'), "832eb8db-846d-4c51-9bcb-b5ba5c201d62",
     };
     CHECK(SelectAwaiAbRoute({}, false, true) == AwaiAbRoute::Legacy);
     CHECK(SelectAwaiAbRoute({}, true, true) == AwaiAbRoute::Reject);
@@ -51,7 +54,7 @@ int main(int argc, char** argv) {
     for (auto field : {&AwaiAbBoot::marker, &AwaiAbBoot::fstab_suffix, &AwaiAbBoot::slot,
                        &AwaiAbBoot::boot_part_uuid, &AwaiAbBoot::verified_boot_state,
                        &AwaiAbBoot::vbmeta_hash_alg, &AwaiAbBoot::vbmeta_size,
-                       &AwaiAbBoot::vbmeta_digest}) {
+                       &AwaiAbBoot::vbmeta_digest, &AwaiAbBoot::persist_part_uuid}) {
         bad = approved;
         (bad.*field).clear();
         CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
@@ -70,7 +73,57 @@ int main(int argc, char** argv) {
     bad = approved;
     bad.verified_boot_state = "orange";
     CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
+    for (const auto* uuid : {"00000000-0000-0000-0000-000000000000",
+                            "832eb8db_846d-4c51-9bcb-b5ba5c201d62",
+                            approved.boot_part_uuid.c_str()}) {
+        bad = approved;
+        bad.persist_part_uuid = uuid;
+        CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
+    }
+    bad = approved;
+    bad.marker = "generic_x86_64_v1";
+    CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
     std::cout << "PASS: explicit A/B handoff and negative controls\n";
+
+    Uevent boot{};
+    const std::string controller = "/devices/pci0000:00/0000:00:03.0/nvme/nvme0/";
+    boot.device_name = "nvme0n1p9";
+    boot.path = controller + "nvme0n1/" + boot.device_name;
+    boot.action = "add";
+    boot.subsystem = "block";
+    boot.partition_name = "boot_a";
+    boot.partition_uuid = approved.boot_part_uuid;
+    boot.partition_num = 9;
+    boot.major = 259;
+    boot.minor = 9;
+    Uevent persist = boot;
+    persist.device_name = "nvme0n1p4";
+    persist.path = controller + "nvme0n1/" + persist.device_name;
+    persist.partition_name = "persist";
+    persist.partition_uuid = approved.persist_part_uuid;
+    persist.partition_num = 4;
+    persist.minor = 4;
+    Uevent other = persist;
+    other.device_name = "nvme0n2p4";
+    other.path = controller + "nvme0n2/" + other.device_name;
+    other.minor = 21;
+    const auto select = [&](std::initializer_list<Uevent> events) {
+        AwaiAbPersistDeviceSelector selector(approved.boot_part_uuid, "boot_a",
+                                            approved.persist_part_uuid);
+        for (const auto& event : events) selector.Observe(event);
+        return selector.Finish();
+    };
+    CHECK(select({persist, boot}).value_or(Uevent{}).minor == 4);
+    CHECK(select({persist, boot, persist}).value_or(Uevent{}).minor == 4);
+    CHECK(!select({boot}));
+    CHECK(!select({boot, other}));
+    CHECK(!select({boot, persist, other}));
+    other.partition_uuid = "55b05c5c-e323-46d1-b096-b6a5f730d047";
+    CHECK(select({other, boot, persist}).value_or(Uevent{}).minor == 4);
+    persist.partition_name = "userdata";
+    CHECK(!select({boot, persist}));
+    std::cout << "PASS: exact same NVMe namespace despite misleading GPT label and duplicate GUIDs\n";
+
     Fstab fstab;
     CHECK(!ReadFstabFromFile(argv[1], &fstab));
     CHECK(fstab.empty());

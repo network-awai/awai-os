@@ -40,6 +40,7 @@ BOARD_BOOT_HEADER_VERSION := 4
 BOARD_KERNEL_PAGESIZE := 4096
 BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_AVB_ENABLE := true
+BOARD_VENDOR_SEPOLICY_DIRS += device/mainline/generic/awai-ab/sepolicy
 
 # First-stage init needs the NVMe disk before it can mount the A/B partitions.
 # The Generic boot module collector already includes the NVMe driver and dependencies.
@@ -47,6 +48,7 @@ BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := $(filter-out nvme.ko,$(BOARD_VENDOR_
 
 # The trusted loader must supply the selected slot and verified boot state.
 awai_ab_loader_settings := androidboot.awai_ab_handoff=% androidboot.boot_part_uuid=% \
+    androidboot.awai_ab_persist_part_uuid=% \
     androidboot.slot_suffix=% androidboot.verifiedbootstate=% androidboot.veritymode=% \
     androidboot.vbmeta.% androidboot.fstab_suffix=% androidboot.selinux=%
 ifeq ($(TARGET_BUILD_VARIANT),user)

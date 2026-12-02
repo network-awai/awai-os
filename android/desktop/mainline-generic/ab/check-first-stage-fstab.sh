@@ -20,6 +20,7 @@ boot_config_symbol=_Z22fs_mgr_get_boot_configRKNSt3__112basic_stringIcNS_11char_
 "$toolchain/bin/clang++" -std=c++20 -stdlib=libc++ \
     -fsanitize=undefined -fsanitize-minimal-runtime \
     -I "$toolchain/include/c++/v1" -I system/fs/fs_mgr/libfstab/include \
+    -I vendor/mainline/services/generic_init \
     "$here/check-first-stage-fstab.cpp" "$fstab_lib" \
     -L "$host_lib" -Wl,-rpath,"$host_lib" -Wl,--wrap="$boot_config_symbol" \
     -lbase -llog -o "$output/check-first-stage-fstab"
