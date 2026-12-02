@@ -1,0 +1,14 @@
+diff --git a/Generic_x86_64/lineage_Generic_x86_64.mk b/Generic_x86_64/lineage_Generic_x86_64.mk
+--- a/Generic_x86_64/lineage_Generic_x86_64.mk
++++ b/Generic_x86_64/lineage_Generic_x86_64.mk
+@@ -15,5 +15,9 @@
+-
++
++ifeq ($(TARGET_BUILD_VARIANT),userdebug)
++$(call inherit-product, device/mainline/generic/awai-standard-apps/product.mk)
++endif
++
+ PRODUCT_NAME := lineage_Generic_x86_64
+ PRODUCT_DEVICE := Generic_x86_64
+ PRODUCT_BRAND := Generic
+ PRODUCT_MANUFACTURER := Generic
