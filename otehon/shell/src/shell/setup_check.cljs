@@ -7,6 +7,7 @@
             [shell.mail-progress :as mail]
             ["../mail-aliases.js" :refer [validateAliases]]
             ["../runtime.js" :refer [createBroker osOperations]]
+            ["../screen-tools.js" :refer [beginSensitiveSurface]]
             ["../vendor-runtime.gen.js" :refer [createClientConsentHost]]
             [shell.fleet-circles :as circles]))
 
@@ -30,6 +31,32 @@
                        (= "Confirm sending" (get en "aria-label")))
           (throw (js/Error. "optimized-consent-startup-locales"))))
       (finally (js-delete js/globalThis "document")))))
+
+(defn- check-optimized-screen-ipc []
+  (let [calls (atom [])]
+    (aset js/globalThis "__TAURI_INTERNALS__"
+          #js {:invoke (fn [command args]
+                         (swap! calls conj [command args])
+                         (js/Promise.resolve #js {:schema "awai.screen-tools.result.v1" :state "idle"}))})
+    (let [surface (beginSensitiveSurface)]
+      (-> (.-ready surface)
+          (.then #(.release surface))
+          (.then
+           (fn []
+             (let [[[register-command register] [enter-command enter] [leave-command leave]] @calls
+                   document-id (aget register "documentId")
+                   token (aget enter "token")]
+               (when-not (and (= 3 (count @calls))
+                              (= "awai_screen_tools" register-command enter-command leave-command)
+                              (= ["sensitive-document" "sensitive-enter" "sensitive-leave"]
+                                 (mapv #(aget % "action") [register enter leave]))
+                              (string? document-id)
+                              (= document-id (aget enter "documentId") (aget leave "documentId"))
+                              (string? token)
+                              (= token (aget leave "token")))
+                 (throw (js/Error. "optimized-screen-tools-ipc-contract"))))
+             (js/console.log "PASS: optimized Android capture bridge preserves native IPC keys")))
+          (.finally #(js-delete js/globalThis "__TAURI_INTERNALS__"))))))
 
 ;; Exercise the actual component and npm import after advanced compilation.
 ;; No relay, account, signature or network operation is needed to render a QR.
@@ -100,4 +127,5 @@
     (let [english (renderToStaticMarkup (r/as-element [:f> circles/panel bots false 0 "" (fn [_]) (fn [_]) "en"]))]
       (when-not (and (.includes english "2 bots · 0 circles") (.includes english "Agent activity") (.includes english "Responsibilities"))
         (throw (js/Error. "localized-circle-advanced-render-failed")))
-      (js/console.log "PASS: English copy and named counts survive advanced compilation"))))
+      (js/console.log "PASS: English copy and named counts survive advanced compilation")))
+  (check-optimized-screen-ipc))

@@ -1,4 +1,4 @@
-// The trusted shell passes a single action name to the native host.
+// Native IPC keys are quoted where Closure would rename them.
 const actions = new Set([
   "status", "record-start", "record-stop", "home", "recents", "settings", "accessibility-settings",
 ]);
@@ -28,7 +28,7 @@ let documentRegistration;
 export function registerCaptureDocument() {
   if (!documentRegistration) {
     const documentId = crypto.randomUUID();
-    documentRegistration = invokeScreenTool({ action: "sensitive-document", documentId })
+    documentRegistration = invokeScreenTool({ action: "sensitive-document", "documentId": documentId })
       .then(() => documentId)
       .catch((error) => {
         documentRegistration = undefined;
@@ -42,7 +42,7 @@ export function registerCaptureDocument() {
 export function beginSensitiveSurface() {
   const token = crypto.randomUUID();
   const document = registerCaptureDocument();
-  const transition = (action) => document.then((documentId) => invokeScreenTool({ action, token, documentId }));
+  const transition = (action) => document.then((documentId) => invokeScreenTool({ action, token, "documentId": documentId }));
   const ready = transition("sensitive-enter");
   let released;
   return {

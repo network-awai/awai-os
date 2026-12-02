@@ -57,6 +57,28 @@ transition are canceled, even if the view has already closed.
 | API key or token management | No shipped Itonami Android view or user action at this baseline. |
 | RESET-04 reauthentication | No shipped Itonami Android RESET-04 action at this baseline. Returning sign-in covers Itonami entry after expiration or sign-out. |
 
+### Isolated Android recording admission
+
+Use an unlocked, interactive test device with working SystemUI screen-sharing
+consent and video encoding. Open Manimani or Itonami Agent with an authorized
+disposable account. The unauthenticated local conversation does not mount the
+recording panel or dispatch the typed recording command. Use normal app
+authentication, such as a disposable wallet signing the local challenge if the
+test must stay offline. Leave sign-in before starting the recording control.
+
+Start from the resumed app and approve the real Android sharing picker for
+each capture. The service may start only after a successful activity result.
+It enters the `mediaProjection` foreground service type before redeeming the
+grant and uses each grant for one virtual display. Keep the display unlocked.
+Confirm `recording` status and an active Itonami projection before triggering
+the sensitive transition. A null projection before that transition means the
+recording prerequisite was unobserved. Retain picker, activity result,
+foreground-service and recording status evidence as applicable. Use a
+separate normal stop and playback control. Keep platform capture protection
+and consent enforced throughout.
+
+[Android media projection guidance](https://developer.android.com/media/grow/media-projection)
+
 ### Android evidence for AWAI-3510 P23-N25
 
 Use disposable accounts and synthetic markers only. Keep the raw run private
