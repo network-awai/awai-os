@@ -11,7 +11,7 @@ from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
-from zipfile import BadZipFile
+from zipfile import BadZipFile, ZipFile
 
 HERE = Path(__file__).resolve().parent.parent
 UPDATER = HERE.parent.parent / "android" / "desktop" / "pc-ab-device" / "updater-feed.py"
@@ -84,13 +84,44 @@ def verify_generic_ota(args):
         raise ValueError("Android OTA verification and the signed release manifest name different ZIP bytes")
 
 
-def verify_asset(url, sha256, size):
-    opener = build_opener(AssetRedirect())
-    with opener.open(Request(url, headers={"Range": "bytes=0-99"}), timeout=30) as response:
-        end = min(size, 100) - 1
-        if (response.status != 206 or response.headers.get("Content-Range") != f"bytes 0-{end}/{size}"
-                or len(response.read(101)) != end + 1):
+def verify_range(opener, url, start, requested, size, expected=None):
+    end = min(start + requested, size) - 1
+    request = Request(url, headers={"Range": f"bytes={start}-{start + requested - 1}"})
+    with opener.open(request, timeout=30) as response:
+        length = end - start + 1
+        content = response.read(length + 1)
+        if (response.status != 206
+                or response.headers.get("Content-Range") != f"bytes {start}-{end}/{size}"
+                or len(content) != length or (expected is not None and content != expected)):
             raise ValueError("public release asset did not return the expected byte range and size")
+
+
+def ota_range_probes(package, properties, size):
+    with package.open("rb") as file, ZipFile(file) as ota:
+        ranges = updater.validate_stream_ranges(file, ota, properties, size)
+        payload_start, payload_size = ranges["payload.bin"]
+        metadata_start, metadata_size = ranges["payload_metadata.bin"]
+        properties_start, properties_size = ranges["payload_properties.txt"]
+        sections = (
+            (metadata_start, min(100, metadata_size)),
+            (properties_start, min(100, properties_size)),
+            (payload_start + max(0, payload_size - 100), min(100, payload_size)),
+        )
+        probes = []
+        for offset, length in dict.fromkeys(sections):
+            file.seek(offset)
+            expected = file.read(length)
+            if len(expected) != length:
+                raise ValueError("unexpected end of OTA ZIP during public range verification")
+            probes.append((offset, expected))
+        return probes
+
+
+def verify_asset(url, sha256, size, probes=()):
+    opener = build_opener(AssetRedirect())
+    verify_range(opener, url, 0, 100, size)
+    for offset, expected in probes:
+        verify_range(opener, url, offset, len(expected), size, expected)
     with opener.open(url, timeout=30) as response:
         if (response.status != 200 or response.headers.get("Content-Length") != str(size)
                 or hashlib.file_digest(response, "sha256").hexdigest() != sha256):
@@ -178,7 +209,9 @@ def main():
                     args.artifact, url, args.sha256, args.device, args.release_type,
                     args.version, args.source_build, require_streaming=True,
                 )
-                verify_asset(url, args.sha256, offers[0]["files"][0]["size"])
+                published = offers[0]["files"][0]
+                probes = ota_range_probes(args.artifact, published["ota_property_files"], published["size"])
+                verify_asset(url, args.sha256, published["size"], probes)
 
         audit = args.root / "indexes" / "indexes.json"
         indexes = json.loads(audit.read_text(encoding="utf-8"))

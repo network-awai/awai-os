@@ -323,6 +323,7 @@ def validate_stream_ranges(file, ota, properties, package_size):
     for name, location in expected.items():
         if ranges.get(name) != location:
             raise ValueError(f"{name}: streaming range differs from the OTA ZIP")
+    return expected
 
 
 def make_index(package, url, expected_sha256, device, release_type, version, source_build, *, require_streaming=False):
