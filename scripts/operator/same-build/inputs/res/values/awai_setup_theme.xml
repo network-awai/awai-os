@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <style name="Theme.AwaiSetup.Light" parent="@style/SudThemeGlifExpressive.Light">
+        <item name="sucUsePartnerResource">false</item>
+        <item name="sudUsePartnerHeavyTheme">false</item>
+        <item name="android:windowBackground">@color/awai_setup_canvas</item>
+        <item name="android:colorBackground">@color/awai_setup_canvas</item>
+        <item name="android:textColorPrimary">@color/awai_welcome_ink</item>
+        <item name="android:textColorSecondary">@color/awai_setup_muted</item>
+        <item name="colorSurface">@color/awai_setup_panel</item>
+        <item name="colorSurfaceContainer">@color/awai_setup_canvas</item>
+        <item name="colorOnSurface">@color/awai_welcome_ink</item>
+        <item name="colorOnSurfaceVariant">@color/awai_setup_muted</item>
+        <item name="colorPrimary">@color/awai_setup_action</item>
+        <item name="colorAccent">@color/awai_setup_action</item>
+        <item name="sudBackgroundBaseColor">@color/awai_setup_canvas</item>
+        <item name="sudItemBackgroundColor">@color/awai_setup_row</item>
+        <item name="sudNonActionableItemBackgroundColor">@color/awai_setup_row</item>
+        <item name="sudFooterBackgroundColor">@color/awai_setup_canvas</item>
+        <item name="sucFooterBarPrimaryFooterBackground">@color/awai_setup_action</item>
+        <item name="sucFooterBarPrimaryFooterButtonEnabledTextColor">@color/awai_setup_panel</item>
+        <item name="sucFooterBarSecondaryFooterButtonEnabledTextColor">@color/awai_setup_action</item>
+        <item name="sudGlifHeaderTitleStyle">@style/AwaiSetup.Header</item>
+        <item name="sudGlifDescriptionStyle">@style/AwaiSetup.Description</item>
+    </style>
+
+    <style name="AwaiSetup.Header" parent="@style/SudGlifHeaderTitleExpressive">
+        <item name="android:textColor">@color/awai_welcome_ink</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="AwaiSetup.Description" parent="@style/SudGlifDescriptionExpressive">
+        <item name="android:textColor">@color/awai_setup_muted</item>
+    </style>
+</resources>

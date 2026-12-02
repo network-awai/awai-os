@@ -74,11 +74,18 @@ index 9b80d62..2bb2de5 100644
      override val titleResId = -1
 
 diff --git a/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt b/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt
-index 1b72197..1a0c600 100644
+index 1b72197..9fb6ebc 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt
-@@ -222,7 +222,11 @@ open class LocaleActivity : BaseSetupWizardActivity() {
+@@ -110,5 +110,6 @@ open class LocaleActivity : BaseSetupWizardActivity() {
+     override val titleResId = R.string.setup_locale
 
+-    override val iconResId = R.drawable.ic_locale
++    override val iconResId
++        get() = if (usesAwaiDesktopTheme) R.drawable.awai_welcome_logo else R.drawable.ic_locale
+
+     override val installFooterBar = false
+@@ -223,5 +224,9 @@ open class LocaleActivity : BaseSetupWizardActivity() {
      private fun applyLocale(locale: Locale) {
          com.android.internal.app.LocalePicker.updateLocale(locale)
 -        nextAction(RESULT_OK)
@@ -89,15 +96,12 @@ index 1b72197..1a0c600 100644
 +        }
      }
 
-     private fun fetchAndUpdateSimLocale() {
-@@ -297,6 +301,7 @@ open class LocaleActivity : BaseSetupWizardActivity() {
-     }
+@@ -298,4 +303,5 @@ open class LocaleActivity : BaseSetupWizardActivity() {
 
      companion object {
 +        internal const val EXTRA_WELCOME_SHORTCUT = "network.awai.setupwizard.WELCOME_SHORTCUT"
          private const val TAG = "LocaleActivity"
      }
- }
 diff --git a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
 --- a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
@@ -522,10 +526,28 @@ index ed0a970..18f8bd2 100644
      <string name="ok">OK</string>
      <string name="loading">Just a sec\u2026</string>
 diff --git a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
-index 2c716dc..f5f371e 100644
+index 2c716dc..a0529c0 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
-@@ -161,2 +161,16 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+@@ -45,8 +45,16 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+     private lateinit var nextIntentResultLauncher: ActivityResultLauncher<Intent>
+
++    protected val usesAwaiDesktopTheme: Boolean
++        get() = resources.configuration.screenWidthDp >= 600 &&
++            !SetupWizardUtils.hasLeanback(this) &&
++            !SetupWizardUtils.isManagedProfile(this)
++
+     override fun onCreate(savedInstanceState: Bundle?) {
+         if (LOGV) {
+             logActivityState("onCreate savedInstanceState=$savedInstanceState")
+         }
++        if (usesAwaiDesktopTheme) {
++            setTheme(R.style.Theme_AwaiSetup_Light)
++        }
+         super.onCreate(savedInstanceState)
+         nextIntentResultLauncher =
+@@ -160,4 +168,18 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+             )
          }
 +        if (resources.configuration.screenWidthDp >= 600 && !SetupWizardUtils.hasLeanback(this)) {
 +            val primary = mixin.getPrimaryButtonView()
@@ -542,3 +564,14 @@ index 2c716dc..f5f371e 100644
 +            }
 +        }
      }
+
+@@ -260,5 +282,8 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+             template.setHeaderText(TextUtils.expandTemplate(getText(titleResId)))
+         }
+-        if (iconResId != -1) {
++        if (usesAwaiDesktopTheme && iconResId == R.drawable.awai_welcome_logo) {
++            // Keep the Awai mark's original colors instead of applying the step icon tint.
++            getDrawable(iconResId)?.let { glifLayout.setIcon(it) }
++        } else if (iconResId != -1) {
+             getDrawable(iconResId)?.mutate()?.let { template.setIcon(it) }
+         }

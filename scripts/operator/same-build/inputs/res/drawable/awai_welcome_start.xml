@@ -6,14 +6,14 @@
         <selector>
             <item android:state_focused="true">
                 <shape>
-                    <solid android:color="#204E9E" />
+                    <solid android:color="@color/awai_setup_action" />
                     <stroke android:width="4dp" android:color="@color/awai_welcome_focus" />
                     <corners android:radius="16dp" />
                 </shape>
             </item>
             <item>
                 <shape>
-                    <solid android:color="#204E9E" />
+                    <solid android:color="@color/awai_setup_action" />
                     <corners android:radius="16dp" />
                 </shape>
             </item>
