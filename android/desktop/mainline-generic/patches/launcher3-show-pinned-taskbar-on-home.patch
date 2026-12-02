@@ -1,5 +1,5 @@
 diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarLauncherStateController.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarLauncherStateController.java
-index 2ae7ea7..0bf1caf 100644
+index 2ae7ea7..f66fed1 100644
 --- a/quickstep/src/com/android/launcher3/taskbar/TaskbarLauncherStateController.java
 +++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarLauncherStateController.java
 @@ -40,8 +40,9 @@ import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_A
@@ -33,7 +33,7 @@ index 2ae7ea7..0bf1caf 100644
 +        // Show the actual taskbar and its Apps button on the Generic PC desktop.
 +        return "Generic_x86_64".equals(Build.DEVICE)
 +                && mLauncherState == LauncherState.NORMAL
-+                && mControllers.taskbarActivityContext.getTaskbarFeatureEvaluator().isPersistent();
++                && mControllers.taskbarActivityContext.getTaskbarFeatureEvaluator().isPinned();
 +    }
 +
      // Returns whether animated float value needs to be changed to evantualy end up in
