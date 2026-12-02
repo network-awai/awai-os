@@ -49,8 +49,9 @@ secrets and the keystore out of the deployed `repo/` directory.
      --build-tools "$ANDROID_BUILD_TOOLS" --fingerprint "$FDROID_REPO_FINGERPRINT"
    ```
 
-   Attach the JSON receipt and fingerprint to the release record and use that
-   fingerprint in the Store's repository trust list.
+   Redirects must stay on the same HTTPS host and port. Attach the JSON receipt
+   and fingerprint to the release record and use that fingerprint in the
+   Store's repository trust list.
 
 [F-Droid repository setup](https://f-droid.org/en/docs/Setup_an_F-Droid_App_Repo/)
 and [signed index protocol](https://f-droid.org/docs/All_our_APIs/).

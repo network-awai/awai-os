@@ -16,6 +16,8 @@ from fdroidserver import common, index
 from fdroidserver.exception import FDroidException
 
 
+MAX_ENTRY_BYTES = 4 * 1024 * 1024
+
 stager_path = (
     Path(__file__).resolve().parents[2]
     / "android/desktop/mainline-standard-apps/stage-standard-apps.py"
@@ -38,7 +40,11 @@ def verify_entry(path, fingerprint):
         entry = Path(temporary) / path.name
         shutil.copyfile(path, entry)
         with zipfile.ZipFile(entry) as jar:
-            if [name for name in jar.namelist() if not name.startswith("META-INF/")] != ["entry.json"]:
+            members = jar.infolist()
+            if sum(member.file_size for member in members) > MAX_ENTRY_BYTES:
+                raise ValueError("entry.jar exceeds the maximum uncompressed size")
+            if [member.filename for member in members
+                    if not member.filename.startswith("META-INF/")] != ["entry.json"]:
                 raise ValueError("entry.jar must contain one entry.json payload")
         return index.get_index_from_jar(entry, fingerprint)
 
@@ -58,12 +64,20 @@ def https_repo_url(url):
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
             or parsed.password is not None or "?" in url or "#" in url):
         raise ValueError("use an HTTPS repository URL without credentials, query or fragment")
+    https_origin(parsed)
     return url.rstrip("/")
+
+
+def https_origin(parsed):
+    port = parsed.port
+    return parsed.hostname, 443 if port is None else port
 
 
 class HTTPSRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         https_repo_url(newurl)
+        if https_origin(urlsplit(req.full_url)) != https_origin(urlsplit(newurl)):
+            raise ValueError("repository redirects must stay on the same HTTPS origin")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -101,7 +115,7 @@ def verify_snapshot(repo, lock, build_tools, fingerprint, *, allow_subset=False,
 
     common.config = {"apksigner": str(build_tools / "apksigner")}
     common.fill_config_defaults(common.config)
-    entry, _, certificate = verify_entry(get_file("entry.jar", 4 * 1024 * 1024), fingerprint)
+    entry, _, certificate = verify_entry(get_file("entry.jar", MAX_ENTRY_BYTES), fingerprint)
     advertised = entry["index"]
     if advertised["name"] != "/index-v2.json":
         raise ValueError("signed entry must point to /index-v2.json")
