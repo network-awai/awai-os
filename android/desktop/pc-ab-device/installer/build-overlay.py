@@ -67,7 +67,7 @@ def build_overlay(args, overlay):
     os.makedirs(os.path.join(overlay, "sysrescue.d"))
     shutil.copy(os.path.join(PC_AB, "awai-pc-install.py"), awai)  # canonical copy, never an edited one
     shutil.copy(os.path.join(HERE, "awai-install"), os.path.join(awai, "install"))
-    for name in INSTALLER_FILES:
+    for name in INSTALLER_FILES + ["agent.py", "diagnostics.py"]:
         shutil.copy(os.path.join(HERE, name), inst)
     for folder in ("fonts", "assets"):
         shutil.copytree(os.path.join(HERE, folder), os.path.join(inst, folder))
