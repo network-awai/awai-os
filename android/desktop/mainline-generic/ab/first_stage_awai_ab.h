@@ -33,29 +33,18 @@ inline bool AwaiAbIsHex(std::string_view value) {
     return value.find_first_not_of("0123456789abcdefABCDEF") == std::string_view::npos;
 }
 
-inline bool AwaiAbValidPartitionUuid(std::string_view value) {
-    if (value.size() != 36 || value == "00000000-0000-0000-0000-000000000000") {
-        return false;
-    }
-    for (size_t i = 0; i < value.size(); ++i) {
-        if (i == 8 || i == 13 || i == 18 || i == 23) {
-            if (value[i] != '-') return false;
-        } else if (!AwaiAbIsHex(value.substr(i, 1))) {
-            return false;
-        }
-    }
-    return true;
-}
-
 inline AwaiAbRoute SelectAwaiAbRoute(const AwaiAbBoot& boot, bool has_candidate_fstab,
                                     bool normal_boot) {
     constexpr std::string_view kSuffix = "generic_awai_ab";
     if (boot.marker.empty() && boot.fstab_suffix != kSuffix && !has_candidate_fstab) {
         return AwaiAbRoute::Legacy;
     }
+    // These are the boot_a and boot_b GUIDs shared by the planner and EFI handoff.
+    const char* const expected_boot_uuid = boot.slot == "_a" ? "41574149-0000-424f-8000-00000000000a"
+                                                            : "41574149-0000-424f-8000-00000000000b";
     if (boot.marker != "generic_x86_64_v1" || boot.fstab_suffix != kSuffix || !has_candidate_fstab ||
         !normal_boot || (boot.slot != "_a" && boot.slot != "_b") ||
-        !AwaiAbValidPartitionUuid(boot.boot_part_uuid) || boot.verified_boot_state != "green" ||
+        boot.boot_part_uuid != expected_boot_uuid || boot.verified_boot_state != "green" ||
         boot.vbmeta_hash_alg != "sha256" || boot.vbmeta_digest.size() != 64 ||
         !AwaiAbIsHex(boot.vbmeta_digest)) {
         return AwaiAbRoute::Reject;
@@ -80,6 +69,8 @@ inline bool CheckAwaiAbFstab(const fs_mgr::Fstab& fstab, const std::string& slot
         !metadata->fs_mgr_flags.first_stage_mount || !metadata->fs_mgr_flags.wait ||
         !metadata->fs_mgr_flags.check || !metadata->fs_mgr_flags.ext_meta_csum ||
         metadata->fs_mgr_flags.logical || metadata->fs_mgr_flags.slot_select ||
+        metadata->fs_mgr_flags.slot_select_other || !metadata->avb_keys.empty() ||
+        !metadata->avb_hashtree_digest.empty() || !metadata->vbmeta_partition.empty() ||
         metadata->fs_mgr_flags.avb || metadata->fs_mgr_flags.formattable ||
         metadata->fs_mgr_flags.no_fail) {
         return false;
@@ -93,6 +84,8 @@ inline bool CheckAwaiAbFstab(const fs_mgr::Fstab& fstab, const std::string& slot
                entry->blk_device == device && entry->logical_partition_name == device &&
                entry->fs_mgr_flags.first_stage_mount && entry->fs_mgr_flags.logical &&
                entry->fs_mgr_flags.slot_select && entry->fs_mgr_flags.avb &&
+               !entry->fs_mgr_flags.slot_select_other && entry->avb_keys.empty() &&
+               entry->avb_hashtree_digest.empty() &&
                !entry->fs_mgr_flags.formattable && !entry->fs_mgr_flags.no_fail &&
                entry->vbmeta_partition.empty();
     });

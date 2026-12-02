@@ -33,14 +33,16 @@ includes the following values:
 - `androidboot.awai_ab_handoff=generic_x86_64_v1`
 - `androidboot.fstab_suffix=generic_awai_ab`
 - `androidboot.slot_suffix=_a` or `_b`
-- `androidboot.boot_part_uuid` set to the selected slot's boot GPT PARTUUID
+- `androidboot.boot_part_uuid` set to the selected slot's fixed boot GPT
+  PARTUUID from the [EFI handoff](../ab-boot-handoff.md)
 - `androidboot.verifiedbootstate=green` and the bootloader's
   `androidboot.vbmeta.hash_alg=sha256`, `androidboot.vbmeta.size`,
   and `androidboot.vbmeta.digest` values
 
 The patched init keeps the legacy path when both the candidate fstab and
 A/B handoff are absent. It checks the actual fstab selected by libfstab
-before discovering storage devices. A trusted bootloader must authenticate
+before discovering storage devices and refuses per-partition trust overrides.
+A trusted bootloader must authenticate
 the root key, rollback index, boot and vendor_boot and derive the digest
 from the verified vbmeta chain. The init checks only the handoff format
 and fstab. The stock build still uses its existing packaging, and this

@@ -38,7 +38,7 @@ int main(int argc, char** argv) {
     CHECK(argc == 2);
 
     const AwaiAbBoot approved = {
-        "generic_x86_64_v1", "generic_awai_ab", "_a", "2856c8d4-c520-07ad-d6f7-9480dba29987",
+        "generic_x86_64_v1", "generic_awai_ab", "_a", "41574149-0000-424f-8000-00000000000a",
         "green", "sha256", "4096", std::string(64, 'a'),
     };
     CHECK(SelectAwaiAbRoute({}, false, true) == AwaiAbRoute::Legacy);
@@ -59,6 +59,11 @@ int main(int argc, char** argv) {
     bad = approved;
     bad.slot = "_c";
     CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
+    bad = approved;
+    bad.slot = "_b";
+    CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
+    bad.boot_part_uuid = "41574149-0000-424f-8000-00000000000b";
+    CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::FirstStage);
     bad = approved;
     bad.boot_part_uuid = "00000000-0000-0000-0000-000000000000";
     CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
@@ -101,6 +106,12 @@ int main(int argc, char** argv) {
         unsafe_fstab = fstab;
         auto* system = android::fs_mgr::GetEntryForMountPoint(&unsafe_fstab, "/system");
         system->fs_mgr_flags.avb = false;
+        CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
+        system->fs_mgr_flags.avb = true;
+        system->avb_keys = "/avb/other-key.avbpubkey";
+        CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
+        system->avb_keys.clear();
+        system->avb_hashtree_digest = std::string(64, 'a');
         CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
         unsafe_fstab = fstab;
         unsafe_fstab.emplace_back().mount_point = "/data";
