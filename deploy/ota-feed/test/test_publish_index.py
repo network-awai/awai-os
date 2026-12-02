@@ -109,6 +109,21 @@ class PublishIndexTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "expected byte range"):
                 publisher.verify_asset(url, "a" * 64, 128)
 
+    def test_rejects_wrong_bytes_at_advertised_nonzero_offset(self):
+        url = f"{publisher.RELEASE}/pilot-1/{'a' * 64}.zip"
+        content = b"x" * 100 + b"original"
+        with patch.object(publisher, "build_opener") as opener:
+            transport = opener.return_value.open
+            transport.side_effect = [
+                response(content[:100], 206, {"Content-Range": "bytes 0-99/108"}),
+                response(b"modified", 206, {"Content-Range": "bytes 100-107/108"}),
+            ]
+            with self.assertRaisesRegex(ValueError, "expected byte range"):
+                publisher.verify_asset(url, hashlib.sha256(content).hexdigest(), len(content),
+                                       [(100, b"original")])
+            self.assertEqual(transport.call_count, 2)
+            self.assertEqual(transport.call_args.args[0].get_header("Range"), "bytes=100-107")
+
     def test_iso_offer_requires_signed_device_pin_and_verified_download(self):
         digest = hashlib.sha256(b"installer").hexdigest()
         with TemporaryDirectory() as scratch:
@@ -170,7 +185,9 @@ class PublishIndexTest(unittest.TestCase):
                 publisher, "verify_asset",
             ) as verify_asset, patch.object(publisher, "verify_manifest"):
                 publisher.main()
-                verify_asset.assert_called_once_with(url, digest, size)
+                verify_asset.assert_called_once_with(
+                    url, digest, size, [(payload_offset, payload), (properties_offset, properties)],
+                )
             key = "virtio_x86_64/200"
             asset = json.loads(audit.read_text())[key][0]["files"][0]
             self.assertEqual((asset["url"], asset["sha256"], asset["size"]), (url, digest, size))

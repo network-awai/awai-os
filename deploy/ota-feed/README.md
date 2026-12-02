@@ -74,7 +74,9 @@ that installation.
    tools. The publisher checks the Awai manifest signature and requires
    Android package and payload signatures over the same OTA, using the
    Android OTA certificate and signed target-files from the release record.
-   It verifies the public byte range and full download before writing the index.
+   It verifies the public byte ranges at the OTA payload metadata, payload
+   tail, and properties offsets, as well as the full download, before
+   writing the index.
 
    ```sh
    python3.11 deploy/ota-feed/scripts/publish-index.py "$ASSET" \
