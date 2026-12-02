@@ -28,9 +28,14 @@ final class ApprovedUpdateSession {
 
     private ApprovedUpdateSession() {}
 
-    /** Both suppliers run under service control. No Android confirmation intent leaves the service. */
+    /** Serializes the final authorization with handing the session to Android. */
+    interface CommitGuard {
+        boolean commitIfAllowed(Runnable commit);
+    }
+
+    /** Approval checks run under service control. No Android confirmation intent leaves the service. */
     static void commit(Context service, FdroidUpdateProof.VerifiedUpdate update,
-                       BooleanSupplier stillApproved, IntConsumer completed) throws Exception {
+                       BooleanSupplier stillApproved, CommitGuard guard, IntConsumer completed) throws Exception {
         if (!stillApproved.getAsBoolean()) {
             completed.accept(IAwaiUpdateInstaller.REQUIRES_USER_ACTION);
             return;
@@ -55,9 +60,8 @@ final class ApprovedUpdateSession {
         try (PackageInstaller.Session session = installer.openSession(id)) {
             writeVerifiedApk(session, update);
             PendingIntent status = receiver.register();
-            if (installedVersion(packages, update) == installedVersion && stillApproved.getAsBoolean()) {
-                session.commit(status.getIntentSender());
-                committed = true;
+            if (installedVersion(packages, update) == installedVersion) {
+                committed = guard.commitIfAllowed(() -> session.commit(status.getIntentSender()));
             }
         } finally {
             if (!committed) {

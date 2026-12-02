@@ -82,6 +82,15 @@ repository pins and evaluates current approval and the installed baseline.
 The success callback receives verified metadata after Android reports
 success. It must not access the already consumed APK file.
 
+`OsUpdateAuthority` implements this boundary using the existing
+`UpdateApprovalRecord` and `UpdatePolicy`. It keeps approval, byte usage,
+admitted revision floors and installed baselines in service-private
+per-user storage. A baseline must match the current installed version,
+certificate and last update time. Keep the same authority instance for
+native approval writes and installer commits so revocation and commit use
+the same lock. The production OS must supply its trusted app pins and
+record the first baseline after an approved installation.
+
 ## Acceptance
 
 - Run the foreground Android PackageInstaller flow from the signed repository

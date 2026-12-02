@@ -27,6 +27,14 @@ final class InstallerCoordinator extends StoreInstallerBinder {
         Trust trustFor(String packageName);
         /** Checks current OS approval and the installed baseline using UpdatePolicy. */
         boolean permits(FdroidUpdateProof.VerifiedUpdate update, PackageInfo candidate);
+        /** Approval writers and the commit use the same authority monitor. */
+        default boolean commitIfPermitted(FdroidUpdateProof.VerifiedUpdate update, PackageInfo candidate, Runnable commit) {
+            synchronized (this) {
+                if (!permits(update, candidate)) return false;
+                commit.run();
+                return true;
+            }
+        }
         /** Persists the successful result and verified baseline. */
         void updated(FdroidUpdateProof.VerifiedUpdate update, PackageInfo candidate);
     }
@@ -96,7 +104,8 @@ final class InstallerCoordinator extends StoreInstallerBinder {
                     trust.earliestRepositoryTimestamp, trust.latestRepositoryTimestamp, trust.catalogKeys,
                     System.currentTimeMillis() / 1000, trust.catalogRevisionFloor, packageName,
                     candidate.getLongVersionCode(), inputs.apkDigest, trust.signer);
-            ApprovedUpdateSession.commit(service, verified, () -> authority.permits(verified, candidate), status -> {
+            ApprovedUpdateSession.commit(service, verified, () -> authority.permits(verified, candidate),
+                    commit -> authority.commitIfPermitted(verified, candidate, commit), status -> {
                 if (status == UPDATED) {
                     try {
                         authority.updated(verified, candidate);
