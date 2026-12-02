@@ -26,6 +26,11 @@ BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 1048576
 BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := erofs.ko ext4.ko
 BOARD_KERNEL_CMDLINE := androidboot.verifiedbootstate=orange androidboot.selinux=permissive rdinit=/system/bin/generic_init androidboot.slot_suffix=_b
 BOARD_BOOTCONFIG := androidboot.fstab_suffix=legacy androidboot.awai_ab_handoff=stale androidboot.boot_part_uuid=stale androidboot.vbmeta.digest=stale
+TARGET_PRODUCT_PROP := vendor/other/product.prop device/mainline/generic/configs/properties/product.prop
+ifeq ($(CHECK_RELEASE_ADB),true)
+BOARD_KERNEL_CMDLINE += androidboot.insecure_adb=true
+BOARD_BOOTCONFIG += androidboot.first_stage_console=3
+endif
 ifneq ($(PRODUCT_ONLY),true)
 include $(PACKAGING)/boot-image-board.mk
 endif
@@ -39,6 +44,16 @@ check:
 	@test '$(BOARD_AVB_KEY_PATH)' = 'key.pem'
 	@test '$(BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD)' = 'erofs.ko ext4.ko nvme.ko'
 	@test '$(PRODUCT_COPY_FILES)' = 'device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab'
+.PHONY: check-release-adb
+check-release-adb:
+	@test '$(TARGET_PRODUCT_PROP)' = 'vendor/other/product.prop'
+	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init'
+	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.fstab_suffix=generic_awai_ab'
+.PHONY: check-development-adb
+check-development-adb:
+	@test '$(TARGET_PRODUCT_PROP)' = 'vendor/other/product.prop device/mainline/generic/configs/properties/product.prop'
+	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init androidboot.insecure_adb=true'
+	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.first_stage_console=3 androidboot.fstab_suffix=generic_awai_ab'
 MAKE
 if make --no-print-directory -f fixture.mk PACKAGING="$here" check > opt-in-negative.txt 2>&1; then
     echo "FAIL: candidate packaging must require opt-in" >&2
@@ -88,6 +103,14 @@ grep -q 'Supply a SHA256 RSA root AVB signing algorithm' algorithm-negative.txt
 make --no-print-directory -f fixture.mk PACKAGING="$here" AWAI_GENERIC_AB_BOOT_PACKAGING=true \
     AWAI_GENERIC_AB_AVB_KEY_PATH=key.pem BOARD_AVB_ALGORITHM=SHA256_RSA2048 BOARD_AVB_ROLLBACK_INDEX=7 check
 echo "PASS: isolated build settings select signed v4 boot, vendor_boot and no init_boot"
+for variant in user userdebug; do
+    goal=check-release-adb
+    if [[ $variant == userdebug ]]; then goal=check-development-adb; fi
+    make --no-print-directory -f fixture.mk PACKAGING="$here" AWAI_GENERIC_AB_BOOT_PACKAGING=true \
+        AWAI_GENERIC_AB_AVB_KEY_PATH=key.pem BOARD_AVB_ALGORITHM=SHA256_RSA2048 \
+        BOARD_AVB_ROLLBACK_INDEX=7 TARGET_BUILD_VARIANT="$variant" CHECK_RELEASE_ADB=true "$goal"
+done
+echo "PASS: only the candidate user variant excludes Generic debug properties and launch arguments"
 
 mkbootimg="$source_root/system/tools/mkbootimg/mkbootimg.py"
 unpack_bootimg="$source_root/system/tools/mkbootimg/unpack_bootimg.py"

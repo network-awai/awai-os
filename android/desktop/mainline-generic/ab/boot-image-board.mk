@@ -49,6 +49,11 @@ BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := $(filter-out nvme.ko,$(BOARD_VENDOR_
 awai_ab_loader_settings := androidboot.awai_ab_handoff=% androidboot.boot_part_uuid=% \
     androidboot.slot_suffix=% androidboot.verifiedbootstate=% androidboot.veritymode=% \
     androidboot.vbmeta.% androidboot.fstab_suffix=% androidboot.selinux=%
+ifeq ($(TARGET_BUILD_VARIANT),user)
+    # The pinned Generic file imports legacy properties and sets adbd's TCP port to 5555.
+    TARGET_PRODUCT_PROP := $(filter-out device/mainline/generic/configs/properties/product.prop,$(TARGET_PRODUCT_PROP))
+    awai_ab_loader_settings += androidboot.insecure_adb=% androidboot.first_stage_console=%
+endif
 BOARD_KERNEL_CMDLINE := $(filter-out $(awai_ab_loader_settings),$(BOARD_KERNEL_CMDLINE))
 BOARD_BOOTCONFIG := $(filter-out $(awai_ab_loader_settings),$(BOARD_BOOTCONFIG))
 BOARD_BOOTCONFIG += androidboot.fstab_suffix=generic_awai_ab
