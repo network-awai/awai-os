@@ -2,14 +2,16 @@
 
 Use the repository's [pinned LineageOS manifest](../manifest/pinned-manifest.xml)
 in an isolated source checkout for the 7735HS. Apply the Launcher3 taskbar
-default before building the Generic x86_64 development target.
+default and the Awai SetupWizard changes before building the Generic x86_64
+development target.
 
 ```sh
 /path/to/awai-os/android/desktop/mainline-generic/apply-taskbar-default.sh "$LINEAGE_SRC"
+/path/to/awai-os/android/desktop/mainline-generic/apply-setupwizard-welcome.sh "$LINEAGE_SRC"
 cd "$LINEAGE_SRC"
 source build/envsetup.sh
 lunch lineage_Generic_x86_64-userdebug
-m Launcher3QuickStep
+m Launcher3QuickStep LineageSetupWizard
 ```
 
 Build the image from that same checkout so the rebuilt Launcher3 is included.
@@ -20,6 +22,11 @@ Home screen. The launcher hides its duplicate hotseat icons in that state.
 Use the taskbar divider menu to change the preference. After setup, verify
 mouse access to the app list from both Home and Settings, then reboot and
 check the taskbar on both screens again. Check the explicit opt-out too.
+
+On a fresh desktop setup, verify the Awai OS mark and message on Welcome.
+Start should open Language with 日本語 first. Selecting it should continue setup
+in Japanese. Confirm that another language and the Accessibility button still
+work through the upstream flow.
 
 ## OTA baseline
 
