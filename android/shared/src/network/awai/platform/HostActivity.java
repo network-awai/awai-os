@@ -159,19 +159,9 @@ public abstract class HostActivity extends Activity {
             try{return Class.forName("network.awai.home.SetupPlatform").getMethod("snapshot",android.content.Context.class).invoke(null,HostActivity.this).toString();}
             catch(Exception unavailable){return "null";}
         }
-        @JavascriptInterface public String pcSetupSnapshot(){
-            if(!"home".equals(mode()))return "null";
-            try{return Class.forName("network.awai.home.SetupPlatform").getMethod("pcSnapshot",android.content.Context.class).invoke(null,HostActivity.this).toString();}
-            catch(Exception unavailable){return "null";}
-        }
         @JavascriptInterface public boolean setupTransition(String action,int expected){
             if(!"home".equals(mode()))return false;
             try{return (Boolean)Class.forName("network.awai.home.SetupPlatform").getMethod("transition",android.content.Context.class,String.class,int.class).invoke(null,HostActivity.this,action,expected);}
-            catch(Exception unavailable){return false;}
-        }
-        @JavascriptInterface public boolean pcSetupTransition(String action,int expected){
-            if(!"home".equals(mode()))return false;
-            try{return (Boolean)Class.forName("network.awai.home.SetupPlatform").getMethod("pcTransition",android.content.Context.class,String.class,int.class).invoke(null,HostActivity.this,action,expected);}
             catch(Exception unavailable){return false;}
         }
         @JavascriptInterface public boolean openAccountLink(String address) {
@@ -238,17 +228,6 @@ public abstract class HostActivity extends Activity {
         }
         @JavascriptInterface public String snapshot(){try{
             JSONObject o=new JSONObject();o.put("mode",mode());o.put("platform","android");o.put("runtime","android");o.put("apps","home".equals(mode())?launchable():new JSONArray());
-            // AWAI-4072: expose PC capability for desktop routing (keyboard/mouse, Ethernet).
-            try{
-                Object pcObj = Class.forName("network.awai.home.SetupPlatform").getMethod("pcSnapshot",android.content.Context.class).invoke(null,HostActivity.this);
-                if(pcObj instanceof org.json.JSONObject){
-                    org.json.JSONObject pcs=(org.json.JSONObject)pcObj;
-                    o.put("isPC",pcs.optBoolean("isPC",false));
-                    o.put("hasEthernet",pcs.optBoolean("hasEthernet",false));
-                    o.put("hasWifi",pcs.optBoolean("hasWifi",false));
-                    o.put("hasTethering",pcs.optBoolean("hasTethering",false));
-                }
-            }catch(Exception ignored){ o.put("isPC",false); }
             JSONObject installed=new JSONObject();
             if ("store".equals(mode())) {
                 try {

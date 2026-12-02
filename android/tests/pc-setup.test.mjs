@@ -30,15 +30,5 @@ test('PC next gates: settings-owned readback decides',()=>{
   assert.equal(next({stage:7,secure:false,account:'deferred'}),'refused');
   assert.equal(next({stage:7,secure:true,account:'deferred'}),'finish');
 });
-test('PC wizard surfaces wallpaper/screensaver + keyboard focus',()=>{
-  const src=fs.readFileSync(new URL('../client/setup.js',import.meta.url),'utf8');
-  assert.match(src,/壁紙とスクリーンセーバー/);
-  assert.match(src,/openScreensaverSettings/);
-  assert.match(src,/setAwaiWallpaper/);
-});
-test('PC desktop is not blank: topbar + dock + apps always visible',()=>{
-  const client=fs.readFileSync(new URL('../client/client.js',import.meta.url),'utf8');
-  assert.match(client,/pc-desktop/);
-  assert.match(client,/pc-topbar/);
-  assert.match(client,/ホームに設定|pc-topbar-btn/);
-});
+// #425: the in-app UI no longer has a PC flow or a PC desktop; see shared-responsive.test.mjs.
+// The domain-level PC projections above stay for the contract tests only.

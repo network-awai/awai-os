@@ -11,12 +11,13 @@ public final class SetupInstrumentation extends Instrumentation {
     private boolean move(Context c,String action,int stage)throws Exception{
         return (Boolean)Class.forName("network.awai.home.SetupPlatform").getMethod("transition",Context.class,String.class,int.class).invoke(null,c,action,stage);
     }
-    private boolean pcMove(Context c,String action,int stage)throws Exception{
-        return (Boolean)Class.forName("network.awai.home.SetupPlatform").getMethod("pcTransition",Context.class,String.class,int.class).invoke(null,c,action,stage);
+    private JSONObject snap(Context c)throws Exception{
+        return (JSONObject)Class.forName("network.awai.home.SetupPlatform").getMethod("snapshot",Context.class).invoke(null,c);
     }
     @Override public void onCreate(Bundle args){super.onCreate(args);if(!"disposable-emulator".equals(args.getString("scope")))throw new SecurityException("explicit disposable scope required");start();}
     @Override public void onStart(){Bundle result=new Bundle();Context c=getTargetContext();int resultCode=-1;try{
         check(android.os.Build.HARDWARE.contains("ranchu"),"emulator only");
+        c.getSharedPreferences("pc-setup-v1",0).edit().clear().commit();
         c.getSharedPreferences("android-setup-v1",0).edit().clear().commit();
         check(!move(c,"finish",0),"no premature completion");
         check(!move(c,"next",4),"stale step refuses");
@@ -32,18 +33,21 @@ public final class SetupInstrumentation extends Instrumentation {
         check(!move(c,"next",6),"no lock step");
         if(!s.getBoolean("secure"))check(!move(c,"finish",7),"no completion without an Android screen lock");
         check(s.getBoolean("identityEnrollment")&&!s.getBoolean("osProvisioning"),"link client is not privileged provisioning");
-        // AWAI-4072: PC wizard — language/network/datetime visible, isPC + honesty gates.
-        c.getSharedPreferences("pc-setup-v1",0).edit().clear().commit();
-        JSONObject pc=(JSONObject)Class.forName("network.awai.home.SetupPlatform").getMethod("pcSnapshot",Context.class).invoke(null,c);
-        check(pc.has("isPC"),"pc snapshot exposes isPC");
-        check(pc.optBoolean("profileTransferUnavailable",false),"profile transfer honestly unavailable");
-        check(!pc.optBoolean("osProvisioning",true),"PC still not os provisioning");
-        check(pcMove(c,"next",0),"pc welcome next");
-        check(pcMove(c,"next",1)&&pcMove(c,"next",2),"pc language and network are addressable");
-        check(pcMove(c,"back",3)&&pcMove(c,"next",2),"pc back from datetime returns to network");
-        check(pcMove(c,"next",3),"pc datetime next");
-        check(!pcMove(c,"next",4),"pc account requires defer/linked");
-        check(pcMove(c,"defer",4)&&pcMove(c,"next",5),"pc explicit defer");
+        // #425: one flow on every screen size. Progress from the retired PC wizard is adopted
+        // once, only when this flow has none; pc-setup-v1 itself stays untouched.
+        c.getSharedPreferences("android-setup-v1",0).edit().clear().commit();
+        c.getSharedPreferences("pc-setup-v1",0).edit().clear().putInt("stage",7).putString("account","unlinked").commit();
+        s=snap(c);
+        check(s.getInt("stage")==4&&!s.getBoolean("complete")&&"unlinked".equals(s.getString("account")),"retired PC progress without an account choice resumes at the account step");
+        check(!s.has("isPC"),"no device type in the setup snapshot");
+        check(c.getSharedPreferences("pc-setup-v1",0).getInt("stage",-1)==7,"retired PC prefs untouched");
+        c.getSharedPreferences("android-setup-v1",0).edit().clear().commit();
+        c.getSharedPreferences("pc-setup-v1",0).edit().clear().putInt("stage",7).putString("account","deferred").putBoolean("complete",true).commit();
+        s=snap(c);
+        check(s.getInt("stage")==7&&"deferred".equals(s.getString("account")),"completed PC setup keeps its account choice");
+        check(s.getBoolean("complete")==s.getBoolean("secure"),"completion still requires an Android screen lock");
+        c.getSharedPreferences("pc-setup-v1",0).edit().putInt("stage",2).putBoolean("complete",false).commit();
+        check(snap(c).getInt("stage")==7,"adoption happens once; later PC prefs are ignored");
         result.putString("stream","Android setup boundary: "+assertions+" assertions passed\n");
     }catch(Throwable e){result.putString("stream","FAIL "+e.toString());resultCode=0;}
     finally{c.getSharedPreferences("android-setup-v1",0).edit().clear().commit();c.getSharedPreferences("pc-setup-v1",0).edit().clear().commit();}
