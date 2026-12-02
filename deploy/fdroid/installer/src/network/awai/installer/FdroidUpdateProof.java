@@ -11,6 +11,8 @@ import java.util.Enumeration;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
+import network.awai.platform.Catalog;
+import network.awai.platform.KeyList;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -24,6 +26,30 @@ final class FdroidUpdateProof {
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 
     private FdroidUpdateProof() {}
+
+    /** Result of binding both authenticated metadata sources to the same APK. */
+    static final class VerifiedUpdate {
+        final JSONObject catalog;
+        final long repositoryTimestamp;
+
+        VerifiedUpdate(JSONObject catalog, long repositoryTimestamp) {
+            this.catalog = catalog;
+            this.repositoryTimestamp = repositoryTimestamp;
+        }
+    }
+
+    /** The package, version and signer must come from OS inspection of the staged APK. */
+    static VerifiedUpdate verifyWithCatalog(File signedEntry, File repositoryIndex, File apk,
+                                            String repositoryPin, long earliestTimestamp, long latestTimestamp,
+                                            byte[] catalog, byte[] catalogSignature, KeyList keys,
+                                            long now, long revisionFloor, String packageName,
+                                            long versionCode, String apkDigest, String apkSigner) throws Exception {
+        JSONObject verifiedCatalog = Catalog.verifyInstallerUpdate(catalog, catalogSignature, keys, now,
+                revisionFloor, packageName, versionCode, apk.length(), apkDigest, apkSigner);
+        long repositoryTimestamp = verify(signedEntry, repositoryIndex, apk, repositoryPin,
+                earliestTimestamp, latestTimestamp, packageName, versionCode, apkDigest, apkSigner);
+        return new VerifiedUpdate(verifiedCatalog, repositoryTimestamp);
+    }
 
     /** Returns the verified repository timestamp in epoch milliseconds. */
     static long verify(File signedEntry, File repositoryIndex, File apk, String repositoryPin,

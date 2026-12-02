@@ -18,6 +18,14 @@ checks the signed repository entry, index and exact APK bytes. The installer
 supplies its own repository certificate pin, allowed timestamp window and APK
 identity from the Awai catalog and Android package metadata.
 
+`FdroidUpdateProof.verifyWithCatalog` binds both proofs to a single staged
+APK. Its caller supplies package, version and signer from Android, the APK
+digest checked against the staged bytes, and service-owned trust inputs.
+The signed installer catalog can carry the Store's own update as
+`network.awai.store` at `packages/itonami-store.apk`. That entry is accepted
+through the installer verifier. Admission of a proof still requires the
+separate OS approval and the Android installation checks below.
+
 ## Authorize and verify before creating a session
 
 1. Resolve the Binder UID on every call. Admit only the Store package, its

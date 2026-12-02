@@ -2,12 +2,22 @@ package network.awai.installer;
 
 import java.io.File;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.Signature;
+import java.util.Base64;
 import java.util.Enumeration;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
+
+import network.awai.platform.Catalog;
+import network.awai.platform.KeyList;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Runs against the signed fixture files in the Android runtime. */
 public final class FdroidUpdateProofTest {
@@ -65,7 +75,59 @@ public final class FdroidUpdateProofTest {
         } finally {
             Files.deleteIfExists(altered);
         }
+        checkCombinedProof(entry, index, apk, repoPin, timestamp, apkHash, apkSigner);
         System.out.println("F-Droid update proof accepted the signed fixture and rejected all seven negative cases");
+    }
+
+    private static void checkCombinedProof(File entry, File index, File apk, String pin, long timestamp,
+                                           String hash, String signer) throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        KeyPair root = generator.generateKeyPair();
+        KeyPair catalogKey = generator.generateKeyPair();
+        KeyPair pointerKey = generator.generateKeyPair();
+        long now = timestamp / 1000;
+        byte[] list = (KeyList.SCHEMA + "\nsequence 1\nissued " + (now - 30)
+                + "\nexpires " + (now + 300) + "\nkey catalog " + spki(catalogKey)
+                + "\nkey pointer " + spki(pointerKey) + "\n").getBytes(StandardCharsets.US_ASCII);
+        KeyList keys = KeyList.verify(list, sign(root, list), root.getPublic().getEncoded(), now, 1);
+        JSONObject artifact = new JSONObject().put("platform", "android").put("runtime", "android")
+                .put("kind", "apk").put("asset", "packages/itonami-store.apk")
+                .put("bytes", apk.length()).put("sha256", hash).put("signerSha256", signer);
+        JSONObject app = new JSONObject().put("id", "network.awai.store").put("versionCode", 17)
+                .put("artifacts", new JSONArray().put(artifact));
+        JSONObject catalog = new JSONObject().put("schema", "itonami.store.bundled.v1")
+                .put("revision", 5).put("expiresAt", now + 60).put("apps", new JSONArray().put(app));
+        byte[] raw = catalog.toString().getBytes(StandardCharsets.UTF_8);
+        byte[] signature = sign(catalogKey, raw);
+        FdroidUpdateProof.VerifiedUpdate verified = FdroidUpdateProof.verifyWithCatalog(
+                entry, index, apk, pin, timestamp, timestamp, raw, signature, keys, now, 5,
+                "network.awai.store", 17, hash, signer);
+        if (verified.repositoryTimestamp != timestamp || verified.catalog.getLong("revision") != 5)
+            throw new AssertionError("bound update metadata");
+        reject(() -> Catalog.verifyMetadata(raw, signature, keys, now), "Store self-entry in discovery catalog");
+        reject(() -> FdroidUpdateProof.verifyWithCatalog(entry, index, apk, pin, timestamp, timestamp,
+                raw, signature, keys, now, 6, "network.awai.store", 17, hash, signer), "catalog rollback");
+        reject(() -> FdroidUpdateProof.verifyWithCatalog(entry, index, apk, pin, timestamp, timestamp,
+                raw, sign(pointerKey, raw), keys, now, 5, "network.awai.store", 17, hash, signer),
+                "catalog signed by the pointer key");
+        artifact.put("bytes", apk.length() + 1);
+        byte[] unrelated = catalog.toString().getBytes(StandardCharsets.UTF_8);
+        reject(() -> FdroidUpdateProof.verifyWithCatalog(entry, index, apk, pin, timestamp, timestamp,
+                unrelated, sign(catalogKey, unrelated), keys, now, 5, "network.awai.store", 17, hash, signer),
+                "valid catalog describing different bytes");
+        System.out.println("Combined proof accepted the exact Store APK and rejected four catalog controls");
+    }
+
+    private static String spki(KeyPair key) {
+        return Base64.getEncoder().encodeToString(key.getPublic().getEncoded());
+    }
+
+    private static byte[] sign(KeyPair key, byte[] data) throws Exception {
+        Signature signature = Signature.getInstance("SHA256withRSA");
+        signature.initSign(key.getPrivate());
+        signature.update(data);
+        return signature.sign();
     }
 
     private static long verify(File entry, File index, File apk, String pin, long earliest, long latest,
