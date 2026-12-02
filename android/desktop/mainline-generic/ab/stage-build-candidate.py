@@ -15,6 +15,7 @@ VENDOR = "a3baa61e40ab74294ca0063b81155f259c855e6b"
 ZSTD = "1bfdf8aef6bdec0e817c1f75aeaf382db22de668"
 PRODUCT = "lineage_Generic_x86_64_awai_ab"
 DEVICE = "device/mainline/generic"
+STANDARD_APPS_PRODUCT = f"{DEVICE}/awai-standard-apps/product.mk"
 INIT = "services/generic_init/first_stage_init.cpp"
 
 
@@ -44,7 +45,7 @@ def patched_source(source, path, before, patch):
         return staged
 
 
-def changes(source, config, action, ota_layout):
+def changes(source, config, action, ota_layout, standard_apps=False):
     device = source / DEVICE
     vendor = source / "vendor/mainline"
     zstd = source / "external/zstd"
@@ -60,6 +61,10 @@ def changes(source, config, action, ota_layout):
         raise ValueError("candidate build config must be an existing file")
     if config.is_relative_to(source):
         raise ValueError("store candidate build inputs outside the source checkout")
+    if standard_apps and action != "unstage":
+        apps_product = source / STANDARD_APPS_PRODUCT
+        if not apps_product.is_file() or apps_product.resolve() != apps_product:
+            raise ValueError("stage verified standard apps in the private checkout first")
 
     boards = "Generic_x86_64/BoardConfig.mk"
     products = "AndroidProducts.mk"
@@ -71,6 +76,8 @@ def changes(source, config, action, ota_layout):
     if ota_layout:
         board_extra = f"include {fragments}/dynamic-super-board.mk\n"
         product_extra = f"include {fragments}/dynamic-super-product.mk\n"
+    if standard_apps:
+        product_extra += f"$(call inherit-product, {STANDARD_APPS_PRODUCT})\n"
 
     yield device / boards, board, board + f"""
 ifeq ($(TARGET_PRODUCT),{PRODUCT})
@@ -108,9 +115,9 @@ PRODUCT_DEVICE := Generic_x86_64
     yield zstd / "Android.bp", bp, patched_source(source, "Android.bp", bp, "zstd-vendor-visibility.patch")
 
 
-def select_changes(source, config, action, ota_layout):
+def select_changes(source, config, action, ota_layout, standard_apps=False):
     selected = []
-    for path, original_bytes, staged_bytes in changes(source, config, action, ota_layout):
+    for path, original_bytes, staged_bytes in changes(source, config, action, ota_layout, standard_apps):
         # Refuse symlinks, directories and local content even if unrelated paths are dirty.
         if path.resolve() != path or (path.exists() and not path.is_file()):
             raise ValueError(f"refusing unexpected filesystem entry: {path}")
@@ -123,8 +130,8 @@ def select_changes(source, config, action, ota_layout):
     return selected
 
 
-def apply(action, source, config, ota_layout):
-    selected = select_changes(source, config, action, ota_layout)
+def apply(action, source, config, ota_layout, standard_apps=False):
+    selected = select_changes(source, config, action, ota_layout, standard_apps)
     if action == "check":
         if selected:
             raise ValueError("candidate staging is incomplete")
@@ -149,9 +156,11 @@ def main():
     parser.add_argument("config", type=Path, help="candidate board inputs outside source checkout")
     parser.add_argument("--ota-layout", action="store_true",
                         help="stage single-super classic A/B target-files settings")
+    parser.add_argument("--standard-apps", action="store_true",
+                        help="inherit previously staged, verified standard apps in this product")
     args = parser.parse_args()
     try:
-        apply(args.action, args.source.resolve(), args.config.resolve(), args.ota_layout)
+        apply(args.action, args.source.resolve(), args.config.resolve(), args.ota_layout, args.standard_apps)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 

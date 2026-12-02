@@ -103,3 +103,13 @@ handoff remain required for installation and OTA. The build configuration
 does not extend the partition list to EFI, legacy data, or the newly
 planned A/B data partitions. The stock Generic product keeps its prior
 build behavior.
+
+## Include signed standard apps
+
+Run [`stage-standard-apps.py`](../../mainline-standard-apps/README.md) with
+the release APK lock, then append `--standard-apps` to `stage`, `check`, and
+`unstage`. For a staged candidate, unstage its current configuration first.
+The isolated A/B product inherits the verified app modules in
+both `user` and `userdebug` builds. For each module, pass the APK's SHA-256
+from the staging receipt to the release verifier with
+`--expect-apk PRODUCT/app/<module>/<module>.apk <sha256>`.
