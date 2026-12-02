@@ -48,10 +48,15 @@ def make_plan(existing, last_sector, source):
     vbmeta = PC_INSTALLER["vbmeta_layout"](source)
     layout = PC_INSTALLER["LAYOUT"][:-1] + vbmeta + PC_INSTALLER["LAYOUT"][-1:]
     preserved = {part["name"].lower(): part for part in existing}
+    reserved_guids = {part["guid"].upper() for part in existing}
     tail_start = aligned(max(part["end"] for part in existing) + 1)
     cursor = tail_start
     additions = []
     for number, (name, source_name, guid, code) in enumerate(layout, max(p["number"] for p in existing) + 1):
+        if guid:
+            if guid.upper() in reserved_guids:
+                raise ValueError(f"fixed A/B partition GUID for {name} is already in use: {guid}")
+            reserved_guids.add(guid.upper())
         donor = source_partitions.get((source_name or name).lower())
         if source_name and donor is None:
             raise ValueError(f"A/B source has no {source_name} partition")

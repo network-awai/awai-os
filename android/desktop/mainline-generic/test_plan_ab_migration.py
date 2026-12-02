@@ -55,6 +55,14 @@ class MainlineMigrationPlanTest(unittest.TestCase):
                 make_plan(self.current, 64 * GiB - 34,
                           [part for part in self.source if part["name"] != missing])
 
+    def test_rejects_a_fixed_guid_already_used_by_a_preserved_partition(self):
+        self.current[0]["guid"] = next(
+            guid.lower() for name, _, guid, _ in plan["PC_INSTALLER"]["LAYOUT"]
+            if name == "boot_a"
+        )
+        with self.assertRaisesRegex(ValueError, "fixed A/B partition GUID for boot_a is already in use"):
+            make_plan(self.current, 64 * GiB - 34, self.source)
+
 
 if __name__ == "__main__":
     unittest.main()
