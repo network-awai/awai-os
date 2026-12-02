@@ -57,6 +57,22 @@ Build outputs, signed APKs, public fingerprint/digests and tool logs stay in `.a
 
 The build generates tokens/CSS/resources from one shared palette, compiles shared domain functions once for both browser clients, and packages original Figma assets. Raw SVG dimensions are retained:24px controls,28px Store header source and64px featured calendar source. API-supplied installed app icons remain dynamic. Design-time Aozora/Murakumo/Itonami placeholders are not advertised as installable without actual release artifacts.
 
+For a Store code update that carries forward the existing catalog, build from
+the exact previous signed Store APK and the pins in its release record:
+
+```sh
+python3 android/build.py --version "$STORE_VERSION" --out "$STORE_BUILD_DIR" \
+  --unsigned-store-update "$SIGNED_STORE_BASE" \
+  --store-base-sha256 "$STORE_BASE_SHA256" \
+  --store-base-signer-sha256 "$STORE_SIGNER_SHA256"
+```
+
+This produces one aligned, non-debuggable Store APK and a digest receipt.
+The version must be higher than the base APK's version. The build preserves
+the base catalog, bundled APKs, and trust material byte for byte. Sign the
+result with the same Store APK identity in the local signing environment and
+verify the signer before distributing it.
+
 The launcher remains an ordinary app. Before default-HOME selection, record the previous component/role. Use Android's role selection UI to opt in; keep the existing launcher installed as rollback. Never assume adb selects the right phone: all device commands require an explicit serial.
 
 ## Qualification boundary
