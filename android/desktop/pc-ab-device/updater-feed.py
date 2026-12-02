@@ -127,6 +127,64 @@ def verify_standard_apks(archive, expected_apks):
     return verified
 
 
+MAINLINE_GENERIC_DEVICE = "Generic_x86_64"
+MAINLINE_GENERIC_PROTECTED = {
+    "efi", "bios", "esp", "awai_esp", "awai_generic", "misc", "persist",
+    "metadata", "userdata", "awai_ab_metadata", "awai_ab_userdata", "super", "firmware",
+}
+
+
+def is_mainline_generic(build):
+    return MAINLINE_GENERIC_DEVICE in (
+        build.get("ro.product.device"), build.get("ro.product.system.device"),
+        build.get("ro.lineage.device"),
+    )
+
+
+def verify_mainline_generic_ab(archive, metadata):
+    """Check the disk and boot inputs needed by the Mainline Generic migration layout."""
+    if metadata.get("avb_enable") != "true":
+        raise ValueError("Mainline Generic OTA requires AVB")
+    partition_list = archive.read("META/ab_partitions.txt").decode("utf-8").split()
+    partitions = set(partition_list)
+    if len(partitions) != len(partition_list) or any(not re.fullmatch(r"[a-z][a-z0-9_]*", p) for p in partitions):
+        raise ValueError("Mainline Generic OTA partition names must be valid and unique")
+    if not {"boot", "vendor_boot", "vbmeta", "system", "vendor"} <= partitions:
+        raise ValueError("Mainline Generic OTA lacks boot, vendor_boot, vbmeta, system or vendor")
+    physical_names = {p[:-2] if p.endswith(("_a", "_b")) else p for p in partitions}
+    if physical_names & MAINLINE_GENERIC_PROTECTED:
+        raise ValueError("Mainline Generic OTA includes protected disk partitions")
+
+    dynamic = properties(archive.read("META/dynamic_partitions_info.txt").decode("utf-8"))
+    logical = set(dynamic.get("dynamic_partition_list", "").split())
+    images = {"boot": b"ANDROID!", "vendor_boot": b"VNDRBOOT"}
+    images.update({p: b"AVB0" for p in partitions if p == "vbmeta" or p.startswith("vbmeta_")})
+    if (dynamic.get("use_dynamic_partitions") != "true"
+        or dynamic.get("dynamic_partition_retrofit") == "true"
+        or dynamic.get("super_metadata_device") != "super"
+        or not {"system", "vendor"} <= logical
+        or not logical <= partitions
+        or logical.intersection(images)):
+        raise ValueError("Mainline Generic OTA lacks a compatible single-super partition layout")
+
+    boot_hal = "VENDOR/apex/com.android.hardware.boot.grub"
+    members = [entry for entry in archive.infolist()
+               if entry.filename in {boot_hal + ".apex", boot_hal + ".capex"}]
+    if len(members) != 1 or members[0].file_size == 0:
+        raise ValueError("Mainline Generic OTA requires the GRUB BootControl APEX")
+
+    for name in sorted(partitions):
+        member = f"IMAGES/{name}.img"
+        candidates = [entry for entry in archive.infolist() if entry.filename == member]
+        if len(candidates) != 1 or candidates[0].file_size == 0:
+            raise ValueError(f"Mainline Generic target-files requires one nonempty {member}")
+        if name in images:
+            header = images[name]
+            with archive.open(candidates[0]) as image:
+                if image.read(len(header)) != header:
+                    raise ValueError(f"Mainline Generic target-files has an invalid {member} header")
+
+
 def verify_target_files(package, expected_sha256, url, device, aapt2, expected_apks=()):
     with package.open("rb") as file:
         verified_sha256(file, expected_sha256)
@@ -159,6 +217,9 @@ def verify_target_files(package, expected_sha256, url, device, aapt2, expected_a
             if values("lineage.updater.uri") - {url}:
                 raise ValueError("built properties override the selected release feed")
 
+            if device == MAINLINE_GENERIC_DEVICE:
+                verify_mainline_generic_ab(archive, metadata)
+
             standard_apks = verify_standard_apks(archive, expected_apks)
             apk_paths = {}
             for name in ("Updater", "LineageSetupWizard"):
@@ -178,6 +239,8 @@ def verify_target_files(package, expected_sha256, url, device, aapt2, expected_a
               "feed": url, "abPartitions": sorted(partitions), "welcome": True}
     if standard_apks:
         result["standardApkSha256"] = standard_apks
+    if device == MAINLINE_GENERIC_DEVICE:
+        result["mainlineGenericAbLayoutChecked"] = True
     return result
 
 
@@ -243,6 +306,8 @@ def make_index(package, url, expected_sha256, device, release_type, version, sou
                 raise ValueError("OTA payload properties exceed the Updater limit")
     if metadata.get("ota-type") != "AB" or device not in metadata.get("pre-device", "").split("|"):
         raise ValueError("OTA is not an A/B payload for the selected device")
+    if device == MAINLINE_GENERIC_DEVICE and metadata.get("pre-device") != device:
+        raise ValueError("expected OTA device identity Generic_x86_64")
     required_source = metadata.get("pre-build-incremental")
     if required_source != source_build or (source_build is None and metadata.get("pre-build")):
         raise ValueError("OTA source build does not match the selected feed")
@@ -265,8 +330,11 @@ def target_build(package, digest):
         verified_sha256(file, digest)
         with ZipFile(file) as target:
             build = properties(target.read("SYSTEM/build.prop").decode())
-            if properties(target.read("META/misc_info.txt").decode()).get("ab_update") != "true":
+            metadata = properties(target.read("META/misc_info.txt").decode())
+            if metadata.get("ab_update") != "true":
                 raise ValueError("expected A/B target-files")
+            if is_mainline_generic(build):
+                verify_mainline_generic_ab(target, metadata)
             return build
 
 
@@ -287,6 +355,8 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
             metadata = properties(package.read("META-INF/com/android/metadata").decode())
             if metadata.get("ota-type") != "AB" or "payload.bin" not in package.namelist():
                 raise ValueError("expected an A/B OTA payload")
+            if is_mainline_generic(build) and metadata.get("pre-device") != MAINLINE_GENERIC_DEVICE:
+                raise ValueError("expected OTA device identity Generic_x86_64")
             if require_streaming:
                 stream_ranges = metadata.get("ota-property-files")
                 if not stream_ranges:
@@ -310,6 +380,8 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
         if source_digest is None:
             raise ValueError("source target-files SHA-256 is required for an incremental OTA")
         before = target_build(source, source_digest)
+        if is_mainline_generic(before) != is_mainline_generic(build):
+            raise ValueError("cannot incrementally update between Mainline Generic and another device")
         if (metadata.get("pre-build") != before["ro.build.fingerprint"] or
             metadata.get("pre-build-incremental") != before["ro.build.version.incremental"]):
             raise ValueError("OTA does not match the source build")
@@ -344,6 +416,8 @@ def generate_ota(args):
         raise ValueError("an incremental OTA requires both source target-files and its digest")
     if args.source_target_files is not None:
         source = target_build(args.source_target_files, args.source_sha256)
+        if is_mainline_generic(source) != is_mainline_generic(target):
+            raise ValueError("cannot incrementally update between Mainline Generic and another device")
         if int(target["ro.build.date.utc"]) <= int(source["ro.build.date.utc"]):
             raise ValueError("the target must be newer than the source")
         command += ["-i", str(args.source_target_files)]

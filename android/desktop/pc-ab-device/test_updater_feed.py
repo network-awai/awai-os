@@ -72,6 +72,72 @@ class UpdaterFeedTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "duplicate"):
                     updater.verify_standard_apks(archive, [(entry, digest), (entry, digest)])
 
+    def test_mainline_generic_target_build_requires_complete_ab_inputs(self):
+        dynamic = ("use_dynamic_partitions=true\nsuper_metadata_device=super\n"
+                   "dynamic_partition_list=system vendor product\n")
+        entries = {
+            "SYSTEM/build.prop": "ro.product.system.device=Generic_x86_64\n",
+            "META/misc_info.txt": "ab_update=true\navb_enable=true\n",
+            "META/ab_partitions.txt": "boot\nvendor_boot\nvbmeta\nsystem\nvendor\nproduct\n",
+            "META/dynamic_partitions_info.txt": dynamic,
+            "VENDOR/apex/com.android.hardware.boot.grub.apex": b"apex",
+            "IMAGES/boot.img": b"ANDROID!",
+            "IMAGES/vendor_boot.img": b"VNDRBOOT",
+            "IMAGES/vbmeta.img": b"AVB0",
+            "IMAGES/system.img": b"system",
+            "IMAGES/vendor.img": b"vendor",
+            "IMAGES/product.img": b"product",
+        }
+        cases = (
+            ({}, None),
+            ({"META/misc_info.txt": "ab_update=false\navb_enable=true\n"}, "expected A/B"),
+            ({"META/misc_info.txt": "ab_update=true\navb_enable=false\n"}, "requires AVB"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"] + "userdata\n"},
+             "protected disk partitions"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"] + "awai_ab_metadata\n"},
+             "protected disk partitions"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"] + "userdata_a\n"},
+             "protected disk partitions"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"] + "super\n"},
+             "protected disk partitions"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"].replace("vbmeta\n", "")},
+             "lacks boot, vendor_boot, vbmeta"),
+            ({"META/dynamic_partitions_info.txt": dynamic.replace("system vendor product", "system")},
+             "single-super partition layout"),
+            ({"META/dynamic_partitions_info.txt": dynamic.replace("system vendor product", "system vendor boot")},
+             "single-super partition layout"),
+            ({"VENDOR/apex/com.android.hardware.boot.grub.apex": None}, "requires the GRUB BootControl"),
+            ({"IMAGES/boot.img": b"UPSTREAM"}, "invalid IMAGES/boot.img header"),
+            ({"IMAGES/product.img": None}, "requires one nonempty IMAGES/product.img"),
+        )
+        with TemporaryDirectory() as directory:
+            package = Path(directory) / "target-files.zip"
+            for changes, error in cases:
+                with self.subTest(error=error):
+                    with ZipFile(package, "w") as archive:
+                        for name, data in (entries | changes).items():
+                            if data is not None:
+                                archive.writestr(name, data)
+                    digest = sha256(package.read_bytes()).hexdigest()
+                    if error:
+                        with self.assertRaisesRegex(ValueError, error):
+                            updater.target_build(package, digest)
+                    else:
+                        self.assertTrue(updater.is_mainline_generic(updater.target_build(package, digest)))
+
+    def test_mainline_generic_feed_rejects_an_ota_with_another_device_identity(self):
+        with TemporaryDirectory() as directory:
+            package = Path(directory) / "update.zip"
+            url = f"https://release.example/files/{package.name}"
+            with ZipFile(package, "w") as archive:
+                archive.writestr("META-INF/com/android/metadata", "ota-type=AB\n"
+                                 "pre-device=virtio_x86_64|Generic_x86_64\npost-timestamp=1800000000\n")
+                archive.writestr("payload.bin", b"fixture")
+                archive.writestr("payload_properties.txt", b"fixture")
+            digest = sha256(package.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "expected OTA device identity Generic_x86_64"):
+                updater.make_index(package, url, digest, "Generic_x86_64", "RELEASE", "24.0", None)
+
     def test_configuration_is_literal_and_idempotent(self):
         with TemporaryDirectory() as directory:
             checkout = Path(directory)
