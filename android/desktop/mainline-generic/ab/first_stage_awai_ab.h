@@ -1,0 +1,101 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#pragma once
+
+#include <sys/mount.h>
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <string>
+#include <string_view>
+
+#include <fstab/fstab.h>
+
+namespace android::init {
+
+inline constexpr char kAwaiAbFstab[] = "/system/etc/fstab.generic_awai_ab";
+inline constexpr char kAwaiAbNestedFstab[] = "/first_stage_ramdisk/system/etc/fstab.generic_awai_ab";
+
+enum class AwaiAbRoute { Legacy, FirstStage, Reject };
+
+struct AwaiAbBoot {
+    std::string marker;
+    std::string fstab_suffix;
+    std::string slot;
+    std::string boot_part_uuid;
+    std::string verified_boot_state;
+    std::string vbmeta_hash_alg;
+    std::string vbmeta_size;
+    std::string vbmeta_digest;
+};
+
+inline bool AwaiAbIsHex(std::string_view value) {
+    return value.find_first_not_of("0123456789abcdefABCDEF") == std::string_view::npos;
+}
+
+inline bool AwaiAbValidPartitionUuid(std::string_view value) {
+    if (value.size() != 36 || value == "00000000-0000-0000-0000-000000000000") {
+        return false;
+    }
+    for (size_t i = 0; i < value.size(); ++i) {
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (value[i] != '-') return false;
+        } else if (!AwaiAbIsHex(value.substr(i, 1))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+inline AwaiAbRoute SelectAwaiAbRoute(const AwaiAbBoot& boot, bool has_candidate_fstab,
+                                    bool normal_boot) {
+    constexpr std::string_view kSuffix = "generic_awai_ab";
+    if (boot.marker.empty() && boot.fstab_suffix != kSuffix && !has_candidate_fstab) {
+        return AwaiAbRoute::Legacy;
+    }
+    if (boot.marker != "generic_x86_64_v1" || boot.fstab_suffix != kSuffix || !has_candidate_fstab ||
+        !normal_boot || (boot.slot != "_a" && boot.slot != "_b") ||
+        !AwaiAbValidPartitionUuid(boot.boot_part_uuid) || boot.verified_boot_state != "green" ||
+        boot.vbmeta_hash_alg != "sha256" || boot.vbmeta_digest.size() != 64 ||
+        !AwaiAbIsHex(boot.vbmeta_digest)) {
+        return AwaiAbRoute::Reject;
+    }
+    size_t vbmeta_size = 0;
+    const char* const size_end = boot.vbmeta_size.data() + boot.vbmeta_size.size();
+    const auto parsed = std::from_chars(boot.vbmeta_size.data(), size_end, vbmeta_size);
+    if (parsed.ec != std::errc{} || parsed.ptr != size_end || vbmeta_size == 0) {
+        return AwaiAbRoute::Reject;
+    }
+    return AwaiAbRoute::FirstStage;
+}
+
+inline bool CheckAwaiAbFstab(const fs_mgr::Fstab& fstab, const std::string& slot) {
+    constexpr std::array<std::string_view, 4> kPartitions = {
+            "system", "vendor", "system_dlkm", "vendor_dlkm",
+    };
+    if (fstab.size() != kPartitions.size() + 1) return false;
+    const auto* metadata = fs_mgr::GetEntryForMountPoint(&fstab, "/metadata");
+    if (!metadata || metadata->fs_type != "ext4" ||
+        metadata->blk_device != "/dev/block/by-name/awai_ab_metadata" ||
+        !metadata->fs_mgr_flags.first_stage_mount || !metadata->fs_mgr_flags.wait ||
+        !metadata->fs_mgr_flags.check || !metadata->fs_mgr_flags.ext_meta_csum ||
+        metadata->fs_mgr_flags.logical || metadata->fs_mgr_flags.slot_select ||
+        metadata->fs_mgr_flags.avb || metadata->fs_mgr_flags.formattable ||
+        metadata->fs_mgr_flags.no_fail) {
+        return false;
+    }
+
+    return std::all_of(kPartitions.begin(), kPartitions.end(), [&](std::string_view name) {
+        const std::string path = std::string(name);
+        const std::string device = path + slot;
+        const auto* entry = fs_mgr::GetEntryForMountPoint(&fstab, "/" + path);
+        return entry && entry->fs_type == "erofs" && (entry->flags & MS_RDONLY) &&
+               entry->blk_device == device && entry->logical_partition_name == device &&
+               entry->fs_mgr_flags.first_stage_mount && entry->fs_mgr_flags.logical &&
+               entry->fs_mgr_flags.slot_select && entry->fs_mgr_flags.avb &&
+               !entry->fs_mgr_flags.formattable && !entry->fs_mgr_flags.no_fail &&
+               entry->vbmeta_partition.empty();
+    });
+}
+
+}  // namespace android::init
