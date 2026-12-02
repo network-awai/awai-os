@@ -37,6 +37,10 @@ for range requests.
 
 ## Publish an offer
 
+For current 7735HS releases, use `Generic_x86_64` and the incremental ID of the
+installed A/B build. The feed key must match the device and build ID read from
+that installation.
+
 1. In the [PC OTA release workflow](../../android/desktop/pc-ab-device/README.md#updater-feed-in-the-release-build-awai-3064),
    verify the signed ZIP and take its SHA-256 from the verification record.
    Stage the exact bytes under the digest-qualified name for the release asset.
@@ -75,20 +79,20 @@ for range requests.
    python3.11 deploy/ota-feed/scripts/publish-index.py "$ASSET" \
      --artifact-url "$OTA_URL" --sha256 "$SIGNED_OTA_SHA256" \
      --manifest "$STAGING_DIR/ota-manifest.json" --manifest-signature "$OTA_MANIFEST_SIGNATURE" \
-     --device virtio_x86_64 --incr "$INSTALLED_BUILD" \
+     --device Generic_x86_64 --incr "$INSTALLED_BUILD" \
      --release-type "$RELEASE_TYPE" --version "$RELEASE_VERSION"
    ```
 
    For a delta, add `--source-build "$INSTALLED_BUILD"`. Review and commit the
    generated JSON audit and Worker index together. To withdraw the offer,
-   rerun with `--withdraw --device virtio_x86_64 --incr "$INSTALLED_BUILD"` in
+   rerun with `--withdraw --device Generic_x86_64 --incr "$INSTALLED_BUILD"` in
    place of the publication arguments.
 
 4. Deploy the index Worker and verify the exact device/build path.
 
    ```sh
    wrangler deploy -c deploy/ota-feed/wrangler.jsonc
-   curl -fsS -D- "https://ota.awai.network/v1/pc/pilot/virtio_x86_64/$INSTALLED_BUILD/builds.json"
+   curl -fsS -D- "https://ota.awai.network/v1/pc/pilot/Generic_x86_64/$INSTALLED_BUILD/builds.json"
    ```
 
 ## Publish a PC installer ISO
