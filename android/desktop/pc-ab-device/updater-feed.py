@@ -63,29 +63,36 @@ def configure_release(checkout, url):
         raise ValueError("unexpected Updater source revision")
     patch_dir = Path(__file__).resolve().parent / "patches"
     apply = [*git, "apply", "--unidiff-zero"]
+    generic = str(patch_dir / "updater-generic-auto-maintenance.patch")
     maintenance = str(patch_dir / "updater-pc-maintenance.patch")
-    if subprocess.run([*apply, "--reverse", "--check", maintenance],
+
+    if subprocess.run([*apply, "--reverse", "--check", generic],
                       capture_output=True).returncode == 0:
         configure(checkout, url)
         return
 
-    pending = []
-    for name in ("updater-empty-feed-withdrawal.patch", "updater-serialize-ab-preparation.patch"):
-        patch = str(patch_dir / name)
-        if subprocess.run([*apply, "--reverse", "--check", patch],
-                          capture_output=True).returncode != 0:
-            subprocess.run([*apply, "--check", patch], check=True)
-            pending.append(patch)
-    if pending:
-        subprocess.run([*apply, *pending], check=True)
+    pending = [generic]
+    if subprocess.run([*apply, "--reverse", "--check", maintenance],
+                      capture_output=True).returncode != 0:
+        pending = [
+            str(patch_dir / "updater-empty-feed-withdrawal.patch"),
+            str(patch_dir / "updater-serialize-ab-preparation.patch"),
+            maintenance,
+            generic,
+        ]
+    applied = []
     try:
-        subprocess.run([*apply, "--check", maintenance], check=True)
-        subprocess.run([*apply, maintenance], check=True)
+        for patch in pending:
+            if subprocess.run([*apply, "--reverse", "--check", patch],
+                              capture_output=True).returncode == 0:
+                continue
+            subprocess.run([*apply, patch], check=True)
+            applied.append(patch)
+        configure(checkout, url)
     except subprocess.CalledProcessError:
-        if pending:
-            subprocess.run([*apply, "--reverse", *pending], check=True)
+        for patch in reversed(applied):
+            subprocess.run([*apply, "--reverse", patch], check=True)
         raise
-    configure(checkout, url)
 
 
 def apk_resources(apk, aapt2):

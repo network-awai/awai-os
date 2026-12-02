@@ -429,7 +429,8 @@ git -C "$ANDROID_BUILD_TOP/packages/apps/Updater" diff --check
 ```
 
 On the PC pilot, the Updater preference **Automatic PC maintenance** is off by
-default. Enabling it requires scheduled checks and streaming. The worker uses a
+default. It is available on A/B `virtio_x86_64` and A/B `Generic_x86_64`
+builds. Enabling it requires scheduled checks and streaming. The worker uses a
 fresh offer from the pilot feed. It accepts GitHub release assets named by the
 ZIP SHA-256, commit-pinned raw URLs, and HTTPS package URLs under
 `ota.awai.network/v1/pc/pilot/`. UpdateEngine verifies the streamed A/B payload.
