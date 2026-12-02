@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
   <remote name="awai-generic-ack" fetch="https://android.googlesource.com/" />
+  <remote name="awai-generic-debian" fetch="https://salsa.debian.org/" />
   <project name="kernel/common" path="kernel/mainline/android-mainline"
            remote="awai-generic-ack" revision="aef13bd66e4253fd6729f1587bfa68650cff9402"
            upstream="refs/heads/android-mainline" />
+  <project name="kernel-team/linux" path="external/debian-linux"
+           remote="awai-generic-debian" revision="f54d42aa5429949d6190ccb4072497a3439a41b6"
+           upstream="refs/heads/debian/latest" />
 </manifest>
