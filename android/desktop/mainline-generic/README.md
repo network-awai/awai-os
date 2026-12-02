@@ -34,7 +34,22 @@ on target-files and signed payloads. Keep the current NVMe boot path and
 userdata recoverable during the migration. Then build a base with the original
 default and a newer image with this patch, sign both on the same development
 key lineage, and verify installation, slot change, user data and rollback
-through the 7735HS updater. OTA tracking lives in
+through the 7735HS updater. When the OTA adds or updates standard apps, verify the exact signed APKs in
+the signed target-files before generating the OTA. Add one `--expect-apk
+ZIP_ENTRY SHA256` pair for each APK to the existing `verify-target-files`
+command. For example:
+
+```sh
+python3 android/desktop/pc-ab-device/updater-feed.py verify-target-files \
+    "$SIGNED_TARGET_FILES" "$AWAI_OTA_FEED" \
+    --sha256 "$SIGNED_TARGET_FILES_SHA256" --device "$GENERIC_OTA_DEVICE" \
+    --expect-apk PRODUCT/app/AwaiStandardItonami/AwaiStandardItonami.apk "$ITONAMI_APK_SHA256"
+```
+
+Preserve the package ID and signing lineage for APK updates, use increasing
+version codes, and use 7735HS-compatible APKs. Check on the device after OTA
+that new apps are visible, existing apps keep their data, and the expected
+versions are active. OTA tracking lives in
 [AWAI-3064](https://linear.app/kotobalabs/issue/AWAI-3064).
 
 ## Robotnix

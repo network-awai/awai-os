@@ -98,19 +98,36 @@ def verify_apk(apk, url, aapt2):
         raise ValueError("built Updater default feed does not match the configured release URL")
 
 
-def verified_sha256(file, expected):
+def verified_sha256(file, expected, label="ZIP"):
     digest = hashlib.sha256()
     for chunk in iter(lambda: file.read(1024 * 1024), b""):
         digest.update(chunk)
     if digest.hexdigest() != expected:
-        raise ValueError("ZIP digest differs from the signing record")
+        raise ValueError(f"{label} digest differs from the signing record")
 
 
 def properties(text):
     return dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
 
 
-def verify_target_files(package, expected_sha256, url, device, aapt2):
+def verify_standard_apks(archive, expected_apks):
+    verified = {}
+    apk_name = r"[A-Za-z0-9_][A-Za-z0-9_.+-]*"
+    for entry, digest in expected_apks:
+        if not re.fullmatch(rf"(?:SYSTEM|SYSTEM_EXT|PRODUCT)/(?:app|priv-app)/{apk_name}/{apk_name}\.apk", entry):
+            raise ValueError(f"invalid preinstalled APK path: {entry}")
+        if entry in verified or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError(f"invalid or duplicate preinstalled APK pin: {entry}")
+        members = [member for member in archive.infolist() if member.filename == entry]
+        if len(members) != 1:
+            raise ValueError(f"expected one preinstalled APK at {entry}")
+        with archive.open(members[0]) as content:
+            verified_sha256(content, digest, entry)
+        verified[entry] = digest
+    return verified
+
+
+def verify_target_files(package, expected_sha256, url, device, aapt2, expected_apks=()):
     with package.open("rb") as file:
         verified_sha256(file, expected_sha256)
         with ZipFile(file) as archive, tempfile.TemporaryDirectory() as stage:
@@ -142,6 +159,7 @@ def verify_target_files(package, expected_sha256, url, device, aapt2):
             if values("lineage.updater.uri") - {url}:
                 raise ValueError("built properties override the selected release feed")
 
+            standard_apks = verify_standard_apks(archive, expected_apks)
             apk_paths = {}
             for name in ("Updater", "LineageSetupWizard"):
                 members = [entry for entry in archive.infolist() if entry.filename.endswith(f"/{name}.apk")]
@@ -156,8 +174,11 @@ def verify_target_files(package, expected_sha256, url, device, aapt2):
             if not re.search(r"\bresource \S+ layout/awai_welcome_activity\b",
                              apk_resources(apk_paths["LineageSetupWizard"], aapt2)):
                 raise ValueError("built SetupWizard does not include Awai Welcome")
-    return {"targetFilesSha256": expected_sha256, "device": device,
-            "feed": url, "abPartitions": sorted(partitions), "welcome": True}
+    result = {"targetFilesSha256": expected_sha256, "device": device,
+              "feed": url, "abPartitions": sorted(partitions), "welcome": True}
+    if standard_apks:
+        result["standardApkSha256"] = standard_apks
+    return result
 
 
 def zip_data_range(file, entry):
@@ -358,6 +379,8 @@ def main():
     target.add_argument("--sha256", required=True, help="SHA-256 from the trusted signing record")
     target.add_argument("--device", required=True)
     target.add_argument("--aapt2", default="aapt2")
+    target.add_argument("--expect-apk", action="append", nargs=2, default=[],
+                        metavar=("ZIP_ENTRY", "SHA256"), help="verify one preinstalled APK in the signed target-files")
     ota = subcommands.add_parser("verify-ota")
     ota.add_argument("ota_zip", type=Path)
     ota.add_argument("certificate", type=Path)
@@ -398,7 +421,7 @@ def main():
             verify_apk(args.apk, args.feed, args.aapt2)
         elif args.command == "verify-target-files":
             print(json.dumps(verify_target_files(
-                args.target_files, args.sha256, args.feed, args.device, args.aapt2,
+                args.target_files, args.sha256, args.feed, args.device, args.aapt2, args.expect_apk,
             ), indent=2))
         elif args.command == "verify-ota":
             print(json.dumps(verify_ota(

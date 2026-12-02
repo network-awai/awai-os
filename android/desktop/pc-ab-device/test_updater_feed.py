@@ -52,6 +52,26 @@ class UpdaterFeedTest(unittest.TestCase):
                         else:
                             self.assertEqual(updater.verify_target_files(*args)["targetFilesSha256"], digest)
 
+    def test_signed_target_files_can_check_exact_preinstalled_apk(self):
+        entry = "PRODUCT/app/AwaiStandardItonami/AwaiStandardItonami.apk"
+        apk = b"expected preinstalled bytes"
+        digest = sha256(apk).hexdigest()
+        with TemporaryDirectory() as directory:
+            package = Path(directory) / "target-files.zip"
+            with ZipFile(package, "w") as archive:
+                archive.writestr(entry, apk)
+            with ZipFile(package) as archive:
+                self.assertEqual(updater.verify_standard_apks(archive, [(entry, digest)]), {entry: digest})
+                for pin, error in (
+                    ((entry, "0" * 64), "digest differs"),
+                    ((entry.replace("Itonami", "Gaka"), digest), "expected one preinstalled APK"),
+                    (("DATA/app/AwaiStandardItonami/AwaiStandardItonami.apk", digest), "invalid preinstalled APK path"),
+                ):
+                    with self.subTest(pin=pin), self.assertRaisesRegex(ValueError, error):
+                        updater.verify_standard_apks(archive, [pin])
+                with self.assertRaisesRegex(ValueError, "duplicate"):
+                    updater.verify_standard_apks(archive, [(entry, digest), (entry, digest)])
+
     def test_configuration_is_literal_and_idempotent(self):
         with TemporaryDirectory() as directory:
             checkout = Path(directory)
