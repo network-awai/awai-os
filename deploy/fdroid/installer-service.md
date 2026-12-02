@@ -62,11 +62,16 @@ separate OS approval and the Android installation checks below.
    returns `STATUS_PENDING_USER_ACTION`, report `REQUIRES_USER_ACTION`; the
    Store can offer the ordinary foreground flow. Record the result and the
    verified baseline only after PackageInstaller returns success.
+   `ApprovedUpdateSession` checks the installed version and signer, hashes
+   the bytes again as they enter the session, and requires a fresh approval
+   check before committing. It abandons sessions that need confirmation and
+   reports the status without forwarding an activity intent.
 
-The service rechecks approval before commit and supports a single in-flight
-request per user and package. It emits a result without launching an activity or
-accepting a caller-supplied intent. Failures or process restarts abandon owned
-incomplete sessions and preserve the installed APK. Reinstalling the Store
+The service serializes approval changes with the final check and commit, and
+supports a single in-flight request per user and package. It emits a result
+without launching an activity or accepting a caller-supplied intent. Failures
+or process restarts abandon owned incomplete sessions and preserve the
+installed APK. Reinstalling the Store
 must not grant new background install authority.
 
 ## Acceptance

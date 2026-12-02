@@ -31,10 +31,23 @@ final class FdroidUpdateProof {
     static final class VerifiedUpdate {
         final JSONObject catalog;
         final long repositoryTimestamp;
+        final File apk;
+        final long apkBytes;
+        final String packageName;
+        final long versionCode;
+        final String apkDigest;
+        final String apkSigner;
 
-        VerifiedUpdate(JSONObject catalog, long repositoryTimestamp) {
+        private VerifiedUpdate(JSONObject catalog, long repositoryTimestamp, File apk, long apkBytes,
+                               String packageName, long versionCode, String apkDigest, String apkSigner) {
             this.catalog = catalog;
             this.repositoryTimestamp = repositoryTimestamp;
+            this.apk = apk;
+            this.apkBytes = apkBytes;
+            this.packageName = packageName;
+            this.versionCode = versionCode;
+            this.apkDigest = apkDigest;
+            this.apkSigner = apkSigner;
         }
     }
 
@@ -58,7 +71,8 @@ final class FdroidUpdateProof {
                 revisionFloor, packageName, versionCode, apkLength, apkDigest, apkSigner);
         long repositoryTimestamp = verify(signedEntry, repositoryIndex, apk, repositoryPin,
                 earliestTimestamp, latestTimestamp, packageName, versionCode, apkDigest, apkSigner, apkLength);
-        return new VerifiedUpdate(verifiedCatalog, repositoryTimestamp);
+        return new VerifiedUpdate(verifiedCatalog, repositoryTimestamp, apk, apkLength,
+                packageName, versionCode, apkDigest, apkSigner);
     }
 
     /** Returns the verified repository timestamp in epoch milliseconds. */
@@ -171,7 +185,7 @@ final class FdroidUpdateProof {
         return hex(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
 
-    private static String hex(byte[] raw) {
+    static String hex(byte[] raw) {
         StringBuilder output = new StringBuilder(raw.length * 2);
         for (byte value : raw) {
             output.append(HEX[(value & 0xff) >> 4]).append(HEX[value & 0xf]);
