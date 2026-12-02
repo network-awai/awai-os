@@ -89,7 +89,7 @@ def configure_release(checkout, url):
             subprocess.run([*apply, patch], check=True)
             applied.append(patch)
         configure(checkout, url)
-    except subprocess.CalledProcessError:
+    except (subprocess.CalledProcessError, OSError, ValueError):
         for patch in reversed(applied):
             subprocess.run([*apply, "--reverse", patch], check=True)
         raise
