@@ -13,6 +13,11 @@ The service must have no network permission; the Store supplies bounded
 read-only file descriptors, never file paths or URLs. Its own package and
 privileged permission allowlist belong to the OS source product.
 
+The [Android F-Droid verifier](installer/src/network/awai/installer/FdroidUpdateProof.java)
+checks the signed repository entry, index and exact APK bytes. The installer
+supplies its own repository certificate pin, allowed timestamp window and APK
+identity from the Awai catalog and Android package metadata.
+
 ## Authorize and verify before creating a session
 
 1. Resolve the Binder UID on every call. Admit only the Store package, its
