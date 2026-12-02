@@ -19,9 +19,11 @@ The helper verifies each GUID on that EFI disk and refuses reused partition
 numbers or GUIDs among the EFI and configured handoff partitions. The install
 receipt must verify GUID uniqueness across all entries on the disk. The GUIDs
 for `misc` and the four slot partitions use the existing PC planner's contract.
-Slot state is in the new `persist` filesystem, which Android must mount at
-`/mnt/vendor/_persist` for the GRUB BootControl APEX. The state file is
-`grubenv_abootctrl`. The `misc` partition is available to the caller for
+Slot state is in `grubenv_abootctrl` on the new `persist` filesystem. The
+normal GRUB BootControl APEX reads `/mnt/vendor/persist/grubenv_abootctrl`.
+The recovery HAL reads `/mnt/vendor/_persist/grubenv_abootctrl`. A signed
+recovery image must bind that path to the same selected, verified state
+partition. The `misc` partition is available to the caller for
 Android recovery commands.
 
 A successful preparation exposes `awai_ab_boot` and `awai_ab_vendor_boot`
@@ -41,6 +43,8 @@ selected suffix. Pass a trusted GRUB function name to
 verification and loader preparation. The helper writes the attempt only
 after that success, once per preparation. A failed callback or state write
 must abort the handoff so the existing recovery boot remains available.
+The verified caller passes `awai_ab_persist_part_uuid` as
+`androidboot.awai_ab_persist_part_uuid` with the rest of the v2 bootconfig.
 
 ## Verification
 

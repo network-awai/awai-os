@@ -21,11 +21,12 @@ cd -- "$fixture"
 cat > fixture.mk <<'MAKE'
 TARGET_DEVICE := Generic_x86_64
 TARGET_COPY_OUT_VENDOR_RAMDISK := vendor_ramdisk
+TARGET_COPY_OUT_VENDOR := vendor
 BOARD_BOOTIMAGE_PARTITION_SIZE := 1048576
 BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 1048576
 BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := erofs.ko ext4.ko
 BOARD_KERNEL_CMDLINE := androidboot.verifiedbootstate=orange androidboot.selinux=permissive rdinit=/system/bin/generic_init androidboot.slot_suffix=_b
-BOARD_BOOTCONFIG := androidboot.fstab_suffix=legacy androidboot.awai_ab_handoff=stale androidboot.boot_part_uuid=stale androidboot.vbmeta.digest=stale
+BOARD_BOOTCONFIG := androidboot.fstab_suffix=legacy androidboot.awai_ab_handoff=stale androidboot.boot_part_uuid=stale androidboot.awai_ab_persist_part_uuid=stale androidboot.vbmeta.digest=stale
 TARGET_PRODUCT_PROP := vendor/other/product.prop device/mainline/generic/configs/properties/product.prop
 ifeq ($(CHECK_RELEASE_ADB),true)
 BOARD_KERNEL_CMDLINE += androidboot.insecure_adb=true
@@ -43,7 +44,8 @@ check:
 	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.fstab_suffix=generic_awai_ab'
 	@test '$(BOARD_AVB_KEY_PATH)' = 'key.pem'
 	@test '$(BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD)' = 'erofs.ko ext4.ko nvme.ko'
-	@test '$(PRODUCT_COPY_FILES)' = 'device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab'
+	@test '$(PRODUCT_COPY_FILES)' = 'device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab device/mainline/generic/awai-ab/init.awai_ab_persist.rc:vendor/etc/init/init.awai_ab_persist.rc'
+	@test '$(BOARD_VENDOR_SEPOLICY_DIRS)' = 'device/mainline/generic/awai-ab/sepolicy'
 .PHONY: check-release-adb
 check-release-adb:
 	@test '$(TARGET_PRODUCT_PROP)' = 'vendor/other/product.prop'
@@ -111,6 +113,8 @@ for variant in user userdebug; do
         BOARD_AVB_ROLLBACK_INDEX=7 TARGET_BUILD_VARIANT="$variant" CHECK_RELEASE_ADB=true "$goal"
 done
 echo "PASS: only the candidate user variant excludes Generic debug properties and launch arguments"
+"$source_root/out/host/linux-x86/bin/host_init_verifier" "$here/init.awai_ab_persist.rc"
+echo "PASS: Android init accepts the post-policy persist mount action"
 
 mkbootimg="$source_root/system/tools/mkbootimg/mkbootimg.py"
 unpack_bootimg="$source_root/system/tools/mkbootimg/unpack_bootimg.py"

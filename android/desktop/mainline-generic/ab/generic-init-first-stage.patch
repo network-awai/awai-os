@@ -1,23 +1,71 @@
+diff --git a/services/generic_init/first_stage_init.cpp b/services/generic_init/first_stage_init.cpp
+index 0ac6a36..290b968 100644
 --- a/services/generic_init/first_stage_init.cpp
 +++ b/services/generic_init/first_stage_init.cpp
-@@ -46,6 +46,7 @@
+@@ -46,6 +46,8 @@
 
  #include "debug_ramdisk.h"
  #include "dynamic_mount_handler.h"
 +#include "first_stage_awai_ab.h"
++#include "first_stage_awai_ab_persist.h"
  #include "first_stage_console.h"
  #include "first_stage_mount.h"
  #include "ota_utils.h"
-@@ -64,8 +65,6 @@
- using namespace std::literals;
+@@ -55,6 +57,7 @@
+ #include "snapuserd_transition.h"
+ #endif
+ #include "switch_root.h"
++#include "uevent_listener.h"
+ #include "ueventd.h"
+ #include "ueventd_parser.h"
+ #include "util.h"
+@@ -65,8 +68,6 @@ using namespace std::literals;
 
  namespace fs = std::filesystem;
--
--bool use_first_stage_mount = false;
 
+-bool use_first_stage_mount = false;
+-
  namespace android {
  namespace init {
-@@ -510,12 +509,49 @@
+
+@@ -394,6 +395,36 @@ static std::unique_ptr<FirstStageMount> CreateFirstStageMount(const std::string&
+     }
+ }
+
++static bool PrepareAwaiAbPersist(const AwaiAbBoot& boot) {
++    const std::string boot_label = "boot" + boot.slot;
++    AwaiAbPersistDeviceSelector selector(boot.boot_part_uuid, boot_label, boot.persist_part_uuid);
++    UeventListener listener(16 * 1024 * 1024);
++    listener.RegenerateUevents([&](const Uevent& event) {
++        selector.Observe(event);
++        return ListenerAction::kContinue;
++    });
++    const auto partition = selector.Finish();
++    if (!partition) {
++        LOG(ERROR) << "Awai Generic A/B persist is missing, ambiguous, or on a different NVMe namespace";
++        return false;
++    }
++
++    // This alias is independent of ueventd's controller-scoped by-name link.
++    // It is relabeled together with /dev/block after the policy is loaded.
++    if (mknod(kAwaiAbPersistDevice, S_IFBLK | 0600, makedev(partition->major, partition->minor)) !=
++        0) {
++        PLOG(ERROR) << "Could not create the verified Awai Generic A/B persist devnode";
++        return false;
++    }
++    // The empty mount point is inaccessible to the system-owned BootControl
++    // HAL even if the second-stage vfat mount fails.
++    if (mkdir("/mnt/vendor/persist", 0700) != 0) {
++        PLOG(ERROR) << "Could not prepare the Awai Generic A/B persist mount point";
++        return false;
++    }
++    return true;
++}
++
+ int FirstStageMain(int argc, char** argv) {
+     boot_clock::time_point start_time = boot_clock::now();
+
+@@ -510,12 +541,50 @@ int FirstStageMain(int argc, char** argv) {
 
      boot_clock::time_point module_start_time = boot_clock::now();
      BootMode boot_mode = GetBootMode(cmdline, bootconfig);
@@ -38,6 +86,7 @@
 +            awai_boot_parameter("vbmeta.hash_alg"),
 +            awai_boot_parameter("vbmeta.size"),
 +            awai_boot_parameter("vbmeta.digest"),
++            awai_boot_parameter("awai_ab_persist_part_uuid"),
 +    };
 +    const bool has_candidate_fstab =
 +            access(kAwaiAbFstab, F_OK) == 0 || access(kAwaiAbNestedFstab, F_OK) == 0;
@@ -68,3 +117,13 @@
 
      std::unique_ptr<FirstStageMount> fsm;
      bool fsm_created_devices = false;
+@@ -598,6 +667,9 @@ int FirstStageMain(int argc, char** argv) {
+                 InstallRebootSignalHandlers();
+             }
+
++            if (!PrepareAwaiAbPersist(awai_ab_boot)) {
++                LOG(FATAL) << "Could not bind Awai Generic A/B boot and persist";
++            }
+             if (!fsm->DoFirstStageMount()) {
+                 LOG(FATAL) << "Failed to mount required partitions early ...";
+             }

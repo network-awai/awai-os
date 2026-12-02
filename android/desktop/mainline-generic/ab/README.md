@@ -30,11 +30,13 @@ the candidate ramdisk contains the dedicated fstab at
 `/first_stage_ramdisk/system/etc/fstab.generic_awai_ab` and the handoff
 includes the following values:
 
-- `androidboot.awai_ab_handoff=generic_x86_64_v1`
+- `androidboot.awai_ab_handoff=generic_x86_64_v2`
 - `androidboot.fstab_suffix=generic_awai_ab`
 - `androidboot.slot_suffix=_a` or `_b`
 - `androidboot.boot_part_uuid` set to the selected slot's fixed boot GPT
   PARTUUID from the [EFI handoff](../ab-boot-handoff.md)
+- `androidboot.awai_ab_persist_part_uuid` set to the persist GPT PARTUUID
+  authenticated and selected by the same loader
 - `androidboot.verifiedbootstate=green` and the bootloader's
   `androidboot.vbmeta.hash_alg=sha256`, `androidboot.vbmeta.size`,
   and `androidboot.vbmeta.digest` values
@@ -44,9 +46,15 @@ A/B handoff are absent. It checks the actual fstab selected by libfstab
 before discovering storage devices and refuses per-partition trust overrides.
 A trusted bootloader must authenticate
 the root key, rollback index, boot and vendor_boot and derive the digest
-from the verified vbmeta chain. The init checks only the handoff format
-and fstab. The stock build still uses its existing packaging, and this
-candidate does not include a release boot or vendor_boot.
+from the verified vbmeta chain. Init checks the handoff format and fstab.
+For boot control it resolves the boot and persist UUIDs through kernel
+block events, requires them to be on the same NVMe namespace and creates
+a dedicated root-owned device node. Android mounts the VFAT state
+partition at `/mnt/vendor/persist` after loading SELinux and before
+starting the early HAL class. The installer must provision the state
+file. BootControl receives file read and write access through the mount
+label and cannot recreate missing state. Signed recovery, enrollment
+and power-loss protection need independent acceptance checks.
 
 A factory A/B layout on an empty disk can give the new data partitions
 the conventional GPT labels `metadata` and `userdata` and use a matching
