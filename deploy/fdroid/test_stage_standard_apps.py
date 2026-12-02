@@ -25,14 +25,34 @@ class StageBatchTest(unittest.TestCase):
                 pins.append((path, hashlib.sha256(content).hexdigest()))
             existing = repo / second.name
             existing.write_bytes(b"different Drive APK")
+            signer = "a" * 64
+            pin = source / "network.awai.store.yml"
+            pin.write_text(f"AllowedAPKSigningKeys:\n  - '{signer}'\n")
+            metadata = Path(work) / "metadata"
+            metadata.mkdir()
+            destination = metadata / pin.name
+            publisher_pins = [(pin, destination, signer)]
 
             with self.assertRaisesRegex(ValueError, "same version already has different bytes"):
-                stager.install_batch(pins, repo)
+                stager.install_batch(pins, repo, publisher_pins)
             self.assertFalse((repo / first.name).exists())
+            self.assertFalse(destination.exists())
             self.assertEqual(existing.read_bytes(), b"different Drive APK")
 
             existing.write_bytes(second.read_bytes())
-            stager.install_batch(pins, repo)
-            stager.install_batch(pins, repo)
+            stager.install_batch(pins, repo, publisher_pins)
+            display_metadata = pin.read_text() + "Name: Itonami Store\n"
+            destination.unlink()
+            destination.write_text(display_metadata)
+            stager.install_batch(pins, repo, publisher_pins)
+            self.assertEqual(destination.read_text(), display_metadata)
             self.assertEqual((repo / first.name).read_bytes(), first.read_bytes())
             self.assertEqual(existing.read_bytes(), second.read_bytes())
+
+            wrong_pin = display_metadata.replace(signer, "b" * 64)
+            destination.write_text(wrong_pin)
+            (repo / first.name).unlink()
+            with self.assertRaisesRegex(ValueError, "AllowedAPKSigningKeys"):
+                stager.install_batch(pins, repo, publisher_pins)
+            self.assertFalse((repo / first.name).exists())
+            self.assertEqual(destination.read_text(), wrong_pin)

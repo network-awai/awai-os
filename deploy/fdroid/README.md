@@ -18,15 +18,19 @@ secrets and the keystore out of the deployed `repo/` directory.
 2. Verify and stage the APKs in an isolated repository snapshot.
 
    ```sh
+   mkdir -p "$FDROID_ROOT/metadata"
    python3 /path/to/awai-os/deploy/fdroid/stage-standard-apps.py \
-     --lock "$APK_LOCK" --build-tools "$ANDROID_BUILD_TOOLS" --repo "$FDROID_ROOT/repo"
+     --lock "$APK_LOCK" --build-tools "$ANDROID_BUILD_TOOLS" \
+     --repo "$FDROID_ROOT/repo" --metadata-dir "$FDROID_ROOT/metadata"
    ```
 
    Matching APKs can be staged again. A conflicting package/version fails and
    requires operator review. Never reuse an already published version code for
    changed bytes. The lock may contain a subset for local verification. For a
    shipment, compare the signed index with the full target list before publishing.
-3. Apply product metadata, including each app's `AllowedAPKSigningKeys`. Run
+3. Add product display metadata alongside each app's staged
+   `AllowedAPKSigningKeys`. The staging command requires existing pins to
+   match the lock and rolls back newly staged files on a conflict. Run
    `fdroid update --nosign` and use `fdroid signindex` in the release signing
    environment. No APK is re-signed during this process.
 4. On an independent host with fdroidserver 2.4.6, verify the same repository
