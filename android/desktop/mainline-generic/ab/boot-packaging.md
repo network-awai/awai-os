@@ -10,7 +10,8 @@ For an isolated source-build candidate, place this directory at
 `device/mainline/generic/awai-ab` and include `boot-image-board.mk` after the existing
 Generic x86_64 BoardConfig. Set `AWAI_GENERIC_AB_BOOT_PACKAGING=true`,
 provide the planned boot and vendor_boot partition sizes, and supply the
-candidate's AVB key path through `AWAI_GENERIC_AB_AVB_KEY_PATH`, SHA256 RSA
+candidate's source-relative AVB key path through `AWAI_GENERIC_AB_AVB_KEY_PATH`,
+SHA256 RSA
 signing algorithm and rollback index.
 Include `boot-image-product.mk` after the Generic device product so the
 vendor ramdisk contains the fstab. Pair it with the opt-in Generic init

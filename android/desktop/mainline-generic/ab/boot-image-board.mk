@@ -15,6 +15,9 @@ endif
 ifeq ($(strip $(AWAI_GENERIC_AB_AVB_KEY_PATH)),)
   $(error Supply the root AVB signing key with AWAI_GENERIC_AB_AVB_KEY_PATH)
 endif
+ifneq ($(strip $(filter /%,$(AWAI_GENERIC_AB_AVB_KEY_PATH))$(findstring /../,/$(AWAI_GENERIC_AB_AVB_KEY_PATH)/)),)
+  $(error Point AWAI_GENERIC_AB_AVB_KEY_PATH at a path inside the private build source root)
+endif
 ifneq ($(findstring external/avb/test/data/,$(AWAI_GENERIC_AB_AVB_KEY_PATH)),)
   $(error Stock AVB test-key paths are unavailable for the candidate)
 endif
