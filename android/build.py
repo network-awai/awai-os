@@ -375,7 +375,9 @@ def main():
     consent=ROOT/'otehon/shell/vendor/kotoba-client-consent.css'
     if digest(consent)!=pins['files']['kotoba-client-consent.css']:raise SystemExit('canonical consent CSS pin drift')
     shutil.copyfile(consent,assets/'runtime-consent.css')
-    (assets/'online-pins.json').write_text(pins_serialized, encoding='utf-8')
+    (assets/'online-pins.json').write_bytes(
+        inherited_online_pins if args.unsigned_store_update else pins_serialized.encode('utf-8')
+    )
     (assets/'online-data.js').write_text('window.ItonamiOnlinePins='+pins_serialized+';\n', encoding='utf-8')
     if pins_online:
         connect=run(['node',ROOT/'android/online-csp.mjs'],input=json.dumps({'assets':str(assets),'pins':pins_online,'pinsJson':pins_serialized,'descriptor':common['descriptor']}),capture_output=True).stdout.strip()
