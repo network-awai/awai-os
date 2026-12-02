@@ -1,0 +1,51 @@
+# 7735HS Mainline Generic development image
+
+Use the repository's [pinned LineageOS manifest](../manifest/pinned-manifest.xml)
+in an isolated source checkout for the 7735HS. Apply the Launcher3 taskbar
+default before building the Generic x86_64 development target.
+
+```sh
+/path/to/awai-os/android/desktop/mainline-generic/apply-taskbar-default.sh "$LINEAGE_SRC"
+cd "$LINEAGE_SRC"
+source build/envsetup.sh
+lunch lineage_Generic_x86_64-userdebug
+m Launcher3QuickStep
+```
+
+Build the image from that same checkout so the rebuilt Launcher3 is included.
+Launcher3's **Always show Taskbar** preference starts enabled for profiles
+without a saved choice. Profiles with a saved choice retain it. Use the taskbar
+divider menu to change the preference. Verify a fresh profile can open the
+app list and switch apps with a mouse after setup, then reboot and check the
+taskbar remains visible.
+
+## OTA baseline
+
+The installed development disk has one Android system container next to EFI,
+metadata and userdata. The pinned Generic board configuration also disables
+A/B OTA generation. An OTA needs a base with bootable A/B slots, a matching
+boot-control implementation and signed target-files for that device. The
+VirtIO desktop release uses different boot artifacts, partition metadata and
+device identity.
+
+First qualify a 7735HS-specific A/B base and a data-preserving migration to it.
+Reuse the parts of the [PC A/B pipeline](../pc-ab-device/README.md) that operate
+on target-files and signed payloads. Keep the current NVMe boot path and
+userdata recoverable during the migration. Then build a base with the original
+default and a newer image with this patch, sign both on the same development
+key lineage, and verify installation, slot change, user data and rollback
+through the 7735HS updater. OTA tracking lives in
+[AWAI-3064](https://linear.app/kotobalabs/issue/AWAI-3064).
+
+## Robotnix
+
+The initial integration target is Robotnix's `repo2nix` tooling at
+[`b731f1aa2bfd26763714495a12ad50f6a9bd12ca`](https://github.com/nix-community/robotnix/tree/b731f1aa2bfd26763714495a12ad50f6a9bd12ca/pkgs/repo2nix).
+Use a manifest repository containing the pinned manifest as `default.xml`
+when generating the lock. Compare the lock with the project paths, revisions,
+and checkout operations in the pinned manifest before adopting it.
+
+That Robotnix revision's [LineageOS flavor](https://github.com/nix-community/robotnix/blob/b731f1aa2bfd26763714495a12ad50f6a9bd12ca/flavors/lineageos/default.nix)
+supports versions through 23.2. The 24.0 Generic PC build requires a new flavor
+version and a device definition. Use the pinned Repo and Soong build for this
+image while validating Robotnix's lock generation independently.
