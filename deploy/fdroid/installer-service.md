@@ -1,0 +1,60 @@
+# Store and privileged update installer
+
+The Store remains an ordinary APK under its current package ID and signing key.
+It reads the signed F-Droid repository, shows the available versions and uses
+Android's PackageInstaller confirmation for first installs and changes that need
+fresh approval. The F-Droid client can use the same repository independently.
+
+An optional platform-installed service follows the process separation in the
+[F-Droid Privileged Extension](https://gitlab.com/fdroid/privileged-extension)
+and performs only already-approved updates. The proposed AIDL lives in
+[aidl/](aidl/). The interface alone does not install or activate a service.
+The service must have no network permission; the Store supplies bounded
+read-only file descriptors, never file paths or URLs. Its own package and
+privileged permission allowlist belong to the OS source product.
+
+## Authorize and verify before creating a session
+
+1. Resolve the Binder UID on every call. Admit only the Store package, its
+   pinned release signing certificate and the caller's own Android user.
+   Reject shared UIDs, isolated callers and cross-user requests. A package
+   string supplied by the caller cannot identify the caller. Keep the Store
+   signing key separate from the OS platform key.
+2. Copy bounded inputs to service-private files and use those exact bytes for
+   checking and installation. Verify the repository signer and signed
+   `entry.jar`, the `index-v2.json` hash, the repository timestamp and the
+   package/version/size/APK digest. Verify the APK signer using Android package
+   metadata and compare against the current installed package as well as the
+   release pin. Require a newer version and an eligible standard package.
+3. The operating system holds the user-approved update settings and verified
+   baseline. Reuse the existing `UpdatePolicy` rules. Check current approval,
+   fixed origin, installer ownership, expiry, permitted network and byte
+   budget. Compare permissions and the existing Awai signed catalog's external
+   operations, endpoint origins and data categories with the installed
+   baseline. F-Droid metadata alone does not establish the operation baseline.
+   Route missing ownership or unknown metadata to Android confirmation.
+4. Create an Android `PackageInstaller` session for the same Android user and
+   package, write the verified service-owned APK and commit. If Android
+   returns `STATUS_PENDING_USER_ACTION`, report `REQUIRES_USER_ACTION`; the
+   Store can offer the ordinary foreground flow. Record the result and the
+   verified baseline only after PackageInstaller returns success.
+
+The service rechecks approval before commit and supports a single in-flight
+request per user and package. It emits a result without launching an activity or
+accepting a caller-supplied intent. Failures or process restarts abandon owned
+incomplete sessions and preserve the installed APK. Reinstalling the Store
+must not grant new background install authority.
+
+## Acceptance
+
+- Run the foreground Android PackageInstaller flow from the signed repository
+  using a known APK and a matching update on the same platform.
+- Test that an ordinary app and a same-name Store with a different signing key
+  have no install authority. Verify that missing approval, expired/replayed
+  index, altered APK, wrong signer, another user and added permissions or
+  operations all leave the installed app unchanged.
+- Test an approved same-signer update, followed by the Android reboot and
+  persistence of app data. Keep this result independent of the 7735HS OS OTA
+  and A/B rollback checks.
+
+[Android PackageInstaller session parameters](https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams).
