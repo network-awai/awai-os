@@ -19,6 +19,7 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const patchPath = join(here, "same-build/inputs/setupwizard-awai.patch");
 const FINISH = "app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt";
 const BASE = "app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt";
+const DEVICE_INFO = "app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt";
 
 const patch = readFileSync(patchPath, "utf8");
 
@@ -111,7 +112,9 @@ function nativeFinishViolations(text) {
   const rest = recover.indexOf("restoreFinish()");
   check(fin >= 0 && rest > fin && /FinishState\.FINISHED\) \{\s*finish\(\)\s*return\s*\}/.test(recover),
     "a FINISHED setup is closed, not restored to NONE");
-  check(/finishError\.visibility = View\.VISIBLE/.test(recover), "recovery shows the visible error");
+  check(/showHomeHandoffError\(\)/.test(recover) &&
+    /finishError\.visibility = View\.VISIBLE/.test(body(src, "showHomeHandoffError")),
+    "recovery shows the visible error");
   check(/finishState = FinishState\.NONE/.test(restore) && /finishButton\.requestFocus\(\)/.test(restore) &&
     /swipeHint\.visibility = View\.VISIBLE/.test(restore), "restoreFinish returns a focused, usable Finish screen");
 
@@ -126,8 +129,8 @@ function nativeFinishViolations(text) {
   check(c < s && s < f && f < e && e < a, "completion order is setup -> HOME -> FINISHED -> status bar -> finishAffinity");
   check(/\} finally \{\s*finishAffinity\(\)\s*\}/.test(finishAfter), "finishAffinity stays in finally");
   check(/FLAG_ACTIVITY_REQUIRE_DEFAULT/.test(finishAfter), "HOME start still refuses a chooser");
-  check(/if \(!isResumed\) \{\s*restoreFinish\(\)\s*return\s*\}/.test(finishAfter), "paused activity is restored, not completed");
-  check(/catch \(e: RuntimeException\) \{[\s\S]*?finishError\.visibility = View\.VISIBLE\s*restoreFinish\(\)\s*return/.test(finishAfter),
+  check(/if \(!isResumed\) \{[^}]*restoreFinish\(\)\s*return\s*\}/.test(finishAfter), "paused activity is restored, not completed");
+  check(/catch \(e: RuntimeException\) \{[\s\S]*?showHomeHandoffError\(\)\s*restoreFinish\(\)\s*return/.test(finishAfter),
     "a failed HOME start shows the error and restores");
   check(!/COMPONENT_ENABLED_STATE_ENABLED|USER_SETUP_COMPLETE, 0\)\)|DEVICE_PROVISIONED, 0\)\)/.test(text.split("\n").filter((l) => l.startsWith("+")).join("\n")),
     "no patch line re-enables the wizard HOME or clears the setup bits");
@@ -147,6 +150,7 @@ test("patch is limited to the expected SetupWizard files", () => {
     "app/src/main/res/values-ja/strings.xml",
     "app/src/main/res/values/strings.xml",
     BASE,
+    DEVICE_INFO,
   ]);
 });
 
@@ -164,6 +168,22 @@ test("native finish recovers instead of leaving the wallpaper", () => {
   assert.deepEqual(nativeFinishViolations(patch), []);
 });
 
+test("HOME diagnostics distinguish resolution, request and failure", () => {
+  const finish = body(newSide(patch, FINISH), "finishAfterAnimation");
+  const locations = order(finish, [
+    "SetupWizardUtils.completeNativeSetup(this)",
+    "homeHandoffTarget(this, home)",
+    '"resolved", target',
+    "super.startActivity(home, null)",
+    '"launch_requested", target',
+  ]);
+  assert.deepEqual(locations, [...locations].sort((a, b) => a - b));
+  assert.match(finish, /recordHomeHandoff\(this, failureStage, target, e\)/);
+  const details = newSide(patch, DEVICE_INFO);
+  assert.match(details, /lastHomeHandoff\(this\)/);
+  assert.match(details, /awai_home_handoff_status/);
+});
+
 // Failure paths: each regression must be caught by the checker.
 const mutants = {
   "silent guard return (the shipped 1796108160 shape)": ["native guard recovers", (t) =>
@@ -171,7 +191,8 @@ const mutants = {
   "no watchdog": ["arms the watchdog", (t) => t.replace(/\+            handler\.postDelayed\(\n\+                revealWatchdog,/, "+            handler.post(\n+                revealWatchdog,")],
   "watchdog not cancelled on restore": ["restoreFinish cancels the watchdog", (t) => t.replace(/(private fun restoreFinish\(\) \{\n)\+        handler\.removeCallbacks\(revealWatchdog\)\n/, "$1")],
   "FINISHED rolled back to NONE": ["not restored to NONE", (t) => t.replace(/\+        if \(finishState == FinishState\.FINISHED\) \{\n\+            finish\(\)\n\+            return\n\+        \}\n/, "")],
-  "recovery without visible error": ["shows the visible error", (t) => t.replace(/(Restoring Finish: \$reason"\)\n)\+        finishError\.visibility = View\.VISIBLE\n/, "$1")],
+  "recovery without visible error": ["shows the visible error", (t) =>
+    t.replace(/("reveal_interrupted"\)\n)\+        showHomeHandoffError\(\)\n/, "$1")],
   "FINISHED before HOME start": ["completion order", (t) => t.replace("+            SetupWizardUtils.completeNativeSetup(this)\n", "+            finishState = FinishState.FINISHED\n+            SetupWizardUtils.completeNativeSetup(this)\n")],
   "wizard HOME re-enabled": ["re-enables the wizard HOME", (t) => t.replace("COMPONENT_ENABLED_STATE_DISABLED)\n+        }", "COMPONENT_ENABLED_STATE_ENABLED)\n+        }")],
 };

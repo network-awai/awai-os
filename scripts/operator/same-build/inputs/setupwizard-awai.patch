@@ -114,7 +114,7 @@ diff --git a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSetting
          metricsItem.isChecked = metricsChecked
          myPageBundle.putBoolean(KEY_SEND_METRICS, metricsChecked)
 diff --git a/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt b/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
-index 0b721aa..bfdf580 100644
+index 0b721aa..5496607 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
 @@ -9,6 +9,7 @@ package org.lineageos.setupwizard
@@ -138,7 +138,7 @@ index 0b721aa..bfdf580 100644
      private lateinit var background: RevealHoleView
      private lateinit var brandLogo: ImageView
 +    private lateinit var finishButton: View
-+    private lateinit var finishError: View
++    private lateinit var finishError: TextView
 
      private var velocityTracker: VelocityTracker? = null
      private var dragStartY = 0f
@@ -173,7 +173,7 @@ index 0b721aa..bfdf580 100644
 +            finishButton.visibility = View.VISIBLE
 +            finishButton.setOnClickListener { commitReveal() }
 +            if (savedInstanceState?.getBoolean(STATE_FINISH_ERROR) == true) {
-+                finishError.visibility = View.VISIBLE
++                showHomeHandoffError()
 +            }
 +        }
 
@@ -242,7 +242,7 @@ index 0b721aa..bfdf580 100644
      }
 
      override fun applyForwardTransition() {
-@@ -357,22 +398,41 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -357,22 +398,42 @@ class FinishActivity : BaseSetupWizardActivity() {
      }
 
      private fun commitReveal() {
@@ -267,6 +267,7 @@ index 0b721aa..bfdf580 100644
 -            duration = (ANIM_DURATION_MS * (1f - revealProgress)).toLong().coerceAtLeast(200L)
 +        val revealDuration = (ANIM_DURATION_MS * (1f - revealProgress)).toLong().coerceAtLeast(200L)
 +        if (usesNativeDesktopFinish) {
++            SetupWizardUtils.recordHomeHandoff(this, "reveal_started")
 +            // The HOME start waits on an animator callback. Never leave only the wallpaper.
 +            val scale = ValueAnimator.getDurationScale().coerceAtLeast(1f)
 +            handler.postDelayed(
@@ -288,7 +289,7 @@ index 0b721aa..bfdf580 100644
                          handler.post {
                              if (LOGV) {
                                  Log.v(TAG, "Animation ended")
-@@ -398,12 +458,81 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -398,12 +459,98 @@ class FinishActivity : BaseSetupWizardActivity() {
      }
 
      private fun finishAfterAnimation() {
@@ -307,9 +308,13 @@ index 0b721aa..bfdf580 100644
 +        }
 +
 +        if (!isResumed) {
++            SetupWizardUtils.recordHomeHandoff(this, "activity_not_resumed")
++            showHomeHandoffError()
 +            restoreFinish()
 +            return
 +        }
++        var target = "unchecked"
++        var failureStage = "provisioning_failed"
 +        try {
 +            SetupWizardUtils.completeNativeSetup(this)
 +            // Use Android's current HOME resolution. Refuse an absent HOME or a chooser.
@@ -317,10 +322,15 @@ index 0b721aa..bfdf580 100644
 +                Intent(Intent.ACTION_MAIN)
 +                    .addCategory(Intent.CATEGORY_HOME)
 +                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REQUIRE_DEFAULT)
++            target = SetupWizardUtils.homeHandoffTarget(this, home)
++            SetupWizardUtils.recordHomeHandoff(this, "resolved", target)
++            failureStage = "launch_failed"
 +            super.startActivity(home, null)
++            SetupWizardUtils.recordHomeHandoff(this, "launch_requested", target)
 +        } catch (e: RuntimeException) {
 +            Log.w(TAG, "Could not complete the HOME transition", e)
-+            finishError.visibility = View.VISIBLE
++            SetupWizardUtils.recordHomeHandoff(this, failureStage, target, e)
++            showHomeHandoffError()
 +            restoreFinish()
 +            return
 +        }
@@ -347,8 +357,16 @@ index 0b721aa..bfdf580 100644
 +            return
 +        }
 +        Log.w(TAG, "Restoring Finish: $reason")
-+        finishError.visibility = View.VISIBLE
++        SetupWizardUtils.recordHomeHandoff(this, "reveal_interrupted")
++        showHomeHandoffError()
 +        restoreFinish()
++    }
++
++    private fun showHomeHandoffError() {
++        SetupWizardUtils.lastHomeHandoff(this)?.let {
++            finishError.text = getString(R.string.awai_finish_retry_diagnostic, it)
++        }
++        finishError.visibility = View.VISIBLE
 +    }
 +
 +    private fun restoreFinish() {
@@ -371,7 +389,7 @@ index 0b721aa..bfdf580 100644
 
          private const val MARK_CENTER_X = 256f / 512f
          private const val MARK_CENTER_Y = 128f / 260f
-@@ -420,6 +549,7 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -420,6 +567,7 @@ class FinishActivity : BaseSetupWizardActivity() {
          private const val ANIM_DURATION_MS = 900L
          private const val SPRING_BACK_DURATION_MS = 200L
          private const val FADE_OUT_DURATION_MS = 400L
@@ -379,7 +397,7 @@ index 0b721aa..bfdf580 100644
 
          private val COMMIT_KEY_CODES =
              setOf(
-@@ -433,8 +563,7 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -433,8 +581,7 @@ class FinishActivity : BaseSetupWizardActivity() {
 
          private const val LOGO_END_SCALE = 18f
 
@@ -391,10 +409,55 @@ index 0b721aa..bfdf580 100644
      }
  }
 diff --git a/app/src/main/java/org/lineageos/setupwizard/util/SetupWizardUtils.kt b/app/src/main/java/org/lineageos/setupwizard/util/SetupWizardUtils.kt
-index 69d99cd..9ac04d7 100644
+index 69d99cd..b6c546f 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/util/SetupWizardUtils.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/util/SetupWizardUtils.kt
-@@ -220,11 +220,7 @@ object SetupWizardUtils {
+@@ -52,6 +52,44 @@ import org.lineageos.setupwizard.base.BaseSetupWizardActivity
+ object SetupWizardUtils {
+
+     private const val TAG = "SetupWizardUtils"
++    private const val HOME_DIAGNOSTICS = "awai-home-handoff"
++    private const val HOME_DIAGNOSTICS_LAST = "last"
++
++    fun homeHandoffTarget(context: Context, home: Intent): String =
++        runCatching {
++            when (context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
++                ?.activityInfo?.packageName) {
++                "network.awai.home" -> "awai_home"
++                "com.android.launcher3" -> "launcher3"
++                "com.android.settings" -> "settings"
++                "org.lineageos.setupwizard" -> "setup_wizard"
++                "android" -> "system_resolver"
++                null -> "unresolved"
++                else -> "other_home"
++            }
++        }.getOrDefault("query_failed")
++
++    fun recordHomeHandoff(
++        context: Context,
++        stage: String,
++        target: String = "unchecked",
++        failure: RuntimeException? = null,
++    ) {
++        val last = listOfNotNull(stage, target, failure?.javaClass?.simpleName).joinToString(" / ")
++        Log.i("AwaiBoot", "setup_handoff: $last")
++        runCatching {
++            context.createDeviceProtectedStorageContext()
++                .getSharedPreferences(HOME_DIAGNOSTICS, MODE_PRIVATE)
++                .edit().putString(HOME_DIAGNOSTICS_LAST, last).apply()
++        }.onFailure { Log.w("AwaiBoot", "setup_handoff: local receipt unavailable") }
++    }
++
++    fun lastHomeHandoff(context: Context): String? =
++        runCatching {
++            context.createDeviceProtectedStorageContext()
++                .getSharedPreferences(HOME_DIAGNOSTICS, MODE_PRIVATE)
++                .getString(HOME_DIAGNOSTICS_LAST, null)
++        }.getOrNull()
+
+     private const val OVERLAY_CATEGORY_ACCENT_COLOR = "android.theme.customization.accent_color"
+     private const val OVERLAY_CATEGORY_SYSTEM_PALETTE = "android.theme.customization.system_palette"
+@@ -220,11 +258,7 @@ object SetupWizardUtils {
              Settings.Secure.putInt(contentResolver, Settings.Secure.TV_USER_SETUP_COMPLETE, 1)
          }
 
@@ -407,7 +470,7 @@ index 69d99cd..9ac04d7 100644
          disableHome(context)
          enableStatusBar()
          context.finishAffinity()
-@@ -232,6 +228,31 @@ object SetupWizardUtils {
+@@ -232,6 +266,31 @@ object SetupWizardUtils {
          Log.i(TAG, "Setup complete!")
      }
 
@@ -575,3 +638,26 @@ index 2c716dc..a0529c0 100644
 +        } else if (iconResId != -1) {
              getDrawable(iconResId)?.mutate()?.let { template.setIcon(it) }
          }
+diff --git a/app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt b/app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt
+index c347914..1f7c95f 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt
+@@ -14,12 +14,18 @@ import com.google.android.setupdesign.items.ItemGroup
+ import com.google.android.setupdesign.items.RecyclerItemAdapter
+ import org.lineageos.setupwizard.R
+ import org.lineageos.setupwizard.base.BaseSetupWizardActivity
++import org.lineageos.setupwizard.util.SetupWizardUtils
+
+ class DeviceInfoActivity : BaseSetupWizardActivity() {
+
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+         setNextText(R.string.ok)
++        if (usesAwaiDesktopTheme) {
++            SetupWizardUtils.lastHomeHandoff(this)?.let {
++                setDescriptionText(getString(R.string.awai_home_handoff_status, it))
++            }
++        }
+
+         val itemGroup = ItemGroup()
+         for ((label, value) in deviceIdentifiers()) {

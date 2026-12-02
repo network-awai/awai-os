@@ -8,6 +8,8 @@
     <string name="awai_welcome_language_label">Change language</string>
     <string name="awai_welcome_accessibility">Accessibility</string>
     <string name="awai_welcome_start">Start</string>
+    <string name="awai_finish_retry_diagnostic">Couldn’t open Home. Try again.\nDiagnostic: %1$s</string>
+    <string name="awai_home_handoff_status">Last Home handoff: %1$s</string>
     <color name="awai_welcome_ink">#13233D</color>
     <color name="awai_welcome_focus">#4B7BD1</color>
     <color name="awai_setup_canvas">#E8EEF6</color>
