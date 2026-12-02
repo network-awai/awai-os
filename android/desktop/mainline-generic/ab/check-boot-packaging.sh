@@ -68,6 +68,15 @@ if make --no-print-directory -f fixture.mk PACKAGING="$here" AWAI_GENERIC_AB_BOO
     exit 1
 fi
 grep -q 'Stock AVB test-key paths are unavailable' stock-key.txt
+for outside in /outside/key.pem ../outside/key.pem; do
+    if make --no-print-directory -f fixture.mk PACKAGING="$here" AWAI_GENERIC_AB_BOOT_PACKAGING=true \
+        AWAI_GENERIC_AB_AVB_KEY_PATH="$outside" BOARD_AVB_ALGORITHM=SHA256_RSA2048 \
+        BOARD_AVB_ROLLBACK_INDEX=7 check > outside-key.txt 2>&1; then
+        echo "FAIL: key path outside the isolated source root was accepted" >&2
+        exit 1
+    fi
+    grep -q 'Point AWAI_GENERIC_AB_AVB_KEY_PATH at a path inside' outside-key.txt
+done
 if make --no-print-directory -f fixture.mk PACKAGING="$here" AWAI_GENERIC_AB_BOOT_PACKAGING=true \
     AWAI_GENERIC_AB_AVB_KEY_PATH=key.pem BOARD_AVB_ALGORITHM=NONE BOARD_AVB_ROLLBACK_INDEX=7 check > algorithm-negative.txt 2>&1; then
     echo "FAIL: candidate packaging must reject unsigned AVB" >&2

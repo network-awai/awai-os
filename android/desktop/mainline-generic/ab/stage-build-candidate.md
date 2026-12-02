@@ -2,13 +2,14 @@
 
 Use a dedicated Repo checkout at the pinned manifest. Store candidate
 inputs in a separate file with an absolute path containing no whitespace
-or Make special characters. Keep the AVB key outside the source checkout.
-The input file needs values for these five variables:
+or Make special characters. Keep QA key material outside the shared source checkout. Make it available
+through a private mount inside the isolated build source so Soong sees a
+source-relative key path. The external input file needs these values:
 
 ```make
 BOARD_BOOTIMAGE_PARTITION_SIZE := <planned GPT boot slot size in bytes>
 BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := <planned GPT vendor_boot slot size in bytes>
-AWAI_GENERIC_AB_AVB_KEY_PATH := <absolute candidate signing key path>
+AWAI_GENERIC_AB_AVB_KEY_PATH := <candidate signing key path relative to the private build source>
 BOARD_AVB_ALGORITHM := SHA256_RSA4096
 BOARD_AVB_ROLLBACK_INDEX := <candidate rollback index>
 ```
