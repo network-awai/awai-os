@@ -6,11 +6,36 @@
             [shell.agent-workspace :as workspace]
             [shell.mail-progress :as mail]
             ["../mail-aliases.js" :refer [validateAliases]]
+            ["../runtime.js" :refer [createBroker osOperations]]
+            ["../vendor-runtime.gen.js" :refer [createClientConsentHost]]
             [shell.fleet-circles :as circles]))
+
+(defn- check-consent-startup []
+  (let [dialogs (atom [])
+        attributes (atom {})
+        doc #js {:body #js {:append #(swap! dialogs conj @attributes)}
+                 :createElement (fn [_]
+                                  #js {:append (fn [& _])
+                                       :addEventListener (fn [& _])
+                                       :setAttribute #(swap! attributes assoc %1 %2)})}]
+    (aset js/globalThis "document" doc)
+    (try
+      ;; Same eager broker construction used by the app before rendering.
+      (createBroker "index.html" (osOperations "https://relay.awai.network" "" ""))
+      (createClientConsentHost #js {:locale "en"})
+      (let [[ja en] @dialogs]
+        (when-not (and (= "ja" (get ja "lang"))
+                       (= "en" (get en "lang"))
+                       (= "外部への送信の確認" (get ja "aria-label"))
+                       (= "Confirm sending" (get en "aria-label")))
+          (throw (js/Error. "optimized-consent-startup-locales"))))
+      (finally (js-delete js/globalThis "document")))))
 
 ;; Exercise the actual component and npm import after advanced compilation.
 ;; No relay, account, signature or network operation is needed to render a QR.
 (defn main []
+  (check-consent-startup)
+  (js/console.log "PASS: optimized startup constructs the consent host in both locales")
   (doseq [[android returning account expected] [[true false nil "signin"] [true true nil "signin"] [false false nil "hello"] [false true nil "signin"] [true false #js {} "trust"]]]
     (when-not (= expected (initial-step android returning account))
       (throw (js/Error. "android-setup-entry-must-preserve-identity-gate"))))
