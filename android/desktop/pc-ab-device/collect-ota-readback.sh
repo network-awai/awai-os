@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( $# < 2 || $# > 3 )); then
+    printf 'Usage: %s <authorized-adb-serial> <expected-incremental> [previous-slot]\n' "$0" >&2
+    exit 2
+fi
+
+serial=$1
+expected_incremental=$2
+previous_slot=${3:-}
+if [[ ! $serial =~ ^[[:alnum:]][[:alnum:].:_-]*$ ||
+      ! $expected_incremental =~ ^[[:alnum:]][[:alnum:]._-]*$ ||
+      ( -n $previous_slot && $previous_slot != _a && $previous_slot != _b ) ]]; then
+    printf 'Invalid ADB serial, incremental build, or A/B slot.\n' >&2
+    exit 2
+fi
+
+if [[ $(adb -s "$serial" get-state) != device ]]; then
+    printf 'The selected ADB transport is unavailable or unauthorized.\n' >&2
+    exit 1
+fi
+
+properties=$(adb -s "$serial" shell '
+    printf "%s|%s|%s|%s\n" \
+        "$(getprop ro.product.device)" \
+        "$(getprop ro.build.version.incremental)" \
+        "$(getprop ro.boot.slot_suffix)" \
+        "$(getprop sys.boot_completed)"
+' | tr -d '\r')
+IFS='|' read -r product incremental slot boot_completed <<<"$properties"
+
+if [[ $product != virtio_x86_64 ]]; then
+    printf 'The selected device is not the Awai PC build target.\n' >&2
+    exit 1
+fi
+
+printf 'captured_at_utc=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+printf 'product=%s\nincremental=%s\nslot=%s\nboot_completed=%s\n' \
+    "$product" "$incremental" "$slot" "$boot_completed"
+printf '\nHOME role\n'
+adb -s "$serial" shell cmd role get-role-holders --user 0 android.app.role.HOME +    | tr -d '\r' || printf 'unavailable\n'
+printf '\nHOME resolver\n'
+adb -s "$serial" shell cmd package resolve-activity --brief --user 0 \
+    -a android.intent.action.MAIN -c android.intent.category.HOME \
+    | tr -d '\r' || printf 'unavailable\n'
+printf '\nAwaiBoot log\n'
+adb -s "$serial" logcat -d -b main -v epoch -s AwaiBoot:I \
+    | tail -n 120 || printf 'unavailable\n'
+
+if [[ $boot_completed != 1 || $incremental != "$expected_incremental" ||
+      ( $slot != _a && $slot != _b ) ]]; then
+    printf 'The PC did not boot the expected build in a valid A/B slot.\n' >&2
+    exit 1
+fi
+if [[ -n $previous_slot && $slot == "$previous_slot" ]]; then
+    printf 'The active slot still matches the pre-update slot.\n' >&2
+    exit 1
+fi
