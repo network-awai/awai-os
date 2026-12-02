@@ -43,7 +43,7 @@ def patch_init(source):
         return staged
 
 
-def changes(source, config, action):
+def changes(source, config, action, ota_layout):
     device = source / DEVICE
     vendor = source / "vendor/mainline"
     for repo, expected in [(device, GENERIC), (vendor, VENDOR)]:
@@ -65,13 +65,17 @@ def changes(source, config, action):
     board = original(device, GENERIC, boards)
     product_list = original(device, GENERIC, products)
     product_file = device / f"Generic_x86_64/{PRODUCT}.mk"
+    board_extra = product_extra = ""
+    if ota_layout:
+        board_extra = f"include {fragments}/dynamic-super-board.mk\n"
+        product_extra = f"include {fragments}/dynamic-super-product.mk\n"
 
     yield device / boards, board, board + f"""
 ifeq ($(TARGET_PRODUCT),{PRODUCT})
 AWAI_GENERIC_AB_BOOT_PACKAGING := true
 include {config}
 include {fragments}/boot-image-board.mk
-endif
+{board_extra}endif
 """.encode()
     yield device / products, product_list, product_list + f"""
 PRODUCT_MAKEFILES += $(LOCAL_DIR)/Generic_x86_64/{PRODUCT}.mk
@@ -82,12 +86,16 @@ $(call inherit-product, {DEVICE}/Generic_x86_64/lineage_Generic_x86_64.mk)
 
 AWAI_GENERIC_AB_BOOT_PACKAGING := true
 include {fragments}/boot-image-product.mk
-PRODUCT_NAME := {PRODUCT}
+{product_extra}PRODUCT_NAME := {PRODUCT}
 PRODUCT_DEVICE := Generic_x86_64
 """.encode()
 
     for name in ["boot-image-board.mk", "boot-image-product.mk", "fstab.generic_awai_ab"]:
         yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
+
+    if ota_layout:
+        for name in ["dynamic-super-board.mk", "dynamic-super-product.mk"]:
+            yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
 
     yield vendor / INIT, original(vendor, VENDOR, INIT), patch_init(source)
     yield vendor / "services/generic_init/first_stage_awai_ab.h", None, (
@@ -95,9 +103,9 @@ PRODUCT_DEVICE := Generic_x86_64
     ).read_bytes()
 
 
-def select_changes(source, config, action):
+def select_changes(source, config, action, ota_layout):
     selected = []
-    for path, original_bytes, staged_bytes in changes(source, config, action):
+    for path, original_bytes, staged_bytes in changes(source, config, action, ota_layout):
         # Refuse symlinks, directories and local content even if unrelated paths are dirty.
         if path.resolve() != path or (path.exists() and not path.is_file()):
             raise ValueError(f"refusing unexpected filesystem entry: {path}")
@@ -110,8 +118,8 @@ def select_changes(source, config, action):
     return selected
 
 
-def apply(action, source, config):
-    selected = select_changes(source, config, action)
+def apply(action, source, config, ota_layout):
+    selected = select_changes(source, config, action, ota_layout)
     if action == "check":
         if selected:
             raise ValueError("candidate staging is incomplete")
@@ -134,9 +142,11 @@ def main():
     parser.add_argument("action", choices=("stage", "check", "unstage"))
     parser.add_argument("source", type=Path, help="private pinned Android Repo checkout")
     parser.add_argument("config", type=Path, help="candidate board inputs outside source checkout")
+    parser.add_argument("--ota-layout", action="store_true",
+                        help="stage single-super classic A/B target-files settings")
     args = parser.parse_args()
     try:
-        apply(args.action, args.source.resolve(), args.config.resolve())
+        apply(args.action, args.source.resolve(), args.config.resolve(), args.ota_layout)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 

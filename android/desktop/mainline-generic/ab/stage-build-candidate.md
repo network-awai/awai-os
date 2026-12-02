@@ -49,3 +49,32 @@ To undo staging, pass the same config path:
 The script checks all managed files before applying changes. It leaves
 unrelated files alone and stops when managed content differs from the
 pinned source and staged content.
+
+## Single-super A/B target-files
+
+To enable Android A/B target-files in the isolated source candidate, add
+the explicit super geometry to the same config:
+
+```make
+AWAI_GENERIC_AB_SUPER_SIZE_BYTES := <planned GPT super partition size in bytes>
+AWAI_GENERIC_AB_SLOT_GROUP_BYTES := <per-slot group size in bytes>
+```
+
+Use MiB-aligned values that leave at least 4 MiB in each half of
+`super` outside the logical group. Size each slot group for the
+actual EROFS images and expected updates. Run `stage`, `check` and
+`unstage` with `--ota-layout` appended. If upgrading the boot-only
+candidate, run `unstage` without that flag before staging the OTA layout.
+
+The dedicated product uses a launch A/B layout with one physical
+`super` and two separate logical groups. Its A/B partition list contains
+`system`, `vendor`, both DLKM images, `boot`, `vendor_boot`, and
+`vbmeta`. The existing Generic system image still includes product
+and system_ext, and its vendor image includes the ODM files. The product
+selects the mainline GRUB BootControl APEX and update-engine modules.
+
+A signed target-files and a functioning pre-kernel AVB/BootControl
+handoff remain required for installation and OTA. The build configuration
+does not extend the partition list to EFI, legacy data, or the newly
+planned A/B data partitions. The stock Generic product keeps its prior
+build behavior.
