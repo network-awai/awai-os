@@ -100,8 +100,18 @@ public final class FdroidUpdateProofTest {
                 .put("revision", 5).put("expiresAt", now + 60).put("apps", new JSONArray().put(app));
         byte[] raw = catalog.toString().getBytes(StandardCharsets.UTF_8);
         byte[] signature = sign(catalogKey, raw);
+        File stagedApk = new File(apk.getPath()) {
+            private boolean measured;
+
+            @Override
+            public long length() {
+                if (measured) throw new AssertionError("both proofs must share the staged file length");
+                measured = true;
+                return super.length();
+            }
+        };
         FdroidUpdateProof.VerifiedUpdate verified = FdroidUpdateProof.verifyWithCatalog(
-                entry, index, apk, pin, timestamp, timestamp, raw, signature, keys, now, 5,
+                entry, index, stagedApk, pin, timestamp, timestamp, raw, signature, keys, now, 5,
                 "network.awai.store", 17, hash, signer);
         if (verified.repositoryTimestamp != timestamp || verified.catalog.getLong("revision") != 5)
             throw new AssertionError("bound update metadata");

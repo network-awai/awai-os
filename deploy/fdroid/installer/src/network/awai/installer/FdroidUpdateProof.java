@@ -44,10 +44,11 @@ final class FdroidUpdateProof {
                                             byte[] catalog, byte[] catalogSignature, KeyList keys,
                                             long now, long revisionFloor, String packageName,
                                             long versionCode, String apkDigest, String apkSigner) throws Exception {
+        long apkLength = apk.length();
         JSONObject verifiedCatalog = Catalog.verifyInstallerUpdate(catalog, catalogSignature, keys, now,
-                revisionFloor, packageName, versionCode, apk.length(), apkDigest, apkSigner);
+                revisionFloor, packageName, versionCode, apkLength, apkDigest, apkSigner);
         long repositoryTimestamp = verify(signedEntry, repositoryIndex, apk, repositoryPin,
-                earliestTimestamp, latestTimestamp, packageName, versionCode, apkDigest, apkSigner);
+                earliestTimestamp, latestTimestamp, packageName, versionCode, apkDigest, apkSigner, apkLength);
         return new VerifiedUpdate(verifiedCatalog, repositoryTimestamp);
     }
 
@@ -55,6 +56,13 @@ final class FdroidUpdateProof {
     static long verify(File signedEntry, File repositoryIndex, File apk, String repositoryPin,
                        long earliestTimestamp, long latestTimestamp, String packageName,
                        long versionCode, String apkDigest, String apkSigner) throws Exception {
+        return verify(signedEntry, repositoryIndex, apk, repositoryPin, earliestTimestamp, latestTimestamp,
+                packageName, versionCode, apkDigest, apkSigner, apk.length());
+    }
+
+    private static long verify(File signedEntry, File repositoryIndex, File apk, String repositoryPin,
+                               long earliestTimestamp, long latestTimestamp, String packageName,
+                               long versionCode, String apkDigest, String apkSigner, long apkLength) throws Exception {
         require(versionCode > 0 && packageName.matches("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+"),
                 "invalid package identity");
         JSONObject entry = verifyEntry(signedEntry, repositoryPin);
@@ -87,7 +95,7 @@ final class FdroidUpdateProof {
         long apkSize = integer(artifact, "size");
         require(("/" + packageName + "_" + versionCode + ".apk").equals(artifact.getString("name"))
                 && apkDigest.equals(artifact.getString("sha256")) && apkSize > 0
-                && apkSize == apk.length(), "indexed APK file differs");
+                && apkSize == apkLength, "indexed APK file differs");
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         try (InputStream input = Files.newInputStream(apk.toPath())) {
             byte[] buffer = new byte[65536];
