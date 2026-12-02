@@ -840,6 +840,7 @@ Object.prototype.currentTarget;
 Object.prototype.metaKey;
 Object.prototype.writeText;
 Object.prototype.ready;
+Object.prototype.release;
 Object.prototype.ensureAgentTransport;
 
 // Bounded local-speech and live Bot transport boundary.

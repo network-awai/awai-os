@@ -15,6 +15,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import app.tauri.plugin.PluginManager
+import java.util.UUID
 
 @TauriPlugin
 class ScreenToolsPlugin(activity: Activity) : Plugin(activity) {
@@ -25,6 +26,28 @@ class ScreenToolsPlugin(activity: Activity) : Plugin(activity) {
     fun operation(invoke: Invoke) {
         val args = invoke.getArgs()
         val action = args.opt("action") as? String
+        if (action == "sensitive-enter" || action == "sensitive-leave") {
+            val token = args.opt("token") as? String
+            if (args.length() != 2 || token == null ||
+                runCatching { UUID.fromString(token).toString() }.getOrNull() != token) {
+                invoke.reject("invalid-screen-operation")
+                return
+            }
+            main.post {
+                val owner = PluginManager.activity as? MainActivity
+                val view = owner?.captureWebView
+                if (owner == null || owner.isDestroyed || owner.isFinishing ||
+                    view == null || !view.isHardwareAccelerated ||
+                    view.rootView !== owner.window.decorView) {
+                    invoke.reject("screen-operation-unavailable")
+                } else {
+                    val complete = { invoke.resolve(ScreenRecordingService.result()) }
+                    if (action == "sensitive-enter") owner.enterSensitiveSurface(token, complete)
+                    else owner.leaveSensitiveSurface(token, view, complete)
+                }
+            }
+            return
+        }
         if (args.length() != 1 || action == null) {
             invoke.reject("invalid-screen-operation")
             return
@@ -52,6 +75,10 @@ class ScreenToolsPlugin(activity: Activity) : Plugin(activity) {
             return
         }
         if (action == "record-start") {
+            if (owner.isSensitiveSurfaceActive) {
+                invoke.reject("screen-operation-unavailable")
+                return
+            }
             if (ScreenRecordingService.isBusy()) {
                 invoke.reject("screen-recording-busy")
                 return
@@ -134,19 +161,20 @@ class ScreenToolsPlugin(activity: Activity) : Plugin(activity) {
         clearApproval(owner)
         val data = result.data
         if (result.resultCode != Activity.RESULT_OK || data == null || owner.isDestroyed ||
-            PluginManager.activity !== owner) {
+            PluginManager.activity !== owner || owner.isSensitiveSurfaceActive) {
             invoke.reject("screen-operation-denied")
             return
         }
-        if (!ScreenRecordingService.reserve()) {
+        val reservation = ScreenRecordingService.reserve()
+        if (reservation == null) {
             invoke.reject("screen-recording-busy")
             return
         }
         try {
-            owner.startForegroundService(ScreenRecordingService.startIntent(owner, data))
+            owner.startForegroundService(ScreenRecordingService.startIntent(owner, data, reservation))
             invoke.resolve(ScreenRecordingService.result())
         } catch (_: Exception) {
-            ScreenRecordingService.failStart()
+            ScreenRecordingService.failStart(reservation)
             invoke.reject("screen-capture-unavailable")
         }
     }

@@ -23,10 +23,80 @@ The Manimani composer recognizes exact text commands on Android:
 
 A typed command stays on the device. The latest Bot reply can offer the same
 exact command as a button. The reply has no execution authority. The host
-accepts a single allowlisted action and handles confirmation locally.
+accepts allowlisted actions and handles confirmation locally.
 Recordings contain video only and stay on the device. Screen controls do not
 expose Android view contents, credential fields, gesture injection, or a
 recording attachment to Agent history.
 
 Design: [editable Awai panel](https://www.figma.com/design/umqCqP5KSjLWh9fhCI1HaN?node-id=337-751).
 Tracking: [AWAI-3499](https://linear.app/kotobalabs/issue/AWAI-3499).
+
+## Capture protection during authentication
+
+Itonami waits for its Android window to commit a secure frame before mounting
+sign-in. This covers first and returning sign-in, phone-link QR and confirmation
+code, and local wallet address, challenge and signature fields. Local wallet
+provider signing also holds its own guard until the request settles. When the
+last sensitive surface leaves, Android commits the updated WebView before
+clearing the flag.
+
+Entering the first sensitive surface stops capture and discards unpublished
+output. The screen tools return `stopped-sensitive-surface` when this interrupts
+a starting, recording or saving session. A previously completed recording stays
+in Movies/Awai. Android permission results that arrive after a protected
+transition are canceled, even if the view has already closed.
+
+### Shipped boundaries
+
+| Category | Itonami Android call site at baseline `08152f4a3b66415351d591c5d8bc4a84aba33e76` |
+| --- | --- |
+| Authentication | `shell/main.cljs` enters `shell/setup.cljs` sign-in from Account Connect and returning sign-in. Phone approval renders its QR and comparison code in that view. `use-host-account` reads a verified Awai Home session via `readHostAccount` without an Itonami credential prompt. |
+| Passkey and WebAuthn signing | `src/link/main.cljs` uses `navigator.credentials.create/get` in the phone-browser ceremony at the canonical `https://awai.network/link/`. Itonami protects its local link UI and verifies the signed response in `src/identity/link.js`. The phone browser owns the remote ceremony. |
+| Wallet and recovery seed | `local-wallet` displays the signing challenge and accepts the resulting signature. Its provider path calls `signWithProvider` (`eth_requestAccounts`, `eth_chainId`, `personal_sign`). The enrolled wallet or external provider owns its own UI. No recovery-seed disclosure view is present in Itonami Android at this baseline. |
+| API key or token management | No shipped Itonami Android view or user action at this baseline. |
+| RESET-04 reauthentication | No shipped Itonami Android RESET-04 action at this baseline. Returning sign-in covers Itonami entry after expiration or sign-out. |
+
+### Android evidence for AWAI-3510 P23-N25
+
+Use disposable accounts and synthetic markers only. Keep the raw run private
+until the capture and marker checks pass. Bind the run to the full Git SHA from
+a clean tracked checkout, the embedded `itonami-bundle.json` revision and shell
+tree in that build, the APK SHA-256, package and version, compiled APK ABI
+(from ZIP `lib/<abi>/` entries), device ABI, and the APK certificate SHA-256
+from `apksigner verify --print-certs`. Verify the installed base APK digest
+against the tested artifact. Keep the build log, test logs, inventory queries and
+any captures under the same run identifier and checksum the evidence files.
+
+1. In normal Manimani or Itonami Agent conversation, record a distinct public
+   test marker and stop. Verify a playable MP4 in Movies/Awai whose frames show
+   that marker. Keep this recording as a control and record the current MediaStore
+   and directory inventories, including pending rows.
+2. Start another capture with a disposable authenticated account. Keep capture
+   active, sign out, and open Account Connect to enter sign-in. With test
+   instrumentation or a trusted local WebView test harness, read
+   `awai_screen_tools` status at entry and after late callbacks. Expect
+   `stopped-sensitive-surface`, the recording notification gone, and no active
+   Itonami projection. Test approval pending, active recording and asynchronous
+   saving separately. For approval pending, deliver the old approval after exit
+   and verify no projection starts. For saving, hold the copy before publication
+   and release it after sensitive entry.
+3. While protected, put a unique synthetic marker in the local-wallet signature
+   field without submitting. Exercise system screenshot, Recents and an
+   independent authorized screen capture. Confirm the secure window and zero
+   exposed marker frames through visual inspection or OCR. Compare MediaStore
+   including pending rows, Movies/Awai and app-private `screen-*.mp4` cache
+   inventory before and after sensitive entry and late callbacks. Expect no new
+   published or pending item and no leftover temporary MP4. Scan evidence logs
+   and extracted images or video frames for the marker before sharing.
+4. Leave sign-in for normal content, verify secure-window release, and repeat
+   the normal recording and playback control. When signing overlaps sign-in
+   exit, verify the window stays protected until the signing request settles.
+
+Node and compiled shell tests provide simulated bridge and rendering evidence.
+The Android build binds the native sources to an APK. Runtime capture claims
+require the Android observations above. Record the result under
+`gates.g5.noPlaintextPiiOrSecrets` in the existing quality gate schema, with
+`null` for an unmeasured run and `false` for a failed run. This change is
+independent of the v1003 → v1004 update approval.
+
+[AWAI-3510 P23-N25 draft](https://linear.app/kotobalabs/issue/AWAI-3510#comment-7d21d447)

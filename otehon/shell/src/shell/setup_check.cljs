@@ -1,7 +1,7 @@
 (ns shell.setup-check
   (:require [reagent.core :as r]
             ["react-dom/server" :refer [renderToStaticMarkup]]
-            [shell.setup :refer [qr-code initial-step]]
+            [shell.setup :refer [qr-code initial-step setup]]
             [shell.bot-chat :as bot-chat]
             [shell.agent-workspace :as workspace]
             [shell.mail-progress :as mail]
@@ -15,6 +15,23 @@
     (when-not (= expected (initial-step android returning account))
       (throw (js/Error. "android-setup-entry-must-preserve-identity-gate"))))
   (js/console.log "PASS: Android skips OS onboarding and preserves account authentication")
+  (let [nav js/navigator
+        original-agent (js/Object.getOwnPropertyDescriptor nav "userAgent")]
+    (aset js/globalThis "window" #js {:__TAURI_INTERNALS__ #js {}})
+    (js/Object.defineProperty nav "userAgent" #js {:value "Android" :configurable true})
+    (try
+      (let [html (renderToStaticMarkup
+                  (r/as-element [:f> setup nil nil "did:example:fixture" nil true nil 0 nil]))]
+        (when-not (and (.includes html "data-step=\"signin\"")
+                       (not (.includes html "local-start"))
+                       (not (.includes html "link-start")))
+          (throw (js/Error. "android-sign-in-mounted-before-native-ack"))))
+      (finally
+        (js-delete js/globalThis "window")
+        (if original-agent
+          (js/Object.defineProperty nav "userAgent" original-agent)
+          (js-delete nav "userAgent")))))
+  (js/console.log "PASS: Android sign-in cannot render credential actions before the native acknowledgement")
   (doseq [[locale expected] [["ja" "メールを管理"] ["en" "Manage mail"]]]
    (let [html (renderToStaticMarkup (r/as-element [:f> mail/manager "profile:fixture" locale]))]
     (when-not (.includes html expected) (throw (js/Error. "mail-manager-render-failed")))))

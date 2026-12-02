@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.view.View
+import android.view.WindowManager
+import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -11,15 +13,63 @@ import kotlin.math.max
 import android.content.res.Configuration
 import network.awai.systembars.SystemBars
 class MainActivity : TauriActivity() {
+ internal var captureWebView: WebView? = null
+  private set
+
+ override fun onWebViewCreate(webView: WebView) {
+  super.onWebViewCreate(webView)
+  captureWebView = webView
+ }
+
+ private val sensitiveSurfaces = mutableSetOf<String>()
+ internal val isSensitiveSurfaceActive get() = sensitiveSurfaces.isNotEmpty()
+
+ internal fun enterSensitiveSurface(token: String, ready: () -> Unit) {
+  if (sensitiveSurfaces.add(token) && sensitiveSurfaces.size == 1) {
+   window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+   screenCaptureInvalidated = true
+   ScreenRecordingService.discardForSensitiveSurface()
+  }
+  // Wait for the window relayout and a committed frame before allowing the WebView to render.
+  afterFrame(window.decorView, ready)
+ }
+
+ internal fun leaveSensitiveSurface(token: String, webView: WebView, released: () -> Unit) {
+  if (token !in sensitiveSurfaces) {
+   released()
+   return
+  }
+  // React has already removed the view. Keep the flag through the frame reflecting that removal.
+  webView.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+   override fun onComplete(requestId: Long) {
+    afterFrame(webView) {
+     if (sensitiveSurfaces.remove(token) && sensitiveSurfaces.isEmpty()) {
+      window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+     }
+     released()
+    }
+   }
+  })
+ }
+
+ private fun afterFrame(view: View, done: () -> Unit) {
+  view.viewTreeObserver.registerFrameCommitCallback {
+   view.post { if (!isDestroyed && !isFinishing) done() }
+  }
+  view.invalidate()
+ }
+
+ private var screenCaptureInvalidated = false
  private var screenCaptureResult: ((ActivityResult) -> Unit)? = null
  private val screenCapture = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
   val callback = screenCaptureResult
   screenCaptureResult = null
-  callback?.invoke(result)
+  callback?.invoke(if (screenCaptureInvalidated) ActivityResult(android.app.Activity.RESULT_CANCELED, null) else result)
  }
 
  internal fun requestScreenCapture(intent: Intent, onResult: (ActivityResult) -> Unit) {
-  check(screenCaptureResult == null)
+  check(screenCaptureResult == null && !isSensitiveSurfaceActive)
+  screenCaptureInvalidated = false
   screenCaptureResult = onResult
   try {
    screenCapture.launch(intent)

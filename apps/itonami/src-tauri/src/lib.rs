@@ -25,17 +25,23 @@ struct AndroidScreenTools(tauri::plugin::PluginHandle<tauri::DynRuntime>);
 async fn awai_screen_tools(
     app: tauri::AppHandle,
     action: String,
+    token: Option<String>,
 ) -> Result<serde_json::Value, String> {
-    if !matches!(action.as_str(), "status" | "record-start" | "record-stop" |
-        "home" | "settings" | "recents" | "accessibility-settings" | "open-gaka") {
+    let sensitive = matches!(action.as_str(), "sensitive-enter" | "sensitive-leave");
+    if sensitive != token.is_some() || (!sensitive && !matches!(action.as_str(), "status" | "record-start" | "record-stop" |
+        "home" | "settings" | "recents" | "accessibility-settings" | "open-gaka")) {
         return Err("unsupported-screen-operation".into());
     }
     #[cfg(target_os = "android")]
     {
         use tauri::Manager;
+        let args = match token {
+            Some(token) => serde_json::json!({ "action": action, "token": token }),
+            None => serde_json::json!({ "action": action }),
+        };
         app.state::<AndroidScreenTools>()
             .0
-            .run_mobile_plugin_async("operation", serde_json::json!({ "action": action }))
+            .run_mobile_plugin_async("operation", args)
             .await
             .map_err(|_| "screen-operation-denied-or-unavailable".into())
     }

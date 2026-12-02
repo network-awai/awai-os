@@ -1,6 +1,7 @@
 (ns shell.setup
   (:require [shell.net :refer [wifi-panel]]
             ["../net.js" :refer [useNetStatus]]
+            ["../screen-tools.js" :refer [beginSensitiveSurface]]
             ["react" :refer [useEffect useMemo useRef useState]]
             ["qrcode-generator" :as qrcode]
             ["../identity/link.js" :refer [REQUEST_MS SESSION_MS checksumAddress confirmationCode
@@ -24,6 +25,7 @@
          :signInTitle "Sign In"
          :signInBody "Use a Web3 wallet on this device, or approve with a passkey or wallet on your phone. There is no password or guest option."
          :signInAgain "Sign in to open this device."
+         :secureSignInError "Could not protect sign-in. Reopen this screen to try again."
          :localStart "Sign In with a Wallet"
          :linkStart "Link with Phone"
          :useWallet "Use the Wallet in This Browser"
@@ -61,6 +63,7 @@
          :signInTitle "サインイン"
          :signInBody "この端末で Web3 ウォレットを使うか、スマートフォンでパスキーかウォレットを使って承認します。パスワードとゲストの利用はできません。"
          :signInAgain "この端末を開くには、サインインしてください。"
+         :secureSignInError "サインイン画面を保護できませんでした。この画面を開き直してください。"
          :localStart "ウォレットでサインイン"
          :linkStart "スマートフォンとリンク"
          :useWallet "このブラウザーのウォレットを使う"
@@ -120,11 +123,25 @@
      [:rect {:width size :height size :fill "#fff"}]
      [:path {:d path :fill "#000"}]]))
 
-(defn local-wallet [t did on-linked on-back]
+(defn- sign-with-protection [android? provider request alive]
+  (if android?
+    (let [surface (beginSensitiveSurface)]
+      (-> (.-ready surface)
+          (.then (fn [] (when (.-current alive) (signWithProvider provider request))))
+          (.finally #(.catch (.release surface) (fn [_] nil)))))
+    (signWithProvider provider request)))
+
+(defn local-wallet [t did on-linked on-back android?]
   (let [[request set-request] (useState nil)
         [address set-address] (useState "")
         [signature set-signature] (useState "")
-        [refusal set-refusal] (useState nil)]
+        [refusal set-refusal] (useState nil)
+        alive (useRef true)]
+    (useEffect
+     (fn []
+       (set! (.-current alive) true)
+       (fn [] (set! (.-current alive) false)))
+     #js [])
     (useEffect
      (fn []
        (-> (createLinkRequest did)
@@ -156,9 +173,11 @@
          [:button.primary {:type "button" :id "local-provider" :disabled (not request)
                             :on-click (fn []
                                         (set-refusal nil)
-                                        (-> (signWithProvider (.-ethereum js/window) request)
-                                            (.then (fn [response] (finish response)))
-                                            (.catch (fn [error] (set-refusal (.-message error))))))}
+                                        (-> (sign-with-protection android? (.-ethereum js/window) request alive)
+                                            (.then (fn [response]
+                                                     (when (.-current alive) (finish response))))
+                                            (.catch (fn [error]
+                                                      (when (.-current alive) (set-refusal (.-message error)))))))}
           (:useWallet t)])
        [:label.field
         [:span (:addressLabel t)]
@@ -189,7 +208,7 @@
          [:p.problem {:data-link-error refusal} (str (:refused t) ": " refusal)])
        [:button.secondary {:type "button" :on-click on-back} (:chooseOther t)]])))
 
-(defn sign-in [t returning broker relay-origin did on-linked]
+(defn sign-in [t returning broker relay-origin did on-linked android?]
   (let [[local set-local] (useState false)
         [state set-state] (useState "idle")
         [error-code set-error-code] (useState nil)
@@ -243,7 +262,7 @@
                                       (set-pending nil)))
                             (.finally (fn [] (js/clearTimeout timer)))))))]
         (if local
-          [:f> local-wallet t did on-linked #(set-local false)]
+          [:f> local-wallet t did on-linked #(set-local false) android?]
           [:<>
            [:h1 (:signInTitle t)]
            [:p (if returning (:signInAgain t) (:signInBody t))]
@@ -266,6 +285,30 @@
                (:localStart t)]
               [:button.secondary {:type "button" :id "link-start" :on-click start}
                (:linkStart t)]])])))))
+
+(defn- protected-sign-in [t returning broker relay-origin did on-linked android?]
+  (let [[status set-status] (useState "pending")]
+    (useEffect
+     (fn []
+       (if-not android?
+         js/undefined
+         (let [mounted (volatile! true)
+               surface (beginSensitiveSurface)]
+           (-> (.-ready surface)
+               (.then #(when @mounted (set-status "ready")))
+               (.catch #(when @mounted (set-status "failed"))))
+           (fn []
+             (vreset! mounted false)
+             (-> (.release surface) (.catch (fn [_] nil)))))))
+     #js [android?])
+    (cond
+      (or (not android?) (= status "ready"))
+      [:f> sign-in t returning broker relay-origin did on-linked android?]
+
+      (= status "failed")
+      [:p.problem {:role "alert"} (:secureSignInError t)]
+
+      :else nil)))
 
 (defn initial-step [android-shell? returning account]
   (if returning "signin" (if account "trust" (if android-shell? "signin" "hello"))))
@@ -328,10 +371,11 @@
          [:button.primary {:type "button" :data-next true :on-click next-step} (:next t)]])
       (when (= step "signin")
         [:<>
-         [:f> sign-in t returning broker relay-origin did
+         [:f> protected-sign-in t returning broker relay-origin did
           (fn [linked]
             (on-linked linked)
-            (if returning (on-finish) (next-step)))]
+            (if returning (on-finish) (next-step)))
+          android-shell?]
          [:p.muted [:a {:href "./soshiki-runtime/" :data-bot-status-link true} (:botStatus t)]]])
       (when (= step "trust")
         [:<>

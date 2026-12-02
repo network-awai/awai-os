@@ -2,20 +2,39 @@
 const actions = new Set([
   "status", "record-start", "record-stop", "home", "recents", "settings", "accessibility-settings",
 ]);
-const states = new Set(["idle", "starting", "recording", "saving", "saved", "failed"]);
+const states = new Set(["idle", "starting", "recording", "saving", "saved", "failed", "stopped-sensitive-surface"]);
 
 export function screenToolsAvailable() {
   return typeof globalThis.__TAURI_INTERNALS__?.invoke === "function"
     && /Android/i.test(globalThis.navigator?.userAgent ?? "");
 }
 
-export async function screenTool(action) {
-  if (!actions.has(action) || !screenToolsAvailable()) throw new Error("screen-tools-unavailable");
-  const result = await globalThis.__TAURI_INTERNALS__.invoke("awai_screen_tools", { action });
+async function invokeScreenTool(args) {
+  const result = await globalThis.__TAURI_INTERNALS__.invoke("awai_screen_tools", args);
   if (result?.schema !== "awai.screen-tools.result.v1" || !states.has(result.state)) {
     throw new Error("invalid-screen-tool-result");
   }
   return result;
+}
+
+export async function screenTool(action) {
+  if (!actions.has(action) || !screenToolsAvailable()) throw new Error("screen-tools-unavailable");
+  return invokeScreenTool({ action });
+}
+
+// Keep each view or in-flight signing action independently protected until it exits.
+export function beginSensitiveSurface() {
+  const token = crypto.randomUUID();
+  const transition = (action) => invokeScreenTool({ action, token });
+  const ready = transition("sensitive-enter");
+  let released;
+  return {
+    ready,
+    release() {
+      const leave = () => transition("sensitive-leave");
+      return released ??= ready.then(leave, leave);
+    },
+  };
 }
 
 export function gakaHandoffAvailable() {
