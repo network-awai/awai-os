@@ -1,0 +1,58 @@
+# Mainline Generic 7735HS standard apps
+
+This integration ships verified APKs as ordinary product apps in the
+`lineage_Generic_x86_64-userdebug` image. The lock lists the apps to include
+in a given image. Supply each APK and its expected signer from the app's
+release evidence.
+
+## Stage a build
+
+The previous 7735HS desktop target-files archive
+`target-files-1796029321.zip` contains the signed Itonami Store v16 at
+`SYSTEM/app/AwaiStore/AwaiStore.apk`. Extract that member next to the lock
+as `AwaiStore.apk` to reproduce this Store-only development input:
+
+```json
+{
+  "schema": "awai.desktop.standard-apps.v1",
+  "apps": [{
+    "id": "itonami-store",
+    "package": "network.awai.store",
+    "versionCode": 16,
+    "sha256": "22001b6c1b30cff5f6504647411f1d9dab244068ae6ac500ead6f3ce71c94c9e",
+    "signerSha256": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
+    "path": "AwaiStore.apk"
+  }]
+}
+```
+
+In an isolated LineageOS source checkout at the Awai desktop manifest
+revisions, with Android SDK build tools available:
+
+```sh
+python3 "$AWAI_OS/android/desktop/mainline-standard-apps/stage-standard-apps.py" \
+    --source-root "$LINEAGE_SRC" --build-tools "$ANDROID_BUILD_TOOLS" \
+    --lock "$APK_LOCK"
+git -C "$LINEAGE_SRC/device/mainline/generic" apply \
+    "$AWAI_OS/android/desktop/mainline-standard-apps/mainline-userdebug-standard-apps.patch"
+```
+
+The stage verifies the APK SHA-256, signer, package, version, launchable
+activity, native ABI and APK alignment. Soong copies the presigned bytes
+into `PRODUCT/app/<module>/<module>.apk` in target-files. The generated
+`receipt.json` records each staged APK for final-image comparison. Android's
+usual first-launch permissions and per-operation consent still apply.
+
+## App readiness
+
+| App | Package or runtime | APK evidence |
+| --- | --- | --- |
+| Itonami Store | `network.awai.store` | Previous PC image's v16 is signed by the Awai OS Production Store Release certificate and has no native libraries. Verified for staging. Its bundled catalog and app update behavior require runtime checks on this image. |
+| Itonami | `network.itonami.app` | Catalog r106 v1002 has x86_64 and a launcher entry. This artifact is debuggable, uses the development debug signer and contains compressed JNI. A signed non-debug x86_64 prebuilt compatible with Soong is needed. |
+| Manimani | Itonami's default bot | Introduce the entry through Itonami and Awai Home according to the [runtime and Home responsibilities](../../../docs/otehon/home-itonami-manimani-responsibilities-20261122.md). The verified product sources define no independent Android package. |
+| Murakumo | `network.awai.murakumo` | The desktop build has a dual-ABI build path and unsigned v1000 evidence ([PR #545](https://github.com/network-awai/awai-os/pull/545)). A signed release APK and digest are needed. |
+| Gaka | `network.awai.gaka` | The published v1000 has only arm64-v8a. The dual-ABI v1001 has an unsigned build receipt. |
+| Dougaka | `network.itonami.dougaka` | The consent-fixed v1000 in `store/distribution/dev-20261123-r113` has only arm64-v8a. A signed x86_64 build is needed. |
+
+A staged APK is a build input. Device acceptance covers the final image's
+APK digests, the app list after setup, and launching each app on the 7735HS.
