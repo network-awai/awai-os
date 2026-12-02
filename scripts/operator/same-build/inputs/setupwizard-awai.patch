@@ -74,11 +74,18 @@ index 9b80d62..2bb2de5 100644
      override val titleResId = -1
 
 diff --git a/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt b/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt
-index 1b72197..1a0c600 100644
+index 1b72197..9fb6ebc 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt
-@@ -222,7 +222,11 @@ open class LocaleActivity : BaseSetupWizardActivity() {
+@@ -110,5 +110,6 @@ open class LocaleActivity : BaseSetupWizardActivity() {
+     override val titleResId = R.string.setup_locale
 
+-    override val iconResId = R.drawable.ic_locale
++    override val iconResId
++        get() = if (usesAwaiDesktopTheme) R.drawable.awai_welcome_logo else R.drawable.ic_locale
+
+     override val installFooterBar = false
+@@ -223,5 +224,9 @@ open class LocaleActivity : BaseSetupWizardActivity() {
      private fun applyLocale(locale: Locale) {
          com.android.internal.app.LocalePicker.updateLocale(locale)
 -        nextAction(RESULT_OK)
@@ -89,15 +96,12 @@ index 1b72197..1a0c600 100644
 +        }
      }
 
-     private fun fetchAndUpdateSimLocale() {
-@@ -297,6 +301,7 @@ open class LocaleActivity : BaseSetupWizardActivity() {
-     }
+@@ -298,4 +303,5 @@ open class LocaleActivity : BaseSetupWizardActivity() {
 
      companion object {
 +        internal const val EXTRA_WELCOME_SHORTCUT = "network.awai.setupwizard.WELCOME_SHORTCUT"
          private const val TAG = "LocaleActivity"
      }
- }
 diff --git a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
 --- a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
@@ -110,7 +114,7 @@ diff --git a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSetting
          metricsItem.isChecked = metricsChecked
          myPageBundle.putBoolean(KEY_SEND_METRICS, metricsChecked)
 diff --git a/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt b/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
-index 0b721aa..5050d8c 100644
+index 0b721aa..5496607 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
 @@ -9,6 +9,7 @@ package org.lineageos.setupwizard
@@ -129,12 +133,12 @@ index 0b721aa..5050d8c 100644
 
  class FinishActivity : BaseSetupWizardActivity() {
 
-@@ -47,16 +49,28 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -47,16 +49,29 @@ class FinishActivity : BaseSetupWizardActivity() {
      private lateinit var swipeHintText: TextView
      private lateinit var background: RevealHoleView
      private lateinit var brandLogo: ImageView
 +    private lateinit var finishButton: View
-+    private lateinit var finishError: View
++    private lateinit var finishError: TextView
 
      private var velocityTracker: VelocityTracker? = null
      private var dragStartY = 0f
@@ -144,6 +148,7 @@ index 0b721aa..5050d8c 100644
 +    private var revealAnimator: ValueAnimator? = null
 +    private var ownsTransition = false
 +    private var previousOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
++    private val revealWatchdog = Runnable { recoverNativeFinish("reveal did not reach HOME") }
 
      private var edgeToEdgeWallpaperBackgroundTheme: Resources.Theme? = null
      private val revealWallpaper by lazy { !SetupWizardUtils.hasLeanback(this) }
@@ -158,7 +163,7 @@ index 0b721aa..5050d8c 100644
      private val logoStartScale by lazy {
          ResourcesCompat.getFloat(resources, R.dimen.finish_logo_scale)
      }
-@@ -93,6 +107,15 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -93,6 +108,15 @@ class FinishActivity : BaseSetupWizardActivity() {
          swipeHintText = findViewById(R.id.swipe_hint_text)
          background = findViewById(R.id.background)
          brandLogo = findViewById(R.id.brand_logo)
@@ -168,13 +173,13 @@ index 0b721aa..5050d8c 100644
 +            finishButton.visibility = View.VISIBLE
 +            finishButton.setOnClickListener { commitReveal() }
 +            if (savedInstanceState?.getBoolean(STATE_FINISH_ERROR) == true) {
-+                finishError.visibility = View.VISIBLE
++                showHomeHandoffError()
 +            }
 +        }
 
          rootView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
-@@ -163,10 +186,22 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -163,10 +187,22 @@ class FinishActivity : BaseSetupWizardActivity() {
          return selected == NAV_BAR_MODE_GESTURAL_OVERLAY
      }
 
@@ -198,7 +203,7 @@ index 0b721aa..5050d8c 100644
      }
 
      private fun playEntranceAnimation() {
-@@ -227,6 +262,7 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -227,6 +263,7 @@ class FinishActivity : BaseSetupWizardActivity() {
          }
          when (event.actionMasked) {
              MotionEvent.ACTION_DOWN -> {
@@ -206,7 +211,7 @@ index 0b721aa..5050d8c 100644
                  endEntranceAnimation()
                  punchLogoOutOfBackground()
                  dragStartY = event.y
-@@ -252,7 +288,9 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -252,7 +289,9 @@ class FinishActivity : BaseSetupWizardActivity() {
                  val flungUp = -(tracker?.yVelocity ?: 0f) > SWIPE_MIN_VELOCITY
                  tracker?.recycle()
                  velocityTracker = null
@@ -217,7 +222,7 @@ index 0b721aa..5050d8c 100644
                      commitReveal()
                  } else {
                      springBack()
-@@ -317,7 +355,7 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -317,7 +356,7 @@ class FinishActivity : BaseSetupWizardActivity() {
      private fun rise(@DimenRes dimen: Int) = resources.getDimensionPixelSize(dimen).toFloat()
 
      private fun springBack() {
@@ -226,7 +231,7 @@ index 0b721aa..5050d8c 100644
              duration = SPRING_BACK_DURATION_MS
              interpolator = AccelerateDecelerateInterpolator()
              addUpdateListener { applyRevealProgress(it.animatedValue as Float) }
-@@ -327,7 +365,9 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -327,7 +366,9 @@ class FinishActivity : BaseSetupWizardActivity() {
 
      private fun disableNavigation() {
          swipeHint.visibility = View.INVISIBLE
@@ -237,7 +242,7 @@ index 0b721aa..5050d8c 100644
      }
 
      override fun applyForwardTransition() {
-@@ -357,22 +397,32 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -357,22 +398,42 @@ class FinishActivity : BaseSetupWizardActivity() {
      }
 
      private fun commitReveal() {
@@ -259,8 +264,19 @@ index 0b721aa..5050d8c 100644
              return
          }
 -        ValueAnimator.ofFloat(revealProgress, 1f).apply {
+-            duration = (ANIM_DURATION_MS * (1f - revealProgress)).toLong().coerceAtLeast(200L)
++        val revealDuration = (ANIM_DURATION_MS * (1f - revealProgress)).toLong().coerceAtLeast(200L)
++        if (usesNativeDesktopFinish) {
++            SetupWizardUtils.recordHomeHandoff(this, "reveal_started")
++            // The HOME start waits on an animator callback. Never leave only the wallpaper.
++            val scale = ValueAnimator.getDurationScale().coerceAtLeast(1f)
++            handler.postDelayed(
++                revealWatchdog,
++                (revealDuration * scale).toLong() + REVEAL_WATCHDOG_GRACE_MS,
++            )
++        }
 +        revealAnimator = ValueAnimator.ofFloat(revealProgress, 1f).apply {
-             duration = (ANIM_DURATION_MS * (1f - revealProgress)).toLong().coerceAtLeast(200L)
++            duration = revealDuration
              interpolator = AccelerateDecelerateInterpolator()
              addUpdateListener { applyRevealProgress(it.animatedValue as Float) }
              addListener(
@@ -273,12 +289,16 @@ index 0b721aa..5050d8c 100644
                          handler.post {
                              if (LOGV) {
                                  Log.v(TAG, "Animation ended")
-@@ -398,12 +448,59 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -398,12 +459,98 @@ class FinishActivity : BaseSetupWizardActivity() {
      }
 
      private fun finishAfterAnimation() {
 -        SetupWizardUtils.finishSetupWizard(this)
++        handler.removeCallbacks(revealWatchdog)
 +        if (!ownsTransition || finishState != FinishState.ANIMATING || isFinishing || isDestroyed) {
++            if (usesNativeDesktopFinish) {
++                recoverNativeFinish("unexpected state $finishState after reveal")
++            }
 +            return
 +        }
 +        if (!usesNativeDesktopFinish) {
@@ -288,9 +308,13 @@ index 0b721aa..5050d8c 100644
 +        }
 +
 +        if (!isResumed) {
++            SetupWizardUtils.recordHomeHandoff(this, "activity_not_resumed")
++            showHomeHandoffError()
 +            restoreFinish()
 +            return
 +        }
++        var target = "unchecked"
++        var failureStage = "provisioning_failed"
 +        try {
 +            SetupWizardUtils.completeNativeSetup(this)
 +            // Use Android's current HOME resolution. Refuse an absent HOME or a chooser.
@@ -298,10 +322,15 @@ index 0b721aa..5050d8c 100644
 +                Intent(Intent.ACTION_MAIN)
 +                    .addCategory(Intent.CATEGORY_HOME)
 +                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REQUIRE_DEFAULT)
++            target = SetupWizardUtils.homeHandoffTarget(this, home)
++            SetupWizardUtils.recordHomeHandoff(this, "resolved", target)
++            failureStage = "launch_failed"
 +            super.startActivity(home, null)
++            SetupWizardUtils.recordHomeHandoff(this, "launch_requested", target)
 +        } catch (e: RuntimeException) {
 +            Log.w(TAG, "Could not complete the HOME transition", e)
-+            finishError.visibility = View.VISIBLE
++            SetupWizardUtils.recordHomeHandoff(this, failureStage, target, e)
++            showHomeHandoffError()
 +            restoreFinish()
 +            return
 +        }
@@ -317,7 +346,33 @@ index 0b721aa..5050d8c 100644
 +        }
 +    }
 +
++    // Native only. Bring back the Finish screen and its error instead of the exposed wallpaper.
++    // A completed setup is never rolled back: FINISHED stays FINISHED.
++    private fun recoverNativeFinish(reason: String) {
++        if (!ownsTransition || isFinishing || isDestroyed) {
++            return
++        }
++        if (finishState == FinishState.FINISHED) {
++            finish()
++            return
++        }
++        Log.w(TAG, "Restoring Finish: $reason")
++        SetupWizardUtils.recordHomeHandoff(this, "reveal_interrupted")
++        showHomeHandoffError()
++        restoreFinish()
++    }
++
++    private fun showHomeHandoffError() {
++        SetupWizardUtils.lastHomeHandoff(this)?.let {
++            finishError.text = getString(R.string.awai_finish_retry_diagnostic, it)
++        }
++        finishError.visibility = View.VISIBLE
++    }
++
 +    private fun restoreFinish() {
++        handler.removeCallbacks(revealWatchdog)
++        revealAnimator?.removeAllListeners()
++        revealAnimator?.cancel()
 +        applyRevealProgress(0f)
 +        brandLogo.setLayerType(View.LAYER_TYPE_NONE, null)
 +        logoPunched = false
@@ -334,7 +389,15 @@ index 0b721aa..5050d8c 100644
 
          private const val MARK_CENTER_X = 256f / 512f
          private const val MARK_CENTER_Y = 128f / 260f
-@@ -433,8 +530,7 @@ class FinishActivity : BaseSetupWizardActivity() {
+@@ -420,6 +567,7 @@ class FinishActivity : BaseSetupWizardActivity() {
+         private const val ANIM_DURATION_MS = 900L
+         private const val SPRING_BACK_DURATION_MS = 200L
+         private const val FADE_OUT_DURATION_MS = 400L
++        private const val REVEAL_WATCHDOG_GRACE_MS = 3000L
+
+         private val COMMIT_KEY_CODES =
+             setOf(
+@@ -433,8 +581,7 @@ class FinishActivity : BaseSetupWizardActivity() {
 
          private const val LOGO_END_SCALE = 18f
 
@@ -346,10 +409,55 @@ index 0b721aa..5050d8c 100644
      }
  }
 diff --git a/app/src/main/java/org/lineageos/setupwizard/util/SetupWizardUtils.kt b/app/src/main/java/org/lineageos/setupwizard/util/SetupWizardUtils.kt
-index 69d99cd..9ac04d7 100644
+index 69d99cd..b6c546f 100644
 --- a/app/src/main/java/org/lineageos/setupwizard/util/SetupWizardUtils.kt
 +++ b/app/src/main/java/org/lineageos/setupwizard/util/SetupWizardUtils.kt
-@@ -220,11 +220,7 @@ object SetupWizardUtils {
+@@ -52,6 +52,44 @@ import org.lineageos.setupwizard.base.BaseSetupWizardActivity
+ object SetupWizardUtils {
+
+     private const val TAG = "SetupWizardUtils"
++    private const val HOME_DIAGNOSTICS = "awai-home-handoff"
++    private const val HOME_DIAGNOSTICS_LAST = "last"
++
++    fun homeHandoffTarget(context: Context, home: Intent): String =
++        runCatching {
++            when (context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
++                ?.activityInfo?.packageName) {
++                "network.awai.home" -> "awai_home"
++                "com.android.launcher3" -> "launcher3"
++                "com.android.settings" -> "settings"
++                "org.lineageos.setupwizard" -> "setup_wizard"
++                "android" -> "system_resolver"
++                null -> "unresolved"
++                else -> "other_home"
++            }
++        }.getOrDefault("query_failed")
++
++    fun recordHomeHandoff(
++        context: Context,
++        stage: String,
++        target: String = "unchecked",
++        failure: RuntimeException? = null,
++    ) {
++        val last = listOfNotNull(stage, target, failure?.javaClass?.simpleName).joinToString(" / ")
++        Log.i("AwaiBoot", "setup_handoff: $last")
++        runCatching {
++            context.createDeviceProtectedStorageContext()
++                .getSharedPreferences(HOME_DIAGNOSTICS, MODE_PRIVATE)
++                .edit().putString(HOME_DIAGNOSTICS_LAST, last).apply()
++        }.onFailure { Log.w("AwaiBoot", "setup_handoff: local receipt unavailable") }
++    }
++
++    fun lastHomeHandoff(context: Context): String? =
++        runCatching {
++            context.createDeviceProtectedStorageContext()
++                .getSharedPreferences(HOME_DIAGNOSTICS, MODE_PRIVATE)
++                .getString(HOME_DIAGNOSTICS_LAST, null)
++        }.getOrNull()
+
+     private const val OVERLAY_CATEGORY_ACCENT_COLOR = "android.theme.customization.accent_color"
+     private const val OVERLAY_CATEGORY_SYSTEM_PALETTE = "android.theme.customization.system_palette"
+@@ -220,11 +258,7 @@ object SetupWizardUtils {
              Settings.Secure.putInt(contentResolver, Settings.Secure.TV_USER_SETUP_COMPLETE, 1)
          }
 
@@ -362,7 +470,7 @@ index 69d99cd..9ac04d7 100644
          disableHome(context)
          enableStatusBar()
          context.finishAffinity()
-@@ -232,6 +228,31 @@ object SetupWizardUtils {
+@@ -232,6 +266,31 @@ object SetupWizardUtils {
          Log.i(TAG, "Setup complete!")
      }
 
@@ -480,3 +588,87 @@ index ed0a970..18f8bd2 100644
      <string name="done">Done</string>
      <string name="ok">OK</string>
      <string name="loading">Just a sec\u2026</string>
+diff --git a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
+index 2c716dc..a0529c0 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
+@@ -45,8 +45,16 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+     private lateinit var nextIntentResultLauncher: ActivityResultLauncher<Intent>
+
++    protected val usesAwaiDesktopTheme: Boolean
++        get() = resources.configuration.screenWidthDp >= 600 &&
++            !SetupWizardUtils.hasLeanback(this) &&
++            !SetupWizardUtils.isManagedProfile(this)
++
+     override fun onCreate(savedInstanceState: Bundle?) {
+         if (LOGV) {
+             logActivityState("onCreate savedInstanceState=$savedInstanceState")
+         }
++        if (usesAwaiDesktopTheme) {
++            setTheme(R.style.Theme_AwaiSetup_Light)
++        }
+         super.onCreate(savedInstanceState)
+         nextIntentResultLauncher =
+@@ -160,4 +168,18 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+             )
+         }
++        if (resources.configuration.screenWidthDp >= 600 && !SetupWizardUtils.hasLeanback(this)) {
++            val primary = mixin.getPrimaryButtonView()
++            val secondary = mixin.getSecondaryButtonView()
++            primary?.isFocusable = true
++            secondary?.isFocusable = true
++
++            // Give D-pad users a short route to the footer without skipping the Tab order.
++            val firstAction = secondary ?: primary
++            if (firstAction != null) {
++                glifLayout.findManagedViewById<View>(
++                    com.google.android.setupdesign.R.id.sud_floating_back_button
++                )?.nextFocusDownId = firstAction.id
++            }
++        }
+     }
+
+@@ -260,5 +282,8 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+             template.setHeaderText(TextUtils.expandTemplate(getText(titleResId)))
+         }
+-        if (iconResId != -1) {
++        if (usesAwaiDesktopTheme && iconResId == R.drawable.awai_welcome_logo) {
++            // Keep the Awai mark's original colors instead of applying the step icon tint.
++            getDrawable(iconResId)?.let { glifLayout.setIcon(it) }
++        } else if (iconResId != -1) {
+             getDrawable(iconResId)?.mutate()?.let { template.setIcon(it) }
+         }
+diff --git a/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt b/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt
+--- a/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt
+@@ -19,5 +19,6 @@ class RestoreIntroActivity : SubBaseActivity() {
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+-        setDescriptionText(getString(R.string.intro_restore_subtitle, getString(R.string.os_name)))
++        val productName = if (usesAwaiDesktopTheme) R.string.awai_welcome_name else R.string.os_name
++        setDescriptionText(getString(R.string.intro_restore_subtitle, getString(productName)))
+         setNextText(R.string.intro_restore_button)
+     }
+diff --git a/app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt b/app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt
+index c347914..1f7c95f 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/system/DeviceInfoActivity.kt
+@@ -14,12 +14,18 @@ import com.google.android.setupdesign.items.ItemGroup
+ import com.google.android.setupdesign.items.RecyclerItemAdapter
+ import org.lineageos.setupwizard.R
+ import org.lineageos.setupwizard.base.BaseSetupWizardActivity
++import org.lineageos.setupwizard.util.SetupWizardUtils
+
+ class DeviceInfoActivity : BaseSetupWizardActivity() {
+
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+         setNextText(R.string.ok)
++        if (usesAwaiDesktopTheme) {
++            SetupWizardUtils.lastHomeHandoff(this)?.let {
++                setDescriptionText(getString(R.string.awai_home_handoff_status, it))
++            }
++        }
+
+         val itemGroup = ItemGroup()
+         for ((label, value) in deviceIdentifiers()) {

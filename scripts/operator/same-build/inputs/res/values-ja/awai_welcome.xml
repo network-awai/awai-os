@@ -6,4 +6,6 @@
     <string name="awai_welcome_language_label">言語を変更</string>
     <string name="awai_welcome_accessibility">ユーザー補助</string>
     <string name="awai_welcome_start">はじめる</string>
+    <string name="awai_finish_retry_diagnostic">ホームを開けませんでした。もう一度お試しください。\n診断：%1$s</string>
+    <string name="awai_home_handoff_status">前回のホーム起動診断：%1$s</string>
 </resources>

@@ -8,8 +8,15 @@
     <string name="awai_welcome_language_label">Change language</string>
     <string name="awai_welcome_accessibility">Accessibility</string>
     <string name="awai_welcome_start">Start</string>
+    <string name="awai_finish_retry_diagnostic">Couldn’t open Home. Try again.\nDiagnostic: %1$s</string>
+    <string name="awai_home_handoff_status">Last Home handoff: %1$s</string>
     <color name="awai_welcome_ink">#13233D</color>
     <color name="awai_welcome_focus">#4B7BD1</color>
+    <color name="awai_setup_canvas">#E8EEF6</color>
+    <color name="awai_setup_row">#EDF2F8</color>
+    <color name="awai_setup_panel">#FFFFFF</color>
+    <color name="awai_setup_action">#204E9E</color>
+    <color name="awai_setup_muted">#344B68</color>
     <dimen name="awai_welcome_brand_bottom">48dp</dimen>
     <dimen name="awai_welcome_gutter">32dp</dimen>
     <dimen name="awai_welcome_gap">32dp</dimen>
@@ -34,7 +41,7 @@
         <item name="android:textStyle">bold</item>
     </style>
     <style name="AwaiWelcome.Description">
-        <item name="android:textColor">#344B68</item>
+        <item name="android:textColor">@color/awai_setup_muted</item>
         <item name="android:textSize">25sp</item>
     </style>
     <style name="AwaiWelcome.PanelTitle">

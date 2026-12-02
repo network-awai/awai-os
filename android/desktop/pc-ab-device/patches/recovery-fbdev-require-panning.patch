@@ -1,0 +1,11 @@
+diff --git a/minui/graphics_fbdev.cpp b/minui/graphics_fbdev.cpp
+--- a/minui/graphics_fbdev.cpp
++++ b/minui/graphics_fbdev.cpp
+@@ -139,3 +139,5 @@ GRSurface* MinuiBackendFbdev::Init() {
+-  /* check if we can use double buffering */
+-  if (vi.yres * fi.line_length * 2 <= fi.smem_len) {
++  // efifb may map two frames even when the firmware cannot change the scanout offset.
++  // Only use hardware double buffering if the driver can pan by one frame.
++  if (fi.ypanstep != 0 && vi.yres % fi.ypanstep == 0 &&
++      uint64_t{vi.yres} * fi.line_length <= fi.smem_len / 2) {
+     double_buffered = true;

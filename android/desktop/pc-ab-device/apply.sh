@@ -94,3 +94,28 @@ for name in vendor-lineage-no-ota-downgrade.patch vendor-lineage-kernel-output-p
     echo "vendor/lineage $name: applied"
   fi
 done
+
+# Brand the PC recovery menu and support firmware framebuffers without panning.
+recovery="$src/bootable/recovery"
+for name in recovery-awai-menu.patch recovery-fbdev-require-panning.patch; do
+  patch="$here/patches/$name"
+  if git -C "$recovery" apply --reverse --check "$patch" 2>/dev/null; then
+    echo "bootable/recovery $name: already applied"
+  else
+    git -C "$recovery" apply --check "$patch"
+    git -C "$recovery" apply "$patch"
+    echo "bootable/recovery $name: applied"
+  fi
+done
+
+# Match Awai SetupWizard on the Internet page delegated to Android Settings.
+settings="$src/packages/apps/Settings"
+settings_patch="$here/patches/settings-network-awai-palette.patch"
+[ -d "$settings" ] || { echo "no $settings" >&2; exit 1; }
+if git -C "$settings" apply --reverse --check "$settings_patch" 2>/dev/null; then
+  echo "packages/apps/Settings: Awai setup palette already applied"
+else
+  git -C "$settings" apply --check "$settings_patch"
+  git -C "$settings" apply "$settings_patch"
+  echo "packages/apps/Settings: Awai setup palette applied"
+fi

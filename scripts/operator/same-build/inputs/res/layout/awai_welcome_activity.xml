@@ -9,7 +9,7 @@
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#E8EEF6"
+        android:background="@color/awai_setup_canvas"
         android:fillViewport="true">
 
         <LinearLayout

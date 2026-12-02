@@ -500,6 +500,19 @@ these ranges, including the Updater limit for payload properties.
 The updater and Android still verify the signed package on device.
 Retain a record of feed detection, apply, reboot, recovery, and rollback on the same PC.
 
+For a development OTA test, record the installed build, active slot and boot
+ID before the update. Put a new test-only file in `/sdcard/Documents` named
+`awai-ota-<run>.txt` and record its SHA-256 before applying the OTA. After the
+reboot, read the state and check that the same file is intact:
+
+```sh
+bash android/desktop/pc-ab-device/collect-ota-readback.sh \
+  "$ADB_SERIAL" "$NEW_BUILD" "$OLD_SLOT" "$TEST_MARKER_PATH" "$TEST_MARKER_SHA256"
+```
+
+Compare the two boot IDs and retain the A/B slot and marker checks with the
+update result. This measures retention of the test file in shared storage.
+
 The pilot Worker serves the mutable index as `application/json` with
 `Cache-Control: no-store`. The ZIP is a GitHub release asset pinned by its
 signed SHA-256 and size. An Awai repository commit-pinned raw URL can serve
