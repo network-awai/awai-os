@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Stage or remove the dedicated Generic A/B boot build in a private Repo checkout."""
+
+import argparse
+from pathlib import Path
+import re
+import stat
+import subprocess
+import tempfile
+
+
+HERE = Path(__file__).resolve().parent
+GENERIC = "3d402dc58aa2086a960abd076204836259387a79"
+VENDOR = "a3baa61e40ab74294ca0063b81155f259c855e6b"
+PRODUCT = "lineage_Generic_x86_64_awai_ab"
+DEVICE = "device/mainline/generic"
+INIT = "services/generic_init/first_stage_init.cpp"
+
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args])
+
+
+def original(repo, revision, path):
+    return git(repo, "show", f"{revision}:{path}")
+
+
+def patch_init(source):
+    # Use the same merged source patch as the standalone init staging step.
+    with tempfile.TemporaryDirectory(prefix=".awai-init-", dir=source) as temp:
+        root = Path(temp)
+        target = root / INIT
+        target.parent.mkdir(parents=True)
+        before = original(source / "vendor/mainline", VENDOR, INIT)
+        target.write_bytes(before)
+        subprocess.run(
+            ["git", "apply", "--no-index", str(HERE / "generic-init-first-stage.patch")],
+            cwd=root, check=True,
+        )
+        staged = target.read_bytes()
+        if staged == before:
+            raise ValueError("the Generic init patch did not change the pinned source")
+        return staged
+
+
+def changes(source, config, action):
+    device = source / DEVICE
+    vendor = source / "vendor/mainline"
+    for repo, expected in [(device, GENERIC), (vendor, VENDOR)]:
+        if git(repo, "rev-parse", "HEAD").decode().strip() != expected:
+            raise ValueError(f"{repo}: expected pinned revision {expected}")
+        # A symlink to another repository could write outside the candidate.
+        if repo.resolve() != repo:
+            raise ValueError(f"expected a private real directory: {repo}")
+    if not re.fullmatch(r"/[A-Za-z0-9._/+\-]+", str(config)):
+        raise ValueError("candidate build config must be a Make-safe absolute path")
+    if action != "unstage" and not config.is_file():
+        raise ValueError("candidate build config must be an existing file")
+    if config.is_relative_to(source):
+        raise ValueError("store candidate build inputs outside the source checkout")
+
+    boards = "Generic_x86_64/BoardConfig.mk"
+    products = "AndroidProducts.mk"
+    fragments = f"{DEVICE}/awai-ab"
+    board = original(device, GENERIC, boards)
+    product_list = original(device, GENERIC, products)
+    product_file = device / f"Generic_x86_64/{PRODUCT}.mk"
+
+    yield device / boards, board, board + f"""
+ifeq ($(TARGET_PRODUCT),{PRODUCT})
+AWAI_GENERIC_AB_BOOT_PACKAGING := true
+include {config}
+include {fragments}/boot-image-board.mk
+endif
+""".encode()
+    yield device / products, product_list, product_list + f"""
+PRODUCT_MAKEFILES += $(LOCAL_DIR)/Generic_x86_64/{PRODUCT}.mk
+COMMON_LUNCH_CHOICES += {PRODUCT}-userdebug
+""".encode()
+    yield product_file, None, f"""# SPDX-License-Identifier: Apache-2.0
+$(call inherit-product, {DEVICE}/Generic_x86_64/lineage_Generic_x86_64.mk)
+
+AWAI_GENERIC_AB_BOOT_PACKAGING := true
+include {fragments}/boot-image-product.mk
+PRODUCT_NAME := {PRODUCT}
+PRODUCT_DEVICE := Generic_x86_64
+""".encode()
+
+    for name in ["boot-image-board.mk", "boot-image-product.mk", "fstab.generic_awai_ab"]:
+        yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
+
+    yield vendor / INIT, original(vendor, VENDOR, INIT), patch_init(source)
+    yield vendor / "services/generic_init/first_stage_awai_ab.h", None, (
+        HERE / "first_stage_awai_ab.h"
+    ).read_bytes()
+
+
+def select_changes(source, config, action):
+    selected = []
+    for path, original_bytes, staged_bytes in changes(source, config, action):
+        # Refuse symlinks, directories and local content even if unrelated paths are dirty.
+        if path.resolve() != path or (path.exists() and not path.is_file()):
+            raise ValueError(f"refusing unexpected filesystem entry: {path}")
+        current = path.read_bytes() if path.exists() else None
+        if current not in (original_bytes, staged_bytes):
+            raise ValueError(f"refusing to overwrite local content: {path}")
+        desired = original_bytes if action == "unstage" else staged_bytes
+        if current != desired:
+            selected.append((path, desired))
+    return selected
+
+
+def apply(action, source, config):
+    selected = select_changes(source, config, action)
+    if action == "check":
+        if selected:
+            raise ValueError("candidate staging is incomplete")
+        return
+    for path, content in selected:
+        if content is None:
+            path.unlink()
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o644
+        with tempfile.TemporaryDirectory(prefix=".awai-source-", dir=path.parent) as temp:
+            replacement = Path(temp) / path.name
+            replacement.write_bytes(content)
+            replacement.chmod(mode)
+            replacement.replace(path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("stage", "check", "unstage"))
+    parser.add_argument("source", type=Path, help="private pinned Android Repo checkout")
+    parser.add_argument("config", type=Path, help="candidate board inputs outside source checkout")
+    args = parser.parse_args()
+    try:
+        apply(args.action, args.source.resolve(), args.config.resolve())
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()
