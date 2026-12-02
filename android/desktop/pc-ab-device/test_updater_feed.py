@@ -74,11 +74,11 @@ class UpdaterFeedTest(unittest.TestCase):
 
     def test_mainline_generic_target_build_requires_complete_ab_inputs(self):
         dynamic = ("use_dynamic_partitions=true\nsuper_metadata_device=super\n"
-                   "dynamic_partition_list=system vendor product\n")
+                   "dynamic_partition_list=system vendor system_dlkm vendor_dlkm product\n")
         entries = {
             "SYSTEM/build.prop": "ro.product.system.device=Generic_x86_64\n",
             "META/misc_info.txt": "ab_update=true\navb_enable=true\n",
-            "META/ab_partitions.txt": "boot\nvendor_boot\nvbmeta\nsystem\nvendor\nproduct\n",
+            "META/ab_partitions.txt": "boot\nvendor_boot\nvbmeta\nsystem\nvendor\nsystem_dlkm\nvendor_dlkm\nproduct\n",
             "META/dynamic_partitions_info.txt": dynamic,
             "VENDOR/apex/com.android.hardware.boot.grub.apex": b"apex",
             "IMAGES/boot.img": b"ANDROID!",
@@ -86,6 +86,8 @@ class UpdaterFeedTest(unittest.TestCase):
             "IMAGES/vbmeta.img": b"AVB0",
             "IMAGES/system.img": b"system",
             "IMAGES/vendor.img": b"vendor",
+            "IMAGES/system_dlkm.img": b"system_dlkm",
+            "IMAGES/vendor_dlkm.img": b"vendor_dlkm",
             "IMAGES/product.img": b"product",
         }
         cases = (
@@ -102,13 +104,18 @@ class UpdaterFeedTest(unittest.TestCase):
              "protected disk partitions"),
             ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"].replace("vbmeta\n", "")},
              "lacks boot, vendor_boot, vbmeta"),
-            ({"META/dynamic_partitions_info.txt": dynamic.replace("system vendor product", "system")},
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"].replace("system_dlkm\n", ""),
+              "META/dynamic_partitions_info.txt": dynamic.replace(" system_dlkm", ""),
+              "IMAGES/system_dlkm.img": None},
+             "required logical partition"),
+            ({"META/dynamic_partitions_info.txt": dynamic.replace(" vendor_dlkm", "")},
              "single-super partition layout"),
-            ({"META/dynamic_partitions_info.txt": dynamic.replace("system vendor product", "system vendor boot")},
+            ({"META/dynamic_partitions_info.txt": dynamic.replace(" product", " product boot")},
              "single-super partition layout"),
             ({"VENDOR/apex/com.android.hardware.boot.grub.apex": None}, "requires the GRUB BootControl"),
             ({"IMAGES/boot.img": b"UPSTREAM"}, "invalid IMAGES/boot.img header"),
             ({"IMAGES/product.img": None}, "requires one nonempty IMAGES/product.img"),
+            ({"IMAGES/vendor_dlkm.img": None}, "requires one nonempty IMAGES/vendor_dlkm.img"),
         )
         with TemporaryDirectory() as directory:
             package = Path(directory) / "target-files.zip"
