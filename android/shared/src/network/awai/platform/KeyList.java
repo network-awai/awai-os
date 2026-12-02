@@ -89,6 +89,16 @@ public final class KeyList {
      * keys-expired, keys-role, keys-count, keys-key, keys-duplicate.
      */
     public static KeyList verify(byte[] raw, byte[] signature, byte[] rootSpki, long now, long sequenceFloor) throws Exception {
+        return verify(raw, signature, rootSpki, now, sequenceFloor, true);
+    }
+
+    /** Authenticates sequence metadata without allowing an expired list to verify role signatures. */
+    static long authenticatedSequence(byte[] raw, byte[] signature, byte[] rootSpki, long now) throws Exception {
+        return verify(raw, signature, rootSpki, now, 0, false).sequence;
+    }
+
+    private static KeyList verify(byte[] raw, byte[] signature, byte[] rootSpki, long now,
+                                  long sequenceFloor, boolean requireCurrent) throws Exception {
         if (raw == null || raw.length < 1 || raw.length > MAX_BYTES || signature == null || rootSpki == null)
             throw new SecurityException("keys-size");
         boolean signed;
@@ -105,7 +115,7 @@ public final class KeyList {
         long sequence = number(lines[1], "sequence "), issuedAt = number(lines[2], "issued "), expiresAt = number(lines[3], "expires ");
         if (sequence < 1 || sequence < sequenceFloor) throw new SecurityException("keys-rollback");
         if (issuedAt < 1 || issuedAt > now + CLOCK_SKEW_SECONDS) throw new SecurityException("keys-issued");
-        if (expiresAt <= now || expiresAt <= issuedAt || expiresAt - issuedAt > MAX_LIFETIME_SECONDS)
+        if ((requireCurrent && expiresAt <= now) || expiresAt <= issuedAt || expiresAt - issuedAt > MAX_LIFETIME_SECONDS)
             throw new SecurityException("keys-expired");
         Map<String, List<byte[]>> keys = new LinkedHashMap<>();
         keys.put(CATALOG, new ArrayList<byte[]>()); keys.put(POINTER, new ArrayList<byte[]>());

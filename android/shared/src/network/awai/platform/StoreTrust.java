@@ -24,37 +24,72 @@ public final class StoreTrust {
     static final String PREFS = "store-keys";
 
     /** The list to use now. Records its sequence as the floor when it is higher than the saved one. */
-    public static KeyList load(Context c) throws Exception {
-        AssetManager assets = c.getAssets();
-        byte[] root = Integrity.read(assets.open("store-root.der"), 4096);
-        byte[] raw = Integrity.read(assets.open("keys.txt"), KeyList.MAX_BYTES);
-        byte[] sig = Integrity.read(assets.open("keys.sig"), 4096);
+    public static synchronized KeyList load(Context c) throws Exception {
         SharedPreferences p = c.getSharedPreferences(PREFS, 0);
-        long floor = p.getLong("highest", 0);
-        byte[] savedRaw = decode(p.getString("raw", null)), savedSig = decode(p.getString("signature", null));
-        KeyList k = KeyList.choose(raw, sig, savedRaw, savedSig, root, System.currentTimeMillis() / 1000, floor);
-        if (k.sequence > floor) p.edit().putLong("highest", k.sequence).commit();
+        Lists lists = new Lists(c.getAssets(), p);
+        requireSameSequence(lists.bundledSequence, lists.bundledRaw, lists.savedSequence, lists.savedRaw);
+        KeyList k = KeyList.choose(lists.bundledRaw, lists.bundledSig, lists.savedRaw, lists.savedSig,
+                lists.root, lists.now, lists.floor);
+        if (k.sequence > p.getLong("highest", 0) && !p.edit().putLong("highest", k.sequence).commit())
+            throw new SecurityException("keys-store");
         return k;
     }
 
     /**
-     * Verifies a fetched list envelope ({@code {"raw": "...", "signature": "base64"}}) against the bundled root
-     * and the saved floor, and keeps it when its sequence is above the one in use. Returns the list in use.
+     * Verifies a fetched list envelope against the root, rejecting older sequences and different bytes at
+     * an existing sequence. A newer list can replace an expired or conflicting saved list.
      */
-    public static KeyList admit(Context c, byte[] envelope) throws Exception {
+    public static synchronized KeyList admit(Context c, byte[] envelope) throws Exception {
         if (envelope == null || envelope.length > MAX_ENVELOPE_BYTES) throw new SecurityException("keys-size");
-        KeyList current = load(c);
         JSONObject e = new JSONObject(new String(envelope, StandardCharsets.UTF_8));
         if (e.length() != 2) throw new SecurityException("keys-shape");
         byte[] raw = e.getString("raw").getBytes(StandardCharsets.US_ASCII);
         byte[] sig = java.util.Base64.getMimeDecoder().decode(e.getString("signature"));
-        byte[] root = Integrity.read(c.getAssets().open("store-root.der"), 4096);
         SharedPreferences p = c.getSharedPreferences(PREFS, 0);
-        KeyList fetched = KeyList.verify(raw, sig, root, System.currentTimeMillis() / 1000, p.getLong("highest", 0));
-        if (fetched.sequence <= current.sequence) return current;
+        Lists lists = new Lists(c.getAssets(), p);
+        KeyList fetched = KeyList.verify(raw, sig, lists.root, lists.now, lists.floor);
+        requireSameSequence(fetched.sequence, raw, lists.bundledSequence, lists.bundledRaw);
+        requireSameSequence(fetched.sequence, raw, lists.savedSequence, lists.savedRaw);
+        if (fetched.sequence == lists.floor) {
+            if (fetched.sequence != lists.bundledSequence && fetched.sequence != lists.savedSequence)
+                throw new SecurityException("keys-sequence-conflict");
+            return fetched;
+        }
         if (!p.edit().putString("raw", encode(fetched.raw())).putString("signature", encode(fetched.signature()))
                 .putLong("highest", fetched.sequence).commit()) throw new SecurityException("keys-store");
         return fetched;
+    }
+
+    private static final class Lists {
+        final byte[] root, bundledRaw, bundledSig, savedRaw, savedSig;
+        final long now, bundledSequence, savedSequence, floor;
+
+        Lists(AssetManager assets, SharedPreferences prefs) throws Exception {
+            root = Integrity.read(assets.open("store-root.der"), 4096);
+            bundledRaw = Integrity.read(assets.open("keys.txt"), KeyList.MAX_BYTES);
+            bundledSig = Integrity.read(assets.open("keys.sig"), 4096);
+            savedRaw = decode(prefs.getString("raw", null));
+            savedSig = decode(prefs.getString("signature", null));
+            now = System.currentTimeMillis() / 1000;
+            bundledSequence = KeyList.authenticatedSequence(bundledRaw, bundledSig, root, now);
+            savedSequence = savedSequence();
+            floor = Math.max(prefs.getLong("highest", 0), Math.max(bundledSequence, savedSequence));
+        }
+
+        private long savedSequence() throws Exception {
+            if (savedRaw == null) return 0;
+            try {
+                return KeyList.authenticatedSequence(savedRaw, savedSig, root, now);
+            } catch (SecurityException invalidSaved) {
+                // Keep the persisted floor; unauthenticated bytes cannot establish a sequence identity.
+                return 0;
+            }
+        }
+    }
+
+    private static void requireSameSequence(long sequence, byte[] raw, long existingSequence, byte[] existingRaw) {
+        if (sequence == existingSequence && !java.util.Arrays.equals(raw, existingRaw))
+            throw new SecurityException("keys-sequence-conflict");
     }
 
     private static byte[] decode(String s) { return s == null ? null : java.util.Base64.getDecoder().decode(s); }

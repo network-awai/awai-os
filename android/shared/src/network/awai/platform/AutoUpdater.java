@@ -23,8 +23,8 @@ import java.util.Map;
 
 /**
  * One automatic-update check (AWAI-3653, step 5). Runs only while the person's standing update
- * approval is in force, and reaches only the fixed pointer URL and the commit-pinned URLs the
- * verified pointer lists, all on raw.githubusercontent.com. Each step is logged for the person.
+ * approval is in force, and reaches only the packaged feed and the commit-pinned URLs the
+ * verified pointer lists. Each step is logged for the person.
  */
 public final class AutoUpdater {
     private AutoUpdater() {}
@@ -41,7 +41,7 @@ public final class AutoUpdater {
         UpdatePolicy.Approval a = approval(c);
         long now = System.currentTimeMillis() / 1000;
         boolean hasInternet = c.checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED;
-        if (!hasInternet || !UpdatePolicy.approvalRefusals(a, "network.awai.store.check", now).isEmpty()) {
+        if (!hasInternet || UpdateFeed.read(c) == null || !UpdatePolicy.approvalRefusals(a, "network.awai.store.check", now).isEmpty()) {
             js.cancel(JOB_ID);
             return;
         }
@@ -56,6 +56,11 @@ public final class AutoUpdater {
 
     /** One full check. Never throws; every outcome is logged. */
     public static void run(Context c) {
+        UpdateFeed feed = UpdateFeed.read(c);
+        if (feed == null) {
+            sync(c);
+            return;
+        }
         long now = System.currentTimeMillis() / 1000;
         UpdatePolicy.Approval a = approval(c);
         if (!UpdatePolicy.approvalRefusals(a, "network.awai.store.check", now).isEmpty()) {
@@ -65,20 +70,7 @@ public final class AutoUpdater {
         }
         SharedPreferences prefs = c.getSharedPreferences(AutoInstall.PREFS, 0);
         try {
-            KeyList key = StoreTrust.load(c);
-            // A newer key list replaces or withdraws role keys. A refused or unreachable list keeps the one in use.
-            try { KeyList fetched = StoreTrust.admit(c, fetch(StoreTrust.URL, StoreTrust.MAX_ENVELOPE_BYTES));
-                if (fetched.sequence > key.sequence) log(c, "keys", null, "sequence " + fetched.sequence);
-                key = fetched; }
-            catch (Exception notAdopted) { log(c, notAdopted instanceof SecurityException ? "keys-refused" : "keys-unreachable", null, code(notAdopted)); }
-            long floor = prefs.getLong("pointer-sequence", 0);
-            LatestPointer p = LatestPointer.verifyEnvelope(fetch(LatestPointer.URL, LatestPointer.MAX_ENVELOPE_BYTES), key, now, floor);
-            prefs.edit().putLong("pointer-sequence", p.sequence).commit();
-
-            byte[] envelope = fetch(p.catalog.url, (int) p.catalog.maxBytes);
-            p.checkCatalog(envelope);
-            admitCatalog(c, envelope, key, now, p);
-            log(c, "catalog", null, "sequence " + p.sequence);
+            LatestPointer p = refreshCatalog(c, feed, now);
 
             Catalog catalog = new Catalog(c);
             JSONArray apps = new JSONObject(catalog.json()).getJSONArray("apps");
@@ -94,7 +86,7 @@ public final class AutoUpdater {
                 if (!p.apks.containsKey(id)) { log(c, "refused", id, "not-in-pointer"); refused++; continue; }
                 LatestPointer.Pin pin = p.apks.get(id);
                 if (bytesToday(prefs, now) + pin.maxBytes > AutoInstall.DAILY_BYTE_BUDGET) { log(c, "refused", id, "daily-budget"); refused++; continue; }
-                if (catalog.isOnlineDelivery(id)) stage(c, p, id, pin);
+                if (catalog.isOnlineDelivery(id)) stage(c, feed, p, id, pin, true);
                 AutoInstall.Result r = AutoInstall.attempt(c, id);
                 if (r.refusals.isEmpty()) { log(c, "installing", id, app.getString("versionName")); installed++; }
                 else { log(c, "refused", id, join(r.refusals)); refused++; }
@@ -104,6 +96,52 @@ public final class AutoUpdater {
         } catch (Exception e) {
             log(c, "error", null, code(e));
         }
+    }
+
+    static synchronized LatestPointer refreshCatalog(Context c, UpdateFeed feed, long now) throws Exception {
+        KeyList key = currentKeys(c, feed);
+        LatestPointer pointer = loadPointer(c, feed, key, now);
+        byte[] envelope = fetch(feed, pointer.catalog.url, (int) pointer.catalog.maxBytes);
+        pointer.checkCatalog(envelope);
+        admitCatalog(c, envelope, key, now, pointer);
+        log(c, "catalog", null, "sequence " + pointer.sequence);
+        return pointer;
+    }
+
+    /** Called only after an explicit native confirmation for the selected APK. */
+    static synchronized void stageProductApk(Context c, UpdateFeed feed, String id, String approvedSha)
+            throws Exception {
+        if (feed.development) throw new SecurityException("product-feed");
+        long now = System.currentTimeMillis() / 1000;
+        LatestPointer pointer = loadPointer(c, feed, currentKeys(c, feed), now);
+        LatestPointer.Pin pin = approvedProductPin(pointer, id, approvedSha);
+        stage(c, feed, pointer, id, pin, false);
+    }
+
+    static LatestPointer.Pin approvedProductPin(LatestPointer pointer, String id, String approvedSha) {
+        LatestPointer.Pin pin = pointer.apks.get(id);
+        if (pin == null || !pin.sha256.equals(approvedSha)) throw new SecurityException("product-selection-changed");
+        return pin;
+    }
+
+    private static KeyList currentKeys(Context c, UpdateFeed feed) throws Exception {
+        try {
+            return StoreTrust.admit(c, fetch(feed, feed.base + "keys-envelope.json", StoreTrust.MAX_ENVELOPE_BYTES));
+        } catch (Exception notAdopted) {
+            log(c, notAdopted instanceof SecurityException ? "keys-refused" : "keys-unreachable", null, code(notAdopted));
+            if (!feed.development) throw notAdopted;
+            return StoreTrust.load(c);
+        }
+    }
+
+    private static LatestPointer loadPointer(Context c, UpdateFeed feed, KeyList key, long now) throws Exception {
+        SharedPreferences prefs = c.getSharedPreferences(AutoInstall.PREFS, 0);
+        String pointerFloor = "pointer-sequence" + feed.scope;
+        LatestPointer pointer = LatestPointer.verifyEnvelope(fetch(feed, feed.base + "pointer-envelope.json",
+                LatestPointer.MAX_ENVELOPE_BYTES), key, now, prefs.getLong(pointerFloor, 0),
+                !feed.development, feed.repository);
+        if (!prefs.edit().putLong(pointerFloor, pointer.sequence).commit()) throw new SecurityException("pointer-store");
+        return pointer;
     }
 
     private static String code(Exception e) {
@@ -119,7 +157,7 @@ public final class AutoUpdater {
                 android.util.Base64.decode(signature, android.util.Base64.DEFAULT), key, now);
         Catalog.checkOnline(candidate);
         long revision = candidate.getLong("revision");
-        if (revision < new Catalog(c).valueRevision()) throw new SecurityException("catalog-rollback");
+        if (revision < Catalog.revisionFloor(c)) throw new SecurityException("catalog-rollback");
         JSONArray listed = candidate.getJSONArray("apps");
         for (Map.Entry<String, LatestPointer.Pin> pin : p.apks.entrySet()) {
             String digest = null;
@@ -134,27 +172,29 @@ public final class AutoUpdater {
         if (!Catalog.saveOnline(c, raw, signature, revision)) throw new SecurityException("catalog-store");
     }
 
-    private static void stage(Context c, LatestPointer p, String id, LatestPointer.Pin pin) throws Exception {
+    private static synchronized void stage(Context c, UpdateFeed feed, LatestPointer p, String id, LatestPointer.Pin pin,
+                              boolean automatic) throws Exception {
         File target = new File(c.getFilesDir(), Catalog.onlineFileFor(id));
         if (target.isFile()) { // already staged and still the pinned bytes
             try { p.checkApk(id, Integrity.read(new java.io.FileInputStream(target), (int) pin.maxBytes)); return; }
             catch (Exception stale) { /* fetch again */ }
         }
-        byte[] bytes = fetch(pin.url, (int) pin.maxBytes);
+        byte[] bytes = fetch(feed, pin.url, (int) pin.maxBytes);
         p.checkApk(id, bytes);
-        SharedPreferences prefs = c.getSharedPreferences(AutoInstall.PREFS, 0);
-        long now = System.currentTimeMillis() / 1000;
-        prefs.edit().putLong("download-day", now / 86400).putLong("download-bytes", bytesToday(prefs, now) + bytes.length).commit();
+        if (automatic) {
+            SharedPreferences prefs = c.getSharedPreferences(AutoInstall.PREFS, 0);
+            long now = System.currentTimeMillis() / 1000;
+            prefs.edit().putLong("download-day", now / 86400).putLong("download-bytes", bytesToday(prefs, now) + bytes.length).commit();
+        }
         File temporary = File.createTempFile("auto-", ".apk", c.getFilesDir());
         try (FileOutputStream out = new FileOutputStream(temporary)) { out.write(bytes); out.getFD().sync(); }
         if (!temporary.renameTo(target)) { temporary.delete(); throw new SecurityException("stage"); }
     }
 
-    /** GET over HTTPS to raw.githubusercontent.com only, no redirects, bounded body. */
-    static byte[] fetch(String url, int limit) throws Exception {
+    /** GET from the packaged HTTPS feed, with no redirects and a bounded body. */
+    private static byte[] fetch(UpdateFeed feed, String url, int limit) throws Exception {
+        if (!feed.permitsFetch(url)) throw new SecurityException("fetch-origin");
         URL u = new URL(url);
-        if (!"https".equals(u.getProtocol()) || !"raw.githubusercontent.com".equals(u.getHost()) || u.getPort() != -1)
-            throw new SecurityException("fetch-origin");
         HttpURLConnection h = (HttpURLConnection) u.openConnection();
         h.setInstanceFollowRedirects(false);
         h.setConnectTimeout(15000);
@@ -163,7 +203,7 @@ public final class AutoUpdater {
         h.setRequestProperty("Accept-Encoding", "identity");
         try {
             if (h.getResponseCode() != 200) throw new SecurityException("fetch-status");
-            if (!"raw.githubusercontent.com".equals(h.getURL().getHost())) throw new SecurityException("fetch-origin");
+            if (!url.equals(h.getURL().toExternalForm())) throw new SecurityException("fetch-origin");
             long declared = h.getContentLengthLong();
             if (declared > limit) throw new SecurityException("fetch-size");
             try (InputStream in = h.getInputStream()) { return Integrity.read(in, limit); }
@@ -177,7 +217,15 @@ public final class AutoUpdater {
     }
 
     static UpdatePolicy.Approval approval(Context c) {
-        return UpdateApprovalRecord.decode(c.getSharedPreferences(AutoInstall.PREFS, 0).getString("approval", null));
+        UpdateFeed feed = UpdateFeed.read(c);
+        return UpdateApprovalRecord.decode(feed == null ? null
+                : c.getSharedPreferences(AutoInstall.PREFS, 0).getString("approval" + feed.scope, null));
+    }
+
+    static boolean saveApproval(Context c, UpdatePolicy.Approval approval) {
+        UpdateFeed feed = UpdateFeed.read(c);
+        return feed != null && c.getSharedPreferences(AutoInstall.PREFS, 0).edit()
+                .putString("approval" + feed.scope, UpdateApprovalRecord.encode(approval)).commit();
     }
 
     /** Appends one entry to the person-visible log: {at, kind, id, detail}; keeps the last 50. */
