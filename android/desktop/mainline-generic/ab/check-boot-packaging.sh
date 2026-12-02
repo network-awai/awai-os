@@ -23,6 +23,7 @@ TARGET_DEVICE := Generic_x86_64
 TARGET_COPY_OUT_VENDOR_RAMDISK := vendor_ramdisk
 BOARD_BOOTIMAGE_PARTITION_SIZE := 1048576
 BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 1048576
+BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := erofs.ko ext4.ko
 BOARD_KERNEL_CMDLINE := androidboot.verifiedbootstate=orange androidboot.selinux=permissive rdinit=/system/bin/generic_init androidboot.slot_suffix=_b
 BOARD_BOOTCONFIG := androidboot.fstab_suffix=legacy androidboot.awai_ab_handoff=stale androidboot.boot_part_uuid=stale androidboot.vbmeta.digest=stale
 ifneq ($(PRODUCT_ONLY),true)
@@ -36,6 +37,7 @@ check:
 	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init'
 	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.fstab_suffix=generic_awai_ab'
 	@test '$(BOARD_AVB_KEY_PATH)' = 'key.pem'
+	@test '$(BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD)' = 'erofs.ko ext4.ko nvme.ko'
 	@test '$(PRODUCT_COPY_FILES)' = 'device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab'
 MAKE
 if make --no-print-directory -f fixture.mk PACKAGING="$here" check > opt-in-negative.txt 2>&1; then
