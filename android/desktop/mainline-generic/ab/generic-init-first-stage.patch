@@ -1,0 +1,70 @@
+--- a/services/generic_init/first_stage_init.cpp
++++ b/services/generic_init/first_stage_init.cpp
+@@ -46,6 +46,7 @@
+
+ #include "debug_ramdisk.h"
+ #include "dynamic_mount_handler.h"
++#include "first_stage_awai_ab.h"
+ #include "first_stage_console.h"
+ #include "first_stage_mount.h"
+ #include "ota_utils.h"
+@@ -64,8 +65,6 @@
+ using namespace std::literals;
+
+ namespace fs = std::filesystem;
+-
+-bool use_first_stage_mount = false;
+
+ namespace android {
+ namespace init {
+@@ -510,12 +509,49 @@
+
+     boot_clock::time_point module_start_time = boot_clock::now();
+     BootMode boot_mode = GetBootMode(cmdline, bootconfig);
++    auto awai_boot_parameter = [&](const std::string& name) {
++        const std::string key = "androidboot." + name;
++        std::string value;
++        if (!fs_mgr::GetBootconfigFromString(bootconfig, key, &value)) {
++            fs_mgr::GetKernelCmdline(key, &value);
++        }
++        return value;
++    };
++    const AwaiAbBoot awai_ab_boot{
++            awai_boot_parameter("awai_ab_handoff"),
++            awai_boot_parameter("fstab_suffix"),
++            awai_boot_parameter("slot_suffix"),
++            fs_mgr::GetBootPartUuid(),
++            awai_boot_parameter("verifiedbootstate"),
++            awai_boot_parameter("vbmeta.hash_alg"),
++            awai_boot_parameter("vbmeta.size"),
++            awai_boot_parameter("vbmeta.digest"),
++    };
++    const bool has_candidate_fstab =
++            access(kAwaiAbFstab, F_OK) == 0 || access(kAwaiAbNestedFstab, F_OK) == 0;
++    const bool is_normal_boot = boot_mode == BootMode::NORMAL_MODE && !IsRecoveryMode() &&
++                                !ForceNormalBoot(cmdline, bootconfig);
++    const auto awai_ab_route =
++            SelectAwaiAbRoute(awai_ab_boot, has_candidate_fstab, is_normal_boot);
++    if (awai_ab_route == AwaiAbRoute::Reject) {
++        LOG(FATAL) << "Invalid Awai Generic A/B handoff";
++    }
++
++    const bool use_first_stage_mount = awai_ab_route == AwaiAbRoute::FirstStage;
++    if (use_first_stage_mount) {
++        fs_mgr::Fstab fstab;
++        if (!fs_mgr::ReadDefaultFstab(&fstab) || !CheckAwaiAbFstab(fstab, awai_ab_boot.slot)) {
++            LOG(FATAL) << "Unexpected Generic A/B first-stage fstab";
++        }
++    }
+     if (!LoadKernelModules(boot_mode, false, want_parallel_mode, want_parallel_test,
+                            "/lib/modules")) {
+         LOG(ERROR) << "Failed to load kernel modules from ramdisk";
+     }
+
+-    MaybeResumeFromHibernation(bootconfig);
++    if (!use_first_stage_mount) {
++        MaybeResumeFromHibernation(bootconfig);
++    }
+
+     std::unique_ptr<FirstStageMount> fsm;
+     bool fsm_created_devices = false;
