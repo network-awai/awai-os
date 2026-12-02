@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if (( $# < 2 || $# > 3 )); then
-    printf 'Usage: %s <authorized-adb-serial> <expected-incremental> [previous-slot]\n' "$0" >&2
+if (( $# < 2 || $# == 4 || $# > 5 )); then
+    printf 'Usage: %s <authorized-adb-serial> <expected-incremental> [previous-slot [retained-file sha256]]\n' "$0" >&2
     exit 2
 fi
 
 serial=$1
 expected_incremental=$2
 previous_slot=${3:-}
+retained_file=${4:-}
+retained_sha256=${5:-}
 if [[ ! $serial =~ ^[[:alnum:]][[:alnum:].:_-]*$ ||
       ! $expected_incremental =~ ^[[:alnum:]][[:alnum:]._-]*$ ||
       ( -n $previous_slot && $previous_slot != _a && $previous_slot != _b ) ]]; then
     printf 'Invalid ADB serial, incremental build, or A/B slot.\n' >&2
+    exit 2
+fi
+if (( $# == 5 )) && [[ ! $retained_file =~ ^/sdcard/Documents/awai-ota-[[:alnum:]_.-]+\.txt$ ||
+      ! $retained_sha256 =~ ^[[:xdigit:]]{64}$ ]]; then
+    printf 'Expected an Awai OTA test marker in Documents and its SHA-256.\n' >&2
     exit 2
 fi
 
@@ -38,6 +45,9 @@ fi
 printf 'captured_at_utc=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 printf 'product=%s\nincremental=%s\nslot=%s\nboot_completed=%s\n' \
     "$product" "$incremental" "$slot" "$boot_completed"
+printf 'boot_id='
+adb -s "$serial" shell cat /proc/sys/kernel/random/boot_id \
+    | tr -d '\r' || printf 'unavailable\n'
 printf '\nHOME role\n'
 adb -s "$serial" shell cmd role get-role-holders --user 0 android.app.role.HOME \
     | tr -d '\r' || printf 'unavailable\n'
@@ -68,4 +78,16 @@ fi
 if [[ -n $previous_slot && $slot == "$previous_slot" ]]; then
     printf 'The active slot still matches the pre-update slot.\n' >&2
     exit 1
+fi
+if [[ -n $retained_file ]]; then
+    if ! readback=$(adb -s "$serial" shell sha256sum "$retained_file" | tr -d '\r'); then
+        printf 'The OTA test marker could not be read.\n' >&2
+        exit 1
+    fi
+    read -r actual_sha256 _ <<<"$readback"
+    if [[ $actual_sha256 != "$(printf '%s' "$retained_sha256" | tr 'A-F' 'a-f')" ]]; then
+        printf 'The OTA test marker SHA-256 changed.\n' >&2
+        exit 1
+    fi
+    printf 'retained_marker_sha256=%s\n' "$actual_sha256"
 fi
