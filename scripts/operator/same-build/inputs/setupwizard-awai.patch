@@ -521,3 +521,24 @@ index ed0a970..18f8bd2 100644
      <string name="done">Done</string>
      <string name="ok">OK</string>
      <string name="loading">Just a sec\u2026</string>
+diff --git a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
+index 2c716dc..f5f371e 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
+@@ -161,2 +161,16 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+         }
++        if (resources.configuration.screenWidthDp >= 600 && !SetupWizardUtils.hasLeanback(this)) {
++            val primary = mixin.getPrimaryButtonView()
++            val secondary = mixin.getSecondaryButtonView()
++            primary?.isFocusable = true
++            secondary?.isFocusable = true
++
++            // Give D-pad users a short route to the footer without skipping the Tab order.
++            val firstAction = secondary ?: primary
++            if (firstAction != null) {
++                glifLayout.findManagedViewById<View>(
++                    com.google.android.setupdesign.R.id.sud_floating_back_button
++                )?.nextFocusDownId = firstAction.id
++            }
++        }
+     }

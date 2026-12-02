@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 const here = fileURLToPath(new URL(".", import.meta.url));
 const patchPath = join(here, "same-build/inputs/setupwizard-awai.patch");
 const FINISH = "app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt";
+const BASE = "app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt";
 
 const patch = readFileSync(patchPath, "utf8");
 
@@ -133,7 +134,7 @@ function nativeFinishViolations(text) {
   return v;
 }
 
-test("patch touches the same nine SetupWizard files", () => {
+test("patch is limited to the expected SetupWizard files", () => {
   const files = [...patch.matchAll(/^diff --git a\/(\S+) b\//gm)].map((m) => m[1]);
   assert.deepEqual(files, [
     "app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt",
@@ -145,7 +146,18 @@ test("patch touches the same nine SetupWizard files", () => {
     "app/src/main/res/layout/finish_activity.xml",
     "app/src/main/res/values-ja/strings.xml",
     "app/src/main/res/values/strings.xml",
+    BASE,
   ]);
+});
+
+test("wide non-TV pages make their existing footer actions reachable by keyboard", () => {
+  const footer = newSide(patch, BASE);
+  assert.match(footer, /screenWidthDp >= 600 && !SetupWizardUtils\.hasLeanback\(this\)/);
+  assert.match(footer, /primary\?\.isFocusable = true/);
+  assert.match(footer, /secondary\?\.isFocusable = true/);
+  assert.match(footer, /firstAction = secondary \?: primary/);
+  assert.match(footer, /sud_floating_back_button\s*\)\?\.nextFocusDownId = firstAction\.id/);
+  assert.doesNotMatch(footer, /nextFocusForwardId/);
 });
 
 test("native finish recovers instead of leaving the wallpaper", () => {
