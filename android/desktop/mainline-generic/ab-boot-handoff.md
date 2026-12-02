@@ -15,9 +15,11 @@ Supply `cmdpath` and the installed tail layout when calling
 | 2 | Lower-case GPT partition GUID of the newly installed `persist` |
 | 3–8 | Planned GPT partition numbers for `persist`, `misc`, `boot_a`, `boot_b`, `vendor_boot_a` and `vendor_boot_b`, in that order |
 
-The helper verifies each GUID on that EFI disk. The GUIDs for `misc` and
-the four slot partitions use the existing PC planner's contract. Slot state is
-in the new `persist` filesystem, which Android must mount at
+The helper verifies each GUID on that EFI disk and refuses reused partition
+numbers or GUIDs among the EFI and configured handoff partitions. The install
+receipt must verify GUID uniqueness across all entries on the disk. The GUIDs
+for `misc` and the four slot partitions use the existing PC planner's contract.
+Slot state is in the new `persist` filesystem, which Android must mount at
 `/mnt/vendor/_persist` for the GRUB BootControl APEX. The state file is
 `grubenv_abootctrl`. The `misc` partition is available to the caller for
 Android recovery commands.
@@ -34,9 +36,11 @@ module exposes `kernel` and `ramdisk.img` on the boot device. The vendor
 boot device supplies `vendor_boot-info.cfg`,
 `vendor_boot-ramdisk-fragment-info.cfg` and `bootconfig.bin`.
 `boot-info.cfg` is optional. Pass `androidboot.slot_suffix` using the
-selected suffix. Call `awai_ab_record_attempt` after successful
-verification and loader preparation. A failed state write must abort the
-handoff so the existing recovery boot remains available.
+selected suffix. Pass a trusted GRUB function name to
+`awai_ab_record_attempt`; the function must return success only after slot
+verification and loader preparation. The helper writes the attempt only
+after that success, once per preparation. A failed callback or state write
+must abort the handoff so the existing recovery boot remains available.
 
 ## Verification
 
@@ -44,8 +48,10 @@ The handoff was checked with the pinned GRUB `grub-script-check` and run in
 a QEMU OVMF guest with a private GPT NVMe fixture. The boot and vendor boot
 files were synthetic Android v4 images made with the pinned `mkbootimg.py`.
 Tests exercised direct A selection, exhausted A falling back to B, both
-slots ineligible, and an incorrect GPT GUID. State was read back from the
-new PERSIST filesystem after each attempt.
+slots ineligible, and missing, mismatched or reused partition bindings.
+State was read back from the new PERSIST filesystem after each attempt.
+The verification callback fixture confirmed that an omitted or failed
+callback leaves the boot control state unchanged.
 
 The next integration steps are the Generic EFI caller's AVB and kernel
 handoff, A/B-aware first-stage mounts, and Android BootControl. Validate
