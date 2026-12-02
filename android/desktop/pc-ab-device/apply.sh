@@ -94,3 +94,14 @@ for name in vendor-lineage-no-ota-downgrade.patch vendor-lineage-kernel-output-p
     echo "vendor/lineage $name: applied"
   fi
 done
+
+# Use the Awai palette and title on the PC recovery menu.
+recovery="$src/bootable/recovery"
+recovery_patch="$here/patches/recovery-awai-menu.patch"
+if git -C "$recovery" apply --reverse --check "$recovery_patch" 2>/dev/null; then
+  echo "bootable/recovery: Awai menu already applied"
+else
+  git -C "$recovery" apply --check "$recovery_patch"
+  git -C "$recovery" apply "$recovery_patch"
+  echo "bootable/recovery: Awai menu applied"
+fi

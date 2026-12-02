@@ -1,0 +1,65 @@
+diff --git a/recovery_ui/screen_ui.cpp b/recovery_ui/screen_ui.cpp
+index 0dcc4c6..0f21b64 100644
+--- a/recovery_ui/screen_ui.cpp
++++ b/recovery_ui/screen_ui.cpp
+@@ -588,2 +588,26 @@ void ScreenRecoveryUI::draw_foreground_locked() {
+ void ScreenRecoveryUI::SetColor(UIElement e) const {
++  const bool awai_menu = menu_ && !fastbootd_logo_enabled_;
++  if (awai_menu) {
++    // Match the desktop SetupWizard canvas, surface, foreground and focus colors.
++    switch (e) {
++      case UIElement::INFO:
++      case UIElement::HEADER:
++      case UIElement::MENU:
++      case UIElement::LOG:
++        gr_color(0x13, 0x23, 0x3d, 255);
++        return;
++      case UIElement::MENU_BG:
++        gr_color(0xff, 0xff, 0xff, 255);
++        return;
++      case UIElement::MENU_SEL_BG:
++      case UIElement::SCROLLBAR:
++        gr_color(0x20, 0x4e, 0x9e, 255);
++        return;
++      case UIElement::MENU_SEL_FG:
++        gr_color(0xff, 0xff, 0xff, 255);
++        return;
++      default:
++        break;
++    }
++  }
+   switch (e) {
+@@ -834,3 +858,7 @@ void ScreenRecoveryUI::draw_screen_locked() {
+
+-  gr_color(0, 0, 0, 255);
++  if (menu_ && !fastbootd_logo_enabled_) {
++    gr_color(0xe8, 0xee, 0xf6, 255);
++  } else {
++    gr_color(0, 0, 0, 255);
++  }
+   gr_clear();
+@@ -851,3 +879,11 @@ void ScreenRecoveryUI::draw_menu_and_text_buffer_locked(
+     auto centered_x = ScreenWidth() / 2 - logo_width / 2;
+-    DrawSurface(logo.get(), 0, 0, logo_width, logo_height, centered_x, y);
++    if (fastbootd_logo_enabled_) {
++      DrawSurface(logo.get(), 0, 0, logo_width, logo_height, centered_x, y);
++    } else {
++      const std::string title = "Awai OS Recovery";
++      const int title_x =
++          std::max(margin_width_, (ScreenWidth() - static_cast<int>(title.size()) * char_width_) / 2);
++      SetColor(UIElement::HEADER);
++      DrawTextLine(title_x, y + (logo_height - char_height_) / 2, title, true);
++    }
+     y += logo_height;
+@@ -859,4 +895,9 @@ void ScreenRecoveryUI::draw_menu_and_text_buffer_locked(
+       auto icon_y = y - logo_height / 2 - icon_h / 2;
+-      gr_blit(back_icon_sel_ && menu_->selection() == -1 ? back_icon_sel_.get() : back_icon_.get(),
+-              0, 0, icon_w, icon_h, icon_x, icon_y);
++      if (fastbootd_logo_enabled_) {
++        gr_blit(back_icon_sel_ && menu_->selection() == -1 ? back_icon_sel_.get() : back_icon_.get(),
++                0, 0, icon_w, icon_h, icon_x, icon_y);
++      } else {
++        SetColor(menu_->selection() == -1 ? UIElement::SCROLLBAR : UIElement::MENU);
++        DrawTextLine(icon_x, y - logo_height / 2 - char_height_ / 2, "<", true);
++      }
+     }
