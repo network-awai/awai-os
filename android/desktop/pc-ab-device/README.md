@@ -421,6 +421,10 @@ Configure the pinned LineageOS Updater checkout before building the Awai PC rele
 Updater supports the `{device}`, `{type}`, and `{incr}` placeholders. Keep these
 quoted when passing a template.
 
+Use Mainline Generic (`Generic_x86_64`) for new 7735HS development and releases.
+VirtIO (`virtio_x86_64`) is deprecated for the 7735HS. Its updater support
+remains available for existing installs and historical test fixtures.
+
 ```sh
 AWAI_OTA_FEED='https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json'
 python3 android/desktop/pc-ab-device/updater-feed.py configure-release \
@@ -429,7 +433,8 @@ git -C "$ANDROID_BUILD_TOP/packages/apps/Updater" diff --check
 ```
 
 On the PC pilot, the Updater preference **Automatic PC maintenance** is off by
-default. Enabling it requires scheduled checks and streaming. The worker uses a
+default. It is available on A/B `virtio_x86_64` and A/B `Generic_x86_64`
+builds. Enabling it requires scheduled checks and streaming. The worker uses a
 fresh offer from the pilot feed. It accepts GitHub release assets named by the
 ZIP SHA-256, commit-pinned raw URLs, and HTTPS package URLs under
 `ota.awai.network/v1/pc/pilot/`. UpdateEngine verifies the streamed A/B payload.
@@ -447,7 +452,7 @@ record. Use Android SDK build-tools `aapt2` on PATH:
 ```sh
 python3 android/desktop/pc-ab-device/updater-feed.py verify-target-files \
     "$SIGNED_TARGET_FILES" "$AWAI_OTA_FEED" \
-    --sha256 "$SIGNED_TARGET_FILES_SHA256" --device virtio_x86_64
+    --sha256 "$SIGNED_TARGET_FILES_SHA256" --device Generic_x86_64
 ```
 
 This check reads the actual APK resources, A/B partition set and build
