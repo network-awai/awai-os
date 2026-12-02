@@ -14,10 +14,12 @@ m Launcher3QuickStep
 
 Build the image from that same checkout so the rebuilt Launcher3 is included.
 Launcher3's **Always show Taskbar** preference starts enabled for profiles
-without a saved choice. Profiles with a saved choice retain it. Use the taskbar
-divider menu to change the preference. Verify a fresh profile can open the
-app list and switch apps with a mouse after setup, then reboot and check the
-taskbar remains visible.
+without a saved choice. Profiles with a saved choice retain it. On Generic
+x86_64, the pinned taskbar and its Apps button also stay visible on the normal
+Home screen. The launcher hides its duplicate hotseat icons in that state.
+Use the taskbar divider menu to change the preference. After setup, verify
+mouse access to the app list from both Home and Settings, then reboot and
+check the taskbar on both screens again. Check the explicit opt-out too.
 
 ## OTA baseline
 
