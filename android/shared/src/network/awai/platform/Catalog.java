@@ -97,6 +97,11 @@ public final class Catalog {
     }
     /** Verifies a catalog: a key listed for the catalog role signed it, it is current, and its entries are admitted. */
     public static JSONObject verifyMetadata(byte[] bytes,byte[] sig,KeyList keys,long now) throws Exception {
+        return verifyMetadata(bytes, sig, keys, now, false);
+    }
+
+    private static JSONObject verifyMetadata(byte[] bytes, byte[] sig, KeyList keys, long now,
+                                             boolean installerCatalog) throws Exception {
         if (!keys.authentic(KeyList.CATALOG, bytes, sig)) throw new SecurityException("catalog-signature");
         JSONObject value = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
         if (!"itonami.store.bundled.v1".equals(value.getString("schema")) || value.getLong("revision") < 1
@@ -118,7 +123,7 @@ public final class Catalog {
                     throw new SecurityException("catalog-artifact");
             } else {
                 // The asset follows from the id; a catalog cannot point an app at another app's file.
-                String asset = assetFor(id);
+                String asset = installerCatalog ? installerAssetFor(id) : assetFor(id);
                 JSONArray artifacts = entry.optJSONArray("artifacts");
                 for (int j = 0; artifacts != null && j < artifacts.length(); j++) {
                     JSONObject a = artifacts.getJSONObject(j);
@@ -130,6 +135,49 @@ public final class Catalog {
                 throw new SecurityException("catalog-version");
         }
         return value;
+    }
+
+    private static String installerAssetFor(String id) {
+        if ("network.awai.store".equals(id)) return "packages/itonami-store.apk";
+        return assetFor(id);
+    }
+
+    /** Authenticate the installer catalog and select the exact artifact for an OS-identified APK. */
+    public static JSONObject verifyInstallerUpdate(byte[] bytes, byte[] signature, KeyList keys, long now,
+                                                    long revisionFloor, String packageName, long versionCode,
+                                                    long apkBytes, String digest, String signer) throws Exception {
+        if (bytes.length == 0 || bytes.length > 131072 || signature.length == 0 || signature.length > 4096)
+            throw new SecurityException("installer-catalog-size");
+        if (keys.expiresAt <= now) throw new SecurityException("keys-expired");
+        JSONObject catalog = verifyMetadata(bytes, signature, keys, now, true);
+        checkOnline(catalog);
+        if (catalog.getLong("revision") < revisionFloor)
+            throw new SecurityException("catalog-rollback");
+
+        JSONObject app = findApp(catalog.getJSONArray("apps"), packageName);
+        if (app == null || !sameInteger(app, "versionCode", versionCode))
+            throw new SecurityException("installer-catalog-app");
+        String asset = installerAssetFor(packageName);
+        JSONArray artifacts = app.getJSONArray("artifacts");
+        JSONObject match = null;
+        for (int i = 0; i < artifacts.length(); i++) {
+            JSONObject artifact = artifacts.getJSONObject(i);
+            if (!"android".equals(artifact.optString("platform"))) continue;
+            if (match != null || !"android".equals(artifact.optString("runtime"))
+                    || !"apk".equals(artifact.optString("kind")) || !asset.equals(artifact.optString("asset"))
+                    || !sameInteger(artifact, "bytes", apkBytes) || !digest.equals(artifact.optString("sha256"))
+                    || !signer.equals(artifact.optString("signerSha256")))
+                throw new SecurityException("installer-catalog-artifact");
+            match = artifact;
+        }
+        if (match == null) throw new SecurityException("installer-catalog-artifact");
+        return catalog;
+    }
+
+    private static boolean sameInteger(JSONObject object, String field, long expected) {
+        Object value = object.opt(field);
+        return expected > 0 && (value instanceof Integer || value instanceof Long)
+                && ((Number) value).longValue() == expected;
     }
     // Local Itonami apps that keep all data on the device and request no INTERNET
     // permission (android/local-apps.json lists the same suffixes; tests/local-apps.test.mjs checks
