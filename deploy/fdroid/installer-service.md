@@ -32,7 +32,10 @@ separate OS approval and the Android installation checks below.
    pinned release signing certificate and the caller's own Android user.
    Reject shared UIDs, isolated callers and cross-user requests. A package
    string supplied by the caller cannot identify the caller. Keep the Store
-   signing key separate from the OS platform key.
+   signing key separate from the OS platform key. `StoreInstallerBinder`
+   enforces the caller check before dispatch and closes the received
+   descriptors when the transaction returns. Its implementation must stage
+   the files before handing a request to a worker.
 2. Use `InstallerInputs.stage` to copy bounded inputs into a service-private
    directory. It accepts read-only descriptors for regular files and uses
    positioned reads so the caller cannot redirect the copy with a shared
