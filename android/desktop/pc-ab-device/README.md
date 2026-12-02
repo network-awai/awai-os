@@ -446,17 +446,22 @@ checks can resume later. Automatic reboot requires the same offer in the fresh
 feed and an UpdateEngine completion marker belonging to an automatic update.
 Manual update and restart remain available through Updater.
 
-Check the final signed A/B target-files against the SHA-256 from the signing
-record. Use Android SDK build-tools `aapt2` on PATH:
+Check the final signed A/B target-files against the SHA-256 and root AVB public
+key from the signing record. Use Android SDK build-tools `aapt2` and the build's
+AOSP `avbtool` on PATH.
 
 ```sh
 python3 android/desktop/pc-ab-device/updater-feed.py verify-target-files \
     "$SIGNED_TARGET_FILES" "$AWAI_OTA_FEED" \
-    --sha256 "$SIGNED_TARGET_FILES_SHA256" --device Generic_x86_64
+    --sha256 "$SIGNED_TARGET_FILES_SHA256" --device Generic_x86_64 \
+    --avb-public-key "$AVB_PUBLIC_KEY_PEM"
 ```
 
 This check reads the actual APK resources, A/B partition set and build
-properties for the selected device. Verify the Android signing certificates
+properties for the selected device. It verifies the root AVB signature and
+the six boot and logical partition digests using the trusted RSA public key.
+Supply a public PEM. This check does not invoke the signing backend or accept
+chained vbmeta images. Verify the Android signing certificates
 as part of the signing workflow. Confirm the installed build contacts the
 expected feed. Use the local signing environment with the build's AOSP releasetools on PATH
 to generate the full OTA and verify it before the output is made available:
