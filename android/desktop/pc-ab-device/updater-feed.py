@@ -151,16 +151,20 @@ def verify_mainline_generic_ab(archive, metadata):
         raise ValueError("Mainline Generic OTA partition names must be valid and unique")
     if not {"boot", "vendor_boot", "vbmeta", "system", "vendor"} <= partitions:
         raise ValueError("Mainline Generic OTA lacks boot, vendor_boot, vbmeta, system or vendor")
-    if partitions & MAINLINE_GENERIC_PROTECTED:
+    physical_names = {p[:-2] if p.endswith(("_a", "_b")) else p for p in partitions}
+    if physical_names & MAINLINE_GENERIC_PROTECTED:
         raise ValueError("Mainline Generic OTA includes protected disk partitions")
 
     dynamic = properties(archive.read("META/dynamic_partitions_info.txt").decode("utf-8"))
     logical = set(dynamic.get("dynamic_partition_list", "").split())
+    images = {"boot": b"ANDROID!", "vendor_boot": b"VNDRBOOT"}
+    images.update({p: b"AVB0" for p in partitions if p == "vbmeta" or p.startswith("vbmeta_")})
     if (dynamic.get("use_dynamic_partitions") != "true"
         or dynamic.get("dynamic_partition_retrofit") == "true"
         or dynamic.get("super_metadata_device") != "super"
         or not {"system", "vendor"} <= logical
-        or not logical <= partitions):
+        or not logical <= partitions
+        or logical.intersection(images)):
         raise ValueError("Mainline Generic OTA lacks a compatible single-super partition layout")
 
     boot_hal = "VENDOR/apex/com.android.hardware.boot.grub"
@@ -169,8 +173,6 @@ def verify_mainline_generic_ab(archive, metadata):
     if len(members) != 1 or members[0].file_size == 0:
         raise ValueError("Mainline Generic OTA requires the GRUB BootControl APEX")
 
-    images = {"boot": b"ANDROID!", "vendor_boot": b"VNDRBOOT"}
-    images.update({p: b"AVB0" for p in partitions if p == "vbmeta" or p.startswith("vbmeta_")})
     for name in sorted(partitions):
         member = f"IMAGES/{name}.img"
         candidates = [entry for entry in archive.infolist() if entry.filename == member]
