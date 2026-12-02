@@ -41,9 +41,17 @@ secrets and the keystore out of the deployed `repo/` directory.
 
    This verifies the signed entry, the v2 index and the actual APKs. The
    verifier requires all six apps by default. After publishing the matching
-   files as one HTTPS snapshot, read them back from that origin and run the
-   same check. Attach the JSON receipt and fingerprint to the release record
-   and use that fingerprint in the Store's repository trust list.
+   files as one HTTPS snapshot, verify the public URL directly:
+
+   ```sh
+   python3 /path/to/awai-os/deploy/fdroid/verify-standard-apps.py \
+     --repo-url "$PUBLISHED_REPO_URL" --lock "$APK_LOCK" \
+     --build-tools "$ANDROID_BUILD_TOOLS" --fingerprint "$FDROID_REPO_FINGERPRINT"
+   ```
+
+   Redirects must stay on the same HTTPS host and port. Attach the JSON receipt
+   and fingerprint to the release record and use that fingerprint in the
+   Store's repository trust list.
 
 [F-Droid repository setup](https://f-droid.org/en/docs/Setup_an_F-Droid_App_Repo/)
 and [signed index protocol](https://f-droid.org/docs/All_our_APIs/).

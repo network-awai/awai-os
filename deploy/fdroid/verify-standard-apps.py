@@ -8,11 +8,15 @@ import json
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener
 import zipfile
 
 from fdroidserver import common, index
 from fdroidserver.exception import FDroidException
 
+
+MAX_ENTRY_BYTES = 4 * 1024 * 1024
 
 stager_path = (
     Path(__file__).resolve().parents[2]
@@ -36,7 +40,11 @@ def verify_entry(path, fingerprint):
         entry = Path(temporary) / path.name
         shutil.copyfile(path, entry)
         with zipfile.ZipFile(entry) as jar:
-            if [name for name in jar.namelist() if not name.startswith("META-INF/")] != ["entry.json"]:
+            members = jar.infolist()
+            if sum(member.file_size for member in members) > MAX_ENTRY_BYTES:
+                raise ValueError("entry.jar exceeds the maximum uncompressed size")
+            if [member.filename for member in members
+                    if not member.filename.startswith("META-INF/")] != ["entry.json"]:
                 raise ValueError("entry.jar must contain one entry.json payload")
         return index.get_index_from_jar(entry, fingerprint)
 
@@ -51,7 +59,47 @@ def verify_repo_apk(path, size, pin, build_tools):
         stager.verify_apk(apk, pin, build_tools)
 
 
-def verify_snapshot(repo, lock, build_tools, fingerprint, *, allow_subset=False):
+def https_repo_url(url):
+    parsed = urlsplit(url)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
+            or parsed.password is not None or "?" in url or "#" in url):
+        raise ValueError("use an HTTPS repository URL without credentials, query or fragment")
+    https_origin(parsed)
+    return url.rstrip("/")
+
+
+def https_origin(parsed):
+    port = parsed.port
+    return parsed.hostname, 443 if port is None else port
+
+
+class HTTPSRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        https_repo_url(newurl)
+        if https_origin(urlsplit(req.full_url)) != https_origin(urlsplit(newurl)):
+            raise ValueError("repository redirects must stay on the same HTTPS origin")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def readback_snapshot(base_url, repo, lock, build_tools, fingerprint, *, allow_subset=False):
+    base_url = https_repo_url(base_url)
+    opener = build_opener(HTTPSRedirect())
+
+    def download(name, maximum):
+        if type(maximum) is not int or maximum < 1:
+            raise ValueError(f"{name}: invalid repository file size")
+        with opener.open(f"{base_url}/{name}", timeout=30) as response, (repo / name).open("wb") as output:
+            while chunk := response.read(min(1024 * 1024, maximum + 1)):
+                maximum -= len(chunk)
+                if maximum < 0:
+                    raise ValueError(f"{name}: response exceeds the expected maximum size")
+                output.write(chunk)
+
+    receipt = verify_snapshot(repo, lock, build_tools, fingerprint, allow_subset=allow_subset, download=download)
+    return {"repositoryUrl": base_url, **receipt}
+
+
+def verify_snapshot(repo, lock, build_tools, fingerprint, *, allow_subset=False, download=None):
     if not stager.HEX256.fullmatch(fingerprint):
         raise ValueError("repository fingerprint must be 64 lowercase hex digits")
     pins = stager.load_lock(lock)
@@ -60,13 +108,18 @@ def verify_snapshot(repo, lock, build_tools, fingerprint, *, allow_subset=False)
     if any(pin["signerSha256"] == fingerprint for pin in pins):
         raise ValueError("repository and APKs must use separate signing certificates")
 
+    def get_file(name, maximum):
+        if download is not None:
+            download(name, maximum)
+        return repo_file(repo, name)
+
     common.config = {"apksigner": str(build_tools / "apksigner")}
     common.fill_config_defaults(common.config)
-    entry, _, certificate = verify_entry(repo_file(repo, "entry.jar"), fingerprint)
+    entry, _, certificate = verify_entry(get_file("entry.jar", MAX_ENTRY_BYTES), fingerprint)
     advertised = entry["index"]
     if advertised["name"] != "/index-v2.json":
         raise ValueError("signed entry must point to /index-v2.json")
-    index_path = repo_file(repo, "index-v2.json")
+    index_path = get_file("index-v2.json", advertised["size"])
     raw = index_path.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     if advertised["size"] != len(raw) or advertised["sha256"] != digest:
@@ -103,10 +156,10 @@ def verify_snapshot(repo, lock, build_tools, fingerprint, *, allow_subset=False)
             raise ValueError(f"{package}: indexed version or APK signer differs from the lock")
 
         name = f"{package}_{version}.apk"
-        apk = repo_file(repo, name)
         metadata = selected["file"]
         if metadata["name"] != f"/{name}" or metadata["sha256"] != sha256:
             raise ValueError(f"{package}: indexed file name or digest differs")
+        apk = get_file(name, metadata["size"])
         verify_repo_apk(apk, metadata["size"], pin, build_tools)
         receipt[package] = {
             "versionCode": version,
@@ -124,16 +177,22 @@ def verify_snapshot(repo, lock, build_tools, fingerprint, *, allow_subset=False)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", type=Path, required=True, help="local readback of the repo directory")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--repo", type=Path, help="local readback of the repo directory")
+    source.add_argument("--repo-url", help="published HTTPS repository directory")
     parser.add_argument("--lock", type=Path, required=True)
     parser.add_argument("--build-tools", type=Path, required=True)
     parser.add_argument("--fingerprint", required=True, help="independently obtained repo certificate SHA-256")
     parser.add_argument("--allow-subset", action="store_true", help="allow a reduced set for QA only")
     args = parser.parse_args()
     try:
-        receipt = verify_snapshot(
-            args.repo, args.lock, args.build_tools, args.fingerprint, allow_subset=args.allow_subset
-        )
+        if args.repo_url is not None:
+            with TemporaryDirectory(prefix=".awai-fdroid-https-") as temporary:
+                receipt = readback_snapshot(args.repo_url, Path(temporary), args.lock, args.build_tools,
+                                            args.fingerprint, allow_subset=args.allow_subset)
+        else:
+            receipt = verify_snapshot(args.repo, args.lock, args.build_tools,
+                                      args.fingerprint, allow_subset=args.allow_subset)
     except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, FDroidException) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(receipt, indent=2, sort_keys=True))
