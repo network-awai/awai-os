@@ -92,6 +92,11 @@ public final class AutoUpdater {
                 if (current >= app.getLong("versionCode")) continue;
                 if (a.excludedApps.contains(id)) { log(c, "refused", id, "app-excluded"); refused++; continue; }
                 if (!p.apks.containsKey(id)) { log(c, "refused", id, "not-in-pointer"); refused++; continue; }
+                if (AccountGate.store(c, catalog, id, AccountGate.Action.AUTO_UPDATE) != AccountGate.Decision.ALLOW) {
+                    log(c, "refused", id, "account-eligibility");
+                    refused++;
+                    continue;
+                }
                 LatestPointer.Pin pin = p.apks.get(id);
                 if (bytesToday(prefs, now) + pin.maxBytes > AutoInstall.DAILY_BYTE_BUDGET) { log(c, "refused", id, "daily-budget"); refused++; continue; }
                 if (catalog.isOnlineDelivery(id)) stage(c, p, id, pin);

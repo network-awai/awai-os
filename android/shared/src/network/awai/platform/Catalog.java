@@ -27,13 +27,16 @@ public final class Catalog {
         return null;
     }
     private final JSONObject value;
+    private final JSONObject bundledCalendar;
     public final boolean online;
     private final boolean bundledAssoc;
+    private final boolean bundledCalendarDelivery;
     public Catalog(Context context) throws Exception {
         byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), 131072);
         byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
         KeyList keys = StoreTrust.load(context);
         JSONObject bundled=verifyMetadata(bytes,sig,keys,System.currentTimeMillis()/1000);
+        bundledCalendar = findApp(bundled.getJSONArray("apps"), AccountGate.YOTEI);
         android.content.SharedPreferences saved=context.getSharedPreferences("online",0);
         JSONObject admitted=null;
         if(hasOnline(context)){
@@ -60,7 +63,10 @@ public final class Catalog {
         }
         JSONObject local = findApp(bundled.getJSONArray("apps"), REGISTRY_ASSOC);
         JSONObject active = findApp(activeApps, REGISTRY_ASSOC);
-        bundledAssoc = local != null && (active == null || sameBundle(active, local));
+        JSONObject activeCalendar = findApp(activeApps, AccountGate.YOTEI);
+        bundledCalendarDelivery = activeCalendar != null && matchesBundledCalendar(activeCalendar);
+        if (online && bundledCalendarDelivery) activeCalendar.put("bundledDelivery", true);
+        bundledAssoc = local != null && (active == null || sameBundle(REGISTRY_ASSOC, active, local));
         if (online && bundledAssoc) {
             if (active == null) {
                 local.put("bundledDelivery", true);
@@ -288,13 +294,21 @@ public final class Catalog {
         }
         return null;
     }
-    private static boolean sameBundle(JSONObject active, JSONObject local) throws Exception {
-        JSONObject listedApk = androidArtifact(REGISTRY_ASSOC, active);
-        JSONObject bundledApk = androidArtifact(REGISTRY_ASSOC, local);
+    private static boolean sameBundle(String id, JSONObject active, JSONObject local) throws Exception {
+        JSONObject listedApk = androidArtifact(id, active);
+        JSONObject bundledApk = androidArtifact(id, local);
         return active.getLong("versionCode") == local.getLong("versionCode")
                 && listedApk.getLong("bytes") == bundledApk.getLong("bytes")
                 && listedApk.getString("sha256").equals(bundledApk.getString("sha256"))
                 && listedApk.getString("signerSha256").equals(bundledApk.getString("signerSha256"));
+    }
+    /** The reviewed calendar belongs to the Store's own signed release bundle. */
+    boolean matchesBundledCalendar(JSONObject candidate) {
+        try {
+            return bundledCalendar != null && sameBundle(AccountGate.YOTEI, candidate, bundledCalendar);
+        } catch (Exception unavailable) {
+            return false;
+        }
     }
     public JSONObject artifact(String id) throws Exception {
         return androidArtifact(id, app(id));
@@ -310,7 +324,8 @@ public final class Catalog {
         throw new SecurityException("no-android-artifact");
     }
     public boolean isOnlineDelivery(String id) {
-        return online && !(REGISTRY_ASSOC.equals(id) && bundledAssoc);
+        return online && !(REGISTRY_ASSOC.equals(id) && bundledAssoc) &&
+                !(AccountGate.YOTEI.equals(id) && bundledCalendarDelivery);
     }
     /** The caller deletes the verified temporary file after use. */
     public File verifiedApkFile(Context context, String id) throws Exception {
@@ -342,13 +357,15 @@ public final class Catalog {
             for (byte b : hash.digest()) hex.append(String.format(Locale.ROOT, "%02x", b & 255));
             if (count != expected || !hex.toString().equals(a.getString("sha256")))
                 throw new SecurityException("artifact-integrity");
-            PackageInfo info = context.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
+            PackageInfo info = context.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),
+                    PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_PERMISSIONS);
             if (info == null || !id.equals(info.packageName) || info.getLongVersionCode() != app.getLong("versionCode"))
                 throw new SecurityException("package-version");
             if (info.signingInfo == null || info.signingInfo.hasMultipleSigners()) throw new SecurityException("signer-count");
             android.content.pm.Signature[] signers = info.signingInfo.getApkContentsSigners();
             if (signers.length != 1 || !Integrity.sha256(signers[0].toByteArray()).equals(a.getString("signerSha256")))
                 throw new SecurityException("package-signer");
+            AccountGate.requireCandidateCapabilities(context, id, info);
             try {
                 PackageInfo installed = context.getPackageManager().getPackageInfo(id, PackageManager.GET_SIGNING_CERTIFICATES);
                 if (installed.getLongVersionCode() > app.getLong("versionCode")) throw new SecurityException("downgrade");

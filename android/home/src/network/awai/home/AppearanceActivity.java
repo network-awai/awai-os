@@ -22,6 +22,8 @@ public final class AppearanceActivity extends Activity {
         ScrollView scroll=new ScrollView(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(24),dp(32),dp(24),dp(32));scroll.addView(page);setContentView(scroll);
         action(page,"‹ ホームに戻る",v->finish());
         text(page,"Awai の外観",28);text(page,"暮らしの、そのあいだに。",16);
+        AccountPreferences account = new AccountPreferences(this);
+        action(page, AccountPreferences.title(this), v -> account.open(null));
         ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         try(InputStream in=getAssets().open("assets/awai-original-source-wallpaper.png")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}
         page.addView(image,new LinearLayout.LayoutParams(-1,dp(200)));

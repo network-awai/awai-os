@@ -29,11 +29,45 @@ public final class InstallReceiver extends BroadcastReceiver {
         if(session<0||session!=context.getSharedPreferences("host",0).getInt("install-session",-2))return;
         if(result==PackageInstaller.STATUS_PENDING_USER_ACTION){
             Intent confirm=intent.getParcelableExtra(Intent.EXTRA_INTENT,Intent.class);
-            if(confirm!=null)context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            PendingResult pending = goAsync();
+            new Thread(() -> {
+                try {
+                    if (confirm != null && canConfirm(context, session, id))
+                        context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    else {
+                        context.getPackageManager().getPackageInstaller().abandonSession(session);
+                        clearManualSession(context, session, false, id);
+                        context.getSharedPreferences("host",0).edit().putString("message",
+                                "このアプリの利用条件を確認できません。追加を停止しました。").apply();
+                    }
+                } finally {
+                    pending.finish();
+                }
+            }, "awai-installer-eligibility").start();
         }else{
-            AutoInstall.finished(context,session,result==PackageInstaller.STATUS_SUCCESS,id);
-            context.getSharedPreferences("host",0).edit().remove("install-session").putString("message",result==PackageInstaller.STATUS_SUCCESS?"Android の追加処理が完了しました。ライブラリから開けます。":"追加は完了していません。内容を確認してやり直してください。").apply();
+            clearManualSession(context,session,result==PackageInstaller.STATUS_SUCCESS,id);
+            context.getSharedPreferences("host",0).edit().putString("message",result==PackageInstaller.STATUS_SUCCESS?"Android の追加処理が完了しました。ライブラリから開けます。":"追加は完了していません。内容を確認してやり直してください。").apply();
             Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());if(launch!=null)context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
+    }
+
+    private static boolean canConfirm(Context context, int session, String id) {
+        try {
+            SharedPreferences host = context.getSharedPreferences("host",0);
+            Catalog catalog = new Catalog(context);
+            return session == host.getInt("install-session",-1) &&
+                    catalog.app(id).getLong("versionCode") == host.getLong("install-version",-1) &&
+                    catalog.artifact(id).getString("sha256").equals(host.getString("install-digest",null)) &&
+                    AccountGate.store(context,catalog,id,AccountGate.Action.INSTALL) == AccountGate.Decision.ALLOW;
+        } catch (Exception unavailable) {
+            return false;
+        }
+    }
+
+    static void clearManualSession(Context context, int session, boolean success, String id) {
+        SharedPreferences host = context.getSharedPreferences("host",0);
+        if (session != host.getInt("install-session",-1)) return;
+        AutoInstall.finished(context,session,success,id);
+        host.edit().remove("install-session").remove("install-version").remove("install-digest").apply();
     }
 }
