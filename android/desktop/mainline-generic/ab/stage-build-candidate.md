@@ -32,6 +32,12 @@ PARTUUID, and publishes the verified handoff defined in [the first-stage
 contract](README.md). These values are runtime inputs from the trusted
 loader and excluded from the candidate config file.
 
+In this private checkout, the stage also applies the pinned
+[LineageOS zstd build patch](https://review.lineageos.org/c/LineageOS/android_external_zstd/+/496520/1)
+required by Generic's `libgeneric_init` dependency. Awai carries this
+unmerged upstream change explicitly. Unstaging restores the pinned
+`external/zstd/Android.bp`.
+
 In a complete build checkout, use the candidate lunch with a separate
 `OUT_DIR`. Dump `PRODUCT_BUILD_BOOT_IMAGE`,
 `PRODUCT_BUILD_VENDOR_BOOT_IMAGE`, `PRODUCT_BUILD_INIT_BOOT_IMAGE`,
