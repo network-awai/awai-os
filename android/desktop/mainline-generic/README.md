@@ -34,6 +34,9 @@ build path. Both include the diagnostics opt-in default.
 
 ## OTA baseline
 
+For the 7735HS lab unit, see the [NVMe A/B debugging handoff](7735hs-nvme-handoff.md)
+for the last physical readback and where to resume installation.
+
 The installed development disk has one Android system container next to EFI,
 metadata and userdata. The pinned Generic board configuration also disables
 A/B OTA generation. An OTA needs a base with bootable A/B slots, a matching
