@@ -67,3 +67,11 @@ update. The selector leaves the product's AVB policy unchanged. Record both
 hashes and verify the prepared hash after transfer to the Mac. Transfer only
 the prepared archive for this step, then use the existing local Keychain
 signing and certificate verification flow.
+
+For the 7735HS signer with a separate Android OTA identity, add
+`--dedicated-ota-key` during preparation. In the local signing environment,
+pass `-o --key_mapping "awai-ota-release=$OTA_KEY_BASENAME"` to
+`sign_target_files_apks` alongside the existing APK and AVB mappings.
+`OTA_KEY_BASENAME` is the basename of the same key and certificate pair
+used to generate the Android OTA. Record the prepared digest and verify
+the signed system trust archive against the approved OTA certificate.
