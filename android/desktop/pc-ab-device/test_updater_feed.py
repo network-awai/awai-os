@@ -1,6 +1,7 @@
 import argparse
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
+import io
 import json
 from pathlib import Path
 import struct
@@ -9,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 
 spec = spec_from_file_location("updater_feed", Path(__file__).with_name("updater-feed.py"))
@@ -132,6 +133,33 @@ class UpdaterFeedTest(unittest.TestCase):
                             updater.target_build(package, digest)
                     else:
                         self.assertTrue(updater.is_mainline_generic(updater.target_build(package, digest)))
+
+            publisher = b"-----BEGIN CERTIFICATE-----\nYQ==\n-----END CERTIFICATE-----\n"
+            alternate = b"-----BEGIN CERTIFICATE-----\nYg==\n-----END CERTIFICATE-----\n"
+            for certificates, error in (
+                (None, "expected one bounded system OTA certificate archive"),
+                ([alternate], "does not contain the pinned signing certificate"),
+                ([b"x" * 65536, publisher], "invalid size of system OTA certificates"),
+                ([alternate, publisher], None),
+            ):
+                with self.subTest(certificates=error):
+                    with ZipFile(package, "w") as archive:
+                        for name, data in entries.items():
+                            archive.writestr(name, data)
+                        if certificates is not None:
+                            container = io.BytesIO()
+                            with ZipFile(container, "w", compression=ZIP_DEFLATED) as trust:
+                                for i, certificate in enumerate(certificates):
+                                    trust.writestr(f"cert-{i}.x509.pem", certificate)
+                            archive.writestr(updater.SYSTEM_OTA_CERTIFICATES, container.getvalue())
+                    digest = sha256(package.read_bytes()).hexdigest()
+                    pin = sha256(b"a").hexdigest()
+                    if error:
+                        with self.assertRaisesRegex(ValueError, error):
+                            updater.target_build(package, digest, ota_certificate_sha256=pin)
+                    else:
+                        self.assertTrue(updater.is_mainline_generic(
+                            updater.target_build(package, digest, ota_certificate_sha256=pin)))
 
     def test_mainline_generic_avb_requires_a_verified_digest_for_each_boot_partition(self):
         partitions = updater.MAINLINE_GENERIC_AVB | {"vbmeta"}
