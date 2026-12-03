@@ -22,6 +22,9 @@ struct awai_efi_backend_request {
     size_t entry_count;
     const unsigned *rollback_locations;
     size_t rollback_location_count;
+    /* Filled only for a product-authorized provisioning operation. */
+    const struct awai_tpm_nv_initial_value *rollback_initial_values;
+    size_t rollback_initial_value_count;
     uint8_t persist_part_uuid[16];
     struct awai_state_efi_storage *boot_state_storage;
     bool (*legacy_writers_fenced)(void *context);

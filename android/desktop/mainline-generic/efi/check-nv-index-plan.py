@@ -21,6 +21,13 @@ def rollback_locations(info):
     return set(locations)
 
 
+def root_rollback_value(info):
+    values = re.findall(r"^Rollback Index:[ \t]*(\d+)[ \t]*$", info, re.MULTILINE)
+    if len(values) != 1 or int(values[0]) >= 1 << 64:
+        raise ValueError("expected one uint64 root rollback index in verified vbmeta info")
+    return str(int(values[0]))
+
+
 def occupied_nv_indexes(console):
     lines = console.splitlines()
     states = [line for line in lines if line.startswith("AWAI_EFI_TPM2_NV_INVENTORY=")]
@@ -91,7 +98,8 @@ def main():
             raise ValueError("device identity is required")
         vbmeta_info = args.vbmeta_info.read_bytes()
         inventory = args.inventory.read_bytes()
-        required = rollback_locations(vbmeta_info.decode())
+        info = vbmeta_info.decode()
+        required = rollback_locations(info)
         console = inventory.decode()
         occupied = occupied_nv_indexes(console)
         assignments = dict(args.assign)
@@ -108,6 +116,7 @@ def main():
         if args.approved_pcr_profile:
             policy = approved_policy(args.approved_pcr_profile, args.approved_pcr_profile_sha256,
                                      args.device, console)
+            initial_root = root_rollback_value(info)
     except (OSError, ValueError) as error:
         parser.exit(1, f"TPM NV preflight rejected: {error}\n")
     result = {
@@ -119,7 +128,7 @@ def main():
     }
     if policy is not None:
         result.update(result="policy-prepared", pcrProfileSha256=args.approved_pcr_profile_sha256,
-                      policy=policy)
+                      rootInitialRollbackIndex=initial_root, policy=policy)
     print(json.dumps(result, sort_keys=True))
 
 

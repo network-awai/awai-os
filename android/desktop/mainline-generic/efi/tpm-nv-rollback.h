@@ -41,6 +41,17 @@ bool awai_tpm_read_boot_pcrs(const struct awai_tpm_nv_rollback *ctx, struct awai
 bool awai_tpm_nv_ready(const void *context, const unsigned *locations, size_t count);
 bool awai_tpm_nv_read(void *context, unsigned location, uint64_t *value);
 bool awai_tpm_nv_advance(void *context, unsigned location, uint64_t expected, uint64_t value);
+
+struct awai_tpm_nv_initial_value {
+    unsigned location;
+    uint64_t value;
+};
+
+/* Provisioning only: write fresh, already defined indexes using the approved
+ * baseline. An exact existing value is an idempotent retry. */
+bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
+                            const struct awai_tpm_nv_initial_value *values, size_t count);
+
 /* Close every configured rollback writer before handing control to the OS. */
 bool awai_tpm_nv_close_writer(const struct awai_tpm_nv_rollback *ctx);
 

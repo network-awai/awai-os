@@ -124,6 +124,10 @@ The [TPM 2.0 PolicyPCR](https://trustedcomputinggroup.org/wp-content/uploads/TPM
 and [PolicyOR](https://trustedcomputinggroup.org/wp-content/uploads/TPM-Rev-2.0-Part-3-Commands-01.38.pdf#page=233)
 rules define the digest calculations.
 
+The policy record also reports the root initial rollback value from the
+verified factory vbmeta. For chained locations, obtain the initial values
+from the associated verified vbmeta images.
+
 ## Isolated rollback NV authorization check
 
 Run `check-tpm-nv-policy.py` with Python 3, `swtpm` and `swtpm_ioctl` from
@@ -151,6 +155,14 @@ values. Before invoking the backend's loaded-OS handoff, the linked
 provider locks all configured indexes and verifies each lock through
 `NV_ReadPublic`. A lock failure denies handoff. The lock command and
 startup behavior follow the [TPM 2.0 NV WriteLock specification](https://trustedcomputinggroup.org/wp-content/uploads/TPM-Rev-2.0-Part-3-Commands-01.38.pdf#page=391).
+
+During authorized factory provisioning, the backend can supply
+`rollback_initial_values` for all of the pre-defined indexes, bound to the
+factory image and selected device. The adapter verifies the index policy and
+attributes before the first write, reads back each initial value, and accepts
+an exact retry after interrupted provisioning. An initialized index with a
+different value or a locked index fails initialization. The ordinary boot path
+leaves the provisioning fields empty and requires initialized indexes.
 
 The same swtpm check compiles this adapter and exercises its transport
 against the actual software TPM. The reference EFI build still uses the

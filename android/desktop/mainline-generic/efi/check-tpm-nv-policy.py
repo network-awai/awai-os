@@ -119,6 +119,10 @@ class BootPcrs(ctypes.Structure):
     _fields_ = [("update_counter", ctypes.c_uint32), ("boot_manager", U8 * 32),
                 ("secure_boot", U8 * 32)]
 
+
+class InitialValue(ctypes.Structure):
+    _fields_ = [("location", ctypes.c_uint), ("value", ctypes.c_uint64)]
+
 @SUBMIT
 def adapter_transport(_, command, size, response, capacity):
     try:
@@ -139,6 +143,7 @@ def build_adapter(source_dir):
         ("ready", [ctypes.POINTER(ctypes.c_uint), ctypes.c_size_t]),
         ("read", [ctypes.c_uint, ctypes.POINTER(ctypes.c_uint64)]),
         ("advance", [ctypes.c_uint, ctypes.c_uint64, ctypes.c_uint64]),
+        ("initialize", [ctypes.POINTER(InitialValue), ctypes.c_size_t]),
         ("close_writer", []),
     ):
         function = getattr(library, "awai_tpm_nv_" + name)
@@ -193,12 +198,34 @@ def proven(adapter):
     _, out = call(0x169, u32(INDEX))
     assert out.startswith(b2(public))
     denied_without_policy = write(TPM_RS_PW, 1, succeeds=False)
-    write(policy(False, digest, 0x137, alternatives), 3)
-    assert read() == 3
     entry = Location(0, INDEX, *((U8 * 32).from_buffer_copy(value)
                                for value in (policy_digest, *alternatives)))
     context = Rollback(None, adapter_transport, ctypes.pointer(entry), 1,
                        (U8 * 3).from_buffer_copy(PCR_SELECTION[-3:]), (U8 * 32).from_buffer_copy(digest))
+    value = ctypes.c_uint64()
+    initial = InitialValue(0, 3)
+    rejected = InitialValue(1, 3)
+    assert not adapter.awai_tpm_nv_ready(ctypes.byref(context), None, 0)
+    assert not adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(value))
+    assert not adapter.awai_tpm_nv_initialize(ctypes.byref(context), ctypes.byref(rejected), 1)
+    assert not adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(value))
+    assert adapter.awai_tpm_nv_initialize(ctypes.byref(context), ctypes.byref(initial), 1)
+    assert adapter.awai_tpm_nv_initialize(ctypes.byref(context), ctypes.byref(initial), 1)
+    assert read() == 3
+    second_index = INDEX + 1
+    second_public = u32(second_index) + public[4:]
+    call(0x12a, u32(TPM_RH_OWNER) + session(TPM_RS_PW) + b2(b"") + b2(second_public), tag=SESSIONS)
+    entries = (Location * 2)(entry, Location(1, second_index, entry.policy_digest,
+                                             entry.write_policy_digest, entry.lock_policy_digest))
+    dual = Rollback(None, adapter_transport, entries, 2, context.pcr_select, context.pcr_digest)
+    approved = (InitialValue * 2)(InitialValue(0, 3), InitialValue(1, 2))
+    # If the second index is still unwritten, a plan with a different value
+    # for the first index must leave both indexes as they were.
+    wrong = (InitialValue * 2)(InitialValue(0, 1), InitialValue(1, 2))
+    assert not adapter.awai_tpm_nv_initialize(ctypes.byref(dual), wrong, 2)
+    assert read() == 3 and not adapter.awai_tpm_nv_read(ctypes.byref(dual), 1, ctypes.byref(value))
+    assert adapter.awai_tpm_nv_initialize(ctypes.byref(dual), approved, 2)
+    assert adapter.awai_tpm_nv_read(ctypes.byref(dual), 1, ctypes.byref(value)) and value.value == 2
     first_id = (U8 * 16)()
     second_id = (U8 * 16)()
     assert adapter.awai_tpm_get_random(ctypes.byref(context), first_id, len(first_id))
@@ -225,12 +252,14 @@ def proven(adapter):
     assert not adapter.awai_tpm_nv_advance(ctypes.byref(context), 0, 2, 4)
     assert not adapter.awai_tpm_nv_advance(ctypes.byref(context), 0, 3, 2)
     assert adapter.awai_tpm_nv_advance(ctypes.byref(context), 0, 3, 4)
-    value = ctypes.c_uint64()
     assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(value))
     assert value.value == read() == 4
+    assert not adapter.awai_tpm_nv_initialize(ctypes.byref(context), ctypes.byref(initial), 1)
+    assert read() == 4
     # Keep the approved measurement unchanged to exercise the TPM write lock itself.
     assert adapter.awai_tpm_nv_close_writer(ctypes.byref(context))
     assert adapter.awai_tpm_nv_close_writer(ctypes.byref(context))
+    assert not adapter.awai_tpm_nv_initialize(ctypes.byref(context), ctypes.byref(InitialValue(0, 4)), 1)
     locked_session = policy(False, digest, 0x137, alternatives)
     denied_while_locked = write(locked_session, 5, succeeds=False)
     call(0x165, u32(locked_session))
@@ -251,7 +280,8 @@ def proven(adapter):
         "passwordWriteRejected": hex(denied_without_policy),
         "changedPcrRejected": hex(denied_after_pcr_change),
         "writeAfterHandoffRejected": hex(denied_while_locked), "adapterVerified": True,
-        "offlineDigestsMatchTpmTrial": True,
+        "offlineDigestsMatchTpmTrial": True, "firstWriteAndExactReplayVerified": True,
+        "partialInitializationRecoveryVerified": True,
     }
 
 @contextmanager
