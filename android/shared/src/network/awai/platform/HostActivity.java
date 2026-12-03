@@ -45,7 +45,7 @@ public abstract class HostActivity extends Activity {
     private final Set<String> onlineUrls=new HashSet<>();
     private JSONArray cachedApps;
     private boolean ready;
-    private boolean installing;
+    protected volatile boolean installing;
     protected abstract String mode();
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -130,7 +130,7 @@ public abstract class HostActivity extends Activity {
         try{return StorageProfile.kind(getFilesDir().getCanonicalPath(),new String(Integrity.read(new FileInputStream("/proc/self/mounts"),1048576),StandardCharsets.UTF_8));}catch(Exception unavailable){return "unknown";}
     }
     private Catalog trustedCatalog() throws Exception { return new Catalog(this); }
-    private void message(String msg) { getSharedPreferences("host",0).edit().putString("message",msg).apply();runOnUiThread(()->{if(ready)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null);}); }
+    protected final void message(String msg) { getSharedPreferences("host",0).edit().putString("message",msg).apply();runOnUiThread(()->{if(ready)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null);}); }
     private JSONArray launchable() throws Exception {
         if(cachedApps!=null)return cachedApps;
         Intent query=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
@@ -352,6 +352,9 @@ public abstract class HostActivity extends Activity {
             try{Catalog.assetFor(id);}catch(SecurityException unknown){return;}
             saveApproval(UpdateApprovalRecord.exclude(loadApproval(),id));message("このアプリは自動更新の対象外にしました。");}
         @JavascriptInterface public void requestAutoUpdateFor(String id){if(!"store".equals(mode()))return;runOnUiThread(()->confirmAutoUpdateFor(id));}
+        @JavascriptInterface public String productRepository(String id) {
+            return "store".equals(mode()) ? productRepositoryUrl(id) : "";
+        }
         @JavascriptInterface public void prepareInstall(String id){if(!"store".equals(mode()))return;runOnUiThread(()->confirmInstall(id));}
         @JavascriptInterface public void persistEvents(String json){if(!"yotei".equals(mode())||json==null||json.length()>131072)return;
             try{JSONArray events=new JSONArray(json);if(events.length()>200)return;for(int i=0;i<events.length();i++){JSONObject e=events.getJSONObject(i);if(e.getString("title").length()>160||e.getString("id").length()>80||e.getLong("at")<=0)return;}
@@ -412,25 +415,59 @@ public abstract class HostActivity extends Activity {
             String previous = null;
             try { previous = getPackageManager().getPackageInfo(id, 0).versionName; }
             catch (PackageManager.NameNotFoundException absent) { /* fresh install */ }
+            if (confirmProductInstall(catalog, id, previous != null)) return;
             String operation = previous == null ? "追加" : "更新";
             new AlertDialog.Builder(this).setTitle(app.getString("name")+" の"+operation+"を確認")
                 .setMessage("配布元: "+app.getString("publisher")+"\n版: "+(previous==null?"":previous+" → ")+app.getString("versionName")+"\n取得先: "+(onlineDelivery?"オンライン配信・検証済みキャッシュ":"この Store に同梱")+"\n外部への送信: なし"+(onlineDelivery?"（取得時に配信先へ IP 等が伝わります）":"")+("network.itonami.torihiki".equals(id)?"\nアプリ使用時: devnet ノードへ読み取り・署名した devnet 取引（送信ごとに確認）":"")+"\n\n署名と SHA-256 を確認した後、Android のインストール画面に進みます。\n\nSHA-256\n"+a.getString("sha256"))
                 .setPositiveButton("今回の"+operation+"に進む",(d,w)->install(id)).setNegativeButton("今は追加しない",null).show();
         }catch(Exception invalid){message("配布元またはカタログを確認できません。追加を停止しました。");}
     }
-    private void install(String id){installing=true;new Thread(()->{
-        PackageInstaller installer=getPackageManager().getPackageInstaller();int sessionId=-1;File verified=null;
-        try{verified=trustedCatalog().verifiedApkFile(this,id);PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-            params.setAppPackageName(id);params.setSize(verified.length());params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);sessionId=installer.createSession(params);
-            try(PackageInstaller.Session session=installer.openSession(sessionId)){
-                try(InputStream input=new FileInputStream(verified);OutputStream out=session.openWrite("base.apk",0,verified.length())){byte[] buffer=new byte[65536];int n;while((n=input.read(buffer))!=-1)out.write(buffer,0,n);session.fsync(out);}
-                getSharedPreferences("host",0).edit().putInt("install-session",sessionId).apply();
-                AutoInstall.rememberPending(this,sessionId,trustedCatalog().app(id),verified);
-                Intent callback=new Intent(this,InstallReceiver.class).setAction(getPackageName()+".INSTALL_RESULT").putExtra("package",id);
-                PendingIntent status=PendingIntent.getBroadcast(this,sessionId,callback,PendingIntent.FLAG_MUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-                session.commit(status.getIntentSender());
-            }message("Android の追加確認をお待ちください。");
-        }catch(Exception invalid){if(sessionId>=0)installer.abandonSession(sessionId);message("ファイルの署名または整合性を確認できません。追加を停止しました。");}
-        finally{if(verified!=null&&!verified.delete())verified.deleteOnExit();installing=false;}
-    },"awai-install").start();}
+    protected String productRepositoryUrl(String id) { return ""; }
+
+    protected boolean confirmProductInstall(Catalog catalog, String id, boolean installed) throws Exception {
+        return false;
+    }
+
+    protected final void commitConfirmedApk(Catalog catalog, String id, File verified) throws Exception {
+        PackageInstaller installer = getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(id);
+        params.setSize(verified.length());
+        params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+        int sessionId = installer.createSession(params);
+        try (PackageInstaller.Session session = installer.openSession(sessionId)) {
+            try (InputStream input = new FileInputStream(verified); OutputStream output = session.openWrite("base.apk", 0, verified.length())) {
+                byte[] buffer = new byte[65536];
+                for (int n; (n = input.read(buffer)) != -1;) output.write(buffer, 0, n);
+                session.fsync(output);
+            }
+            getSharedPreferences("host", 0).edit().putInt("install-session", sessionId).apply();
+            AutoInstall.rememberPending(this, sessionId, catalog.app(id), verified);
+            Intent callback = new Intent(this, InstallReceiver.class).setAction(getPackageName() + ".INSTALL_RESULT").putExtra("package", id);
+            PendingIntent status = PendingIntent.getBroadcast(this, sessionId, callback,
+                    PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            session.commit(status.getIntentSender());
+        } catch (Exception failure) {
+            installer.abandonSession(sessionId);
+            throw failure;
+        }
+        message("Android の追加確認をお待ちください。");
+    }
+
+    private void install(String id) {
+        installing = true;
+        new Thread(() -> {
+            File verified = null;
+            try {
+                Catalog catalog = trustedCatalog();
+                verified = catalog.verifiedApkFile(this, id);
+                commitConfirmedApk(catalog, id, verified);
+            } catch (Exception invalid) {
+                message("ファイルの署名または整合性を確認できません。追加を停止しました。");
+            } finally {
+                if (verified != null && !verified.delete()) verified.deleteOnExit();
+                installing = false;
+            }
+        }, "awai-install").start();
+    }
 }

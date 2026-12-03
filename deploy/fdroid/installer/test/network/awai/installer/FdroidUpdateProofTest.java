@@ -129,7 +129,8 @@ public final class FdroidUpdateProofTest {
                  ParcelFileDescriptor s = open(Files.write(signaturePath, signature).toFile());
                  InstallerInputs files = InstallerInputs.stage(fixture.toFile(), apk.length(), a, e, i, c, s)) {
                 FdroidUpdateProof.VerifiedUpdate staged = FdroidUpdateProof.verifyWithCatalog(
-                        files, pin, timestamp, timestamp, keys, now, 5, "network.awai.store", 17, hash, signer);
+                        files.signedEntry, files.repositoryIndex, files.apk, pin, timestamp, timestamp,
+                        files.catalog, files.catalogSignature, keys, now, 5, "network.awai.store", 17, hash, signer);
                 if (staged.repositoryTimestamp != timestamp || staged.catalog.getLong("revision") != 5)
                     throw new AssertionError("bound staged update metadata");
                 System.out.println("Staged file descriptors passed both signed proofs on Android");

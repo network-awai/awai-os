@@ -27,6 +27,8 @@ public final class Catalog {
         return null;
     }
     private final JSONObject value;
+    private byte[] signedOnlineBytes;
+    private byte[] signedOnlineSignature;
     public final boolean online;
     private final boolean bundledAssoc;
     public Catalog(Context context) throws Exception {
@@ -39,7 +41,11 @@ public final class Catalog {
         if(hasOnline(context)){
             byte[] onlineBytes=savedRaw(saved);
             byte[] onlineSig=android.util.Base64.decode(saved.getString("signature",""),android.util.Base64.DEFAULT);
-            try{admitted=verifyMetadata(onlineBytes,onlineSig,keys,System.currentTimeMillis()/1000);}
+            try {
+                admitted = verifyMetadata(onlineBytes, onlineSig, keys, System.currentTimeMillis()/1000);
+                signedOnlineBytes = onlineBytes;
+                signedOnlineSignature = onlineSig;
+            }
             catch(SecurityException e){
                 // A catalog admitted under keys this Store no longer trusts (for example the single development key
                 // before AWAI-3775) is dropped, not trusted. The revision floor is kept, so the bundled catalog
@@ -70,6 +76,16 @@ public final class Catalog {
             }
         }
     }
+    public byte[] signedOnlineBytes() {
+        if (!online) throw new SecurityException("online-catalog-required");
+        return signedOnlineBytes.clone();
+    }
+
+    public byte[] signedOnlineSignature() {
+        if (!online) throw new SecurityException("online-catalog-required");
+        return signedOnlineSignature.clone();
+    }
+
     /**
      * Keeps an admitted online catalog. The raw bytes are stored as base64: SharedPreferences' XML file does not
      * keep a string's trailing whitespace exactly (a raw ending in a newline came back with indentation added), and
@@ -135,6 +151,20 @@ public final class Catalog {
                 throw new SecurityException("catalog-version");
         }
         return value;
+    }
+
+    public static boolean isFdroidProductApp(String id) {
+        return "network.awai.drive".equals(id) || "network.awai.gaka".equals(id)
+                || "network.awai.murakumo".equals(id) || "network.itonami.app".equals(id)
+                || "network.itonami.dougaka".equals(id);
+    }
+
+    static boolean hasFdroidRepository(Context context) throws java.io.IOException {
+        try (java.io.InputStream ignored = context.getAssets().open("fdroid-update.json")) {
+            return true;
+        } catch (java.io.FileNotFoundException absent) {
+            return false;
+        }
     }
 
     private static String installerAssetFor(String id) {

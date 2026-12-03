@@ -65,3 +65,24 @@ and [signed index protocol](https://f-droid.org/docs/All_our_APIs/).
 Itonami Store keeps discovery, download, per-operation approval and ordinary
 Android `PackageInstaller` confirmation. Read the [installer service contract](installer-service.md)
 before adding an optional privileged update path.
+
+### Enable the native Awai Store foreground route
+
+Build the online `network.awai.store` APK with
+`--fdroid-update-config PATH`. The JSON file contains the public values
+`repository` (an HTTPS directory URL ending in `/`),
+`repositorySha256` (the F-Droid JAR signer), `installerSha256`
+(the built product service's APK signer) and the inclusive repository
+`earliestTimestampMs` / `latestTimestampMs` window. Confirm the two certificates
+from their independent release inputs. The Store's signed online Awai catalog
+must list the same package, APK bytes, version, digest and APK signer.
+
+For the five apps delivered by the configured Store, the Store discloses
+the three F-Droid URLs and waits for confirmation before downloading. The
+native path checks both signed metadata sources, verifies the APK and uses
+PackageInstaller for a new install. For an existing app it can send the five
+read-only file descriptors to the authenticated OS service, with Android
+confirmation when the service requires it. A configured Store prompts for
+these packages instead of silently using its older scheduled APK transport.
+The Store's own update is still qualified separately through the repository
+or OS OTA, including preservation of its data and its APK signer.

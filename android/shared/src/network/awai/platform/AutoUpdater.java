@@ -82,6 +82,7 @@ public final class AutoUpdater {
 
             Catalog catalog = new Catalog(c);
             JSONArray apps = new JSONObject(catalog.json()).getJSONArray("apps");
+            boolean productRepository = Catalog.hasFdroidRepository(c);
             int installed = 0, refused = 0;
             for (int n = 0; n < apps.length(); n++) {
                 JSONObject app = apps.getJSONObject(n);
@@ -91,6 +92,11 @@ public final class AutoUpdater {
                 catch (PackageManager.NameNotFoundException absent) { continue; }
                 if (current >= app.getLong("versionCode")) continue;
                 if (a.excludedApps.contains(id)) { log(c, "refused", id, "app-excluded"); refused++; continue; }
+                if (productRepository && Catalog.isFdroidProductApp(id)) {
+                    log(c, "refused", id, "fdroid-confirmation-required");
+                    refused++;
+                    continue;
+                }
                 if (!p.apks.containsKey(id)) { log(c, "refused", id, "not-in-pointer"); refused++; continue; }
                 LatestPointer.Pin pin = p.apks.get(id);
                 if (bytesToday(prefs, now) + pin.maxBytes > AutoInstall.DAILY_BYTE_BUDGET) { log(c, "refused", id, "daily-budget"); refused++; continue; }
