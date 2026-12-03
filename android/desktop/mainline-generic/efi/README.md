@@ -101,10 +101,12 @@ before defining any NV index.
 
 Run `check-tpm-nv-policy.py` with Python 3, `swtpm` and `swtpm_ioctl` from
 a writable task-output directory. It starts a disposable TPM with local
-sockets, binds a test NV write to a PCR digest and the NV write command,
-and checks two authorized advances. It checks that a password session
-cannot write, that changing the selected PCR invalidates the write
-policy, and that the stored value survives an emulator restart.
+sockets and derives a test policy with two PCR-bound command branches,
+`NV_Write` and `NV_WriteLock`. It checks two authorized advances,
+rejection of a password write, and failure to replay the approved PCR
+digest after a PCR change. It verifies that the write lock takes effect
+while the approved PCR value still matches. The rollback value persists
+across a clear startup, which restores authorized writes for the new boot.
 
 The fixture uses PCR 16 and an isolated NV index for reproducibility.
 Before using the product backend, qualify the actual firmware PCRs,
@@ -113,10 +115,14 @@ compare-and-advance path.
 
 The staged `tpm-nv-rollback.c` supplies the EFI provider's rollback
 callbacks for configured SHA-256 PCR policies and provisioned eight-byte
-NV locations. Registration can check the current policy for the implicit
-root location and any requested chained locations without writing them.
-Updates reject stale expected values and decreases, and verify the
-committed value by reading it back.
+NV locations. Each index requires `WRITE_STCLEAR` and the approved
+`PolicyOR` digest and branch digests. Registration checks both policy
+branches for the root and requested chained locations without writing them.
+Updates reject stale expected values and decreases, and read back committed
+values. Before invoking the backend's loaded-OS handoff, the linked
+provider locks all configured indexes and verifies each lock through
+`NV_ReadPublic`. A lock failure denies handoff. The lock command and
+startup behavior follow the [TPM 2.0 NV WriteLock specification](https://trustedcomputinggroup.org/wp-content/uploads/TPM-Rev-2.0-Part-3-Commands-01.38.pdf#page=391).
 
 The same swtpm check compiles this adapter and exercises its transport
 against the actual software TPM. The reference EFI build still uses the

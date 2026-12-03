@@ -20,8 +20,8 @@ TPM_RS_PW = 0x40000009
 INDEX = 0x01500020
 PCR = 16
 PCR_SELECTION = struct.pack(">IHB3B", 1, SHA256, 3, 0, 0, 1)
-# TPMA_NV: POLICYWRITE, WRITEALL, AUTHREAD, NO_DA.
-ATTRIBUTES = (1 << 3) | (1 << 12) | (1 << 18) | (1 << 25)
+# TPMA_NV: POLICYWRITE, WRITEALL, WRITE_STCLEAR, AUTHREAD, NO_DA.
+ATTRIBUTES = (1 << 3) | (1 << 12) | (1 << 14) | (1 << 18) | (1 << 25)
 
 def u32(value):
     return struct.pack(">I", value)
@@ -70,11 +70,21 @@ def start_auth_session(trial):
     handle, = struct.unpack_from(">I", out)
     return handle
 
-def policy(trial, digest):
+def policy(trial, digest, operation, alternatives=()):
     handle = start_auth_session(trial)
     call(0x17F, u32(handle) + b2(digest) + PCR_SELECTION)
-    call(0x16C, u32(handle) + u32(0x137))
+    call(0x16C, u32(handle) + u32(operation))
+    if alternatives:
+        call(0x171, u32(handle) + u32(len(alternatives)) + b"".join(map(b2, alternatives)))
     return handle
+
+
+def trial_digest(digest, operation, alternatives=()):
+    handle = policy(True, digest, operation, alternatives)
+    _, response = call(0x189, u32(handle))
+    assert len(response) == 34 and response[:2] == b"\x00\x20"
+    call(0x165, u32(handle))
+    return response[2:]
 
 def auth_operation(op, credential, argument, succeeds=True):
     return call(op, struct.pack(">II", INDEX, INDEX) + session(credential) + argument,
@@ -94,7 +104,8 @@ SUBMIT = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.POINTER(U8),
 
 class Location(ctypes.Structure):
     _fields_ = [("avb_location", ctypes.c_uint), ("nv_index", ctypes.c_uint32),
-                ("policy_digest", U8 * 32)]
+                ("policy_digest", U8 * 32), ("write_policy_digest", U8 * 32),
+                ("lock_policy_digest", U8 * 32)]
 
 class Rollback(ctypes.Structure):
     _fields_ = [("transport", ctypes.c_void_p), ("submit", SUBMIT),
@@ -121,6 +132,7 @@ def build_adapter(source_dir):
         ("ready", [ctypes.POINTER(ctypes.c_uint), ctypes.c_size_t]),
         ("read", [ctypes.c_uint, ctypes.POINTER(ctypes.c_uint64)]),
         ("advance", [ctypes.c_uint, ctypes.c_uint64, ctypes.c_uint64]),
+        ("close_writer", []),
     ):
         function = getattr(library, "awai_tpm_nv_" + name)
         function.argtypes = [ctypes.POINTER(Rollback), *arguments]
@@ -131,19 +143,18 @@ def build_adapter(source_dir):
 
 def proven(adapter):
     digest = hashlib.sha256(bytes(32)).digest()
-    trial = policy(True, digest)
-    _, out = call(0x189, u32(trial))
-    assert len(out) == 34 and out[:2] == b"\x00\x20"
-    policy_digest = out[2:]
-    call(0x165, u32(trial))
+    alternatives = (trial_digest(digest, 0x137), trial_digest(digest, 0x138))
+    policy_digest = trial_digest(digest, 0x137, alternatives)
+    assert policy_digest == trial_digest(digest, 0x138, alternatives)
     public = struct.pack(">IHI", INDEX, SHA256, ATTRIBUTES) + b2(policy_digest) + struct.pack(">H", 8)
     call(0x12a, u32(TPM_RH_OWNER) + session(TPM_RS_PW) + b2(b"") + b2(public), tag=SESSIONS)
     _, out = call(0x169, u32(INDEX))
     assert out.startswith(b2(public))
     denied_without_policy = write(TPM_RS_PW, 1, succeeds=False)
-    write(policy(False, digest), 3)
+    write(policy(False, digest, 0x137, alternatives), 3)
     assert read() == 3
-    entry = Location(0, INDEX, (U8 * 32).from_buffer_copy(policy_digest))
+    entry = Location(0, INDEX, *((U8 * 32).from_buffer_copy(value)
+                               for value in (policy_digest, *alternatives)))
     context = Rollback(None, adapter_transport, ctypes.pointer(entry), 1,
                        (U8 * 3)(0, 0, 1), (U8 * 32).from_buffer_copy(digest))
     first_id = (U8 * 16)()
@@ -175,6 +186,15 @@ def proven(adapter):
     value = ctypes.c_uint64()
     assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(value))
     assert value.value == read() == 4
+    # Keep the approved measurement unchanged to exercise the TPM write lock itself.
+    assert adapter.awai_tpm_nv_close_writer(ctypes.byref(context))
+    assert adapter.awai_tpm_nv_close_writer(ctypes.byref(context))
+    locked_session = policy(False, digest, 0x137, alternatives)
+    denied_while_locked = write(locked_session, 5, succeeds=False)
+    call(0x165, u32(locked_session))
+    assert denied_while_locked == 0x148 and read() == 4
+    assert not adapter.awai_tpm_nv_ready(ctypes.byref(context), root, 1)
+    assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(value)) and value.value == 4
     call(0x182, u32(PCR) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + bytes(range(32)), tag=SESSIONS)
     # Creating a new policy instance with the approved digest must fail after PCR change.
     handle = start_auth_session(False)
@@ -187,7 +207,8 @@ def proven(adapter):
         "scope": "isolated swtpm with synthetic PCR and NV index",
         "nvPolicyDigest": policy_digest.hex(), "readBack": 4,
         "passwordWriteRejected": hex(denied_without_policy),
-        "changedPcrRejected": hex(denied_after_pcr_change), "adapterVerified": True,
+        "changedPcrRejected": hex(denied_after_pcr_change),
+        "writeAfterHandoffRejected": hex(denied_while_locked), "adapterVerified": True,
     }
 
 @contextmanager
@@ -232,5 +253,14 @@ with emulator():
     report = proven(adapter)
 with emulator():
     assert read() == report["readBack"]
+    _, public = call(0x169, u32(INDEX))
+    attributes, = struct.unpack_from(">I", public, 8)
+    assert not attributes & (1 << 11)
+    digest = hashlib.sha256(bytes(32)).digest()
+    branches = (trial_digest(digest, 0x137), trial_digest(digest, 0x138))
+    write(policy(False, digest, 0x137, branches), 5)
+    assert read() == 5
 report["readBackAfterRestart"] = report["readBack"]
+report["lockClearedAfterRestart"] = True
+report["newBootWriteVerified"] = True
 print(json.dumps(report))

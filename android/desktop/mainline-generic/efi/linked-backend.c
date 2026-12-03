@@ -18,6 +18,19 @@ static bool new_operation_id(void *context, struct awai_shared_operation_id *id)
     return true;
 }
 
+static EfiStatus close_rollback_writer(GblEfiBootControlProtocol *boot, const GblEfiLoadedOs *os) {
+    if (!boot || !os)
+        return EFI_STATUS_INVALID_PARAMETER;
+    const struct awai_efi_tables *tables =
+        (const void *)((const uint8_t *)boot - offsetof(struct awai_efi_tables, boot));
+    if (tables->self != tables || !tables->platform || !tables->policy
+        || !tables->policy->handle_loaded_os || !awai_tpm_nv_close_writer(tables->platform->rollback))
+        return EFI_STATUS_ACCESS_DENIED;
+    /* GBL permits optional handoff errors. A protected handoff must succeed. */
+    return tables->policy->handle_loaded_os(tables->policy->context, os) == EFI_STATUS_SUCCESS
+        ? EFI_STATUS_SUCCESS : EFI_STATUS_ACCESS_DENIED;
+}
+
 uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                                       const struct awai_efi_disk_identity *selected,
                                       const struct awai_efi_partition_identity *persist,
@@ -76,6 +89,7 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     platform->new_operation_id = new_operation_id;
     if (!awai_efi_tables_init(request.tables, provider->platform, policy))
         return AWAI_EFI_PROTOCOL_PUBLISH;
+    request.tables->boot.handle_loaded_os = close_rollback_writer;
     provider->boot_control = &request.tables->boot;
     provider->avb = &request.tables->avb;
     return awai_efi_start_provider(selected, provider, registrar, request.entries, request.entry_count,

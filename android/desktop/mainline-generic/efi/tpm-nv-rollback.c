@@ -5,7 +5,10 @@
 #define SESSIONS 0x8002
 #define PASSWORD_SESSION 0x40000009
 #define SHA256 0x000b
-#define NV_ATTRIBUTES 0x22041008u /* Written, NoDA, AuthRead, WriteAll, PolicyWrite. */
+#define NV_ATTRIBUTES 0x22045008u /* Written, NoDA, AuthRead, WriteSTClear, WriteAll, PolicyWrite. */
+#define NV_WRITE_LOCKED (1u << 11)
+#define NV_WRITE 0x137
+#define NV_WRITE_LOCK 0x138
 
 static uint16_t get16(const uint8_t *p) {
     return (uint16_t)((uint16_t)p[0] << 8 | p[1]);
@@ -67,15 +70,18 @@ static const struct awai_tpm_nv_location *find_location(
 }
 
 static bool public_matches(const struct awai_tpm_nv_rollback *ctx,
-                           const struct awai_tpm_nv_location *entry) {
+                           const struct awai_tpm_nv_location *entry, bool *locked) {
     uint8_t command[14], response[128];
     put32(command + 10, entry->nv_index);
-    return execute(ctx, NO_SESSIONS, 0x169, command, sizeof(command), response)
+    if (!(execute(ctx, NO_SESSIONS, 0x169, command, sizeof(command), response)
         && get32(response + 2) == 94 && get16(response + 10) == 46
         && get32(response + 12) == entry->nv_index && get16(response + 16) == SHA256
-        && get32(response + 18) == NV_ATTRIBUTES && get16(response + 22) == 32
+        && (get32(response + 18) & ~NV_WRITE_LOCKED) == NV_ATTRIBUTES && get16(response + 22) == 32
         && equal(response + 24, entry->policy_digest, 32) && get16(response + 56) == 8
-        && get16(response + 58) == 34 && get16(response + 60) == SHA256;
+        && get16(response + 58) == 34 && get16(response + 60) == SHA256))
+        return false;
+    *locked = (get32(response + 18) & NV_WRITE_LOCKED) != 0;
+    return true;
 }
 
 static bool flush(const struct awai_tpm_nv_rollback *ctx, uint32_t session) {
@@ -99,8 +105,8 @@ bool awai_tpm_get_random(const struct awai_tpm_nv_rollback *ctx, uint8_t *out, s
 }
 
 static bool policy_session(const struct awai_tpm_nv_rollback *ctx,
-                           const struct awai_tpm_nv_location *entry, uint32_t *session) {
-    uint8_t start[59] = {0}, pcr[58] = {0}, code[18], query[14], response[128];
+                           const struct awai_tpm_nv_location *entry, uint32_t op, uint32_t *session) {
+    uint8_t start[59] = {0}, pcr[58] = {0}, code[18], alternatives[86], query[14], response[128];
     if (!awai_tpm_get_random(ctx, start + 20, 32))
         return false;
     put32(start + 10, 0x40000007); /* TPM_RH_NULL, no salt or bind. */
@@ -123,10 +129,19 @@ static bool policy_session(const struct awai_tpm_nv_rollback *ctx,
     for (size_t i = 0; i < 3; ++i)
         pcr[55 + i] = ctx->pcr_select[i];
     put32(code + 10, *session);
-    put32(code + 14, 0x137); /* TPM2_NV_Write. */
+    put32(code + 14, op);
+    put32(alternatives + 10, *session);
+    put32(alternatives + 14, 2);
+    put16(alternatives + 18, 32);
+    put16(alternatives + 52, 32);
+    for (size_t i = 0; i < 32; ++i) {
+        alternatives[20 + i] = entry->write_policy_digest[i];
+        alternatives[54 + i] = entry->lock_policy_digest[i];
+    }
     put32(query + 10, *session);
     if (execute(ctx, NO_SESSIONS, 0x17f, pcr, sizeof(pcr), response)
         && execute(ctx, NO_SESSIONS, 0x16c, code, sizeof(code), response)
+        && execute(ctx, NO_SESSIONS, 0x171, alternatives, sizeof(alternatives), response)
         && execute(ctx, NO_SESSIONS, 0x189, query, sizeof(query), response)
         && get32(response + 2) == 44 && get16(response + 10) == 32
         && equal(response + 12, entry->policy_digest, 32))
@@ -144,11 +159,23 @@ static void nv_auth(uint8_t *command, uint32_t index, uint32_t session) {
     command[30] = 0;
 }
 
+static bool nv_modify(const struct awai_tpm_nv_rollback *ctx, uint32_t session,
+                      uint32_t op, uint8_t *command, size_t size) {
+    uint8_t response[128];
+    if (execute(ctx, SESSIONS, op, command, size, response)
+        && get32(response + 2) == 51 && get32(response + 10) == 0
+        && get16(response + 14) == 32 && response[48] == 0 && get16(response + 49) == 0)
+        return true;
+    flush(ctx, session);
+    return false;
+}
+
 bool awai_tpm_nv_read(void *context, unsigned location, uint64_t *value) {
     const struct awai_tpm_nv_rollback *ctx = context;
     const struct awai_tpm_nv_location *entry = find_location(ctx, location);
     uint8_t command[35], response[128];
-    if (!value || !entry || !public_matches(ctx, entry))
+    bool locked;
+    if (!value || !entry || !public_matches(ctx, entry, &locked))
         return false;
     nv_auth(command, entry->nv_index, PASSWORD_SESSION);
     put16(command + 31, 8);
@@ -166,30 +193,29 @@ bool awai_tpm_nv_advance(void *context, unsigned location, uint64_t expected, ui
     const struct awai_tpm_nv_location *entry = find_location(ctx, location);
     uint64_t before, after;
     uint32_t session;
-    uint8_t command[43], response[128];
+    uint8_t command[43];
     if (!entry || value <= expected || !awai_tpm_nv_read(context, location, &before)
-        || before != expected || !policy_session(ctx, entry, &session))
+        || before != expected || !policy_session(ctx, entry, NV_WRITE, &session))
         return false;
     nv_auth(command, entry->nv_index, session);
     put16(command + 31, 8);
     put32(command + 33, (uint32_t)(value >> 32));
     put32(command + 37, (uint32_t)value);
     put16(command + 41, 0);
-    if (!execute(ctx, SESSIONS, 0x137, command, sizeof(command), response)
-        || get32(response + 2) != 51 || get32(response + 10) != 0
-        || get16(response + 14) != 32 || response[48] != 0 || get16(response + 49) != 0) {
-        flush(ctx, session);
+    if (!nv_modify(ctx, session, NV_WRITE, command, sizeof(command)))
         return false;
-    }
     return awai_tpm_nv_read(context, location, &after) && after == value;
 }
 
 static bool location_ready(const struct awai_tpm_nv_rollback *ctx, unsigned location) {
     const struct awai_tpm_nv_location *entry = find_location(ctx, location);
     uint32_t session;
+    bool locked;
     uint64_t value;
-    if (!entry || !awai_tpm_nv_read((void *)ctx, location, &value)
-        || !policy_session(ctx, entry, &session))
+    if (!entry || !public_matches(ctx, entry, &locked) || locked
+        || !awai_tpm_nv_read((void *)ctx, location, &value)
+        || !policy_session(ctx, entry, NV_WRITE, &session) || !flush(ctx, session)
+        || !policy_session(ctx, entry, NV_WRITE_LOCK, &session))
         return false;
     return flush(ctx, session);
 }
@@ -200,5 +226,27 @@ bool awai_tpm_nv_ready(const void *context, const unsigned *locations, size_t co
     for (size_t i = 0; i < count; ++i)
         if (locations[i] != 0 && !location_ready(context, locations[i]))
             return false;
+    return true;
+}
+
+bool awai_tpm_nv_close_writer(const struct awai_tpm_nv_rollback *ctx) {
+    if (!find_location(ctx, 0))
+        return false;
+    for (size_t i = 0; i < ctx->location_count; ++i) {
+        const struct awai_tpm_nv_location *entry = &ctx->locations[i];
+        bool locked;
+        if (find_location(ctx, entry->avb_location) != entry || !public_matches(ctx, entry, &locked))
+            return false;
+        if (locked)
+            continue;
+        uint32_t session;
+        if (!policy_session(ctx, entry, NV_WRITE_LOCK, &session))
+            return false;
+        uint8_t command[31];
+        nv_auth(command, entry->nv_index, session);
+        if (!nv_modify(ctx, session, NV_WRITE_LOCK, command, sizeof(command))
+            || !public_matches(ctx, entry, &locked) || !locked)
+            return false;
+    }
     return true;
 }

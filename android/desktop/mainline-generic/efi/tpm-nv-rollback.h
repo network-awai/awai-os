@@ -10,6 +10,8 @@ struct awai_tpm_nv_location {
     unsigned avb_location;
     uint32_t nv_index;
     uint8_t policy_digest[32];
+    uint8_t write_policy_digest[32];
+    uint8_t lock_policy_digest[32];
 };
 
 struct awai_tpm_nv_rollback {
@@ -30,5 +32,7 @@ bool awai_tpm_get_random(const struct awai_tpm_nv_rollback *ctx, uint8_t *out, s
 bool awai_tpm_nv_ready(const void *context, const unsigned *locations, size_t count);
 bool awai_tpm_nv_read(void *context, unsigned location, uint64_t *value);
 bool awai_tpm_nv_advance(void *context, unsigned location, uint64_t expected, uint64_t value);
+/* Close every configured rollback writer before handing control to the OS. */
+bool awai_tpm_nv_close_writer(const struct awai_tpm_nv_rollback *ctx);
 
 #endif
