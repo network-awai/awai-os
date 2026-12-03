@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class RunningJobTest {
@@ -45,6 +46,19 @@ class RunningJobTest {
 
     @Test fun acceptedCancelOverridesImageException() =
         assertCancellation(true, Result.failure(IllegalStateException("image-generation-failed")))
+
+    @Test fun cancellationClosesTheLazyLoadCheckpoint() {
+        val job = RunningJob()
+        job.start(first, caller, false)
+        job.ensureActive(first)
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            job.ensureActive(second)
+        }
+        assertTrue(job.cancel(first, caller) { assertFalse(it) })
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            job.ensureActive(first)
+        }
+    }
 
     private fun assertCancellation(image: Boolean, outcome: Result<String>) {
         val job = RunningJob()
