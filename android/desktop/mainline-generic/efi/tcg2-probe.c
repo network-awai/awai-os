@@ -1,17 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include <uefi/system_table.h>
 
-/* UEFI TCG2 protocol layout through SubmitCommand, in declaration order. */
-typedef struct Tcg2Protocol {
-    const void *get_capability;
-    const void *get_event_log;
-    const void *hash_log_extend_event;
-    EfiStatus (*submit_command)(struct Tcg2Protocol *, uint32_t, uint8_t *, uint32_t, uint8_t *);
-} Tcg2Protocol;
+#include "gbl-efi-boot-services.h"
+#include "tpm-nv-tcg2.h"
 
-static const EfiGuid tcg2_guid = {
-    0x607f766c, 0x7455, 0x42be, {0x93, 0x0b, 0xe4, 0xd7, 0x6d, 0xb2, 0x72, 0x0f},
-};
 static const EfiGuid global_variable_guid = {
     0x8be4df61, 0x93ca, 0x11d2, {0xaa, 0x0d, 0x00, 0xe0, 0x98, 0x03, 0x2b, 0x8c},
 };
@@ -38,9 +30,9 @@ static void show_secure_boot(const EfiSystemTable *system) {
 }
 
 static void show_tpm2(const EfiSystemTable *system) {
-    Tcg2Protocol *tcg2 = NULL;
-    EfiStatus status = system->boot_services->locate_protocol(&tcg2_guid, NULL, (void **)&tcg2);
-    if (status != 0 || !tcg2 || !tcg2->submit_command) {
+    struct awai_efi_registrar registrar = {0};
+    struct awai_tpm_nv_rollback transport = {0};
+    if (!awai_efi_registrar_bind(system, &registrar) || !awai_tpm_nv_bind_tcg2(&registrar, &transport)) {
         print(system, u"AWAI_EFI_TPM2=UNAVAILABLE\r\n");
         return;
     }
@@ -51,8 +43,7 @@ static void show_tpm2(const EfiSystemTable *system) {
         0, 0, 0, 6, 0, 0, 1, 5, 0, 0, 0, 1,
     };
     uint8_t response[64] = {0};
-    status = tcg2->submit_command(tcg2, sizeof(command), command, sizeof(response), response);
-    if (status != 0 || response[0] != 0x80 || response[1] != 0x01 ||
+    if (!transport.submit(transport.transport, command, sizeof(command), response, sizeof(response)) || response[0] != 0x80 || response[1] != 0x01 ||
         read_be32(response + 2) != 27 || read_be32(response + 6) != 0 ||
         response[10] > 1 || read_be32(response + 11) != 6 ||
         read_be32(response + 15) != 1 || read_be32(response + 19) != 0x105) {

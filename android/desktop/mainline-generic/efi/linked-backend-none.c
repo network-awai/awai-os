@@ -5,10 +5,12 @@
  * backend. The reference build refuses boot before publishing protocols. */
 bool awai_efi_get_linked_backend(const struct awai_efi_disk_identity *selected,
                                  const uint8_t persist_part_uuid[16],
+                                 const struct awai_efi_registrar *registrar,
                                  struct awai_efi_backend_request *request)
 {
     (void)selected;
     (void)persist_part_uuid;
+    (void)registrar;
     (void)request;
     return false;
 }

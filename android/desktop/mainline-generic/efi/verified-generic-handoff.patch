@@ -1,14 +1,15 @@
 diff --git a/gbl/efi/BUILD b/gbl/efi/BUILD
-index 2062e0d..59ac065 100644
+index 2062e0d..73a280f 100644
 --- a/gbl/efi/BUILD
 +++ b/gbl/efi/BUILD
-@@ -49,6 +49,9 @@ cc_library(
+@@ -49,6 +49,10 @@ cc_library(
          "awai/gbl-efi-provider.c",
          "awai/gbl-efi-boot-services.c",
          "awai/gbl-efi-tables.c",
 +        "awai/linked-backend.c",
 +        "awai/linked-backend-none.c",
 +        "awai/tpm-nv-rollback.c",
++        "awai/tpm-nv-tcg2.c",
      ],
      hdrs = glob(["awai/*.h"]),
      deps = [

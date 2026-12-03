@@ -50,11 +50,17 @@ firmware writes. It keeps the result on the console until reboot.
 Build with Clang, LLD and the headers from the pinned GBL checkout.
 
 ```sh
-clang --target=x86_64-unknown-windows -std=c2x -ffreestanding \
-  -fno-stack-protector -O2 -Wall -Wextra -Werror \
-  -I "$GBL_CHECKOUT/gbl/libefi_types/include" -c tcg2-probe.c -o "$TASK_OUTPUT/probe.obj"
+gbl="$GBL_CHECKOUT/gbl"
+for source in tcg2-probe.c tpm-nv-tcg2.c "$gbl/efi/awai/gbl-efi-boot-services.c"; do
+  name=${source##*/}
+  clang --target=x86_64-unknown-windows -std=c2x -ffreestanding \
+    -fno-stack-protector -O2 -Wall -Wextra -Werror \
+    -I "$gbl/libefi_types/include" -I "$gbl/efi/awai" \
+    -c "$source" -o "$TASK_OUTPUT/${name%.c}.obj"
+done
 lld-link /subsystem:efi_application /entry:efi_main /nodefaultlib \
-  /out:"$TASK_OUTPUT/BOOTX64.EFI" "$TASK_OUTPUT/probe.obj"
+  /out:"$TASK_OUTPUT/BOOTX64.EFI" "$TASK_OUTPUT/tcg2-probe.obj" \
+  "$TASK_OUTPUT/tpm-nv-tcg2.obj" "$TASK_OUTPUT/gbl-efi-boot-services.obj"
 ```
 
 For an isolated QEMU check, put the resulting file in a disposable FAT
@@ -88,6 +94,7 @@ committed value by reading it back.
 
 The same swtpm check compiles this adapter and exercises its transport
 against the actual software TPM. The reference EFI build still uses the
-backend that denies registration. Product integration must supply the
-TCG2 transport, approved PCR and NV configuration, and the protected
-shared persistence backend.
+backend that denies registration. The linked backend receives the Registrar already bound to the real
+UEFI Boot Services and can bind the staged TCG2 transport with
+`awai_tpm_nv_bind_tcg2`. Product integration still supplies the approved
+PCR and NV configuration and the protected shared persistence backend.

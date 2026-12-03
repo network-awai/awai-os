@@ -21,6 +21,7 @@ struct awai_efi_backend_request {
 
 bool awai_efi_get_linked_backend(const struct awai_efi_disk_identity *selected,
                                  const uint8_t persist_part_uuid[16],
+                                 const struct awai_efi_registrar *registrar,
                                  struct awai_efi_backend_request *request);
 bool awai_efi_register_linked_backend(const struct awai_efi_disk_identity *selected,
                                       const uint8_t persist_part_uuid[16],
