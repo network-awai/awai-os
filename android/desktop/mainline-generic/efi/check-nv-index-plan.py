@@ -6,6 +6,8 @@ import json
 import re
 from pathlib import Path
 
+from tpm_nv_policy import rollback_policy
+
 
 def rollback_locations(info):
     root = re.findall(r"^Rollback Index Location:\s*(\d+)\s*$", info, re.MULTILINE)
@@ -44,12 +46,45 @@ def nv_assignment(value):
     return int(match[1]), int(match[2], 16)
 
 
+def unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate field in approved PCR profile")
+    return result
+
+
+def approved_policy(path, expected_digest, device, inventory):
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_digest):
+        raise ValueError("expected the approved PCR profile SHA-256")
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected_digest:
+        raise ValueError("approved PCR profile SHA-256 differs")
+    secure_boot = [line for line in inventory.splitlines() if line.startswith("AWAI_EFI_SECURE_BOOT=")]
+    if secure_boot != ["AWAI_EFI_SECURE_BOOT=ON"]:
+        raise ValueError("policy preparation requires an enrolled, enforcing Secure Boot inventory")
+    profile = json.loads(raw, object_pairs_hook=unique_fields)
+    if (not isinstance(profile, dict) or profile.get("device") != device
+            or profile.get("bank") != "sha256" or not isinstance(profile.get("pcrs"), dict)):
+        raise ValueError("approved PCR profile must identify this device and its SHA-256 PCR bank")
+    pcrs = {}
+    for index, value in profile["pcrs"].items():
+        if (not re.fullmatch(r"(?:[0-9]|1[0-9]|2[0-3])", index)
+                or not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)):
+            raise ValueError("expected canonical PCR indexes and lowercase SHA-256 values")
+        pcrs[int(index)] = bytes.fromhex(value)
+    if not {4, 7} <= pcrs.keys():
+        raise ValueError("approved PCR profile must include boot manager PCR 4 and Secure Boot policy PCR 7")
+    return rollback_policy(pcrs)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", required=True)
     parser.add_argument("--inventory", required=True, type=Path)
     parser.add_argument("--vbmeta-info", required=True, type=Path)
     parser.add_argument("--assign", required=True, action="append", type=nv_assignment)
+    parser.add_argument("--approved-pcr-profile", type=Path)
+    parser.add_argument("--approved-pcr-profile-sha256")
     args = parser.parse_args()
     try:
         if not args.device.strip():
@@ -57,7 +92,8 @@ def main():
         vbmeta_info = args.vbmeta_info.read_bytes()
         inventory = args.inventory.read_bytes()
         required = rollback_locations(vbmeta_info.decode())
-        occupied = occupied_nv_indexes(inventory.decode())
+        console = inventory.decode()
+        occupied = occupied_nv_indexes(console)
         assignments = dict(args.assign)
         if (len(assignments) != len(args.assign) or set(assignments) != required
                 or len(set(assignments.values())) != len(assignments)):
@@ -66,15 +102,25 @@ def main():
         if conflicts:
             raise ValueError("proposed TPM indexes already allocated: " +
                              ", ".join(f"0x{index:08x}" for index in conflicts))
+        if bool(args.approved_pcr_profile) != bool(args.approved_pcr_profile_sha256):
+            raise ValueError("provide both the approved PCR profile and its SHA-256")
+        policy = None
+        if args.approved_pcr_profile:
+            policy = approved_policy(args.approved_pcr_profile, args.approved_pcr_profile_sha256,
+                                     args.device, console)
     except (OSError, ValueError) as error:
         parser.exit(1, f"TPM NV preflight rejected: {error}\n")
-    print(json.dumps({
+    result = {
         "device": args.device,
         "inventorySha256": hashlib.sha256(inventory).hexdigest(),
         "vbmetaInfoSha256": hashlib.sha256(vbmeta_info).hexdigest(),
         "proposedNvIndexes": {location: f"0x{handle:08x}" for location, handle in assignments.items()},
         "result": "no-inventory-collision",
-    }, sort_keys=True))
+    }
+    if policy is not None:
+        result.update(result="policy-prepared", pcrProfileSha256=args.approved_pcr_profile_sha256,
+                      policy=policy)
+    print(json.dumps(result, sort_keys=True))
 
 
 if __name__ == "__main__":

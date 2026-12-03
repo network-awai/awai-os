@@ -11,6 +11,8 @@ import subprocess
 import time
 from tempfile import mkdtemp
 
+from tpm_nv_policy import NV_INITIAL_ATTRIBUTES, rollback_policy
+
 NO_SESSIONS = 0x8001
 SESSIONS = 0x8002
 SHA256 = 0x000B
@@ -19,7 +21,7 @@ TPM_RH_NULL = 0x40000007
 TPM_RS_PW = 0x40000009
 INDEX = 0x01500020
 PCR = 16
-PCR_SELECTION = struct.pack(">IHB3B", 1, SHA256, 3, 0, 0, 1)
+PCR_SELECTION = struct.pack(">IHB3B", 1, SHA256, 3, 0x90, 0, 1)
 # TPMA_NV: POLICYWRITE, WRITEALL, WRITE_STCLEAR, AUTHREAD, NO_DA.
 ATTRIBUTES = (1 << 3) | (1 << 12) | (1 << 14) | (1 << 18) | (1 << 25)
 
@@ -142,10 +144,16 @@ def build_adapter(source_dir):
     return library
 
 def proven(adapter):
-    digest = hashlib.sha256(bytes(32)).digest()
+    digest = hashlib.sha256(bytes(96)).digest()
     alternatives = (trial_digest(digest, 0x137), trial_digest(digest, 0x138))
     policy_digest = trial_digest(digest, 0x137, alternatives)
     assert policy_digest == trial_digest(digest, 0x138, alternatives)
+    # Supply out-of-order input so the offline planner must sort the PCRs.
+    plan = rollback_policy({16: bytes(32), 7: bytes(32), 4: bytes(32)})
+    assert bytes.fromhex(plan["pcrSelection"]) == PCR_SELECTION[-3:]
+    assert bytes.fromhex(plan["pcrDigest"]) == digest and NV_INITIAL_ATTRIBUTES == ATTRIBUTES
+    assert [bytes.fromhex(plan[name]) for name in ("writePolicyDigest", "lockPolicyDigest")] == list(alternatives)
+    assert bytes.fromhex(plan["policyDigest"]) == policy_digest
     public = struct.pack(">IHI", INDEX, SHA256, ATTRIBUTES) + b2(policy_digest) + struct.pack(">H", 8)
     call(0x12a, u32(TPM_RH_OWNER) + session(TPM_RS_PW) + b2(b"") + b2(public), tag=SESSIONS)
     _, out = call(0x169, u32(INDEX))
@@ -156,7 +164,7 @@ def proven(adapter):
     entry = Location(0, INDEX, *((U8 * 32).from_buffer_copy(value)
                                for value in (policy_digest, *alternatives)))
     context = Rollback(None, adapter_transport, ctypes.pointer(entry), 1,
-                       (U8 * 3)(0, 0, 1), (U8 * 32).from_buffer_copy(digest))
+                       (U8 * 3).from_buffer_copy(PCR_SELECTION[-3:]), (U8 * 32).from_buffer_copy(digest))
     first_id = (U8 * 16)()
     second_id = (U8 * 16)()
     assert adapter.awai_tpm_get_random(ctypes.byref(context), first_id, len(first_id))
@@ -209,6 +217,7 @@ def proven(adapter):
         "passwordWriteRejected": hex(denied_without_policy),
         "changedPcrRejected": hex(denied_after_pcr_change),
         "writeAfterHandoffRejected": hex(denied_while_locked), "adapterVerified": True,
+        "offlineDigestsMatchTpmTrial": True,
     }
 
 @contextmanager
@@ -256,7 +265,7 @@ with emulator():
     _, public = call(0x169, u32(INDEX))
     attributes, = struct.unpack_from(">I", public, 8)
     assert not attributes & (1 << 11)
-    digest = hashlib.sha256(bytes(32)).digest()
+    digest = hashlib.sha256(bytes(96)).digest()
     branches = (trial_digest(digest, 0x137), trial_digest(digest, 0x138))
     write(policy(False, digest, 0x137, branches), 5)
     assert read() == 5

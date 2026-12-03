@@ -97,6 +97,22 @@ Supply another `--assign` for every chained location. Keep the JSON result with
 both source files. Perform approval and authorization-policy verification
 before defining any NV index.
 
+To derive the firmware policy inputs from qualified measurements, add
+`--approved-pcr-profile PATH --approved-pcr-profile-sha256 SHA256` to the same
+command. The approved JSON profile contains `device`, `bank` (`sha256`) and
+`pcrs` (PCR numbers mapped to lowercase hex digests). It includes the device's
+boot manager PCR 4 and Secure Boot policy PCR 7 measured before Android handoff.
+The accompanying inventory must report `AWAI_EFI_SECURE_BOOT=ON`.
+
+Keep the emitted PCR selection, composite PCR digest, initial NV attributes,
+both command branch digests, and combined policy digest with the exact
+bootloader and enrollment evidence. Policy preparation reads files only.
+Keep the qualified profile external to the binary measured into PCR 4 so
+generating a profile does not change the EFI image it describes.
+The [TPM 2.0 PolicyPCR](https://trustedcomputinggroup.org/wp-content/uploads/TPM-Rev-2.0-Part-3-Commands-01.38.pdf#page=236)
+and [PolicyOR](https://trustedcomputinggroup.org/wp-content/uploads/TPM-Rev-2.0-Part-3-Commands-01.38.pdf#page=233)
+rules define the digest calculations.
+
 ## Isolated rollback NV authorization check
 
 Run `check-tpm-nv-policy.py` with Python 3, `swtpm` and `swtpm_ioctl` from
@@ -108,7 +124,8 @@ digest after a PCR change. It verifies that the write lock takes effect
 while the approved PCR value still matches. The rollback value persists
 across a clear startup, which restores authorized writes for the new boot.
 
-The fixture uses PCR 16 and an isolated NV index for reproducibility.
+The fixture uses PCRs 4, 7 and 16 and an isolated NV index for reproducibility.
+It compares the offline policy inputs with the real TPM trial-session results.
 Before using the product backend, qualify the actual firmware PCRs,
 NV identity and authority, and the firmware adapter's monotonic
 compare-and-advance path.
