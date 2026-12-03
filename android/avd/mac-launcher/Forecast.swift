@@ -43,10 +43,13 @@ struct ForecastView: View {
     }
 
     private func period(_ label: String, _ hours: Int) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        let net = forecast.netJPY(hours: hours)
+        let tone = UIPolicy.bundled?.incomeTone(net)
+        return VStack(alignment: .leading, spacing: 3) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(forecast.netJPY(hours: hours).formatted(.currency(code: "JPY").precision(.fractionLength(2))))
+            Text(net.formatted(.currency(code: "JPY").precision(.fractionLength(2))))
                 .font(.title3.bold()).monospacedDigit()
+            if let tone { Text(tone.label).font(.caption.weight(.semibold)).foregroundStyle(tone.tint) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)

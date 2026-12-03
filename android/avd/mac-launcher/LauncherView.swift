@@ -18,10 +18,16 @@ struct LauncherView: View {
             Form {
                 folderRow("ARM64 イメージ", path: $imagePath)
                 folderRow("VM の保存先", path: $storagePath)
-                Stepper("Android データ容量　\(diskGiB) GiB", value: $diskGiB, in: 6...256)
-                Stepper("CPU　\(cpu) vCPU", value: $cpu, in: 2...max(2, Instance.maxCPU))
-                Stepper("ゲストメモリ　\(ramMiB) MiB", value: $ramMiB,
-                        in: 2048...max(2048, Instance.maxRAM), step: 512)
+                if let policy = UIPolicy.bundled,
+                   let disk = policy.resources["disk"],
+                   let cores = policy.resources["cpu"],
+                   let memory = policy.resources["ram"] {
+                    ResourceGauge(rule: disk, maximum: disk.max, capacity: availableDiskGiB, value: $diskGiB)
+                    ResourceGauge(rule: cores, maximum: Instance.maxCPU, capacity: Instance.maxCPU, value: $cpu)
+                    ResourceGauge(rule: memory, maximum: Instance.maxRAM, capacity: Instance.maxRAM, value: $ramMiB)
+                } else {
+                    Text("UI 設定を読み込めませんでした。")
+                }
                 Picker("描画モード", selection: $graphics) {
                     ForEach(Graphics.allCases, id: \.self) { mode in
                         Text(mode.title).tag(mode)
@@ -45,7 +51,7 @@ struct LauncherView: View {
                 Button("起動") { start() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(running != nil || imagePath.isEmpty || storagePath.isEmpty)
+                    .disabled(running != nil || imagePath.isEmpty || storagePath.isEmpty || UIPolicy.bundled == nil)
             }
         }
         .padding(26)
@@ -60,6 +66,13 @@ struct LauncherView: View {
                 "Emulator が終了しました（\(running.process.terminationStatus)）。ログを確認してください。"
             self.running = nil
         }
+    }
+
+    private var availableDiskGiB: Int? {
+        guard !storagePath.isEmpty,
+              let space = try? URL(fileURLWithPath: storagePath)
+                  .resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity else { return nil }
+        return space / 1_073_741_824
     }
 
     private func folderRow(_ title: String, path: Binding<String>) -> some View {
