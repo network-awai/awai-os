@@ -98,3 +98,19 @@ backend that denies registration. The linked backend receives the Registrar alre
 UEFI Boot Services and can bind the staged TCG2 transport with
 `awai_tpm_nv_bind_tcg2`. Product integration still supplies the approved
 PCR and NV configuration and the protected shared persistence backend.
+
+## Shared boot-state record
+
+`boot-state-record.c` projects the existing shared persistence ABI over a
+dedicated, preallocated 16 KiB region. Each of two records consists of a
+4 KiB payload and a separate 4 KiB commit block. The payload keeps the full
+expected snapshot, the operation identifier, and the replacement environment.
+A writer updates the inactive payload, flushes, then writes and flushes its
+commit block. Retries match the original request and repeat the durability
+barrier. A torn record or an ambiguous generation cannot become current.
+
+The file format provides torn-write detection. The platform remains responsible
+for protecting and serializing accesses, confirming durable flush ordering,
+binding to the selected disk and partition, qualifying writer fencing, and
+provisioning the region through the installer. Consumers never initialize the
+region on a corrupt read.
