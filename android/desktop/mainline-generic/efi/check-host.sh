@@ -17,7 +17,8 @@ mkdir -p -- "$output"
     "$here/check-linked-backend.c" "$here/linked-backend.c" "$here/linked-backend-none.c" \
     "$gbl/efi/awai/avb-platform.c" "$gbl/efi/awai/gbl-registration.c" \
     "$gbl/efi/awai/gbl-efi-registration.c" "$gbl/efi/awai/gbl-efi-provider.c" \
-    "$gbl/efi/awai/gbl-efi-tables.c" "$here/tpm-nv-rollback.c" "$here/tpm-nv-tcg2.c" -o "$output/check-linked-backend"
+    "$gbl/efi/awai/gbl-efi-tables.c" "$here/tpm-nv-rollback.c" "$here/tpm-nv-tcg2.c" \
+    "$here/boot-state-efi.c" "$here/boot-state-record.c" -o "$output/check-linked-backend"
 "$output/check-linked-backend"
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -I "$gbl/efi/awai" \
     "$here/boot-state-record.c" "$here/check-boot-state-record.c" \

@@ -89,3 +89,34 @@ bool awai_state_efi_bind(struct awai_state_efi *state, struct awai_state_io *out
     *out = (struct awai_state_io){state, state_read, state_write, state_flush};
     return true;
 }
+
+
+bool awai_state_efi_bind_partition(struct awai_state_efi_storage *storage,
+                                   const EfiSystemTable *system,
+                                   const struct awai_efi_disk_identity *disk,
+                                   const struct awai_efi_partition_identity *partition,
+                                   bool (*legacy_writers_fenced)(void *context),
+                                   bool (*durable_ordering_proven)(void *context)) {
+    const uint8_t no_guid[16] = {0};
+    if (!storage || storage->shared.context || !disk || !partition || !partition->first_lba
+        || !memcmp(partition->guid, no_guid, sizeof(no_guid)) || !legacy_writers_fenced
+        || !durable_ordering_proven)
+        return false;
+    const struct awai_state_efi_region region = {
+        .media = disk->media,
+        .partition_first_lba = partition->first_lba,
+        .partition_last_lba = partition->last_lba,
+        .region_first_lba = partition->first_lba,
+    };
+    struct awai_state_io io;
+    if (!awai_state_efi_bind(&storage->transport, &io, system, disk, &region)
+        || !legacy_writers_fenced(io.context) || !durable_ordering_proven(io.context))
+        return false;
+    storage->partition = *partition;
+    storage->backend = (struct awai_state_backend){
+        .io = io, .media = disk->media, .state_partition = &storage->partition,
+        .legacy_writers_fenced = legacy_writers_fenced,
+        .durable_ordering_proven = durable_ordering_proven,
+    };
+    return awai_state_bind(&storage->backend, &storage->shared);
+}

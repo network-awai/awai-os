@@ -7,6 +7,13 @@
 #include <uefi/protocols/block_io_protocol.h>
 #include <uefi/system_table.h>
 
+/* GPT identity on the selected whole media. Last LBA is inclusive. */
+struct awai_efi_partition_identity {
+    uint8_t guid[16];
+    uint64_t first_lba;
+    uint64_t last_lba;
+};
+
 struct awai_state_efi_region {
     /* Validated upstream GPT extent on the selected whole-disk handle. */
     const void *media;
@@ -29,5 +36,20 @@ struct awai_state_efi {
 bool awai_state_efi_bind(struct awai_state_efi *state, struct awai_state_io *out,
                           const EfiSystemTable *system, const struct awai_efi_disk_identity *disk,
                           const struct awai_state_efi_region *region);
+
+/* Storage stays at a fixed address while the EFI protocols are installed. */
+struct awai_state_efi_storage {
+    struct awai_state_efi transport;
+    struct awai_efi_partition_identity partition;
+    struct awai_state_backend backend;
+    struct awai_shared_persist shared;
+};
+
+bool awai_state_efi_bind_partition(struct awai_state_efi_storage *storage,
+                                   const EfiSystemTable *system,
+                                   const struct awai_efi_disk_identity *disk,
+                                   const struct awai_efi_partition_identity *partition,
+                                   bool (*legacy_writers_fenced)(void *context),
+                                   bool (*durable_ordering_proven)(void *context));
 
 #endif

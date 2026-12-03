@@ -40,15 +40,12 @@ bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     if (!awai_efi_same_disk(selected, &provider->disk) || !provider->platform ||
         !awai_avb_key_matches(provider->platform, awai_7735hs_release_avb_key,
                               sizeof(awai_7735hs_release_avb_key)) || !provider->persist ||
-        !provider->shared_persist || !request.boot_state_partition
-        || provider->platform->shared_state != provider->shared_persist
+        provider->shared_persist || provider->platform->shared_state || !request.boot_state_storage
         || provider->platform->new_operation_id || provider->platform->operation_id_context
         || !provider->platform->rollback || provider->platform->read_persist
         || provider->platform->replace_persist
-        || request.boot_state_partition == provider->persist
-        || provider->shared_persist->state_partition != request.boot_state_partition
-        || memcmp(boot_state->guid, request.boot_state_part_uuid, 16) ||
-        memcmp(persist->guid, request.persist_part_uuid, 16) || !request.tables || !policy ||
+        || &request.boot_state_storage->partition == provider->persist
+        || memcmp(persist->guid, request.persist_part_uuid, 16) || !request.tables || !policy ||
         !policy->read_device_status || !policy->read_partition_attributes ||
         !policy->read_persistent_value || !policy->write_persistent_value ||
         !policy->handle_verification_result || !policy->write_lock_state ||
@@ -58,8 +55,13 @@ bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     struct awai_avb_platform *platform = request.platform;
     if (!platform || platform != provider->platform || !request.rollback
         || platform->rollback != request.rollback
-        || !awai_tpm_nv_bind_tcg2(registrar, request.rollback))
+        || !awai_tpm_nv_bind_tcg2(registrar, request.rollback)
+        || !awai_state_efi_bind_partition(request.boot_state_storage, system_table, selected,
+                                          boot_state, request.legacy_writers_fenced,
+                                          request.durable_ordering_proven))
         return false;
+    provider->shared_persist = &request.boot_state_storage->shared;
+    platform->shared_state = provider->shared_persist;
     platform->operation_id_context = request.rollback;
     platform->new_operation_id = new_operation_id;
     if (!awai_efi_tables_init(request.tables, provider->platform, policy)) return false;
