@@ -66,3 +66,11 @@ The pinned `system/apex/apexd/apex_constants.h` and
 `awai_ab_userdata` leaves the old partition under that conventional path.
 Verify the runtime data path and encrypted-data backup and restore before
 enabling the migration path on the 7735HS.
+
+The protected A/B EFI handoff uses `generic_x86_64_v3` and includes
+`androidboot.awai_boot_state_part_uuid`. Generic init accepts this UUID only
+on the verified normal boot path. It binds the named `awai_boot_state` partition
+on the selected boot slot's NVMe namespace and creates
+`/dev/block/awai_boot_state` before mounting the system. A duplicate UUID,
+a mismatched GPT label or a different NVMe namespace aborts the handoff.
+The earlier v2 handoff continues to work without the shared-state UUID.

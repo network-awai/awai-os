@@ -28,6 +28,7 @@ struct AwaiAbBoot {
     std::string vbmeta_size;
     std::string vbmeta_digest;
     std::string persist_part_uuid;
+    std::string boot_state_part_uuid{};
 };
 
 inline bool AwaiAbIsHex(std::string_view value) {
@@ -55,7 +56,14 @@ inline AwaiAbRoute SelectAwaiAbRoute(const AwaiAbBoot& boot, bool has_candidate_
     // These are the boot_a and boot_b GUIDs shared by the planner and EFI handoff.
     const char* const expected_boot_uuid = boot.slot == "_a" ? "41574149-0000-424f-8000-00000000000a"
                                                             : "41574149-0000-424f-8000-00000000000b";
-    if (boot.marker != "generic_x86_64_v2" || boot.fstab_suffix != kSuffix || !has_candidate_fstab ||
+    const bool shared_state = boot.marker == "generic_x86_64_v3";
+    if (shared_state ? (!AwaiAbIsPartitionUuid(boot.boot_state_part_uuid) ||
+                        boot.boot_state_part_uuid == boot.boot_part_uuid ||
+                        boot.boot_state_part_uuid == boot.persist_part_uuid)
+                     : !boot.boot_state_part_uuid.empty()) {
+        return AwaiAbRoute::Reject;
+    }
+    if ((!shared_state && boot.marker != "generic_x86_64_v2") || boot.fstab_suffix != kSuffix || !has_candidate_fstab ||
         !normal_boot || (boot.slot != "_a" && boot.slot != "_b") ||
         boot.boot_part_uuid != expected_boot_uuid || boot.verified_boot_state != "green" ||
         !AwaiAbIsPartitionUuid(boot.persist_part_uuid) || boot.persist_part_uuid == boot.boot_part_uuid ||

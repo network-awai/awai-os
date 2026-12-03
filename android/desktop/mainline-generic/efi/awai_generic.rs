@@ -10,6 +10,8 @@ pub struct AwaiPartitions {
     pub boot: [u8; 16],
     /// Protected state partition's UUID bytes as stored in GPT.
     pub persist: [u8; 16],
+    /// Dedicated boot-state GPT partition's UUID.
+    pub boot_state: [u8; 16],
 }
 
 const HASH_ALG: &str = "androidboot.vbmeta.hash_alg";
@@ -27,6 +29,7 @@ pub fn protected_key(name: &str) -> bool {
             | FSTAB_SUFFIX
             | "androidboot.awai_ab_handoff"
             | "androidboot.awai_ab_persist_part_uuid"
+            | "androidboot.awai_boot_state_part_uuid"
             | "androidboot.boot_part_uuid"
             | "androidboot.force_normal_boot"
             | "androidboot.slot_suffix"
@@ -58,7 +61,10 @@ pub fn append(
         'b' => 0x0b,
         _ => return Err(fmt::Error),
     };
-    if parts.boot != expected || parts.persist == [0; 16] || parts.persist == parts.boot {
+    if parts.boot != expected || parts.persist == [0; 16] || parts.persist == parts.boot
+        || parts.boot_state == [0; 16] || parts.boot_state == parts.boot
+        || parts.boot_state == parts.persist
+    {
         return Err(fmt::Error);
     }
     let mut hash = None;
@@ -105,9 +111,10 @@ pub fn append(
         return Err(fmt::Error);
     }
 
-    writeln!(out, "androidboot.awai_ab_handoff=generic_x86_64_v2")?;
+    writeln!(out, "androidboot.awai_ab_handoff=generic_x86_64_v3")?;
     writeln!(out, "androidboot.boot_part_uuid={}", Guid(parts.boot))?;
     writeln!(out, "androidboot.awai_ab_persist_part_uuid={}", Guid(parts.persist))?;
+    writeln!(out, "androidboot.awai_boot_state_part_uuid={}", Guid(parts.boot_state))?;
     writeln!(out, "{HASH_ALG}=sha256\n{SIZE}={size}\n{DIGEST}={digest}")
 }
 
@@ -122,6 +129,7 @@ mod tests {
         0xdb, 0xb8, 0x2e, 0x83, 0x6d, 0x84, 0x51, 0x4c, 0x9b, 0xcb, 0xb5, 0xba, 0x5c, 0x20, 0x1d,
         0x62,
     ];
+    const BOOT_STATE: [u8; 16] = [0x17; 16];
     const FSTAB: &[u8] = b"androidboot.fstab_suffix = \"generic_awai_ab\"\n";
     const AVB_DIGEST: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -130,14 +138,15 @@ mod tests {
     }
 
     #[test]
-    fn emits_both_guids_and_libavb_suffix() {
+    fn emits_three_guids_and_libavb_suffix() {
         let mut out = String::new();
-        append(&mut out, AwaiPartitions { boot: A, persist: PERSIST }, 'a', &commandline(), FSTAB)
+        append(&mut out, AwaiPartitions { boot: A, persist: PERSIST, boot_state: BOOT_STATE }, 'a', &commandline(), FSTAB)
             .unwrap();
         assert!(out.contains("androidboot.boot_part_uuid=41574149-0000-424f-8000-00000000000a\n"));
         assert!(out.contains(
             "androidboot.awai_ab_persist_part_uuid=832eb8db-846d-4c51-9bcb-b5ba5c201d62\n"
         ));
+        assert!(out.contains("androidboot.awai_boot_state_part_uuid=17171717-1717-1717-1717-171717171717\n"));
         assert!(out.contains(&format!("{SIZE}=4096\n{DIGEST}={AVB_DIGEST}\n")));
         assert!(!out.contains("untrusted"));
         assert!(!out.contains("force_normal_boot"));
@@ -146,13 +155,17 @@ mod tests {
     #[test]
     fn rejects_wrong_slot_uuid_missing_digest_and_vendor_override() {
         let mut out = String::new();
-        let parts = AwaiPartitions { boot: A, persist: PERSIST };
+        let parts = AwaiPartitions { boot: A, persist: PERSIST, boot_state: BOOT_STATE };
         assert!(append(&mut out, parts, 'b', &commandline(), FSTAB).is_err());
         assert!(append(&mut out, parts, 'a', "", FSTAB).is_err());
         assert!(append(&mut out, parts, 'a', &commandline(), b"").is_err());
         let override_config =
             b"androidboot.fstab_suffix=generic_awai_ab\nandroidboot.force_normal_boot=1\n";
         assert!(append(&mut out, parts, 'a', &commandline(), override_config).is_err());
+        assert!(append(&mut out, AwaiPartitions { boot_state: PERSIST, ..parts },
+                       'a', &commandline(), FSTAB).is_err());
+        let spoof = b"androidboot.fstab_suffix=generic_awai_ab\nandroidboot.awai_boot_state_part_uuid=1\n";
+        assert!(append(&mut out, parts, 'a', &commandline(), spoof).is_err());
         assert!(out.is_empty());
     }
 }

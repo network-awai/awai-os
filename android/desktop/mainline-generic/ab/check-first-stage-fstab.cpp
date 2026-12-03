@@ -83,6 +83,17 @@ int main(int argc, char** argv) {
     bad = approved;
     bad.marker = "generic_x86_64_v1";
     CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
+    auto protected_boot = approved;
+    protected_boot.marker = "generic_x86_64_v3";
+    CHECK(SelectAwaiAbRoute(protected_boot, true, true) == AwaiAbRoute::Reject);
+    protected_boot.boot_state_part_uuid = "17171717-1717-1717-1717-171717171717";
+    CHECK(SelectAwaiAbRoute(protected_boot, true, true) == AwaiAbRoute::FirstStage);
+    bad = protected_boot;
+    bad.boot_state_part_uuid = approved.persist_part_uuid;
+    CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
+    bad = protected_boot;
+    bad.marker = "generic_x86_64_v2";
+    CHECK(SelectAwaiAbRoute(bad, true, true) == AwaiAbRoute::Reject);
     std::cout << "PASS: explicit A/B handoff and negative controls\n";
 
     Uevent boot{};
@@ -122,6 +133,18 @@ int main(int argc, char** argv) {
     CHECK(select({other, boot, persist}).value_or(Uevent{}).minor == 4);
     persist.partition_name = "userdata";
     CHECK(!select({boot, persist}));
+    Uevent state = persist;
+    state.partition_uuid = protected_boot.boot_state_part_uuid;
+    state.partition_name = "awai_boot_state";
+    AwaiAbPersistDeviceSelector shared(approved.boot_part_uuid, "boot_a",
+                                      protected_boot.boot_state_part_uuid, "awai_boot_state");
+    shared.Observe(boot);
+    shared.Observe(state);
+    CHECK(shared.Finish().value_or(Uevent{}).minor == 4);
+    state.path = controller + "nvme0n2/nvme0n2p4";
+    state.device_name = "nvme0n2p4";
+    shared.Observe(state);
+    CHECK(!shared.Finish());
     std::cout << "PASS: exact same NVMe namespace despite misleading GPT label and duplicate GUIDs\n";
 
     Fstab fstab;

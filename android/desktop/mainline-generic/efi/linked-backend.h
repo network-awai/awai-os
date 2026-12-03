@@ -18,16 +18,20 @@ struct awai_efi_backend_request {
     const unsigned *rollback_locations;
     size_t rollback_location_count;
     uint8_t persist_part_uuid[16];
+    uint8_t boot_state_part_uuid[16];
+    const void *boot_state_partition;
 };
 
 bool awai_efi_get_linked_backend(const EfiSystemTable *system_table,
                                  const struct awai_efi_disk_identity *selected,
                                  const uint8_t persist_part_uuid[16],
+                                 const uint8_t boot_state_part_uuid[16],
                                  const struct awai_efi_registrar *registrar,
                                  struct awai_efi_backend_request *request);
 bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                                       const struct awai_efi_disk_identity *selected,
                                       const uint8_t persist_part_uuid[16],
+                                      const uint8_t boot_state_part_uuid[16],
                                       struct awai_efi_registrar *registrar);
 
 #endif
