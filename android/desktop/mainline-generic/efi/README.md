@@ -64,3 +64,17 @@ volume at `EFI/BOOT/BOOTX64.EFI`. With OVMF and a TPM 2.0 emulator, expect
 variable could not be read. A TPM response verifies the transport only.
 NV provisioning, policy and block-state transaction checks remain part
 of the product backend.
+
+## Isolated rollback NV authorization check
+
+Run `check-tpm-nv-policy.py` with Python 3, `swtpm` and `swtpm_ioctl` from
+a writable task-output directory. It starts a disposable TPM with local
+sockets, binds a test NV write to a PCR digest and the NV write command,
+and checks two authorized advances. It checks that a password session
+cannot write, that changing the selected PCR invalidates the write
+policy, and that the stored value survives an emulator restart.
+
+The fixture uses PCR 16 and an isolated NV index for reproducibility.
+Before using the product backend, qualify the actual firmware PCRs,
+NV identity and authority, and the firmware adapter's monotonic
+compare-and-advance path.
