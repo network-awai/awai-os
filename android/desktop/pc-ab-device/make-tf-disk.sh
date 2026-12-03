@@ -43,7 +43,7 @@ fi
 check_input "target-files" "$target_files" "${AWAI_TARGET_FILES_SHA256:-}"
 check_input "stock disk" "$stock_disk" "${AWAI_STOCK_DISK_SHA256:-}"
 
-# Reject a known unbootable protected fstab before assembling super and cloning the disk.
+# Check the protected boot inputs before assembling super and cloning the disk.
 layout=$(python3 - "$target_files" <<'PYTHON'
 from zipfile import ZipFile
 import sys
@@ -80,6 +80,24 @@ with ZipFile(sys.argv[1]) as archive:
         missing.remove(mount)
     if missing:
         sys.exit("protected A/B fstab missing: " + ", ".join(sorted(missing)))
+
+    if "VENDOR/etc/init/init_dev_config_override.rc" in archive.namelist():
+        sys.exit("protected A/B hardware-detector override in vendor crosses the Treble boundary")
+    hardware_rc = "SYSTEM/system_ext/etc/init/init_dev_config_override.rc"
+    configs = [entry for entry in archive.infolist() if entry.filename == hardware_rc]
+    if len(configs) != 1 or not 0 < configs[0].file_size <= 65536:
+        sys.exit("protected A/B needs the Generic hardware detector in system_ext init before APEX bootstrap")
+    config = archive.read(configs[0]).splitlines()
+    if b"service init_dev_config /vendor/bin/hardware_detect" not in config or not any(
+        line.strip() == b"override" for line in config
+    ):
+        sys.exit("protected A/B Generic hardware detector must override init_dev_config")
+    detector = [entry for entry in archive.infolist() if entry.filename == "VENDOR/bin/hardware_detect"]
+    if len(detector) != 1:
+        sys.exit("protected A/B is missing the Generic hardware detector binary")
+    with archive.open(detector[0]) as binary:
+        if binary.read(4) != b"\x7fELF":
+            sys.exit("protected A/B Generic hardware detector is not an ELF binary")
     print("protected-v3")
 PYTHON
 )
