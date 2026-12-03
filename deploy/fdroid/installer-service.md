@@ -104,6 +104,7 @@ certificate material and signed metadata belong in the asset directory.
 python3 deploy/fdroid/stage-installer.py \
   --source-root "$LINEAGE_SRC" --build-tools "$ANDROID_BUILD_TOOLS" \
   --store-trust "$STORE_TRUST_ASSETS" --repository-sha256 "$FDROID_CERT_SHA256" \
+  --repository-url "$FDROID_REPO_URL" \
   --repository-earliest-ms "$REPOSITORY_EARLIEST_MS" \
   --repository-latest-ms "$REPOSITORY_LATEST_MS" \
   --catalog-revision-floor "$CATALOG_REVISION_FLOOR"
@@ -113,9 +114,13 @@ python3 android/desktop/mainline-generic/ab/stage-build-candidate.py \
 
 The installer and its `INSTALL_PACKAGES` allowlist are placed on the product
 partition. The APK declares network state access and no Internet permission.
-The service verifier leaves standing approval off until the OS approval UI
-records a decision. A staged module with no OS approval UI or approved
-installation baseline still has to return to the foreground update flow.
+Open **Awai アプリ更新** from the launcher to grant or revoke standing
+approval in the OS installer process. The repository URL must match the
+Store configuration and the address in the signed F-Droid index. Approval
+is off by default, stays off when the URL is missing, and expires after 90
+days. Changing the URL or certificate invalidates the stored approval.
+Updates still require a verified installation baseline. Until one is
+established, use the foreground PackageInstaller flow.
 
 ### Runtime checks
 

@@ -29,25 +29,37 @@ final class OsUpdateAuthority implements InstallerCoordinator.Authority {
     private final Context context;
     private final SharedPreferences state;
     private final Map<String, InstallerCoordinator.Trust> productPins;
+    private final String repositoryUrl;
+    private final String approvalScope;
 
-    OsUpdateAuthority(Context context, Map<String, InstallerCoordinator.Trust> productPins) {
+    OsUpdateAuthority(Context context, Map<String, InstallerCoordinator.Trust> productPins, String repositoryUrl) {
         this.context = context;
         this.state = context.getSharedPreferences("os-update-authority-v1", Context.MODE_PRIVATE);
         this.productPins = new HashMap<>(productPins);
+        this.repositoryUrl = repositoryUrl;
+        approvalScope = repositoryUrl == null ? null : repositoryUrl + "|" + productPins.get(STORE).repository;
     }
 
     /** Invoke this from the OS native approval UI after an explicit positive response. */
-    synchronized void grantAfterConfirmation(boolean unmeteredOnly, Set<String> excluded) {
-        save(state.edit().putString("approval", UpdateApprovalRecord.encode(
-                UpdateApprovalRecord.grant(now(), unmeteredOnly, excluded))));
+    synchronized void grantAfterConfirmation() {
+        if (approvalScope == null) throw new IllegalStateException("installer-repository-unconfigured");
+        save(state.edit().putString("approval-scope", approvalScope).putString("approval",
+                UpdateApprovalRecord.encode(UpdateApprovalRecord.grant(now(), true, approval().excludedApps))));
     }
 
     synchronized void revoke() {
-        save(state.edit().putString("approval", UpdateApprovalRecord.encode(UpdateApprovalRecord.revoke(approval()))));
+        save(state.edit().remove("approval-scope").putString("approval",
+                UpdateApprovalRecord.encode(UpdateApprovalRecord.revoke(approval()))));
+    }
+
+    synchronized long approvalExpiry() {
+        UpdatePolicy.Approval current = approval();
+        return current.enabled && current.grantedAt <= now() && current.expiresAt > now() ? current.expiresAt : 0;
     }
 
     private UpdatePolicy.Approval approval() {
-        return UpdateApprovalRecord.decode(state.getString("approval", null));
+        return approvalScope != null && approvalScope.equals(state.getString("approval-scope", null))
+                ? UpdateApprovalRecord.decode(state.getString("approval", null)) : UpdateApprovalRecord.off();
     }
 
     @Override public synchronized InstallerCoordinator.Trust trustFor(String packageName) {
@@ -76,7 +88,10 @@ final class OsUpdateAuthority implements InstallerCoordinator.Authority {
 
     private boolean permitsAt(FdroidUpdateProof.VerifiedUpdate update, PackageInfo candidate, long now) {
         InstallerCoordinator.Trust trust = trustFor(update.packageName);
-        if (trust == null || !trust.signer.equals(update.apkSigner) || trust.catalogKeys.expiresAt <= now
+        if (trust == null || repositoryUrl == null
+                || !(repositoryUrl.equals(update.repositoryAddress)
+                        || repositoryUrl.equals(update.repositoryAddress + "/"))
+                || !trust.signer.equals(update.apkSigner) || trust.catalogKeys.expiresAt <= now
                 || update.repositoryTimestamp < trust.earliestRepositoryTimestamp
                 || update.repositoryTimestamp > trust.latestRepositoryTimestamp)
             return false;

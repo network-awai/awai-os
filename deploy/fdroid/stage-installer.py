@@ -5,6 +5,7 @@ import argparse
 import hashlib
 from importlib.util import module_from_spec, spec_from_file_location
 import json
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -27,9 +28,13 @@ stager = module_from_spec(spec)
 spec.loader.exec_module(stager)
 
 
-def stage(source, build_tools, store_trust, repository, earliest, latest, revision):
+def stage(source, build_tools, store_trust, repository, earliest, latest, revision,
+          repository_url=None):
     if not stager.HEX256.fullmatch(repository) or not 0 < earliest <= latest < 2**63 or not 0 < revision < 2**63:
         raise ValueError("invalid repository certificate pin, timestamp window or catalog revision floor")
+    if repository_url is not None and not re.fullmatch(
+            r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9_-]+)+/", repository_url):
+        raise ValueError("repository URL must be a fixed HTTPS directory")
     destination = source / DESTINATION
     if destination.parent.resolve() != destination.parent or not destination.parent.is_dir():
         raise ValueError("installer needs a private Mainline Generic checkout")
@@ -56,6 +61,8 @@ def stage(source, build_tools, store_trust, repository, earliest, latest, revisi
         "catalogRevisionFloor": revision,
         "publishers": {pin["package"]: pin["signerSha256"] for pin in pins},
     }
+    if repository_url is not None:
+        config["repositoryUrl"] = repository_url
     with tempfile.TemporaryDirectory(prefix=".awai-installer-", dir=destination.parent) as temporary:
         staged = Path(temporary) / "installer"
         shutil.copytree(HERE / "installer/product", staged)
@@ -89,6 +96,7 @@ def main():
     parser.add_argument("--build-tools", type=Path, required=True)
     parser.add_argument("--store-trust", type=Path, required=True)
     parser.add_argument("--repository-sha256", required=True)
+    parser.add_argument("--repository-url", help="exact HTTPS repository enabled for standing approval")
     parser.add_argument("--repository-earliest-ms", type=int, required=True)
     parser.add_argument("--repository-latest-ms", type=int, required=True)
     parser.add_argument("--catalog-revision-floor", type=int, required=True)
