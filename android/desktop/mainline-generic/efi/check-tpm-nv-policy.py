@@ -1,5 +1,6 @@
 """Exercise one isolated TPM NV policy. This fixture never opens a host TPM."""
 from contextlib import contextmanager
+import ctypes
 import hashlib
 import json
 import os
@@ -41,15 +42,21 @@ def exact(connection, size):
         out.extend(data)
     return bytes(out)
 
-def call(command, data=b"", tag=NO_SESSIONS, succeeds=True):
-    packet = struct.pack(">HII", tag, len(data)+10, command) + data
+def submit(packet):
     with socket.socket(socket.AF_UNIX) as connection:
         connection.settimeout(5)
         connection.connect("tpm-data.sock")
         connection.sendall(packet)
-        response_tag, size, status = struct.unpack(">HII", exact(connection, 10))
+        header = exact(connection, 10)
+        size, = struct.unpack_from(">I", header, 2)
         assert 10 <= size <= 4096
-        response = exact(connection, size-10)
+        return header + exact(connection, size-10)
+
+def call(command, data=b"", tag=NO_SESSIONS, succeeds=True):
+    packet = struct.pack(">HII", tag, len(data)+10, command) + data
+    message = submit(packet)
+    response_tag, _, status = struct.unpack_from(">HII", message)
+    response = message[10:]
     if succeeds:
         assert status == 0 and response_tag == tag, (hex(command), hex(status), hex(response_tag))
     else:
@@ -81,7 +88,46 @@ def read():
     assert struct.unpack_from(">IH", response) == (10, 8)
     return struct.unpack_from(">Q", response, 6)[0]
 
-def proven():
+U8 = ctypes.c_uint8
+SUBMIT = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.POINTER(U8),
+                         ctypes.c_size_t, ctypes.POINTER(U8), ctypes.c_size_t)
+
+class Location(ctypes.Structure):
+    _fields_ = [("avb_location", ctypes.c_uint), ("nv_index", ctypes.c_uint32),
+                ("policy_digest", U8 * 32)]
+
+class Rollback(ctypes.Structure):
+    _fields_ = [("transport", ctypes.c_void_p), ("submit", SUBMIT),
+                ("locations", ctypes.POINTER(Location)), ("location_count", ctypes.c_size_t),
+                ("pcr_select", U8 * 3), ("pcr_digest", U8 * 32)]
+
+@SUBMIT
+def adapter_transport(_, command, size, response, capacity):
+    try:
+        received = submit(ctypes.string_at(command, size))
+        if len(received) > capacity:
+            return False
+        ctypes.memmove(response, received, len(received))
+        return True
+    except (OSError, EOFError):
+        return False
+
+def build_adapter(source_dir):
+    target = Path("rollback.so").resolve()
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-fPIC", "-shared", "-Wall", "-Wextra",
+                    "-Werror", source_dir / "tpm-nv-rollback.c", "-o", target], check=True)
+    library = ctypes.CDLL(str(target))
+    for name, arguments in (
+        ("ready", [ctypes.POINTER(ctypes.c_uint), ctypes.c_size_t]),
+        ("read", [ctypes.c_uint, ctypes.POINTER(ctypes.c_uint64)]),
+        ("advance", [ctypes.c_uint, ctypes.c_uint64, ctypes.c_uint64]),
+    ):
+        function = getattr(library, "awai_tpm_nv_" + name)
+        function.argtypes = [ctypes.POINTER(Rollback), *arguments]
+        function.restype = ctypes.c_bool
+    return library
+
+def proven(adapter):
     digest = hashlib.sha256(bytes(32)).digest()
     trial = policy(True, digest)
     _, out = call(0x189, u32(trial))
@@ -95,19 +141,33 @@ def proven():
     denied_without_policy = write(TPM_RS_PW, 1, succeeds=False)
     write(policy(False, digest), 3)
     assert read() == 3
-    write(policy(False, digest), 4)
-    assert read() == 4
+    entry = Location(0, INDEX, (U8 * 32).from_buffer_copy(policy_digest))
+    context = Rollback(None, adapter_transport, ctypes.pointer(entry), 1,
+                       (U8 * 3)(0, 0, 1), (U8 * 32).from_buffer_copy(digest))
+    root = (ctypes.c_uint * 1)(0)
+    assert adapter.awai_tpm_nv_ready(ctypes.byref(context), root, 1)
+    assert adapter.awai_tpm_nv_ready(ctypes.byref(context), None, 0)
+    unknown = (ctypes.c_uint * 1)(1)
+    assert not adapter.awai_tpm_nv_ready(ctypes.byref(context), unknown, 1)
+    assert not adapter.awai_tpm_nv_advance(ctypes.byref(context), 0, 2, 4)
+    assert not adapter.awai_tpm_nv_advance(ctypes.byref(context), 0, 3, 2)
+    assert adapter.awai_tpm_nv_advance(ctypes.byref(context), 0, 3, 4)
+    value = ctypes.c_uint64()
+    assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(value))
+    assert value.value == read() == 4
     call(0x182, u32(PCR) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + bytes(range(32)), tag=SESSIONS)
     # Creating a new policy instance with the approved digest must fail after PCR change.
     handle = start_auth_session(False)
     denied_after_pcr_change, _ = call(0x17f, u32(handle) + b2(digest) + PCR_SELECTION, succeeds=False)
     call(0x165, u32(handle))
+    assert not adapter.awai_tpm_nv_ready(ctypes.byref(context), root, 1)
+    assert not adapter.awai_tpm_nv_advance(ctypes.byref(context), 0, 4, 5)
     assert read() == 4
     return {
         "scope": "isolated swtpm with synthetic PCR and NV index",
         "nvPolicyDigest": policy_digest.hex(), "readBack": 4,
         "passwordWriteRejected": hex(denied_without_policy),
-        "changedPcrRejected": hex(denied_after_pcr_change),
+        "changedPcrRejected": hex(denied_after_pcr_change), "adapterVerified": True,
     }
 
 @contextmanager
@@ -144,10 +204,12 @@ def emulator():
 
 if not __debug__:
     raise SystemExit("Run the fixture without Python optimization")
+source_dir = Path(__file__).resolve().parent
 os.chdir(mkdtemp(prefix="awai-swtpm.", dir="."))
 Path("state").mkdir(mode=0o700)
+adapter = build_adapter(source_dir)
 with emulator():
-    report = proven()
+    report = proven(adapter)
 with emulator():
     assert read() == report["readBack"]
 report["readBackAfterRestart"] = report["readBack"]

@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#ifndef AWAI_TPM_NV_ROLLBACK_H
+#define AWAI_TPM_NV_ROLLBACK_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+struct awai_tpm_nv_location {
+    unsigned avb_location;
+    uint32_t nv_index;
+    uint8_t policy_digest[32];
+};
+
+struct awai_tpm_nv_rollback {
+    void *transport;
+    bool (*submit)(void *transport, const uint8_t *command, size_t size,
+                   uint8_t *response, size_t capacity);
+    const struct awai_tpm_nv_location *locations;
+    size_t location_count;
+    uint8_t pcr_select[3]; /* SHA-256 bank, PC PCRs 0 through 23. */
+    uint8_t pcr_digest[32]; /* Approved digest of the selected PCR values. */
+};
+
+/* Firmware must serialize calls and restrict the configured write policy to
+ * the measured, trusted writer. The adapter never creates TPM NV indices. */
+bool awai_tpm_nv_ready(const void *context, const unsigned *locations, size_t count);
+bool awai_tpm_nv_read(void *context, unsigned location, uint64_t *value);
+bool awai_tpm_nv_advance(void *context, unsigned location, uint64_t expected, uint64_t value);
+
+#endif

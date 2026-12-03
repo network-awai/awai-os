@@ -78,3 +78,16 @@ The fixture uses PCR 16 and an isolated NV index for reproducibility.
 Before using the product backend, qualify the actual firmware PCRs,
 NV identity and authority, and the firmware adapter's monotonic
 compare-and-advance path.
+
+The staged `tpm-nv-rollback.c` supplies the EFI provider's rollback
+callbacks for configured SHA-256 PCR policies and provisioned eight-byte
+NV locations. Registration can check the current policy for the implicit
+root location and any requested chained locations without writing them.
+Updates reject stale expected values and decreases, and verify the
+committed value by reading it back.
+
+The same swtpm check compiles this adapter and exercises its transport
+against the actual software TPM. The reference EFI build still uses the
+backend that denies registration. Product integration must supply the
+TCG2 transport, approved PCR and NV configuration, and the protected
+shared persistence backend.
