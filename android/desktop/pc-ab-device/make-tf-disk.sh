@@ -44,68 +44,9 @@ check_input "target-files" "$target_files" "${AWAI_TARGET_FILES_SHA256:-}"
 check_input "stock disk" "$stock_disk" "${AWAI_STOCK_DISK_SHA256:-}"
 
 # Check the protected boot inputs before assembling super and cloning the disk.
-layout=$(python3 - "$target_files" <<'PYTHON'
-from zipfile import ZipFile
-import sys
-
-with ZipFile(sys.argv[1]) as archive:
-    init = [entry for entry in archive.infolist()
-            if entry.filename == "BOOT/RAMDISK/system/bin/generic_init"]
-    if len(init) > 1 or (init and init[0].file_size > 32 * (1 << 20)):
-        sys.exit("invalid generic_init archive member")
-    if not init or b"awai_boot_state_part_uuid" not in archive.read(init[0]):
-        print("legacy")
-        sys.exit(0)
-
-    copies = []
-    for name in ("VENDOR/etc/fstab.generic_awai_ab", "VENDOR_BOOT/RAMDISK/system/etc/fstab.generic_awai_ab"):
-        matches = [entry for entry in archive.infolist() if entry.filename == name]
-        if len(matches) != 1 or not 0 < matches[0].file_size <= 65536:
-            sys.exit(f"expected one small {name} for protected A/B")
-        copies.append(archive.read(matches[0]).decode("ascii"))
-    if copies[0] != copies[1]:
-        sys.exit("protected A/B fstab differs between vendor and the boot ramdisk")
-    protected_mounts = {"/system", "/vendor", "/system_dlkm", "/vendor_dlkm"}
-    missing = protected_mounts.copy()
-    for line in copies[0].splitlines():
-        fields = line.partition("#")[0].split()
-        if len(fields) < 2 or fields[1] not in protected_mounts:
-            continue
-        mount = fields[1]
-        if mount not in missing or len(fields) != 5:
-            sys.exit(f"duplicate or malformed protected A/B fstab entry for {mount}")
-        flags = fields[4].split(",")
-        if [flag for flag in flags if flag == "avb" or flag.startswith("avb=")] != ["avb=vbmeta"]:
-            sys.exit(f"protected A/B mount {mount} must declare avb=vbmeta")
-        missing.remove(mount)
-    if missing:
-        sys.exit("protected A/B fstab missing: " + ", ".join(sorted(missing)))
-
-    if "VENDOR/etc/init/init_dev_config_override.rc" in archive.namelist():
-        sys.exit("protected A/B hardware-detector override in vendor crosses the Treble boundary")
-    hardware_rc = "SYSTEM/system_ext/etc/init/init_dev_config_override.rc"
-    configs = [entry for entry in archive.infolist() if entry.filename == hardware_rc]
-    if len(configs) != 1 or not 0 < configs[0].file_size <= 65536:
-        sys.exit("protected A/B needs the Generic hardware detector in system_ext init before APEX bootstrap")
-    config = archive.read(configs[0]).splitlines()
-    if b"service init_dev_config /vendor/bin/hardware_detect" not in config or not any(
-        line.strip() == b"override" for line in config
-    ):
-        sys.exit("protected A/B Generic hardware detector must override init_dev_config")
-    security_contexts = [
-        line.split() for line in config if line.split()[:1] == [b"seclabel"]
-    ]
-    if security_contexts != [[b"seclabel", b"u:r:init_dev_config:s0"]]:
-        sys.exit("protected A/B Generic hardware detector must use the platform early-init domain")
-    detector = [entry for entry in archive.infolist() if entry.filename == "VENDOR/bin/hardware_detect"]
-    if len(detector) != 1:
-        sys.exit("protected A/B is missing the Generic hardware detector binary")
-    with archive.open(detector[0]) as binary:
-        if binary.read(4) != b"\x7fELF":
-            sys.exit("protected A/B Generic hardware detector is not an ELF binary")
-    print("protected-v3")
-PYTHON
-)
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+layout=$(python3 "$script_dir/../../release-signing/prepare-target-files.py" \
+    --inspect-protected-pc "$target_files")
 
 export PATH="$host_bin:$android_root/prebuilts/jdk/jdk21/linux-x86/bin:$PATH"
 if [[ -n ${AWAI_ANDROID_HOST_OUT:-} ]]; then
@@ -114,7 +55,6 @@ fi
 workspace=$(mktemp -d "$(dirname -- "$output")/.awai-tf-disk.XXXXXX")
 trap 'rm -rf -- "$workspace"' EXIT
 candidate="$workspace/disk.img"
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 unzip -q "$target_files" "IMAGES/boot.img" "IMAGES/vendor_boot.img" -d "$workspace"
 if ! build_super_image "$target_files" "$workspace/super.img" > "$workspace/super.log" 2>&1; then
     tail -n 15 "$workspace/super.log" >&2
