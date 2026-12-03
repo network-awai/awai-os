@@ -82,6 +82,21 @@ separate product checks. A TPM response verifies the transport only.
 NV provisioning, policy and block-state transaction checks remain part
 of the product backend.
 
+Before allocating fresh NV indexes, export the complete probe output and the
+`avbtool info_image` output for the independently verified main `vbmeta.img`.
+Check that the proposed assignments cover the root and all chained rollback
+locations and that every proposed TPM index is free on that machine:
+
+```sh
+python3 check-nv-index-plan.py --device "$SHIPMENT_DEVICE_ID" \
+  --inventory "$DEVICE_TPM_INVENTORY" --vbmeta-info "$VERIFIED_VBMETA_INFO" \
+  --assign "0=$PROPOSED_ROOT_NV_INDEX"
+```
+
+Supply another `--assign` for every chained location. Keep the JSON result with
+both source files. Perform approval and authorization-policy verification
+before defining any NV index.
+
 ## Isolated rollback NV authorization check
 
 Run `check-tpm-nv-policy.py` with Python 3, `swtpm` and `swtpm_ioctl` from
