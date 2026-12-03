@@ -31,7 +31,8 @@ final class StoreFdroidUpdate {
     private final long earliest, latest;
 
     static StoreFdroidUpdate read(Context context, String pkg) throws Exception {
-        if (!Catalog.isFdroidProductApp(pkg)) return null;
+        if (!Catalog.isFdroidProductApp(pkg)
+                || (Catalog.STORE_PACKAGE.equals(pkg) && !pkg.equals(context.getPackageName()))) return null;
         try {
             return new StoreFdroidUpdate(new JSONObject(new String(Integrity.read(
                     context.getAssets().open("fdroid-update.json"), 4096), StandardCharsets.UTF_8)));
@@ -96,13 +97,17 @@ final class StoreFdroidUpdate {
                     pkg, version, bytes, digest, signer);
 
             int result = IAwaiUpdateInstaller.REQUIRES_USER_ACTION;
-            if (installed) {
+            if (installed || Catalog.STORE_PACKAGE.equals(pkg)) {
                 PackageInfo current = context.getPackageManager().getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
                 if (current.getLongVersionCode() >= version || !signer.equals(AndroidUpdateFacts.signer(current)))
                     throw new SecurityException("fdroid-update-identity");
-                Files.write(raw.toPath(), catalogBytes);
-                Files.write(signature.toPath(), catalogSignature);
-                result = StoreInstallerClient.submit(context, installerSigner, pkg, apk, entry, index, raw, signature);
+                // A self update goes through Android confirmation: replacing the caller can
+                // terminate its process before the privileged result could be delivered.
+                if (!context.getPackageName().equals(pkg)) {
+                    Files.write(raw.toPath(), catalogBytes);
+                    Files.write(signature.toPath(), catalogSignature);
+                    result = StoreInstallerClient.submit(context, installerSigner, pkg, apk, entry, index, raw, signature);
+                }
             }
             if (result == IAwaiUpdateInstaller.REQUIRES_USER_ACTION) foreground.commit(apk);
             return result;

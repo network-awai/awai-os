@@ -121,7 +121,7 @@ public final class AutoUpdater {
     private static void admitCatalog(Context c, byte[] envelope, KeyList key, long now, LatestPointer p) throws Exception {
         JSONObject e = new JSONObject(new String(envelope, StandardCharsets.UTF_8));
         String raw = e.getString("raw"), signature = e.getString("signature");
-        JSONObject candidate = Catalog.verifyMetadata(raw.getBytes(StandardCharsets.UTF_8),
+        JSONObject candidate = Catalog.verifyOnlineMetadata(c, raw.getBytes(StandardCharsets.UTF_8),
                 android.util.Base64.decode(signature, android.util.Base64.DEFAULT), key, now);
         Catalog.checkOnline(candidate);
         long revision = candidate.getLong("revision");

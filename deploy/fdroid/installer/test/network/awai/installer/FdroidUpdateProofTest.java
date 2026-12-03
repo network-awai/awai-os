@@ -113,6 +113,8 @@ public final class FdroidUpdateProofTest {
                 return super.length();
             }
         };
+        reject(() -> Catalog.verifyMetadata(raw, signature, keys, now),
+                "Store self update in a legacy catalog");
         FdroidUpdateProof.VerifiedUpdate verified = FdroidUpdateProof.verifyWithCatalog(
                 entry, index, stagedApk, pin, timestamp, timestamp, raw, signature, keys, now, 5,
                 "network.awai.store", 17, hash, signer);

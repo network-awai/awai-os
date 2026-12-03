@@ -77,12 +77,14 @@ Build the online `network.awai.store` APK with
 from their independent release inputs. The Store's signed online Awai catalog
 must list the same package, APK bytes, version, digest and APK signer.
 
-For the five apps delivered by the configured Store, the Store discloses
+For the six standard apps delivered by the configured Store, the Store discloses
 the three F-Droid URLs and waits for confirmation before downloading. The
 native path checks both signed metadata sources, verifies the APK and uses
 PackageInstaller for a new install. For an existing app it can send the five
 read-only file descriptors to the authenticated OS service, with Android
 confirmation when the service requires it. A configured Store prompts for
 these packages instead of silently using its older scheduled APK transport.
-The Store's own update is still qualified separately through the repository
-or OS OTA, including preservation of its data and its APK signer.
+For a self update the Store checks its installed package, signer and lower
+version, then uses the normal Android confirmation for the verified APK.
+The legacy signed catalog and its GitHub APK downloader do not admit a Store
+self update. Verify self-update data retention on the target.

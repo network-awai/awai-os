@@ -285,7 +285,8 @@ public abstract class HostActivity extends Activity {
             if(!"store".equals(mode())||onlineUrls.isEmpty()||raw==null||raw.length()>131072||signature==null||signature.length()>8192)return refusedCatalog("input");
             try{
                 KeyList key=StoreTrust.load(HostActivity.this);
-                JSONObject candidate=Catalog.verifyMetadata(raw.getBytes(StandardCharsets.UTF_8),android.util.Base64.decode(signature,android.util.Base64.DEFAULT),key,System.currentTimeMillis()/1000);
+                JSONObject candidate=Catalog.verifyOnlineMetadata(HostActivity.this, raw.getBytes(StandardCharsets.UTF_8),
+                        android.util.Base64.decode(signature,android.util.Base64.DEFAULT),key,System.currentTimeMillis()/1000);
                 // Any number of admitted apps (AWAI-3729). Transport stays limited to the pinned URLs: an app listed
                 // without a pin is shown but cannot be fetched. Offline-only previews are refused here, not later.
                 Catalog.checkOnline(candidate);
