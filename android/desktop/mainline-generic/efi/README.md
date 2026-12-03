@@ -20,8 +20,11 @@ as the two additional arguments to `stage-pinned-gbl.sh`. Record the emitted
 backend mode and SHA-256 with the EFI build. Hash matching verifies the selected
 source, while product qualification verifies the backend's behavior.
 
-The product backend must bind its tables and policy to the same whole-media
-EFI handle and persist GPT identity. The state backend must prove durable
+The product backend binds its tables and policy to the same whole-media EFI
+handle. The linked registration builds the persist binding from the same GPT
+entry already validated by GBL. GBL requires Linux filesystem data partitions
+for both boot slots, persist and the shared boot-state partition. The state
+backend must prove durable
 atomic updates and fencing of direct legacy writers. The protected NV policy
 must also prove current provisioning and access for each AVB rollback index.
 

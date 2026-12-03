@@ -82,7 +82,7 @@ index 4239ec1..6e3dc81 100644
  }
 
  /// Builds the selected-disk identity from the verified GPT and the whole-media handle.
-@@ -86,40 +75,103 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
+@@ -86,40 +75,112 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
      }
  }
 
@@ -131,6 +131,11 @@ index 4239ec1..6e3dc81 100644
 -            0,
 -        )
 +fn selected_partitions(disk: &EfiGblDisk<'_>) -> Result<RegisteredDisk> {
++    // Linux filesystem data partition GUID, in on-disk GPT byte order.
++    const LINUX_DATA: [u8; 16] = [
++        0xaf, 0x3d, 0xc6, 0x0f, 0x83, 0x84, 0x72, 0x47,
++        0x8e, 0x79, 0x3d, 0x69, 0xd8, 0x47, 0x7d, 0xe4,
++    ];
 +    let mut parts = [const { None }; 4];
 +    for index in 0..disk.num_partitions()? {
 +        let Partition::Gpt(entry) = disk.get_partition_by_idx(index)? else {
@@ -146,7 +151,8 @@ index 4239ec1..6e3dc81 100644
 +        let gpt = entry.gpt_entry();
 +        let partition =
 +            PartitionIdentity { guid: gpt.guid.0, first_lba: gpt.first, last_lba: gpt.last };
-+        if partition.guid == [0; 16]
++        if gpt.part_type.0 != LINUX_DATA
++            || partition.guid == [0; 16]
 +            || partition.first_lba == 0
 +            || partition.first_lba > partition.last_lba
 +            || parts[index].replace(partition).is_some()
@@ -179,7 +185,10 @@ index 4239ec1..6e3dc81 100644
 +    disk: &EfiGblDisk<'_>,
 +) -> Result<RegisteredDisk> {
      let selected = selected_identity(disk)?;
-+    let parts = selected_partitions(disk)?;
++    let parts = selected_partitions(disk).map_err(|error| {
++        efi_println!(entry, "AWAI_EFI_REFUSED=GPT_PARTITION_LAYOUT");
++        error
++    })?;
      let mut registrar = bind_registrar(entry)?;
 -    // Only a build-linked, validated provider may replace None. Firmware
 -    // protocol discovery is not a substitute for protected storage.

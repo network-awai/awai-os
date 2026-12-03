@@ -56,13 +56,12 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     const struct awai_efi_policy *policy = request.policy;
     if (!awai_efi_same_disk(selected, &provider->disk) || !provider->platform ||
         !awai_avb_key_matches(provider->platform, awai_7735hs_release_avb_key,
-                              sizeof(awai_7735hs_release_avb_key)) || !provider->persist ||
+                              sizeof(awai_7735hs_release_avb_key)) || provider->persist ||
         provider->shared_persist || provider->platform->shared_state || !request.boot_state_storage
         || provider->platform->new_operation_id || provider->platform->operation_id_context
         || !provider->platform->rollback || provider->platform->read_persist
         || provider->platform->replace_persist
-        || &request.boot_state_storage->partition == provider->persist
-        || memcmp(persist->guid, request.persist_part_uuid, 16) || !request.tables || !policy ||
+        || !request.tables || !policy ||
         !policy->read_device_status || !policy->read_partition_attributes ||
         !policy->read_persistent_value || !policy->write_persistent_value ||
         !policy->handle_verification_result || !policy->write_lock_state ||
@@ -80,6 +79,10 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                                       boot_state, request.legacy_writers_fenced,
                                       request.durable_ordering_proven))
         return AWAI_EFI_SLOT_STORAGE;
+    const struct awai_gpt_entry persist_entry = {
+        .disk = selected->media, .partition = persist, .name = "persist", .linux_data = true,
+    };
+    provider->persist = persist;
     provider->shared_persist = &request.boot_state_storage->shared;
     platform->shared_state = provider->shared_persist;
     platform->operation_id_context = request.rollback;
@@ -91,15 +94,14 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         if (!awai_shared_persist_read(provider->shared_persist, selected->media, &candidate)
             || candidate.generation != 1 || !awai_factory_slot_state(candidate.env))
             return AWAI_EFI_SLOT_STORAGE;
-        if (awai_gbl_find_persist(request.entries, request.entry_count, selected->media) != provider->persist
-            || !platform->partition_size || !platform->read_partition
+        if (!platform->partition_size || !platform->read_partition
             || !awai_tpm_nv_initialize(request.rollback, request.rollback_initial_values,
                                        request.rollback_initial_value_count))
             return AWAI_EFI_PROVIDER_POLICY;
     }
     provider->boot_control = &request.tables->tables.boot;
     provider->avb = &request.tables->tables.avb;
-    if (awai_efi_start_provider(selected, provider, registrar, request.entries, request.entry_count,
+    if (awai_efi_start_provider(selected, provider, registrar, &persist_entry, 1,
                                request.rollback_locations, request.rollback_location_count))
         return AWAI_EFI_REGISTERED;
     report_boot_pcrs(system_table, request.rollback, linked_pcr_source);

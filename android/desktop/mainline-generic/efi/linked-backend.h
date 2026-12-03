@@ -10,7 +10,7 @@
 
 /* This context is provided by one explicitly linked product backend. Its
  * objects must remain live until the EFI image ends. The backend must use the
- * selected whole-media handle and bind persist to the requested GPT identity. */
+ * selected whole-media handle. Linked registration owns the persist binding. */
 struct awai_efi_backend_request {
     struct awai_efi_provider provider;
     /* Backend-owned mutable storage referenced by the provider for the life of EFI. */
@@ -18,14 +18,11 @@ struct awai_efi_backend_request {
     struct awai_tpm_nv_rollback *rollback;
     struct awai_efi_verified_tables *tables;
     const struct awai_efi_policy *policy;
-    const struct awai_gpt_entry *entries;
-    size_t entry_count;
     const unsigned *rollback_locations;
     size_t rollback_location_count;
     /* Filled only for a product-authorized provisioning operation. */
     const struct awai_tpm_nv_initial_value *rollback_initial_values;
     size_t rollback_initial_value_count;
-    uint8_t persist_part_uuid[16];
     struct awai_state_efi_storage *boot_state_storage;
     bool (*legacy_writers_fenced)(void *context);
     bool (*durable_ordering_proven)(void *context);
