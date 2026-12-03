@@ -117,6 +117,14 @@ PRODUCT_DEVICE := Generic_x86_64
         for name in ["dynamic-super-board.mk", "dynamic-super-product.mk"]:
             yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
 
+    display_probes = (
+        "services/hardware_detect/hardware_detect.cpp",
+        "services/get_display_ppi/get_display_ppi.cpp",
+    )
+    display_sources = {path: original(device, GENERIC, path) for path in display_probes}
+    for path, before, staged in patched_sources(source, display_sources, "handle-display-probe-errors.patch"):
+        yield device / path, before, staged
+
     dynamic_mount = "services/generic_init/dynamic_mount_handler.cpp"
     init_sources = {path: original(vendor, VENDOR, path) for path in (INIT, dynamic_mount)}
     for path, before, staged in patched_sources(source, init_sources, "generic-init-first-stage.patch"):
