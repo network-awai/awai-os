@@ -16,7 +16,7 @@ index 2062e0d..ec10ad6 100644
      hdrs = glob(["awai/*.h"]),
      deps = [
 diff --git a/gbl/efi/src/awai_provider.rs b/gbl/efi/src/awai_provider.rs
-index 4239ec1..91deb85 100644
+index 4239ec1..230e2e4 100644
 --- a/gbl/efi/src/awai_provider.rs
 +++ b/gbl/efi/src/awai_provider.rs
 @@ -3,21 +3,7 @@ use crate::efi_blocks::EfiGblDisk;
@@ -76,7 +76,7 @@ index 4239ec1..91deb85 100644
      ) -> bool;
  }
 
-@@ -86,40 +75,88 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
+@@ -86,40 +75,89 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
      }
  }
 
@@ -178,10 +178,10 @@ index 4239ec1..91deb85 100644
 -    // Only a build-linked, validated provider may replace None. Firmware
 -    // protocol discovery is not a substitute for protected storage.
 -    register(entry, &read, &selected, &mut registrar, None)
++    let system_table = entry.system_table().as_ptr().cast::<c_void>();
 +    // SAFETY: The pointers name initialized data until the registration returns.
 +    // The linked backend owns the published tables and their contexts.
-+    let system_table = entry.system_table().as_ptr().cast::<c_void>();
-+    if !unsafe {
++    let registered = unsafe {
 +        awai_efi_register_linked_backend(
 +            system_table,
 +            &selected,
@@ -189,7 +189,8 @@ index 4239ec1..91deb85 100644
 +            &parts.boot_state,
 +            &mut registrar,
 +        )
-+    } {
++    };
++    if !registered {
 +        return Err(Error::Unsupported);
 +    }
 +    Ok(parts)
