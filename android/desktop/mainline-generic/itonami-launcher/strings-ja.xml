@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="itonami_launcher_agents">エージェント</string>
+    <string name="itonami_launcher_manimani_unavailable">Manimani は利用できません</string>
+    <string name="itonami_launcher_apps">アプリ</string>
+    <string name="itonami_launcher_hide_apps">アプリ一覧を閉じる</string>
+    <string name="itonami_launcher_settings">設定</string>
+</resources>
