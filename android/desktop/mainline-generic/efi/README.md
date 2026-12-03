@@ -39,3 +39,28 @@ The linked Generic 7735HS backend must expose the approved product AVB
 key in libavb RSA4096 format. Registration compares the backend key
 byte-for-byte with the checked-in public trust anchor before initializing
 either protocol table. The reference backend still refuses registration.
+
+## Read-only TPM preflight
+
+`tcg2-probe.c` is a standalone x86_64 EFI application. It displays the
+firmware's Secure Boot variable and checks whether a TPM 2.0 responds to
+`TPM2_GetCapability` through TCG2. The probe issues no NV, PCR, disk or
+firmware writes. It keeps the result on the console until reboot.
+
+Build with Clang, LLD and the headers from the pinned GBL checkout.
+
+```sh
+clang --target=x86_64-unknown-windows -std=c2x -ffreestanding \
+  -fno-stack-protector -O2 -Wall -Wextra -Werror \
+  -I "$GBL_CHECKOUT/gbl/libefi_types/include" -c tcg2-probe.c -o "$TASK_OUTPUT/probe.obj"
+lld-link /subsystem:efi_application /entry:efi_main /nodefaultlib \
+  /out:"$TASK_OUTPUT/BOOTX64.EFI" "$TASK_OUTPUT/probe.obj"
+```
+
+For an isolated QEMU check, put the resulting file in a disposable FAT
+volume at `EFI/BOOT/BOOTX64.EFI`. With OVMF and a TPM 2.0 emulator, expect
+`AWAI_EFI_TPM2=RESPONDED` and a manufacturer value. Without a TPM, expect
+`AWAI_EFI_TPM2=UNAVAILABLE`. `AWAI_EFI_SECURE_BOOT=UNKNOWN` indicates the
+variable could not be read. A TPM response verifies the transport only.
+NV provisioning, policy and block-state transaction checks remain part
+of the product backend.
