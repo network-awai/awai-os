@@ -16,6 +16,7 @@ PRODUCT_COPY_FILES += \
     device/mainline/generic/awai-ab/init.awai_ab_persist.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.awai_ab_persist.rc
 
 # The verified first-stage path skips the legacy system_ext init overlay.
-# Let Android init parse the Generic hardware detector before apexd-bootstrap.
+# Keep the override in system_ext so init can replace the platform service
+# within the same Treble subcontext before apexd-bootstrap.
 PRODUCT_COPY_FILES += \
-    device/mainline/generic/configs/init/init_dev_config_override.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init_dev_config_override.rc
+    device/mainline/generic/configs/init/init_dev_config_override.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init_dev_config_override.rc
