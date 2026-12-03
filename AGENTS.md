@@ -23,6 +23,41 @@ Home, package discovery, Store catalog and distribution verification. Use
 pinned, signed artifacts for OS integrations that need an app binary. See
 [app ownership](docs/app-ownership.md) for the migration and consumer contract.
 
+## 7735HS standard APK publisher signing (owner decision 2026-12-03)
+
+[AWAI-4094](https://linear.app/kotobalabs/issue/AWAI-4094#comment-5a2cda13-24a1-4f6d-9a24-8f3beb4c028d)
+records approval to create new publisher keys for the first release of these
+five Android packages. Use one dedicated key per package and the following
+stable role names in the approved 1Password release vault.
+
+| Android package | Publisher key role |
+| --- | --- |
+| `network.awai.murakumo` | `Awai Android Publisher — network.awai.murakumo` |
+| `network.itonami.app` | `Awai Android Publisher — network.itonami.app` |
+| `network.awai.gaka` | `Awai Android Publisher — network.awai.gaka` |
+| `network.itonami.dougaka` | `Awai Android Publisher — network.itonami.dougaka` |
+| `network.awai.drive` | `Awai Android Publisher — network.awai.drive` |
+
+Approval precedes key creation. Before signing, look up the exact role and
+check the existing release record. Do not generate a replacement just because
+a lookup failed. After key creation, record the role, public certificate
+SHA-256, package ID and first versionCode under AWAI-4094 and in the shipment
+ontology. Keep private material and 1Password item identifiers out of Git,
+Linear and Ontology. Verify the same app signer in the product APK lock,
+the signed F-Droid index and the final product image.
+
+Awai Store (`network.awai.store`) retains its current production APK signer,
+with certificate SHA-256
+`424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5`.
+Keep app publisher signing separate from the F-Droid repository certificate,
+Awai catalog and pointer keys, the OS APK/APEX signer, the 7735HS OTA signing
+certificate and the 7735HS AVB key.
+
+For later updates, use the recorded signer for the exact Android package.
+An APK signed by a different key cannot update an old installation without
+a supported, verified signing lineage. Treat any signer rotation or reinstall
+as a separate decision and verify data retention on the affected device.
+
 ## Product OS direction — Android AOSP (owner decision 2026-11-17)
 
 Awai OS uses Android AOSP as its product OS for phones and desktop PCs.
