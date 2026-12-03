@@ -62,9 +62,28 @@ Awai catalog and pointer keys, the OS APK/APEX signer, the 7735HS OTA signing
 certificate and the 7735HS AVB key.
 
 For later updates, use the recorded signer for the exact Android package.
+
 An APK signed by a different key cannot update an old installation without
 a supported, verified signing lineage. Treat any signer rotation or reinstall
 as a separate decision and verify data retention on the affected device.
+
+## 7735HS production F-Droid repository signing (owner decision 2026-12-03)
+
+Use the dedicated `Awai F-Droid Repository — 7735HS Production` role for the signed
+F-Droid v2 index at `https://ota.awai.network/v1/pc/standard-apps/fdroid/repo/`.
+The approved release vault holds the encrypted repository keystore, with alias
+`repository`. The vault readback verified the public certificate SHA-256
+`c20608ffac16c5aacbdb014586b1b9f406c1ff29b2739c1d1f1085ea8f087e4c`.
+Pin this certificate and exact URL in both the production Store and the OS
+privileged AIDL installer. Compare both APK configurations with the signed
+repository and the final 7735HS target-files before activating the feed.
+
+Keep this key separate from the APK publisher keys, the signed Awai catalog
+and pointer, OS APK/APEX, OTA, AVB, and UEFI signing. Keep private material,
+vault item IDs, and build secrets in the approved release custody.
+Preserve the entry for future updates. Lifecycle changes must be reviewed
+against the pins in installed clients before changing repository trust.
+See [the owner decision](https://linear.app/kotobalabs/issue/AWAI-4261#comment-ea510e8d-1d71-467b-87f4-daee5f0b9694).
 
 ## Product OS direction — Android AOSP (owner decision 2026-11-17)
 
