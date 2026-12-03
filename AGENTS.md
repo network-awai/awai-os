@@ -27,16 +27,24 @@ pinned, signed artifacts for OS integrations that need an app binary. See
 
 [AWAI-4094](https://linear.app/kotobalabs/issue/AWAI-4094#comment-5a2cda13-24a1-4f6d-9a24-8f3beb4c028d)
 records approval to create new publisher keys for the first release of these
-five Android packages. Use one dedicated key per package and the following
-stable role names in the approved 1Password release vault.
+five Android packages. Use the following stable key roles in the approved
+1Password release vault. Keep one custody record per role and record the
+certificate and first release version separately for each package.
 
 | Android package | Publisher key role |
 | --- | --- |
-| `network.awai.murakumo` | `Awai Android Publisher — network.awai.murakumo` |
-| `network.itonami.app` | `Awai Android Publisher — network.itonami.app` |
-| `network.awai.gaka` | `Awai Android Publisher — network.awai.gaka` |
-| `network.itonami.dougaka` | `Awai Android Publisher — network.itonami.dougaka` |
+| `network.awai.murakumo` | `Awai Android Publisher — Murakumo IPC` |
+| `network.itonami.app` | `Awai Android Publisher — Murakumo IPC` |
+| `network.awai.gaka` | `Awai Android Publisher — Murakumo IPC` |
+| `network.itonami.dougaka` | `Awai Android Publisher — Murakumo IPC` |
 | `network.awai.drive` | `Awai Android Publisher — network.awai.drive` |
+
+The four Murakumo IPC packages currently share a signer. The
+[Murakumo Android caller check](apps/murakumo/src-tauri/gen/android/app/src/main/java/network/awai/murakumo/Models.kt)
+requires both an allowlisted package and an Android signature match.
+Verify the same signer for Murakumo Net before enabling its model handoff.
+Use a separate role for Drive. Revisit the shared role only after a
+reviewed per-package certificate policy is implemented and tested.
 
 Approval precedes key creation. Before signing, look up the exact role and
 check the existing release record. Do not generate a replacement just because
