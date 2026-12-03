@@ -14,6 +14,7 @@ GENERIC = "3d402dc58aa2086a960abd076204836259387a79"
 VENDOR = "a3baa61e40ab74294ca0063b81155f259c855e6b"
 ZSTD = "1bfdf8aef6bdec0e817c1f75aeaf382db22de668"
 SEPOLICY = "d61fd80832f558d52de026097d30d695634e8b0f"
+SYSTEM_CORE = "65d661b1a536701e8b118be4e9728d7b5ca727c9"
 PRODUCT = "lineage_Generic_x86_64_awai_ab"
 DEVICE = "device/mainline/generic"
 STANDARD_APPS_PRODUCT = f"{DEVICE}/awai-standard-apps/product.mk"
@@ -56,7 +57,10 @@ def changes(source, config, action, ota_layout, standard_apps=False):
     vendor = source / "vendor/mainline"
     zstd = source / "external/zstd"
     sepolicy = source / "system/sepolicy"
-    for repo, expected in [(device, GENERIC), (vendor, VENDOR), (zstd, ZSTD), (sepolicy, SEPOLICY)]:
+    core = source / "system/core"
+    pins = [(device, GENERIC), (vendor, VENDOR), (zstd, ZSTD),
+            (sepolicy, SEPOLICY), (core, SYSTEM_CORE)]
+    for repo, expected in pins:
         if git(repo, "rev-parse", "HEAD").decode().strip() != expected:
             raise ValueError(f"{repo}: expected pinned revision {expected}")
         # A symlink to another repository could write outside the candidate.
@@ -130,6 +134,12 @@ PRODUCT_DEVICE := Generic_x86_64
         source, {property_contexts: labels}, "early-graphics-property-contexts.patch"
     ):
         yield sepolicy / path, before, staged
+    init_rc = "rootdir/init.rc"
+    platform_init = original(core, SYSTEM_CORE, init_rc)
+    for path, before, staged in patched_sources(
+        source, {init_rc: platform_init}, "wait-for-graphics-coldboot.patch"
+    ):
+        yield core / path, before, staged
 
 
 def select_changes(source, config, action, ota_layout, standard_apps=False):
