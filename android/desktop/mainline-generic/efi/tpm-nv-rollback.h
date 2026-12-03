@@ -22,6 +22,9 @@ struct awai_tpm_nv_rollback {
     uint8_t pcr_digest[32]; /* Approved digest of the selected PCR values. */
 };
 
+/* Return exactly size bytes (1–32) from the configured TPM. */
+bool awai_tpm_get_random(const struct awai_tpm_nv_rollback *ctx, uint8_t *out, size_t size);
+
 /* Firmware must serialize calls and restrict the configured write policy to
  * the measured, trusted writer. The adapter never creates TPM NV indices. */
 bool awai_tpm_nv_ready(const void *context, const unsigned *locations, size_t count);

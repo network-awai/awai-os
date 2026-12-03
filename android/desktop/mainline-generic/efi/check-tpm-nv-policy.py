@@ -125,6 +125,8 @@ def build_adapter(source_dir):
         function = getattr(library, "awai_tpm_nv_" + name)
         function.argtypes = [ctypes.POINTER(Rollback), *arguments]
         function.restype = ctypes.c_bool
+    library.awai_tpm_get_random.argtypes = [ctypes.POINTER(Rollback), ctypes.POINTER(U8), ctypes.c_size_t]
+    library.awai_tpm_get_random.restype = ctypes.c_bool
     return library
 
 def proven(adapter):
@@ -144,6 +146,24 @@ def proven(adapter):
     entry = Location(0, INDEX, (U8 * 32).from_buffer_copy(policy_digest))
     context = Rollback(None, adapter_transport, ctypes.pointer(entry), 1,
                        (U8 * 3)(0, 0, 1), (U8 * 32).from_buffer_copy(digest))
+    first_id = (U8 * 16)()
+    second_id = (U8 * 16)()
+    assert adapter.awai_tpm_get_random(ctypes.byref(context), first_id, len(first_id))
+    assert adapter.awai_tpm_get_random(ctypes.byref(context), second_id, len(second_id))
+    assert any(first_id) and any(second_id) and bytes(first_id) != bytes(second_id)
+
+    @SUBMIT
+    def short_random_response(_, command, size, response, capacity):
+        request = ctypes.string_at(command, size)
+        assert request == bytes.fromhex("80010000000c0000017b0010") and capacity >= 27
+        short_reply = bytes.fromhex("80010000001b00000000000f") + bytes(15)
+        ctypes.memmove(response, short_reply, len(short_reply))
+        return True
+
+    short_context = Rollback(None, short_random_response)
+    previous = bytes(first_id)
+    assert not adapter.awai_tpm_get_random(ctypes.byref(short_context), first_id, len(first_id))
+    assert bytes(first_id) == previous
     root = (ctypes.c_uint * 1)(0)
     assert adapter.awai_tpm_nv_ready(ctypes.byref(context), root, 1)
     assert adapter.awai_tpm_nv_ready(ctypes.byref(context), None, 0)

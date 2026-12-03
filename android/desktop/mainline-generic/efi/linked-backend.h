@@ -4,6 +4,7 @@
 
 #include "gbl-efi-provider.h"
 #include "gbl-efi-tables.h"
+#include "tpm-nv-rollback.h"
 #include <uefi/system_table.h>
 
 /* This context is provided by one explicitly linked product backend. Its
@@ -11,6 +12,9 @@
  * selected whole-media handle and bind persist to the requested GPT identity. */
 struct awai_efi_backend_request {
     struct awai_efi_provider provider;
+    /* Backend-owned mutable storage referenced by the provider for the life of EFI. */
+    struct awai_avb_platform *platform;
+    struct awai_tpm_nv_rollback *rollback;
     struct awai_efi_tables *tables;
     const struct awai_efi_policy *policy;
     const struct awai_gpt_entry *entries;

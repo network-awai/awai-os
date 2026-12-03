@@ -85,18 +85,27 @@ static bool flush(const struct awai_tpm_nv_rollback *ctx, uint32_t session) {
         && get32(response + 2) == 10;
 }
 
+bool awai_tpm_get_random(const struct awai_tpm_nv_rollback *ctx, uint8_t *out, size_t size) {
+    uint8_t command[12], response[128];
+    if (!ctx || !ctx->submit || !out || !size || size > 32)
+        return false;
+    put16(command + 10, (uint16_t)size);
+    if (!execute(ctx, NO_SESSIONS, 0x17b, command, sizeof(command), response)
+        || get32(response + 2) != 12 + size || get16(response + 10) != size)
+        return false;
+    for (size_t i = 0; i < size; ++i)
+        out[i] = response[12 + i];
+    return true;
+}
+
 static bool policy_session(const struct awai_tpm_nv_rollback *ctx,
                            const struct awai_tpm_nv_location *entry, uint32_t *session) {
-    uint8_t random[12], start[59] = {0}, pcr[58] = {0}, code[18], query[14], response[128];
-    put16(random + 10, 32);
-    if (!execute(ctx, NO_SESSIONS, 0x17b, random, sizeof(random), response)
-        || get32(response + 2) != 44 || get16(response + 10) != 32)
+    uint8_t start[59] = {0}, pcr[58] = {0}, code[18], query[14], response[128];
+    if (!awai_tpm_get_random(ctx, start + 20, 32))
         return false;
     put32(start + 10, 0x40000007); /* TPM_RH_NULL, no salt or bind. */
     put32(start + 14, 0x40000007);
     put16(start + 18, 32);
-    for (size_t i = 0; i < 32; ++i)
-        start[20 + i] = response[12 + i];
     start[54] = 1; /* TPM_SE_POLICY. */
     put16(start + 55, 0x0010); /* TPM_ALG_NULL. */
     put16(start + 57, SHA256);

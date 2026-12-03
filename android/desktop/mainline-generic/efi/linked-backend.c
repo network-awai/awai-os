@@ -1,7 +1,21 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "linked-backend.h"
 #include "release-avb-key.h"
+#include "tpm-nv-tcg2.h"
 #include <string.h>
+
+static bool new_operation_id(void *context, struct awai_shared_operation_id *id) {
+    struct awai_shared_operation_id candidate;
+    if (!id || !awai_tpm_get_random(context, candidate.bytes, sizeof(candidate.bytes)))
+        return false;
+    uint8_t any = 0;
+    for (size_t i = 0; i < sizeof(candidate.bytes); ++i)
+        any |= candidate.bytes[i];
+    if (!any)
+        return false;
+    *id = candidate;
+    return true;
+}
 
 bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                                       const struct awai_efi_disk_identity *selected,
@@ -26,7 +40,8 @@ bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                               sizeof(awai_7735hs_release_avb_key)) || !provider->persist ||
         !provider->shared_persist || !request.boot_state_partition
         || provider->platform->shared_state != provider->shared_persist
-        || !provider->platform->new_operation_id || provider->platform->read_persist
+        || provider->platform->new_operation_id || provider->platform->operation_id_context
+        || !provider->platform->rollback || provider->platform->read_persist
         || provider->platform->replace_persist
         || request.boot_state_partition == provider->persist
         || provider->shared_persist->state_partition != request.boot_state_partition
@@ -38,6 +53,13 @@ bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         !policy->factory_data_reset || !policy->get_one_shot_boot_mode || !policy->handle_loaded_os) {
         return false;
     }
+    struct awai_avb_platform *platform = request.platform;
+    if (!platform || platform != provider->platform || !request.rollback
+        || platform->rollback != request.rollback
+        || !awai_tpm_nv_bind_tcg2(registrar, request.rollback))
+        return false;
+    platform->operation_id_context = request.rollback;
+    platform->new_operation_id = new_operation_id;
     if (!awai_efi_tables_init(request.tables, provider->platform, policy)) return false;
     provider->boot_control = &request.tables->boot;
     provider->avb = &request.tables->avb;
