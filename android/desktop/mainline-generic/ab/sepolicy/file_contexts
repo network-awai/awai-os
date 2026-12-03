@@ -1,2 +1,3 @@
 /dev/block/awai_ab_persist    u:object_r:awai_ab_persist_block_device:s0
 /dev/block/awai_boot_state    u:object_r:awai_boot_state_block_device:s0
+/dev/block/by-name/userdata   u:object_r:userdata_block_device:s0

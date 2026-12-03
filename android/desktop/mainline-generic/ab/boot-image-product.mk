@@ -13,7 +13,7 @@ PRODUCT_BUILD_RAMDISK_IMAGE := true
 PRODUCT_COPY_FILES += \
     device/mainline/generic/awai-ab/fstab.generic_awai_ab:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/system/etc/fstab.generic_awai_ab \
     device/mainline/generic/awai-ab/fstab.generic_awai_ab:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.generic_awai_ab \
-    device/mainline/generic/awai-ab/init.awai_ab_persist.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.awai_ab_persist.rc
+    device/mainline/generic/awai-ab/init.awai_ab_persist.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init.awai_ab_persist.rc
 
 # The verified first-stage path skips the legacy system_ext init overlay.
 # Keep the override in system_ext so init can replace the platform service
