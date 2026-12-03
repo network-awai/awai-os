@@ -110,12 +110,15 @@ locations and that every proposed TPM index is free on that machine:
 ```sh
 python3 check-nv-index-plan.py --device "$SHIPMENT_DEVICE_ID" \
   --inventory "$DEVICE_TPM_INVENTORY" --vbmeta-info "$VERIFIED_VBMETA_INFO" \
-  --assign "0=$PROPOSED_ROOT_NV_INDEX"
+  --assign "0=$PROPOSED_ROOT_NV_INDEX" \
+  --managed-verity-index "$PROPOSED_MANAGED_VERITY_NV_INDEX"
 ```
 
-Supply another `--assign` for every chained location. Keep the JSON result with
-both source files. Perform approval and authorization-policy verification
-before defining any NV index.
+Supply another `--assign` for every chained location. Each AVB rollback index
+stores eight bytes. The separate managed-verity index stores 33 bytes and
+starts empty. The planner rejects collisions between the roles and with
+occupied TPM handles. Keep the JSON result with both source files. Perform
+approval and authorization-policy verification before defining any index.
 
 To derive the firmware policy inputs from qualified measurements, add
 `--approved-pcr-profile PATH --approved-pcr-profile-sha256 SHA256` to the same

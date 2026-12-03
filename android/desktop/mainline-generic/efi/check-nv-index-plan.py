@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check proposed fresh TPM NV indexes against AVB locations and a complete device inventory."""
+"""Check proposed TPM rollback and managed-verity indexes against a complete device inventory."""
 import argparse
 import hashlib
 import json
@@ -46,6 +46,12 @@ def occupied_nv_indexes(console):
     return set(handles)
 
 
+def nv_handle(value):
+    if not re.fullmatch(r"(?:0x)?01[0-9a-fA-F]{6}", value):
+        raise argparse.ArgumentTypeError("expected TPM NV handle 0x01NNNNNN")
+    return int(value, 16)
+
+
 def nv_assignment(value):
     match = re.fullmatch(r"(\d+)=(?:0x)?(01[0-9a-fA-F]{6})", value)
     if not match:
@@ -90,6 +96,8 @@ def main():
     parser.add_argument("--inventory", required=True, type=Path)
     parser.add_argument("--vbmeta-info", required=True, type=Path)
     parser.add_argument("--assign", required=True, action="append", type=nv_assignment)
+    parser.add_argument("--managed-verity-index", required=True, type=nv_handle,
+                        help="dedicated NV handle for the 33-byte managed-verity record")
     parser.add_argument("--approved-pcr-profile", type=Path)
     parser.add_argument("--approved-pcr-profile-sha256")
     args = parser.parse_args()
@@ -106,7 +114,9 @@ def main():
         if (len(assignments) != len(args.assign) or set(assignments) != required
                 or len(set(assignments.values())) != len(assignments)):
             raise ValueError("need one distinct TPM NV index for each AVB rollback location")
-        conflicts = sorted(occupied.intersection(assignments.values()))
+        if args.managed_verity_index in assignments.values():
+            raise ValueError("managed-verity TPM NV index must differ from all AVB rollback indexes")
+        conflicts = sorted(occupied.intersection({*assignments.values(), args.managed_verity_index}))
         if conflicts:
             raise ValueError("proposed TPM indexes already allocated: " +
                              ", ".join(f"0x{index:08x}" for index in conflicts))
@@ -124,6 +134,11 @@ def main():
         "inventorySha256": hashlib.sha256(inventory).hexdigest(),
         "vbmetaInfoSha256": hashlib.sha256(vbmeta_info).hexdigest(),
         "proposedNvIndexes": {location: f"0x{handle:08x}" for location, handle in assignments.items()},
+        "managedVerity": {
+            "nvIndex": f"0x{args.managed_verity_index:08x}",
+            "byteLength": 33,
+            "initialValueHex": "00" * 33,
+        },
         "result": "no-inventory-collision",
     }
     if policy is not None:
