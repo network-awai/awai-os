@@ -138,3 +138,23 @@ this same transport.
 Run it only against a disposable, zero-initialized loop device with exactly
 24 KiB. The fixture uses a 4 KiB start offset, writes two generations and
 confirms readback after closing and reopening the descriptor.
+
+### Factory partition
+
+The protected-state installation profile puts the 16 KiB record region at
+offset zero of a dedicated, 1 MiB-aligned `awai_boot_state` GPT partition.
+The factory seeder accepts a complete GRUB environment with slot A pending
+its first successful boot and slot B disabled. It creates a new 1 MiB raw
+image for this partition. It refuses to overwrite an existing image.
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror -I "$GBL_CHECKOUT/gbl/efi/awai" \
+  boot-state-record.c seed-boot-state.c -o "$TASK_OUTPUT/seed-boot-state"
+"$TASK_OUTPUT/seed-boot-state" "$FACTORY_GRUBENV" "$TASK_OUTPUT/awai_boot_state.img"
+```
+
+Include the image in the factory donor GPT before calculating its release
+digest. The existing installer copies and hashes the dedicated partition if
+the donor declares it, and refuses duplicate or misaligned extents. A donor
+without this partition keeps the legacy layout. Product EFI and Android
+must bind the installed partition identity before accessing the record.

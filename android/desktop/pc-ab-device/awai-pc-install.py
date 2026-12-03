@@ -50,7 +50,9 @@ LAYOUT = [
     ("userdata",      None,            None,                                   "8300"),
 ]
 EMPTY_SECTORS = {"misc": 2048, "metadata": 65536}
-RESERVED = {n for n, _, _, _ in LAYOUT} | {"efi", "bios", "cache", "recovery", "boot", "vendor_boot"}
+BOOT_STATE_PARTITION = "awai_boot_state"
+BOOT_STATE_SECTORS = ALIGN  # 1 MiB, with the shared 16 KiB record at offset zero.
+RESERVED = {BOOT_STATE_PARTITION} | {n for n, _, _, _ in LAYOUT} | {"efi", "bios", "cache", "recovery", "boot", "vendor_boot"}
 VBMETA_ROOTS = ("vbmeta", "vbmeta_system", "vbmeta_vendor")
 VBMETA_SLOTS = {f"{name}_{slot}" for name in VBMETA_ROOTS for slot in ("a", "b")}
 
@@ -75,6 +77,19 @@ def vbmeta_layout(parts):
         if slot_a in names:
             layout.extend((name, name, None, "8300") for name in (slot_a, slot_b))
     return layout
+
+
+def boot_state_layout(parts):
+    entries = [p for p in parts if p["name"].lower() == BOOT_STATE_PARTITION]
+    if not entries:
+        return []
+    if len(entries) != 1:
+        sys.exit("REFUSED duplicate source boot state partition")
+    part = entries[0]
+    if (part["name"] != BOOT_STATE_PARTITION or part["start"] % ALIGN
+            or part["end"] - part["start"] + 1 != BOOT_STATE_SECTORS):
+        sys.exit("REFUSED invalid source boot state partition geometry")
+    return [(BOOT_STATE_PARTITION, BOOT_STATE_PARTITION, None, "8300")]
 
 
 def sgdisk(*a):
@@ -149,7 +164,7 @@ def make_plan(target, source, userdata_gib=None):
                    if p["name"].lower() in RESERVED or is_vbmeta_partition(p["name"].lower()))
     if clash:
         sys.exit(f"REFUSED name-in-use: {clash}")
-    layout = LAYOUT[:-1] + vbmeta_layout(sparts) + LAYOUT[-1:]
+    layout = LAYOUT[:-1] + vbmeta_layout(sparts) + boot_state_layout(sparts) + LAYOUT[-1:]
     need_without_userdata = []
     for name, sname, guid, code in layout:
         if name == "userdata":

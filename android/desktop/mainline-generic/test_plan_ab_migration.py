@@ -43,6 +43,17 @@ class MainlineMigrationPlanTest(unittest.TestCase):
                          16 * GiB)
         self.assertIsNone(labels["awai_ab_userdata"]["sourceName"])
 
+    def test_copies_optional_boot_state_on_aligned_partition_before_userdata(self):
+        boot_state = partition(11, "awai_boot_state", 22528, 24575)
+        result = make_plan(self.current, 64 * GiB - 34, self.source + [boot_state])
+        state, userdata = result["additions"][-2:]
+        self.assertEqual(state["name"], boot_state["name"])
+        self.assertEqual(state["sourceName"], boot_state["name"])
+        self.assertEqual(state["start"] % 2048, 0)
+        self.assertEqual(state["end"] - state["start"] + 1, 2048)
+        self.assertGreater(userdata["start"], state["end"])
+        self.assertEqual(result["preserve"], self.current)
+
     def test_rejects_non_generic_layout_or_insufficient_tail(self):
         with self.assertRaisesRegex(ValueError, "four Mainline Generic"):
             make_plan(self.current[1:], 64 * GiB - 34, self.source)
