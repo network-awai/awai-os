@@ -70,8 +70,8 @@ def verify_manifest(manifest, signature, filename, sha256, size):
 def verify_generic_ota(args):
     if not all((args.ota_certificate, args.ota_certificate_sha256, args.target_files, args.target_sha256)):
         raise ValueError("Mainline Generic publication requires the OTA certificate and target-files with their SHA-256 pins")
-    if bool(args.source_target_files) != bool(args.source_build) or bool(args.source_sha256) != bool(args.source_build):
-        raise ValueError("Mainline Generic deltas require source target-files and their SHA-256 pin")
+    if not all((args.source_target_files, args.source_sha256)):
+        raise ValueError("Mainline Generic publication requires installed target-files and their SHA-256 pin")
     for pin in (args.ota_certificate_sha256, args.target_sha256, args.source_sha256):
         if pin is not None and not re.fullmatch(r"[0-9a-f]{64}", pin):
             raise ValueError("OTA certificate and target-files pins must be lowercase SHA-256")
@@ -79,6 +79,7 @@ def verify_generic_ota(args):
         args.artifact, args.ota_certificate, args.ota_certificate_sha256,
         args.target_files, args.target_sha256, args.source_target_files, args.source_sha256, args.checker,
         require_streaming=True, require_mainline_generic=True,
+        installed_build=args.incr, full_ota=args.source_build is None,
     )
     if checked["otaSha256"] != args.sha256:
         raise ValueError("Android OTA verification and the signed release manifest name different ZIP bytes")
@@ -168,8 +169,8 @@ def main():
     parser.add_argument("--ota-certificate-sha256", help="Android OTA certificate DER SHA-256 from the signing record")
     parser.add_argument("--target-files", type=Path, help="signed Mainline Generic target-files ZIP")
     parser.add_argument("--target-sha256", help="signed target-files SHA-256 from the signing record")
-    parser.add_argument("--source-target-files", type=Path, help="installed target-files ZIP for a delta")
-    parser.add_argument("--source-sha256", help="installed target-files SHA-256 for a delta")
+    parser.add_argument("--source-target-files", type=Path, help="signed target-files ZIP for the installed Generic build")
+    parser.add_argument("--source-sha256", help="installed Generic target-files SHA-256 from the signing record")
     parser.add_argument("--checker", default="check_ota_package_signature", help="AOSP checker from the pinned release tools")
     parser.add_argument("--root", type=Path, default=HERE, help="deploy/ota-feed directory")
     parser.add_argument("--dry-run", action="store_true")

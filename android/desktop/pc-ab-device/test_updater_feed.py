@@ -295,6 +295,61 @@ class UpdaterFeedTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "both package and payload"):
                     updater.verify_ota(*args, source, source_sha, "checker")
 
+    def test_generic_publication_enforces_installed_root_rollback_index(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            cert = root / "cert.pem"
+            cert.write_text("-----BEGIN CERTIFICATE-----\nYQ==\n-----END CERTIFICATE-----\n")
+            trust = io.BytesIO()
+            with ZipFile(trust, "w") as archive:
+                archive.writestr("ota.pem", cert.read_bytes())
+
+            def target(name, timestamp, index, location=0):
+                package = root / f"{name}-{index}-{location}.zip"
+                vbmeta = bytearray(256)
+                vbmeta[:4] = b"AVB0"
+                struct.pack_into(">QII", vbmeta, 112, index, 0, location)
+                with ZipFile(package, "w") as archive:
+                    archive.writestr("META/misc_info.txt", "ab_update=true\n")
+                    archive.writestr("SYSTEM/build.prop", "ro.product.system.device=Generic_x86_64\n"
+                                     f"ro.build.fingerprint={name}\nro.build.version.incremental={name}\n"
+                                     f"ro.build.date.utc={timestamp}\n")
+                    archive.writestr(updater.SYSTEM_OTA_CERTIFICATES, trust.getvalue())
+                    archive.writestr("IMAGES/vbmeta.img", vbmeta)
+                return package, sha256(package.read_bytes()).hexdigest()
+
+            source = target("old", 10, 5)
+            ota = root / "ota.zip"
+            for full in (True, False):
+                with ZipFile(ota, "w") as archive:
+                    prebuild = "" if full else "pre-build=old\npre-build-incremental=old\n"
+                    archive.writestr("META-INF/com/android/metadata",
+                                     "ota-type=AB\npre-device=Generic_x86_64\n"
+                                     f"{prebuild}post-build=new\npost-build-incremental=new\npost-timestamp=20\n")
+                    archive.writestr("payload.bin", b"fixture")
+                with patch.object(updater, "verify_mainline_generic_ab"), patch.object(updater.subprocess, "run") as verify:
+                    verify.return_value.stdout = "Whole package signature VERIFIED\nPayload signatures VERIFIED\n"
+                    for index, location, installed, error in (
+                        (3, 0, "old", "below installed index 5"),
+                        (5, 1, "old", "location 0"),
+                        (5, 0, "different", "do not match the OTA feed build"),
+                        (5, 0, "old", None),
+                    ):
+                        with self.subTest(full=full, index=index, location=location, installed=installed):
+                            args = (ota, cert, sha256(b"a").hexdigest(), *target("new", 20, index, location),
+                                    *source, "checker")
+                            options = dict(require_mainline_generic=True, installed_build=installed, full_ota=full)
+                            if error:
+                                with self.assertRaisesRegex(ValueError, error):
+                                    updater.verify_ota(*args, **options)
+                                verify.assert_not_called()
+                            else:
+                                receipt = updater.verify_ota(*args, **options)
+                                self.assertTrue(receipt["payloadVerified"])
+                                self.assertEqual((receipt["installedRootAvbRollbackIndex"],
+                                                  receipt["targetRootAvbRollbackIndex"]), (5, 5))
+                                verify.assert_called_once()
+
     def test_index_binds_ota_to_digest_device_and_source(self):
         with TemporaryDirectory() as directory:
             package = Path(directory) / "update.zip"
