@@ -190,7 +190,7 @@ int main(int argc, char** argv) {
                 CHECK(entry.blk_device == entry.mount_point.substr(1) + suffix);
                 CHECK(entry.logical_partition_name == entry.blk_device);
                 CHECK(flags.logical && flags.slot_select && flags.avb);
-                CHECK(entry.vbmeta_partition.empty());
+                CHECK(entry.vbmeta_partition == "vbmeta");
             }
         }
         CHECK(remaining.empty());
@@ -208,6 +208,11 @@ int main(int argc, char** argv) {
         CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
         system->avb_keys.clear();
         system->avb_hashtree_digest = std::string(64, 'a');
+        CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
+        system->avb_hashtree_digest.clear();
+        system->vbmeta_partition.clear();
+        CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
+        system->vbmeta_partition = "vbmeta_vendor";
         CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
         unsafe_fstab = fstab;
         auto* data = android::fs_mgr::GetEntryForMountPoint(&unsafe_fstab, "/data");

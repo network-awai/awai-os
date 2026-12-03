@@ -3,8 +3,8 @@
 # The slot's root vbmeta must cover every read-only logical partition below.
 # Provision metadata before first boot. Formatting is deliberately absent.
 /dev/block/by-name/awai_ab_metadata /metadata ext4 nodev,noatime,nosuid,discard,data=journal,commit=1 wait,check,first_stage_mount,metadata_csum
-system /system erofs ro logical,first_stage_mount,slotselect,avb
-vendor /vendor erofs ro logical,first_stage_mount,slotselect,avb
-system_dlkm /system_dlkm erofs ro logical,first_stage_mount,slotselect,avb
-vendor_dlkm /vendor_dlkm erofs ro logical,first_stage_mount,slotselect,avb
+system /system erofs ro logical,first_stage_mount,slotselect,avb=vbmeta
+vendor /vendor erofs ro logical,first_stage_mount,slotselect,avb=vbmeta
+system_dlkm /system_dlkm erofs ro logical,first_stage_mount,slotselect,avb=vbmeta
+vendor_dlkm /vendor_dlkm erofs ro logical,first_stage_mount,slotselect,avb=vbmeta
 /dev/block/by-name/userdata /data ext4 nodev,noatime,nosuid,discard wait,latemount,check,quota,fileencryption=aes-256-xts:aes-256-cts:v2,keydirectory=/metadata/vold/metadata_encryption,checkpoint=block

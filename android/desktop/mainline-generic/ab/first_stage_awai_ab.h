@@ -122,7 +122,7 @@ inline bool CheckAwaiAbFstab(const fs_mgr::Fstab& fstab, const std::string& slot
                !entry->fs_mgr_flags.slot_select_other && entry->avb_keys.empty() &&
                entry->avb_hashtree_digest.empty() &&
                !entry->fs_mgr_flags.formattable && !entry->fs_mgr_flags.no_fail &&
-               entry->vbmeta_partition.empty();
+               entry->vbmeta_partition == "vbmeta";
     });
 }
 

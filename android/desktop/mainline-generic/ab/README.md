@@ -4,7 +4,9 @@ The candidate fstab uses the pinned Generic image split. System contains
 product and system_ext. Vendor contains odm and odm_dlkm. The two DLKM
 images are separate, along with system and vendor. All four are read-only
 EROFS logical partitions. Their AVB hashtree descriptors must be available
-from the selected slot's verified vbmeta chain. Adjust the fstab alongside
+from the selected slot's verified vbmeta chain. Each entry names the physical
+root with `avb=vbmeta` so first-stage init can discover the selected
+`vbmeta_a` or `vbmeta_b` on x86 PCs that boot without a device tree. Adjust the fstab alongside
 the partition list if the product splits out additional images.
 
 The physical first-stage metadata entry uses the append planner's
