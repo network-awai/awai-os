@@ -82,7 +82,7 @@ index 4239ec1..6e3dc81 100644
  }
 
  /// Builds the selected-disk identity from the verified GPT and the whole-media handle.
-@@ -86,40 +75,112 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
+@@ -86,40 +75,111 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
      }
  }
 
@@ -185,9 +185,8 @@ index 4239ec1..6e3dc81 100644
 +    disk: &EfiGblDisk<'_>,
 +) -> Result<RegisteredDisk> {
      let selected = selected_identity(disk)?;
-+    let parts = selected_partitions(disk).map_err(|error| {
++    let parts = selected_partitions(disk).inspect_err(|_| {
 +        efi_println!(entry, "AWAI_EFI_REFUSED=GPT_PARTITION_LAYOUT");
-+        error
 +    })?;
      let mut registrar = bind_registrar(entry)?;
 -    // Only a build-linked, validated provider may replace None. Firmware
