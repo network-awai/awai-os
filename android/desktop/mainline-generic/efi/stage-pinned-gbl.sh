@@ -10,6 +10,11 @@ root=$(cd -- "$1" && pwd -P)
 pin=f0b55183f5bff06ebe0d7b6877ef35c4d35c91a5
 test "$(git -C "$root" rev-parse HEAD)" = "$pin"
 test "$(git -C "$root" rev-parse --show-toplevel)" = "$root"
+git_status=$(git -C "$root" status --porcelain --untracked-files=normal)
+if [[ -n "$git_status" ]]; then
+    echo "The retained GBL checkout must be clean before staging" >&2
+    exit 1
+fi
 provider="$root/gbl/efi/awai"
 boot="$root/gbl/libgbl/src/android_boot"
 test "$(cd -- "$provider" && pwd -P)" = "$provider"

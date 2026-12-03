@@ -1,6 +1,6 @@
 # Generic x86_64 EFI verified A/B handoff
 
-Stage the adapter in a private copy of retained GBL overlay
+Stage the adapter in a clean, private copy of retained GBL overlay
 `f0b55183f5bff06ebe0d7b6877ef35c4d35c91a5`. That revision contains E2's
 Boot Services registrar, whole-disk GPT reader and EFI protocol tables
 on top of GBL's `5faf20c56ea31105be0e40dbc0c860d0e20e5ed2`.
@@ -9,6 +9,9 @@ on top of GBL's `5faf20c56ea31105be0e40dbc0c860d0e20e5ed2`.
 bash stage-pinned-gbl.sh "$GBL_CHECKOUT"
 bash check-host.sh "$GBL_CHECKOUT" "$RUSTC" "$TASK_OUTPUT"
 ```
+
+Staging refuses local changes, including files outside the adapter patch. Use
+a fresh checkout for retries so a complete link starts from the same source.
 
 The reference target links `linked-backend-none.c`. It denies registration
 before it can publish either EFI protocol. An approved product backend must
