@@ -72,7 +72,7 @@ final class StoreFdroidUpdate {
         long bytes = artifact.getLong("bytes");
         String digest = artifact.getString("sha256");
         String signer = artifact.getString("signerSha256");
-        if (version <= 0 || bytes <= 0 || bytes > Catalog.maxApkBytes(pkg))
+        if (version <= 0 || bytes <= 0 || bytes > Catalog.maxFdroidApkBytes(pkg))
             throw new SecurityException("fdroid-apk-size");
         byte[] catalogBytes = catalog.signedOnlineBytes();
         byte[] catalogSignature = catalog.signedOnlineSignature();
