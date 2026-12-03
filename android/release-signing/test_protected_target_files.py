@@ -26,7 +26,7 @@ LABELS = "\n".join(
 QA_ADB = "SYSTEM/system_ext/etc/init/awai_qa_adb.rc"
 
 
-def target_files(*, fstab=FSTAB, labels=LABELS, qa=False, protected=True):
+def target_files(*, fstab=FSTAB, labels=LABELS, qa_entry=None, protected=True):
     buffer = io.BytesIO()
     with ZipFile(buffer, "w") as archive:
         archive.writestr("META/misc_info.txt", "avb_avbtool=avbtool\n")
@@ -40,8 +40,8 @@ def target_files(*, fstab=FSTAB, labels=LABELS, qa=False, protected=True):
                              "service init_dev_config /vendor/bin/hardware_detect\n"
                              "    override\n    seclabel u:r:init_dev_config:s0\n")
             archive.writestr("VENDOR/bin/hardware_detect", b"\x7fELF")
-        if qa:
-            archive.writestr(QA_ADB, "start adbd\n")
+        if qa_entry:
+            archive.writestr(qa_entry, "diagnostic fixture\n")
     return buffer.getvalue()
 
 
@@ -70,16 +70,18 @@ class ProtectedTargetFilesTest(unittest.TestCase):
             self.inspect(labels=LABELS.replace("super_block_device", "block_device"))
 
     def test_dedicated_signing_preflight_keeps_the_qa_build_out(self):
-        self.assertEqual(self.inspect(qa=True), "protected-v3")
+        self.assertEqual(self.inspect(qa_entry=QA_ADB), "protected-v3")
         with TemporaryDirectory() as directory:
             raw = Path(directory) / "target.zip"
             output = Path(directory) / "prepared.zip"
-            original = target_files(qa=True)
-            raw.write_bytes(original)
-            with self.assertRaisesRegex(ValueError, "isolated QA ADB"):
-                TOOL["prepare"](raw, hashlib.sha256(original).hexdigest(), output,
-                                dedicated_ota_key=True)
-            self.assertFalse(output.exists())
+            for qa_entry in (QA_ADB, "ROOT/adb_keys"):
+                with self.subTest(qa_entry=qa_entry):
+                    original = target_files(qa_entry=qa_entry)
+                    raw.write_bytes(original)
+                    with self.assertRaisesRegex(ValueError, f"isolated QA ADB material: {qa_entry}"):
+                        TOOL["prepare"](raw, hashlib.sha256(original).hexdigest(), output,
+                                        dedicated_ota_key=True)
+                    self.assertFalse(output.exists())
             valid = target_files()
             raw.write_bytes(valid)
             receipt = TOOL["prepare"](raw, hashlib.sha256(valid).hexdigest(), output,

@@ -112,8 +112,10 @@ def protected_pc_layout(archive, *, reject_diagnostic_adb=False):
         if binary.read(4) != b"\x7fELF":
             raise ValueError("protected A/B Generic hardware detector is not an ELF binary")
 
-    if reject_diagnostic_adb and any(entry.filename.endswith("/awai_qa_adb.rc") for entry in entries):
-        raise ValueError("protected A/B target-files contain the isolated QA ADB service")
+    if reject_diagnostic_adb:
+        for entry in entries:
+            if entry.filename.rsplit("/", 1)[-1] in {"adb_keys", "awai_qa_adb.rc"}:
+                raise ValueError(f"protected A/B target-files contain isolated QA ADB material: {entry.filename}")
     return "protected-v3"
 
 
