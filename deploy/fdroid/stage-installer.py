@@ -104,7 +104,7 @@ def main():
     try:
         print(stage(args.source_root.resolve(), args.build_tools.resolve(), args.store_trust,
                     args.repository_sha256, args.repository_earliest_ms, args.repository_latest_ms,
-                    args.catalog_revision_floor))
+                    args.catalog_revision_floor, repository_url=args.repository_url))
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
 
