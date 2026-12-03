@@ -42,7 +42,9 @@ Itonami when installed, otherwise Awai Home when available. The app list
 uses Android's current-profile LauncherApps catalog. The launch path asks
 Android for freeform bounds to the right of the rail. WindowManager retains
 final placement, including behavior for fullscreen-only apps and existing
-tasks. Android's lower system navigation and Recents are still available.
+tasks. While the left rail is visible, Quickstep hides the duplicate app
+shortcuts on the bottom bar. Android's system navigation and Recents remain
+available.
 
 Physical acceptance on 7735HS includes setup and keyguard hiding the rail,
 Manimani/Settings/Store launch, switching between two apps with a mouse,

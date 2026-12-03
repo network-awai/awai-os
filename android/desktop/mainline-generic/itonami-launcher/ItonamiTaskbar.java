@@ -112,6 +112,7 @@ final class ItonamiTaskbar {
             mWindows.removeViewImmediate(mRail);
             mRail = null;
             mShowAll = false;
+            mTaskbar.setItonamiRailVisible(false);
         }
     }
 
@@ -149,6 +150,7 @@ final class ItonamiTaskbar {
         }
         mRail = rail;
         render();
+        mTaskbar.setItonamiRailVisible(true);
     }
 
     private void render() {

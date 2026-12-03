@@ -12,7 +12,7 @@ index bf12eed..c06e9bf 100644
      <!-- Options for recent tasks -->
      <!-- Title for an option to keep an app pinned to the screen until it is unpinned -->
 diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
-index ba7d96c..bb969f9 100644
+index ba7d96c..00cef96 100644
 --- a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
 +++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
 @@ -259,6 +259,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
@@ -62,7 +62,19 @@ index ba7d96c..bb969f9 100644
          super.onDestroy();
          onViewDestroyed();
          removeTaskbarSnapshot();
-@@ -1320,6 +1332,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+@@ -1293,6 +1305,11 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+         });
+     }
+
++    void setItonamiRailVisible(boolean visible) {
++        mControllers.taskbarViewController.getTaskbarIconAlpha()
++                .get(TaskbarViewController.ALPHA_INDEX_ITONAMI_RAIL).setValue(visible ? 0 : 1);
++    }
++
+     public boolean isDestroyed() {
+         return mIsDestroyed;
+     }
+@@ -1320,6 +1337,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
          mControllers.voiceInteractionWindowController.setIsVoiceInteractionWindowVisible(
                  (systemUiStateFlags & SYSUI_STATE_VOICE_INTERACTION_WINDOW_SHOWING) != 0, fromInit);
          mControllers.uiController.updateStateForSysuiFlags(systemUiStateFlags);
@@ -72,3 +84,18 @@ index ba7d96c..bb969f9 100644
          mControllers.bubbleControllers.ifPresent(controllers -> {
              controllers.bubbleBarController.updateStateForSysuiFlags(systemUiStateFlags);
              controllers.bubbleStashedHandleViewController.ifPresent(controller ->
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java
+index d2823bf..577f476 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarViewController.java
+@@ -131,7 +131,9 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
+     public static final int ALPHA_INDEX_BUBBLE_BAR = 7;
+     public static final int ALPHA_INDEX_RECREATE = 8;
+
+-    private static final int NUM_ALPHA_CHANNELS = 9;
++    static final int ALPHA_INDEX_ITONAMI_RAIL = 9;
++
++    private static final int NUM_ALPHA_CHANNELS = 10;
+
+     /** Only used for animation purposes, to position the divider between two item indices. */
+     public static final float DIVIDER_VIEW_POSITION_OFFSET = 0.5f;
