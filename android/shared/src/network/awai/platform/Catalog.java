@@ -14,6 +14,7 @@ import java.util.*;
 
 /** Android host boundary: authenticated bundled metadata and exact APK identity. No network. */
 public final class Catalog {
+    public static final String STORE_PACKAGE = "network.awai.store";
     public static final String REGISTRY_ASSOC = "network.itonami.registry.assoc";
     private static final String REGISTRY_ASSOC_SIGNER =
             "2dfd2669315058eab39d98e4aa2424721e2dfd752995a0597d226bd4e1e7159f";
@@ -27,6 +28,8 @@ public final class Catalog {
         return null;
     }
     private final JSONObject value;
+    private byte[] signedOnlineBytes;
+    private byte[] signedOnlineSignature;
     public final boolean online;
     private final boolean bundledAssoc;
     public Catalog(Context context) throws Exception {
@@ -39,7 +42,11 @@ public final class Catalog {
         if(hasOnline(context)){
             byte[] onlineBytes=savedRaw(saved);
             byte[] onlineSig=android.util.Base64.decode(saved.getString("signature",""),android.util.Base64.DEFAULT);
-            try{admitted=verifyMetadata(onlineBytes,onlineSig,keys,System.currentTimeMillis()/1000);}
+            try {
+                admitted = verifyOnlineMetadata(context, onlineBytes, onlineSig, keys, System.currentTimeMillis()/1000);
+                signedOnlineBytes = onlineBytes;
+                signedOnlineSignature = onlineSig;
+            }
             catch(SecurityException e){
                 // A catalog admitted under keys this Store no longer trusts (for example the single development key
                 // before AWAI-3775) is dropped, not trusted. The revision floor is kept, so the bundled catalog
@@ -70,6 +77,16 @@ public final class Catalog {
             }
         }
     }
+    public byte[] signedOnlineBytes() {
+        if (!online) throw new SecurityException("online-catalog-required");
+        return signedOnlineBytes.clone();
+    }
+
+    public byte[] signedOnlineSignature() {
+        if (!online) throw new SecurityException("online-catalog-required");
+        return signedOnlineSignature.clone();
+    }
+
     /**
      * Keeps an admitted online catalog. The raw bytes are stored as base64: SharedPreferences' XML file does not
      * keep a string's trailing whitespace exactly (a raw ending in a newline came back with indentation added), and
@@ -100,8 +117,14 @@ public final class Catalog {
         return verifyMetadata(bytes, sig, keys, now, false);
     }
 
+    static JSONObject verifyOnlineMetadata(Context context, byte[] bytes, byte[] signature,
+                                            KeyList keys, long now) throws Exception {
+        boolean productStore = STORE_PACKAGE.equals(context.getPackageName()) && hasFdroidRepository(context);
+        return verifyMetadata(bytes, signature, keys, now, productStore);
+    }
+
     private static JSONObject verifyMetadata(byte[] bytes, byte[] sig, KeyList keys, long now,
-                                             boolean installerCatalog) throws Exception {
+                                             boolean allowStoreUpdate) throws Exception {
         if (!keys.authentic(KeyList.CATALOG, bytes, sig)) throw new SecurityException("catalog-signature");
         JSONObject value = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
         if (!"itonami.store.bundled.v1".equals(value.getString("schema")) || value.getLong("revision") < 1
@@ -123,7 +146,10 @@ public final class Catalog {
                     throw new SecurityException("catalog-artifact");
             } else {
                 // The asset follows from the id; a catalog cannot point an app at another app's file.
-                String asset = installerCatalog ? installerAssetFor(id) : assetFor(id);
+
+                if (STORE_PACKAGE.equals(id) && !allowStoreUpdate)
+                    throw new SecurityException("unknown-app");
+                String asset = assetFor(id);
                 JSONArray artifacts = entry.optJSONArray("artifacts");
                 for (int j = 0; artifacts != null && j < artifacts.length(); j++) {
                     JSONObject a = artifacts.getJSONObject(j);
@@ -137,9 +163,18 @@ public final class Catalog {
         return value;
     }
 
-    private static String installerAssetFor(String id) {
-        if ("network.awai.store".equals(id)) return "packages/itonami-store.apk";
-        return assetFor(id);
+    public static boolean isFdroidProductApp(String id) {
+        return STORE_PACKAGE.equals(id) || "network.awai.drive".equals(id) || "network.awai.gaka".equals(id)
+                || "network.awai.murakumo".equals(id) || "network.itonami.app".equals(id)
+                || "network.itonami.dougaka".equals(id);
+    }
+
+    static boolean hasFdroidRepository(Context context) throws java.io.IOException {
+        try (java.io.InputStream ignored = context.getAssets().open("fdroid-update.json")) {
+            return true;
+        } catch (java.io.FileNotFoundException absent) {
+            return false;
+        }
     }
 
     /** Authenticate the installer catalog and select the exact artifact for an OS-identified APK. */
@@ -157,7 +192,7 @@ public final class Catalog {
         JSONObject app = findApp(catalog.getJSONArray("apps"), packageName);
         if (app == null || !sameInteger(app, "versionCode", versionCode))
             throw new SecurityException("installer-catalog-app");
-        String asset = installerAssetFor(packageName);
+        String asset = assetFor(packageName);
         JSONArray artifacts = app.getJSONArray("artifacts");
         JSONObject match = null;
         for (int i = 0; i < artifacts.length(); i++) {
@@ -205,6 +240,7 @@ public final class Catalog {
     // Admitted store apps. Unknown ids are refused; per-app asset name, staged
     // download filename and byte budget are fixed here, never taken from callers.
     public static String assetFor(String id) throws SecurityException {
+        if (STORE_PACKAGE.equals(id)) return "packages/itonami-store.apk";
         String preview = previewAsset(id);
         if (preview != null) return preview;
         if (REGISTRY_ASSOC.equals(id)) return "packages/registry-assoc.apk";
@@ -284,6 +320,7 @@ public final class Catalog {
         throw new SecurityException("unknown-app");
     }
     public static int maxApkBytes(String id) throws SecurityException {
+        if (STORE_PACKAGE.equals(id)) return MAX_CATALOG_APP_BYTES;
         if (previewAsset(id) != null) return MAX_PREVIEW_APK_BYTES;
         if (REGISTRY_ASSOC.equals(id)) return 40 * 1024 * 1024;
         // Standalone Tauri Yotei includes both arm64 and x86_64 (about 35 MiB).

@@ -100,8 +100,10 @@ final class InstallerCoordinator extends StoreInstallerBinder {
         AtomicBoolean reported = new AtomicBoolean();
         try {
             PackageInfo candidate = inspectApk(packageName, trust, inputs);
-            FdroidUpdateProof.VerifiedUpdate verified = FdroidUpdateProof.verifyWithCatalog(inputs, trust.repository,
-                    trust.earliestRepositoryTimestamp, trust.latestRepositoryTimestamp, trust.catalogKeys,
+            FdroidUpdateProof.VerifiedUpdate verified = FdroidUpdateProof.verifyWithCatalog(
+                    inputs.signedEntry, inputs.repositoryIndex, inputs.apk, trust.repository,
+                    trust.earliestRepositoryTimestamp, trust.latestRepositoryTimestamp,
+                    inputs.catalog, inputs.catalogSignature, trust.catalogKeys,
                     System.currentTimeMillis() / 1000, trust.catalogRevisionFloor, packageName,
                     candidate.getLongVersionCode(), inputs.apkDigest, trust.signer);
             ApprovedUpdateSession.commit(service, verified, () -> authority.permits(verified, candidate),

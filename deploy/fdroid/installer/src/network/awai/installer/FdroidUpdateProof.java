@@ -20,7 +20,7 @@ import org.json.JSONObject;
  * Verifies the F-Droid side of an update on service-owned files. The expected APK
  * identity comes from the verified Awai catalog and installed-package checks.
  */
-final class FdroidUpdateProof {
+public final class FdroidUpdateProof {
     private static final int MAX_ENTRY_BYTES = 4 * 1024 * 1024;
     private static final int MAX_INDEX_BYTES = 4 * 1024 * 1024;
     private static final char[] HEX = "0123456789abcdef".toCharArray();
@@ -54,16 +54,6 @@ final class FdroidUpdateProof {
         }
     }
 
-    /** The package, version and signer must come from OS inspection of the staged APK. */
-    static VerifiedUpdate verifyWithCatalog(InstallerInputs files, String repositoryPin,
-                                            long earliestTimestamp, long latestTimestamp, KeyList keys,
-                                            long now, long revisionFloor, String packageName,
-                                            long versionCode, String apkDigest, String apkSigner) throws Exception {
-        return verifyWithCatalog(files.signedEntry, files.repositoryIndex, files.apk, repositoryPin,
-                earliestTimestamp, latestTimestamp, files.catalog, files.catalogSignature, keys,
-                now, revisionFloor, packageName, versionCode, apkDigest, apkSigner);
-    }
-
     static VerifiedUpdate verifyWithCatalog(File signedEntry, File repositoryIndex, File apk,
                                             String repositoryPin, long earliestTimestamp, long latestTimestamp,
                                             byte[] catalog, byte[] catalogSignature, KeyList keys,
@@ -80,7 +70,7 @@ final class FdroidUpdateProof {
     }
 
     /** Returns the verified repository timestamp in epoch milliseconds. */
-    static long verify(File signedEntry, File repositoryIndex, File apk, String repositoryPin,
+    public static long verify(File signedEntry, File repositoryIndex, File apk, String repositoryPin,
                        long earliestTimestamp, long latestTimestamp, String packageName,
                        long versionCode, String apkDigest, String apkSigner) throws Exception {
         JSONObject repository = verifyRepository(signedEntry, repositoryIndex, apk, repositoryPin,
