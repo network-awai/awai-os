@@ -66,8 +66,11 @@ lld-link /subsystem:efi_application /entry:efi_main /nodefaultlib \
 For an isolated QEMU check, put the resulting file in a disposable FAT
 volume at `EFI/BOOT/BOOTX64.EFI`. With OVMF and a TPM 2.0 emulator, expect
 `AWAI_EFI_TPM2=RESPONDED` and a manufacturer value. Without a TPM, expect
-`AWAI_EFI_TPM2=UNAVAILABLE`. `AWAI_EFI_SECURE_BOOT=UNKNOWN` indicates the
-variable could not be read. A TPM response verifies the transport only.
+`AWAI_EFI_TPM2=UNAVAILABLE`. The Secure Boot probe also reads `SetupMode`.
+`SETUP` identifies unprovisioned firmware and `UNKNOWN` identifies missing
+or inconsistent values. The linked provider only registers with enforcement
+enabled. The actual image signature and firmware trust database remain
+separate product checks. A TPM response verifies the transport only.
 NV provisioning, policy and block-state transaction checks remain part
 of the product backend.
 

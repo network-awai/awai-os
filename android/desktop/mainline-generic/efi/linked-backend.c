@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "linked-backend.h"
 #include "release-avb-key.h"
+#include "secure-boot-efi.h"
 #include "tpm-nv-tcg2.h"
 #include <string.h>
 
@@ -32,6 +33,7 @@ bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         !persist->first_lba || persist->first_lba > persist->last_lba ||
         !boot_state->first_lba || boot_state->first_lba > boot_state->last_lba ||
         (persist->first_lba <= boot_state->last_lba && boot_state->first_lba <= persist->last_lba) ||
+        awai_efi_secure_boot(system_table) != AWAI_SECURE_BOOT_ENFORCING ||
         !awai_efi_get_linked_backend(system_table, selected, persist, boot_state, registrar, &request)) {
         return false;
     }

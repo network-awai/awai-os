@@ -2,11 +2,8 @@
 #include <uefi/system_table.h>
 
 #include "gbl-efi-boot-services.h"
+#include "secure-boot-efi.h"
 #include "tpm-nv-tcg2.h"
-
-static const EfiGuid global_variable_guid = {
-    0x8be4df61, 0x93ca, 0x11d2, {0xaa, 0x0d, 0x00, 0xe0, 0x98, 0x03, 0x2b, 0x8c},
-};
 
 static uint32_t read_be32(const uint8_t *buffer) {
     return (uint32_t)buffer[0] << 24 | (uint32_t)buffer[1] << 16 |
@@ -18,15 +15,20 @@ static void print(const EfiSystemTable *system, const EfiChar16 *message) {
 }
 
 static void show_secure_boot(const EfiSystemTable *system) {
-    uint8_t enabled;
-    size_t length = sizeof(enabled);
-    EfiStatus status = system->runtime_services->get_variable(
-        u"SecureBoot", &global_variable_guid, NULL, &length, &enabled);
-    if (status != 0 || length != sizeof(enabled) || enabled > 1) {
-        print(system, u"AWAI_EFI_SECURE_BOOT=UNKNOWN\r\n");
-        return;
+    switch (awai_efi_secure_boot(system)) {
+        case AWAI_SECURE_BOOT_ENFORCING:
+            print(system, u"AWAI_EFI_SECURE_BOOT=ON\r\n");
+            break;
+        case AWAI_SECURE_BOOT_DISABLED:
+            print(system, u"AWAI_EFI_SECURE_BOOT=OFF\r\n");
+            break;
+        case AWAI_SECURE_BOOT_SETUP:
+            print(system, u"AWAI_EFI_SECURE_BOOT=SETUP\r\n");
+            break;
+        default:
+            print(system, u"AWAI_EFI_SECURE_BOOT=UNKNOWN\r\n");
+            break;
     }
-    print(system, enabled ? u"AWAI_EFI_SECURE_BOOT=ON\r\n" : u"AWAI_EFI_SECURE_BOOT=OFF\r\n");
 }
 
 static void show_tpm2(const EfiSystemTable *system) {

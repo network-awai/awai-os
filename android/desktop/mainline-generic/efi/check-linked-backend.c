@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "linked-backend.h"
+#include "secure-boot-efi.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -72,13 +73,49 @@ static void check_shared_gate(const struct awai_efi_disk_identity *disk,
     assert(nv_checks == 1 && !registrar->handle);
 }
 
+static uint8_t secure_boot = 1, setup_mode;
+static bool malformed_mode;
+
+static EfiStatus read_boot_mode(const EfiChar16 *name, const EfiGuid *guid, uint32_t *attributes,
+                                size_t *size, void *out) {
+    assert(guid->data1 == 0x8be4df61 && *size == 1 && attributes == NULL);
+    assert(name[2] == 'c' || name[2] == 't');
+    *(uint8_t *)out = name[2] == 'c' ? secure_boot : setup_mode;
+    if (malformed_mode) *size = 0;
+    return 0;
+}
+
+static void check_secure_mode(EfiSystemTable *system) {
+#if defined(__x86_64__) && !defined(_WIN32)
+    assert(awai_efi_secure_boot(system) == AWAI_SECURE_BOOT_UNKNOWN);
+#else
+    assert(awai_efi_secure_boot(system) == AWAI_SECURE_BOOT_ENFORCING);
+    setup_mode = 1;
+    assert(awai_efi_secure_boot(system) == AWAI_SECURE_BOOT_UNKNOWN);
+    secure_boot = 0;
+    assert(awai_efi_secure_boot(system) == AWAI_SECURE_BOOT_SETUP);
+    setup_mode = 0;
+    assert(awai_efi_secure_boot(system) == AWAI_SECURE_BOOT_DISABLED);
+    secure_boot = 1;
+    malformed_mode = true;
+    assert(awai_efi_secure_boot(system) == AWAI_SECURE_BOOT_UNKNOWN);
+    malformed_mode = false;
+#endif
+}
+
 int main(void)
 {
     const int handle = 1;
     const struct awai_efi_disk_identity disk = { .media = &handle, .gpt_guid = {1} };
     const struct awai_efi_partition_identity persist = {{2}, 2096, 4100};
     const struct awai_efi_partition_identity boot_state = {{3}, 8192, 10239};
-    const EfiSystemTable system = {0};
+    EfiRuntimeService runtime = {
+        .hdr.signature = 0x56524553544e5552ull, .get_variable = read_boot_mode,
+    };
+    EfiSystemTable system = {
+        .header.signature = 0x5453595320494249ull, .runtime_services = &runtime,
+    };
+    check_secure_mode(&system);
     struct awai_efi_registrar registrar = {0};
     if (awai_efi_register_linked_backend(&system, &disk, &persist, &boot_state, &registrar) || registrar.handle) {
         return EXIT_FAILURE;
