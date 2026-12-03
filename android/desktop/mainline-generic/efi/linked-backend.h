@@ -7,6 +7,13 @@
 #include "tpm-nv-rollback.h"
 #include <uefi/system_table.h>
 
+/* GPT identity on the selected whole media. Last LBA is inclusive. */
+struct awai_efi_partition_identity {
+    uint8_t guid[16];
+    uint64_t first_lba;
+    uint64_t last_lba;
+};
+
 /* This context is provided by one explicitly linked product backend. Its
  * objects must remain live until the EFI image ends. The backend must use the
  * selected whole-media handle and bind persist to the requested GPT identity. */
@@ -28,14 +35,14 @@ struct awai_efi_backend_request {
 
 bool awai_efi_get_linked_backend(const EfiSystemTable *system_table,
                                  const struct awai_efi_disk_identity *selected,
-                                 const uint8_t persist_part_uuid[16],
-                                 const uint8_t boot_state_part_uuid[16],
+                                 const struct awai_efi_partition_identity *persist,
+                                 const struct awai_efi_partition_identity *boot_state,
                                  const struct awai_efi_registrar *registrar,
                                  struct awai_efi_backend_request *request);
 bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                                       const struct awai_efi_disk_identity *selected,
-                                      const uint8_t persist_part_uuid[16],
-                                      const uint8_t boot_state_part_uuid[16],
+                                      const struct awai_efi_partition_identity *persist,
+                                      const struct awai_efi_partition_identity *boot_state,
                                       struct awai_efi_registrar *registrar);
 
 #endif

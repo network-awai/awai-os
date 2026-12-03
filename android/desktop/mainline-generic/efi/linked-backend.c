@@ -19,18 +19,20 @@ static bool new_operation_id(void *context, struct awai_shared_operation_id *id)
 
 bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                                       const struct awai_efi_disk_identity *selected,
-                                      const uint8_t persist_part_uuid[16],
-                                      const uint8_t boot_state_part_uuid[16],
+                                      const struct awai_efi_partition_identity *persist,
+                                      const struct awai_efi_partition_identity *boot_state,
                                       struct awai_efi_registrar *registrar)
 {
     const uint8_t zero_guid[16] = {0};
     struct awai_efi_backend_request request = {0};
-    if (!system_table || !selected || !selected->media || !registrar || !persist_part_uuid || !boot_state_part_uuid ||
-        !memcmp(selected->gpt_guid, zero_guid, 16) || !memcmp(persist_part_uuid, zero_guid, 16) ||
-        !memcmp(boot_state_part_uuid, zero_guid, 16) ||
-        !memcmp(boot_state_part_uuid, persist_part_uuid, 16) ||
-        !awai_efi_get_linked_backend(system_table, selected, persist_part_uuid,
-                                     boot_state_part_uuid, registrar, &request)) {
+    if (!system_table || !selected || !selected->media || !registrar || !persist || !boot_state ||
+        !memcmp(selected->gpt_guid, zero_guid, 16) || !memcmp(persist->guid, zero_guid, 16) ||
+        !memcmp(boot_state->guid, zero_guid, 16) ||
+        !memcmp(boot_state->guid, persist->guid, 16) ||
+        !persist->first_lba || persist->first_lba > persist->last_lba ||
+        !boot_state->first_lba || boot_state->first_lba > boot_state->last_lba ||
+        (persist->first_lba <= boot_state->last_lba && boot_state->first_lba <= persist->last_lba) ||
+        !awai_efi_get_linked_backend(system_table, selected, persist, boot_state, registrar, &request)) {
         return false;
     }
     struct awai_efi_provider *provider = &request.provider;
@@ -45,8 +47,8 @@ bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         || provider->platform->replace_persist
         || request.boot_state_partition == provider->persist
         || provider->shared_persist->state_partition != request.boot_state_partition
-        || memcmp(boot_state_part_uuid, request.boot_state_part_uuid, 16) ||
-        memcmp(persist_part_uuid, request.persist_part_uuid, 16) || !request.tables || !policy ||
+        || memcmp(boot_state->guid, request.boot_state_part_uuid, 16) ||
+        memcmp(persist->guid, request.persist_part_uuid, 16) || !request.tables || !policy ||
         !policy->read_device_status || !policy->read_partition_attributes ||
         !policy->read_persistent_value || !policy->write_persistent_value ||
         !policy->handle_verification_result || !policy->write_lock_state ||

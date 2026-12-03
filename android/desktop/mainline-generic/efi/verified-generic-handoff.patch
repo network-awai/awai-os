@@ -16,7 +16,7 @@ index 2062e0d..ec10ad6 100644
      hdrs = glob(["awai/*.h"]),
      deps = [
 diff --git a/gbl/efi/src/awai_provider.rs b/gbl/efi/src/awai_provider.rs
-index 4239ec1..cddfc31 100644
+index 4239ec1..91deb85 100644
 --- a/gbl/efi/src/awai_provider.rs
 +++ b/gbl/efi/src/awai_provider.rs
 @@ -3,21 +3,7 @@ use crate::efi_blocks::EfiGblDisk;
@@ -42,13 +42,20 @@ index 4239ec1..cddfc31 100644
 
  /// Mirrors `struct awai_efi_disk_identity` in `awai/gbl-efi-provider.h`.
  #[repr(C)]
-@@ -39,20 +25,15 @@ pub(crate) struct Registrar {
+@@ -39,20 +25,23 @@ pub(crate) struct Registrar {
      handle: *mut c_void,
  }
 
 -type PartitionRead<'a> = dyn Fn(&str, u64, &mut [u8]) -> Result<()> + 'a;
 -type Register = fn(&EfiEntry, &PartitionRead<'_>, &DiskIdentity, &mut Registrar) -> Result<()>;
--
++/// Mirrors `struct awai_efi_partition_identity` in `awai/linked-backend.h`.
++#[repr(C)]
++struct PartitionIdentity {
++    guid: [u8; 16],
++    first_lba: u64,
++    last_lba: u64,
++}
+
  unsafe extern "C" {
      fn awai_efi_registrar_bind(system_table: *const c_void, registrar: *mut Registrar) -> bool;
 
@@ -63,13 +70,13 @@ index 4239ec1..cddfc31 100644
 +    fn awai_efi_register_linked_backend(
 +        system_table: *const c_void,
 +        selected: *const DiskIdentity,
-+        persist_part_uuid: *const u8,
-+        boot_state_part_uuid: *const u8,
++        persist: *const PartitionIdentity,
++        boot_state: *const PartitionIdentity,
 +        registrar: *mut Registrar,
      ) -> bool;
  }
 
-@@ -86,40 +67,67 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
+@@ -86,40 +75,88 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
      }
  }
 
@@ -85,8 +92,8 @@ index 4239ec1..cddfc31 100644
 +/// GPT identities for the exact whole-media EFI handle registered with the provider.
 +pub(crate) struct RegisteredDisk {
 +    boot: [[u8; 16]; 2],
-+    persist: [u8; 16],
-+    boot_state: [u8; 16],
++    persist: PartitionIdentity,
++    boot_state: PartitionIdentity,
 +}
 +
 +impl RegisteredDisk {
@@ -97,7 +104,9 @@ index 4239ec1..cddfc31 100644
 +            _ => return Err(Error::InvalidInput),
 +        };
 +        Ok(AwaiPartitions {
-+            boot: self.boot[index], persist: self.persist, boot_state: self.boot_state,
++            boot: self.boot[index],
++            persist: self.persist.guid,
++            boot_state: self.boot_state.guid,
 +        })
      }
 +}
@@ -116,7 +125,7 @@ index 4239ec1..cddfc31 100644
 -            0,
 -        )
 +fn selected_partitions(disk: &EfiGblDisk<'_>) -> Result<RegisteredDisk> {
-+    let mut parts = [None; 4];
++    let mut parts = [const { None }; 4];
 +    for index in 0..disk.num_partitions()? {
 +        let Partition::Gpt(entry) = disk.get_partition_by_idx(index)? else {
 +            return Err(Error::InvalidInput);
@@ -128,7 +137,14 @@ index 4239ec1..cddfc31 100644
 +            Some("awai_boot_state") => 3,
 +            _ => continue,
 +        };
-+        if parts[index].replace(entry.gpt_entry().guid.0).is_some() {
++        let gpt = entry.gpt_entry();
++        let partition =
++            PartitionIdentity { guid: gpt.guid.0, first_lba: gpt.first, last_lba: gpt.last };
++        if partition.guid == [0; 16]
++            || partition.first_lba == 0
++            || partition.first_lba > partition.last_lba
++            || parts[index].replace(partition).is_some()
++        {
 +            return Err(Error::InvalidInput);
 +        }
 +    }
@@ -136,18 +152,26 @@ index 4239ec1..cddfc31 100644
 +        return Err(Error::InvalidInput);
      };
 -    Err(Error::Unsupported)
-+    if a == [0; 16] || b == [0; 16] || persist == [0; 16] ||
-+        a == b || a == persist || b == persist || boot_state == [0; 16]
-+        || boot_state == a || boot_state == b || boot_state == persist {
-+        return Err(Error::InvalidInput);
++    let identities = [&a, &b, &persist, &boot_state];
++    for (index, left) in identities.iter().enumerate() {
++        for right in &identities[index + 1..] {
++            if left.guid == right.guid
++                || (left.first_lba <= right.last_lba && right.first_lba <= left.last_lba)
++            {
++                return Err(Error::InvalidInput);
++            }
++        }
 +    }
-+    Ok(RegisteredDisk { boot: [a, b], persist, boot_state })
++    Ok(RegisteredDisk { boot: [a.guid, b.guid], persist, boot_state })
  }
 
 -pub(crate) fn register_selected_disk(entry: &EfiEntry, disk: &EfiGblDisk<'_>) -> Result<()> {
 -    let read =
 -        |name: &str, offset: u64, out: &mut [u8]| read_selected_partition(disk, name, offset, out);
-+pub(crate) fn register_selected_disk(entry: &EfiEntry, disk: &EfiGblDisk<'_>) -> Result<RegisteredDisk> {
++pub(crate) fn register_selected_disk(
++    entry: &EfiEntry,
++    disk: &EfiGblDisk<'_>,
++) -> Result<RegisteredDisk> {
      let selected = selected_identity(disk)?;
 +    let parts = selected_partitions(disk)?;
      let mut registrar = bind_registrar(entry)?;
@@ -159,7 +183,11 @@ index 4239ec1..cddfc31 100644
 +    let system_table = entry.system_table().as_ptr().cast::<c_void>();
 +    if !unsafe {
 +        awai_efi_register_linked_backend(
-+            system_table, &selected, parts.persist.as_ptr(), parts.boot_state.as_ptr(), &mut registrar,
++            system_table,
++            &selected,
++            &parts.persist,
++            &parts.boot_state,
++            &mut registrar,
 +        )
 +    } {
 +        return Err(Error::Unsupported);
