@@ -1,3 +1,17 @@
+diff --git a/services/generic_init/dynamic_mount_handler.cpp b/services/generic_init/dynamic_mount_handler.cpp
+--- a/services/generic_init/dynamic_mount_handler.cpp
++++ b/services/generic_init/dynamic_mount_handler.cpp
+@@ -656,6 +656,10 @@
+
+ void OnBlockDeviceAdd(const android::init::Uevent& uevent, const std::string& devpath,
+                       const std::vector<std::string>& links) {
++    // Only the legacy boot route initializes the dynamic mount scanner.
++    if (!block_devices) {
++        return;
++    }
+     if (block_devices->contains(devpath)) {
+         LOG(ERROR) << "Block device " << devpath << " has already been parsed";
+         return;
 diff --git a/services/generic_init/first_stage_init.cpp b/services/generic_init/first_stage_init.cpp
 index 0ac6a36..22951e6 100644
 --- a/services/generic_init/first_stage_init.cpp
