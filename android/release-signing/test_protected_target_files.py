@@ -1,0 +1,94 @@
+import hashlib
+import io
+from pathlib import Path
+import runpy
+from tempfile import TemporaryDirectory
+import unittest
+from zipfile import ZipFile
+
+
+TOOL = runpy.run_path(str(Path(__file__).with_name("prepare-target-files.py")))
+FSTAB_FILES = (
+    "VENDOR/etc/fstab.generic_awai_ab",
+    "VENDOR_BOOT/RAMDISK/system/etc/fstab.generic_awai_ab",
+)
+MISC = "/dev/block/by-name/misc /misc emmc defaults defaults\n"
+FSTAB = "\n".join(
+    f"{name} /{name} erofs ro logical,first_stage_mount,slotselect,avb=vbmeta"
+    for name in ("system", "vendor", "system_dlkm", "vendor_dlkm")
+) + "\n" + MISC
+LABEL_FILE = "VENDOR/etc/selinux/vendor_file_contexts"
+LABELS = "\n".join(
+    f"/dev/block/by-name/{name} u:object_r:{kind}_block_device:s0"
+    for name, kind in (("misc", "misc"), ("super", "super"), ("boot_[ab]", "boot"),
+                       ("vendor_boot_[ab]", "boot"), ("vbmeta_[ab]", "boot"))
+)
+QA_ADB = "SYSTEM/system_ext/etc/init/awai_qa_adb.rc"
+
+
+def target_files(*, fstab=FSTAB, labels=LABELS, qa_entry=None, protected=True):
+    buffer = io.BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr("META/misc_info.txt", "avb_avbtool=avbtool\n")
+        archive.writestr("META/otakeys.txt", "testkey.x509.pem\n")
+        if protected:
+            archive.writestr("BOOT/RAMDISK/system/bin/generic_init", "awai_boot_state_part_uuid")
+            for name in FSTAB_FILES:
+                archive.writestr(name, fstab)
+            archive.writestr(LABEL_FILE, labels)
+            archive.writestr("SYSTEM/system_ext/etc/init/init_dev_config_override.rc",
+                             "service init_dev_config /vendor/bin/hardware_detect\n"
+                             "    override\n    seclabel u:r:init_dev_config:s0\n")
+            archive.writestr("VENDOR/bin/hardware_detect", b"\x7fELF")
+        if qa_entry:
+            archive.writestr(qa_entry, "diagnostic fixture\n")
+    return buffer.getvalue()
+
+
+class ProtectedTargetFilesTest(unittest.TestCase):
+    def inspect(self, **options):
+        with ZipFile(io.BytesIO(target_files(**options))) as archive:
+            return TOOL["protected_pc_layout"](archive)
+
+    def test_valid_protected_and_legacy_layouts(self):
+        self.assertEqual(self.inspect(), "protected-v3")
+        self.assertEqual(self.inspect(protected=False), "legacy")
+
+    def test_raw_misc_must_exist_once(self):
+        with self.assertRaisesRegex(ValueError, r"fstab missing: /misc"):
+            self.inspect(fstab=FSTAB.replace(MISC, ""))
+        with self.assertRaisesRegex(ValueError, r"duplicate or malformed.* /misc"):
+            self.inspect(fstab=FSTAB + MISC)
+        with self.assertRaisesRegex(ValueError, r"/misc must refer to the raw boot disk"):
+            self.inspect(fstab=FSTAB.replace("/by-name/misc", "/by-name/userdata"))
+
+    def test_ota_labels_are_required(self):
+        with self.assertRaisesRegex(ValueError, r"labels missing: /dev/block/by-name/super"):
+            self.inspect(labels="\n".join(line for line in LABELS.splitlines()
+                                         if "/by-name/super " not in line))
+        with self.assertRaisesRegex(ValueError, r"invalid.* label for /dev/block/by-name/super"):
+            self.inspect(labels=LABELS.replace("super_block_device", "block_device"))
+
+    def test_dedicated_signing_preflight_keeps_the_qa_build_out(self):
+        self.assertEqual(self.inspect(qa_entry=QA_ADB), "protected-v3")
+        with TemporaryDirectory() as directory:
+            raw = Path(directory) / "target.zip"
+            output = Path(directory) / "prepared.zip"
+            for qa_entry in (QA_ADB, "ROOT/adb_keys"):
+                with self.subTest(qa_entry=qa_entry):
+                    original = target_files(qa_entry=qa_entry)
+                    raw.write_bytes(original)
+                    with self.assertRaisesRegex(ValueError, f"isolated QA ADB material: {qa_entry}"):
+                        TOOL["prepare"](raw, hashlib.sha256(original).hexdigest(), output,
+                                        dedicated_ota_key=True)
+                    self.assertFalse(output.exists())
+            valid = target_files()
+            raw.write_bytes(valid)
+            receipt = TOOL["prepare"](raw, hashlib.sha256(valid).hexdigest(), output,
+                                      dedicated_ota_key=True)
+            self.assertEqual(receipt["otaKeyRole"], "awai-ota-release")
+            self.assertEqual(receipt["preparedSha256"], hashlib.sha256(output.read_bytes()).hexdigest())
+
+
+if __name__ == "__main__":
+    unittest.main()
