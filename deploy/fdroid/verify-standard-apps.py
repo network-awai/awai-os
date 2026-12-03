@@ -109,7 +109,7 @@ def verify_snapshot(repo, lock, build_tools, fingerprint, *, allow_subset=False,
         raise ValueError("repository fingerprint must be 64 lowercase hex digits")
     pins = stager.load_lock(lock)
     if not allow_subset and {pin["id"] for pin in pins} != stager.APPS.keys():
-        raise ValueError("release lock must have all six standard apps")
+        raise ValueError(f"release lock must have all {len(stager.APPS)} standard apps")
     if any(pin["signerSha256"] == fingerprint for pin in pins):
         raise ValueError("repository and APKs must use separate signing certificates")
 
@@ -290,7 +290,7 @@ def main():
     args = parser.parse_args()
     image_args = (args.target_files, args.target_files_sha256, args.installer_signer_sha256)
     if any(image_args) and (not all(image_args) or args.allow_subset):
-        parser.error("image verification requires all three image arguments and the full six-app lock")
+        parser.error(f"image verification requires all three image arguments and the full {len(stager.APPS)}-app lock")
     try:
         if args.repo_url is not None:
             with TemporaryDirectory(prefix=".awai-fdroid-https-") as temporary:

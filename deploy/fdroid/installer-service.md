@@ -102,7 +102,7 @@ through Android confirmation.
 
 ### Mainline Generic A/B product
 
-Stage the six APKs with the standard-app lock before staging the installer.
+Stage the seven APKs with the standard-app lock before staging the installer.
 Use the product repository certificate fingerprint and its allowed timestamp
 window, catalog revision floor and signed Store trust assets. Only public
 certificate material and signed metadata belong in the asset directory.

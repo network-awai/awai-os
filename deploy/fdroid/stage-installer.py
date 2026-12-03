@@ -45,7 +45,7 @@ def stage(source, build_tools, store_trust, repository, earliest, latest, revisi
         raise ValueError("symlinked standard app receipt")
     pins = stager.load_lock(receipt)
     if {pin["id"] for pin in pins} != set(stager.APPS):
-        raise ValueError("all six verified standard APKs are required for this product stage")
+        raise ValueError(f"all {len(stager.APPS)} verified standard APKs are required for this product stage")
     for pin in pins:
         expected = STANDARD_APPS / (stager.APPS[pin["id"]][1] + ".apk")
         apk = source / expected

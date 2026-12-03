@@ -75,7 +75,7 @@ class ReleasePairTest(unittest.TestCase):
                 )
 
     def test_verified_pair(self):
-        self.assertEqual(self.verify()["matchingProductApks"], 6)
+        self.assertEqual(self.verify()["matchingProductApks"], 7)
 
     def test_installer_cli_records_repository_url(self):
         with TemporaryDirectory() as scratch:

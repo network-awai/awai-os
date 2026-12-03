@@ -166,7 +166,7 @@ public final class Catalog {
     public static boolean isFdroidProductApp(String id) {
         return STORE_PACKAGE.equals(id) || "network.awai.drive".equals(id) || "network.awai.gaka".equals(id)
                 || "network.awai.murakumo".equals(id) || "network.itonami.app".equals(id)
-                || "network.itonami.dougaka".equals(id);
+                || "network.itonami.dougaka".equals(id) || "app.aozora".equals(id);
     }
 
     static boolean hasFdroidRepository(Context context) throws java.io.IOException {

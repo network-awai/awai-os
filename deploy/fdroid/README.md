@@ -14,7 +14,7 @@ secrets and the keystore out of the deployed `repo/` directory.
 
 1. Assemble the [standard app lock](../../android/desktop/mainline-standard-apps/README.md)
    using the same released APKs as the 7735HS image. The desired apps are
-   Murakumo, Itonami, Gaka, Dougaka, Drive and Itonami Store.
+   Murakumo, Itonami, Gaka, Dougaka, Drive, Itonami Store and Aozora.
 2. Verify and stage the APKs in an isolated repository snapshot.
 
    ```sh
@@ -44,11 +44,11 @@ secrets and the keystore out of the deployed `repo/` directory.
    ```
 
    This verifies the signed entry, the v2 index and the actual APKs. The
-   verifier requires all six apps by default. To compare the repository with
+   verifier requires all seven apps by default. To compare the repository with
    the signed Generic product image, also pass `--target-files "$SIGNED_TARGET_FILES"`,
    `--target-files-sha256 "$SIGNED_TARGET_FILES_SHA256"`, and
    `--installer-signer-sha256 "$INSTALLER_CERT_SHA256"`.
-   This compares the six APKs in the image and repository, verifies the
+   This compares the seven APKs in the image and repository, verifies the
    privileged installer signer, and checks the embedded repository and trust
    configuration. After publishing the matching files as one HTTPS snapshot,
    verify the public URL directly:
@@ -83,7 +83,7 @@ Build the online `network.awai.store` APK with
 from their independent release inputs. The Store's signed online Awai catalog
 must list the same package, APK bytes, version, digest and APK signer.
 
-For the six standard apps delivered by the configured Store, the Store discloses
+For the seven standard apps delivered by the configured Store, the Store discloses
 the three F-Droid URLs and waits for confirmation before downloading. The
 native path checks both signed metadata sources, verifies the APK and uses
 PackageInstaller for a new install. For an existing app it can send the five

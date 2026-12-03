@@ -25,7 +25,7 @@ public final class AwaiUpdateInstallerService extends Service {
     private static final String STORE = "network.awai.store";
     private static final String[] PACKAGES = {
         STORE, "network.itonami.app", "network.awai.murakumo", "network.awai.gaka",
-        "network.itonami.dougaka", "network.awai.drive"
+        "network.itonami.dougaka", "network.awai.drive", "app.aozora"
     };
     // Bound service instances can be recreated while Android still has an outstanding result.
     private static InstallerCoordinator binder;
