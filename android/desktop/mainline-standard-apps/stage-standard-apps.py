@@ -21,6 +21,7 @@ APPS = {
     "gaka": ("network.awai.gaka", "AwaiStandardGaka"),
     "dougaka": ("network.itonami.dougaka", "AwaiStandardDougaka"),
     "drive": ("network.awai.drive", "AwaiStandardDrive"),
+    "aozora": ("app.aozora", "AwaiStandardAozora"),
 }
 HEX256 = re.compile(r"[0-9a-f]{64}")
 FIELDS = {"id", "package", "versionCode", "sha256", "signerSha256", "path"}
