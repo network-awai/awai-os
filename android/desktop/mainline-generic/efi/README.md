@@ -125,3 +125,16 @@ identity changes, and the read/write path through the shared record.
 The product backend must still supply the verified extent and qualify durable
 ordering on the actual media. Its Android HAL and factory installer also need
 to use that same region.
+
+The Android-side transport in `boot-state-android.c` uses the same record
+format through an already validated GPT partition descriptor. It checks the
+block-device number, capacity and sector size, takes an exclusive advisory
+writer lock, bounds each I/O to the reserved region and uses `fsync` for
+barriers. The caller pins the partition identity, keeps the region unmounted
+and fences legacy writers. The advisory lock coordinates consumers using
+this same transport.
+
+`check-boot-state-android.c` exercises the descriptor transport from Linux.
+Run it only against a disposable, zero-initialized loop device with exactly
+24 KiB. The fixture uses a 4 KiB start offset, writes two generations and
+confirms readback after closing and reopening the descriptor.
