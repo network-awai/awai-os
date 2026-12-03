@@ -157,6 +157,7 @@ static bool valid_slot_environment(void *disk, char *block) {
         "abootctrl_global_active_slot=a\n"
         "abootctrl_global_current_slot=a\n"
         "abootctrl_global_no_auto_slot_switch=false\n"
+        "abootctrl_global_snapshot_merge_status=none\n"
         "abootctrl_slot_a_is_bootable=true\n"
         "abootctrl_slot_a_is_successful=false\n"
         "abootctrl_slot_a_retry_count=\n"
