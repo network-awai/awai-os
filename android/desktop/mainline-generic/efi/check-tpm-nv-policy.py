@@ -121,6 +121,12 @@ class BootPcrs(ctypes.Structure):
                 ("secure_boot", U8 * 32)]
 
 
+class EnrolledPolicy(ctypes.Structure):
+    _fields_ = [("root_index", ctypes.c_uint32), ("verity_index", ctypes.c_uint32),
+                ("minimum_root_value", ctypes.c_uint64),
+                ("root", Location), ("verity", Location)]
+
+
 class InitialValue(ctypes.Structure):
     _fields_ = [("location", ctypes.c_uint), ("value", ctypes.c_uint64)]
 
@@ -156,6 +162,9 @@ def build_adapter(source_dir):
     library.awai_tpm_get_random.restype = ctypes.c_bool
     library.awai_tpm_read_boot_pcrs.argtypes = [ctypes.POINTER(Rollback), ctypes.POINTER(BootPcrs)]
     library.awai_tpm_read_boot_pcrs.restype = ctypes.c_bool
+    library.awai_tpm_nv_attach_enrolled_policy.argtypes = [
+        ctypes.POINTER(Rollback), ctypes.POINTER(EnrolledPolicy)]
+    library.awai_tpm_nv_attach_enrolled_policy.restype = ctypes.c_bool
     return library
 
 
@@ -314,6 +323,51 @@ def proven(adapter):
         "partialInitializationRecoveryVerified": True, "managedVerityWriteLockVerified": True,
     }
 
+def enrolled_boot_policy(adapter):
+    commands = []
+
+    @SUBMIT
+    def traced_transport(context, command, size, response, capacity):
+        commands.append(struct.unpack_from(">I", ctypes.string_at(command, size), 6)[0])
+        return adapter_transport(context, command, size, response, capacity)
+
+    boot_pcrs = BootPcrs()
+    context = Rollback(None, traced_transport)
+    assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(boot_pcrs))
+    plan = rollback_policy({4: bytes(boot_pcrs.boot_manager), 7: bytes(boot_pcrs.secure_boot)})
+    root_index, verity_index = INDEX + 4, INDEX + 5
+    profile = EnrolledPolicy(root_index, verity_index, 5)
+    attach = adapter.awai_tpm_nv_attach_enrolled_policy
+    assert not attach(ctypes.byref(context), ctypes.byref(profile))
+    assert not context.locations and profile.root.nv_index == 0
+    digests = [(U8 * 32).from_buffer_copy(bytes.fromhex(plan[name]))
+               for name in ("policyDigest", "writePolicyDigest", "lockPolicyDigest")]
+    root, verity = (Location(0, index, *digests) for index in (root_index, verity_index))
+    for index, size in ((root_index, 8), (verity_index, 33)):
+        public = struct.pack(">IHI", index, SHA256, ATTRIBUTES) + b2(digests[0]) + struct.pack(">H", size)
+        call(0x12a, u32(TPM_RH_OWNER) + session(TPM_RS_PW) + b2(b"") + b2(public), tag=SESSIONS)
+    assert not attach(ctypes.byref(context), ctypes.byref(profile))
+    provisioner = Rollback(None, adapter_transport, ctypes.pointer(root), 1,
+                           (U8 * 3).from_buffer_copy(bytes.fromhex(plan["pcrSelection"])),
+                           (U8 * 32).from_buffer_copy(bytes.fromhex(plan["pcrDigest"])),
+                           ctypes.pointer(verity))
+    initial = InitialValue(0, 4)
+    assert adapter.awai_tpm_nv_initialize(ctypes.byref(provisioner), ctypes.byref(initial), 1)
+    assert not attach(ctypes.byref(context), ctypes.byref(profile))
+    assert not context.locations and profile.root.nv_index == 0
+    assert adapter.awai_tpm_nv_advance(ctypes.byref(provisioner), 0, 4, 5)
+    assert attach(ctypes.byref(context), ctypes.byref(profile))
+    assert bytes(profile.root) == bytes(root) and bytes(profile.verity) == bytes(verity)
+    assert bytes(context.pcr_digest).hex() == plan["pcrDigest"]
+    observed = ctypes.c_uint64()
+    assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(observed)) and observed.value == 5
+    assert not set(commands) & {0x122, 0x12a, 0x137, 0x138}
+    call(0x182, u32(7) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + b"p" * 32, tag=SESSIONS)
+    other_boot = Rollback(None, traced_transport)
+    assert not attach(ctypes.byref(other_boot), ctypes.byref(profile))
+    assert not other_boot.locations and bytes(profile.root) == bytes(root)
+
+
 @contextmanager
 def emulator():
     socket_path = Path("tpm-data.sock")
@@ -377,9 +431,11 @@ with emulator():
     assert adapter.awai_tpm_nv_write_verity(ctypes.byref(context), None, 0)
     assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), None, ctypes.byref(size)) and size.value == 0
     boot_pcr_readback(adapter)
+    enrolled_boot_policy(adapter)
 report["readBackAfterRestart"] = report["readBack"]
 report["lockClearedAfterRestart"] = True
 report["newBootWriteVerified"] = True
 report["bootPcrReadVerified"] = True
+report["livePcrEnrolledPolicyVerifiedWithoutNvWrites"] = True
 report["managedVerityPersistedAndClearedAfterRestart"] = True
 print(json.dumps(report))

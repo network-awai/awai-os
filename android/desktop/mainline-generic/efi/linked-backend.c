@@ -70,11 +70,16 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     }
     struct awai_avb_platform *platform = request.platform;
     if (!platform || platform != provider->platform || !request.rollback
-        || platform->rollback != request.rollback || !request.rollback->managed_verity
+        || platform->rollback != request.rollback
+        || (!request.enrolled_policy && !request.rollback->managed_verity)
+        || (request.enrolled_policy && (request.rollback_initial_values || request.rollback_location_count))
         || !!request.rollback_initial_values != !!request.rollback_initial_value_count)
         return AWAI_EFI_PROVIDER_POLICY;
     if (!awai_tpm_nv_bind_tcg2(registrar, request.rollback))
         return AWAI_EFI_TPM_TRANSPORT;
+    if (request.enrolled_policy
+        && !awai_tpm_nv_attach_enrolled_policy(request.rollback, request.enrolled_policy))
+        return AWAI_EFI_PROVIDER_POLICY;
     if (!awai_state_efi_bind_partition(request.boot_state_storage, system_table, selected,
                                       boot_state, request.legacy_writers_fenced,
                                       request.durable_ordering_proven))

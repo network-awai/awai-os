@@ -55,6 +55,20 @@ struct awai_tpm_nv_initial_value {
 bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
                             const struct awai_tpm_nv_initial_value *values, size_t count);
 
+/* Normal boot uses an explicitly linked index map and the pre-enrolled TPM
+ * policy. The EFI derives the expected policy from the current measurements.
+ * Storage must remain live for the lifetime of the rollback context. */
+struct awai_tpm_nv_enrolled_policy {
+    uint32_t root_index;
+    uint32_t verity_index;
+    uint64_t minimum_root_value;
+    struct awai_tpm_nv_location root;
+    struct awai_tpm_nv_location verity;
+};
+
+bool awai_tpm_nv_attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
+                                        struct awai_tpm_nv_enrolled_policy *profile);
+
 /* Read or clear/replace libavb's managed-verity SHA-256 digest. */
 bool awai_tpm_nv_read_verity(const struct awai_tpm_nv_rollback *ctx, uint8_t digest[32], size_t *size);
 bool awai_tpm_nv_write_verity(const struct awai_tpm_nv_rollback *ctx, const uint8_t *digest, size_t size);

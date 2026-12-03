@@ -18,6 +18,7 @@ struct awai_efi_backend_request {
     struct awai_tpm_nv_rollback *rollback;
     struct awai_efi_verified_tables *tables;
     const struct awai_efi_policy *policy;
+    struct awai_tpm_nv_enrolled_policy *enrolled_policy;
     const unsigned *rollback_locations;
     size_t rollback_location_count;
     /* Filled only for a product-authorized provisioning operation. */

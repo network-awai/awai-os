@@ -6,6 +6,13 @@
 #define SESSIONS 0x8002
 #define PASSWORD_SESSION 0x40000009
 #define SHA256 0x000b
+#define TPM_HASH 0x17d
+#define TPM_RH_NULL 0x40000007
+#define TPM_ST_HASHCHECK 0x8024
+#define POLICY_PCR 0x17f
+#define POLICY_COMMAND_CODE 0x16c
+#define POLICY_OR 0x171
+#define BOOT_PCR_MASK 0x90
 #define NV_INITIAL_ATTRIBUTES 0x02045008u /* NoDA, AuthRead, WriteSTClear, WriteAll, PolicyWrite. */
 #define NV_WRITE_LOCKED (1u << 11)
 #define NV_WRITTEN (1u << 29)
@@ -110,7 +117,7 @@ bool awai_tpm_get_random(const struct awai_tpm_nv_rollback *ctx, uint8_t *out, s
 }
 
 bool awai_tpm_read_boot_pcrs(const struct awai_tpm_nv_rollback *ctx, struct awai_tpm_boot_pcrs *out) {
-    const uint8_t bank_selection[] = {0, 0, 0, 1, 0, SHA256, 3, 0x90, 0, 0};
+    const uint8_t bank_selection[] = {0, 0, 0, 1, 0, SHA256, 3, BOOT_PCR_MASK, 0, 0};
     uint8_t command[20], response[128];
     if (!ctx || !ctx->submit || !out)
         return false;
@@ -125,6 +132,90 @@ bool awai_tpm_read_boot_pcrs(const struct awai_tpm_nv_rollback *ctx, struct awai
         out->boot_manager[i] = response[30 + i];
         out->secure_boot[i] = response[64 + i];
     }
+    return true;
+}
+
+static bool hash_policy_bytes(const struct awai_tpm_nv_rollback *ctx,
+                              const uint8_t *data, uint16_t size, uint8_t digest[32]) {
+    uint8_t command[118], response[128];
+    if (size > sizeof(command) - 18)
+        return false;
+    put16(command + 10, size);
+    memcpy(command + 12, data, size);
+    put16(command + 12 + size, SHA256);
+    put32(command + 14 + size, TPM_RH_NULL);
+    if (!execute(ctx, NO_SESSIONS, TPM_HASH, command, 18u + size, response)
+        || get32(response + 2) != 52 || get16(response + 10) != 32
+        || get16(response + 44) != TPM_ST_HASHCHECK || get32(response + 46) != TPM_RH_NULL
+        || get16(response + 50) != 0)
+        return false;
+    memcpy(digest, response + 12, 32);
+    return true;
+}
+
+static bool derive_boot_policy(struct awai_tpm_nv_rollback *ctx,
+                               struct awai_tpm_nv_location *entry) {
+    struct awai_tpm_boot_pcrs pcrs;
+    uint8_t selected[64], pcr[78] = {0}, branch[40], alternatives[100] = {0};
+
+    if (!awai_tpm_read_boot_pcrs(ctx, &pcrs))
+        return false;
+    memcpy(selected, pcrs.boot_manager, 32);
+    memcpy(selected + 32, pcrs.secure_boot, 32);
+    if (!hash_policy_bytes(ctx, selected, sizeof(selected), ctx->pcr_digest))
+        return false;
+    ctx->pcr_select[0] = BOOT_PCR_MASK;
+    ctx->pcr_select[1] = 0;
+    ctx->pcr_select[2] = 0;
+
+    put32(pcr + 32, POLICY_PCR);
+    put32(pcr + 36, 1);
+    put16(pcr + 40, SHA256);
+    pcr[42] = 3;
+    memcpy(pcr + 43, ctx->pcr_select, 3);
+    memcpy(pcr + 46, ctx->pcr_digest, 32);
+    if (!hash_policy_bytes(ctx, pcr, sizeof(pcr), branch))
+        return false;
+    put32(branch + 32, POLICY_COMMAND_CODE);
+    put32(branch + 36, NV_WRITE);
+    if (!hash_policy_bytes(ctx, branch, sizeof(branch), entry->write_policy_digest))
+        return false;
+    put32(branch + 36, NV_WRITE_LOCK);
+    if (!hash_policy_bytes(ctx, branch, sizeof(branch), entry->lock_policy_digest))
+        return false;
+
+    put32(alternatives + 32, POLICY_OR);
+    memcpy(alternatives + 36, entry->write_policy_digest, 32);
+    memcpy(alternatives + 68, entry->lock_policy_digest, 32);
+    return hash_policy_bytes(ctx, alternatives, sizeof(alternatives), entry->policy_digest);
+}
+
+bool awai_tpm_nv_attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
+                                        struct awai_tpm_nv_enrolled_policy *profile) {
+    if (!ctx || !ctx->submit || !profile || !profile->minimum_root_value
+        || (profile->root_index >> 24) != 1 || (profile->verity_index >> 24) != 1
+        || profile->root_index == profile->verity_index)
+        return false;
+
+    struct awai_tpm_nv_rollback candidate = *ctx;
+    struct awai_tpm_nv_location root = {.nv_index = profile->root_index};
+    if (!derive_boot_policy(&candidate, &root))
+        return false;
+    struct awai_tpm_nv_location verity = root;
+    verity.nv_index = profile->verity_index;
+    candidate.locations = &root;
+    candidate.location_count = 1;
+    candidate.managed_verity = &verity;
+    uint64_t value;
+    if (!awai_tpm_nv_ready(&candidate, NULL, 0) || !awai_tpm_nv_read(&candidate, 0, &value)
+        || value < profile->minimum_root_value)
+        return false;
+
+    profile->root = root;
+    profile->verity = verity;
+    candidate.locations = &profile->root;
+    candidate.managed_verity = &profile->verity;
+    *ctx = candidate;
     return true;
 }
 

@@ -149,6 +149,16 @@ The policy record also reports the root initial rollback value from the
 verified factory vbmeta. For chained locations, obtain the initial values
 from the associated verified vbmeta images.
 
+The linked backend can attach to the enrolled product policy at normal
+boot. It supplies the pinned AVB location 0 and managed-verity NV handles
+and the minimum accepted root rollback value. The EFI computes the PCR4/7
+policy from this boot and checks it against both pre-existing TPM public
+areas. It verifies both measured writer commands and the rollback floor
+before enabling the provider. This avoids embedding PCR values in the EFI
+they measure. The attachment never creates or initializes NV indexes and
+requires the existing product TPM provisioning and Secure Boot gates.
+Chained rollback locations still use the existing explicit policy path.
+
 ## Isolated rollback NV authorization check
 
 Run `check-tpm-nv-policy.py` with Python 3, `swtpm` and `swtpm_ioctl` from
