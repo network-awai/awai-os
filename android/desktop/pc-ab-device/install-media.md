@@ -25,7 +25,9 @@ Keep its log and the final image SHA-256 with the signing record. The stock
 disk supplies the GPT and all regions outside the assembled partitions. The
 legacy layout retains its stock EFI.
 
-For a protected v3 target, the stock GPT must include `awai_boot_state` and
+For a protected v3 target, the assembler requires identical vendor and vendor
+ramdisk fstab files that name the physical root with avb=vbmeta for each
+of the four protected logical mounts. The stock GPT must include `awai_boot_state` and
 `EFI`. Both input digests shown above are required. Set `AWAI_PRODUCT_EFI` and
 `AWAI_PRODUCT_EFI_CERT` to the signed x86-64 EFI and the approved PEM signing
 certificate. Set `AWAI_PRODUCT_EFI_SHA256` from the EFI signing record and

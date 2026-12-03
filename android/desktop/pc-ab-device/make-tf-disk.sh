@@ -43,6 +43,47 @@ fi
 check_input "target-files" "$target_files" "${AWAI_TARGET_FILES_SHA256:-}"
 check_input "stock disk" "$stock_disk" "${AWAI_STOCK_DISK_SHA256:-}"
 
+# Reject a known unbootable protected fstab before assembling super and cloning the disk.
+layout=$(python3 - "$target_files" <<'PYTHON'
+from zipfile import ZipFile
+import sys
+
+with ZipFile(sys.argv[1]) as archive:
+    init = [entry for entry in archive.infolist()
+            if entry.filename == "BOOT/RAMDISK/system/bin/generic_init"]
+    if len(init) > 1 or (init and init[0].file_size > 32 * (1 << 20)):
+        sys.exit("invalid generic_init archive member")
+    if not init or b"awai_boot_state_part_uuid" not in archive.read(init[0]):
+        print("legacy")
+        sys.exit(0)
+
+    copies = []
+    for name in ("VENDOR/etc/fstab.generic_awai_ab", "VENDOR_BOOT/RAMDISK/system/etc/fstab.generic_awai_ab"):
+        matches = [entry for entry in archive.infolist() if entry.filename == name]
+        if len(matches) != 1 or not 0 < matches[0].file_size <= 65536:
+            sys.exit(f"expected one small {name} for protected A/B")
+        copies.append(archive.read(matches[0]).decode("ascii"))
+    if copies[0] != copies[1]:
+        sys.exit("protected A/B fstab differs between vendor and the boot ramdisk")
+    protected_mounts = {"/system", "/vendor", "/system_dlkm", "/vendor_dlkm"}
+    missing = protected_mounts.copy()
+    for line in copies[0].splitlines():
+        fields = line.partition("#")[0].split()
+        if len(fields) < 2 or fields[1] not in protected_mounts:
+            continue
+        mount = fields[1]
+        if mount not in missing or len(fields) != 5:
+            sys.exit(f"duplicate or malformed protected A/B fstab entry for {mount}")
+        flags = fields[4].split(",")
+        if [flag for flag in flags if flag == "avb" or flag.startswith("avb=")] != ["avb=vbmeta"]:
+            sys.exit(f"protected A/B mount {mount} must declare avb=vbmeta")
+        missing.remove(mount)
+    if missing:
+        sys.exit("protected A/B fstab missing: " + ", ".join(sorted(missing)))
+    print("protected-v3")
+PYTHON
+)
+
 export PATH="$host_bin:$android_root/prebuilts/jdk/jdk21/linux-x86/bin:$PATH"
 if [[ -n ${AWAI_ANDROID_HOST_OUT:-} ]]; then
     export LD_LIBRARY_PATH="$host_out/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -74,7 +115,7 @@ else:
 PYTHON
 
 cp --sparse=always -- "$stock_disk" "$candidate"
-python3 - "$candidate" "$workspace" "$target_files" "$script_dir" <<'PY'
+python3 - "$candidate" "$workspace" "$target_files" "$script_dir" "$layout" <<'PY'
 from collections import Counter
 import hashlib
 import os
@@ -85,7 +126,8 @@ import subprocess
 import sys
 from zipfile import ZipFile
 
-disk, workspace, target_files, script_dir = map(Path, sys.argv[1:])
+disk, workspace, target_files, script_dir = map(Path, sys.argv[1:5])
+v3 = sys.argv[5] == "protected-v3"
 partitions = {
     "boot_a": "IMAGES/boot.img",
     "boot_b": "IMAGES/boot.img",
@@ -109,10 +151,6 @@ if any(right_start <= left_end for (_, left_end), (right_start, _) in zip(extent
 root_names = ("vbmeta", "vbmeta_system", "vbmeta_vendor")
 esp = None
 with ZipFile(target_files) as archive:
-    init = [item for item in archive.infolist() if item.filename == "BOOT/RAMDISK/system/bin/generic_init"]
-    if len(init) > 1 or (init and init[0].file_size > 32 * (1 << 20)):
-        sys.exit("invalid generic_init archive member")
-    v3 = bool(init and b"awai_boot_state_part_uuid" in archive.read(init[0]))
     if v3 != (names["awai_boot_state"] == 1) or names["awai_boot_state"] > 1:
         sys.exit("verified boot-state layout does not match target-files")
     efi_inputs = ("AWAI_PRODUCT_EFI", "AWAI_PRODUCT_EFI_SHA256",
