@@ -16,6 +16,7 @@ ZSTD = "1bfdf8aef6bdec0e817c1f75aeaf382db22de668"
 PRODUCT = "lineage_Generic_x86_64_awai_ab"
 DEVICE = "device/mainline/generic"
 STANDARD_APPS_PRODUCT = f"{DEVICE}/awai-standard-apps/product.mk"
+UPDATE_INSTALLER_PRODUCT = f"{DEVICE}/awai-update-installer/product.mk"
 INIT = "services/generic_init/first_stage_init.cpp"
 
 
@@ -45,7 +46,7 @@ def patched_source(source, path, before, patch):
         return staged
 
 
-def changes(source, config, action, ota_layout, standard_apps=False):
+def changes(source, config, action, ota_layout, standard_apps=False, update_installer=False):
     device = source / DEVICE
     vendor = source / "vendor/mainline"
     zstd = source / "external/zstd"
@@ -65,6 +66,12 @@ def changes(source, config, action, ota_layout, standard_apps=False):
         apps_product = source / STANDARD_APPS_PRODUCT
         if not apps_product.is_file() or apps_product.resolve() != apps_product:
             raise ValueError("stage verified standard apps in the private checkout first")
+    if update_installer:
+        installer_product = source / UPDATE_INSTALLER_PRODUCT
+        if not standard_apps or not ota_layout:
+            raise ValueError("the update installer requires the standard apps and signed OTA layout")
+        if action != "unstage" and (not installer_product.is_file() or installer_product.resolve() != installer_product):
+            raise ValueError("stage the update installer in the private checkout first")
 
     boards = "Generic_x86_64/BoardConfig.mk"
     products = "AndroidProducts.mk"
@@ -78,6 +85,8 @@ def changes(source, config, action, ota_layout, standard_apps=False):
         product_extra = f"include {fragments}/dynamic-super-product.mk\n"
     if standard_apps:
         product_extra += f"$(call inherit-product, {STANDARD_APPS_PRODUCT})\n"
+    if update_installer:
+        product_extra += f"$(call inherit-product, {UPDATE_INSTALLER_PRODUCT})\n"
 
     yield device / boards, board, board + f"""
 ifeq ($(TARGET_PRODUCT),{PRODUCT})
@@ -115,9 +124,9 @@ PRODUCT_DEVICE := Generic_x86_64
     yield zstd / "Android.bp", bp, patched_source(source, "Android.bp", bp, "zstd-vendor-visibility.patch")
 
 
-def select_changes(source, config, action, ota_layout, standard_apps=False):
+def select_changes(source, config, action, ota_layout, standard_apps=False, update_installer=False):
     selected = []
-    for path, original_bytes, staged_bytes in changes(source, config, action, ota_layout, standard_apps):
+    for path, original_bytes, staged_bytes in changes(source, config, action, ota_layout, standard_apps, update_installer):
         # Refuse symlinks, directories and local content even if unrelated paths are dirty.
         if path.resolve() != path or (path.exists() and not path.is_file()):
             raise ValueError(f"refusing unexpected filesystem entry: {path}")
@@ -130,8 +139,8 @@ def select_changes(source, config, action, ota_layout, standard_apps=False):
     return selected
 
 
-def apply(action, source, config, ota_layout, standard_apps=False):
-    selected = select_changes(source, config, action, ota_layout, standard_apps)
+def apply(action, source, config, ota_layout, standard_apps=False, update_installer=False):
+    selected = select_changes(source, config, action, ota_layout, standard_apps, update_installer)
     if action == "check":
         if selected:
             raise ValueError("candidate staging is incomplete")
@@ -158,9 +167,12 @@ def main():
                         help="stage single-super classic A/B target-files settings")
     parser.add_argument("--standard-apps", action="store_true",
                         help="inherit previously staged, verified standard apps in this product")
+    parser.add_argument("--update-installer", action="store_true",
+                        help="inherit the separately staged product installer")
     args = parser.parse_args()
     try:
-        apply(args.action, args.source.resolve(), args.config.resolve(), args.ota_layout, args.standard_apps)
+        apply(args.action, args.source.resolve(), args.config.resolve(), args.ota_layout, args.standard_apps,
+              args.update_installer)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 
