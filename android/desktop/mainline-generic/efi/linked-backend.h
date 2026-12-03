@@ -34,7 +34,20 @@ bool awai_efi_get_linked_backend(const EfiSystemTable *system_table,
                                  const struct awai_efi_partition_identity *boot_state,
                                  const struct awai_efi_registrar *registrar,
                                  struct awai_efi_backend_request *request);
-bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
+/* Values are part of the Rust FFI in efi/src/awai_provider.rs. */
+enum awai_efi_registration_reason {
+    AWAI_EFI_REGISTERED = 0,
+    AWAI_EFI_DISK_BINDING = 1,
+    AWAI_EFI_SECURE_BOOT_DISABLED = 2,
+    AWAI_EFI_SECURE_BOOT_UNPROVISIONED = 3,
+    AWAI_EFI_SECURE_BOOT_UNREADABLE = 4,
+    AWAI_EFI_PROVIDER_ABSENT = 5,
+    AWAI_EFI_PROVIDER_POLICY = 6,
+    AWAI_EFI_TPM_TRANSPORT = 7,
+    AWAI_EFI_SLOT_STORAGE = 8,
+    AWAI_EFI_PROTOCOL_PUBLISH = 9,
+};
+uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                                       const struct awai_efi_disk_identity *selected,
                                       const struct awai_efi_partition_identity *persist,
                                       const struct awai_efi_partition_identity *boot_state,

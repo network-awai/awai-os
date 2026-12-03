@@ -117,9 +117,17 @@ int main(void)
     };
     check_secure_mode(&system);
     struct awai_efi_registrar registrar = {0};
-    if (awai_efi_register_linked_backend(&system, &disk, &persist, &boot_state, &registrar) || registrar.handle) {
+    uint32_t result = awai_efi_register_linked_backend(&system, &disk, &persist, &boot_state, &registrar);
+#if defined(__x86_64__) && !defined(_WIN32)
+    const uint32_t expected = AWAI_EFI_SECURE_BOOT_UNREADABLE;
+#else
+    const uint32_t expected = AWAI_EFI_PROVIDER_ABSENT;
+#endif
+    if (result != expected || registrar.handle) {
         return EXIT_FAILURE;
     }
+    assert(awai_efi_register_linked_backend(&system, &disk, &persist, &persist, &registrar)
+           == AWAI_EFI_DISK_BINDING);
     check_shared_gate(&disk, &registrar);
     puts("Unprovisioned reference checkout publishes no EFI protocol handle");
     return EXIT_SUCCESS;

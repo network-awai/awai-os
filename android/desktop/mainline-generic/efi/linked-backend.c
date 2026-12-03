@@ -18,7 +18,7 @@ static bool new_operation_id(void *context, struct awai_shared_operation_id *id)
     return true;
 }
 
-bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
+uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                                       const struct awai_efi_disk_identity *selected,
                                       const struct awai_efi_partition_identity *persist,
                                       const struct awai_efi_partition_identity *boot_state,
@@ -32,11 +32,17 @@ bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         !memcmp(boot_state->guid, persist->guid, 16) ||
         !persist->first_lba || persist->first_lba > persist->last_lba ||
         !boot_state->first_lba || boot_state->first_lba > boot_state->last_lba ||
-        (persist->first_lba <= boot_state->last_lba && boot_state->first_lba <= persist->last_lba) ||
-        awai_efi_secure_boot(system_table) != AWAI_SECURE_BOOT_ENFORCING ||
-        !awai_efi_get_linked_backend(system_table, selected, persist, boot_state, registrar, &request)) {
-        return false;
+        (persist->first_lba <= boot_state->last_lba && boot_state->first_lba <= persist->last_lba)) {
+        return AWAI_EFI_DISK_BINDING;
     }
+    switch (awai_efi_secure_boot(system_table)) {
+        case AWAI_SECURE_BOOT_DISABLED: return AWAI_EFI_SECURE_BOOT_DISABLED;
+        case AWAI_SECURE_BOOT_SETUP: return AWAI_EFI_SECURE_BOOT_UNPROVISIONED;
+        case AWAI_SECURE_BOOT_ENFORCING: break;
+        default: return AWAI_EFI_SECURE_BOOT_UNREADABLE;
+    }
+    if (!awai_efi_get_linked_backend(system_table, selected, persist, boot_state, registrar, &request))
+        return AWAI_EFI_PROVIDER_ABSENT;
     struct awai_efi_provider *provider = &request.provider;
     const struct awai_efi_policy *policy = request.policy;
     if (!awai_efi_same_disk(selected, &provider->disk) || !provider->platform ||
@@ -52,23 +58,27 @@ bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         !policy->read_persistent_value || !policy->write_persistent_value ||
         !policy->handle_verification_result || !policy->write_lock_state ||
         !policy->factory_data_reset || !policy->get_one_shot_boot_mode || !policy->handle_loaded_os) {
-        return false;
+        return AWAI_EFI_PROVIDER_POLICY;
     }
     struct awai_avb_platform *platform = request.platform;
     if (!platform || platform != provider->platform || !request.rollback
-        || platform->rollback != request.rollback
-        || !awai_tpm_nv_bind_tcg2(registrar, request.rollback)
-        || !awai_state_efi_bind_partition(request.boot_state_storage, system_table, selected,
-                                          boot_state, request.legacy_writers_fenced,
-                                          request.durable_ordering_proven))
-        return false;
+        || platform->rollback != request.rollback)
+        return AWAI_EFI_PROVIDER_POLICY;
+    if (!awai_tpm_nv_bind_tcg2(registrar, request.rollback))
+        return AWAI_EFI_TPM_TRANSPORT;
+    if (!awai_state_efi_bind_partition(request.boot_state_storage, system_table, selected,
+                                      boot_state, request.legacy_writers_fenced,
+                                      request.durable_ordering_proven))
+        return AWAI_EFI_SLOT_STORAGE;
     provider->shared_persist = &request.boot_state_storage->shared;
     platform->shared_state = provider->shared_persist;
     platform->operation_id_context = request.rollback;
     platform->new_operation_id = new_operation_id;
-    if (!awai_efi_tables_init(request.tables, provider->platform, policy)) return false;
+    if (!awai_efi_tables_init(request.tables, provider->platform, policy))
+        return AWAI_EFI_PROTOCOL_PUBLISH;
     provider->boot_control = &request.tables->boot;
     provider->avb = &request.tables->avb;
     return awai_efi_start_provider(selected, provider, registrar, request.entries, request.entry_count,
-                                   request.rollback_locations, request.rollback_location_count);
+                                   request.rollback_locations, request.rollback_location_count)
+        ? AWAI_EFI_REGISTERED : AWAI_EFI_PROTOCOL_PUBLISH;
 }

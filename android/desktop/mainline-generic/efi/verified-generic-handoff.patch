@@ -16,12 +16,15 @@ index 2062e0d..ec10ad6 100644
      hdrs = glob(["awai/*.h"]),
      deps = [
 diff --git a/gbl/efi/src/awai_provider.rs b/gbl/efi/src/awai_provider.rs
-index 4239ec1..230e2e4 100644
+index 4239ec1..6e3dc81 100644
 --- a/gbl/efi/src/awai_provider.rs
 +++ b/gbl/efi/src/awai_provider.rs
-@@ -3,21 +3,7 @@ use crate::efi_blocks::EfiGblDisk;
+@@ -1,23 +1,9 @@
+ //! Awai PC provider entry. No provider is available before protected NV is wired.
+ use crate::efi_blocks::EfiGblDisk;
  use core::{ffi::c_void, ptr};
- use efi::EfiEntry;
+-use efi::EfiEntry;
++use efi::{efi_println, EfiEntry};
  use liberror::{Error, Result};
 -use libgbl::partition::read_unique_partition_sync;
 -
@@ -42,7 +45,7 @@ index 4239ec1..230e2e4 100644
 
  /// Mirrors `struct awai_efi_disk_identity` in `awai/gbl-efi-provider.h`.
  #[repr(C)]
-@@ -39,20 +25,23 @@ pub(crate) struct Registrar {
+@@ -39,21 +25,24 @@ pub(crate) struct Registrar {
      handle: *mut c_void,
  }
 
@@ -67,16 +70,18 @@ index 4239ec1..230e2e4 100644
 -        entry_count: usize,
 -        locations: *const core::ffi::c_uint,
 -        location_count: usize,
+-    ) -> bool;
 +    fn awai_efi_register_linked_backend(
 +        system_table: *const c_void,
 +        selected: *const DiskIdentity,
 +        persist: *const PartitionIdentity,
 +        boot_state: *const PartitionIdentity,
 +        registrar: *mut Registrar,
-     ) -> bool;
++    ) -> u32;
  }
 
-@@ -86,40 +75,89 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
+ /// Builds the selected-disk identity from the verified GPT and the whole-media handle.
+@@ -86,40 +75,103 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
      }
  }
 
@@ -181,7 +186,7 @@ index 4239ec1..230e2e4 100644
 +    let system_table = entry.system_table().as_ptr().cast::<c_void>();
 +    // SAFETY: The pointers name initialized data until the registration returns.
 +    // The linked backend owns the published tables and their contexts.
-+    let registered = unsafe {
++    let status = unsafe {
 +        awai_efi_register_linked_backend(
 +            system_table,
 +            &selected,
@@ -190,7 +195,21 @@ index 4239ec1..230e2e4 100644
 +            &mut registrar,
 +        )
 +    };
-+    if !registered {
++    if status != 0 {
++        // awai_efi_registration_reason in awai/linked-backend.h.
++        let reason = match status {
++            1 => "DISK_BINDING",
++            2 => "SECURE_BOOT_DISABLED",
++            3 => "SECURE_BOOT_SETUP_MODE",
++            4 => "SECURE_BOOT_UNREADABLE",
++            5 => "PRODUCT_PROVIDER_ABSENT",
++            6 => "PRODUCT_PROVIDER_POLICY",
++            7 => "TPM_TRANSPORT",
++            8 => "SLOT_STORAGE",
++            9 => "PROTOCOL_PUBLISH",
++            _ => "UNRECOGNIZED_STATUS",
++        };
++        efi_println!(entry, "AWAI_EFI_REFUSED={reason}");
 +        return Err(Error::Unsupported);
 +    }
 +    Ok(parts)
