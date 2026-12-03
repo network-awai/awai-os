@@ -50,6 +50,7 @@ fi
 workspace=$(mktemp -d "$(dirname -- "$output")/.awai-tf-disk.XXXXXX")
 trap 'rm -rf -- "$workspace"' EXIT
 candidate="$workspace/disk.img"
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 unzip -q "$target_files" "IMAGES/boot.img" "IMAGES/vendor_boot.img" -d "$workspace"
 if ! build_super_image "$target_files" "$workspace/super.img" > "$workspace/super.log" 2>&1; then
     tail -n 15 "$workspace/super.log" >&2
@@ -73,7 +74,7 @@ else:
 PYTHON
 
 cp --sparse=always -- "$stock_disk" "$candidate"
-python3 - "$candidate" "$workspace" "$target_files" <<'PY'
+python3 - "$candidate" "$workspace" "$target_files" "$script_dir" <<'PY'
 from collections import Counter
 import hashlib
 import os
@@ -84,7 +85,7 @@ import subprocess
 import sys
 from zipfile import ZipFile
 
-disk, workspace, target_files = map(Path, sys.argv[1:])
+disk, workspace, target_files, script_dir = map(Path, sys.argv[1:])
 partitions = {
     "boot_a": "IMAGES/boot.img",
     "boot_b": "IMAGES/boot.img",
@@ -99,11 +100,39 @@ sector = re.search(r"^(?:Sector size \(logical(?:/physical)?\)|Logical sector si
                    r"(\d+)(?:\s*(?:bytes\s*)?/\s*\d+)? bytes$", table, re.MULTILINE)
 if not sector or int(sector[1]) != 512:
     sys.exit("expected a stock disk image with 512-byte logical sectors")
-rows = re.findall(r"^\s*\d+\s+(\d+)\s+(\d+)\s+\S+\s+\S+\s+\S+\s+(\S+)\s*$",
+rows = re.findall(r"^\s*\d+\s+(\d+)\s+(\d+)\s+\S+\s+\S+\s+(\S+)\s+(\S+)\s*$",
                   table, re.MULTILINE)
-names = Counter(name for _, _, name in rows)
+names = Counter(name for _, _, _, name in rows)
+extents = sorted((int(start), int(end)) for start, end, _, _ in rows)
+if any(right_start <= left_end for (_, left_end), (right_start, _) in zip(extents, extents[1:])):
+    sys.exit("stock disk contains overlapping partition extents")
 root_names = ("vbmeta", "vbmeta_system", "vbmeta_vendor")
+esp = None
 with ZipFile(target_files) as archive:
+    init = [item for item in archive.infolist() if item.filename == "BOOT/RAMDISK/system/bin/generic_init"]
+    if len(init) > 1 or (init and init[0].file_size > 32 * (1 << 20)):
+        sys.exit("invalid generic_init archive member")
+    v3 = bool(init and b"awai_boot_state_part_uuid" in archive.read(init[0]))
+    if v3 != (names["awai_boot_state"] == 1) or names["awai_boot_state"] > 1:
+        sys.exit("verified boot-state layout does not match target-files")
+    efi_inputs = ("AWAI_PRODUCT_EFI", "AWAI_PRODUCT_EFI_SHA256",
+                  "AWAI_PRODUCT_EFI_CERT", "AWAI_PRODUCT_EFI_CERT_SHA256")
+    if v3:
+        if not os.environ.get("AWAI_TARGET_FILES_SHA256") or not os.environ.get("AWAI_STOCK_DISK_SHA256"):
+            sys.exit("protected A/B factory image requires target-files and disk digests")
+        if not all(os.environ.get(name) for name in efi_inputs):
+            sys.exit("protected A/B factory image requires the signed product EFI and certificate pins")
+        properties = archive.read("SYSTEM/build.prop").decode().splitlines()
+        for key, value in (("ro.build.type", "user"), ("ro.build.tags", "release-keys")):
+            if [line for line in properties if line.startswith(key + "=")] != [f"{key}={value}"]:
+                sys.exit("protected A/B factory image requires release-key user target-files")
+        efi_extents = [(start, end) for start, end, type_code, name in rows
+                       if type_code.upper() == "EF00" and name == "EFI"]
+        if len(efi_extents) != 1 or names["EFI"] != 1:
+            sys.exit("expected one named EFI System Partition")
+        esp = efi_extents[0]
+    elif any(os.environ.get(name) for name in efi_inputs):
+        sys.exit("product EFI inputs require protected A/B target-files")
     avb_properties = [
         value for line in archive.read("META/misc_info.txt").decode().splitlines()
         for key, _, value in (line.strip().partition("="),) if key == "avb_enable"
@@ -117,6 +146,8 @@ with ZipFile(target_files) as archive:
     allowed = {f"IMAGES/{root}.img": root for root in root_names}
     if len(members) != len(set(members)) or set(members) - allowed.keys():
         sys.exit("invalid or duplicate target-files vbmeta images")
+    if v3 and not avb_enabled:
+        sys.exit("protected A/B factory image requires Android Verified Boot")
     if avb_enabled != ("IMAGES/vbmeta.img" in members) or (members and not avb_enabled):
         sys.exit("target-files avb_enable and vbmeta images do not match")
     expected_slots = {
@@ -139,7 +170,9 @@ with ZipFile(target_files) as archive:
             partitions[f"{root}_{slot}"] = member
 if any(names[name] != 1 for name in partitions):
     sys.exit("expected one partition for each required payload")
-ranges = {name: (int(start), int(end)) for start, end, name in rows if name in partitions}
+ranges = {name: (int(start), int(end)) for start, end, _, name in rows if name in partitions}
+if esp:
+    subprocess.run([sys.executable, script_dir / "install-product-efi.py", disk, *esp], check=True)
 
 def write_payload(image, source, expected, hole_tool):
     chunk_bytes = 4 << 20

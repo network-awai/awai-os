@@ -22,8 +22,18 @@ When omitted, the assembler uses `$ANDROID_ROOT/out/host/linux-x86`.
 The output path must be new. The tool reads back the populated bytes of both
 boot slots, both vendor boot slots, and the reconstructed super partition.
 Keep its log and the final image SHA-256 with the signing record. The stock
-disk supplies the GPT, EFI bootloader, and other unmodified regions, so its
-digest is also part of the build record.
+disk supplies the GPT and all regions outside the assembled partitions. The
+legacy layout retains its stock EFI.
+
+For a protected v3 target, the stock GPT must include `awai_boot_state` and
+`EFI`. Both input digests shown above are required. Set `AWAI_PRODUCT_EFI` and
+`AWAI_PRODUCT_EFI_CERT` to the signed x86-64 EFI and the approved PEM signing
+certificate. Set `AWAI_PRODUCT_EFI_SHA256` from the EFI signing record and
+`AWAI_PRODUCT_EFI_CERT_SHA256` from the independent SHA-256 of the certificate's
+DER form. The Linux host needs `sbverify`, `openssl`, `avbtool`, and `mcopy`.
+The assembler verifies and reads back `EFI/BOOT/BOOTX64.EFI` inside the existing
+ESP and refuses the upstream GBL test-key footer. Record the firmware's trust
+configuration separately when qualifying the device.
 
 Verify the installation image against its release manifest before boot or
 installation. Pass that same image into the PC installer in plan mode on the
