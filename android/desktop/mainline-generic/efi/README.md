@@ -72,6 +72,9 @@ For an isolated QEMU check, put the resulting file in a disposable FAT
 volume at `EFI/BOOT/BOOTX64.EFI`. With OVMF and a TPM 2.0 emulator, expect
 `AWAI_EFI_TPM2=RESPONDED` and a manufacturer value. Without a TPM, expect
 `AWAI_EFI_TPM2=UNAVAILABLE`. The Secure Boot probe also reads `SetupMode`.
+It lists the TPM's allocated NV index handles with `TPM2_GetCapability`.
+Use the list for index collision checks only when the output ends with
+`AWAI_EFI_TPM2_NV_INVENTORY=COMPLETE`. The probe reads no NV contents.
 `SETUP` identifies unprovisioned firmware and `UNKNOWN` identifies missing
 or inconsistent values. The linked provider only registers with enforcement
 enabled. The actual image signature and firmware trust database remain
