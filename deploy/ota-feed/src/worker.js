@@ -1,4 +1,6 @@
 import { INDEXES } from "./indexes.js";
+import { FDROID_RELEASE } from "./fdroid-release.js";
+import { FDROID_PREFIX, serveFdroid } from "./fdroid.js";
 
 const INDEX = /^\/v1\/pc\/pilot\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9._-]{1,128})\/builds\.json$/;
 const ISO_INDEX = /^\/v1\/pc\/pilot\/([A-Za-z0-9_-]{1,64})\/iso\.json$/;
@@ -18,6 +20,7 @@ export default {
       });
     }
     const url = new URL(request.url);
+    if (url.pathname.startsWith(FDROID_PREFIX)) return serveFdroid(request, url, FDROID_RELEASE);
     const match = INDEX.exec(url.pathname);
     const iso = ISO_INDEX.exec(url.pathname);
     if ((!match && !iso) || url.search) {

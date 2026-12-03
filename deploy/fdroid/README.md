@@ -94,3 +94,38 @@ For a self update the Store checks its installed package, signer and lower
 version, then uses the normal Android confirmation for the verified APK.
 The legacy signed catalog and its GitHub APK downloader do not admit a Store
 self update. Verify self-update data retention on the target.
+
+### Publish the Store's F-Droid v2 snapshot
+
+The 7735HS production repository directory is
+`https://ota.awai.network/v1/pc/standard-apps/fdroid/repo/`. Configure this
+exact URL in the signed Store and OS installer. Confirm the approved
+production repository certificate before generating the index.
+
+Prepare one locked APK version per package in the active index. The publisher
+first verifies the signed F-Droid snapshot and then verifies those six APKs,
+the repository URL, installer certificate and trust pins against the final
+product target-files.
+
+```sh
+python3 deploy/fdroid/prepare-release-assets.py \
+  --repo "$FDROID_ROOT/repo" --lock "$APK_LOCK" --build-tools "$ANDROID_BUILD_TOOLS" \
+  --fingerprint "$FDROID_REPO_FINGERPRINT" --target-files "$SIGNED_TARGET_FILES" \
+  --target-files-sha256 "$SIGNED_TARGET_FILES_SHA256" \
+  --installer-signer-sha256 "$INSTALLER_CERT_SHA256" \
+  --release-tag "$RELEASE_TAG" --output "$RELEASE_STAGING"
+```
+
+Upload only `$RELEASE_STAGING/assets/` to the designated Awai OS GitHub
+release. Use digest-qualified asset names as generated. Verify the uploaded
+bytes before committing `$RELEASE_STAGING/fdroid-release.js` into
+`deploy/ota-feed/src/fdroid-release.js`. Deploy the Worker with the reviewed
+snapshot and run the HTTPS readback with the same pins and target-files.
+Keep `verification.json` with the release record. The Worker streams the two
+v2 index files and six APKs through the same HTTPS host. It follows at most
+one upstream redirect to GitHub's release asset CDN.
+
+A client that reads index files during a deployment can see a digest mismatch
+and must retry with a fresh signed entry before using the index. Restoring
+`FDROID_RELEASE = null` and redeploying withdraws the repository. Existing
+OS and ISO offers are independent of the repository snapshot.
