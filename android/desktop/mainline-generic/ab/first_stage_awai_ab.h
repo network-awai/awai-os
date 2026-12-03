@@ -84,7 +84,7 @@ inline bool CheckAwaiAbFstab(const fs_mgr::Fstab& fstab, const std::string& slot
     constexpr std::array<std::string_view, 4> kPartitions = {
             "system", "vendor", "system_dlkm", "vendor_dlkm",
     };
-    if (fstab.size() != kPartitions.size() + 1) return false;
+    if (fstab.size() != kPartitions.size() + 2) return false;
     const auto* metadata = fs_mgr::GetEntryForMountPoint(&fstab, "/metadata");
     if (!metadata || metadata->fs_type != "ext4" ||
         metadata->blk_device != "/dev/block/by-name/awai_ab_metadata" ||
@@ -95,6 +95,19 @@ inline bool CheckAwaiAbFstab(const fs_mgr::Fstab& fstab, const std::string& slot
         !metadata->avb_hashtree_digest.empty() || !metadata->vbmeta_partition.empty() ||
         metadata->fs_mgr_flags.avb || metadata->fs_mgr_flags.formattable ||
         metadata->fs_mgr_flags.no_fail) {
+        return false;
+    }
+
+    const auto* data = fs_mgr::GetEntryForMountPoint(&fstab, "/data");
+    if (!data || data->fs_type != "ext4" || data->blk_device != "/dev/block/by-name/userdata" ||
+        (data->flags & MS_RDONLY) || !data->fs_mgr_flags.late_mount ||
+        !data->fs_mgr_flags.wait || !data->fs_mgr_flags.check || !data->fs_mgr_flags.quota ||
+        !data->fs_mgr_flags.file_encryption || !data->fs_mgr_flags.checkpoint_blk ||
+        data->encryption_options != "aes-256-xts:aes-256-cts:v2" ||
+        data->metadata_key_dir != "/metadata/vold/metadata_encryption" ||
+        data->fs_mgr_flags.first_stage_mount || data->fs_mgr_flags.logical ||
+        data->fs_mgr_flags.slot_select || data->fs_mgr_flags.slot_select_other ||
+        data->fs_mgr_flags.avb || data->fs_mgr_flags.no_fail || data->fs_mgr_flags.formattable) {
         return false;
     }
 

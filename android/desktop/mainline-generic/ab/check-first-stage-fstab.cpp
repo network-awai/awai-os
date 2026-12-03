@@ -118,21 +118,35 @@ int main(int argc, char** argv) {
     other.device_name = "nvme0n2p4";
     other.path = controller + "nvme0n2/" + other.device_name;
     other.minor = 21;
+    Uevent userdata = boot;
+    userdata.device_name = "nvme0n1p14";
+    userdata.path = controller + "nvme0n1/" + userdata.device_name;
+    userdata.partition_name = "userdata";
+    userdata.partition_uuid = "55b05c5c-e323-46d1-b096-b6a5f730d048";
+    userdata.partition_num = 14;
+    userdata.minor = 14;
     const auto select = [&](std::initializer_list<Uevent> events) {
         AwaiAbPersistDeviceSelector selector(approved.boot_part_uuid, "boot_a",
                                             approved.persist_part_uuid);
         for (const auto& event : events) selector.Observe(event);
         return selector.Finish();
     };
-    CHECK(select({persist, boot}).value_or(Uevent{}).minor == 4);
-    CHECK(select({persist, boot, persist}).value_or(Uevent{}).minor == 4);
+    CHECK(select({persist, boot, userdata}).value_or(Uevent{}).minor == 4);
+    CHECK(select({persist, boot, persist, userdata, userdata}).value_or(Uevent{}).minor == 4);
+    CHECK(!select({persist, boot}));
     CHECK(!select({boot}));
-    CHECK(!select({boot, other}));
-    CHECK(!select({boot, persist, other}));
+    CHECK(!select({boot, other, userdata}));
+    CHECK(!select({boot, persist, other, userdata}));
     other.partition_uuid = "55b05c5c-e323-46d1-b096-b6a5f730d047";
-    CHECK(select({other, boot, persist}).value_or(Uevent{}).minor == 4);
+    CHECK(select({other, boot, persist, userdata}).value_or(Uevent{}).minor == 4);
+    other.partition_name = "userdata";
+    CHECK(!select({other, boot, persist, userdata}));
+    CHECK(!select({other, boot, persist}));
+    userdata.partition_num = 5;
+    CHECK(!select({boot, persist, userdata}));
     persist.partition_name = "userdata";
-    CHECK(!select({boot, persist}));
+    CHECK(!select({boot, persist, userdata}));
+    userdata.partition_num = 14;
     Uevent state = persist;
     state.partition_uuid = protected_boot.boot_state_part_uuid;
     state.partition_name = "awai_boot_state";
@@ -140,12 +154,14 @@ int main(int argc, char** argv) {
                                       protected_boot.boot_state_part_uuid, "awai_boot_state");
     shared.Observe(boot);
     shared.Observe(state);
+    CHECK(!shared.Finish());
+    shared.Observe(userdata);
     CHECK(shared.Finish().value_or(Uevent{}).minor == 4);
     state.path = controller + "nvme0n2/nvme0n2p4";
     state.device_name = "nvme0n2p4";
     shared.Observe(state);
     CHECK(!shared.Finish());
-    std::cout << "PASS: exact same NVMe namespace despite misleading GPT label and duplicate GUIDs\n";
+    std::cout << "PASS: verified state and persist use the boot NVMe namespace with late userdata\n";
 
     Fstab fstab;
     CHECK(!ReadFstabFromFile(argv[1], &fstab));
@@ -155,16 +171,20 @@ int main(int argc, char** argv) {
         slot_suffix = suffix;
         CHECK(ReadFstabFromFile(argv[1], &fstab));
         std::set<std::string> remaining = {
-            "/metadata", "/system", "/vendor", "/system_dlkm", "/vendor_dlkm",
+            "/metadata", "/system", "/vendor", "/system_dlkm", "/vendor_dlkm", "/data",
         };
         for (const auto& entry : fstab) {
             const auto& flags = entry.fs_mgr_flags;
             CHECK(remaining.erase(entry.mount_point) == 1);
-            CHECK(flags.first_stage_mount && !flags.formattable && !flags.no_fail);
+            CHECK(!flags.formattable && !flags.no_fail);
+            CHECK(flags.first_stage_mount == (entry.mount_point != "/data"));
             if (entry.mount_point == "/metadata") {
                 CHECK(entry.fs_type == "ext4");
                 CHECK(entry.blk_device == "/dev/block/by-name/awai_ab_metadata");
                 CHECK(!flags.logical && !flags.slot_select && !flags.avb);
+            } else if (entry.mount_point == "/data") {
+                CHECK(entry.blk_device == "/dev/block/by-name/userdata");
+                CHECK(flags.late_mount && flags.file_encryption && flags.checkpoint_blk);
             } else {
                 CHECK(entry.fs_type == "erofs" && (entry.flags & MS_RDONLY));
                 CHECK(entry.blk_device == entry.mount_point.substr(1) + suffix);
@@ -190,7 +210,11 @@ int main(int argc, char** argv) {
         system->avb_hashtree_digest = std::string(64, 'a');
         CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
         unsafe_fstab = fstab;
-        unsafe_fstab.emplace_back().mount_point = "/data";
+        auto* data = android::fs_mgr::GetEntryForMountPoint(&unsafe_fstab, "/data");
+        data->blk_device = "/dev/block/by-name/awai_ab_userdata";
+        CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
+        data->blk_device = "/dev/block/by-name/userdata";
+        data->fs_mgr_flags.file_encryption = false;
         CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
         std::cout << "PASS: " << suffix << " logical partitions, AVB flags and isolated metadata\n";
     }
