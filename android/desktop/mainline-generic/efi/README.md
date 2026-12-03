@@ -170,6 +170,17 @@ reach the handoff. Firmware does not accept an unlock, an arbitrary
 AVB persistent value write or a firmware-initiated data reset through
 this profile. The managed-verity value remains in its dedicated TPM index.
 
+For first boot, the signed product profile may also pin the exact
+1024-byte GRUB environment used by the factory seeder. The EFI uses
+it only after normal attachment fails and after verifying generation 1
+from the qualified A/B state partition on the selected disk. Both
+TPM NV handles must already be defined with the policy derived from the
+measured EFI, and one must still be unwritten. The only permitted writes
+are the compiled root floor and an empty managed-verity value. If power
+fails between the two writes, an exact replay completes the unwritten
+index. An already initialized pair takes the normal read-only attachment
+path. The EFI does not define or delete TPM indexes.
+
 ## Isolated rollback NV authorization check
 
 Run `check-tpm-nv-policy.py` with Python 3, `swtpm` and `swtpm_ioctl` from

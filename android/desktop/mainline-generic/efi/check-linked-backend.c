@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "linked-backend.h"
+#include "factory-slot-state.h"
 #include "secure-boot-efi.h"
 #include "tpm-nv-rollback.h"
 #include <assert.h>
@@ -361,6 +362,16 @@ int main(void)
     check_shared_gate(&disk, &registrar);
     check_normal_backend(&disk);
     check_gbl_partition_io();
+    char factory_environment[AWAI_GRUBENV_SIZE];
+    struct awai_shared_snapshot snapshot = {.generation = 1};
+    assert(valid_slot_environment((void *)disk.media, factory_environment));
+    memcpy(snapshot.env, factory_environment, sizeof(snapshot.env));
+    assert(awai_factory_snapshot_matches(&snapshot, factory_environment));
+    snapshot.env[sizeof(snapshot.env)-1] = ' ';
+    assert(!awai_factory_snapshot_matches(&snapshot, factory_environment));
+    memcpy(snapshot.env, factory_environment, sizeof(snapshot.env));
+    snapshot.generation = 2;
+    assert(!awai_factory_snapshot_matches(&snapshot, factory_environment));
     check_locked_boot();
     puts("Unprovisioned reference checkout publishes no EFI protocol handle");
     return EXIT_SUCCESS;

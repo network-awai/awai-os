@@ -69,6 +69,12 @@ struct awai_tpm_nv_enrolled_policy {
 bool awai_tpm_nv_attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
                                         struct awai_tpm_nv_enrolled_policy *profile);
 
+/* First-boot commissioning only, after checking the exact factory state.
+ * Requires both matching NV definitions and at least one unwritten index.
+ * A partial transaction is replayable only at the compiled rollback floor. */
+bool awai_tpm_nv_commission_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
+                                            struct awai_tpm_nv_enrolled_policy *profile);
+
 /* Read or clear/replace libavb's managed-verity SHA-256 digest. */
 bool awai_tpm_nv_read_verity(const struct awai_tpm_nv_rollback *ctx, uint8_t digest[32], size_t *size);
 bool awai_tpm_nv_write_verity(const struct awai_tpm_nv_rollback *ctx, const uint8_t *digest, size_t size);

@@ -190,35 +190,6 @@ static bool derive_boot_policy(struct awai_tpm_nv_rollback *ctx,
     return hash_policy_bytes(ctx, alternatives, sizeof(alternatives), entry->policy_digest);
 }
 
-bool awai_tpm_nv_attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
-                                        struct awai_tpm_nv_enrolled_policy *profile) {
-    if (!ctx || !ctx->submit || !profile || !profile->minimum_root_value
-        || (profile->root_index >> 24) != 1 || (profile->verity_index >> 24) != 1
-        || profile->root_index == profile->verity_index)
-        return false;
-
-    struct awai_tpm_nv_rollback candidate = *ctx;
-    struct awai_tpm_nv_location root = {.nv_index = profile->root_index};
-    if (!derive_boot_policy(&candidate, &root))
-        return false;
-    struct awai_tpm_nv_location verity = root;
-    verity.nv_index = profile->verity_index;
-    candidate.locations = &root;
-    candidate.location_count = 1;
-    candidate.managed_verity = &verity;
-    uint64_t value;
-    if (!awai_tpm_nv_ready(&candidate, NULL, 0) || !awai_tpm_nv_read(&candidate, 0, &value)
-        || value < profile->minimum_root_value)
-        return false;
-
-    profile->root = root;
-    profile->verity = verity;
-    candidate.locations = &profile->root;
-    candidate.managed_verity = &profile->verity;
-    *ctx = candidate;
-    return true;
-}
-
 static bool policy_session(const struct awai_tpm_nv_rollback *ctx,
                            const struct awai_tpm_nv_location *entry, uint32_t op, uint32_t *session) {
     uint8_t start[59] = {0}, pcr[58] = {0}, code[18], alternatives[86], query[14], response[128];
@@ -423,6 +394,55 @@ bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
     static const uint8_t empty_verity[VERITY_NV_SIZE] = {0};
     return !ctx->managed_verity || (verity_attributes & NV_WRITTEN)
         || write_nv(ctx, ctx->managed_verity, empty_verity, sizeof(empty_verity));
+}
+
+static bool attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
+                                  struct awai_tpm_nv_enrolled_policy *profile, bool commission) {
+    if (!ctx || !ctx->submit || !profile || !profile->minimum_root_value
+        || (profile->root_index >> 24) != 1 || (profile->verity_index >> 24) != 1
+        || profile->root_index == profile->verity_index)
+        return false;
+
+    struct awai_tpm_nv_rollback candidate = *ctx;
+    struct awai_tpm_nv_location root = {.nv_index = profile->root_index};
+    if (!derive_boot_policy(&candidate, &root))
+        return false;
+    struct awai_tpm_nv_location verity = root;
+    verity.nv_index = profile->verity_index;
+    candidate.locations = &root;
+    candidate.location_count = 1;
+    candidate.managed_verity = &verity;
+    if (commission) {
+        uint32_t root_attributes, verity_attributes;
+        const struct awai_tpm_nv_initial_value initial = {0, profile->minimum_root_value};
+        if (!public_matches(&candidate, &root, 8, &root_attributes)
+            || !verity_public(&candidate, &verity_attributes)
+            || (root_attributes & verity_attributes & NV_WRITTEN)
+            || !awai_tpm_nv_initialize(&candidate, &initial, 1))
+            return false;
+    }
+
+    uint64_t value;
+    if (!awai_tpm_nv_ready(&candidate, NULL, 0) || !awai_tpm_nv_read(&candidate, 0, &value)
+        || value < profile->minimum_root_value)
+        return false;
+
+    profile->root = root;
+    profile->verity = verity;
+    candidate.locations = &profile->root;
+    candidate.managed_verity = &profile->verity;
+    *ctx = candidate;
+    return true;
+}
+
+bool awai_tpm_nv_attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
+                                        struct awai_tpm_nv_enrolled_policy *profile) {
+    return attach_enrolled_policy(ctx, profile, false);
+}
+
+bool awai_tpm_nv_commission_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
+                                            struct awai_tpm_nv_enrolled_policy *profile) {
+    return attach_enrolled_policy(ctx, profile, true);
 }
 
 static bool location_ready(const struct awai_tpm_nv_rollback *ctx, unsigned location) {

@@ -165,6 +165,9 @@ def build_adapter(source_dir):
     library.awai_tpm_nv_attach_enrolled_policy.argtypes = [
         ctypes.POINTER(Rollback), ctypes.POINTER(EnrolledPolicy)]
     library.awai_tpm_nv_attach_enrolled_policy.restype = ctypes.c_bool
+    library.awai_tpm_nv_commission_enrolled_policy.argtypes = [
+        ctypes.POINTER(Rollback), ctypes.POINTER(EnrolledPolicy)]
+    library.awai_tpm_nv_commission_enrolled_policy.restype = ctypes.c_bool
     return library
 
 
@@ -323,6 +326,11 @@ def proven(adapter):
         "partialInitializationRecoveryVerified": True, "managedVerityWriteLockVerified": True,
     }
 
+def define_index(index, size, policy_digest):
+    public = struct.pack(">IHI", index, SHA256, ATTRIBUTES) + b2(policy_digest) + struct.pack(">H", size)
+    call(0x12a, u32(TPM_RH_OWNER) + session(TPM_RS_PW) + b2(b"") + b2(public), tag=SESSIONS)
+
+
 def enrolled_boot_policy(adapter):
     commands = []
 
@@ -344,8 +352,7 @@ def enrolled_boot_policy(adapter):
                for name in ("policyDigest", "writePolicyDigest", "lockPolicyDigest")]
     root, verity = (Location(0, index, *digests) for index in (root_index, verity_index))
     for index, size in ((root_index, 8), (verity_index, 33)):
-        public = struct.pack(">IHI", index, SHA256, ATTRIBUTES) + b2(digests[0]) + struct.pack(">H", size)
-        call(0x12a, u32(TPM_RH_OWNER) + session(TPM_RS_PW) + b2(b"") + b2(public), tag=SESSIONS)
+        define_index(index, size, digests[0])
     assert not attach(ctypes.byref(context), ctypes.byref(profile))
     provisioner = Rollback(None, adapter_transport, ctypes.pointer(root), 1,
                            (U8 * 3).from_buffer_copy(bytes.fromhex(plan["pcrSelection"])),
@@ -362,10 +369,54 @@ def enrolled_boot_policy(adapter):
     observed = ctypes.c_uint64()
     assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(observed)) and observed.value == 5
     assert not set(commands) & {0x122, 0x12a, 0x137, 0x138}
+    commission_enrolled_policy(adapter, bytes.fromhex(plan["policyDigest"]))
     call(0x182, u32(7) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + b"p" * 32, tag=SESSIONS)
     other_boot = Rollback(None, traced_transport)
     assert not attach(ctypes.byref(other_boot), ctypes.byref(profile))
     assert not other_boot.locations and bytes(profile.root) == bytes(root)
+
+
+def commission_enrolled_policy(adapter, policy_digest):
+    root, verity = INDEX + 6, INDEX + 7
+    reject_verity_write = True
+    attempted = []
+
+    @SUBMIT
+    def interrupt_second_write(context, command, size, response, capacity):
+        payload = ctypes.string_at(command, size)
+        operation, = struct.unpack_from(">I", payload, 6)
+        if operation == 0x137:
+            index, = struct.unpack_from(">I", payload, 10)
+            attempted.append(index)
+            if index == verity and reject_verity_write:
+                return False
+        return adapter_transport(context, command, size, response, capacity)
+
+    context = Rollback(None, interrupt_second_write)
+    profile = EnrolledPolicy(root, verity, 5)
+    commission = adapter.awai_tpm_nv_commission_enrolled_policy
+    attach = adapter.awai_tpm_nv_attach_enrolled_policy
+    define_index(root, 8, policy_digest)
+    assert not commission(ctypes.byref(context), ctypes.byref(profile))
+    assert not attempted  # The missing second definition leaves the root unmodified.
+    define_index(verity, 33, policy_digest)
+    assert not commission(ctypes.byref(context), ctypes.byref(profile))
+    assert attempted == [root, verity] and not context.locations
+    assert not attach(ctypes.byref(context), ctypes.byref(profile))
+
+    reject_verity_write = False
+    different_floor = EnrolledPolicy(root, verity, 6)
+    assert not commission(ctypes.byref(context), ctypes.byref(different_floor))
+    assert attempted == [root, verity]  # Never raise or lower an initialized root here.
+    assert commission(ctypes.byref(context), ctypes.byref(profile))
+    assert attempted == [root, verity, verity]
+    actual = ctypes.c_uint64()
+    size = ctypes.c_size_t()
+    assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(actual)) and actual.value == 5
+    assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), None, ctypes.byref(size)) and size.value == 0
+    assert not commission(ctypes.byref(context), ctypes.byref(profile))
+    assert attach(ctypes.byref(context), ctypes.byref(profile))
+    assert attempted == [root, verity, verity]
 
 
 @contextmanager
@@ -437,5 +488,6 @@ report["lockClearedAfterRestart"] = True
 report["newBootWriteVerified"] = True
 report["bootPcrReadVerified"] = True
 report["livePcrEnrolledPolicyVerifiedWithoutNvWrites"] = True
+report["enrolledCommissioningCompletesInterruptedWriteAtExactFloor"] = True
 report["managedVerityPersistedAndClearedAfterRestart"] = True
 print(json.dumps(report))
