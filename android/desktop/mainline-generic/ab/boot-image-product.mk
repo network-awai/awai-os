@@ -19,4 +19,4 @@ PRODUCT_COPY_FILES += \
 # Keep the override in system_ext so init can replace the platform service
 # within the same Treble subcontext before apexd-bootstrap.
 PRODUCT_COPY_FILES += \
-    device/mainline/generic/configs/init/init_dev_config_override.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init_dev_config_override.rc
+    device/mainline/generic/awai-ab/init_dev_config_override.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init_dev_config_override.rc

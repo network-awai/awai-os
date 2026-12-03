@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 GENERIC = "3d402dc58aa2086a960abd076204836259387a79"
 VENDOR = "a3baa61e40ab74294ca0063b81155f259c855e6b"
 ZSTD = "1bfdf8aef6bdec0e817c1f75aeaf382db22de668"
+SEPOLICY = "d61fd80832f558d52de026097d30d695634e8b0f"
 PRODUCT = "lineage_Generic_x86_64_awai_ab"
 DEVICE = "device/mainline/generic"
 STANDARD_APPS_PRODUCT = f"{DEVICE}/awai-standard-apps/product.mk"
@@ -54,7 +55,8 @@ def changes(source, config, action, ota_layout, standard_apps=False):
     device = source / DEVICE
     vendor = source / "vendor/mainline"
     zstd = source / "external/zstd"
-    for repo, expected in [(device, GENERIC), (vendor, VENDOR), (zstd, ZSTD)]:
+    sepolicy = source / "system/sepolicy"
+    for repo, expected in [(device, GENERIC), (vendor, VENDOR), (zstd, ZSTD), (sepolicy, SEPOLICY)]:
         if git(repo, "rev-parse", "HEAD").decode().strip() != expected:
             raise ValueError(f"{repo}: expected pinned revision {expected}")
         # A symlink to another repository could write outside the candidate.
@@ -105,7 +107,9 @@ PRODUCT_DEVICE := Generic_x86_64
 """.encode()
 
     for name in ["boot-image-board.mk", "boot-image-product.mk", "fstab.generic_awai_ab",
-                 "init.awai_ab_persist.rc", "sepolicy/awai_ab_persist.te", "sepolicy/file_contexts"]:
+                 "init.awai_ab_persist.rc", "init_dev_config_override.rc",
+                 "sepolicy/awai_ab_persist.te", "sepolicy/awai_hardware_detect.te",
+                 "sepolicy/file_contexts", "sepolicy/property_contexts"]:
         yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
 
     if ota_layout:
@@ -120,6 +124,12 @@ PRODUCT_DEVICE := Generic_x86_64
     bp = original(zstd, ZSTD, "Android.bp")
     for path, before, staged in patched_sources(source, {"Android.bp": bp}, "zstd-vendor-visibility.patch"):
         yield zstd / path, before, staged
+    property_contexts = "private/property_contexts"
+    labels = original(sepolicy, SEPOLICY, property_contexts)
+    for path, before, staged in patched_sources(
+        source, {property_contexts: labels}, "early-graphics-property-contexts.patch"
+    ):
+        yield sepolicy / path, before, staged
 
 
 def select_changes(source, config, action, ota_layout, standard_apps=False):

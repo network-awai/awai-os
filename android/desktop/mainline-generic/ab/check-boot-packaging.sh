@@ -46,7 +46,7 @@ check:
 	@test '$(BOARD_AVB_KEY_PATH)' = 'key.pem'
 	@test '$(BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD)' = 'erofs.ko ext4.ko nvme.ko'
 	@test '$(filter-out %/init_dev_config_override.rc,$(PRODUCT_COPY_FILES))' = 'device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor/etc/fstab.generic_awai_ab device/mainline/generic/awai-ab/init.awai_ab_persist.rc:vendor/etc/init/init.awai_ab_persist.rc'
-	@test '$(filter %/init_dev_config_override.rc,$(PRODUCT_COPY_FILES))' = 'device/mainline/generic/configs/init/init_dev_config_override.rc:system/system_ext/etc/init/init_dev_config_override.rc'
+	@test '$(filter %/init_dev_config_override.rc,$(PRODUCT_COPY_FILES))' = 'device/mainline/generic/awai-ab/init_dev_config_override.rc:system/system_ext/etc/init/init_dev_config_override.rc'
 	@test '$(BOARD_VENDOR_SEPOLICY_DIRS)' = 'device/mainline/generic/awai-ab/sepolicy'
 .PHONY: check-release-adb
 check-release-adb:
@@ -119,7 +119,7 @@ echo "PASS: only the candidate user variant excludes Generic debug properties an
 echo "PASS: Android init accepts the post-policy persist mount action"
 
 verifier="$source_root/out/host/linux-x86/bin/host_init_verifier"
-hardware_rc="$source_root/device/mainline/generic/configs/init/init_dev_config_override.rc"
+hardware_rc="$here/init_dev_config_override.rc"
 mkdir -p init-layout/{system,system_ext,vendor}/etc/init
 sed -n '/^service init_dev_config /,/^$/p' "$source_root/system/core/rootdir/init.rc" \
     > init-layout/system/etc/init/platform-service.rc

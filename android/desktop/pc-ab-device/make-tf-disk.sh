@@ -92,6 +92,11 @@ with ZipFile(sys.argv[1]) as archive:
         line.strip() == b"override" for line in config
     ):
         sys.exit("protected A/B Generic hardware detector must override init_dev_config")
+    security_contexts = [
+        line.split() for line in config if line.split()[:1] == [b"seclabel"]
+    ]
+    if security_contexts != [[b"seclabel", b"u:r:init_dev_config:s0"]]:
+        sys.exit("protected A/B Generic hardware detector must use the platform early-init domain")
     detector = [entry for entry in archive.infolist() if entry.filename == "VENDOR/bin/hardware_detect"]
     if len(detector) != 1:
         sys.exit("protected A/B is missing the Generic hardware detector binary")
