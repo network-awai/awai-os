@@ -10,10 +10,18 @@ const release = { tag: "standard-apps-01", files: { "entry.jar": { asset, bytes:
 const upstream = `https://github.com/network-awai/awai-os/releases/download/${release.tag}/${asset}`;
 const cdn = "https://release-assets.githubusercontent.com/asset?token=fixture";
 
-test("the production repository is unavailable until a release is staged", async () => {
-  const response = await worker.fetch(new Request(entry));
+test("an unconfigured release returns 404 without contacting GitHub", async () => {
+  const response = await serveFdroid(new Request(entry), entry, null,
+    async () => assert.fail("unexpected upstream fetch"));
   assert.equal(response.status, 404);
   assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+test("the Worker routes unlisted repository paths to the F-Droid handler", async () => {
+  const response = await worker.fetch(new Request(new URL("unlisted.txt", entry)));
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(await response.text(), "");
 });
 
 for (const method of ["GET", "HEAD"]) {
