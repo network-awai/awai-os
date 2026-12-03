@@ -25,6 +25,9 @@ bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         !awai_avb_key_matches(provider->platform, awai_7735hs_release_avb_key,
                               sizeof(awai_7735hs_release_avb_key)) || !provider->persist ||
         !provider->shared_persist || !request.boot_state_partition
+        || provider->platform->shared_state != provider->shared_persist
+        || !provider->platform->new_operation_id || provider->platform->read_persist
+        || provider->platform->replace_persist
         || request.boot_state_partition == provider->persist
         || provider->shared_persist->state_partition != request.boot_state_partition
         || memcmp(boot_state_part_uuid, request.boot_state_part_uuid, 16) ||

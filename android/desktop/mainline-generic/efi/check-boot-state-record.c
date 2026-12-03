@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "boot-state-record.h"
+#include "avb-platform.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -47,7 +48,62 @@ static bool ordered(void *context) {
     return ((struct disk *)context)->ordered;
 }
 
+static bool operation_id(void *context, struct awai_shared_operation_id *id) {
+    unsigned *calls = context;
+    *id = (struct awai_shared_operation_id){{++*calls}};
+    return true;
+}
+
+static void check_firmware_update(void) {
+    static const char env[] =
+        "# GRUB Environment Block\n"
+        "abootctrl_global_active_slot=a\n"
+        "abootctrl_global_current_slot=a\n"
+        "abootctrl_global_no_auto_slot_switch=false\n"
+        "abootctrl_global_snapshot_merge_status=none\n"
+        "abootctrl_slot_a_is_bootable=true\n"
+        "abootctrl_slot_a_is_successful=false\n"
+        "abootctrl_slot_a_retry_count=\n"
+        "abootctrl_slot_b_is_bootable=false\n"
+        "abootctrl_slot_b_is_successful=false\n"
+        "abootctrl_slot_b_retry_count=\n";
+    struct disk disk = {.fenced = true, .ordered = true};
+    struct awai_state_backend backend = {
+        .io = {&disk, read_block, write_block, flush},
+        .media = &disk, .state_partition = disk.stable,
+        .legacy_writers_fenced = fenced, .durable_ordering_proven = ordered,
+    };
+    struct awai_shared_persist shared;
+    struct awai_shared_snapshot snapshot;
+    struct awai_slot_state state;
+    unsigned ids = 0;
+    const struct awai_avb_platform platform = {
+        .disk = &disk, .shared_state = &shared,
+        .operation_id_context = &ids, .new_operation_id = operation_id,
+    };
+    char padded[AWAI_SHARED_PERSIST_ENV_BYTES];
+    memset(padded, '#', sizeof(padded));
+    memcpy(padded, env, sizeof(env) - 1);
+    assert(awai_state_bind(&backend, &shared));
+    assert(awai_state_initialize(&backend.io, padded) == AWAI_SHARED_COMMITTED);
+    assert(awai_boot_get_state(&platform, &state) && state.active == 0);
+    restart(&disk);
+    /* Lose the final flush acknowledgement. The retry must reuse the same ID. */
+    disk.stop_at = 4;
+    assert(awai_boot_update_active(&platform, 1) == AWAI_PERSIST_COMMITTED);
+    assert(ids == 1);
+    restart(&disk);
+    assert(awai_boot_get_state(&platform, &state) && state.active == 1);
+    assert(state.slot[1].bootable && !state.slot[1].successful && !state.slot[1].attempts);
+    assert(awai_shared_persist_read(&shared, &disk, &snapshot) && snapshot.generation == 2);
+    disk.fenced = false;
+    assert(!awai_boot_get_state(&platform, &state));
+    assert(awai_boot_update_active(&platform, 0) == AWAI_PERSIST_REJECTED);
+    assert(!disk.event && ids == 1);
+}
+
 int main(void) {
+    check_firmware_update();
     static const char a[AWAI_SHARED_PERSIST_ENV_BYTES] = "slot=a";
     static const char b[AWAI_SHARED_PERSIST_ENV_BYTES] = "slot=b";
     const struct awai_shared_operation_id id = {{7}};

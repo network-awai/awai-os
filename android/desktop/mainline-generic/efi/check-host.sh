@@ -20,7 +20,8 @@ mkdir -p -- "$output"
     "$gbl/efi/awai/gbl-efi-tables.c" -o "$output/check-linked-backend"
 "$output/check-linked-backend"
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -I "$gbl/efi/awai" \
-    "$here/boot-state-record.c" "$here/check-boot-state-record.c" -o "$output/check-boot-state-record"
+    "$here/boot-state-record.c" "$here/check-boot-state-record.c" \
+    "$gbl/efi/awai/avb-platform.c" -o "$output/check-boot-state-record"
 "$output/check-boot-state-record"
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -I "$gbl/efi/awai" -I "$gbl/libefi_types/include" \
     "$here/boot-state-efi.c" "$here/boot-state-record.c" "$here/check-boot-state-efi.c" \

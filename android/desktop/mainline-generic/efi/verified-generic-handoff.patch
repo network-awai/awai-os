@@ -361,3 +361,108 @@ index 02fab38..225bdcc 100644
      fn fixup_kernel_commandline(
          &mut self,
          commandline: &CStr,
+diff --git a/gbl/efi/awai/avb-platform.c b/gbl/efi/awai/avb-platform.c
+index 262b41b..ee8768a 100644
+--- a/gbl/efi/awai/avb-platform.c
++++ b/gbl/efi/awai/avb-platform.c
+@@ -3,8 +3,15 @@
+
+ bool awai_boot_get_state(const struct awai_avb_platform *platform, struct awai_slot_state *state)
+ {
++    if (!platform || !state)
++        return false;
++    if (platform->shared_state) {
++        struct awai_shared_snapshot snapshot;
++        return awai_shared_persist_read(platform->shared_state, platform->disk, &snapshot)
++            && awai_read_slot_state(snapshot.env, sizeof(snapshot.env), state);
++    }
+     char block[AWAI_GRUBENV_SIZE];
+-    return state && platform->read_persist && platform->read_persist(platform->disk, block)
++    return platform->read_persist && platform->read_persist(platform->disk, block)
+         && awai_read_slot_state(block, sizeof(block), state);
+ }
+
+@@ -37,9 +44,19 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
+ {
+     char before[AWAI_GRUBENV_SIZE], after[AWAI_GRUBENV_SIZE];
+     struct awai_slot_state state;
+-    if (!platform || slot > 1 || !platform->read_persist || !platform->replace_persist
+-        || !platform->read_persist(platform->disk, before)
+-        || !awai_read_slot_state(before, sizeof(before), &state))
++    struct awai_shared_snapshot expected;
++    if (!platform || slot > 1)
++        return AWAI_PERSIST_REJECTED;
++    if (platform->shared_state) {
++        if (!platform->new_operation_id ||
++            !awai_shared_persist_read(platform->shared_state, platform->disk, &expected))
++            return AWAI_PERSIST_REJECTED;
++        memcpy(before, expected.env, sizeof(before));
++    } else if (!platform->read_persist || !platform->replace_persist
++               || !platform->read_persist(platform->disk, before)) {
++        return AWAI_PERSIST_REJECTED;
++    }
++    if (!awai_read_slot_state(before, sizeof(before), &state))
+         return AWAI_PERSIST_REJECTED;
+
+     char bootable[] = "abootctrl_slot_a_is_bootable";
+@@ -99,6 +116,25 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
+         || state.slot[slot].attempts)
+         return AWAI_PERSIST_REJECTED;
+
++    if (platform->shared_state) {
++        struct awai_shared_operation_id id;
++        struct awai_shared_snapshot confirmed;
++        if (!platform->new_operation_id(platform->operation_id_context, &id))
++            return AWAI_PERSIST_REJECTED;
++        enum awai_shared_commit_result result = awai_shared_persist_commit(
++            platform->shared_state, platform->disk, &id, &expected, after);
++        if (result == AWAI_SHARED_UNCONFIRMED)
++            result = awai_shared_persist_commit(platform->shared_state, platform->disk,
++                                                &id, &expected, after);
++        if (result == AWAI_SHARED_REJECTED)
++            return AWAI_PERSIST_REJECTED;
++        return result == AWAI_SHARED_COMMITTED
++            && awai_shared_persist_read(platform->shared_state, platform->disk, &confirmed)
++            && confirmed.generation == expected.generation + 1
++            && !memcmp(confirmed.env, after, sizeof(after))
++            ? AWAI_PERSIST_COMMITTED : AWAI_PERSIST_UNCONFIRMED;
++    }
++
+     if (!platform->replace_persist(platform->disk, before, after)
+         || !platform->read_persist(platform->disk, before)
+         || memcmp(before, after, sizeof(after)) != 0)
+diff --git a/gbl/efi/awai/avb-platform.h b/gbl/efi/awai/avb-platform.h
+index f34563a..af6c566 100644
+--- a/gbl/efi/awai/avb-platform.h
++++ b/gbl/efi/awai/avb-platform.h
+@@ -2,12 +2,16 @@
+ #define AWAI_AVB_PLATFORM_H
+
+ #include "grub-slot-state.h"
++#include "shared-persist.h"
+ #include <stdint.h>
+
+ /* All callbacks are bound to the same boot disk. The firmware adapter must
+  * reject missing or ambiguous GPT bindings, including a duplicate persist. */
+ struct awai_avb_platform {
+     void *disk;
++    const struct awai_shared_persist *shared_state;
++    void *operation_id_context;
++    bool (*new_operation_id)(void *context, struct awai_shared_operation_id *id);
+     bool (*read_persist)(void *disk, char *block);
+     /* Atomically compare the whole block and durably replace it. False may
+      * mean the completion was lost. The caller must not undo it blindly. */
+diff --git a/gbl/efi/awai/gbl-registration.c b/gbl/efi/awai/gbl-registration.c
+index a7b5cc8..0ce56b8 100644
+--- a/gbl/efi/awai/gbl-registration.c
++++ b/gbl/efi/awai/gbl-registration.c
+@@ -36,7 +36,8 @@ bool awai_gbl_publish(const struct awai_avb_platform *platform,
+         || !registration->boot_control || !registration->avb || (count && !chain_locations)
+         || !registration->persist
+         || awai_gbl_find_persist(entries, entry_count, platform->disk) != registration->persist
+-        || !platform->rollback || !platform->replace_persist
++        || !platform->rollback || (platform->shared_state
++            ? !platform->new_operation_id : !platform->replace_persist)
+         || !platform->partition_size || !platform->read_partition
+         || !platform->expected_key || !platform->expected_key_size
+         || !awai_boot_get_state(platform, &state) || !awai_avb_read_index(platform, 0, &index))
