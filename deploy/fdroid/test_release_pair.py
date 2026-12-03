@@ -13,6 +13,10 @@ spec = spec_from_file_location("verifier", Path(__file__).with_name("verify-stan
 verifier = module_from_spec(spec)
 spec.loader.exec_module(verifier)
 
+installer_spec = spec_from_file_location("installer", Path(__file__).with_name("stage-installer.py"))
+installer = module_from_spec(installer_spec)
+installer_spec.loader.exec_module(installer)
+
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -72,6 +76,31 @@ class ReleasePairTest(unittest.TestCase):
 
     def test_verified_pair(self):
         self.assertEqual(self.verify()["matchingProductApks"], 6)
+
+    def test_installer_cli_records_repository_url(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch).resolve()
+            (root / installer.STANDARD_APPS).mkdir(parents=True)
+            trust = root / "trust"
+            trust.mkdir()
+            for name in installer.TRUST_LIMITS:
+                (trust / name).write_bytes(name.encode())
+            pins = [
+                {"id": app_id, "package": package, "signerSha256": "c" * 64,
+                 "path": str(installer.STANDARD_APPS / (module + ".apk"))}
+                for app_id, (package, module) in installer.stager.APPS.items()
+            ]
+            url = self.repository + "/"
+            argv = ["stage-installer.py", "--source-root", str(root), "--build-tools", str(root),
+                    "--store-trust", str(trust), "--repository-sha256", self.repo_pin,
+                    "--repository-url", url, "--repository-earliest-ms", "1",
+                    "--repository-latest-ms", "3", "--catalog-revision-floor", "1"]
+            with (patch("sys.argv", argv), patch("sys.stdout", io.StringIO()),
+                  patch.object(installer.stager, "load_lock", return_value=pins),
+                  patch.object(installer.stager, "verify_apk")):
+                installer.main()
+            config = root / installer.DESTINATION / "assets/installer-trust.json"
+            self.assertEqual(json.loads(config.read_text())["repositoryUrl"], url)
 
     def test_incompatible_pair_is_rejected(self):
         for options, message in (
