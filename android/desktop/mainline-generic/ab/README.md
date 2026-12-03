@@ -74,3 +74,20 @@ on the selected boot slot's NVMe namespace and creates
 `/dev/block/awai_boot_state` before mounting the system. A duplicate UUID,
 a mismatched GPT label or a different NVMe namespace aborts the handoff.
 The earlier v2 handoff continues to work without the shared-state UUID.
+
+For the protected v3 profile, stage the matching BootControl HAL in the
+isolated build inputs before invoking Soong. Pass the shared-persistence
+header from the pinned GBL checkout. The script checks its digest and the
+Android hardware revision.
+
+```sh
+bash stage-boot-state-hal.sh "$ANDROID_SOURCE/hardware/mainline/common" \
+  "$GBL_CHECKOUT/gbl/efi/awai/shared-persist.h"
+```
+
+The HAL opens the raw alias only when `ro.boot.awai_ab_handoff` is v3.
+Init labels the node separately from other block devices, and the vendor
+policy grants it only to the BootControl HAL. Multi-field HAL mutations
+run serially and share the record's compare-and-commit operation. Missing
+or unreadable shared state stops the v3 HAL rather than using the legacy
+GRUB environment.
