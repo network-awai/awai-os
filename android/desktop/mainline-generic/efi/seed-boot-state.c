@@ -46,7 +46,8 @@ int main(int argc, char **argv) {
     }
     char env[AWAI_GRUBENV_SIZE];
     if (!factory_environment(argv[1], env)) {
-        fputs("Use a complete grub-editenv block with slot A pending and slot B disabled.\n", stderr);
+        fputs("Use a complete grub-editenv block with slot A pending, slot B disabled "
+              "and snapshot merge status none.\n", stderr);
         return 1;
     }
     uint8_t region[AWAI_STATE_BYTES] = {0};

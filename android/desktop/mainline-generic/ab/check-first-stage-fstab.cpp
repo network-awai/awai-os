@@ -1,5 +1,6 @@
 #include <sys/mount.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <set>
@@ -171,13 +172,14 @@ int main(int argc, char** argv) {
         slot_suffix = suffix;
         CHECK(ReadFstabFromFile(argv[1], &fstab));
         std::set<std::string> remaining = {
-            "/metadata", "/system", "/vendor", "/system_dlkm", "/vendor_dlkm", "/data",
+            "/metadata", "/system", "/vendor", "/system_dlkm", "/vendor_dlkm", "/data", "/misc",
         };
         for (const auto& entry : fstab) {
             const auto& flags = entry.fs_mgr_flags;
             CHECK(remaining.erase(entry.mount_point) == 1);
             CHECK(!flags.formattable && !flags.no_fail);
-            CHECK(flags.first_stage_mount == (entry.mount_point != "/data"));
+            CHECK(flags.first_stage_mount ==
+                  (entry.mount_point != "/data" && entry.mount_point != "/misc"));
             if (entry.mount_point == "/metadata") {
                 CHECK(entry.fs_type == "ext4");
                 CHECK(entry.blk_device == "/dev/block/by-name/awai_ab_metadata");
@@ -185,6 +187,10 @@ int main(int argc, char** argv) {
             } else if (entry.mount_point == "/data") {
                 CHECK(entry.blk_device == "/dev/block/by-name/userdata");
                 CHECK(flags.late_mount && flags.file_encryption && flags.checkpoint_blk);
+            } else if (entry.mount_point == "/misc") {
+                CHECK(entry.blk_device == "/dev/block/by-name/misc");
+                CHECK(entry.fs_type == "emmc");
+                CHECK(!flags.late_mount && !flags.logical && !flags.slot_select && !flags.avb);
             } else {
                 CHECK(entry.fs_type == "erofs" && (entry.flags & MS_RDONLY));
                 CHECK(entry.blk_device == entry.mount_point.substr(1) + suffix);
@@ -220,6 +226,17 @@ int main(int argc, char** argv) {
         CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
         data->blk_device = "/dev/block/by-name/userdata";
         data->fs_mgr_flags.file_encryption = false;
+        CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
+        unsafe_fstab = fstab;
+        auto* misc = android::fs_mgr::GetEntryForMountPoint(&unsafe_fstab, "/misc");
+        misc->blk_device = "/dev/block/by-name/userdata";
+        CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
+        misc->blk_device = "/dev/block/by-name/misc";
+        misc->fs_mgr_flags.first_stage_mount = true;
+        CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
+        unsafe_fstab.erase(std::remove_if(unsafe_fstab.begin(), unsafe_fstab.end(),
+                                         [](const auto& entry) { return entry.mount_point == "/misc"; }),
+                           unsafe_fstab.end());
         CHECK(!CheckAwaiAbFstab(unsafe_fstab, suffix));
         std::cout << "PASS: " << suffix << " logical partitions, AVB flags and isolated metadata\n";
     }

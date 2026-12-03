@@ -112,6 +112,23 @@ static void check_firmware_update(void) {
     memset(padded, '#', sizeof(padded));
     memcpy(padded, env, sizeof(env) - 1);
     assert(awai_factory_slot_state(padded));
+    char invalid_seed[sizeof(padded)];
+    const char merge_key[] = "abootctrl_global_snapshot_merge_status=";
+    const char *merge = strstr(env, merge_key);
+    assert(merge);
+    const size_t offset = merge - env;
+    const size_t merge_line = sizeof(merge_key) - 1 + sizeof("none\n") - 1;
+    memcpy(invalid_seed, padded, sizeof(padded));
+    memmove(invalid_seed + offset, invalid_seed + offset + merge_line,
+            sizeof(padded) - offset - merge_line);
+    memset(invalid_seed + sizeof(padded) - merge_line, '#', merge_line);
+    assert(!awai_factory_slot_state(invalid_seed));
+    memcpy(invalid_seed, padded, sizeof(padded));
+    memcpy(invalid_seed + offset + sizeof(merge_key) - 1, "busy", 4);
+    assert(!awai_factory_slot_state(invalid_seed));
+    memcpy(invalid_seed, padded, sizeof(padded));
+    memcpy(invalid_seed + sizeof(env) - 1, merge, merge_line);
+    assert(!awai_factory_slot_state(invalid_seed));
     assert(awai_state_bind(&backend, &shared));
     assert(awai_state_initialize(&backend.io, padded) == AWAI_SHARED_COMMITTED);
     assert(awai_boot_get_state(&platform, &state) && state.active == 0);
