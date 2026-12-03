@@ -10,10 +10,10 @@ import {
   createClientOperationBroker, createEncryptedClientStorageBackend, mountRestrictedClientApp,
   verifyClientArtifact, verifySignedClientDescriptor,
 } from '../../../otehon/shell/vendor/kotoba-client-runtime.js';
-import {REQUESTED_CAPABILITIES, SEND_SELECTOR} from '../src/operations.js';
-import {createShareHandler} from '../src/send.js';
-import {bootRestrictedGuest} from '../src/guest-entry.js';
-import {createStandaloneSafeHost} from '../src/storage.js';
+import {REQUESTED_CAPABILITIES, SEND_SELECTOR} from '../src/operations.ts';
+import {createShareHandler} from '../src/send.ts';
+import {bootRestrictedGuest} from '../src/guest-entry.ts';
+import {createStandaloneSafeHost} from '../src/storage.ts';
 import {createHost} from '../../../packages/awai-shell/host.js';
 
 const appDir = fileURLToPath(new URL('../', import.meta.url));
@@ -79,6 +79,7 @@ function makeHostDom() {
   const frames = [];
   const doc = {
     defaultView: {MouseEvent: class {}, performance: {now: () => 0}},
+    querySelector() { return null; },
     createElement(tag) {
       const el = new FakeHTMLElement(tag, doc);
       if (tag === 'iframe') {
@@ -95,9 +96,9 @@ function makeHostDom() {
   return {doc, container, frames, FakeHTMLElement, FakeMutationObserver};
 }
 
-test('P1 #1: canonical mountRestrictedClientApp mounts self-contained guest.html and persists via kotoba.client.local.v1 on opaque origin', async () => {
+test('P1 #1: canonical mountRestrictedClientApp mounts self-contained guest.html and persists via kotoba.client.local.v1 on opaque origin', async t => {
   // Ensure dist/guest.html is built cleanly.
-  execFileSync('node', ['scripts/build.mjs'], {cwd: appDir, stdio: 'pipe'});
+  execFileSync('node', ['scripts/build.mts'], {cwd: appDir, stdio: 'pipe'});
   const guestBytes = readFileSync(resolve(appDir, 'dist/guest.html'));
   const guestHtml = guestBytes.toString('utf8');
   assert.ok(guestBytes.byteLength < 8 * 1024 * 1024, 'guest.html fits mountRestrictedClientApp 8 MiB budget');
@@ -170,6 +171,7 @@ test('P1 #1: canonical mountRestrictedClientApp mounts self-contained guest.html
     });
 
     const mounted = await mountRestrictedClientApp({artifact, container, broker, hostLocal});
+    t.after(() => mounted.close());
     assert.equal(frames.length, 1);
     const frame = frames[0];
     assert.equal(frame.sandbox, 'allow-scripts');
@@ -188,7 +190,7 @@ test('P1 #1: canonical mountRestrictedClientApp mounts self-contained guest.html
       addEventListener() {},
       removeEventListener() {},
     };
-    const guest = bootRestrictedGuest({win: opaqueWin, doc: null});
+    const guest = bootRestrictedGuest({win: opaqueWin, doc: null, authorizeHostStorage: port => port === guestPort});
     const {store} = await guest.attachPort(guestPort);
 
     // Persist a draft update over kotoba.client.local.v1 -> hostLocal -> encrypted backend!
@@ -205,11 +207,12 @@ test('P1 #1: canonical mountRestrictedClientApp mounts self-contained guest.html
     // Round-2 P1 #3: Two concurrent MessagePort guests racing at revision 1 -> only ONE succeeds,
     // the second receives state-conflict (zero silent lost update).
     const mountedB = await mountRestrictedClientApp({artifact, container, broker, hostLocal});
+    t.after(() => mountedB.close());
     assert.equal(frames.length, 2);
     const frameB = frames[1];
     for (const fn of frameB._listeners.get('load') ?? []) fn({});
     const guestPortB = frameB._posted[0].transfer[0];
-    const guestB = bootRestrictedGuest({win: opaqueWin, doc: null});
+    const guestB = bootRestrictedGuest({win: opaqueWin, doc: null, authorizeHostStorage: port => port === guestPortB});
     await guestB.attachPort(guestPortB);
 
     const clientA = guest.getClient();

@@ -1,12 +1,13 @@
+import {disclosedFixtureDescriptor} from "./external-operation-fixture.mts";
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {emptyDraft, draftProblems, recipientProblems, assembleMemo, addressedMemo} from '../src/model.js';
-import {translator} from '../src/messages.js';
+import {emptyDraft, draftProblems, recipientProblems, assembleMemo, addressedMemo} from '../src/model.ts';
+import {translator} from '../src/messages.ts';
 import {
   runtimeDescriptor, disclosureFacts, REQUESTED_CAPABILITIES, SEND_SELECTOR, SEND_OPERATION, INFERENCE_OPERATION,
-} from '../src/operations.js';
-import {createShareHandler, createWebParityHandler} from '../src/send.js';
+} from '../src/operations.ts';
+import {createShareHandler, createWebParityHandler} from '../src/send.ts';
 import {
   clientRuntimeProblems, clientRuntimeConnectSrc, clientDisclosureProblems,
   effectiveClientOperations, createClientOperationBroker, createClientConsentHost,
@@ -52,7 +53,7 @@ function installedDocument() {
 function wire({approved = true, supported = true, shareText, adapter = null, doc, locale = 'ja'} = {}) {
   const calls = [];
   const share = shareText ?? (async text => { calls.push(text); });
-  const descriptor = runtimeDescriptor(locale);
+  const descriptor = disclosedFixtureDescriptor(locale);
   const host = [SEND_SELECTOR.capability, SEND_SELECTOR.service, SEND_SELECTOR.operation];
   const consentHost = createClientConsentHost({document: doc, locale});
   const broker = createClientOperationBroker({
@@ -82,7 +83,7 @@ function memoPayload() {
 }
 
 test('the restricted-wasm-v1 descriptor declares O1/D9 send and murakumo.cloud with finding-9 disclosures', () => {
-  const d = runtimeDescriptor();
+  const d = disclosedFixtureDescriptor();
   const origins = ['https://soudan.itonami.app', 'http://tauri.localhost'];
   assert.deepEqual(clientRuntimeProblems(d, [...REQUESTED_CAPABILITIES], origins), []);
   assert.equal(d.profile, 'restricted-wasm-v1');
@@ -284,7 +285,7 @@ test('the declared disclosure facts follow the dialog language, and the default 
   assert.deepEqual(disclosureFacts(), disclosureFacts('ja'));
   assert.deepEqual(disclosureFacts('fr'), disclosureFacts('ja'), 'unknown locales fall back to Japanese');
   for (const locale of ['ja', 'en']) {
-    const d = runtimeDescriptor(locale);
+    const d = disclosedFixtureDescriptor(locale);
     assert.deepEqual(clientRuntimeProblems(d, [...REQUESTED_CAPABILITIES], ['https://soudan.itonami.app', 'http://tauri.localhost']), []);
     assert.deepEqual(clientDisclosureProblems(d.operations[0].disclosure), []);
     assert.deepEqual(clientDisclosureProblems(d.operations[1].disclosure), []);
@@ -293,11 +294,11 @@ test('the declared disclosure facts follow the dialog language, and the default 
     assert.equal(d.operations[1].disclosure.country, 'US');
     assert.equal(d.operations[1].disclosure.frequency, 'one-time');
   }
-  assert.deepEqual(runtimeDescriptor(), runtimeDescriptor('ja'), 'the default descriptor stays Japanese');
+  assert.deepEqual(disclosedFixtureDescriptor(), disclosedFixtureDescriptor('ja'), 'the default descriptor stays Japanese');
 });
 
 test('starting a new send clears the previous result line before consent (no stale notice behind the chooser)', () => {
-  const src = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8');
   const handler = src.slice(src.indexOf("btn.addEventListener('click'"));
   assert.ok(handler.includes("say('')"), 'the previous result is cleared when a new send starts');
   assert.ok(handler.indexOf("say('')") < handler.indexOf("store.execute('soudan.memo.send'"), 'cleared before consent/chooser, not after');

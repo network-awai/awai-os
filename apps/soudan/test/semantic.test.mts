@@ -4,15 +4,15 @@ import {readFileSync} from 'node:fs';
 import {
   STATE_SCHEMA, EXPORT_SCHEMA, emptyDraft, restoreAppState, parseLawyerCardPaste,
   assembleMemo, formatMemoMarkdown, buildMemoExportV1,
-} from '../src/model.js';
-import {translator} from '../src/messages.js';
+} from '../src/model.ts';
+import {translator} from '../src/messages.ts';
 import {
   SEMANTIC_OPERATIONS, SEMANTIC_STATES, DISABLED_REASON_ANDROID_OR_LOCAL_ONLY,
   DISABLED_REASON_BROKER_UNAVAILABLE, createSemanticStore,
-} from '../src/semantic.js';
-import {SEND_SELECTOR} from '../src/operations.js';
-import {MURAKUMO_ENDPOINT_URL} from '../src/inference.js';
-import {createFormSession} from '../src/form-session.js';
+} from '../src/semantic.ts';
+import {SEND_SELECTOR} from '../src/operations.ts';
+import {MURAKUMO_ENDPOINT_URL} from '../src/inference.ts';
+import {createFormSession} from '../src/form-session.ts';
 
 const t = translator('ja');
 
@@ -49,7 +49,8 @@ test('restoreAppState initializes 1 default draft on first open and cleanly migr
 test('PR #29 semantic operations cover create/select/update/delete, evidence, assemble, send dry-run, and audit minimization', async () => {
   assert.deepEqual([...SEMANTIC_OPERATIONS], [
     'soudan.draft.create', 'soudan.draft.select', 'soudan.draft.update', 'soudan.draft.delete',
-    'soudan.evidence.add', 'soudan.evidence.remove', 'soudan.memo.assemble', 'soudan.memo.send',
+    'soudan.timeline.add', 'soudan.timeline.remove', 'soudan.evidence.add', 'soudan.evidence.attach-hash',
+    'soudan.evidence.remove', 'soudan.recipient.set', 'soudan.memo.assemble', 'soudan.memo.send',
     'soudan.inference.organize', 'soudan.audit.list',
   ]);
   assert.deepEqual([...SEMANTIC_STATES], ['idle', 'proposal.ready', 'governor.blocked', 'consent.required', 'audit.recorded']);
@@ -243,8 +244,8 @@ test('P1 #3: persist failures (state-conflict and storage rejection) propagate o
   assert.equal(store.getState().drafts.length, 1);
   assert.equal(store.getActiveDraft().draft.summary, '最新データ');
 
-  // Verify app.js routes mutation feedback through statusMessageForMutation (never unconditional success).
-  const appSrc = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  // Verify app.ts routes mutation feedback through statusMessageForMutation (never unconditional success).
+  const appSrc = readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8');
   assert.ok(appSrc.includes("statusMessageForMutation(res, 'drafts.deleted', t)"));
   assert.ok(appSrc.includes("statusMessageForMutation(res, 'drafts.created', t)"));
   assert.ok(appSrc.includes("statusMessageForMutation(res, 'saved', t)"));
@@ -278,8 +279,8 @@ test('P1 #4: organization proposal is bound to originating draftId and cannot ov
   assert.equal(store.getActiveDraft().draft.summary, '相談Bの元の内容', 'draft-2 MUST remain untouched');
 });
 
-test('P2 #5: normal Save in app.js routes through soudan.draft.update with human actor and O8-minimized audit', async () => {
-  const appSrc = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+test('P2 #5: normal Save in app.ts routes through soudan.draft.update with human actor and O8-minimized audit', async () => {
+  const appSrc = readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8');
   const saveBlock = appSrc.slice(appSrc.indexOf('async function save()'), appSrc.indexOf('function field('));
   assert.ok(saveBlock.includes("session.save({actor: {kind: 'human'}})"), 'save() must invoke session.save with human actor');
   assert.ok(!saveBlock.includes('host.write('), 'save() must not bypass semantic store by calling host.write directly');
@@ -366,8 +367,8 @@ test('Round-2 P1 #2: Send dry-run preview reads live editing snapshot WITHOUT pe
   assert.equal(store.getActiveDraft().draft.summary, '', 'dry-run MUST NOT persist unsaved summary');
   assert.equal(store.getActiveDraft().draft.recipient.name, '', 'dry-run MUST NOT persist unsaved recipient');
 
-  // Verify app.js dryRunBtn does not call save()
-  const appSrc = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  // Verify app.ts dryRunBtn does not call save()
+  const appSrc = readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8');
   const dryBlock = appSrc.slice(appSrc.indexOf("dryRunBtn.addEventListener('click'"), appSrc.indexOf("const actions = el('div', null, 'actions');\n  const saveButton"));
   assert.ok(!dryBlock.includes('save('), 'dryRunBtn click handler must not call save()');
 });
@@ -901,8 +902,8 @@ test('PR #31 (1faaabc6 §3.2): getSnapshot() exposes activeOps & disabledOps ali
     {op: 'soudan.inference.organize', disabledReason: 'android-no-internet-or-local-only'},
   ]);
 
-  // 6. Verify app.js wires getSnapshot() activeOps/disabledOps to UI attributes cleanly.
-  const appSrc = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  // 6. Verify app.ts wires getSnapshot() activeOps/disabledOps to UI attributes cleanly.
+  const appSrc = readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8');
   assert.ok(appSrc.includes('store.getSnapshot()'));
   assert.ok(appSrc.includes('main.dataset.activeOps'));
   assert.ok(appSrc.includes('main.dataset.disabledOps'));

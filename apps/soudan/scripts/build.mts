@@ -3,7 +3,7 @@
 //   with `connect-src 'none';` in ALL standalone HTML files (index.html, foreign-info.html, embed.html),
 //   plus self-contained single-file `guest.html` for canonical `mountRestrictedClientApp` (restricted-wasm-v1),
 //   zero symlinks, strictly < 10 MiB per file (NAME_PLANE_MAX_FILE_BLOCKS=40), and dist/release.json.
-// - Tauri (`npm run build:tauri` / `--target tauri`): outputs Tauri frontend `dist-tauri/` where
+// - Tauri (`pnpm run build:tauri` / `--target tauri`): outputs Tauri frontend `dist-tauri/` where
 //   index.html carries `connect-src ipc: http://ipc.localhost;` (required because WebView intersects HTML
 //   <meta CSP> with tauri.conf.json app.security.csp) while foreign-info.html & embed.html keep `connect-src 'none';`.
 import {distributeUi} from '../../../packages/awai-ui/distribute.mjs';
@@ -12,6 +12,7 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
+import {build} from 'esbuild';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // strictly < 10 MiB (yataverse-bytes 40-block cap)
 const MAX_GUEST_HTML_BYTES = 8 * 1024 * 1024; // mountRestrictedClientApp 8388608 char budget
@@ -30,15 +31,17 @@ const sha = b => createHash('sha256').update(b).digest('hex');
 await rm(out, {recursive: true, force: true});
 await mkdir(out, {recursive: true});
 
-const srcModules = [
-  'style.css', 'app.js', 'embed.js', 'model.js', 'messages.js',
-  'operations.js', 'send.js', 'inference.js', 'semantic.js', 'mcp-app.js',
-  'storage.js', 'form-session.js', 'guest-entry.js',
-];
-for (const name of srcModules) {
-  await copyFile(resolve(app, 'src', name), resolve(out, name));
-}
-await copyFile(resolve(repo, 'packages/awai-shell/host.js'), resolve(out, 'host.js'));
+await copyFile(resolve(app, 'src/style.css'), resolve(out, 'style.css'));
+const bundleOptions = {
+  bundle: true, platform: 'browser', target: 'es2022', define: {'process.env.NODE_ENV': '"production"'},
+} as const;
+await build({
+  ...bundleOptions,
+  entryPoints: { app: resolve(app, 'src/app.ts'), embed: resolve(app, 'src/embed.ts') },
+  external: ['./awai-ui/index.js', './runtime.js'],
+  format: 'esm',
+  outdir: out,
+});
 
 // Inline icon into index.html (Android WebView re-requests linked icons on URL/hash changes).
 const icon = 'data:image/png;base64,' + (await readFile(resolve(app, 'src-tauri/icons/32x32.png'))).toString('base64');
@@ -57,20 +60,13 @@ for (const htmlFile of ['foreign-info.html', 'embed.html']) {
 
 // Build genuinely self-contained single-file restricted-wasm-v1 guest entry (`guest.html`) with
 // zero external <script src> / <link href> and zero direct localStorage startup dependency.
-function stripModuleSyntax(code) {
-  return code
-    .replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\s*$/gm, '')
-    .replace(/^export\s+\{[^}]+\};\s*$/gm, '')
-    .replace(/^export\s+(?=(?:const|let|var|async\s+function|function|class)\b)/gm, '');
-}
-const guestOrder = ['messages.js', 'model.js', 'operations.js', 'send.js', 'inference.js', 'semantic.js', 'storage.js', 'guest-entry.js'];
-const guestParts = [];
-for (const name of guestOrder) {
-  guestParts.push(`// --- ${name} ---\n` + stripModuleSyntax(await readFile(resolve(app, 'src', name), 'utf8')));
-}
-const guestScript = `(function(){\n'use strict';\n${guestParts.join('\n')}\n})();`;
-// Validate bundled JS syntax at build time.
-new Function(guestScript);
+const guest = await build({
+  ...bundleOptions,
+  entryPoints: [resolve(app, 'src/guest-entry.ts')],
+  format: 'iife',
+  write: false,
+});
+const guestScript = guest.outputFiles[0].text;
 const styleCss = await readFile(resolve(app, 'src/style.css'), 'utf8');
 const guestHtml = [
   '<!doctype html>',
@@ -112,14 +108,14 @@ for (const [input, output] of [['kotoba-client-runtime.js', 'runtime.js'], ['kot
 
 // Verify checked-in app-descriptor.json matches runtimeDescriptor('ja'), passes Z25-06 host-local & Z25-08 disclosure contracts, and validates cleanly.
 const {
-  runtimeDescriptor, REQUESTED_CAPABILITIES, SEND_SELECTOR, INFERENCE_SELECTOR,
+  runtimeDescriptor,
   validateHostLocalContract, validateOperationDisclosures, validateHtmlSurface, validateCspPolicy,
-} = await import('../src/operations.js');
+} = await import('../src/operations.ts');
 const {clientRuntimeProblems, clientRuntimeConnectSrc} = await import('../../../otehon/shell/vendor/kotoba-client-runtime.js');
 const descriptor = runtimeDescriptor('ja');
 const checkedIn = JSON.parse(await readFile(resolve(app, 'app-descriptor.json'), 'utf8'));
 if (JSON.stringify(checkedIn) !== JSON.stringify(descriptor)) {
-  throw Error('app-descriptor.json drifted from src/operations.js runtimeDescriptor("ja")');
+  throw Error('app-descriptor.json drifted from src/operations.ts runtimeDescriptor("ja")');
 }
 const hostLocalCheck = validateHostLocalContract(checkedIn);
 if (!hostLocalCheck.ok) {
@@ -130,18 +126,16 @@ if (!disclosureCheck.ok) {
   throw Error('Z25-08 operation disclosure contract violation: ' + JSON.stringify(disclosureCheck.problems));
 }
 const appOrigins = ['https://soudan.itonami.app', 'http://tauri.localhost', 'https://tauri.localhost'];
-const problems = clientRuntimeProblems(descriptor, [...REQUESTED_CAPABILITIES], appOrigins);
+const problems = clientRuntimeProblems(descriptor, [], appOrigins);
 if (problems.length) throw Error('invalid runtime descriptor: ' + JSON.stringify(problems));
 if (descriptor.profile !== 'restricted-wasm-v1') throw Error('descriptor profile must be restricted-wasm-v1');
 if (descriptor.entry !== 'guest.html') throw Error('descriptor entry must point to self-contained guest.html');
-if (descriptor.operations.length !== 2
-  || descriptor.operations[0].capability !== SEND_SELECTOR.capability
-  || descriptor.operations[1].capability !== INFERENCE_SELECTOR.capability) {
+if (descriptor.operations.length !== 0) {
   throw Error('unexpected operations in descriptor');
 }
 
-const declaredConnect = clientRuntimeConnectSrc(descriptor, [...REQUESTED_CAPABILITIES], [], appOrigins);
-if (declaredConnect !== 'connect-src https://api.murakumo.cloud') {
+const declaredConnect = clientRuntimeConnectSrc(descriptor, [], [], appOrigins);
+if (declaredConnect !== "connect-src 'none'") {
   throw Error('unexpected connect-src from descriptor: ' + declaredConnect);
 }
 
@@ -162,6 +156,7 @@ if (tauriConf.build.frontendDist !== '../dist-tauri') {
   throw Error('tauri.conf.json frontendDist must point to ../dist-tauri');
 }
 await writeFile(resolve(out, 'descriptor.json'), JSON.stringify(descriptor, null, 2) + '\n');
+await copyFile(resolve(app, 'sdk/ontology-binding.json'), resolve(out, 'ontology-binding.json'));
 await distributeUi(out);
 
 // Verify every built HTML entry in output directory (including guest.html) satisfies Z25-06 remote-script & CSP gates.

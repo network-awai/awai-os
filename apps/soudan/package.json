@@ -3,17 +3,34 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@10.17.1",
   "scripts": {
-    "check:public": "node scripts/check-public.mjs",
-    "build": "node scripts/check-public.mjs && node scripts/build.mjs",
-    "build:tauri": "node scripts/check-public.mjs && node scripts/build.mjs --target tauri",
-    "test": "node scripts/check-public.mjs && node --test ../../packages/awai-shell/test/*.test.mjs test/*.test.mjs",
+    "compile:ontology": "maker -i ontology.mts",
+    "generate:sdk": "pnpm run compile:ontology && node generate-sdk.mts",
+    "check:public": "node scripts/check-public.mts",
+    "build": "pnpm check:public && pnpm generate:sdk && node scripts/build.mts",
+    "build:tauri": "pnpm check:public && pnpm generate:sdk && node scripts/build.mts --target tauri",
+    "test": "pnpm check:public && pnpm generate:sdk && node --import tsx --test ../../packages/awai-shell/test/*.test.mjs test/*.test.mts",
     "tauri": "tauri",
-    "build:desktop": "npm run build:tauri && tauri build --no-bundle",
-    "build:android": "npm run build:tauri && tauri android build --apk --target aarch64",
-    "build:android:dual": "npm run build:tauri && npx tauri android build --apk --target aarch64 x86_64"
+    "build:desktop": "tauri build --no-bundle",
+    "build:android": "tauri android build --apk --target aarch64",
+    "build:android:dual": "tauri android build --apk --target aarch64 x86_64"
+  },
+  "dependencies": {
+    "@osdk/api": "2.96.0",
+    "@osdk/client": "2.96.0",
+    "@osdk/react": "2.96.0",
+    "@osdk/react-components": "0.74.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "3.0.0-alpha.6"
+    "@osdk/generator": "2.96.0",
+    "@osdk/generator-converters.ontologyir": "2.96.0",
+    "@osdk/maker": "0.95.0",
+    "@tauri-apps/cli": "3.0.0-alpha.6",
+    "esbuild": "0.25.12",
+    "multiformats": "13.4.2",
+    "tsx": "4.21.0"
   }
 }

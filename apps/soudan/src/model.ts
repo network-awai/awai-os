@@ -74,6 +74,7 @@ export function sanitizeAuditEntry(entry) {
   if (!AUDIT_OUTCOMES.has(entry.outcome)) return null;
   if (!AUDIT_TARGETS.has(entry.targetKind)) return null;
   const out = {id: entry.id, timestamp: entry.timestamp, op: entry.op, actor: {kind}, outcome: entry.outcome, targetKind: entry.targetKind};
+  if (typeof entry.draftId === 'string' && /^[a-z0-9_-]{1,40}$/.test(entry.draftId)) out.draftId = entry.draftId;
   if (typeof entry.gateName === 'string' && SAFE_CODE.test(entry.gateName)) out.gateName = entry.gateName;
   return out;
 }
