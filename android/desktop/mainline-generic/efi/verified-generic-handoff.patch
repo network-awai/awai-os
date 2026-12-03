@@ -494,3 +494,33 @@ index a7b5cc8..0ce56b8 100644
          || !platform->partition_size || !platform->read_partition
          || !platform->expected_key || !platform->expected_key_size
          || !awai_boot_get_state(platform, &state) || !awai_avb_read_index(platform, 0, &index))
+diff --git a/gbl/efi/awai/gbl-efi-provider.c b/gbl/efi/awai/gbl-efi-provider.c
+index b6d83a4..79f3710 100644
+--- a/gbl/efi/awai/gbl-efi-provider.c
++++ b/gbl/efi/awai/gbl-efi-provider.c
+@@ -48,9 +48,9 @@ bool awai_efi_start_provider(const struct awai_efi_disk_identity *selected,
+                              const unsigned *locations, size_t location_count)
+ {
+     if (!registrar || (location_count && !locations) || !provider_bound(selected, provider)
+-        || !provider->persist || !provider->persist_has_atomic_replace
+-        || !provider->persist_has_atomic_replace(selected->media, provider->persist)
++        || !provider->persist || provider->platform->shared_state != provider->shared_persist
+         || !awai_shared_persist_ready(provider->shared_persist, selected->media)
++        || provider->shared_persist->state_partition == provider->persist
+         || !provider->platform->rollback || !provider->platform->read_index
+         || !provider->platform->advance_index || !provider->protected_nv_ready
+         || !provider->protected_nv_ready(provider->platform->rollback, locations, location_count)
+diff --git a/gbl/efi/awai/gbl-efi-provider.h b/gbl/efi/awai/gbl-efi-provider.h
+index 0e99583..8ed6b9b 100644
+--- a/gbl/efi/awai/gbl-efi-provider.h
++++ b/gbl/efi/awai/gbl-efi-provider.h
+@@ -17,9 +17,6 @@ struct awai_efi_provider {
+     const struct awai_avb_platform *platform;
+     const void *persist;
+     const struct awai_shared_persist *shared_persist;
+-    /* Firmware platform attests the selected persist backend supports durable,
+-     * atomic compare-and-replace; an ordinary write+flush cannot attest this. */
+-    bool (*persist_has_atomic_replace)(const void *media, const void *persist);
+     /* The build-linked backend must confirm provisioning and current read/
+      * advance authorization for implicit location zero and all chain locations.
+      * The proof must apply to the very context used by read_index/advance_index.

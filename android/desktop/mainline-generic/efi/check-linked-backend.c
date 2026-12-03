@@ -1,7 +1,76 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "linked-backend.h"
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+static bool qualified(void *context) { return context != NULL; }
+
+static bool read_shared(void *context, struct awai_shared_snapshot *out) {
+    (void)context;
+    (void)out;
+    return false;
+}
+
+static enum awai_shared_commit_result commit_shared(
+    void *context, const struct awai_shared_operation_id *id,
+    const struct awai_shared_snapshot *expected, const char *replacement) {
+    (void)context;
+    (void)id;
+    (void)expected;
+    (void)replacement;
+    return AWAI_SHARED_REJECTED;
+}
+
+static bool read_index(void *context, unsigned location, uint64_t *value) {
+    (void)context;
+    (void)location;
+    (void)value;
+    return false;
+}
+
+static bool advance_index(void *context, unsigned location, uint64_t old_value, uint64_t next) {
+    (void)context;
+    (void)location;
+    (void)old_value;
+    (void)next;
+    return false;
+}
+
+static unsigned nv_checks;
+static bool reject_unprovisioned_nv(const void *context, const unsigned *locations, size_t count) {
+    assert(context && !locations && !count);
+    ++nv_checks;
+    return false;
+}
+
+static void check_shared_gate(const struct awai_efi_disk_identity *disk,
+                              struct awai_efi_registrar *registrar) {
+    const int persist = 2;
+    const int state_partition = 3;
+    int rollback = 4;
+    struct awai_shared_persist shared = {
+        .abi = AWAI_SHARED_PERSIST_ABI, .media = disk->media, .state_partition = &state_partition,
+        .context = &rollback, .legacy_writers_fenced = qualified,
+        .durable_commit_order_proven = qualified, .read_committed = read_shared, .commit = commit_shared,
+    };
+    struct awai_avb_platform platform = {
+        .disk = (void *)disk->media, .shared_state = &shared, .rollback = &rollback,
+        .read_index = read_index, .advance_index = advance_index,
+    };
+    const struct awai_efi_provider provider = {
+        .disk = *disk, .platform = &platform, .persist = &persist,
+        .shared_persist = &shared, .protected_nv_ready = reject_unprovisioned_nv,
+    };
+    assert(!awai_efi_start_provider(disk, &provider, registrar, NULL, 0, NULL, 0));
+    assert(nv_checks == 1);
+    platform.shared_state = NULL;
+    assert(!awai_efi_start_provider(disk, &provider, registrar, NULL, 0, NULL, 0));
+    platform.shared_state = &shared;
+    shared.state_partition = &persist;
+    assert(!awai_efi_start_provider(disk, &provider, registrar, NULL, 0, NULL, 0));
+    assert(nv_checks == 1 && !registrar->handle);
+}
 
 int main(void)
 {
@@ -14,6 +83,7 @@ int main(void)
     if (awai_efi_register_linked_backend(&system, &disk, &persist, &boot_state, &registrar) || registrar.handle) {
         return EXIT_FAILURE;
     }
+    check_shared_gate(&disk, &registrar);
     puts("Unprovisioned reference checkout publishes no EFI protocol handle");
     return EXIT_SUCCESS;
 }
