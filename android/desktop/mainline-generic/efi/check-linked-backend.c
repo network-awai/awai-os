@@ -150,6 +150,121 @@ static bool read_locked_nv(void *context, const uint8_t *command, size_t size,
     return fixture->tpm_read_ok;
 }
 
+static bool valid_slot_environment(void *disk, char *block) {
+    static const char data[] =
+        "# GRUB Environment Block\n"
+        "abootctrl_global_active_slot=a\n"
+        "abootctrl_global_current_slot=a\n"
+        "abootctrl_global_no_auto_slot_switch=false\n"
+        "abootctrl_slot_a_is_bootable=true\n"
+        "abootctrl_slot_a_is_successful=false\n"
+        "abootctrl_slot_a_retry_count=\n"
+        "abootctrl_slot_b_is_bootable=false\n"
+        "abootctrl_slot_b_is_successful=false\n"
+        "abootctrl_slot_b_retry_count=\n";
+    assert(disk);
+    memset(block, '#', AWAI_GRUBENV_SIZE);
+    memcpy(block, data, sizeof(data) - 1);
+    return true;
+}
+
+static bool no_slot_change(void *disk, const char *before, const char *after) {
+    (void)disk;
+    (void)before;
+    (void)after;
+    return false;
+}
+
+static bool known_rollback(void *store, unsigned location, uint64_t *value) {
+    assert(store && !location);
+    *value = 5;
+    return true;
+}
+
+static bool check_publish_pair(void *context, const struct awai_gbl_guid *boot_guid,
+                                void *boot, const struct awai_gbl_guid *avb_guid, void *avb) {
+    assert(boot_guid && boot && avb_guid && avb);
+    ++*(unsigned *)context;
+    return true;
+}
+
+static void check_gbl_partition_io(void) {
+    int disk = 1, persist = 2, boot = 3, avb = 4, rollback = 5;
+    static const uint8_t key[] = {1};
+    struct awai_avb_platform platform = {
+        .disk = &disk, .read_persist = valid_slot_environment, .replace_persist = no_slot_change,
+        .rollback = &rollback, .read_index = known_rollback, .advance_index = advance_index,
+        .expected_key = key, .expected_key_size = sizeof(key),
+    };
+    struct awai_gpt_entry entry = {
+        .disk = &disk, .partition = &persist, .name = "persist", .linux_data = true,
+    };
+    unsigned calls = 0;
+    struct awai_gbl_registration registration = {
+        .context = &calls, .persist = &persist, .publish_pair = check_publish_pair,
+        .boot_control = &boot, .avb = &avb,
+    };
+    assert(!awai_gbl_publish(&platform, &registration, &entry, 1, NULL, 0));
+    assert(calls == 0);
+    registration.gbl_owns_partition_io = true;
+    entry.disk = &persist;
+    assert(!awai_gbl_publish(&platform, &registration, &entry, 1, NULL, 0));
+    assert(calls == 0);
+    entry.disk = &disk;
+    assert(awai_gbl_publish(&platform, &registration, &entry, 1, NULL, 0));
+    assert(calls == 1);
+}
+
+static void check_normal_backend(const struct awai_efi_disk_identity *selected) {
+    static struct awai_efi_normal_backend backend;
+    struct awai_efi_backend_request request = {0};
+    assert(!awai_efi_prepare_normal_backend(&backend, selected, NULL, qualified, &request));
+    assert(!backend.platform.disk && !request.platform);
+    assert(awai_efi_prepare_normal_backend(&backend, selected, qualified, qualified, &request));
+    assert(!awai_efi_prepare_normal_backend(&backend, selected, qualified, qualified, &request));
+    assert(awai_efi_same_disk(selected, &request.provider.disk));
+    assert(request.platform == &backend.platform && request.rollback == &backend.rollback);
+    assert(request.tables == &backend.tables && request.enrolled_policy == &backend.enrolled);
+    assert(request.boot_state_storage == &backend.boot_state);
+    assert(!request.rollback_initial_values && !request.rollback_location_count);
+    assert(!request.platform->partition_size && !request.platform->read_partition);
+
+    const struct awai_efi_policy *policy = request.policy;
+    GblEfiAvbDeviceStatus verified_status = GBL_EFI_AVB_DEVICE_STATUS_UNLOCKED;
+    assert(policy->read_device_status(policy->context, &verified_status) == EFI_STATUS_SUCCESS);
+    assert(verified_status == 0);
+    size_t count = 1;
+    assert(policy->read_partition_attributes(policy->context, &count, NULL) == EFI_STATUS_SUCCESS);
+    assert(count == 0);
+    GblEfiOneShotBootMode mode = GBL_EFI_ONE_SHOT_BOOT_MODE_RECOVERY;
+    assert(policy->get_one_shot_boot_mode(policy->context, &mode) == EFI_STATUS_SUCCESS);
+    assert(mode == GBL_EFI_ONE_SHOT_BOOT_MODE_NONE);
+    assert(policy->write_lock_state(policy->context, GBL_EFI_AVB_LOCK_TYPE_DEVICE,
+                                    GBL_EFI_AVB_LOCK_STATE_UNLOCKED) == EFI_STATUS_ACCESS_DENIED);
+    assert(policy->factory_data_reset(policy->context) == EFI_STATUS_ACCESS_DENIED);
+
+    const EfiChar8 name[] = "example";
+    uint8_t byte = 0;
+    size_t capacity = 1;
+    assert(policy->read_persistent_value(policy->context, name, &capacity, &byte) == EFI_STATUS_NOT_FOUND);
+    assert(capacity == 0);
+    assert(policy->write_persistent_value(policy->context, name, 1, &byte) == EFI_STATUS_ACCESS_DENIED);
+
+    GblEfiAvbVerificationResult result = {.color_flags = GBL_EFI_AVB_BOOT_COLOR_GREEN};
+    assert(policy->handle_verification_result(policy->context, &result) == EFI_STATUS_ACCESS_DENIED);
+    static const EfiChar8 digest[] = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    result.digest = digest;
+    assert(policy->handle_verification_result(policy->context, &result) == EFI_STATUS_SUCCESS);
+    result.color_flags |= GBL_EFI_AVB_BOOT_COLOR_RED_EIO;
+    assert(policy->handle_verification_result(policy->context, &result) == EFI_STATUS_ACCESS_DENIED);
+
+    GblEfiLoadedOs os = {.kernel_size = 16, .kernel = 0x1000};
+    assert(policy->handle_loaded_os(policy->context, &os) == EFI_STATUS_ACCESS_DENIED);
+    os.ramdisk = 0x2000;
+    os.ramdisk_size = 16;
+    assert(policy->handle_loaded_os(policy->context, &os) == EFI_STATUS_SUCCESS);
+}
+
 static void check_locked_boot(void) {
     struct boot_policy_fixture fixture = {
         .device_status = GBL_EFI_AVB_DEVICE_STATUS_UNLOCKABLE, .tpm_read_ok = true,
@@ -244,6 +359,8 @@ int main(void)
     assert(awai_efi_register_linked_backend(&system, &disk, &persist, &persist, &registrar)
            == AWAI_EFI_DISK_BINDING);
     check_shared_gate(&disk, &registrar);
+    check_normal_backend(&disk);
+    check_gbl_partition_io();
     check_locked_boot();
     puts("Unprovisioned reference checkout publishes no EFI protocol handle");
     return EXIT_SUCCESS;

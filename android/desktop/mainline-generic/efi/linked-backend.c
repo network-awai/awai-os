@@ -23,6 +23,35 @@ static bool new_operation_id(void *context, struct awai_shared_operation_id *id)
     return true;
 }
 
+bool awai_efi_prepare_normal_backend(struct awai_efi_normal_backend *backend,
+                                     const struct awai_efi_disk_identity *selected,
+                                     bool (*legacy_writers_fenced)(void *context),
+                                     bool (*durable_ordering_proven)(void *context),
+                                     struct awai_efi_backend_request *request) {
+    if (!backend || !selected || !selected->media || !request || backend->platform.disk
+        || !legacy_writers_fenced || !durable_ordering_proven)
+        return false;
+
+    backend->platform = (struct awai_avb_platform) {
+        .disk = (void *)selected->media,
+        .expected_key = awai_7735hs_release_avb_key,
+        .expected_key_size = sizeof(awai_7735hs_release_avb_key),
+        .rollback = &backend->rollback,
+    };
+    *request = (struct awai_efi_backend_request) {
+        .provider = {.disk = *selected, .platform = &backend->platform},
+        .platform = &backend->platform,
+        .rollback = &backend->rollback,
+        .tables = &backend->tables,
+        .policy = awai_efi_normal_boot_policy(),
+        .enrolled_policy = &backend->enrolled,
+        .boot_state_storage = &backend->boot_state,
+        .legacy_writers_fenced = legacy_writers_fenced,
+        .durable_ordering_proven = durable_ordering_proven,
+    };
+    return true;
+}
+
 uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                                       const struct awai_efi_disk_identity *selected,
                                       const struct awai_efi_partition_identity *persist,
@@ -78,8 +107,10 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     if (!awai_tpm_nv_bind_tcg2(registrar, request.rollback))
         return AWAI_EFI_TPM_TRANSPORT;
     if (request.enrolled_policy
-        && !awai_tpm_nv_attach_enrolled_policy(request.rollback, request.enrolled_policy))
+        && !awai_tpm_nv_attach_enrolled_policy(request.rollback, request.enrolled_policy)) {
+        report_boot_pcrs(system_table, request.rollback, linked_pcr_source);
         return AWAI_EFI_PROVIDER_POLICY;
+    }
     if (!awai_state_efi_bind_partition(request.boot_state_storage, system_table, selected,
                                       boot_state, request.legacy_writers_fenced,
                                       request.durable_ordering_proven))
@@ -95,6 +126,10 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     platform->read_index = awai_tpm_nv_read;
     platform->advance_index = awai_tpm_nv_advance;
     provider->protected_nv_ready = awai_tpm_nv_ready;
+    /* The normal EFI path hands the same selected disk to Rust GBL for all
+     * image I/O. The legacy C direct-reader path keeps its callback contract. */
+    provider->gbl_owns_partition_io = policy == awai_efi_normal_boot_policy()
+        && request.enrolled_policy != NULL;
     if (!awai_efi_verified_tables_init(request.tables, provider->platform, policy))
         return AWAI_EFI_PROTOCOL_PUBLISH;
     if (request.rollback_initial_values) {

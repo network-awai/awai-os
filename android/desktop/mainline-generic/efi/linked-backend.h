@@ -29,6 +29,21 @@ struct awai_efi_backend_request {
     bool (*durable_ordering_proven)(void *context);
 };
 
+/* Backend-owned storage for the enrolled, locked 7735HS boot path. */
+struct awai_efi_normal_backend {
+    struct awai_avb_platform platform;
+    struct awai_efi_verified_tables tables;
+    struct awai_tpm_nv_rollback rollback;
+    struct awai_state_efi_storage boot_state;
+    struct awai_tpm_nv_enrolled_policy enrolled;
+};
+
+bool awai_efi_prepare_normal_backend(struct awai_efi_normal_backend *backend,
+                                     const struct awai_efi_disk_identity *selected,
+                                     bool (*legacy_writers_fenced)(void *context),
+                                     bool (*durable_ordering_proven)(void *context),
+                                     struct awai_efi_backend_request *request);
+
 bool awai_efi_get_linked_backend(const EfiSystemTable *system_table,
                                  const struct awai_efi_disk_identity *selected,
                                  const struct awai_efi_partition_identity *persist,

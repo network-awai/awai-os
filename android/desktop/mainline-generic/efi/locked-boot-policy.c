@@ -129,3 +129,90 @@ bool awai_efi_verified_tables_init(struct awai_efi_verified_tables *verified,
     verified->tables.boot.handle_loaded_os = handle_verified_os;
     return true;
 }
+
+static EfiStatus normal_status(void *context, GblEfiAvbDeviceStatus *status) {
+    (void)context;
+    if (!status)
+        return EFI_STATUS_INVALID_PARAMETER;
+    *status = 0; /* Locked and not unlockable. */
+    return EFI_STATUS_SUCCESS;
+}
+
+static EfiStatus normal_partition_attributes(void *context, size_t *count,
+                                              GblEfiAvbPartitionAttributes *partitions) {
+    (void)context;
+    (void)partitions;
+    if (!count)
+        return EFI_STATUS_INVALID_PARAMETER;
+    /* All boot and OS image requirements come from GBL and signed vbmeta. */
+    *count = 0;
+    return EFI_STATUS_SUCCESS;
+}
+
+static EfiStatus normal_read_persistent(void *context, const EfiChar8 *name,
+                                        size_t *size, uint8_t *value) {
+    (void)context;
+    (void)name;
+    (void)value;
+    if (!size)
+        return EFI_STATUS_INVALID_PARAMETER;
+    *size = 0;
+    return EFI_STATUS_NOT_FOUND;
+}
+
+static EfiStatus normal_write_persistent(void *context, const EfiChar8 *name,
+                                         size_t size, const uint8_t *value) {
+    (void)context;
+    (void)name;
+    (void)size;
+    (void)value;
+    return EFI_STATUS_ACCESS_DENIED;
+}
+
+static EfiStatus normal_verification(void *context, const GblEfiAvbVerificationResult *result) {
+    (void)context;
+    return result && result->color_flags == GBL_EFI_AVB_BOOT_COLOR_GREEN && valid_digest(result->digest)
+        ? EFI_STATUS_SUCCESS : EFI_STATUS_ACCESS_DENIED;
+}
+
+static EfiStatus normal_write_lock_state(void *context, GblEfiAvbLockType type,
+                                         GblEfiAvbLockState state) {
+    (void)context;
+    (void)type;
+    (void)state;
+    return EFI_STATUS_ACCESS_DENIED;
+}
+
+static EfiStatus normal_factory_reset(void *context) {
+    (void)context;
+    return EFI_STATUS_ACCESS_DENIED;
+}
+
+static EfiStatus normal_boot_mode(void *context, GblEfiOneShotBootMode *mode) {
+    (void)context;
+    if (!mode)
+        return EFI_STATUS_INVALID_PARAMETER;
+    *mode = GBL_EFI_ONE_SHOT_BOOT_MODE_NONE;
+    return EFI_STATUS_SUCCESS;
+}
+
+static EfiStatus normal_handoff(void *context, const GblEfiLoadedOs *os) {
+    (void)context;
+    return os && os->kernel && os->kernel_size && os->ramdisk && os->ramdisk_size
+        ? EFI_STATUS_SUCCESS : EFI_STATUS_ACCESS_DENIED;
+}
+
+const struct awai_efi_policy *awai_efi_normal_boot_policy(void) {
+    static const struct awai_efi_policy policy = {
+        .read_device_status = normal_status,
+        .read_partition_attributes = normal_partition_attributes,
+        .read_persistent_value = normal_read_persistent,
+        .write_persistent_value = normal_write_persistent,
+        .handle_verification_result = normal_verification,
+        .write_lock_state = normal_write_lock_state,
+        .factory_data_reset = normal_factory_reset,
+        .get_one_shot_boot_mode = normal_boot_mode,
+        .handle_loaded_os = normal_handoff,
+    };
+    return &policy;
+}

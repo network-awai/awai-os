@@ -159,6 +159,17 @@ they measure. The attachment never creates or initializes NV indexes and
 requires the existing product TPM provisioning and Secure Boot gates.
 Chained rollback locations still use the existing explicit policy path.
 
+The product profile can call `awai_efi_prepare_normal_backend` with
+a static `awai_efi_normal_backend`, the enrolled index map and the
+state-writer and flush qualification callbacks. This supplies the locked
+UEFI policy, the release AVB public key, the shared state and the TPM
+contexts. Rust GBL reads boot images on the same selected GPT disk, so this
+profile does not require independent C partition readers. Only a green
+AVB result with a valid digest and a complete kernel and ramdisk can
+reach the handoff. Firmware does not accept an unlock, an arbitrary
+AVB persistent value write or a firmware-initiated data reset through
+this profile. The managed-verity value remains in its dedicated TPM index.
+
 ## Isolated rollback NV authorization check
 
 Run `check-tpm-nv-policy.py` with Python 3, `swtpm` and `swtpm_ioctl` from
