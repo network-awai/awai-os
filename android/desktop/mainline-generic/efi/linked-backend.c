@@ -3,15 +3,16 @@
 #include "release-avb-key.h"
 #include <string.h>
 
-bool awai_efi_register_linked_backend(const struct awai_efi_disk_identity *selected,
+bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
+                                      const struct awai_efi_disk_identity *selected,
                                       const uint8_t persist_part_uuid[16],
                                       struct awai_efi_registrar *registrar)
 {
     const uint8_t zero_guid[16] = {0};
     struct awai_efi_backend_request request = {0};
-    if (!selected || !selected->media || !registrar || !persist_part_uuid ||
+    if (!system_table || !selected || !selected->media || !registrar || !persist_part_uuid ||
         !memcmp(selected->gpt_guid, zero_guid, 16) || !memcmp(persist_part_uuid, zero_guid, 16) ||
-        !awai_efi_get_linked_backend(selected, persist_part_uuid, registrar, &request)) {
+        !awai_efi_get_linked_backend(system_table, selected, persist_part_uuid, registrar, &request)) {
         return false;
     }
     struct awai_efi_provider *provider = &request.provider;

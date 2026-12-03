@@ -94,8 +94,8 @@ committed value by reading it back.
 
 The same swtpm check compiles this adapter and exercises its transport
 against the actual software TPM. The reference EFI build still uses the
-backend that denies registration. The linked backend receives the Registrar already bound to the real
-UEFI Boot Services and can bind the staged TCG2 transport with
+backend that denies registration. The linked backend receives the live System Table and the Registrar
+already bound to UEFI Boot Services and can bind the staged TCG2 transport with
 `awai_tpm_nv_bind_tcg2`. Product integration still supplies the approved
 PCR and NV configuration and the protected shared persistence backend.
 
@@ -114,3 +114,14 @@ for protecting and serializing accesses, confirming durable flush ordering,
 binding to the selected disk and partition, qualifying writer fencing, and
 provisioning the region through the installer. Consumers never initialize the
 region on a corrupt read.
+
+The staged EFI Block I/O adapter binds the transport to the exact selected
+whole-disk handle and limits it to the supplied GPT extent. It accepts 512-byte
+or 4 KiB logical sectors, applies the firmware's alignment rule, checks the
+media ID on each operation and uses the firmware's `FlushBlocks` for every
+barrier. Host checks cover the address bounds, alignment, flush requests,
+identity changes, and the read/write path through the shared record.
+
+The product backend must still supply the verified extent and qualify durable
+ordering on the actual media. Its Android HAL and factory installer also need
+to use that same region.

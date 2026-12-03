@@ -22,5 +22,9 @@ mkdir -p -- "$output"
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -I "$gbl/efi/awai" \
     "$here/boot-state-record.c" "$here/check-boot-state-record.c" -o "$output/check-boot-state-record"
 "$output/check-boot-state-record"
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -I "$gbl/efi/awai" -I "$gbl/libefi_types/include" \
+    "$here/boot-state-efi.c" "$here/boot-state-record.c" "$here/check-boot-state-efi.c" \
+    -o "$output/check-boot-state-efi"
+"$output/check-boot-state-efi"
 "$rustc" --edition 2024 --test "$here/awai_generic.rs" -o "$output/check-bootconfig"
 "$output/check-bootconfig"

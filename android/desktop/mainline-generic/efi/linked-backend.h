@@ -4,6 +4,7 @@
 
 #include "gbl-efi-provider.h"
 #include "gbl-efi-tables.h"
+#include <uefi/system_table.h>
 
 /* This context is provided by one explicitly linked product backend. Its
  * objects must remain live until the EFI image ends. The backend must use the
@@ -19,11 +20,13 @@ struct awai_efi_backend_request {
     uint8_t persist_part_uuid[16];
 };
 
-bool awai_efi_get_linked_backend(const struct awai_efi_disk_identity *selected,
+bool awai_efi_get_linked_backend(const EfiSystemTable *system_table,
+                                 const struct awai_efi_disk_identity *selected,
                                  const uint8_t persist_part_uuid[16],
                                  const struct awai_efi_registrar *registrar,
                                  struct awai_efi_backend_request *request);
-bool awai_efi_register_linked_backend(const struct awai_efi_disk_identity *selected,
+bool awai_efi_register_linked_backend(const EfiSystemTable *system_table,
+                                      const struct awai_efi_disk_identity *selected,
                                       const uint8_t persist_part_uuid[16],
                                       struct awai_efi_registrar *registrar);
 

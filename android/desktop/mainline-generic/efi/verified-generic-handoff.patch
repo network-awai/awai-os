@@ -1,8 +1,8 @@
 diff --git a/gbl/efi/BUILD b/gbl/efi/BUILD
-index 2062e0d..56449c5 100644
+index 2062e0d..ec10ad6 100644
 --- a/gbl/efi/BUILD
 +++ b/gbl/efi/BUILD
-@@ -49,6 +49,11 @@ cc_library(
+@@ -49,6 +49,12 @@ cc_library(
          "awai/gbl-efi-provider.c",
          "awai/gbl-efi-boot-services.c",
          "awai/gbl-efi-tables.c",
@@ -11,11 +11,12 @@ index 2062e0d..56449c5 100644
 +        "awai/tpm-nv-rollback.c",
 +        "awai/tpm-nv-tcg2.c",
 +        "awai/boot-state-record.c",
++        "awai/boot-state-efi.c",
      ],
      hdrs = glob(["awai/*.h"]),
      deps = [
 diff --git a/gbl/efi/src/awai_provider.rs b/gbl/efi/src/awai_provider.rs
-index 4239ec1..2528586 100644
+index 4239ec1..9df96c4 100644
 --- a/gbl/efi/src/awai_provider.rs
 +++ b/gbl/efi/src/awai_provider.rs
 @@ -3,21 +3,7 @@ use crate::efi_blocks::EfiGblDisk;
@@ -41,7 +42,7 @@ index 4239ec1..2528586 100644
 
  /// Mirrors `struct awai_efi_disk_identity` in `awai/gbl-efi-provider.h`.
  #[repr(C)]
-@@ -39,20 +25,13 @@ pub(crate) struct Registrar {
+@@ -39,20 +25,14 @@ pub(crate) struct Registrar {
      handle: *mut c_void,
  }
 
@@ -60,13 +61,14 @@ index 4239ec1..2528586 100644
 -        locations: *const core::ffi::c_uint,
 -        location_count: usize,
 +    fn awai_efi_register_linked_backend(
++        system_table: *const c_void,
 +        selected: *const DiskIdentity,
 +        persist_part_uuid: *const u8,
 +        registrar: *mut Registrar,
      ) -> bool;
  }
 
-@@ -86,40 +65,57 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
+@@ -86,40 +66,60 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
      }
  }
 
@@ -148,7 +150,10 @@ index 4239ec1..2528586 100644
 -    register(entry, &read, &selected, &mut registrar, None)
 +    // SAFETY: The pointers name initialized data until the registration returns.
 +    // The linked backend owns the published tables and their contexts.
-+    if !unsafe { awai_efi_register_linked_backend(&selected, parts.persist.as_ptr(), &mut registrar) } {
++    let system_table = entry.system_table().as_ptr().cast::<c_void>();
++    if !unsafe {
++        awai_efi_register_linked_backend(system_table, &selected, parts.persist.as_ptr(), &mut registrar)
++    } {
 +        return Err(Error::Unsupported);
 +    }
 +    Ok(parts)
