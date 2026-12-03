@@ -1,9 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "linked-backend.h"
+#include "boot-pcr-evidence.h"
 #include "release-avb-key.h"
 #include "secure-boot-efi.h"
 #include "tpm-nv-tcg2.h"
 #include <string.h>
+
+static const EfiChar16 linked_pcr_source[] =
+    u"AWAI_EFI_SECURE_BOOT=ON\r\nAWAI_EFI_TPM2_PCR_SOURCE=LINKED_EFI\r\n";
 
 static bool new_operation_id(void *context, struct awai_shared_operation_id *id) {
     struct awai_shared_operation_id candidate;
@@ -54,8 +58,12 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         case AWAI_SECURE_BOOT_ENFORCING: break;
         default: return AWAI_EFI_SECURE_BOOT_UNREADABLE;
     }
-    if (!awai_efi_get_linked_backend(system_table, selected, persist, boot_state, registrar, &request))
+    if (!awai_efi_get_linked_backend(system_table, selected, persist, boot_state, registrar, &request)) {
+        struct awai_tpm_nv_rollback transport = {0};
+        if (awai_tpm_nv_bind_tcg2(registrar, &transport))
+            report_boot_pcrs(system_table, &transport, linked_pcr_source);
         return AWAI_EFI_PROVIDER_ABSENT;
+    }
     struct awai_efi_provider *provider = &request.provider;
     const struct awai_efi_policy *policy = request.policy;
     if (!awai_efi_same_disk(selected, &provider->disk) || !provider->platform ||
@@ -92,7 +100,9 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     request.tables->boot.handle_loaded_os = close_rollback_writer;
     provider->boot_control = &request.tables->boot;
     provider->avb = &request.tables->avb;
-    return awai_efi_start_provider(selected, provider, registrar, request.entries, request.entry_count,
-                                   request.rollback_locations, request.rollback_location_count)
-        ? AWAI_EFI_REGISTERED : AWAI_EFI_PROTOCOL_PUBLISH;
+    if (awai_efi_start_provider(selected, provider, registrar, request.entries, request.entry_count,
+                               request.rollback_locations, request.rollback_location_count))
+        return AWAI_EFI_REGISTERED;
+    report_boot_pcrs(system_table, request.rollback, linked_pcr_source);
+    return AWAI_EFI_PROTOCOL_PUBLISH;
 }

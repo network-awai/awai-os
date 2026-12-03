@@ -49,14 +49,15 @@ either protocol table. The reference backend still refuses registration.
 
 `tcg2-probe.c` is a standalone x86_64 EFI application. It displays the
 firmware's Secure Boot variable and checks whether a TPM 2.0 responds to
-`TPM2_GetCapability` through TCG2. The probe issues no NV, PCR, disk or
-firmware writes. It keeps the result on the console until reboot.
+`TPM2_GetCapability` through TCG2. It also reads the SHA-256 bank's
+PCRs 4 and 7 in a single `TPM2_PCR_Read` snapshot. The read-only probe
+keeps the result on the console until reboot.
 
 Build with Clang, LLD and the headers from the pinned GBL checkout.
 
 ```sh
 gbl="$GBL_CHECKOUT/gbl"
-for source in tcg2-probe.c tpm-nv-tcg2.c "$gbl/efi/awai/gbl-efi-boot-services.c"; do
+for source in tcg2-probe.c tpm-nv-rollback.c tpm-nv-tcg2.c "$gbl/efi/awai/gbl-efi-boot-services.c"; do
   name=${source##*/}
   clang --target=x86_64-unknown-windows -std=c2x -ffreestanding \
     -fno-stack-protector -O2 -Wall -Wextra -Werror \
@@ -65,7 +66,8 @@ for source in tcg2-probe.c tpm-nv-tcg2.c "$gbl/efi/awai/gbl-efi-boot-services.c"
 done
 lld-link /subsystem:efi_application /entry:efi_main /nodefaultlib \
   /out:"$TASK_OUTPUT/BOOTX64.EFI" "$TASK_OUTPUT/tcg2-probe.obj" \
-  "$TASK_OUTPUT/tpm-nv-tcg2.obj" "$TASK_OUTPUT/gbl-efi-boot-services.obj"
+  "$TASK_OUTPUT/tpm-nv-rollback.obj" "$TASK_OUTPUT/tpm-nv-tcg2.obj" \
+  "$TASK_OUTPUT/gbl-efi-boot-services.obj"
 ```
 
 For an isolated QEMU check, put the resulting file in a disposable FAT
@@ -73,7 +75,7 @@ volume at `EFI/BOOT/BOOTX64.EFI`. With OVMF and a TPM 2.0 emulator, expect
 `AWAI_EFI_TPM2=RESPONDED` and a manufacturer value. Without a TPM, expect
 `AWAI_EFI_TPM2=UNAVAILABLE`. The Secure Boot probe also reads `SetupMode`.
 It lists the TPM's allocated NV index handles with `TPM2_GetCapability`.
-Use the list for index collision checks only when the output ends with
+Use the list for index collision checks only when the output contains
 `AWAI_EFI_TPM2_NV_INVENTORY=COMPLETE`. The probe reads no NV contents.
 `SETUP` identifies unprovisioned firmware and `UNKNOWN` identifies missing
 or inconsistent values. The linked provider only registers with enforcement
@@ -81,6 +83,15 @@ enabled. The actual image signature and firmware trust database remain
 separate product checks. A TPM response verifies the transport only.
 NV provisioning, policy and block-state transaction checks remain part
 of the product backend.
+
+The standalone probe marks PCRs as `AWAI_EFI_TPM2_PCR_SOURCE=DIAGNOSTIC`.
+Use those values to verify the measurement path. For the rollback policy, use
+the `LINKED_EFI` receipt with `AWAI_EFI_TPM2_PCR_READ=COMPLETE` from the exact
+signed release EFI under Secure Boot enforcement. The linked EFI emits this
+receipt when the backend is unavailable or publication fails after the TPM
+transport is bound. Record the booted EFI SHA-256 and firmware trust
+readback together with the receipt. [TPM2_PCR_Read](https://medias.cdn.trustedcomputinggroup.org/production/Trusted_Platform_Module_2_0_Library_Part_3_Commands_Version_184_pub_2337d80b91.pdf#page=178)
+defines the bank and digest response.
 
 Before allocating fresh NV indexes, export the complete probe output and the
 `avbtool info_image` output for the independently verified main `vbmeta.img`.

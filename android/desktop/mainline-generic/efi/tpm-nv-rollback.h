@@ -27,6 +27,15 @@ struct awai_tpm_nv_rollback {
 /* Return exactly size bytes (1–32) from the configured TPM. */
 bool awai_tpm_get_random(const struct awai_tpm_nv_rollback *ctx, uint8_t *out, size_t size);
 
+struct awai_tpm_boot_pcrs {
+    uint32_t update_counter;
+    uint8_t boot_manager[32];
+    uint8_t secure_boot[32];
+};
+
+/* Read SHA-256 PCRs 4 and 7 in one TPM snapshot. */
+bool awai_tpm_read_boot_pcrs(const struct awai_tpm_nv_rollback *ctx, struct awai_tpm_boot_pcrs *out);
+
 /* Firmware must serialize calls and restrict the configured write policy to
  * the measured, trusted writer. The adapter never creates TPM NV indices. */
 bool awai_tpm_nv_ready(const void *context, const unsigned *locations, size_t count);

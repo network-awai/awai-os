@@ -104,6 +104,25 @@ bool awai_tpm_get_random(const struct awai_tpm_nv_rollback *ctx, uint8_t *out, s
     return true;
 }
 
+bool awai_tpm_read_boot_pcrs(const struct awai_tpm_nv_rollback *ctx, struct awai_tpm_boot_pcrs *out) {
+    const uint8_t bank_selection[] = {0, 0, 0, 1, 0, SHA256, 3, 0x90, 0, 0};
+    uint8_t command[20], response[128];
+    if (!ctx || !ctx->submit || !out)
+        return false;
+    for (size_t i = 0; i < sizeof(bank_selection); ++i)
+        command[10 + i] = bank_selection[i];
+    if (!execute(ctx, NO_SESSIONS, 0x17e, command, sizeof(command), response)
+        || get32(response + 2) != 96 || !equal(response + 14, bank_selection, sizeof(bank_selection))
+        || get32(response + 24) != 2 || get16(response + 28) != 32 || get16(response + 62) != 32)
+        return false;
+    out->update_counter = get32(response + 10);
+    for (size_t i = 0; i < 32; ++i) {
+        out->boot_manager[i] = response[30 + i];
+        out->secure_boot[i] = response[64 + i];
+    }
+    return true;
+}
+
 static bool policy_session(const struct awai_tpm_nv_rollback *ctx,
                            const struct awai_tpm_nv_location *entry, uint32_t op, uint32_t *session) {
     uint8_t start[59] = {0}, pcr[58] = {0}, code[18], alternatives[86], query[14], response[128];

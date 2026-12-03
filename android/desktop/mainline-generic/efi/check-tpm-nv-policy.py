@@ -114,6 +114,11 @@ class Rollback(ctypes.Structure):
                 ("locations", ctypes.POINTER(Location)), ("location_count", ctypes.c_size_t),
                 ("pcr_select", U8 * 3), ("pcr_digest", U8 * 32)]
 
+
+class BootPcrs(ctypes.Structure):
+    _fields_ = [("update_counter", ctypes.c_uint32), ("boot_manager", U8 * 32),
+                ("secure_boot", U8 * 32)]
+
 @SUBMIT
 def adapter_transport(_, command, size, response, capacity):
     try:
@@ -141,7 +146,36 @@ def build_adapter(source_dir):
         function.restype = ctypes.c_bool
     library.awai_tpm_get_random.argtypes = [ctypes.POINTER(Rollback), ctypes.POINTER(U8), ctypes.c_size_t]
     library.awai_tpm_get_random.restype = ctypes.c_bool
+    library.awai_tpm_read_boot_pcrs.argtypes = [ctypes.POINTER(Rollback), ctypes.POINTER(BootPcrs)]
+    library.awai_tpm_read_boot_pcrs.restype = ctypes.c_bool
     return library
+
+
+def boot_pcr_readback(adapter):
+    context = Rollback(None, adapter_transport)
+    result = BootPcrs()
+    assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
+    assert bytes(result.boot_manager) == bytes(result.secure_boot) == bytes(32)
+
+    # Read a real TPM response but replace the reported selection in the fixture.
+    @SUBMIT
+    def wrong_selection(_, command, size, response, capacity):
+        reply = bytearray(submit(ctypes.string_at(command, size)))
+        assert len(reply) == 96 and capacity >= len(reply)
+        reply[21] &= ~0x10
+        ctypes.memmove(response, bytes(reply), len(reply))
+        return True
+
+    malformed = Rollback(None, wrong_selection)
+    before = bytes(result)
+    assert not adapter.awai_tpm_read_boot_pcrs(ctypes.byref(malformed), ctypes.byref(result))
+    assert bytes(result) == before
+
+    measurement = bytes(range(32))
+    call(0x182, u32(4) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + measurement, tag=SESSIONS)
+    assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
+    assert bytes(result.boot_manager) == hashlib.sha256(bytes(32) + measurement).digest()
+    assert bytes(result.secure_boot) == bytes(32)
 
 def proven(adapter):
     digest = hashlib.sha256(bytes(96)).digest()
@@ -269,7 +303,9 @@ with emulator():
     branches = (trial_digest(digest, 0x137), trial_digest(digest, 0x138))
     write(policy(False, digest, 0x137, branches), 5)
     assert read() == 5
+    boot_pcr_readback(adapter)
 report["readBackAfterRestart"] = report["readBack"]
 report["lockClearedAfterRestart"] = True
 report["newBootWriteVerified"] = True
+report["bootPcrReadVerified"] = True
 print(json.dumps(report))

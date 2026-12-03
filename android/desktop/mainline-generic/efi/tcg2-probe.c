@@ -2,6 +2,7 @@
 #include <uefi/system_table.h>
 
 #include "gbl-efi-boot-services.h"
+#include "boot-pcr-evidence.h"
 #include "secure-boot-efi.h"
 #include "tpm-nv-tcg2.h"
 
@@ -101,6 +102,7 @@ static void show_tpm2(const EfiSystemTable *system) {
     print_u32(system, u"AWAI_EFI_TPM2_MANUFACTURER=", read_be32(response + 23));
     if (!show_nv_indexes(system, &transport))
         print(system, u"AWAI_EFI_TPM2_NV_INVENTORY=QUERY_FAILED\r\n");
+    report_boot_pcrs(system, &transport, u"AWAI_EFI_TPM2_PCR_SOURCE=DIAGNOSTIC\r\n");
 }
 
 EfiStatus efi_main(EfiHandle image, EfiSystemTable *system) {
