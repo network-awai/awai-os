@@ -140,7 +140,8 @@ MAINLINE_GENERIC_LOGICAL = {"system", "vendor", "system_dlkm", "vendor_dlkm"}
 MAINLINE_GENERIC_AVB = MAINLINE_GENERIC_LOGICAL | {"boot", "vendor_boot"}
 MAINLINE_GENERIC_PROTECTED = {
     "efi", "bios", "esp", "awai_esp", "awai_generic", "misc", "persist",
-    "metadata", "userdata", "awai_ab_metadata", "awai_ab_userdata", "super", "firmware",
+    "metadata", "userdata", "awai_ab_metadata", "awai_ab_userdata", "awai_boot_state",
+    "super", "firmware",
 }
 
 
