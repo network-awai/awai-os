@@ -3,6 +3,9 @@
 #include "tpm-nv-rollback.h"
 #include <string.h>
 
+_Static_assert(EFI_STATUS_NOT_FOUND == (((EfiStatus)1 << (sizeof(EfiStatus) * 8 - 1)) | 14),
+               "EFI status constants must retain the native-width error bit");
+
 static struct awai_efi_verified_tables *verified_from_avb(GblEfiAvbProtocol *avb) {
     if (!avb)
         return NULL;

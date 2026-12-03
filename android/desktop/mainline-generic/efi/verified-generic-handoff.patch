@@ -1,3 +1,37 @@
+diff --git a/gbl/libefi_types/include/uefi/types.h b/gbl/libefi_types/include/uefi/types.h
+index b629ca8..b90b097 100644
+--- a/gbl/libefi_types/include/uefi/types.h
++++ b/gbl/libefi_types/include/uefi/types.h
+@@ -144,8 +144,18 @@ EFI_ENUM(EfiResetType, uint32_t, EFI_RESET_TYPE_COLD, EFI_RESET_TYPE_WARM,
+ #define EFI_ERROR_MASK ((uintptr_t)INTPTR_MAX + 1)
+ #define EFI_ERR(x) (EFI_ERROR_MASK | (x))
+
+-EFI_ENUM(
+-    EfiStatus, uintptr_t, EFI_STATUS_SUCCESS,
++/* Clang's MS C ABI narrows anonymous untyped enum values to int.
++ * Give status constants their native width so the UEFI error bit survives. */
++#if defined(__clang__) && defined(_WIN32) && !defined(__cplusplus)
++#define EFI_STATUS_ENUM(...) \
++    enum : uintptr_t { __VA_ARGS__ }; \
++    typedef uintptr_t EfiStatus
++#else
++#define EFI_STATUS_ENUM(...) EFI_ENUM(EfiStatus, uintptr_t, __VA_ARGS__)
++#endif
++
++EFI_STATUS_ENUM(
++    EFI_STATUS_SUCCESS,
+     EFI_STATUS_LOAD_ERROR = EFI_ERR(1),
+     EFI_STATUS_INVALID_PARAMETER = EFI_ERR(2),
+     EFI_STATUS_UNSUPPORTED = EFI_ERR(3),
+@@ -174,6 +184,8 @@ EFI_ENUM(
+     EFI_STATUS_CONNECTION_FIN = EFI_ERR(104),
+     EFI_STATUS_CONNECTION_RESET = EFI_ERR(105),
+     EFI_STATUS_CONNECTION_REFUSED = EFI_ERR(106));
++#undef EFI_STATUS_ENUM
++
+
+ #define EFI_PAGE_SIZE 4096
+
 diff --git a/gbl/efi/BUILD b/gbl/efi/BUILD
 index 2062e0d..4ccd69b 100644
 --- a/gbl/efi/BUILD
