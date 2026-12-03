@@ -2,9 +2,10 @@ import hashlib
 import io
 from pathlib import Path
 import runpy
+import stat
 from tempfile import TemporaryDirectory
 import unittest
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 
 TOOL = runpy.run_path(str(Path(__file__).with_name("prepare-target-files.py")))
@@ -24,9 +25,11 @@ LABELS = "\n".join(
                        ("vendor_boot_[ab]", "boot"), ("vbmeta_[ab]", "boot"))
 )
 QA_ADB = "SYSTEM/system_ext/etc/init/awai_qa_adb.rc"
+ADB_ROOT = "ROOT/adb_keys"
+ADB_PRODUCT = "PRODUCT/etc/security/adb_keys"
 
 
-def target_files(*, fstab=FSTAB, labels=LABELS, qa_entry=None, protected=True):
+def target_files(*, fstab=FSTAB, labels=LABELS, qa_entry=None, adb_link=None, protected=True):
     buffer = io.BytesIO()
     with ZipFile(buffer, "w") as archive:
         archive.writestr("META/misc_info.txt", "avb_avbtool=avbtool\n")
@@ -42,6 +45,11 @@ def target_files(*, fstab=FSTAB, labels=LABELS, qa_entry=None, protected=True):
             archive.writestr("VENDOR/bin/hardware_detect", b"\x7fELF")
         if qa_entry:
             archive.writestr(qa_entry, "diagnostic fixture\n")
+        if adb_link:
+            link = ZipInfo(ADB_ROOT)
+            link.create_system = 3
+            link.external_attr = (stat.S_IFLNK | 0o777) << 16
+            archive.writestr(link, adb_link)
     return buffer.getvalue()
 
 
@@ -74,15 +82,18 @@ class ProtectedTargetFilesTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             raw = Path(directory) / "target.zip"
             output = Path(directory) / "prepared.zip"
-            for qa_entry in (QA_ADB, "ROOT/adb_keys"):
-                with self.subTest(qa_entry=qa_entry):
-                    original = target_files(qa_entry=qa_entry)
+            for options in ({"qa_entry": QA_ADB}, {"qa_entry": ADB_ROOT},
+                            {"qa_entry": ADB_PRODUCT, "adb_link": "/product/etc/security/adb_keys"},
+                            {"adb_link": "/data/misc/adb/adb_keys"}):
+                with self.subTest(options=options):
+                    original = target_files(**options)
                     raw.write_bytes(original)
-                    with self.assertRaisesRegex(ValueError, f"isolated QA ADB material: {qa_entry}"):
+                    entry = options.get("qa_entry", ADB_ROOT)
+                    with self.assertRaisesRegex(ValueError, f"isolated QA ADB material: {entry}"):
                         TOOL["prepare"](raw, hashlib.sha256(original).hexdigest(), output,
                                         dedicated_ota_key=True)
                     self.assertFalse(output.exists())
-            valid = target_files()
+            valid = target_files(adb_link="/product/etc/security/adb_keys")
             raw.write_bytes(valid)
             receipt = TOOL["prepare"](raw, hashlib.sha256(valid).hexdigest(), output,
                                       dedicated_ota_key=True)

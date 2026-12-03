@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
@@ -114,8 +115,19 @@ def protected_pc_layout(archive, *, reject_diagnostic_adb=False):
 
     if reject_diagnostic_adb:
         for entry in entries:
-            if entry.filename.rsplit("/", 1)[-1] in {"adb_keys", "awai_qa_adb.rc"}:
-                raise ValueError(f"protected A/B target-files contain isolated QA ADB material: {entry.filename}")
+            if entry.filename.rsplit("/", 1)[-1] not in {"adb_keys", "awai_qa_adb.rc"}:
+                continue
+            upstream_link_target = b"/product/etc/security/adb_keys"
+            if (
+                entry.filename == "ROOT/adb_keys"
+                and entry.create_system == 3
+                and stat.S_ISLNK(entry.external_attr >> 16)
+                and entry.file_size == len(upstream_link_target)
+                and len(members(entry.filename)) == 1
+                and archive.read(entry) == upstream_link_target
+            ):
+                continue
+            raise ValueError(f"protected A/B target-files contain isolated QA ADB material: {entry.filename}")
     return "protected-v3"
 
 
