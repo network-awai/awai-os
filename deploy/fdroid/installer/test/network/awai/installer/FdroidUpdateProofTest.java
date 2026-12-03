@@ -35,6 +35,12 @@ public final class FdroidUpdateProofTest {
 
         long accepted = verify(entry, index, apk, repoPin, timestamp, timestamp, apkHash, apkSigner);
         if (accepted != timestamp) throw new AssertionError("verified timestamp");
+        if (!FdroidUpdateProof.matchesApk(apk, apk.length(), apkHash)
+                || FdroidUpdateProof.matchesApk(apk, apk.length() - 1, apkHash)
+                || FdroidUpdateProof.matchesApk(apk, apk.length() + 1, apkHash)
+                || FdroidUpdateProof.matchesApk(apk, apk.length(), wrongPin)) {
+            throw new AssertionError("installed APK must match exact signed bytes and length");
+        }
         reject(() -> verify(entry, index, apk, wrongPin, timestamp, timestamp, apkHash, apkSigner),
                 "wrong repository pin");
         reject(() -> verify(entry, index, apk, repoPin, timestamp + 1, Long.MAX_VALUE, apkHash, apkSigner),

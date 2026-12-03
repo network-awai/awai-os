@@ -116,18 +116,22 @@ public final class FdroidUpdateProof {
         require(("/" + packageName + "_" + versionCode + ".apk").equals(artifact.getString("name"))
                 && apkDigest.equals(artifact.getString("sha256")) && apkSize > 0
                 && apkSize == apkLength, "indexed APK file differs");
+        require(matchesApk(apk, apkSize, apkDigest), "APK digest differs");
+        return repository;
+    }
+
+    static boolean matchesApk(File apk, long apkSize, String apkDigest) throws Exception {
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         try (InputStream input = Files.newInputStream(apk.toPath())) {
             byte[] buffer = new byte[65536];
             long count = 0;
             for (int read; (read = input.read(buffer)) != -1;) {
                 count += read;
-                require(count <= apkSize, "APK length differs");
+                if (count > apkSize) return false;
                 sha.update(buffer, 0, read);
             }
-            require(count == apkSize && hex(sha.digest()).equals(apkDigest), "APK digest differs");
+            return count == apkSize && hex(sha.digest()).equals(apkDigest);
         }
-        return repository;
     }
 
     private static JSONObject verifyEntry(File file, String repositoryPin) throws Exception {

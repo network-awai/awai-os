@@ -8,6 +8,7 @@ import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.util.Log;
 
+import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -88,9 +89,7 @@ final class OsUpdateAuthority implements InstallerCoordinator.Authority {
 
     private boolean permitsAt(FdroidUpdateProof.VerifiedUpdate update, PackageInfo candidate, long now) {
         InstallerCoordinator.Trust trust = trustFor(update.packageName);
-        if (trust == null || repositoryUrl == null
-                || !(repositoryUrl.equals(update.repositoryAddress)
-                        || repositoryUrl.equals(update.repositoryAddress + "/"))
+        if (trust == null || !matchesRepository(update)
                 || !trust.signer.equals(update.apkSigner) || trust.catalogKeys.expiresAt <= now
                 || update.repositoryTimestamp < trust.earliestRepositoryTimestamp
                 || update.repositoryTimestamp > trust.latestRepositoryTimestamp)
@@ -115,26 +114,53 @@ final class OsUpdateAuthority implements InstallerCoordinator.Authority {
         }
     }
 
+    @Override public synchronized boolean enroll(FdroidUpdateProof.VerifiedUpdate update, PackageInfo candidate) {
+        return recordBaseline(update, candidate, true);
+    }
+
     @Override public synchronized void updated(FdroidUpdateProof.VerifiedUpdate update, PackageInfo candidate) {
+        recordBaseline(update, candidate, false);
+    }
+
+    private boolean recordBaseline(FdroidUpdateProof.VerifiedUpdate update, PackageInfo candidate,
+                                   boolean fromForegroundInstall) {
         try {
             InstallerCoordinator.Trust trust = trustFor(update.packageName);
             PackageManager manager = context.getPackageManager();
             PackageInfo current = manager.getPackageInfo(update.packageName, PACKAGE_FLAGS);
-            if (trust == null || !ownedByStore(manager, update.packageName)
+            if (trust == null || !matchesRepository(update) || !ownedByStore(manager, update.packageName)
                     || !trust.signer.equals(update.apkSigner) || !update.apkSigner.equals(AndroidUpdateFacts.signer(current))
-                    || current.getLongVersionCode() != update.versionCode)
-                return;
+                    || current.getLongVersionCode() != update.versionCode
+                    || update.catalog.getLong("revision") < trust.catalogRevisionFloor
+                    || update.repositoryTimestamp < trust.earliestRepositoryTimestamp
+                    || current.applicationInfo == null || current.applicationInfo.sourceDir == null
+                    || (current.applicationInfo.splitSourceDirs != null
+                    && current.applicationInfo.splitSourceDirs.length != 0)) {
+                return false;
+            }
+            String installedPath = current.applicationInfo.sourceDir;
+            if (fromForegroundInstall && (!STORE.equals(installerFor(manager, update.packageName))
+                    || !FdroidUpdateProof.matchesApk(new File(installedPath), update.apkBytes, update.apkDigest))) {
+                return false;
+            }
             Set<String> operations = AndroidUpdateFacts.operations(signedApp(update), candidate);
-            if (operations == null) return;
+            if (operations == null) return false;
             JSONObject baseline = new JSONObject().put("version", current.getLongVersionCode())
                     .put("signer", update.apkSigner).put("installedAt", current.lastUpdateTime)
-                    .put("operations", new JSONArray(operations));
+                    .put("sourceDir", installedPath).put("operations", new JSONArray(operations));
             save(state.edit().putString("baseline:" + update.packageName, baseline.toString())
                     .putLong("catalog-revision", Math.max(trust.catalogRevisionFloor, update.catalog.getLong("revision")))
                     .putLong(repositoryKey(trust), Math.max(trust.earliestRepositoryTimestamp, update.repositoryTimestamp)));
+            return true;
         } catch (Exception failure) {
             Log.w(TAG, "Could not record the installed app baseline", failure);
+            return false;
         }
+    }
+
+    private boolean matchesRepository(FdroidUpdateProof.VerifiedUpdate update) {
+        return repositoryUrl != null && (repositoryUrl.equals(update.repositoryAddress)
+                || repositoryUrl.equals(update.repositoryAddress + "/"));
     }
 
     private Set<String> installedOperations(PackageInfo current, String signer) throws Exception {
@@ -144,6 +170,9 @@ final class OsUpdateAuthority implements InstallerCoordinator.Authority {
         if (!signer.equals(baseline.getString("signer")) || current.getLongVersionCode() != baseline.getLong("version")
                 || current.lastUpdateTime != baseline.getLong("installedAt"))
             return null;
+        if (baseline.has("sourceDir") && (current.applicationInfo == null
+                || !baseline.getString("sourceDir").equals(current.applicationInfo.sourceDir)))
+            return null;
         JSONArray items = baseline.getJSONArray("operations");
         Set<String> operations = new TreeSet<>();
         for (int index = 0; index < items.length(); index++) operations.add(items.getString(index));
@@ -151,8 +180,12 @@ final class OsUpdateAuthority implements InstallerCoordinator.Authority {
     }
 
     private boolean ownedByStore(PackageManager manager, String packageName) throws Exception {
-        String installer = manager.getInstallSourceInfo(packageName).getInstallingPackageName();
+        String installer = installerFor(manager, packageName);
         return STORE.equals(installer) || context.getPackageName().equals(installer);
+    }
+
+    private String installerFor(PackageManager manager, String packageName) throws Exception {
+        return manager.getInstallSourceInfo(packageName).getInstallingPackageName();
     }
 
     private static JSONObject signedApp(FdroidUpdateProof.VerifiedUpdate update) throws Exception {

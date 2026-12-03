@@ -29,6 +29,16 @@ final class StoreInstallerClient {
 
     static int submit(Context context, String serviceSigner, String pkg, File apk,
                       File entry, File index, File catalog, File signature) throws Exception {
+        return call(context, serviceSigner, pkg, apk, entry, index, catalog, signature);
+    }
+
+    static int recordBaseline(Context context, String serviceSigner, String pkg,
+                              File entry, File index, File catalog, File signature) throws Exception {
+        return call(context, serviceSigner, pkg, null, entry, index, catalog, signature);
+    }
+
+    private static int call(Context context, String serviceSigner, String pkg, File apk,
+                            File entry, File index, File catalog, File signature) throws Exception {
         PackageInfo info;
         try {
             info = context.getPackageManager().getPackageInfo(PACKAGE, PackageManager.GET_SIGNING_CERTIFICATES);
@@ -66,17 +76,20 @@ final class StoreInstallerClient {
             AtomicReference<long[]> terminal = new AtomicReference<>();
             CountDownLatch done = new CountDownLatch(1);
             long request;
-            try (ParcelFileDescriptor apkFd = open(apk);
+            try (ParcelFileDescriptor apkFd = apk == null ? null : open(apk);
                  ParcelFileDescriptor entryFd = open(entry);
                  ParcelFileDescriptor indexFd = open(index);
                  ParcelFileDescriptor catalogFd = open(catalog);
                  ParcelFileDescriptor signatureFd = open(signature)) {
-                request = IAwaiUpdateInstaller.Stub.asInterface(binder).submitVerifiedUpdate(
-                        pkg, apkFd, entryFd, indexFd, catalogFd, signatureFd, new IInstallResult.Stub() {
-                            @Override public void onFinished(long id, int status) {
-                                if (terminal.compareAndSet(null, new long[]{id, status})) done.countDown();
-                            }
-                        });
+                IAwaiUpdateInstaller installer = IAwaiUpdateInstaller.Stub.asInterface(binder);
+                IInstallResult callback = new IInstallResult.Stub() {
+                    @Override public void onFinished(long id, int status) {
+                        if (terminal.compareAndSet(null, new long[]{id, status})) done.countDown();
+                    }
+                };
+                request = apkFd == null
+                        ? installer.recordInstalledBaseline(pkg, entryFd, indexFd, catalogFd, signatureFd, callback)
+                        : installer.submitVerifiedUpdate(pkg, apkFd, entryFd, indexFd, catalogFd, signatureFd, callback);
             }
             if (!done.await(90, TimeUnit.SECONDS))
                 throw new IllegalStateException("installer-result-timeout");

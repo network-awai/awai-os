@@ -62,7 +62,7 @@ final class StoreFdroidUpdate {
     }
 
     interface ConfirmedInstall {
-        void commit(File apk) throws Exception;
+        void commit(File apk, File entry, File index, File catalog, File signature) throws Exception;
     }
 
     int install(Context context, Catalog catalog, String pkg, boolean installed, ConfirmedInstall foreground)
@@ -96,6 +96,8 @@ final class StoreFdroidUpdate {
                     System.currentTimeMillis() / 1000, new Catalog(context).valueRevision(),
                     pkg, version, bytes, digest, signer);
 
+            Files.write(raw.toPath(), catalogBytes);
+            Files.write(signature.toPath(), catalogSignature);
             int result = IAwaiUpdateInstaller.REQUIRES_USER_ACTION;
             if (installed || Catalog.STORE_PACKAGE.equals(pkg)) {
                 PackageInfo current = context.getPackageManager().getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
@@ -104,12 +106,10 @@ final class StoreFdroidUpdate {
                 // A self update goes through Android confirmation: replacing the caller can
                 // terminate its process before the privileged result could be delivered.
                 if (!context.getPackageName().equals(pkg)) {
-                    Files.write(raw.toPath(), catalogBytes);
-                    Files.write(signature.toPath(), catalogSignature);
                     result = StoreInstallerClient.submit(context, installerSigner, pkg, apk, entry, index, raw, signature);
                 }
             }
-            if (result == IAwaiUpdateInstaller.REQUIRES_USER_ACTION) foreground.commit(apk);
+            if (result == IAwaiUpdateInstaller.REQUIRES_USER_ACTION) foreground.commit(apk, entry, index, raw, signature);
             return result;
         } finally {
             for (File file : Arrays.asList(signature, raw, apk, index, entry, scratch)) {
@@ -118,6 +118,8 @@ final class StoreFdroidUpdate {
             }
         }
     }
+
+    String installerSigner() { return installerSigner; }
 
     private static String apkName(String pkg, long version) { return pkg + "_" + version + ".apk"; }
 

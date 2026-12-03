@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
 import android.util.Log;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,6 +36,8 @@ final class InstallerCoordinator extends StoreInstallerBinder {
                 return true;
             }
         }
+        /** Records an exact installed package from an ordinary Store installation. */
+        boolean enroll(FdroidUpdateProof.VerifiedUpdate update, PackageInfo candidate);
         /** Persists the successful result and verified baseline. */
         void updated(FdroidUpdateProof.VerifiedUpdate update, PackageInfo candidate);
     }
@@ -76,17 +79,19 @@ final class InstallerCoordinator extends StoreInstallerBinder {
     @Override protected long submitFromStore(String packageName, ParcelFileDescriptor apk,
                                              ParcelFileDescriptor signedEntry, ParcelFileDescriptor repositoryIndex,
                                              ParcelFileDescriptor catalog, ParcelFileDescriptor catalogSignature,
-                                             IInstallResult result) {
+                                             IInstallResult result, boolean baseline) {
         if (packageName == null) throw new SecurityException("installer-package");
         Trust trust = authority.trustFor(packageName);
         if (trust == null || !inFlight.add(packageName)) throw new SecurityException("installer-package");
         long id = requestId.incrementAndGet();
         InstallerInputs staged = null;
         try {
-            staged = InstallerInputs.stage(service.getCacheDir(), trust.maxApkBytes, apk,
-                    signedEntry, repositoryIndex, catalog, catalogSignature);
+            try (ParcelFileDescriptor installed = baseline ? openInstalled(packageName) : null) {
+                staged = InstallerInputs.stage(service.getCacheDir(), trust.maxApkBytes, baseline ? installed : apk,
+                        signedEntry, repositoryIndex, catalog, catalogSignature);
+            }
             InstallerInputs owned = staged;
-            worker.execute(() -> runUpdate(id, packageName, trust, owned, result));
+            worker.execute(() -> runUpdate(id, packageName, trust, owned, result, baseline));
             return id;
         } catch (Exception failure) {
             closeStaged(staged);
@@ -96,7 +101,20 @@ final class InstallerCoordinator extends StoreInstallerBinder {
         }
     }
 
-    private void runUpdate(long id, String packageName, Trust trust, InstallerInputs inputs, IInstallResult result) {
+    private ParcelFileDescriptor openInstalled(String packageName) throws Exception {
+        PackageManager manager = service.getPackageManager();
+        PackageInfo current = manager.getPackageInfo(packageName, 0);
+        if (current.applicationInfo == null || current.applicationInfo.sourceDir == null
+                || (current.applicationInfo.splitSourceDirs != null
+                    && current.applicationInfo.splitSourceDirs.length != 0)
+                || !"network.awai.store".equals(manager.getInstallSourceInfo(packageName).getInstallingPackageName())) {
+            throw new SecurityException("installer-baseline-source");
+        }
+        return ParcelFileDescriptor.open(new File(current.applicationInfo.sourceDir), ParcelFileDescriptor.MODE_READ_ONLY);
+    }
+
+    private void runUpdate(long id, String packageName, Trust trust, InstallerInputs inputs, IInstallResult result,
+                           boolean baseline) {
         AtomicBoolean reported = new AtomicBoolean();
         try {
             PackageInfo candidate = inspectApk(packageName, trust, inputs);
@@ -106,6 +124,11 @@ final class InstallerCoordinator extends StoreInstallerBinder {
                     inputs.catalog, inputs.catalogSignature, trust.catalogKeys,
                     System.currentTimeMillis() / 1000, trust.catalogRevisionFloor, packageName,
                     candidate.getLongVersionCode(), inputs.apkDigest, trust.signer);
+            if (baseline) {
+                finish(id, packageName, result, authority.enroll(verified, candidate) ? BASELINE_RECORDED : REJECTED,
+                        reported);
+                return;
+            }
             ApprovedUpdateSession.commit(service, verified, () -> authority.permits(verified, candidate),
                     commit -> authority.commitIfPermitted(verified, candidate, commit), status -> {
                 if (status == UPDATED) {

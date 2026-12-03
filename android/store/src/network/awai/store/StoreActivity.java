@@ -8,6 +8,11 @@ import network.awai.platform.Catalog;
 public final class StoreActivity extends network.awai.platform.HostActivity {
     @Override protected String mode() { return "store"; }
 
+    @Override protected void onResume() {
+        super.onResume();
+        PendingBaselines.retry(getApplicationContext());
+    }
+
     @Override protected String productRepositoryUrl(String id) {
         try {
             StoreFdroidUpdate update = StoreFdroidUpdate.read(this, id);
@@ -39,7 +44,25 @@ public final class StoreActivity extends network.awai.platform.HostActivity {
         installing = true;
         new Thread(() -> {
             try {
-                int result = update.install(this, catalog, id, installed, apk -> commitConfirmedApk(catalog, id, apk));
+                int result = update.install(this, catalog, id, installed, (apk, entry, index, raw, signature) -> {
+                    // Keep only signed metadata. The OS obtains and verifies the APK
+                    // from PackageManager after the ordinary install completes.
+                    if (!getPackageName().equals(id)) {
+                        try {
+                            long expiry = new org.json.JSONObject(catalog.json()).getLong("expiresAt");
+                            PendingBaselines.remember(this, id, catalog.app(id).getLong("versionCode"),
+                                    expiry, entry, index, raw, signature);
+                        } catch (Exception unavailable) {
+                            android.util.Log.w("AwaiStore", "Could not retain the installer metadata", unavailable);
+                        }
+                    }
+                    try {
+                        commitConfirmedApk(catalog, id, apk);
+                    } catch (Exception failure) {
+                        PendingBaselines.discard(this, id);
+                        throw failure;
+                    }
+                });
                 if (result == IAwaiUpdateInstaller.UPDATED) message("更新しました。");
                 else if (result != IAwaiUpdateInstaller.REQUIRES_USER_ACTION) message("OS が更新を拒否しました。");
             } catch (Exception failure) {
