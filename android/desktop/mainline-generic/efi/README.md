@@ -37,7 +37,11 @@ must also prove current provisioning and access for each AVB rollback index.
 After libavb succeeds on a locked, green, non-recovery boot, the x64 Android
 loader emits the selected root boot and persist UUIDs and the generated
 libavb digest fields. The verified vendor ramdisk carries the Generic A/B
-fstab suffix. The route uses the normal boot ABI in
+fstab suffix. Before loading a normal Android slot, EFI reads the shared
+active-slot state, records one pending boot attempt and sets the selected
+current slot in the same transaction. Once retries are exhausted, it can
+select the other eligible slot if automatic switching is enabled. Recovery
+and Fastboot queries do not consume attempts. The route uses the normal boot ABI in
 [the Android integration](../ab/README.md). Ramboot and post-verification
 firmware boot parameter overrides are refused for this profile.
 

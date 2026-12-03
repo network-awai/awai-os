@@ -103,6 +103,52 @@ static void check_firmware_update(void) {
     assert(!awai_boot_get_state(&platform, &state));
     assert(awai_boot_update_active(&platform, 0) == AWAI_PERSIST_REJECTED);
     assert(!disk.event && ids == 1);
+
+    disk.fenced = true;
+    unsigned index = 0;
+    struct awai_boot_slot chosen;
+    for (unsigned attempt = 1; attempt <= 3; ++attempt) {
+        restart(&disk);
+        disk.stop_at = 4; /* Simulate losing the commit's acknowledgement. */
+        assert(awai_boot_prepare_slot(&platform, &index, &chosen));
+        assert(index == 1 && chosen.priority == 2 && chosen.remaining_tries == 4 - attempt);
+        restart(&disk);
+        assert(awai_boot_get_state(&platform, &state));
+        assert(state.current == 1 && state.active == 1 && state.slot[1].attempts == attempt);
+        assert(ids == attempt + 1);
+    }
+    assert(awai_shared_persist_read(&shared, &disk, &snapshot));
+    memcpy(padded, snapshot.env, sizeof(padded));
+    const char key[] = "abootctrl_global_no_auto_slot_switch=";
+    const char *field = strstr(env, key);
+    assert(field);
+    char *switch_value = padded + (field - env) + sizeof(key) - 1;
+    assert(!memcmp(switch_value, "false", 5));
+    memcpy(switch_value, "true", 4);
+    memmove(switch_value + 4, switch_value + 5, padded + sizeof(padded) - (switch_value + 5));
+    padded[sizeof(padded) - 1] = '#';
+    const struct awai_shared_operation_id disable_switch = {{8}};
+    assert(awai_shared_persist_commit(&shared, &disk, &disable_switch, &snapshot, padded)
+        == AWAI_SHARED_COMMITTED);
+    assert(!awai_boot_prepare_slot(&platform, &index, &chosen));
+    assert(awai_shared_persist_read(&shared, &disk, &snapshot));
+    const struct awai_shared_operation_id enable_switch = {{9}};
+    memcpy(padded, snapshot.env, sizeof(padded));
+    memmove(switch_value + 5, switch_value + 4, padded + sizeof(padded) - (switch_value + 5));
+    memcpy(switch_value, "false", 5);
+    assert(awai_shared_persist_commit(&shared, &disk, &enable_switch, &snapshot, padded)
+        == AWAI_SHARED_COMMITTED);
+    assert(awai_boot_prepare_slot(&platform, &index, &chosen));
+    assert(index == 0 && chosen.remaining_tries == 3);
+    restart(&disk);
+    assert(awai_boot_get_state(&platform, &state));
+    assert(state.active == 0 && state.current == 0 && state.slot[0].attempts == 1);
+    assert(state.slot[1].attempts == 3);
+
+    assert(awai_boot_prepare_slot(&platform, &index, &chosen));
+    assert(awai_boot_prepare_slot(&platform, &index, &chosen));
+    assert(!awai_boot_prepare_slot(&platform, &index, &chosen));
+    assert(awai_boot_get_state(&platform, &state) && state.slot[0].attempts == 3);
 }
 
 int main(void) {

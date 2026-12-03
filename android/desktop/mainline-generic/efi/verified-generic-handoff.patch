@@ -323,7 +323,7 @@ index 67b2027..b4f122c 100644
              drop(disks);
              android_boot::efi_android_boot(entry, kernel, ramdisk, fdt, remains)
 diff --git a/gbl/efi/src/ops.rs b/gbl/efi/src/ops.rs
-index d5f606d..2992c1c 100644
+index d5f606d..cbd8eb5 100644
 --- a/gbl/efi/src/ops.rs
 +++ b/gbl/efi/src/ops.rs
 @@ -170,6 +170,8 @@ pub struct Ops<'a, 'b> {
@@ -381,8 +381,38 @@ index d5f606d..2992c1c 100644
          match self.open_os_configuration_protocol() {
              Ok(protocol) => match protocol.fixup_kernel_commandline(commandline, fixup_buffer) {
                  Err(Error::Unsupported) => Ok(0),
+@@ -1045,6 +1067,29 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+         self.open_boot_control_protocol()?.get_current_slot()?.try_into()
+     }
+
++    fn prepare_android_boot_slot(&mut self, slot: Option<Slot>, recovery: bool) -> Result<Option<Slot>> {
++        #[cfg(all(target_arch = "x86_64", not(test)))]
++        if !recovery && self.awai_registered_disk.is_some() {
++            use efi::protocol::gbl_efi_boot_control::GblSlot;
++            use efi_types::{GblEfiBootControlProtocol, GblEfiSlotInfo};
++            unsafe extern "C" {
++                fn awai_efi_prepare_android_slot(
++                    protocol: *const GblEfiBootControlProtocol,
++                    info: *mut GblEfiSlotInfo,
++                ) -> bool;
++            }
++            let protocol = self.open_boot_control_protocol()?;
++            let mut info = GblEfiSlotInfo::default();
++            // SAFETY: The published EFI table and the output struct are live for the call.
++            if !unsafe { awai_efi_prepare_android_slot(protocol.interface(), &mut info) } {
++                return Err(Error::InvalidInput);
++            }
++            return Ok(Some(GblSlot::from(info).try_into()?));
++        }
++        let _ = recovery;
++        Ok(slot)
++    }
++
+     fn set_active_slot(&mut self, slot: u8) -> Result<()> {
+         self.open_boot_control_protocol()?.set_active_slot(slot)
+     }
 diff --git a/gbl/libgbl/src/android_boot/mod.rs b/gbl/libgbl/src/android_boot/mod.rs
-index 694ca71..708e8cc 100644
+index 694ca71..80107a8 100644
 --- a/gbl/libgbl/src/android_boot/mod.rs
 +++ b/gbl/libgbl/src/android_boot/mod.rs
 @@ -37,6 +37,7 @@ use libgblutils::shared::Shared;
@@ -457,8 +487,16 @@ index 694ca71..708e8cc 100644
 
          // For now, prohibit any use of `:=` or `+=`.
          //
+@@ -723,6 +745,7 @@ pub fn android_main<'a, 'b, G: GblOps<'a>>(
+             let is_recovery = boot_mode.should_enter_recovery()
+                 || matches!(one_shot_boot_mode, Some(OneShotBootMode::Recovery));
+             slot_res.and_then(|slot| {
++                let slot = ops.prepare_android_boot_slot(slot, is_recovery)?;
+                 android_load_verify_fixup(ops, slot, is_recovery, boot_buffer.as_borrowed()).map(
+                     |(ramdisk, fdt, kernel)| LoadedImageInfo::Android {
+                         ramdisk: ramdisk.len(),
 diff --git a/gbl/libgbl/src/ops.rs b/gbl/libgbl/src/ops.rs
-index 02fab38..225bdcc 100644
+index 02fab38..834e4eb 100644
 --- a/gbl/libgbl/src/ops.rs
 +++ b/gbl/libgbl/src/ops.rs
 @@ -468,6 +468,14 @@ pub trait GblOps<'a> {
@@ -476,7 +514,19 @@ index 02fab38..225bdcc 100644
      /// Requests an OS bootconfig to be used alongside the one built by GBL.
      ///
      /// The returned bootconfig will be verified and appended on top of the bootconfig
-@@ -867,6 +875,16 @@ impl<'r, 'a: 'r, T: GblOps<'a>> GblOps<'a> for RambootOps<'r, T> {
+@@ -613,6 +621,11 @@ pub trait GblOps<'a> {
+     /// Gets the current boot slot.
+     fn get_current_slot(&mut self) -> Result<Slot, Error>;
+
++    /// Prepare persistent slot metadata before loading a normal Android slot.
++    fn prepare_android_boot_slot(&mut self, slot: Option<Slot>, _recovery: bool) -> Result<Option<Slot>, Error> {
++        Ok(slot)
++    }
++
+     /// Sets the active slot for the next A/B decision.
+     ///
+     /// # Args
+@@ -867,6 +880,16 @@ impl<'r, 'a: 'r, T: GblOps<'a>> GblOps<'a> for RambootOps<'r, T> {
          self.ops.fixup_bootconfig(bootconfig, fixup_buffer)
      }
 
@@ -494,7 +544,7 @@ index 02fab38..225bdcc 100644
          &mut self,
          commandline: &CStr,
 diff --git a/gbl/efi/awai/avb-platform.c b/gbl/efi/awai/avb-platform.c
-index 262b41b..ee8768a 100644
+index 262b41b..4f22f5d 100644
 --- a/gbl/efi/awai/avb-platform.c
 +++ b/gbl/efi/awai/avb-platform.c
 @@ -3,8 +3,15 @@
@@ -514,7 +564,100 @@ index 262b41b..ee8768a 100644
          && awai_read_slot_state(block, sizeof(block), state);
  }
 
-@@ -37,9 +44,19 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
+@@ -32,14 +39,112 @@ static bool append(char *output, size_t *used, const char *data, size_t size)
+     return true;
+ }
+
++static enum awai_persist_result commit_slot_state(const struct awai_avb_platform *platform,
++                                                   const struct awai_shared_snapshot *expected,
++                                                   const char *after)
++{
++    struct awai_shared_operation_id id;
++    struct awai_shared_snapshot confirmed;
++    if (!platform->new_operation_id(platform->operation_id_context, &id))
++        return AWAI_PERSIST_REJECTED;
++    enum awai_shared_commit_result result = awai_shared_persist_commit(
++        platform->shared_state, platform->disk, &id, expected, after);
++    if (result == AWAI_SHARED_UNCONFIRMED)
++        result = awai_shared_persist_commit(platform->shared_state, platform->disk,
++                                            &id, expected, after);
++    if (result == AWAI_SHARED_REJECTED)
++        return AWAI_PERSIST_REJECTED;
++    return result == AWAI_SHARED_COMMITTED
++        && awai_shared_persist_read(platform->shared_state, platform->disk, &confirmed)
++        && confirmed.generation == expected->generation + 1
++        && !memcmp(confirmed.env, after, AWAI_GRUBENV_SIZE)
++        ? AWAI_PERSIST_COMMITTED : AWAI_PERSIST_UNCONFIRMED;
++}
++
++/* awai_read_slot_state has already validated the required keys and value lengths. */
++static char *slot_field(char *env, const char *key)
++{
++    char *end = env + AWAI_GRUBENV_SIZE;
++    for (char *line = env; line < end;) {
++        char *newline = memchr(line, '\n', end - line);
++        if (!newline)
++            break;
++        char *equal = memchr(line, '=', newline - line);
++        if (equal && awai_text_equals(line, equal - line, key))
++            return equal + 1;
++        line = newline + 1;
++    }
++    return NULL;
++}
++
++bool awai_boot_prepare_slot(const struct awai_avb_platform *platform, unsigned *index,
++                            struct awai_boot_slot *info)
++{
++    struct awai_shared_snapshot expected;
++    struct awai_slot_state state;
++    if (!platform || !index || !info || !platform->new_operation_id
++        || !awai_shared_persist_read(platform->shared_state, platform->disk, &expected)
++        || !awai_read_slot_state(expected.env, sizeof(expected.env), &state))
++        return false;
++
++    unsigned slot = state.active;
++    struct awai_boot_slot selected;
++    if (!awai_boot_slot_info(&state, slot, &selected))
++        return false;
++    if (!selected.priority) {
++        if (state.no_auto_slot_switch)
++            return false;
++        slot ^= 1;
++        if (!awai_boot_slot_info(&state, slot, &selected) || !selected.priority)
++            return false;
++    }
++
++    char after[AWAI_GRUBENV_SIZE];
++    memcpy(after, expected.env, sizeof(after));
++    char *active = slot_field(after, "abootctrl_global_active_slot");
++    char *current = slot_field(after, "abootctrl_global_current_slot");
++    if (!active || !current)
++        return false;
++    *active = *current = 'a' + slot;
++    if (!selected.successful) {
++        char retry_key[] = "abootctrl_slot_a_retry_count";
++        retry_key[15] = 'a' + slot;
++        char *retry = slot_field(after, retry_key);
++        if (!retry || after[sizeof(after) - 1] != '#')
++            return false;
++        char *newline = retry + state.slot[slot].attempts;
++        if (*newline != '\n')
++            return false;
++        memmove(newline + 1, newline, after + sizeof(after) - newline - 1);
++        *newline = 'X';
++    }
++    if (memcmp(after, expected.env, sizeof(after))
++        && commit_slot_state(platform, &expected, after) != AWAI_PERSIST_COMMITTED)
++        return false;
++    selected.priority = 2;
++    *index = slot;
++    *info = selected;
++    return true;
++}
++
+ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform *platform,
+                                                   unsigned slot)
  {
      char before[AWAI_GRUBENV_SIZE], after[AWAI_GRUBENV_SIZE];
      struct awai_slot_state state;
@@ -537,34 +680,18 @@ index 262b41b..ee8768a 100644
          return AWAI_PERSIST_REJECTED;
 
      char bootable[] = "abootctrl_slot_a_is_bootable";
-@@ -99,6 +116,25 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
+@@ -99,6 +204,9 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
          || state.slot[slot].attempts)
          return AWAI_PERSIST_REJECTED;
 
-+    if (platform->shared_state) {
-+        struct awai_shared_operation_id id;
-+        struct awai_shared_snapshot confirmed;
-+        if (!platform->new_operation_id(platform->operation_id_context, &id))
-+            return AWAI_PERSIST_REJECTED;
-+        enum awai_shared_commit_result result = awai_shared_persist_commit(
-+            platform->shared_state, platform->disk, &id, &expected, after);
-+        if (result == AWAI_SHARED_UNCONFIRMED)
-+            result = awai_shared_persist_commit(platform->shared_state, platform->disk,
-+                                                &id, &expected, after);
-+        if (result == AWAI_SHARED_REJECTED)
-+            return AWAI_PERSIST_REJECTED;
-+        return result == AWAI_SHARED_COMMITTED
-+            && awai_shared_persist_read(platform->shared_state, platform->disk, &confirmed)
-+            && confirmed.generation == expected.generation + 1
-+            && !memcmp(confirmed.env, after, sizeof(after))
-+            ? AWAI_PERSIST_COMMITTED : AWAI_PERSIST_UNCONFIRMED;
-+    }
++    if (platform->shared_state)
++        return commit_slot_state(platform, &expected, after);
 +
      if (!platform->replace_persist(platform->disk, before, after)
          || !platform->read_persist(platform->disk, before)
          || memcmp(before, after, sizeof(after)) != 0)
 diff --git a/gbl/efi/awai/avb-platform.h b/gbl/efi/awai/avb-platform.h
-index f34563a..af6c566 100644
+index f34563a..e1cc3af 100644
 --- a/gbl/efi/awai/avb-platform.h
 +++ b/gbl/efi/awai/avb-platform.h
 @@ -2,12 +2,16 @@
@@ -584,6 +711,17 @@ index f34563a..af6c566 100644
      bool (*read_persist)(void *disk, char *block);
      /* Atomically compare the whole block and durably replace it. False may
       * mean the completion was lost. The caller must not undo it blindly. */
+@@ -40,6 +44,10 @@ enum awai_persist_result {
+     AWAI_PERSIST_UNCONFIRMED,
+ };
+
++/* Select and persist one boot attempt before loading an Android slot. */
++bool awai_boot_prepare_slot(const struct awai_avb_platform *platform, unsigned *index,
++                            struct awai_boot_slot *info);
++
+ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform *platform,
+                                                   unsigned slot);
+ bool awai_boot_set_active(const struct awai_avb_platform *platform, unsigned slot);
 diff --git a/gbl/efi/awai/gbl-registration.c b/gbl/efi/awai/gbl-registration.c
 index a7b5cc8..0ce56b8 100644
 --- a/gbl/efi/awai/gbl-registration.c
@@ -722,3 +860,32 @@ index c90acdc..beb7bc3 100644
      /// Get the GBL vendor-defined media device path.
      ///
      /// # Returns
+diff --git a/gbl/efi/awai/gbl-efi-tables.c b/gbl/efi/awai/gbl-efi-tables.c
+index abf8c58..45c4b08 100644
+--- a/gbl/efi/awai/gbl-efi-tables.c
++++ b/gbl/efi/awai/gbl-efi-tables.c
+@@ -57,6 +57,24 @@ static EfiStatus fill_slot(const struct awai_efi_tables *t, unsigned index, bool
+     return EFI_STATUS_SUCCESS;
+ }
+
++/* Explicit normal-boot operation. The protocol's query methods remain read-only. */
++bool awai_efi_prepare_android_slot(const GblEfiBootControlProtocol *self, GblEfiSlotInfo *info)
++{
++    const struct awai_efi_tables *t = from_boot(self);
++    unsigned index;
++    struct awai_boot_slot slot;
++    if (!t || !info || !awai_boot_prepare_slot(t->platform, &index, &slot))
++        return false;
++    *info = (GblEfiSlotInfo){
++        .suffix = 'a' + index,
++        .unbootable_reason = GBL_EFI_UNBOOTABLE_REASON_UNKNOWN_REASON,
++        .priority = (uint8_t)slot.priority,
++        .remaining_tries = (uint8_t)slot.remaining_tries,
++        .successful = slot.successful ? 1 : 0,
++    };
++    return true;
++}
++
+ static EfiStatus get_slot_info(GblEfiBootControlProtocol *self, uint8_t index, GblEfiSlotInfo *info)
+ {
+     const struct awai_efi_tables *t = from_boot(self);
