@@ -22,6 +22,7 @@ cat > fixture.mk <<'MAKE'
 TARGET_DEVICE := Generic_x86_64
 TARGET_COPY_OUT_VENDOR_RAMDISK := vendor_ramdisk
 TARGET_COPY_OUT_VENDOR := vendor
+TARGET_COPY_OUT_SYSTEM_EXT := system/system_ext
 BOARD_BOOTIMAGE_PARTITION_SIZE := 1048576
 BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 1048576
 BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := erofs.ko ext4.ko
@@ -44,7 +45,8 @@ check:
 	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.fstab_suffix=generic_awai_ab'
 	@test '$(BOARD_AVB_KEY_PATH)' = 'key.pem'
 	@test '$(BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD)' = 'erofs.ko ext4.ko nvme.ko'
-	@test '$(PRODUCT_COPY_FILES)' = 'device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab device/mainline/generic/awai-ab/init.awai_ab_persist.rc:vendor/etc/init/init.awai_ab_persist.rc'
+	@test '$(filter-out %/init_dev_config_override.rc,$(PRODUCT_COPY_FILES))' = 'device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor/etc/fstab.generic_awai_ab device/mainline/generic/awai-ab/init.awai_ab_persist.rc:system/system_ext/etc/init/init.awai_ab_persist.rc'
+	@test '$(filter %/init_dev_config_override.rc,$(PRODUCT_COPY_FILES))' = 'device/mainline/generic/awai-ab/init_dev_config_override.rc:system/system_ext/etc/init/init_dev_config_override.rc'
 	@test '$(BOARD_VENDOR_SEPOLICY_DIRS)' = 'device/mainline/generic/awai-ab/sepolicy'
 .PHONY: check-release-adb
 check-release-adb:
@@ -115,6 +117,23 @@ done
 echo "PASS: only the candidate user variant excludes Generic debug properties and launch arguments"
 "$source_root/out/host/linux-x86/bin/host_init_verifier" "$here/init.awai_ab_persist.rc"
 echo "PASS: Android init accepts the post-policy persist mount action"
+
+verifier="$source_root/out/host/linux-x86/bin/host_init_verifier"
+hardware_rc="$here/init_dev_config_override.rc"
+mkdir -p init-layout/{system,system_ext,vendor}/etc/init
+sed -n '/^service init_dev_config /,/^$/p' "$source_root/system/core/rootdir/init.rc" \
+    > init-layout/system/etc/init/platform-service.rc
+grep -q '^service init_dev_config ' init-layout/system/etc/init/platform-service.rc
+cp -- "$hardware_rc" init-layout/vendor/etc/init/
+if "$verifier" --out_system "$fixture/init-layout/system" \
+    --out_vendor "$fixture/init-layout/vendor" > treble-negative.txt 2>&1; then
+    echo "FAIL: Android init accepted a cross-Treble service override" >&2
+    exit 1
+fi
+grep -q 'across the treble boundary' treble-negative.txt
+mv -- init-layout/vendor/etc/init/init_dev_config_override.rc init-layout/system_ext/etc/init/
+"$verifier" --out_system "$fixture/init-layout/system" --out_system_ext "$fixture/init-layout/system_ext"
+echo "PASS: system_ext can override the platform hardware detector"
 
 mkbootimg="$source_root/system/tools/mkbootimg/mkbootimg.py"
 unpack_bootimg="$source_root/system/tools/mkbootimg/unpack_bootimg.py"

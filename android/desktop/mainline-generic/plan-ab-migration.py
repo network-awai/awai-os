@@ -46,7 +46,9 @@ def make_plan(existing, last_sector, source):
     if not {"vbmeta_a", "vbmeta_b"} <= source_partitions.keys():
         raise ValueError("source must include both AVB root partitions")
     vbmeta = PC_INSTALLER["vbmeta_layout"](source)
-    layout = PC_INSTALLER["LAYOUT"][:-1] + vbmeta + PC_INSTALLER["LAYOUT"][-1:]
+    boot_state = PC_INSTALLER["boot_state_layout"](source)
+    base_layout = PC_INSTALLER["LAYOUT"]
+    layout = base_layout[:-1] + vbmeta + boot_state + base_layout[-1:]
     preserved = {part["name"].lower(): part for part in existing}
     reserved_guids = {part["guid"].upper() for part in existing}
     tail_start = aligned(max(part["end"] for part in existing) + 1)

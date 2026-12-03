@@ -9,3 +9,8 @@ allow hal_bootctl_default mnt_vendor_file:dir search;
 allow hal_bootctl_default awai_ab_persist_file:dir search;
 # The installer provisions grubenv_abootctrl. Missing state must not reset slots.
 allow hal_bootctl_default awai_ab_persist_file:file rw_file_perms;
+
+type awai_boot_state_block_device, dev_type;
+allow init awai_boot_state_block_device:blk_file relabelto;
+allow hal_bootctl_default awai_boot_state_block_device:blk_file { getattr open read write lock ioctl };
+allowxperm hal_bootctl_default awai_boot_state_block_device:blk_file ioctl { 0x1268 0x1272 };

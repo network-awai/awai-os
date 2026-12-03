@@ -75,3 +75,10 @@ pass `-o --key_mapping "awai-ota-release=$OTA_KEY_BASENAME"` to
 `OTA_KEY_BASENAME` is the basename of the same key and certificate pair
 used to generate the Android OTA. Record the prepared digest and verify
 the signed system trust archive against the approved OTA certificate.
+
+For protected Generic NVMe A/B archives, dedicated OTA preparation checks the
+two packaged fstab copies, the raw `/misc` entry, OTA block labels and the
+hardware detector. It rejects archives containing the isolated QA ADB service.
+The factory disk assembler uses the same layout checks. Run
+`prepare-target-files.py --inspect-protected-pc TARGET_FILES` to inspect that
+layout without writing a prepared archive.

@@ -14,7 +14,7 @@ header=$init/first_stage_awai_ab.h
 persist_header=$init/first_stage_awai_ab_persist.h
 
 if [[ $(git -C "$vendor" rev-parse HEAD) != "$expected" ]] ||
-   [[ -n $(git -C "$vendor" status --porcelain -- "$init/first_stage_init.cpp" "$header" "$persist_header") ]] ||
+   [[ -n $(git -C "$vendor" status --porcelain -- "$init/first_stage_init.cpp" "$init/dynamic_mount_handler.cpp" "$header" "$persist_header") ]] ||
    [[ -e "$vendor/$header" || -e "$vendor/$persist_header" ]]; then
     echo "Use a clean Generic init checkout at $expected." >&2
     exit 1

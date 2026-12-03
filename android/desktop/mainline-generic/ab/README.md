@@ -4,12 +4,17 @@ The candidate fstab uses the pinned Generic image split. System contains
 product and system_ext. Vendor contains odm and odm_dlkm. The two DLKM
 images are separate, along with system and vendor. All four are read-only
 EROFS logical partitions. Their AVB hashtree descriptors must be available
-from the selected slot's verified vbmeta chain. Adjust the fstab alongside
+from the selected slot's verified vbmeta chain. Each entry names the physical
+root with `avb=vbmeta` so first-stage init can discover the selected
+`vbmeta_a` or `vbmeta_b` on x86 PCs that boot without a device tree. Adjust the fstab alongside
 the partition list if the product splits out additional images.
 
 The physical first-stage metadata entry uses the append planner's
 `awai_ab_metadata` GPT label. Preformat that partition during provisioning.
-The fstab has no data entry and does not enable formatting in Android init.
+The same fstab is installed in the vendor ramdisk and under `/vendor/etc`.
+Android mounts ext4 `userdata` at `/data` during late-fs with file-based
+encryption and metadata encryption. Provision both filesystems during
+installation. The fstab does not enable formatting in Android init.
 
 On Linux with the pinned build's host artifacts, verify the candidate with
 the platform's own libfstab parser:
@@ -20,7 +25,8 @@ the platform's own libfstab parser:
 
 The test supplies the boot slot and checks the parsed mount targets and flags
 for both slots. It verifies rejection of a missing slot, missing or malformed
-handoff, legacy metadata, wrong-slot mappings, and a fstab containing /data.
+handoff, legacy metadata, wrong-slot mappings, and an unexpected or unencrypted
+userdata configuration.
 
 Stage the opt-in first-stage init patch with
 `./stage-first-stage-candidate.sh "$LINEAGE_SRC"` on a separate checkout.
@@ -56,13 +62,39 @@ file. BootControl receives file read and write access through the mount
 label and cannot recreate missing state. Signed recovery, enrollment
 and power-loss protection need independent acceptance checks.
 
-A factory A/B layout on an empty disk can give the new data partitions
-the conventional GPT labels `metadata` and `userdata` and use a matching
-fstab. For the existing 7735HS disk, choose and rehearse a GPT label
-transition that preserves legacy bytes, GUIDs and explicit legacy recovery.
+The factory A/B layout uses the GPT labels `awai_ab_metadata` and `userdata`.
+Provision userdata after both boot slots. Init requires a single observed
+NVMe userdata label, on the boot namespace and after the selected boot partition.
+For an existing 7735HS disk, rehearse the GPT label transition that preserves
+legacy bytes, GUIDs and explicit legacy recovery.
 The pinned `system/apex/apexd/apex_constants.h` and
 `system/fs/fs_mgr/libfiemap/utility.cpp` retain hard-coded references to
 `/dev/block/by-name/userdata`. Changing only the A/B fstab to
 `awai_ab_userdata` leaves the old partition under that conventional path.
 Verify the runtime data path and encrypted-data backup and restore before
 enabling the migration path on the 7735HS.
+
+The protected A/B EFI handoff uses `generic_x86_64_v3` and includes
+`androidboot.awai_boot_state_part_uuid`. Generic init accepts this UUID only
+on the verified normal boot path. It binds the named `awai_boot_state` partition
+on the selected boot slot's NVMe namespace and creates
+`/dev/block/awai_boot_state` before mounting the system. A duplicate UUID,
+a mismatched GPT label or a different NVMe namespace aborts the handoff.
+The earlier v2 handoff continues to work without the shared-state UUID.
+
+For the protected v3 profile, stage the matching BootControl HAL in the
+isolated build inputs before invoking Soong. Pass the shared-persistence
+header from the pinned GBL checkout. The script checks its digest and the
+Android hardware revision.
+
+```sh
+bash stage-boot-state-hal.sh "$ANDROID_SOURCE/hardware/mainline/common" \
+  "$GBL_CHECKOUT/gbl/efi/awai/shared-persist.h"
+```
+
+The HAL opens the raw alias only when `ro.boot.awai_ab_handoff` is v3.
+Init labels the node separately from other block devices, and the vendor
+policy grants it only to the BootControl HAL. Multi-field HAL mutations
+run serially and share the record's compare-and-commit operation. Missing
+or unreadable shared state stops the v3 HAL rather than using the legacy
+GRUB environment.

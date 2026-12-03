@@ -22,8 +22,44 @@ When omitted, the assembler uses `$ANDROID_ROOT/out/host/linux-x86`.
 The output path must be new. The tool reads back the populated bytes of both
 boot slots, both vendor boot slots, and the reconstructed super partition.
 Keep its log and the final image SHA-256 with the signing record. The stock
-disk supplies the GPT, EFI bootloader, and other unmodified regions, so its
-digest is also part of the build record.
+disk supplies the GPT and all regions outside the assembled partitions. The
+legacy layout retains its stock EFI.
+
+For a protected v3 target, the assembler requires identical vendor and vendor
+ramdisk fstab files that name the physical root with avb=vbmeta for each
+of the four protected logical mounts. It also requires the Generic hardware
+detector and its `system_ext` init override so the graphics APEX can be
+selected during bootstrap. The stock GPT must include `awai_boot_state` and
+`EFI`. Both input digests shown above are required. Set `AWAI_PRODUCT_EFI` and
+`AWAI_PRODUCT_EFI_CERT` to the signed x86-64 EFI and the approved PEM signing
+certificate. Set `AWAI_PRODUCT_EFI_SHA256` from the EFI signing record and
+`AWAI_PRODUCT_EFI_CERT_SHA256` from the independent SHA-256 of the certificate's
+DER form. Set `AWAI_BOOT_STATE_SEED` to the 1 MiB image from the
+[factory boot-state seeder](../mainline-generic/efi/README.md#factory-partition)
+and `AWAI_BOOT_STATE_SEED_SHA256` to its recorded SHA-256. The assembler
+writes and reads back the whole seed in the aligned `awai_boot_state`
+partition. The Linux host needs `sbverify`, `openssl`, `avbtool`, and `mcopy`.
+
+From a trusted, booted Linux environment on the enrolled PC, read the
+firmware's Secure Boot state and check the independently approved public
+certificate fingerprints against `PK`, `KEK`, and `db`. This command reads
+efivarfs without changing firmware variables.
+
+```sh
+python3 android/desktop/pc-ab-device/verify-uefi-enrollment.py \
+  --pk-sha256 "$AWAI_UEFI_PK_SHA256" \
+  --kek-sha256 "$AWAI_UEFI_KEK_SHA256" \
+  --db-sha256 "$AWAI_PRODUCT_EFI_CERT_SHA256"
+```
+
+Retain the optional `dbx` digest with the device receipt. Confirm firmware
+acceptance by cold-booting the exact signed EFI. Use the
+[UEFI signature database format](https://uefi.org/specs/UEFI/2.11/32_Secure_Boot_and_Driver_Signing.html#signature-database)
+and [Linux efivarfs layout](https://docs.kernel.org/filesystems/efivarfs.html)
+when interpreting the receipt.
+The assembler verifies and reads back `EFI/BOOT/BOOTX64.EFI` inside the existing
+ESP and refuses the upstream GBL test-key footer. Record the firmware's trust
+configuration separately when qualifying the device.
 
 Verify the installation image against its release manifest before boot or
 installation. Pass that same image into the PC installer in plan mode on the

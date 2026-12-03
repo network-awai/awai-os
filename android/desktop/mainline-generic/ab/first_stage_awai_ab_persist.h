@@ -8,6 +8,7 @@
 
 namespace android::init {
 
+inline constexpr char kAwaiAbBootStateDevice[] = "/dev/block/awai_boot_state";
 inline constexpr char kAwaiAbPersistDevice[] = "/dev/block/awai_ab_persist";
 
 // ueventd's NVMe by-name links are scoped to the controller. The immediate
@@ -40,21 +41,25 @@ inline std::string_view AwaiAbNvmeNamespace(const Uevent& event) {
 class AwaiAbPersistDeviceSelector {
   public:
     AwaiAbPersistDeviceSelector(std::string_view boot_uuid, std::string_view boot_label,
-                                std::string_view persist_uuid)
-        : boot_uuid_(boot_uuid), boot_label_(boot_label), persist_uuid_(persist_uuid) {}
+                                std::string_view persist_uuid, std::string_view label = "persist")
+        : boot_uuid_(boot_uuid), boot_label_(boot_label), persist_uuid_(persist_uuid), label_(label) {}
 
     void Observe(const Uevent& event) {
         if (event.action != "add" || event.subsystem != "block") return;
         if (event.partition_uuid == boot_uuid_) {
             Remember(event, boot_label_, boot_);
         } else if (event.partition_uuid == persist_uuid_) {
-            Remember(event, "persist", persist_);
+            Remember(event, label_, persist_);
+        } else if (event.partition_name == "userdata" && !AwaiAbNvmeNamespace(event).empty()) {
+            Remember(event, "userdata", userdata_);
         }
     }
 
     std::optional<Uevent> Finish() const {
-        if (invalid_ || !boot_ || !persist_ ||
+        if (invalid_ || !boot_ || !persist_ || !userdata_ ||
             AwaiAbNvmeNamespace(*boot_) != AwaiAbNvmeNamespace(*persist_) ||
+            AwaiAbNvmeNamespace(*boot_) != AwaiAbNvmeNamespace(*userdata_) ||
+            userdata_->partition_num <= boot_->partition_num ||
             boot_->path == persist_->path ||
             (boot_->major == persist_->major && boot_->minor == persist_->minor)) {
             return std::nullopt;
@@ -76,8 +81,10 @@ class AwaiAbPersistDeviceSelector {
     std::string_view boot_uuid_;
     std::string_view boot_label_;
     std::string_view persist_uuid_;
+    std::string_view label_;
     std::optional<Uevent> boot_;
     std::optional<Uevent> persist_;
+    std::optional<Uevent> userdata_;
     bool invalid_ = false;
 };
 

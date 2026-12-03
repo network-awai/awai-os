@@ -1,0 +1,993 @@
+diff --git a/gbl/libefi_types/include/uefi/types.h b/gbl/libefi_types/include/uefi/types.h
+index b629ca8..b90b097 100644
+--- a/gbl/libefi_types/include/uefi/types.h
++++ b/gbl/libefi_types/include/uefi/types.h
+@@ -144,8 +144,18 @@ EFI_ENUM(EfiResetType, uint32_t, EFI_RESET_TYPE_COLD, EFI_RESET_TYPE_WARM,
+ #define EFI_ERROR_MASK ((uintptr_t)INTPTR_MAX + 1)
+ #define EFI_ERR(x) (EFI_ERROR_MASK | (x))
+
+-EFI_ENUM(
+-    EfiStatus, uintptr_t, EFI_STATUS_SUCCESS,
++/* Clang's MS C ABI narrows anonymous untyped enum values to int.
++ * Give status constants their native width so the UEFI error bit survives. */
++#if defined(__clang__) && defined(_WIN32) && !defined(__cplusplus)
++#define EFI_STATUS_ENUM(...) \
++    enum : uintptr_t { __VA_ARGS__ }; \
++    typedef uintptr_t EfiStatus
++#else
++#define EFI_STATUS_ENUM(...) EFI_ENUM(EfiStatus, uintptr_t, __VA_ARGS__)
++#endif
++
++EFI_STATUS_ENUM(
++    EFI_STATUS_SUCCESS,
+     EFI_STATUS_LOAD_ERROR = EFI_ERR(1),
+     EFI_STATUS_INVALID_PARAMETER = EFI_ERR(2),
+     EFI_STATUS_UNSUPPORTED = EFI_ERR(3),
+@@ -174,6 +184,8 @@ EFI_ENUM(
+     EFI_STATUS_CONNECTION_FIN = EFI_ERR(104),
+     EFI_STATUS_CONNECTION_RESET = EFI_ERR(105),
+     EFI_STATUS_CONNECTION_REFUSED = EFI_ERR(106));
++#undef EFI_STATUS_ENUM
++
+
+ #define EFI_PAGE_SIZE 4096
+
+diff --git a/gbl/efi/BUILD b/gbl/efi/BUILD
+index 2062e0d..4ccd69b 100644
+--- a/gbl/efi/BUILD
++++ b/gbl/efi/BUILD
+@@ -49,6 +49,13 @@ cc_library(
+         "awai/gbl-efi-provider.c",
+         "awai/gbl-efi-boot-services.c",
+         "awai/gbl-efi-tables.c",
++        "awai/linked-backend.c",
++        "awai/linked-backend-profile.c",
++        "awai/locked-boot-policy.c",
++        "awai/tpm-nv-rollback.c",
++        "awai/tpm-nv-tcg2.c",
++        "awai/boot-state-record.c",
++        "awai/boot-state-efi.c",
+     ],
+     hdrs = glob(["awai/*.h"]),
+     deps = [
+diff --git a/gbl/efi/src/awai_provider.rs b/gbl/efi/src/awai_provider.rs
+index 4239ec1..10acf7b 100644
+--- a/gbl/efi/src/awai_provider.rs
++++ b/gbl/efi/src/awai_provider.rs
+@@ -1,23 +1,9 @@
+ //! Awai PC provider entry. No provider is available before protected NV is wired.
+ use crate::efi_blocks::EfiGblDisk;
+ use core::{ffi::c_void, ptr};
+-use efi::EfiEntry;
++use efi::{efi_println, EfiEntry};
+ use liberror::{Error, Result};
+-use libgbl::partition::read_unique_partition_sync;
+-
+-// Synchronous physical GPT partition reads on the exact disk handed to Ops.
+-// Shared logical partitions continue through GBL's existing super resolver.
+-fn read_selected_partition(
+-    disk: &EfiGblDisk<'_>,
+-    partition: &str,
+-    offset: u64,
+-    out: &mut [u8],
+-) -> Result<()> {
+-    if partition.is_empty() {
+-        return Err(Error::InvalidInput);
+-    }
+-    read_unique_partition_sync(core::slice::from_ref(disk), partition, offset, out)
+-}
++use libgbl::{android_boot::awai_generic::AwaiPartitions, partition::Partition};
+
+ /// Mirrors `struct awai_efi_disk_identity` in `awai/gbl-efi-provider.h`.
+ #[repr(C)]
+@@ -39,21 +25,80 @@ pub(crate) struct Registrar {
+     handle: *mut c_void,
+ }
+
+-type PartitionRead<'a> = dyn Fn(&str, u64, &mut [u8]) -> Result<()> + 'a;
+-type Register = fn(&EfiEntry, &PartitionRead<'_>, &DiskIdentity, &mut Registrar) -> Result<()>;
++/// Mirrors `struct awai_efi_partition_identity` in `awai/linked-backend.h`.
++#[repr(C)]
++struct PartitionIdentity {
++    guid: [u8; 16],
++    first_lba: u64,
++    last_lba: u64,
++}
+
+ unsafe extern "C" {
+     fn awai_efi_registrar_bind(system_table: *const c_void, registrar: *mut Registrar) -> bool;
+
+-    fn awai_efi_start_provider(
+-        selected: *const c_void,
+-        provider: *const c_void,
+-        registrar: *mut c_void,
+-        entries: *const c_void,
+-        entry_count: usize,
+-        locations: *const core::ffi::c_uint,
+-        location_count: usize,
+-    ) -> bool;
++    fn awai_efi_register_linked_backend(
++        system_table: *const c_void,
++        selected: *const DiskIdentity,
++        persist: *const PartitionIdentity,
++        boot_state: *const PartitionIdentity,
++        registrar: *mut Registrar,
++    ) -> u32;
++}
++
++/// Select the whole-media handle behind the ESP that supplied this EFI image.
++pub(crate) fn boot_media(
++    entry: &EfiEntry,
++) -> Result<(efi::DeviceHandle, efi::protocol::device_path::GptPartitionPath)> {
++    use efi::protocol::{
++        block_io::BlockIoProtocol, device_path::DevicePathProtocol,
++        loaded_image::LoadedImageProtocol,
++    };
++
++    let bs = entry.system_table().boot_services();
++    let image = bs.open_protocol::<LoadedImageProtocol>(entry.image_handle())?;
++    let source = bs.open_protocol::<DevicePathProtocol>(image.device_handle())?;
++    let handles = bs.locate_handle_buffer_by_protocol::<BlockIoProtocol>()?;
++    let mut selected = None;
++    for &handle in handles.handles() {
++        if let Ok(path) = bs.open_protocol::<DevicePathProtocol>(handle)
++            && let Some(partition) = source.gpt_partition_of(&path)
++            && selected.replace((handle, partition)).is_some()
++        {
++            return Err(Error::InvalidInput);
++        }
++    }
++    selected.ok_or(Error::NotFound)
++}
++
++/// Match the firmware's hard-drive node to a unique ESP on the selected GPT.
++pub(crate) fn verify_boot_esp(
++    disk: &EfiGblDisk<'_>,
++    source: &efi::protocol::device_path::GptPartitionPath,
++) -> Result<()> {
++    const ESP_TYPE: [u8; 16] = [
++        0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0xd2, 0x11,
++        0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e, 0xc9, 0x3b,
++    ];
++    let mut found = false;
++    for index in 0..disk.num_partitions()? {
++        let Partition::Gpt(entry) = disk.get_partition_by_idx(index)? else {
++            return Err(Error::InvalidInput);
++        };
++        let gpt = entry.gpt_entry();
++        if gpt.guid.0 != source.guid {
++            continue;
++        }
++        if found || gpt.part_type.0 != ESP_TYPE || gpt.first != source.first_lba
++            || gpt.blocks()? != source.blocks
++        {
++            return Err(Error::InvalidInput);
++        }
++        found = true;
++    }
++    if !found {
++        return Err(Error::NotFound);
++    }
++    Ok(())
+ }
+
+ /// Builds the selected-disk identity from the verified GPT and the whole-media handle.
+@@ -86,40 +131,111 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
+     }
+ }
+
+-fn register(
+-    entry: &EfiEntry,
+-    read: &PartitionRead<'_>,
+-    selected: &DiskIdentity,
+-    registrar: &mut Registrar,
+-    protected_registrar: Option<Register>,
+-) -> Result<()> {
+-    if let Some(register) = protected_registrar {
+-        return register(entry, read, selected, registrar);
++/// GPT identities for the exact whole-media EFI handle registered with the provider.
++pub(crate) struct RegisteredDisk {
++    boot: [[u8; 16]; 2],
++    persist: PartitionIdentity,
++    boot_state: PartitionIdentity,
++}
++
++impl RegisteredDisk {
++    pub(crate) fn for_slot(&self, slot: char) -> Result<AwaiPartitions> {
++        let index = match slot {
++            'a' => 0,
++            'b' => 1,
++            _ => return Err(Error::InvalidInput),
++        };
++        Ok(AwaiPartitions {
++            boot: self.boot[index],
++            persist: self.persist.guid,
++            boot_state: self.boot_state.guid,
++        })
+     }
++}
+
+-    // SAFETY: `selected` and `registrar` are live `repr(C)` mirrors of the C types. With no
+-    // provider the C ABI rejects before touching the registrar, so nothing is published.
+-    // Until a protected provider can supply a real request, the entry refuses boot.
+-    let _ = unsafe {
+-        awai_efi_start_provider(
+-            (selected as *const DiskIdentity).cast(),
+-            ptr::null(),
+-            (registrar as *mut Registrar).cast(),
+-            ptr::null(),
+-            0,
+-            ptr::null(),
+-            0,
+-        )
++fn selected_partitions(disk: &EfiGblDisk<'_>) -> Result<RegisteredDisk> {
++    // Linux filesystem data partition GUID, in on-disk GPT byte order.
++    const LINUX_DATA: [u8; 16] = [
++        0xaf, 0x3d, 0xc6, 0x0f, 0x83, 0x84, 0x72, 0x47,
++        0x8e, 0x79, 0x3d, 0x69, 0xd8, 0x47, 0x7d, 0xe4,
++    ];
++    let mut parts = [const { None }; 4];
++    for index in 0..disk.num_partitions()? {
++        let Partition::Gpt(entry) = disk.get_partition_by_idx(index)? else {
++            return Err(Error::InvalidInput);
++        };
++        let index = match entry.name() {
++            Some("boot_a") => 0,
++            Some("boot_b") => 1,
++            Some("persist") => 2,
++            Some("awai_boot_state") => 3,
++            _ => continue,
++        };
++        let gpt = entry.gpt_entry();
++        let partition =
++            PartitionIdentity { guid: gpt.guid.0, first_lba: gpt.first, last_lba: gpt.last };
++        if gpt.part_type.0 != LINUX_DATA
++            || partition.guid == [0; 16]
++            || partition.first_lba == 0
++            || partition.first_lba > partition.last_lba
++            || parts[index].replace(partition).is_some()
++        {
++            return Err(Error::InvalidInput);
++        }
++    }
++    let [Some(a), Some(b), Some(persist), Some(boot_state)] = parts else {
++        return Err(Error::InvalidInput);
+     };
+-    Err(Error::Unsupported)
++    let identities = [&a, &b, &persist, &boot_state];
++    for (index, left) in identities.iter().enumerate() {
++        for right in &identities[index + 1..] {
++            if left.guid == right.guid
++                || (left.first_lba <= right.last_lba && right.first_lba <= left.last_lba)
++            {
++                return Err(Error::InvalidInput);
++            }
++        }
++    }
++    Ok(RegisteredDisk { boot: [a.guid, b.guid], persist, boot_state })
+ }
+
+-pub(crate) fn register_selected_disk(entry: &EfiEntry, disk: &EfiGblDisk<'_>) -> Result<()> {
+-    let read =
+-        |name: &str, offset: u64, out: &mut [u8]| read_selected_partition(disk, name, offset, out);
++pub(crate) fn register_selected_disk(
++    entry: &EfiEntry,
++    disk: &EfiGblDisk<'_>,
++) -> Result<RegisteredDisk> {
+     let selected = selected_identity(disk)?;
++    let parts = selected_partitions(disk).inspect_err(|_| {
++        efi_println!(entry, "AWAI_EFI_REFUSED=GPT_PARTITION_LAYOUT");
++    })?;
+     let mut registrar = bind_registrar(entry)?;
+-    // Only a build-linked, validated provider may replace None. Firmware
+-    // protocol discovery is not a substitute for protected storage.
+-    register(entry, &read, &selected, &mut registrar, None)
++    let system_table = entry.system_table().as_ptr().cast::<c_void>();
++    // SAFETY: The pointers name initialized data until the registration returns.
++    // The linked backend owns the published tables and their contexts.
++    let status = unsafe {
++        awai_efi_register_linked_backend(
++            system_table,
++            &selected,
++            &parts.persist,
++            &parts.boot_state,
++            &mut registrar,
++        )
++    };
++    if status != 0 {
++        // awai_efi_registration_reason in awai/linked-backend.h.
++        let reason = match status {
++            1 => "DISK_BINDING",
++            2 => "SECURE_BOOT_DISABLED",
++            3 => "SECURE_BOOT_SETUP_MODE",
++            4 => "SECURE_BOOT_UNREADABLE",
++            5 => "PRODUCT_PROVIDER_ABSENT",
++            6 => "PRODUCT_PROVIDER_POLICY",
++            7 => "TPM_TRANSPORT",
++            8 => "SLOT_STORAGE",
++            9 => "PROTOCOL_PUBLISH",
++            _ => "UNRECOGNIZED_STATUS",
++        };
++        efi_println!(entry, "AWAI_EFI_REFUSED={reason}");
++        return Err(Error::Unsupported);
++    }
++    Ok(parts)
+ }
+diff --git a/gbl/efi/src/lib.rs b/gbl/efi/src/lib.rs
+index 67b2027..b4f122c 100644
+--- a/gbl/efi/src/lib.rs
++++ b/gbl/efi/src/lib.rs
+@@ -112,7 +112,14 @@ pub fn app_main(entry: EfiEntry) -> Result<Infallible> {
+         efi_println!(entry, "Image path: {v}");
+     }
+
+-    let disks = find_block_devices(&entry).inspect_err(|e| {
++    #[cfg(target_arch = "x86_64")]
++    let (boot_media, boot_esp) = awai_provider::boot_media(&entry)
++        .inspect_err(|_| efi_println!(entry, "AWAI_EFI_REFUSED=UEFI_BOOT_MEDIA"))?;
++    #[cfg(target_arch = "x86_64")]
++    let selected_media = Some(boot_media);
++    #[cfg(not(target_arch = "x86_64"))]
++    let selected_media = None;
++    let disks = find_block_devices(&entry, selected_media).inspect_err(|e| {
+         report_error_and_reset(&entry, e, efi_types::GBL_EFI_DEBUG_ERROR_TAG_PARTITION)
+     })?;
+     match get_target_os(&entry, &disks) {
+@@ -138,14 +145,20 @@ pub fn app_main(entry: EfiEntry) -> Result<Infallible> {
+             #[cfg(target_arch = "x86_64")]
+             let android_disks = core::slice::from_ref(boot_disk);
+             #[cfg(target_arch = "x86_64")]
+-            awai_provider::register_selected_disk(&entry, boot_disk)?;
++            awai_provider::verify_boot_esp(boot_disk, &boot_esp)
++                .inspect_err(|_| efi_println!(entry, "AWAI_EFI_REFUSED=UEFI_BOOT_ESP"))?;
++            #[cfg(target_arch = "x86_64")]
++            let registered_disk = awai_provider::register_selected_disk(&entry, boot_disk)?;
+             #[cfg(not(target_arch = "x86_64"))]
+             let android_disks = &disks[..];
+
+             let load = utils::get_boot_buffer(&entry)?;
+             let mut ops = Ops::new(&entry, android_disks, Some(Os::Android), get_sp());
+             #[cfg(target_arch = "x86_64")]
+-            ops.check_awai_pc_protocols()?;
++            {
++                ops.awai_registered_disk = Some(registered_disk);
++                ops.check_awai_pc_protocols()?;
++            }
+             let (ramdisk, fdt, kernel, remains) = android_boot::efi_android_load(&mut ops, load)?;
+             drop(disks);
+             android_boot::efi_android_boot(entry, kernel, ramdisk, fdt, remains)
+diff --git a/gbl/efi/src/ops.rs b/gbl/efi/src/ops.rs
+index d5f606d..cbd8eb5 100644
+--- a/gbl/efi/src/ops.rs
++++ b/gbl/efi/src/ops.rs
+@@ -170,6 +170,8 @@ pub struct Ops<'a, 'b> {
+     pub os: Option<Os>,
+     pub base_sp: usize,
+     pause_fastboot: bool,
++    #[cfg(all(target_arch = "x86_64", not(test)))]
++    pub(crate) awai_registered_disk: Option<crate::awai_provider::RegisteredDisk>,
+     time: Option<EfiTime<'a>>,
+     metrics: Mutex<GblMetrics>,
+ }
+@@ -201,6 +203,8 @@ impl<'a, 'b> Ops<'a, 'b> {
+             os,
+             base_sp,
+             pause_fastboot: false,
++            #[cfg(all(target_arch = "x86_64", not(test)))]
++            awai_registered_disk: None,
+             time,
+             metrics: Mutex::new(GblMetrics::new(start_tick)),
+         }
+@@ -838,11 +842,25 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+         }
+     }
+
++    #[cfg(all(target_arch = "x86_64", not(test)))]
++    fn awai_generic_partitions(
++        &self,
++        slot: Option<Slot>,
++    ) -> Result<Option<libgbl::android_boot::awai_generic::AwaiPartitions>> {
++        let Some(disk) = self.awai_registered_disk.as_ref() else { return Ok(None) };
++        let slot = slot.ok_or(Error::InvalidInput)?;
++        Ok(Some(disk.for_slot(slot.suffix.as_char())?))
++    }
++
+     fn fixup_bootconfig<'c>(
+         &mut self,
+         bootconfig: &[u8],
+         fixup_buffer: &'c mut [u8],
+     ) -> Result<Option<&'c [u8]>> {
++        #[cfg(all(target_arch = "x86_64", not(test)))]
++        if self.awai_registered_disk.is_some() {
++            return Ok(None);
++        }
+         match self.open_os_configuration_protocol() {
+             Ok(protocol) => match protocol.fixup_bootconfig(bootconfig, fixup_buffer) {
+                 Ok(fixup_size) => Ok(Some(&fixup_buffer[..fixup_size])),
+@@ -860,6 +878,10 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+         commandline: &CStr,
+         fixup_buffer: &mut [u8],
+     ) -> Result<usize> {
++        #[cfg(all(target_arch = "x86_64", not(test)))]
++        if self.awai_registered_disk.is_some() {
++            return Ok(0);
++        }
+         match self.open_os_configuration_protocol() {
+             Ok(protocol) => match protocol.fixup_kernel_commandline(commandline, fixup_buffer) {
+                 Err(Error::Unsupported) => Ok(0),
+@@ -1045,6 +1067,29 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+         self.open_boot_control_protocol()?.get_current_slot()?.try_into()
+     }
+
++    fn prepare_android_boot_slot(&mut self, slot: Option<Slot>, recovery: bool) -> Result<Option<Slot>> {
++        #[cfg(all(target_arch = "x86_64", not(test)))]
++        if !recovery && self.awai_registered_disk.is_some() {
++            use efi::protocol::gbl_efi_boot_control::GblSlot;
++            use efi_types::{GblEfiBootControlProtocol, GblEfiSlotInfo};
++            unsafe extern "C" {
++                fn awai_efi_prepare_android_slot(
++                    protocol: *const GblEfiBootControlProtocol,
++                    info: *mut GblEfiSlotInfo,
++                ) -> bool;
++            }
++            let protocol = self.open_boot_control_protocol()?;
++            let mut info = GblEfiSlotInfo::default();
++            // SAFETY: The published EFI table and the output struct are live for the call.
++            if !unsafe { awai_efi_prepare_android_slot(protocol.interface(), &mut info) } {
++                return Err(Error::InvalidInput);
++            }
++            return Ok(Some(GblSlot::from(info).try_into()?));
++        }
++        let _ = recovery;
++        Ok(slot)
++    }
++
+     fn set_active_slot(&mut self, slot: u8) -> Result<()> {
+         self.open_boot_control_protocol()?.set_active_slot(slot)
+     }
+diff --git a/gbl/libgbl/src/android_boot/mod.rs b/gbl/libgbl/src/android_boot/mod.rs
+index 694ca71..80107a8 100644
+--- a/gbl/libgbl/src/android_boot/mod.rs
++++ b/gbl/libgbl/src/android_boot/mod.rs
+@@ -37,6 +37,7 @@ use libgblutils::shared::Shared;
+ use misc::AndroidBootMode;
+
+ mod avf;
++pub mod awai_generic;
+ #[cfg(test)]
+ pub(crate) use avf::test::DUMMY_VENDOR_HANDOVER;
+ use avf::{avf_fixup_host_dt, avf_update_bootconfig, BootInfo};
+@@ -161,6 +162,11 @@ pub fn android_load_verify_fixup<'a, 'b>(
+     }
+
+     let (verify_data, status, unlocked) = res?;
++    let awai_partitions = ops.awai_generic_partitions(slot)?;
++    if awai_partitions.is_some() && (unlocked || is_recovery || status.is_eio ||
++        status.color != crate::gbl_avb::state::BootStateColor::Green) {
++        return Err(Error::SecurityViolation.into());
++    }
+     // Boot items are added from fastboot. It shall only be used when device is unlocked because it
+     // effectively modifies boot images. The lock/unlock state should be the same one used by
+     // libavb.
+@@ -178,7 +184,7 @@ pub fn android_load_verify_fixup<'a, 'b>(
+     // Emit GBL-generated configs first to ensure they take precedence over any duplicates in
+     // the commandline passthroughs (due to first-match resolution).
+     bootconfig_builder.add_item("androidboot.verifiedbootstate", status.color)?;
+-    if !is_recovery {
++    if !is_recovery && awai_partitions.is_none() {
+         bootconfig_builder.add_item("androidboot.force_normal_boot", 1)?;
+     }
+     if let Some(s) = slot {
+@@ -192,11 +198,15 @@ pub fn android_load_verify_fixup<'a, 'b>(
+     //
+     // libavb doesn't indicate which commandline descriptors came from which blob, it just mashes
+     // them all together, so we treat this whole commandline input as less-trusted.
+-    vbmeta_cmdline_to_bootconfig(
+-        ops,
+-        verify_data.cmdline().to_str().map_err(|_| Error::InvalidInput)?,
+-        &mut bootconfig_builder,
+-    )?;
++    let avb_cmdline = verify_data.cmdline().to_str().map_err(|_| Error::InvalidInput)?;
++    if let Some(parts) = awai_partitions {
++        let slot = slot.ok_or(Error::InvalidInput)?.suffix.as_char();
++        awai_generic::append(&mut bootconfig_builder, parts, slot, avb_cmdline,
++                             images.vendor_bootconfig).map_err(|_| Error::SecurityViolation)?;
++        append_vbmeta_cmdline(ops, avb_cmdline, &mut bootconfig_builder, true)?;
++    } else {
++        vbmeta_cmdline_to_bootconfig(ops, avb_cmdline, &mut bootconfig_builder)?;
++    }
+
+     // Add bootconfig from vendor_boot.
+     //
+@@ -342,9 +352,21 @@ fn vbmeta_cmdline_to_bootconfig<'a>(
+     ops: &mut impl GblOps<'a>,
+     cmdline: &str,
+     builder: &mut BootConfigBuilder,
++) -> Result<()> {
++    append_vbmeta_cmdline(ops, cmdline, builder, false)
++}
++
++fn append_vbmeta_cmdline<'a>(
++    ops: &mut impl GblOps<'a>,
++    cmdline: &str,
++    builder: &mut BootConfigBuilder,
++    awai: bool,
+ ) -> Result<()> {
+     for entry in CommandlineParser::new(cmdline) {
+         let entry = entry?;
++        if awai && awai_generic::protected_key(entry.key) {
++            continue;
++        }
+
+         // For now, prohibit any use of `:=` or `+=`.
+         //
+@@ -723,6 +745,7 @@ pub fn android_main<'a, 'b, G: GblOps<'a>>(
+             let is_recovery = boot_mode.should_enter_recovery()
+                 || matches!(one_shot_boot_mode, Some(OneShotBootMode::Recovery));
+             slot_res.and_then(|slot| {
++                let slot = ops.prepare_android_boot_slot(slot, is_recovery)?;
+                 android_load_verify_fixup(ops, slot, is_recovery, boot_buffer.as_borrowed()).map(
+                     |(ramdisk, fdt, kernel)| LoadedImageInfo::Android {
+                         ramdisk: ramdisk.len(),
+diff --git a/gbl/libgbl/src/ops.rs b/gbl/libgbl/src/ops.rs
+index 02fab38..834e4eb 100644
+--- a/gbl/libgbl/src/ops.rs
++++ b/gbl/libgbl/src/ops.rs
+@@ -468,6 +468,14 @@ pub trait GblOps<'a> {
+     /// Returns `Err(Error::NotReady)`, if some previously returned buffer is still in use.
+     fn sync_partition_buffer(&mut self, sync_preloaded: bool) -> Result<(), Error>;
+
++    /// Returns the selected GPT identities for the registered Awai Generic profile.
++    fn awai_generic_partitions(
++        &self,
++        _slot: Option<Slot>,
++    ) -> Result<Option<crate::android_boot::awai_generic::AwaiPartitions>, Error> {
++        Ok(None)
++    }
++
+     /// Requests an OS bootconfig to be used alongside the one built by GBL.
+     ///
+     /// The returned bootconfig will be verified and appended on top of the bootconfig
+@@ -613,6 +621,11 @@ pub trait GblOps<'a> {
+     /// Gets the current boot slot.
+     fn get_current_slot(&mut self) -> Result<Slot, Error>;
+
++    /// Prepare persistent slot metadata before loading a normal Android slot.
++    fn prepare_android_boot_slot(&mut self, slot: Option<Slot>, _recovery: bool) -> Result<Option<Slot>, Error> {
++        Ok(slot)
++    }
++
+     /// Sets the active slot for the next A/B decision.
+     ///
+     /// # Args
+@@ -867,6 +880,16 @@ impl<'r, 'a: 'r, T: GblOps<'a>> GblOps<'a> for RambootOps<'r, T> {
+         self.ops.fixup_bootconfig(bootconfig, fixup_buffer)
+     }
+
++    fn awai_generic_partitions(
++        &self,
++        slot: Option<Slot>,
++    ) -> Result<Option<crate::android_boot::awai_generic::AwaiPartitions>, Error> {
++        if self.ops.awai_generic_partitions(slot)?.is_some() {
++            return Err(Error::SecurityViolation);
++        }
++        Ok(None)
++    }
++
+     fn fixup_kernel_commandline(
+         &mut self,
+         commandline: &CStr,
+diff --git a/gbl/efi/awai/avb-platform.c b/gbl/efi/awai/avb-platform.c
+index 262b41b..8e8af6c 100644
+--- a/gbl/efi/awai/avb-platform.c
++++ b/gbl/efi/awai/avb-platform.c
+@@ -3,8 +3,15 @@
+
+ bool awai_boot_get_state(const struct awai_avb_platform *platform, struct awai_slot_state *state)
+ {
++    if (!platform || !state)
++        return false;
++    if (platform->shared_state) {
++        struct awai_shared_snapshot snapshot;
++        return awai_shared_persist_read(platform->shared_state, platform->disk, &snapshot)
++            && awai_read_slot_state(snapshot.env, sizeof(snapshot.env), state);
++    }
+     char block[AWAI_GRUBENV_SIZE];
+-    return state && platform->read_persist && platform->read_persist(platform->disk, block)
++    return platform->read_persist && platform->read_persist(platform->disk, block)
+         && awai_read_slot_state(block, sizeof(block), state);
+ }
+
+@@ -32,14 +39,128 @@ static bool append(char *output, size_t *used, const char *data, size_t size)
+     return true;
+ }
+
++static enum awai_persist_result commit_slot_state(const struct awai_avb_platform *platform,
++                                                   const struct awai_shared_snapshot *expected,
++                                                   const char *after)
++{
++    struct awai_shared_operation_id id;
++    struct awai_shared_snapshot confirmed;
++    if (!platform->new_operation_id(platform->operation_id_context, &id))
++        return AWAI_PERSIST_REJECTED;
++    enum awai_shared_commit_result result = awai_shared_persist_commit(
++        platform->shared_state, platform->disk, &id, expected, after);
++    if (result == AWAI_SHARED_UNCONFIRMED)
++        result = awai_shared_persist_commit(platform->shared_state, platform->disk,
++                                            &id, expected, after);
++    if (result == AWAI_SHARED_REJECTED)
++        return AWAI_PERSIST_REJECTED;
++    return result == AWAI_SHARED_COMMITTED
++        && awai_shared_persist_read(platform->shared_state, platform->disk, &confirmed)
++        && confirmed.generation == expected->generation + 1
++        && !memcmp(confirmed.env, after, AWAI_GRUBENV_SIZE)
++        ? AWAI_PERSIST_COMMITTED : AWAI_PERSIST_UNCONFIRMED;
++}
++
++/* awai_read_slot_state has already validated the required keys and value lengths. */
++static char *slot_field(char *env, const char *key)
++{
++    char *end = env + AWAI_GRUBENV_SIZE, *value = NULL;
++    for (char *line = env; line < end;) {
++        char *newline = memchr(line, '\n', end - line);
++        if (!newline)
++            break;
++        char *equal = memchr(line, '=', newline - line);
++        if (equal && awai_text_equals(line, equal - line, key)) {
++            if (value)
++                return NULL;
++            value = equal + 1;
++        }
++        line = newline + 1;
++    }
++    return value;
++}
++
++static bool snapshots_allow_switch(char *env, bool virtual_ab)
++{
++    const char *value = slot_field(env, "abootctrl_global_snapshot_merge_status");
++    if (!value)
++        return false;
++    size_t length = strchr(value, '\n') - value;
++    return awai_text_equals(value, length, "none") ||
++        (virtual_ab && (awai_text_equals(value, length, "snapshotted")
++                       || awai_text_equals(value, length, "cancelled")));
++}
++
++bool awai_boot_prepare_slot(const struct awai_avb_platform *platform, unsigned *index,
++                            struct awai_boot_slot *info)
++{
++    struct awai_shared_snapshot expected;
++    struct awai_slot_state state;
++    if (!platform || !index || !info || !platform->new_operation_id
++        || !awai_shared_persist_read(platform->shared_state, platform->disk, &expected)
++        || !awai_read_slot_state(expected.env, sizeof(expected.env), &state))
++        return false;
++
++    unsigned slot = state.active;
++    struct awai_boot_slot selected;
++    const bool can_switch = snapshots_allow_switch(expected.env, true);
++    if ((!can_switch && slot != state.current) || !awai_boot_slot_info(&state, slot, &selected))
++        return false;
++    if (!selected.priority) {
++        if (state.no_auto_slot_switch || !can_switch)
++            return false;
++        slot ^= 1;
++        if (!awai_boot_slot_info(&state, slot, &selected) || !selected.priority)
++            return false;
++    }
++
++    char after[AWAI_GRUBENV_SIZE];
++    memcpy(after, expected.env, sizeof(after));
++    char *active = slot_field(after, "abootctrl_global_active_slot");
++    char *current = slot_field(after, "abootctrl_global_current_slot");
++    if (!active || !current)
++        return false;
++    *active = *current = 'a' + slot;
++    if (!selected.successful) {
++        char retry_key[] = "abootctrl_slot_a_retry_count";
++        retry_key[15] = 'a' + slot;
++        char *retry = slot_field(after, retry_key);
++        if (!retry || after[sizeof(after) - 1] != '#')
++            return false;
++        char *newline = retry + state.slot[slot].attempts;
++        if (*newline != '\n')
++            return false;
++        memmove(newline + 1, newline, after + sizeof(after) - newline - 1);
++        *newline = 'X';
++    }
++    if (memcmp(after, expected.env, sizeof(after))
++        && commit_slot_state(platform, &expected, after) != AWAI_PERSIST_COMMITTED)
++        return false;
++    selected.priority = 2;
++    *index = slot;
++    *info = selected;
++    return true;
++}
++
+ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform *platform,
+                                                   unsigned slot)
+ {
+     char before[AWAI_GRUBENV_SIZE], after[AWAI_GRUBENV_SIZE];
+     struct awai_slot_state state;
+-    if (!platform || slot > 1 || !platform->read_persist || !platform->replace_persist
+-        || !platform->read_persist(platform->disk, before)
+-        || !awai_read_slot_state(before, sizeof(before), &state))
++    struct awai_shared_snapshot expected;
++    if (!platform || slot > 1)
++        return AWAI_PERSIST_REJECTED;
++    if (platform->shared_state) {
++        if (!platform->new_operation_id ||
++            !awai_shared_persist_read(platform->shared_state, platform->disk, &expected))
++            return AWAI_PERSIST_REJECTED;
++        memcpy(before, expected.env, sizeof(before));
++    } else if (!platform->read_persist || !platform->replace_persist
++               || !platform->read_persist(platform->disk, before)) {
++        return AWAI_PERSIST_REJECTED;
++    }
++    if (!awai_read_slot_state(before, sizeof(before), &state)
++        || !snapshots_allow_switch(before, platform->shared_state != NULL))
+         return AWAI_PERSIST_REJECTED;
+
+     char bootable[] = "abootctrl_slot_a_is_bootable";
+@@ -47,7 +168,6 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
+     char retries[] = "abootctrl_slot_a_retry_count";
+     const char suffix = 'a' + slot;
+     bootable[15] = successful[15] = retries[15] = suffix;
+-    bool merge_none = false;
+     size_t used = 0;
+     const char *cursor = before;
+     const char *end = before + sizeof(before);
+@@ -66,11 +186,7 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
+         size_t value_length = 0;
+         if (equal) {
+             size_t key_length = equal - cursor;
+-            if (awai_text_equals(cursor, key_length, "abootctrl_global_snapshot_merge_status")) {
+-                if (merge_none || !awai_text_equals(equal + 1, newline - equal - 1, "none"))
+-                    return AWAI_PERSIST_REJECTED;
+-                merge_none = true;
+-            } else if (awai_text_equals(cursor, key_length, "abootctrl_global_active_slot")) {
++            if (awai_text_equals(cursor, key_length, "abootctrl_global_active_slot")) {
+                 value = &suffix;
+                 value_length = 1;
+             } else if (awai_text_equals(cursor, key_length, bootable)) {
+@@ -94,11 +210,14 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
+         cursor = newline + 1;
+     }
+     memset(after + used, '#', sizeof(after) - used);
+-    if (!merge_none || !awai_read_slot_state(after, sizeof(after), &state)
++    if (!awai_read_slot_state(after, sizeof(after), &state)
+         || state.active != slot || !state.slot[slot].bootable || state.slot[slot].successful
+         || state.slot[slot].attempts)
+         return AWAI_PERSIST_REJECTED;
+
++    if (platform->shared_state)
++        return commit_slot_state(platform, &expected, after);
++
+     if (!platform->replace_persist(platform->disk, before, after)
+         || !platform->read_persist(platform->disk, before)
+         || memcmp(before, after, sizeof(after)) != 0)
+diff --git a/gbl/efi/awai/avb-platform.h b/gbl/efi/awai/avb-platform.h
+index f34563a..e1cc3af 100644
+--- a/gbl/efi/awai/avb-platform.h
++++ b/gbl/efi/awai/avb-platform.h
+@@ -2,12 +2,16 @@
+ #define AWAI_AVB_PLATFORM_H
+
+ #include "grub-slot-state.h"
++#include "shared-persist.h"
+ #include <stdint.h>
+
+ /* All callbacks are bound to the same boot disk. The firmware adapter must
+  * reject missing or ambiguous GPT bindings, including a duplicate persist. */
+ struct awai_avb_platform {
+     void *disk;
++    const struct awai_shared_persist *shared_state;
++    void *operation_id_context;
++    bool (*new_operation_id)(void *context, struct awai_shared_operation_id *id);
+     bool (*read_persist)(void *disk, char *block);
+     /* Atomically compare the whole block and durably replace it. False may
+      * mean the completion was lost. The caller must not undo it blindly. */
+@@ -40,6 +44,10 @@ enum awai_persist_result {
+     AWAI_PERSIST_UNCONFIRMED,
+ };
+
++/* Select and persist one boot attempt before loading an Android slot. */
++bool awai_boot_prepare_slot(const struct awai_avb_platform *platform, unsigned *index,
++                            struct awai_boot_slot *info);
++
+ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform *platform,
+                                                   unsigned slot);
+ bool awai_boot_set_active(const struct awai_avb_platform *platform, unsigned slot);
+diff --git a/gbl/efi/awai/gbl-registration.c b/gbl/efi/awai/gbl-registration.c
+index a7b5cc8..abc4589 100644
+--- a/gbl/efi/awai/gbl-registration.c
++++ b/gbl/efi/awai/gbl-registration.c
+@@ -36,8 +36,10 @@ bool awai_gbl_publish(const struct awai_avb_platform *platform,
+         || !registration->boot_control || !registration->avb || (count && !chain_locations)
+         || !registration->persist
+         || awai_gbl_find_persist(entries, entry_count, platform->disk) != registration->persist
+-        || !platform->rollback || !platform->replace_persist
+-        || !platform->partition_size || !platform->read_partition
++        || !platform->rollback || (platform->shared_state
++            ? !platform->new_operation_id : !platform->replace_persist)
++        || (!registration->gbl_owns_partition_io
++            && (!platform->partition_size || !platform->read_partition))
+         || !platform->expected_key || !platform->expected_key_size
+         || !awai_boot_get_state(platform, &state) || !awai_avb_read_index(platform, 0, &index))
+         return false;
+diff --git a/gbl/efi/awai/gbl-registration.h b/gbl/efi/awai/gbl-registration.h
+index 656e6ca..54ed598 100644
+--- a/gbl/efi/awai/gbl-registration.h
++++ b/gbl/efi/awai/gbl-registration.h
+@@ -26,6 +26,7 @@ struct awai_gbl_guid {
+  * same handle or leave neither installed. */
+ struct awai_gbl_registration {
+     void *context;
++    bool gbl_owns_partition_io;
+     const void *persist;
+     bool (*publish_pair)(void *context, const struct awai_gbl_guid *boot_guid,
+                          void *boot_control, const struct awai_gbl_guid *avb_guid,
+diff --git a/gbl/efi/awai/gbl-efi-provider.c b/gbl/efi/awai/gbl-efi-provider.c
+index b6d83a4..23ceb7c 100644
+--- a/gbl/efi/awai/gbl-efi-provider.c
++++ b/gbl/efi/awai/gbl-efi-provider.c
+@@ -48,9 +48,9 @@ bool awai_efi_start_provider(const struct awai_efi_disk_identity *selected,
+                              const unsigned *locations, size_t location_count)
+ {
+     if (!registrar || (location_count && !locations) || !provider_bound(selected, provider)
+-        || !provider->persist || !provider->persist_has_atomic_replace
+-        || !provider->persist_has_atomic_replace(selected->media, provider->persist)
++        || !provider->persist || provider->platform->shared_state != provider->shared_persist
+         || !awai_shared_persist_ready(provider->shared_persist, selected->media)
++        || provider->shared_persist->state_partition == provider->persist
+         || !provider->platform->rollback || !provider->platform->read_index
+         || !provider->platform->advance_index || !provider->protected_nv_ready
+         || !provider->protected_nv_ready(provider->platform->rollback, locations, location_count)
+@@ -59,6 +59,7 @@ bool awai_efi_start_provider(const struct awai_efi_disk_identity *selected,
+
+     const struct awai_gbl_registration registration = {
+         .context = registrar,
++        .gbl_owns_partition_io = provider->gbl_owns_partition_io,
+         .persist = provider->persist,
+         .publish_pair = awai_efi_publish_pair,
+         .boot_control = provider->boot_control,
+diff --git a/gbl/efi/awai/gbl-efi-provider.h b/gbl/efi/awai/gbl-efi-provider.h
+index 0e99583..2aa4e77 100644
+--- a/gbl/efi/awai/gbl-efi-provider.h
++++ b/gbl/efi/awai/gbl-efi-provider.h
+@@ -16,10 +16,8 @@ struct awai_efi_provider {
+     struct awai_efi_disk_identity disk;
+     const struct awai_avb_platform *platform;
+     const void *persist;
++    bool gbl_owns_partition_io;
+     const struct awai_shared_persist *shared_persist;
+-    /* Firmware platform attests the selected persist backend supports durable,
+-     * atomic compare-and-replace; an ordinary write+flush cannot attest this. */
+-    bool (*persist_has_atomic_replace)(const void *media, const void *persist);
+     /* The build-linked backend must confirm provisioning and current read/
+      * advance authorization for implicit location zero and all chain locations.
+      * The proof must apply to the very context used by read_index/advance_index.
+diff --git a/gbl/efi/src/efi_blocks.rs b/gbl/efi/src/efi_blocks.rs
+index cfc0ab0..68307c1 100644
+--- a/gbl/efi/src/efi_blocks.rs
++++ b/gbl/efi/src/efi_blocks.rs
+@@ -131,14 +131,20 @@ unsafe impl BlockIo for EfiBlockDeviceIo<'_> {
+ pub type EfiGblDisk<'a> =
+     GblDisk<Disk<EfiBlockDeviceIo<'a>, ArrayVec<Option<Box<[u8]>>, 2>>, Gpt<Vec<u8>>>;
+
+-/// Finds and returns all EFI devices supporting either EFI_BLOCK_IO or EFI_BLOCK_IO2 protocol.
+-pub fn find_block_devices(efi_entry: &EfiEntry) -> Result<Vec<EfiGblDisk<'_>>, Error> {
++/// Find whole-media EFI devices, optionally restricting GPT discovery to one device handle.
++pub fn find_block_devices(
++    efi_entry: &EfiEntry,
++    selected: Option<DeviceHandle>,
++) -> Result<Vec<EfiGblDisk<'_>>, Error> {
+     let bs = efi_entry.system_table().boot_services();
+     let block_dev_handles = bs.locate_handle_buffer_by_protocol::<BlockIoProtocol>()?;
+     let mut gbl_disks = vec![];
+     // TODO(b/452455989) Buffer size and capacity can be configurable using vendor path.
+     let gpt_buffer_size = gpt_buffer_size(GPT_MAX_NUM_ENTRIES)?;
+     for (idx, handle) in block_dev_handles.handles().iter().enumerate() {
++        if selected.is_some_and(|wanted| wanted != *handle) {
++            continue;
++        }
+         let block_io = bs.open_protocol::<BlockIoProtocol>(*handle).unwrap();
+         // SAFETY: this code always executes at `EFI_TPL_APPLICATION`.
+         let media = unsafe {
+diff --git a/gbl/libefi/src/protocol/device_path.rs b/gbl/libefi/src/protocol/device_path.rs
+index c90acdc..beb7bc3 100644
+--- a/gbl/libefi/src/protocol/device_path.rs
++++ b/gbl/libefi/src/protocol/device_path.rs
+@@ -87,7 +87,62 @@ impl<'a> Iterator for EfiDevicePathNodeIter<'a> {
+     }
+ }
+
++/// GPT partition geometry reported by an EFI Hard Drive device-path node.
++pub struct GptPartitionPath {
++    /// Unique partition GUID in GPT byte order.
++    pub guid: [u8; 16],
++    /// First logical block.
++    pub first_lba: u64,
++    /// Partition length in logical blocks.
++    pub blocks: u64,
++}
++
+ impl<'a> Protocol<'a, DevicePathProtocol> {
++    /// Verify this path extends the whole-device path by exactly one GPT Hard Drive node.
++    pub fn gpt_partition_of(&self, device: &Self) -> Option<GptPartitionPath> {
++        fn end_is_valid(nodes: &EfiDevicePathNodeIter<'_>) -> bool {
++            // SAFETY: The iterator retains a cursor into the live firmware device path.
++            unsafe { nodes.0.as_ref() }.is_some_and(|header| {
++                header.type_ == EFI_DEVICE_PATH_TYPE_END_OF_HARDWARE_DEVICE_PATH
++                    && header.sub_type == EFI_END_OF_HARDWARE_DEVICE_PATH_SUB_TYPE_END_ENTIRE_DEVICE_PATH
++                    && header.length == [4, 0]
++            })
++        }
++        // SAFETY: Both protocol interfaces are live firmware device paths.
++        let (mut disk, mut partition) = unsafe {
++            (EfiDevicePathNodeIter::new(device.interface_ptr()), EfiDevicePathNodeIter::new(self.interface_ptr()))
++        };
++        let mut has_parent = false;
++        for (disk_header, disk_data) in disk.by_ref() {
++            let (part_header, part_data) = partition.next()?;
++            if disk_header.type_ == EFI_DEVICE_PATH_TYPE_END_OF_HARDWARE_DEVICE_PATH
++                || disk_header.type_ != part_header.type_
++                || disk_header.sub_type != part_header.sub_type
++                || disk_data != part_data
++            {
++                return None;
++            }
++            has_parent = true;
++        }
++        if !has_parent || !end_is_valid(&disk) {
++            return None;
++        }
++        let (header, data) = partition.next()?;
++        // UEFI Hard Drive media node: partition number, start, size, signature,
++        // partition format (GPT = 2) and signature type (GUID = 2).
++        if header.type_ != EFI_DEVICE_PATH_TYPE_MEDIA_DEVICE_PATH || header.sub_type != 1
++            || data.len() != 38 || data[36..] != [2, 2] || data[..4] == [0; 4]
++            || !end_is_valid(&partition)
++        {
++            return None;
++        }
++        let guid = data[20..36].try_into().ok()?;
++        let first_lba = u64::from_le_bytes(data[4..12].try_into().ok()?);
++        let blocks = u64::from_le_bytes(data[12..20].try_into().ok()?);
++        (guid != [0; 16] && first_lba != 0 && blocks != 0)
++            .then_some(GptPartitionPath { guid, first_lba, blocks })
++    }
++
+     /// Get the GBL vendor-defined media device path.
+     ///
+     /// # Returns
+diff --git a/gbl/efi/awai/gbl-efi-tables.c b/gbl/efi/awai/gbl-efi-tables.c
+index abf8c58..45c4b08 100644
+--- a/gbl/efi/awai/gbl-efi-tables.c
++++ b/gbl/efi/awai/gbl-efi-tables.c
+@@ -57,6 +57,24 @@ static EfiStatus fill_slot(const struct awai_efi_tables *t, unsigned index, bool
+     return EFI_STATUS_SUCCESS;
+ }
+
++/* Explicit normal-boot operation. The protocol's query methods remain read-only. */
++bool awai_efi_prepare_android_slot(const GblEfiBootControlProtocol *self, GblEfiSlotInfo *info)
++{
++    const struct awai_efi_tables *t = from_boot(self);
++    unsigned index;
++    struct awai_boot_slot slot;
++    if (!t || !info || !awai_boot_prepare_slot(t->platform, &index, &slot))
++        return false;
++    *info = (GblEfiSlotInfo){
++        .suffix = 'a' + index,
++        .unbootable_reason = GBL_EFI_UNBOOTABLE_REASON_UNKNOWN_REASON,
++        .priority = (uint8_t)slot.priority,
++        .remaining_tries = (uint8_t)slot.remaining_tries,
++        .successful = slot.successful ? 1 : 0,
++    };
++    return true;
++}
++
+ static EfiStatus get_slot_info(GblEfiBootControlProtocol *self, uint8_t index, GblEfiSlotInfo *info)
+ {
+     const struct awai_efi_tables *t = from_boot(self);
