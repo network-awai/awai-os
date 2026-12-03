@@ -118,6 +118,10 @@ public final class FdroidUpdateProofTest {
                 "network.awai.store", 17, hash, signer);
         if (verified.repositoryTimestamp != timestamp || verified.catalog.getLong("revision") != 5)
             throw new AssertionError("bound update metadata");
+        String repositoryAddress = new JSONObject(Files.readString(index.toPath()))
+                .getJSONObject("repo").getString("address");
+        if (repositoryAddress.isEmpty() || !repositoryAddress.equals(verified.repositoryAddress))
+            throw new AssertionError("bound signed repository address");
         if (stage) {
             Path fixture = Files.createTempDirectory(apk.toPath().getParent(), "staged-proof-");
             Path rawPath = fixture.resolve("catalog.json");

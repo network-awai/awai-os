@@ -31,6 +31,7 @@ final class FdroidUpdateProof {
     static final class VerifiedUpdate {
         final JSONObject catalog;
         final long repositoryTimestamp;
+        final String repositoryAddress;
         final File apk;
         final long apkBytes;
         final String packageName;
@@ -38,10 +39,12 @@ final class FdroidUpdateProof {
         final String apkDigest;
         final String apkSigner;
 
-        private VerifiedUpdate(JSONObject catalog, long repositoryTimestamp, File apk, long apkBytes,
+        private VerifiedUpdate(JSONObject catalog, long repositoryTimestamp, String repositoryAddress,
+                               File apk, long apkBytes,
                                String packageName, long versionCode, String apkDigest, String apkSigner) {
             this.catalog = catalog;
             this.repositoryTimestamp = repositoryTimestamp;
+            this.repositoryAddress = repositoryAddress;
             this.apk = apk;
             this.apkBytes = apkBytes;
             this.packageName = packageName;
@@ -69,9 +72,10 @@ final class FdroidUpdateProof {
         long apkLength = apk.length();
         JSONObject verifiedCatalog = Catalog.verifyInstallerUpdate(catalog, catalogSignature, keys, now,
                 revisionFloor, packageName, versionCode, apkLength, apkDigest, apkSigner);
-        long repositoryTimestamp = verify(signedEntry, repositoryIndex, apk, repositoryPin,
+        JSONObject repository = verifyRepository(signedEntry, repositoryIndex, apk, repositoryPin,
                 earliestTimestamp, latestTimestamp, packageName, versionCode, apkDigest, apkSigner, apkLength);
-        return new VerifiedUpdate(verifiedCatalog, repositoryTimestamp, apk, apkLength,
+        return new VerifiedUpdate(verifiedCatalog, integer(repository, "timestamp"),
+                repository.optString("address", ""), apk, apkLength,
                 packageName, versionCode, apkDigest, apkSigner);
     }
 
@@ -79,13 +83,15 @@ final class FdroidUpdateProof {
     static long verify(File signedEntry, File repositoryIndex, File apk, String repositoryPin,
                        long earliestTimestamp, long latestTimestamp, String packageName,
                        long versionCode, String apkDigest, String apkSigner) throws Exception {
-        return verify(signedEntry, repositoryIndex, apk, repositoryPin, earliestTimestamp, latestTimestamp,
-                packageName, versionCode, apkDigest, apkSigner, apk.length());
+        JSONObject repository = verifyRepository(signedEntry, repositoryIndex, apk, repositoryPin,
+                earliestTimestamp, latestTimestamp, packageName, versionCode, apkDigest, apkSigner, apk.length());
+        return integer(repository, "timestamp");
     }
 
-    private static long verify(File signedEntry, File repositoryIndex, File apk, String repositoryPin,
-                               long earliestTimestamp, long latestTimestamp, String packageName,
-                               long versionCode, String apkDigest, String apkSigner, long apkLength) throws Exception {
+    private static JSONObject verifyRepository(File signedEntry, File repositoryIndex, File apk, String repositoryPin,
+                                               long earliestTimestamp, long latestTimestamp, String packageName,
+                                               long versionCode, String apkDigest, String apkSigner, long apkLength)
+            throws Exception {
         require(versionCode > 0 && packageName.matches("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+"),
                 "invalid package identity");
         JSONObject entry = verifyEntry(signedEntry, repositoryPin);
@@ -105,8 +111,9 @@ final class FdroidUpdateProof {
         require(indexBytes.length == indexSize && digest(indexBytes).equals(advertised.getString("sha256")),
                 "index digest differs");
         JSONObject index = parse(indexBytes);
+        JSONObject repository = index.getJSONObject("repo");
         JSONObject packages = index.getJSONObject("packages");
-        require(timestamp == integer(index.getJSONObject("repo"), "timestamp")
+        require(timestamp == integer(repository, "timestamp")
                 && packages.length() == integer(advertised, "numPackages"), "index metadata differs");
 
         JSONObject selected = packages.getJSONObject(packageName).getJSONObject("versions").getJSONObject(apkDigest);
@@ -130,7 +137,7 @@ final class FdroidUpdateProof {
             }
             require(count == apkSize && hex(sha.digest()).equals(apkDigest), "APK digest differs");
         }
-        return timestamp;
+        return repository;
     }
 
     private static JSONObject verifyEntry(File file, String repositoryPin) throws Exception {
