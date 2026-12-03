@@ -200,7 +200,7 @@ def store_update_assets(base, expected_sha, expected_signer, version, tools):
     return assets, online
 
 
-def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_packages=()):
+def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_packages=(), fdroid=False):
     perms = ''
     extra = ''
     home = ''
@@ -226,6 +226,8 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     if kind == 'store':
         perms = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/><uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>' + ('<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' if online else '')
         extra = '<receiver android:name="network.awai.platform.InstallReceiver" android:exported="false"/>' + ('<service android:name="network.awai.platform.AutoUpdateJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>' if online else '')
+        if fdroid and not online:
+            perms += '<uses-permission android:name="android.permission.INTERNET"/>'
     if kind == 'yotei':
         perms = '<permission android:name="network.awai.permission.READ_AGENDA" android:protectionLevel="signature"/>'
         extra = '<provider android:name="network.itonami.yotei.AgendaProvider" android:authorities="network.itonami.yotei.agenda" android:exported="true" android:readPermission="network.awai.permission.READ_AGENDA" android:writePermission="network.awai.permission.READ_AGENDA"/>'
@@ -364,8 +366,8 @@ def main():
             return run([args.java/'java','-cp',out,'SignCatalog',args.catalog_keystore,data,key_out,sig_out,args.catalog_key_alias,args.catalog_pass_env],**kw)
     fdroid_config = inherited_store_assets.get('fdroid-update.json') if args.unsigned_store_update else None
     if args.fdroid_update_config or fdroid_config is not None:
-        if not pins_online or args.home_only or args.store_package != 'network.awai.store':
-            ap.error('--fdroid-update-config requires an online network.awai.store build')
+        if args.home_only or args.store_package != 'network.awai.store':
+            ap.error('--fdroid-update-config requires a network.awai.store build')
         try:
             if args.fdroid_update_config:
                 fdroid_config = args.fdroid_update_config.read_bytes()
@@ -447,7 +449,8 @@ def main():
         stage=out/f'{kind}-v{args.version}';stage.mkdir(exist_ok=True);classes=stage/'classes';classes.mkdir(exist_ok=True);gen=stage/'gen';gen.mkdir(exist_ok=True);dex=stage/'dex';dex.mkdir(exist_ok=True)
         # Explicitly rebuild only this task's generated outputs; unrelated workspace data is untouched.
         xml=stage/'AndroidManifest.xml';xml.write_text(manifest(pkg,activity,args.version,kind,bool(pins_online),debuggable=not (unsigned_output or args.release),
-                                                                query_packages=store_query_packages(pins_online) if kind=='store' else ()))
+                                                                query_packages=store_query_packages(pins_online) if kind=='store' else (),
+                                                                fdroid=kind=='store' and fdroid_config is not None))
         staged_assets=stage/'assets'
         shutil.copytree(assets,staged_assets,dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('packages','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig') if kind!='store' else None)

@@ -16,7 +16,7 @@ class PrepareReleaseTest(unittest.TestCase):
     def stage(self, root, *, repo_url=publisher.REPO_URL, image_error=None):
         source = root / "repo"
         source.mkdir()
-        files = {"entry.jar": b"signed index"}
+        files = {"entry.jar": b"signed index", publisher.VERIFIER.CATALOG_NAME: b"signed Awai catalog"}
         pins = []
         packages = {}
         for package, _ in publisher.VERIFIER.stager.APPS.values():
@@ -39,7 +39,7 @@ class PrepareReleaseTest(unittest.TestCase):
             image.assert_called_once()
         return output, files
 
-    def test_verified_pair_stages_the_exact_eight_assets(self):
+    def test_verified_pair_stages_the_exact_nine_assets(self):
         with TemporaryDirectory() as directory:
             output, files = self.stage(Path(directory))
             source = (output / "fdroid-release.js").read_text()

@@ -8,6 +8,7 @@ import json
 import re
 from pathlib import Path
 import shutil
+import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
@@ -20,6 +21,17 @@ from fdroidserver.exception import FDroidException
 MAX_ENTRY_BYTES = 4 * 1024 * 1024
 MAX_INSTALLER_BYTES = 16 * 1024 * 1024
 TRUST_ASSET_LIMITS = {"store-root.der": 4096, "keys.txt": 16384, "keys.sig": 4096}
+CATALOG_NAME = "catalog-envelope.json"
+CATALOG_LIMIT = 256 * 1024
+# Asset paths accepted by Android Catalog.assetFor for this product set.
+CATALOG_ASSETS = {
+    "network.awai.drive": "awai-drive",
+    "network.awai.gaka": "gaka",
+    "network.awai.murakumo": "awai-murakumo",
+    "network.awai.store": "itonami-store",
+    "network.itonami.app": "itonami",
+    "network.itonami.dougaka": "dougaka",
+}
 
 stager_path = (
     Path(__file__).resolve().parents[2]
@@ -86,7 +98,7 @@ class HTTPSRedirect(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def readback_snapshot(base_url, repo, lock, build_tools, fingerprint, *, allow_subset=False):
+def readback_snapshot(base_url, repo, lock, build_tools, fingerprint, *, allow_subset=False, verify_catalog=False):
     base_url = https_repo_url(base_url)
     opener = build_opener(HTTPSRedirect())
 
@@ -101,6 +113,8 @@ def readback_snapshot(base_url, repo, lock, build_tools, fingerprint, *, allow_s
                 output.write(chunk)
 
     receipt = verify_snapshot(repo, lock, build_tools, fingerprint, allow_subset=allow_subset, download=download)
+    if verify_catalog:
+        download(CATALOG_NAME, CATALOG_LIMIT)
     return {"repositoryUrl": base_url, **receipt}
 
 
@@ -241,7 +255,70 @@ def verify_embedded_settings(store_apk, installer_apk, receipt, installer_signer
                 raise ValueError(f"{name}: Store and OS installer trust material differs")
 
 
-def verify_target_files(target, expected_sha256, installer_signer, receipt, build_tools):
+def verify_store_catalog(envelope, store_apk, receipt, scratch):
+    with envelope.open("rb") as source:
+        raw = source.read(CATALOG_LIMIT + 1)
+    if not 0 < len(raw) <= CATALOG_LIMIT:
+        raise ValueError("Awai catalog envelope exceeds its size limit")
+    # Authenticate using the existing Store key-list implementation and the exact
+    # trust assets from the lock-matched production Store APK.
+    with zipfile.ZipFile(store_apk) as store:
+        for name, limit in {**TRUST_ASSET_LIMITS, "catalog.json": 131072, "catalog.sig": 4096}.items():
+            (scratch / name).write_bytes(asset(store, name, limit))
+    module = (Path(__file__).resolve().parents[2] / "android/client/key-list.js").as_uri()
+    script = f"import {{ authentic, base64Bytes, verifyKeyList }} from {json.dumps(module)};\n" + """
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+const [directory, envelopeFile] = process.argv.slice(1);
+const read = name => readFileSync(join(directory, name));
+const now = Math.floor(Date.now() / 1000);
+const decode = bytes => new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+const keys = await verifyKeyList(read('keys.txt'), read('keys.sig'), read('store-root.der'), now, 0);
+const bundled = read('catalog.json');
+if (!await authentic(keys, 'catalog', bundled, read('catalog.sig'))) throw Error('bundled catalog signature');
+const envelope = JSON.parse(decode(readFileSync(envelopeFile)));
+if (typeof envelope.raw !== 'string' || typeof envelope.signature !== 'string') throw Error('catalog envelope');
+const body = new TextEncoder().encode(envelope.raw);
+const sig = base64Bytes(envelope.signature);
+if (!body.length || body.length > 131072 || !sig.length || sig.length > 4096
+    || !await authentic(keys, 'catalog', body, sig)) throw Error('Awai catalog signature or size');
+const catalog = JSON.parse(envelope.raw);
+const baseline = JSON.parse(decode(bundled));
+if (catalog.schema !== 'itonami.store.bundled.v1' || !Number.isSafeInteger(baseline.revision)
+    || !Number.isSafeInteger(catalog.revision) || catalog.revision <= baseline.revision
+    || !Number.isSafeInteger(catalog.expiresAt) || catalog.expiresAt <= now
+    || !Number.isSafeInteger(baseline.expiresAt) || baseline.expiresAt <= now) {
+  throw Error('Awai catalog schema, revision, or expiry');
+}
+console.log(JSON.stringify(catalog));
+"""
+    checked = subprocess.run(["node", "--input-type=module", "-e", script, "--", str(scratch), str(envelope)],
+                             capture_output=True, text=True)
+    if checked.returncode != 0:
+        raise ValueError("Awai catalog does not verify with the product Store trust and revision")
+    catalog = json.loads(checked.stdout)
+    apps = catalog["apps"]
+    pins = receipt["apps"]
+    if len(apps) != len(pins) or {app["id"] for app in apps} != set(pins):
+        raise ValueError("Awai catalog packages differ from the verified F-Droid index")
+    for app in apps:
+        package = app["id"]
+        pin = pins[package]
+        expected = {
+            "bytes": pin["apkBytes"], "sha256": pin["sha256"], "signerSha256": pin["signerSha256"],
+            "platform": "android", "runtime": "android", "kind": "apk",
+            "asset": f"packages/{CATALOG_ASSETS[package]}.apk",
+        }
+        artifacts = app["artifacts"]
+        if (type(app["versionCode"]) is not int or app["versionCode"] != pin["versionCode"]
+                or len(artifacts) != 1 or type(artifacts[0].get("bytes")) is not int
+                or any(artifacts[0].get(key) != value for key, value in expected.items())):
+            raise ValueError(f"{package}: Awai catalog artifact differs from the verified F-Droid index")
+    return {"revision": catalog["revision"], "expiresAt": catalog["expiresAt"],
+            "sha256": hashlib.sha256(raw).hexdigest()}
+
+
+def verify_target_files(target, expected_sha256, installer_signer, receipt, build_tools, *, catalog=None):
     if not stager.HEX256.fullmatch(expected_sha256) or not stager.HEX256.fullmatch(installer_signer):
         raise ValueError("target-files and installer pins must be lowercase SHA-256 digests")
     with target.open("rb") as source:
@@ -268,6 +345,8 @@ def verify_target_files(target, expected_sha256, installer_signer, receipt, buil
             copy_member(archive, item, installer)
             verify_installer_identity(installer, installer_signer, build_tools)
             verify_embedded_settings(store, installer, receipt, installer_signer)
+            if catalog is not None:
+                receipt["storeCatalog"] = verify_store_catalog(catalog, store, receipt, scratch)
     return {
         "targetFilesSha256": expected_sha256,
         "installerSignerSha256": installer_signer,
@@ -287,21 +366,31 @@ def main():
     parser.add_argument("--target-files", type=Path, help="check the signed Generic release image against this repository")
     parser.add_argument("--target-files-sha256", help="independently recorded signed target-files digest")
     parser.add_argument("--installer-signer-sha256", help="approved OS Installer APK signer certificate")
+    parser.add_argument("--verify-store-catalog", action="store_true",
+                        help="include the signed native Store catalog in the product verification")
     args = parser.parse_args()
     image_args = (args.target_files, args.target_files_sha256, args.installer_signer_sha256)
     if any(image_args) and (not all(image_args) or args.allow_subset):
         parser.error("image verification requires all three image arguments and the full six-app lock")
+    if args.verify_store_catalog and not all(image_args):
+        parser.error("Store catalog verification requires the product image")
     try:
         if args.repo_url is not None:
             with TemporaryDirectory(prefix=".awai-fdroid-https-") as temporary:
-                receipt = readback_snapshot(args.repo_url, Path(temporary), args.lock, args.build_tools,
-                                            args.fingerprint, allow_subset=args.allow_subset)
+                repo = Path(temporary)
+                receipt = readback_snapshot(args.repo_url, repo, args.lock, args.build_tools, args.fingerprint,
+                                            allow_subset=args.allow_subset, verify_catalog=args.verify_store_catalog)
+                if args.target_files:
+                    receipt["image"] = verify_target_files(
+                        args.target_files, args.target_files_sha256, args.installer_signer_sha256,
+                        receipt, args.build_tools, catalog=repo / CATALOG_NAME if args.verify_store_catalog else None)
         else:
             receipt = verify_snapshot(args.repo, args.lock, args.build_tools,
                                       args.fingerprint, allow_subset=args.allow_subset)
-        if args.target_files:
-            receipt["image"] = verify_target_files(args.target_files, args.target_files_sha256,
-                                                    args.installer_signer_sha256, receipt, args.build_tools)
+            if args.target_files:
+                receipt["image"] = verify_target_files(
+                    args.target_files, args.target_files_sha256, args.installer_signer_sha256, receipt,
+                    args.build_tools, catalog=repo_file(args.repo, CATALOG_NAME) if args.verify_store_catalog else None)
     except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, FDroidException) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(receipt, indent=2, sort_keys=True))
