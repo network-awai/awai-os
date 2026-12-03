@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="itonami_launcher_name" translatable="false">Itonami Launcher</string>
+    <string name="itonami_launcher_agents">Agents</string>
+    <string name="itonami_launcher_manimani" translatable="false">Manimani</string>
+    <string name="itonami_launcher_manimani_unavailable">Manimani is unavailable</string>
+    <string name="itonami_launcher_apps">Apps</string>
+    <string name="itonami_launcher_hide_apps">Hide apps</string>
+    <string name="itonami_launcher_store" translatable="false">Itonami Store</string>
+    <string name="itonami_launcher_settings">Settings</string>
+</resources>
