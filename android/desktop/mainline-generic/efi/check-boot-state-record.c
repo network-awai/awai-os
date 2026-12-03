@@ -55,6 +55,32 @@ static bool operation_id(void *context, struct awai_shared_operation_id *id) {
     return true;
 }
 
+static void set_snapshot_status(struct awai_shared_persist *shared, struct disk *disk,
+                                uint8_t operation, const char *status) {
+    struct awai_shared_snapshot snapshot;
+    assert(awai_shared_persist_read(shared, disk, &snapshot));
+    char text[AWAI_SHARED_PERSIST_ENV_BYTES + 1] = {0};
+    const char key[] = "abootctrl_global_snapshot_merge_status=";
+    memcpy(text, snapshot.env, sizeof(snapshot.env));
+    char *start = strstr(text, key);
+    assert(start);
+    start += sizeof(key) - 1;
+    const char *end = strchr(start, '\n');
+    assert(end);
+    char replacement[AWAI_SHARED_PERSIST_ENV_BYTES];
+    const size_t before = start - text, length = strlen(status);
+    const size_t after = sizeof(snapshot.env) - (end - text);
+    assert(before + length < sizeof(replacement));
+    const size_t carry = sizeof(replacement) - before - length;
+    size_t copy = after < carry ? after : carry;
+    memcpy(replacement, text, before);
+    memcpy(replacement + before, status, length);
+    memcpy(replacement + before + length, end, copy);
+    memset(replacement + before + length + copy, '#', carry - copy);
+    const struct awai_shared_operation_id id = {{operation}};
+    assert(awai_shared_persist_commit(shared, disk, &id, &snapshot, replacement) == AWAI_SHARED_COMMITTED);
+}
+
 static void check_firmware_update(void) {
     static const char env[] =
         "# GRUB Environment Block\n"
@@ -117,6 +143,14 @@ static void check_firmware_update(void) {
         assert(state.current == 1 && state.active == 1 && state.slot[1].attempts == attempt);
         assert(ids == attempt + 1);
     }
+    set_snapshot_status(&shared, &disk, 10, "merging");
+    restart(&disk);
+    assert(!awai_boot_prepare_slot(&platform, &index, &chosen));
+    assert(awai_boot_update_active(&platform, 0) == AWAI_PERSIST_REJECTED);
+    set_snapshot_status(&shared, &disk, 11, "unknown");
+    assert(!awai_boot_prepare_slot(&platform, &index, &chosen));
+    assert(awai_boot_update_active(&platform, 0) == AWAI_PERSIST_REJECTED);
+    set_snapshot_status(&shared, &disk, 12, "snapshotted");
     assert(awai_shared_persist_read(&shared, &disk, &snapshot));
     memcpy(padded, snapshot.env, sizeof(padded));
     const char key[] = "abootctrl_global_no_auto_slot_switch=";
@@ -149,6 +183,16 @@ static void check_firmware_update(void) {
     assert(awai_boot_prepare_slot(&platform, &index, &chosen));
     assert(!awai_boot_prepare_slot(&platform, &index, &chosen));
     assert(awai_boot_get_state(&platform, &state) && state.slot[0].attempts == 3);
+    /* Explicit slot changes and rollback are supported before snapshot merge starts. */
+    assert(awai_boot_update_active(&platform, 1) == AWAI_PERSIST_COMMITTED);
+    set_snapshot_status(&shared, &disk, 13, "merging");
+    assert(!awai_boot_prepare_slot(&platform, &index, &chosen));
+    set_snapshot_status(&shared, &disk, 14, "cancelled");
+    assert(awai_boot_prepare_slot(&platform, &index, &chosen));
+    assert(index == 1);
+    set_snapshot_status(&shared, &disk, 15, "merging");
+    assert(awai_boot_prepare_slot(&platform, &index, &chosen));
+    assert(index == 1); /* Resuming the current slot remains possible during merge. */
 }
 
 int main(void) {

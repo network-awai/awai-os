@@ -544,7 +544,7 @@ index 02fab38..834e4eb 100644
          &mut self,
          commandline: &CStr,
 diff --git a/gbl/efi/awai/avb-platform.c b/gbl/efi/awai/avb-platform.c
-index 262b41b..4f22f5d 100644
+index 262b41b..8e8af6c 100644
 --- a/gbl/efi/awai/avb-platform.c
 +++ b/gbl/efi/awai/avb-platform.c
 @@ -3,8 +3,15 @@
@@ -564,7 +564,7 @@ index 262b41b..4f22f5d 100644
          && awai_read_slot_state(block, sizeof(block), state);
  }
 
-@@ -32,14 +39,112 @@ static bool append(char *output, size_t *used, const char *data, size_t size)
+@@ -32,14 +39,128 @@ static bool append(char *output, size_t *used, const char *data, size_t size)
      return true;
  }
 
@@ -593,17 +593,31 @@ index 262b41b..4f22f5d 100644
 +/* awai_read_slot_state has already validated the required keys and value lengths. */
 +static char *slot_field(char *env, const char *key)
 +{
-+    char *end = env + AWAI_GRUBENV_SIZE;
++    char *end = env + AWAI_GRUBENV_SIZE, *value = NULL;
 +    for (char *line = env; line < end;) {
 +        char *newline = memchr(line, '\n', end - line);
 +        if (!newline)
 +            break;
 +        char *equal = memchr(line, '=', newline - line);
-+        if (equal && awai_text_equals(line, equal - line, key))
-+            return equal + 1;
++        if (equal && awai_text_equals(line, equal - line, key)) {
++            if (value)
++                return NULL;
++            value = equal + 1;
++        }
 +        line = newline + 1;
 +    }
-+    return NULL;
++    return value;
++}
++
++static bool snapshots_allow_switch(char *env, bool virtual_ab)
++{
++    const char *value = slot_field(env, "abootctrl_global_snapshot_merge_status");
++    if (!value)
++        return false;
++    size_t length = strchr(value, '\n') - value;
++    return awai_text_equals(value, length, "none") ||
++        (virtual_ab && (awai_text_equals(value, length, "snapshotted")
++                       || awai_text_equals(value, length, "cancelled")));
 +}
 +
 +bool awai_boot_prepare_slot(const struct awai_avb_platform *platform, unsigned *index,
@@ -618,10 +632,11 @@ index 262b41b..4f22f5d 100644
 +
 +    unsigned slot = state.active;
 +    struct awai_boot_slot selected;
-+    if (!awai_boot_slot_info(&state, slot, &selected))
++    const bool can_switch = snapshots_allow_switch(expected.env, true);
++    if ((!can_switch && slot != state.current) || !awai_boot_slot_info(&state, slot, &selected))
 +        return false;
 +    if (!selected.priority) {
-+        if (state.no_auto_slot_switch)
++        if (state.no_auto_slot_switch || !can_switch)
 +            return false;
 +        slot ^= 1;
 +        if (!awai_boot_slot_info(&state, slot, &selected) || !selected.priority)
@@ -676,11 +691,39 @@ index 262b41b..4f22f5d 100644
 +               || !platform->read_persist(platform->disk, before)) {
 +        return AWAI_PERSIST_REJECTED;
 +    }
-+    if (!awai_read_slot_state(before, sizeof(before), &state))
++    if (!awai_read_slot_state(before, sizeof(before), &state)
++        || !snapshots_allow_switch(before, platform->shared_state != NULL))
          return AWAI_PERSIST_REJECTED;
 
      char bootable[] = "abootctrl_slot_a_is_bootable";
-@@ -99,6 +204,9 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
+@@ -47,7 +168,6 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
+     char retries[] = "abootctrl_slot_a_retry_count";
+     const char suffix = 'a' + slot;
+     bootable[15] = successful[15] = retries[15] = suffix;
+-    bool merge_none = false;
+     size_t used = 0;
+     const char *cursor = before;
+     const char *end = before + sizeof(before);
+@@ -66,11 +186,7 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
+         size_t value_length = 0;
+         if (equal) {
+             size_t key_length = equal - cursor;
+-            if (awai_text_equals(cursor, key_length, "abootctrl_global_snapshot_merge_status")) {
+-                if (merge_none || !awai_text_equals(equal + 1, newline - equal - 1, "none"))
+-                    return AWAI_PERSIST_REJECTED;
+-                merge_none = true;
+-            } else if (awai_text_equals(cursor, key_length, "abootctrl_global_active_slot")) {
++            if (awai_text_equals(cursor, key_length, "abootctrl_global_active_slot")) {
+                 value = &suffix;
+                 value_length = 1;
+             } else if (awai_text_equals(cursor, key_length, bootable)) {
+@@ -94,11 +210,14 @@ enum awai_persist_result awai_boot_update_active(const struct awai_avb_platform
+         cursor = newline + 1;
+     }
+     memset(after + used, '#', sizeof(after) - used);
+-    if (!merge_none || !awai_read_slot_state(after, sizeof(after), &state)
++    if (!awai_read_slot_state(after, sizeof(after), &state)
+         || state.active != slot || !state.slot[slot].bootable || state.slot[slot].successful
          || state.slot[slot].attempts)
          return AWAI_PERSIST_REJECTED;
 

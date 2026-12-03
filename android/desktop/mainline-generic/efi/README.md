@@ -40,7 +40,12 @@ libavb digest fields. The verified vendor ramdisk carries the Generic A/B
 fstab suffix. Before loading a normal Android slot, EFI reads the shared
 active-slot state, records one pending boot attempt and sets the selected
 current slot in the same transaction. Once retries are exhausted, it can
-select the other eligible slot if automatic switching is enabled. Recovery
+select the other eligible slot if automatic switching is enabled and the
+persisted Virtual A/B state permits it. During a merge, EFI stays on the
+current slot and refuses explicit slot switches. The snapshotted state
+permits switching before merging starts, consistent with the
+[AOSP Virtual A/B bootloader guidance](https://source.android.com/docs/core/ota/virtual_ab/implement).
+Recovery
 and Fastboot queries do not consume attempts. The route uses the normal boot ABI in
 [the Android integration](../ab/README.md). Ramboot and post-verification
 firmware boot parameter overrides are refused for this profile.
