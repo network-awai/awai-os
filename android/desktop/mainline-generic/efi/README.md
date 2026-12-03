@@ -20,6 +20,12 @@ as the two additional arguments to `stage-pinned-gbl.sh`. Record the emitted
 backend mode and SHA-256 with the EFI build. Hash matching verifies the selected
 source, while product qualification verifies the backend's behavior.
 
+On x86_64 the firmware's loaded-image handle identifies the source ESP.
+The EFI matches its GPT Hard Drive device-path node to a unique whole-media
+device and checks the partition GUID and geometry against that device's GPT
+before product registration. Other attached media are excluded from GPT
+discovery and Android boot.
+
 The product backend binds its tables and policy to the same whole-media EFI
 handle. The linked registration builds the persist binding from the same GPT
 entry already validated by GBL. GBL requires Linux filesystem data partitions

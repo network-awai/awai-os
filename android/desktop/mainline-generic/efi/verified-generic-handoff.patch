@@ -17,7 +17,7 @@ index 2062e0d..4ccd69b 100644
      hdrs = glob(["awai/*.h"]),
      deps = [
 diff --git a/gbl/efi/src/awai_provider.rs b/gbl/efi/src/awai_provider.rs
-index 4239ec1..6e3dc81 100644
+index 4239ec1..10acf7b 100644
 --- a/gbl/efi/src/awai_provider.rs
 +++ b/gbl/efi/src/awai_provider.rs
 @@ -1,23 +1,9 @@
@@ -46,7 +46,7 @@ index 4239ec1..6e3dc81 100644
 
  /// Mirrors `struct awai_efi_disk_identity` in `awai/gbl-efi-provider.h`.
  #[repr(C)]
-@@ -39,21 +25,24 @@ pub(crate) struct Registrar {
+@@ -39,21 +25,80 @@ pub(crate) struct Registrar {
      handle: *mut c_void,
  }
 
@@ -79,10 +79,66 @@ index 4239ec1..6e3dc81 100644
 +        boot_state: *const PartitionIdentity,
 +        registrar: *mut Registrar,
 +    ) -> u32;
++}
++
++/// Select the whole-media handle behind the ESP that supplied this EFI image.
++pub(crate) fn boot_media(
++    entry: &EfiEntry,
++) -> Result<(efi::DeviceHandle, efi::protocol::device_path::GptPartitionPath)> {
++    use efi::protocol::{
++        block_io::BlockIoProtocol, device_path::DevicePathProtocol,
++        loaded_image::LoadedImageProtocol,
++    };
++
++    let bs = entry.system_table().boot_services();
++    let image = bs.open_protocol::<LoadedImageProtocol>(entry.image_handle())?;
++    let source = bs.open_protocol::<DevicePathProtocol>(image.device_handle())?;
++    let handles = bs.locate_handle_buffer_by_protocol::<BlockIoProtocol>()?;
++    let mut selected = None;
++    for &handle in handles.handles() {
++        if let Ok(path) = bs.open_protocol::<DevicePathProtocol>(handle)
++            && let Some(partition) = source.gpt_partition_of(&path)
++            && selected.replace((handle, partition)).is_some()
++        {
++            return Err(Error::InvalidInput);
++        }
++    }
++    selected.ok_or(Error::NotFound)
++}
++
++/// Match the firmware's hard-drive node to a unique ESP on the selected GPT.
++pub(crate) fn verify_boot_esp(
++    disk: &EfiGblDisk<'_>,
++    source: &efi::protocol::device_path::GptPartitionPath,
++) -> Result<()> {
++    const ESP_TYPE: [u8; 16] = [
++        0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0xd2, 0x11,
++        0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e, 0xc9, 0x3b,
++    ];
++    let mut found = false;
++    for index in 0..disk.num_partitions()? {
++        let Partition::Gpt(entry) = disk.get_partition_by_idx(index)? else {
++            return Err(Error::InvalidInput);
++        };
++        let gpt = entry.gpt_entry();
++        if gpt.guid.0 != source.guid {
++            continue;
++        }
++        if found || gpt.part_type.0 != ESP_TYPE || gpt.first != source.first_lba
++            || gpt.blocks()? != source.blocks
++        {
++            return Err(Error::InvalidInput);
++        }
++        found = true;
++    }
++    if !found {
++        return Err(Error::NotFound);
++    }
++    Ok(())
  }
 
  /// Builds the selected-disk identity from the verified GPT and the whole-media handle.
-@@ -86,40 +75,111 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
+@@ -86,40 +131,111 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
      }
  }
 
@@ -224,14 +280,33 @@ index 4239ec1..6e3dc81 100644
 +    Ok(parts)
  }
 diff --git a/gbl/efi/src/lib.rs b/gbl/efi/src/lib.rs
-index 67b2027..8742d42 100644
+index 67b2027..b4f122c 100644
 --- a/gbl/efi/src/lib.rs
 +++ b/gbl/efi/src/lib.rs
-@@ -138,14 +138,17 @@ pub fn app_main(entry: EfiEntry) -> Result<Infallible> {
+@@ -112,7 +112,14 @@ pub fn app_main(entry: EfiEntry) -> Result<Infallible> {
+         efi_println!(entry, "Image path: {v}");
+     }
+
+-    let disks = find_block_devices(&entry).inspect_err(|e| {
++    #[cfg(target_arch = "x86_64")]
++    let (boot_media, boot_esp) = awai_provider::boot_media(&entry)
++        .inspect_err(|_| efi_println!(entry, "AWAI_EFI_REFUSED=UEFI_BOOT_MEDIA"))?;
++    #[cfg(target_arch = "x86_64")]
++    let selected_media = Some(boot_media);
++    #[cfg(not(target_arch = "x86_64"))]
++    let selected_media = None;
++    let disks = find_block_devices(&entry, selected_media).inspect_err(|e| {
+         report_error_and_reset(&entry, e, efi_types::GBL_EFI_DEBUG_ERROR_TAG_PARTITION)
+     })?;
+     match get_target_os(&entry, &disks) {
+@@ -138,14 +145,20 @@ pub fn app_main(entry: EfiEntry) -> Result<Infallible> {
              #[cfg(target_arch = "x86_64")]
              let android_disks = core::slice::from_ref(boot_disk);
              #[cfg(target_arch = "x86_64")]
 -            awai_provider::register_selected_disk(&entry, boot_disk)?;
++            awai_provider::verify_boot_esp(boot_disk, &boot_esp)
++                .inspect_err(|_| efi_println!(entry, "AWAI_EFI_REFUSED=UEFI_BOOT_ESP"))?;
++            #[cfg(target_arch = "x86_64")]
 +            let registered_disk = awai_provider::register_selected_disk(&entry, boot_disk)?;
              #[cfg(not(target_arch = "x86_64"))]
              let android_disks = &disks[..];
@@ -553,3 +628,97 @@ index 0e99583..8ed6b9b 100644
      /* The build-linked backend must confirm provisioning and current read/
       * advance authorization for implicit location zero and all chain locations.
       * The proof must apply to the very context used by read_index/advance_index.
+diff --git a/gbl/efi/src/efi_blocks.rs b/gbl/efi/src/efi_blocks.rs
+index cfc0ab0..68307c1 100644
+--- a/gbl/efi/src/efi_blocks.rs
++++ b/gbl/efi/src/efi_blocks.rs
+@@ -131,14 +131,20 @@ unsafe impl BlockIo for EfiBlockDeviceIo<'_> {
+ pub type EfiGblDisk<'a> =
+     GblDisk<Disk<EfiBlockDeviceIo<'a>, ArrayVec<Option<Box<[u8]>>, 2>>, Gpt<Vec<u8>>>;
+
+-/// Finds and returns all EFI devices supporting either EFI_BLOCK_IO or EFI_BLOCK_IO2 protocol.
+-pub fn find_block_devices(efi_entry: &EfiEntry) -> Result<Vec<EfiGblDisk<'_>>, Error> {
++/// Find whole-media EFI devices, optionally restricting GPT discovery to one device handle.
++pub fn find_block_devices(
++    efi_entry: &EfiEntry,
++    selected: Option<DeviceHandle>,
++) -> Result<Vec<EfiGblDisk<'_>>, Error> {
+     let bs = efi_entry.system_table().boot_services();
+     let block_dev_handles = bs.locate_handle_buffer_by_protocol::<BlockIoProtocol>()?;
+     let mut gbl_disks = vec![];
+     // TODO(b/452455989) Buffer size and capacity can be configurable using vendor path.
+     let gpt_buffer_size = gpt_buffer_size(GPT_MAX_NUM_ENTRIES)?;
+     for (idx, handle) in block_dev_handles.handles().iter().enumerate() {
++        if selected.is_some_and(|wanted| wanted != *handle) {
++            continue;
++        }
+         let block_io = bs.open_protocol::<BlockIoProtocol>(*handle).unwrap();
+         // SAFETY: this code always executes at `EFI_TPL_APPLICATION`.
+         let media = unsafe {
+diff --git a/gbl/libefi/src/protocol/device_path.rs b/gbl/libefi/src/protocol/device_path.rs
+index c90acdc..beb7bc3 100644
+--- a/gbl/libefi/src/protocol/device_path.rs
++++ b/gbl/libefi/src/protocol/device_path.rs
+@@ -87,7 +87,62 @@ impl<'a> Iterator for EfiDevicePathNodeIter<'a> {
+     }
+ }
+
++/// GPT partition geometry reported by an EFI Hard Drive device-path node.
++pub struct GptPartitionPath {
++    /// Unique partition GUID in GPT byte order.
++    pub guid: [u8; 16],
++    /// First logical block.
++    pub first_lba: u64,
++    /// Partition length in logical blocks.
++    pub blocks: u64,
++}
++
+ impl<'a> Protocol<'a, DevicePathProtocol> {
++    /// Verify this path extends the whole-device path by exactly one GPT Hard Drive node.
++    pub fn gpt_partition_of(&self, device: &Self) -> Option<GptPartitionPath> {
++        fn end_is_valid(nodes: &EfiDevicePathNodeIter<'_>) -> bool {
++            // SAFETY: The iterator retains a cursor into the live firmware device path.
++            unsafe { nodes.0.as_ref() }.is_some_and(|header| {
++                header.type_ == EFI_DEVICE_PATH_TYPE_END_OF_HARDWARE_DEVICE_PATH
++                    && header.sub_type == EFI_END_OF_HARDWARE_DEVICE_PATH_SUB_TYPE_END_ENTIRE_DEVICE_PATH
++                    && header.length == [4, 0]
++            })
++        }
++        // SAFETY: Both protocol interfaces are live firmware device paths.
++        let (mut disk, mut partition) = unsafe {
++            (EfiDevicePathNodeIter::new(device.interface_ptr()), EfiDevicePathNodeIter::new(self.interface_ptr()))
++        };
++        let mut has_parent = false;
++        for (disk_header, disk_data) in disk.by_ref() {
++            let (part_header, part_data) = partition.next()?;
++            if disk_header.type_ == EFI_DEVICE_PATH_TYPE_END_OF_HARDWARE_DEVICE_PATH
++                || disk_header.type_ != part_header.type_
++                || disk_header.sub_type != part_header.sub_type
++                || disk_data != part_data
++            {
++                return None;
++            }
++            has_parent = true;
++        }
++        if !has_parent || !end_is_valid(&disk) {
++            return None;
++        }
++        let (header, data) = partition.next()?;
++        // UEFI Hard Drive media node: partition number, start, size, signature,
++        // partition format (GPT = 2) and signature type (GUID = 2).
++        if header.type_ != EFI_DEVICE_PATH_TYPE_MEDIA_DEVICE_PATH || header.sub_type != 1
++            || data.len() != 38 || data[36..] != [2, 2] || data[..4] == [0; 4]
++            || !end_is_valid(&partition)
++        {
++            return None;
++        }
++        let guid = data[20..36].try_into().ok()?;
++        let first_lba = u64::from_le_bytes(data[4..12].try_into().ok()?);
++        let blocks = u64::from_le_bytes(data[12..20].try_into().ok()?);
++        (guid != [0; 16] && first_lba != 0 && blocks != 0)
++            .then_some(GptPartitionPath { guid, first_lba, blocks })
++    }
++
+     /// Get the GBL vendor-defined media device path.
+     ///
+     /// # Returns
