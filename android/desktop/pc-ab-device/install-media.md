@@ -31,6 +31,24 @@ For a protected v3 target, the stock GPT must include `awai_boot_state` and
 certificate. Set `AWAI_PRODUCT_EFI_SHA256` from the EFI signing record and
 `AWAI_PRODUCT_EFI_CERT_SHA256` from the independent SHA-256 of the certificate's
 DER form. The Linux host needs `sbverify`, `openssl`, `avbtool`, and `mcopy`.
+
+From a trusted, booted Linux environment on the enrolled PC, read the
+firmware's Secure Boot state and check the independently approved public
+certificate fingerprints against `PK`, `KEK`, and `db`. This command reads
+efivarfs without changing firmware variables.
+
+```sh
+python3 android/desktop/pc-ab-device/verify-uefi-enrollment.py \
+  --pk-sha256 "$AWAI_UEFI_PK_SHA256" \
+  --kek-sha256 "$AWAI_UEFI_KEK_SHA256" \
+  --db-sha256 "$AWAI_PRODUCT_EFI_CERT_SHA256"
+```
+
+Retain the optional `dbx` digest with the device receipt. Confirm firmware
+acceptance by cold-booting the exact signed EFI. Use the
+[UEFI signature database format](https://uefi.org/specs/UEFI/2.11/32_Secure_Boot_and_Driver_Signing.html#signature-database)
+and [Linux efivarfs layout](https://docs.kernel.org/filesystems/efivarfs.html)
+when interpreting the receipt.
 The assembler verifies and reads back `EFI/BOOT/BOOTX64.EFI` inside the existing
 ESP and refuses the upstream GBL test-key footer. Record the firmware's trust
 configuration separately when qualifying the device.
