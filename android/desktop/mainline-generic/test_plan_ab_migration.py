@@ -3,10 +3,12 @@
 from pathlib import Path
 import runpy
 import unittest
+from uuid import UUID
 
 
 plan = runpy.run_path(str(Path(__file__).with_name("plan-ab-migration.py")))
 make_plan = plan["make_plan"]
+make_userdata_label_transition = plan["make_userdata_label_transition"]
 GiB = (1 << 30) // plan["SECTOR"]
 
 
@@ -62,6 +64,37 @@ class MainlineMigrationPlanTest(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "fixed A/B partition GUID for boot_a is already in use"):
             make_plan(self.current, 64 * GiB - 34, self.source)
+
+
+    def test_userdata_label_transition_is_reversible_and_bound_to_both_partitions(self):
+        placement = make_plan(self.current, 64 * GiB - 34, self.source)
+        staged = [
+            {**part, "guid": part.get("fixedGuid") or str(UUID(int=part["number"]))}
+            for part in placement["preserve"] + placement["additions"]
+        ]
+        legacy_guid = staged[3]["guid"]
+        ab_guid = staged[-1]["guid"]
+        forward = make_userdata_label_transition(staged, legacy_guid, ab_guid)
+        self.assertEqual((forward["state"], forward["nextState"]), ("staged", "active"))
+        self.assertEqual(
+            forward["labelChanges"],
+            [{**staged[3], "newName": "awai_legacy_userdata"}, {**staged[-1], "newName": "userdata"}],
+        )
+
+        active = [part.copy() for part in staged]
+        active[3]["name"] = "awai_legacy_userdata"
+        active[-1]["name"] = "userdata"
+        reverse = make_userdata_label_transition(active, legacy_guid, ab_guid)
+        self.assertEqual((reverse["state"], reverse["nextState"]), ("active", "staged"))
+        self.assertEqual([change["newName"] for change in reverse["labelChanges"]],
+                         ["userdata", "awai_ab_userdata"])
+        with self.assertRaisesRegex(ValueError, "do not match this GPT"):
+            make_userdata_label_transition(staged, legacy_guid, str(UUID(int=65535)))
+        with self.assertRaisesRegex(ValueError, "outside their respective regions"):
+            make_userdata_label_transition(staged, ab_guid, legacy_guid)
+        active[3]["name"] = "userdata"
+        with self.assertRaisesRegex(ValueError, "duplicate GPT labels"):
+            make_userdata_label_transition(active, legacy_guid, ab_guid)
 
 
 if __name__ == "__main__":
