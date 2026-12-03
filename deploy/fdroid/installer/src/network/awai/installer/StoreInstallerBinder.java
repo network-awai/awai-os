@@ -30,10 +30,25 @@ abstract class StoreInstallerBinder extends IAwaiUpdateInstaller.Stub {
                                                      ParcelFileDescriptor signedEntry, ParcelFileDescriptor repositoryIndex,
                                                      ParcelFileDescriptor catalog, ParcelFileDescriptor catalogSignature,
                                                      IInstallResult result) {
+        return submitAuthenticated(packageName, apk, signedEntry, repositoryIndex, catalog,
+                catalogSignature, result, false);
+    }
+
+    @Override public final long recordInstalledBaseline(String packageName, ParcelFileDescriptor signedEntry,
+                                                        ParcelFileDescriptor repositoryIndex,
+                                                        ParcelFileDescriptor catalog,
+                                                        ParcelFileDescriptor catalogSignature, IInstallResult result) {
+        return submitAuthenticated(packageName, null, signedEntry, repositoryIndex, catalog,
+                catalogSignature, result, true);
+    }
+
+    private long submitAuthenticated(String packageName, ParcelFileDescriptor apk, ParcelFileDescriptor signedEntry,
+                                     ParcelFileDescriptor repositoryIndex, ParcelFileDescriptor catalog,
+                                     ParcelFileDescriptor catalogSignature, IInstallResult result, boolean baseline) {
         try {
             authenticateStore(Binder.getCallingUidOrThrow());
             if (result == null) throw new SecurityException("installer-no-result");
-            return submitFromStore(packageName, apk, signedEntry, repositoryIndex, catalog, catalogSignature, result);
+            return submitFromStore(packageName, apk, signedEntry, repositoryIndex, catalog, catalogSignature, result, baseline);
         } finally {
             // The unmarshalled copies belong to the service, including when a call is refused.
             close(apk);
@@ -86,5 +101,5 @@ abstract class StoreInstallerBinder extends IAwaiUpdateInstaller.Stub {
     protected abstract long submitFromStore(String packageName, ParcelFileDescriptor apk,
                                             ParcelFileDescriptor signedEntry, ParcelFileDescriptor repositoryIndex,
                                             ParcelFileDescriptor catalog, ParcelFileDescriptor catalogSignature,
-                                            IInstallResult result);
+                                            IInstallResult result, boolean baseline);
 }

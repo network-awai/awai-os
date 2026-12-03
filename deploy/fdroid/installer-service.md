@@ -88,8 +88,15 @@ admitted revision floors and installed baselines in service-private
 per-user storage. A baseline must match the current installed version,
 certificate and last update time. Keep the same authority instance for
 native approval writes and installer commits so revocation and commit use
-the same lock. The production OS must supply its trusted app pins and
-record the first baseline after an approved installation.
+the same lock. The product supplies its trusted app pins. After an ordinary Store install,
+the Store can submit its retained signed metadata with
+`recordInstalledBaseline`. Android identifies the installed APK and its
+installing package. The OS reads and hashes the exact installed base APK,
+verifies both signatures and rechecks its identity and Store ownership
+before recording the baseline. This call cannot start an install or grant
+standing approval. The Store retains signed metadata locally until the
+baseline is recorded or the catalog expires. Store self-update continues
+through Android confirmation.
 
 ## Acceptance
 
@@ -119,8 +126,9 @@ approval in the OS installer process. The repository URL must match the
 Store configuration and the address in the signed F-Droid index. Approval
 is off by default, stays off when the URL is missing, and expires after 90
 days. Changing the URL or certificate invalidates the stored approval.
-Updates still require a verified installation baseline. Until one is
-established, use the foreground PackageInstaller flow.
+Updates still require a verified installation baseline. An ordinary
+PackageInstaller install from the Store establishes the first one once
+the OS has verified the installed bytes and both signed metadata sources.
 
 ### Runtime checks
 
