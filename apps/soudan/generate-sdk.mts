@@ -39,13 +39,27 @@ for (const [name, [apiName, target]] of Object.entries(DRAFT_LINKS)) {
     throw Error(`Unsupported Soudan link mapping: ${name}`);
   }
 }
+const actionRules = {
+  "update-draft": ["modifyObjectRule", ["objectToModifyParameter", "title", "jurisdiction", "category", "summary", "questions"]],
+  "add-timeline-event": ["addObjectRule", ["id", "draftId", "when", "description"]],
+  "remove-timeline-event": ["deleteObjectRule", ["objectToDeleteParameter"]],
+  "add-evidence-item": ["addObjectRule", ["id", "draftId", "sourceUrl", "observedAt", "label", "fileName", "byteSize", "sha256"]],
+  "attach-evidence-hash": ["modifyObjectRule", ["objectToModifyParameter", "sha256", "fileName", "byteSize"]],
+  "set-recipient": ["addObjectRule", ["id", "draftId", "name", "office", "contact"]],
+  "assemble-memo": ["modifyObjectRule", ["objectToModifyParameter"]],
+  "send-consultation-memo": ["modifyObjectRule", ["objectToModifyParameter"]],
+  "clear-draft": ["deleteObjectRule", ["objectToDeleteParameter"]],
+  "assist-text-organization": ["modifyObjectRule", ["objectToModifyParameter"]],
+} as const satisfies Record<keyof typeof ACTIONS, readonly [string, readonly string[]]>;
+
 for (const [name, item] of Object.entries(ontology.actionTypes)) {
   const { metadata, actionTypeLogic } = item.actionType;
   const rules = actionTypeLogic.logic.rules;
-  if (metadata.apiName !== name || rules.length !== 1 ||
-      !["addObjectRule", "modifyObjectRule", "deleteObjectRule"].includes(rules[0].type)) {
+  const [rule, parameters] = actionRules[name as keyof typeof ACTIONS];
+  if (metadata.apiName !== name || rules.length !== 1 || rules[0].type !== rule) {
     throw Error(`Unsupported Soudan action: ${name}`);
   }
+  exactNames(metadata.parameters, parameters, `parameters for ${name}`);
 }
 
 const binding = { scope: APP_SCOPE, rid: ONTOLOGY_RID, digest: createHash("sha256").update(bytes).digest("hex") };

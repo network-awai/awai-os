@@ -565,7 +565,7 @@ function renderMemo() {
   const title = el('h3', memo.title); title.id = 'memo-title'; doc.append(title);
   for (const s of memo.sections) doc.append(el('h4', s.heading), el('p', s.body, 'body'));
   doc.append(el('p', memo.notice, 'notice-banner'));
-  view.append(el('p', t('memo.check'), 'muted'), doc);
+  view.append(el('p', t(broker.operations.length ? 'memo.check' : 'memo.review'), 'muted'), doc);
 
   const r = el('section', null, 'card'); r.setAttribute('aria-labelledby', 'recipient-h');
   const rh = el('h3', t('recipient.heading')); rh.id = 'recipient-h';
@@ -604,7 +604,7 @@ function renderMemo() {
 
   const badgeRow = el('div', null, 'chips');
   badgeRow.append(el('span', `▸ ${t('route.label')}: ${routeLabel()}`, 'chip current'));
-  r.append(badgeRow, el('p', t('o8.notice'), 'notice-banner'));
+  if (broker.operations.length) r.append(badgeRow, el('p', t('o8.notice'), 'notice-banner'));
 
   const confirmBox = el('input'); confirmBox.type = 'checkbox'; confirmBox.id = 'confirm';
   const confirmLabel = el('label', t('confirm.label'), 'check'); confirmLabel.prepend(confirmBox);
@@ -654,7 +654,7 @@ function renderMemo() {
   if (broker.operations.length === 0) {
     actions.append(saveButton);
     if (!tauriInvoke) {
-      const download = el('button', t('send.saveTxt'), 'tonal');
+      const download = el('button', t('memo.download'), 'tonal');
       download.type = 'button';
       download.addEventListener('click', event => {
         if (!event.isTrusted) return;
