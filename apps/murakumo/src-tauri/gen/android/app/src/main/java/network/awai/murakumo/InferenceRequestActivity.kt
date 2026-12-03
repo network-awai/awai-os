@@ -59,6 +59,7 @@ class InferenceRequestActivity:Activity(){
        Intent().setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         .putExtra("modality","image").putExtra("engine","stable-diffusion.cpp").putExtra("image",image.toString())
       }else{
+       if (caller == "network.itonami.app") Models.prepareItonamiTextRequest(this, requestId)
        val text=Models.generate(prompt,tokens)
        Intent().putExtra("modality","text").putExtra("engine","llama.cpp").putExtra("text",text).putExtra("outputTokens",Engine.tokens())
       }
