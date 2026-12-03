@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 1 ]]; then
-    echo "Usage: $0 ISOLATED_RETAINED_GBL_CHECKOUT" >&2
+if [[ $# != 1 && $# != 3 ]]; then
+    echo "Usage: $0 ISOLATED_RETAINED_GBL_CHECKOUT [PRODUCT_BACKEND_C PRODUCT_BACKEND_SHA256]" >&2
     exit 2
 fi
 here=$(cd -- "$(dirname -- "$0")" && pwd)
@@ -20,14 +20,38 @@ boot="$root/gbl/libgbl/src/android_boot"
 test "$(cd -- "$provider" && pwd -P)" = "$provider"
 test "$(cd -- "$boot" && pwd -P)" = "$boot"
 
-files=(linked-backend.c linked-backend.h linked-backend-none.c release-avb-key.h secure-boot-efi.h tpm-nv-rollback.c tpm-nv-rollback.h tpm-nv-tcg2.c tpm-nv-tcg2.h boot-state-record.c boot-state-record.h boot-state-efi.c boot-state-efi.h)
+files=(linked-backend.c linked-backend.h release-avb-key.h secure-boot-efi.h tpm-nv-rollback.c tpm-nv-rollback.h tpm-nv-tcg2.c tpm-nv-tcg2.h boot-state-record.c boot-state-record.h boot-state-efi.c boot-state-efi.h)
 for name in "${files[@]}"; do
     [[ ! -e "$provider/$name" && ! -L "$provider/$name" ]]
 done
 [[ ! -e "$boot/awai_generic.rs" && ! -L "$boot/awai_generic.rs" ]]
+profile="$provider/linked-backend-profile.c"
+[[ ! -e "$profile" && ! -L "$profile" ]]
+backend="$here/linked-backend-none.c"
+mode=reference
+if [[ $# == 3 ]]; then
+    backend=$2
+    mode=product
+    if [[ ! -f "$backend" || ! "$3" =~ ^[0-9a-f]{64}$ ]] || cmp -s -- "$backend" "$here/linked-backend-none.c"; then
+        echo "Product staging requires a separate backend C source and its SHA-256" >&2
+        exit 1
+    fi
+fi
 git -C "$root" apply --index --check "$here/verified-generic-handoff.patch"
+# Hash the staged copy so the compiled source is the one checked.
+scratch=$(mktemp "$provider/.linked-backend.XXXXXXXX")
+trap 'rm -f -- "$scratch"' EXIT
+install -m 0644 -- "$backend" "$scratch"
+digest=$(shasum -a 256 < "$scratch")
+digest=${digest%% *}
+if [[ "$mode" == product && "$digest" != "$3" ]]; then
+    echo "Product backend SHA-256 does not match" >&2
+    exit 1
+fi
 git -C "$root" apply "$here/verified-generic-handoff.patch"
+mv -- "$scratch" "$profile"
 for name in "${files[@]}"; do
     install -m 0644 -- "$here/$name" "$provider/$name"
 done
 install -m 0644 -- "$here/awai_generic.rs" "$boot/awai_generic.rs"
+printf 'AWAI_GBL_BACKEND_MODE=%s\nAWAI_GBL_BACKEND_SHA256=%s\n' "$mode" "$digest"

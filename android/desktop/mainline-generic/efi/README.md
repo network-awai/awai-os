@@ -13,9 +13,14 @@ bash check-host.sh "$GBL_CHECKOUT" "$RUSTC" "$TASK_OUTPUT"
 Staging refuses local changes, including files outside the adapter patch. Use
 a fresh checkout for retries so a complete link starts from the same source.
 
-The reference target links `linked-backend-none.c`. It denies registration
-before it can publish either EFI protocol. An approved product backend must
-be linked in its place and bind its tables and policy to the same whole-media
+The reference stage supplies `linked-backend-none.c` as the linked profile.
+It denies registration before it can publish either EFI protocol. To stage an
+approved product backend, provide its C source and independently pinned hash
+as the two additional arguments to `stage-pinned-gbl.sh`. Record the emitted
+backend mode and SHA-256 with the EFI build. Hash matching verifies the selected
+source, while product qualification verifies the backend's behavior.
+
+The product backend must bind its tables and policy to the same whole-media
 EFI handle and persist GPT identity. The state backend must prove durable
 atomic updates and fencing of direct legacy writers. The protected NV policy
 must also prove current provisioning and access for each AVB rollback index.
