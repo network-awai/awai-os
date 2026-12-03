@@ -84,7 +84,15 @@ inline bool CheckAwaiAbFstab(const fs_mgr::Fstab& fstab, const std::string& slot
     constexpr std::array<std::string_view, 4> kPartitions = {
             "system", "vendor", "system_dlkm", "vendor_dlkm",
     };
-    if (fstab.size() != kPartitions.size() + 2) return false;
+    if (fstab.size() != kPartitions.size() + 3) return false;
+    const auto* misc = fs_mgr::GetEntryForMountPoint(&fstab, "/misc");
+    if (!misc || misc->blk_device != "/dev/block/by-name/misc" || misc->fs_type != "emmc" ||
+        misc->flags != 0 || !misc->fs_options.empty() || misc->fs_mgr_flags.first_stage_mount ||
+        misc->fs_mgr_flags.late_mount || misc->fs_mgr_flags.logical || misc->fs_mgr_flags.avb ||
+        misc->fs_mgr_flags.slot_select || misc->fs_mgr_flags.slot_select_other ||
+        misc->fs_mgr_flags.formattable || misc->fs_mgr_flags.no_fail) {
+        return false;
+    }
     const auto* metadata = fs_mgr::GetEntryForMountPoint(&fstab, "/metadata");
     if (!metadata || metadata->fs_type != "ext4" ||
         metadata->blk_device != "/dev/block/by-name/awai_ab_metadata" ||

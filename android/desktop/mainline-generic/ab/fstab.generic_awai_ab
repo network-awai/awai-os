@@ -8,3 +8,5 @@ vendor /vendor erofs ro logical,first_stage_mount,slotselect,avb=vbmeta
 system_dlkm /system_dlkm erofs ro logical,first_stage_mount,slotselect,avb=vbmeta
 vendor_dlkm /vendor_dlkm erofs ro logical,first_stage_mount,slotselect,avb=vbmeta
 /dev/block/by-name/userdata /data ext4 nodev,noatime,nosuid,discard wait,latemount,check,quota,fileencryption=aes-256-xts:aes-256-cts:v2,keydirectory=/metadata/vold/metadata_encryption,checkpoint=block
+# update_engine uses misc to discover the boot disk's partition aliases.
+/dev/block/by-name/misc /misc emmc defaults defaults
