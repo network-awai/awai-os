@@ -286,9 +286,11 @@ confirms readback after closing and reopening the descriptor.
 
 The protected-state installation profile puts the 16 KiB record region at
 offset zero of a dedicated, 1 MiB-aligned `awai_boot_state` GPT partition.
-The factory seeder accepts a complete GRUB environment with slot A pending
-its first successful boot and slot B disabled. It creates a new 1 MiB raw
-image for this partition. It refuses to overwrite an existing image.
+The factory seeder accepts a 1024-byte environment created by `grub-editenv`
+with slot A pending its first successful boot and slot B disabled. Keep
+both lines of the header so the firmware and Android BootControl read the
+same bytes. The seeder creates a new 1 MiB raw image and refuses to
+overwrite an existing image.
 
 ```sh
 cc -std=c11 -Wall -Wextra -Werror -I "$GBL_CHECKOUT/gbl/efi/awai" \
