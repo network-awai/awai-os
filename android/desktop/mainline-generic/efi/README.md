@@ -241,8 +241,10 @@ cc -std=c11 -Wall -Wextra -Werror -I "$GBL_CHECKOUT/gbl/efi/awai" \
 "$TASK_OUTPUT/seed-boot-state" "$FACTORY_GRUBENV" "$TASK_OUTPUT/awai_boot_state.img"
 ```
 
-Include the image in the factory donor GPT before calculating its release
-digest. The existing installer copies and hashes the dedicated partition if
-the donor declares it, and refuses duplicate or misaligned extents. A donor
-without this partition keeps the legacy layout. Product EFI and Android
-must bind the installed partition identity before accessing the record.
+Record the seed's SHA-256 and supply the seed and digest to the
+[factory disk assembler](../../pc-ab-device/install-media.md). The donor
+must declare the dedicated partition. The assembler writes and reads back
+the seed, and the installer copies and hashes the assembled partition.
+A donor without this partition keeps the legacy layout. Product EFI and
+Android must bind the installed partition identity before accessing the
+record.

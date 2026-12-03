@@ -117,6 +117,7 @@ with ZipFile(target_files) as archive:
         sys.exit("verified boot-state layout does not match target-files")
     efi_inputs = ("AWAI_PRODUCT_EFI", "AWAI_PRODUCT_EFI_SHA256",
                   "AWAI_PRODUCT_EFI_CERT", "AWAI_PRODUCT_EFI_CERT_SHA256")
+    seed_inputs = ("AWAI_BOOT_STATE_SEED", "AWAI_BOOT_STATE_SEED_SHA256")
     if v3:
         if not os.environ.get("AWAI_TARGET_FILES_SHA256") or not os.environ.get("AWAI_STOCK_DISK_SHA256"):
             sys.exit("protected A/B factory image requires target-files and disk digests")
@@ -131,8 +132,19 @@ with ZipFile(target_files) as archive:
         if len(efi_extents) != 1 or names["EFI"] != 1:
             sys.exit("expected one named EFI System Partition")
         esp = efi_extents[0]
-    elif any(os.environ.get(name) for name in efi_inputs):
-        sys.exit("product EFI inputs require protected A/B target-files")
+        if not all(os.environ.get(name) for name in seed_inputs):
+            sys.exit("protected A/B factory image requires the boot-state seed and its SHA-256")
+        first, last, type_code, _ = next(row for row in rows if row[3] == "awai_boot_state")
+        if type_code.upper() != "8300" or int(first) % 2048 or int(last) - int(first) + 1 != 2048:
+            sys.exit("expected a 1 MiB aligned Linux data boot-state partition")
+        with Path(os.environ["AWAI_BOOT_STATE_SEED"]).open("rb") as source:
+            seed = source.read((1 << 20) + 1)
+        if len(seed) != (1 << 20) or hashlib.sha256(seed).hexdigest() != os.environ["AWAI_BOOT_STATE_SEED_SHA256"]:
+            sys.exit("boot-state seed size or SHA-256 differs from the factory seed record")
+        (workspace / "factory-boot-state.img").write_bytes(seed)
+        partitions["awai_boot_state"] = "factory-boot-state.img"
+    elif any(os.environ.get(name) for name in efi_inputs + seed_inputs):
+        sys.exit("product EFI and boot-state seed inputs require protected A/B target-files")
     avb_properties = [
         value for line in archive.read("META/misc_info.txt").decode().splitlines()
         for key, _, value in (line.strip().partition("="),) if key == "avb_enable"

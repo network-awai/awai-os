@@ -30,7 +30,11 @@ For a protected v3 target, the stock GPT must include `awai_boot_state` and
 `AWAI_PRODUCT_EFI_CERT` to the signed x86-64 EFI and the approved PEM signing
 certificate. Set `AWAI_PRODUCT_EFI_SHA256` from the EFI signing record and
 `AWAI_PRODUCT_EFI_CERT_SHA256` from the independent SHA-256 of the certificate's
-DER form. The Linux host needs `sbverify`, `openssl`, `avbtool`, and `mcopy`.
+DER form. Set `AWAI_BOOT_STATE_SEED` to the 1 MiB image from the
+[factory boot-state seeder](../mainline-generic/efi/README.md#factory-partition)
+and `AWAI_BOOT_STATE_SEED_SHA256` to its recorded SHA-256. The assembler
+writes and reads back the whole seed in the aligned `awai_boot_state`
+partition. The Linux host needs `sbverify`, `openssl`, `avbtool`, and `mcopy`.
 
 From a trusted, booted Linux environment on the enrolled PC, read the
 firmware's Secure Boot state and check the independently approved public
