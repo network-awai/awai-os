@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "boot-state-record.h"
 #include "avb-platform.h"
+#include "factory-slot-state.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -84,6 +85,7 @@ static void check_firmware_update(void) {
     char padded[AWAI_SHARED_PERSIST_ENV_BYTES];
     memset(padded, '#', sizeof(padded));
     memcpy(padded, env, sizeof(env) - 1);
+    assert(awai_factory_slot_state(padded));
     assert(awai_state_bind(&backend, &shared));
     assert(awai_state_initialize(&backend.io, padded) == AWAI_SHARED_COMMITTED);
     assert(awai_boot_get_state(&platform, &state) && state.active == 0);
@@ -96,6 +98,7 @@ static void check_firmware_update(void) {
     assert(awai_boot_get_state(&platform, &state) && state.active == 1);
     assert(state.slot[1].bootable && !state.slot[1].successful && !state.slot[1].attempts);
     assert(awai_shared_persist_read(&shared, &disk, &snapshot) && snapshot.generation == 2);
+    assert(!awai_factory_slot_state(snapshot.env));
     disk.fenced = false;
     assert(!awai_boot_get_state(&platform, &state));
     assert(awai_boot_update_active(&platform, 0) == AWAI_PERSIST_REJECTED);

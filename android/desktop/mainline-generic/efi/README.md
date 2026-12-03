@@ -162,7 +162,10 @@ startup behavior follow the [TPM 2.0 NV WriteLock specification](https://trusted
 
 During authorized factory provisioning, the backend can supply
 `rollback_initial_values` for all of the pre-defined indexes, bound to the
-factory image and selected device. The adapter verifies the index policy and
+factory image and selected device. Before writing TPM state the EFI reads
+generation 1 from the selected disk's shared state, checks the same pending-A
+and disabled-B rules as the factory seed tool, and confirms the separate
+persist binding. The adapter verifies the index policy and
 attributes before the first write, reads back each initial value, and accepts
 an exact retry after interrupted provisioning. An initialized index with a
 different value or a locked index fails initialization. The ordinary boot path

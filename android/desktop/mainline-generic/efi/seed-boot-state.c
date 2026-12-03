@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #define _POSIX_C_SOURCE 200809L
 #include "boot-state-record.h"
-#include "grub-slot-state.h"
+#include "factory-slot-state.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -32,12 +32,7 @@ static bool factory_environment(const char *path, char env[AWAI_GRUBENV_SIZE]) {
         && fgetc(input) == EOF && !ferror(input);
     if (fclose(input) != 0)
         return false;
-    struct awai_slot_state state;
-    return ok && awai_read_slot_state(env, AWAI_GRUBENV_SIZE, &state)
-        && state.active == 0 && state.current == 0 && state.slot[0].bootable
-        && !state.slot[0].successful && !state.slot[1].bootable
-        && !state.slot[1].successful && state.slot[0].attempts == 0
-        && state.slot[1].attempts == 0;
+    return ok && awai_factory_slot_state(env);
 }
 
 int main(int argc, char **argv) {

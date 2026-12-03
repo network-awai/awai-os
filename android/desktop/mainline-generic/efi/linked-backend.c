@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "linked-backend.h"
 #include "boot-pcr-evidence.h"
+#include "factory-slot-state.h"
 #include "release-avb-key.h"
 #include "secure-boot-efi.h"
 #include "tpm-nv-tcg2.h"
@@ -85,10 +86,17 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     platform->new_operation_id = new_operation_id;
     if (!awai_efi_verified_tables_init(request.tables, provider->platform, policy))
         return AWAI_EFI_PROTOCOL_PUBLISH;
-    if (request.rollback_initial_values
-        && !awai_tpm_nv_initialize(request.rollback, request.rollback_initial_values,
-                                   request.rollback_initial_value_count))
-        return AWAI_EFI_PROVIDER_POLICY;
+    if (request.rollback_initial_values) {
+        struct awai_shared_snapshot candidate;
+        if (!awai_shared_persist_read(provider->shared_persist, selected->media, &candidate)
+            || candidate.generation != 1 || !awai_factory_slot_state(candidate.env))
+            return AWAI_EFI_SLOT_STORAGE;
+        if (awai_gbl_find_persist(request.entries, request.entry_count, selected->media) != provider->persist
+            || !platform->partition_size || !platform->read_partition
+            || !awai_tpm_nv_initialize(request.rollback, request.rollback_initial_values,
+                                       request.rollback_initial_value_count))
+            return AWAI_EFI_PROVIDER_POLICY;
+    }
     provider->boot_control = &request.tables->tables.boot;
     provider->avb = &request.tables->tables.avb;
     if (awai_efi_start_provider(selected, provider, registrar, request.entries, request.entry_count,
