@@ -319,6 +319,13 @@ public final class Catalog {
         if (listed != null) return "online-" + listed + ".apk";
         throw new SecurityException("unknown-app");
     }
+    public static int maxFdroidApkBytes(String id) {
+        if (!isFdroidProductApp(id)) throw new SecurityException("fdroid-package");
+        // The signed 7735HS APK includes two ABIs and is streamed to disk.
+        if ("network.itonami.app".equals(id)) return 96 * 1024 * 1024;
+        return maxApkBytes(id);
+    }
+
     public static int maxApkBytes(String id) throws SecurityException {
         if (STORE_PACKAGE.equals(id)) return MAX_CATALOG_APP_BYTES;
         if (previewAsset(id) != null) return MAX_PREVIEW_APK_BYTES;
