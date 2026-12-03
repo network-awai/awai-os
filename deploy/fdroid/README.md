@@ -74,14 +74,16 @@ before adding an optional privileged update path.
 
 ### Enable the native Awai Store foreground route
 
-Build the online `network.awai.store` APK with
+Build the `network.awai.store` APK with
 `--fdroid-update-config PATH`. The JSON file contains the public values
 `repository` (an HTTPS directory URL ending in `/`),
 `repositorySha256` (the F-Droid JAR signer), `installerSha256`
 (the built product service's APK signer) and the inclusive repository
 `earliestTimestampMs` / `latestTimestampMs` window. Confirm the two certificates
 from their independent release inputs. The Store's signed online Awai catalog
-must list the same package, APK bytes, version, digest and APK signer.
+must list the same package, APK bytes, version, digest and APK signer. The
+Store obtains it from `catalog-envelope.json` in that directory after showing
+the exact HTTPS URL and receiving approval.
 
 For the six standard apps delivered by the configured Store, the Store discloses
 the three F-Droid URLs and waits for confirmation before downloading. The
@@ -105,7 +107,13 @@ production repository certificate before generating the index.
 Prepare one locked APK version per package in the active index. The publisher
 first verifies the signed F-Droid snapshot and then verifies those six APKs,
 the repository URL, installer certificate and trust pins against the final
-product target-files.
+product target-files. Place the Awai catalog envelope in the same directory
+as the F-Droid index before preparing the release. Sign its raw
+`itonami.store.bundled.v1` catalog using `android/sign-catalog-envelope.py`
+with the product Store key list and catalog-role key. Set a revision above the
+bundled catalog and every previously published product catalog. The publisher
+checks its signature against the Store APK's key list and verifies its package,
+version, artifact and signer fields against the signed F-Droid index.
 
 ```sh
 python3 deploy/fdroid/prepare-release-assets.py \
@@ -121,8 +129,11 @@ release. Use digest-qualified asset names as generated. Verify the uploaded
 bytes before committing `$RELEASE_STAGING/fdroid-release.js` into
 `deploy/ota-feed/src/fdroid-release.js`. Deploy the Worker with the reviewed
 snapshot and run the HTTPS readback with the same pins and target-files.
+Pass `--verify-store-catalog` to the readback command to check the catalog
+served at the public URL against the same Store and signed index.
 Keep `verification.json` with the release record. The Worker streams the two
-v2 index files and six APKs through the same HTTPS host. It follows at most
+v2 index files, the Awai catalog envelope and the six APKs through the same HTTPS
+host. It follows at most
 one upstream redirect to GitHub's release asset CDN.
 
 A client that reads index files during a deployment can see a digest mismatch

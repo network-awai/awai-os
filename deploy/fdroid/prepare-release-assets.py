@@ -32,7 +32,7 @@ def prepare(repo, lock, build_tools, repository_sha, target, target_sha, install
     pins = VERIFIER.stager.load_lock(lock)
     if {pin["package"] for pin in pins} != {package for package, _ in VERIFIER.stager.APPS.values()}:
         raise ValueError("release lock must have all six standard apps")
-    names = ["entry.jar", "index-v2.json"]
+    names = ["entry.jar", "index-v2.json", VERIFIER.CATALOG_NAME]
     names += [f"{pin['package']}_{pin['versionCode']}.apk" for pin in pins]
 
     with TemporaryDirectory(prefix=".fdroid-release-", dir=output.parent) as scratch:
@@ -43,11 +43,14 @@ def prepare(repo, lock, build_tools, repository_sha, target, target_sha, install
             source = repo / name
             if not source.is_file() or source.is_symlink():
                 raise ValueError(f"expected a regular repository file: {name}")
+            if name == VERIFIER.CATALOG_NAME and not 0 < source.stat().st_size <= VERIFIER.CATALOG_LIMIT:
+                raise ValueError("Awai catalog envelope exceeds its size limit")
             shutil.copyfile(source, snapshot / name)
         receipt = VERIFIER.verify_snapshot(snapshot, lock, build_tools, repository_sha)
         if VERIFIER.https_repo_url(receipt["repositoryAddress"]) != REPO_URL:
             raise ValueError("signed index does not name the production F-Droid repository")
-        receipt["image"] = VERIFIER.verify_target_files(target, target_sha, installer_sha, receipt, build_tools)
+        receipt["image"] = VERIFIER.verify_target_files(
+            target, target_sha, installer_sha, receipt, build_tools, catalog=snapshot / VERIFIER.CATALOG_NAME)
         index = json.loads((snapshot / "index-v2.json").read_text())
         for package in index["packages"].values():
             if len(package["versions"]) != 1:

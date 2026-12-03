@@ -6,6 +6,8 @@ import network.awai.installer.IAwaiUpdateInstaller;
 import network.awai.platform.Catalog;
 
 public final class StoreActivity extends network.awai.platform.HostActivity {
+    private AlertDialog catalogConfirmation;
+
     @Override protected String mode() { return "store"; }
 
     @Override protected void onResume() {
@@ -21,6 +23,40 @@ public final class StoreActivity extends network.awai.platform.HostActivity {
             // Keep malformed product configuration out of the legacy download path.
             return "署名付きリポジトリ設定を確認できません。";
         }
+    }
+
+    @Override protected void confirmProductCatalogRefresh() {
+        if (installing || catalogConfirmation != null || isFinishing() || isDestroyed()) return;
+        try {
+            StoreFdroidUpdate update = StoreFdroidUpdate.read(this, Catalog.STORE_PACKAGE);
+            if (update == null) return;
+            catalogConfirmation = new AlertDialog.Builder(this).setTitle("カタログの取得を確認")
+                    .setMessage("署名付きの標準アプリ一覧を取得します。配布先へ IP 等が伝わります。\n"
+                            + update.catalogUrl())
+                    .setNegativeButton("キャンセル", null)
+                    .setPositiveButton("取得して確認", (dialog, choice) -> refreshCatalog(update))
+                    .create();
+            catalogConfirmation.setOnDismissListener(dialog -> catalogConfirmation = null);
+            catalogConfirmation.show();
+        } catch (Exception invalid) {
+            message("署名付きリポジトリ設定を確認できません。");
+        }
+    }
+
+    private void refreshCatalog(StoreFdroidUpdate update) {
+        if (installing) return;
+        installing = true;
+        new Thread(() -> {
+            try {
+                update.refreshCatalog(getApplicationContext());
+                message("署名付き標準アプリカタログを確認しました。");
+            } catch (Exception failure) {
+                android.util.Log.w("AwaiStore", "Signed catalog refresh did not complete", failure);
+                message("署名付き標準アプリカタログを確認できませんでした。");
+            } finally {
+                installing = false;
+            }
+        }, "awai-fdroid-catalog").start();
     }
 
     @Override protected boolean confirmProductInstall(Catalog catalog, String id, boolean installed)

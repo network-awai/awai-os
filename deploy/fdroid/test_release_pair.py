@@ -1,9 +1,12 @@
+import base64
 import hashlib
 from importlib.util import module_from_spec, spec_from_file_location
 import io
 import json
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
+import time
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -76,6 +79,57 @@ class ReleasePairTest(unittest.TestCase):
 
     def test_verified_pair(self):
         self.assertEqual(self.verify()["matchingProductApks"], 6)
+
+    def test_catalog_uses_product_key_and_matches_index(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            keys = {}
+            for purpose in ("root", "catalog", "pointer"):
+                key = root / (purpose + ".pem")
+                subprocess.run(["openssl", "genrsa", "-out", key, "2048"], check=True, capture_output=True)
+                keys[purpose] = subprocess.run(
+                    ["openssl", "pkey", "-in", key, "-pubout", "-outform", "DER"],
+                    check=True, capture_output=True).stdout
+
+            def sign(purpose, raw):
+                return subprocess.run(["openssl", "dgst", "-sha256", "-sign", root / (purpose + ".pem")],
+                                      input=raw, check=True, capture_output=True).stdout
+
+            now = int(time.time())
+            key_list = f"itonami.store.keys.v1\nsequence 1\nissued {now}\nexpires {now + 3600}\n"
+            for purpose in ("catalog", "pointer"):
+                key_list += f"key {purpose} {base64.b64encode(keys[purpose]).decode()}\n"
+            key_list = key_list.encode()
+            baseline = json.dumps(dict(revision=1, expiresAt=now + 1800)).encode()
+            store = root / "store.apk"
+            store.write_bytes(asset_apk({"store-root.der": keys["root"], "keys.txt": key_list,
+                                         "keys.sig": sign("root", key_list), "catalog.json": baseline,
+                                         "catalog.sig": sign("catalog", baseline)}))
+            package = "network.itonami.app"
+            artifact = dict(platform="android", runtime="android", kind="apk", asset="packages/itonami.apk",
+                            bytes=88_803_347, sha256="a" * 64, signerSha256="b" * 64)
+            receipt = {"apps": {package: dict(versionCode=1004, apkBytes=artifact["bytes"],
+                                              sha256=artifact["sha256"], signerSha256=artifact["signerSha256"])}}
+            envelope = root / verifier.CATALOG_NAME
+
+            def check(revision=2, purpose="catalog", digest_override=None):
+                apk = dict(artifact)
+                if digest_override is not None:
+                    apk["sha256"] = digest_override
+                catalog = dict(schema="itonami.store.bundled.v1", revision=revision, expiresAt=now + 1200,
+                               apps=[dict(id=package, versionCode=1004, artifacts=[apk])])
+                raw = json.dumps(catalog)
+                envelope.write_text(json.dumps(dict(raw=raw, signature=base64.b64encode(
+                    sign(purpose, raw.encode())).decode())))
+                return verifier.verify_store_catalog(envelope, store, receipt, root)
+
+            self.assertEqual(check()["revision"], 2)
+            with self.assertRaisesRegex(ValueError, "product Store trust and revision"):
+                check(purpose="pointer")
+            with self.assertRaisesRegex(ValueError, "product Store trust and revision"):
+                check(revision=1)
+            with self.assertRaisesRegex(ValueError, "artifact differs"):
+                check(digest_override="c" * 64)
 
     def test_installer_cli_records_repository_url(self):
         with TemporaryDirectory() as scratch:
