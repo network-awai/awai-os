@@ -44,8 +44,14 @@ secrets and the keystore out of the deployed `repo/` directory.
    ```
 
    This verifies the signed entry, the v2 index and the actual APKs. The
-   verifier requires all six apps by default. After publishing the matching
-   files as one HTTPS snapshot, verify the public URL directly:
+   verifier requires all six apps by default. To compare the repository with
+   the signed Generic product image, also pass `--target-files "$SIGNED_TARGET_FILES"`,
+   `--target-files-sha256 "$SIGNED_TARGET_FILES_SHA256"`, and
+   `--installer-signer-sha256 "$INSTALLER_CERT_SHA256"`.
+   This compares the six APKs in the image and repository, verifies the
+   privileged installer signer, and checks the embedded repository and trust
+   configuration. After publishing the matching files as one HTTPS snapshot,
+   verify the public URL directly:
 
    ```sh
    python3 /path/to/awai-os/deploy/fdroid/verify-standard-apps.py \
