@@ -16,7 +16,10 @@ ZSTD = "1bfdf8aef6bdec0e817c1f75aeaf382db22de668"
 PRODUCT = "lineage_Generic_x86_64_awai_ab"
 DEVICE = "device/mainline/generic"
 STANDARD_APPS_PRODUCT = f"{DEVICE}/awai-standard-apps/product.mk"
-INIT = "services/generic_init/first_stage_init.cpp"
+INIT_FILES = (
+    "services/generic_init/first_stage_init.cpp",
+    "services/generic_init/dynamic_mount_handler.cpp",
+)
 
 
 def git(repo, *args):
@@ -27,22 +30,24 @@ def original(repo, revision, path):
     return git(repo, "show", f"{revision}:{path}")
 
 
-def patched_source(source, path, before, patch):
+def patched_sources(source, originals, patch):
     with tempfile.TemporaryDirectory(prefix=".awai-patch-", dir=source) as temp:
         root = Path(temp)
         # Prevent git apply from interpreting paths relative to an enclosing checkout.
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-        target = root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(before)
+        for path, before in originals.items():
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(before)
         subprocess.run(
             ["git", "apply", "--no-index", str(HERE / patch)],
             cwd=root, check=True,
         )
-        staged = target.read_bytes()
-        if staged == before:
-            raise ValueError(f"{patch} did not change the pinned source")
-        return staged
+        for path, before in originals.items():
+            staged = (root / path).read_bytes()
+            if staged == before:
+                raise ValueError(f"{patch} did not change the pinned source: {path}")
+            yield path, before, staged
 
 
 def changes(source, config, action, ota_layout, standard_apps=False):
@@ -107,12 +112,14 @@ PRODUCT_DEVICE := Generic_x86_64
         for name in ["dynamic-super-board.mk", "dynamic-super-product.mk"]:
             yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
 
-    init = original(vendor, VENDOR, INIT)
-    yield vendor / INIT, init, patched_source(source, INIT, init, "generic-init-first-stage.patch")
+    init_sources = {path: original(vendor, VENDOR, path) for path in INIT_FILES}
+    for path, before, staged in patched_sources(source, init_sources, "generic-init-first-stage.patch"):
+        yield vendor / path, before, staged
     for name in ["first_stage_awai_ab.h", "first_stage_awai_ab_persist.h"]:
         yield vendor / "services/generic_init" / name, None, (HERE / name).read_bytes()
     bp = original(zstd, ZSTD, "Android.bp")
-    yield zstd / "Android.bp", bp, patched_source(source, "Android.bp", bp, "zstd-vendor-visibility.patch")
+    for path, before, staged in patched_sources(source, {"Android.bp": bp}, "zstd-vendor-visibility.patch"):
+        yield zstd / path, before, staged
 
 
 def select_changes(source, config, action, ota_layout, standard_apps=False):
