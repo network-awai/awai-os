@@ -93,6 +93,32 @@ record the first baseline after an approved installation.
 
 ## Acceptance
 
+### Mainline Generic A/B product
+
+Stage the six APKs with the standard-app lock before staging the installer.
+Use the product repository certificate fingerprint and its allowed timestamp
+window, catalog revision floor and signed Store trust assets. Only public
+certificate material and signed metadata belong in the asset directory.
+
+```sh
+python3 deploy/fdroid/stage-installer.py \
+  --source-root "$LINEAGE_SRC" --build-tools "$ANDROID_BUILD_TOOLS" \
+  --store-trust "$STORE_TRUST_ASSETS" --repository-sha256 "$FDROID_CERT_SHA256" \
+  --repository-earliest-ms "$REPOSITORY_EARLIEST_MS" \
+  --repository-latest-ms "$REPOSITORY_LATEST_MS" \
+  --catalog-revision-floor "$CATALOG_REVISION_FLOOR"
+python3 android/desktop/mainline-generic/ab/stage-build-candidate.py \
+  stage "$LINEAGE_SRC" "$BOARD_CONFIG" --ota-layout --standard-apps --update-installer
+```
+
+The installer and its `INSTALL_PACKAGES` allowlist are placed on the product
+partition. The APK declares network state access and no Internet permission.
+The service verifier leaves standing approval off until the OS approval UI
+records a decision. A staged module with no OS approval UI or approved
+installation baseline still has to return to the foreground update flow.
+
+### Runtime checks
+
 - Run the foreground Android PackageInstaller flow from the signed repository
   using a known APK and a matching update on the same platform.
 - Test that an ordinary app and a same-name Store with a different signing key
