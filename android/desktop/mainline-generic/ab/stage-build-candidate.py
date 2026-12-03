@@ -18,10 +18,7 @@ SYSTEM_CORE = "65d661b1a536701e8b118be4e9728d7b5ca727c9"
 PRODUCT = "lineage_Generic_x86_64_awai_ab"
 DEVICE = "device/mainline/generic"
 STANDARD_APPS_PRODUCT = f"{DEVICE}/awai-standard-apps/product.mk"
-INIT_FILES = (
-    "services/generic_init/first_stage_init.cpp",
-    "services/generic_init/dynamic_mount_handler.cpp",
-)
+INIT = "services/generic_init/first_stage_init.cpp"
 
 
 def git(repo, *args):
@@ -120,7 +117,8 @@ PRODUCT_DEVICE := Generic_x86_64
         for name in ["dynamic-super-board.mk", "dynamic-super-product.mk"]:
             yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
 
-    init_sources = {path: original(vendor, VENDOR, path) for path in INIT_FILES}
+    dynamic_mount = "services/generic_init/dynamic_mount_handler.cpp"
+    init_sources = {path: original(vendor, VENDOR, path) for path in (INIT, dynamic_mount)}
     for path, before, staged in patched_sources(source, init_sources, "generic-init-first-stage.patch"):
         yield vendor / path, before, staged
     for name in ["first_stage_awai_ab.h", "first_stage_awai_ab_persist.h"]:
