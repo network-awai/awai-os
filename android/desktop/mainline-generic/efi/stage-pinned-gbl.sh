@@ -20,7 +20,7 @@ boot="$root/gbl/libgbl/src/android_boot"
 test "$(cd -- "$provider" && pwd -P)" = "$provider"
 test "$(cd -- "$boot" && pwd -P)" = "$boot"
 
-files=(linked-backend.c linked-backend.h linked-backend-none.c)
+files=(linked-backend.c linked-backend.h linked-backend-none.c release-avb-key.h)
 for name in "${files[@]}"; do
     [[ ! -e "$provider/$name" && ! -L "$provider/$name" ]]
 done

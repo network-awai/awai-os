@@ -34,3 +34,8 @@ protected NV index policy and state writer, and device readback of the
 firmware trust anchor, verified AVB slot, and signed recovery. The EFI
 signature, AVB public key and Android OTA signing certificate have separate
 trust roles.
+
+The linked Generic 7735HS backend must expose the approved product AVB
+key in libavb RSA4096 format. Registration compares the backend key
+byte-for-byte with the checked-in public trust anchor before initializing
+either protocol table. The reference backend still refuses registration.

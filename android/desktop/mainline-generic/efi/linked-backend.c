@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "linked-backend.h"
+#include "release-avb-key.h"
 #include <string.h>
 
 bool awai_efi_register_linked_backend(const struct awai_efi_disk_identity *selected,
@@ -15,7 +16,9 @@ bool awai_efi_register_linked_backend(const struct awai_efi_disk_identity *selec
     }
     struct awai_efi_provider *provider = &request.provider;
     const struct awai_efi_policy *policy = request.policy;
-    if (!awai_efi_same_disk(selected, &provider->disk) || !provider->platform || !provider->persist ||
+    if (!awai_efi_same_disk(selected, &provider->disk) || !provider->platform ||
+        !awai_avb_key_matches(provider->platform, awai_7735hs_release_avb_key,
+                              sizeof(awai_7735hs_release_avb_key)) || !provider->persist ||
         !provider->shared_persist || provider->shared_persist->state_partition != provider->persist ||
         memcmp(persist_part_uuid, request.persist_part_uuid, 16) || !request.tables || !policy ||
         !policy->read_device_status || !policy->read_partition_attributes ||
