@@ -17,6 +17,16 @@ consume additional host space. CPU numbers are guest vCPU counts. The GPU
 picker controls the emulator renderer. Snapshots are disabled, so persistence
 checks exercise the disk.
 
+Use the executable inside the app bundle to run an Awai image over SSH with
+the same persistent storage configuration as the graphical launcher.
+
+```sh
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --headless \
+  "/path/to/arm64-v8a" "/path/to/storage" 6 4 4096 auto 5578
+```
+
+The foreground command exits when the guest stops.
+
 The launch screen displays an illustrative revenue scenario for the selected
 vCPU, guest memory and disk. GPU compute and outbound network contributions
 are zero pending qualification. The estimate uses the Yataverse prototype

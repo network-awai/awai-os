@@ -10,20 +10,21 @@ enum EntryPoint {
             print([1, 24, 720].map { forecast.netJPY(hours: $0) })
             return
         }
-        guard arguments.dropFirst().first == "--qa-sdk" else {
+        guard let mode = arguments.dropFirst().first,
+              mode == "--headless" || mode == "--qa-sdk" else {
             AwaiVMApp.main()
             return
         }
         guard arguments.count == 9, let disk = Int(arguments[4]), let cpu = Int(arguments[5]),
               let memory = Int(arguments[6]), let graphics = Graphics(rawValue: arguments[7]),
               let port = Int(arguments[8]), (5554...5584).contains(port), port.isMultiple(of: 2) else {
-            fputs("Usage: --qa-sdk IMAGE STORAGE DISK_GIB CPU RAM_MIB GPU PORT\n", stderr)
+            fputs("Usage: \(mode) IMAGE STORAGE DISK_GIB CPU RAM_MIB GPU PORT\n", stderr)
             exit(2)
         }
         do {
             let vm = Instance(image: URL(fileURLWithPath: arguments[2]).resolvingSymlinksInPath(),
                               storage: URL(fileURLWithPath: arguments[3]).resolvingSymlinksInPath(),
-                              cpu: cpu, ramMiB: memory, diskGiB: disk, gpu: graphics, fixture: true)
+                              cpu: cpu, ramMiB: memory, diskGiB: disk, gpu: graphics, fixture: mode == "--qa-sdk")
             let running = try vm.start(port: port, headless: true)
             running.process.waitUntilExit()
             exit(running.process.terminationStatus)
