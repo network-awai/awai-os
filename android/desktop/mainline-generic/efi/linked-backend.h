@@ -4,7 +4,7 @@
 
 #include "boot-state-efi.h"
 #include "gbl-efi-provider.h"
-#include "gbl-efi-tables.h"
+#include "locked-boot-policy.h"
 #include "tpm-nv-rollback.h"
 #include <uefi/system_table.h>
 
@@ -16,7 +16,7 @@ struct awai_efi_backend_request {
     /* Backend-owned mutable storage referenced by the provider for the life of EFI. */
     struct awai_avb_platform *platform;
     struct awai_tpm_nv_rollback *rollback;
-    struct awai_efi_tables *tables;
+    struct awai_efi_verified_tables *tables;
     const struct awai_efi_policy *policy;
     const struct awai_gpt_entry *entries;
     size_t entry_count;

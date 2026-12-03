@@ -15,6 +15,7 @@ mkdir -p -- "$output"
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Wno-unused-function \
     -I "$gbl/efi/awai" -I "$gbl/libefi_types/include" \
     "$here/check-linked-backend.c" "$here/linked-backend.c" "$here/linked-backend-none.c" \
+    "$here/locked-boot-policy.c" \
     "$gbl/efi/awai/avb-platform.c" "$gbl/efi/awai/gbl-registration.c" \
     "$gbl/efi/awai/gbl-efi-registration.c" "$gbl/efi/awai/gbl-efi-provider.c" \
     "$gbl/efi/awai/gbl-efi-tables.c" "$here/tpm-nv-rollback.c" "$here/tpm-nv-tcg2.c" \

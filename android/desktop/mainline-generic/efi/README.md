@@ -151,9 +151,13 @@ NV locations. Each index requires `WRITE_STCLEAR` and the approved
 `PolicyOR` digest and branch digests. Registration checks both policy
 branches for the root and requested chained locations without writing them.
 Updates reject stale expected values and decreases, and read back committed
-values. Before invoking the backend's loaded-OS handoff, the linked
-provider locks all configured indexes and verifies each lock through
-`NV_ReadPublic`. A lock failure denies handoff. The lock command and
+values. The linked provider accepts a loaded-OS handoff only after GBL
+reports a green AVB result with a canonical digest and the backend
+acknowledges it. Each result replaces the prior result and a handoff consumes
+it. The provider rereads the device lock and dm-verity state, locks all
+configured indexes, and verifies each lock through `NV_ReadPublic` before
+calling the backend. Failure in any of these checks or in the backend
+handoff denies Android launch. The lock command and
 startup behavior follow the [TPM 2.0 NV WriteLock specification](https://trustedcomputinggroup.org/wp-content/uploads/TPM-Rev-2.0-Part-3-Commands-01.38.pdf#page=391).
 
 During authorized factory provisioning, the backend can supply

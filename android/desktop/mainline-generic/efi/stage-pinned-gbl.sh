@@ -20,7 +20,7 @@ boot="$root/gbl/libgbl/src/android_boot"
 test "$(cd -- "$provider" && pwd -P)" = "$provider"
 test "$(cd -- "$boot" && pwd -P)" = "$boot"
 
-files=(linked-backend.c linked-backend.h release-avb-key.h secure-boot-efi.h boot-pcr-evidence.h tpm-nv-rollback.c tpm-nv-rollback.h tpm-nv-tcg2.c tpm-nv-tcg2.h boot-state-record.c boot-state-record.h boot-state-efi.c boot-state-efi.h)
+files=(linked-backend.c linked-backend.h locked-boot-policy.c locked-boot-policy.h release-avb-key.h secure-boot-efi.h boot-pcr-evidence.h tpm-nv-rollback.c tpm-nv-rollback.h tpm-nv-tcg2.c tpm-nv-tcg2.h boot-state-record.c boot-state-record.h boot-state-efi.c boot-state-efi.h)
 for name in "${files[@]}"; do
     [[ ! -e "$provider/$name" && ! -L "$provider/$name" ]]
 done

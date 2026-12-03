@@ -2,12 +2,13 @@ diff --git a/gbl/efi/BUILD b/gbl/efi/BUILD
 index 2062e0d..4ccd69b 100644
 --- a/gbl/efi/BUILD
 +++ b/gbl/efi/BUILD
-@@ -49,6 +49,12 @@ cc_library(
+@@ -49,6 +49,13 @@ cc_library(
          "awai/gbl-efi-provider.c",
          "awai/gbl-efi-boot-services.c",
          "awai/gbl-efi-tables.c",
 +        "awai/linked-backend.c",
 +        "awai/linked-backend-profile.c",
++        "awai/locked-boot-policy.c",
 +        "awai/tpm-nv-rollback.c",
 +        "awai/tpm-nv-tcg2.c",
 +        "awai/boot-state-record.c",
