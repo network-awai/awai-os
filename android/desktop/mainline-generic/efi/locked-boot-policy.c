@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "locked-boot-policy.h"
 #include "tpm-nv-rollback.h"
+#include <string.h>
 
 static struct awai_efi_verified_tables *verified_from_avb(GblEfiAvbProtocol *avb) {
     if (!avb)
@@ -23,6 +24,43 @@ static EfiStatus read_locked_status(GblEfiAvbProtocol *avb, GblEfiAvbDeviceStatu
         return EFI_STATUS_ACCESS_DENIED;
     *out = status;
     return EFI_STATUS_SUCCESS;
+}
+
+static const EfiChar8 managed_verity_name[] = "avb.managed_verity_mode";
+
+static EfiStatus read_protected_value(GblEfiAvbProtocol *avb, const EfiChar8 *name, size_t *size,
+                                     uint8_t *value) {
+    struct awai_efi_verified_tables *verified = verified_from_avb(avb);
+    if (!verified || !name || !size)
+        return EFI_STATUS_INVALID_PARAMETER;
+    const struct awai_efi_policy *policy = verified->tables.policy;
+    if (strcmp((const char *)name, (const char *)managed_verity_name) != 0)
+        return policy->read_persistent_value(policy->context, name, size, value);
+    uint8_t digest[32];
+    const size_t capacity = *size;
+    if (!awai_tpm_nv_read_verity(verified->tables.platform->rollback, digest, size))
+        return EFI_STATUS_DEVICE_ERROR;
+    if (!*size)
+        return EFI_STATUS_NOT_FOUND;
+    if (value && capacity < *size)
+        return EFI_STATUS_BUFFER_TOO_SMALL;
+    if (value)
+        memcpy(value, digest, *size);
+    return EFI_STATUS_SUCCESS;
+}
+
+static EfiStatus write_protected_value(GblEfiAvbProtocol *avb, const EfiChar8 *name,
+                                      size_t size, const uint8_t *value) {
+    struct awai_efi_verified_tables *verified = verified_from_avb(avb);
+    if (!verified || !name || (size && !value))
+        return EFI_STATUS_INVALID_PARAMETER;
+    const struct awai_efi_policy *policy = verified->tables.policy;
+    if (strcmp((const char *)name, (const char *)managed_verity_name) != 0)
+        return policy->write_persistent_value(policy->context, name, size, value);
+    if (size && size != 32)
+        return EFI_STATUS_INVALID_PARAMETER;
+    return awai_tpm_nv_write_verity(verified->tables.platform->rollback, value, size)
+        ? EFI_STATUS_SUCCESS : EFI_STATUS_DEVICE_ERROR;
 }
 
 static bool valid_digest(const EfiChar8 *digest) {
@@ -74,13 +112,20 @@ static EfiStatus handle_verified_os(GblEfiBootControlProtocol *boot, const GblEf
 bool awai_efi_verified_tables_init(struct awai_efi_verified_tables *verified,
                                     const struct awai_avb_platform *platform,
                                     const struct awai_efi_policy *policy) {
+    const struct awai_tpm_nv_rollback *rollback = platform ? platform->rollback : NULL;
     if (!verified || !policy || !policy->read_device_status
+        || (rollback && rollback->managed_verity
+            && (!policy->read_persistent_value || !policy->write_persistent_value))
         || !policy->handle_verification_result || !policy->handle_loaded_os
         || !awai_efi_tables_init(&verified->tables, platform, policy))
         return false;
     verified->boot_verified = false;
     verified->tables.avb.read_device_status = read_locked_status;
     verified->tables.avb.handle_verification_result = handle_verification;
+    if (rollback && rollback->managed_verity) {
+        verified->tables.avb.read_persistent_value = read_protected_value;
+        verified->tables.avb.write_persistent_value = write_protected_value;
+    }
     verified->tables.boot.handle_loaded_os = handle_verified_os;
     return true;
 }

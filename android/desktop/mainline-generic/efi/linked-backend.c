@@ -70,7 +70,7 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     }
     struct awai_avb_platform *platform = request.platform;
     if (!platform || platform != provider->platform || !request.rollback
-        || platform->rollback != request.rollback
+        || platform->rollback != request.rollback || !request.rollback->managed_verity
         || !!request.rollback_initial_values != !!request.rollback_initial_value_count)
         return AWAI_EFI_PROVIDER_POLICY;
     if (!awai_tpm_nv_bind_tcg2(registrar, request.rollback))
@@ -87,6 +87,9 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     platform->shared_state = provider->shared_persist;
     platform->operation_id_context = request.rollback;
     platform->new_operation_id = new_operation_id;
+    platform->read_index = awai_tpm_nv_read;
+    platform->advance_index = awai_tpm_nv_advance;
+    provider->protected_nv_ready = awai_tpm_nv_ready;
     if (!awai_efi_verified_tables_init(request.tables, provider->platform, policy))
         return AWAI_EFI_PROTOCOL_PUBLISH;
     if (request.rollback_initial_values) {

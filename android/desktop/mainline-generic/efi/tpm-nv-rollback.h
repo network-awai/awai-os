@@ -22,6 +22,9 @@ struct awai_tpm_nv_rollback {
     size_t location_count;
     uint8_t pcr_select[3]; /* SHA-256 bank, PC PCRs 0 through 23. */
     uint8_t pcr_digest[32]; /* Approved digest of the selected PCR values. */
+    /* Dedicated 33-byte NV index for libavb's managed-verity digest.
+     * avb_location is unused for this entry. */
+    const struct awai_tpm_nv_location *managed_verity;
 };
 
 /* Return exactly size bytes (1–32) from the configured TPM. */
@@ -52,7 +55,11 @@ struct awai_tpm_nv_initial_value {
 bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
                             const struct awai_tpm_nv_initial_value *values, size_t count);
 
-/* Close every configured rollback writer before handing control to the OS. */
+/* Read or clear/replace libavb's managed-verity SHA-256 digest. */
+bool awai_tpm_nv_read_verity(const struct awai_tpm_nv_rollback *ctx, uint8_t digest[32], size_t *size);
+bool awai_tpm_nv_write_verity(const struct awai_tpm_nv_rollback *ctx, const uint8_t *digest, size_t size);
+
+/* Close configured rollback and managed-verity writers before OS handoff. */
 bool awai_tpm_nv_close_writer(const struct awai_tpm_nv_rollback *ctx);
 
 #endif

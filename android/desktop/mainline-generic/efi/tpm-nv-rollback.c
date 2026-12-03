@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "tpm-nv-rollback.h"
+#include <string.h>
 
 #define NO_SESSIONS 0x8001
 #define SESSIONS 0x8002
@@ -10,6 +11,7 @@
 #define NV_WRITTEN (1u << 29)
 #define NV_WRITE 0x137
 #define NV_WRITE_LOCK 0x138
+#define VERITY_NV_SIZE 33u
 
 static uint16_t get16(const uint8_t *p) {
     return (uint16_t)((uint16_t)p[0] << 8 | p[1]);
@@ -71,7 +73,8 @@ static const struct awai_tpm_nv_location *find_location(
 }
 
 static bool public_matches(const struct awai_tpm_nv_rollback *ctx,
-                           const struct awai_tpm_nv_location *entry, uint32_t *attributes) {
+                           const struct awai_tpm_nv_location *entry, uint16_t size,
+                           uint32_t *attributes) {
     uint8_t command[14], response[128];
     put32(command + 10, entry->nv_index);
     if (!(execute(ctx, NO_SESSIONS, 0x169, command, sizeof(command), response)
@@ -79,7 +82,7 @@ static bool public_matches(const struct awai_tpm_nv_rollback *ctx,
         && get32(response + 12) == entry->nv_index && get16(response + 16) == SHA256
         && (get32(response + 18) & ~(NV_WRITE_LOCKED | NV_WRITTEN)) == NV_INITIAL_ATTRIBUTES
         && get16(response + 22) == 32
-        && equal(response + 24, entry->policy_digest, 32) && get16(response + 56) == 8
+        && equal(response + 24, entry->policy_digest, 32) && get16(response + 56) == size
         && get16(response + 58) == 34 && get16(response + 60) == SHA256))
         return false;
     *attributes = get32(response + 18);
@@ -191,39 +194,90 @@ static bool nv_modify(const struct awai_tpm_nv_rollback *ctx, uint32_t session,
     return false;
 }
 
+static bool read_nv(const struct awai_tpm_nv_rollback *ctx,
+                    const struct awai_tpm_nv_location *entry, uint8_t *value, uint16_t size) {
+    uint8_t command[35], response[128];
+    nv_auth(command, entry->nv_index, PASSWORD_SESSION);
+    put16(command + 31, size);
+    put16(command + 33, 0);
+    if (!execute(ctx, SESSIONS, 0x14e, command, sizeof(command), response)
+        || get32(response + 2) != 21u + size || get32(response + 10) != 2u + size
+        || get16(response + 14) != size)
+        return false;
+    memcpy(value, response + 16, size);
+    return true;
+}
+
 bool awai_tpm_nv_read(void *context, unsigned location, uint64_t *value) {
     const struct awai_tpm_nv_rollback *ctx = context;
     const struct awai_tpm_nv_location *entry = find_location(ctx, location);
-    uint8_t command[35], response[128];
+    uint8_t bytes[8];
     uint32_t attributes;
-    if (!value || !entry || !public_matches(ctx, entry, &attributes) || !(attributes & NV_WRITTEN))
+    if (!value || !entry || !public_matches(ctx, entry, sizeof(bytes), &attributes)
+        || !(attributes & NV_WRITTEN) || !read_nv(ctx, entry, bytes, sizeof(bytes)))
         return false;
-    nv_auth(command, entry->nv_index, PASSWORD_SESSION);
-    put16(command + 31, 8);
-    put16(command + 33, 0);
-    if (!execute(ctx, SESSIONS, 0x14e, command, sizeof(command), response)
-        || get32(response + 2) != 29 || get32(response + 10) != 10
-        || get16(response + 14) != 8)
-        return false;
-    *value = (uint64_t)get32(response + 16) << 32 | get32(response + 20);
+    *value = (uint64_t)get32(bytes) << 32 | get32(bytes + 4);
     return true;
+}
+
+static bool write_nv(const struct awai_tpm_nv_rollback *ctx,
+                     const struct awai_tpm_nv_location *entry, const uint8_t *value, uint16_t size) {
+    uint32_t session, attributes;
+    uint8_t command[35 + VERITY_NV_SIZE], after[VERITY_NV_SIZE];
+    if (size > sizeof(after) || !public_matches(ctx, entry, size, &attributes)
+        || (attributes & NV_WRITE_LOCKED) || !policy_session(ctx, entry, NV_WRITE, &session))
+        return false;
+    nv_auth(command, entry->nv_index, session);
+    put16(command + 31, size);
+    memcpy(command + 33, value, size);
+    put16(command + 33 + size, 0);
+    return nv_modify(ctx, session, NV_WRITE, command, 35u + size)
+        && read_nv(ctx, entry, after, size) && equal(after, value, size);
 }
 
 static bool write_value(const struct awai_tpm_nv_rollback *ctx,
                         const struct awai_tpm_nv_location *entry, uint64_t value) {
-    uint64_t after;
-    uint32_t session;
-    uint8_t command[43];
-    if (!policy_session(ctx, entry, NV_WRITE, &session))
+    uint8_t bytes[8];
+    put32(bytes, (uint32_t)(value >> 32));
+    put32(bytes + 4, (uint32_t)value);
+    return write_nv(ctx, entry, bytes, sizeof(bytes));
+}
+
+static bool verity_public(const struct awai_tpm_nv_rollback *ctx, uint32_t *attributes) {
+    if (!find_location(ctx, 0) || !ctx->managed_verity
+        || (ctx->managed_verity->nv_index >> 24) != 1)
         return false;
-    nv_auth(command, entry->nv_index, session);
-    put16(command + 31, 8);
-    put32(command + 33, (uint32_t)(value >> 32));
-    put32(command + 37, (uint32_t)value);
-    put16(command + 41, 0);
-    if (!nv_modify(ctx, session, NV_WRITE, command, sizeof(command)))
+    for (size_t i = 0; i < ctx->location_count; ++i)
+        if (ctx->locations[i].nv_index == ctx->managed_verity->nv_index)
+            return false;
+    return public_matches(ctx, ctx->managed_verity, VERITY_NV_SIZE, attributes);
+}
+
+bool awai_tpm_nv_read_verity(const struct awai_tpm_nv_rollback *ctx, uint8_t digest[32], size_t *size) {
+    uint8_t bytes[VERITY_NV_SIZE];
+    static const uint8_t empty_digest[32] = {0};
+    uint32_t attributes;
+    if (!size || !verity_public(ctx, &attributes) || !(attributes & NV_WRITTEN)
+        || !read_nv(ctx, ctx->managed_verity, bytes, sizeof(bytes))
+        || bytes[0] > 1 || (!bytes[0] && !equal(bytes + 1, empty_digest, 32)))
         return false;
-    return awai_tpm_nv_read((void *)ctx, entry->avb_location, &after) && after == value;
+    if (bytes[0] && digest)
+        memcpy(digest, bytes + 1, 32);
+    *size = bytes[0] ? 32 : 0;
+    return true;
+}
+
+bool awai_tpm_nv_write_verity(const struct awai_tpm_nv_rollback *ctx, const uint8_t *digest, size_t size) {
+    uint8_t bytes[VERITY_NV_SIZE] = {0};
+    uint32_t attributes;
+    if ((size && (size != 32 || !digest)) || !verity_public(ctx, &attributes)
+        || !(attributes & NV_WRITTEN))
+        return false;
+    if (size) {
+        bytes[0] = 1;
+        memcpy(bytes + 1, digest, size);
+    }
+    return write_nv(ctx, ctx->managed_verity, bytes, sizeof(bytes));
 }
 
 bool awai_tpm_nv_advance(void *context, unsigned location, uint64_t expected, uint64_t value) {
@@ -238,6 +292,14 @@ bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
                             const struct awai_tpm_nv_initial_value *values, size_t count) {
     if (!values || !find_location(ctx, 0) || count != ctx->location_count)
         return false;
+    uint32_t verity_attributes = 0;
+    if (ctx->managed_verity) {
+        size_t size;
+        if (!verity_public(ctx, &verity_attributes) || (verity_attributes & NV_WRITE_LOCKED)
+            || ((verity_attributes & NV_WRITTEN)
+                && (!awai_tpm_nv_read_verity(ctx, NULL, &size) || size)))
+            return false;
+    }
     /* Inspect the entire plan before writing. If power fails after one
      * index is initialized, only an exact replay can finish the rest. */
     for (size_t i = 0; i < count; ++i) {
@@ -246,7 +308,7 @@ bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
                 return false;
         const struct awai_tpm_nv_location *entry = find_location(ctx, values[i].location);
         uint32_t attributes;
-        if (!entry || !public_matches(ctx, entry, &attributes) || (attributes & NV_WRITE_LOCKED))
+        if (!entry || !public_matches(ctx, entry, 8, &attributes) || (attributes & NV_WRITE_LOCKED))
             return false;
         if (attributes & NV_WRITTEN) {
             uint64_t current;
@@ -257,7 +319,7 @@ bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
     for (size_t i = 0; i < count; ++i) {
         const struct awai_tpm_nv_location *entry = find_location(ctx, values[i].location);
         uint32_t attributes;
-        if (!public_matches(ctx, entry, &attributes) || (attributes & NV_WRITE_LOCKED))
+        if (!public_matches(ctx, entry, 8, &attributes) || (attributes & NV_WRITE_LOCKED))
             return false;
         if (attributes & NV_WRITTEN) {
             uint64_t current;
@@ -267,7 +329,9 @@ bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
             return false;
         }
     }
-    return true;
+    static const uint8_t empty_verity[VERITY_NV_SIZE] = {0};
+    return !ctx->managed_verity || (verity_attributes & NV_WRITTEN)
+        || write_nv(ctx, ctx->managed_verity, empty_verity, sizeof(empty_verity));
 }
 
 static bool location_ready(const struct awai_tpm_nv_rollback *ctx, unsigned location) {
@@ -275,7 +339,7 @@ static bool location_ready(const struct awai_tpm_nv_rollback *ctx, unsigned loca
     uint32_t session;
     uint32_t attributes;
     uint64_t value;
-    if (!entry || !public_matches(ctx, entry, &attributes) || attributes != (NV_INITIAL_ATTRIBUTES | NV_WRITTEN)
+    if (!entry || !public_matches(ctx, entry, 8, &attributes) || attributes != (NV_INITIAL_ATTRIBUTES | NV_WRITTEN)
         || !awai_tpm_nv_read((void *)ctx, location, &value)
         || !policy_session(ctx, entry, NV_WRITE, &session) || !flush(ctx, session)
         || !policy_session(ctx, entry, NV_WRITE_LOCK, &session))
@@ -283,34 +347,51 @@ static bool location_ready(const struct awai_tpm_nv_rollback *ctx, unsigned loca
     return flush(ctx, session);
 }
 
+static bool verity_ready(const struct awai_tpm_nv_rollback *ctx) {
+    uint32_t attributes, session;
+    size_t size;
+    return verity_public(ctx, &attributes) && attributes == (NV_INITIAL_ATTRIBUTES | NV_WRITTEN)
+        && awai_tpm_nv_read_verity(ctx, NULL, &size)
+        && policy_session(ctx, ctx->managed_verity, NV_WRITE, &session) && flush(ctx, session)
+        && policy_session(ctx, ctx->managed_verity, NV_WRITE_LOCK, &session) && flush(ctx, session);
+}
+
 bool awai_tpm_nv_ready(const void *context, const unsigned *locations, size_t count) {
-    if ((count && !locations) || !location_ready(context, 0))
+    const struct awai_tpm_nv_rollback *ctx = context;
+    if ((count && !locations) || !location_ready(ctx, 0)
+        || (ctx->managed_verity && !verity_ready(ctx)))
         return false;
     for (size_t i = 0; i < count; ++i)
-        if (locations[i] != 0 && !location_ready(context, locations[i]))
+        if (locations[i] != 0 && !location_ready(ctx, locations[i]))
             return false;
     return true;
+}
+
+static bool lock_nv(const struct awai_tpm_nv_rollback *ctx,
+                    const struct awai_tpm_nv_location *entry, uint16_t size) {
+    uint32_t attributes, session;
+    uint8_t command[31];
+    if (!public_matches(ctx, entry, size, &attributes) || !(attributes & NV_WRITTEN))
+        return false;
+    if (attributes & NV_WRITE_LOCKED)
+        return true;
+    if (!policy_session(ctx, entry, NV_WRITE_LOCK, &session))
+        return false;
+    nv_auth(command, entry->nv_index, session);
+    return nv_modify(ctx, session, NV_WRITE_LOCK, command, sizeof(command))
+        && public_matches(ctx, entry, size, &attributes) && (attributes & NV_WRITE_LOCKED);
 }
 
 bool awai_tpm_nv_close_writer(const struct awai_tpm_nv_rollback *ctx) {
     if (!find_location(ctx, 0))
         return false;
+    uint32_t attributes;
+    if (ctx->managed_verity && !verity_public(ctx, &attributes))
+        return false;
     for (size_t i = 0; i < ctx->location_count; ++i) {
         const struct awai_tpm_nv_location *entry = &ctx->locations[i];
-        uint32_t attributes;
-        if (find_location(ctx, entry->avb_location) != entry
-            || !public_matches(ctx, entry, &attributes) || !(attributes & NV_WRITTEN))
-            return false;
-        if (attributes & NV_WRITE_LOCKED)
-            continue;
-        uint32_t session;
-        if (!policy_session(ctx, entry, NV_WRITE_LOCK, &session))
-            return false;
-        uint8_t command[31];
-        nv_auth(command, entry->nv_index, session);
-        if (!nv_modify(ctx, session, NV_WRITE_LOCK, command, sizeof(command))
-            || !public_matches(ctx, entry, &attributes) || !(attributes & NV_WRITE_LOCKED))
+        if (find_location(ctx, entry->avb_location) != entry || !lock_nv(ctx, entry, 8))
             return false;
     }
-    return true;
+    return !ctx->managed_verity || lock_nv(ctx, ctx->managed_verity, VERITY_NV_SIZE);
 }

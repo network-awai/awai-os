@@ -180,6 +180,17 @@ an exact retry after interrupted provisioning. An initialized index with a
 different value or a locked index fails initialization. The ordinary boot path
 leaves the provisioning fields empty and requires initialized indexes.
 
+The product backend also supplies a separate 33-byte TPM NV index for
+libavb's `avb.managed_verity_mode`. It uses the same measured writer and
+write-lock policy, with one presence byte followed by the SHA-256 digest.
+The factory path seeds an empty record. At boot, libavb can record a digest
+after a dm-verity failure or clear it when the OS digest changes. Both this
+index and the AVB rollback indexes are write-locked at Android handoff.
+Keep the managed-verity index distinct from every AVB rollback location.
+Its product NV assignment and policy must be included in the enrollment
+record. Linked registration installs the TPM rollback and readiness callbacks
+against the same context that owns the managed-verity index.
+
 The same swtpm check compiles this adapter and exercises its transport
 against the actual software TPM. The reference EFI build still uses the
 backend that denies registration. The linked backend receives the live System Table and the Registrar

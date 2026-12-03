@@ -112,7 +112,8 @@ class Location(ctypes.Structure):
 class Rollback(ctypes.Structure):
     _fields_ = [("transport", ctypes.c_void_p), ("submit", SUBMIT),
                 ("locations", ctypes.POINTER(Location)), ("location_count", ctypes.c_size_t),
-                ("pcr_select", U8 * 3), ("pcr_digest", U8 * 32)]
+                ("pcr_select", U8 * 3), ("pcr_digest", U8 * 32),
+                ("managed_verity", ctypes.POINTER(Location))]
 
 
 class BootPcrs(ctypes.Structure):
@@ -145,6 +146,8 @@ def build_adapter(source_dir):
         ("advance", [ctypes.c_uint, ctypes.c_uint64, ctypes.c_uint64]),
         ("initialize", [ctypes.POINTER(InitialValue), ctypes.c_size_t]),
         ("close_writer", []),
+        ("read_verity", [ctypes.POINTER(U8), ctypes.POINTER(ctypes.c_size_t)]),
+        ("write_verity", [ctypes.POINTER(U8), ctypes.c_size_t]),
     ):
         function = getattr(library, "awai_tpm_nv_" + name)
         function.argtypes = [ctypes.POINTER(Rollback), *arguments]
@@ -212,6 +215,29 @@ def proven(adapter):
     assert adapter.awai_tpm_nv_initialize(ctypes.byref(context), ctypes.byref(initial), 1)
     assert adapter.awai_tpm_nv_initialize(ctypes.byref(context), ctypes.byref(initial), 1)
     assert read() == 3
+    verity_index = INDEX + 2
+    verity_entry = Location(0, verity_index, entry.policy_digest,
+                            entry.write_policy_digest, entry.lock_policy_digest)
+    verity_area = u32(verity_index) + public[4:-2] + struct.pack(">H", 33)
+    call(0x12a, u32(TPM_RH_OWNER) + session(TPM_RS_PW) + b2(b"") + b2(verity_area), tag=SESSIONS)
+    context.managed_verity = ctypes.pointer(verity_entry)
+    size = ctypes.c_size_t()
+    digest_bytes = (U8 * 32).from_buffer_copy(bytes(range(32)))
+    received = (U8 * 32)()
+    assert not adapter.awai_tpm_nv_read_verity(ctypes.byref(context), received, ctypes.byref(size))
+    assert not adapter.awai_tpm_nv_ready(ctypes.byref(context), None, 0)
+    assert adapter.awai_tpm_nv_initialize(ctypes.byref(context), ctypes.byref(initial), 1)
+    assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), None, ctypes.byref(size)) and size.value == 0
+    assert not adapter.awai_tpm_nv_write_verity(ctypes.byref(context), digest_bytes, 31)
+    assert adapter.awai_tpm_nv_write_verity(ctypes.byref(context), digest_bytes, 32)
+    assert not adapter.awai_tpm_nv_initialize(ctypes.byref(context), ctypes.byref(initial), 1)
+    assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), received, ctypes.byref(size))
+    assert size.value == 32 and bytes(received) == bytes(digest_bytes)
+    assert adapter.awai_tpm_nv_write_verity(ctypes.byref(context), None, 0)
+    assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), None, ctypes.byref(size)) and size.value == 0
+    context.managed_verity = ctypes.pointer(entry)  # Cannot alias AVB rollback.
+    assert not adapter.awai_tpm_nv_ready(ctypes.byref(context), None, 0)
+    context.managed_verity = ctypes.pointer(verity_entry)
     second_index = INDEX + 1
     second_public = u32(second_index) + public[4:]
     call(0x12a, u32(TPM_RH_OWNER) + session(TPM_RS_PW) + b2(b"") + b2(second_public), tag=SESSIONS)
@@ -257,7 +283,11 @@ def proven(adapter):
     assert not adapter.awai_tpm_nv_initialize(ctypes.byref(context), ctypes.byref(initial), 1)
     assert read() == 4
     # Keep the approved measurement unchanged to exercise the TPM write lock itself.
+    assert adapter.awai_tpm_nv_write_verity(ctypes.byref(context), digest_bytes, 32)
     assert adapter.awai_tpm_nv_close_writer(ctypes.byref(context))
+    assert not adapter.awai_tpm_nv_write_verity(ctypes.byref(context), None, 0)
+    assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), received, ctypes.byref(size))
+    assert size.value == 32 and bytes(received) == bytes(digest_bytes)
     assert adapter.awai_tpm_nv_close_writer(ctypes.byref(context))
     assert not adapter.awai_tpm_nv_initialize(ctypes.byref(context), ctypes.byref(InitialValue(0, 4)), 1)
     locked_session = policy(False, digest, 0x137, alternatives)
@@ -281,7 +311,7 @@ def proven(adapter):
         "changedPcrRejected": hex(denied_after_pcr_change),
         "writeAfterHandoffRejected": hex(denied_while_locked), "adapterVerified": True,
         "offlineDigestsMatchTpmTrial": True, "firstWriteAndExactReplayVerified": True,
-        "partialInitializationRecoveryVerified": True,
+        "partialInitializationRecoveryVerified": True, "managedVerityWriteLockVerified": True,
     }
 
 @contextmanager
@@ -333,9 +363,23 @@ with emulator():
     branches = (trial_digest(digest, 0x137), trial_digest(digest, 0x138))
     write(policy(False, digest, 0x137, branches), 5)
     assert read() == 5
+    policy_digest = bytes.fromhex(report["nvPolicyDigest"])
+    root, verity = (Location(0, index, *((U8 * 32).from_buffer_copy(value)
+                    for value in (policy_digest, *branches))) for index in (INDEX, INDEX + 2))
+    context = Rollback(None, adapter_transport, ctypes.pointer(root), 1,
+                       (U8 * 3).from_buffer_copy(PCR_SELECTION[-3:]),
+                       (U8 * 32).from_buffer_copy(digest), ctypes.pointer(verity))
+    size = ctypes.c_size_t()
+    value = (U8 * 32)()
+    assert adapter.awai_tpm_nv_ready(ctypes.byref(context), None, 0)
+    assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), value, ctypes.byref(size))
+    assert size.value == 32 and bytes(value) == bytes(range(32))
+    assert adapter.awai_tpm_nv_write_verity(ctypes.byref(context), None, 0)
+    assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), None, ctypes.byref(size)) and size.value == 0
     boot_pcr_readback(adapter)
 report["readBackAfterRestart"] = report["readBack"]
 report["lockClearedAfterRestart"] = True
 report["newBootWriteVerified"] = True
 report["bootPcrReadVerified"] = True
+report["managedVerityPersistedAndClearedAfterRestart"] = True
 print(json.dumps(report))
