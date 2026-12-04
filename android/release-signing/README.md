@@ -145,6 +145,11 @@ python3 android/release-signing/verify-wired-payload.py verify-dispatch \
 the expected partition count and the returned payload bytes. The expected
 receipt digest relies on the authenticated worker connection. This local
 check precedes the normal OTA signature verification. Keep both JSON results
-with the worker timestamp and qualification evidence. If either check fails,
-keep the wired route unqualified and use an approved fallback for the new run.
-Existing batches continue on their selected route.
+with the worker timestamp and qualification evidence.
+
+Adopt the wired route only after both checks pass for the same keyless run
+and the authenticated GAD worker returns that run's receipt. Local fixtures
+qualify the verification commands. A missing authenticated receipt or either
+failed check keeps the route unqualified. Use an approved fallback for the
+new run and carry out the normal OTA signature verification. Existing batches
+continue on their selected route.
