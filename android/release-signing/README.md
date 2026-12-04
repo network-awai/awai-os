@@ -96,9 +96,14 @@ product-signed EFI independently before switching product signing from
 the existing `sbsign` route. This route covers PE/COFF EFI files.
 
 For wired OTA payload generation, verify that the command actually submits
-a request to GAD. Read back the input digests and the payload receipt
-before reporting the run as wired. The release signer keeps the Android
-OTA signing key and verifies the completed package.
+a request to GAD. AOSP resolves host tools beside the real executable
+before consulting `PATH`. A symlink to the original
+`ota_from_target_files` therefore keeps selecting the original
+`delta_generator` even when `--path` points elsewhere. Test a pinned copy
+of the executable beside the intended wrapper in private scratch. Read back
+the input digests and the payload receipt before reporting the run as wired.
+The release signer keeps the Android OTA signing key and verifies the
+completed package.
 
 The [OSDK route decisions](https://github.com/network-awai/app-itonami-yataverse/pull/159)
 and [release timing record](https://linear.app/kotobalabs/issue/AWAI-4259)
