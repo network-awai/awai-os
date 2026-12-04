@@ -130,21 +130,21 @@ static void print_failure(const EfiSystemTable *system, const EfiChar16 *name,
 }
 
 enum file_match { MATCH, DIFFERENT, IO_ERROR };
+enum { FILE_IO_PAGE_BYTES = 4096 };
 
 static enum file_match compare_file(struct efi_file *root, EfiChar16 *name,
-                                    struct file_failure *failure) {
+                                    uint8_t *buffer, struct file_failure *failure) {
     struct efi_file *file = NULL;
     EfiStatus status = root->open(root, &file, name, 1, 0);
     if (status) {
         failed(failure, u"open for readback", status, 0);
         return status == EFI_STATUS_NOT_FOUND ? DIFFERENT : IO_ERROR;
     }
-    uint8_t buffer[1024];
     size_t offset = 0;
     enum file_match result = MATCH;
     while (result == MATCH) {
         size_t remaining = sizeof(awai_recovery_payload) - offset;
-        size_t requested = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+        size_t requested = remaining < FILE_IO_PAGE_BYTES ? remaining : FILE_IO_PAGE_BYTES;
         /* One last read must reach EOF at exactly the payload length. */
         if (!remaining)
             requested = 1;
@@ -173,13 +173,14 @@ static enum file_match compare_file(struct efi_file *root, EfiChar16 *name,
     return result;
 }
 
-static bool write_payload(struct efi_file *file, struct file_failure *failure) {
+static bool write_payload(struct efi_file *file, uint8_t *buffer, struct file_failure *failure) {
     size_t offset = 0;
     while (offset < sizeof(awai_recovery_payload)) {
         size_t remaining = sizeof(awai_recovery_payload) - offset;
-        size_t requested = remaining < 64 * 1024 ? remaining : 64 * 1024;
+        size_t requested = remaining < FILE_IO_PAGE_BYTES ? remaining : FILE_IO_PAGE_BYTES;
+        memcpy(buffer, awai_recovery_payload + offset, requested);
         size_t written = requested;
-        EfiStatus status = file->write(file, &written, awai_recovery_payload + offset);
+        EfiStatus status = file->write(file, &written, buffer);
         if (status || !written || written > requested)
             return failed(failure, u"write payload", status, offset);
         offset += written;
@@ -189,8 +190,8 @@ static bool write_payload(struct efi_file *file, struct file_failure *failure) {
 }
 
 static bool restore_file(struct efi_file *root, EfiChar16 *name,
-                         struct file_failure *failure) {
-    enum file_match current = compare_file(root, name, failure);
+                         uint8_t *buffer, struct file_failure *failure) {
+    enum file_match current = compare_file(root, name, buffer, failure);
     if (current != DIFFERENT)
         return current == MATCH;
 
@@ -233,13 +234,48 @@ static bool restore_file(struct efi_file *root, EfiChar16 *name,
             return failed(failure, u"seek to start", status, 0);
         }
     }
-    bool written = write_payload(file, failure);
+    bool written = write_payload(file, buffer, failure);
     status = file->close(file);
     if (!written)
         return false;
     if (status)
         return failed(failure, u"close updated file", status, sizeof(awai_recovery_payload));
-    return compare_file(root, name, failure) == MATCH;
+    return compare_file(root, name, buffer, failure) == MATCH;
+}
+
+static bool restore_boot_files(EfiSystemTable *system, struct efi_file *root,
+                               const EfiChar16 **target, struct file_failure *failure) {
+    /* The enrolled 7735HS firmware's FAT and NVMe paths support an aligned
+     * transfer page below 4 GiB. Use that page for every read, write and EOF probe. */
+    EfiBootService *boot = system->boot_services;
+    EfiPhysicalAddr page = UINT32_MAX;
+    *target = u"file I/O buffer";
+    EfiStatus status = boot->allocate_pages(EFI_ALLOCATOR_TYPE_ALLOCATE_MAX_ADDRESS,
+                                             EFI_MEMORY_TYPE_LOADER_DATA, 1, &page);
+    if (status)
+        return failed(failure, u"allocate low transfer page", status, 0);
+
+    bool restored = false;
+    if (!page || (page & (FILE_IO_PAGE_BYTES - 1)) || page > UINT32_MAX - (FILE_IO_PAGE_BYTES - 1)) {
+        failed(failure, u"invalid transfer page range", status, 0);
+    } else {
+        print(system, u"AWAI_ESP_RECOVERY_IO_BUFFER=LOW_4K\r\n");
+        uint8_t *buffer = (uint8_t *)(uintptr_t)page;
+        EfiChar16 normal[] = u"\\EFI\\BOOT\\AWAI-NVME-V4.EFI";
+        EfiChar16 fallback[] = u"\\EFI\\BOOT\\BOOTX64.EFI";
+        *target = u"AWAI-NVME-V4.EFI";
+        restored = restore_file(root, normal, buffer, failure);
+        if (restored) {
+            *target = u"BOOTX64.EFI";
+            restored = restore_file(root, fallback, buffer, failure);
+        }
+    }
+    status = boot->free_pages(page, 1);
+    if (restored && status) {
+        *target = u"file I/O buffer";
+        return failed(failure, u"free transfer page", status, 0);
+    }
+    return restored;
 }
 
 /* Esc exits either prompt. Flush old keystrokes so a previous R/Enter cannot
@@ -296,15 +332,7 @@ EfiStatus efi_main(EfiHandle image, EfiSystemTable *system) {
     if (status || !root) {
         failed(&failure, u"open volume", status, 0);
     } else {
-        /* A failed normal path must leave the fallback untouched. */
-        EfiChar16 normal[] = u"\\EFI\\BOOT\\AWAI-NVME-V4.EFI";
-        EfiChar16 fallback[] = u"\\EFI\\BOOT\\BOOTX64.EFI";
-        target = u"AWAI-NVME-V4.EFI";
-        restored = restore_file(root, normal, &failure);
-        if (restored) {
-            target = u"BOOTX64.EFI";
-            restored = restore_file(root, fallback, &failure);
-        }
+        restored = restore_boot_files(system, root, &target, &failure);
         status = root->close(root);
         if (restored && status) {
             target = u"ESP root";

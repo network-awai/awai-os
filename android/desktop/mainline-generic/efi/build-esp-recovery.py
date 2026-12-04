@@ -64,20 +64,11 @@ def main():
             'awai_recovery_payload:\n.incbin "product.efi"\n'
         )
         (work / "string.h").write_text(
-            "#include <stddef.h>\nint memcmp(const void *, const void *, size_t);\n"
+            "#include <stddef.h>\n"
+            "int memcmp(const void *, const void *, size_t);\n"
+            "void *memcpy(void *, const void *, size_t);\n"
         )
-        (work / "memory.c").write_text(
-            '#include "string.h"\n\n'
-            "int memcmp(const void *left, const void *right, size_t size) {\n"
-            "    const unsigned char *a = left;\n"
-            "    const unsigned char *b = right;\n"
-            "    for (size_t i = 0; i < size; ++i)\n"
-            "        if (a[i] != b[i])\n"
-            "            return a[i] - b[i];\n"
-            "    return 0;\n"
-            "}\n"
-        )
-        for name in (source / "restore-product-esp.c", Path("memory.c"), Path("payload.S")):
+        for name in (source / "restore-product-esp.c", source / "nvme-probe-memory.c", Path("payload.S")):
             subprocess.run(
                 [str(llvm / "clang"), "--target=x86_64-pc-windows-msvc", "-std=c11",
                  "-Oz", "-ffreestanding", "-fno-stack-protector", "-Wall", "-Wextra",
@@ -89,7 +80,7 @@ def main():
         subprocess.run(
             [str(llvm / "lld-link"), "/nodefaultlib", "/subsystem:efi_application",
              "/entry:efi_main", "/timestamp:0", "/out:recovery.efi",
-             "restore-product-esp.obj", "memory.obj", "payload.obj"],
+             "restore-product-esp.obj", "nvme-probe-memory.obj", "payload.obj"],
             cwd=work,
             check=True,
         )
