@@ -242,6 +242,26 @@ inputs. An existing successor value is never lowered or replaced on retry.
 Qualify the authenticated `dbx` append, boot selection after a power loss,
 and recovery with Secure Boot active before deploying this path to a PC.
 
+### Independent ESP recovery
+
+`build-esp-recovery.py` takes the already signed successor EFI, its public
+signing certificate, the enrolled NVMe EUI-64 and GPT ESP GUID, and each
+revoked Authenticode SHA-256. It verifies the successor with `sbverify` before
+embedding it in an unsigned standalone x86-64 EFI. Use the pinned GBL
+`libefi_types` headers and its matching `clang` and `lld-link`. Sign the
+result with the approved Secure Boot db key and place it at
+`EFI/BOOT/BOOTX64.EFI` in a FAT16 El Torito EFI image.
+
+Boot the optical media with Secure Boot enabled. After checking the required
+dbx entries and matching the single enrolled internal NVMe ESP, the screen
+prompts for R. This restores and reads back
+`EFI/BOOT/AWAI-NVME-V4.EFI` and `EFI/BOOT/BOOTX64.EFI`. If a write is
+interrupted, boot the same external media and repeat. A successful recovery
+can be replayed without rewriting the verified files. The recovery itself
+uses only the ESP, and the next internal boot performs the TPM migration.
+The medium requires a readable ESP filesystem and its existing EFI/BOOT
+directory.
+
 ## Isolated rollback NV authorization check
 
 Run `check-tpm-nv-policy.py` with Python 3, `swtpm` and `swtpm_ioctl` from
