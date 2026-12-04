@@ -265,6 +265,34 @@ already bound to UEFI Boot Services and can bind the staged TCG2 transport with
 `awai_tpm_nv_bind_tcg2`. Product integration still supplies the approved
 PCR and NV configuration and the protected shared persistence backend.
 
+## Physical NVMe flush probe
+
+The probe exercises the normal EFI Block I/O adapter and the shared state
+journal on a temporary, empty 16 KiB range outside every GPT partition. The
+probe accepts one fixed, writable 512-byte disk whose primary and backup GPTs
+agree. It verifies both CRCs before checking partition extents. A nonblank
+scratch region is reusable only for readback of the same run marker.
+
+Place `nvme-durability-profile.h` in the build output directory. Define
+`AWAI_TEST_DISK_GUID_BYTES` in raw GPT byte order, `AWAI_DISK_LAST_LBA`,
+`AWAI_SCRATCH_FIRST_LBA` (aligned to eight sectors) and a distinct
+`AWAI_TEST_MARKER` string for the run. Take the disk GUID and unused extent
+from the approved physical inventory. Keep that header with the restricted
+run evidence.
+
+Use the diagnostic build flags above, add the output directory and
+`$gbl/libc/include` to the include path, and use `-fno-builtin` and
+`-mno-stack-arg-probe`. Compile and link `nvme-durability-probe.c`,
+`nvme-probe-memory.c`, `boot-state-efi.c` and `boot-state-record.c` into the
+standalone diagnostic EFI. It never updates GPT or writes to a partition.
+
+Confirm the blank prompt, acknowledge with uppercase W, and capture
+`GENERATION_2_FLUSHED`. Power off the machine and boot the same diagnostic
+again. Capture `GENERATION_2_READ_BACK_NO_WRITES`. Keep the cold-boot and
+artifact evidence with the readback. This exercise checks durable committed
+state through the tested firmware and disk. Continue to track legacy-writer
+fencing and the product Secure Boot and TPM policy separately.
+
 ## Shared boot-state record
 
 `boot-state-record.c` projects the existing shared persistence ABI over a
