@@ -378,7 +378,28 @@ index d5f606d..cbd8eb5 100644
              time,
              metrics: Mutex::new(GblMetrics::new(start_tick)),
          }
-@@ -838,11 +842,25 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+@@ -498,3 +502,19 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+     fn get_random_bytes(&self, algorithm: GblRngAlgorithm, buffer: &mut [u8]) -> Result<()> {
+-        get_rng_bytes(self.efi_entry, gbl_to_efi_rng_algorithm(algorithm), buffer)
++        let algorithm = gbl_to_efi_rng_algorithm(algorithm);
++        #[cfg(all(target_arch = "x86_64", not(test)))]
++        let raw_requested = matches!(algorithm, EfiRngAlgorithm::Raw);
++        let result = get_rng_bytes(self.efi_entry, algorithm, &mut *buffer);
++        #[cfg(all(target_arch = "x86_64", not(test)))]
++        if self.awai_registered_disk.is_some()
++            && !buffer.is_empty()
++            && raw_requested
++            && matches!(result, Err(Error::InvalidInput))
++        {
++            // Some PC firmware returns INVALID_PARAMETER for a raw algorithm request.
++            // Let libgbl retry through the firmware's default algorithm as it does
++            // for an unsupported raw algorithm. A failed default request is still fatal.
++            efi_println!(self.efi_entry, "AWAI_EFI_RNG_RAW=INVALID_PARAMETER");
++            return Err(Error::Unsupported);
++        }
++        result
+     }
+@@ -838,11 +858,25 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
          }
      }
 
@@ -404,7 +425,7 @@ index d5f606d..cbd8eb5 100644
          match self.open_os_configuration_protocol() {
              Ok(protocol) => match protocol.fixup_bootconfig(bootconfig, fixup_buffer) {
                  Ok(fixup_size) => Ok(Some(&fixup_buffer[..fixup_size])),
-@@ -860,6 +878,10 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+@@ -860,6 +894,10 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
          commandline: &CStr,
          fixup_buffer: &mut [u8],
      ) -> Result<usize> {
@@ -415,7 +436,7 @@ index d5f606d..cbd8eb5 100644
          match self.open_os_configuration_protocol() {
              Ok(protocol) => match protocol.fixup_kernel_commandline(commandline, fixup_buffer) {
                  Err(Error::Unsupported) => Ok(0),
-@@ -1045,6 +1067,29 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+@@ -1045,6 +1083,29 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
          self.open_boot_control_protocol()?.get_current_slot()?.try_into()
      }
 
