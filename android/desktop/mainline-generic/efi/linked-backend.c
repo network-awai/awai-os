@@ -10,6 +10,62 @@
 static const EfiChar16 linked_pcr_source[] =
     u"AWAI_EFI_SECURE_BOOT=ON\r\nAWAI_EFI_TPM2_PCR_SOURCE=LINKED_EFI\r\n";
 
+struct awai_efi_tpm_commission_trace {
+    void *transport;
+    bool (*submit)(void *, const uint8_t *, size_t, uint8_t *, size_t);
+    uint32_t last_command;
+    uint32_t first_failed_command;
+    uint32_t first_error;
+};
+
+static uint32_t tpm_wire_u32(const uint8_t *bytes) {
+    return (uint32_t)bytes[0] << 24 | (uint32_t)bytes[1] << 16 |
+        (uint32_t)bytes[2] << 8 | bytes[3];
+}
+
+static bool trace_commission_command(void *context, const uint8_t *command, size_t size,
+                                     uint8_t *response, size_t capacity) {
+    struct awai_efi_tpm_commission_trace *trace = context;
+    if (size < 10 || capacity < 10)
+        return false;
+    trace->last_command = tpm_wire_u32(command + 6);
+    bool submitted = trace->submit(trace->transport, command, size, response, capacity);
+    uint32_t error = submitted ? tpm_wire_u32(response + 6) : UINT32_MAX;
+    if (error && !trace->first_failed_command) {
+        trace->first_failed_command = trace->last_command;
+        trace->first_error = error;
+    }
+    return submitted;
+}
+
+static void print_tpm_trace_value(const EfiSystemTable *system, EfiChar16 *label, uint32_t value) {
+    const EfiChar16 hex[] = u"0123456789abcdef";
+    EfiChar16 digits[] = u"00000000\r\n";
+    for (size_t i = 0; i < 8; ++i)
+        digits[i] = hex[(value >> (28 - i * 4)) & 15];
+    system->con_out->output_string(system->con_out, label);
+    system->con_out->output_string(system->con_out, digits);
+}
+
+static bool commission_enrolled_policy(const EfiSystemTable *system,
+                                        struct awai_tpm_nv_rollback *rollback,
+                                        struct awai_tpm_nv_enrolled_policy *profile) {
+    struct awai_efi_tpm_commission_trace trace = {
+        .transport = rollback->transport, .submit = rollback->submit,
+    };
+    rollback->transport = &trace;
+    rollback->submit = trace_commission_command;
+    bool ready = awai_tpm_nv_commission_enrolled_policy(rollback, profile);
+    rollback->transport = trace.transport;
+    rollback->submit = trace.submit;
+    if (!ready && system->con_out && system->con_out->output_string) {
+        print_tpm_trace_value(system, u"AWAI_EFI_TPM2_COMMISSION_LAST_CC=", trace.last_command);
+        print_tpm_trace_value(system, u"AWAI_EFI_TPM2_COMMISSION_FIRST_FAILED_CC=", trace.first_failed_command);
+        print_tpm_trace_value(system, u"AWAI_EFI_TPM2_COMMISSION_FIRST_RC=", trace.first_error);
+    }
+    return ready;
+}
+
 static bool new_operation_id(void *context, struct awai_shared_operation_id *id) {
     struct awai_shared_operation_id candidate;
     if (!id || !awai_tpm_get_random(context, candidate.bytes, sizeof(candidate.bytes)))
@@ -124,7 +180,7 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         if (!awai_shared_persist_read(&request.boot_state_storage->shared, selected->media, &snapshot)
             || !awai_factory_snapshot_matches(&snapshot, *request.factory_environment))
             return AWAI_EFI_SLOT_STORAGE;
-        if (!awai_tpm_nv_commission_enrolled_policy(request.rollback, request.enrolled_policy)) {
+        if (!commission_enrolled_policy(system_table, request.rollback, request.enrolled_policy)) {
             report_boot_pcrs(system_table, request.rollback, linked_pcr_source);
             return AWAI_EFI_PROVIDER_POLICY;
         }
