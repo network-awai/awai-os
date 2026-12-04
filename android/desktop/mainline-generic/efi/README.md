@@ -286,7 +286,9 @@ Use the diagnostic build flags above, add the output directory and
 `nvme-probe-memory.c`, `boot-state-efi.c` and `boot-state-record.c` into the
 standalone diagnostic EFI. It never updates GPT or writes to a partition.
 
-Confirm the blank prompt, acknowledge with uppercase W, and capture
+Confirm the blank prompt and acknowledge with uppercase W within 30 seconds.
+The result screen shows the rejection stage if applicable and returns to
+firmware on a keypress or after a further 30 seconds. Capture
 `GENERATION_2_FLUSHED`. Power off the machine and boot the same diagnostic
 again. Capture `GENERATION_2_READ_BACK_NO_WRITES`. Keep the cold-boot and
 artifact evidence with the readback. This exercise checks durable committed

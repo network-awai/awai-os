@@ -92,54 +92,82 @@ static bool no_overlap(const uint8_t *entries, uint64_t minimum, uint64_t maximu
     return true;
 }
 
-static bool qualified_range(const EfiBootService *services, EfiBlockIoProtocol *block) {
+static const EfiChar16 *range_failure(const EfiBootService *services, EfiBlockIoProtocol *block) {
     uint64_t first, last, backup_first, backup_last;
-    return media_matches(block->media) && block->read_blocks
-        && read_gpt(services, block, 1, AWAI_DISK_LAST_LBA, 2, primary, &first, &last)
-        && read_gpt(services, block, AWAI_DISK_LAST_LBA, 1, AWAI_DISK_LAST_LBA - TABLE_SECTORS,
-                    backup, &backup_first, &backup_last)
-        && first == backup_first && last == backup_last
-        && !memcmp(primary, backup, TABLE_BYTES) && no_overlap(primary, first, last);
+    if (!media_matches(block->media) || !block->read_blocks)
+        return u"MEDIA_GEOMETRY";
+    if (!read_gpt(services, block, 1, AWAI_DISK_LAST_LBA, 2, primary, &first, &last))
+        return u"PRIMARY_GPT";
+    if (!read_gpt(services, block, AWAI_DISK_LAST_LBA, 1, AWAI_DISK_LAST_LBA - TABLE_SECTORS,
+                  backup, &backup_first, &backup_last))
+        return u"BACKUP_GPT";
+    if (first != backup_first || last != backup_last || memcmp(primary, backup, TABLE_BYTES))
+        return u"GPT_COPIES_DIFFER";
+    if (!no_overlap(primary, first, last))
+        return u"PARTITION_OVERLAP";
+    return NULL;
 }
 
-static EfiHandle select_disk(const EfiBootService *services) {
+static EfiHandle select_disk(const EfiSystemTable *system) {
+    const EfiBootService *services = system->boot_services;
     EfiHandle *handles = NULL;
     size_t count = 0;
     if (services->locate_handle_buffer(EFI_LOCATE_HANDLE_SEARCH_TYPE_BY_PROTOCOL,
                                         &EFI_BLOCK_IO_PROTOCOL_GUID, NULL, &count, &handles) != 0)
         return NULL;
     EfiHandle selected = NULL;
+    const EfiChar16 *failure = u"NO_WRITABLE_DISK_WITH_EXPECTED_SIZE";
     for (size_t i = 0; i < count; ++i) {
         void *interface = NULL;
         if (services->handle_protocol(handles[i], &EFI_BLOCK_IO_PROTOCOL_GUID, &interface) != 0
-            || !interface || !qualified_range(services, interface))
+            || !interface)
+            continue;
+        EfiBlockIoProtocol *block = interface;
+        if (!media_matches(block->media))
+            continue;
+        failure = range_failure(services, block);
+        if (failure)
             continue;
         if (selected) {
+            failure = u"MULTIPLE_MATCHES";
             selected = NULL;
             break;
         }
         selected = handles[i];
     }
     services->free_pool(handles);
+    if (!selected) {
+        print(system, u"AWAI_NVME_PROBE_DETAIL=");
+        print(system, failure);
+        print(system, u"\r\n");
+    }
     return selected;
 }
 
-static bool write_requested(const EfiSystemTable *system) {
+static bool read_key(const EfiSystemTable *system, EfiInputKey *key) {
     EfiSimpleTextInputProtocol *input = system->con_in;
-    size_t index;
-    EfiInputKey key = {0};
-    if (!input || !input->wait_for_key || !input->read_key_stroke)
+    if (!input || !input->read_key_stroke)
         return false;
+    for (unsigned attempt = 0; attempt < 300; ++attempt) {
+        if (input->read_key_stroke(input, key) == 0)
+            return true;
+        if (system->boot_services->stall(100000) != 0)
+            break;
+    }
+    return false;
+}
+
+static bool write_requested(const EfiSystemTable *system) {
+    EfiInputKey key = {0};
     print(system, u"AWAI_NVME_PROBE=BLANK. Press uppercase W to write this scratch range.\r\n");
-    return system->boot_services->wait_for_event(1, &input->wait_for_key, &index) == 0
-        && input->read_key_stroke(input, &key) == 0 && key.unicode_char == 'W';
+    return read_key(system, &key) && key.unicode_char == 'W';
 }
 
 static const EfiChar16 *probe(const EfiSystemTable *system) {
     _Static_assert(sizeof(disk_guid) == 16, "GPT GUID must contain 16 bytes");
     _Static_assert(AWAI_SCRATCH_FIRST_LBA > 33 && AWAI_SCRATCH_FIRST_LBA % 8 == 0
                    && LAST_SCRATCH < AWAI_DISK_LAST_LBA - 33, "scratch range is invalid");
-    const EfiHandle selected = select_disk(system->boot_services);
+    const EfiHandle selected = select_disk(system);
     if (!selected)
         return u"AWAI_NVME_PROBE=DISK_OR_GPT_REJECTED\r\n";
     struct awai_efi_disk_identity disk = { .media = selected };
@@ -161,7 +189,7 @@ static const EfiChar16 *probe(const EfiSystemTable *system) {
     if (!write_requested(system))
         return u"AWAI_NVME_PROBE=NO_WRITES\r\n";
     /* Recheck the GPT and blank range after the key wait, before allowing writes. */
-    if (!qualified_range(system->boot_services, transport.block))
+    if (range_failure(system->boot_services, transport.block))
         return u"AWAI_NVME_PROBE=GPT_CHANGED\r\n";
     if (awai_state_initialize(&io, first_environment) != AWAI_SHARED_COMMITTED
         || !awai_state_read(&io, &state) || state.generation != 1
@@ -175,7 +203,10 @@ static const EfiChar16 *probe(const EfiSystemTable *system) {
 
 EfiStatus efi_main(EfiHandle image, EfiSystemTable *system) {
     (void)image;
+    print(system, u"AWAI_NVME_DURABILITY_PROBE\r\n");
     print(system, probe(system));
-    for (;;)
-        system->boot_services->stall(1000000);
+    print(system, u"Press any key to return to firmware, or wait 30 seconds.\r\n");
+    EfiInputKey key;
+    read_key(system, &key);
+    return 0;
 }
