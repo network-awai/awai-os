@@ -25,7 +25,7 @@ TARGET_COPY_OUT_VENDOR := vendor
 BOARD_BOOTIMAGE_PARTITION_SIZE := 1048576
 BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 1048576
 BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := erofs.ko ext4.ko
-BOARD_KERNEL_CMDLINE := androidboot.verifiedbootstate=orange androidboot.selinux=permissive rdinit=/system/bin/generic_init androidboot.slot_suffix=_b
+BOARD_KERNEL_CMDLINE := androidboot.verifiedbootstate=orange androidboot.selinux=permissive rdinit=/system/bin/generic_init androidboot.slot_suffix=_b firmware_class.path=/mnt/vendor/firmware/
 BOARD_BOOTCONFIG := androidboot.fstab_suffix=legacy androidboot.awai_ab_handoff=stale androidboot.boot_part_uuid=stale androidboot.awai_ab_persist_part_uuid=stale androidboot.vbmeta.digest=stale
 TARGET_PRODUCT_PROP := vendor/other/product.prop device/mainline/generic/configs/properties/product.prop
 ifeq ($(CHECK_RELEASE_ADB),true)
@@ -40,7 +40,7 @@ include $(PACKAGING)/boot-image-product.mk
 check:
 	@test '$(BOARD_BOOT_HEADER_VERSION):$(BOARD_KERNEL_PAGESIZE):$(BOARD_AVB_ENABLE)' = '4:4096:true'
 	@test '$(PRODUCT_BUILD_BOOT_IMAGE):$(PRODUCT_BUILD_VENDOR_BOOT_IMAGE):$(PRODUCT_BUILD_INIT_BOOT_IMAGE)' = 'true:true:false'
-	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init'
+	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init firmware_class.path=/vendor/firmware'
 	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.fstab_suffix=generic_awai_ab'
 	@test '$(BOARD_AVB_KEY_PATH)' = 'key.pem'
 	@test '$(BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD)' = 'erofs.ko ext4.ko nvme.ko'
@@ -49,12 +49,12 @@ check:
 .PHONY: check-release-adb
 check-release-adb:
 	@test '$(TARGET_PRODUCT_PROP)' = 'vendor/other/product.prop'
-	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init'
+	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init firmware_class.path=/vendor/firmware'
 	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.fstab_suffix=generic_awai_ab'
 .PHONY: check-development-adb
 check-development-adb:
 	@test '$(TARGET_PRODUCT_PROP)' = 'vendor/other/product.prop device/mainline/generic/configs/properties/product.prop'
-	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init androidboot.insecure_adb=true'
+	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init androidboot.insecure_adb=true firmware_class.path=/vendor/firmware'
 	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.first_stage_console=3 androidboot.fstab_suffix=generic_awai_ab'
 MAKE
 if make --no-print-directory -f fixture.mk PACKAGING="$here" check > opt-in-negative.txt 2>&1; then
