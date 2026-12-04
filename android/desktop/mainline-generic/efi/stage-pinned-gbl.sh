@@ -37,7 +37,8 @@ if [[ $# == 3 ]]; then
         exit 1
     fi
 fi
-git -C "$root" apply --index --check "$here/verified-generic-handoff.patch"
+patches=("$here/verified-generic-handoff.patch" "$here/product-boot-console.patch")
+git -C "$root" apply --index --check "${patches[@]}"
 # Hash the staged copy so the compiled source is the one checked.
 scratch=$(mktemp "$provider/.linked-backend.XXXXXXXX")
 trap 'rm -f -- "$scratch"' EXIT
@@ -48,7 +49,7 @@ if [[ "$mode" == product && "$digest" != "$3" ]]; then
     echo "Product backend SHA-256 does not match" >&2
     exit 1
 fi
-git -C "$root" apply "$here/verified-generic-handoff.patch"
+git -C "$root" apply "${patches[@]}"
 mv -- "$scratch" "$profile"
 for name in "${files[@]}"; do
     install -m 0644 -- "$here/$name" "$provider/$name"
