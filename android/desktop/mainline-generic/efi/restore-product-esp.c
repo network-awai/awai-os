@@ -86,70 +86,182 @@ static struct efi_filesystem *find_esp(EfiHandle image, EfiBootService *boot) {
     return selected;
 }
 
-static bool verify_file(struct efi_file *root, EfiChar16 *name) {
-    struct efi_file *file = NULL;
-    if (root->open(root, &file, name, 1, 0))
-        return false;
-    uint8_t buffer[1024];
-    bool equal = true;
-    for (size_t offset = 0; offset < sizeof(awai_recovery_payload);) {
-        size_t remaining = sizeof(awai_recovery_payload) - offset;
-        size_t expected = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
-        size_t size = expected;
-        if (file->read(file, &size, buffer) || size != expected
-            || memcmp(awai_recovery_payload + offset, buffer, expected)) {
-            equal = false;
-            break;
-        }
-        offset += size;
-    }
-    size_t size = 1;
-    if (equal && (file->read(file, &size, buffer) || size))
-        equal = false;
-    return file->close(file) == 0 && equal;
+static void print(const EfiSystemTable *system, const EfiChar16 *message) {
+    system->con_out->output_string(system->con_out, (EfiChar16 *)message);
 }
 
-static bool restore_file(struct efi_file *root, EfiChar16 *name) {
-    if (verify_file(root, name))
-        return true;
+struct file_failure {
+    const EfiChar16 *operation;
+    EfiStatus status;
+    size_t offset;
+};
+
+static bool failed(struct file_failure *failure, const EfiChar16 *operation,
+                   EfiStatus status, size_t offset) {
+    failure->operation = operation;
+    failure->status = status;
+    failure->offset = offset;
+    return false;
+}
+
+static void print_hex(const EfiSystemTable *system, uint64_t value) {
+    EfiChar16 digits[17];
+    digits[16] = 0;
+    for (size_t i = 16; i > 0; --i) {
+        digits[i - 1] = u"0123456789ABCDEF"[value & 15];
+        value >>= 4;
+    }
+    print(system, digits);
+}
+
+/* Report the actual firmware return separately from length/content mismatches. */
+static void print_failure(const EfiSystemTable *system, const EfiChar16 *name,
+                          const struct file_failure *failure) {
+    print(system, u"AWAI_ESP_RECOVERY_WRITE_FAILED\r\n");
+    print(system, u"File: ");
+    print(system, name);
+    print(system, u"\r\nOperation: ");
+    print(system, failure->operation);
+    print(system, u"\r\nEFI_STATUS=0x");
+    print_hex(system, failure->status);
+    print(system, u"  offset=0x");
+    print_hex(system, failure->offset);
+    print(system, u"\r\n");
+}
+
+enum file_match { MATCH, DIFFERENT, IO_ERROR };
+
+static enum file_match compare_file(struct efi_file *root, EfiChar16 *name,
+                                    struct file_failure *failure) {
+    struct efi_file *file = NULL;
+    EfiStatus status = root->open(root, &file, name, 1, 0);
+    if (status) {
+        failed(failure, u"open for readback", status, 0);
+        return status == EFI_STATUS_NOT_FOUND ? DIFFERENT : IO_ERROR;
+    }
+    uint8_t buffer[1024];
+    size_t offset = 0;
+    enum file_match result = MATCH;
+    while (result == MATCH) {
+        size_t remaining = sizeof(awai_recovery_payload) - offset;
+        size_t requested = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+        /* One last read must reach EOF at exactly the payload length. */
+        if (!remaining)
+            requested = 1;
+        size_t size = requested;
+        status = file->read(file, &size, buffer);
+        if (status || size > requested) {
+            failed(failure, u"readback read", status, offset);
+            result = IO_ERROR;
+        } else if (!remaining && !size) {
+            break;
+        } else if (!size || !remaining) {
+            failed(failure, u"readback length differs", status, offset);
+            result = DIFFERENT;
+        } else if (memcmp(awai_recovery_payload + offset, buffer, size)) {
+            failed(failure, u"readback bytes differ in block", status, offset);
+            result = DIFFERENT;
+        } else {
+            offset += size;
+        }
+    }
+    status = file->close(file);
+    if (status && result != IO_ERROR) {
+        failed(failure, u"close readback", status, offset);
+        result = IO_ERROR;
+    }
+    return result;
+}
+
+static bool write_payload(struct efi_file *file, struct file_failure *failure) {
+    size_t offset = 0;
+    while (offset < sizeof(awai_recovery_payload)) {
+        size_t remaining = sizeof(awai_recovery_payload) - offset;
+        size_t requested = remaining < 64 * 1024 ? remaining : 64 * 1024;
+        size_t written = requested;
+        EfiStatus status = file->write(file, &written, awai_recovery_payload + offset);
+        if (status || !written || written > requested)
+            return failed(failure, u"write payload", status, offset);
+        offset += written;
+    }
+    EfiStatus status = file->flush(file);
+    return !status || failed(failure, u"flush payload", status, offset);
+}
+
+static bool restore_file(struct efi_file *root, EfiChar16 *name,
+                         struct file_failure *failure) {
+    enum file_match current = compare_file(root, name, failure);
+    if (current != DIFFERENT)
+        return current == MATCH;
 
     const uint64_t read_write = 3;
     const uint64_t create = UINT64_C(1) << 63;
     struct efi_file *file = NULL;
     EfiStatus status = root->open(root, &file, name, read_write, 0);
-    if (status == 0) {
-        if (file->delete(file))
-            return false;
-    } else if (status != EFI_STATUS_NOT_FOUND) {
-        return false;
+    if (status == EFI_STATUS_NOT_FOUND) {
+        status = root->open(root, &file, name, create | read_write, 0);
+        if (status)
+            return failed(failure, u"create missing file", status, 0);
+    } else if (status) {
+        return failed(failure, u"open for update", status, 0);
     }
-    if (root->open(root, &file, name, create | read_write, 0))
+
+    /* Reuse the directory entry on firmware that restricts file deletion.
+     * Only an overlong predecessor needs replacing to remove its trailing bytes. */
+    uint64_t old_length = 0;
+    status = file->set_position(file, UINT64_MAX);
+    if (status) {
+        file->close(file);
+        return failed(failure, u"seek to end", status, 0);
+    }
+    status = file->get_position(file, &old_length);
+    if (status) {
+        file->close(file);
+        return failed(failure, u"read existing length", status, 0);
+    }
+    if (old_length > sizeof(awai_recovery_payload)) {
+        status = file->delete(file); /* Delete also closes the handle, even on warning. */
+        if (status)
+            return failed(failure, u"delete overlong file", status, 0);
+        status = root->open(root, &file, name, create | read_write, 0);
+        if (status)
+            return failed(failure, u"recreate overlong file", status, 0);
+    } else {
+        status = file->set_position(file, 0);
+        if (status) {
+            file->close(file);
+            return failed(failure, u"seek to start", status, 0);
+        }
+    }
+    bool written = write_payload(file, failure);
+    status = file->close(file);
+    if (!written)
         return false;
-    size_t size = sizeof(awai_recovery_payload);
-    bool persisted = file->write(file, &size, awai_recovery_payload) == 0
-        && size == sizeof(awai_recovery_payload) && file->flush(file) == 0;
-    return file->close(file) == 0 && persisted && verify_file(root, name);
+    if (status)
+        return failed(failure, u"close updated file", status, sizeof(awai_recovery_payload));
+    return compare_file(root, name, failure) == MATCH;
 }
 
-static void print(const EfiSystemTable *system, const EfiChar16 *message) {
-    system->con_out->output_string(system->con_out, (EfiChar16 *)message);
-}
-
-static bool confirm_restore(EfiSystemTable *system) {
+/* Esc exits either prompt. Flush old keystrokes so a previous R/Enter cannot
+ * authorize a new restore or restart. */
+static bool wait_for_key(EfiSystemTable *system, const EfiChar16 *prompt,
+                         EfiChar16 accepted, EfiChar16 alternate) {
     EfiSimpleTextInputProtocol *input = system->con_in;
     if (!input || input->reset(input, false))
         return false;
-    print(system, u"AWAI_ESP_RECOVERY_READY: R restores the two boot files. Esc exits.\r\n");
+    print(system, prompt);
     for (;;) {
         EfiInputKey key;
         size_t event;
-        if (system->boot_services->wait_for_event(1, &input->wait_for_key, &event)
-            || input->read_key_stroke(input, &key))
+        if (system->boot_services->wait_for_event(1, &input->wait_for_key, &event))
             return false;
-        if (key.unicode_char == 'r' || key.unicode_char == 'R')
+        EfiStatus status = input->read_key_stroke(input, &key);
+        if (status == EFI_STATUS_NOT_READY)
+            continue;
+        if (status || key.scan_code == 0x17)
+            return false;
+        if (key.unicode_char == accepted || key.unicode_char == alternate)
             return true;
-        if (key.scan_code == 0x17)
-            return false;
     }
 }
 
@@ -172,22 +284,43 @@ EfiStatus efi_main(EfiHandle image, EfiSystemTable *system) {
         system->boot_services->stall(12000000);
         return EFI_STATUS_SECURITY_VIOLATION;
     }
-    if (!confirm_restore(system))
+    if (!wait_for_key(system, u"AWAI_ESP_RECOVERY_READY: R restores the two boot files. Esc exits.\r\n",
+                      'r', 'R'))
         return EFI_STATUS_ABORTED;
 
+    struct file_failure failure = {0};
     struct efi_file *root = NULL;
-    if (filesystem->open_volume(filesystem, &root) || !root)
-        return EFI_STATUS_DEVICE_ERROR;
+    EfiStatus status = filesystem->open_volume(filesystem, &root);
+    const EfiChar16 *target = u"ESP root";
+    bool restored = false;
+    if (status || !root) {
+        failed(&failure, u"open volume", status, 0);
+    } else {
+        /* A failed normal path must leave the fallback untouched. */
+        EfiChar16 normal[] = u"\\EFI\\BOOT\\AWAI-NVME-V4.EFI";
+        EfiChar16 fallback[] = u"\\EFI\\BOOT\\BOOTX64.EFI";
+        target = u"AWAI-NVME-V4.EFI";
+        restored = restore_file(root, normal, &failure);
+        if (restored) {
+            target = u"BOOTX64.EFI";
+            restored = restore_file(root, fallback, &failure);
+        }
+        status = root->close(root);
+        if (restored && status) {
+            target = u"ESP root";
+            restored = failed(&failure, u"close volume", status, 0);
+        }
+    }
 
-    /* Keep the fallback copy until the normal path has been written and verified. */
-    EfiChar16 normal[] = u"\\EFI\\BOOT\\AWAI-NVME-V4.EFI";
-    EfiChar16 fallback[] = u"\\EFI\\BOOT\\BOOTX64.EFI";
-    bool restored = restore_file(root, normal) && restore_file(root, fallback);
-    if (root->close(root) || !restored) {
-        print(system, u"AWAI_ESP_RECOVERY_WRITE_FAILED: boot this medium again to retry.\r\n");
+    system->boot_services->set_watchdog_timer(0, 0, 0, NULL);
+    if (!restored) {
+        print_failure(system, target, &failure);
+        wait_for_key(system, u"Press Enter or Esc to return to firmware.\r\n", '\r', '\r');
         return EFI_STATUS_DEVICE_ERROR;
     }
     print(system, u"AWAI_ESP_RECOVERY_VERIFIED: detach this medium and restart.\r\n");
-    system->boot_services->set_watchdog_timer(0, 0, 0, NULL);
-    for (;;) __asm__ volatile("hlt");
+    if (wait_for_key(system, u"After detaching this medium, press Enter to restart or Esc to exit.\r\n",
+                     '\r', '\r'))
+        system->runtime_services->reset_system(EFI_RESET_TYPE_WARM, EFI_STATUS_SUCCESS, 0, NULL);
+    return EFI_STATUS_SUCCESS;
 }
