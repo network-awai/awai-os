@@ -8,6 +8,13 @@
 #include "tpm-nv-rollback.h"
 #include <uefi/system_table.h>
 
+struct awai_efi_migration {
+    struct awai_tpm_nv_migration source;
+    /* All authorized predecessor loaders must be represented here. */
+    const uint8_t (*revoked_images)[32];
+    size_t revoked_image_count;
+};
+
 /* This context is provided by one explicitly linked product backend. Its
  * objects must remain live until the EFI image ends. The backend must use the
  * selected whole-media handle. Linked registration owns the persist binding. */
@@ -20,6 +27,7 @@ struct awai_efi_backend_request {
     const struct awai_efi_policy *policy;
     struct awai_tpm_nv_enrolled_policy *enrolled_policy;
     const char (*factory_environment)[AWAI_GRUBENV_SIZE];
+    const struct awai_efi_migration *migration;
     const unsigned *rollback_locations;
     size_t rollback_location_count;
     /* Filled only for a product-authorized provisioning operation. */
@@ -39,6 +47,7 @@ struct awai_efi_normal_backend {
     struct awai_tpm_nv_enrolled_policy enrolled;
     /* Optional exact factory GRUB environment pinned by the linked profile. */
     const char (*factory_environment)[AWAI_GRUBENV_SIZE];
+    const struct awai_efi_migration *migration;
 };
 
 bool awai_efi_prepare_normal_backend(struct awai_efi_normal_backend *backend,

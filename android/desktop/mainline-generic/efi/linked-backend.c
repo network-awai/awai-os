@@ -105,6 +105,7 @@ bool awai_efi_prepare_normal_backend(struct awai_efi_normal_backend *backend,
         .policy = awai_efi_normal_boot_policy(),
         .enrolled_policy = &backend->enrolled,
         .factory_environment = backend->factory_environment,
+        .migration = backend->migration,
         .boot_state_storage = &backend->boot_state,
         .legacy_writers_fenced = legacy_writers_fenced,
         .durable_ordering_proven = durable_ordering_proven,
@@ -162,6 +163,10 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         || platform->rollback != request.rollback
         || (!request.enrolled_policy && !request.rollback->managed_verity)
         || (request.enrolled_policy && (request.rollback_initial_values || request.rollback_location_count))
+        || (request.migration && (!request.enrolled_policy || request.factory_environment
+            || policy != awai_efi_normal_boot_policy()
+            || !awai_efi_predecessors_revoked(system_table, request.migration->revoked_images,
+                                              request.migration->revoked_image_count)))
         || (request.factory_environment && (!request.enrolled_policy
             || policy != awai_efi_normal_boot_policy()))
         || !!request.rollback_initial_values != !!request.rollback_initial_value_count)
@@ -170,7 +175,7 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         return AWAI_EFI_TPM_TRANSPORT;
     const bool needs_commissioning = request.enrolled_policy
         && !awai_tpm_nv_attach_enrolled_policy(request.rollback, request.enrolled_policy);
-    if (needs_commissioning && !request.factory_environment) {
+    if (needs_commissioning && !request.factory_environment && !request.migration) {
         report_boot_pcrs(system_table, request.rollback, linked_pcr_source);
         return AWAI_EFI_PROVIDER_POLICY;
     }
@@ -178,7 +183,15 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                                       boot_state, request.legacy_writers_fenced,
                                       request.durable_ordering_proven))
         return AWAI_EFI_SLOT_STORAGE;
-    if (needs_commissioning) {
+    if (needs_commissioning && request.migration) {
+        if (!awai_tpm_nv_migrate_enrolled_policy(request.rollback, request.enrolled_policy,
+                                                &request.migration->source)) {
+            report_boot_pcrs(system_table, request.rollback, linked_pcr_source);
+            return AWAI_EFI_PROVIDER_POLICY;
+        }
+        if (system_table->con_out && system_table->con_out->output_string)
+            system_table->con_out->output_string(system_table->con_out, u"AWAI_EFI_TPM_NV_MIGRATED\r\n");
+    } else if (needs_commissioning) {
         struct awai_shared_snapshot snapshot;
         if (!awai_shared_persist_read(&request.boot_state_storage->shared, selected->media, &snapshot)
             || !awai_factory_snapshot_matches(&snapshot, *request.factory_environment))
@@ -220,7 +233,7 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
     if (awai_efi_start_provider(selected, provider, registrar, &persist_entry, 1,
                                request.rollback_locations, request.rollback_location_count)) {
         if (system_table->con_out && system_table->con_out->output_string) {
-            if (needs_commissioning)
+            if (needs_commissioning && !request.migration)
                 system_table->con_out->output_string(system_table->con_out,
                                                      u"AWAI_EFI_TPM2_NV=COMMISSIONED\r\n");
             system_table->con_out->output_string(system_table->con_out,

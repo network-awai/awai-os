@@ -220,6 +220,28 @@ empty managed-verity value. An exact replay can complete a partial definition
 or write. An already initialized pair takes the normal read-only attachment
 path.
 
+## Measured EFI replacement
+
+An already-enrolled PC rejects a direct EFI replacement when the measured
+PCR 4/7 policy changes. A device-bound migration profile pins the predecessor
+index pair and its preflighted NV policy digest. It also pins the Authenticode
+SHA-256 hashes of every predecessor capable of booting with that older state.
+
+Stage the new signed EFI and a separately verified recovery path before
+updating the authenticated firmware `dbx`. The successor requires Secure
+Boot enforcement and admission of all predecessor hashes to `dbx` even
+after migration. Verify firmware rejects attempts to boot each predecessor
+from both its internal and external media paths. An incomplete predecessor
+inventory cannot qualify a production transition.
+
+With firmware revocation in force, the successor reads both pinned TPM
+indices, copies the exact rollback floor and managed-verity state to separate
+indices tied to its current PCR 4/7, and verifies attachment. The old
+definitions and values are retained. A partial write may replay the same
+inputs. An existing successor value is never lowered or replaced on retry.
+Qualify the authenticated `dbx` append, boot selection after a power loss,
+and recovery with Secure Boot active before deploying this path to a PC.
+
 ## Isolated rollback NV authorization check
 
 Run `check-tpm-nv-policy.py` with Python 3, `swtpm` and `swtpm_ioctl` from

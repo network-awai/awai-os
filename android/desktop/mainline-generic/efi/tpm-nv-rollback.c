@@ -350,16 +350,18 @@ bool awai_tpm_nv_advance(void *context, unsigned location, uint64_t expected, ui
         && before == expected && write_value(ctx, entry, value);
 }
 
-bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
-                            const struct awai_tpm_nv_initial_value *values, size_t count) {
+static bool initialize_values(const struct awai_tpm_nv_rollback *ctx,
+                              const struct awai_tpm_nv_initial_value *values, size_t count,
+                              const uint8_t verity_value[VERITY_NV_SIZE]) {
     if (!values || !find_location(ctx, 0) || count != ctx->location_count)
         return false;
     uint32_t verity_attributes = 0;
     if (ctx->managed_verity) {
-        size_t size;
+        uint8_t existing[VERITY_NV_SIZE];
         if (!verity_public(ctx, &verity_attributes) || (verity_attributes & NV_WRITE_LOCKED)
             || ((verity_attributes & NV_WRITTEN)
-                && (!awai_tpm_nv_read_verity(ctx, NULL, &size) || size)))
+                && (!read_nv(ctx, ctx->managed_verity, existing, sizeof(existing))
+                    || !equal(existing, verity_value, sizeof(existing)))))
             return false;
     }
     /* Inspect the entire plan before writing. If power fails after one
@@ -391,9 +393,14 @@ bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
             return false;
         }
     }
-    static const uint8_t empty_verity[VERITY_NV_SIZE] = {0};
     return !ctx->managed_verity || (verity_attributes & NV_WRITTEN)
-        || write_nv(ctx, ctx->managed_verity, empty_verity, sizeof(empty_verity));
+        || write_nv(ctx, ctx->managed_verity, verity_value, VERITY_NV_SIZE);
+}
+
+bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
+                            const struct awai_tpm_nv_initial_value *values, size_t count) {
+    const uint8_t empty_verity[VERITY_NV_SIZE] = {0};
+    return initialize_values(ctx, values, count, empty_verity);
 }
 
 enum factory_nv_status { FACTORY_NV_REJECTED, FACTORY_NV_ABSENT, FACTORY_NV_MATCHES };
@@ -498,6 +505,52 @@ bool awai_tpm_nv_attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
 bool awai_tpm_nv_commission_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
                                             struct awai_tpm_nv_enrolled_policy *profile) {
     return attach_enrolled_policy(ctx, profile, true);
+}
+
+bool awai_tpm_nv_migrate_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
+                                        struct awai_tpm_nv_enrolled_policy *profile,
+                                        const struct awai_tpm_nv_migration *source) {
+    if (!ctx || !ctx->submit || !profile || !source || !profile->minimum_root_value
+        || (profile->root_index >> 24) != 1 || (profile->verity_index >> 24) != 1
+        || (source->root_index >> 24) != 1 || (source->verity_index >> 24) != 1
+        || profile->root_index == profile->verity_index || source->root_index == source->verity_index
+        || profile->root_index == source->root_index || profile->root_index == source->verity_index
+        || profile->verity_index == source->root_index || profile->verity_index == source->verity_index)
+        return false;
+
+    struct awai_tpm_nv_location old_root = {.nv_index = source->root_index};
+    memcpy(old_root.policy_digest, source->policy_digest, 32);
+    struct awai_tpm_nv_location old_verity = old_root;
+    old_verity.nv_index = source->verity_index;
+    uint8_t root_value[8], verity_value[VERITY_NV_SIZE];
+    uint32_t attributes;
+    if (!public_matches(ctx, &old_root, sizeof(root_value), &attributes) || !(attributes & NV_WRITTEN)
+        || !public_matches(ctx, &old_verity, sizeof(verity_value), &attributes) || !(attributes & NV_WRITTEN)
+        || !read_nv(ctx, &old_root, root_value, sizeof(root_value))
+        || !read_nv(ctx, &old_verity, verity_value, sizeof(verity_value))
+        || verity_value[0] > 1)
+        return false;
+    const uint8_t empty[VERITY_NV_SIZE] = {0};
+    if (!verity_value[0] && !equal(verity_value, empty, sizeof(empty)))
+        return false;
+    uint64_t floor = (uint64_t)get32(root_value) << 32 | get32(root_value + 4);
+    if (floor < profile->minimum_root_value)
+        return false;
+
+    struct awai_tpm_nv_rollback candidate = *ctx;
+    struct awai_tpm_nv_location root = {.nv_index = profile->root_index};
+    if (!derive_boot_policy(&candidate, &root))
+        return false;
+    struct awai_tpm_nv_location verity = root;
+    verity.nv_index = profile->verity_index;
+    candidate.locations = &root;
+    candidate.location_count = 1;
+    candidate.managed_verity = &verity;
+    const struct awai_tpm_nv_initial_value initial = {0, floor};
+    if (!prepare_factory_indexes(&candidate, &root, &verity)
+        || !initialize_values(&candidate, &initial, 1, verity_value))
+        return false;
+    return awai_tpm_nv_attach_enrolled_policy(ctx, profile);
 }
 
 static bool location_ready(const struct awai_tpm_nv_rollback *ctx, unsigned location) {
