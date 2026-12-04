@@ -154,15 +154,23 @@ static bool confirm_restore(EfiSystemTable *system) {
 }
 
 EfiStatus efi_main(EfiHandle image, EfiSystemTable *system) {
-    if (!awai_efi_predecessors_revoked(system, awai_recovery_predecessors,
-                                       sizeof(awai_recovery_predecessors) / 32)) {
+    if (awai_efi_secure_boot(system) != AWAI_SECURE_BOOT_ENFORCING) {
         print(system, u"AWAI_ESP_RECOVERY_REFUSED_POLICY\r\n");
+        system->boot_services->stall(12000000);
         return EFI_STATUS_SECURITY_VIOLATION;
     }
+    print(system, u"AWAI_ESP_RECOVERY_SECURE_BOOT_ON\r\n");
     struct efi_filesystem *filesystem = find_esp(image, system->boot_services);
     if (!filesystem) {
         print(system, u"AWAI_ESP_RECOVERY_REFUSED_TARGET\r\n");
+        system->boot_services->stall(12000000);
         return EFI_STATUS_NOT_FOUND;
+    }
+    if (!awai_efi_predecessors_revoked(system, awai_recovery_predecessors,
+                                       sizeof(awai_recovery_predecessors) / 32)) {
+        print(system, u"AWAI_ESP_RECOVERY_PREFLIGHT_NO_WRITE: required dbx entries missing.\r\n");
+        system->boot_services->stall(12000000);
+        return EFI_STATUS_SECURITY_VIOLATION;
     }
     if (!confirm_restore(system))
         return EFI_STATUS_ABORTED;
