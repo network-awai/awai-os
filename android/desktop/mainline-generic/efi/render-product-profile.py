@@ -91,6 +91,10 @@ def render(qualification, plan, vbmeta, seed):
     floor = int(floors[0])
     if floor >= 2**64:
         raise ValueError("root rollback index exceeds uint64")
+    define_factory_indexes = qualification.get("defineFactoryIndexes", False)
+    if type(define_factory_indexes) is not bool:
+        raise ValueError("defineFactoryIndexes must be a reviewed boolean")
+    define_c = "true" if define_factory_indexes else "false"
     env = factory_environment(seed)
     rows = "\n".join(f"    {byte_literals(env[i:i+16])}," for i in range(0, len(env), 16))
     return f"""/* SPDX-License-Identifier: Apache-2.0 */
@@ -107,7 +111,7 @@ static const char factory_environment[AWAI_GRUBENV_SIZE] = {{
 
 static struct awai_efi_normal_backend backend = {{
     .factory_environment = &factory_environment,
-    .enrolled = {{ .root_index = {root}u, .verity_index = {verity}u, .minimum_root_value = {floor}ull }},
+    .enrolled = {{ .root_index = {root}u, .verity_index = {verity}u, .minimum_root_value = {floor}ull, .define_factory_indexes = {define_c} }},
 }};
 
 static bool partition_matches(const struct awai_efi_partition_identity *actual,

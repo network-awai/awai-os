@@ -196,13 +196,15 @@ this profile. The managed-verity value remains in its dedicated TPM index.
 For first boot, the signed product profile may also pin the exact
 1024-byte GRUB environment used by the factory seeder. The EFI uses
 it only after normal attachment fails and after verifying generation 1
-from the qualified A/B state partition on the selected disk. Both
-TPM NV handles must already be defined with the policy derived from the
-measured EFI, and one must still be unwritten. The only permitted writes
-are the compiled root floor and an empty managed-verity value. If power
-fails between the two writes, an exact replay completes the unwritten
-index. An already initialized pair takes the normal read-only attachment
-path. The EFI does not define or delete TPM indexes.
+from the qualified A/B state partition on the selected disk. By default, both TPM NV handles must already be defined with the policy
+derived from the measured EFI. A reviewed qualification may explicitly set
+`defineFactoryIndexes` to let the factory path define absent handles from
+that same policy, using the TPM owner hierarchy. It first checks both handles
+and refuses a collision or a TPM authorization error. At least one handle
+must be unwritten. The only initial values are the compiled root floor and an
+empty managed-verity value. An exact replay can complete a partial definition
+or write. An already initialized pair takes the normal read-only attachment
+path.
 
 ## Isolated rollback NV authorization check
 

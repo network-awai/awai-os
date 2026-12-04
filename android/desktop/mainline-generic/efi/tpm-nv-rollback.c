@@ -396,6 +396,59 @@ bool awai_tpm_nv_initialize(const struct awai_tpm_nv_rollback *ctx,
         || write_nv(ctx, ctx->managed_verity, empty_verity, sizeof(empty_verity));
 }
 
+enum factory_nv_status { FACTORY_NV_REJECTED, FACTORY_NV_ABSENT, FACTORY_NV_MATCHES };
+
+static enum factory_nv_status inspect_factory_index(const struct awai_tpm_nv_rollback *ctx,
+                                                     const struct awai_tpm_nv_location *entry,
+                                                     uint16_t size) {
+    uint32_t attributes;
+    if (public_matches(ctx, entry, size, &attributes))
+        return FACTORY_NV_MATCHES;
+
+    /* NV_ReadPublic returned TPM_RC_HANDLE for its first handle only when
+     * this index is absent. A mismatched definition cannot be replaced. */
+    uint8_t command[14], response[128] = {0};
+    put16(command, NO_SESSIONS);
+    put32(command + 2, sizeof(command));
+    put32(command + 6, 0x169);
+    put32(command + 10, entry->nv_index);
+    return ctx->submit(ctx->transport, command, sizeof(command), response, sizeof(response))
+        && get16(response) == NO_SESSIONS && get32(response + 2) == 10
+        && get32(response + 6) == 0x18b ? FACTORY_NV_ABSENT : FACTORY_NV_REJECTED;
+}
+
+static bool define_factory_index(const struct awai_tpm_nv_rollback *ctx,
+                                  const struct awai_tpm_nv_location *entry, uint16_t size) {
+    uint8_t command[77] = {0}, response[128];
+    put32(command + 10, 0x40000001); /* TPM_RH_OWNER. */
+    put32(command + 14, 9);
+    put32(command + 18, PASSWORD_SESSION);
+    /* Empty owner authorization and empty index authorization. TPM
+     * authorization failures stay fatal and no owner credentials are stored. */
+    put16(command + 29, 46);
+    put32(command + 31, entry->nv_index);
+    put16(command + 35, SHA256);
+    put32(command + 37, NV_INITIAL_ATTRIBUTES);
+    put16(command + 41, 32);
+    memcpy(command + 43, entry->policy_digest, 32);
+    put16(command + 75, size);
+    uint32_t attributes;
+    return execute(ctx, SESSIONS, 0x12a, command, sizeof(command), response)
+        && get32(response + 2) == 19 && get32(response + 10) == 0
+        && public_matches(ctx, entry, size, &attributes) && attributes == NV_INITIAL_ATTRIBUTES;
+}
+
+static bool prepare_factory_indexes(const struct awai_tpm_nv_rollback *ctx,
+                                     const struct awai_tpm_nv_location *root,
+                                     const struct awai_tpm_nv_location *verity) {
+    enum factory_nv_status root_state = inspect_factory_index(ctx, root, 8);
+    enum factory_nv_status verity_state = inspect_factory_index(ctx, verity, VERITY_NV_SIZE);
+    if (root_state == FACTORY_NV_REJECTED || verity_state == FACTORY_NV_REJECTED)
+        return false;
+    return (root_state == FACTORY_NV_MATCHES || define_factory_index(ctx, root, 8))
+        && (verity_state == FACTORY_NV_MATCHES || define_factory_index(ctx, verity, VERITY_NV_SIZE));
+}
+
 static bool attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
                                   struct awai_tpm_nv_enrolled_policy *profile, bool commission) {
     if (!ctx || !ctx->submit || !profile || !profile->minimum_root_value
@@ -413,6 +466,8 @@ static bool attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
     candidate.location_count = 1;
     candidate.managed_verity = &verity;
     if (commission) {
+        if (profile->define_factory_indexes && !prepare_factory_indexes(&candidate, &root, &verity))
+            return false;
         uint32_t root_attributes, verity_attributes;
         const struct awai_tpm_nv_initial_value initial = {0, profile->minimum_root_value};
         if (!public_matches(&candidate, &root, 8, &root_attributes)

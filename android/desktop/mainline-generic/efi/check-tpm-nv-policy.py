@@ -123,7 +123,7 @@ class BootPcrs(ctypes.Structure):
 
 class EnrolledPolicy(ctypes.Structure):
     _fields_ = [("root_index", ctypes.c_uint32), ("verity_index", ctypes.c_uint32),
-                ("minimum_root_value", ctypes.c_uint64),
+                ("minimum_root_value", ctypes.c_uint64), ("define_factory_indexes", ctypes.c_bool),
                 ("root", Location), ("verity", Location)]
 
 
@@ -370,6 +370,7 @@ def enrolled_boot_policy(adapter):
     assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(observed)) and observed.value == 5
     assert not set(commands) & {0x122, 0x12a, 0x137, 0x138}
     commission_enrolled_policy(adapter, bytes.fromhex(plan["policyDigest"]))
+    define_factory_indexes(adapter)
     call(0x182, u32(7) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + b"p" * 32, tag=SESSIONS)
     other_boot = Rollback(None, traced_transport)
     assert not attach(ctypes.byref(other_boot), ctypes.byref(profile))
@@ -417,6 +418,31 @@ def commission_enrolled_policy(adapter, policy_digest):
     assert not commission(ctypes.byref(context), ctypes.byref(profile))
     assert attach(ctypes.byref(context), ctypes.byref(profile))
     assert attempted == [root, verity, verity]
+
+
+def define_factory_indexes(adapter):
+    attach = adapter.awai_tpm_nv_attach_enrolled_policy
+    commission = adapter.awai_tpm_nv_commission_enrolled_policy
+    root, verity = INDEX + 8, INDEX + 9
+    context = Rollback(None, adapter_transport)
+    profile = EnrolledPolicy(root, verity, 5, True)
+    assert not attach(ctypes.byref(context), ctypes.byref(profile))
+    for index in (root, verity):
+        rc, _ = call(0x169, u32(index), succeeds=False)
+        assert rc == 0x18b
+    assert commission(ctypes.byref(context), ctypes.byref(profile))
+    assert attach(ctypes.byref(context), ctypes.byref(profile))
+    actual = ctypes.c_uint64()
+    assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(actual))
+    assert actual.value == 5
+
+    root, verity = INDEX + 10, INDEX + 11
+    define_index(verity, 33, bytes(32))
+    context = Rollback(None, adapter_transport)
+    collision = EnrolledPolicy(root, verity, 5, True)
+    assert not commission(ctypes.byref(context), ctypes.byref(collision))
+    rc, _ = call(0x169, u32(root), succeeds=False)
+    assert rc == 0x18b  # Do not create the first index when the second is occupied.
 
 
 @contextmanager

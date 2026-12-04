@@ -16,6 +16,7 @@ struct awai_efi_tpm_commission_trace {
     uint32_t last_command;
     uint32_t first_failed_command;
     uint32_t first_error;
+    bool allow_absent_indexes;
 };
 
 static uint32_t tpm_wire_u32(const uint8_t *bytes) {
@@ -31,7 +32,8 @@ static bool trace_commission_command(void *context, const uint8_t *command, size
     trace->last_command = tpm_wire_u32(command + 6);
     bool submitted = trace->submit(trace->transport, command, size, response, capacity);
     uint32_t error = submitted ? tpm_wire_u32(response + 6) : UINT32_MAX;
-    if (error && !trace->first_failed_command) {
+    bool expected_absence = trace->allow_absent_indexes && trace->last_command == 0x169 && error == 0x18b;
+    if (error && !expected_absence && !trace->first_failed_command) {
         trace->first_failed_command = trace->last_command;
         trace->first_error = error;
     }
@@ -52,6 +54,7 @@ static bool commission_enrolled_policy(const EfiSystemTable *system,
                                         struct awai_tpm_nv_enrolled_policy *profile) {
     struct awai_efi_tpm_commission_trace trace = {
         .transport = rollback->transport, .submit = rollback->submit,
+        .allow_absent_indexes = profile->define_factory_indexes,
     };
     rollback->transport = &trace;
     rollback->submit = trace_commission_command;
