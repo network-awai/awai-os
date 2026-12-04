@@ -378,7 +378,28 @@ index d5f606d..cbd8eb5 100644
              time,
              metrics: Mutex::new(GblMetrics::new(start_tick)),
          }
-@@ -838,11 +842,25 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+@@ -498,3 +502,19 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+     fn get_random_bytes(&self, algorithm: GblRngAlgorithm, buffer: &mut [u8]) -> Result<()> {
+-        get_rng_bytes(self.efi_entry, gbl_to_efi_rng_algorithm(algorithm), buffer)
++        let algorithm = gbl_to_efi_rng_algorithm(algorithm);
++        #[cfg(all(target_arch = "x86_64", not(test)))]
++        let raw_requested = matches!(algorithm, EfiRngAlgorithm::Raw);
++        let result = get_rng_bytes(self.efi_entry, algorithm, &mut *buffer);
++        #[cfg(all(target_arch = "x86_64", not(test)))]
++        if self.awai_registered_disk.is_some()
++            && !buffer.is_empty()
++            && raw_requested
++            && matches!(result, Err(Error::InvalidInput))
++        {
++            // Some PC firmware returns INVALID_PARAMETER for a raw algorithm request.
++            // Let libgbl retry through the firmware's default algorithm as it does
++            // for an unsupported raw algorithm. A failed default request is still fatal.
++            efi_println!(self.efi_entry, "AWAI_EFI_RNG_RAW=INVALID_PARAMETER");
++            return Err(Error::Unsupported);
++        }
++        result
+     }
+@@ -838,11 +858,25 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
          }
      }
 
@@ -404,7 +425,7 @@ index d5f606d..cbd8eb5 100644
          match self.open_os_configuration_protocol() {
              Ok(protocol) => match protocol.fixup_bootconfig(bootconfig, fixup_buffer) {
                  Ok(fixup_size) => Ok(Some(&fixup_buffer[..fixup_size])),
-@@ -860,6 +878,10 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+@@ -860,6 +894,10 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
          commandline: &CStr,
          fixup_buffer: &mut [u8],
      ) -> Result<usize> {
@@ -415,7 +436,7 @@ index d5f606d..cbd8eb5 100644
          match self.open_os_configuration_protocol() {
              Ok(protocol) => match protocol.fixup_kernel_commandline(commandline, fixup_buffer) {
                  Err(Error::Unsupported) => Ok(0),
-@@ -1045,6 +1067,29 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
+@@ -1045,6 +1083,29 @@ impl<'a, 'b> GblOps<'b> for Ops<'a, 'b> {
          self.open_boot_control_protocol()?.get_current_slot()?.try_into()
      }
 
@@ -869,10 +890,142 @@ index 0e99583..2aa4e77 100644
       * advance authorization for implicit location zero and all chain locations.
       * The proof must apply to the very context used by read_index/advance_index.
 diff --git a/gbl/efi/src/efi_blocks.rs b/gbl/efi/src/efi_blocks.rs
-index cfc0ab0..68307c1 100644
 --- a/gbl/efi/src/efi_blocks.rs
 +++ b/gbl/efi/src/efi_blocks.rs
-@@ -131,14 +131,20 @@ unsafe impl BlockIo for EfiBlockDeviceIo<'_> {
+@@ -15,14 +15,14 @@
+ use alloc::{boxed::Box, vec::Vec};
+ use arrayvec::ArrayVec;
+ use bytes::buf::UninitSlice;
+-use core::cmp::max;
++use core::{cmp::max, mem::MaybeUninit, slice::from_raw_parts_mut};
+ use efi::{
+     efi_println,
+     protocol::{
+         block_io::BlockIoProtocol, block_io2::BlockIo2Protocol, device_path::DevicePathProtocol,
+         erase_block::EraseBlockProtocol, Protocol,
+     },
+-    DeviceHandle, EfiEntry,
++    AllocationAddress, BootServices, DeviceHandle, EfiEntry,
+ };
+ use efi_types::{defs::EFI_TPL_APPLICATION, protocol::block_io::BlockIo as _, tpl::TplLocked};
+ use gbl_async::block_on;
+@@ -39,6 +39,7 @@
+ /// `read_blocks` and `write_blocks`, otherwise they fall back to `BlockIoProtocol`.
+ pub struct EfiBlockDeviceIo<'a> {
+     block_io: Protocol<'a, BlockIoProtocol>,
++    low_dma: Option<BootServices<'a>>,
+     block_io2: Option<Protocol<'a, BlockIo2Protocol>>,
+     erase: Option<Protocol<'a, EraseBlockProtocol>>,
+     /// We don't currently support hot-plugging disks so we cache the media ID
+@@ -50,7 +51,55 @@
+     device: DeviceHandle,
+ }
+
++const LOW_DMA_PAGE: usize = 4096;
++const LOW_DMA_BYTES: usize = 128 * 1024;
++
+ impl EfiBlockDeviceIo<'_> {
++    // The 7735HS firmware can reject buffers above 4 GiB. Use an independent
++    // bounce buffer on the selected x64 boot disk, for GPT and partition I/O.
++    fn with_low_dma(
++        &self,
++        bs: &BootServices<'_>,
++        mut lba: u64,
++        length: usize,
++        mut transfer: impl FnMut(u64, usize, &mut [MaybeUninit<u8>]) -> Result<(), Error>,
++    ) -> Result<(), Error> {
++        let block_size = self.block_info.block_size as usize;
++        if block_size == 0 || !LOW_DMA_BYTES.is_multiple_of(block_size)
++            || !length.is_multiple_of(block_size) || self.block_info.alignment > LOW_DMA_PAGE as u64
++        {
++            return Err(Error::InvalidInput);
++        }
++        if length == 0 {
++            return Ok(());
++        }
++        let pages = length.min(LOW_DMA_BYTES).div_ceil(LOW_DMA_PAGE);
++        let buffer = bs.allocate_pages(
++            efi_types::EFI_MEMORY_TYPE_LOADER_DATA,
++            AllocationAddress::Max(u32::MAX.into()),
++            pages,
++        )?;
++        let address = buffer as usize;
++        let result = (|| {
++            if address == 0 || !address.is_multiple_of(LOW_DMA_PAGE)
++                || (address as u64) > (1u64 << 32) - (pages * LOW_DMA_PAGE) as u64
++            {
++                return Err(Error::InvalidInput);
++            }
++            // SAFETY: The low EFI page allocation stays live until this
++            // synchronous transfer finishes. The buffer is initially uninitialized.
++            let bounce = unsafe { from_raw_parts_mut(buffer.cast(), pages * LOW_DMA_PAGE) };
++            for offset in (0..length).step_by(LOW_DMA_BYTES) {
++                let size = (length - offset).min(LOW_DMA_BYTES);
++                transfer(lba, offset, &mut bounce[..size])?;
++                lba = lba.checked_add((size / block_size) as u64).ok_or(Error::InvalidInput)?;
++            }
++            Ok(())
++        })();
++        let release = bs.free_pages(buffer, pages);
++        result.and(release)
++    }
++
+     /// Returns the handle of the whole-media device backing this IO.
+     pub fn device_handle(&self) -> DeviceHandle {
+         self.device
+@@ -77,18 +126,14 @@
+     ) -> Result<(), Error> {
+         match &self.block_io2 {
+             Some(v) => v.read_blocks_ex(blk_offset, out).await,
+-            _ => {
+-                // SAFETY: `read_blocks()` will only initialize the data.
+-                let out = unsafe { out.into().as_uninit_slice_mut() };
+-                self.block_io.read_blocks(self.media_id, blk_offset, out).map_err(Into::into)
+-            }
++            _ => self.read_blocks_sync(blk_offset, out),
+         }
+     }
+
+     async fn write_blocks(&self, blk_offset: u64, data: &mut [u8]) -> Result<(), Error> {
+         match &self.block_io2 {
+             Some(v) => v.write_blocks_ex(blk_offset, data).await,
+-            _ => self.block_io.write_blocks(self.media_id, blk_offset, data).map_err(Into::into),
++            _ => self.write_blocks_sync(blk_offset, data),
+         }
+     }
+
+@@ -108,11 +153,28 @@
+     ) -> Result<(), Error> {
+         // SAFETY: `read_blocks()` will only initialize the data.
+         let out = unsafe { out.into().as_uninit_slice_mut() };
+-        Ok(self.block_io.read_blocks(self.media_id, blk_offset, out)?)
++        match &self.low_dma {
++            Some(bs) => self.with_low_dma(bs, blk_offset, out.len(), |lba, offset, bounce| {
++                self.block_io.read_blocks(self.media_id, lba, bounce)?;
++                out[offset..offset + bounce.len()].copy_from_slice(bounce);
++                Ok(())
++            }),
++            None => Ok(self.block_io.read_blocks(self.media_id, blk_offset, out)?),
++        }
+     }
+
+     fn write_blocks_sync(&self, blk_offset: u64, data: &mut [u8]) -> Result<(), Error> {
+-        Ok(self.block_io.write_blocks(self.media_id, blk_offset, data)?)
++        match &self.low_dma {
++            Some(bs) => self.with_low_dma(bs, blk_offset, data.len(), |lba, offset, bounce| {
++                for (byte, src) in bounce.iter_mut().zip(&data[offset..]) {
++                    byte.write(*src);
++                }
++                // SAFETY: Every byte passed to firmware has been initialized.
++                let initialized = unsafe { from_raw_parts_mut(bounce.as_mut_ptr().cast(), bounce.len()) };
++                Ok(self.block_io.write_blocks(self.media_id, lba, initialized)?)
++            }),
++            None => Ok(self.block_io.write_blocks(self.media_id, blk_offset, data)?),
++        }
+     }
+
+     async fn flush(&self) -> Result<(), Error> {
+@@ -131,14 +193,20 @@
  pub type EfiGblDisk<'a> =
      GblDisk<Disk<EfiBlockDeviceIo<'a>, ArrayVec<Option<Box<[u8]>>, 2>>, Gpt<Vec<u8>>>;
 
@@ -895,6 +1048,29 @@ index cfc0ab0..68307c1 100644
          let block_io = bs.open_protocol::<BlockIoProtocol>(*handle).unwrap();
          // SAFETY: this code always executes at `EFI_TPL_APPLICATION`.
          let media = unsafe {
+@@ -152,7 +220,13 @@
+             continue;
+         }
+         let open_disk = || -> Result<_, Error> {
+-            let block_io2 = bs.open_protocol::<BlockIo2Protocol>(*handle).ok();
++            let low_dma = (cfg!(target_arch = "x86_64") && selected.is_some())
++                .then(|| efi_entry.system_table().boot_services());
++            let block_io2 = if low_dma.is_some() {
++                None
++            } else {
++                bs.open_protocol::<BlockIo2Protocol>(*handle).ok()
++            };
+             let erase = bs.open_protocol::<EraseBlockProtocol>(*handle).ok();
+             let erase_blocks =
+                 erase.as_ref().map(|v| v.erase_length_granularity()).unwrap_or_default();
+@@ -166,6 +240,7 @@
+             };
+             let disk_io = Disk::new_alloc_scratch(EfiBlockDeviceIo {
+                 block_io,
++                low_dma,
+                 block_io2,
+                 erase,
+                 media_id: media.media_id,
 diff --git a/gbl/libefi/src/protocol/device_path.rs b/gbl/libefi/src/protocol/device_path.rs
 index c90acdc..beb7bc3 100644
 --- a/gbl/libefi/src/protocol/device_path.rs

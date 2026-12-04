@@ -23,26 +23,62 @@ static bool valid_offset(const struct awai_state_efi *state, size_t offset) {
     return offset < AWAI_STATE_BYTES && offset % AWAI_STATE_BLOCK == 0 && live(state);
 }
 
+bool awai_efi_block_transfer(const EfiBootService *services, EfiBlockIoProtocol *block,
+                            uint32_t media_id, uint64_t lba, size_t size, void *bytes, bool write) {
+    if (!services || !services->allocate_pages || !services->free_pages || !block || !bytes
+        || !size || size > UINT32_MAX || (write ? !block->write_blocks : !block->read_blocks))
+        return false;
+    const size_t pages = 1 + (size - 1) / AWAI_STATE_BLOCK;
+    EfiPhysicalAddr address = UINT32_MAX;
+    if (services->allocate_pages(EFI_ALLOCATOR_TYPE_ALLOCATE_MAX_ADDRESS,
+                                 EFI_MEMORY_TYPE_LOADER_DATA, pages, &address) != 0)
+        return false;
+    bool ok = false;
+    if (address && address % AWAI_STATE_BLOCK == 0
+        && address <= (uint64_t)UINT32_MAX + 1 - size) {
+        void *transfer = (void *)(uintptr_t)address;
+        if (write) {
+            memcpy(transfer, bytes, size);
+            ok = block->write_blocks(block, media_id, lba, size, transfer) == 0;
+        } else {
+            ok = block->read_blocks(block, media_id, lba, size, transfer) == 0;
+            if (ok)
+                memcpy(bytes, transfer, size);
+        }
+    }
+    return services->free_pages(address, pages) == 0 && ok;
+}
+
 static bool state_read(void *context, size_t offset, void *block) {
     struct awai_state_efi *state = context;
     if (!block || !valid_offset(state, offset))
         return false;
     uint64_t lba = state->first_lba + offset / state->block_size;
+#if defined(__x86_64__) || defined(_M_X64)
+    return awai_efi_block_transfer(state->services, state->block, state->media_id, lba,
+                                   AWAI_STATE_BLOCK, block, false) && live(state);
+#else
     if (state->block->read_blocks(state->block, state->media_id, lba, AWAI_STATE_BLOCK,
                                   state->transfer) != 0)
         return false;
     memcpy(block, state->transfer, AWAI_STATE_BLOCK);
     return live(state);
+#endif
 }
 
 static bool state_write(void *context, size_t offset, const void *block) {
     struct awai_state_efi *state = context;
     if (!block || !valid_offset(state, offset))
         return false;
-    memcpy(state->transfer, block, AWAI_STATE_BLOCK);
     uint64_t lba = state->first_lba + offset / state->block_size;
+#if defined(__x86_64__) || defined(_M_X64)
+    return awai_efi_block_transfer(state->services, state->block, state->media_id, lba,
+                                   AWAI_STATE_BLOCK, (void *)block, true) && live(state);
+#else
+    memcpy(state->transfer, block, AWAI_STATE_BLOCK);
     return state->block->write_blocks(state->block, state->media_id, lba, AWAI_STATE_BLOCK,
                                       state->transfer) == 0 && live(state);
+#endif
 }
 
 static bool state_flush(void *context) {
@@ -65,7 +101,11 @@ bool awai_state_efi_bind(struct awai_state_efi *state, struct awai_state_io *out
         || system->boot_services->hdr.signature != 0x56524553544f4f42ull
         || !system->boot_services->handle_protocol)
         return false;
+#if defined(__x86_64__) || defined(_M_X64)
+    if (!system->boot_services->allocate_pages || !system->boot_services->free_pages)
+#else
     if ((uintptr_t)state->transfer % AWAI_STATE_BLOCK)
+#endif
         return false;
     void *interface = NULL;
     if (system->boot_services->handle_protocol(disk->media, &block_io_guid, &interface) != 0
@@ -81,6 +121,7 @@ bool awai_state_efi_bind(struct awai_state_efi *state, struct awai_state_io *out
     if (first < region->partition_first_lba || first > limit || limit > media->last_block
         || limit - first < blocks - 1 || first % (AWAI_STATE_BLOCK / media->block_size))
         return false;
+    state->services = system->boot_services;
     state->block = block;
     state->first_lba = first;
     state->last_lba = first + blocks - 1;

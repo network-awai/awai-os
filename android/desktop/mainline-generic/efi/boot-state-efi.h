@@ -23,13 +23,20 @@ struct awai_state_efi_region {
 };
 
 struct awai_state_efi {
+    const EfiBootService *services;
     EfiBlockIoProtocol *block;
     uint64_t first_lba;
     uint64_t last_lba;
     uint32_t media_id;
     uint32_t block_size;
+#if !defined(__x86_64__) && !defined(_M_X64)
     _Alignas(AWAI_STATE_BLOCK) uint8_t transfer[AWAI_STATE_BLOCK];
+#endif
 };
+
+/* Synchronous 7735HS Block I/O with a page-aligned buffer below 4 GiB. */
+bool awai_efi_block_transfer(const EfiBootService *services, EfiBlockIoProtocol *block,
+                            uint32_t media_id, uint64_t lba, size_t size, void *bytes, bool write);
 
 /* Bind the raw record transport to the exact selected EFI whole disk.
  * A qualified product platform still supplies GPT and durable writer evidence. */

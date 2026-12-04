@@ -62,6 +62,7 @@ struct awai_tpm_nv_enrolled_policy {
     uint32_t root_index;
     uint32_t verity_index;
     uint64_t minimum_root_value;
+    bool define_factory_indexes;
     struct awai_tpm_nv_location root;
     struct awai_tpm_nv_location verity;
 };
@@ -71,6 +72,7 @@ bool awai_tpm_nv_attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
 
 /* First-boot commissioning only, after checking the exact factory state.
  * Requires both matching NV definitions and at least one unwritten index.
+ * An explicitly authorized factory profile may define absent indexes first.
  * A partial transaction is replayable only at the compiled rollback floor. */
 bool awai_tpm_nv_commission_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
                                             struct awai_tpm_nv_enrolled_policy *profile);

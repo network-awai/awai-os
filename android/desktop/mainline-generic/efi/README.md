@@ -20,6 +20,29 @@ as the two additional arguments to `stage-pinned-gbl.sh`. Record the emitted
 backend mode and SHA-256 with the EFI build. Hash matching verifies the selected
 source, while product qualification verifies the backend's behavior.
 
+For a qualified 7735HS disk, render the linked profile before signing the EFI.
+The reviewed qualification JSON supplies `device`, `logicalSectorBytes`,
+`diskGuid`, the `persist` and `bootState` objects (each containing `guid`,
+`firstLba` and inclusive `lastLba`), `writerFencingEvidenceSha256`,
+`durableFlushEvidenceSha256`, `nvPlanSha256` and `factorySeedSha256`. The
+evidence digests refer to the reviewed results for the exact device and GPT.
+The build operator pins the complete qualification JSON after reviewing those
+results.
+
+```sh
+python3 render-product-profile.py --qualification "$QUALIFICATION" \
+    --qualification-sha256 "$QUALIFICATION_SHA256" \
+    --nv-plan "$NV_PLAN" --vbmeta-info "$VERIFIED_VBMETA_INFO" \
+    --factory-seed "$FACTORY_BOOT_STATE_SEED" --output "$PRODUCT_PROFILE_C"
+bash stage-pinned-gbl.sh "$GBL_CHECKOUT" "$PRODUCT_PROFILE_C" "$PRODUCT_PROFILE_SHA256"
+```
+
+Record the generated C digest before staging. Use the collision-checked TPM
+allocation plan here. Measure the signed EFI on the device to derive its PCR
+policy after building it. The profile extracts the startup environment from
+the same state image the factory assembler installs, so a separately generated
+GRUB environment cannot get out of sync with the binary.
+
 On x86_64 the firmware's loaded-image handle identifies the source ESP.
 The EFI matches its GPT Hard Drive device-path node to a unique whole-media
 device and checks the partition GUID and geometry against that device's GPT
@@ -173,13 +196,15 @@ this profile. The managed-verity value remains in its dedicated TPM index.
 For first boot, the signed product profile may also pin the exact
 1024-byte GRUB environment used by the factory seeder. The EFI uses
 it only after normal attachment fails and after verifying generation 1
-from the qualified A/B state partition on the selected disk. Both
-TPM NV handles must already be defined with the policy derived from the
-measured EFI, and one must still be unwritten. The only permitted writes
-are the compiled root floor and an empty managed-verity value. If power
-fails between the two writes, an exact replay completes the unwritten
-index. An already initialized pair takes the normal read-only attachment
-path. The EFI does not define or delete TPM indexes.
+from the qualified A/B state partition on the selected disk. By default, both TPM NV handles must already be defined with the policy
+derived from the measured EFI. A reviewed qualification may explicitly set
+`defineFactoryIndexes` to let the factory path define absent handles from
+that same policy, using the TPM owner hierarchy. It first checks both handles
+and refuses a collision or a TPM authorization error. At least one handle
+must be unwritten. The only initial values are the compiled root floor and an
+empty managed-verity value. An exact replay can complete a partial definition
+or write. An already initialized pair takes the normal read-only attachment
+path.
 
 ## Isolated rollback NV authorization check
 
@@ -241,6 +266,36 @@ backend that denies registration. The linked backend receives the live System Ta
 already bound to UEFI Boot Services and can bind the staged TCG2 transport with
 `awai_tpm_nv_bind_tcg2`. Product integration still supplies the approved
 PCR and NV configuration and the protected shared persistence backend.
+
+## Physical NVMe flush probe
+
+The probe exercises the normal EFI Block I/O adapter and the shared state
+journal on a temporary, empty 16 KiB range outside every GPT partition. The
+probe accepts one fixed, writable 512-byte disk whose primary and backup GPTs
+agree. It verifies both CRCs before checking partition extents. A nonblank
+scratch region is reusable only for readback of the same run marker.
+
+Place `nvme-durability-profile.h` in the build output directory. Define
+`AWAI_TEST_DISK_GUID_BYTES` in raw GPT byte order, `AWAI_DISK_LAST_LBA`,
+`AWAI_SCRATCH_FIRST_LBA` (aligned to eight sectors) and a distinct
+`AWAI_TEST_MARKER` string for the run. Take the disk GUID and unused extent
+from the approved physical inventory. Keep that header with the restricted
+run evidence.
+
+Use the diagnostic build flags above, add the output directory and
+`$gbl/libc/include` to the include path, and use `-fno-builtin` and
+`-mno-stack-arg-probe`. Compile and link `nvme-durability-probe.c`,
+`nvme-probe-memory.c`, `boot-state-efi.c` and `boot-state-record.c` into the
+standalone diagnostic EFI. It never updates GPT or writes to a partition.
+
+Confirm the blank prompt and acknowledge with uppercase W within 30 seconds.
+The result screen shows the rejection stage if applicable and returns to
+firmware on a keypress or after a further 30 seconds. Capture
+`GENERATION_2_FLUSHED`. Power off the machine and boot the same diagnostic
+again. Capture `GENERATION_2_READ_BACK_NO_WRITES`. Keep the cold-boot and
+artifact evidence with the readback. This exercise checks durable committed
+state through the tested firmware and disk. Continue to track legacy-writer
+fencing and the product Secure Boot and TPM policy separately.
 
 ## Shared boot-state record
 
