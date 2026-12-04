@@ -181,9 +181,33 @@ with ZipFile(target_files) as archive:
             shutil.copyfileobj(payload, image)
         for slot in ("a", "b"):
             partitions[f"{root}_{slot}"] = member
+
+filesystems = {"awai_ab_metadata": "metadata_csum",
+               "userdata": "metadata_csum,encrypt,quota"} if v3 else {}
+partitions.update({name: f"factory-{name}.img" for name in filesystems})
 if any(names[name] != 1 for name in partitions):
     sys.exit("expected one partition for each required payload")
 ranges = {name: (int(start), int(end)) for start, end, _, name in rows if name in partitions}
+disk_size = disk.stat().st_size
+
+# The verified fstab does not let Android format these volumes on first boot.
+# Build them in regular files and use the same byte-for-byte readback as the OS.
+for name, features in filesystems.items():
+    start, end = ranges[name]
+    size = (end - start + 1) * 512
+    data_types = [code.upper() for _, _, code, label in rows if label == name]
+    if (data_types != ["8300"] or start < 34 or start % 8 or size <= 0
+            or size % 4096 or (end + 1) * 512 > disk_size):
+        sys.exit(f"{name}: invalid ext4 partition type, alignment or size")
+    payload = workspace / partitions[name]
+    with payload.open("xb") as fs:
+        fs.truncate(size)
+    subprocess.run(["mke2fs", "-q", "-t", "ext4", "-F", "-b", "4096", "-I", "256", "-O", features,
+                    "-E", "nodiscard,lazy_itable_init=0,lazy_journal_init=0", payload], check=True)
+    subprocess.run(["e2fsck", "-fn", payload], stdout=sys.stderr, check=True)
+    if payload.stat().st_size != size:
+        sys.exit(f"{name}: formatter changed the payload size")
+
 if esp:
     subprocess.run([sys.executable, script_dir / "install-product-efi.py", disk, *esp], check=True)
 
@@ -211,7 +235,6 @@ def write_payload(image, source, expected, hole_tool):
 
 hole_tool = shutil.which("fallocate")
 with disk.open("r+b") as image:
-    disk_size = disk.stat().st_size
     for name, member in partitions.items():
         start, end = ranges[name]
         payload = workspace / member
