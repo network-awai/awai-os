@@ -20,6 +20,29 @@ as the two additional arguments to `stage-pinned-gbl.sh`. Record the emitted
 backend mode and SHA-256 with the EFI build. Hash matching verifies the selected
 source, while product qualification verifies the backend's behavior.
 
+For a qualified 7735HS disk, render the linked profile before signing the EFI.
+The reviewed qualification JSON supplies `device`, `logicalSectorBytes`,
+`diskGuid`, the `persist` and `bootState` objects (each containing `guid`,
+`firstLba` and inclusive `lastLba`), `writerFencingEvidenceSha256`,
+`durableFlushEvidenceSha256`, `nvPlanSha256` and `factorySeedSha256`. The
+evidence digests refer to the reviewed results for the exact device and GPT.
+The build operator pins the complete qualification JSON after reviewing those
+results.
+
+```sh
+python3 render-product-profile.py --qualification "$QUALIFICATION" \
+    --qualification-sha256 "$QUALIFICATION_SHA256" \
+    --nv-plan "$NV_PLAN" --vbmeta-info "$VERIFIED_VBMETA_INFO" \
+    --factory-seed "$FACTORY_BOOT_STATE_SEED" --output "$PRODUCT_PROFILE_C"
+bash stage-pinned-gbl.sh "$GBL_CHECKOUT" "$PRODUCT_PROFILE_C" "$PRODUCT_PROFILE_SHA256"
+```
+
+Record the generated C digest before staging. Use the collision-checked TPM
+allocation plan here. Measure the signed EFI on the device to derive its PCR
+policy after building it. The profile extracts the startup environment from
+the same state image the factory assembler installs, so a separately generated
+GRUB environment cannot get out of sync with the binary.
+
 On x86_64 the firmware's loaded-image handle identifies the source ESP.
 The EFI matches its GPT Hard Drive device-path node to a unique whole-media
 device and checks the partition GUID and geometry against that device's GPT
