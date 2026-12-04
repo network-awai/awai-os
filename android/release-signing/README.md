@@ -108,3 +108,43 @@ completed package.
 The [OSDK route decisions](https://github.com/network-awai/app-itonami-yataverse/pull/159)
 and [release timing record](https://linear.app/kotobalabs/issue/AWAI-4259)
 hold the measurements and qualification status.
+
+### Verify the wired payload path before the next signing run
+
+Stage the pinned `ota_from_target_files` copy and the intended
+`delta_generator` wrapper as executable files in the same private directory.
+Obtain their hashes from the trusted tool and wrapper records. The check applies
+the adjacent-file rule of the
+[AOSP host tool resolver](https://android.googlesource.com/platform/build/+/refs/heads/main/tools/releasetools/common.py#253).
+Qualify the pinned releasetools revision against that rule.
+
+```sh
+python3 android/release-signing/verify-wired-payload.py select \
+  --runner "$WIRED_TOOL_DIR/ota_from_target_files" \
+  --runner-sha256 "$OTA_FROM_TARGET_FILES_SHA256" \
+  --wrapper "$WIRED_TOOL_DIR/delta_generator" \
+  --wrapper-sha256 "$WIRED_WRAPPER_SHA256"
+```
+
+`selection-verified` confirms the pinned adjacent executable. For a separate
+keyless qualification, use an empty working directory and submit an approved
+test request with the preflighted tools. Retain its raw request SHA-256 at
+dispatch. Get that run's receipt SHA-256 from the authenticated worker connection
+before copying the returned files, and record when the worker returned it.
+Derive the expected partition count from the approved input manifest. Verify
+the received bytes locally.
+
+```sh
+python3 android/release-signing/verify-wired-payload.py verify-dispatch \
+  --request "$RAW_DISPATCH_REQUEST" --request-sha256 "$DISPATCH_REQUEST_SHA256" \
+  --receipt "$WORKER_RECEIPT" --receipt-sha256 "$WORKER_RECEIPT_SHA256" \
+  --payload "$RETURNED_PAYLOAD" --partitions "$EXPECTED_PARTITION_COUNT"
+```
+
+`dispatch-receipt-verified` confirms that the receipt binds the raw request to
+the expected partition count and the returned payload bytes. The expected
+receipt digest relies on the authenticated worker connection. This local
+check precedes the normal OTA signature verification. Keep both JSON results
+with the worker timestamp and qualification evidence. If either check fails,
+keep the wired route unqualified and use an approved fallback for the new run.
+Existing batches continue on their selected route.
