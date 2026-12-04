@@ -56,7 +56,7 @@ static bool read_gpt(const EfiBootService *services, EfiBlockIoProtocol *block, 
                      uint64_t other_header, uint64_t table_lba, uint8_t *entries,
                      uint64_t *first, uint64_t *last) {
     uint32_t media_id = block->media->media_id;
-    if (block->read_blocks(block, media_id, lba, sizeof(sector), sector) != 0
+    if (!awai_efi_block_transfer(services, block, media_id, lba, sizeof(sector), sector, false)
         || memcmp(sector, "EFI PART", 8) || little(sector + 8, 4) != 0x10000
         || little(sector + 24, 8) != lba || little(sector + 32, 8) != other_header
         || memcmp(sector + 56, disk_guid, sizeof(disk_guid))
@@ -73,7 +73,7 @@ static bool read_gpt(const EfiBootService *services, EfiBlockIoProtocol *block, 
     return checksum(services, sector, size, expected)
         && *first >= 2 + TABLE_SECTORS && *last < AWAI_DISK_LAST_LBA - TABLE_SECTORS
         && *first <= AWAI_SCRATCH_FIRST_LBA && *last >= LAST_SCRATCH
-        && block->read_blocks(block, media_id, table_lba, TABLE_BYTES, entries) == 0
+        && awai_efi_block_transfer(services, block, media_id, table_lba, TABLE_BYTES, entries, false)
         && checksum(services, entries, TABLE_BYTES, (uint32_t)little(sector + 88, 4))
         && media_matches(block->media) && block->media->media_id == media_id;
 }
