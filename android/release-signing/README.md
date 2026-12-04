@@ -75,3 +75,31 @@ pass `-o --key_mapping "awai-ota-release=$OTA_KEY_BASENAME"` to
 `OTA_KEY_BASENAME` is the basename of the same key and certificate pair
 used to generate the Android OTA. Record the prepared digest and verify
 the signed system trust archive against the approved OTA certificate.
+
+## Choose the 7735HS release signing route
+
+Use local block storage for Android releasetools scratch. Exclude direct
+VirtioFS mounts and SSH/NBD from new signing scratch. Direct VirtioFS failed
+while extracting a product APEX. The SSH/NBD fixture took 113.390 seconds
+for 256 MiB of direct writes plus `fdatasync`.
+
+Keep the existing Lima and loop-ext4 route available for the active batch
+and as an explicitly selected fallback. Qualify native x86_64 Linux with
+local block storage for the next Android signing and verification run.
+Use the same pinned inputs and verify the resulting signatures, payload
+contents, and signing-key custody before switching.
+
+Use macOS arm64 as the next candidate for EFI Authenticode signing. A
+fixture signed with `osslsigncode` passed independent `sbverify` and
+booted under OVMF with Secure Boot enabled. Validate the exact
+product-signed EFI independently before switching product signing from
+the existing `sbsign` route. This route covers PE/COFF EFI files.
+
+For wired OTA payload generation, verify that the command actually submits
+a request to GAD. Read back the input digests and the payload receipt
+before reporting the run as wired. The release signer keeps the Android
+OTA signing key and verifies the completed package.
+
+The [OSDK route decisions](https://github.com/network-awai/app-itonami-yataverse/pull/159)
+and [release timing record](https://linear.app/kotobalabs/issue/AWAI-4259)
+hold the measurements and qualification status.
