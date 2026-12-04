@@ -77,6 +77,17 @@ bool awai_tpm_nv_attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
 bool awai_tpm_nv_commission_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
                                             struct awai_tpm_nv_enrolled_policy *profile);
 
+/* These source inputs are pinned by the signed, device-bound EFI profile.
+ * Callers must first establish that firmware rejects the predecessor EFI. */
+struct awai_tpm_nv_migration {
+    uint32_t root_index;
+    uint32_t verity_index;
+    uint8_t policy_digest[32];
+};
+bool awai_tpm_nv_migrate_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
+                                        struct awai_tpm_nv_enrolled_policy *profile,
+                                        const struct awai_tpm_nv_migration *source);
+
 /* Read or clear/replace libavb's managed-verity SHA-256 digest. */
 bool awai_tpm_nv_read_verity(const struct awai_tpm_nv_rollback *ctx, uint8_t digest[32], size_t *size);
 bool awai_tpm_nv_write_verity(const struct awai_tpm_nv_rollback *ctx, const uint8_t *digest, size_t size);

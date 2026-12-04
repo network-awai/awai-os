@@ -220,6 +220,48 @@ empty managed-verity value. An exact replay can complete a partial definition
 or write. An already initialized pair takes the normal read-only attachment
 path.
 
+## Measured EFI replacement
+
+An already-enrolled PC rejects a direct EFI replacement when the measured
+PCR 4/7 policy changes. A device-bound migration profile pins the predecessor
+index pair and its preflighted NV policy digest. It also pins the Authenticode
+SHA-256 hashes of every predecessor capable of booting with that older state.
+
+Stage the new signed EFI and a separately verified recovery path before
+updating the authenticated firmware `dbx`. The successor requires Secure
+Boot enforcement and admission of all predecessor hashes to `dbx` even
+after migration. Verify firmware rejects attempts to boot each predecessor
+from both its internal and external media paths. An incomplete predecessor
+inventory cannot qualify a production transition.
+
+With firmware revocation in force, the successor reads both pinned TPM
+indices, copies the exact rollback floor and managed-verity state to separate
+indices tied to its current PCR 4/7, and verifies attachment. The old
+definitions and values are retained. A partial write may replay the same
+inputs. An existing successor value is never lowered or replaced on retry.
+Qualify the authenticated `dbx` append, boot selection after a power loss,
+and recovery with Secure Boot active before deploying this path to a PC.
+
+### Independent ESP recovery
+
+`build-esp-recovery.py` takes the already signed successor EFI, its public
+signing certificate, the enrolled NVMe EUI-64 and GPT ESP GUID, and each
+revoked Authenticode SHA-256. It verifies the successor with `sbverify` before
+embedding it in an unsigned standalone x86-64 EFI. Use the pinned GBL
+`libefi_types` headers and its matching `clang` and `lld-link`. Sign the
+result with the approved Secure Boot db key and place it at
+`EFI/BOOT/BOOTX64.EFI` in a FAT16 El Torito EFI image.
+
+Boot the optical media with Secure Boot enabled. After checking the required
+dbx entries and matching the single enrolled internal NVMe ESP, the screen
+prompts for R. This restores and reads back
+`EFI/BOOT/AWAI-NVME-V4.EFI` and `EFI/BOOT/BOOTX64.EFI`. If a write is
+interrupted, boot the same external media and repeat. A successful recovery
+can be replayed without rewriting the verified files. The recovery itself
+uses only the ESP, and the next internal boot performs the TPM migration.
+The medium requires a readable ESP filesystem and its existing EFI/BOOT
+directory.
+
 ## Isolated rollback NV authorization check
 
 Run `check-tpm-nv-policy.py` with Python 3, `swtpm` and `swtpm_ioctl` from

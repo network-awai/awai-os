@@ -127,6 +127,11 @@ class EnrolledPolicy(ctypes.Structure):
                 ("root", Location), ("verity", Location)]
 
 
+class MigrationSource(ctypes.Structure):
+    _fields_ = [("root_index", ctypes.c_uint32), ("verity_index", ctypes.c_uint32),
+                ("policy_digest", U8 * 32)]
+
+
 class InitialValue(ctypes.Structure):
     _fields_ = [("location", ctypes.c_uint), ("value", ctypes.c_uint64)]
 
@@ -168,6 +173,9 @@ def build_adapter(source_dir):
     library.awai_tpm_nv_commission_enrolled_policy.argtypes = [
         ctypes.POINTER(Rollback), ctypes.POINTER(EnrolledPolicy)]
     library.awai_tpm_nv_commission_enrolled_policy.restype = ctypes.c_bool
+    library.awai_tpm_nv_migrate_enrolled_policy.argtypes = [
+        ctypes.POINTER(Rollback), ctypes.POINTER(EnrolledPolicy), ctypes.POINTER(MigrationSource)]
+    library.awai_tpm_nv_migrate_enrolled_policy.restype = ctypes.c_bool
     return library
 
 
@@ -445,6 +453,62 @@ def define_factory_indexes(adapter):
     assert rc == 0x18b  # Do not create the first index when the second is occupied.
 
 
+def migrate_enrolled_policy(adapter):
+    predecessor = EnrolledPolicy(INDEX + 20, INDEX + 21, 5, True)
+    successor = EnrolledPolicy(INDEX + 22, INDEX + 23, 5)
+    old = Rollback(None, adapter_transport)
+    assert adapter.awai_tpm_nv_commission_enrolled_policy(ctypes.byref(old), ctypes.byref(predecessor))
+    assert adapter.awai_tpm_nv_advance(ctypes.byref(old), 0, 5, 9)
+    verity = (U8 * 32).from_buffer_copy(bytes(range(32)))
+    assert adapter.awai_tpm_nv_write_verity(ctypes.byref(old), verity, len(verity))
+    source = MigrationSource(predecessor.root_index, predecessor.verity_index,
+                             predecessor.root.policy_digest)
+
+    # Booting the successor changes PCR4. The old indices remain readable,
+    # but writes under their existing policy must fail from this boot.
+    call(0x182, u32(4) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + b"m" * 32,
+         tag=SESSIONS)
+    current = Rollback(None, adapter_transport)
+    assert not adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(current), ctypes.byref(predecessor))
+    assert not adapter.awai_tpm_nv_advance(ctypes.byref(old), 0, 9, 10)
+    migrate = adapter.awai_tpm_nv_migrate_enrolled_policy
+
+    wrong = MigrationSource(source.root_index, source.verity_index, (U8 * 32)())
+    assert not migrate(ctypes.byref(current), ctypes.byref(successor), ctypes.byref(wrong))
+    for index in (successor.root_index, successor.verity_index):
+        rc, _ = call(0x169, u32(index), succeeds=False)
+        assert rc == 0x18b
+
+    interrupt = True
+    @SUBMIT
+    def interrupt_verity_write(context, command, size, response, capacity):
+        packet = ctypes.string_at(command, size)
+        operation, = struct.unpack_from(">I", packet, 6)
+        if operation == 0x137 and struct.unpack_from(">I", packet, 10)[0] == successor.verity_index and interrupt:
+            return False
+        return adapter_transport(context, command, size, response, capacity)
+
+    current = Rollback(None, interrupt_verity_write)
+    assert not migrate(ctypes.byref(current), ctypes.byref(successor), ctypes.byref(source))
+    assert not adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(current), ctypes.byref(successor))
+    interrupt = False
+    assert migrate(ctypes.byref(current), ctypes.byref(successor), ctypes.byref(source))
+
+    observed = ctypes.c_uint64()
+    digest = (U8 * 32)()
+    size = ctypes.c_size_t()
+    for context in (old, current):
+        assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(observed))
+        assert observed.value == 9
+        assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), digest, ctypes.byref(size))
+        assert size.value == 32 and bytes(digest) == bytes(verity)
+
+    assert adapter.awai_tpm_nv_advance(ctypes.byref(current), 0, 9, 10)
+    assert not migrate(ctypes.byref(current), ctypes.byref(successor), ctypes.byref(source))
+    assert adapter.awai_tpm_nv_read(ctypes.byref(current), 0, ctypes.byref(observed))
+    assert observed.value == 10
+
+
 @contextmanager
 def emulator():
     socket_path = Path("tpm-data.sock")
@@ -509,6 +573,7 @@ with emulator():
     assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), None, ctypes.byref(size)) and size.value == 0
     boot_pcr_readback(adapter)
     enrolled_boot_policy(adapter)
+    migrate_enrolled_policy(adapter)
 report["readBackAfterRestart"] = report["readBack"]
 report["lockClearedAfterRestart"] = True
 report["newBootWriteVerified"] = True
@@ -516,4 +581,5 @@ report["bootPcrReadVerified"] = True
 report["livePcrEnrolledPolicyVerifiedWithoutNvWrites"] = True
 report["enrolledCommissioningCompletesInterruptedWriteAtExactFloor"] = True
 report["managedVerityPersistedAndClearedAfterRestart"] = True
+report["protectedMigrationPreservesFloorAndVerityAfterInterruptedWrite"] = True
 print(json.dumps(report))
