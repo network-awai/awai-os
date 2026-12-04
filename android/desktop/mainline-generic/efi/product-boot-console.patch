@@ -1,0 +1,234 @@
+diff --git a/gbl/efi/src/android_boot.rs b/gbl/efi/src/android_boot.rs
+index f4a394c..8994418 100644
+--- a/gbl/efi/src/android_boot.rs
++++ b/gbl/efi/src/android_boot.rs
+@@ -78,6 +78,12 @@ pub fn efi_android_boot(
+
+         const EFI_PAGE_SIZE: u64 = const_cast!(efi_types::EFI_PAGE_SIZE);
+
++        let display = firmware_framebuffer(&entry);
++        if display.is_some() {
++            efi_println!(entry, "AWAI_EFI_KERNEL_CONSOLE frame buffer available");
++        } else {
++            efi_println!(entry, "AWAI_EFI_KERNEL_CONSOLE no compatible frame buffer");
++        }
+         let fdt = Fdt::new(fdt)?;
+         let systab_addr = entry.system_table().as_ptr() as usize;
+
+@@ -134,6 +140,7 @@ pub fn efi_android_boot(
+                 kernel.raw(),
+                 ramdisk,
+                 fdt.get_property("chosen", PROP_BOOTARGS).unwrap(),
++                display,
+                 |e820_entries, efi_info| {
+                     // "EL64" Signature tells the kernel it's a 64-bit EFI boot
+                     efi_info.efi_loader_signature = 0x34364c45;
+@@ -313,3 +320,33 @@ fn is_efi_boot_stub(kernel: &[u8]) -> bool {
+     let pe_offset = u32::from_le_bytes(kernel[0x3c..0x40].try_into().unwrap()) as usize;
+     kernel.get(pe_offset..).unwrap_or_default().starts_with(b"PE\0\0")
+ }
++
++/// Pass the active firmware framebuffer to Linux's x86 boot parameters.
++#[cfg(all(target_arch = "x86_64", not(feature = "efi_boot_stub")))]
++fn firmware_framebuffer(entry: &EfiEntry) -> Option<boot::x86::screen_info> {
++    let efi::protocol::graphics_output::LinearFramebuffer {
++        base, width, height, stride, bytes, red_pos, blue_pos,
++    } = efi::protocol::graphics_output::active_framebuffer(entry)?;
++    let upper_base = (base >> 32) as u32;
++    Some(boot::x86::screen_info {
++        orig_video_isVGA: 0x70, // VIDEO_TYPE_EFI
++        lfb_width: width,
++        lfb_height: height,
++        lfb_linelength: stride,
++        lfb_depth: 32,
++        lfb_base: base as u32,
++        ext_lfb_base: upper_base,
++        lfb_size: bytes,
++        pages: 1,
++        capabilities: 1 | if upper_base != 0 { 2 } else { 0 },
++        red_size: 8,
++        red_pos,
++        green_size: 8,
++        green_pos: 8,
++        blue_size: 8,
++        blue_pos,
++        rsvd_size: 8,
++        rsvd_pos: 24,
++        ..Default::default()
++    })
++}
+diff --git a/gbl/libboot/src/x86.rs b/gbl/libboot/src/x86.rs
+index 1759242..fde5a31 100644
+--- a/gbl/libboot/src/x86.rs
++++ b/gbl/libboot/src/x86.rs
+@@ -49,7 +49,7 @@ use liberror::{Error, Result};
+ #[cfg(feature = "fuchsia")]
+ use zbi::ZbiContainer;
+
+-pub use x86_bootparam_defs::{boot_e820_entry as e820entry, boot_params, efi_info, setup_header};
++pub use x86_bootparam_defs::{boot_e820_entry as e820entry, boot_params, efi_info, screen_info, setup_header};
+ use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout, Ref};
+
+ // Sector size is fixed to 512
+@@ -278,6 +278,7 @@ unsafe fn setup_bzimage_boot_params<'a>(
+ /// * `ramdisk`: Buffer holding the loaded ramdisk.
+ ///
+ /// * `cmdline`: Command line argument blob.
++/// * `display`: Firmware framebuffer description, when available.
+ ///
+ /// * `mmap_cb`: A caller provided callback for setting the e820 memory map. The callback takes in a
+ ///   mutable reference of e820 map entries (&mut [e820entry]). On success, it should return the
+@@ -297,6 +298,7 @@ pub unsafe fn boot_linux_bzimage<F>(
+     kernel: &[u8],
+     ramdisk: &[u8],
+     cmdline: &[u8],
++    display: Option<screen_info>,
+     mmap_cb: F,
+     low_mem_addr: usize,
+ ) -> Result<Infallible>
+@@ -307,6 +309,10 @@ where
+     let bootparam_fixup =
+         unsafe { setup_bzimage_boot_params(kernel, ramdisk, cmdline, low_mem_addr)? };
+
++    if let Some(display) = display {
++        bootparam_fixup.0.screen_info = display;
++    }
++
+     // Fix up e820 memory map.
+     let mut efi_info = bootparam_fixup.get_efi_info();
+     let num_entries = mmap_cb(bootparam_fixup.e820_map(), &mut efi_info)?;
+diff --git a/gbl/libefi/src/protocol.rs b/gbl/libefi/src/protocol.rs
+index 8114c13..a68094b 100644
+--- a/gbl/libefi/src/protocol.rs
++++ b/gbl/libefi/src/protocol.rs
+@@ -24,6 +24,7 @@ use core::{
+ };
+ use efi_types::{defs::EfiGuid, protocol::Client, Identified};
+
++pub mod graphics_output;
+ pub mod block_io;
+ pub mod block_io2;
+ pub mod device_path;
+diff --git a/gbl/libefi/src/protocol/graphics_output.rs b/gbl/libefi/src/protocol/graphics_output.rs
+new file mode 100644
+index 0000000..f9f59d4
+--- /dev/null
++++ b/gbl/libefi/src/protocol/graphics_output.rs
+@@ -0,0 +1,117 @@
++// Copyright 2023, The Android Open Source Project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++//! Read the active UEFI graphics mode as a linear framebuffer.
++
++use crate::protocol::{MaybeVersioned, ProtocolInfo, Requirement};
++use crate::EfiEntry;
++use efi_types::EfiGuid;
++
++#[repr(C)]
++struct ModeInfo {
++    version: u32,
++    width: u32,
++    height: u32,
++    pixel_format: u32,
++    pixel_mask: [u32; 4],
++    pixels_per_scan_line: u32,
++}
++
++#[repr(C)]
++struct Mode {
++    max_mode: u32,
++    mode: u32,
++    info: *const ModeInfo,
++    info_size: usize,
++    frame_buffer_base: u64,
++    frame_buffer_size: usize,
++}
++
++#[repr(C)]
++struct GraphicsOutput {
++    query_mode: *const core::ffi::c_void,
++    set_mode: *const core::ffi::c_void,
++    blt: *const core::ffi::c_void,
++    mode: *const Mode,
++}
++
++impl MaybeVersioned for GraphicsOutput {}
++
++struct GraphicsOutputProtocol;
++impl ProtocolInfo for GraphicsOutputProtocol {
++    type InterfaceType = GraphicsOutput;
++    const GUID: EfiGuid = EfiGuid::new(
++        0x9042a9de,
++        0x23dc,
++        0x4a38,
++        [0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a],
++    );
++    const REQUIREMENT: Requirement = Requirement::Optional;
++}
++
++/// Validated 32-bit RGB or BGR framebuffer backed by firmware memory.
++pub struct LinearFramebuffer {
++    /// Framebuffer physical address.
++    pub base: u64,
++    /// Active width in pixels.
++    pub width: u16,
++    /// Active height in pixels.
++    pub height: u16,
++    /// Bytes per scan line.
++    pub stride: u16,
++    /// Bytes used by the active mode.
++    pub bytes: u32,
++    /// Bit offset of the red channel.
++    pub red_pos: u8,
++    /// Bit offset of the blue channel.
++    pub blue_pos: u8,
++}
++
++/// Copy an active, compatible GOP mode before ExitBootServices.
++pub fn active_framebuffer(entry: &EfiEntry) -> Option<LinearFramebuffer> {
++    let services = entry.system_table().boot_services();
++    let handles = services.locate_handle_buffer_by_protocol::<GraphicsOutputProtocol>().ok()?;
++    handles.handles().iter().find_map(|&handle| {
++        let gop = services.open_protocol::<GraphicsOutputProtocol>(handle).ok()?;
++        // SAFETY: The protocol is open, and UEFI owns its mode and information
++        // structures until a mode change or ExitBootServices. No data is borrowed
++        // from the protocol after returning the copied screen description.
++        let mode = unsafe { gop.interface().mode.as_ref()? };
++        if mode.info_size < core::mem::size_of::<ModeInfo>() {
++            return None;
++        }
++        // SAFETY: The query above checked that the live mode information
++        // covers the firmware's GOP mode structure.
++        let info = unsafe { mode.info.as_ref()? };
++        let (red_pos, blue_pos) = match info.pixel_format {
++            0 => (0, 16),
++            1 => (16, 0),
++            _ => return None,
++        };
++        let width: u16 = info.width.try_into().ok()?;
++        let height: u16 = info.height.try_into().ok()?;
++        let stride: u16 = info.pixels_per_scan_line.checked_mul(4)?.try_into().ok()?;
++        let bytes = u32::from(stride) * u32::from(height);
++        if width == 0 || height == 0 || info.pixels_per_scan_line < info.width
++            || bytes as usize > mode.frame_buffer_size || mode.frame_buffer_base == 0
++            || mode.frame_buffer_base.checked_add(u64::from(bytes)).is_none()
++        {
++            return None;
++        }
++
++        Some(LinearFramebuffer {
++            base: mode.frame_buffer_base, width, height, stride, bytes, red_pos, blue_pos,
++        })
++    })
++}

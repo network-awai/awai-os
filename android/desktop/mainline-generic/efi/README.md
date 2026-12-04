@@ -86,6 +86,20 @@ key in libavb RSA4096 format. Registration compares the backend key
 byte-for-byte with the checked-in public trust anchor before initializing
 either protocol table. The reference backend still refuses registration.
 
+## Early local display on x64
+
+The staging script includes the framebuffer handoff in the normal signed EFI
+build. Before releasing firmware boot services, the x64 bzImage path copies
+a supported GOP framebuffer into Linux boot parameters. The
+`AWAI_EFI_KERNEL_CONSOLE` marker is an EFI observation. Only subsequent kernel
+output proves that the kernel ran. Firmware without a supported linear
+framebuffer continues through the existing boot path.
+
+This path provides local output through HDMI or KVM. It leaves the Android
+build's authenticated ADB controls in place and adds no remote service.
+Verify EFI signature, TPM policy compatibility, and EFI and kernel output
+on each physical PC class before recording device acceptance.
+
 ## Read-only TPM preflight
 
 `tcg2-probe.c` is a standalone x86_64 EFI application. It displays the
