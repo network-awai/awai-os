@@ -47,6 +47,13 @@ when the names differ from `card0` and `renderD128`. The staged SELinux labels
 cover the GPU attributes Mesa uses for identification. Record the device evidence
 used for the input with the candidate.
 
+For a Radeon and Realtek shipment build, pass `--pc-firmware "$LINUX_FIRMWARE_SRC"`
+on stage, check, and unstage. The source must contain the Linux firmware revision
+pinned by `android/desktop/pc-ab-device/pc-firmware.py`. The Generic A/B product
+installs these inputs in the AVB-protected vendor image. Verify the staged
+target-files using `pc-firmware.py verify --generic "$TARGET_FILES" "$LINUX_FIRMWARE_SRC"`
+before signing.
+
 The script adds the separate `lineage_Generic_x86_64_awai_ab` product while
 retaining the `Generic_x86_64` Android device identity. Its BoardConfig
 only applies to that product. The pinned source still has its legacy

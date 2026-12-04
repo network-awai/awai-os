@@ -56,7 +56,7 @@ def gpu_genfs_contexts(pci_path, nodes):
     return "".join(f"genfscon sysfs {path} u:object_r:{label}:s0\n" for path, label in entries).encode()
 
 
-def changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None):
+def changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None):
     device = source / DEVICE
     vendor = source / "vendor/mainline"
     zstd = source / "external/zstd"
@@ -98,6 +98,20 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
     if update_installer:
         product_extra += f"$(call inherit-product, {UPDATE_INSTALLER_PRODUCT})\n"
 
+    if pc_firmware is not None:
+        firmware_tool = runpy.run_path(str(HERE.parents[1] / "pc-ab-device/pc-firmware.py"))
+        payload = firmware_tool["installed_files"](firmware_tool["pinned_files"](pc_firmware, generic=True))
+        staged_firmware = f"{fragments}/pc-firmware"
+        mapping = []
+        for name, content in sorted(payload.items()):
+            mapping.append(f"    {staged_firmware}/{name}:$(TARGET_COPY_OUT_VENDOR)/{name}")
+            yield source / staged_firmware / name, None, content
+        continuation = " \\"
+        firmware_makefile = "\n".join(["PRODUCT_COPY_FILES +=" + continuation,
+                                        (continuation + "\n").join(mapping)])
+        yield source / staged_firmware / "firmware.mk", None, (firmware_makefile + "\n").encode()
+        product_extra += f"include {staged_firmware}/firmware.mk\n"
+
     yield device / boards, board, board + f"""
 ifeq ($(TARGET_PRODUCT),{PRODUCT})
 AWAI_GENERIC_AB_BOOT_PACKAGING := true
@@ -119,7 +133,8 @@ PRODUCT_DEVICE := Generic_x86_64
 """.encode()
 
     for name in ["boot-image-board.mk", "boot-image-product.mk", "fstab.generic_awai_ab",
-                 "init.awai_ab_persist.rc", "sepolicy/awai_ab_persist.te", "sepolicy/file_contexts"]:
+                 "init.awai_ab_persist.rc", "sepolicy/awai_ab_persist.te", "sepolicy/file_contexts",
+                 "sepolicy/service_contexts"]:
         yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
 
     policy = device / "awai-ab" / "sepolicy"
@@ -139,10 +154,10 @@ PRODUCT_DEVICE := Generic_x86_64
     yield zstd / "Android.bp", bp, patched_source(source, "Android.bp", bp, "zstd-vendor-visibility.patch")
 
 
-def select_changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None):
+def select_changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None):
     selected = []
     for path, original_bytes, staged_bytes in changes(source, config, action, ota_layout, standard_apps,
-                                                     update_installer, gpu_labels):
+                                                     update_installer, gpu_labels, pc_firmware):
         # Refuse symlinks, directories and local content even if unrelated paths are dirty.
         if path.resolve() != path or (path.exists() and not path.is_file()):
             raise ValueError(f"refusing unexpected filesystem entry: {path}")
@@ -155,8 +170,8 @@ def select_changes(source, config, action, ota_layout, standard_apps=False, upda
     return selected
 
 
-def apply(action, source, config, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None):
-    selected = select_changes(source, config, action, ota_layout, standard_apps, update_installer, gpu_labels)
+def apply(action, source, config, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None):
+    selected = select_changes(source, config, action, ota_layout, standard_apps, update_installer, gpu_labels, pc_firmware)
     if action == "check":
         if selected:
             raise ValueError("candidate staging is incomplete")
@@ -188,13 +203,15 @@ def main():
     parser.add_argument("--gpu-pci-path", help="GPU function path observed on the shipment hardware")
     parser.add_argument("--gpu-drm-node", action="append",
                         help="observed card or render node name; defaults to card0 and renderD128")
+    parser.add_argument("--pc-firmware", type=Path,
+                        help="linux-firmware checkout containing the pinned Radeon and Realtek inputs")
     args = parser.parse_args()
     if args.gpu_drm_node and not args.gpu_pci_path:
         parser.error("--gpu-drm-node requires --gpu-pci-path")
     try:
         gpu_labels = gpu_genfs_contexts(args.gpu_pci_path, args.gpu_drm_node) if args.gpu_pci_path else None
         apply(args.action, args.source.resolve(), args.config.resolve(), args.ota_layout, args.standard_apps,
-              args.update_installer, gpu_labels)
+              args.update_installer, gpu_labels, args.pc_firmware)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 
