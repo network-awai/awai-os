@@ -119,6 +119,14 @@ include {config}
 include {fragments}/boot-image-board.mk
 {board_extra}endif
 """.encode()
+    # Keep the platform default for panels whose nominal 60 Hz mode is slightly higher.
+    properties = "configs/properties/vendor.prop"
+    vendor_properties = original(device, GENERIC, properties)
+    restriction = b"ro.surface_flinger.enable_frame_rate_override=false\n"
+    if vendor_properties.splitlines(keepends=True).count(restriction) != 1:
+        raise ValueError("unexpected pinned SurfaceFlinger frame-rate configuration")
+    yield device / properties, vendor_properties, vendor_properties.replace(restriction, b"")
+
     yield device / products, product_list, product_list + f"""
 PRODUCT_MAKEFILES += $(LOCAL_DIR)/Generic_x86_64/{PRODUCT}.mk
 COMMON_LUNCH_CHOICES += {PRODUCT}-userdebug
