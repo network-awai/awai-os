@@ -47,6 +47,27 @@ release certificate roles under `apkMapping`. The verifier uses public
 certificates and emits their SHA-256 fingerprints. Archive the receipt with the
 other signing checks, then qualify the signed candidate by booting it.
 
+A signed tree can also be checked on its own, without the original certificates.
+Extract the signed target-files and compare the policies with the certificates
+that sign its APKs:
+
+```sh
+python3 android/release-signing/check-seinfo-certs.py "$signed_target_files_dir" \
+  --apk bluetooth="$bt_apex/app/Bluetooth@BUILD/Bluetooth.apk" \
+  --apk nfc="$nfc_apex/priv-app/NfcNciApex@BUILD/NfcNciApex.apk" \
+  --apk sdk_sandbox="$adservices_apex/app/SdkSandbox@BUILD/SdkSandbox.apk" \
+  --require bluetooth --require nfc --require sdk_sandbox
+```
+
+The three `--apk` paths come from `deapexer extract` of `com.android.bt`,
+`com.android.nfcservices` and `com.android.adservices`. The command exits with an
+error when a policy names another certificate for `platform`, `network_stack`,
+`media` or a role passed with `--apk`. Run it before assembling media and again
+after any repack of the signed tree. A mismatch gives the affected system apps
+seinfo `default`; their zygote children abort and the device reboots with
+`reboot,RescueParty` before Welcome. The 7735HS release 1796440390 failed this
+way on the device ([AWAI-3612](https://linear.app/kotobalabs/issue/AWAI-3612)).
+
 The `make` and `verify` commands remain available for the
 [derived development image](../desktop/derived-image/README.md).
 

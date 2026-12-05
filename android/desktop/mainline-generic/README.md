@@ -9,6 +9,7 @@ development target.
 /path/to/awai-os/android/desktop/mainline-generic/apply-taskbar-default.sh "$LINEAGE_SRC"
 /path/to/awai-os/android/desktop/mainline-generic/apply-setupwizard-welcome.sh "$LINEAGE_SRC"
 /path/to/awai-os/android/desktop/mainline-generic/apply-graphics-mapper-labels.sh "$LINEAGE_SRC"
+/path/to/awai-os/android/desktop/mainline-generic/apply-swcodec-seccomp.sh "$LINEAGE_SRC"
 cd "$LINEAGE_SRC"
 source build/envsetup.sh
 lunch lineage_Generic_x86_64-userdebug
@@ -23,6 +24,11 @@ Home screen. The launcher hides its duplicate hotseat icons in that state.
 Use the taskbar divider menu to change the preference. After setup, verify
 mouse access to the app list from both Home and Settings, then reboot and
 check the taskbar on both screens again. Check the explicit opt-out too.
+
+`apply-swcodec-seccomp.sh` adds `sched_setaffinity` to the vendor seccomp rules of
+media.swcodec. The gbm_mesa gralloc mapper loads Mesa into the codec process and
+Mesa pins its worker threads. On the 7735HS, minijail killed media.swcodec at
+that call until the rule was added.
 
 On a fresh desktop setup, verify the Awai OS mark and message on Welcome.
 Start should open Language with 日本語 first. Selecting it should continue setup
