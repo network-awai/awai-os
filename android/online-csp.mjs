@@ -15,17 +15,80 @@ const SAFE_REL_PATH_RE = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
 const NON_INT_NUMBER = Symbol('non-int-number');
 const INT64_NUMBER = Symbol('int64-number');
 
+function readCatalogSource() {
+  return readFileSync(new URL('./shared/src/network/awai/platform/Catalog.java', import.meta.url), 'utf8');
+}
+
 function loadCatalogOnlineIds() {
-  const src = readFileSync(new URL('./shared/src/network/awai/platform/Catalog.java', import.meta.url), 'utf8');
+  const src = readCatalogSource();
   const m = src.match(/public static String onlineFileFor\(String id\)[\s\S]*?^\s*\}/m);
   if (!m) throw Error('online-pins: unable to read Catalog.onlineFileFor');
   const body = m[0];
   const ids = new Set();
-  for (const match of body.matchAll(/"((?:network|app)\.[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+)"/g)) {
+  for (const match of body.matchAll(/"((?:network|app)\.[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)*)"/g)) {
     ids.add(match[1]);
   }
   if (body.includes('REGISTRY_ASSOC')) ids.add('network.itonami.registry.assoc');
   return ids;
+}
+
+// The Android Store requires the exact Catalog.assetFor path in the signed artifact.
+export function loadOnlineCatalogAssets() {
+  const src = readCatalogSource();
+  const body = src.match(/public static String assetFor\(String id\)[\s\S]*?^\s*\}/m)?.[0];
+  if (!body) throw Error('online-pins: unable to read Catalog.assetFor');
+  const assets = new Map([...body.matchAll(/if \("([^"]+)"\.equals\(id\)\) return "(packages\/[a-z0-9-]+\.apk)";/g)]
+    .map(match => [match[1], match[2]]));
+  const registry = src.match(/String REGISTRY_ASSOC = "([^"]+)";/)?.[1];
+  const registryAsset = body.match(/REGISTRY_ASSOC\.equals\(id\)\) return "([^"]+)";/)?.[1];
+  if (!registry || !registryAsset) throw Error('online-pins: missing Registry Assoc artifact');
+  assets.set(registry, registryAsset);
+  return id => assets.get(id) ?? (CATALOG_APP_RE.test(id) ? `packages/${id.slice('network.itonami.'.length)}.apk` : null);
+}
+
+// Read the device's APK limits at build time, keeping the global pointer cap separate.
+export function loadOnlineCatalogApkLimits() {
+  const src = readCatalogSource();
+  const body = src.match(/public static int maxApkBytes\(String id\) throws SecurityException \{([\s\S]*?)^    \}/m)?.[1];
+  const registry = src.match(/String REGISTRY_ASSOC = "([^"]+)";/)?.[1];
+  const local = src.match(/List<String> LOCAL_APPS = [^\n]*\.asList\(([\s\S]*?)\)\);/)?.[1];
+  if (!body || !registry || !local) throw Error('online-pins: unable to read Catalog APK limits');
+
+  const limits = new Map();
+  let catalogLimit;
+  const rules = body.replace(/\/\/[^\n]*/g, '').split(';').map(rule => rule.trim()).filter(Boolean);
+  if (rules.pop() !== 'throw new SecurityException("unknown-app")') {
+    throw Error('online-pins: unrecognized Catalog APK limit fallback');
+  }
+  for (const rule of rules) {
+    const parts = rule.match(/^if\s*\(([\s\S]+)\)\s+return\s+(.+)$/);
+    if (!parts) throw Error('online-pins: unrecognized Catalog APK limit');
+    const [, condition, value] = parts;
+    if (condition === 'previewAsset(id) != null' && value === 'MAX_PREVIEW_APK_BYTES') continue;
+    const bytes = (value === 'MAX_CATALOG_APP_BYTES'
+      ? src.match(/int MAX_CATALOG_APP_BYTES = (\d+) \* 1024 \* 1024;/)
+      : value.match(/^(\d+) \* 1024 \* 1024$/))?.[1] * 1024 * 1024;
+    if (!Number.isSafeInteger(bytes) || bytes < 1) throw Error('online-pins: invalid Catalog APK limit');
+
+    if (condition === 'catalogSuffix(id) != null') {
+      catalogLimit = bytes;
+      continue;
+    }
+    let ids;
+    if (condition === 'REGISTRY_ASSOC.equals(id)') ids = [registry];
+    else if (condition === 'localSuffix(id) != null') {
+      ids = JSON.parse(`[${local}]`).map(suffix => `network.itonami.${suffix}`);
+    } else {
+      ids = condition.split(/\s*\|\|\s*/).map(choice => {
+        const id = choice.match(/^"([^"]+)"\.equals\(id\)$/)?.[1];
+        if (!id) throw Error('online-pins: unrecognized Catalog APK limit condition');
+        return id;
+      });
+    }
+    for (const id of ids) if (!limits.has(id)) limits.set(id, bytes);
+  }
+  if (!catalogLimit) throw Error('online-pins: missing catalog APK limit');
+  return id => limits.get(id) ?? (CATALOG_APP_RE.test(id) ? catalogLimit : null);
 }
 
 /**

@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -63,29 +64,36 @@ def configure_release(checkout, url):
         raise ValueError("unexpected Updater source revision")
     patch_dir = Path(__file__).resolve().parent / "patches"
     apply = [*git, "apply", "--unidiff-zero"]
+    generic = str(patch_dir / "updater-generic-auto-maintenance.patch")
     maintenance = str(patch_dir / "updater-pc-maintenance.patch")
-    if subprocess.run([*apply, "--reverse", "--check", maintenance],
+
+    if subprocess.run([*apply, "--reverse", "--check", generic],
                       capture_output=True).returncode == 0:
         configure(checkout, url)
         return
 
-    pending = []
-    for name in ("updater-empty-feed-withdrawal.patch", "updater-serialize-ab-preparation.patch"):
-        patch = str(patch_dir / name)
-        if subprocess.run([*apply, "--reverse", "--check", patch],
-                          capture_output=True).returncode != 0:
-            subprocess.run([*apply, "--check", patch], check=True)
-            pending.append(patch)
-    if pending:
-        subprocess.run([*apply, *pending], check=True)
+    pending = [generic]
+    if subprocess.run([*apply, "--reverse", "--check", maintenance],
+                      capture_output=True).returncode != 0:
+        pending = [
+            str(patch_dir / "updater-empty-feed-withdrawal.patch"),
+            str(patch_dir / "updater-serialize-ab-preparation.patch"),
+            maintenance,
+            generic,
+        ]
+    applied = []
     try:
-        subprocess.run([*apply, "--check", maintenance], check=True)
-        subprocess.run([*apply, maintenance], check=True)
-    except subprocess.CalledProcessError:
-        if pending:
-            subprocess.run([*apply, "--reverse", *pending], check=True)
+        for patch in pending:
+            if subprocess.run([*apply, "--reverse", "--check", patch],
+                              capture_output=True).returncode == 0:
+                continue
+            subprocess.run([*apply, patch], check=True)
+            applied.append(patch)
+        configure(checkout, url)
+    except (subprocess.CalledProcessError, OSError, ValueError):
+        for patch in reversed(applied):
+            subprocess.run([*apply, "--reverse", patch], check=True)
         raise
-    configure(checkout, url)
 
 
 def apk_resources(apk, aapt2):
@@ -98,19 +106,128 @@ def verify_apk(apk, url, aapt2):
         raise ValueError("built Updater default feed does not match the configured release URL")
 
 
-def verified_sha256(file, expected):
+def verified_sha256(file, expected, label="ZIP"):
     digest = hashlib.sha256()
     for chunk in iter(lambda: file.read(1024 * 1024), b""):
         digest.update(chunk)
     if digest.hexdigest() != expected:
-        raise ValueError("ZIP digest differs from the signing record")
+        raise ValueError(f"{label} digest differs from the signing record")
 
 
 def properties(text):
     return dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
 
 
-def verify_target_files(package, expected_sha256, url, device, aapt2):
+def verify_standard_apks(archive, expected_apks):
+    verified = {}
+    apk_name = r"[A-Za-z0-9_][A-Za-z0-9_.+-]*"
+    for entry, digest in expected_apks:
+        if not re.fullmatch(rf"(?:SYSTEM|SYSTEM_EXT|PRODUCT)/(?:app|priv-app)/{apk_name}/{apk_name}\.apk", entry):
+            raise ValueError(f"invalid preinstalled APK path: {entry}")
+        if entry in verified or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError(f"invalid or duplicate preinstalled APK pin: {entry}")
+        members = [member for member in archive.infolist() if member.filename == entry]
+        if len(members) != 1:
+            raise ValueError(f"expected one preinstalled APK at {entry}")
+        with archive.open(members[0]) as content:
+            verified_sha256(content, digest, entry)
+        verified[entry] = digest
+    return verified
+
+
+MAINLINE_GENERIC_DEVICE = "Generic_x86_64"
+MAINLINE_GENERIC_LOGICAL = {"system", "vendor", "system_dlkm", "vendor_dlkm"}
+MAINLINE_GENERIC_AVB = MAINLINE_GENERIC_LOGICAL | {"boot", "vendor_boot"}
+MAINLINE_GENERIC_PROTECTED = {
+    "efi", "bios", "esp", "awai_esp", "awai_generic", "misc", "persist",
+    "metadata", "userdata", "awai_ab_metadata", "awai_ab_userdata", "awai_boot_state",
+    "super", "firmware",
+}
+
+
+def is_mainline_generic(build):
+    return MAINLINE_GENERIC_DEVICE in (
+        build.get("ro.product.device"), build.get("ro.product.system.device"),
+        build.get("ro.lineage.device"),
+    )
+
+
+def verify_mainline_generic_ab(archive, metadata):
+    """Check the disk and boot inputs needed by the Mainline Generic migration layout."""
+    if metadata.get("avb_enable") != "true":
+        raise ValueError("Mainline Generic OTA requires AVB")
+    partition_list = archive.read("META/ab_partitions.txt").decode("utf-8").split()
+    partitions = set(partition_list)
+    if len(partitions) != len(partition_list) or any(not re.fullmatch(r"[a-z][a-z0-9_]*", p) for p in partitions):
+        raise ValueError("Mainline Generic OTA partition names must be valid and unique")
+    if not (MAINLINE_GENERIC_AVB | {"vbmeta"}) <= partitions:
+        raise ValueError("Mainline Generic OTA lacks boot, vendor_boot, vbmeta or a required logical partition")
+    physical_names = {p[:-2] if p.endswith(("_a", "_b")) else p for p in partitions}
+    if physical_names & MAINLINE_GENERIC_PROTECTED:
+        raise ValueError("Mainline Generic OTA includes protected disk partitions")
+
+    dynamic = properties(archive.read("META/dynamic_partitions_info.txt").decode("utf-8"))
+    logical = set(dynamic.get("dynamic_partition_list", "").split())
+    images = {"boot": b"ANDROID!", "vendor_boot": b"VNDRBOOT"}
+    images.update({p: b"AVB0" for p in partitions if p == "vbmeta" or p.startswith("vbmeta_")})
+    if (dynamic.get("use_dynamic_partitions") != "true"
+        or dynamic.get("dynamic_partition_retrofit") == "true"
+        or dynamic.get("super_metadata_device") != "super"
+        or not MAINLINE_GENERIC_LOGICAL <= logical
+        or not logical <= partitions
+        or logical.intersection(images)):
+        raise ValueError("Mainline Generic OTA lacks a compatible single-super partition layout")
+
+    boot_hal = "VENDOR/apex/com.android.hardware.boot.grub"
+    members = [entry for entry in archive.infolist()
+               if entry.filename in {boot_hal + ".apex", boot_hal + ".capex"}]
+    if len(members) != 1 or members[0].file_size == 0:
+        raise ValueError("Mainline Generic OTA requires the GRUB BootControl APEX")
+
+    for name in sorted(partitions):
+        member = f"IMAGES/{name}.img"
+        candidates = [entry for entry in archive.infolist() if entry.filename == member]
+        if len(candidates) != 1 or candidates[0].file_size == 0:
+            raise ValueError(f"Mainline Generic target-files requires one nonempty {member}")
+        if name in images:
+            header = images[name]
+            with archive.open(candidates[0]) as image:
+                if image.read(len(header)) != header:
+                    raise ValueError(f"Mainline Generic target-files has an invalid {member} header")
+
+
+def verify_mainline_generic_avb(archive, partitions, directory, public_key, avbtool):
+    if public_key is None:
+        raise ValueError("Mainline Generic release verification requires --avb-public-key")
+    with public_key.open("rb") as pem:
+        if pem.readline(128).strip() not in (b"-----BEGIN PUBLIC KEY-----", b"-----BEGIN RSA PUBLIC KEY-----"):
+            raise ValueError("Mainline Generic release verification requires a public PEM key")
+
+    for name in sorted(partitions):
+        with archive.open(f"IMAGES/{name}.img") as source, (directory / f"{name}.img").open("wb") as target:
+            shutil.copyfileobj(source, target)
+    root = directory / "vbmeta.img"
+    env = {key: value for key, value in os.environ.items()
+           if key not in {"PYTHONOPTIMIZE", "ANDROID_SECURE_STORAGE_CMD"}}
+    info = subprocess.check_output([avbtool, "info_image", "--image", str(root)], text=True, env=env)
+    if not re.search(r"^Flags:[ \t]+0$", info, re.MULTILINE):
+        raise ValueError("Mainline Generic root vbmeta must enable verification and hashtrees")
+    if not re.search(r"^Algorithm:[ \t]+SHA256_RSA(?:2048|4096|8192)$", info, re.MULTILINE):
+        raise ValueError("Mainline Generic root vbmeta requires a SHA256 RSA signature")
+
+    subprocess.run([avbtool, "verify_image", "--image", str(root), "--key", str(public_key)],
+                   text=True, stdout=subprocess.PIPE, env=env, check=True)
+    digests = json.loads(subprocess.check_output(
+        [avbtool, "print_partition_digests", "--image", str(root), "--json"], text=True, env=env,
+    ))
+    covered = {p["name"] for p in digests["partitions"] if p["digest"]}
+    missing = MAINLINE_GENERIC_AVB - covered
+    if missing:
+        raise ValueError(f"Mainline Generic root vbmeta lacks digests for: {', '.join(sorted(missing))}")
+
+
+def verify_target_files(package, expected_sha256, url, device, aapt2, expected_apks=(),
+                        *, avb_public_key=None, avbtool="avbtool"):
     with package.open("rb") as file:
         verified_sha256(file, expected_sha256)
         with ZipFile(file) as archive, tempfile.TemporaryDirectory() as stage:
@@ -142,6 +259,11 @@ def verify_target_files(package, expected_sha256, url, device, aapt2):
             if values("lineage.updater.uri") - {url}:
                 raise ValueError("built properties override the selected release feed")
 
+            if device == MAINLINE_GENERIC_DEVICE:
+                verify_mainline_generic_ab(archive, metadata)
+                verify_mainline_generic_avb(archive, partitions, Path(stage), avb_public_key, avbtool)
+
+            standard_apks = verify_standard_apks(archive, expected_apks)
             apk_paths = {}
             for name in ("Updater", "LineageSetupWizard"):
                 members = [entry for entry in archive.infolist() if entry.filename.endswith(f"/{name}.apk")]
@@ -156,8 +278,14 @@ def verify_target_files(package, expected_sha256, url, device, aapt2):
             if not re.search(r"\bresource \S+ layout/awai_welcome_activity\b",
                              apk_resources(apk_paths["LineageSetupWizard"], aapt2)):
                 raise ValueError("built SetupWizard does not include Awai Welcome")
-    return {"targetFilesSha256": expected_sha256, "device": device,
-            "feed": url, "abPartitions": sorted(partitions), "welcome": True}
+    result = {"targetFilesSha256": expected_sha256, "device": device,
+              "feed": url, "abPartitions": sorted(partitions), "welcome": True}
+    if standard_apks:
+        result["standardApkSha256"] = standard_apks
+    if device == MAINLINE_GENERIC_DEVICE:
+        result["mainlineGenericAbLayoutChecked"] = True
+        result["mainlineGenericAvbVerified"] = True
+    return result
 
 
 def zip_data_range(file, entry):
@@ -196,6 +324,7 @@ def validate_stream_ranges(file, ota, properties, package_size):
     for name, location in expected.items():
         if ranges.get(name) != location:
             raise ValueError(f"{name}: streaming range differs from the OTA ZIP")
+    return expected
 
 
 def make_index(package, url, expected_sha256, device, release_type, version, source_build, *, require_streaming=False):
@@ -222,6 +351,8 @@ def make_index(package, url, expected_sha256, device, release_type, version, sou
                 raise ValueError("OTA payload properties exceed the Updater limit")
     if metadata.get("ota-type") != "AB" or device not in metadata.get("pre-device", "").split("|"):
         raise ValueError("OTA is not an A/B payload for the selected device")
+    if device == MAINLINE_GENERIC_DEVICE and metadata.get("pre-device") != device:
+        raise ValueError("expected OTA device identity Generic_x86_64")
     required_source = metadata.get("pre-build-incremental")
     if required_source != source_build or (source_build is None and metadata.get("pre-build")):
         raise ValueError("OTA source build does not match the selected feed")
@@ -239,14 +370,57 @@ def make_index(package, url, expected_sha256, device, release_type, version, sou
     return [{"datetime": timestamp, "files": [artifact], "type": release_type, "version": version}]
 
 
-def target_build(package, digest):
+SYSTEM_OTA_CERTIFICATES = "SYSTEM/etc/security/otacerts.zip"
+OTA_CERTIFICATE_ZIP_LIMIT = 64 * 1024
+
+
+def verify_system_ota_certificate(target, expected):
+    archives = [entry for entry in target.infolist() if entry.filename == SYSTEM_OTA_CERTIFICATES]
+    if len(archives) != 1 or not 0 < archives[0].file_size <= OTA_CERTIFICATE_ZIP_LIMIT:
+        raise ValueError("expected one bounded system OTA certificate archive")
+    with ZipFile(io.BytesIO(target.read(archives[0]))) as certificates:
+        members = [entry for entry in certificates.infolist() if not entry.is_dir()]
+        if not members or sum(entry.file_size for entry in members) > OTA_CERTIFICATE_ZIP_LIMIT:
+            raise ValueError("invalid size of system OTA certificates")
+        pinned = any(
+            hashlib.sha256(ssl.PEM_cert_to_DER_cert(certificates.read(entry).decode("ascii"))).hexdigest()
+            == expected
+            for entry in members
+        )
+    if not pinned:
+        raise ValueError("system OTA certificate archive does not contain the pinned signing certificate")
+
+
+def read_root_rollback_index(archive):
+    with archive.open("IMAGES/vbmeta.img") as image:
+        header = image.read(256)
+    if len(header) != 256 or header[:4] != b"AVB0":
+        raise ValueError("Mainline Generic requires a complete root vbmeta header")
+    index, _, location = struct.unpack_from(">QII", header, 112)
+    if location != 0:
+        raise ValueError("Mainline Generic requires root AVB rollback location 0")
+    return index
+
+
+def read_target_build(package, digest, *, ota_certificate_sha256=None, read_rollback=False):
     with package.open("rb") as file:
         verified_sha256(file, digest)
         with ZipFile(file) as target:
             build = properties(target.read("SYSTEM/build.prop").decode())
-            if properties(target.read("META/misc_info.txt").decode()).get("ab_update") != "true":
+            metadata = properties(target.read("META/misc_info.txt").decode())
+            if metadata.get("ab_update") != "true":
                 raise ValueError("expected A/B target-files")
-            return build
+            if is_mainline_generic(build):
+                verify_mainline_generic_ab(target, metadata)
+                if ota_certificate_sha256 is not None:
+                    verify_system_ota_certificate(target, ota_certificate_sha256)
+            rollback = read_root_rollback_index(target) if read_rollback else None
+            return build, rollback
+
+
+def target_build(package, digest, *, ota_certificate_sha256=None):
+    build, _ = read_target_build(package, digest, ota_certificate_sha256=ota_certificate_sha256)
+    return build
 
 
 def verify_certificate(cert, cert_digest):
@@ -255,9 +429,16 @@ def verify_certificate(cert, cert_digest):
         raise ValueError("OTA certificate SHA-256 differs from the signing record")
 
 
-def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_digest, checker, *, require_streaming=False):
+def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_digest, checker, *,
+               require_streaming=False, require_mainline_generic=False, installed_build=None, full_ota=False):
     verify_certificate(cert, cert_digest)
-    build = target_build(target, target_digest)
+    check_rollback = installed_build is not None
+    if check_rollback and (source is None or source_digest is None):
+        raise ValueError("installed target-files and their SHA-256 are required for publication")
+    build, rollback = read_target_build(target, target_digest, ota_certificate_sha256=cert_digest,
+                                        read_rollback=check_rollback)
+    if require_mainline_generic and not is_mainline_generic(build):
+        raise ValueError("expected Mainline Generic target-files")
     with ota.open("rb") as file:
         ota_digest = hashlib.file_digest(file, "sha256").hexdigest()
         with ZipFile(file) as package:
@@ -266,6 +447,8 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
             metadata = properties(package.read("META-INF/com/android/metadata").decode())
             if metadata.get("ota-type") != "AB" or "payload.bin" not in package.namelist():
                 raise ValueError("expected an A/B OTA payload")
+            if is_mainline_generic(build) and metadata.get("pre-device") != MAINLINE_GENERIC_DEVICE:
+                raise ValueError("expected OTA device identity Generic_x86_64")
             if require_streaming:
                 stream_ranges = metadata.get("ota-property-files")
                 if not stream_ranges:
@@ -282,18 +465,29 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
         if metadata.get(field) != build[prop]:
             raise ValueError(f"{field} does not match the target build")
 
-    if source is None:
-        if source_digest is not None or {"pre-build", "pre-build-incremental"} & metadata.keys():
-            raise ValueError("expected a full OTA")
-    else:
+    if source is None and source_digest is not None:
+        raise ValueError("expected a full OTA")
+    if (source is None or full_ota) and {"pre-build", "pre-build-incremental"} & metadata.keys():
+        raise ValueError("expected a full OTA")
+    if source is not None:
         if source_digest is None:
             raise ValueError("source target-files SHA-256 is required for an incremental OTA")
-        before = target_build(source, source_digest)
-        if (metadata.get("pre-build") != before["ro.build.fingerprint"] or
-            metadata.get("pre-build-incremental") != before["ro.build.version.incremental"]):
+        before, before_rollback = read_target_build(source, source_digest, ota_certificate_sha256=cert_digest,
+                                                    read_rollback=check_rollback)
+        if is_mainline_generic(before) != is_mainline_generic(build):
+            raise ValueError("cannot incrementally update between Mainline Generic and another device")
+        if not full_ota and (metadata.get("pre-build") != before["ro.build.fingerprint"] or
+                             metadata.get("pre-build-incremental") != before["ro.build.version.incremental"]):
             raise ValueError("OTA does not match the source build")
         if int(build["ro.build.date.utc"]) <= int(before["ro.build.date.utc"]):
-            raise ValueError("expected an incremental OTA to a newer build")
+            raise ValueError("expected an OTA to a newer build")
+        if check_rollback:
+            if before["ro.build.version.incremental"] != installed_build:
+                raise ValueError("installed target-files do not match the OTA feed build")
+            if build["ro.build.version.incremental"] == installed_build:
+                raise ValueError("OTA target must use a different build than the installed build")
+            if rollback < before_rollback:
+                raise ValueError(f"OTA root AVB rollback index {rollback} is below installed index {before_rollback}")
 
     result = subprocess.run(
         [checker, str(cert), str(ota)], capture_output=True, text=True, check=True,
@@ -305,10 +499,14 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
         raise ValueError("AOSP checker did not verify both package and payload signatures")
     with ota.open("rb") as file:
         verified_sha256(file, ota_digest)
-    return {"otaSha256": ota_digest, "certificateSha256": cert_digest,
-            "targetFilesSha256": target_digest, "sourceTargetFilesSha256": source_digest,
-            "incremental": metadata["post-build-incremental"], "payloadVerified": True,
-            "streamingVerified": require_streaming}
+    receipt = {"otaSha256": ota_digest, "certificateSha256": cert_digest,
+               "targetFilesSha256": target_digest, "sourceTargetFilesSha256": source_digest,
+               "incremental": metadata["post-build-incremental"], "payloadVerified": True,
+               "streamingVerified": require_streaming}
+    if check_rollback:
+        receipt.update(installedBuild=installed_build, installedRootAvbRollbackIndex=before_rollback,
+                       targetRootAvbRollbackIndex=rollback)
+    return receipt
 
 
 def generate_ota(args):
@@ -317,12 +515,15 @@ def generate_ota(args):
         raise FileExistsError(f"output already exists: {output}")
     certificate = args.key.parent / (args.key.name + ".x509.pem")
     verify_certificate(certificate, args.certificate_sha256)
-    target = target_build(args.target_files, args.target_sha256)
+    target = target_build(args.target_files, args.target_sha256, ota_certificate_sha256=args.certificate_sha256)
     command = [args.generator, "-k", str(args.key)]
     if (args.source_target_files is None) != (args.source_sha256 is None):
         raise ValueError("an incremental OTA requires both source target-files and its digest")
     if args.source_target_files is not None:
-        source = target_build(args.source_target_files, args.source_sha256)
+        source = target_build(args.source_target_files, args.source_sha256,
+                              ota_certificate_sha256=args.certificate_sha256)
+        if is_mainline_generic(source) != is_mainline_generic(target):
+            raise ValueError("cannot incrementally update between Mainline Generic and another device")
         if int(target["ro.build.date.utc"]) <= int(source["ro.build.date.utc"]):
             raise ValueError("the target must be newer than the source")
         command += ["-i", str(args.source_target_files)]
@@ -358,6 +559,10 @@ def main():
     target.add_argument("--sha256", required=True, help="SHA-256 from the trusted signing record")
     target.add_argument("--device", required=True)
     target.add_argument("--aapt2", default="aapt2")
+    target.add_argument("--avb-public-key", type=Path, help="trusted Mainline Generic root AVB RSA public key (PEM)")
+    target.add_argument("--avbtool", default="avbtool")
+    target.add_argument("--expect-apk", action="append", nargs=2, default=[],
+                        metavar=("ZIP_ENTRY", "SHA256"), help="verify one preinstalled APK in the signed target-files")
     ota = subcommands.add_parser("verify-ota")
     ota.add_argument("ota_zip", type=Path)
     ota.add_argument("certificate", type=Path)
@@ -398,7 +603,8 @@ def main():
             verify_apk(args.apk, args.feed, args.aapt2)
         elif args.command == "verify-target-files":
             print(json.dumps(verify_target_files(
-                args.target_files, args.sha256, args.feed, args.device, args.aapt2,
+                args.target_files, args.sha256, args.feed, args.device, args.aapt2, args.expect_apk,
+                avb_public_key=args.avb_public_key, avbtool=args.avbtool,
             ), indent=2))
         elif args.command == "verify-ota":
             print(json.dumps(verify_ota(

@@ -1,0 +1,123 @@
+# 7735HS Mainline Generic development image
+
+Use the repository's [pinned LineageOS manifest](../manifest/pinned-manifest.xml)
+in an isolated source checkout for the 7735HS. Apply the Launcher3 taskbar
+default and the Awai SetupWizard changes before building the Generic x86_64
+development target.
+
+```sh
+/path/to/awai-os/android/desktop/mainline-generic/apply-taskbar-default.sh "$LINEAGE_SRC"
+/path/to/awai-os/android/desktop/mainline-generic/apply-setupwizard-welcome.sh "$LINEAGE_SRC"
+/path/to/awai-os/android/desktop/mainline-generic/apply-graphics-mapper-labels.sh "$LINEAGE_SRC"
+/path/to/awai-os/android/desktop/mainline-generic/apply-swcodec-seccomp.sh "$LINEAGE_SRC"
+cd "$LINEAGE_SRC"
+source build/envsetup.sh
+lunch lineage_Generic_x86_64-userdebug
+m Launcher3QuickStep LineageSetupWizard
+```
+
+Build the image from that same checkout so the rebuilt Launcher3 is included.
+Launcher3's **Always show Taskbar** preference starts enabled for profiles
+without a saved choice. Profiles with a saved choice retain it. On Generic
+x86_64, the pinned taskbar and its Apps button also stay visible on the normal
+Home screen. The launcher hides its duplicate hotseat icons in that state.
+Use the taskbar divider menu to change the preference. After setup, verify
+mouse access to the app list from both Home and Settings, then reboot and
+check the taskbar on both screens again. Check the explicit opt-out too.
+
+`apply-swcodec-seccomp.sh` adds `sched_setaffinity` to the vendor seccomp rules of
+media.swcodec. The gbm_mesa gralloc mapper loads Mesa into the codec process and
+Mesa pins its worker threads. On the 7735HS, minijail killed media.swcodec at
+that call until the rule was added.
+
+On a fresh desktop setup, verify the Awai OS mark and message on Welcome.
+Start should open Language with 日本語 first. Selecting it should continue setup
+in Japanese. Confirm that another language and the Accessibility button still
+work through the upstream flow.
+
+Use the Mainline Generic Welcome patch for this target. The earlier
+`scripts/operator/same-build` kit supplies its own SetupWizard patch for that
+build path. Both include the diagnostics opt-in default.
+
+## OTA baseline
+
+For the 7735HS lab unit, see the [NVMe A/B debugging handoff](7735hs-nvme-handoff.md)
+for the last physical readback and where to resume installation.
+
+The installed development disk has one Android system container next to EFI,
+metadata and userdata. The pinned Generic board configuration also disables
+A/B OTA generation. An OTA needs a base with bootable A/B slots, a matching
+boot-control implementation and signed target-files for that device. The
+VirtIO desktop release uses different boot artifacts, partition metadata and
+device identity.
+
+First qualify a 7735HS-specific A/B base and a data-preserving migration to it.
+Reuse the parts of the [PC A/B pipeline](../pc-ab-device/README.md) that operate
+on target-files and signed payloads. Keep the current NVMe boot path and
+userdata recoverable during the migration. Then build a base with the original
+default and a newer image with this patch, sign both on the same development
+key lineage, and verify installation, slot change, user data and rollback
+through the 7735HS updater. When the OTA adds or updates standard apps, verify the exact signed APKs in
+the signed target-files before generating the OTA. Add one `--expect-apk
+ZIP_ENTRY SHA256` pair for each APK to the existing `verify-target-files`
+command. For example:
+
+```sh
+python3 android/desktop/pc-ab-device/updater-feed.py verify-target-files \
+    "$SIGNED_TARGET_FILES" "$AWAI_OTA_FEED" \
+    --sha256 "$SIGNED_TARGET_FILES_SHA256" --device "$GENERIC_OTA_DEVICE" \
+    --avb-public-key "$AVB_PUBLIC_KEY_PEM" \
+    --expect-apk PRODUCT/app/AwaiStandardItonami/AwaiStandardItonami.apk "$ITONAMI_APK_SHA256"
+```
+
+Preserve the package ID and signing lineage for APK updates, use increasing
+version codes, and use 7735HS-compatible APKs. Check on the device after OTA
+that new apps are visible, existing apps keep their data, and the expected
+versions are active. OTA tracking lives in
+[AWAI-3064](https://linear.app/kotobalabs/issue/AWAI-3064).
+
+## Robotnix
+
+[`robotnix/`](robotnix/) describes the development image above for
+[Robotnix](https://github.com/nix-community/robotnix) at
+`b731f1aa2bfd26763714495a12ad50f6a9bd12ca`; `flake.lock` pins that revision
+and its nixpkgs. The configuration reads the 1264 projects, their link and
+copy files from the [pinned manifest](../manifest/pinned-manifest.xml) and
+applies the Launcher3 and SetupWizard patches from [`patches/`](patches/),
+so those files stay the only definition. The product is
+`lineage_Generic_x86_64-userdebug`.
+
+Check that the configuration evaluates, from the repository root with Nix
+2.36 or newer and flakes enabled. Neither command fetches Android sources:
+
+```sh
+nix flake check --no-build ./android/desktop/mainline-generic/robotnix
+nix eval --json ./android/desktop/mainline-generic/robotnix#summary
+```
+
+`summary` lists the product, the number of projects, the projects left out
+by group, a digest of the included paths and revisions, and every patched
+project. Evaluation stops when a project has no 40-hex revision.
+
+The image itself would be
+`nix build ./android/desktop/mainline-generic/robotnix#robotnixConfigurations.awai-pc.img`
+on an x86_64 Linux host. **It has not been run.** Evaluation and the two
+Awai-patched source directories are the only parts checked. Known gaps:
+
+- Robotnix at this revision supports Android up to 16 and LineageOS up to
+  23.2. This source is Android 17, so no Robotnix flavor is selected:
+  Robotnix reports API level 32, applies its Android 16 `build/make` and
+  `tools/apksig` signing patches untested, and has no read-only-source
+  patches for 17.
+- Sources are pinned by commit and fetched during evaluation. Robotnix's
+  lock format adds a content hash per project, which needs the complete
+  source fetch.
+- The Generic A/B kernel overlay, the `lineage_Generic_x86_64_awai_ab`
+  product staged by [`ab/stage-build-candidate.py`](ab/stage-build-candidate.md),
+  the boot animation and the standard apps are not included.
+- `img` and `ota` use the AOSP test keys. Release signing and key
+  generation are not configured.
+
+Robotnix's README asks for about 250 GB of free disk and 16 GB of memory
+for an AOSP build. Use the pinned Repo and Soong build for images until a
+Robotnix build has been run and compared with it.

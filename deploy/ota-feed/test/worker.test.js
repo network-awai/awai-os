@@ -58,6 +58,23 @@ test("unknown device returns 200 and an empty array", async () => {
   assert.deepEqual(await response.json(), []);
 });
 
+test("installer feed returns a signed offer independently of the OS index", async () => {
+  const installer = `${base}${device}/iso.json`;
+  const offer = [{ url: "https://example.test/installer.iso", manifest: "signed-bytes", signature: "signature" }];
+  INDEXES[`iso:${device}`] = offer;
+  try {
+    const response = await worker.fetch(new Request(installer));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), offer);
+    assert.deepEqual(await (await index()).json(), []);
+    assert.deepEqual(await (await worker.fetch(new Request(`${base}unknown/iso.json`))).json(), []);
+    assert.equal(await (await worker.fetch(new Request(installer, { method: "HEAD" }))).text(), "");
+  } finally {
+    delete INDEXES[`iso:${device}`];
+  }
+});
+
 test("old payload routes and unrelated paths return 404", async () => {
   const sha = "a".repeat(64);
   for (const url of [`${base}blobs/${sha}.zip`, `${base}${sha}.zip`, new URL("/health", base)]) {

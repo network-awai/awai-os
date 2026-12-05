@@ -1,0 +1,31 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="network.awai.installer">
+    <uses-permission android:name="android.permission.INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+    <queries>
+        <package android:name="network.awai.store" />
+        <package android:name="network.itonami.app" />
+        <package android:name="network.awai.murakumo" />
+        <package android:name="network.awai.gaka" />
+        <package android:name="network.itonami.dougaka" />
+        <package android:name="network.awai.drive" />
+    </queries>
+    <application
+        android:allowBackup="false"
+        android:label="Awai OS Update Installer">
+        <activity
+            android:name=".UpdateApprovalActivity"
+            android:exported="true"
+            android:label="Awai アプリ更新"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".AwaiUpdateInstallerService"
+            android:exported="true" />
+    </application>
+</manifest>

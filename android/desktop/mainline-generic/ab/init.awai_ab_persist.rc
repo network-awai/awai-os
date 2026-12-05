@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# The verified first stage creates the 0600 device and root-only mount point.
+on fs && property:ro.boot.awai_ab_handoff=generic_x86_64_v2
+    mount vfat /dev/block/awai_ab_persist /mnt/vendor/persist rw sync nodev nosuid noexec shortname=lower,uid=1000,gid=1000,dmask=007,fmask=117,context=u:object_r:awai_ab_persist_file:s0

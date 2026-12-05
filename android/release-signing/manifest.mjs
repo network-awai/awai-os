@@ -7,6 +7,8 @@
 //   node manifest.mjs verify-pc <manifest.json> <manifest.sig> <public-key-file> <image-dir>
 //   node manifest.mjs make-ota <ota.zip> <source-revision> <out.json>
 //   node manifest.mjs verify-ota <manifest.json> <manifest.sig> <public-key-file>
+//   node manifest.mjs make-iso <installer.iso> <device> <source-revision> <out.json>
+//   node manifest.mjs verify-iso <manifest.json> <manifest.sig> <public-key-file> [image-dir]
 import {createHash, createPublicKey, verify} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {lstat, readFile, readdir, stat, writeFile} from 'node:fs/promises';
@@ -22,9 +24,17 @@ const imageNames = ['kernel', 'ramdisk-all-combined.img', 'system.img', 'system_
 const schema = 'awai.os.release-manifest.v1';
 const pcKind = 'source-built-pc-image';
 const otaKind = 'pc-ab-ota';
+const isoKind = 'pc-install-iso';
 const keyId = 'release-2026-11';
 const revisionPattern = /^[0-9a-f]{40}$/;
 const filenamePattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+const devicePattern = /^[A-Za-z0-9_-]{1,64}$/;
+
+function checkFilename(filename, kind) {
+  assert.match(filename, filenamePattern, 'plain image filename required');
+  if (kind === otaKind) assert.match(filename, /\.zip$/, 'OTA ZIP required');
+  if (kind === isoKind) assert.match(filename, /\.iso$/, 'installer ISO required');
+}
 
 async function make(dir, reportPath, revision, out) {
   assert.match(revision, revisionPattern, 'full source revision required');
@@ -57,17 +67,18 @@ async function make(dir, reportPath, revision, out) {
   console.log(out);
 }
 
-async function makePc(imagePath, revision, out, kind = pcKind) {
+async function makePc(imagePath, revision, out, kind = pcKind, device) {
   assert.match(revision, revisionPattern, 'full source revision required');
   const filename = basename(imagePath);
-  assert.match(filename, filenamePattern, 'plain image filename required');
-  if (kind === otaKind) assert.match(filename, /\.zip$/, 'OTA ZIP required');
+  checkFilename(filename, kind);
+  if (kind === isoKind) assert.match(device, devicePattern, 'installer device required');
   const image = await lstat(imagePath);
   assert(image.isFile() && image.size > 0, 'non-empty regular image file required');
   const manifest = {
     schema,
     kind,
     target: 'pc-x86_64',
+    ...(kind === isoKind ? {device} : {}),
     keyId,
     sourceRevision: revision,
     files: {[filename]: {bytes: image.size, sha256: await sha256(imagePath)}},
@@ -86,17 +97,17 @@ async function check(manifestPath, sigPath, keyPath, dir, expectedKind) {
   const manifest = JSON.parse(bytes);
   if (expectedKind) {
     assert.equal(manifest.schema, schema, 'unexpected manifest schema');
-    assert.equal(manifest.kind, expectedKind, expectedKind === pcKind
-      ? 'source-built PC manifest required' : 'PC A/B OTA manifest required');
+    const label = { [pcKind]: 'source-built PC', [otaKind]: 'PC A/B OTA', [isoKind]: 'PC install ISO' };
+    assert.equal(manifest.kind, expectedKind, `${label[expectedKind]} manifest required`);
     assert.equal(manifest.target, 'pc-x86_64', 'unexpected PC target');
+    if (expectedKind === isoKind) assert.match(manifest.device, devicePattern, 'installer device required');
     assert.equal(manifest.keyId, keyId, 'unexpected release key id');
     assert.match(manifest.sourceRevision, revisionPattern, 'full source revision required');
     assert(manifest.files && typeof manifest.files === 'object' && !Array.isArray(manifest.files), 'image pins required');
     const entries = Object.entries(manifest.files);
     assert.equal(entries.length, 1, 'exactly one image pin required');
     const [[name, pin]] = entries;
-    assert.match(name, filenamePattern, 'plain image filename required');
-    if (expectedKind === otaKind) assert.match(name, /\.zip$/, 'OTA ZIP required');
+    checkFilename(name, expectedKind);
     assert(Number.isSafeInteger(pin?.bytes) && pin.bytes > 0, 'positive image byte count required');
     assert.match(pin.sha256, /^[0-9a-f]{64}$/, 'SHA-256 image digest required');
   }
@@ -113,6 +124,11 @@ async function check(manifestPath, sigPath, keyPath, dir, expectedKind) {
   }
   if (expectedKind === otaKind) {
     console.log(JSON.stringify(manifest.files));
+  } else if (expectedKind === isoKind) {
+    console.log(JSON.stringify({
+      device: manifest.device, files: manifest.files,
+      manifest: bytes.toString('base64'), signature: signature.toString('base64'),
+    }));
   } else {
     console.log(JSON.stringify({signatureVerified: true, filesVerified: Boolean(dir), files: Object.keys(manifest.files).length}));
   }
@@ -125,4 +141,11 @@ else if (command === 'verify' && (args.length === 3 || args.length === 4)) await
 else if (command === 'verify-pc' && args.length === 4) await check(...args, pcKind);
 else if (command === 'make-ota' && args.length === 3) await makePc(...args, otaKind);
 else if (command === 'verify-ota' && args.length === 3) await check(...args, undefined, otaKind);
-else { console.error('usage: make <dir> <report> <revision> <out> | verify <manifest> <sig> <pubkey> [dir] | make-pc <image> <revision> <out> | verify-pc <manifest> <sig> <pubkey> <dir>'); process.exit(2); }
+else if (command === 'make-iso' && args.length === 4) {
+  const [image, device, revision, out] = args;
+  await makePc(image, revision, out, isoKind, device);
+}
+else if (command === 'verify-iso' && (args.length === 3 || args.length === 4)) {
+  const [manifest, signature, key, dir] = args;
+  await check(manifest, signature, key, dir, isoKind);
+} else { console.error('usage: make <dir> <report> <revision> <out> | verify <manifest> <sig> <pubkey> [dir] | make-pc <image> <revision> <out> | verify-pc <manifest> <sig> <pubkey> <dir> | make-ota <zip> <revision> <out> | verify-ota <manifest> <sig> <pubkey> | make-iso <iso> <device> <revision> <out> | verify-iso <manifest> <sig> <pubkey> [dir]'); process.exit(2); }

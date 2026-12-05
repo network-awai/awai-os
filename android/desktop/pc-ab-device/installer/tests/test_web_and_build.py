@@ -515,7 +515,8 @@ class Overlay(unittest.TestCase):
         self.assertEqual((awai / "archive.sha256").read_text(), f"{self.sha(self.zst)}  awai-pc-install.img.zst\n")
         for f in ("core.py", "controller.py", "gui.py", "keys.py", "strings.py", "text_installer.py", "start.sh", "xsession.sh", "assets/logo.png", "fonts/NotoSansJP-Regular.ttf", "fonts/NotoSansJP-Medium.ttf", "fonts/NotoSansJP-Bold.ttf", "fonts/OFL.txt"):
             self.assertTrue((awai / "installer" / f).is_file(), f)
-        for f in ("boot/grub/grubsrcd.cfg", "boot/syslinux/sysresccd_head.cfg", "boot/syslinux/sysresccd_sys.cfg"):
+        for f in ("boot/grub/grubsrcd.cfg", "sysresccd/boot/syslinux/sysresccd_head.cfg",
+                  "sysresccd/boot/syslinux/sysresccd_sys.cfg"):
             self.assertEqual((keep / f).read_bytes(), (INSTALLER / "boot" / Path(f).name).read_bytes(), f)
         self.assertIn("/run/archiso/bootmnt/awai/install", (keep / "sysrescue.d" / "700-awai-installer.yaml").read_text())
         self.assertEqual(os.stat(awai / "install").st_mode & 0o111, 0o111)
@@ -526,8 +527,13 @@ class Overlay(unittest.TestCase):
         rc, _ = self.build()
         self.assertEqual(rc, 0)
         args = (self.tmp / "xorriso.args").read_text()
-        for part in ("-overwrite on", "/boot/grub/grubsrcd.cfg", "/boot/syslinux/sysresccd_sys.cfg", "/boot/syslinux/sysresccd_head.cfg", "-indev", "-outdev", "-boot_image any replay", "/awai", "/sysrescue.d/700-awai-installer.yaml", "/awai/awai-pc-install.img.zst", "-commit"):
+        for part in ("-overwrite on", "/boot/grub/grubsrcd.cfg",
+                     "/sysresccd/boot/syslinux/sysresccd_sys.cfg",
+                     "/sysresccd/boot/syslinux/sysresccd_head.cfg", "-indev", "-outdev",
+                     "-boot_image any replay", "/awai", "/sysrescue.d/700-awai-installer.yaml",
+                     "/awai/awai-pc-install.img.zst", "-commit"):
             self.assertIn(part, args)
+        self.assertNotIn(" /boot/syslinux/", args)
 
     def test_does_not_download(self):
         src = (INSTALLER / "build-overlay.py").read_text()

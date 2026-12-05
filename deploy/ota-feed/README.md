@@ -37,6 +37,10 @@ for range requests.
 
 ## Publish an offer
 
+For current 7735HS releases, use `Generic_x86_64` and the incremental ID of the
+installed A/B build. The feed key must match the device and build ID read from
+that installation.
+
 1. In the [PC OTA release workflow](../../android/desktop/pc-ab-device/README.md#updater-feed-in-the-release-build-awai-3064),
    verify the signed ZIP and take its SHA-256 from the verification record.
    Stage the exact bytes under the digest-qualified name for the release asset.
@@ -66,30 +70,68 @@ for range requests.
    Use `https://raw.githubusercontent.com/network-awai/awai-os/<40-hex>/<path-to-zip>`
    as `OTA_URL`. The local filename must match the URL.
 
-3. Generate the index with Python 3.11+ and Node.js. The command uses the Awai
-   release public key to verify the manifest, invokes `updater-feed.py make-index`
-   logic for ZIP integrity and metadata, then verifies public Range, length and
-   the SHA-256 of the full public response before writing the index.
+3. Generate the index with Python 3.11+, Node.js and the pinned AOSP release
+   tools. The publisher checks the Awai manifest signature and requires
+   Android package and payload signatures over the same OTA, using the
+   Android OTA certificate and both signed target-files from the release record.
+   The installed archive must match the feed's build. The target must be newer
+   and its root AVB rollback index must meet or exceed the installed archive's.
+   It verifies the public byte ranges at the OTA payload metadata, payload
+   tail, and properties offsets, as well as the full download, before
+   writing the index.
 
    ```sh
    python3.11 deploy/ota-feed/scripts/publish-index.py "$ASSET" \
      --artifact-url "$OTA_URL" --sha256 "$SIGNED_OTA_SHA256" \
      --manifest "$STAGING_DIR/ota-manifest.json" --manifest-signature "$OTA_MANIFEST_SIGNATURE" \
-     --device virtio_x86_64 --incr "$INSTALLED_BUILD" \
+     --ota-certificate "$ANDROID_OTA_CERT" --ota-certificate-sha256 "$ANDROID_OTA_CERT_SHA256" \
+     --target-files "$SIGNED_TARGET_FILES" --target-sha256 "$SIGNED_TARGET_FILES_SHA256" \
+     --source-target-files "$INSTALLED_TARGET_FILES" --source-sha256 "$INSTALLED_TARGET_FILES_SHA256" \
+     --checker "$AOSP_OTA_CHECKER" \
+     --device Generic_x86_64 --incr "$INSTALLED_BUILD" \
      --release-type "$RELEASE_TYPE" --version "$RELEASE_VERSION"
    ```
 
    For a delta, add `--source-build "$INSTALLED_BUILD"`. Review and commit the
    generated JSON audit and Worker index together. To withdraw the offer,
-   rerun with `--withdraw --device virtio_x86_64 --incr "$INSTALLED_BUILD"` in
+   rerun with `--withdraw --device Generic_x86_64 --incr "$INSTALLED_BUILD"` in
    place of the publication arguments.
 
 4. Deploy the index Worker and verify the exact device/build path.
 
    ```sh
    wrangler deploy -c deploy/ota-feed/wrangler.jsonc
-   curl -fsS -D- "https://ota.awai.network/v1/pc/pilot/virtio_x86_64/$INSTALLED_BUILD/builds.json"
+   curl -fsS -D- "https://ota.awai.network/v1/pc/pilot/Generic_x86_64/$INSTALLED_BUILD/builds.json"
    ```
+
+## Publish a PC installer ISO
+
+The installer feed is `https://ota.awai.network/v1/pc/pilot/{device}/iso.json`.
+It returns `[]` when no installer is offered. An offer contains the stable release
+asset URL, the base64-encoded exact manifest bytes, and the base64-encoded
+detached Ed25519 signature. Installed PCs still use `builds.json` for A/B updates.
+
+1. After release acceptance, stage the verified ISO as `<sha256>.iso` and use
+   `node android/release-signing/manifest.mjs make-iso "$ISO" "$DEVICE" "$SOURCE_REVISION" "$MANIFEST"`.
+   Sign the manifest with the existing Awai release key and attach the ISO to
+   the Awai OS release as a GitHub release asset under 2 GiB.
+2. Generate the index. The publisher checks the signed device, local ISO bytes,
+   public download digest and public byte ranges before writing the same audit and
+   Worker index files used for OS OTA publication.
+
+   ```sh
+   python3.11 deploy/ota-feed/scripts/publish-index.py "$ISO" --iso \
+     --device "$DEVICE" --artifact-url "$ISO_URL" --sha256 "$ISO_SHA256" \
+     --manifest "$MANIFEST" --manifest-signature "$SIGNATURE"
+   ```
+
+3. Deploy and read back the device's `iso.json`. Before using or mounting an
+   ISO, decode `manifest` to the original JSON bytes and save `signature` in
+   base64. Run `node android/release-signing/manifest.mjs verify-iso "$MANIFEST" "$SIGNATURE" "$RELEASE_PUBLIC_KEY" "$ISO_DIRECTORY"`
+   and compare the returned `device` with the intended PC target.
+
+To withdraw the ISO without changing available OS updates, pass
+`--iso --withdraw --device "$DEVICE"` to the publisher and redeploy the index.
 
 ## Deploy record and rollback
 
