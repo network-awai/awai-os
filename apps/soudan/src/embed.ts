@@ -2,15 +2,15 @@
 // Connects to the host over JSON-RPC 2.0 postMessage with origin & session validation.
 // Direct external X1 send and external inference are strictly forbidden inside this sandboxed iframe.
 
-import {MCP_APP_MANIFEST, MCP_CONFORMANCE_STATUS, MCP_MIME_TYPE, MCP_RESOURCE_URI, createMcpAppBridge} from './mcp-app.js';
-import {pickLocale, translator} from './messages.js';
-import {createSemanticStore} from './semantic.js';
+import {MCP_APP_MANIFEST, MCP_CONFORMANCE_STATUS, MCP_MIME_TYPE, MCP_RESOURCE_URI, createMcpAppBridge} from './mcp-app.ts';
+import {pickLocale, translator} from './messages.ts';
+import {createSoudanSdkStore} from './sdk-store.ts';
 
 const locale = pickLocale(navigator.languages);
 const t = translator(locale);
 document.documentElement.lang = locale;
 
-const store = createSemanticStore({locale, sandboxedIframe: true});
+const store = createSoudanSdkStore({locale, sandboxedIframe: true});
 
 function allowedOriginsFromQuery() {
   try {
@@ -49,6 +49,7 @@ function renderState() {
 }
 
 window.addEventListener('message', async event => {
+  if (event.source !== window.parent || window.parent === window) return;
   await bridge.handleMessage(event);
   renderState();
 });

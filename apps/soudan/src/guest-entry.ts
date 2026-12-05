@@ -3,14 +3,14 @@
 // persists exclusively via kotoba.client.local.v1 (zero localStorage access), and routes external
 // operations strictly through kotoba.client.operation.v1.
 
-import {pickLocale, translator} from './messages.js';
-import {CATEGORIES, JURISDICTIONS, LIMITS, draftDisplayTitle, draftProblems, assembleMemo, recipientProblems} from './model.js';
-import {SEND_SELECTOR} from './operations.js';
-import {DEFAULT_INFERENCE_CONFIG} from './inference.js';
-import {createSemanticStore} from './semantic.js';
-import {CLIENT_HOST_PROTOCOL, createRestrictedPortClient} from './storage.js';
+import {pickLocale, translator} from './messages.ts';
+import {CATEGORIES, JURISDICTIONS, LIMITS, draftDisplayTitle, draftProblems, assembleMemo, recipientProblems} from './model.ts';
+import {SEND_SELECTOR} from './operations.ts';
+import {DEFAULT_INFERENCE_CONFIG} from './inference.ts';
+import {createSoudanSdkStore} from './sdk-store.ts';
+import {CLIENT_HOST_PROTOCOL, createRestrictedPortClient} from './storage.ts';
 
-export function bootRestrictedGuest({win = globalThis, doc = globalThis.document} = {}) {
+export function bootRestrictedGuest({win = globalThis, doc = globalThis.document, authorizeHostStorage = null} = {}) {
   const locale = pickLocale(win?.navigator?.languages);
   const t = translator(locale);
   if (doc?.documentElement) doc.documentElement.lang = locale;
@@ -34,7 +34,7 @@ export function bootRestrictedGuest({win = globalThis, doc = globalThis.document
 
   function initStore(client) {
     portClient = client;
-    store = createSemanticStore({
+    store = createSoudanSdkStore({
       locale,
       broker: makeBroker(),
       inferenceConfig: DEFAULT_INFERENCE_CONFIG,
@@ -95,6 +95,11 @@ export function bootRestrictedGuest({win = globalThis, doc = globalThis.document
   }
 
   async function attachPort(port) {
+    if (typeof authorizeHostStorage !== 'function' || !await authorizeHostStorage(port)) {
+      say(t('host.failed'));
+      port.close?.();
+      return null;
+    }
     const client = createRestrictedPortClient(port);
     initStore(client);
     try {
@@ -104,13 +109,18 @@ export function bootRestrictedGuest({win = globalThis, doc = globalThis.document
       say(t('env.line', {runtime: 'restricted-wasm-v1'}));
     } catch (e) {
       say(t('saveFailed', {code: e?.code ?? 'unavailable'}));
+      store = null;
+      portClient = null;
+      port.close?.();
+      return null;
     }
     render();
     return {store, client};
   }
 
   const onMessage = event => {
-    if (event?.data?.protocol === CLIENT_HOST_PROTOCOL && event.ports?.[0]) {
+    if (event?.source === win.parent && win.parent !== win &&
+        event?.data?.protocol === CLIENT_HOST_PROTOCOL && event.ports?.[0]) {
       win.removeEventListener('message', onMessage);
       attachPort(event.ports[0]);
     }

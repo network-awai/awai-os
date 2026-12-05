@@ -32,6 +32,22 @@ export function createMemoryStorage() {
   };
 }
 
+export function createSessionHost() {
+  let revision = 0;
+  let data: unknown = null;
+  return Object.freeze({
+    info: () => ({schema: 'awai.shell.host.v1', runtime: 'memory'}),
+    async initialize() {},
+    async read() { return {revision, data: structuredClone(data)}; },
+    async write(input: {expectedRevision: number; data: unknown}) {
+      if (input.expectedRevision !== revision) throw Object.assign(Error('state-conflict'), {code: 'state-conflict'});
+      data = structuredClone(input.data);
+      revision += 1;
+      return {revision, data: structuredClone(data)};
+    },
+  });
+}
+
 // Create a host-port RPC client for canonical mountRestrictedClientApp guests.
 export function createRestrictedPortClient(port) {
   if (!port || typeof port.postMessage !== 'function') throw TypeError('message-port-required');

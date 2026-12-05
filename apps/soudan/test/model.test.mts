@@ -6,13 +6,14 @@ import {fileURLToPath} from 'node:url';
 import {
   CATEGORIES, JURISDICTIONS, LIMITS, emptyDraft, newEvidence, sha256Hex, formatEvidence,
   draftProblems, recipientProblems, assembleMemo, addressedMemo, restoreDraft,
-} from '../src/model.js';
-import {MESSAGES, translator} from '../src/messages.js';
+} from '../src/model.ts';
+import {MESSAGES, translator} from '../src/messages.ts';
 import {
   runtimeDescriptor, REQUESTED_CAPABILITIES, SEND_SELECTOR, SEND_OPERATION, INFERENCE_OPERATION,
   validateHostLocalContract, validateOperationDisclosures, validateHtmlSurface, validateCspPolicy,
-} from '../src/operations.js';
-import {findProvisionalReleaseMarkers} from '../scripts/check-public.mjs';
+} from '../src/operations.ts';
+import {findProvisionalReleaseMarkers} from '../scripts/check-public.mts';
+import {disclosedFixtureDescriptor} from './external-operation-fixture.mts';
 import {
   clientRuntimeProblems, clientRuntimeConnectSrc, effectiveClientOperations,
 } from '../../../otehon/shell/vendor/kotoba-client-runtime.js';
@@ -96,7 +97,7 @@ test('the recipient is only what the user typed; shape is checked, nothing is lo
 });
 
 test('D9 & Attorney Act: the app ships no list of lawyers and no prohibited ranking/referral/ad wording', () => {
-  const src = ['model.js', 'app.js', 'operations.js', 'send.js', 'semantic.js'].map(f => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n');
+  const src = ['model.ts', 'app.ts', 'operations.ts', 'send.ts', 'semantic.ts'].map(f => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n');
   assert.doesNotMatch(src, /lawyers\s*[:=]\s*\[|directory|ranking|recommend\(/i);
   for (const key of Object.keys(MESSAGES.ja)) {
     assert.doesNotMatch(MESSAGES.ja[key], /おすすめ|ランキング|紹介します|候補|弁護士マッチング|紹介|専門|スペシャリスト|エキスパート|勝訴率|解決件数|口コミ|必ず解決|すぐ解決/, key);
@@ -206,7 +207,7 @@ test('restoring keeps evidence rows of the right shape only', () => {
 });
 
 test('O11: no investigation portals, no deadline math, only user-facing routes with sources and dates', () => {
-  const src = ['model.js', 'app.js', 'operations.js', 'send.js', 'inference.js', 'semantic.js', 'mcp-app.js']
+  const src = ['model.ts', 'app.ts', 'operations.ts', 'send.ts', 'inference.ts', 'semantic.ts', 'mcp-app.ts']
     .map(f => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n')
     + JSON.stringify(MESSAGES.ja) + JSON.stringify(MESSAGES.en);
   assert.doesNotMatch(src, /portal/i);
@@ -220,17 +221,17 @@ test('O11: no investigation portals, no deadline math, only user-facing routes w
   assert.ok(MESSAGES.en['guide.source'].includes('413AC0000000137') && MESSAGES.en['guide.source'].includes('2026-11-22'));
 });
 
-test('the restricted-wasm-v1 descriptor declares O1/D9 send and murakumo.cloud routes with zero app-origin calls', () => {
+test('the distributed restricted-wasm-v1 descriptor has no external operations', () => {
   const d = runtimeDescriptor();
   const origins = ['https://soudan.itonami.app', 'http://tauri.localhost', 'https://tauri.localhost'];
   assert.equal(d.profile, 'restricted-wasm-v1');
   assert.deepEqual(clientRuntimeProblems(d, [...REQUESTED_CAPABILITIES], origins), []);
-  assert.deepEqual(d.operations, [SEND_OPERATION, INFERENCE_OPERATION]);
-  assert.equal(clientRuntimeConnectSrc(d, [...REQUESTED_CAPABILITIES], [], origins), 'connect-src https://api.murakumo.cloud');
+  assert.deepEqual(d.operations, []);
+  assert.equal(clientRuntimeConnectSrc(d, [], [], origins), "connect-src 'none'");
 });
 
 test('the send is eligible only when governor-approved and host-supported; a fabricated origin never matches', () => {
-  const d = runtimeDescriptor(), host = [[SEND_SELECTOR.capability, SEND_SELECTOR.service, SEND_SELECTOR.operation]];
+  const d = disclosedFixtureDescriptor(), host = [[SEND_SELECTOR.capability, SEND_SELECTOR.service, SEND_SELECTOR.operation]];
   assert.equal(effectiveClientOperations(d, {requestedCapabilities: [...REQUESTED_CAPABILITIES], approvedOperations: d.operations, hostSupportedOperations: host}).length, 1);
   for (const opts of [{approvedOperations: [], hostSupportedOperations: host}, {approvedOperations: d.operations, hostSupportedOperations: []}]) {
     assert.deepEqual(effectiveClientOperations(d, {requestedCapabilities: [...REQUESTED_CAPABILITIES], ...opts}), []);
@@ -257,7 +258,7 @@ test('Web static HTML CSPs (connect-src none) and Tauri CSP (IPC only) are verif
   assert.match(conf.app.security.csp, /connect-src ipc: http:\/\/ipc\.localhost;/);
   assert.doesNotMatch(conf.app.security.csp, /unsafe-eval|unsafe-inline|https:/);
   assert.equal(conf.build.frontendDist, '../dist-tauri');
-  assert.equal(conf.build.beforeBuildCommand, 'npm run build:tauri');
+  assert.equal(conf.build.beforeBuildCommand, 'pnpm run build:tauri');
 
   // Android manifest stays offline-default (no INTERNET permission, allowBackup="false").
   assert.ok(manifest.includes('android:allowBackup="false"'));
@@ -377,7 +378,7 @@ test('Zone B-25 Z25-08: every operation in app-descriptor.json declares withdraw
 
   // Verify both operations carry non-empty withdrawal, special-care: true, and non-empty special-care-kinds in ja and en.
   for (const [locale, expectedWithdrawal] of [['ja', '設定'], ['en', 'Settings']]) {
-    const desc = runtimeDescriptor(locale);
+    const desc = disclosedFixtureDescriptor(locale);
     assert.equal(desc.operations.length, 2);
     for (const op of desc.operations) {
       assert.equal(op.disclosure.withdrawal, expectedWithdrawal, `${locale} ${op.capability} withdrawal`);
@@ -387,21 +388,21 @@ test('Zone B-25 Z25-08: every operation in app-descriptor.json declares withdraw
   }
 
   // Negative control 1: operation missing withdrawal fails validation
-  const noWithdrawal = structuredClone(checkedIn);
+  const noWithdrawal = structuredClone(disclosedFixtureDescriptor());
   delete noWithdrawal.operations[1].disclosure.withdrawal;
   const noWRes = validateOperationDisclosures(noWithdrawal);
   assert.equal(noWRes.ok, false, 'must reject operation missing disclosure.withdrawal');
   assert.ok(noWRes.problems.includes('operation.disclosure.withdrawal.missing:itonami.soudan.inference'));
 
   // Negative control 2: blank/whitespace withdrawal fails validation
-  const blankWithdrawal = structuredClone(checkedIn);
+  const blankWithdrawal = structuredClone(disclosedFixtureDescriptor());
   blankWithdrawal.operations[0].disclosure.withdrawal = '   ';
   const blankWRes = validateOperationDisclosures(blankWithdrawal);
   assert.equal(blankWRes.ok, false);
   assert.ok(blankWRes.problems.includes('operation.disclosure.withdrawal.missing:itonami.soudan.send'));
 
   // Negative control 3: missing special-care or empty special-care-kinds fails validation
-  const noSpecialCare = structuredClone(checkedIn);
+  const noSpecialCare = structuredClone(disclosedFixtureDescriptor());
   noSpecialCare.operations[1].disclosure['special-care'] = false;
   noSpecialCare.operations[1].disclosure['special-care-kinds'] = [];
   const scRes = validateOperationDisclosures(noSpecialCare);
@@ -410,7 +411,7 @@ test('Zone B-25 Z25-08: every operation in app-descriptor.json declares withdraw
   assert.ok(scRes.problems.includes('operation.disclosure.special-care-kinds.missing:itonami.soudan.inference'));
 });
 
-test('Zone B-25 Z25-08 / Z25-37: check-public.mjs --release and SOUDAN_RELEASE_GATE=1 reject provisional pre-approval markers while default passes', () => {
+test('Zone B-25 Z25-08 / Z25-37: check-public.mts --release and SOUDAN_RELEASE_GATE=1 reject provisional pre-approval markers while default passes', () => {
   // Pure helper checks
   assert.deepEqual(findProvisionalReleaseMarkers('正式確定済みの開示文言。法的助言ではなく弁護士に代わるものではありません。', 'clean.html'), []);
   for (const sample of [
@@ -425,23 +426,23 @@ test('Zone B-25 Z25-08 / Z25-37: check-public.mjs --release and SOUDAN_RELEASE_G
 
   // CLI checks against current pre-launch repository
   const appDir = fileURLToPath(new URL('../', import.meta.url));
-  const defaultRun = spawnSync('node', ['scripts/check-public.mjs'], {
+  const defaultRun = spawnSync('node', ['scripts/check-public.mts'], {
     cwd: appDir,
     encoding: 'utf8',
     env: {...process.env, SOUDAN_RELEASE_GATE: ''},
   });
-  assert.equal(defaultRun.status, 0, `default check-public.mjs must pass: ${defaultRun.stderr}`);
+  assert.equal(defaultRun.status, 0, `default check-public.mts must pass: ${defaultRun.stderr}`);
 
-  const releaseFlagRun = spawnSync('node', ['scripts/check-public.mjs', '--release'], {
+  const releaseFlagRun = spawnSync('node', ['scripts/check-public.mts', '--release'], {
     cwd: appDir,
     encoding: 'utf8',
     env: {...process.env, SOUDAN_RELEASE_GATE: ''},
   });
-  assert.notEqual(releaseFlagRun.status, 0, 'check-public.mjs --release must fail while provisional markers remain');
+  assert.notEqual(releaseFlagRun.status, 0, 'check-public.mts --release must fail while provisional markers remain');
   assert.match(releaseFlagRun.stderr, /Z25-08\/Z25-37 --release gate/);
   assert.match(releaseFlagRun.stderr, /Legal確認中/);
 
-  const releaseEnvRun = spawnSync('node', ['scripts/check-public.mjs'], {
+  const releaseEnvRun = spawnSync('node', ['scripts/check-public.mts'], {
     cwd: appDir,
     encoding: 'utf8',
     env: {...process.env, SOUDAN_RELEASE_GATE: '1'},
