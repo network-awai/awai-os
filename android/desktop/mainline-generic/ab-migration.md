@@ -22,6 +22,23 @@ storage separate. Their initial contents and encryption handling belong to
 the migration. Raw copies of Android encrypted data require the original
 encryption metadata and compatible key handling.
 
+## Plan the userdata label switch
+
+On a staged clone, supply both userdata PARTUUIDs from the reviewed staging
+record. Android's APEX and snapshot services use the conventional
+`userdata` label. During the switch it moves to the new A/B partition, and
+the old partition receives the `awai_legacy_userdata` label.
+
+```sh
+python3 android/desktop/mainline-generic/plan-ab-migration.py \
+    "$STAGED_CLONE" --userdata-label-transition "$LEGACY_USERDATA_GUID" "$AB_USERDATA_GUID"
+```
+
+The read-only command reports the two label edits with existing GUIDs and
+sector ranges. When run against the active layout, it reports the reverse
+edits for the legacy recovery path. The A/B boot and userdata mount must be
+qualified separately before applying a label switch.
+
 ## Boot and retention requirements
 
 1. Port the Android A/B partition list, fstab, Android boot images and boot
