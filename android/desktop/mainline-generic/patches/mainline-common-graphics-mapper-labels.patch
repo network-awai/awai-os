@@ -12,3 +12,12 @@ index 05266ba..a86d3f8 100644
  /(vendor|system/vendor)/lib(64)?/hw/vulkan\.[a-z_]+\.so						u:object_r:same_process_hal_file:s0
  /(vendor|system/vendor)/lib(64)?/android\.hardware\.graphics\.allocator@[2-4]\.0\.so		u:object_r:same_process_hal_file:s0
  /(vendor|system/vendor)/lib(64)?/dri_gbm\.so							u:object_r:same_process_hal_file:s0
+diff --git a/sepolicy/vendor/service_contexts b/sepolicy/vendor/service_contexts
+index b78fedd..b927abc 100644
+--- a/sepolicy/vendor/service_contexts
++++ b/sepolicy/vendor/service_contexts
+@@ -1,2 +1,4 @@
+ android.hardware.camera.provider.ICameraProvider/external/0 u:object_r:hal_camera_service:s0
+ android.hardware.security.sharedsecret.ISharedSecret/gatekeeper	u:object_r:hal_gatekeeper_service:s0
++mapper/fb	u:object_r:hal_graphics_mapper_service:s0
++mapper/gm	u:object_r:hal_graphics_mapper_service:s0
