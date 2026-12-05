@@ -14,6 +14,9 @@ public final class SetupInstrumentation extends Instrumentation {
     private boolean pcMove(Context c,String action,int stage)throws Exception{
         return (Boolean)Class.forName("network.awai.home.SetupPlatform").getMethod("pcTransition",Context.class,String.class,int.class).invoke(null,c,action,stage);
     }
+    private JSONObject pcSnapshot(Context c)throws Exception{
+        return (JSONObject)Class.forName("network.awai.home.SetupPlatform").getMethod("pcSnapshot",Context.class).invoke(null,c);
+    }
     @Override public void onCreate(Bundle args){super.onCreate(args);if(!"disposable-emulator".equals(args.getString("scope")))throw new SecurityException("explicit disposable scope required");start();}
     @Override public void onStart(){Bundle result=new Bundle();Context c=getTargetContext();int resultCode=-1;try{
         check(android.os.Build.HARDWARE.contains("ranchu"),"emulator only");
@@ -34,7 +37,7 @@ public final class SetupInstrumentation extends Instrumentation {
         check(s.getBoolean("identityEnrollment")&&!s.getBoolean("osProvisioning"),"link client is not privileged provisioning");
         // AWAI-4072: PC wizard — language/network/datetime visible, isPC + honesty gates.
         c.getSharedPreferences("pc-setup-v1",0).edit().clear().commit();
-        JSONObject pc=(JSONObject)Class.forName("network.awai.home.SetupPlatform").getMethod("pcSnapshot",Context.class).invoke(null,c);
+        JSONObject pc=pcSnapshot(c);
         check(pc.has("isPC"),"pc snapshot exposes isPC");
         check(pc.optBoolean("profileTransferUnavailable",false),"profile transfer honestly unavailable");
         check(!pc.optBoolean("osProvisioning",true),"PC still not os provisioning");
@@ -44,6 +47,13 @@ public final class SetupInstrumentation extends Instrumentation {
         check(pcMove(c,"next",3),"pc datetime next");
         check(!pcMove(c,"next",4),"pc account requires defer/linked");
         check(pcMove(c,"defer",4)&&pcMove(c,"next",5),"pc explicit defer");
+        check(pcMove(c,"next",6)&&pcSnapshot(c).getInt("stage")==7,"pc lock page reaches summary");
+        check(pcMove(c,"finish",7)==pcSnapshot(c).getBoolean("secure"),"pc finish requires screen lock");
+        c.getSharedPreferences("pc-setup-v1",0).edit().clear().putInt("stage",7).commit();
+        pc=pcSnapshot(c);
+        check(pc.getInt("stage")==4&&!pc.getBoolean("complete"),"pc resumes old skipped account page");
+        check(!pcMove(c,"finish",7),"pc legacy summary cannot finish without account choice");
+        check(pcMove(c,"defer",4)&&pcSnapshot(c).getInt("stage")==5,"pc legacy setup can explicitly defer");
         result.putString("stream","Android setup boundary: "+assertions+" assertions passed\n");
     }catch(Throwable e){result.putString("stream","FAIL "+e.toString());resultCode=0;}
     finally{c.getSharedPreferences("android-setup-v1",0).edit().clear().commit();c.getSharedPreferences("pc-setup-v1",0).edit().clear().commit();}
