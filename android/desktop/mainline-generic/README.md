@@ -8,6 +8,7 @@ development target.
 ```sh
 /path/to/awai-os/android/desktop/mainline-generic/apply-taskbar-default.sh "$LINEAGE_SRC"
 /path/to/awai-os/android/desktop/mainline-generic/apply-setupwizard-welcome.sh "$LINEAGE_SRC"
+/path/to/awai-os/android/desktop/mainline-generic/apply-graphics-mapper-labels.sh "$LINEAGE_SRC"
 cd "$LINEAGE_SRC"
 source build/envsetup.sh
 lunch lineage_Generic_x86_64-userdebug
