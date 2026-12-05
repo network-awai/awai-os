@@ -53,10 +53,12 @@ in
         (patches + "/launcher3-pin-taskbar-by-default.patch")
         (patches + "/launcher3-show-pinned-taskbar-on-home.patch")
       ];
-      # ../apply-graphics-mapper-labels.sh and ../apply-swcodec-seccomp.sh
+      # ../apply-graphics-mapper-labels.sh, ../apply-swcodec-seccomp.sh and
+      # ../apply-wifi-sta-overlay.sh
       "device/mainline/common".patches = [
         (patches + "/mainline-common-graphics-mapper-labels.patch")
         (patches + "/mainline-common-swcodec-seccomp.patch")
+        (patches + "/mainline-common-wifi-sta-p2p-disabled.patch")
       ];
       # ../apply-setupwizard-welcome.sh
       "packages/apps/SetupWizard" = {

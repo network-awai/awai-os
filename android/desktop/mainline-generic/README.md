@@ -10,6 +10,7 @@ development target.
 /path/to/awai-os/android/desktop/mainline-generic/apply-setupwizard-welcome.sh "$LINEAGE_SRC"
 /path/to/awai-os/android/desktop/mainline-generic/apply-graphics-mapper-labels.sh "$LINEAGE_SRC"
 /path/to/awai-os/android/desktop/mainline-generic/apply-swcodec-seccomp.sh "$LINEAGE_SRC"
+/path/to/awai-os/android/desktop/mainline-generic/apply-wifi-sta-overlay.sh "$LINEAGE_SRC"
 cd "$LINEAGE_SRC"
 source build/envsetup.sh
 lunch lineage_Generic_x86_64-userdebug
@@ -29,6 +30,15 @@ check the taskbar on both screens again. Check the explicit opt-out too.
 media.swcodec. The gbm_mesa gralloc mapper loads Mesa into the codec process and
 Mesa pins its worker threads. On the 7735HS, minijail killed media.swcodec at
 that call until the rule was added.
+
+`apply-wifi-sta-overlay.sh` installs `/vendor/etc/wifi/wpa_supplicant_overlay.conf`
+with `p2p_disabled=1`. Without it, a newly started wpa_supplicant registers the
+first `wlan0` it adds as a P2P object, the station lookup that follows returns an
+error, and Wi-Fi turns itself off. On the 7735HS this happened on every boot with
+Wi-Fi enabled and on the first start after Wi-Fi had been turned off. The target
+does not declare the Wi-Fi Direct feature. After the change, verify on the device
+that Wi-Fi stays on across a reboot and across off and on, and that a bug report
+has no `CMD_STA_START_FAILURE`.
 
 On a fresh desktop setup, verify the Awai OS mark and message on Welcome.
 Start should open Language with 日本語 first. Selecting it should continue setup
