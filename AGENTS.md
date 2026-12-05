@@ -38,6 +38,7 @@ certificate and first release version separately for each package.
 | `network.awai.gaka` | `Awai Android Publisher — Murakumo IPC` |
 | `network.itonami.dougaka` | `Awai Android Publisher — Murakumo IPC` |
 | `network.awai.drive` | `Awai Android Publisher — network.awai.drive` |
+| `network.itonami.syachi` | `Awai Android Publisher — network.itonami.syachi` |
 
 The four Murakumo IPC packages currently share a signer. The
 [Murakumo Android caller check](apps/murakumo/src-tauri/gen/android/app/src/main/java/network/awai/murakumo/Models.kt)
@@ -45,6 +46,11 @@ requires both an allowlisted package and an Android signature match.
 Verify the same signer for Murakumo Net before enabling its model handoff.
 Use a separate role for Drive. Revisit the shared role only after a
 reviewed per-package certificate policy is implemented and tested.
+
+The owner approved the Syachi role on 2026-12-05
+([AWAI-4282](https://linear.app/kotobalabs/issue/AWAI-4282)). Syachi has its own
+role, separate from Drive and the Murakumo IPC packages. The owner creates the
+key and signs the APK with the release script in the Syachi repository.
 
 Approval precedes key creation. Before signing, look up the exact role and
 check the existing release record. Do not generate a replacement just because
