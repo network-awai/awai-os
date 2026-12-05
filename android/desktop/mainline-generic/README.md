@@ -71,13 +71,46 @@ versions are active. OTA tracking lives in
 
 ## Robotnix
 
-The initial integration target is Robotnix's `repo2nix` tooling at
-[`b731f1aa2bfd26763714495a12ad50f6a9bd12ca`](https://github.com/nix-community/robotnix/tree/b731f1aa2bfd26763714495a12ad50f6a9bd12ca/pkgs/repo2nix).
-Use a manifest repository containing the pinned manifest as `default.xml`
-when generating the lock. Compare the lock with the project paths, revisions,
-and checkout operations in the pinned manifest before adopting it.
+[`robotnix/`](robotnix/) describes the development image above for
+[Robotnix](https://github.com/nix-community/robotnix) at
+`b731f1aa2bfd26763714495a12ad50f6a9bd12ca`; `flake.lock` pins that revision
+and its nixpkgs. The configuration reads the 1264 projects, their link and
+copy files from the [pinned manifest](../manifest/pinned-manifest.xml) and
+applies the Launcher3 and SetupWizard patches from [`patches/`](patches/),
+so those files stay the only definition. The product is
+`lineage_Generic_x86_64-userdebug`.
 
-That Robotnix revision's [LineageOS flavor](https://github.com/nix-community/robotnix/blob/b731f1aa2bfd26763714495a12ad50f6a9bd12ca/flavors/lineageos/default.nix)
-supports versions through 23.2. The 24.0 Generic PC build requires a new flavor
-version and a device definition. Use the pinned Repo and Soong build for this
-image while validating Robotnix's lock generation independently.
+Check that the configuration evaluates, from the repository root with Nix
+2.36 or newer and flakes enabled. Neither command fetches Android sources:
+
+```sh
+nix flake check --no-build ./android/desktop/mainline-generic/robotnix
+nix eval --json ./android/desktop/mainline-generic/robotnix#summary
+```
+
+`summary` lists the product, the number of projects, the projects left out
+by group, a digest of the included paths and revisions, and every patched
+project. Evaluation stops when a project has no 40-hex revision.
+
+The image itself would be
+`nix build ./android/desktop/mainline-generic/robotnix#robotnixConfigurations.awai-pc.img`
+on an x86_64 Linux host. **It has not been run.** Evaluation and the two
+Awai-patched source directories are the only parts checked. Known gaps:
+
+- Robotnix at this revision supports Android up to 16 and LineageOS up to
+  23.2. This source is Android 17, so no Robotnix flavor is selected:
+  Robotnix reports API level 32, applies its Android 16 `build/make` and
+  `tools/apksig` signing patches untested, and has no read-only-source
+  patches for 17.
+- Sources are pinned by commit and fetched during evaluation. Robotnix's
+  lock format adds a content hash per project, which needs the complete
+  source fetch.
+- The Generic A/B kernel overlay, the `lineage_Generic_x86_64_awai_ab`
+  product staged by [`ab/stage-build-candidate.py`](ab/stage-build-candidate.md),
+  the boot animation and the standard apps are not included.
+- `img` and `ota` use the AOSP test keys. Release signing and key
+  generation are not configured.
+
+Robotnix's README asks for about 250 GB of free disk and 16 GB of memory
+for an AOSP build. Use the pinned Repo and Soong build for images until a
+Robotnix build has been run and compared with it.
