@@ -1,0 +1,14 @@
+diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
+index 05266ba..a86d3f8 100644
+--- a/sepolicy/vendor/file_contexts
++++ b/sepolicy/vendor/file_contexts
+@@ -39,6 +39,9 @@
+ # Same-Process HAL
+ /(vendor|system/vendor)/lib(64)?/hw/gralloc\.gbm\.so						u:object_r:same_process_hal_file:s0
+ /(vendor|system/vendor)/lib(64)?/hw/mapper\.minigbm_[a-z]+\.so					u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib(64)?/hw/mapper\.(fb|gm)\.so						u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib(64)?/libgralloc_gm\.so						u:object_r:same_process_hal_file:s0
++/(vendor|system/vendor)/lib(64)?/android\.hardware\.graphics\.allocator-V3-ndk\.so		u:object_r:same_process_hal_file:s0
+ /(vendor|system/vendor)/lib(64)?/hw/vulkan\.[a-z_]+\.so						u:object_r:same_process_hal_file:s0
+ /(vendor|system/vendor)/lib(64)?/android\.hardware\.graphics\.allocator@[2-4]\.0\.so		u:object_r:same_process_hal_file:s0
+ /(vendor|system/vendor)/lib(64)?/dri_gbm\.so							u:object_r:same_process_hal_file:s0

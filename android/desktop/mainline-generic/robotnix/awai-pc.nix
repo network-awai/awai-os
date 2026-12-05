@@ -53,6 +53,10 @@ in
         (patches + "/launcher3-pin-taskbar-by-default.patch")
         (patches + "/launcher3-show-pinned-taskbar-on-home.patch")
       ];
+      # ../apply-graphics-mapper-labels.sh
+      "device/mainline/common".patches = [
+        (patches + "/mainline-common-graphics-mapper-labels.patch")
+      ];
       # ../apply-setupwizard-welcome.sh
       "packages/apps/SetupWizard" = {
         patches = [ (patches + "/setupwizard-awai-desktop-welcome.patch") ];
