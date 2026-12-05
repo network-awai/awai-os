@@ -1,6 +1,7 @@
 #!/bin/sh
 # AWAI-3612: label the fb and gbm_mesa gralloc mappers and their vendor-only
-# dependencies as same-process HALs, so surfaceflinger can load them.
+# dependencies as same-process HALs, and label their mapper/fb and mapper/gm
+# service names, so surfaceflinger can look them up and load them.
 set -eu
 
 src=${1:?usage: apply-graphics-mapper-labels.sh LINEAGE_SOURCE_ROOT}
