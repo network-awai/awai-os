@@ -145,9 +145,24 @@ Awai-patched source directories are the only parts checked. Known gaps:
 - Sources are pinned by commit and fetched during evaluation. Robotnix's
   lock format adds a content hash per project, which needs the complete
   source fetch.
-- The Generic A/B kernel overlay, the `lineage_Generic_x86_64_awai_ab`
-  product staged by [`ab/stage-build-candidate.py`](ab/stage-build-candidate.md),
-  the boot animation and the standard apps are not included.
+- The `awai-pc-ab` configuration is the `lineage_Generic_x86_64_awai_ab`
+  product. It adds the Generic A/B kernel projects from
+  [`ab/kernel-manifest.xml`](ab/kernel-manifest.xml) and runs the existing
+  [`apply-bootanimation.sh`](../mainline-bootanimation/README.md) and
+  [`ab/stage-build-candidate.py`](ab/stage-build-candidate.md) `stage` and
+  `check` on the three pinned projects they touch. The robotnix source
+  directories copy in only the files those scripts change
+  (`nix build .#awai-ab-staging` builds that set). The candidate input
+  file takes the boot and vendor_boot slot sizes from
+  [`pc-ab-device/devices/7735hs-shipment-1.json`](../pc-ab-device/devices/README.md)
+  and the AOSP test AVB key. The BoardConfig includes it by its
+  `/nix/store` path; whether the Android build accepts that path is not
+  known until a build runs.
+- Not set for `awai-pc-ab`: the standard apps (`awai.abProduct.standardApps`
+  takes the directory that `stage-standard-apps.py` writes from a release
+  APK lock), the single-super OTA layout (`awai.abProduct.slotGroupBytes`;
+  staging with it was checked, but no product value is chosen), and the
+  GPU sysfs labels (`--gpu-pci-path`).
 - `img` and `ota` use the AOSP test keys. Release signing and key
   generation are not configured.
 

@@ -36,17 +36,7 @@ in
   ];
 
   source.dirs = lib.mkMerge [
-    (lib.mapAttrs (_: p: {
-      # Pinned by commit. Robotnix's lock format also carries a content hash
-      # per project; producing those needs the full source fetch.
-      manifestSrc = builtins.fetchGit {
-        inherit (p) url;
-        rev = p.revision;
-        shallow = true;
-      };
-      rev = p.revision;
-      inherit (p) groups linkfiles copyfiles;
-    }) projects)
+    (import ./source-dirs.nix { inherit lib; } projects)
     {
       # ../apply-taskbar-default.sh
       "packages/apps/Launcher3".patches = [

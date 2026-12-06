@@ -36,6 +36,7 @@
         in
         {
           product = "${cfg.productName}-${cfg.release}-${cfg.variant}";
+          inherit (cfg) productName;
           inherit (cfg) androidVersion buildDateTime;
           inherit (cfg.awai.android) lineageBranch apiLevel;
           # Robotnix's internal value; it maps Android 17 to 32 and nothing reads it.
@@ -51,6 +52,7 @@
           includedRevisionsSha256 = builtins.hashString "sha256" (
             lib.concatMapStrings (path: "${path} ${enabled.${path}.rev}\n") (builtins.attrNames enabled)
           );
+          abProduct = cfg.awai.abProduct.summary or null;
           patched = lib.mapAttrs (_: dir: {
             patches = map patchName dir.patches;
             postPatch = dir.postPatch != "";
@@ -59,6 +61,7 @@
 
       configurations = {
         awai-pc = system ./awai-pc.nix;
+        awai-pc-ab = system ./awai-pc-ab.nix;
       };
     in
     {
@@ -66,6 +69,11 @@
 
       #   nix eval --json ./android/desktop/mainline-generic/robotnix#summary
       summary = lib.mapAttrs (_: c: summarize c.config) configurations;
+
+      # The source files the A/B product's staging scripts produce, built
+      # from the three pinned projects they touch (not an image):
+      #   nix build ./android/desktop/mainline-generic/robotnix#awai-ab-staging
+      packages.x86_64-linux.awai-ab-staging = configurations.awai-pc-ab.config.awai.abProduct.staging;
 
       checks.x86_64-linux = lib.mapAttrs' (
         name: _:
