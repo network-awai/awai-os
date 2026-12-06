@@ -1,0 +1,40 @@
+name: Bengoshi app
+# Build, unit tests and public-surface check for apps/bengoshi (JUN-1596).
+# Node built-ins only: no package install step.
+on:
+  pull_request:
+    paths:
+      - 'apps/bengoshi/**'
+      - 'otehon/shell/vendor/**'
+      - 'packages/awai-shell/**'
+      - '.github/workflows/bengoshi.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/bengoshi/**'
+      - 'otehon/shell/vendor/**'
+      - 'packages/awai-shell/**'
+      - '.github/workflows/bengoshi.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/bengoshi
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: build
+        run: node scripts/build.mjs
+      - name: test
+        run: node --test test/*.test.mjs
+      - name: check-public
+        run: node scripts/check-public.mjs
