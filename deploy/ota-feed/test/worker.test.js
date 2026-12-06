@@ -4,6 +4,7 @@ import test from "node:test";
 
 import worker from "../src/worker.js";
 import { INDEXES } from "../src/indexes.js";
+import { VM_ARM64_BUILDS } from "../src/vm-arm64-builds.js";
 
 // Transport measurements, 2026-11-24: yataverse 16 MiB PUT verified, 32 MiB
 // HTTP 413, CAR import verified but file-path GET 404. A 55-byte raw block
@@ -93,4 +94,98 @@ test("index rejects POST", async () => {
 test("generated Worker index agrees with the audit JSON", async () => {
   const audit = await readFile(new URL("../indexes/indexes.json", import.meta.url), "utf8");
   assert.deepEqual(INDEXES, JSON.parse(audit));
+});
+
+const vmBuildsUrl = "https://ota.awai.network/v1/vm/arm64/builds.json";
+
+test("VM ARM64 builds catalog GET and HEAD return 200 with schema and headers", async () => {
+  const response = await worker.fetch(new Request(vmBuildsUrl));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/json");
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  const body = await response.json();
+  assert.deepEqual(body, {
+    schema: "awai-vm-arm64-builds/v1",
+    device: "lineage_sdk_awai_arm64",
+    abi: "arm64-v8a",
+    builds: [],
+  });
+
+  const headResponse = await worker.fetch(new Request(vmBuildsUrl, { method: "HEAD" }));
+  assert.equal(headResponse.status, 200);
+  assert.equal(headResponse.headers.get("content-type"), "application/json");
+  assert.equal(headResponse.headers.get("cache-control"), "no-store");
+  assert.equal(headResponse.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(await headResponse.text(), "");
+});
+
+test("VM ARM64 builds catalog rejects query strings with 404 and POST with 405", async () => {
+  const withQuery = await worker.fetch(new Request(`${vmBuildsUrl}?x=1`));
+  assert.equal(withQuery.status, 404);
+  assert.equal(withQuery.headers.get("content-type"), "application/json");
+  assert.equal(withQuery.headers.get("cache-control"), "no-store");
+  assert.equal(withQuery.headers.get("x-content-type-options"), "nosniff");
+  assert.deepEqual(await withQuery.json(), { error: "not-found" });
+
+  const headWithQuery = await worker.fetch(new Request(`${vmBuildsUrl}?x=1`, { method: "HEAD" }));
+  assert.equal(headWithQuery.status, 404);
+  assert.equal(await headWithQuery.text(), "");
+
+  const postResponse = await worker.fetch(new Request(vmBuildsUrl, { method: "POST" }));
+  assert.equal(postResponse.status, 405);
+  assert.equal(postResponse.headers.get("allow"), "GET, HEAD");
+  assert.equal(postResponse.headers.get("content-type"), "application/json");
+  assert.equal(postResponse.headers.get("cache-control"), "no-store");
+  assert.equal(postResponse.headers.get("x-content-type-options"), "nosniff");
+  assert.deepEqual(await postResponse.json(), { error: "method-not-allowed" });
+});
+
+test("VM ARM64 builds catalog serves multi-version builds in descending datetime order", async () => {
+  const original = VM_ARM64_BUILDS.builds;
+  const fixtureBuilds = [
+    {
+      id: "awai-meiji-arm64-avd-1796540200",
+      version: "24.1",
+      buildId: "1796540200",
+      datetime: 1796540200,
+      apiLevel: "37.1",
+      tagId: "awai",
+      channel: "pilot",
+      url: `https://github.com/network-awai/awai-os/releases/download/vm-2/${"b".repeat(64)}.zip`,
+      sha256: "b".repeat(64),
+      size: 1600000000,
+      notes: "Newer pilot build",
+    },
+    {
+      id: "awai-meiji-arm64-avd-1796540000",
+      version: "24.0",
+      buildId: "1796540000",
+      datetime: 1796540000,
+      apiLevel: "37.0",
+      tagId: "awai",
+      channel: "stable",
+      url: `https://github.com/network-awai/awai-os/releases/download/vm-1/${"a".repeat(64)}.zip`,
+      sha256: "a".repeat(64),
+      size: 1500000000,
+    },
+  ];
+  VM_ARM64_BUILDS.builds = fixtureBuilds;
+  try {
+    const response = await worker.fetch(new Request(vmBuildsUrl));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.schema, "awai-vm-arm64-builds/v1");
+    assert.equal(body.device, "lineage_sdk_awai_arm64");
+    assert.equal(body.abi, "arm64-v8a");
+    assert.deepEqual(body.builds, fixtureBuilds);
+    assert.ok(body.builds[0].datetime > body.builds[1].datetime);
+  } finally {
+    VM_ARM64_BUILDS.builds = original;
+  }
+});
+
+test("generated VM ARM64 builds module agrees with the audit JSON", async () => {
+  const audit = await readFile(new URL("../indexes/vm-arm64-builds.json", import.meta.url), "utf8");
+  assert.deepEqual(VM_ARM64_BUILDS, JSON.parse(audit));
 });
