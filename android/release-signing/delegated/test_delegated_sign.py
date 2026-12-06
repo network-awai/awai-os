@@ -38,11 +38,19 @@ class RulesTest(unittest.TestCase):
         signer.decide(request(kind="ota-whole-file", build=1796450119), [entry()], NOW, False)
 
     def test_keys_outside_the_delegation_are_refused(self):
-        for key in ("uefi-pk", "release-manifest", "avb-release", "something-else"):
+        for key in ("uefi-pk", "uefi-kek", "release-manifest", "something-else"):
             self.refused("not delegated", request(key=key), [], NOW, False)
 
     def test_a_use_outside_the_delegation_is_refused(self):
         self.refused("not a use", request(kind="apk"), [], NOW, False)
+        # Each key signs only its own kind of digest.
+        self.refused("not a use", request(key="avb-release", kind="ota-payload"), [], NOW, False)
+        self.refused("not a use", request(kind="vbmeta"), [], NOW, False)
+        signer.decide(request(key="avb-release", kind="vbmeta"), [], NOW, False)
+
+    def test_build_numbers_are_tracked_per_key(self):
+        # The vbmeta of a build is signed before its OTA, so the keys do not share a counter.
+        signer.decide(request(build=1796450119), [entry(key="avb-release", kind="vbmeta", build=1796450120)], NOW, False)
 
     def test_an_older_build_is_refused(self):
         self.refused("older than build 1796450119", request(build=1796450118), [entry()], NOW, False)
@@ -164,6 +172,25 @@ class SignTest(unittest.TestCase):
         self.assertFalse((self.root / "out.sig").exists())
         self.assertEqual(signer.read_ledger(self.state), [])
 
+    def test_a_vbmeta_digest_is_signed_against_the_pinned_public_key(self):
+        public = self.root / "avb-public.pem"
+        public.write_bytes(subprocess.run(["openssl", "pkey", "-pubout"], input=self.key, capture_output=True, check=True).stdout)
+        der = subprocess.run(["openssl", "pkey", "-pubin", "-in", public, "-outform", "DER"], capture_output=True, check=True).stdout
+        pinned = signer.KEYS["avb-release"]["public_key_sha256"]
+        digest = self.root / "vbmeta.digest"
+        digest.write_bytes(sha256(b"vbmeta").digest())
+        with self.assertRaisesRegex(signer.Refused, "public key differs"):
+            signer.sign(self.args(key="avb-release", kind="vbmeta", digest=digest, cert=public), now=NOW,
+                        key_loader=lambda key: self.key)
+        signer.KEYS["avb-release"]["public_key_sha256"] = sha256(der).hexdigest()
+        try:
+            signer.sign(self.args(key="avb-release", kind="vbmeta", digest=digest, cert=public), now=NOW,
+                        key_loader=lambda key: self.key)
+        finally:
+            signer.KEYS["avb-release"]["public_key_sha256"] = pinned
+        (recorded,) = signer.read_ledger(self.state)
+        self.assertEqual((recorded["key"], recorded["kind"]), ("avb-release", "vbmeta"))
+
     def test_a_key_that_does_not_match_the_certificate_is_refused(self):
         other = subprocess.run(["openssl", "genrsa", "2048"], capture_output=True, check=True).stdout
         digest = self.root / "payload.digest"
@@ -178,7 +205,7 @@ class CheckTest(unittest.TestCase):
         with TemporaryDirectory() as scratch:
             result = subprocess.run(["python3", module_path, "check", "--state", scratch], capture_output=True, check=True)
         report = json.loads(result.stdout)
-        self.assertEqual(report["delegatedKeys"], {"ota-release": ["ota-payload", "ota-whole-file"]})
+        self.assertEqual(report["delegatedKeys"], {"ota-release": ["ota-payload", "ota-whole-file"], "avb-release": ["vbmeta"]})
         self.assertIn("uefi-pk", report["notDelegated"])
         self.assertEqual((report["ledgerEntries"], report["stopped"]), (0, False))
 

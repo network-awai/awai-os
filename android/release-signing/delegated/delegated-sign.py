@@ -1,8 +1,8 @@
 """Delegated OTA signing for Awai OS (AWAI-4298).
 
 The owner sets this up once: a 1Password service account that can read one vault holding the
-ota-release keystore, with its token stored in the macOS Keychain by the owner. After that an
-agent can sign OTA digests with no approval prompt. Every signature is checked against the rules
+signing keys the owner chose to delegate, with its token stored in the macOS Keychain by the owner. After that an
+agent can sign OTA and vbmeta digests with no approval prompt. Every signature is checked against the rules
 below and written to a hash-chained ledger before the signature file appears.
 
   delegated-sign.py check --state DIR
@@ -11,8 +11,11 @@ below and written to a hash-chained ledger before the signature file appears.
   delegated-sign.py sign --state DIR --key ota-release --kind ota-whole-file --artifact OTA.zip \\
       --build N --issue AWAI-123 --cert ota-release.x509.pem --out SIG
 
-Not delegated, and refused here: the UEFI PK, the Ed25519 release manifest key, any key not
-listed in KEYS. Publishing an OTA feed is a separate step and is not done by this tool.
+  delegated-sign.py sign --state DIR --key avb-release --kind vbmeta --digest FILE \\
+      --build N --issue AWAI-123 --cert avb-release-v2-public.pem --out SIG
+
+Not delegated, and refused here: the UEFI PK and KEK, the Ed25519 release manifest key, any key
+not listed in KEYS. A key is usable only if the owner copied its item into the delegated vault. Publishing an OTA feed is a separate step and is not done by this tool.
 
 The checks run in the caller's own process, so they guard against mistakes and leave a record;
 they are not a boundary against a process that already holds the token. The boundary is the
@@ -32,7 +35,7 @@ import sys
 KEYCHAIN_SERVICE = "awai-release-signing"
 KEYCHAIN_ACCOUNT = "op-service-account"
 DEFAULT_VAULT = "Awai Release Signing (delegated)"
-DAILY_LIMIT = 12  # one full OTA needs three signatures: two payload digests and the whole file
+DAILY_LIMIT = 12  # one new build needs four: the vbmeta, two payload digests and the whole file
 
 KEYS = {
     "ota-release": {
@@ -42,8 +45,16 @@ KEYS = {
         "password": ("Awai OS OTA v0.1 — ota-release Password", "password"),
         "signature_bytes": 512,
     },
+    # The AVB root key of the 7735HS image. The digest is the one avbtool hands to its signing
+    # helper for the top-level vbmeta. Pinned by public key: there is no certificate.
+    "avb-release": {
+        "kinds": ("vbmeta",),
+        "public_key_sha256": "d8fef036ae1197e2b0489e77760a292bad21f0b8ac670189bab4f968969616e8",
+        "document": "Awai OS 7735HS Production AVB v2",
+        "signature_bytes": 512,
+    },
 }
-NOT_DELEGATED = ("uefi-pk", "uefi-kek", "release-manifest", "avb-release")
+NOT_DELEGATED = ("uefi-pk", "uefi-kek", "release-manifest")
 
 
 class Refused(Exception):
@@ -163,6 +174,11 @@ def load_private_key(key):
             raise Refused("1Password did not return the item to the service account.")
         return value.stdout
 
+    if "document" in KEYS[key]:
+        document = run(["op", "document", "get", KEYS[key]["document"], "--vault", vault], env=env)
+        if document.returncode or b"PRIVATE KEY" not in document.stdout:
+            raise Refused("1Password did not return the key document to the service account.")
+        return document.stdout
     bundle = read(*KEYS[key]["keystore"])
     password = read(*KEYS[key]["password"])
     for extra in ([], ["-legacy"]):
@@ -179,13 +195,19 @@ def load_private_key(key):
 
 def sign_digest(key, digest_path, certificate, private_key):
     """RSA PKCS#1 v1.5 over DigestInfo(SHA-256, digest); checked against the pinned certificate."""
-    der = run(["openssl", "x509", "-in", certificate, "-outform", "DER"]).stdout
-    if sha256(der).hexdigest() != KEYS[key]["certificate_sha256"]:
-        raise Refused("The certificate differs from the one the device trusts.")
-    public = run(["openssl", "x509", "-in", certificate, "-noout", "-pubkey"]).stdout
+    if "certificate_sha256" in KEYS[key]:
+        der = run(["openssl", "x509", "-in", certificate, "-outform", "DER"]).stdout
+        if sha256(der).hexdigest() != KEYS[key]["certificate_sha256"]:
+            raise Refused("The certificate differs from the one the device trusts.")
+        public = run(["openssl", "x509", "-in", certificate, "-noout", "-pubkey"]).stdout
+    else:
+        der = run(["openssl", "pkey", "-pubin", "-in", certificate, "-outform", "DER"]).stdout
+        if sha256(der).hexdigest() != KEYS[key]["public_key_sha256"]:
+            raise Refused("The public key differs from the one the device trusts.")
+        public = run(["openssl", "pkey", "-pubin", "-in", certificate]).stdout
     own = run(["openssl", "pkey", "-pubout"], data=private_key)
     if own.returncode or own.stdout != public:
-        raise Refused("The key in the vault does not match the certificate.")
+        raise Refused("The key in the vault does not match the pinned public key.")
     signed = run(["openssl", "pkeyutl", "-sign", "-inkey", "/dev/stdin", "-pkeyopt", "digest:sha256",
                   "-pkeyopt", "rsa_padding_mode:pkcs1", "-in", digest_path], data=private_key)
     if signed.returncode or len(signed.stdout) != KEYS[key]["signature_bytes"]:
@@ -208,7 +230,7 @@ def sign(args, now=None, key_loader=load_private_key):
         digest, artifact_sha256 = whole_file_digest(Path(args.artifact))
     else:
         if not args.digest or args.artifact:
-            raise Refused("A payload signature takes --digest.")
+            raise Refused("A payload or vbmeta signature takes --digest.")
         digest = Path(args.digest).read_bytes()
     if len(digest) != 32:
         raise Refused("Expected a 32-byte SHA-256 digest.")
@@ -258,7 +280,7 @@ def main(argv):
     signer.add_argument("--kind", required=True)
     signer.add_argument("--build", required=True, type=int)
     signer.add_argument("--issue", required=True)
-    signer.add_argument("--cert", required=True)
+    signer.add_argument("--cert", required=True, help="pinned X.509 certificate, or the public key PEM for avb-release")
     signer.add_argument("--digest")
     signer.add_argument("--artifact")
     signer.add_argument("--out", required=True)

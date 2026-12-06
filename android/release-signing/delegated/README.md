@@ -1,7 +1,7 @@
 # Delegated OTA signing (AWAI-4298)
 
-The owner sets this up once. After that an agent signs OTA payload and whole-file digests with the
-`ota-release` key without an approval prompt, inside the rules in
+The owner sets this up once. After that an agent signs the digests a new OTA build needs (the
+top-level vbmeta, the OTA payload, the OTA whole file) without an approval prompt, inside the rules in
 [`delegated-sign.py`](delegated-sign.py), and every signature is recorded in a ledger.
 
 **State: tooling and tests only.** The owner setup below has not been done, and no signature has
@@ -12,16 +12,20 @@ been made through this path.
 | | |
 | --- | --- |
 | Delegated | `ota-release`: OTA payload digests and the OTA whole-file signature |
-| Not delegated | UEFI PK and KEK, the Ed25519 release manifest key, the AVB key, any other key |
+| Delegated | `avb-release`: the digest avbtool hands to its signing helper for the top-level vbmeta |
+| Not delegated | UEFI PK and KEK, the Ed25519 release manifest key, any other key |
 | Not part of signing | Publishing an OTA feed to customers. That stays a separate owner approval. |
 
-The AVB key is left out until its signing step and vault items are written down here.
+A key is usable only when the owner copied its item into the delegated vault. Leaving the AVB
+item out keeps vbmeta signing on the owner's own approval; the tool then refuses with
+"1Password did not return the key document".
 
 ## Owner setup (once)
 
 1. In 1Password, create a vault named `Awai Release Signing (delegated)`.
-2. Copy these two items from `Private` into it, keeping their titles:
-   `Awai OS OTA v0.1 — ota-release Keystore` and `Awai OS OTA v0.1 — ota-release Password`.
+2. Copy the items for the keys you delegate from `Private` into it, keeping their titles:
+   - OTA: `Awai OS OTA v0.1 — ota-release Keystore` and `Awai OS OTA v0.1 — ota-release Password`
+   - AVB (optional): the document `Awai OS 7735HS Production AVB v2`
 3. On 1password.com, create a service account with **read** access to that vault only. Copy the token.
 4. Store the token in the macOS Keychain. The command asks for the value twice without showing it:
 
@@ -47,6 +51,10 @@ python3 android/release-signing/delegated/delegated-sign.py sign \
   --build 1796450120 --issue AWAI-4296 --cert ota-release.x509.pem --out requests/0.sig
 ```
 
+For the vbmeta, call it from the avbtool signing helper with `--key avb-release --kind vbmeta`
+and `--cert avb-release-v2-public.pem`; the digest is the SHA-256 inside the PKCS#1 block avbtool
+passes to the helper.
+
 For `--kind ota-whole-file` pass `--artifact OTA.zip` instead of `--digest`: the digest is computed
 from the archive here, so the ledger names the file that was signed.
 
@@ -57,9 +65,9 @@ A request is refused when:
 - the key or the use is not in the table above;
 - the build number is lower than one already signed with that key;
 - no Linear issue is named;
-- 12 signatures were made in the last 24 hours (a full OTA needs three);
+- 12 signatures were made in the last 24 hours (a new build needs four);
 - the digest was signed before;
-- the certificate is not the pinned `ota-release` certificate, or the key in the vault does not match it;
+- the certificate or public key is not the pinned one, or the key in the vault does not match it;
 - a file named `STOP` exists in the state directory;
 - the ledger does not chain (a line was edited or removed).
 
@@ -80,8 +88,9 @@ issue, session, digest, signature hash and the hash of the line before it.
   stop a process that already has the token. The boundary is the service account's vault scope,
   1Password's usage report for the service account, and revocation.
 - Any process running as the owner on this Mac can read the Keychain item through `security`.
-- A payload digest is recorded as given; this tool cannot tell which payload it came from.
-  Record the payload's SHA-256 on the issue when requesting the signature.
+- A payload or vbmeta digest is recorded as given; this tool cannot tell what it came from, and
+  it does not see the vbmeta rollback index. Record the artifact's SHA-256 and the rollback index
+  on the issue when requesting the signature.
 - Compare the ledger with 1Password's service account usage report when reviewing a release.
 
 ## Tests
