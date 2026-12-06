@@ -776,6 +776,85 @@ public final class InferenceBrokerTest {
                 labeled.getAcceleratorLabel());
     }
 
+    private static void testUdsSingleWriteFramingAndBufferEfficiency() throws Exception {
+        final AtomicInteger writeCalls = new AtomicInteger(0);
+        final ByteArrayOutputStream capturedRequest = new ByteArrayOutputStream();
+        final String fakeJson = "{\"model\":\"gemma3-4b-local\",\"response\":\"Single write UDS ok\",\"done\":true,\"prompt_eval_count\":21,\"eval_count\":5}";
+        final byte[] fakeResponse = ("HTTP/1.1 200 OK\r\n"
+                + "Content-Type: application/json\r\n"
+                + "X-Runtime: awai-vulkan-uds\r\n"
+                + "Connection: close\r\n"
+                + "Content-Length: " + fakeJson.getBytes(StandardCharsets.UTF_8).length + "\r\n\r\n"
+                + fakeJson)
+                .getBytes(StandardCharsets.UTF_8);
+
+        InVmOllamaRuntimeClient.UnixSocketConnector spyConnector =
+                new InVmOllamaRuntimeClient.UnixSocketConnector() {
+                    @Override
+                    public InVmOllamaRuntimeClient.UnixStreamConnection connect(
+                            String socketPath, int connectTimeoutMs, int readTimeoutMs) {
+                        return new InVmOllamaRuntimeClient.UnixStreamConnection() {
+                            @Override
+                            public java.io.InputStream getInputStream() {
+                                return new java.io.ByteArrayInputStream(fakeResponse);
+                            }
+
+                            @Override
+                            public OutputStream getOutputStream() {
+                                return new OutputStream() {
+                                    @Override
+                                    public void write(int b) {
+                                        writeCalls.incrementAndGet();
+                                        capturedRequest.write(b);
+                                    }
+
+                                    @Override
+                                    public void write(byte[] b, int off, int len) {
+                                        writeCalls.incrementAndGet();
+                                        capturedRequest.write(b, off, len);
+                                    }
+                                };
+                            }
+
+                            @Override
+                            public void close() {
+                            }
+                        };
+                    }
+
+                    @Override
+                    public InVmOllamaRuntimeClient.StatInfo lstat(Path path) {
+                        if (path.toString().endsWith("ollama.sock")) {
+                            return new InVmOllamaRuntimeClient.StatInfo(0140600, 10156);
+                        }
+                        return new InVmOllamaRuntimeClient.StatInfo(0040700, 10156);
+                    }
+
+                    @Override
+                    public int currentProcessUid() {
+                        return 10156;
+                    }
+                };
+
+        InVmOllamaRuntimeClient spyClient = InVmOllamaRuntimeClient.forBrokerUnixSocket(
+                "/data/user/0/network.awai.inference.broker/files/runtime/ollama.sock",
+                1500,
+                5000,
+                "In-VM Vulkan (Ollama)",
+                spyConnector);
+        PinnedModel model = new PinnedModel(MODEL_ID, "gemma3-4b-local", MODEL_SHA256, 256);
+        InferenceRuntimeClient.GenerationResult res = spyClient.generate(model, "test prompt", 16, 0.0, 42);
+        String sent = capturedRequest.toString(StandardCharsets.UTF_8);
+        check("uds-perf-1: POST /api/generate coalesces headers + body into a single UDS write()",
+                writeCalls.get() == 1
+                        && sent.startsWith("POST /api/generate HTTP/1.1\r\n")
+                        && sent.contains("\r\n\r\n{\"model\":\"gemma3-4b-local\"")
+                        && "Single write UDS ok".equals(res.getText())
+                        && res.getPromptTokens() == 21
+                        && res.getOutputTokens() == 5,
+                "writeCalls=" + writeCalls.get() + " text=" + res.getText());
+    }
+
     public static void main(String[] args) throws Exception {
         testNegativeCaseA_UnapprovedCallerAndWrongCert();
         testNegativeCaseB_TamperedDiscoveryAndUrlInjection();
@@ -785,6 +864,7 @@ public final class InferenceBrokerTest {
         testUdsTransportGuardrails();
         testPositivePathAndRealUnixSocketRoundTrip();
         testPerOperationOneTimeConsentFlow();
+        testUdsSingleWriteFramingAndBufferEfficiency();
 
         System.out.println("SUMMARY: " + passed + " passed, " + failed + " failed");
         if (failed > 0) {

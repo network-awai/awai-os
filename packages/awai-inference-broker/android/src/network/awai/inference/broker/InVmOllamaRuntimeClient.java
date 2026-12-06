@@ -53,6 +53,8 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
     public static final int DEFAULT_CONNECT_TIMEOUT_MS = 1500;
     public static final int DEFAULT_READ_TIMEOUT_MS = 60000;
 
+    private static final int IO_BUFFER_BYTES = 16384;
+    private static final int MAX_HEADER_LINE_BYTES = 4096;
     private static final int MAX_HEADER_BYTES = 16384;
     private static final int MAX_RESPONSE_BYTES = 131072;
     private static final int MAX_UNIX_PATH_BYTES = 103;
@@ -458,14 +460,19 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
             }
             req.append("\r\n");
 
+            byte[] headerBytes = req.toString().getBytes(StandardCharsets.US_ASCII);
             OutputStream out = conn.getOutputStream();
-            out.write(req.toString().getBytes(StandardCharsets.US_ASCII));
-            if (bodyBytes != null) {
-                out.write(bodyBytes);
+            if (bodyBytes != null && bodyBytes.length > 0) {
+                byte[] frame = new byte[headerBytes.length + bodyBytes.length];
+                System.arraycopy(headerBytes, 0, frame, 0, headerBytes.length);
+                System.arraycopy(bodyBytes, 0, frame, headerBytes.length, bodyBytes.length);
+                out.write(frame);
+            } else {
+                out.write(headerBytes);
             }
             out.flush();
 
-            BufferedInputStream in = new BufferedInputStream(conn.getInputStream(), 4096);
+            BufferedInputStream in = new BufferedInputStream(conn.getInputStream(), IO_BUFFER_BYTES);
             return readHttpResponse(in);
         } catch (RuntimeUnavailableException e) {
             throw e;
@@ -476,7 +483,8 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
 
     private static String readHttpResponse(BufferedInputStream in)
             throws IOException, RuntimeUnavailableException {
-        String statusLine = readCrlfLine(in, 1024);
+        byte[] lineBuf = new byte[MAX_HEADER_LINE_BYTES];
+        String statusLine = readCrlfLine(in, lineBuf, 1024);
         if (statusLine == null || !statusLine.startsWith("HTTP/1.")) {
             throw new RuntimeUnavailableException("malformed HTTP status line from in-vm runtime");
         }
@@ -495,7 +503,7 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
         long contentLength = -1L;
         int headerBytes = statusLine.length() + 2;
         while (true) {
-            String line = readCrlfLine(in, 4096);
+            String line = readCrlfLine(in, lineBuf, MAX_HEADER_LINE_BYTES);
             if (line == null) {
                 throw new RuntimeUnavailableException("truncated HTTP headers from in-vm runtime");
             }
@@ -527,7 +535,7 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
         }
 
         if (chunked) {
-            return readChunkedUtf8(in);
+            return readChunkedUtf8(in, lineBuf);
         }
         if (contentLength >= 0) {
             if (contentLength > MAX_RESPONSE_BYTES) {
@@ -538,38 +546,36 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
         return readBoundedUtf8(in);
     }
 
-    private static String readCrlfLine(InputStream in, int maxLen)
+    private static String readCrlfLine(InputStream in, byte[] lineBuf, int maxLen)
             throws IOException, RuntimeUnavailableException {
-        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        int limit = Math.min(maxLen, lineBuf.length);
+        int len = 0;
         int prev = -1;
         int b;
         while ((b = in.read()) != -1) {
             if (b == '\n') {
-                byte[] arr = buf.toByteArray();
-                int len = arr.length;
-                if (len > 0 && arr[len - 1] == '\r') {
-                    len--;
-                }
-                return new String(arr, 0, len, StandardCharsets.US_ASCII);
+                int end = (len > 0 && lineBuf[len - 1] == '\r') ? len - 1 : len;
+                return new String(lineBuf, 0, end, StandardCharsets.US_ASCII);
             }
-            buf.write(b);
-            if (buf.size() > maxLen) {
+            if (len >= limit) {
                 throw new RuntimeUnavailableException("HTTP line exceeded limit");
             }
+            lineBuf[len++] = (byte) b;
             prev = b;
         }
-        if (buf.size() == 0 && prev == -1) {
+        if (len == 0 && prev == -1) {
             return null;
         }
-        return new String(buf.toByteArray(), StandardCharsets.US_ASCII);
+        return new String(lineBuf, 0, len, StandardCharsets.US_ASCII);
     }
 
-    private static String readChunkedUtf8(InputStream in) throws IOException, RuntimeUnavailableException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buf = new byte[4096];
+    private static String readChunkedUtf8(InputStream in, byte[] lineBuf)
+            throws IOException, RuntimeUnavailableException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(4096);
+        byte[] buf = new byte[IO_BUFFER_BYTES];
         int total = 0;
         while (true) {
-            String sizeLine = readCrlfLine(in, 128);
+            String sizeLine = readCrlfLine(in, lineBuf, 128);
             if (sizeLine == null) {
                 throw new RuntimeUnavailableException("truncated chunked response");
             }
@@ -587,7 +593,7 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
             if (chunkSize == 0) {
                 // Consume optional trailing headers until blank line.
                 while (true) {
-                    String trailer = readCrlfLine(in, 1024);
+                    String trailer = readCrlfLine(in, lineBuf, 1024);
                     if (trailer == null || trailer.isEmpty()) {
                         break;
                     }
@@ -607,7 +613,7 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
                 out.write(buf, 0, n);
                 remaining -= n;
             }
-            String crlf = readCrlfLine(in, 8);
+            String crlf = readCrlfLine(in, lineBuf, 8);
             if (crlf == null || !crlf.isEmpty()) {
                 throw new RuntimeUnavailableException("malformed chunk terminator");
             }
@@ -629,8 +635,8 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
     }
 
     private static String readBoundedUtf8(InputStream in) throws IOException, RuntimeUnavailableException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buf = new byte[4096];
+        ByteArrayOutputStream out = new ByteArrayOutputStream(4096);
+        byte[] buf = new byte[IO_BUFFER_BYTES];
         int total = 0;
         int n;
         while ((n = in.read(buf)) >= 0) {

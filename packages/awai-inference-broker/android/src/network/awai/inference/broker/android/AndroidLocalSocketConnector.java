@@ -17,6 +17,8 @@ import network.awai.inference.broker.InVmOllamaRuntimeClient;
  * android.system.Os.lstat (zero TCP sockets, zero android.permission.INTERNET).
  */
 public final class AndroidLocalSocketConnector implements InVmOllamaRuntimeClient.UnixSocketConnector {
+    private static final int SOCKET_BUFFER_BYTES = 65536;
+
     @Override
     public InVmOllamaRuntimeClient.UnixStreamConnection connect(
             String socketPath, int connectTimeoutMs, int readTimeoutMs) throws IOException {
@@ -26,6 +28,12 @@ public final class AndroidLocalSocketConnector implements InVmOllamaRuntimeClien
                     new LocalSocketAddress(socketPath, LocalSocketAddress.Namespace.FILESYSTEM);
             socket.connect(addr);
             socket.setSoTimeout(readTimeoutMs);
+            try {
+                socket.setSendBufferSize(SOCKET_BUFFER_BYTES);
+                socket.setReceiveBufferSize(SOCKET_BUFFER_BYTES);
+            } catch (IOException ignored) {
+                // Keep kernel defaults if SO_SNDBUF/SO_RCVBUF tuning is restricted.
+            }
             InputStream in = socket.getInputStream();
             OutputStream out = socket.getOutputStream();
             return new InVmOllamaRuntimeClient.UnixStreamConnection() {
