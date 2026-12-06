@@ -59,6 +59,8 @@
           }) changed;
         };
 
+      efiProfiles = import ./efi-profiles.nix { inherit pkgs lib; };
+
       configurations = {
         awai-pc = system ./awai-pc.nix;
         awai-pc-ab = system ./awai-pc-ab.nix;
@@ -73,13 +75,26 @@
       # The source files the A/B product's staging scripts produce, built
       # from the three pinned projects they touch (not an image):
       #   nix build ./android/desktop/mainline-generic/robotnix#awai-ab-staging
-      packages.x86_64-linux.awai-ab-staging = configurations.awai-pc-ab.config.awai.abProduct.staging;
+      #
+      # GBL EFI backend profiles from ../../pc-ab-device/devices, one per
+      # device and profile (efiProfiles-<device>-<profile>) and all of them
+      # together (efiProfiles):
+      #   nix build ./android/desktop/mainline-generic/robotnix#efiProfiles
+      packages.x86_64-linux = {
+        awai-ab-staging = configurations.awai-pc-ab.config.awai.abProduct.staging;
+        efiProfiles = efiProfiles.all;
+      }
+      // efiProfiles.packages;
 
       checks.x86_64-linux = lib.mapAttrs' (
         name: _:
         lib.nameValuePair "evaluation-${name}" (
           pkgs.writeText "${name}-robotnix-summary.json" (builtins.toJSON self.summary.${name})
         )
-      ) configurations;
+      ) configurations
+      // {
+        # Every generated profile equals devices/golden/<device>.<profile>.c.
+        efi-profiles-golden = efiProfiles.goldenCheck;
+      };
     };
 }

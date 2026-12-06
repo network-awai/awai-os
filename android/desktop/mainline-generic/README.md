@@ -116,6 +116,17 @@ nix flake check --no-build ./android/desktop/mainline-generic/robotnix
 nix eval --json ./android/desktop/mainline-generic/robotnix#summary
 ```
 
+The flake also builds the GBL EFI backend profiles from the
+[device files](../pc-ab-device/devices/README.md): one package per device
+and profile (`efiProfiles-<device>-<profile>`) and `efiProfiles` with all
+of them. The check `efi-profiles-golden` builds them and compares each with
+`devices/golden/<device>.<profile>.c` byte for byte; evaluation fails when a
+profile has no golden or a golden has no profile. This needs only Python:
+
+```sh
+nix build ./android/desktop/mainline-generic/robotnix#checks.x86_64-linux.efi-profiles-golden
+```
+
 `summary` has one entry per configuration. It lists the product and its
 `lunch` release, the Android version and API level, the number of
 projects, the projects left out by group, a digest of the included paths
