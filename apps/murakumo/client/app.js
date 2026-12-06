@@ -14,6 +14,7 @@ import {createClientConsentHost,createClientOperationBroker} from './runtime.js'
 import {runtimeFor,DOWNLOAD_CAPABILITY,DOWNLOAD_SERVICE,operationFor} from './download-contract.js';
 import {appRuntime,appCapabilities,devicesProblems,USAGE_CAPABILITY,USAGE_OPERATION,USAGE_PATH,usageService} from './devices-contract.js';
 import {verifyReport,readReport} from './usage-report.js';
+import {describeGpuEngine,describeLoadedSummary} from './broker-status.js';
 import pinnedDevices from './devices.js';
 bind_native(document.documentElement,{tonal:'.tonal,.secondary',text:'#files button'});
 const CONTEXT=2048;const NET=ROLE==='net';
@@ -86,7 +87,7 @@ async function startDownload(m){if(!broker||download)return;const controller=new
 // Each operation carries the disclosure the consent screen shows (KOTOBA-159 finding 9).
 function withDisclosures(runtime){return {...runtime,operations:runtime.operations.map(o=>({...o,disclosure:DISCLOSURES[o.capability]}))};}
 function button(label,{primary=false,disabled=false,onClick}={}){const b=document.createElement('button');b.type='button';b.textContent=label;if(!primary)b.className='tonal';b.disabled=disabled||busy;if(onClick)b.addEventListener('click',e=>{if(e.isTrusted&&!busy)onClick();});return b;}
-function meter(label,value,fraction){const box=document.createElement('div');box.className='meter';const row=document.createElement('div');row.className='meter-row';const l=document.createElement('span');l.textContent=label;const v=document.createElement('span');v.textContent=value;row.append(l,v);const track=document.createElement('div');track.className='track';if(fraction==null){track.classList.add('unknown');}else{const fill=document.createElement('div');fill.className='fill';fill.style.inlineSize=`${Math.max(0,Math.min(100,fraction*100))}%`;track.append(fill);}box.append(row,track);return box;}
+function meter(label,value,fraction,state=null){const box=document.createElement('div');box.className='meter';const row=document.createElement('div');row.className='meter-row';const l=document.createElement('span');l.textContent=label;const v=document.createElement('span');v.textContent=value;row.append(l,v);const track=document.createElement('div');track.className='track';if(state==='active'){track.classList.add('active');}else if(fraction==null){track.classList.add('unknown');}else{const fill=document.createElement('div');fill.className='fill';fill.style.inlineSize=`${Math.max(0,Math.min(100,fraction*100))}%`;track.append(fill);}box.append(row,track);return box;}
 
 function renderModels(){
  const list=$('model-list');list.replaceChildren();
@@ -122,14 +123,16 @@ function renderModels(){
 }
 
 function renderDevice(){
- const label=catalog.find(m=>m.id===usage?.loaded?.model)?.label;
- $('loaded-model').textContent=label??L.noModel;
- $('loaded-detail').textContent=usage?.loaded?t(L.loadedDetail,{context:usage.loaded.context,state:L.state[usage.loaded.state],since:timeFmt.format(new Date(usage.loaded['since-ms']))}):'';
+ const lang=L===M.ja?'ja':'en';
+ const summary=describeLoadedSummary(usage,status,catalog,lang,L,timeFmt);
+ $('loaded-model').textContent=summary.name;
+ $('loaded-detail').textContent=summary.detail;
  const r=usage?.ram,d=usage?.disk,cpu=usage?.['app-cpu-percent'];
+ const gpu=describeGpuEngine(status,lang);
  $('meters').replaceChildren(
   meter(L.ram,r?.total!=null&&r?.used!=null?`${gib(r.used)} / ${gib(r.total)}`:L.unknown,r?.total&&r?.used!=null?r.used/r.total:null),
   meter(L.appCpu,cpu!=null?`${cpu} % · ${L.cpuUnknown}`:L.unknown,cpu!=null?cpu/100:null),
-  meter(L.gpu,L.gpuNone,null),
+  meter(L.gpu,gpu.text,null,gpu.active?'active':null),
   meter(L.disk,d?.free!=null&&d?.total?t(L.free,{free:gib(d.free),total:gib(d.total)}):L.unknown,d?.total&&d?.free!=null?(d.total-d.free)/d.total:null));
  $('release').disabled=busy||!status?.loaded;
 }

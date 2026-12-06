@@ -252,9 +252,18 @@ public final class QaAwaiInferenceBrokerService extends AwaiInferenceBrokerServi
                 "{SECRET_CONSENT_SENTINEL}", "network.awai.inference.broker.qa",
                 InferenceOperation.GENERATE, "gemma3-4b-local", "vmsess-vm-qa-1",
                 now - 10_000L, now + 3_600_000L, false));
+        consents.put(new ConsentRecord(
+                "consent-murakumo-list-1", "network.awai.murakumo",
+                InferenceOperation.MODELS_LIST, "", "vmsess-vm-qa-1",
+                now - 10_000L, now + 3_600_000L, false));
+        consents.put(new ConsentRecord(
+                "consent-murakumo-gen-1", "network.awai.murakumo",
+                InferenceOperation.GENERATE, "gemma3-4b-local", "vmsess-vm-qa-1",
+                now - 10_000L, now + 3_600_000L, false));
 
         InferenceRuntimeClient localRuntime = new InferenceRuntimeClient() {{
             @Override public String getBackendName() {{ return "in-vm-ollama-vulkan-qa"; }}
+            @Override public String getAcceleratorLabel() {{ return "In-VM Vulkan (Apple M4 via Binder)"; }}
             @Override public boolean isReachable() {{ return true; }}
             @Override public List<String> listModels() {{
                 BACKEND_CALLS.incrementAndGet();

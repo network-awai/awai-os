@@ -15,7 +15,7 @@ class InferencePlugin(private val owner:Activity):Plugin(owner){
  @Volatile private var importing:String?=null
  @Command fun operation(invoke:Invoke){
   val args=invoke.getArgs();val action=args.optString("action")
-  if(action=="status"){invoke.resolve(JSObject(Models.status(owner).toString()));return}
+  if(action=="status"){BinderBrokerBridge.probeExecutor.execute{try{invoke.resolve(JSObject(Models.status(owner).toString()))}catch(e:Exception){invoke.reject(ErrorCodes.of(e,"inference-unavailable"))}};return}
   // Read-only: the pinned catalog and this device's usage (AWAI-3203 stage 4a).
   if(action=="catalog"){invoke.resolve(JSObject(org.json.JSONObject(owner.assets.open("catalog.json").bufferedReader().use{it.readText()}).toString()));return}
   if(action=="usage"){invoke.resolve(JSObject(Models.usage(owner).toString()));return}
@@ -32,7 +32,19 @@ class InferencePlugin(private val owner:Activity):Plugin(owner){
   }
   if(action=="generate")Engine.prepare()
   Models.worker.execute{try{
-   val result=when(action){"load"->{Models.load(owner,args.optString("model"));JSObject(Models.status(owner).toString())};"release"->{Models.release();JSObject(Models.status(owner).toString())};else->{val prompt=args.optString("prompt");val count=args.optInt("maxTokens",128);require(args.optString("modality","text")=="text"){"unsupported-modality"};JSObject().put("text",Models.generate(prompt,count)).put("outputTokens",Engine.tokens()).put("engine","llama.cpp").put("modality","text")}}
+   val result=when(action){
+    "load"->{Models.load(owner,args.optString("model"));JSObject(Models.status(owner).toString())}
+    "release"->{Models.release();JSObject(Models.status(owner).toString())}
+    else->{
+     val prompt=args.optString("prompt");val count=args.optInt("maxTokens",128);require(args.optString("modality","text")=="text"){"unsupported-modality"}
+     if(args.optString("route")=="broker"){
+      val out=BinderBrokerBridge.generate(owner,args.optString("model"),prompt,count,args.optString("vmSessionId"),args.optString("consentId"))
+      JSObject(out.toString())
+     }else{
+      JSObject().put("text",Models.generate(prompt,count)).put("outputTokens",Engine.tokens()).put("engine","llama.cpp").put("modality","text")
+     }
+    }
+   }
    invoke.resolve(result)
   }catch(e:Exception){invoke.reject(ErrorCodes.of(e,"inference-failed"))}finally{Models.busy.set(false)}}
  }

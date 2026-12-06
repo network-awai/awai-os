@@ -6,7 +6,7 @@ import{mkdir,copyFile,readFile,writeFile}from'node:fs/promises';import{existsSyn
 const ROLE=process.argv.includes('--net')?'net':'murakumo';
 const app=fileURLToPath(new URL('..',import.meta.url)),root=path.resolve(app,'../..'),host=ROLE==='net'?path.join(root,'apps/murakumo-net'):app,dist=path.join(host,'dist');await mkdir(dist,{recursive:true});
 const assets=path.join(host,'src-tauri/gen/android/app/src/main/assets');await mkdir(assets,{recursive:true});
-for(const file of ['index.html','app.css','app.js','download-contract.js','devices-contract.js','usage-report.js','ed25519.js'])await copyFile(path.join(app,'client',file),path.join(dist,file));
+for(const file of ['index.html','app.css','app.js','broker-status.js','download-contract.js','devices-contract.js','usage-report.js','ed25519.js'])await copyFile(path.join(app,'client',file),path.join(dist,file));
 await writeFile(path.join(dist,'role.js'),`export default ${JSON.stringify(ROLE)};\n`);
 // AWAI-3307: the canonical broker, byte-exact against the shared pin, and the descriptor it enforces.
 {const {createHash}=await import('node:crypto');const hash=b=>createHash('sha256').update(b).digest('hex');const vendor=path.join(root,'otehon/shell/vendor');const pinsFile=JSON.parse(await readFile(path.join(vendor,'PINS.json'),'utf8'));
