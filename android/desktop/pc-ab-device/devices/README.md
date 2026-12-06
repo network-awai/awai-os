@@ -12,6 +12,7 @@ per-unit values live here instead of in hand-edited copies.
 | `gpt` | The disk GUID and every partition (name, first LBA, sectors, unique GUID, type GUID). |
 | `uefiKeys` | Which UEFI db the unit trusts: `product`, `lab`, or `undecided`. |
 | `efiProfiles` | Named GBL EFI backend profiles for this unit (see below). |
+| `installers` | Named factory LAN installers for this unit (see below). Optional. |
 | `status` | One line about the unit's state. |
 
 ## EFI backend profile
@@ -32,6 +33,23 @@ The robotnix flake builds the same profiles as Nix packages and runs the same co
 
 The generator writes source only. It signs nothing and reads no key; signing and key enrollment
 stay owner-approved steps.
+
+## Factory LAN installer
+
+`gen-installer-autorun.py DEVICE.json INSTALLER > autorun.sh` writes the `/autorun.sh` that the factory
+installer UKI's initrd runs. It checks the unit's SMBIOS UUID, NVMe EUI and disk size (when known) and its
+LAN MAC, writes only to a blank disk or one that already carries the unit's disk GUID, fetches the pinned
+image, checks both SHA-256 values, reads the disk back, and sets the unit's disk GUID when it differs from
+the image's. An installer entry gives:
+
+- `banner`: the first line on the screen.
+- `image`: `url`, `diskGuid` (the GUID inside the image), `zstSha256`, `rawSha256`, `rawBytes`.
+- `lan`: `address` (CIDR) taken on the NIC with `model.lanMac` after a duplicate-address probe.
+- `reportServer`: optional; progress goes there as `GET /report/<step>`.
+- `notes`: optional lines printed at the end; `rebootAfterSeconds`: optional reboot.
+
+`golden/DEVICE.INSTALLER.autorun.sh` holds the reviewed output; `test_gen_installer_autorun.py` checks it
+regenerates byte for byte. Building the UKI (replacing its `.initrd`) is outside this generator.
 
 ## Adding a unit
 
