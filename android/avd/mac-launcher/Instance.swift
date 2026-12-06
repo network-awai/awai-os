@@ -2,15 +2,17 @@ import Darwin
 import Foundation
 
 enum Graphics: String, CaseIterable {
-    case software = "swiftshader_indirect"
     case host = "host"
     case automatic = "auto"
+    case software = "swiftshader_indirect"
+
+    static let defaultMode: Graphics = .host
 
     var title: String {
         switch self {
-        case .software: "ソフトウェア描画"
-        case .host: "ホスト GPU"
+        case .host: "ホスト GPU（推奨・Metal）"
         case .automatic: "自動選択"
+        case .software: "ソフトウェア描画"
         }
     }
 }
@@ -89,14 +91,17 @@ struct Instance {
               try storage.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
             throw LaunchError("使用できる保存先フォルダを選んでください。")
         }
+        _ = try DriveStorage.validatePath(storage, requireExistingDirectory: true)
         let (api, tag) = try metadata()
         let folder = storage.appendingPathComponent(fixture ? "Awai SDK QA.vm" : "Awai OS.vm", isDirectory: true)
         let identityFile = folder.appendingPathComponent("instance.json")
-        if !files.fileExists(atPath: folder.path) {
+        if !files.fileExists(atPath: identityFile.path) {
             let available = try storage.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity
             guard let available, Int64(available) >= Int64(diskGiB) * 1_073_741_824 else {
                 throw LaunchError("選択した Android データ容量に対して保存先の空きが不足しています。")
             }
+        }
+        if !files.fileExists(atPath: folder.path) {
             do {
                 try files.createDirectory(at: folder, withIntermediateDirectories: false,
                                           attributes: [.posixPermissions: 0o700])
@@ -121,13 +126,17 @@ struct Instance {
                 throw LaunchError("既存 VM のイメージとデータ容量を指定してください。新しい VM は別のフォルダに作成できます。")
             }
         } else {
-            guard try files.contentsOfDirectory(atPath: folder.path) == ["instance.lock"] else {
+            let existingEntries = Set(try files.contentsOfDirectory(atPath: folder.path))
+            let allowedInitialEntries: Set<String> = ["instance.lock", DriveStorage.metadataFileName]
+            guard existingEntries.contains("instance.lock"), existingEntries.isSubset(of: allowedInitialEntries) else {
                 throw LaunchError("保存先に未確認の VM データがあります。別のフォルダを選んでください。")
             }
             identity = Identity(name: "Awai_" + UUID().uuidString.replacingOccurrences(of: "-", with: ""),
                                 image: image.path, diskGiB: diskGiB, fixture: fixture)
             try JSONEncoder().encode(identity).write(to: identityFile, options: .atomic)
         }
+
+        _ = try DriveStorage.prepareAndVerify(storageRoot: storage, fixture: fixture, createIfMissing: true)
 
         let avd = folder.appendingPathComponent("\(identity.name).avd", isDirectory: true)
         try files.createDirectory(at: avd, withIntermediateDirectories: true)
@@ -157,23 +166,57 @@ struct Instance {
         if !files.fileExists(atPath: logURL.path) { try Data().write(to: logURL) }
         let log = try FileHandle(forWritingTo: logURL)
         try log.seekToEnd()
+        let effectivePort = port ?? Self.findAvailableEmulatorPort()
         let process = Process()
         process.executableURL = emulator
         process.environment = ProcessInfo.processInfo.environment.merging(
             ["ANDROID_AVD_HOME": folder.path, "ANDROID_HOME": Self.sdk.path]) { _, new in new }
         process.arguments = ["-avd", identity.name, "-no-snapshot", "-no-audio", "-accel", "on", "-gpu", gpu.rawValue]
-        if let port { process.arguments?.append(contentsOf: ["-port", String(port)]) }
+        if let effectivePort { process.arguments?.append(contentsOf: ["-port", String(effectivePort)]) }
         if headless { process.arguments?.append(contentsOf: ["-no-window", "-show-kernel"]) }
         process.standardOutput = log
         process.standardError = log
         process.terminationHandler = { _ in Darwin.close(lock) }
         try process.run()
         ownsLock = false
-        return RunningInstance(process: process, logURL: logURL)
+        return RunningInstance(process: process, logURL: logURL, port: effectivePort)
+    }
+
+    static func findAvailableEmulatorPort() -> Int? {
+        for candidate in stride(from: 5554, through: 5584, by: 2) {
+            if isLoopbackPortFree(UInt16(candidate)) && isLoopbackPortFree(UInt16(candidate + 1)) {
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    private static func isLoopbackPortFree(_ port: UInt16) -> Bool {
+        let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { Darwin.close(fd) }
+
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+
+        let result = withUnsafePointer(to: &addr) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                Darwin.bind(fd, sockPtr, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        return result == 0
     }
 }
 
 struct RunningInstance {
     let process: Process
     let logURL: URL
+    let port: Int?
+
+    var adbSerial: String {
+        "emulator-\(port ?? 5554)"
+    }
 }

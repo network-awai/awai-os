@@ -77,8 +77,52 @@ Managed cache & verification behavior:
 
 The Android data partition sets guest capacity. Logs and emulator overhead
 consume additional host space. CPU numbers are guest vCPU counts. The GPU
-picker controls the emulator renderer. Snapshots are disabled, so persistence
-checks exercise the disk.
+picker defaults to **ホスト GPU（推奨・Metal）** (`-gpu host`) for Apple Silicon
+hardware acceleration, with **自動選択** (`auto`) and **ソフトウェア描画**
+(`swiftshader_indirect`) remaining selectable. Snapshots are disabled, so
+persistence checks exercise the disk.
+
+## Host GPU default & Metal Inference Bridge
+
+Apple Silicon Android Emulator cannot invoke macOS Metal directly from inside
+the Linux/Android guest kernel; running LLM inference on guest CPU degrades
+throughput sharply. Awai VM bridges host-native Apple Silicon Metal inference
+endpoints (`ollama`, `llama-server`, `murakumo`) into the Android guest over
+loopback-only `adb reverse`:
+
+- **Loopback-only detection (`127.0.0.1`)**: Probes local Ollama (`:11434`,
+  `GET /api/tags` or `/v1/models`), llama-server / Murakumo OpenAI-compatible
+  (`:8080`, `GET /v1/models` or `/health`), and optional user-configured local
+  ports in `1024...65535`. External hosts and out-of-range ports are rejected
+  fail-closed.
+- **Automatic & manual sync**: Enabled by default in the launcher. When the VM's
+  ADB serial becomes ready (or when clicking **推論ブリッジを再同期**), Awai VM
+  runs `adb -s <serial> reverse tcp:<port> tcp:<port>` for each configured local
+  port and writes a non-secret discovery descriptor at
+  `/data/local/tmp/awai-host-inference.json` (`schema: "awai-vm-host-inference/v1"`,
+  `bridgeMode: "adb-reverse-loopback"`, `hostGpu: "Apple Silicon Metal"`, and
+  guest URLs such as `http://127.0.0.1:11434` and `http://127.0.0.1:8080/v1`).
+- **Guest app inventory & cleanup**: Reads installed guest Awai apps via
+  `adb shell pm list packages` (`network.awai.*`, `network.itonami.*`) and
+  removes reverse rules on VM stop/exit (best-effort).
+
+## Awai Drive storage integration
+
+Awai VM enforces AWAI-4118 / JUN-1498 / JUN-1499 live-storage rules fail-closed:
+
+- **APFS-only, no disk-image containers**: Any path inside `.sparsebundle`,
+  `.sparseimage`, or `.dmg`, or backed by a non-APFS / exFAT volume, is rejected
+  with an actionable Japanese error before starting the VM.
+- **External APFS SSD quick-select**: When an external APFS SSD such as
+  `/Volumes/261201` is mounted, the launcher offers a one-click button for
+  `/Volumes/261201/archive/awai-drive-vm` (keeping `/Volumes/261201` top-level
+  limited to `worktrees/` and `archive/` and never mutating storage unless
+  clicked).
+- **`drive-storage.json` metadata**: Inside `<storage>/Awai OS.vm/`, Awai VM
+  writes and verifies `drive-storage.json` (`schema: "awai-vm-drive-storage/v1"`,
+  `modelsCacheRelativePath: "Awai Drive/models"`,
+  `guestSyncMode: "e2ee-yataverse-local-cache"`, backing volume filesystem and
+  free GiB, `sparsebundleProhibited: true`).
 
 ## CLI & automated verification
 
@@ -115,12 +159,34 @@ Validate an existing local extracted ARM64 image directory:
 "/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --validate-image "/path/to/arm64-v8a"
 ```
 
+Probe host-local (`127.0.0.1`) Metal inference endpoints and GPU capability:
+
+```sh
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --probe-inference --ports 11434,8080
+```
+
+Synchronize `adb reverse` tunnels and `/data/local/tmp/awai-host-inference.json`
+on a running emulator:
+
+```sh
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --sync-bridge emulator-5554 --ports 11434,8080
+```
+
+Validate an APFS Awai Drive storage directory and write/verify
+`Awai OS.vm/drive-storage.json`:
+
+```sh
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --validate-drive-storage "/path/to/storage"
+```
+
 Run the automated mock-HTTP catalog, download, SHA-256, Zip Slip, symlink,
-cache-reuse, HTTPS-enforcement and local-directory test suite:
+cache-reuse, HTTPS-enforcement and local-directory test suite, plus the host
+GPU / Metal inference bridge / Awai Drive storage verification suite:
 
 ```sh
 app="$(android/avd/mac-launcher/build.sh | tail -n 1)"
 python3 android/avd/mac-launcher/test-image-download.py "$app"
+python3 android/avd/mac-launcher/test-inference-drive.py "$app"
 ```
 
 Use the executable inside the app bundle to run an Awai image over SSH with

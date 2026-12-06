@@ -23,6 +23,15 @@ enum EntryPoint {
         if arguments.dropFirst().first == "--validate-image" {
             runValidateImage(Array(arguments.dropFirst(2)))
         }
+        if arguments.dropFirst().first == "--probe-inference" {
+            runProbeInference(Array(arguments.dropFirst(2)))
+        }
+        if arguments.dropFirst().first == "--sync-bridge" {
+            runSyncBridge(Array(arguments.dropFirst(2)))
+        }
+        if arguments.dropFirst().first == "--validate-drive-storage" {
+            runValidateDriveStorage(Array(arguments.dropFirst(2)))
+        }
         guard let mode = arguments.dropFirst().first,
               mode == "--headless" || mode == "--qa-sdk" else {
             AwaiVMApp.main()
@@ -235,6 +244,185 @@ enum EntryPoint {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let data = try encoder.encode(payload)
+            if let text = String(data: data, encoding: .utf8) {
+                print(text)
+            }
+            exit(0)
+        } catch {
+            fputs("\(error.localizedDescription)\n", stderr)
+            exit(1)
+        }
+    }
+
+    private static func runProbeInference(_ args: [String]) -> Never {
+        var ports = InferenceBridge.defaultPorts
+        var idx = 0
+        while idx < args.count {
+            let flag = args[idx]
+            switch flag {
+            case "--ports":
+                guard idx + 1 < args.count else {
+                    fputs("Usage: --probe-inference [--ports 11434,8080]\n", stderr)
+                    fputs("Missing value for --ports\n", stderr)
+                    exit(2)
+                }
+                do {
+                    ports = try InferenceBridge.parsePortList(args[idx + 1], allowEmpty: false)
+                } catch {
+                    fputs("\(error.localizedDescription)\n", stderr)
+                    exit(1)
+                }
+                idx += 2
+            default:
+                fputs("Usage: --probe-inference [--ports 11434,8080]\n", stderr)
+                fputs("Unknown option: \(flag)\n", stderr)
+                exit(2)
+            }
+        }
+
+        let semaphore = DispatchSemaphore(value: 0)
+        final class Box: @unchecked Sendable {
+            var result: Result<InferenceProbeReport, Error>?
+        }
+        let box = Box()
+
+        Task.detached {
+            do {
+                let report = try await InferenceBridge.probeLocalEndpoints(ports: ports)
+                box.result = .success(report)
+            } catch {
+                box.result = .failure(error)
+            }
+            semaphore.signal()
+        }
+        semaphore.wait()
+
+        switch box.result {
+        case let .success(report):
+            do {
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+                let data = try encoder.encode(report)
+                if let text = String(data: data, encoding: .utf8) {
+                    print(text)
+                }
+                exit(0)
+            } catch {
+                fputs("\(error.localizedDescription)\n", stderr)
+                exit(1)
+            }
+        case let .failure(error):
+            fputs("\(error.localizedDescription)\n", stderr)
+            exit(1)
+        case .none:
+            fputs("推論エンドポイントの検出が予期せず終了しました。\n", stderr)
+            exit(1)
+        }
+    }
+
+    private static func runSyncBridge(_ args: [String]) -> Never {
+        let usage = "Usage: --sync-bridge ADB_SERIAL [--ports 11434,8080]\n"
+        guard let serial = args.first, !serial.hasPrefix("--") else {
+            fputs(usage, stderr)
+            exit(2)
+        }
+        var ports = InferenceBridge.defaultPorts
+        var idx = 1
+        while idx < args.count {
+            let flag = args[idx]
+            switch flag {
+            case "--ports":
+                guard idx + 1 < args.count else {
+                    fputs(usage, stderr)
+                    fputs("Missing value for --ports\n", stderr)
+                    exit(2)
+                }
+                do {
+                    ports = try InferenceBridge.parsePortList(args[idx + 1], allowEmpty: false)
+                } catch {
+                    fputs("\(error.localizedDescription)\n", stderr)
+                    exit(1)
+                }
+                idx += 2
+            default:
+                fputs(usage, stderr)
+                fputs("Unknown option: \(flag)\n", stderr)
+                exit(2)
+            }
+        }
+
+        let semaphore = DispatchSemaphore(value: 0)
+        final class Box: @unchecked Sendable {
+            var result: Result<BridgeSyncResult, Error>?
+        }
+        let box = Box()
+
+        Task.detached {
+            do {
+                let syncResult = try await InferenceBridge.syncBridge(serial: serial, ports: ports)
+                box.result = .success(syncResult)
+            } catch {
+                box.result = .failure(error)
+            }
+            semaphore.signal()
+        }
+        semaphore.wait()
+
+        switch box.result {
+        case let .success(syncResult):
+            do {
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+                let data = try encoder.encode(syncResult)
+                if let text = String(data: data, encoding: .utf8) {
+                    print(text)
+                }
+                exit(0)
+            } catch {
+                fputs("\(error.localizedDescription)\n", stderr)
+                exit(1)
+            }
+        case let .failure(error):
+            fputs("\(error.localizedDescription)\n", stderr)
+            exit(1)
+        case .none:
+            fputs("推論ブリッジの同期が予期せず終了しました。\n", stderr)
+            exit(1)
+        }
+    }
+
+    private static func runValidateDriveStorage(_ args: [String]) -> Never {
+        let usage = "Usage: --validate-drive-storage PATH [--dry-run] [--qa-sdk]\n"
+        guard let rawPath = args.first, !rawPath.hasPrefix("--") else {
+            fputs(usage, stderr)
+            exit(2)
+        }
+        var dryRun = false
+        var fixture = false
+        for flag in args.dropFirst() {
+            switch flag {
+            case "--dry-run":
+                dryRun = true
+            case "--qa-sdk":
+                fixture = true
+            default:
+                fputs(usage, stderr)
+                fputs("Unknown option: \(flag)\n", stderr)
+                exit(2)
+            }
+        }
+
+        do {
+            let targetURL = URL(fileURLWithPath: rawPath, isDirectory: true)
+            let report = try DriveStorage.prepareAndVerify(
+                storageRoot: targetURL,
+                fixture: fixture,
+                createIfMissing: !dryRun,
+                requireExistingRoot: true
+            )
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            let data = try encoder.encode(report)
             if let text = String(data: data, encoding: .utf8) {
                 print(text)
             }
