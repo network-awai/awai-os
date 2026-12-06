@@ -120,8 +120,9 @@ blocked on it.
   signing key, and the owner types it.
 
 `release-2026-11.pub` stays in the repository so that manifests signed in
-November 2026 can still be verified. New manifests use the key issued under
-this rule.
+November 2026 can still be verified. New manifests use `release-2026-12`,
+issued in the owner's vault on 2026-12-06 (public key
+`android/release-signing/keys/release-2026-12.pub`).
 
 ## Product OS direction — Android AOSP (owner decision 2026-11-17)
 

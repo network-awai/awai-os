@@ -79,7 +79,8 @@ keys live in 1Password" in [AGENTS.md](../../../AGENTS.md)). The 2026-11-17 run
 below used the first key, `release-2026-11`, which was kept in macOS Keychain and
 is no longer available; its public key
 [keys/release-2026-11.pub](../../release-signing/keys/release-2026-11.pub) still
-verifies that run's manifest. The key
+verifies that run's manifest. The current key is `release-2026-12`
+([keys/release-2026-12.pub](../../release-signing/keys/release-2026-12.pub)), issued in 1Password on 2026-12-06. The key
 signs the release manifest, which pins every image's size and SHA-256, the base
 pins and the derivation inputs. Android's platform, OTA and AVB keys are a separate
 set that the source build will generate.
