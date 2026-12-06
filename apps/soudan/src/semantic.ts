@@ -17,14 +17,14 @@ import {
   LIMITS, activeDraftRecord, addressedMemo, assembleMemo, buildMemoExportV1, createDraftRecord,
   draftDisplayTitle, draftProblems, emptyDraft, formatMemoMarkdown, newEvidence,
   recipientProblems, restoreAppState, restoreDraft,
-} from './model.js';
+} from './model.ts';
 import {
   DEFAULT_INFERENCE_CONFIG, INFERENCE_LIMITS, MURAKUMO_ENDPOINT_URL, buildInferenceHeaders,
   buildInferenceRequestBody, buildProposalFromCompletion, evaluateGovernorGuard,
   isCapacityOrRateLimitError, organizeLocally, validateInferenceConfig,
-} from './inference.js';
-import {INFERENCE_SELECTOR, SEND_SELECTOR} from './operations.js';
-import {translator} from './messages.js';
+} from './inference.ts';
+import {INFERENCE_SELECTOR, SEND_SELECTOR} from './operations.ts';
+import {translator} from './messages.ts';
 
 export const SEMANTIC_STATES = Object.freeze([
   'idle',
@@ -39,8 +39,12 @@ export const SEMANTIC_OPERATIONS = Object.freeze([
   'soudan.draft.select',
   'soudan.draft.update',
   'soudan.draft.delete',
+  'soudan.timeline.add',
+  'soudan.timeline.remove',
   'soudan.evidence.add',
+  'soudan.evidence.attach-hash',
   'soudan.evidence.remove',
+  'soudan.recipient.set',
   'soudan.memo.assemble',
   'soudan.memo.send',
   'soudan.inference.organize',
@@ -196,6 +200,7 @@ export function createSemanticStore({
       actor: normalizeActor(actor),
       outcome,
       targetKind,
+      draftId: state.activeDraftId,
       ...(gateName ? {gateName} : {}),
     };
     state.audit = [...state.audit, entry].slice(-MAX_AUDIT_ENTRIES);
@@ -379,6 +384,52 @@ export function createSemanticStore({
       pendingDeletions.delete(targetId);
       if (lastProposal && lastProposal.targetDraftId === targetId) lastProposal = null;
       return {ok: true, state: uiState, deletedId: targetId, activeDraftId: state.activeDraftId, draftCount: state.drafts.length, disclaimer: t('disclaimer.fixed')};
+    }
+
+    if (['soudan.timeline.add', 'soudan.timeline.remove', 'soudan.evidence.attach-hash', 'soudan.recipient.set'].includes(op)) {
+      const rec = activeDraftRecord(state);
+      if (!rec || (params.id !== undefined && params.id !== rec.id)) {
+        return {ok: false, state: uiState, error: 'draft-not-found', disclaimer: t('disclaimer.fixed')};
+      }
+      const prevState = cloneState(state);
+      const prevSeq = seq;
+      const index = params.index;
+      const errors = (error) => ({ok: false, state: uiState, error, disclaimer: t('disclaimer.fixed')});
+      switch (op) {
+        case 'soudan.timeline.add':
+          if (rec.draft.timeline.length >= LIMITS.timeline || typeof params.event !== 'string' ||
+              !params.event.trim() || params.event.length > LIMITS.event || typeof params.date !== 'string' ||
+              !/^\d{4}-\d{2}-\d{2}$/.test(params.date) || Number.isNaN(Date.parse(params.date))) {
+            return errors('invalid-timeline-event');
+          }
+          rec.draft.timeline.push({date: params.date, event: params.event});
+          break;
+        case 'soudan.timeline.remove':
+          if (!Number.isSafeInteger(index) || index < 0 || index >= rec.draft.timeline.length) return errors('timeline-event-not-found');
+          rec.draft.timeline.splice(index, 1);
+          break;
+        case 'soudan.evidence.attach-hash': {
+          if (!Number.isSafeInteger(index) || index < 0 || index >= rec.draft.evidence.length) return errors('evidence-not-found');
+          const {sha256, shotName, shotSize, capturedAt} = params;
+          if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256) ||
+              typeof shotName !== 'string' || !shotName.trim() || shotName.length > LIMITS.evidenceField ||
+              !Number.isSafeInteger(shotSize) || shotSize < 1 || shotSize > LIMITS.evidenceFile ||
+              typeof capturedAt !== 'string' || Number.isNaN(Date.parse(capturedAt))) return errors('invalid-evidence-hash');
+          Object.assign(rec.draft.evidence[index], {sha256, shotName, shotSize, capturedAt});
+          break;
+        }
+        case 'soudan.recipient.set': {
+          const recipient = {name: params.name, office: params.office, contact: params.contact};
+          if (recipientProblems(recipient).length) return errors('invalid-recipient');
+          rec.draft.recipient = recipient;
+          break;
+        }
+      }
+      rec.updatedAt = now();
+      recordAudit({op, actor: normActor, outcome: 'ok', targetKind: op.startsWith('soudan.evidence.') ? 'evidence' : 'draft'});
+      uiState = 'audit.recorded';
+      const persisted = await persistOrRollback(prevState, prevSeq);
+      return persisted.ok ? {ok: true, state: uiState, disclaimer: t('disclaimer.fixed')} : persisted;
     }
 
     if (op === 'soudan.evidence.add') {

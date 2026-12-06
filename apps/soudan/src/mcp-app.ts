@@ -4,8 +4,8 @@
 // and enforces the 2-app technical firewall (never passes Soudan context into Bengoshi args/URLs, never
 // endorses/ranks lawyers). Non-UI MCP fallback (content + structuredContent) ALWAYS carries the fixed disclaimer.
 
-import {SEMANTIC_OPERATIONS, createSemanticStore} from './semantic.js';
-import {translator} from './messages.js';
+import {SEMANTIC_OPERATIONS, createSemanticStore} from './semantic.ts';
+import {translator} from './messages.ts';
 
 export const MCP_RESOURCE_URI = 'ui://soudan/app';
 export const MCP_MIME_TYPE = 'text/html;profile=mcp-app';
@@ -16,8 +16,12 @@ export const MCP_TOOLS = Object.freeze([
   Object.freeze({name: 'soudan.draft.select', description: 'Select an existing on-device consultation memo draft.'}),
   Object.freeze({name: 'soudan.draft.update', description: 'Update fields of the active on-device consultation memo draft.'}),
   Object.freeze({name: 'soudan.draft.delete', description: 'Request human-approved deletion of an on-device draft (always returns consent.required; agent calls cannot finalize deletion).'}),
+  Object.freeze({name: 'soudan.timeline.add', description: 'Add a date and description to the active draft.'}),
+  Object.freeze({name: 'soudan.timeline.remove', description: 'Remove a timeline event from the active draft.'}),
   Object.freeze({name: 'soudan.evidence.add', description: 'Add a post evidence metadata row (URL/date/author/SHA-256 only; no raw image bytes).'}),
+  Object.freeze({name: 'soudan.evidence.attach-hash', description: 'Attach a SHA-256 hash and file metadata to an evidence row.'}),
   Object.freeze({name: 'soudan.evidence.remove', description: 'Remove an evidence metadata row by index.'}),
+  Object.freeze({name: 'soudan.recipient.set', description: 'Set the recipient using details supplied by the user.'}),
   Object.freeze({name: 'soudan.memo.assemble', description: 'Assemble the fixed-template consultation memo with mandatory legal disclaimer.'}),
   Object.freeze({name: 'soudan.audit.list', description: 'List minimized local audit entries (no consultation text or PII).'}),
 ]);
