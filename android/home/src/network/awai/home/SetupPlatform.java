@@ -30,7 +30,9 @@ public final class SetupPlatform {
     // PC: all stages 0..7 are visible in the PC wizard (keyboard/mouse, Ethernet).
     // Indices are identical to the shared stages in itonami.store.pc-setup.
     static boolean pcRetired(int stage){return false;}
-    static int pcForward(int stage){while(stage>0 && stage<7) stage++; return stage;}
+    // Skip only retired PC stages (none today). Advancing straight to 7 skipped the account
+    // step, left account "unlinked" and made the stage 7 finish gate unreachable.
+    static int pcForward(int stage){while(stage>0 && stage<7 && pcRetired(stage)) stage++; return stage;}
     static int pcBackward(int stage){return Math.max(0,stage-1);}
 
     static boolean isPc(Context c){
