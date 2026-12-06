@@ -53,6 +53,19 @@ regenerates byte for byte. Building the UKI (replacing its `.initrd`) is outside
 
 ## Adding a unit
 
+A fleet unit of a model that already has a device file (AWAI-4316):
+
+1. Run `probe-unit.sh > <id>.probe.json` on the unit (any Linux live or installer environment). It only
+   reads sysfs, `/proc/cpuinfo` and `sgdisk -p`.
+2. `gen-device-json.py <id>.probe.json --id <id> --reference devices/<same-model>.json
+   --installer-from devices/<device>.json:<installer> --lan 10.10.10.N/24 > devices/<id>.json`.
+   The unit takes the reference's partition table and disk GUID (one EFI for the fleet), its own identity
+   from the probe, and `uefiKeys: undecided`. The script refuses another CPU, a small disk, a sector size
+   other than 512, zero or several wired NICs, the reference unit itself, and a reused LAN address.
+3. Render the installer into `golden/` with `gen-installer-autorun.py`, review it, and run the tests.
+
+A new model, or a unit whose layout differs:
+
 1. Read the unit's identity and GPT (`sgdisk -p`, `sgdisk -i N` per partition, SMBIOS, NVMe EUI).
 2. Write `devices/<id>.json`; leave values you could not read as `unknown` or `null`.
 3. Generate each profile into `golden/`, review the diff, and run the test.
