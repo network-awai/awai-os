@@ -8,36 +8,70 @@
     let
       pkgs = robotnix.inputs.nixpkgs.legacyPackages.x86_64-linux;
       inherit (pkgs) lib;
-      awai-pc = robotnix.lib.robotnixSystem ./awai-pc.nix;
+
+      system =
+        module:
+        robotnix.lib.robotnixSystem {
+          imports = [ module ];
+          # android-17.nix takes robotnix's own patch files from here.
+          _module.args.robotnixSrc = robotnix.outPath;
+        };
+
+      # File name of a patch, without the store hash of a generated one.
+      patchName =
+        p:
+        let
+          name = baseNameOf (toString p);
+          generated = builtins.match "[0-9a-df-np-sv-z]{32}-(.*)" name;
+        in
+        if generated == null then name else builtins.head generated;
+
+      # What a configuration resolves to, without fetching any source.
       # Reading `config` fails on any robotnix assertion.
-      cfg = awai-pc.config;
-      enabled = lib.filterAttrs (_: dir: dir.enable && dir.rev != null) cfg.source.dirs;
-      changed = lib.filterAttrs (_: dir: dir.patches != [ ] || dir.postPatch != "") cfg.source.dirs;
+      summarize =
+        cfg:
+        let
+          enabled = lib.filterAttrs (_: dir: dir.enable && dir.rev != null) cfg.source.dirs;
+          changed = lib.filterAttrs (_: dir: dir.patches != [ ] || dir.postPatch != "") cfg.source.dirs;
+        in
+        {
+          product = "${cfg.productName}-${cfg.release}-${cfg.variant}";
+          inherit (cfg) androidVersion buildDateTime;
+          inherit (cfg.awai.android) lineageBranch apiLevel;
+          # Robotnix's internal value; it maps Android 17 to 32 and nothing reads it.
+          robotnixApiLevel = cfg.apiLevel;
+          manifestProjects = builtins.length (
+            builtins.attrNames (lib.filterAttrs (_: dir: dir.rev != null) cfg.source.dirs)
+          );
+          includedProjects = builtins.length (builtins.attrNames enabled);
+          excludedByGroup = builtins.attrNames (
+            lib.filterAttrs (_: dir: !dir.enable && dir.rev != null) cfg.source.dirs
+          );
+          # sha256 over "<path> <revision>\n" for the included projects, sorted by path.
+          includedRevisionsSha256 = builtins.hashString "sha256" (
+            lib.concatMapStrings (path: "${path} ${enabled.${path}.rev}\n") (builtins.attrNames enabled)
+          );
+          patched = lib.mapAttrs (_: dir: {
+            patches = map patchName dir.patches;
+            postPatch = dir.postPatch != "";
+          }) changed;
+        };
+
+      configurations = {
+        awai-pc = system ./awai-pc.nix;
+      };
     in
     {
-      robotnixConfigurations.awai-pc = awai-pc;
+      robotnixConfigurations = configurations;
 
-      # What the configuration resolves to, without fetching any source:
       #   nix eval --json ./android/desktop/mainline-generic/robotnix#summary
-      summary = {
-        product = "${cfg.productName}-${cfg.variant}";
-        inherit (cfg) androidVersion apiLevel buildDateTime;
-        manifestProjects = builtins.length (
-          builtins.attrNames (lib.filterAttrs (_: dir: dir.rev != null) cfg.source.dirs)
-        );
-        includedProjects = builtins.length (builtins.attrNames enabled);
-        excludedByGroup = builtins.attrNames (
-          lib.filterAttrs (_: dir: !dir.enable && dir.rev != null) cfg.source.dirs
-        );
-        # sha256 over "<path> <revision>\n" for the included projects, sorted by path.
-        includedRevisionsSha256 = builtins.hashString "sha256" (
-          lib.concatMapStrings (path: "${path} ${enabled.${path}.rev}\n") (builtins.attrNames enabled)
-        );
-        patched = lib.mapAttrs (_: dir: map baseNameOf dir.patches) changed;
-      };
+      summary = lib.mapAttrs (_: c: summarize c.config) configurations;
 
-      checks.x86_64-linux.evaluation = pkgs.writeText "awai-pc-robotnix-summary.json" (
-        builtins.toJSON self.summary
-      );
+      checks.x86_64-linux = lib.mapAttrs' (
+        name: _:
+        lib.nameValuePair "evaluation-${name}" (
+          pkgs.writeText "${name}-robotnix-summary.json" (builtins.toJSON self.summary.${name})
+        )
+      ) configurations;
     };
 }

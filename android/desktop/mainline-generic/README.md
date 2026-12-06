@@ -116,9 +116,11 @@ nix flake check --no-build ./android/desktop/mainline-generic/robotnix
 nix eval --json ./android/desktop/mainline-generic/robotnix#summary
 ```
 
-`summary` lists the product, the number of projects, the projects left out
-by group, a digest of the included paths and revisions, and every patched
-project. Evaluation stops when a project has no 40-hex revision.
+`summary` has one entry per configuration. It lists the product and its
+`lunch` release, the Android version and API level, the number of
+projects, the projects left out by group, a digest of the included paths
+and revisions, and every patched project. Evaluation stops when a project
+has no 40-hex revision.
 
 The image itself would be
 `nix build ./android/desktop/mainline-generic/robotnix#robotnixConfigurations.awai-pc.img`
@@ -126,10 +128,20 @@ on an x86_64 Linux host. **It has not been run.** Evaluation and the two
 Awai-patched source directories are the only parts checked. Known gaps:
 
 - Robotnix at this revision supports Android up to 16 and LineageOS up to
-  23.2. This source is Android 17, so no Robotnix flavor is selected:
-  Robotnix reports API level 32, applies its Android 16 `build/make` and
-  `tools/apksig` signing patches untested, and has no read-only-source
-  patches for 17.
+  23.2. [`android-17.nix`](robotnix/android-17.nix) sets what its
+  LineageOS flavor would set for this Android 17 / LineageOS 24.0 source:
+  `lunch` release `cp2a` (from `vendor/lineage`), API level 37 (from
+  `build/release` `cp2a`), the flavor's environment and OTA arguments, and
+  its `vendor/lineage` and `system/extras` patches. It also applies
+  Robotnix's Android 16 read-only-source patches to `build/make`,
+  `system/core` and `external/avb`. Each of these patches applies to the
+  pinned revision; the patched source directories were built. Robotnix's
+  own `apiLevel` still reads 32; no Robotnix module uses it, and `summary`
+  shows both values.
+- Robotnix's release-signing patches for `build/make` and `tools/apksig`
+  are left out: one of them does not apply to the pinned `build/make`, and
+  they only serve Robotnix's `releaseScript`. `img` and `ota` sign with the
+  AOSP test keys and do not need them. Release signing is not configured.
 - Sources are pinned by commit and fetched during evaluation. Robotnix's
   lock format adds a content hash per project, which needs the complete
   source fetch.
