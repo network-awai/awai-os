@@ -89,12 +89,28 @@
 (def languages #js [#js ["en" "English"] #js ["ja" "日本語"]])
 (def steps #js ["hello" "language" "network" "signin" "trust" "done"])
 (def language-key "otehon.language.v1")
+(def ^:private android-language-key "itonami.signin.language.v1")
 
-(defn- saved-language []
+(defn- saved-language [key fallback]
   (try
-    (let [saved (.getItem js/localStorage language-key)]
-      (if (or (= saved "ja") (= saved "en")) saved "en"))
-    (catch :default _ "en")))
+    (let [saved (.getItem js/localStorage key)]
+      (if (or (= saved "ja") (= saved "en")) saved fallback))
+    (catch :default _ fallback)))
+
+(defn- store-language! [key language]
+  (try
+    (.setItem js/localStorage key language)
+    (catch :default _ nil)))
+
+(defn- language-choices [language label on-select]
+  [:ul.choices {:aria-label label}
+   (map (fn [[code name]]
+          [:li {:key code}
+           [:button {:type "button" :data-language code :aria-pressed (= language code)
+                     :on-click #(on-select code)}
+            [:span {:lang code} name]
+            (when (= language code) [:span {:aria-hidden "true"} "✓"])]])
+        languages)])
 
 (defn qr-code [url]
   (let [{:keys [size path]} (useMemo
@@ -273,24 +289,28 @@
 (defn setup [broker relay-origin did account returning on-linked score on-finish]
   (let [android-shell? (and (some? (.-__TAURI_INTERNALS__ js/window))
                             (.includes (.-userAgent js/navigator) "Android"))
-        [language set-language] (useState (if android-shell?
-                                          (if (.startsWith (.-language js/navigator) "ja") "ja" "en")
-                                          saved-language))
+        [language set-language] (useState #(if android-shell?
+                                           (saved-language android-language-key
+                                                           (if (.startsWith (.-language js/navigator) "ja") "ja" "en"))
+                                           (saved-language language-key "en")))
         [step set-step] (useState (initial-step android-shell? returning account))
         [saving set-saving] (useState false)
         [save-error set-save-error] (useState nil)
         network (useNetStatus)
         t (get text language)
         index (.indexOf steps step)
-        next-step (fn [] (set-step (aget steps (inc index))))]
+        next-step (fn [] (set-step (aget steps (inc index))))
+        choose-android-language (fn [chosen]
+                                  (store-language! android-language-key chosen)
+                                  (set-language chosen))]
     (useEffect
      (fn []
-       (set! (.-lang js/document.documentElement) language)
-       (try
-         (.setItem js/localStorage language-key language)
-         (catch :default _ nil)) js/undefined)
-     #js [language])
-    [:div.setup {:data-step step}
+       (when-not android-shell?
+         (set! (.-lang js/document.documentElement) language)
+         (store-language! language-key language))
+       js/undefined)
+     #js [android-shell? language])
+    [:div.setup (cond-> {:data-step step} android-shell? (assoc :lang language))
      [:div.setup-card
       [:img.setup-logo {:src "assets/awai-logo.png" :alt "Awai" :width 96 :height 96}]
       (when (= step "hello")
@@ -301,14 +321,7 @@
       (when (= step "language")
         [:<>
          [:h1 (:languageTitle t)]
-         [:ul.choices
-          (map (fn [[code label]]
-                 [:li {:key code}
-                  [:button {:type "button" :data-language code :aria-pressed (= language code)
-                             :on-click #(set-language code)}
-                   [:span label]
-                   (when (= language code) [:span {:aria-hidden "true"} "✓"])]])
-               languages)]
+         (language-choices language (:languageTitle t) set-language)
          [:button.primary {:type "button" :data-next true :on-click next-step} (:next t)]])
       (when (= step "network")
         [:<>
@@ -328,6 +341,8 @@
          [:button.primary {:type "button" :data-next true :on-click next-step} (:next t)]])
       (when (= step "signin")
         [:<>
+         (when android-shell?
+           (language-choices language (:languageTitle t) choose-android-language))
          [:f> sign-in t returning broker relay-origin did
           (fn [linked]
             (on-linked linked)

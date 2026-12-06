@@ -1,0 +1,9 @@
+# First-stage fstab for the 7735HS Mainline Generic A/B candidate.
+# Keep this separate from the installer and the existing Generic fstab.
+# The slot's root vbmeta must cover every read-only logical partition below.
+# Provision metadata before first boot. Formatting is deliberately absent.
+/dev/block/by-name/awai_ab_metadata /metadata ext4 nodev,noatime,nosuid,discard,data=journal,commit=1 wait,check,first_stage_mount,metadata_csum
+system /system erofs ro logical,first_stage_mount,slotselect,avb
+vendor /vendor erofs ro logical,first_stage_mount,slotselect,avb
+system_dlkm /system_dlkm erofs ro logical,first_stage_mount,slotselect,avb
+vendor_dlkm /vendor_dlkm erofs ro logical,first_stage_mount,slotselect,avb

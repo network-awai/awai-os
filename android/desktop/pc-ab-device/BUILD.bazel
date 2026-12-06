@@ -11,12 +11,49 @@ sh_test(
 )
 
 sh_test(
+    name = "efi_profile_test",
+    srcs = ["run-python-test.sh"],
+    args = ["test_gen_efi_profile.py"],
+    data = [
+        ":gen-efi-profile.py",
+        ":test_gen_efi_profile.py",
+    ] + glob(["devices/**"]),
+    size = "small",
+    tags = ["no-remote"],
+)
+
+sh_test(
+    name = "installer_autorun_test",
+    srcs = ["run-python-test.sh"],
+    args = ["test_gen_installer_autorun.py"],
+    data = [
+        ":gen-installer-autorun.py",
+        ":test_gen_installer_autorun.py",
+    ] + glob(["devices/**"]),
+    size = "small",
+    tags = ["no-remote"],
+)
+
+sh_test(
     name = "ota_feed_test",
     srcs = ["run-python-test.sh"],
     args = ["test_updater_feed.py"],
     data = [
         ":test_updater_feed.py",
         ":updater-feed.py",
+    ],
+    size = "small",
+    tags = ["no-remote"],
+)
+
+sh_test(
+    name = "ota_source_parity_test",
+    srcs = ["run-python-test.sh"],
+    args = ["test_check_ota_source.py"],
+    data = [
+        ":awai-pc-install.py",
+        ":check-ota-source.py",
+        ":test_check_ota_source.py",
     ],
     size = "small",
     tags = ["no-remote"],
