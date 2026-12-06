@@ -11,10 +11,11 @@ publish の細かいコマンドは [README.md](README.md) の「Publish an offe
 | 1 | build（target-files、OTA の生成） | gad | 不要 | 確認済み（1796450117〜121） |
 | 2 | Android の署名 4 つ（vbmeta、payload 2 回、whole-file） | Mac | 委任署名なら不要。上限は 24 時間に 12 回（[delegated/README.md](../../android/release-signing/delegated/README.md)） | 委任署名での 1796450120 は別作業（AWAI-4298）の記録。1796450121 は旧手順（毎回 1Password 承認）で作った |
 | 3 | release manifest の Ed25519 署名 | owner の Mac の Keychain | **毎回 owner** | 未確認（この経路で公開した記録が無い） |
-| 4 | 公開: GitHub release に ZIP、`publish-index.py`、`wrangler deploy` | Mac | **owner の承認**（顧客向けの公開） | pilot の初回公開（1796450122）を別作業（AWAI-3064）が実施中 |
-| 5 | 実機が feed を読む | 実機 → `ota.awai.network` | 不要 | 読めることは確認済み。2026-12-06 07:00 UTC の応答は HTTP 200 `[]`（offer なし） |
-| 6 | 実機が取得して適用、再起動 | 実機 | 下の「6 の条件」による | **未確認**（gate `ota-from-feed`） |
+| 4 | 公開: GitHub release に ZIP、`publish-index.py`、`wrangler deploy` | Mac | **owner の承認**（顧客向けの公開） | pilot の初回公開（1796450122）を別作業（AWAI-3064）が 2026-12-06 07:41 UTC に実施 |
+| 5 | 実機が feed を読む | 実機 → `ota.awai.network` | 不要 | 確認済み。07:00 UTC は `[]`、07:41 UTC の公開後は 1796450122 の offer |
+| 6 | 実機が取得して適用、再起動 | 実機 | 下の「6 の条件」による | feed からの 1796450122 が実機に入った（07:48 UTC までに slot b、`green`、起動成功の行）。実機が自分で適用したのか、Updater を人が操作したのかは**未確認** |
 | 7 | 結果を読む | Mac（実機と同じ LAN） | 不要 | adb での読み取りは確認済み。LAN の外から読む経路は無い |
+| 7' | adb が使えないときの再起動 | Comet（下の「Comet からの再起動」） | 不要 | 確認済み（2026-12-06 07:54 UTC） |
 | 8 | 取り下げ | Mac | owner の承認（公開の変更） | 未確認 |
 
 実機の feed は `https://ota.awai.network/v1/pc/pilot/Generic_x86_64/<入っている build>/builds.json`。
@@ -61,7 +62,7 @@ publish の細かいコマンドは [README.md](README.md) の「Publish an offe
 |---|---|---|
 | Ed25519 の署名（段階 3） | 鍵が owner の Mac の Keychain にあり、この Mac 専用 | owner の判断。委任しない方針が記録されている（OSDK `ota-policy.mts`） |
 | 公開の承認（段階 4） | 顧客向けの公開は owner の承認が要る | pilot の path に限った事前承認を owner が出す |
-| 「Automatic PC maintenance」をオンにする（段階 6） | 既定がオフ | ラボの実機で 1 回オンにする（adb の画面操作で可能）。既定をオンにするのは owner の判断 |
+| 「Automatic PC maintenance」をオンにする（段階 6） | 既定がオフ | ラボの実機は 2026-12-06 にオンにし、確認間隔を Day にした（owner 承認）。出荷の既定をオンにし通知を出すことは owner が決定済みで、実装はまだ |
 | 結果を読む（段階 7） | adb は同じ LAN だけ。user build は TCP の adb を外してある | 下の「遠隔で結果を読む」 |
 | `/data` を消した後の Wi-Fi 設定とペアリング | 画面でのパスワード入力が要る | feed 経由の更新は `/data` を消さないので、この経路では起きない |
 
@@ -80,7 +81,25 @@ publish の細かいコマンドは [README.md](README.md) の「Publish an offe
 - 実機から結果を送る仕組み（telemetry）。LineageStats は既定でオフにしてあり、Awai の送信機能は無い。
 - 実機に VPN を入れて adb を通す。ラボ専用で、出荷イメージには入れない。
 
+## Comet からの再起動
+
+Comet（GL.iNet の KVM、`glkvm.local`）は実機に USB のキーボードとマウスとしてつながっている。
+2026-12-06 07:54 UTC に Comet から Ctrl+Alt+Del を送り、実機（1796450122、slot b）が再起動した。
+約 40 秒で起動が済み、同じ build、slot b、`green`、起動成功の行、起動理由 `reboot` を adb で読んだ。
+
+```
+POST https://glkvm.local/api/hid/events/send_shortcut?keys=ControlLeft,AltLeft,Delete
+```
+
+- Comet にログイン済みのブラウザから送る。Comet の画面の「Ctrl+Alt+Del」でも同じ。
+- 使いどころ: adb がつながらない、または `/data` を消してペアリングが切れたときの再起動。
+  OTA の適用後（Updater が再起動待ち）にも使える。再起動で slot が切り替わることは、この経路では未確認。
+- kernel が止まっているときは効かない。Comet の ATX（電源ボタン）は配線が無く（`/api/atx` が `enabled: false`）、
+  強制の電源断はできない。
+- Comet の Tailscale は 2026-12-06 時点でオフライン。LAN の外からは、同じ LAN の Mac のブラウザ経由で使う。
+- 確認なしで即時に再起動する。物理キーボードの Ctrl+Alt+Del でも同じはずで（未確認）、出荷品での扱いは別に決める。
+
 ## この文書で確かめていないこと
 
-段階 3、4、6、8 は、この文書を書いた時点で実機での通しの記録が無い。pilot の初回公開（AWAI-3064）の結果が出たら、
-上の表の「実機での確認」を更新する。
+段階 3、8 は実機での通しの記録が無い。段階 6 は feed からの更新が入ったところまでで、条件どおりに実機が自分で
+適用したかは未確認。
