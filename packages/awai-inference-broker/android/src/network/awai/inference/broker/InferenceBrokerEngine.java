@@ -245,7 +245,9 @@ public final class InferenceBrokerEngine {
         status.put("schema", "awai.vm.inference.status.v1");
         status.put("ok", Boolean.TRUE);
         status.put("remote", Boolean.FALSE);
+        status.put("transport", "android-binder");
         status.put("runtimeBackend", runtimeClient.getBackendName());
+        status.put("accelerator", runtimeClient.getAcceleratorLabel() == null ? "" : runtimeClient.getAcceleratorLabel());
         status.put("runtimeReachable", runtimeClient.isReachable());
         status.put("vmInstanceId", sessionVerifier.getVmInstanceId());
         status.put("allowedModels", allowedModels);

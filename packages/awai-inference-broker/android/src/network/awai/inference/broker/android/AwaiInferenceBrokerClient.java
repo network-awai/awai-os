@@ -6,6 +6,8 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.content.pm.PermissionInfo;
+import android.content.pm.ResolveInfo;
+import android.content.pm.ServiceInfo;
 import android.os.IBinder;
 import android.os.RemoteException;
 import java.util.Objects;
@@ -29,6 +31,7 @@ import network.awai.inference.broker.InferenceResponse;
  * - Never falls back to host loopback HTTP or cloud endpoints when unbound/unavailable.
  */
 public final class AwaiInferenceBrokerClient implements AutoCloseable {
+    public static final String ACTION_BIND = "network.awai.inference.broker.ACTION_BIND";
     public static final String BROKER_PACKAGE = "network.awai.inference.broker";
     public static final String BROKER_SERVICE_CLASS =
             "network.awai.inference.broker.android.AwaiInferenceBrokerService";
@@ -49,6 +52,7 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
         @Override
         public void onServiceDisconnected(ComponentName name) {
             remote.set(null);
+            bound = false;
         }
     };
 
@@ -76,12 +80,36 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
         }
     }
 
+    public boolean isBound() {
+        return bound && remote.get() != null;
+    }
+
+    private ComponentName resolveVerifiedBrokerComponent() {
+        try {
+            PackageManager pm = appContext.getPackageManager();
+            Intent query = new Intent(ACTION_BIND).setPackage(BROKER_PACKAGE);
+            ResolveInfo info = pm.resolveService(query, 0);
+            if (info != null && info.serviceInfo != null) {
+                ServiceInfo si = info.serviceInfo;
+                if (BROKER_PACKAGE.equals(si.packageName)
+                        && BROKER_PERMISSION.equals(si.permission)
+                        && si.exported
+                        && si.name != null
+                        && !si.name.isEmpty()) {
+                    return new ComponentName(BROKER_PACKAGE, si.name);
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Fall through to default explicit component.
+        }
+        return new ComponentName(BROKER_PACKAGE, BROKER_SERVICE_CLASS);
+    }
+
     public boolean bind(long timeoutMs) {
         if (!isBrokerTrustedAndInstalled()) {
             return false;
         }
-        Intent intent = new Intent(AwaiInferenceBrokerService.ACTION_BIND)
-                .setComponent(new ComponentName(BROKER_PACKAGE, BROKER_SERVICE_CLASS));
+        Intent intent = new Intent(ACTION_BIND).setComponent(resolveVerifiedBrokerComponent());
         bound = appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE);
         if (!bound) {
             return false;
@@ -92,6 +120,30 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;
+        }
+    }
+
+    public String getBrokerStatusJson() {
+        IAwaiInferenceBroker svc = remote.get();
+        if (svc == null) {
+            return InferenceResponse.failure(
+                    "",
+                    "broker.status",
+                    InferenceErrorCode.RUNTIME_UNAVAILABLE,
+                    "broker not bound",
+                    0L).toJson();
+        }
+        try {
+            return svc.getBrokerStatus();
+        } catch (RemoteException e) {
+            remote.set(null);
+            bound = false;
+            return InferenceResponse.failure(
+                    "",
+                    "broker.status",
+                    InferenceErrorCode.RUNTIME_UNAVAILABLE,
+                    "binder remote failure",
+                    0L).toJson();
         }
     }
 

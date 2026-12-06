@@ -512,6 +512,21 @@ public final class InferenceBrokerTest {
                             && liveGen.isOk() && "Vulkan compute verified".equals(liveGen.getText())
                             && liveGen.getOutputTokens() == 51,
                     "list=" + liveList + " gen=" + liveGen);
+
+            Map<String, Object> brokerStatus = BrokerJson.parseObject(httpEngine.getBrokerStatusJson(UID_MURAKUMO));
+            check("pos-4: getBrokerStatusJson exposes transport, accelerator, remote=false for allowlisted caller",
+                    Boolean.TRUE.equals(brokerStatus.get("ok"))
+                            && Boolean.FALSE.equals(brokerStatus.get("remote"))
+                            && "android-binder".equals(brokerStatus.get("transport"))
+                            && "in-vm-ollama-vulkan".equals(brokerStatus.get("runtimeBackend"))
+                            && "In-VM Vulkan (Ollama)".equals(brokerStatus.get("accelerator"))
+                            && Boolean.TRUE.equals(brokerStatus.get("runtimeReachable")),
+                    brokerStatus.toString());
+
+            Map<String, Object> deniedStatus = BrokerJson.parseObject(httpEngine.getBrokerStatusJson(UID_ROGUE_APP));
+            check("neg-status: getBrokerStatusJson refuses unapproved caller",
+                    Boolean.FALSE.equals(deniedStatus.get("ok")),
+                    deniedStatus.toString());
         } finally {
             mockOllama.stop(0);
         }

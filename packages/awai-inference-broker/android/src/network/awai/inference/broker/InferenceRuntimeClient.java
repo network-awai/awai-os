@@ -16,6 +16,14 @@ public interface InferenceRuntimeClient {
     String getBackendName();
 
     /**
+     * Optional hardware accelerator descriptor exposed to allowlisted callers
+     * (e.g. "In-VM Vulkan (Apple M4 via Binder)"). Empty string when unspecified.
+     */
+    default String getAcceleratorLabel() {
+        return "";
+    }
+
+    /**
      * Checks whether the in-VM runtime is reachable right now.
      */
     boolean isReachable();

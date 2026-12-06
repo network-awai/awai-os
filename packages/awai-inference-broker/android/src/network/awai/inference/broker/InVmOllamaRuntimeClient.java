@@ -98,6 +98,11 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
     }
 
     @Override
+    public String getAcceleratorLabel() {
+        return "In-VM Vulkan (Ollama)";
+    }
+
+    @Override
     public boolean isReachable() {
         try {
             String body = doRequest("GET", "/api/tags", null);
