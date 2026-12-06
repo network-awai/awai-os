@@ -55,13 +55,19 @@ git -C "$wizard" apply "$wizard_inputs/setupwizard-awai.patch"
 git -C "$launcher" apply "$pc/launcher3-home-priority-fallback.patch"
 git -C "$goldfish" apply "$here/goldfish-setupwizard.patch"
 git -C "$apps" apply --include='awai-apps/*' "$pc/virtio-common-awai-apps.patch"
+# Ranchu reserves the generic system partition for its shared base image.
+sed -i '/^LOCAL_MODULE := Awai\(Home\|Store\)$/a LOCAL_PRODUCT_MODULE := true' \
+    "$apps/awai-apps/Android.mk"
 mkdir -p "$wizard/app/src/main/res/drawable-nodpi" "$target"
 cp -R "$wizard_inputs/res/." "$wizard/app/src/main/res/"
 cp "$wizard_inputs/setup-logo.png" "$wizard/app/src/main/res/drawable-nodpi/awai_welcome_logo.png"
 cp "$out/AwaiHome.apk" "$out/AwaiStore.apk" "$apps/awai-apps/"
 cp "$here/AndroidProducts.mk" "$here/$product.mk" "$here/source.properties" "$target/"
 
-export OUT_DIR="$out/aosp-out" ROOMSERVICE_DRYRUN=true
+# Keep Ninja paths relative to the source root. A separate build volume can
+# be mounted at this directory before the build starts.
+export OUT_DIR=out_awai_vm ROOMSERVICE_DRYRUN=true
+export SOONG_NINJA="${SOONG_NINJA:-ninja}"
 source build/envsetup.sh
 breakfast sdk_awai_arm64 userdebug
 [[ $TARGET_PRODUCT == "$product" && $(build/soong/soong_ui.bash --dumpvar-mode TARGET_ARCH) == arm64 ]] ||

@@ -208,6 +208,14 @@ class PublishIndexTest(unittest.TestCase):
                 "--ota-certificate", "ota.pem", "--ota-certificate-sha256", "1" * 64,
                 "--target-files", "target.zip", "--target-sha256", "2" * 64,
             ]
+            with patch("sys.argv", generic_args), patch.object(publisher, "verify_manifest"), patch.object(
+                publisher, "verify_asset",
+            ) as verify_asset, patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                with self.assertRaises(SystemExit):
+                    publisher.main()
+                self.assertIn("requires installed target-files", stderr.getvalue())
+                verify_asset.assert_not_called()
+            generic_args += ["--source-target-files", "installed.zip", "--source-sha256", "3" * 64]
             for invalid in (subprocess.CalledProcessError(1, "AOSP checker"), {"otaSha256": "0" * 64}):
                 with patch("sys.argv", generic_args), patch.object(publisher, "verify_manifest"), patch.object(
                     publisher, "verify_asset",
@@ -225,8 +233,9 @@ class PublishIndexTest(unittest.TestCase):
                     self.assertIn(expected_error, stderr.getvalue())
                     verify_ota.assert_called_once_with(
                         ota, Path("ota.pem"), "1" * 64, Path("target.zip"), "2" * 64,
-                        None, None, "check_ota_package_signature",
+                        Path("installed.zip"), "3" * 64, "check_ota_package_signature",
                         require_streaming=True, require_mainline_generic=True,
+                        installed_build="200", full_ota=True,
                     )
                     verify_asset.assert_not_called()
                     self.assertNotIn("Generic_x86_64/200", json.loads(audit.read_text()))

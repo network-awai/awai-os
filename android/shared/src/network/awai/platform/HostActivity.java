@@ -356,6 +356,9 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public String productRepository(String id) {
             return "store".equals(mode()) ? productRepositoryUrl(id) : "";
         }
+        @JavascriptInterface public void refreshProductCatalog() {
+            if ("store".equals(mode())) runOnUiThread(() -> confirmProductCatalogRefresh());
+        }
         @JavascriptInterface public void prepareInstall(String id){if(!"store".equals(mode()))return;runOnUiThread(()->confirmInstall(id));}
         @JavascriptInterface public void persistEvents(String json){if(!"yotei".equals(mode())||json==null||json.length()>131072)return;
             try{JSONArray events=new JSONArray(json);if(events.length()>200)return;for(int i=0;i<events.length();i++){JSONObject e=events.getJSONObject(i);if(e.getString("title").length()>160||e.getString("id").length()>80||e.getLong("at")<=0)return;}
@@ -424,6 +427,7 @@ public abstract class HostActivity extends Activity {
         }catch(Exception invalid){message("配布元またはカタログを確認できません。追加を停止しました。");}
     }
     protected String productRepositoryUrl(String id) { return ""; }
+    protected void confirmProductCatalogRefresh() {}
 
     protected boolean confirmProductInstall(Catalog catalog, String id, boolean installed) throws Exception {
         return false;
