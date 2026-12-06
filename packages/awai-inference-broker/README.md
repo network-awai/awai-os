@@ -37,3 +37,10 @@ Live end-to-end verification inside a booted Awai VM running in-VM Ollama (`OLLA
 ```sh
 python3 packages/awai-inference-broker/test/run_tests.py --live-emulator emulator-5562
 ```
+
+Live cross-process signed APK + screen + ADB debug verification (`screencap`, `uiautomator dump`, `dumpsys activity services`, `logcat` audit check):
+
+```sh
+JAVA_HOME=/opt/homebrew/opt/openjdk@21 python3 packages/awai-inference-broker/test/verify_vm_apk.py \
+  --serial emulator-5562 --out-dir .agent-output
+```
