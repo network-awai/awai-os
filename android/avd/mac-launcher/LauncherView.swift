@@ -13,8 +13,18 @@ enum ImageSourceMode: String, CaseIterable {
     }
 }
 
+enum CatalogLoadState: Equatable {
+    case idle
+    case loading
+    case loaded([VMBuildEntry])
+    case empty(String)
+    case failed(String)
+}
+
 struct LauncherView: View {
     @AppStorage("imageSourceMode") private var imageSourceMode = ImageSourceMode.web
+    @AppStorage("catalogURL") private var catalogURL = ImageDownloader.defaultCatalogURLString
+    @AppStorage("selectedBuildID") private var selectedBuildID = ""
     @AppStorage("imageURL") private var imageURL = ""
     @AppStorage("imageSHA256") private var imageSHA256 = ""
     @AppStorage("imagePath") private var imagePath = ""
@@ -30,8 +40,24 @@ struct LauncherView: View {
     @State private var downloadTask: Task<Void, Never>?
     @State private var downloadProgress: ImageDownloadProgress?
     @State private var preparedReceipt: ImageCacheReceipt?
+    @State private var catalogState: CatalogLoadState = .idle
+    @State private var catalogTask: Task<Void, Never>?
+    @State private var hasAutoFetchedCatalog = false
+    @State private var hasLoadedCatalogOnce = false
 
     private var isDownloading: Bool { downloadTask != nil }
+    private var isLoadingCatalog: Bool { catalogState == .loading }
+
+    private var catalogBuilds: [VMBuildEntry] {
+        if case let .loaded(builds) = catalogState {
+            return builds
+        }
+        return []
+    }
+
+    private var selectedBuild: VMBuildEntry? {
+        catalogBuilds.first { $0.id == selectedBuildID }
+    }
 
     private var cacheDestinationLabel: String {
         if storagePath.isEmpty {
@@ -101,8 +127,30 @@ struct LauncherView: View {
         }
         .padding(26)
         .frame(width: 600)
-        .onAppear { refreshPreparedReceipt() }
+        .onAppear {
+            refreshPreparedReceipt()
+            if imageSourceMode == .web && !hasAutoFetchedCatalog {
+                hasAutoFetchedCatalog = true
+                fetchCatalog(isAutoFetch: true)
+            }
+        }
+        .onDisappear {
+            catalogTask?.cancel()
+            catalogTask = nil
+        }
+        .onChange(of: imageSourceMode) { _, newMode in
+            if newMode == .web && !hasAutoFetchedCatalog {
+                hasAutoFetchedCatalog = true
+                fetchCatalog(isAutoFetch: true)
+            }
+        }
         .onChange(of: imagePath) { refreshPreparedReceipt() }
+        .onChange(of: imageURL) { _, newURL in
+            let trimmed = newURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let current = selectedBuild, current.url != trimmed {
+                selectedBuildID = ""
+            }
+        }
         .task(id: running?.process.processIdentifier) {
             guard let running else { return }
             while running.process.isRunning {
@@ -117,6 +165,84 @@ struct LauncherView: View {
 
     @ViewBuilder
     private var webImageSection: some View {
+        LabeledContent("バージョン一覧（ota.awai.network）") {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    TextField(
+                        "カタログ URL",
+                        text: $catalogURL,
+                        prompt: Text(ImageDownloader.defaultCatalogURLString)
+                    )
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(running != nil || isDownloading || isLoadingCatalog)
+                    .accessibilityLabel("ota.awai.network カタログ URL")
+
+                    Button(hasLoadedCatalogOnce ? "再読込" : "バージョン一覧を取得") {
+                        fetchCatalog(isAutoFetch: false)
+                    }
+                    .disabled(
+                        running != nil
+                            || isDownloading
+                            || isLoadingCatalog
+                            || catalogURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    )
+                    .accessibilityLabel("バージョン一覧を取得")
+                }
+
+                switch catalogState {
+                case .idle:
+                    EmptyView()
+                case .loading:
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("バージョン一覧を取得中…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                case .loaded:
+                    EmptyView()
+                case let .empty(message):
+                    Label(message, systemImage: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                case let .failed(message):
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+
+        if !catalogBuilds.isEmpty {
+            Picker("バージョン選択", selection: $selectedBuildID) {
+                if selectedBuildID.isEmpty {
+                    Text("バージョンを選択…").tag("")
+                }
+                ForEach(catalogBuilds) { build in
+                    Text(build.displayLabel).tag(build.id)
+                }
+            }
+            .pickerStyle(.menu)
+            .disabled(running != nil || isDownloading)
+            .accessibilityLabel("ダウンロードする ARM64 VM バージョンを選択")
+            .onChange(of: selectedBuildID) { _, newID in
+                applySelectedBuild(id: newID)
+            }
+
+            if let notes = selectedBuild?.notes, !notes.isEmpty {
+                LabeledContent("リリースノート") {
+                    Text(notes)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+
         TextField(
             "イメージ URL",
             text: $imageURL,
@@ -237,6 +363,92 @@ struct LauncherView: View {
             return
         }
         preparedReceipt = ImageDownloader.readReceipt(near: URL(fileURLWithPath: imagePath))
+    }
+
+    private func applySelectedBuild(id: String) {
+        guard !id.isEmpty, let build = catalogBuilds.first(where: { $0.id == id }) else {
+            return
+        }
+        imageURL = build.url
+        imageSHA256 = build.sha256
+    }
+
+    private func fetchCatalog(isAutoFetch: Bool) {
+        catalogTask?.cancel()
+        let rawURL = catalogURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rawURL.isEmpty else { return }
+        let hostLabel = URL(string: rawURL)?.host ?? "ota.awai.network"
+
+        catalogState = .loading
+
+        catalogTask = Task {
+            do {
+                let catalog = try await ImageDownloader.fetchCatalog(
+                    urlString: rawURL,
+                    allowInsecureLocalhost: false
+                )
+                try Task.checkCancellation()
+                await MainActor.run {
+                    hasLoadedCatalogOnce = true
+                    catalogTask = nil
+                    if catalog.builds.isEmpty {
+                        catalogState = .empty(
+                            "\(hostLabel) に公開済みの ARM64 VM バージョンはまだありません。任意の URL またはローカルフォルダを指定できます。"
+                        )
+                        return
+                    }
+                    catalogState = .loaded(catalog.builds)
+                    let trimmedImageURL = imageURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if let existing = catalog.builds.first(where: { $0.id == selectedBuildID }) {
+                        if trimmedImageURL.isEmpty || !isAutoFetch {
+                            imageURL = existing.url
+                            imageSHA256 = existing.sha256
+                        }
+                    } else if let matchingURL = catalog.builds.first(where: { $0.url == trimmedImageURL }) {
+                        selectedBuildID = matchingURL.id
+                        if imageSHA256.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            imageSHA256 = matchingURL.sha256
+                        }
+                    } else if trimmedImageURL.isEmpty || !isAutoFetch {
+                        let newest = catalog.builds[0]
+                        selectedBuildID = newest.id
+                        imageURL = newest.url
+                        imageSHA256 = newest.sha256
+                    } else {
+                        selectedBuildID = ""
+                    }
+                }
+            } catch is CancellationError {
+                await MainActor.run {
+                    if catalogState == .loading {
+                        catalogState = .idle
+                    }
+                    catalogTask = nil
+                }
+            } catch let error as ImageDownloadError {
+                await MainActor.run {
+                    hasLoadedCatalogOnce = true
+                    catalogTask = nil
+                    if error.httpStatusCode == 404 {
+                        catalogState = .empty(
+                            "\(hostLabel) に公開済みの ARM64 VM バージョンはまだありません（HTTP 404）。任意の URL またはローカルフォルダを指定できます。"
+                        )
+                    } else if error.isNetworkError {
+                        catalogState = .empty(
+                            "\(hostLabel) に接続できませんでした（オフラインまたは未公開）。任意の URL またはローカルフォルダを指定できます。"
+                        )
+                    } else {
+                        catalogState = .failed(error.localizedDescription)
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    hasLoadedCatalogOnce = true
+                    catalogTask = nil
+                    catalogState = .failed(error.localizedDescription)
+                }
+            }
+        }
     }
 
     private func startDownload() {

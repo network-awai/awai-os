@@ -9,6 +9,45 @@ enum DigestSource: String, Codable, Sendable {
     case none
 }
 
+struct VMBuildEntry: Codable, Equatable, Identifiable, Sendable {
+    let id: String
+    let version: String
+    let buildId: String?
+    let datetime: Int64?
+    let apiLevel: String
+    let tagId: String
+    let channel: String?
+    let url: String
+    let sha256: String
+    let size: Int64?
+    let notes: String?
+
+    var displayLabel: String {
+        var details: [String] = []
+        if let buildId, !buildId.isEmpty {
+            details.append(buildId)
+        } else if version != id {
+            details.append(id)
+        }
+        details.append("API \(apiLevel)")
+        if let channel, !channel.isEmpty {
+            details.append(channel)
+        }
+        if let size, size > 0 {
+            details.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+        }
+        return details.isEmpty ? version : "\(version) (\(details.joined(separator: " / ")))"
+    }
+}
+
+struct VMBuildCatalog: Codable, Equatable, Sendable {
+    let schema: String
+    let device: String?
+    let abi: String
+    let catalogURL: String
+    let builds: [VMBuildEntry]
+}
+
 struct PreparedImage: Codable, Equatable, Sendable {
     let imagePath: String
     let sourceURL: String
@@ -20,6 +59,8 @@ struct PreparedImage: Codable, Equatable, Sendable {
     let apiLevel: String
     let tagId: String
     let cacheDirectory: String
+    let versionId: String?
+    let version: String?
 
     var imageDirectory: URL {
         URL(fileURLWithPath: imagePath, isDirectory: true)
@@ -37,6 +78,8 @@ struct ImageCacheReceipt: Codable, Equatable, Sendable {
     let apiLevel: String
     let tagId: String
     let preparedAt: String
+    let versionId: String?
+    let version: String?
 }
 
 enum ImageDownloadProgress: Sendable {
@@ -83,12 +126,22 @@ enum ImageDownloadProgress: Sendable {
 
 struct ImageDownloadError: LocalizedError, Sendable {
     let message: String
-    init(_ message: String) { self.message = message }
+    let httpStatusCode: Int?
+    let isNetworkError: Bool
+
+    init(_ message: String, httpStatusCode: Int? = nil, isNetworkError: Bool = false) {
+        self.message = message
+        self.httpStatusCode = httpStatusCode
+        self.isNetworkError = isNetworkError
+    }
+
     var errorDescription: String? { message }
 }
 
 enum ImageDownloader {
     static let cacheReceiptSchema = "awai.vm.image-cache.v1"
+    static let vmBuildsCatalogSchema = "awai-vm-arm64-builds/v1"
+    static let defaultCatalogURLString = "https://ota.awai.network/v1/vm/arm64/builds.json"
     static let maxManifestBytes: Int64 = 1_048_576
     static let maxZipEntries = 100_000
 
@@ -166,6 +219,62 @@ enum ImageDownloader {
         let expectedBytes: Int64?
         let digestSource: DigestSource
         let digestRequired: Bool
+        let versionId: String?
+        let version: String?
+    }
+
+    static func fetchCatalog(
+        urlString: String = defaultCatalogURLString,
+        allowInsecureLocalhost: Bool = false
+    ) async throws -> VMBuildCatalog {
+        let trimmedURL = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedURL.isEmpty, let catalogURL = URL(string: trimmedURL) else {
+            throw ImageDownloadError("有効なカタログ URL を指定してください。")
+        }
+        try validateRemoteURL(catalogURL, allowInsecureLocalhost: allowInsecureLocalhost)
+        let fetched = try await fetchSmallDocument(
+            from: catalogURL,
+            allowInsecureLocalhost: allowInsecureLocalhost
+        )
+        return try parseBuildsCatalog(
+            data: fetched.data,
+            catalogURL: fetched.finalURL,
+            allowInsecureLocalhost: allowInsecureLocalhost
+        )
+    }
+
+    static func selectBuild(from catalog: VMBuildCatalog, versionId: String? = nil) throws -> VMBuildEntry {
+        guard !catalog.builds.isEmpty else {
+            throw ImageDownloadError("カタログに公開済みの ARM64 VM バージョンがありません。")
+        }
+        if let rawVersionId = versionId?.trimmingCharacters(in: .whitespacesAndNewlines), !rawVersionId.isEmpty {
+            guard let matched = catalog.builds.first(where: { $0.id == rawVersionId }) else {
+                throw ImageDownloadError("指定されたバージョン ID（\(rawVersionId)）がカタログに見つかりません。")
+            }
+            return matched
+        }
+        return catalog.builds[0]
+    }
+
+    static func prepareCatalog(
+        catalogURLString: String = defaultCatalogURLString,
+        versionId: String? = nil,
+        expectedSHA256 rawManualSHA256: String? = nil,
+        storageDirectory: URL? = nil,
+        allowInsecureLocalhost: Bool = false,
+        fixture: Bool = false,
+        onProgress: (@Sendable (ImageDownloadProgress) -> Void)? = nil
+    ) async throws -> PreparedImage {
+        try await prepare(
+            urlString: catalogURLString,
+            expectedSHA256: rawManualSHA256,
+            storageDirectory: storageDirectory,
+            allowInsecureLocalhost: allowInsecureLocalhost,
+            fixture: fixture,
+            versionId: versionId,
+            forceCatalog: true,
+            onProgress: onProgress
+        )
     }
 
     static func prepare(
@@ -174,6 +283,8 @@ enum ImageDownloader {
         storageDirectory: URL? = nil,
         allowInsecureLocalhost: Bool = false,
         fixture: Bool = false,
+        versionId: String? = nil,
+        forceCatalog: Bool = false,
         onProgress: (@Sendable (ImageDownloadProgress) -> Void)? = nil
     ) async throws -> PreparedImage {
         let trimmedURL = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -182,6 +293,11 @@ enum ImageDownloader {
         }
         try validateRemoteURL(initialURL, allowInsecureLocalhost: allowInsecureLocalhost)
         let manualSHA256 = try normalizeSHA256(rawManualSHA256)
+        let normalizedVersionId: String? = {
+            guard let versionId else { return nil }
+            let trimmed = versionId.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }()
 
         if let storageDirectory {
             let values = try? storageDirectory.resourceValues(forKeys: [.isDirectoryKey])
@@ -204,6 +320,8 @@ enum ImageDownloader {
         let spec = try await resolveSpec(
             initialURL: initialURL,
             manualSHA256: manualSHA256,
+            versionId: normalizedVersionId,
+            forceCatalog: forceCatalog,
             allowInsecureLocalhost: allowInsecureLocalhost
         )
 
@@ -221,6 +339,8 @@ enum ImageDownloader {
                 sourceURL: spec.sourceURL,
                 resolvedURL: spec.archiveURL,
                 expectedSHA256: expectedSHA256,
+                versionId: spec.versionId,
+                version: spec.version,
                 fixture: fixture
             ) {
                 return cached
@@ -306,7 +426,9 @@ enum ImageDownloader {
             imageRelativePath: relativeImagePath,
             apiLevel: apiLevel,
             tagId: tagId,
-            preparedAt: ISO8601DateFormatter().string(from: Date())
+            preparedAt: ISO8601DateFormatter().string(from: Date()),
+            versionId: spec.versionId,
+            version: spec.version
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -325,7 +447,9 @@ enum ImageDownloader {
             fromCache: false,
             apiLevel: apiLevel,
             tagId: tagId,
-            cacheDirectory: finalCacheDir.path
+            cacheDirectory: finalCacheDir.path,
+            versionId: spec.versionId,
+            version: spec.version
         )
     }
 
@@ -343,6 +467,8 @@ enum ImageDownloader {
         sourceURL: URL,
         resolvedURL: URL,
         expectedSHA256: String,
+        versionId: String?,
+        version: String?,
         fixture: Bool
     ) throws -> PreparedImage? {
         let receiptURL = cacheDir.appendingPathComponent("receipt.json")
@@ -370,7 +496,9 @@ enum ImageDownloader {
             fromCache: true,
             apiLevel: apiLevel,
             tagId: tagId,
-            cacheDirectory: cacheDir.path
+            cacheDirectory: cacheDir.path,
+            versionId: versionId ?? receipt.versionId,
+            version: version ?? receipt.version
         )
     }
 
@@ -385,11 +513,241 @@ enum ImageDownloader {
             || ext == "txt" || ext == "sha256" || ext == "sums" || ext == "sha256sums"
     }
 
+    private static func parseStrictInt64(_ value: Any?) -> Int64? {
+        guard let number = value as? NSNumber else { return nil }
+        if CFGetTypeID(number) == CFBooleanGetTypeID() { return nil }
+        let doubleValue = number.doubleValue
+        if !doubleValue.isFinite || floor(doubleValue) != doubleValue { return nil }
+        return number.int64Value
+    }
+
+    private static func parseOptionalString(_ dict: [String: Any], key: String, entryID: String) throws -> String? {
+        guard let raw = dict[key], !(raw is NSNull) else { return nil }
+        guard let str = raw as? String else {
+            throw ImageDownloadError("カタログのエントリ（\(entryID)）の \(key) フィールドが不正です。")
+        }
+        let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    static func parseBuildsCatalog(
+        data: Data,
+        catalogURL: URL,
+        allowInsecureLocalhost: Bool
+    ) throws -> VMBuildCatalog {
+        guard let rawObject = try? JSONSerialization.jsonObject(with: data, options: []),
+              let dict = rawObject as? [String: Any] else {
+            throw ImageDownloadError("バージョンカタログの JSON を解析できませんでした。")
+        }
+
+        guard let schema = dict["schema"] as? String, schema == vmBuildsCatalogSchema else {
+            throw ImageDownloadError("未対応のバージョンカタログ形式です（\(vmBuildsCatalogSchema) が必要です）。")
+        }
+
+        guard let abi = dict["abi"] as? String, abi == "arm64-v8a" else {
+            throw ImageDownloadError("バージョンカタログの ABI が arm64-v8a ではありません。")
+        }
+
+        let device: String?
+        if let rawDevice = dict["device"], !(rawDevice is NSNull) {
+            guard let deviceStr = rawDevice as? String else {
+                throw ImageDownloadError("バージョンカタログの device フィールドが不正です。")
+            }
+            let trimmed = deviceStr.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else {
+                throw ImageDownloadError("バージョンカタログの device フィールドが空です。")
+            }
+            device = trimmed
+        } else {
+            device = nil
+        }
+
+        guard let rawBuilds = dict["builds"] as? [Any] else {
+            throw ImageDownloadError("バージョンカタログに builds 配列がありません。")
+        }
+
+        var seenIDs = Set<String>()
+        var parsedEntries: [(index: Int, entry: VMBuildEntry)] = []
+        parsedEntries.reserveCapacity(rawBuilds.count)
+
+        for (index, rawItem) in rawBuilds.enumerated() {
+            guard let item = rawItem as? [String: Any] else {
+                throw ImageDownloadError("バージョンカタログのビルドエントリ（#\(index + 1)）の形式が不正です。")
+            }
+
+            guard let rawID = item["id"] as? String else {
+                throw ImageDownloadError("バージョンカタログのビルドエントリ（#\(index + 1)）に id がありません。")
+            }
+            let id = rawID.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty, !id.contains("\n"), !id.contains("\r") else {
+                throw ImageDownloadError("バージョンカタログのビルドエントリ（#\(index + 1)）の id が不正です。")
+            }
+            guard seenIDs.insert(id).inserted else {
+                throw ImageDownloadError("バージョンカタログに重複したバージョン ID（\(id)）が含まれています。")
+            }
+
+            guard let rawTagId = item["tagId"] as? String, rawTagId == "awai" else {
+                throw ImageDownloadError("カタログのエントリ（\(id)）の tagId が不正です（awai が必要です）。")
+            }
+
+            guard let rawApiLevel = item["apiLevel"] as? String else {
+                throw ImageDownloadError("カタログのエントリ（\(id)）に apiLevel がありません。")
+            }
+            let apiLevel = rawApiLevel.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard apiLevel.range(of: #"^[0-9]+(\.[0-9]+)?$"#, options: .regularExpression) != nil else {
+                throw ImageDownloadError("カタログのエントリ（\(id)）の apiLevel（\(apiLevel)）が不正です。")
+            }
+
+            guard let rawURL = item["url"] as? String else {
+                throw ImageDownloadError("カタログのエントリ（\(id)）に url がありません。")
+            }
+            let trimmedURL = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedURL.isEmpty,
+                  let entryURL = URL(string: trimmedURL),
+                  entryURL.scheme != nil,
+                  entryURL.host != nil else {
+                throw ImageDownloadError("カタログのエントリ（\(id)）のダウンロード URL が不正です。")
+            }
+            try validateRemoteURL(entryURL, allowInsecureLocalhost: allowInsecureLocalhost)
+
+            guard let rawSHA256 = item["sha256"] as? String else {
+                throw ImageDownloadError("カタログのエントリ（\(id)）に sha256 がありません。")
+            }
+            let trimmedSHA256 = rawSHA256.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmedSHA256.range(of: #"^[0-9a-fA-F]{64}$"#, options: .regularExpression) != nil else {
+                throw ImageDownloadError("カタログのエントリ（\(id)）の sha256 が不正です（64 文字の 16 進数が必要です）。")
+            }
+            let normalizedSHA256 = trimmedSHA256.lowercased()
+
+            let version: String
+            if let rawVersion = item["version"], !(rawVersion is NSNull) {
+                guard let versionStr = rawVersion as? String else {
+                    throw ImageDownloadError("カタログのエントリ（\(id)）の version が不正です。")
+                }
+                let trimmedVersion = versionStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmedVersion.isEmpty else {
+                    throw ImageDownloadError("カタログのエントリ（\(id)）の version が空です。")
+                }
+                version = trimmedVersion
+            } else {
+                version = id
+            }
+
+            let buildId = try parseOptionalString(item, key: "buildId", entryID: id)
+            let channel = try parseOptionalString(item, key: "channel", entryID: id)
+            let notes = try parseOptionalString(item, key: "notes", entryID: id)
+
+            let datetime: Int64?
+            if let rawDatetime = item["datetime"], !(rawDatetime is NSNull) {
+                guard let parsedDatetime = parseStrictInt64(rawDatetime), parsedDatetime >= 0 else {
+                    throw ImageDownloadError("カタログのエントリ（\(id)）の datetime が不正です。")
+                }
+                datetime = parsedDatetime
+            } else {
+                datetime = nil
+            }
+
+            let size: Int64?
+            if let rawSize = item["size"], !(rawSize is NSNull) {
+                guard let parsedSize = parseStrictInt64(rawSize), parsedSize > 0 else {
+                    throw ImageDownloadError("カタログのエントリ（\(id)）の size が不正です。")
+                }
+                size = parsedSize
+            } else {
+                size = nil
+            }
+
+            let entry = VMBuildEntry(
+                id: id,
+                version: version,
+                buildId: buildId,
+                datetime: datetime,
+                apiLevel: apiLevel,
+                tagId: rawTagId,
+                channel: channel,
+                url: entryURL.absoluteString,
+                sha256: normalizedSHA256,
+                size: size,
+                notes: notes
+            )
+            parsedEntries.append((index: index, entry: entry))
+        }
+
+        let sortedBuilds = parsedEntries.sorted { lhs, rhs in
+            switch (lhs.entry.datetime, rhs.entry.datetime) {
+            case let (l?, r?) where l != r:
+                return l > r
+            case (.some, .none):
+                return true
+            case (.none, .some):
+                return false
+            default:
+                return lhs.index < rhs.index
+            }
+        }.map(\.entry)
+
+        return VMBuildCatalog(
+            schema: schema,
+            device: device,
+            abi: abi,
+            catalogURL: catalogURL.absoluteString,
+            builds: sortedBuilds
+        )
+    }
+
+    private static func resolveSpecFromCatalog(
+        data: Data,
+        catalogURL: URL,
+        sourceURL: URL,
+        manualSHA256: String?,
+        versionId: String?,
+        allowInsecureLocalhost: Bool
+    ) throws -> ResolvedSpec {
+        let catalog = try parseBuildsCatalog(
+            data: data,
+            catalogURL: catalogURL,
+            allowInsecureLocalhost: allowInsecureLocalhost
+        )
+        let selected = try selectBuild(from: catalog, versionId: versionId)
+        guard let archiveURL = URL(string: selected.url) else {
+            throw ImageDownloadError("カタログのエントリ（\(selected.id)）の URL が不正です。")
+        }
+        try validateRemoteURL(archiveURL, allowInsecureLocalhost: allowInsecureLocalhost)
+        let combined = try combineExpectedDigest(
+            manualSHA256: manualSHA256,
+            resolvedSHA256: selected.sha256,
+            resolvedSource: .manifest
+        )
+        return ResolvedSpec(
+            sourceURL: sourceURL,
+            archiveURL: archiveURL,
+            expectedSHA256: combined.sha256,
+            expectedBytes: selected.size,
+            digestSource: combined.source,
+            digestRequired: true,
+            versionId: selected.id,
+            version: selected.version
+        )
+    }
+
     private static func resolveSpec(
         initialURL: URL,
         manualSHA256: String?,
+        versionId: String?,
+        forceCatalog: Bool,
         allowInsecureLocalhost: Bool
     ) async throws -> ResolvedSpec {
+        if forceCatalog {
+            let fetched = try await fetchSmallDocument(from: initialURL, allowInsecureLocalhost: allowInsecureLocalhost)
+            return try resolveSpecFromCatalog(
+                data: fetched.data,
+                catalogURL: fetched.finalURL,
+                sourceURL: initialURL,
+                manualSHA256: manualSHA256,
+                versionId: versionId,
+                allowInsecureLocalhost: allowInsecureLocalhost
+            )
+        }
         if looksLikeJSONManifest(initialURL) {
             let fetched = try await fetchSmallDocument(from: initialURL, allowInsecureLocalhost: allowInsecureLocalhost)
             let parsed = try parseJSONManifest(
@@ -397,12 +755,16 @@ enum ImageDownloader {
                 manifestURL: fetched.finalURL,
                 sourceURL: initialURL,
                 manualSHA256: manualSHA256,
+                versionId: versionId,
                 allowInsecureLocalhost: allowInsecureLocalhost
             )
             return try await enrichWithSiblingSHA256IfUnset(
                 parsed,
                 allowInsecureLocalhost: allowInsecureLocalhost
             )
+        }
+        if versionId != nil {
+            throw ImageDownloadError("--version-id はバージョンカタログ（\(vmBuildsCatalogSchema)）の URL でのみ指定できます。")
         }
         if looksLikeTextManifest(initialURL) {
             let fetched = try await fetchSmallDocument(from: initialURL, allowInsecureLocalhost: allowInsecureLocalhost)
@@ -428,7 +790,9 @@ enum ImageDownloader {
                 expectedSHA256: manualSHA256,
                 expectedBytes: nil,
                 digestSource: .manual,
-                digestRequired: true
+                digestRequired: true,
+                versionId: nil,
+                version: nil
             )
         }
 
@@ -438,7 +802,9 @@ enum ImageDownloader {
             expectedSHA256: nil,
             expectedBytes: nil,
             digestSource: .none,
-            digestRequired: false
+            digestRequired: false,
+            versionId: nil,
+            version: nil
         )
         return try await enrichWithSiblingSHA256IfUnset(
             directSpec,
@@ -468,7 +834,9 @@ enum ImageDownloader {
             expectedSHA256: siblingDigest,
             expectedBytes: spec.expectedBytes,
             digestSource: .siblingSHA256SUMS,
-            digestRequired: true
+            digestRequired: true,
+            versionId: spec.versionId,
+            version: spec.version
         )
     }
 
@@ -497,10 +865,28 @@ enum ImageDownloader {
         manifestURL: URL,
         sourceURL: URL,
         manualSHA256: String?,
+        versionId: String?,
         allowInsecureLocalhost: Bool
     ) throws -> ResolvedSpec {
         guard let rawObject = try? JSONSerialization.jsonObject(with: data, options: []) else {
             throw ImageDownloadError("JSON マニフェストを解析できませんでした。")
+        }
+
+        // Recognize awai-vm-arm64-builds/v1 multi-version catalogs directly.
+        if let rawDict = rawObject as? [String: Any],
+           (rawDict["schema"] as? String) == vmBuildsCatalogSchema {
+            return try resolveSpecFromCatalog(
+                data: data,
+                catalogURL: manifestURL,
+                sourceURL: sourceURL,
+                manualSHA256: manualSHA256,
+                versionId: versionId,
+                allowInsecureLocalhost: allowInsecureLocalhost
+            )
+        }
+
+        if versionId != nil {
+            throw ImageDownloadError("--version-id はバージョンカタログ（\(vmBuildsCatalogSchema)）の URL でのみ指定できます。")
         }
 
         // Unwrap signed pointer envelope {"raw": "<json>", "signature": "..."} if present.
@@ -617,7 +1003,9 @@ enum ImageDownloader {
             expectedSHA256: combined.sha256,
             expectedBytes: expectedBytes,
             digestSource: combined.source,
-            digestRequired: digestRequired || combined.sha256 != nil
+            digestRequired: digestRequired || combined.sha256 != nil,
+            versionId: nil,
+            version: nil
         )
     }
 
@@ -660,7 +1048,9 @@ enum ImageDownloader {
                 expectedSHA256: combined.sha256,
                 expectedBytes: nil,
                 digestSource: combined.source,
-                digestRequired: true
+                digestRequired: true,
+                versionId: nil,
+                version: nil
             )
         }
 
@@ -700,7 +1090,9 @@ enum ImageDownloader {
             expectedSHA256: combined.sha256,
             expectedBytes: nil,
             digestSource: combined.source,
-            digestRequired: combined.sha256 != nil
+            digestRequired: combined.sha256 != nil,
+            versionId: nil,
+            version: nil
         )
     }
 
@@ -908,7 +1300,10 @@ enum ImageDownloader {
             }
             guard http.statusCode == 200 else {
                 lock.lock()
-                failure = ImageDownloadError("配布情報の取得に失敗しました（HTTP \(http.statusCode)）。")
+                failure = ImageDownloadError(
+                    "配布情報の取得に失敗しました（HTTP \(http.statusCode)）。",
+                    httpStatusCode: http.statusCode
+                )
                 lock.unlock()
                 completionHandler(.cancel)
                 return
@@ -953,7 +1348,10 @@ enum ImageDownloader {
                 if (error as NSError).code == NSURLErrorCancelled {
                     finish(.failure(CancellationError()))
                 } else {
-                    finish(.failure(ImageDownloadError("通信エラー: \(error.localizedDescription)")))
+                    finish(.failure(ImageDownloadError(
+                        "通信エラー: \(error.localizedDescription)",
+                        isNetworkError: true
+                    )))
                 }
             } else if let resolved {
                 finish(.success((data, resolved)))

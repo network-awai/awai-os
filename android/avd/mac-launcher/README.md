@@ -18,8 +18,25 @@ Awai OS instance. Awai Home and Store run in the Android guest.
 
 ## Web download workflow & safety guarantees
 
-Awai VM accepts an `https://` URL pointing to:
+In **Web からダウンロード** mode (default), Awai VM first offers the
+**バージョン一覧（ota.awai.network）** catalog picker:
 
+- Default catalog URL: `https://ota.awai.network/v1/vm/arm64/builds.json`
+  (editable and persisted in `@AppStorage`, fetched without blocking startup or
+  on demand via **バージョン一覧を取得** / **再読込**).
+- Parses the `awai-vm-arm64-builds/v1` JSON catalog (`abi == "arm64-v8a"`) and
+  validates every build entry fail-closed (`id`, HTTPS `url`, 64-hex `sha256`,
+  `tagId == "awai"`, `apiLevel` matching `N` or `N.M`).
+- When one or more builds are published, displays a **バージョン選択** dropdown
+  (`version (buildId / API <apiLevel> / channel / size)`), and selecting a
+  version populates the download URL and expected SHA-256 automatically.
+- When `builds` is empty (`[]`) or the catalog returns 404 / offline, shows a
+  calm status message and leaves manual URL + SHA-256 entry and the
+  **ローカルフォルダ** mode fully usable.
+
+Awai VM also accepts any `https://` URL pointing to:
+
+- A multi-version `awai-vm-arm64-builds/v1` catalog (`builds.json`).
 - A direct `.zip` archive (such as `awai-arm64-avd.zip`), optionally paired
   with a manual 64-hex SHA-256 digest or a sibling `SHA256SUMS` file in the
   same directory.
@@ -65,7 +82,25 @@ checks exercise the disk.
 
 ## CLI & automated verification
 
-Prepare and verify an image from a URL without launching the GUI:
+List available ARM64 VM builds from an `awai-vm-arm64-builds/v1` catalog
+(defaults to `https://ota.awai.network/v1/vm/arm64/builds.json`):
+
+```sh
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --list-catalog \
+  "https://ota.awai.network/v1/vm/arm64/builds.json"
+```
+
+Prepare and verify a specific version (or the newest build when `--version-id`
+is omitted) from a catalog without launching the GUI:
+
+```sh
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --prepare-catalog \
+  "https://ota.awai.network/v1/vm/arm64/builds.json" \
+  --version-id "awai-meiji-arm64-avd-1796540000" \
+  --storage "/path/to/storage"
+```
+
+Prepare and verify an image from a direct URL, manifest, or catalog:
 
 ```sh
 "/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --prepare-url \
@@ -80,8 +115,8 @@ Validate an existing local extracted ARM64 image directory:
 "/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --validate-image "/path/to/arm64-v8a"
 ```
 
-Run the automated mock-HTTP download, SHA-256, Zip Slip, symlink, cache-reuse,
-HTTPS-enforcement and local-directory test suite:
+Run the automated mock-HTTP catalog, download, SHA-256, Zip Slip, symlink,
+cache-reuse, HTTPS-enforcement and local-directory test suite:
 
 ```sh
 app="$(android/avd/mac-launcher/build.sh | tail -n 1)"

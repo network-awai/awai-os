@@ -585,6 +585,395 @@ class AwaiVMWebDownloadTests(unittest.TestCase):
             self.assertIn("Awai OS", res.stderr)
             self.assert_tmp_clean(storage)
 
+    def test_i_catalog_multi_version_list_and_select_non_latest(self):
+        old_zip = make_image_zip(api_level="36", tag_id="awai")
+        old_sha = sha256_hex(old_zip)
+        new_zip = make_image_zip(api_level="37.0", tag_id="awai")
+        new_sha = sha256_hex(new_zip)
+
+        old_id = "awai-meiji-arm64-avd-1796500000"
+        new_id = "awai-meiji-arm64-avd-1796540000"
+
+        # Start server first to know exact port for build URLs
+        routes = {
+            "/builds/v23.zip": (200, old_zip, "application/zip", {}),
+            "/builds/v24.zip": (200, new_zip, "application/zip", {}),
+        }
+        with MockImageServer(routes) as srv, tempfile.TemporaryDirectory() as tmp:
+            catalog_payload = {
+                "schema": "awai-vm-arm64-builds/v1",
+                "device": "lineage_sdk_awai_arm64",
+                "abi": "arm64-v8a",
+                # Deliberately place older entry first to verify newest-first sorting
+                "builds": [
+                    {
+                        "id": old_id,
+                        "version": "23.0",
+                        "buildId": "1796500000",
+                        "datetime": 1796500000,
+                        "apiLevel": "36",
+                        "tagId": "awai",
+                        "channel": "stable",
+                        "url": srv.url("/builds/v23.zip"),
+                        "sha256": old_sha,
+                        "size": len(old_zip),
+                        "notes": "Previous stable ARM64 VM build",
+                    },
+                    {
+                        "id": new_id,
+                        "version": "24.0",
+                        "buildId": "1796540000",
+                        "datetime": 1796540000,
+                        "apiLevel": "37.0",
+                        "tagId": "awai",
+                        "channel": "pilot",
+                        "url": srv.url("/builds/v24.zip"),
+                        "sha256": new_sha,
+                        "size": len(new_zip),
+                        "notes": "Pilot API 37.0 build",
+                    },
+                ],
+            }
+            srv.routes["/v1/vm/arm64/builds.json"] = (
+                200,
+                json.dumps(catalog_payload).encode("utf-8"),
+                "application/json",
+                {},
+            )
+
+            storage = Path(tmp) / "storage"
+            storage.mkdir()
+
+            # 1. List versions via --list-catalog -> sorted newest-first
+            listed = self.run_cli(
+                "--list-catalog",
+                srv.url("/v1/vm/arm64/builds.json"),
+                "--allow-insecure-localhost",
+            )
+            self.assertEqual(listed.returncode, 0, listed.stderr)
+            catalog = json.loads(listed.stdout)
+            self.assertEqual(catalog["schema"], "awai-vm-arm64-builds/v1")
+            self.assertEqual(catalog["abi"], "arm64-v8a")
+            self.assertEqual(catalog["device"], "lineage_sdk_awai_arm64")
+            self.assertEqual([b["id"] for b in catalog["builds"]], [new_id, old_id])
+
+            # 2. Select specific non-latest version by id via --prepare-catalog
+            prep_old = self.run_cli(
+                "--prepare-catalog",
+                srv.url("/v1/vm/arm64/builds.json"),
+                "--version-id",
+                old_id,
+                "--storage",
+                str(storage),
+                "--allow-insecure-localhost",
+            )
+            self.assertEqual(prep_old.returncode, 0, prep_old.stderr)
+            old_res = json.loads(prep_old.stdout)
+            self.assertTrue(old_res["digestVerified"])
+            self.assertEqual(old_res["digestSource"], "manifest")
+            self.assertFalse(old_res["fromCache"])
+            self.assertEqual(old_res["sha256"], old_sha)
+            self.assertEqual(old_res["apiLevel"], "36")
+            self.assertEqual(old_res["tagId"], "awai")
+            self.assertEqual(old_res["versionId"], old_id)
+            self.assertEqual(old_res["version"], "23.0")
+            self.assertEqual(srv.hits["/builds/v23.zip"], 1)
+            self.assertEqual(srv.hits["/builds/v24.zip"], 0)
+            self.assert_tmp_clean(storage)
+
+            # Validate extracted image with Instance.validateImage
+            val_old = self.run_cli("--validate-image", old_res["imagePath"])
+            self.assertEqual(val_old.returncode, 0, val_old.stderr)
+            self.assertEqual(json.loads(val_old.stdout)["apiLevel"], "36")
+
+            # 3. --prepare-url on multi-version catalog with --version-id hits cache
+            prep_old_cached = self.run_cli(
+                "--prepare-url",
+                srv.url("/v1/vm/arm64/builds.json"),
+                "--version-id",
+                old_id,
+                "--storage",
+                str(storage),
+                "--allow-insecure-localhost",
+            )
+            self.assertEqual(prep_old_cached.returncode, 0, prep_old_cached.stderr)
+            cached_res = json.loads(prep_old_cached.stdout)
+            self.assertTrue(cached_res["fromCache"])
+            self.assertEqual(cached_res["imagePath"], old_res["imagePath"])
+            self.assertEqual(srv.hits["/builds/v23.zip"], 1)
+
+            # 4. --prepare-url without --version-id picks the newest build (24.0 / API 37.0)
+            prep_newest = self.run_cli(
+                "--prepare-url",
+                srv.url("/v1/vm/arm64/builds.json"),
+                "--storage",
+                str(storage),
+                "--allow-insecure-localhost",
+            )
+            self.assertEqual(prep_newest.returncode, 0, prep_newest.stderr)
+            new_res = json.loads(prep_newest.stdout)
+            self.assertTrue(new_res["digestVerified"])
+            self.assertEqual(new_res["sha256"], new_sha)
+            self.assertEqual(new_res["apiLevel"], "37.0")
+            self.assertEqual(new_res["versionId"], new_id)
+            self.assertEqual(new_res["version"], "24.0")
+            self.assertEqual(srv.hits["/builds/v24.zip"], 1)
+            self.assert_tmp_clean(storage)
+
+            # 5. Unknown --version-id fails closed
+            prep_unknown = self.run_cli(
+                "--prepare-catalog",
+                srv.url("/v1/vm/arm64/builds.json"),
+                "--version-id",
+                "awai-meiji-arm64-avd-does-not-exist",
+                "--storage",
+                str(storage),
+                "--allow-insecure-localhost",
+            )
+            self.assertNotEqual(prep_unknown.returncode, 0)
+            self.assertIn("見つかりません", prep_unknown.stderr)
+            self.assert_tmp_clean(storage)
+
+    def test_j_empty_catalog_handled_gracefully(self):
+        empty_catalog = json.dumps(
+            {
+                "schema": "awai-vm-arm64-builds/v1",
+                "device": "lineage_sdk_awai_arm64",
+                "abi": "arm64-v8a",
+                "builds": [],
+            }
+        ).encode("utf-8")
+
+        routes = {
+            "/v1/vm/arm64/builds.json": (200, empty_catalog, "application/json", {}),
+        }
+
+        with MockImageServer(routes) as srv, tempfile.TemporaryDirectory() as tmp:
+            storage = Path(tmp) / "storage"
+            storage.mkdir()
+
+            # --list-catalog succeeds cleanly with empty builds list
+            listed = self.run_cli(
+                "--list-catalog",
+                srv.url("/v1/vm/arm64/builds.json"),
+                "--allow-insecure-localhost",
+            )
+            self.assertEqual(listed.returncode, 0, listed.stderr)
+            payload = json.loads(listed.stdout)
+            self.assertEqual(payload["schema"], "awai-vm-arm64-builds/v1")
+            self.assertEqual(payload["builds"], [])
+
+            # --prepare-catalog fails gracefully with clear status message (no crash)
+            prep_cat = self.run_cli(
+                "--prepare-catalog",
+                srv.url("/v1/vm/arm64/builds.json"),
+                "--storage",
+                str(storage),
+                "--allow-insecure-localhost",
+            )
+            self.assertEqual(prep_cat.returncode, 1)
+            self.assertIn("バージョンがありません", prep_cat.stderr)
+            self.assert_tmp_clean(storage)
+
+            # --prepare-url on empty catalog also fails gracefully
+            prep_url = self.run_cli(
+                "--prepare-url",
+                srv.url("/v1/vm/arm64/builds.json"),
+                "--storage",
+                str(storage),
+                "--allow-insecure-localhost",
+            )
+            self.assertEqual(prep_url.returncode, 1)
+            self.assertIn("バージョンがありません", prep_url.stderr)
+            self.assert_tmp_clean(storage)
+
+            # 404 catalog handled cleanly with HTTP 404 status
+            not_found = self.run_cli(
+                "--list-catalog",
+                srv.url("/v1/vm/arm64/missing.json"),
+                "--allow-insecure-localhost",
+            )
+            self.assertEqual(not_found.returncode, 1)
+            self.assertIn("HTTP 404", not_found.stderr)
+
+    def test_k_malformed_catalog_entries_rejected_fail_closed(self):
+        valid_zip = make_image_zip(api_level="37.0", tag_id="awai")
+        valid_sha = sha256_hex(valid_zip)
+
+        routes = {
+            "/builds/valid.zip": (200, valid_zip, "application/zip", {}),
+        }
+
+        with MockImageServer(routes) as srv, tempfile.TemporaryDirectory() as tmp:
+            def valid_entry(entry_id: str = "awai-valid-1"):
+                return {
+                    "id": entry_id,
+                    "version": "24.0",
+                    "buildId": "1796540000",
+                    "datetime": 1796540000,
+                    "apiLevel": "37.0",
+                    "tagId": "awai",
+                    "channel": "pilot",
+                    "url": srv.url("/builds/valid.zip"),
+                    "sha256": valid_sha,
+                    "size": len(valid_zip),
+                }
+
+            bad_catalogs = [
+                (
+                    "/bad-non-https.json",
+                    {
+                        "schema": "awai-vm-arm64-builds/v1",
+                        "device": "lineage_sdk_awai_arm64",
+                        "abi": "arm64-v8a",
+                        "builds": [
+                            {**valid_entry("bad-http"), "url": "http://ota.awai.network/v1/vm/arm64/a.zip"}
+                        ],
+                    },
+                    "https://",
+                ),
+                (
+                    "/bad-tag-mixed.json",
+                    {
+                        "schema": "awai-vm-arm64-builds/v1",
+                        "device": "lineage_sdk_awai_arm64",
+                        "abi": "arm64-v8a",
+                        # Mix one valid entry + one bad tagId entry -> entire catalog rejected fail-closed
+                        "builds": [
+                            valid_entry("good-1"),
+                            {**valid_entry("bad-tag"), "tagId": "default"},
+                        ],
+                    },
+                    "tagId",
+                ),
+                (
+                    "/bad-sha.json",
+                    {
+                        "schema": "awai-vm-arm64-builds/v1",
+                        "device": "lineage_sdk_awai_arm64",
+                        "abi": "arm64-v8a",
+                        "builds": [{**valid_entry("bad-sha"), "sha256": "deadbeef"}],
+                    },
+                    "sha256",
+                ),
+                (
+                    "/bad-api.json",
+                    {
+                        "schema": "awai-vm-arm64-builds/v1",
+                        "device": "lineage_sdk_awai_arm64",
+                        "abi": "arm64-v8a",
+                        "builds": [{**valid_entry("bad-api"), "apiLevel": "37.0.1"}],
+                    },
+                    "apiLevel",
+                ),
+                (
+                    "/bad-empty-id.json",
+                    {
+                        "schema": "awai-vm-arm64-builds/v1",
+                        "device": "lineage_sdk_awai_arm64",
+                        "abi": "arm64-v8a",
+                        "builds": [{**valid_entry(""), "id": "   "}],
+                    },
+                    "id",
+                ),
+                (
+                    "/bad-dup-id.json",
+                    {
+                        "schema": "awai-vm-arm64-builds/v1",
+                        "device": "lineage_sdk_awai_arm64",
+                        "abi": "arm64-v8a",
+                        "builds": [valid_entry("dup-1"), valid_entry("dup-1")],
+                    },
+                    "重複",
+                ),
+                (
+                    "/bad-abi.json",
+                    {
+                        "schema": "awai-vm-arm64-builds/v1",
+                        "device": "lineage_sdk_awai_arm64",
+                        "abi": "x86_64",
+                        "builds": [valid_entry("wrong-abi")],
+                    },
+                    "arm64-v8a",
+                ),
+                (
+                    "/bad-schema.json",
+                    {
+                        "schema": "awai-vm-arm64-builds/v999",
+                        "device": "lineage_sdk_awai_arm64",
+                        "abi": "arm64-v8a",
+                        "builds": [valid_entry("wrong-schema")],
+                    },
+                    "awai-vm-arm64-builds/v1",
+                ),
+            ]
+
+            for path, payload, _ in bad_catalogs:
+                srv.routes[path] = (
+                    200,
+                    json.dumps(payload).encode("utf-8"),
+                    "application/json",
+                    {},
+                )
+
+            storage = Path(tmp) / "storage"
+            storage.mkdir()
+
+            for path, _, expected_substr in bad_catalogs:
+                res_list = self.run_cli(
+                    "--list-catalog",
+                    srv.url(path),
+                    "--allow-insecure-localhost",
+                )
+                self.assertNotEqual(res_list.returncode, 0, f"{path} should fail --list-catalog")
+                self.assertIn(expected_substr, res_list.stderr, f"Unexpected stderr for {path}: {res_list.stderr}")
+
+                res_prep = self.run_cli(
+                    "--prepare-catalog",
+                    srv.url(path),
+                    "--storage",
+                    str(storage),
+                    "--allow-insecure-localhost",
+                )
+                self.assertNotEqual(res_prep.returncode, 0, f"{path} should fail --prepare-catalog")
+                self.assertIn(expected_substr, res_prep.stderr, f"Unexpected stderr for {path}: {res_prep.stderr}")
+                self.assert_tmp_clean(storage)
+
+            # Ensure zero archive bytes were downloaded for any rejected catalog
+            self.assertEqual(srv.hits["/builds/valid.zip"], 0)
+
+            # Localhost HTTP catalog rejected without --allow-insecure-localhost
+            srv.routes["/good-local.json"] = (
+                200,
+                json.dumps(
+                    {
+                        "schema": "awai-vm-arm64-builds/v1",
+                        "device": "lineage_sdk_awai_arm64",
+                        "abi": "arm64-v8a",
+                        "builds": [valid_entry("local-1")],
+                    }
+                ).encode("utf-8"),
+                "application/json",
+                {},
+            )
+            res_no_override = self.run_cli("--list-catalog", srv.url("/good-local.json"))
+            self.assertNotEqual(res_no_override.returncode, 0)
+            self.assertIn("https://", res_no_override.stderr)
+
+            # --version-id rejected fail-closed on non-catalog direct ZIP URL
+            res_vid_zip = self.run_cli(
+                "--prepare-url",
+                srv.url("/builds/valid.zip"),
+                "--version-id",
+                "local-1",
+                "--storage",
+                str(storage),
+                "--allow-insecure-localhost",
+            )
+            self.assertNotEqual(res_vid_zip.returncode, 0)
+            self.assertIn("--version-id", res_vid_zip.stderr)
+            self.assert_tmp_clean(storage)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

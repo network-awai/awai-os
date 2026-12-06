@@ -11,8 +11,14 @@ enum EntryPoint {
             print([1, 24, 720].map { forecast.netJPY(hours: $0) })
             return
         }
+        if arguments.dropFirst().first == "--list-catalog" {
+            runListCatalog(Array(arguments.dropFirst(2)))
+        }
+        if arguments.dropFirst().first == "--prepare-catalog" {
+            runPrepareURL(Array(arguments.dropFirst(2)), forceCatalog: true)
+        }
         if arguments.dropFirst().first == "--prepare-url" {
-            runPrepareURL(Array(arguments.dropFirst(2)))
+            runPrepareURL(Array(arguments.dropFirst(2)), forceCatalog: false)
         }
         if arguments.dropFirst().first == "--validate-image" {
             runValidateImage(Array(arguments.dropFirst(2)))
@@ -41,13 +47,81 @@ enum EntryPoint {
         }
     }
 
-    private static func runPrepareURL(_ args: [String]) -> Never {
+    private static func runListCatalog(_ args: [String]) -> Never {
+        var catalogURLString = ImageDownloader.defaultCatalogURLString
+        var allowInsecureLocalhost = false
+        var idx = 0
+
+        if let first = args.first, !first.hasPrefix("--") {
+            catalogURLString = first
+            idx = 1
+        }
+        while idx < args.count {
+            let flag = args[idx]
+            switch flag {
+            case "--allow-insecure-localhost":
+                allowInsecureLocalhost = true
+                idx += 1
+            default:
+                fputs("Usage: --list-catalog [CATALOG_URL] [--allow-insecure-localhost]\n", stderr)
+                fputs("Unknown option: \(flag)\n", stderr)
+                exit(2)
+            }
+        }
+
+        let semaphore = DispatchSemaphore(value: 0)
+        final class Box: @unchecked Sendable {
+            var result: Result<VMBuildCatalog, Error>?
+        }
+        let box = Box()
+
+        Task.detached {
+            do {
+                let catalog = try await ImageDownloader.fetchCatalog(
+                    urlString: catalogURLString,
+                    allowInsecureLocalhost: allowInsecureLocalhost
+                )
+                box.result = .success(catalog)
+            } catch {
+                box.result = .failure(error)
+            }
+            semaphore.signal()
+        }
+        semaphore.wait()
+
+        switch box.result {
+        case let .success(catalog):
+            do {
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                let data = try encoder.encode(catalog)
+                if let text = String(data: data, encoding: .utf8) {
+                    print(text)
+                }
+                exit(0)
+            } catch {
+                fputs("\(error.localizedDescription)\n", stderr)
+                exit(1)
+            }
+        case let .failure(error):
+            fputs("\(error.localizedDescription)\n", stderr)
+            exit(1)
+        case .none:
+            fputs("バージョン一覧の取得が予期せず終了しました。\n", stderr)
+            exit(1)
+        }
+    }
+
+    private static func runPrepareURL(_ args: [String], forceCatalog: Bool) -> Never {
+        let modeName = forceCatalog ? "--prepare-catalog" : "--prepare-url"
+        let usage = "Usage: \(modeName) URL [--version-id ID] [--storage DIR] [--sha256 HEX] [--allow-insecure-localhost] [--qa-sdk]\n"
         guard let urlString = args.first, !urlString.hasPrefix("--") else {
-            fputs("Usage: --prepare-url URL [--storage DIR] [--sha256 HEX] [--allow-insecure-localhost] [--qa-sdk]\n", stderr)
+            fputs(usage, stderr)
             exit(2)
         }
         var storageURL: URL?
         var expectedSHA256: String?
+        var versionId: String?
         var allowInsecureLocalhost = false
         var fixture = false
 
@@ -55,6 +129,13 @@ enum EntryPoint {
         while idx < args.count {
             let flag = args[idx]
             switch flag {
+            case "--version-id":
+                guard idx + 1 < args.count else {
+                    fputs("Missing value for --version-id\n", stderr)
+                    exit(2)
+                }
+                versionId = args[idx + 1]
+                idx += 2
             case "--storage":
                 guard idx + 1 < args.count else {
                     fputs("Missing value for --storage\n", stderr)
@@ -94,7 +175,9 @@ enum EntryPoint {
                     expectedSHA256: expectedSHA256,
                     storageDirectory: storageURL,
                     allowInsecureLocalhost: allowInsecureLocalhost,
-                    fixture: fixture
+                    fixture: fixture,
+                    versionId: versionId,
+                    forceCatalog: forceCatalog
                 )
                 box.result = .success(prepared)
             } catch {
