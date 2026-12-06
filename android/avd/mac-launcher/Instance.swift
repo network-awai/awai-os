@@ -44,7 +44,7 @@ struct Instance {
 
     // The API 37 SDK image reports a minor API level ("37.0"); the matching SDK
     // platform directory and AVD target are then named "android-37.0".
-    private func metadata() throws -> (api: String, tag: String) {
+    static func validateImage(at image: URL, fixture: Bool = false) throws -> (api: String, tag: String) {
         let source = try String(contentsOf: image.appendingPathComponent("source.properties"), encoding: .utf8)
         let rows = source.split(whereSeparator: \.isNewline).map { $0.split(separator: "=", maxSplits: 1) }
         func value(_ key: String) -> String? {
@@ -60,12 +60,16 @@ struct Instance {
                 "Awai OS の展開済み ARM64 イメージを指定してください。")
         }
         for file in ["system.img", "vendor.img", "ramdisk.img", "kernel-ranchu"] {
-            let info = try image.appendingPathComponent(file).resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-            guard info.isRegularFile == true, (info.fileSize ?? 0) > 0 else {
+            let info = try image.appendingPathComponent(file).resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+            guard info.isRegularFile == true, info.isSymbolicLink != true, (info.fileSize ?? 0) > 0 else {
                 throw LaunchError("イメージに有効な \(file) がありません。")
             }
         }
         return (api, tag)
+    }
+
+    private func metadata() throws -> (api: String, tag: String) {
+        try Self.validateImage(at: image, fixture: fixture)
     }
 
     func start(port: Int? = nil, headless: Bool = false) throws -> RunningInstance {
