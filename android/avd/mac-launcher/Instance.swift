@@ -42,7 +42,9 @@ struct Instance {
         let fixture: Bool
     }
 
-    private func metadata() throws -> (api: Int, tag: String) {
+    // The API 37 SDK image reports a minor API level ("37.0"); the matching SDK
+    // platform directory and AVD target are then named "android-37.0".
+    private func metadata() throws -> (api: String, tag: String) {
         let source = try String(contentsOf: image.appendingPathComponent("source.properties"), encoding: .utf8)
         let rows = source.split(whereSeparator: \.isNewline).map { $0.split(separator: "=", maxSplits: 1) }
         func value(_ key: String) -> String? {
@@ -52,7 +54,8 @@ struct Instance {
         guard let tag = value("SystemImage.TagId"),
               tag == (fixture ? "default" : "awai"),
               value("SystemImage.Abi") == "arm64-v8a",
-              let api = value("AndroidVersion.ApiLevel").flatMap(Int.init) else {
+              let api = value("AndroidVersion.ApiLevel"),
+              api.range(of: #"^[0-9]+(\.[0-9]+)?$"#, options: .regularExpression) != nil else {
             throw LaunchError(fixture ? "ARM64 SDK の default イメージを指定してください。" :
                 "Awai OS の展開済み ARM64 イメージを指定してください。")
         }
