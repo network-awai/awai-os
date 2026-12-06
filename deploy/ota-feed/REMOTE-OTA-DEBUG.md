@@ -48,7 +48,8 @@ publish の細かいコマンドは [README.md](README.md) の「Publish an offe
 
 `updater-pc-maintenance.patch` から読んだ内容で、実機では未確認。
 
-- Updater の「Automatic PC maintenance」がオン。**既定はオフ**。
+- Updater の「Automatic PC maintenance」がオン。1796450122 までの build は既定がオフ。
+  `updater-pc-default-on.patch` を含む build からは既定がオン（source build と実機では未確認）。
 - 画面が消えている、初期設定が済んでいる、検証済みで従量制でないネットワーク、外部電源。
 - 入っている build より新しい offer だけを選ぶ。
 - 適用後、約 20 分後に自動で再起動する（失敗時は間隔を倍にして再試行）。
@@ -62,7 +63,7 @@ publish の細かいコマンドは [README.md](README.md) の「Publish an offe
 |---|---|---|
 | Ed25519 の署名（段階 3） | 鍵が owner の Mac の Keychain にあり、この Mac 専用 | owner の判断。委任しない方針が記録されている（OSDK `ota-policy.mts`） |
 | 公開の承認（段階 4） | 顧客向けの公開は owner の承認が要る | pilot の path に限った事前承認を owner が出す |
-| 「Automatic PC maintenance」をオンにする（段階 6） | 既定がオフ | ラボの実機は 2026-12-06 にオンにし、確認間隔を Day にした（owner 承認）。出荷の既定をオンにし通知を出すことは owner が決定済みで、実装はまだ |
+| 「Automatic PC maintenance」をオンにする（段階 6） | 既定がオフ | ラボの実機は 2026-12-06 にオンにし、確認間隔を Day にした（owner 承認）。出荷の既定をオンにし通知を出すことは owner が決定済み。patch は `updater-pc-default-on.patch`、source build と実機での確認はまだ |
 | 結果を読む（段階 7） | adb は同じ LAN だけ。user build は TCP の adb を外してある | 下の「遠隔で結果を読む」 |
 | `/data` を消した後の Wi-Fi 設定とペアリング | 画面でのパスワード入力が要る | feed 経由の更新は `/data` を消さないので、この経路では起きない |
 
