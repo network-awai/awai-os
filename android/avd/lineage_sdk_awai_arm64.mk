@@ -9,6 +9,12 @@ PRODUCT_CHARACTERISTICS := tablet,nosdcard
 PRODUCT_SDK_ADDON_NAME := awai
 PRODUCT_SDK_ADDON_SYS_IMG_SOURCE_PROP := device/awai/emulator/source.properties
 
+# The inherited Lineage SDK board file sets a 2 GiB dynamic partition group with :=, and inherited
+# files are read after this one. system, system_ext and product with the Awai apps need about
+# 2.3 GiB, so lpmake fails on super.img. Use 4 GiB (+8 MiB metadata); override keeps the value.
+override BOARD_EMULATOR_DYNAMIC_PARTITIONS_SIZE := 4294967296
+override BOARD_SUPER_PARTITION_SIZE := 4303355904
+
 # Share the signed system app modules with the PC product. Apply the same
 # prebuilt and Launcher3 input patches before lunch (see build.sh).
 PRODUCT_PACKAGES += AwaiHome AwaiStore
