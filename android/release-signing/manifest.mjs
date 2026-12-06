@@ -25,7 +25,9 @@ const schema = 'awai.os.release-manifest.v1';
 const pcKind = 'source-built-pc-image';
 const otaKind = 'pc-ab-ota';
 const isoKind = 'pc-install-iso';
-const keyId = 'release-2026-11';
+// New manifests name the current key. Manifests signed with an earlier key still verify with that key's public file.
+const keyId = 'release-2026-12';
+const keyIds = ['release-2026-11', keyId];
 const revisionPattern = /^[0-9a-f]{40}$/;
 const filenamePattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 const devicePattern = /^[A-Za-z0-9_-]{1,64}$/;
@@ -101,7 +103,7 @@ async function check(manifestPath, sigPath, keyPath, dir, expectedKind) {
     assert.equal(manifest.kind, expectedKind, `${label[expectedKind]} manifest required`);
     assert.equal(manifest.target, 'pc-x86_64', 'unexpected PC target');
     if (expectedKind === isoKind) assert.match(manifest.device, devicePattern, 'installer device required');
-    assert.equal(manifest.keyId, keyId, 'unexpected release key id');
+    assert(keyIds.includes(manifest.keyId), 'unexpected release key id');
     assert.match(manifest.sourceRevision, revisionPattern, 'full source revision required');
     assert(manifest.files && typeof manifest.files === 'object' && !Array.isArray(manifest.files), 'image pins required');
     const entries = Object.entries(manifest.files);

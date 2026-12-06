@@ -1,0 +1,6 @@
+{
+  "schema": "awai-vm-arm64-builds/v1",
+  "device": "lineage_sdk_awai_arm64",
+  "abi": "arm64-v8a",
+  "builds": []
+}

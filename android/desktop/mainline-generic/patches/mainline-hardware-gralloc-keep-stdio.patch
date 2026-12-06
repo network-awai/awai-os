@@ -1,0 +1,24 @@
+--- a/interfaces/graphics/allocator/gbm_mesa/src/include/log.h
++++ b/interfaces/graphics/allocator/gbm_mesa/src/include/log.h
+@@ -32,15 +32,14 @@
+ }
+ 
+ /*
+- * Android system has redirect the standard outputs (like stdout and stderr) to /dev/null
+- * We should redirect them so that we can fetch the log which was outputed to it.
++ * AWAI-4299: this used to freopen() stderr and stdout onto files under
++ * /data/vendor. The mapper is a same-process HAL, so that ran in every app
++ * process. There the files cannot be opened, a failed freopen() closes the
++ * stream, and the DRM device opened next received fd 1. Anything in the app
++ * that then redirects fd 1 or 2 replaced the DRM fd and broke buffer import.
++ * Leave the standard streams as the process set them up.
+  */
+ inline void __redirect_standard_outputs(void) {
+-    (void)freopen(STDERR_FILE, FILEMODE_RW_APPEND_CREATE, stderr);
+-    (void)freopen(STDOUT_FILE, FILEMODE_RW_APPEND_CREATE, stdout);
+-    fprintf(stderr, "%s\n", __func__);
+-    fprintf(stdout, "%s\n", __func__);
+-    __flush_redirected_outputs();
+ }
+ 
+ inline void __log(const int level, const char *format, va_list va) {

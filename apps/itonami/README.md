@@ -52,8 +52,11 @@ ported by wrapping this UI. Their unavailable state remains explicit; the
 native capability report returns false for NixOS services/local inference/host
 filesystem. Connecting these services, Android network controls, peer/WNFS and
 model execution remains separate AWAI-3001 work. Existing wallet/account state
-is not copied from Nix, and no owner's signature is automated. A fresh app
-starts the existing setup/sign-in flow.
+is not copied from Nix, and no owner's signature is automated. On Android the
+wallet and phone-link sign-in is switched off for now (owner decision 2026-12-06,
+AWAI-4300): the account comes only from the Awai OS host account, and without one
+the app stays in the on-device conversation. Other shells still start the
+existing setup/sign-in flow.
 
 ## Observed development delivery — 2026-11-16
 

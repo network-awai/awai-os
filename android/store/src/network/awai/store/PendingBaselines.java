@@ -5,6 +5,7 @@ import android.content.pm.PackageManager;
 import android.util.Log;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -30,8 +31,8 @@ final class PendingBaselines {
         try {
             File[] proof = { entry, index, catalog, signature };
             for (int i = 0; i < proof.length; i++) Files.copy(proof[i].toPath(), temporary.resolve(FILES[i]));
-            Files.writeString(temporary.resolve(FILES[4]),
-                    new JSONObject().put("version", version).put("expiresAt", expiry).toString());
+            Files.write(temporary.resolve(FILES[4]), new JSONObject().put("version", version)
+                    .put("expiresAt", expiry).toString().getBytes(StandardCharsets.UTF_8));
             discard(context, pkg);
             Files.move(temporary, root.resolve(pkg), StandardCopyOption.ATOMIC_MOVE);
         } finally {
@@ -61,7 +62,8 @@ final class PendingBaselines {
             String pkg = directory.getName();
             if (!Catalog.isFdroidProductApp(pkg)) continue;
             try {
-                JSONObject expected = new JSONObject(Files.readString(new File(directory, FILES[4]).toPath()));
+                JSONObject expected = new JSONObject(new String(
+                        Files.readAllBytes(new File(directory, FILES[4]).toPath()), StandardCharsets.UTF_8));
                 if (expected.getLong("expiresAt") <= System.currentTimeMillis() / 1000) {
                     discard(context, pkg);
                     continue;

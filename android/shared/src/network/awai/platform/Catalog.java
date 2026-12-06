@@ -93,10 +93,53 @@ public final class Catalog {
      * the signature covers every byte. Older Stores wrote "raw" as text; it is still read, and dropped if it no
      * longer verifies.
      */
-    public static boolean saveOnline(Context context, String raw, String signature, long revision) {
-        return context.getSharedPreferences("online", 0).edit().remove("raw")
-                .putString("raw64", android.util.Base64.encodeToString(raw.getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP))
+    public static synchronized boolean saveOnline(Context context, String raw, String signature, long revision) {
+        android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
+        long highest = saved.getLong("highest", 0);
+        byte[] bytes = raw.getBytes(StandardCharsets.UTF_8);
+        if (revision < highest || (revision == highest && hasOnline(context) && !Arrays.equals(bytes, savedRaw(saved))))
+            return false;
+        return saved.edit().remove("raw")
+                .putString("raw64", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
                 .putString("signature", signature).putLong("highest", revision).commit();
+    }
+
+    /** Admit the authenticated six-app catalog fetched from the product repository. */
+    public static synchronized void admitFdroidCatalog(Context context, String raw, String encodedSignature)
+            throws Exception {
+        if (!STORE_PACKAGE.equals(context.getPackageName()) || !hasFdroidRepository(context))
+            throw new SecurityException("fdroid-configuration");
+        byte[] bytes = raw.getBytes(StandardCharsets.UTF_8);
+        byte[] signature = android.util.Base64.decode(encodedSignature, android.util.Base64.DEFAULT);
+        if (bytes.length == 0 || bytes.length > 131072 || signature.length == 0 || signature.length > 4096)
+            throw new SecurityException("fdroid-catalog-size");
+        KeyList keys = StoreTrust.load(context);
+        long now = System.currentTimeMillis() / 1000;
+        if (keys.expiresAt <= now) throw new SecurityException("keys-expired");
+        JSONObject catalog = verifyMetadata(bytes, signature, keys, now, true);
+        JSONArray apps = catalog.getJSONArray("apps");
+        if (apps.length() != 6) throw new SecurityException("fdroid-catalog-apps");
+        for (int i = 0; i < apps.length(); i++) {
+            JSONObject app = apps.getJSONObject(i);
+            String id = app.getString("id");
+            if (!isFdroidProductApp(id) || app.getJSONArray("artifacts").length() != 1)
+                throw new SecurityException("fdroid-catalog-apps");
+            JSONObject apk = androidArtifact(id, app);
+            long size = apk.getLong("bytes");
+            if (size < 1 || size > maxFdroidApkBytes(id) || !sameInteger(apk, "bytes", size)
+                    || !apk.getString("sha256").matches("[0-9a-f]{64}")
+                    || !apk.getString("signerSha256").matches("[0-9a-f]{64}"))
+                throw new SecurityException("fdroid-catalog-artifact");
+        }
+        JSONObject bundled = verifyMetadata(Integrity.read(context.getAssets().open("catalog.json"), 131072),
+                Integrity.read(context.getAssets().open("catalog.sig"), 4096), keys, now);
+        android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
+        long revision = catalog.getLong("revision");
+        long highest = saved.getLong("highest", 0);
+        if (revision <= bundled.getLong("revision") || revision < highest
+                || (revision == highest && hasOnline(context) && !Arrays.equals(bytes, savedRaw(saved))))
+            throw new SecurityException("catalog-rollback");
+        if (!saveOnline(context, raw, encodedSignature, revision)) throw new IOException("catalog-store");
     }
     public static boolean hasOnline(Context context) {
         android.content.SharedPreferences s = context.getSharedPreferences("online", 0);
@@ -319,6 +362,13 @@ public final class Catalog {
         if (listed != null) return "online-" + listed + ".apk";
         throw new SecurityException("unknown-app");
     }
+    public static int maxFdroidApkBytes(String id) {
+        if (!isFdroidProductApp(id)) throw new SecurityException("fdroid-package");
+        // The signed 7735HS APK includes two ABIs and is streamed to disk.
+        if ("network.itonami.app".equals(id)) return 96 * 1024 * 1024;
+        return maxApkBytes(id);
+    }
+
     public static int maxApkBytes(String id) throws SecurityException {
         if (STORE_PACKAGE.equals(id)) return MAX_CATALOG_APP_BYTES;
         if (previewAsset(id) != null) return MAX_PREVIEW_APK_BYTES;
