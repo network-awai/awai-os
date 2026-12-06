@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="network.awai.inference.broker">
+
+    <!-- Signature-protected Binder IPC permission for authenticated in-VM inference callers. -->
+    <permission
+        android:name="network.awai.permission.INFERENCE_BROKER"
+        android:protectionLevel="signature" />
+
+    <!--
+        AWAI-4309 v0.2:
+        - Cleartext traffic remains disabled globally (usesCleartextTraffic="false").
+        - The broker communicates strictly with the in-VM guest Vulkan inference runtime
+          (guest Unix domain socket or broker-owned guest loopback); never external/cloud hosts.
+        - Client apps (e.g. network.awai.murakumo, network.itonami.app) bind over Binder using
+          network.awai.permission.INFERENCE_BROKER and require ZERO android.permission.INTERNET.
+    -->
+    <application
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false">
+
+        <service
+            android:name="network.awai.inference.broker.android.AwaiInferenceBrokerService"
+            android:exported="true"
+            android:permission="network.awai.permission.INFERENCE_BROKER">
+            <intent-filter>
+                <action android:name="network.awai.inference.broker.ACTION_BIND" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
