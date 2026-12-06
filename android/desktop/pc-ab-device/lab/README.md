@@ -31,3 +31,12 @@ restart the PC, pick the virtual media in the firmware boot menu, connect or dis
 The steps and the wiring are in
 [the remote OTA debug guide](../../../../deploy/ota-feed/REMOTE-OTA-DEBUG.md#comet-での-install-と復旧).
 It was run on a Comet (RM1V2) on 2026-12-06 and not yet on a Comet Q.
+
+## Fleet server
+
+`fleet-server.py devices/fleets/FLEET.json --state DIR --images DIR --listen 10.10.10.22:8777` is the
+factory LAN server for the fleet installer (AWAI-4316). It registers each unit from its probe through
+`gen-device-json.py` and answers plain `id=` / `address=` data, records `/report/<step>` progress per unit,
+shows every unit at `/status`, and serves only the fleet image file. It writes only its own state
+directory, signs nothing and reads no key.
+

@@ -69,3 +69,18 @@ A new model, or a unit whose layout differs:
 1. Read the unit's identity and GPT (`sgdisk -p`, `sgdisk -i N` per partition, SMBIOS, NVMe EUI).
 2. Write `devices/<id>.json`; leave values you could not read as `unknown` or `null`.
 3. Generate each profile into `golden/`, review the diff, and run the test.
+
+## Fleet installer (`awai.pc.fleet.v1`)
+
+For a batch of identical units (AWAI-4316) one installer image serves every unit, so nothing is built per
+unit. `devices/fleets/FLEET.json` gives the reference device, the image (`url`, `diskGuid`, both SHA-256,
+`rawBytes`), the fleet server, the LAN pool handed to units, and a separate range of temporary probe
+addresses. `gen-installer-autorun.py --fleet devices/fleets/FLEET.json` writes the one `/autorun.sh`
+(golden in `fleets/golden/`); the UKI's initrd also needs `/bin/probe-unit.sh`.
+
+On a unit the script takes a probe address (duplicate-checked), sends the probe to the fleet server
+(`lab/fleet-server.py`), and receives `id=` and `address=` lines, which it checks against the LAN pool's
+network. It never runs text from the server. It then writes the image only to a blank disk or one that
+already carries the fleet disk GUID, verifies it and reads it back, as the per-unit script does. The
+server keeps each unit's probe and generated device file for review.
+
