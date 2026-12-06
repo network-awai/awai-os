@@ -44,4 +44,18 @@ public final class InMemoryVmSessionVerifier implements VmSessionVerifier {
     public String getVmInstanceId() {
         return vmInstanceId;
     }
+
+    @Override
+    public String getActiveSessionId(long nowEpochMs) {
+        String selected = null;
+        for (VmSession session : sessions.values()) {
+            if (session != null && session.isValidAt(nowEpochMs, vmInstanceId)) {
+                String id = session.getSessionId();
+                if (selected == null || id.compareTo(selected) < 0) {
+                    selected = id;
+                }
+            }
+        }
+        return selected == null ? "" : selected;
+    }
 }

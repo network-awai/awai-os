@@ -196,6 +196,18 @@ def broker_apk_sources(cert_sha256: str):
                 <action android:name="network.awai.inference.broker.ACTION_BIND" />
             </intent-filter>
         </service>
+
+        <activity
+            android:name="network.awai.inference.broker.android.AwaiInferenceConsentActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:permission="network.awai.permission.INFERENCE_BROKER"
+            android:theme="@android:style/Theme.Material.Dialog.Alert">
+            <intent-filter>
+                <action android:name="network.awai.inference.broker.ACTION_REQUEST_CONSENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
 """

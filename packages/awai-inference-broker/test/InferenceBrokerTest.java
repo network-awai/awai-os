@@ -514,12 +514,13 @@ public final class InferenceBrokerTest {
                     "list=" + liveList + " gen=" + liveGen);
 
             Map<String, Object> brokerStatus = BrokerJson.parseObject(httpEngine.getBrokerStatusJson(UID_MURAKUMO));
-            check("pos-4: getBrokerStatusJson exposes transport, accelerator, remote=false for allowlisted caller",
+            check("pos-4: getBrokerStatusJson exposes transport, accelerator, activeSessionId, remote=false for allowlisted caller",
                     Boolean.TRUE.equals(brokerStatus.get("ok"))
                             && Boolean.FALSE.equals(brokerStatus.get("remote"))
                             && "android-binder".equals(brokerStatus.get("transport"))
                             && "in-vm-ollama-vulkan".equals(brokerStatus.get("runtimeBackend"))
                             && "In-VM Vulkan (Ollama)".equals(brokerStatus.get("accelerator"))
+                            && SESSION_ID.equals(brokerStatus.get("activeSessionId"))
                             && Boolean.TRUE.equals(brokerStatus.get("runtimeReachable")),
                     brokerStatus.toString());
 
@@ -532,6 +533,69 @@ public final class InferenceBrokerTest {
         }
     }
 
+    private static void testPerOperationOneTimeConsentFlow() {
+        Fixture f = new Fixture();
+
+        // 1. Unapproved caller cannot obtain per-operation consent
+        InferenceBrokerEngine.ConsentGrant badCaller = f.engine.issuePerOperationConsent(
+                UID_ROGUE_APP, "com.evil.unapproved", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        check("consent-1: unapproved caller denied UNAUTHORIZED_CALLER",
+                !badCaller.isOk() && badCaller.getErrorCode() == InferenceErrorCode.UNAUTHORIZED_CALLER
+                        && f.runtime.totalCalls() == 0,
+                badCaller.toString());
+
+        // 2. Unpinned model cannot obtain per-operation consent
+        InferenceBrokerEngine.ConsentGrant badModel = f.engine.issuePerOperationConsent(
+                UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.GENERATE, "unpinned-model", 60_000L);
+        check("consent-2: unpinned model denied MODEL_NOT_ALLOWED",
+                !badModel.isOk() && badModel.getErrorCode() == InferenceErrorCode.MODEL_NOT_ALLOWED
+                        && f.runtime.totalCalls() == 0,
+                badModel.toString());
+
+        // 3. Valid allowlisted caller + pinned model + active session receives a one-time consent
+        InferenceBrokerEngine.ConsentGrant grant = f.engine.issuePerOperationConsent(
+                UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        check("consent-3: valid caller receives one-time consent bound to active session",
+                grant.isOk() && grant.getConsentId().startsWith("consent-")
+                        && SESSION_ID.equals(grant.getVmSessionId())
+                        && MODEL_ID.equals(grant.getModelId())
+                        && !grant.toString().contains(grant.getConsentId()),
+                grant.toString());
+
+        // 4. First generate using one-time consent succeeds
+        InferenceRequest oneTimeReq = new InferenceRequest(
+                REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
+                grant.getVmSessionId(), grant.getConsentId(), MODEL_ID, SECRET_PROMPT, 32, 0.0, null);
+        InferenceResponse first = f.engine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.GENERATE, oneTimeReq.toJson());
+        check("consent-4: one-time consent succeeds on first generate",
+                first.isOk() && SECRET_OUTPUT.equals(first.getText()) && f.runtime.generateCalls.get() == 1,
+                first.toString());
+
+        // 5. Replaying the exact same one-time consent fails closed with CONSENT_REQUIRED and 0 extra executions
+        InferenceResponse replay = f.engine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.GENERATE, oneTimeReq.toJson());
+        check("consent-5: replaying one-time consent fails closed CONSENT_REQUIRED with 0 extra executions",
+                !replay.isOk() && replay.getError().getCode() == InferenceErrorCode.CONSENT_REQUIRED
+                        && f.runtime.generateCalls.get() == 1,
+                replay + " calls=" + f.runtime.generateCalls.get());
+
+        // 6. Audit logs never contain the minted consent token
+        boolean leakedConsent = false;
+        for (String entry : f.audit.entries) {
+            if (entry.contains(grant.getConsentId())) {
+                leakedConsent = true;
+            }
+        }
+        check("consent-6: minted consent token never logged in audit trail", !leakedConsent, f.audit.entries.toString());
+
+        // 7. Expired VM session refuses consent issuance with SESSION_EXPIRED
+        f.now.set(f.now.get() + 700_000L);
+        InferenceBrokerEngine.ConsentGrant expiredSess = f.engine.issuePerOperationConsent(
+                UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        check("consent-7: expired VM session refuses consent issuance SESSION_EXPIRED",
+                !expiredSess.isOk() && expiredSess.getErrorCode() == InferenceErrorCode.SESSION_EXPIRED,
+                expiredSess.toString());
+    }
+
     public static void main(String[] args) throws Exception {
         testNegativeCaseA_UnapprovedCallerAndWrongCert();
         testNegativeCaseB_TamperedDiscoveryAndUrlInjection();
@@ -540,6 +604,7 @@ public final class InferenceBrokerTest {
         testNegativeCaseE_MissingRevokedOrMismatchedConsent();
         testTransportGuardrails();
         testPositivePathAndZeroSecretLogging();
+        testPerOperationOneTimeConsentFlow();
 
         System.out.println("SUMMARY: " + passed + " passed, " + failed + " failed");
         if (failed > 0) {

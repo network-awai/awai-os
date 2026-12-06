@@ -16,6 +16,15 @@ public final class InMemoryConsentStore implements ConsentStore {
         records.put(record.getConsentId(), record);
     }
 
+    @Override
+    public boolean recordExplicitConsent(ConsentRecord record) {
+        if (record == null) {
+            return false;
+        }
+        put(record);
+        return true;
+    }
+
     public void revoke(String consentId) {
         if (consentId == null) {
             return;
@@ -30,7 +39,8 @@ public final class InMemoryConsentStore implements ConsentStore {
                     existing.getVmSessionId(),
                     existing.getGrantedAtEpochMs(),
                     existing.getExpiresAtEpochMs(),
-                    true));
+                    true,
+                    existing.isOneTime()));
         }
     }
 
@@ -49,6 +59,22 @@ public final class InMemoryConsentStore implements ConsentStore {
         if (record == null) {
             return false;
         }
-        return record.matches(callerPackage, operation, modelId, vmSessionId, nowEpochMs);
+        if (!record.matches(callerPackage, operation, modelId, vmSessionId, nowEpochMs)) {
+            return false;
+        }
+        if (record.isOneTime()) {
+            ConsentRecord consumed = new ConsentRecord(
+                    record.getConsentId(),
+                    record.getCallerPackage(),
+                    record.getOperation(),
+                    record.getModelId(),
+                    record.getVmSessionId(),
+                    record.getGrantedAtEpochMs(),
+                    record.getExpiresAtEpochMs(),
+                    true,
+                    true);
+            return records.replace(consentId, record, consumed);
+        }
+        return true;
     }
 }

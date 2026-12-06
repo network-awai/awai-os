@@ -81,6 +81,7 @@ def check_manifests():
         for el in broker_root.findall("permission")
     }
     broker_services = broker_app.findall("service") if broker_app is not None else []
+    broker_activities = broker_app.findall("activity") if broker_app is not None else []
 
     checks = [
         ("broker manifest sets usesCleartextTraffic=false",
@@ -92,6 +93,13 @@ def check_manifests():
              s.attrib.get(f"{ns}permission") == "network.awai.permission.INFERENCE_BROKER"
              and s.attrib.get(f"{ns}exported") == "true"
              for s in broker_services
+         )),
+        ("broker consent activity guarded by signature permission and excluded from recents",
+         any(
+             a.attrib.get(f"{ns}permission") == "network.awai.permission.INFERENCE_BROKER"
+             and a.attrib.get(f"{ns}exported") == "true"
+             and a.attrib.get(f"{ns}excludeFromRecents") == "true"
+             for a in broker_activities
          )),
         ("client manifest has zero android.permission.INTERNET",
          "android.permission.INTERNET" not in uses_permissions(client_root)),

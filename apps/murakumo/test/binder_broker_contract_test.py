@@ -19,6 +19,10 @@ ANDROID_APP = APP / "src-tauri/gen/android/app"
 MANIFEST = ANDROID_APP / "src/main/AndroidManifest.xml"
 GRADLE = ANDROID_APP / "build.gradle.kts"
 BRIDGE = ANDROID_APP / "src/main/java/network/awai/murakumo/BinderBrokerBridge.kt"
+PLUGIN = ANDROID_APP / "src/main/java/network/awai/murakumo/InferencePlugin.kt"
+ERROR_CODES = ANDROID_APP / "src/main/java/network/awai/murakumo/ErrorCodes.kt"
+HTML = APP / "client/index.html"
+APP_JS = APP / "client/app.js"
 CSS = APP / "client/app.css"
 
 
@@ -28,6 +32,8 @@ class MurakumoBinderContractTest(unittest.TestCase):
         self.assertNotIn("android.permission.INTERNET", xml)
         self.assertIn('android:name="network.awai.permission.INFERENCE_BROKER"', xml)
         self.assertIn('android:name="network.awai.inference.broker"', xml)
+        self.assertIn('android:name="network.awai.inference.broker.ACTION_BIND"', xml)
+        self.assertIn('android:name="network.awai.inference.broker.ACTION_REQUEST_CONSENT"', xml)
         self.assertIn('android:allowBackup="false"', xml)
         self.assertIn('android:usesCleartextTraffic="${usesCleartextTraffic}"', xml)
 
@@ -41,16 +47,46 @@ class MurakumoBinderContractTest(unittest.TestCase):
         self.assertIn("AwaiInferenceBrokerClient.java", gradle)
         self.assertNotIn("InVmOllamaRuntimeClient.java", gradle)
         self.assertNotIn("AwaiInferenceBrokerService.java", gradle)
+        self.assertNotIn("AwaiInferenceConsentActivity.java", gradle)
 
     def test_binder_bridge_has_no_network_or_logging_and_no_cloud_fallback(self):
         kt = BRIDGE.read_text(encoding="utf-8")
         self.assertIn("AwaiInferenceBrokerClient", kt)
+        self.assertIn("fun generateViaBroker(", kt)
+        self.assertIn("val inferenceExecutor", kt)
+        self.assertIn("UUID.randomUUID().toString().lowercase(Locale.ROOT)", kt)
+        self.assertNotIn('"murakumo-" + UUID', kt)
         self.assertNotIn("java.net.", kt)
         self.assertNotIn("android.util.Log", kt)
         self.assertNotIn("127.0.0.1", kt)
         self.assertNotIn("10.0.2.2", kt)
         self.assertIn("broker-unavailable", kt)
         self.assertIn("runtime-unavailable", kt)
+        self.assertIn("broker-consent-required", kt)
+        self.assertIn("broker-session-expired", kt)
+        self.assertIn("model-not-allowed", kt)
+        self.assertIn("caller-denied", kt)
+
+    def test_plugin_wires_generate_via_broker_with_explicit_consent_and_error_codes(self):
+        plugin = PLUGIN.read_text(encoding="utf-8")
+        codes = ERROR_CODES.read_text(encoding="utf-8")
+        self.assertIn("@Command fun generateViaBroker(", plugin)
+        self.assertIn("@ActivityCallback fun brokerConsentResult(", plugin)
+        self.assertIn("BinderBrokerBridge.inferenceExecutor.execute", plugin)
+        self.assertIn("BinderBrokerBridge.generateViaBroker(", plugin)
+        self.assertNotIn("android.util.Log", plugin)
+        for code in ("broker-unavailable", "broker-consent-required", "broker-session-expired",
+                     "model-not-allowed", "runtime-unavailable", "caller-denied"):
+            self.assertIn(f'"{code}"', codes)
+
+    def test_ui_wires_broker_generate_route_and_engine_badge(self):
+        html = HTML.read_text(encoding="utf-8")
+        js = APP_JS.read_text(encoding="utf-8")
+        self.assertIn('id="result-engine"', html)
+        self.assertIn("selectGenerationRoute", js)
+        self.assertIn("describeGenerationEngine", js)
+        self.assertIn("describeBrokerError", js)
+        self.assertIn("route:'broker'", js)
 
     def test_css_1280x800_landscape_scroll_invariants(self):
         css = CSS.read_text(encoding="utf-8")
@@ -58,6 +94,7 @@ class MurakumoBinderContractTest(unittest.TestCase):
         self.assertRegex(css, r"scroll-padding-bottom:")
         self.assertRegex(css, r"@media\s*\(min-width:\s*761px\)\s*and\s*\(max-height:\s*860px\)")
         self.assertIn(".track.active", css)
+        self.assertIn(".result-engine", css)
 
 
 if __name__ == "__main__":

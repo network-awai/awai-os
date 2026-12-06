@@ -11,6 +11,12 @@
     <queries>
         <package android:name="network.awai.murakumo.net" />
         <package android:name="network.awai.inference.broker" />
+        <intent>
+            <action android:name="network.awai.inference.broker.ACTION_BIND" />
+        </intent>
+        <intent>
+            <action android:name="network.awai.inference.broker.ACTION_REQUEST_CONSENT" />
+        </intent>
     </queries>
 
     <!-- AndroidTV support -->

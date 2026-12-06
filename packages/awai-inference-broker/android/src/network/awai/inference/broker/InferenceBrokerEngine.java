@@ -1,5 +1,6 @@
 package network.awai.inference.broker;
 
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -31,6 +32,65 @@ public final class InferenceBrokerEngine {
     private final InferenceRuntimeClient runtimeClient;
     private final AuditLogger auditLogger;
     private final Clock clock;
+    private final SecureRandom random = new SecureRandom();
+
+    /**
+     * Result of an explicit broker-UI per-operation consent grant.
+     * toString() never reveals consentId token material.
+     */
+    public static final class ConsentGrant {
+        private final boolean ok;
+        private final InferenceErrorCode errorCode;
+        private final String consentId;
+        private final String vmSessionId;
+        private final String modelId;
+
+        private ConsentGrant(
+                boolean ok,
+                InferenceErrorCode errorCode,
+                String consentId,
+                String vmSessionId,
+                String modelId) {
+            this.ok = ok;
+            this.errorCode = errorCode;
+            this.consentId = consentId;
+            this.vmSessionId = vmSessionId;
+            this.modelId = modelId;
+        }
+
+        public static ConsentGrant granted(String consentId, String vmSessionId, String modelId) {
+            return new ConsentGrant(true, null, consentId, vmSessionId, modelId);
+        }
+
+        public static ConsentGrant denied(InferenceErrorCode errorCode) {
+            return new ConsentGrant(false, Objects.requireNonNull(errorCode, "errorCode"), "", "", "");
+        }
+
+        public boolean isOk() {
+            return ok;
+        }
+
+        public InferenceErrorCode getErrorCode() {
+            return errorCode;
+        }
+
+        public String getConsentId() {
+            return consentId;
+        }
+
+        public String getVmSessionId() {
+            return vmSessionId;
+        }
+
+        public String getModelId() {
+            return modelId;
+        }
+
+        @Override
+        public String toString() {
+            return "ConsentGrant{ok=" + ok + ", errorCode=" + errorCode + ", modelId='" + modelId + "'}";
+        }
+    }
 
     public InferenceBrokerEngine(
             InferenceBrokerPolicy policy,
@@ -241,6 +301,8 @@ public final class InferenceBrokerEngine {
         }
         List<String> allowedModels = new ArrayList<>(policy.getAllowedModelIds());
         Collections.sort(allowedModels);
+        long nowMs = clock.nowEpochMs();
+        String activeSessionId = sessionVerifier.getActiveSessionId(nowMs);
         java.util.Map<String, Object> status = new java.util.LinkedHashMap<>();
         status.put("schema", "awai.vm.inference.status.v1");
         status.put("ok", Boolean.TRUE);
@@ -250,8 +312,96 @@ public final class InferenceBrokerEngine {
         status.put("accelerator", runtimeClient.getAcceleratorLabel() == null ? "" : runtimeClient.getAcceleratorLabel());
         status.put("runtimeReachable", runtimeClient.isReachable());
         status.put("vmInstanceId", sessionVerifier.getVmInstanceId());
+        status.put("activeSessionId", activeSessionId == null ? "" : activeSessionId);
         status.put("allowedModels", allowedModels);
         return BrokerJson.stringify(status);
+    }
+
+    /**
+     * Validates caller identity, pinned model, and active VM session before displaying the
+     * broker's explicit user consent Activity. Returns null when all preconditions hold.
+     */
+    public InferenceErrorCode validateConsentPreconditions(
+            int callingUid,
+            String declaredPackage,
+            InferenceOperation operation,
+            String modelId) {
+        CallerIdentity caller = callerVerifier.verifyCallingUid(callingUid, declaredPackage);
+        if (!policy.isAuthorizedCaller(caller)
+                || (declaredPackage != null && !declaredPackage.equals(caller.getPackageName()))) {
+            return InferenceErrorCode.UNAUTHORIZED_CALLER;
+        }
+        if (operation == null) {
+            return InferenceErrorCode.INVALID_REQUEST;
+        }
+        if (operation == InferenceOperation.GENERATE) {
+            if (modelId == null || modelId.isEmpty()
+                    || InferenceRequest.containsForbiddenUrlOrPath(modelId)
+                    || policy.findPinnedModel(modelId) == null) {
+                return InferenceErrorCode.MODEL_NOT_ALLOWED;
+            }
+        }
+        long nowMs = clock.nowEpochMs();
+        String activeSessionId = sessionVerifier.getActiveSessionId(nowMs);
+        if (!InferenceRequest.isSafeTokenId(activeSessionId)
+                || !sessionVerifier.isSessionValid(activeSessionId, nowMs)) {
+            return InferenceErrorCode.SESSION_EXPIRED;
+        }
+        return null;
+    }
+
+    /**
+     * Issues a fresh one-time, short-lived consent token strictly inside the broker process
+     * after explicit user confirmation in AwaiInferenceConsentActivity. Never exposed over AIDL.
+     */
+    public ConsentGrant issuePerOperationConsent(
+            int callingUid,
+            String declaredPackage,
+            InferenceOperation operation,
+            String modelId,
+            long ttlMs) {
+        long startMs = clock.nowEpochMs();
+        InferenceErrorCode err = validateConsentPreconditions(callingUid, declaredPackage, operation, modelId);
+        if (err != null) {
+            auditLogger.recordDecision(
+                    clock.nowEpochMs(), "", "consent.grant", callingUid,
+                    declaredPackage, modelId, err.name(), Math.max(0L, clock.nowEpochMs() - startMs));
+            return ConsentGrant.denied(err);
+        }
+        CallerIdentity caller = callerVerifier.verifyCallingUid(callingUid, declaredPackage);
+        long nowMs = clock.nowEpochMs();
+        String activeSessionId = sessionVerifier.getActiveSessionId(nowMs);
+        String resolvedModel = operation == InferenceOperation.GENERATE ? modelId.trim() : "";
+        long boundedTtl = Math.max(1_000L, Math.min(300_000L, ttlMs));
+        byte[] bytes = new byte[16];
+        random.nextBytes(bytes);
+        StringBuilder hex = new StringBuilder("consent-");
+        for (byte b : bytes) {
+            hex.append(String.format("%02x", b & 0xff));
+        }
+        String consentId = hex.toString();
+        ConsentRecord record = new ConsentRecord(
+                consentId,
+                caller.getPackageName(),
+                operation,
+                resolvedModel,
+                activeSessionId,
+                nowMs,
+                nowMs + boundedTtl,
+                false,
+                true);
+        if (!consentStore.recordExplicitConsent(record)) {
+            auditLogger.recordDecision(
+                    clock.nowEpochMs(), "", "consent.grant", callingUid,
+                    caller.getPackageName(), resolvedModel, InferenceErrorCode.CONSENT_REQUIRED.name(),
+                    Math.max(0L, clock.nowEpochMs() - startMs));
+            return ConsentGrant.denied(InferenceErrorCode.CONSENT_REQUIRED);
+        }
+        auditLogger.recordDecision(
+                clock.nowEpochMs(), "", "consent.grant", callingUid,
+                caller.getPackageName(), resolvedModel, "OK",
+                Math.max(0L, clock.nowEpochMs() - startMs));
+        return ConsentGrant.granted(consentId, activeSessionId, resolvedModel);
     }
 
     private static boolean runtimeHasModel(List<String> runtimeModels, String runtimeModelName) {
