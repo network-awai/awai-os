@@ -116,9 +116,22 @@ nix flake check --no-build ./android/desktop/mainline-generic/robotnix
 nix eval --json ./android/desktop/mainline-generic/robotnix#summary
 ```
 
-`summary` lists the product, the number of projects, the projects left out
-by group, a digest of the included paths and revisions, and every patched
-project. Evaluation stops when a project has no 40-hex revision.
+The flake also builds the GBL EFI backend profiles from the
+[device files](../pc-ab-device/devices/README.md): one package per device
+and profile (`efiProfiles-<device>-<profile>`) and `efiProfiles` with all
+of them. The check `efi-profiles-golden` builds them and compares each with
+`devices/golden/<device>.<profile>.c` byte for byte; evaluation fails when a
+profile has no golden or a golden has no profile. This needs only Python:
+
+```sh
+nix build ./android/desktop/mainline-generic/robotnix#checks.x86_64-linux.efi-profiles-golden
+```
+
+`summary` has one entry per configuration. It lists the product and its
+`lunch` release, the Android version and API level, the number of
+projects, the projects left out by group, a digest of the included paths
+and revisions, and every patched project. Evaluation stops when a project
+has no 40-hex revision.
 
 The image itself would be
 `nix build ./android/desktop/mainline-generic/robotnix#robotnixConfigurations.awai-pc.img`
@@ -126,16 +139,41 @@ on an x86_64 Linux host. **It has not been run.** Evaluation and the two
 Awai-patched source directories are the only parts checked. Known gaps:
 
 - Robotnix at this revision supports Android up to 16 and LineageOS up to
-  23.2. This source is Android 17, so no Robotnix flavor is selected:
-  Robotnix reports API level 32, applies its Android 16 `build/make` and
-  `tools/apksig` signing patches untested, and has no read-only-source
-  patches for 17.
+  23.2. [`android-17.nix`](robotnix/android-17.nix) sets what its
+  LineageOS flavor would set for this Android 17 / LineageOS 24.0 source:
+  `lunch` release `cp2a` (from `vendor/lineage`), API level 37 (from
+  `build/release` `cp2a`), the flavor's environment and OTA arguments, and
+  its `vendor/lineage` and `system/extras` patches. It also applies
+  Robotnix's Android 16 read-only-source patches to `build/make`,
+  `system/core` and `external/avb`. Each of these patches applies to the
+  pinned revision; the patched source directories were built. Robotnix's
+  own `apiLevel` still reads 32; no Robotnix module uses it, and `summary`
+  shows both values.
+- Robotnix's release-signing patches for `build/make` and `tools/apksig`
+  are left out: one of them does not apply to the pinned `build/make`, and
+  they only serve Robotnix's `releaseScript`. `img` and `ota` sign with the
+  AOSP test keys and do not need them. Release signing is not configured.
 - Sources are pinned by commit and fetched during evaluation. Robotnix's
   lock format adds a content hash per project, which needs the complete
   source fetch.
-- The Generic A/B kernel overlay, the `lineage_Generic_x86_64_awai_ab`
-  product staged by [`ab/stage-build-candidate.py`](ab/stage-build-candidate.md),
-  the boot animation and the standard apps are not included.
+- The `awai-pc-ab` configuration is the `lineage_Generic_x86_64_awai_ab`
+  product. It adds the Generic A/B kernel projects from
+  [`ab/kernel-manifest.xml`](ab/kernel-manifest.xml) and runs the existing
+  [`apply-bootanimation.sh`](../mainline-bootanimation/README.md) and
+  [`ab/stage-build-candidate.py`](ab/stage-build-candidate.md) `stage` and
+  `check` on the three pinned projects they touch. The robotnix source
+  directories copy in only the files those scripts change
+  (`nix build .#awai-ab-staging` builds that set). The candidate input
+  file takes the boot and vendor_boot slot sizes from
+  [`pc-ab-device/devices/7735hs-shipment-1.json`](../pc-ab-device/devices/README.md)
+  and the AOSP test AVB key. The BoardConfig includes it by its
+  `/nix/store` path; whether the Android build accepts that path is not
+  known until a build runs.
+- Not set for `awai-pc-ab`: the standard apps (`awai.abProduct.standardApps`
+  takes the directory that `stage-standard-apps.py` writes from a release
+  APK lock), the single-super OTA layout (`awai.abProduct.slotGroupBytes`;
+  staging with it was checked, but no product value is chosen), and the
+  GPU sysfs labels (`--gpu-pci-path`).
 - `img` and `ota` use the AOSP test keys. Release signing and key
   generation are not configured.
 

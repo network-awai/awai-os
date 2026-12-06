@@ -27,6 +27,8 @@ The disk GUID and the `persist` / `awai_boot_state` identities come from `gpt`; 
 
 `golden/DEVICE.PROFILE.c` holds the reviewed output for every profile. `test_gen_efi_profile.py`
 checks that each one regenerates byte for byte, so a changed device value shows up as a golden diff.
+The robotnix flake builds the same profiles as Nix packages and runs the same comparison as the check
+`efi-profiles-golden` (see `../../mainline-generic/README.md`, section "Robotnix").
 
 The generator writes source only. It signs nothing and reads no key; signing and key enrollment
 stay owner-approved steps.
