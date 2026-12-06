@@ -47,3 +47,20 @@ Live cross-process signed APK + screen + ADB debug verification (`screencap`, `u
 JAVA_HOME=/opt/homebrew/opt/openjdk@21 python3 packages/awai-inference-broker/test/verify_vm_apk.py \
   --serial emulator-5562 --out-dir .agent-output
 ```
+
+## Real Ollama `v0.40.21` Native `0600` UDS Build & Production Signer Pin Injection (Slice 10)
+
+- **Patch**: `patches/ollama-v0.40.21-broker-uds.patch` enables native `OLLAMA_HOST=unix://<broker_private_dir>/ollama.sock` (`0700` parent dir, `0600` socket, `umask(0077)`), routes internal `llama-server` discovery and inference over broker-private `AF_UNIX` sockets (zero TCP port `11434`, zero ephemeral TCP ports, zero `AID_INET` required), disables the external Codex desktop proxy in UDS mode, and adds Android `nativeLibraryDir` (`libllama_server.so`) lookup for APK bundling.
+- **Reproducible Builder & APK Packager**:
+  ```sh
+  python3 packages/awai-inference-broker/scripts/build_android_ollama_uds.py \
+    --work-dir /Volumes/261201/archive/awai-drive-vm/ollama-build \
+    --stage-apk-libs /Volumes/261201/archive/awai-drive-vm/ollama-jniLibs
+  ```
+- **Fail-Closed Release Signer Pin Injection**:
+  - `SignerPinConfig` (`DEV_QA` vs `RELEASE`), `AwaiInferenceBrokerService.resolveSignerPinConfig()`, `AwaiInferenceBrokerClient`, `verify_vm_apk.py --profile release`, and Murakumo's Gradle task `:app:verifyReleaseBrokerSignerPin` all require an injected 64-hex production publisher SHA-256 (`AWAI_RELEASE_SIGNER_SHA256`) for `release` builds and refuse empty, malformed, placeholder, or dev-QA debug keystore pins fail-closed.
+  - Validate pins without building:
+    ```sh
+    python3 packages/awai-inference-broker/scripts/build_android_ollama_uds.py \
+      --validate-pin --profile release --signer-sha256 "$AWAI_RELEASE_SIGNER_SHA256"
+    ```

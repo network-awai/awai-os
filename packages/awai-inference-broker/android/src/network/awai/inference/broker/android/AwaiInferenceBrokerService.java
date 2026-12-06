@@ -7,6 +7,7 @@ import android.os.IBinder;
 import android.system.Os;
 import android.util.Log;
 import java.io.File;
+import java.util.Collections;
 import network.awai.inference.broker.AuditLogger;
 import network.awai.inference.broker.IAwaiInferenceBroker;
 import network.awai.inference.broker.InMemoryConsentStore;
@@ -17,6 +18,7 @@ import network.awai.inference.broker.InferenceBrokerPolicy;
 import network.awai.inference.broker.InferenceOperation;
 import network.awai.inference.broker.InferenceResponse;
 import network.awai.inference.broker.InferenceRuntimeClient;
+import network.awai.inference.broker.SignerPinConfig;
 
 /**
  * Authenticated In-VM Android Binder Service for guest-local Vulkan inference (AWAI-4309 v0.2).
@@ -129,6 +131,18 @@ public class AwaiInferenceBrokerService extends Service {
     }
 
     /**
+     * Resolves the build-profile signer certificate pin configuration.
+     *
+     * Default implementation is strictly fail-closed in RELEASE profile with no injected pin,
+     * admitting zero callers until a production release build injects an approved publisher
+     * certificate SHA-256 (never a dev-QA keystore pin or private key material).
+     */
+    protected SignerPinConfig resolveSignerPinConfig() {
+        return SignerPinConfig.forProfile(
+                SignerPinConfig.BuildProfile.RELEASE, "", Collections.<String>emptyList());
+    }
+
+    /**
      * Subclasses or dependency wiring in the hosting Awai OS system/broker APK override this
      * to inject the pinned production caller allowlist, model digests, active VM session verifier,
      * and canonical Kotoba consent store.
@@ -136,7 +150,9 @@ public class AwaiInferenceBrokerService extends Service {
      * Default policy is strictly fail-closed (empty caller allowlist and empty model allowlist).
      */
     protected InferenceBrokerEngine createDefaultEngine() {
-        InferenceBrokerPolicy failClosedPolicy = InferenceBrokerPolicy.builder().build();
+        InferenceBrokerPolicy failClosedPolicy = InferenceBrokerPolicy.builder()
+                .allowSigners(resolveSignerPinConfig())
+                .build();
         return new InferenceBrokerEngine(
                 failClosedPolicy,
                 new AndroidCallerVerifier(this),

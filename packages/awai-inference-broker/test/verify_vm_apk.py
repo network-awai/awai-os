@@ -98,6 +98,7 @@ def build_apk(
     work_dir: pathlib.Path,
     env: dict,
     res_dir: pathlib.Path = None,
+    jni_libs_dir: pathlib.Path = None,
 ) -> pathlib.Path:
     aapt2 = find_latest_tool(sdk, "build-tools", "aapt2")
     aidl = find_latest_tool(sdk, "build-tools", "aidl")
@@ -166,6 +167,13 @@ def build_apk(
 
     # Add classes.dex into the APK zip
     subprocess.run(["zip", "-q", "-j", str(unaligned), str(dex_dir / "classes.dex")], check=True, env=env)
+    if jni_libs_dir and jni_libs_dir.is_dir():
+        lib_stage = app_dir / "apk_stage"
+        lib_dst = lib_stage / "lib"
+        if lib_dst.exists():
+            shutil.rmtree(lib_dst)
+        shutil.copytree(jni_libs_dir, lib_dst)
+        subprocess.run(["zip", "-q", "-r", "-0", str(unaligned), "lib"], cwd=lib_stage, check=True, env=env)
     subprocess.run([str(zipalign), "-f", "-p", "4", str(unaligned), str(aligned)], check=True, env=env)
     subprocess.run([
         str(apksigner), "sign",
@@ -180,13 +188,21 @@ def build_apk(
     return signed
 
 
-def broker_apk_sources(cert_sha256: str, runtime_mode: str = "sentinel", socket_name: str = "ollama.sock"):
+def broker_apk_sources(
+    cert_sha256: str,
+    runtime_mode: str = "sentinel",
+    socket_name: str = "ollama.sock",
+    profile: str = "dev-qa",
+    extract_native_libs: bool = False,
+):
     use_ollama = runtime_mode == "ollama"
-    manifest = """<?xml version="1.0" encoding="utf-8"?>
+    profile_enum = "SignerPinConfig.BuildProfile.RELEASE" if profile == "release" else "SignerPinConfig.BuildProfile.DEV_QA"
+    extract_attr = '\n        android:extractNativeLibs="true"' if extract_native_libs else ""
+    manifest = f"""<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="network.awai.inference.broker"
     android:versionCode="1"
-    android:versionName="0.3-qa">
+    android:versionName="0.4-{profile}">
 
     <permission
         android:name="network.awai.permission.INFERENCE_BROKER"
@@ -194,7 +210,7 @@ def broker_apk_sources(cert_sha256: str, runtime_mode: str = "sentinel", socket_
 
     <application
         android:label="Awai Inference Broker"
-        android:allowBackup="false"
+        android:allowBackup="false"{extract_attr}
         android:usesCleartextTraffic="false">
 
         <service
@@ -260,6 +276,7 @@ def broker_apk_sources(cert_sha256: str, runtime_mode: str = "sentinel", socket_
     qa_service = f"""package network.awai.inference.broker.qa;
 
 import android.util.Log;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -272,6 +289,7 @@ import network.awai.inference.broker.InferenceBrokerPolicy;
 import network.awai.inference.broker.InferenceOperation;
 import network.awai.inference.broker.InferenceRuntimeClient;
 import network.awai.inference.broker.PinnedModel;
+import network.awai.inference.broker.SignerPinConfig;
 import network.awai.inference.broker.VmSession;
 import network.awai.inference.broker.ConsentRecord;
 import network.awai.inference.broker.android.AndroidCallerVerifier;
@@ -279,22 +297,31 @@ import network.awai.inference.broker.android.AndroidLocalSocketConnector;
 import network.awai.inference.broker.android.AwaiInferenceBrokerService;
 
 /**
- * QA-wired subclass of AwaiInferenceBrokerService for live Android VM cross-process Binder debug.
- * Uses real AndroidCallerVerifier (Binder.getCallingUid() + PackageManager signing cert SHA-256).
+ * Profile-wired subclass of AwaiInferenceBrokerService for live Android VM cross-process Binder QA.
+ * Uses real AndroidCallerVerifier (Binder.getCallingUid() + PackageManager signing cert SHA-256)
+ * and fail-closed SignerPinConfig enforcement.
  */
 public final class QaAwaiInferenceBrokerService extends AwaiInferenceBrokerService {{
     private static final String LOG_TAG = "AwaiInferenceBroker";
-    private static final String QA_CERT = "{cert_sha256}";
+    private static final SignerPinConfig.BuildProfile BUILD_PROFILE = {profile_enum};
+    private static final String INJECTED_SIGNER_PIN = "{cert_sha256}";
     private static final String MODEL_SHA =
             "f06e91e18fc74295d0c781bf91622508c75655e2c18ed869d52447ffe1e667e1";
     private static final AtomicInteger BACKEND_CALLS = new AtomicInteger(0);
 
     @Override
+    protected SignerPinConfig resolveSignerPinConfig() {{
+        return SignerPinConfig.forProfile(
+                BUILD_PROFILE,
+                INJECTED_SIGNER_PIN,
+                Arrays.asList("network.awai.inference.broker.qa", "network.awai.murakumo"));
+    }}
+
+    @Override
     protected InferenceBrokerEngine createDefaultEngine() {{
         long now = System.currentTimeMillis();
         InferenceBrokerPolicy policy = InferenceBrokerPolicy.builder()
-                .allowCaller("network.awai.inference.broker.qa", QA_CERT)
-                .allowCaller("network.awai.murakumo", QA_CERT)
+                .allowSigners(resolveSignerPinConfig())
                 .allowModel(new PinnedModel("gemma3-4b-local", "gemma3-4b-local", MODEL_SHA, 256))
                 .build();
 
@@ -670,8 +697,16 @@ def main():
                         help="Broker-private AF_UNIX socket filename inside files/runtime/ (default ollama.sock)")
     parser.add_argument("--broker-only", action="store_true",
                         help="Build and install only the Broker APK (keep installed for Murakumo E2E)")
+    parser.add_argument("--skip-broker-install", action="store_true",
+                        help="Skip reinstalling Broker APK (use already-installed Broker APK & live UDS runtime)")
     parser.add_argument("--save-broker-apk",
                         help="Optional path to copy the signed Broker APK for external aapt2 verification")
+    parser.add_argument("--profile", choices=("dev-qa", "release"), default="dev-qa",
+                        help="Signer pin build profile (release fails closed without valid non-dev-QA pin)")
+    parser.add_argument("--release-signer-sha256", default=None,
+                        help="Injected production signer SHA-256 pin (or AWAI_RELEASE_SIGNER_SHA256 env)")
+    parser.add_argument("--bundle-ollama-dir", type=pathlib.Path, default=None,
+                        help="Optional jniLibs dir (containing arm64-v8a/libollama.so etc.) to bundle in Broker APK")
     args = parser.parse_args()
 
     jdk_bin = find_jdk_bin()
@@ -688,18 +723,45 @@ def main():
     out_dir = pathlib.Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    cert_sha256 = get_debug_cert_sha256(jdk_bin / "keytool", keystore, env)
-    print(f"QA signing cert SHA-256: {cert_sha256}")
+    dev_qa_cert_sha256 = get_debug_cert_sha256(jdk_bin / "keytool", keystore, env)
+    if args.profile == "release":
+        raw_pin = (
+            args.release_signer_sha256
+            if args.release_signer_sha256 is not None
+            else os.environ.get("AWAI_RELEASE_SIGNER_SHA256", "")
+        )
+        norm_pin = raw_pin.strip().replace(":", "").lower()
+        if (
+            not re.fullmatch(r"[0-9a-f]{64}", norm_pin)
+            or norm_pin == dev_qa_cert_sha256
+            or norm_pin == "1c73b625bebc3e897b27d74e32813c12c34628288f037eed59ec6120d6f65061"
+            or norm_pin in ("0" * 64, "f" * 64)
+        ):
+            print(
+                "FAIL: --profile release refused fail-closed: valid non-dev-QA AWAI_RELEASE_SIGNER_SHA256 required",
+                file=sys.stderr,
+            )
+            return 1
+        cert_sha256 = norm_pin
+        print(f"Release injected signer pin SHA-256: {cert_sha256}")
+    else:
+        cert_sha256 = dev_qa_cert_sha256
+        print(f"QA signing cert SHA-256: {cert_sha256}")
 
     with tempfile.TemporaryDirectory(prefix="awai-broker-apk-") as tmp:
         work = pathlib.Path(tmp)
         broker_manifest, broker_extra = broker_apk_sources(
-            cert_sha256, runtime_mode=args.runtime, socket_name=args.socket_name
+            cert_sha256,
+            runtime_mode=args.runtime,
+            socket_name=args.socket_name,
+            profile=args.profile,
+            extract_native_libs=bool(args.bundle_ollama_dir),
         )
         broker_apk = build_apk(
             "awai-inference-broker-qa", broker_manifest, broker_extra,
             include_broker_core=True, include_broker_android=True,
             jdk_bin=jdk_bin, sdk=sdk, keystore=keystore, work_dir=work, env=env,
+            jni_libs_dir=args.bundle_ollama_dir,
         )
         if args.save_broker_apk:
             dst = pathlib.Path(args.save_broker_apk)
@@ -720,7 +782,8 @@ def main():
               f"{client_apk.name} ({client_apk.stat().st_size} B)")
 
         adb(sdk, args.serial, "logcat", "-c")
-        adb(sdk, args.serial, "install", "-r", str(broker_apk))
+        if not args.skip_broker_install:
+            adb(sdk, args.serial, "install", "-r", str(broker_apk))
         adb(sdk, args.serial, "install", "-r", str(client_apk))
 
         # Launch QA Binder client Activity on the VM screen

@@ -855,6 +855,110 @@ public final class InferenceBrokerTest {
                 "writeCalls=" + writeCalls.get() + " text=" + res.getText());
     }
 
+    private static void testSignerPinInjectionAndReleaseFailClosed() {
+        String prodPin = "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0";
+        String drivePin = "99887766554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa";
+        java.util.List<String> pkgs = java.util.Arrays.asList("network.awai.murakumo", "network.itonami.app");
+
+        SignerPinConfig relMissing = SignerPinConfig.forProfile(
+                SignerPinConfig.BuildProfile.RELEASE, "", pkgs);
+        check("pin-1: RELEASE with empty pin fails closed (0 callers admitted)",
+                relMissing.isFailClosed()
+                        && "release-pin-missing".equals(relMissing.getRefusalReason())
+                        && relMissing.getAllowedCallerPins().isEmpty(),
+                relMissing.getRefusalReason());
+
+        SignerPinConfig relDevQa = SignerPinConfig.forProfile(
+                SignerPinConfig.BuildProfile.RELEASE, SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256, pkgs);
+        check("pin-2: RELEASE with dev-QA debug SHA-256 fails closed",
+                relDevQa.isFailClosed()
+                        && "release-pin-dev-qa-forbidden".equals(relDevQa.getRefusalReason())
+                        && relDevQa.getAllowedCallerPins().isEmpty(),
+                relDevQa.getRefusalReason());
+
+        SignerPinConfig relPlaceholder = SignerPinConfig.forProfile(
+                SignerPinConfig.BuildProfile.RELEASE,
+                "0000000000000000000000000000000000000000000000000000000000000000",
+                pkgs);
+        check("pin-3: RELEASE with all-zero placeholder fails closed",
+                relPlaceholder.isFailClosed()
+                        && "release-pin-placeholder-forbidden".equals(relPlaceholder.getRefusalReason()),
+                relPlaceholder.getRefusalReason());
+
+        SignerPinConfig relWildcard = SignerPinConfig.forProfile(
+                SignerPinConfig.BuildProfile.RELEASE, "*", pkgs);
+        check("pin-4: RELEASE with wildcard pin fails closed",
+                relWildcard.isFailClosed()
+                        && "release-pin-invalid-format".equals(relWildcard.getRefusalReason()),
+                relWildcard.getRefusalReason());
+
+        InferenceBrokerPolicy failClosedPolicy = InferenceBrokerPolicy.builder()
+                .allowSigners(relDevQa)
+                .build();
+        check("pin-5: fail-closed RELEASE config admits ZERO callers into policy",
+                !failClosedPolicy.isAuthorizedCaller(
+                        new CallerIdentity(UID_MURAKUMO, "network.awai.murakumo",
+                                SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256))
+                        && !failClosedPolicy.isAuthorizedCaller(
+                                new CallerIdentity(UID_MURAKUMO, "network.awai.murakumo", prodPin)),
+                "failClosedPolicy unexpectedly authorized caller");
+
+        SignerPinConfig relValid = SignerPinConfig.forProfile(
+                SignerPinConfig.BuildProfile.RELEASE, prodPin, pkgs);
+        InferenceBrokerPolicy validPolicy = InferenceBrokerPolicy.builder().allowSigners(relValid).build();
+        check("pin-6: RELEASE with valid injected production pin admits exact package+cert only",
+                !relValid.isFailClosed()
+                        && validPolicy.isAuthorizedCaller(
+                                new CallerIdentity(UID_MURAKUMO, "network.awai.murakumo", prodPin))
+                        && !validPolicy.isAuthorizedCaller(
+                                new CallerIdentity(UID_MURAKUMO, "network.awai.murakumo",
+                                        SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256))
+                        && !validPolicy.isAuthorizedCaller(
+                                new CallerIdentity(10199, "com.example.rogue", prodPin)),
+                "relValid failClosed=" + relValid.isFailClosed());
+
+        SignerPinConfig devQaValid = SignerPinConfig.forProfile(
+                SignerPinConfig.BuildProfile.DEV_QA, SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256, pkgs);
+        check("pin-7: DEV_QA profile allows dev-QA debug SHA-256 for emulator QA",
+                !devQaValid.isFailClosed()
+                        && InferenceBrokerPolicy.builder().allowSigners(devQaValid).build().isAuthorizedCaller(
+                                new CallerIdentity(UID_MURAKUMO, "network.awai.murakumo",
+                                        SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256)),
+                "devQaValid failClosed=" + devQaValid.isFailClosed());
+
+        check("pin-8: client broker pin check refuses empty/dev-QA/mismatch in RELEASE and accepts exact match",
+                !SignerPinConfig.isValidBrokerSignerPin(SignerPinConfig.BuildProfile.RELEASE, "", prodPin)
+                        && !SignerPinConfig.isValidBrokerSignerPin(
+                                SignerPinConfig.BuildProfile.RELEASE,
+                                SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256,
+                                SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256)
+                        && !SignerPinConfig.isValidBrokerSignerPin(
+                                SignerPinConfig.BuildProfile.RELEASE, prodPin, drivePin)
+                        && SignerPinConfig.isValidBrokerSignerPin(
+                                SignerPinConfig.BuildProfile.RELEASE, prodPin, prodPin)
+                        && SignerPinConfig.isValidBrokerSignerPin(
+                                SignerPinConfig.BuildProfile.DEV_QA, "", SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256),
+                "client pin check mismatch");
+
+        SignerPinConfig multiSpec = SignerPinConfig.fromPackagePinSpec(
+                SignerPinConfig.BuildProfile.RELEASE,
+                "network.awai.murakumo=" + prodPin + ",network.awai.drive=" + drivePin);
+        InferenceBrokerPolicy multiPolicy = InferenceBrokerPolicy.builder().allowSigners(multiSpec).build();
+        check("pin-9: per-package CSV pin spec supports distinct publisher keys per package",
+                !multiSpec.isFailClosed()
+                        && multiPolicy.isAuthorizedCaller(new CallerIdentity(UID_MURAKUMO, "network.awai.murakumo", prodPin))
+                        && !multiPolicy.isAuthorizedCaller(new CallerIdentity(UID_MURAKUMO, "network.awai.murakumo", drivePin))
+                        && multiPolicy.isAuthorizedCaller(new CallerIdentity(10200, "network.awai.drive", drivePin)),
+                "multiSpec failClosed=" + multiSpec.isFailClosed());
+
+        SignerPinConfig badSpec = SignerPinConfig.fromPackagePinSpec(
+                SignerPinConfig.BuildProfile.RELEASE,
+                "network.awai.murakumo=" + prodPin + ",network.awai.drive=" + SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256);
+        check("pin-10: per-package CSV pin spec fails closed if ANY entry uses dev-QA pin in RELEASE",
+                badSpec.isFailClosed() && "release-pin-dev-qa-forbidden".equals(badSpec.getRefusalReason()),
+                badSpec.getRefusalReason());
+    }
+
     public static void main(String[] args) throws Exception {
         testNegativeCaseA_UnapprovedCallerAndWrongCert();
         testNegativeCaseB_TamperedDiscoveryAndUrlInjection();
@@ -865,6 +969,7 @@ public final class InferenceBrokerTest {
         testPositivePathAndRealUnixSocketRoundTrip();
         testPerOperationOneTimeConsentFlow();
         testUdsSingleWriteFramingAndBufferEfficiency();
+        testSignerPinInjectionAndReleaseFailClosed();
 
         System.out.println("SUMMARY: " + passed + " passed, " + failed + " failed");
         if (failed > 0) {

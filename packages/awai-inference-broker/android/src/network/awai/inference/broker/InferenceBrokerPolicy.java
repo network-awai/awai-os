@@ -86,6 +86,22 @@ public final class InferenceBrokerPolicy {
             return this;
         }
 
+        /**
+         * Applies a validated SignerPinConfig to this policy builder. When the config is fail-closed
+         * (e.g. RELEASE profile with missing/invalid/dev-QA pin), adds ZERO callers.
+         */
+        public Builder allowSigners(SignerPinConfig pinConfig) {
+            if (pinConfig == null || pinConfig.isFailClosed()) {
+                return this;
+            }
+            for (Map.Entry<String, Set<String>> entry : pinConfig.getAllowedCallerPins().entrySet()) {
+                for (String cert : entry.getValue()) {
+                    allowCaller(entry.getKey(), cert);
+                }
+            }
+            return this;
+        }
+
         public Builder allowModel(PinnedModel model) {
             if (model == null) {
                 throw new IllegalArgumentException("model must not be null");

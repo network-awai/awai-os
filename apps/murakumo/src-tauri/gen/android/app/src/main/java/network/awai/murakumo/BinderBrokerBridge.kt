@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import network.awai.inference.broker.InferenceOperation
 import network.awai.inference.broker.InferenceRequest
+import network.awai.inference.broker.SignerPinConfig
 import network.awai.inference.broker.android.AwaiInferenceBrokerClient
 import org.json.JSONArray
 import org.json.JSONObject
@@ -86,13 +87,18 @@ internal object BinderBrokerBridge {
    .put("allowedModels", JSONArray())
    .put("reason", reason)
 
+ private fun newBrokerClient(context: Context): AwaiInferenceBrokerClient {
+  val profile = SignerPinConfig.BuildProfile.parseFailClosed(BuildConfig.AWAI_BROKER_BUILD_PROFILE)
+  return AwaiInferenceBrokerClient(context.applicationContext, profile, BuildConfig.AWAI_BROKER_SIGNER_SHA256)
+ }
+
  private fun ensureBound(context: Context): AwaiInferenceBrokerClient? = synchronized(lock) {
   val existing = client
   if (existing != null && existing.isBound && existing.isBrokerTrustedAndInstalled) {
    return@synchronized existing
   }
   closeLocked()
-  val next = AwaiInferenceBrokerClient(context.applicationContext)
+  val next = newBrokerClient(context)
   next.setOnDisconnectedListener { onClientDisconnected(next) }
   if (!next.bind(BIND_TIMEOUT_MS)) {
    next.close()
@@ -117,7 +123,7 @@ internal object BinderBrokerBridge {
  fun resolveConsentIntent(context: Context, modelId: String): Intent? {
   val trimmedModel = modelId.trim()
   if (trimmedModel.isEmpty()) return null
-  val helper = AwaiInferenceBrokerClient(context.applicationContext)
+  val helper = newBrokerClient(context)
   return helper.createVerifiedConsentIntent(InferenceOperation.GENERATE.wireName, trimmedModel)
  }
 

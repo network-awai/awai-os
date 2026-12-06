@@ -10,8 +10,12 @@ import android.content.pm.PackageManager;
 import android.content.pm.PermissionInfo;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.os.IBinder;
 import android.os.RemoteException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -21,6 +25,7 @@ import network.awai.inference.broker.InferenceErrorCode;
 import network.awai.inference.broker.InferenceOperation;
 import network.awai.inference.broker.InferenceRequest;
 import network.awai.inference.broker.InferenceResponse;
+import network.awai.inference.broker.SignerPinConfig;
 
 /**
  * Android Binder client helper for Awai apps (e.g. Murakumo, Itonami) talking to the in-VM
@@ -43,6 +48,8 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     public static final String BROKER_PERMISSION = "network.awai.permission.INFERENCE_BROKER";
 
     private final Context appContext;
+    private final SignerPinConfig.BuildProfile buildProfile;
+    private final String expectedBrokerSignerSha256;
     private final AtomicReference<IAwaiInferenceBroker> remote = new AtomicReference<>();
     private final CountDownLatch connectedLatch = new CountDownLatch(1);
     private volatile boolean bound = false;
@@ -73,7 +80,16 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     };
 
     public AwaiInferenceBrokerClient(Context context) {
+        this(context, SignerPinConfig.BuildProfile.DEV_QA, "");
+    }
+
+    public AwaiInferenceBrokerClient(
+            Context context,
+            SignerPinConfig.BuildProfile buildProfile,
+            String expectedBrokerSignerSha256) {
         this.appContext = Objects.requireNonNull(context, "context").getApplicationContext();
+        this.buildProfile = buildProfile == null ? SignerPinConfig.BuildProfile.RELEASE : buildProfile;
+        this.expectedBrokerSignerSha256 = SignerPinConfig.normalizeSha256(expectedBrokerSignerSha256);
     }
 
     /**
@@ -95,24 +111,62 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
 
     /**
      * Checks that the broker package is installed, enabled, declares the signature-protected
-     * permission, and shares a verified signature match with this caller.
+     * permission, shares a verified signature match with this caller, and (when in RELEASE profile
+     * or explicitly pinned) matches the injected signing certificate SHA-256 fail-closed.
      */
     public boolean isBrokerTrustedAndInstalled() {
         try {
             PackageManager pm = appContext.getPackageManager();
-            PackageInfo pkgInfo = pm.getPackageInfo(BROKER_PACKAGE, 0);
+            PackageInfo pkgInfo = pm.getPackageInfo(
+                    BROKER_PACKAGE, PackageManager.GET_SIGNING_CERTIFICATES);
             if (pkgInfo.applicationInfo == null || !pkgInfo.applicationInfo.enabled) {
                 return false;
             }
             PermissionInfo perm = pm.getPermissionInfo(BROKER_PERMISSION, 0);
             boolean sigProtected = (perm.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE)
                     == PermissionInfo.PROTECTION_SIGNATURE;
-            return BROKER_PACKAGE.equals(perm.packageName)
+            boolean baseTrust = BROKER_PACKAGE.equals(perm.packageName)
                     && sigProtected
                     && pm.checkSignatures(appContext.getPackageName(), BROKER_PACKAGE)
                     == PackageManager.SIGNATURE_MATCH;
+            if (!baseTrust) {
+                return false;
+            }
+            if (buildProfile == SignerPinConfig.BuildProfile.RELEASE
+                    || !expectedBrokerSignerSha256.isEmpty()) {
+                String observedSha256 = resolveSingleSignerSha256(pkgInfo.signingInfo);
+                return SignerPinConfig.isValidBrokerSignerPin(
+                        buildProfile, expectedBrokerSignerSha256, observedSha256);
+            }
+            return true;
         } catch (PackageManager.NameNotFoundException | SecurityException e) {
             return false;
+        }
+    }
+
+    private static String resolveSingleSignerSha256(SigningInfo signingInfo) {
+        if (signingInfo == null || signingInfo.hasMultipleSigners()) {
+            return null;
+        }
+        Signature[] signers = signingInfo.getSigningCertificateHistory();
+        if (signers == null || signers.length == 0) {
+            return null;
+        }
+        Signature current = signers[signers.length - 1];
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(current.toByteArray());
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                int v = b & 0xff;
+                if (v < 0x10) {
+                    sb.append('0');
+                }
+                sb.append(Integer.toHexString(v));
+            }
+            return sb.toString();
+        } catch (NoSuchAlgorithmException e) {
+            return null;
         }
     }
 

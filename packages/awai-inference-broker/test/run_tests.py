@@ -128,6 +128,38 @@ def check_manifests():
             "android.permission.INTERNET" not in uses_permissions(murakumo_root),
         ))
 
+    patch_path = PKG / "patches/ollama-v0.40.21-broker-uds.patch"
+    builder_script = PKG / "scripts/build_android_ollama_uds.py"
+    checks.append((
+        "real ollama v0.40.21 0600 UDS patch and build script exist",
+        patch_path.is_file() and builder_script.is_file()
+        and "listenUnixSocket" in patch_path.read_text(encoding="utf-8")
+        and "0o600" in patch_path.read_text(encoding="utf-8"),
+    ))
+    if builder_script.is_file():
+        prod_pin = "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0"
+        dev_pin = "1c73b625bebc3e897b27d74e32813c12c34628288f037eed59ec6120d6f65061"
+        r_ok = subprocess.run(
+            [sys.executable, str(builder_script), "--validate-pin", "--profile", "release", "--signer-sha256", prod_pin],
+            capture_output=True, text=True,
+        )
+        r_empty = subprocess.run(
+            [sys.executable, str(builder_script), "--validate-pin", "--profile", "release", "--signer-sha256", ""],
+            capture_output=True, text=True,
+        )
+        r_dev = subprocess.run(
+            [sys.executable, str(builder_script), "--validate-pin", "--profile", "release", "--signer-sha256", dev_pin],
+            capture_output=True, text=True,
+        )
+        r_dev_ok = subprocess.run(
+            [sys.executable, str(builder_script), "--validate-pin", "--profile", "dev-qa", "--signer-sha256", dev_pin],
+            capture_output=True, text=True,
+        )
+        checks.append((
+            "build_android_ollama_uds.py --validate-pin enforces fail-closed release pin guard",
+            r_ok.returncode == 0 and r_empty.returncode == 1 and r_dev.returncode == 1 and r_dev_ok.returncode == 0,
+        ))
+
     failures = []
     for label, ok in checks:
         if ok:

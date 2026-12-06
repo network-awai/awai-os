@@ -19,14 +19,48 @@ val syncBrokerClientSources = tasks.register<Sync>("syncBrokerClientSources") {
     from(file("../../../../../../packages/awai-inference-broker/android/src"))
     include(
         "network/awai/inference/broker/BrokerJson.java",
+        "network/awai/inference/broker/CallerIdentity.java",
         "network/awai/inference/broker/InferenceError.java",
         "network/awai/inference/broker/InferenceErrorCode.java",
         "network/awai/inference/broker/InferenceOperation.java",
         "network/awai/inference/broker/InferenceRequest.java",
         "network/awai/inference/broker/InferenceResponse.java",
+        "network/awai/inference/broker/SignerPinConfig.java",
         "network/awai/inference/broker/android/AwaiInferenceBrokerClient.java"
     )
     into(brokerClientGenDir)
+}
+
+val awaiDevQaSignerSha256 = "1c73b625bebc3e897b27d74e32813c12c34628288f037eed59ec6120d6f65061"
+val awaiReleaseSignerSha256Raw = providers.gradleProperty("awaiReleaseSignerSha256")
+    .orElse(providers.environmentVariable("AWAI_RELEASE_SIGNER_SHA256"))
+    .orElse("")
+    .get()
+    .trim().replace(":", "").lowercase()
+val awaiReleaseSignerSha256Regex = Regex("^[0-9a-f]{64}$")
+val awaiReleaseSignerPinValid =
+    awaiReleaseSignerSha256Regex.matches(awaiReleaseSignerSha256Raw) &&
+        awaiReleaseSignerSha256Raw != awaiDevQaSignerSha256 &&
+        awaiReleaseSignerSha256Raw != "0".repeat(64) &&
+        awaiReleaseSignerSha256Raw != "f".repeat(64)
+val awaiReleaseSignerSha256Injected = if (awaiReleaseSignerPinValid) awaiReleaseSignerSha256Raw else ""
+
+abstract class VerifyReleaseBrokerSignerPinTask : DefaultTask() {
+    @get:Input
+    abstract val pinValid: Property<Boolean>
+
+    @TaskAction
+    fun verify() {
+        if (!pinValid.get()) {
+            throw GradleException(
+                "AWAI_RELEASE_SIGNER_SHA256 (-PawaiReleaseSignerSha256) must be a valid 64-hex production publisher certificate SHA-256 (empty, malformed, placeholder, and dev-QA debug pins are refused fail-closed for release builds)."
+            )
+        }
+    }
+}
+
+val verifyReleaseBrokerSignerPin = tasks.register<VerifyReleaseBrokerSignerPinTask>("verifyReleaseBrokerSignerPin") {
+    pinValid.set(awaiReleaseSignerPinValid)
 }
 
 android {
@@ -47,12 +81,16 @@ android {
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "false"
+            buildConfigField("String", "AWAI_BROKER_BUILD_PROFILE", "\"dev-qa\"")
+            buildConfigField("String", "AWAI_BROKER_SIGNER_SHA256", "\"\"")
             isDebuggable = true
             isJniDebuggable = false
             isMinifyEnabled = false
 
         }
         getByName("release") {
+            buildConfigField("String", "AWAI_BROKER_BUILD_PROFILE", "\"release\"")
+            buildConfigField("String", "AWAI_BROKER_SIGNER_SHA256", "\"$awaiReleaseSignerSha256Injected\"")
             optimization {
                enable = true
             }
@@ -105,6 +143,9 @@ dependencies {
 
 tasks.matching { it.name.startsWith("compile") && (it.name.endsWith("JavaWithJavac") || it.name.endsWith("Kotlin")) }.configureEach {
     dependsOn(syncBrokerClientSources)
+}
+tasks.matching { it.name.contains("Release") && (it.name.startsWith("compile") || it.name.startsWith("assemble") || it.name.startsWith("bundle")) }.configureEach {
+    dependsOn(verifyReleaseBrokerSignerPin)
 }
 
 apply(from = file("tauri.build.gradle.kts"))
