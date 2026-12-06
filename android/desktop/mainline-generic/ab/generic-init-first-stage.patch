@@ -42,7 +42,7 @@ index 0ac6a36..290b968 100644
 +    });
 +    const auto partition = selector.Finish();
 +    if (!partition) {
-+        LOG(ERROR) << "Awai Generic A/B persist is missing, ambiguous, or on a different NVMe namespace";
++        LOG(ERROR) << "Awai Generic A/B persist or userdata does not match the boot NVMe namespace";
 +        return false;
 +    }
 +
@@ -122,7 +122,7 @@ index 0ac6a36..290b968 100644
              }
 
 +            if (!PrepareAwaiAbPersist(awai_ab_boot)) {
-+                LOG(FATAL) << "Could not bind Awai Generic A/B boot and persist";
++                LOG(FATAL) << "Could not bind Awai Generic A/B boot, persist and userdata";
 +            }
              if (!fsm->DoFirstStageMount()) {
                  LOG(FATAL) << "Failed to mount required partitions early ...";
