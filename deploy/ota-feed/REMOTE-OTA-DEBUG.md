@@ -141,6 +141,7 @@ Recovery で工場イメージを書き直す流れ（2026-12-06 に Comet RM1V2
 - 見張りは画面が暗くなってから F7 を送り、1 回選んだら止まる。起動メニューは中央の青い箱で見分ける（AMI のファームウェア）。
   別のファームウェアでは見分け方と `entry` を確かめ直す。
 - Settings の「Erase all data」は使わない。GBL が recovery の起動を拒否して再起動を繰り返す（AWAI-4308）。初期化は上の Recovery で行う。
+  押してしまった後は、misc だけを消す Recovery（[`lab/misc-recovery`](../../android/desktop/pc-ab-device/lab/misc-recovery/README.md)）で /data を残したまま戻せる（VM で確認、実機は未確認）。LAN と gad は要らない。
 - Comet Q での実行は未確認。最初に `await cometKvm.info()` で、キーボード、仮想メディア、ATX の状態を読む。
 
 ## この文書で確かめていないこと
