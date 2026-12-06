@@ -36,6 +36,19 @@ test('PC wizard surfaces wallpaper/screensaver + keyboard focus',()=>{
   assert.match(src,/openScreensaverSettings/);
   assert.match(src,/setAwaiWallpaper/);
 });
+test('Awai Home setup welcome rows use distinct semantic icons and clean logo mask',()=>{
+  const src=fs.readFileSync(new URL('../client/setup.js',import.meta.url),'utf8');
+  const css=fs.readFileSync(new URL('../client/setup.css',import.meta.url),'utf8');
+  for(const [key,file] of [['language','setup-language.svg'],['accessibility','setup-accessibility.svg'],['wallpaper','setup-wallpaper.svg']]){
+    assert.ok(src.includes(`${key}:'${file}'`), `missing icon mapping for ${key}`);
+    const svg=fs.readFileSync(new URL(`../client/assets/${file}`,import.meta.url),'utf8');
+    assert.match(svg,/<svg[^>]+viewBox="0 0 24 24"/);
+  }
+  assert.match(src,/settings\('language'\),'language'/);
+  assert.match(src,/settings\('accessibility'\),'accessibility'/);
+  assert.match(src,/settings\('wallpaper'\)\),'wallpaper'/);
+  assert.match(css,/\.setup-mark[\s\S]*mask-image:radial-gradient/);
+});
 test('PC desktop is not blank: topbar + dock + apps always visible',()=>{
   const client=fs.readFileSync(new URL('../client/client.js',import.meta.url),'utf8');
   assert.match(client,/pc-desktop/);
