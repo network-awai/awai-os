@@ -144,15 +144,15 @@ def main(argv=None):
     parser.add_argument("--installer-from", help="DEVICE.json:INSTALLER")
     parser.add_argument("--lan", help="this unit's factory LAN address, e.g. 10.10.10.31/24")
     args = parser.parse_args(argv)
-    probe_bytes = args.probe.read_bytes()
-    source = None
-    if args.installer_from:
-        path, _, name = args.installer_from.rpartition(":")
-        source = (json.loads(Path(path).read_text()), name)
     try:
+        probe_bytes = args.probe.read_bytes()
+        source = None
+        if args.installer_from:
+            path, _, name = args.installer_from.rpartition(":")
+            source = (json.loads(Path(path).read_text()), name)
         device = build(json.loads(probe_bytes), probe_bytes, args.id,
                        json.loads(args.reference.read_text()), source, args.lan)
-    except Refused as error:
+    except (Refused, OSError, ValueError) as error:  # JSONDecodeError is a ValueError
         sys.exit(f"REFUSED {error}")
     sys.stdout.write(json.dumps(device, indent=2) + "\n")
 
