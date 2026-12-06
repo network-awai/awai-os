@@ -10,8 +10,8 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$source_dir/Info.plist" "$app/Contents/Info.plist"
 cp "$source_dir/ui-policy.json" "$app/Contents/Resources/ui-policy.json"
 xcrun swiftc -target arm64-apple-macos14.0 -module-cache-path "$output/swift-module-cache" \
-    "$source_dir/Instance.swift" "$source_dir/UIPolicy.swift" "$source_dir/Forecast.swift" "$source_dir/LauncherView.swift" "$source_dir/App.swift" \
+    "$source_dir/Instance.swift" "$source_dir/ImageDownloader.swift" "$source_dir/UIPolicy.swift" "$source_dir/Forecast.swift" "$source_dir/LauncherView.swift" "$source_dir/App.swift" \
     -o "$app/Contents/MacOS/AwaiVM"
 codesign --force --sign - "$app"
-codesign --verify --strict "$app"
+codesign --verify --deep --strict "$app"
 printf '%s\n' "$app"

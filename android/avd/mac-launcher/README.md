@@ -3,22 +3,93 @@
 Awai VM is the macOS host app that configures, starts and stops a persistent
 Awai OS instance. Awai Home and Store run in the Android guest.
 
-1. Install Android Emulator under `~/Library/Android/sdk` and obtain the
-   [Awai ARM64 development system image](../README.md). Verify its digest
-   against the build receipt and extract the image directory.
+## Quick start
+
+1. Install Android Emulator under `~/Library/Android/sdk`.
 2. Run `android/avd/mac-launcher/build.sh` from the repository. Open the
    locally signed macOS 14+ app printed by the script.
-3. Select the extracted image directory and a storage folder. Choose Android
-   data size, vCPU, guest memory and rendering mode before starting. Restart
-   with the same folder, image and data size to keep the instance.
+3. Choose a storage folder (for example on an external SSD) and specify the
+   [Awai ARM64 system image](../README.md) by **Web download URL** (default)
+   or switch to **ローカルフォルダ** to pick an already-extracted directory.
+4. Click **ダウンロードして準備** to download, verify, extract and validate the
+   image, then configure Android data size, vCPU, guest memory and rendering
+   mode before clicking **起動**. Restart with the same storage folder, image
+   and data size to keep the instance.
+
+## Web download workflow & safety guarantees
+
+Awai VM accepts an `https://` URL pointing to:
+
+- A direct `.zip` archive (such as `awai-arm64-avd.zip`), optionally paired
+  with a manual 64-hex SHA-256 digest or a sibling `SHA256SUMS` file in the
+  same directory.
+- A JSON manifest/pointer (`*.json`), supporting `{ "url", "sha256", "bytes" }`,
+  Awai release-manifest `files` entries (`awai.os.release-manifest.v1`), and
+  OTA-feed offer arrays.
+- A text manifest/pointer (`SHA256SUMS` or `url=` / `sha256=` text pointer).
+
+Managed cache & verification behavior:
+
+- **Storage-local cache**: Downloads stream directly to a `.part` file under
+  `<storage>/Awai OS Images/.tmp/` (or `~/Library/Caches/AwaiVM/images/.tmp/`
+  when no storage folder is selected yet), keeping large archives off the
+  internal boot volume when an external storage folder is chosen.
+- **HTTPS-only remote fetches**: Remote URLs, manifest targets, and HTTP
+  redirects must use `https://`. Plain `http://` is rejected fail-closed
+  (loopback `http://127.0.0.1` / `http://[::1]` / `http://localhost` is only
+  permitted when explicitly enabled via `--allow-insecure-localhost` for local
+  testing).
+- **Fail-closed SHA-256 verification**: Whenever a SHA-256 digest is supplied
+  manually, declared in a manifest, or resolved from a sibling `SHA256SUMS`,
+  Awai VM computes SHA-256 while streaming and rejects mismatches before
+  extraction. Awai-schema manifests (`awai.*`) require a valid SHA-256. If a
+  direct `.zip` is downloaded with no digest available anywhere, Awai VM records
+  it as unverified and displays an explicit warning with the computed SHA-256.
+- **Safe ZIP extraction**: Before extraction, Awai VM parses the ZIP Central
+  Directory (including ZIP64) and verifies matching Local File Headers,
+  rejecting encrypted entries, Zip Slip (`..`, absolute paths, backslashes, NUL
+  bytes), symlinks (`S_IFLNK`), and special files. After extraction into an
+  isolated staging directory, it audits the tree with `lstat` and validates
+  `source.properties` (`SystemImage.TagId=awai`, `SystemImage.Abi=arm64-v8a`,
+  `AndroidVersion.ApiLevel` matching `N` or `N.M`) plus non-empty `system.img`,
+  `vendor.img`, `ramdisk.img` and `kernel-ranchu`. Partial and staging files
+  are removed on failure or cancellation.
+- **Verified cache reuse**: Preparing the same verified archive URL and SHA-256
+  reuses the extracted image from `<cache>/<key>/receipt.json` without
+  re-downloading.
 
 The Android data partition sets guest capacity. Logs and emulator overhead
 consume additional host space. CPU numbers are guest vCPU counts. The GPU
 picker controls the emulator renderer. Snapshots are disabled, so persistence
 checks exercise the disk.
 
+## CLI & automated verification
+
+Prepare and verify an image from a URL without launching the GUI:
+
+```sh
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --prepare-url \
+  "https://example.invalid/awai-arm64-avd.zip" \
+  --storage "/path/to/storage" \
+  --sha256 "<64-hex-sha256>"
+```
+
+Validate an existing local extracted ARM64 image directory:
+
+```sh
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --validate-image "/path/to/arm64-v8a"
+```
+
+Run the automated mock-HTTP download, SHA-256, Zip Slip, symlink, cache-reuse,
+HTTPS-enforcement and local-directory test suite:
+
+```sh
+app="$(android/avd/mac-launcher/build.sh | tail -n 1)"
+python3 android/avd/mac-launcher/test-image-download.py "$app"
+```
+
 Use the executable inside the app bundle to run an Awai image over SSH with
-the same persistent storage configuration as the graphical launcher.
+the same persistent storage configuration as the graphical launcher:
 
 ```sh
 "/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --headless \
@@ -26,6 +97,8 @@ the same persistent storage configuration as the graphical launcher.
 ```
 
 The foreground command exits when the guest stops.
+
+## Forecast & host measurement
 
 The launch screen displays an illustrative revenue scenario for the selected
 vCPU, guest memory and disk. GPU compute and outbound network contributions
