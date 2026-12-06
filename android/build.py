@@ -168,7 +168,39 @@ def store_query_packages(pins=None):
     for i in ids:
         if not re.fullmatch(r'[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+', i): raise SystemExit(f'not a package id for <queries>: {i}')
     return sorted(ids)
-def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_packages=()):
+def store_update_assets(base, expected_sha, expected_signer, version, tools):
+    if digest(base) != expected_sha:
+        raise ValueError("base Store APK SHA-256 differs")
+    certs = run([tools/'apksigner', 'verify', '--print-certs', base], capture_output=True).stdout
+    if re.findall(r'certificate SHA-256 digest: ([a-f0-9]{64})', certs) != [expected_signer]:
+        raise ValueError("base Store APK signer differs")
+    badging = run([tools/'aapt2', 'dump', 'badging', base], capture_output=True).stdout
+    package = re.search(r"^package: name='network\.awai\.store' versionCode='(\d+)'", badging)
+    if package is None or 'application-debuggable' in badging:
+        raise ValueError("expected a non-debuggable production Store APK")
+    if version <= int(package[1]):
+        raise ValueError("Store update version must exceed the base version")
+
+    names = ('catalog.json', 'catalog.sig', 'catalog-data.js', 'store-root.der', 'keys.txt', 'keys.sig')
+    with zipfile.ZipFile(base) as archive:
+        files = [member.filename.removeprefix('assets/') for member in archive.infolist()
+                 if re.fullmatch(r'assets/packages/[a-z0-9][a-z0-9-]*\.apk', member.filename)]
+        if len(set(files)) != len(files):
+            raise ValueError("duplicate bundled Store APK")
+        assets = {name: archive.read(f'assets/{name}') for name in (*names, *files)}
+        online = archive.read('assets/online-pins.json')
+        try:
+            info = archive.getinfo('assets/fdroid-update.json')
+        except KeyError:
+            pass
+        else:
+            if info.file_size > 4096:
+                raise ValueError('base Store repository configuration exceeds the byte limit')
+            assets['fdroid-update.json'] = archive.read(info)
+    return assets, online
+
+
+def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_packages=(), fdroid=False):
     perms = ''
     extra = ''
     home = ''
@@ -194,6 +226,8 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     if kind == 'store':
         perms = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/><uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>' + ('<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' if online else '')
         extra = '<receiver android:name="network.awai.platform.InstallReceiver" android:exported="false"/>' + ('<service android:name="network.awai.platform.AutoUpdateJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>' if online else '')
+        if fdroid and not online:
+            perms += '<uses-permission android:name="android.permission.INTERNET"/>'
     if kind == 'yotei':
         perms = '<permission android:name="network.awai.permission.READ_AGENDA" android:protectionLevel="signature"/>'
         extra = '<provider android:name="network.itonami.yotei.AgendaProvider" android:authorities="network.itonami.yotei.agenda" android:exported="true" android:readPermission="network.awai.permission.READ_AGENDA" android:writePermission="network.awai.permission.READ_AGENDA"/>'
@@ -205,6 +239,8 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     round_icon = ' android:roundIcon="@drawable/yotei_crest_round"' if kind == 'yotei' else ''
     title={'home':'Awai Home','store':'itonami Store','yotei':'Yotei','torihiki':'Torihiki'}[kind]
     known={'network.awai.drive','network.awai.yataverse','network.itonami.yotei','network.itonami.torihiki','network.awai.store'}
+    if kind == 'store':
+        query_packages = (*query_packages, 'network.awai.installer')
     listed=''.join(f'<package android:name="{p}"/>' for p in query_packages if p not in known)
     return f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="{version}" android:versionName="0.1.{version-1}">
       <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37"/>{perms}
@@ -218,11 +254,17 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--version',type=int,default=1);ap.add_argument('--sdk',type=pathlib.Path,default=pathlib.Path.home()/'Library/Android/sdk');ap.add_argument('--java',type=pathlib.Path,default=pathlib.Path('/opt/homebrew/opt/openjdk/bin'));ap.add_argument('--out',type=pathlib.Path,default=ROOT/'.agent-output/android');ap.add_argument('--skip-cljs',action='store_true');ap.add_argument('--online-pins',type=pathlib.Path);ap.add_argument('--catalog-revision',type=int,default=None);ap.add_argument('--itonami-apk',type=pathlib.Path,default=None);ap.add_argument('--torihiki-bot-apk',type=pathlib.Path,default=None);ap.add_argument('--tabi-mikake-apk',type=pathlib.Path,default=None);ap.add_argument('--deai-apk',type=pathlib.Path,default=None);ap.add_argument('--hiring-apk',type=pathlib.Path,default=None);ap.add_argument('--kumade-apk',type=pathlib.Path,default=None);ap.add_argument('--payment-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/payment-drafts (AWAI-3157/3159)');ap.add_argument('--securities-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/securities-drafts (AWAI-3158/3159)');ap.add_argument('--local-apps-dir',type=pathlib.Path,default=None);ap.add_argument('--home-only',action='store_true')
+    ap.add_argument('--fdroid-update-config', type=pathlib.Path,
+                    help='Public Awai Store HTTPS repository and Android installer trust pins')
     ap.add_argument('--agent-trace-apk', type=pathlib.Path, help='Development-signed APK from app-itonami-agent-trace')
     ap.add_argument('--agent-trace-online', action='store_true', help='Admit the feed-enabled agent trace APK with INTERNET')
     ap.add_argument('--agent-trace-sha256', help='Expected SHA-256 from the source app build receipt')
     ap.add_argument('--bundle-registry-assoc', action='store_true', help='Bundle the pinned release-signed Registry Assoc APK')
     ap.add_argument('--unsigned-home', action='store_true', help='Build a non-debuggable Home APK for a separate APK signing service')
+    ap.add_argument('--unsigned-store-update', type=pathlib.Path,
+                    help='prepare an unsigned Store update using the trusted assets from this signed base Store APK')
+    ap.add_argument('--store-base-sha256')
+    ap.add_argument('--store-base-signer-sha256')
     ap.add_argument('--dapp-distribution', type=pathlib.Path)
     ap.add_argument('--store-package', choices=['network.awai.store','network.awai.store.p2p.preview'], default='network.awai.store')
     ap.add_argument('--store-only', action='store_true')
@@ -246,6 +288,19 @@ def main():
         args.home_only = True
         if args.out.exists() and any(args.out.iterdir()):
             ap.error('--unsigned-home requires an empty output directory')
+    if args.unsigned_store_update:
+        if (args.release or args.home_only or args.online_pins or args.store_package != 'network.awai.store'
+                or args.key_list or args.catalog_keystore or args.catalog_key_alias or args.catalog_pass_env
+                or args.catalog_revision is not None):
+            ap.error('--unsigned-store-update reuses the production base Store trust and online pins')
+        if not all(re.fullmatch(r'[a-f0-9]{64}', pin or '') for pin in
+                   (args.store_base_sha256, args.store_base_signer_sha256)):
+            ap.error('--unsigned-store-update requires the base APK and signer SHA-256 pins')
+        if args.out.exists() and any(args.out.iterdir()):
+            ap.error('--unsigned-store-update requires an empty output directory')
+    elif args.store_base_sha256 or args.store_base_signer_sha256:
+        ap.error('base Store pins require --unsigned-store-update')
+    unsigned_output = args.unsigned_home or args.unsigned_store_update is not None
     if bool(args.agent_trace_apk) != bool(args.agent_trace_sha256):
         ap.error('--agent-trace-apk and --agent-trace-sha256 must be supplied together')
     if args.agent_trace_online and not args.agent_trace_apk:
@@ -261,6 +316,14 @@ def main():
         except (OSError, ValueError) as exc:
             raise SystemExit(f'invalid --online-pins ({args.online_pins}): {exc}')
     out=args.out.resolve();out.mkdir(parents=True,exist_ok=True);tools=args.sdk/'build-tools/36.1.0';jar=args.sdk/'platforms/android-37.0/android.jar'
+    if args.unsigned_store_update:
+        try:
+            inherited_store_assets, inherited_online_pins = store_update_assets(
+                args.unsigned_store_update, args.store_base_sha256, args.store_base_signer_sha256, args.version, tools)
+            if inherited_online_pins.strip() != b'null':
+                pins_online, pins_serialized = validate_online_pins_bytes(inherited_online_pins)
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
+            ap.error(f'cannot prepare Store update: {error}')
     key=args.keystore
     if args.keystore_pass_env is not None and not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', args.keystore_pass_env):
         ap.error('--keystore-pass-env takes the name of an environment variable')
@@ -278,30 +341,58 @@ def main():
     # AWAI-3775: the Store trusts a root and a root-signed key list, and the bundled catalog is signed by a listed
     # catalog key, never by the APK key. Defaults: the published development list (store/keys/store-root.der and
     # store/latest/keys-envelope.json) and the development catalog key in ~/.android/awai-store-dev.
-    if not args.key_list:
-        args.key_list=out/'key-list';args.key_list.mkdir(exist_ok=True)
-        shutil.copyfile(ROOT/'store/keys/store-root.der',args.key_list/'store-root.der')
-        published=json.loads((ROOT/'store/latest/keys-envelope.json').read_text())
-        (args.key_list/'keys.txt').write_bytes(published['raw'].encode('ascii'))
-        (args.key_list/'keys.sig').write_bytes(base64.b64decode(published['signature']))
-    if not args.catalog_keystore:
-        if args.catalog_key_alias or args.catalog_pass_env:ap.error('--catalog-key-alias and --catalog-pass-env need --catalog-keystore')
-        if not DEV_CATALOG_KEYSTORE.is_file() or not DEV_KEY_PASSWORD.is_file():
-            raise SystemExit(f'missing the development catalog key {DEV_CATALOG_KEYSTORE}: see store/keys/README.md, or give --key-list and --catalog-keystore')
-        # Read into this process's environment only; SignCatalog reads it from there, never from the command line.
-        os.environ['AWAI_STORE_DEV_PASS']=DEV_KEY_PASSWORD.read_text().strip()
-        args.catalog_keystore,args.catalog_key_alias,args.catalog_pass_env=DEV_CATALOG_KEYSTORE,'catalog','AWAI_STORE_DEV_PASS'
-    if not (args.catalog_key_alias and args.catalog_pass_env):
-        ap.error('--catalog-keystore needs --catalog-key-alias and --catalog-pass-env')
-    if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', args.catalog_pass_env) or not os.environ.get(args.catalog_pass_env):
-        ap.error('--catalog-pass-env takes the name of a set environment variable')
-    if args.catalog_keystore.resolve()==key.resolve() and args.catalog_key_alias==args.key_alias:
-        ap.error('the catalog key must not be the APK signing key')
-    key_list=json.loads(run(['python3',ROOT/'android/key-list.py','verify','--dir',args.key_list],capture_output=True).stdout)
-    def catalog_sign(data,key_out,sig_out,**kw):
-        return run([args.java/'java','-cp',out,'SignCatalog',args.catalog_keystore,data,key_out,sig_out,args.catalog_key_alias,args.catalog_pass_env],**kw)
+    if not args.unsigned_store_update:
+        if not args.key_list:
+            args.key_list=out/'key-list';args.key_list.mkdir(exist_ok=True)
+            shutil.copyfile(ROOT/'store/keys/store-root.der',args.key_list/'store-root.der')
+            published=json.loads((ROOT/'store/latest/keys-envelope.json').read_text())
+            (args.key_list/'keys.txt').write_bytes(published['raw'].encode('ascii'))
+            (args.key_list/'keys.sig').write_bytes(base64.b64decode(published['signature']))
+        if not args.catalog_keystore:
+            if args.catalog_key_alias or args.catalog_pass_env:ap.error('--catalog-key-alias and --catalog-pass-env need --catalog-keystore')
+            if not DEV_CATALOG_KEYSTORE.is_file() or not DEV_KEY_PASSWORD.is_file():
+                raise SystemExit(f'missing the development catalog key {DEV_CATALOG_KEYSTORE}: see store/keys/README.md, or give --key-list and --catalog-keystore')
+            # Read into this process's environment only; SignCatalog reads it from there, never from the command line.
+            os.environ['AWAI_STORE_DEV_PASS']=DEV_KEY_PASSWORD.read_text().strip()
+            args.catalog_keystore,args.catalog_key_alias,args.catalog_pass_env=DEV_CATALOG_KEYSTORE,'catalog','AWAI_STORE_DEV_PASS'
+        if not (args.catalog_key_alias and args.catalog_pass_env):
+            ap.error('--catalog-keystore needs --catalog-key-alias and --catalog-pass-env')
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', args.catalog_pass_env) or not os.environ.get(args.catalog_pass_env):
+            ap.error('--catalog-pass-env takes the name of a set environment variable')
+        if args.catalog_keystore.resolve()==key.resolve() and args.catalog_key_alias==args.key_alias:
+            ap.error('the catalog key must not be the APK signing key')
+        key_list=json.loads(run(['python3',ROOT/'android/key-list.py','verify','--dir',args.key_list],capture_output=True).stdout)
+        def catalog_sign(data,key_out,sig_out,**kw):
+            return run([args.java/'java','-cp',out,'SignCatalog',args.catalog_keystore,data,key_out,sig_out,args.catalog_key_alias,args.catalog_pass_env],**kw)
+    fdroid_config = inherited_store_assets.get('fdroid-update.json') if args.unsigned_store_update else None
+    if args.fdroid_update_config or fdroid_config is not None:
+        if args.home_only or args.store_package != 'network.awai.store':
+            ap.error('--fdroid-update-config requires a network.awai.store build')
+        try:
+            if args.fdroid_update_config:
+                fdroid_config = args.fdroid_update_config.read_bytes()
+            if len(fdroid_config) > 4096:
+                raise ValueError('file exceeds 4096 bytes')
+            value = json.loads(fdroid_config)
+            if set(value) != {'repository', 'repositorySha256', 'installerSha256',
+                              'earliestTimestampMs', 'latestTimestampMs'}:
+                raise ValueError('unexpected fields')
+            url = urllib.parse.urlsplit(value['repository'])
+            if (url.scheme != 'https' or not url.hostname or url.port is not None
+                    or url.username is not None or url.query or url.fragment
+                    or not re.fullmatch(r'(/[A-Za-z0-9_-]+)+/', url.path)):
+                raise ValueError('expected an HTTPS repository directory')
+            if not all(re.fullmatch(r'[0-9a-f]{64}', value[k]) for k in ('repositorySha256', 'installerSha256')):
+                raise ValueError('expected SHA-256 certificate pins')
+            first, last = value['earliestTimestampMs'], value['latestTimestampMs']
+            if type(first) is not int or type(last) is not int or not 0 < first <= last < 2**63:
+                raise ValueError('invalid timestamp window')
+        except (OSError, ValueError, KeyError, TypeError) as invalid:
+            ap.error(f'--fdroid-update-config: {invalid}')
     required=[jar,tools/'aapt2',tools/'d8',tools/'zipalign',args.java/'javac']
-    if not args.unsigned_home:
+    if not args.home_only:
+        required.extend([tools/'aidl', jar.parent/'framework.aidl'])
+    if not unsigned_output:
         required.extend([tools/'apksigner',key])
     for f in required:
         if not f.is_file():raise SystemExit(f'missing build prerequisite: {f}')
@@ -325,7 +416,9 @@ def main():
     consent=ROOT/'otehon/shell/vendor/kotoba-client-consent.css'
     if digest(consent)!=pins['files']['kotoba-client-consent.css']:raise SystemExit('canonical consent CSS pin drift')
     shutil.copyfile(consent,assets/'runtime-consent.css')
-    (assets/'online-pins.json').write_text(pins_serialized, encoding='utf-8')
+    (assets/'online-pins.json').write_bytes(
+        inherited_online_pins if args.unsigned_store_update else pins_serialized.encode('utf-8')
+    )
     (assets/'online-data.js').write_text('window.ItonamiOnlinePins='+pins_serialized+';\n', encoding='utf-8')
     if pins_online:
         connect=run(['node',ROOT/'android/online-csp.mjs'],input=json.dumps({'assets':str(assets),'pins':pins_online,'pinsJson':pins_serialized,'descriptor':common['descriptor']}),capture_output=True).stdout.strip()
@@ -346,7 +439,7 @@ def main():
         path=folder/'styles.xml'
         path.write_text(path.read_text().replace('</resources>','<style name="AwaiHomeTheme" parent="AwaiTheme"><item name="android:windowSplashScreenBackground">@color/awai_background</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/awai_mark</item><item name="android:windowSplashScreenBehavior">icon_preferred</item></style></resources>'))
     fp=None
-    if not args.unsigned_home:
+    if not unsigned_output:
         run([args.java/'javac','-d',out,ROOT/'android/SignCatalog.java'])
         # SignCatalog emits only a public certificate fingerprint.
         probe=out/'probe';probe.write_bytes(b'fingerprint')
@@ -355,11 +448,18 @@ def main():
     def build(kind,pkg,activity):
         stage=out/f'{kind}-v{args.version}';stage.mkdir(exist_ok=True);classes=stage/'classes';classes.mkdir(exist_ok=True);gen=stage/'gen';gen.mkdir(exist_ok=True);dex=stage/'dex';dex.mkdir(exist_ok=True)
         # Explicitly rebuild only this task's generated outputs; unrelated workspace data is untouched.
-        xml=stage/'AndroidManifest.xml';xml.write_text(manifest(pkg,activity,args.version,kind,bool(pins_online),debuggable=not (args.unsigned_home or args.release),
-                                                                query_packages=store_query_packages(pins_online) if kind=='store' else ()))
+        xml=stage/'AndroidManifest.xml';xml.write_text(manifest(pkg,activity,args.version,kind,bool(pins_online),debuggable=not (unsigned_output or args.release),
+                                                                query_packages=store_query_packages(pins_online) if kind=='store' else (),
+                                                                fdroid=kind=='store' and fdroid_config is not None))
         staged_assets=stage/'assets'
         shutil.copytree(assets,staged_assets,dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('packages','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig') if kind!='store' else None)
+        if kind == 'store':
+            config_path = staged_assets/'fdroid-update.json'
+            if fdroid_config is not None:
+                config_path.write_bytes(fdroid_config)
+            else:
+                config_path.unlink(missing_ok=True)
         if kind!='store':
             (staged_assets/'catalog-data.js').write_text('window.ItonamiCatalog={apps:[]};\n')
             (staged_assets/'online-data.js').write_text('window.ItonamiOnlinePins=null;\n')
@@ -376,14 +476,21 @@ def main():
         (staged_assets/'assets.list').write_text('\n'.join(files)+'\n')
         run([tools/'aapt2','compile','--dir',resources,'-o',stage/'resources.zip'])
         run([tools/'aapt2','link','-o',stage/'resources.apk','--manifest',xml,'-I',jar,'--java',gen,'-R',stage/'resources.zip','-A',staged_assets,'--auto-add-overlay'])
+        if kind == 'store':
+            fdroid = ROOT/'deploy/fdroid'
+            aidl_root = fdroid/'aidl'
+            for aidl in sorted(aidl_root.rglob('*.aidl')):
+                run([tools/'aidl', f'-p{jar.parent/"framework.aidl"}', f'-I{aidl_root}', f'-o{gen}', aidl])
         sources=list((ROOT/'android/shared/src').rglob('*.java'))+list((ROOT/'android'/kind/'src').rglob('*.java'))+list((ROOT/'packages/awai-system-bars/android').rglob('*.java'))+list(gen.rglob('*.java'))
+        if kind == 'store':
+            sources.append(fdroid/'installer/src/network/awai/installer/FdroidUpdateProof.java')
         run([args.java/'javac','--release','8','-encoding','UTF-8','-cp',jar,'-d',classes,*sources])
         run([tools/'d8','--min-api','33','--lib',jar,'--output',dex,*classes.rglob('*.class')])
         unsigned=stage/'unsigned.apk';shutil.copyfile(stage/'resources.apk',unsigned)
         with zipfile.ZipFile(unsigned,'a',compression=zipfile.ZIP_DEFLATED)as z:
             for f in dex.glob('*.dex'):z.write(f,f.name)
         run([tools/'zipalign','-f','4',unsigned,stage/'aligned.apk'])
-        if args.unsigned_home:
+        if args.unsigned_home or args.unsigned_store_update:
             apk=out/f'{kind}-v{args.version}-unsigned.apk'
             shutil.copyfile(stage/'aligned.apk',apk)
             return apk
@@ -401,6 +508,20 @@ def main():
         home=build('home','network.awai.home','network.awai.home.HomeActivity')
         report={'schema':'awai.android.home-build.v1','version':args.version,'publicSignerSha256':fp,'runtime':pins,'artifacts':{home.name:{'sha256':digest(home),'bytes':home.stat().st_size}},'identitySourceSha256':digest(ROOT/'android/client/identity-entry.js'),'identityVerifierSha256':digest(ROOT/'otehon/shell/src/identity/link.js'),'deviceSourceSha256':digest(ROOT/'otehon/shell/src/identity/device.js')}
         (out/f'home-build-v{args.version}.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2));return
+    if args.unsigned_store_update:
+        for name, content in inherited_store_assets.items():
+            destination = assets / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(content)
+        store = build('store', args.store_package, 'network.awai.store.StoreActivity')
+        report = {
+            'schema': 'awai.android.store-update.v1', 'version': args.version,
+            'baseSha256': args.store_base_sha256, 'expectedSignerSha256': args.store_base_signer_sha256,
+            'unsignedApkSha256': digest(store),
+        }
+        (out / f'store-update-v{args.version}.json').write_text(json.dumps(report, indent=2)+'\n')
+        print(json.dumps(report, indent=2))
+        return
     # --store-only reuses the Yotei APK of an earlier full build in the same output directory, and builds it when there is none.
     previous_yotei=out/f'yotei-v{args.version}.apk'
     yotei=previous_yotei if args.store_only and previous_yotei.is_file() else build('yotei','network.itonami.yotei','network.itonami.yotei.YoteiActivity')
