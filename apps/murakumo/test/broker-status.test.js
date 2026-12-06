@@ -4,9 +4,13 @@ import fs from 'node:fs';
 import {
  describeGpuEngine,
  describeLoadedSummary,
+ describeThisDeviceCard,
  selectGenerationRoute,
  describeGenerationEngine,
  describeBrokerError,
+ invalidateBrokerStatus,
+ reconcileBrokerStatus,
+ createBrokerStatusController,
 } from '../client/broker-status.js';
 
 const enLabels = {
@@ -263,4 +267,127 @@ test('describeBrokerError maps all AWAI-4309 refusal codes honestly (EN + JA) an
  }
  assert.equal(describeBrokerError('java.lang.SecurityException: secret stack trace', 'en'), null);
  assert.equal(describeBrokerError('secret-prompt-leak', 'ja'), null);
+});
+
+test('consent activity resume re-verification succeeds: GPU stays In-VM Vulkan on both panels and never flashes Unknown', async () => {
+ const verifiedStatus = {
+  engine: 'in-vm-ollama-vulkan',
+  loaded: false,
+  broker: {
+   available: true,
+   connected: true,
+   remote: false,
+   transport: 'android-binder',
+   backend: 'in-vm-ollama-vulkan',
+   accelerator: 'In-VM Vulkan (Ollama · Apple M4 via Binder)',
+   allowedModels: ['gemma3-4b-local'],
+  },
+ };
+ let probeCount = 0;
+ const observedTexts = [];
+ const controller = createBrokerStatusController({
+  initialStatus: verifiedStatus,
+  probeStatus: async () => {
+   probeCount += 1;
+   // Simulate async Binder round-trip on Activity resume.
+   await new Promise(resolve => setTimeout(resolve, 5));
+   return verifiedStatus;
+  },
+  onUpdate: next => {
+   observedTexts.push(describeGpuEngine(next, 'en').text);
+  },
+ });
+
+ // Before probe settles, current status must still reflect verified GPU (no flash to Unknown).
+ const duringProbe = describeGpuEngine(controller.getStatus(), 'en');
+ assert.equal(duringProbe.active, true);
+ assert.doesNotMatch(duringProbe.text, /Unknown/i);
+
+ const resumed = await controller.verifyLive();
+ assert.equal(probeCount, 1, 'resume must perform a live broker probe instead of blindly reusing cache');
+ const gpu = describeGpuEngine(resumed, 'en');
+ assert.equal(gpu.active, true);
+ assert.equal(gpu.text, 'In-VM Vulkan (Ollama · Apple M4 via Binder)');
+ assert.doesNotMatch(gpu.text, /Unknown/i);
+
+ // Both This device panel and All devices -> This device card show In-VM Vulkan (never Unknown).
+ const card = describeThisDeviceCard(null, resumed, [], 'en', enLabels, fakeTimeFmt);
+ assert.equal(card.gpu.active, true);
+ assert.equal(card.gpu.text, 'In-VM Vulkan (Ollama · Apple M4 via Binder)');
+ assert.match(card.loaded.name, /In-VM Vulkan ready · gemma3-4b-local/);
+ assert.deepEqual(observedTexts, ['In-VM Vulkan (Ollama · Apple M4 via Binder)']);
+});
+
+test('broker disconnect or failed resume probe immediately invalidates GPU to Local CPU engine (Broker unavailable)', async () => {
+ const verifiedStatus = {
+  engine: 'in-vm-ollama-vulkan',
+  loaded: false,
+  broker: {
+   available: true,
+   connected: true,
+   remote: false,
+   transport: 'android-binder',
+   backend: 'in-vm-ollama-vulkan',
+   accelerator: 'In-VM Vulkan (Ollama · Apple M4 via Binder)',
+   allowedModels: ['gemma3-4b-local'],
+  },
+ };
+
+ // Case 1: Immediate disconnect invalidation (onServiceDisconnected / onBindingDied)
+ // also supersedes an in-flight positive probe so stale GPU state can never resurrect.
+ let resolveInFlight;
+ const updates = [];
+ const controller = createBrokerStatusController({
+  initialStatus: verifiedStatus,
+  probeStatus: () => new Promise(resolve => { resolveInFlight = resolve; }),
+  onUpdate: next => updates.push(describeGpuEngine(next, 'en')),
+ });
+
+ const pendingProbe = controller.verifyLive();
+ const invalidated = controller.invalidateDisconnected('broker-unavailable');
+ const gpuAfterDisconnect = describeGpuEngine(invalidated, 'en');
+ assert.equal(gpuAfterDisconnect.active, false);
+ assert.equal(gpuAfterDisconnect.connected, false);
+ assert.equal(gpuAfterDisconnect.text, 'Local CPU engine (Broker unavailable)');
+ assert.equal(
+  describeThisDeviceCard(null, invalidated, [], 'en', enLabels, fakeTimeFmt).gpu.text,
+  'Local CPU engine (Broker unavailable)'
+ );
+
+ // Resolve the stale in-flight positive probe after disconnect; state MUST remain invalidated.
+ resolveInFlight(verifiedStatus);
+ await pendingProbe;
+ assert.equal(describeGpuEngine(controller.getStatus(), 'en').active, false);
+ assert.equal(describeGpuEngine(controller.getStatus(), 'en').text, 'Local CPU engine (Broker unavailable)');
+ assert.equal(updates.length, 1);
+
+ // Case 2: Resume re-verification probe throws (broker dead/disabled) -> immediate invalidation.
+ const failController = createBrokerStatusController({
+  initialStatus: verifiedStatus,
+  probeStatus: async () => { throw new Error('broker-unavailable'); },
+  onUpdate: () => {},
+ });
+ const afterFailedResume = await failController.verifyLive();
+ const failGpuEn = describeGpuEngine(afterFailedResume, 'en');
+ const failGpuJa = describeGpuEngine(afterFailedResume, 'ja');
+ assert.equal(failGpuEn.active, false);
+ assert.equal(failGpuEn.text, 'Local CPU engine (Broker unavailable)');
+ assert.equal(failGpuJa.text, 'ローカル CPU エンジン（ブローカー未接続）');
+
+ // Case 3: Pure helpers strip stale GPU claims on null or spoofed remote=true probes.
+ assert.equal(
+  describeGpuEngine(invalidateBrokerStatus(verifiedStatus), 'en').text,
+  'Local CPU engine (Broker unavailable)'
+ );
+ assert.equal(
+  describeGpuEngine(reconcileBrokerStatus(verifiedStatus, null), 'en').text,
+  'Local CPU engine (Broker unavailable)'
+ );
+ assert.equal(
+  describeGpuEngine(
+   reconcileBrokerStatus(verifiedStatus, { broker: { available: true, connected: true, remote: true } }),
+   'en'
+  ).text,
+  'Local CPU engine (Broker unavailable)'
+ );
 });

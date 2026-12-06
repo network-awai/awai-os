@@ -14,6 +14,7 @@ import network.awai.inference.broker.InferenceBrokerEngine;
 import network.awai.inference.broker.InferenceBrokerPolicy;
 import network.awai.inference.broker.InferenceOperation;
 import network.awai.inference.broker.InferenceResponse;
+import network.awai.inference.broker.InferenceRuntimeClient;
 
 /**
  * Authenticated In-VM Android Binder Service for guest-local Vulkan inference (AWAI-4309 v0.2).
@@ -95,6 +96,14 @@ public class AwaiInferenceBrokerService extends Service {
     }
 
     /**
+     * Returns the in-VM guest-local runtime client (strictly 127.0.0.1 loopback or broker-private
+     * UDS; never host-bridged or cloud). Subclasses may override for QA harnesses.
+     */
+    protected InferenceRuntimeClient createRuntimeClient() {
+        return InVmOllamaRuntimeClient.defaultLocal();
+    }
+
+    /**
      * Subclasses or dependency wiring in the hosting Awai OS system/broker APK override this
      * to inject the pinned production caller allowlist, model digests, active VM session verifier,
      * and canonical Kotoba consent store.
@@ -108,7 +117,7 @@ public class AwaiInferenceBrokerService extends Service {
                 new AndroidCallerVerifier(this),
                 new InMemoryVmSessionVerifier("awai-vm-uninitialized"),
                 new InMemoryConsentStore(),
-                InVmOllamaRuntimeClient.defaultLocal(),
+                createRuntimeClient(),
                 new SafeAndroidAuditLogger(),
                 System::currentTimeMillis);
     }

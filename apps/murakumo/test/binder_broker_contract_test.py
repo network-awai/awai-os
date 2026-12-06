@@ -82,11 +82,31 @@ class MurakumoBinderContractTest(unittest.TestCase):
     def test_ui_wires_broker_generate_route_and_engine_badge(self):
         html = HTML.read_text(encoding="utf-8")
         js = APP_JS.read_text(encoding="utf-8")
+        plugin = PLUGIN.read_text(encoding="utf-8")
+        bridge = BRIDGE.read_text(encoding="utf-8")
+        client_java = (
+            APP.parents[1]
+            / "packages/awai-inference-broker/android/src/network/awai/inference/broker/android/AwaiInferenceBrokerClient.java"
+        ).read_text(encoding="utf-8")
         self.assertIn('id="result-engine"', html)
         self.assertIn("selectGenerationRoute", js)
         self.assertIn("describeGenerationEngine", js)
         self.assertIn("describeBrokerError", js)
+        self.assertIn("describeThisDeviceCard", js)
+        self.assertIn("createBrokerStatusController", js)
+        self.assertIn("awai-broker-disconnected", js)
+        self.assertIn("awai-broker-resume", js)
+        self.assertIn("visibilitychange", js)
         self.assertIn("route:'broker'", js)
+        self.assertIn("override fun onResume(", plugin)
+        self.assertIn("override fun load(", plugin)
+        self.assertIn("awai-broker-disconnected", plugin)
+        self.assertIn("awai-broker-resume", plugin)
+        self.assertIn("setDisconnectListener", bridge)
+        self.assertIn("invalidateConnection", bridge)
+        self.assertIn("onServiceDisconnected", client_java)
+        self.assertIn("onBindingDied", client_java)
+        self.assertIn("setOnDisconnectedListener", client_java)
 
     def test_css_1280x800_landscape_scroll_invariants(self):
         css = CSS.read_text(encoding="utf-8")

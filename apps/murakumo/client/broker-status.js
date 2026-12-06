@@ -193,6 +193,119 @@ const WIRE_TO_LOCAL_CODE = {
  INVALID_REQUEST: 'invalid-request',
 };
 
+export function unavailableBrokerSnapshot(
+ reason = 'broker-unavailable',
+ connected = false,
+ backend = 'llama.cpp-cpu'
+) {
+ return {
+  available: false,
+  connected: Boolean(connected),
+  remote: false,
+  transport: connected ? 'android-binder' : 'none',
+  backend: typeof backend === 'string' && backend.trim() ? backend.trim() : 'llama.cpp-cpu',
+  accelerator: '',
+  vmInstanceId: '',
+  activeSessionId: '',
+  allowedModels: [],
+  reason: typeof reason === 'string' && reason.trim() ? reason.trim() : 'broker-unavailable',
+ };
+}
+
+/**
+ * Immediately invalidates any cached GPU/broker claim when the Binder service disconnects,
+ * dies, or fails a live probe. Guarantees zero stale GPU state.
+ */
+export function invalidateBrokerStatus(prevStatus, reason = 'broker-unavailable') {
+ const base = prevStatus && typeof prevStatus === 'object' ? { ...prevStatus } : {};
+ return {
+  ...base,
+  engine: 'llama.cpp',
+  remote: false,
+  broker: unavailableBrokerSnapshot(reason, false, 'llama.cpp-cpu'),
+ };
+}
+
+/**
+ * Reconciles a live status probe result against the previous status fail-closed.
+ * Rejects null/malformed probes and any remote=true spoof by immediately invalidating GPU claims.
+ */
+export function reconcileBrokerStatus(prevStatus, nextStatus) {
+ if (!nextStatus || typeof nextStatus !== 'object') {
+  return invalidateBrokerStatus(prevStatus, 'broker-unavailable');
+ }
+ const broker = nextStatus.broker;
+ if (!broker || typeof broker !== 'object' || broker.remote === true) {
+  return {
+   ...nextStatus,
+   engine: 'llama.cpp',
+   remote: false,
+   broker: unavailableBrokerSnapshot('broker-unavailable', false, 'llama.cpp-cpu'),
+  };
+ }
+ return nextStatus;
+}
+
+/**
+ * Describes the local "This device" card inside All devices so it stays truthful and consistent
+ * with the primary "This device" panel: displays verified In-VM Vulkan status when connected,
+ * never falls back to "Unknown" while the authenticated Binder broker is active, and immediately
+ * reflects "Local CPU engine (Broker unavailable)" when disconnected.
+ */
+export function describeThisDeviceCard(usage, status, catalog, lang, labels, timeFmt) {
+ const gpu = describeGpuEngine(status, lang);
+ const loaded = describeLoadedSummary(usage, status, catalog, lang, labels, timeFmt);
+ return { gpu, loaded };
+}
+
+/**
+ * Pure controller coordinating live broker re-verification on Activity resume / visibilitychange
+ * and immediate synchronous invalidation on Binder disconnect / death.
+ *
+ * Guarantees:
+ * - Returning from AwaiInferenceConsentActivity always re-verifies live broker status (never
+ *   blindly trusting stale cached state and never flashing "Unknown" while connected).
+ * - Broker disconnect immediately invalidates GPU to "Local CPU engine (Broker unavailable)" and
+ *   supersedes any stale in-flight positive probe via a monotonic sequence counter.
+ */
+export function createBrokerStatusController({ probeStatus, onUpdate, initialStatus = null }) {
+ let current = initialStatus;
+ let seq = 0;
+
+ return {
+  getStatus() {
+   return current;
+  },
+  invalidateDisconnected(reason = 'broker-unavailable') {
+   seq += 1;
+   current = invalidateBrokerStatus(current, reason);
+   if (typeof onUpdate === 'function') {
+    onUpdate(current);
+   }
+   return current;
+  },
+  async verifyLive() {
+   const mySeq = ++seq;
+   try {
+    const probed = await probeStatus();
+    if (mySeq !== seq) {
+     return current;
+    }
+    current = reconcileBrokerStatus(current, probed);
+   } catch {
+    if (mySeq !== seq) {
+     return current;
+    }
+    current = invalidateBrokerStatus(current, 'broker-unavailable');
+   }
+   if (typeof onUpdate === 'function') {
+    onUpdate(current);
+   }
+   return current;
+  },
+ };
+}
+
 /**
  * Maps a fixed native or broker error code to an honest localized user-facing message.
  * Returns null for unrecognized strings so raw internal traces are never shown.

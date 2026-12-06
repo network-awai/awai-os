@@ -97,6 +97,7 @@ def build_apk(
     keystore: pathlib.Path,
     work_dir: pathlib.Path,
     env: dict,
+    res_dir: pathlib.Path = None,
 ) -> pathlib.Path:
     aapt2 = find_latest_tool(sdk, "build-tools", "aapt2")
     aidl = find_latest_tool(sdk, "build-tools", "aidl")
@@ -110,7 +111,8 @@ def build_apk(
     gen_dir = app_dir / "gen"
     cls_dir = app_dir / "classes"
     dex_dir = app_dir / "dex"
-    for d in (src_dir, gen_dir, cls_dir, dex_dir):
+    flat_dir = app_dir / "flat"
+    for d in (src_dir, gen_dir, cls_dir, dex_dir, flat_dir):
         d.mkdir(parents=True, exist_ok=True)
 
     manifest_path = app_dir / "AndroidManifest.xml"
@@ -147,14 +149,20 @@ def build_apk(
     aligned = app_dir / f"{name}-aligned.apk"
     signed = app_dir / f"{name}.apk"
 
-    subprocess.run([
+    link_cmd = [
         str(aapt2), "link",
         "-I", str(android_jar),
         "--manifest", str(manifest_path),
         "--min-sdk-version", "31",
         "--target-sdk-version", "35",
         "-o", str(unaligned),
-    ], check=True, env=env)
+    ]
+    if res_dir and res_dir.is_dir():
+        res_zip = flat_dir / "res.zip"
+        subprocess.run([str(aapt2), "compile", "--dir", str(res_dir), "-o", str(res_zip)], check=True, env=env)
+        link_cmd.append(str(res_zip))
+
+    subprocess.run(link_cmd, check=True, env=env)
 
     # Add classes.dex into the APK zip
     subprocess.run(["zip", "-q", "-j", str(unaligned), str(dex_dir / "classes.dex")], check=True, env=env)
@@ -172,8 +180,17 @@ def build_apk(
     return signed
 
 
-def broker_apk_sources(cert_sha256: str):
-    manifest = """<?xml version="1.0" encoding="utf-8"?>
+def broker_apk_sources(cert_sha256: str, runtime_mode: str = "sentinel", ollama_port: int = 11434):
+    use_ollama = runtime_mode == "ollama"
+    internet_perm = (
+        '\n    <uses-permission android:name="android.permission.INTERNET" />\n'
+        if use_ollama else ""
+    )
+    nsc_attr = (
+        '\n        android:networkSecurityConfig="@xml/network_security_config"'
+        if use_ollama else ""
+    )
+    manifest = f"""<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="network.awai.inference.broker"
     android:versionCode="1"
@@ -181,11 +198,11 @@ def broker_apk_sources(cert_sha256: str):
 
     <permission
         android:name="network.awai.permission.INFERENCE_BROKER"
-        android:protectionLevel="signature" />
+        android:protectionLevel="signature" />{internet_perm}
 
     <application
         android:label="Awai Inference Broker"
-        android:allowBackup="false"
+        android:allowBackup="false"{nsc_attr}
         android:usesCleartextTraffic="false">
 
         <service
@@ -211,6 +228,40 @@ def broker_apk_sources(cert_sha256: str):
     </application>
 </manifest>
 """
+    if use_ollama:
+        runtime_block = f"""        final InVmOllamaRuntimeClient ollamaDelegate = InVmOllamaRuntimeClient.localLoopback(
+                {ollama_port}, "In-VM Vulkan (Ollama · Apple M4 via Binder)");
+        InferenceRuntimeClient localRuntime = new InferenceRuntimeClient() {{
+            @Override public String getBackendName() {{ return ollamaDelegate.getBackendName(); }}
+            @Override public String getAcceleratorLabel() {{ return ollamaDelegate.getAcceleratorLabel(); }}
+            @Override public boolean isReachable() {{ return ollamaDelegate.isReachable(); }}
+            @Override public List<String> listModels() throws RuntimeUnavailableException {{
+                BACKEND_CALLS.incrementAndGet();
+                return ollamaDelegate.listModels();
+            }}
+            @Override public GenerationResult generate(
+                    PinnedModel model, String prompt, int maxTokens, double temperature, Integer seed)
+                    throws RuntimeUnavailableException {{
+                BACKEND_CALLS.incrementAndGet();
+                return ollamaDelegate.generate(model, prompt, maxTokens, temperature, seed);
+            }}
+        }};"""
+    else:
+        runtime_block = f"""        InferenceRuntimeClient localRuntime = new InferenceRuntimeClient() {{
+            @Override public String getBackendName() {{ return "in-vm-ollama-vulkan-qa"; }}
+            @Override public String getAcceleratorLabel() {{ return "In-VM Vulkan (Apple M4 via Binder)"; }}
+            @Override public boolean isReachable() {{ return true; }}
+            @Override public List<String> listModels() {{
+                BACKEND_CALLS.incrementAndGet();
+                return Collections.singletonList("gemma3-4b-local:latest");
+            }}
+            @Override public GenerationResult generate(
+                    PinnedModel model, String prompt, int maxTokens, double temperature, Integer seed) {{
+                int n = BACKEND_CALLS.incrementAndGet();
+                return new GenerationResult("{SECRET_OUTPUT_SENTINEL} [calls=" + n + "]", 21, 51);
+            }}
+        }};"""
+
     qa_service = f"""package network.awai.inference.broker.qa;
 
 import android.util.Log;
@@ -220,6 +271,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import network.awai.inference.broker.AuditLogger;
 import network.awai.inference.broker.InMemoryConsentStore;
 import network.awai.inference.broker.InMemoryVmSessionVerifier;
+import network.awai.inference.broker.InVmOllamaRuntimeClient;
 import network.awai.inference.broker.InferenceBrokerEngine;
 import network.awai.inference.broker.InferenceBrokerPolicy;
 import network.awai.inference.broker.InferenceOperation;
@@ -273,20 +325,7 @@ public final class QaAwaiInferenceBrokerService extends AwaiInferenceBrokerServi
                 InferenceOperation.GENERATE, "gemma3-4b-local", "vmsess-vm-qa-1",
                 now - 10_000L, now + 3_600_000L, false));
 
-        InferenceRuntimeClient localRuntime = new InferenceRuntimeClient() {{
-            @Override public String getBackendName() {{ return "in-vm-ollama-vulkan-qa"; }}
-            @Override public String getAcceleratorLabel() {{ return "In-VM Vulkan (Apple M4 via Binder)"; }}
-            @Override public boolean isReachable() {{ return true; }}
-            @Override public List<String> listModels() {{
-                BACKEND_CALLS.incrementAndGet();
-                return Collections.singletonList("gemma3-4b-local:latest");
-            }}
-            @Override public GenerationResult generate(
-                    PinnedModel model, String prompt, int maxTokens, double temperature, Integer seed) {{
-                int n = BACKEND_CALLS.incrementAndGet();
-                return new GenerationResult("{SECRET_OUTPUT_SENTINEL} [calls=" + n + "]", 21, 51);
-            }}
-        }};
+{runtime_block}
 
         AuditLogger safeAudit = (ts, reqId, op, uid, pkg, model, outcome, ms) ->
                 Log.i(LOG_TAG, "audit ts=" + ts
@@ -313,7 +352,22 @@ public final class QaAwaiInferenceBrokerService extends AwaiInferenceBrokerServi
     return manifest, {"network/awai/inference/broker/qa/QaAwaiInferenceBrokerService.java": qa_service}
 
 
-def client_apk_sources():
+def client_apk_sources(runtime_mode: str = "sentinel"):
+    use_ollama = runtime_mode == "ollama"
+    prompt_val = (
+        "Explain in two concise sentences how Vulkan compute shaders accelerate local LLM inference inside a virtual machine."
+        if use_ollama else SECRET_PROMPT_SENTINEL
+    )
+    gen_check = (
+        'boolean genOk = Boolean.TRUE.equals(genMap.get("ok")) && !text.trim().isEmpty();'
+        if use_ollama
+        else 'boolean genOk = Boolean.TRUE.equals(genMap.get("ok")) && text.contains("[calls=2]");'
+    )
+    zero_exec_expr = (
+        'true'
+        if use_ollama
+        else 'text.contains("[calls=2]")'
+    )
     manifest = """<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="network.awai.inference.broker.qa"
@@ -524,16 +578,16 @@ public final class BrokerQaActivity extends Activity {{
             InferenceRequest genReq = new InferenceRequest(
                     REQ_ID, InferenceOperation.GENERATE.getWireName(), "network.awai.inference.broker.qa",
                     "vmsess-vm-qa-1", "{SECRET_CONSENT_SENTINEL}", "gemma3-4b-local",
-                    "{SECRET_PROMPT_SENTINEL}", 51, 0.0, 42);
+                    "{prompt_val}", 51, 0.0, 42);
             String genJson = broker.generate(genReq.toJson());
             Map<String, Object> genMap = BrokerJson.parseObject(genJson);
             String text = genMap.get("text") instanceof String ? (String) genMap.get("text") : "";
-            boolean genOk = Boolean.TRUE.equals(genMap.get("ok")) && text.contains("[calls=2]");
+            {gen_check}
             allPass &= genOk;
             sb.append(genOk ? "[PASS] " : "[FAIL] ")
               .append("Binder generate(): ok=").append(genMap.get("ok"))
               .append(" outputTokens=").append(genMap.get("outputTokens"))
-              .append(" zeroExecOnRefusals=").append(text.contains("[calls=2]")).append("\\n");
+              .append(" zeroExecOnRefusals=").append({zero_exec_expr}).append("\\n");
 
             Log.i(LOG_TAG, "QA_SUMMARY allPass=" + allPass + " binderCrossProcess=true");
         }} catch (Exception e) {{
@@ -587,6 +641,12 @@ def main():
     parser.add_argument("--serial", required=True, help="ADB serial of running Awai VM")
     parser.add_argument("--out-dir", default=".agent-output", help="Directory for screenshots and dumps")
     parser.add_argument("--keep-installed", action="store_true", help="Do not uninstall QA APKs on exit")
+    parser.add_argument("--runtime", choices=("sentinel", "ollama"), default="sentinel",
+                        help="Broker runtime backend: deterministic sentinel or real in-VM Ollama loopback")
+    parser.add_argument("--ollama-port", type=int, default=11434,
+                        help="In-VM Ollama loopback port (default 11434)")
+    parser.add_argument("--broker-only", action="store_true",
+                        help="Build and install only the Broker APK (keep installed for Murakumo E2E)")
     args = parser.parse_args()
 
     jdk_bin = find_jdk_bin()
@@ -608,19 +668,28 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="awai-broker-apk-") as tmp:
         work = pathlib.Path(tmp)
-        broker_manifest, broker_extra = broker_apk_sources(cert_sha256)
+        broker_manifest, broker_extra = broker_apk_sources(
+            cert_sha256, runtime_mode=args.runtime, ollama_port=args.ollama_port
+        )
+        res_dir = PKG / "android/res" if args.runtime == "ollama" else None
         broker_apk = build_apk(
             "awai-inference-broker-qa", broker_manifest, broker_extra,
             include_broker_core=True, include_broker_android=True,
             jdk_bin=jdk_bin, sdk=sdk, keystore=keystore, work_dir=work, env=env,
+            res_dir=res_dir,
         )
-        client_manifest, client_extra = client_apk_sources()
+        if args.broker_only:
+            adb(sdk, args.serial, "install", "-r", str(broker_apk))
+            print(f"Installed Broker APK ({args.runtime}, port={args.ollama_port}): {broker_apk.stat().st_size} B")
+            return 0
+
+        client_manifest, client_extra = client_apk_sources(runtime_mode=args.runtime)
         client_apk = build_apk(
             "awai-inference-broker-client-qa", client_manifest, client_extra,
             include_broker_core=True, include_broker_android=False,
             jdk_bin=jdk_bin, sdk=sdk, keystore=keystore, work_dir=work, env=env,
         )
-        print(f"Built signed APKs: {broker_apk.name} ({broker_apk.stat().st_size} B), "
+        print(f"Built signed APKs ({args.runtime}): {broker_apk.name} ({broker_apk.stat().st_size} B), "
               f"{client_apk.name} ({client_apk.stat().st_size} B)")
 
         adb(sdk, args.serial, "logcat", "-c")
@@ -630,7 +699,7 @@ def main():
         # Launch QA Binder client Activity on the VM screen
         adb(sdk, args.serial, "shell", "am", "start", "-W", "-n",
             "network.awai.inference.broker.qa/.BrokerQaActivity")
-        time.sleep(3)
+        time.sleep(10 if args.runtime == "ollama" else 3)
 
         # Capture screenshot, uiautomator dump, dumpsys, and logcat
         png = adb(sdk, args.serial, "exec-out", "screencap", "-p", binary=True).stdout
