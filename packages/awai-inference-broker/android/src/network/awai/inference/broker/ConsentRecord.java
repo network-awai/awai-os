@@ -17,6 +17,7 @@ public final class ConsentRecord {
     private final long grantedAtEpochMs;
     private final long expiresAtEpochMs;
     private final boolean revoked;
+    private final boolean oneTime;
 
     public ConsentRecord(
             String consentId,
@@ -27,6 +28,20 @@ public final class ConsentRecord {
             long grantedAtEpochMs,
             long expiresAtEpochMs,
             boolean revoked) {
+        this(consentId, callerPackage, operation, modelId, vmSessionId,
+                grantedAtEpochMs, expiresAtEpochMs, revoked, false);
+    }
+
+    public ConsentRecord(
+            String consentId,
+            String callerPackage,
+            InferenceOperation operation,
+            String modelId,
+            String vmSessionId,
+            long grantedAtEpochMs,
+            long expiresAtEpochMs,
+            boolean revoked,
+            boolean oneTime) {
         this.consentId = Objects.requireNonNull(consentId, "consentId").trim();
         this.callerPackage = Objects.requireNonNull(callerPackage, "callerPackage").trim();
         this.operation = Objects.requireNonNull(operation, "operation");
@@ -38,6 +53,7 @@ public final class ConsentRecord {
         this.grantedAtEpochMs = grantedAtEpochMs;
         this.expiresAtEpochMs = expiresAtEpochMs;
         this.revoked = revoked;
+        this.oneTime = oneTime;
     }
 
     public String getConsentId() {
@@ -70,6 +86,10 @@ public final class ConsentRecord {
 
     public boolean isRevoked() {
         return revoked;
+    }
+
+    public boolean isOneTime() {
+        return oneTime;
     }
 
     public boolean matches(

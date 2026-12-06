@@ -15,4 +15,12 @@ public interface ConsentStore {
             String modelId,
             String vmSessionId,
             long nowEpochMs);
+
+    /**
+     * Stores an explicit per-operation consent record granted via the broker's consent UI.
+     * Read-only stores return false (fail closed).
+     */
+    default boolean recordExplicitConsent(ConsentRecord record) {
+        return false;
+    }
 }

@@ -4,6 +4,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PermissionInfo;
 import android.content.pm.ResolveInfo;
@@ -32,9 +33,12 @@ import network.awai.inference.broker.InferenceResponse;
  */
 public final class AwaiInferenceBrokerClient implements AutoCloseable {
     public static final String ACTION_BIND = "network.awai.inference.broker.ACTION_BIND";
+    public static final String ACTION_REQUEST_CONSENT = "network.awai.inference.broker.ACTION_REQUEST_CONSENT";
     public static final String BROKER_PACKAGE = "network.awai.inference.broker";
     public static final String BROKER_SERVICE_CLASS =
             "network.awai.inference.broker.android.AwaiInferenceBrokerService";
+    public static final String BROKER_CONSENT_ACTIVITY_CLASS =
+            "network.awai.inference.broker.android.AwaiInferenceConsentActivity";
     public static final String BROKER_PERMISSION = "network.awai.permission.INFERENCE_BROKER";
 
     private final Context appContext;
@@ -82,6 +86,42 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
 
     public boolean isBound() {
         return bound && remote.get() != null;
+    }
+
+    /**
+     * Builds an explicit Intent targeting the broker's signature-protected per-operation consent
+     * Activity. Returns null fail-closed if the broker is missing, disabled, untrusted, or lacks
+     * a verified consent Activity. Never accepts or attaches prompt text.
+     */
+    public Intent createVerifiedConsentIntent(String operationWire, String modelId) {
+        if (!isBrokerTrustedAndInstalled()) {
+            return null;
+        }
+        if (operationWire == null || operationWire.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            PackageManager pm = appContext.getPackageManager();
+            Intent query = new Intent(ACTION_REQUEST_CONSENT).setPackage(BROKER_PACKAGE);
+            ResolveInfo info = pm.resolveActivity(query, 0);
+            if (info == null || info.activityInfo == null) {
+                return null;
+            }
+            ActivityInfo ai = info.activityInfo;
+            if (!BROKER_PACKAGE.equals(ai.packageName)
+                    || !BROKER_PERMISSION.equals(ai.permission)
+                    || !ai.exported
+                    || ai.name == null
+                    || ai.name.isEmpty()) {
+                return null;
+            }
+            return new Intent(ACTION_REQUEST_CONSENT)
+                    .setComponent(new ComponentName(BROKER_PACKAGE, ai.name))
+                    .putExtra("operation", operationWire.trim())
+                    .putExtra("modelId", modelId == null ? "" : modelId.trim());
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private ComponentName resolveVerifiedBrokerComponent() {

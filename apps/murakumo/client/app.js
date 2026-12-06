@@ -14,7 +14,7 @@ import {createClientConsentHost,createClientOperationBroker} from './runtime.js'
 import {runtimeFor,DOWNLOAD_CAPABILITY,DOWNLOAD_SERVICE,operationFor} from './download-contract.js';
 import {appRuntime,appCapabilities,devicesProblems,USAGE_CAPABILITY,USAGE_OPERATION,USAGE_PATH,usageService} from './devices-contract.js';
 import {verifyReport,readReport} from './usage-report.js';
-import {describeGpuEngine,describeLoadedSummary} from './broker-status.js';
+import {describeGpuEngine,describeLoadedSummary,selectGenerationRoute,describeGenerationEngine,describeBrokerError} from './broker-status.js';
 import pinnedDevices from './devices.js';
 bind_native(document.documentElement,{tonal:'.tonal,.secondary',text:'#files button'});
 const CONTEXT=2048;const NET=ROLE==='net';
@@ -57,7 +57,8 @@ for(const el of document.querySelectorAll('[data-i18n]'))el.textContent=L[el.dat
 for(const el of document.querySelectorAll('[data-i18n-placeholder]'))el.placeholder=L[el.dataset.i18nPlaceholder];
 const invoke=request=>window.__TAURI_INTERNALS__.invoke('inference_operation',{request});
 const manager=window.AwaiInferenceManager;
-const message=error=>L.err[error]||L.err.other;
+const lang=()=>L===M.ja?'ja':'en';
+const message=error=>describeBrokerError(typeof error==='string'?error:String(error??''),lang())||L.err[error]||L.err.other;
 let busy=false,catalog=[],status=null,usage=null;
 // Downloads (AWAI-3307): the canonical broker asks for consent per download, follows only the declared
 // CDN redirects, hashes the stream and closes the host sink only on an exact SHA-256 match.
@@ -181,7 +182,7 @@ function setBusy(value){busy=value;$('generate').disabled=value;$('cancel').hidd
 async function run(request,progress){setBusy(true);$('generation-status').textContent=progress;try{await invoke(request);$('generation-status').textContent=L.ready;}catch(e){$('generation-status').textContent=message(e);}finally{busy=false;await refresh();setBusy(false);}}
 $('release').addEventListener('click',e=>{if(e.isTrusted&&!busy)run({action:'release'},L.releasing);});
 $('cancel').addEventListener('click',e=>{if(e.isTrusted)invoke({action:'cancel'}).catch(()=>{});});
-$('generate-form').addEventListener('submit',async e=>{e.preventDefault();if(!e.isTrusted||busy)return;const prompt=$('prompt').value;if(requestAdmission('text',prompt,128)!=='accepted'){$('generation-status').textContent=L.checkInput;$('prompt').focus();return;}setBusy(true);$('generation-status').textContent=L.generating;try{const result=await invoke({action:'generate',modality:'text',prompt,maxTokens:128});$('result').textContent=result.text;window.awaiLastGeneration={engine:result.engine,outputTokens:result.outputTokens};$('generation-status').textContent=L.generated;}catch(e){$('generation-status').textContent=message(e);}finally{busy=false;await refresh();setBusy(false);}});
+$('generate-form').addEventListener('submit',async e=>{e.preventDefault();if(!e.isTrusted||busy)return;const prompt=$('prompt').value;if(requestAdmission('text',prompt,128)!=='accepted'){$('generation-status').dataset.state='error';$('generation-status').textContent=L.checkInput;$('prompt').focus();return;}setBusy(true);$('generation-status').dataset.state='';$('generation-status').textContent=L.generating;try{const plan=selectGenerationRoute(status,lang());const req=plan.route==='local'?{action:'generate',modality:'text',prompt,maxTokens:128}:{action:'generate',route:'broker',model:plan.model,modality:'text',prompt,maxTokens:128};const result=await invoke(req);$('result').textContent=result.text;const badge=describeGenerationEngine(result,status,lang());$('result-engine').textContent=badge;$('result-engine').hidden=!badge;window.awaiLastGeneration={engine:result.engine,transport:result.transport??'in-process',model:result.model??status?.loadedModel??'',outputTokens:result.outputTokens};$('generation-status').dataset.state='ok';$('generation-status').textContent=L.generated;}catch(err){$('result').textContent='';$('result-engine').textContent='';$('result-engine').hidden=true;$('generation-status').dataset.state='error';$('generation-status').textContent=message(err);}finally{busy=false;await refresh();setBusy(false);}});
 // Sections belong to one app or the other (data-role in index.html).
 for(const el of document.querySelectorAll('[data-role]'))if(el.dataset.role!==ROLE)el.remove();
 if(NET){document.title='Murakumo Net';document.querySelector('header h1').textContent='Murakumo Net';document.querySelector('header p').textContent=L.netContext;}

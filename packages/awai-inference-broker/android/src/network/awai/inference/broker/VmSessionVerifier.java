@@ -13,4 +13,11 @@ public interface VmSessionVerifier {
      * Returns the current VM instance identifier (non-sensitive metadata).
      */
     String getVmInstanceId();
+
+    /**
+     * Returns an active, non-expired VM session ID bound to this VM at nowEpochMs, or "" if none.
+     */
+    default String getActiveSessionId(long nowEpochMs) {
+        return "";
+    }
 }

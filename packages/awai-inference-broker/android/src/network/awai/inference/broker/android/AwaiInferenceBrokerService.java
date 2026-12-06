@@ -25,8 +25,21 @@ import network.awai.inference.broker.InferenceResponse;
 public class AwaiInferenceBrokerService extends Service {
     public static final String ACTION_BIND = "network.awai.inference.broker.ACTION_BIND";
     private static final String LOG_TAG = "AwaiInferenceBroker";
+    private static volatile InferenceBrokerEngine sharedEngine;
 
     private InferenceBrokerEngine engine;
+
+    /**
+     * Returns the process-local active engine shared with AwaiInferenceConsentActivity inside
+     * the broker APK process (never exposed cross-process).
+     */
+    public static InferenceBrokerEngine getSharedEngine() {
+        return sharedEngine;
+    }
+
+    protected static void setSharedEngine(InferenceBrokerEngine instance) {
+        sharedEngine = instance;
+    }
 
     private final IAwaiInferenceBroker.Stub binder = new IAwaiInferenceBroker.Stub() {
         @Override
@@ -70,9 +83,7 @@ public class AwaiInferenceBrokerService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        if (engine == null) {
-            engine = createDefaultEngine();
-        }
+        getEngine();
     }
 
     @Override
@@ -106,6 +117,7 @@ public class AwaiInferenceBrokerService extends Service {
         if (engine == null) {
             engine = createDefaultEngine();
         }
+        sharedEngine = engine;
         return engine;
     }
 
