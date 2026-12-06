@@ -28,7 +28,9 @@ public final class LiveEmulatorBrokerSmoke {
     private static final String REQ_ID = "12345678-1234-1234-1234-1234567890ab";
 
     public static void main(String[] args) {
-        int port = args.length > 0 ? Integer.parseInt(args[0]) : 11434;
+        String socketPath = args.length > 0
+                ? args[0]
+                : InVmOllamaRuntimeClient.DEFAULT_ANDROID_SOCKET_PATH;
         long now = System.currentTimeMillis();
 
         InferenceBrokerPolicy policy = InferenceBrokerPolicy.builder()
@@ -57,7 +59,8 @@ public final class LiveEmulatorBrokerSmoke {
         consents.put(new ConsentRecord("consent-live-gen", "network.awai.murakumo",
                 InferenceOperation.GENERATE, "gemma3-4b-local", "vmsess-live-1", now - 10_000L, now + 600_000L, false));
 
-        InVmOllamaRuntimeClient realClient = new InVmOllamaRuntimeClient("127.0.0.1", port, 2000, 30000);
+        InVmOllamaRuntimeClient realClient = InVmOllamaRuntimeClient.forBrokerUnixSocket(
+                socketPath, InVmOllamaRuntimeClient.DEFAULT_ACCELERATOR_LABEL);
         AtomicInteger backendCount = new AtomicInteger(0);
         InferenceRuntimeClient countingRealClient = new InferenceRuntimeClient() {
             @Override public String getBackendName() { return realClient.getBackendName(); }
@@ -109,10 +112,12 @@ public final class LiveEmulatorBrokerSmoke {
         }
         System.out.println("LIVE_NEGATIVES_OK: 0 backend invocations across unapproved caller, URL injection, expired session, missing consent");
 
-        // Negative case C against closed local port
+        // Negative case C against absent broker-private UDS path
         InferenceBrokerEngine deadEngine = new InferenceBrokerEngine(
                 policy, verifier, sessions, consents,
-                new InVmOllamaRuntimeClient("127.0.0.1", 19999, 500, 1000),
+                InVmOllamaRuntimeClient.forBrokerUnixSocket(
+                        "/data/user/0/network.awai.inference.broker/files/runtime/absent.sock",
+                        InVmOllamaRuntimeClient.DEFAULT_ACCELERATOR_LABEL),
                 audit, System::currentTimeMillis);
         InferenceResponse negC = deadEngine.handleJsonRequest(10123, InferenceOperation.GENERATE, validGen.toJson());
         if (negC.isOk() || negC.getError().getCode() != InferenceErrorCode.RUNTIME_UNAVAILABLE) {

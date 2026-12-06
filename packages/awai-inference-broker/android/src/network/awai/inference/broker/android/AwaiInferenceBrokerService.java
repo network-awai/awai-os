@@ -4,7 +4,9 @@ import android.app.Service;
 import android.content.Intent;
 import android.os.Binder;
 import android.os.IBinder;
+import android.system.Os;
 import android.util.Log;
+import java.io.File;
 import network.awai.inference.broker.AuditLogger;
 import network.awai.inference.broker.IAwaiInferenceBroker;
 import network.awai.inference.broker.InMemoryConsentStore;
@@ -96,11 +98,34 @@ public class AwaiInferenceBrokerService extends Service {
     }
 
     /**
-     * Returns the in-VM guest-local runtime client (strictly 127.0.0.1 loopback or broker-private
-     * UDS; never host-bridged or cloud). Subclasses may override for QA harnesses.
+     * Returns the in-VM guest-local runtime client over the broker's private 0700/0600 filesystem
+     * Unix Domain Socket (files/runtime/ollama.sock) with zero TCP sockets and zero INTERNET
+     * permission. Subclasses may override for QA harnesses.
      */
     protected InferenceRuntimeClient createRuntimeClient() {
-        return InVmOllamaRuntimeClient.defaultLocal();
+        File runtimeDir = ensurePrivateRuntimeDir();
+        return InVmOllamaRuntimeClient.forBrokerPrivateDir(
+                runtimeDir,
+                InVmOllamaRuntimeClient.DEFAULT_SOCKET_FILENAME,
+                InVmOllamaRuntimeClient.DEFAULT_ACCELERATOR_LABEL,
+                new AndroidLocalSocketConnector());
+    }
+
+    /**
+     * Ensures the broker's private runtime socket directory (files/runtime) exists with strict
+     * 0700 permissions owned by the broker UID.
+     */
+    protected File ensurePrivateRuntimeDir() {
+        File runtimeDir = new File(getFilesDir(), InVmOllamaRuntimeClient.DEFAULT_RUNTIME_SUBDIR);
+        if (!runtimeDir.exists()) {
+            runtimeDir.mkdirs();
+        }
+        try {
+            Os.chmod(runtimeDir.getPath(), 0700);
+        } catch (Exception ignored) {
+            // Permission check will fail closed at connect time if directory mode is not 0700.
+        }
+        return runtimeDir;
     }
 
     /**

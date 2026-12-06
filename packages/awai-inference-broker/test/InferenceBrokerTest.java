@@ -1,25 +1,33 @@
 package network.awai.inference.broker;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
-import com.sun.net.httpserver.HttpServer;
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
+import java.net.StandardProtocolFamily;
+import java.net.UnixDomainSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Automated unit + AWAI-4309 v0.2 negative-case test suite for the Awai In-VM Binder Inference Broker.
- * Runs directly on host JDK 17/21 with zero external dependencies.
+ * Automated unit + AWAI-4309 v0.3 negative-case & real AF_UNIX 0600 UDS test suite for the
+ * Awai In-VM Binder Inference Broker. Runs directly on host JDK 17/21 with zero external deps
+ * and zero TCP sockets.
  */
 public final class InferenceBrokerTest {
     private static final String VALID_CERT_MURAKUMO =
@@ -84,7 +92,7 @@ public final class InferenceBrokerTest {
 
         @Override
         public String getBackendName() {
-            return "in-vm-ollama-vulkan";
+            return "in-vm-ollama-vulkan-uds";
         }
 
         @Override
@@ -117,6 +125,149 @@ public final class InferenceBrokerTest {
 
         int totalCalls() {
             return listCalls.get() + generateCalls.get();
+        }
+    }
+
+    /**
+     * Minimal zero-TCP AF_UNIX HTTP/1.1 mock Ollama server for host JDK 21 UDS tests.
+     */
+    private static final class MockUnixOllamaServer implements AutoCloseable {
+        final Path dir;
+        final Path socketPath;
+        final ServerSocketChannel server;
+        final AtomicBoolean running = new AtomicBoolean(true);
+        final AtomicInteger handledRequests = new AtomicInteger(0);
+        volatile boolean useChunkedForGenerate = false;
+        volatile boolean forceRedirect = false;
+        final Thread acceptThread;
+
+        MockUnixOllamaServer() throws IOException {
+            this.dir = Files.createTempDirectory("au");
+            Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
+            this.socketPath = dir.resolve("ollama.sock");
+            this.server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
+            this.server.bind(UnixDomainSocketAddress.of(socketPath));
+            Files.setPosixFilePermissions(socketPath, PosixFilePermissions.fromString("rw-------"));
+            this.acceptThread = new Thread(this::acceptLoop, "mock-uds-ollama");
+            this.acceptThread.setDaemon(true);
+            this.acceptThread.start();
+        }
+
+        private void acceptLoop() {
+            while (running.get()) {
+                try (SocketChannel client = server.accept()) {
+                    handleConnection(client);
+                } catch (IOException e) {
+                    if (!running.get()) {
+                        return;
+                    }
+                }
+            }
+        }
+
+        private void handleConnection(SocketChannel client) throws IOException {
+            handledRequests.incrementAndGet();
+            BufferedInputStream in = new BufferedInputStream(Channels.newInputStream(client));
+            String reqLine = readLine(in);
+            if (reqLine == null) {
+                return;
+            }
+            int contentLength = 0;
+            while (true) {
+                String hdr = readLine(in);
+                if (hdr == null || hdr.isEmpty()) {
+                    break;
+                }
+                int colon = hdr.indexOf(':');
+                if (colon > 0 && "content-length".equalsIgnoreCase(hdr.substring(0, colon).trim())) {
+                    contentLength = Integer.parseInt(hdr.substring(colon + 1).trim());
+                }
+            }
+            if (contentLength > 0) {
+                byte[] body = new byte[contentLength];
+                int off = 0;
+                while (off < contentLength) {
+                    int n = in.read(body, off, contentLength - off);
+                    if (n < 0) {
+                        break;
+                    }
+                    off += n;
+                }
+            }
+
+            OutputStream out = Channels.newOutputStream(client);
+            if (forceRedirect) {
+                String resp = "HTTP/1.1 302 Found\r\nLocation: http://evil.example/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                out.write(resp.getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+                return;
+            }
+            if (reqLine.startsWith("GET /api/tags ")) {
+                byte[] payload = "{\"models\":[{\"name\":\"gemma3-4b-local:latest\"}]}"
+                        .getBytes(StandardCharsets.UTF_8);
+                String headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                        + payload.length + "\r\nConnection: close\r\n\r\n";
+                out.write(headers.getBytes(StandardCharsets.US_ASCII));
+                out.write(payload);
+                out.flush();
+            } else if (reqLine.startsWith("POST /api/generate ")) {
+                byte[] payload = ("{\"model\":\"gemma3-4b-local\",\"response\":\"Vulkan UDS compute verified\","
+                        + "\"done\":true,\"prompt_eval_count\":21,\"eval_count\":51}")
+                        .getBytes(StandardCharsets.UTF_8);
+                if (useChunkedForGenerate) {
+                    String headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+                    out.write(headers.getBytes(StandardCharsets.US_ASCII));
+                    int split = payload.length / 2;
+                    writeChunk(out, payload, 0, split);
+                    writeChunk(out, payload, split, payload.length - split);
+                    out.write("0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                    out.flush();
+                } else {
+                    String headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                            + payload.length + "\r\nConnection: close\r\n\r\n";
+                    out.write(headers.getBytes(StandardCharsets.US_ASCII));
+                    out.write(payload);
+                    out.flush();
+                }
+            } else {
+                String resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                out.write(resp.getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+            }
+        }
+
+        private static void writeChunk(OutputStream out, byte[] data, int off, int len) throws IOException {
+            out.write((Integer.toHexString(len) + "\r\n").getBytes(StandardCharsets.US_ASCII));
+            out.write(data, off, len);
+            out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+        }
+
+        private static String readLine(BufferedInputStream in) throws IOException {
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            int b;
+            while ((b = in.read()) != -1) {
+                if (b == '\n') {
+                    byte[] arr = buf.toByteArray();
+                    int len = arr.length;
+                    if (len > 0 && arr[len - 1] == '\r') {
+                        len--;
+                    }
+                    return new String(arr, 0, len, StandardCharsets.US_ASCII);
+                }
+                buf.write(b);
+            }
+            return buf.size() == 0 ? null : new String(buf.toByteArray(), StandardCharsets.US_ASCII);
+        }
+
+        @Override
+        public void close() throws IOException {
+            running.set(false);
+            try {
+                server.close();
+            } catch (IOException ignored) {
+            }
+            Files.deleteIfExists(socketPath);
+            Files.deleteIfExists(dir);
         }
     }
 
@@ -194,7 +345,6 @@ public final class InferenceBrokerTest {
     private static void testNegativeCaseA_UnapprovedCallerAndWrongCert() {
         Fixture f = new Fixture();
 
-        // Unknown UID
         InferenceResponse r1 = f.engine.handleJsonRequest(99999, InferenceOperation.GENERATE,
                 f.validGenerateRequest().toJson());
         check("neg-a1: unknown UID rejected UNAUTHORIZED_CALLER with 0 executions",
@@ -202,7 +352,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 "resp=" + r1 + " calls=" + f.runtime.totalCalls());
 
-        // Wrong signing certificate for allowlisted package name
         InferenceResponse r2 = f.engine.handleJsonRequest(UID_WRONG_SIG, InferenceOperation.GENERATE,
                 f.validGenerateRequest().toJson());
         check("neg-a2: wrong signing cert rejected UNAUTHORIZED_CALLER with 0 executions",
@@ -210,7 +359,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 "resp=" + r2 + " calls=" + f.runtime.totalCalls());
 
-        // Unapproved package even with valid cert
         InferenceResponse r3 = f.engine.handleJsonRequest(UID_ROGUE_APP, InferenceOperation.GENERATE,
                 f.validGenerateRequest().toJson());
         check("neg-a3: unapproved package rejected UNAUTHORIZED_CALLER with 0 executions",
@@ -218,7 +366,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 "resp=" + r3 + " calls=" + f.runtime.totalCalls());
 
-        // Spoofed declaredPackage mismatching kernel UID
         InferenceRequest spoof = new InferenceRequest(
                 REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.itonami.app",
                 SESSION_ID, CONSENT_GEN_ID, MODEL_ID, SECRET_PROMPT, 51, 0.0, 42);
@@ -232,7 +379,6 @@ public final class InferenceBrokerTest {
     private static void testNegativeCaseB_TamperedDiscoveryAndUrlInjection() {
         Fixture f = new Fixture();
 
-        // Arbitrary endpoint / discovery file injection in JSON payload
         String tamperedDiscoveryJson = "{"
                 + "\"schema\":\"awai.vm.inference.request.v1\","
                 + "\"requestId\":\"" + REQ_UUID + "\","
@@ -252,7 +398,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 "resp=" + r1 + " calls=" + f.runtime.totalCalls());
 
-        // Arbitrary URL / path traversal in modelId
         InferenceRequest urlModelReq = new InferenceRequest(
                 REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
                 SESSION_ID, CONSENT_GEN_ID, "https://evil.example/model.gguf", SECRET_PROMPT, 51, 0.0, 42);
@@ -262,7 +407,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 "resp=" + r2 + " calls=" + f.runtime.totalCalls());
 
-        // Path traversal / /data/local/tmp in modelId
         InferenceRequest pathModelReq = new InferenceRequest(
                 REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
                 SESSION_ID, CONSENT_GEN_ID, "../../data/local/tmp/evil.gguf", SECRET_PROMPT, 51, 0.0, 42);
@@ -272,7 +416,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 "resp=" + r3 + " calls=" + f.runtime.totalCalls());
 
-        // Disallowed operation (arbitrary proxy)
         InferenceRequest badOp = new InferenceRequest(
                 REQ_UUID, "inference.http.proxy", "network.awai.murakumo",
                 SESSION_ID, CONSENT_GEN_ID, MODEL_ID, SECRET_PROMPT, 51, 0.0, 42);
@@ -282,7 +425,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 "resp=" + r4 + " calls=" + f.runtime.totalCalls());
 
-        // Unpinned local model name
         InferenceRequest unpinnedModel = new InferenceRequest(
                 REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
                 SESSION_ID, CONSENT_GEN_ID, "unpinned-rogue-model", SECRET_PROMPT, 51, 0.0, 42);
@@ -304,32 +446,34 @@ public final class InferenceBrokerTest {
                         && r1.getText() == null,
                 "resp=" + r1);
 
-        // Also test real InVmOllamaRuntimeClient against a closed loopback port (zero external fallback)
-        HttpServer tmp = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0);
-        int closedPort = tmp.getAddress().getPort();
-        tmp.stop(0);
-
-        InVmOllamaRuntimeClient realClient = new InVmOllamaRuntimeClient("127.0.0.1", closedPort, 500, 1000);
-        InferenceBrokerEngine realEngine = new InferenceBrokerEngine(
-                f.policy,
-                (uid, hint) -> f.uidMap.get(uid),
-                f.sessions,
-                f.consents,
-                realClient,
-                f.audit,
-                f.now::get);
-        InferenceResponse r2 = realEngine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.GENERATE,
-                f.validGenerateRequest().toJson());
-        check("neg-c2: real InVmOllamaRuntimeClient returns RUNTIME_UNAVAILABLE when daemon absent",
-                !r2.isOk() && r2.getError().getCode() == InferenceErrorCode.RUNTIME_UNAVAILABLE
-                        && !realClient.isReachable(),
-                "resp=" + r2);
+        // Real InVmOllamaRuntimeClient against a missing UDS file inside a 0700 temp directory
+        Path emptyDir = Files.createTempDirectory("au");
+        Files.setPosixFilePermissions(emptyDir, PosixFilePermissions.fromString("rwx------"));
+        try {
+            InVmOllamaRuntimeClient realClient = InVmOllamaRuntimeClient.forUnixSocket(
+                    emptyDir, "ollama.sock", 500, 1000, InVmOllamaRuntimeClient.DEFAULT_ACCELERATOR_LABEL);
+            InferenceBrokerEngine realEngine = new InferenceBrokerEngine(
+                    f.policy,
+                    (uid, hint) -> f.uidMap.get(uid),
+                    f.sessions,
+                    f.consents,
+                    realClient,
+                    f.audit,
+                    f.now::get);
+            InferenceResponse r2 = realEngine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.GENERATE,
+                    f.validGenerateRequest().toJson());
+            check("neg-c2: real UDS InVmOllamaRuntimeClient returns RUNTIME_UNAVAILABLE when socket absent",
+                    !r2.isOk() && r2.getError().getCode() == InferenceErrorCode.RUNTIME_UNAVAILABLE
+                            && !realClient.isReachable(),
+                    "resp=" + r2);
+        } finally {
+            Files.deleteIfExists(emptyDir);
+        }
     }
 
     private static void testNegativeCaseD_ExpiredOrMismatchedVmSession() {
         Fixture f = new Fixture();
 
-        // Unknown / mismatched VM session ID
         InferenceRequest wrongSession = new InferenceRequest(
                 REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
                 "vmsess-wrong-id", CONSENT_GEN_ID, MODEL_ID, SECRET_PROMPT, 51, 0.0, 42);
@@ -339,7 +483,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 "resp=" + r1 + " calls=" + f.runtime.totalCalls());
 
-        // Session bound to a different VM instance
         long t = f.now.get();
         f.sessions.register(new VmSession("vmsess-other-vm", "other-vm-id", t - 10_000L, t + 600_000L, true, "Vulkan"));
         InferenceRequest otherVm = new InferenceRequest(
@@ -351,7 +494,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 "resp=" + r2 + " calls=" + f.runtime.totalCalls());
 
-        // Advance clock past session expiry
         f.now.set(t + 700_000L);
         InferenceResponse r3 = f.engine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.GENERATE,
                 f.validGenerateRequest().toJson());
@@ -364,7 +506,6 @@ public final class InferenceBrokerTest {
     private static void testNegativeCaseE_MissingRevokedOrMismatchedConsent() {
         Fixture f = new Fixture();
 
-        // Missing consent ID
         InferenceRequest missingConsent = new InferenceRequest(
                 REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
                 SESSION_ID, "", MODEL_ID, SECRET_PROMPT, 51, 0.0, 42);
@@ -374,7 +515,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 "resp=" + r1 + " calls=" + f.runtime.totalCalls());
 
-        // Replaying models.list consent for generate operation
         InferenceRequest wrongOpConsent = new InferenceRequest(
                 REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
                 SESSION_ID, CONSENT_LIST_ID, MODEL_ID, SECRET_PROMPT, 51, 0.0, 42);
@@ -384,7 +524,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 "resp=" + r2 + " calls=" + f.runtime.totalCalls());
 
-        // Revoked consent
         f.consents.revoke(CONSENT_GEN_ID);
         InferenceResponse r3 = f.engine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.GENERATE,
                 f.validGenerateRequest().toJson());
@@ -394,25 +533,16 @@ public final class InferenceBrokerTest {
                 "resp=" + r3 + " calls=" + f.runtime.totalCalls());
     }
 
-    private static void testTransportGuardrails() {
-        String[] forbiddenHosts = {
-                "ollama.com", "api.openai.com", "0.0.0.0", "192.168.1.5", "localhost", "10.0.2.2"
-        };
-        for (String h : forbiddenHosts) {
-            boolean rejected = false;
-            try {
-                new InVmOllamaRuntimeClient(h, 11434, 1000, 5000);
-            } catch (IllegalArgumentException expected) {
-                rejected = true;
-            }
-            check("transport-host: rejects non-guest-loopback host " + h, rejected, "accepted " + h);
-        }
-
+    private static void testUdsTransportGuardrails() throws IOException {
         String[] forbiddenSockets = {
                 "/data/local/tmp/ollama.sock",
                 "/sdcard/ollama.sock",
+                "/storage/emulated/0/ollama.sock",
                 "/data/misc/../local/tmp/ollama.sock",
-                "relative/ollama.sock"
+                "/data/user/0/network.awai.murakumo/files/runtime/ollama.sock",
+                "/data/user/0/network.awai.inference.broker/files/runtime/../ollama.sock",
+                "relative/ollama.sock",
+                "http://127.0.0.1:11434"
         };
         for (String s : forbiddenSockets) {
             boolean rejected = false;
@@ -424,12 +554,69 @@ public final class InferenceBrokerTest {
             check("transport-uds: rejects unsafe unix socket path " + s, rejected, "accepted " + s);
         }
         String okSocket = InVmOllamaRuntimeClient.validateBrokerOwnedUnixSocketPath(
-                "/data/user/0/network.awai.inference.broker/files/ollama.sock");
+                "/data/user/0/network.awai.inference.broker/files/runtime/ollama.sock");
         check("transport-uds: accepts broker-private unix socket path",
-                okSocket.endsWith("/ollama.sock"), okSocket);
+                okSocket.equals("/data/user/0/network.awai.inference.broker/files/runtime/ollama.sock"), okSocket);
+
+        // Permission & symlink enforcement against a live AF_UNIX server socket
+        try (MockUnixOllamaServer srv = new MockUnixOllamaServer()) {
+            InVmOllamaRuntimeClient client = InVmOllamaRuntimeClient.forUnixSocket(
+                    srv.dir, "ollama.sock", 1000, 3000, "In-VM Vulkan (Ollama)");
+
+            // 1. Loose socket permissions (0644) MUST fail closed with 0 handled requests
+            Files.setPosixFilePermissions(srv.socketPath, PosixFilePermissions.fromString("rw-r--r--"));
+            check("transport-uds-perm1: rejects 0644 socket mode with 0 connects",
+                    !client.isReachable() && srv.handledRequests.get() == 0,
+                    "handled=" + srv.handledRequests.get());
+            Files.setPosixFilePermissions(srv.socketPath, PosixFilePermissions.fromString("rw-------"));
+
+            // 2. Loose parent dir permissions (0755) MUST fail closed with 0 handled requests
+            Files.setPosixFilePermissions(srv.dir, PosixFilePermissions.fromString("rwxr-xr-x"));
+            check("transport-uds-perm2: rejects 0755 parent directory mode with 0 connects",
+                    !client.isReachable() && srv.handledRequests.get() == 0,
+                    "handled=" + srv.handledRequests.get());
+            Files.setPosixFilePermissions(srv.dir, PosixFilePermissions.fromString("rwx------"));
+
+            // 3. Symlink socket MUST fail closed with 0 handled requests
+            Path linkDir = Files.createTempDirectory("al");
+            Files.setPosixFilePermissions(linkDir, PosixFilePermissions.fromString("rwx------"));
+            Path sockLink = linkDir.resolve("ollama.sock");
+            Files.createSymbolicLink(sockLink, srv.socketPath);
+            try {
+                InVmOllamaRuntimeClient linkClient = InVmOllamaRuntimeClient.forUnixSocket(
+                        linkDir, "ollama.sock", 1000, 3000, "In-VM Vulkan (Ollama)");
+                check("transport-uds-symlink1: rejects symlink socket with 0 connects",
+                        !linkClient.isReachable() && srv.handledRequests.get() == 0,
+                        "handled=" + srv.handledRequests.get());
+            } finally {
+                Files.deleteIfExists(sockLink);
+                Files.deleteIfExists(linkDir);
+            }
+
+            // 4. Symlink parent dir MUST fail closed with 0 handled requests
+            Path holder = Files.createTempDirectory("ah");
+            Path dirLink = holder.resolve("rt");
+            Files.createSymbolicLink(dirLink, srv.dir);
+            try {
+                InVmOllamaRuntimeClient dirLinkClient = InVmOllamaRuntimeClient.forUnixSocket(
+                        dirLink, "ollama.sock", 1000, 3000, "In-VM Vulkan (Ollama)");
+                check("transport-uds-symlink2: rejects symlink parent directory with 0 connects",
+                        !dirLinkClient.isReachable() && srv.handledRequests.get() == 0,
+                        "handled=" + srv.handledRequests.get());
+            } finally {
+                Files.deleteIfExists(dirLink);
+                Files.deleteIfExists(holder);
+            }
+
+            // 5. HTTP 302 redirect over UDS MUST fail closed (never follow redirects)
+            srv.forceRedirect = true;
+            check("transport-uds-redirect: rejects HTTP 302 redirect over UDS",
+                    !client.isReachable(), "accepted redirect");
+            srv.forceRedirect = false;
+        }
     }
 
-    private static void testPositivePathAndZeroSecretLogging() throws IOException {
+    private static void testPositivePathAndRealUnixSocketRoundTrip() throws IOException {
         Fixture f = new Fixture();
 
         // 1. Positive path with mock counting runtime + verify pinned model intersection filters rogue model
@@ -464,79 +651,70 @@ public final class InferenceBrokerTest {
                 !leaked && f.audit.entries.size() >= 2,
                 "entries=" + f.audit.entries);
 
-        // 3. End-to-end positive path over real loopback HTTP to local mock in-VM Ollama
-        HttpServer mockOllama = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0);
-        int port = mockOllama.getAddress().getPort();
-        mockOllama.createContext("/api/tags", new HttpHandler() {
-            @Override
-            public void handle(HttpExchange ex) throws IOException {
-                byte[] out = "{\"models\":[{\"name\":\"gemma3-4b-local:latest\"}]}"
-                        .getBytes(StandardCharsets.UTF_8);
-                ex.getResponseHeaders().add("Content-Type", "application/json");
-                ex.sendResponseHeaders(200, out.length);
-                try (OutputStream os = ex.getResponseBody()) {
-                    os.write(out);
-                }
-            }
-        });
-        mockOllama.createContext("/api/generate", new HttpHandler() {
-            @Override
-            public void handle(HttpExchange ex) throws IOException {
-                byte[] out = ("{\"model\":\"gemma3-4b-local\",\"response\":\"Vulkan compute verified\","
-                        + "\"done\":true,\"prompt_eval_count\":21,\"eval_count\":51}")
-                        .getBytes(StandardCharsets.UTF_8);
-                ex.getResponseHeaders().add("Content-Type", "application/json");
-                ex.sendResponseHeaders(200, out.length);
-                try (OutputStream os = ex.getResponseBody()) {
-                    os.write(out);
-                }
-            }
-        });
-        mockOllama.start();
-        try {
-            InVmOllamaRuntimeClient httpClient = new InVmOllamaRuntimeClient("127.0.0.1", port, 1000, 5000);
-            InferenceBrokerEngine httpEngine = new InferenceBrokerEngine(
+        // 3. Real AF_UNIX 0600 UDS round-trip (zero TCP sockets) — Content-Length & chunked encoding
+        try (MockUnixOllamaServer udsOllama = new MockUnixOllamaServer()) {
+            InVmOllamaRuntimeClient udsClient = InVmOllamaRuntimeClient.forUnixSocket(
+                    udsOllama.dir, "ollama.sock", 1000, 5000, InVmOllamaRuntimeClient.DEFAULT_ACCELERATOR_LABEL);
+            RecordingAuditLogger udsAudit = new RecordingAuditLogger();
+            InferenceBrokerEngine udsEngine = new InferenceBrokerEngine(
                     f.policy,
                     (uid, hint) -> f.uidMap.get(uid),
                     f.sessions,
                     f.consents,
-                    httpClient,
-                    f.audit,
+                    udsClient,
+                    udsAudit,
                     f.now::get);
-            InferenceResponse liveList = httpEngine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.MODELS_LIST,
+
+            InferenceResponse liveList = udsEngine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.MODELS_LIST,
                     f.validListRequest().toJson());
-            InferenceResponse liveGen = httpEngine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.GENERATE,
+            InferenceResponse liveGen = udsEngine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.GENERATE,
                     f.validGenerateRequest().toJson());
-            check("pos-3: real loopback InVmOllamaRuntimeClient list + generate succeed",
+            check("pos-3: real AF_UNIX 0600 UDS list + generate succeed (zero TCP sockets)",
                     liveList.isOk() && liveList.getModels().equals(Collections.singletonList(MODEL_ID))
-                            && liveGen.isOk() && "Vulkan compute verified".equals(liveGen.getText())
+                            && liveGen.isOk() && "Vulkan UDS compute verified".equals(liveGen.getText())
                             && liveGen.getOutputTokens() == 51,
                     "list=" + liveList + " gen=" + liveGen);
 
-            Map<String, Object> brokerStatus = BrokerJson.parseObject(httpEngine.getBrokerStatusJson(UID_MURAKUMO));
-            check("pos-4: getBrokerStatusJson exposes transport, accelerator, activeSessionId, remote=false for allowlisted caller",
+            udsOllama.useChunkedForGenerate = true;
+            InferenceResponse chunkedGen = udsEngine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.GENERATE,
+                    f.validGenerateRequest().toJson());
+            check("pos-3b: real AF_UNIX 0600 UDS handles HTTP/1.1 Transfer-Encoding: chunked",
+                    chunkedGen.isOk() && "Vulkan UDS compute verified".equals(chunkedGen.getText())
+                            && chunkedGen.getPromptTokens() == 21 && chunkedGen.getOutputTokens() == 51,
+                    "chunked=" + chunkedGen);
+
+            boolean udsLeaked = false;
+            for (String entry : udsAudit.entries) {
+                if (entry.contains(SECRET_PROMPT) || entry.contains("Vulkan UDS compute verified")
+                        || entry.contains(CONSENT_GEN_ID) || entry.contains(CONSENT_LIST_ID)) {
+                    udsLeaked = true;
+                }
+            }
+            check("privacy-2: UDS audit log leaks zero prompts, outputs, or consent IDs",
+                    !udsLeaked && udsAudit.entries.size() >= 3,
+                    udsAudit.entries.toString());
+
+            Map<String, Object> brokerStatus = BrokerJson.parseObject(udsEngine.getBrokerStatusJson(UID_MURAKUMO));
+            check("pos-4: getBrokerStatusJson exposes UDS backend, accelerator, activeSessionId, remote=false",
                     Boolean.TRUE.equals(brokerStatus.get("ok"))
                             && Boolean.FALSE.equals(brokerStatus.get("remote"))
                             && "android-binder".equals(brokerStatus.get("transport"))
-                            && "in-vm-ollama-vulkan".equals(brokerStatus.get("runtimeBackend"))
+                            && "in-vm-ollama-vulkan-uds".equals(brokerStatus.get("runtimeBackend"))
                             && "In-VM Vulkan (Ollama)".equals(brokerStatus.get("accelerator"))
                             && SESSION_ID.equals(brokerStatus.get("activeSessionId"))
                             && Boolean.TRUE.equals(brokerStatus.get("runtimeReachable")),
                     brokerStatus.toString());
 
-            Map<String, Object> deniedStatus = BrokerJson.parseObject(httpEngine.getBrokerStatusJson(UID_ROGUE_APP));
+            Map<String, Object> deniedStatus = BrokerJson.parseObject(udsEngine.getBrokerStatusJson(UID_ROGUE_APP));
             check("neg-status: getBrokerStatusJson refuses unapproved caller",
                     Boolean.FALSE.equals(deniedStatus.get("ok")),
                     deniedStatus.toString());
-        } finally {
-            mockOllama.stop(0);
         }
     }
 
     private static void testPerOperationOneTimeConsentFlow() {
         Fixture f = new Fixture();
 
-        // 1. Unapproved caller cannot obtain per-operation consent
         InferenceBrokerEngine.ConsentGrant badCaller = f.engine.issuePerOperationConsent(
                 UID_ROGUE_APP, "com.evil.unapproved", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
         check("consent-1: unapproved caller denied UNAUTHORIZED_CALLER",
@@ -544,7 +722,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 badCaller.toString());
 
-        // 2. Unpinned model cannot obtain per-operation consent
         InferenceBrokerEngine.ConsentGrant badModel = f.engine.issuePerOperationConsent(
                 UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.GENERATE, "unpinned-model", 60_000L);
         check("consent-2: unpinned model denied MODEL_NOT_ALLOWED",
@@ -552,7 +729,6 @@ public final class InferenceBrokerTest {
                         && f.runtime.totalCalls() == 0,
                 badModel.toString());
 
-        // 3. Valid allowlisted caller + pinned model + active session receives a one-time consent
         InferenceBrokerEngine.ConsentGrant grant = f.engine.issuePerOperationConsent(
                 UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
         check("consent-3: valid caller receives one-time consent bound to active session",
@@ -562,7 +738,6 @@ public final class InferenceBrokerTest {
                         && !grant.toString().contains(grant.getConsentId()),
                 grant.toString());
 
-        // 4. First generate using one-time consent succeeds
         InferenceRequest oneTimeReq = new InferenceRequest(
                 REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
                 grant.getVmSessionId(), grant.getConsentId(), MODEL_ID, SECRET_PROMPT, 32, 0.0, null);
@@ -571,14 +746,12 @@ public final class InferenceBrokerTest {
                 first.isOk() && SECRET_OUTPUT.equals(first.getText()) && f.runtime.generateCalls.get() == 1,
                 first.toString());
 
-        // 5. Replaying the exact same one-time consent fails closed with CONSENT_REQUIRED and 0 extra executions
         InferenceResponse replay = f.engine.handleJsonRequest(UID_MURAKUMO, InferenceOperation.GENERATE, oneTimeReq.toJson());
         check("consent-5: replaying one-time consent fails closed CONSENT_REQUIRED with 0 extra executions",
                 !replay.isOk() && replay.getError().getCode() == InferenceErrorCode.CONSENT_REQUIRED
                         && f.runtime.generateCalls.get() == 1,
                 replay + " calls=" + f.runtime.generateCalls.get());
 
-        // 6. Audit logs never contain the minted consent token
         boolean leakedConsent = false;
         for (String entry : f.audit.entries) {
             if (entry.contains(grant.getConsentId())) {
@@ -587,7 +760,6 @@ public final class InferenceBrokerTest {
         }
         check("consent-6: minted consent token never logged in audit trail", !leakedConsent, f.audit.entries.toString());
 
-        // 7. Expired VM session refuses consent issuance with SESSION_EXPIRED
         f.now.set(f.now.get() + 700_000L);
         InferenceBrokerEngine.ConsentGrant expiredSess = f.engine.issuePerOperationConsent(
                 UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
@@ -595,20 +767,13 @@ public final class InferenceBrokerTest {
                 !expiredSess.isOk() && expiredSess.getErrorCode() == InferenceErrorCode.SESSION_EXPIRED,
                 expiredSess.toString());
 
-        // 8. localLoopback factory preserves accelerator label and rejects invalid port
-        InVmOllamaRuntimeClient labeled = InVmOllamaRuntimeClient.localLoopback(
-                11434, "In-VM Vulkan (Ollama · Apple M4 via Binder)");
-        check("loopback-1: localLoopback sets custom accelerator label and backend",
-                "in-vm-ollama-vulkan".equals(labeled.getBackendName())
+        InVmOllamaRuntimeClient labeled = InVmOllamaRuntimeClient.forBrokerUnixSocket(
+                "/data/user/0/network.awai.inference.broker/files/runtime/ollama.sock",
+                "In-VM Vulkan (Ollama · Apple M4 via Binder)");
+        check("uds-factory-1: forBrokerUnixSocket sets custom accelerator label and UDS backend",
+                "in-vm-ollama-vulkan-uds".equals(labeled.getBackendName())
                         && "In-VM Vulkan (Ollama · Apple M4 via Binder)".equals(labeled.getAcceleratorLabel()),
                 labeled.getAcceleratorLabel());
-        boolean badPortRejected = false;
-        try {
-            InVmOllamaRuntimeClient.localLoopback(80, "bad");
-        } catch (IllegalArgumentException expected) {
-            badPortRejected = true;
-        }
-        check("loopback-2: localLoopback rejects privileged port < 1024", badPortRejected, "port 80 allowed");
     }
 
     public static void main(String[] args) throws Exception {
@@ -617,8 +782,8 @@ public final class InferenceBrokerTest {
         testNegativeCaseC_DisconnectedRuntimeNoCloudFallback();
         testNegativeCaseD_ExpiredOrMismatchedVmSession();
         testNegativeCaseE_MissingRevokedOrMismatchedConsent();
-        testTransportGuardrails();
-        testPositivePathAndZeroSecretLogging();
+        testUdsTransportGuardrails();
+        testPositivePathAndRealUnixSocketRoundTrip();
         testPerOperationOneTimeConsentFlow();
 
         System.out.println("SUMMARY: " + passed + " passed, " + failed + " failed");

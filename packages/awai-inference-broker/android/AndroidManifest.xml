@@ -8,24 +8,19 @@
         android:protectionLevel="signature" />
 
     <!--
-        Required solely by the broker process for Android AID_INET loopback socket access to
-        in-VM ollama serve (127.0.0.1:11434). Client apps (Murakumo, Itonami, etc.) bind over
-        Binder IPC and MUST retain ZERO android.permission.INTERNET.
-    -->
-    <uses-permission android:name="android.permission.INTERNET" />
-
-    <!--
-        AWAI-4309 v0.2:
-        - Cleartext traffic remains disabled globally (usesCleartextTraffic="false") and
-          network_security_config.xml restricts loopback cleartext strictly to 127.0.0.1.
-        - The broker communicates strictly with the in-VM guest Vulkan inference runtime
-          (guest Unix domain socket or broker-owned guest loopback); never external/cloud hosts.
+        AWAI-4309 v0.3 (Broker-Exclusive 0600 UDS, Zero INTERNET):
+        - ZERO android.permission.INTERNET even on the Binder Broker APK itself.
+        - Cleartext traffic is strictly disabled globally (usesCleartextTraffic="false") with
+          ZERO network_security_config loopback cleartext exceptions.
+        - The broker communicates strictly with the in-VM guest Vulkan inference runtime over a
+          broker-owned 0700/0600 filesystem Unix Domain Socket (AF_UNIX) inside the broker's
+          private files directory (files/runtime/ollama.sock); zero TCP listeners, zero external
+          or cloud hosts.
         - Client apps (e.g. network.awai.murakumo, network.itonami.app) bind over Binder using
-          network.awai.permission.INFERENCE_BROKER and require ZERO android.permission.INTERNET.
+          network.awai.permission.INFERENCE_BROKER and also retain ZERO android.permission.INTERNET.
     -->
     <application
         android:allowBackup="false"
-        android:networkSecurityConfig="@xml/network_security_config"
         android:usesCleartextTraffic="false">
 
         <service

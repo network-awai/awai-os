@@ -4,9 +4,11 @@ Authenticated Android Binder IPC broker mediating access from allowlisted Awai g
 
 ## Architecture & Security Invariants
 
-1. **In-VM Execution Only (No Host Inference, No `adb reverse`)**:
+1. **In-VM Execution Only over Broker-Exclusive 0600 UDS (No TCP Loopback, No Host Inference, No `adb reverse`)**:
    - The inference runtime runs strictly inside the Awai Android VM using Vulkan GPU paravirtualization (`-gpu host -feature Vulkan`, `ANDROID_EMU_VK_SELECT_ICD=moltenvk`).
-   - `InVmOllamaRuntimeClient` talks exclusively to guest-local loopback (`127.0.0.1` / `::1`) on a broker-pinned port (or a broker-private Unix domain socket outside `/data/local/tmp`) with `Proxy.NO_PROXY`, no HTTP redirects, and **zero cloud fallback**.
+   - `InVmOllamaRuntimeClient` talks exclusively over a broker-owned filesystem `AF_UNIX` Unix Domain Socket (`files/runtime/ollama.sock`, `0700` parent directory, `0600` socket owned strictly by the broker app UID) using `android.net.LocalSocket` on Android and NIO `StandardProtocolFamily.UNIX` on host JDK tests — **zero TCP sockets, zero listening port 11434, zero HTTP redirects, zero cloud fallback**.
+   - Rejects `/data/local/tmp`, `/sdcard`, `/storage`, `/mnt`, `..`, symlinks, non-`0700` parent directories, non-`0600` sockets, and UID mismatches fail-closed before connect.
+   - Any other guest app UID attempting to connect directly to the broker's private UDS path is rejected by the OS kernel with `EACCES` (`Permission denied`).
 2. **OS-Attested Caller Enforcement (Fail-Closed)**:
    - `AwaiInferenceBrokerService` captures `Binder.getCallingUid()` before `Binder.clearCallingIdentity()`.
    - `AndroidCallerVerifier` resolves calling packages via `PackageManager.getPackagesForUid(uid)` and computes the SHA-256 of the active APK signing certificate (`GET_SIGNING_CERTIFICATES`), rejecting spoofed `declaredPackage` strings, wrong signers, unapproved packages, and shared-UID ambiguity.
@@ -21,8 +23,9 @@ Authenticated Android Binder IPC broker mediating access from allowlisted Awai g
    - Every policy/auth/session/consent/input refusal terminates with **0 backend inference invocations**.
    - `AuditLogger` and `toString()` never record prompts, generated text, tokens, or consent IDs.
 5. **Manifest & Permission Invariants**:
-   - `android:usesCleartextTraffic="false"` is preserved globally.
-   - Client apps bind via signature-protected `network.awai.permission.INFERENCE_BROKER` and require **zero `android.permission.INTERNET`** permission and zero WebView loopback CSP.
+   - **ZERO `android.permission.INTERNET`** on **BOTH** the Binder Broker APK AND all client apps (`network.awai.murakumo`, `network.itonami.app`, etc.).
+   - `android:usesCleartextTraffic="false"` and `android:allowBackup="false"` are strictly enforced globally with **zero `network_security_config` loopback cleartext exceptions**.
+   - Client apps bind via signature-protected `network.awai.permission.INFERENCE_BROKER` with zero WebView loopback CSP.
 
 ## Running Tests
 

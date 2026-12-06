@@ -84,29 +84,19 @@ def check_manifests():
     broker_activities = broker_app.findall("activity") if broker_app is not None else []
 
     nsc_path = PKG / "android/res/xml/network_security_config.xml"
-    nsc_ok = False
-    if nsc_path.is_file():
-        nsc_root = ET.parse(nsc_path).getroot()
-        base_cfg = nsc_root.find("base-config")
-        domain_cfgs = nsc_root.findall("domain-config")
-        allowed_domains = []
-        for dc in domain_cfgs:
-            if dc.attrib.get("cleartextTrafficPermitted") == "true":
-                for dom in dc.findall("domain"):
-                    allowed_domains.append((dom.attrib.get("includeSubdomains"), (dom.text or "").strip()))
-        nsc_ok = (
-            base_cfg is not None
-            and base_cfg.attrib.get("cleartextTrafficPermitted") == "false"
-            and allowed_domains == [("false", "127.0.0.1")]
-        )
+    client_src = (CORE_SRC / "InVmOllamaRuntimeClient.java").read_text(encoding="utf-8")
 
     checks = [
-        ("broker manifest sets usesCleartextTraffic=false",
-         broker_app is not None and broker_app.attrib.get(f"{ns}usesCleartextTraffic") == "false"),
-        ("broker network_security_config restricts cleartext strictly to 127.0.0.1 loopback",
+        ("broker manifest has zero android.permission.INTERNET",
+         "android.permission.INTERNET" not in uses_permissions(broker_root)),
+        ("broker manifest sets usesCleartextTraffic=false and allowBackup=false",
          broker_app is not None
-         and broker_app.attrib.get(f"{ns}networkSecurityConfig") == "@xml/network_security_config"
-         and nsc_ok),
+         and broker_app.attrib.get(f"{ns}usesCleartextTraffic") == "false"
+         and broker_app.attrib.get(f"{ns}allowBackup") == "false"),
+        ("broker manifest has zero networkSecurityConfig cleartext loopback exception",
+         broker_app is not None
+         and broker_app.attrib.get(f"{ns}networkSecurityConfig") is None
+         and not nsc_path.exists()),
         ("broker manifest declares signature permission INFERENCE_BROKER",
          broker_perms.get("network.awai.permission.INFERENCE_BROKER") == "signature"),
         ("broker service guarded by signature permission",
@@ -122,6 +112,10 @@ def check_manifests():
              and a.attrib.get(f"{ns}excludeFromRecents") == "true"
              for a in broker_activities
          )),
+        ("InVmOllamaRuntimeClient contains zero TCP/HttpURLConnection/127.0.0.1 transport code",
+         "HttpURLConnection" not in client_src
+         and "InetAddress" not in client_src
+         and "127.0.0.1" not in client_src),
         ("client manifest has zero android.permission.INTERNET",
          "android.permission.INTERNET" not in uses_permissions(client_root)),
         ("client manifest sets usesCleartextTraffic=false",
@@ -184,7 +178,7 @@ def run_android_aidl_compile(javac: str, sdk: pathlib.Path):
         return True
 
 
-def run_live_emulator_smoke(javac: str, sdk: pathlib.Path, serial: str, port: int):
+def run_live_emulator_smoke(javac: str, sdk: pathlib.Path, serial: str, socket_path: str):
     d8 = find_latest_tool(sdk, "build-tools", "d8")
     android_jar = find_latest_tool(sdk, "platforms", "android.jar")
     adb = sdk / "platform-tools/adb"
@@ -205,7 +199,7 @@ def run_live_emulator_smoke(javac: str, sdk: pathlib.Path, serial: str, port: in
         try:
             res = subprocess.run([
                 str(adb), "-s", serial, "shell",
-                f"CLASSPATH={remote_dex} app_process /system/bin network.awai.inference.broker.LiveEmulatorBrokerSmoke {port}",
+                f"CLASSPATH={remote_dex} app_process /system/bin network.awai.inference.broker.LiveEmulatorBrokerSmoke {socket_path}",
             ], capture_output=True, text=True)
             sys.stdout.write(res.stdout)
             sys.stderr.write(res.stderr)
@@ -216,8 +210,12 @@ def run_live_emulator_smoke(javac: str, sdk: pathlib.Path, serial: str, port: in
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--live-emulator", help="ADB serial of booted Awai VM with in-VM Ollama running")
-    parser.add_argument("--port", type=int, default=11434, help="In-VM Ollama loopback port (default 11434)")
+    parser.add_argument("--live-emulator", help="ADB serial of booted Awai VM with in-VM Vulkan UDS runtime")
+    parser.add_argument(
+        "--socket",
+        default="/data/user/0/network.awai.inference.broker/files/runtime/ollama.sock",
+        help="Broker-private AF_UNIX socket path",
+    )
     args = parser.parse_args()
 
     javac = find_javac()
@@ -232,7 +230,7 @@ def main():
     if sdk:
         ok = run_android_aidl_compile(javac, sdk) and ok
         if args.live_emulator:
-            ok = run_live_emulator_smoke(javac, sdk, args.live_emulator, args.port) and ok
+            ok = run_live_emulator_smoke(javac, sdk, args.live_emulator, args.socket) and ok
     elif args.live_emulator:
         print("FAIL: --live-emulator requested but Android SDK not found", file=sys.stderr)
         ok = False

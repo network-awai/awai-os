@@ -180,29 +180,21 @@ def build_apk(
     return signed
 
 
-def broker_apk_sources(cert_sha256: str, runtime_mode: str = "sentinel", ollama_port: int = 11434):
+def broker_apk_sources(cert_sha256: str, runtime_mode: str = "sentinel", socket_name: str = "ollama.sock"):
     use_ollama = runtime_mode == "ollama"
-    internet_perm = (
-        '\n    <uses-permission android:name="android.permission.INTERNET" />\n'
-        if use_ollama else ""
-    )
-    nsc_attr = (
-        '\n        android:networkSecurityConfig="@xml/network_security_config"'
-        if use_ollama else ""
-    )
-    manifest = f"""<?xml version="1.0" encoding="utf-8"?>
+    manifest = """<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="network.awai.inference.broker"
     android:versionCode="1"
-    android:versionName="0.2-qa">
+    android:versionName="0.3-qa">
 
     <permission
         android:name="network.awai.permission.INFERENCE_BROKER"
-        android:protectionLevel="signature" />{internet_perm}
+        android:protectionLevel="signature" />
 
     <application
         android:label="Awai Inference Broker"
-        android:allowBackup="false"{nsc_attr}
+        android:allowBackup="false"
         android:usesCleartextTraffic="false">
 
         <service
@@ -229,8 +221,11 @@ def broker_apk_sources(cert_sha256: str, runtime_mode: str = "sentinel", ollama_
 </manifest>
 """
     if use_ollama:
-        runtime_block = f"""        final InVmOllamaRuntimeClient ollamaDelegate = InVmOllamaRuntimeClient.localLoopback(
-                {ollama_port}, "In-VM Vulkan (Ollama · Apple M4 via Binder)");
+        runtime_block = f"""        final InVmOllamaRuntimeClient ollamaDelegate = InVmOllamaRuntimeClient.forBrokerPrivateDir(
+                ensurePrivateRuntimeDir(),
+                "{socket_name}",
+                "In-VM Vulkan (Ollama · Apple M4 via Binder)",
+                new AndroidLocalSocketConnector());
         InferenceRuntimeClient localRuntime = new InferenceRuntimeClient() {{
             @Override public String getBackendName() {{ return ollamaDelegate.getBackendName(); }}
             @Override public String getAcceleratorLabel() {{ return ollamaDelegate.getAcceleratorLabel(); }}
@@ -280,6 +275,7 @@ import network.awai.inference.broker.PinnedModel;
 import network.awai.inference.broker.VmSession;
 import network.awai.inference.broker.ConsentRecord;
 import network.awai.inference.broker.android.AndroidCallerVerifier;
+import network.awai.inference.broker.android.AndroidLocalSocketConnector;
 import network.awai.inference.broker.android.AwaiInferenceBrokerService;
 
 /**
@@ -411,12 +407,16 @@ import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.net.LocalSocket;
+import android.net.LocalSocketAddress;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.Process;
 import android.util.Log;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import java.io.IOException;
 import java.util.Map;
 import network.awai.inference.broker.BrokerJson;
 import network.awai.inference.broker.IAwaiInferenceBroker;
@@ -504,6 +504,29 @@ public final class BrokerQaActivity extends Activity {{
             allPass &= permOk;
             sb.append(permOk ? "[PASS] " : "[FAIL] ")
               .append("Client INTERNET permission absent (granted=").append(hasInternet).append(")\\n");
+
+            // 0. Negative (Cross-UID Direct UDS Access): another guest app UID MUST be blocked by
+            //    kernel DAC (EACCES / Permission denied) or Android app-data mount namespace isolation
+            //    (ENOENT / No such file or directory) with 0 backend executions.
+            String brokerUdsPath = "/data/user/0/network.awai.inference.broker/files/runtime/ollama.sock";
+            boolean crossUidBlocked = false;
+            String crossUidDetail = "connected-unexpectedly";
+            try (LocalSocket rogueSock = new LocalSocket(LocalSocket.SOCKET_STREAM)) {{
+                rogueSock.connect(new LocalSocketAddress(brokerUdsPath, LocalSocketAddress.Namespace.FILESYSTEM));
+            }} catch (IOException e) {{
+                String msg = e.getMessage() == null ? "" : e.getMessage();
+                crossUidBlocked = msg.contains("Permission denied")
+                        || msg.contains("EACCES")
+                        || msg.contains("No such file or directory")
+                        || msg.contains("ENOENT");
+                crossUidDetail = msg;
+            }}
+            allPass &= crossUidBlocked;
+            Log.i(LOG_TAG, "CROSS_UID_UDS_PROBE uid=" + Process.myUid()
+                    + " blocked=" + crossUidBlocked + " detail=" + crossUidDetail);
+            sb.append(crossUidBlocked ? "[PASS] " : "[FAIL] ")
+              .append("Neg-UDS cross-UID direct connect refused (uid=").append(Process.myUid())
+              .append(", err=").append(crossUidDetail).append(")\\n");
 
             // 1. Broker status over cross-process Binder
             String statusJson = broker.getBrokerStatus();
@@ -642,11 +665,13 @@ def main():
     parser.add_argument("--out-dir", default=".agent-output", help="Directory for screenshots and dumps")
     parser.add_argument("--keep-installed", action="store_true", help="Do not uninstall QA APKs on exit")
     parser.add_argument("--runtime", choices=("sentinel", "ollama"), default="sentinel",
-                        help="Broker runtime backend: deterministic sentinel or real in-VM Ollama loopback")
-    parser.add_argument("--ollama-port", type=int, default=11434,
-                        help="In-VM Ollama loopback port (default 11434)")
+                        help="Broker runtime backend: deterministic sentinel or real in-VM Vulkan 0600 UDS runtime")
+    parser.add_argument("--socket-name", default="ollama.sock",
+                        help="Broker-private AF_UNIX socket filename inside files/runtime/ (default ollama.sock)")
     parser.add_argument("--broker-only", action="store_true",
                         help="Build and install only the Broker APK (keep installed for Murakumo E2E)")
+    parser.add_argument("--save-broker-apk",
+                        help="Optional path to copy the signed Broker APK for external aapt2 verification")
     args = parser.parse_args()
 
     jdk_bin = find_jdk_bin()
@@ -669,18 +694,20 @@ def main():
     with tempfile.TemporaryDirectory(prefix="awai-broker-apk-") as tmp:
         work = pathlib.Path(tmp)
         broker_manifest, broker_extra = broker_apk_sources(
-            cert_sha256, runtime_mode=args.runtime, ollama_port=args.ollama_port
+            cert_sha256, runtime_mode=args.runtime, socket_name=args.socket_name
         )
-        res_dir = PKG / "android/res" if args.runtime == "ollama" else None
         broker_apk = build_apk(
             "awai-inference-broker-qa", broker_manifest, broker_extra,
             include_broker_core=True, include_broker_android=True,
             jdk_bin=jdk_bin, sdk=sdk, keystore=keystore, work_dir=work, env=env,
-            res_dir=res_dir,
         )
+        if args.save_broker_apk:
+            dst = pathlib.Path(args.save_broker_apk)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(broker_apk, dst)
         if args.broker_only:
             adb(sdk, args.serial, "install", "-r", str(broker_apk))
-            print(f"Installed Broker APK ({args.runtime}, port={args.ollama_port}): {broker_apk.stat().st_size} B")
+            print(f"Installed Broker APK ({args.runtime}, uds=files/runtime/{args.socket_name}): {broker_apk.stat().st_size} B")
             return 0
 
         client_manifest, client_extra = client_apk_sources(runtime_mode=args.runtime)
@@ -714,6 +741,8 @@ def main():
                             "network.awai.inference.broker").stdout
         (out_dir / "vm-broker-services.txt").write_text(services_dump, encoding="utf-8")
 
+        pkg_broker_dump = adb(sdk, args.serial, "shell", "dumpsys", "package",
+                              "network.awai.inference.broker").stdout
         pkg_client_dump = adb(sdk, args.serial, "shell", "dumpsys", "package",
                               "network.awai.inference.broker.qa").stdout
         logcat_out = adb(sdk, args.serial, "logcat", "-d").stdout
@@ -722,9 +751,15 @@ def main():
         checks = [
             ("UI screen shows ALL CHECKS PASSED", "ALL CHECKS PASSED" in ui_xml),
             ("UI screen confirms zeroExecOnRefusals=true", "zeroExecOnRefusals=true" in ui_xml),
+            ("UI screen confirms cross-UID direct UDS access refused (EACCES)",
+             "Neg-UDS cross-UID direct connect refused" in ui_xml
+             and "CROSS_UID_UDS_PROBE" in logcat_out
+             and "blocked=true" in logcat_out),
             ("dumpsys activity services shows active bound QaAwaiInferenceBrokerService",
              "QaAwaiInferenceBrokerService" in services_dump
              and ("Bindings:" in services_dump or "hasBound=true" in services_dump)),
+            ("Broker package has ZERO android.permission.INTERNET",
+             "android.permission.INTERNET" not in pkg_broker_dump),
             ("Client package has ZERO android.permission.INTERNET",
              "android.permission.INTERNET" not in pkg_client_dump),
             ("Client package granted signature permission INFERENCE_BROKER",
