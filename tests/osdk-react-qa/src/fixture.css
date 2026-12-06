@@ -1,0 +1,122 @@
+@layer osdk.components, itonami.brand;
+@import "@osdk/react-components/styles.css" layer(osdk.components);
+
+#root {
+  isolation: isolate;
+}
+
+@layer itonami.brand {
+  :root {
+    color-scheme: light;
+    --qa-paper: #fff;
+    --qa-surface: #f6f8fa;
+    --qa-text: #141a21;
+    --qa-accent: #0f6b4b;
+    --qa-on-accent: #fff;
+    --qa-border: #65727f;
+    --qa-error: #b42318;
+    --qa-focus: #0b5fff;
+    --qa-target: 44px;
+    --osdk-surface-layer-primary: var(--qa-paper);
+    --osdk-typography-color-default-rest: var(--qa-text);
+    --osdk-intent-primary-rest: var(--qa-accent);
+    --osdk-table-header-bg: var(--qa-surface);
+    --osdk-form-control-min-height: var(--qa-target);
+  }
+
+  [data-bp-color-scheme="dark"] {
+    color-scheme: dark;
+    --qa-paper: #11161c;
+    --qa-surface: #1a222c;
+    --qa-text: #f1f5f9;
+    --qa-accent: #63d5a3;
+    --qa-on-accent: #11161c;
+    --qa-border: #94a3b8;
+    --qa-error: #fca5a5;
+    --qa-focus: #60a5fa;
+  }
+
+  @media (pointer: coarse) {
+    :root { --qa-target: 48px; }
+  }
+
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+    background: var(--qa-paper);
+    color: var(--qa-text);
+  }
+
+  .qa-main {
+    box-sizing: border-box;
+    max-inline-size: 38rem;
+    margin-inline: auto;
+    padding: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .qa-main h1 { font-size: 1.375rem; }
+
+  .qa-control {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--qa-target);
+    min-inline-size: var(--qa-target);
+    max-inline-size: 100%;
+    padding: .25rem .5rem;
+    font: inherit;
+    color: var(--qa-text);
+    background: var(--qa-surface);
+    border: 1px solid var(--qa-border);
+    border-radius: .375rem;
+    transition: background-color 120ms ease;
+  }
+
+  .qa-primary {
+    color: var(--qa-on-accent);
+    background: var(--qa-accent);
+  }
+
+  .qa-main label { display: block; }
+  .qa-main input { display: block; inline-size: 100%; margin-block-end: .75rem; }
+  .qa-main [role="alert"] { color: var(--qa-error); }
+  .qa-main :focus-visible, .qa-skip:focus-visible {
+    outline: 3px solid var(--qa-focus);
+    outline-offset: 2px;
+  }
+
+  .qa-skip {
+    position: absolute;
+    inset-inline-start: .5rem;
+    inset-block-start: .5rem;
+    z-index: 1;
+    transform: translateY(calc(-100% - 1rem));
+  }
+
+  .qa-skip:focus { transform: none; }
+
+  .qa-dialog {
+    box-sizing: border-box;
+    inline-size: min(30rem, calc(100% - 2rem));
+    max-block-size: calc(100% - 2rem);
+    padding: 1rem;
+    background: var(--qa-paper);
+    color: var(--qa-text);
+    border: 1px solid var(--qa-border);
+    overscroll-behavior: contain;
+  }
+
+  .qa-dialog::backdrop {
+    background: rgb(0 0 0 / 55%);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .qa-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .qa-control { transition: none; }
+  }
+}

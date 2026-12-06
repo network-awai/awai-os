@@ -4,11 +4,13 @@ import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -25,6 +27,8 @@ import org.json.JSONObject;
 
 final class StoreFdroidUpdate {
     private static final int METADATA_LIMIT = 4 * 1024 * 1024;
+    private static final int CATALOG_LIMIT = 256 * 1024;
+    private static final String CATALOG_ENVELOPE = "catalog-envelope.json";
     private final URI repo;
     private final String repoSigner;
     private final String installerSigner;
@@ -57,6 +61,16 @@ final class StoreFdroidUpdate {
 
     String repositoryUrl() { return repo.toString(); }
 
+    String catalogUrl() { return url(CATALOG_ENVELOPE).toString(); }
+
+    void refreshCatalog(Context context) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        download(CATALOG_ENVELOPE, CATALOG_LIMIT, bytes);
+        JSONObject envelope = new JSONObject(StandardCharsets.UTF_8.newDecoder()
+                .decode(ByteBuffer.wrap(bytes.toByteArray())).toString());
+        Catalog.admitFdroidCatalog(context, envelope.getString("raw"), envelope.getString("signature"));
+    }
+
     String disclosure(String pkg, long version) {
         return url("entry.jar") + "\n" + url("index-v2.json") + "\n" + url(apkName(pkg, version));
     }
@@ -72,7 +86,7 @@ final class StoreFdroidUpdate {
         long bytes = artifact.getLong("bytes");
         String digest = artifact.getString("sha256");
         String signer = artifact.getString("signerSha256");
-        if (version <= 0 || bytes <= 0 || bytes > Catalog.maxApkBytes(pkg))
+        if (version <= 0 || bytes <= 0 || bytes > Catalog.maxFdroidApkBytes(pkg))
             throw new SecurityException("fdroid-apk-size");
         byte[] catalogBytes = catalog.signedOnlineBytes();
         byte[] catalogSignature = catalog.signedOnlineSignature();
@@ -126,6 +140,12 @@ final class StoreFdroidUpdate {
     private URI url(String name) { return repo.resolve(name); }
 
     private void get(File file, String name, long limit) throws Exception {
+        try (OutputStream output = Files.newOutputStream(file.toPath())) {
+            download(name, limit, output);
+        }
+    }
+
+    private void download(String name, long limit, OutputStream output) throws Exception {
         HttpsURLConnection connection = (HttpsURLConnection) url(name).toURL().openConnection();
         connection.setInstanceFollowRedirects(false);
         connection.setUseCaches(false);
@@ -135,7 +155,7 @@ final class StoreFdroidUpdate {
         try {
             if (connection.getResponseCode() != 200 || connection.getContentLengthLong() > limit)
                 throw new SecurityException("fdroid-download");
-            try (InputStream input = connection.getInputStream(); OutputStream output = Files.newOutputStream(file.toPath())) {
+            try (InputStream input = connection.getInputStream()) {
                 byte[] buffer = new byte[65536];
                 long count = 0;
                 for (int n; (n = input.read(buffer)) != -1;) {

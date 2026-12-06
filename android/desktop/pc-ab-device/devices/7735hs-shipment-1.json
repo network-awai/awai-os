@@ -1,0 +1,180 @@
+{
+  "schema": "awai.pc.device.v1",
+  "deviceId": "7735hs-shipment-1",
+  "model": {
+    "cpu": "AMD Ryzen 7 7735HS",
+    "nvmeModel": "unknown"
+  },
+  "identity": {
+    "smbiosUuid": "E17C4588-8669-66FC-1CAF-0C47A9609D20",
+    "nvmeWwids": [
+      "eui.541d614daac9849c",
+      "eui.9c84c9aa4d611d54"
+    ],
+    "diskBytes": 256060514304,
+    "logicalSectorBytes": 512
+  },
+  "gpt": {
+    "diskGuid": "DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D",
+    "partitions": [
+      {
+        "number": 1,
+        "name": "EFI",
+        "firstLba": 2048,
+        "sectors": 262144,
+        "guid": "622834EC-24EA-4836-8754-89340ED29701",
+        "typeGuid": "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+      },
+      {
+        "number": 2,
+        "name": "super",
+        "firstLba": 264192,
+        "sectors": 25165824,
+        "guid": "F815C365-0909-4162-82BF-9A2C04A3C054",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 3,
+        "name": "misc",
+        "firstLba": 25430016,
+        "sectors": 2048,
+        "guid": "41574149-0000-4D49-8000-000000000001",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 4,
+        "name": "persist",
+        "firstLba": 25432064,
+        "sectors": 131072,
+        "guid": "ED661B26-D4AA-432A-A3D8-FB30D64602A5",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 5,
+        "name": "awai_ab_metadata",
+        "firstLba": 25563136,
+        "sectors": 131072,
+        "guid": "47EDFB22-F1C0-4778-B6B1-D4516686B12F",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 6,
+        "name": "firmware",
+        "firstLba": 25694208,
+        "sectors": 131072,
+        "guid": "55430777-30B7-42B5-BEFB-193C1CF41631",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 7,
+        "name": "vendor_boot_a",
+        "firstLba": 25825280,
+        "sectors": 262144,
+        "guid": "41574149-0000-5642-8000-00000000000A",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 8,
+        "name": "vendor_boot_b",
+        "firstLba": 26087424,
+        "sectors": 262144,
+        "guid": "41574149-0000-5642-8000-00000000000B",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 9,
+        "name": "boot_a",
+        "firstLba": 26349568,
+        "sectors": 262144,
+        "guid": "41574149-0000-424F-8000-00000000000A",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 10,
+        "name": "boot_b",
+        "firstLba": 26611712,
+        "sectors": 262144,
+        "guid": "41574149-0000-424F-8000-00000000000B",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 11,
+        "name": "vbmeta_a",
+        "firstLba": 26873856,
+        "sectors": 2048,
+        "guid": "41D4B046-C4D6-47AE-BDAB-008F4C7949F0",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 12,
+        "name": "vbmeta_b",
+        "firstLba": 26875904,
+        "sectors": 2048,
+        "guid": "61BAC683-5973-48DE-9FA0-3CB393665268",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 13,
+        "name": "userdata",
+        "firstLba": 26877952,
+        "sectors": 33554432,
+        "guid": "C42BD061-D6F4-4882-9FDD-A52D1E2B6F48",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 14,
+        "name": "awai_boot_state",
+        "firstLba": 60432384,
+        "sectors": 2048,
+        "guid": "309E3A64-635C-4E0B-A1E6-B80F0783EE0C",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      }
+    ]
+  },
+  "uefiKeys": "product",
+  "efiProfiles": {
+    "factory-v4": {
+      "enrolled": {
+        "rootIndex": 22020132,
+        "verityIndex": 22020133,
+        "minimumRootValue": 5,
+        "defineFactoryIndexes": true
+      },
+      "factoryEnvironmentFile": "7735hs-factory-grubenv.txt"
+    },
+    "migrate-24-to-26": {
+      "enrolled": {
+        "rootIndex": 22020134,
+        "verityIndex": 22020135,
+        "minimumRootValue": 5
+      },
+      "migration": {
+        "rootIndex": 22020132,
+        "verityIndex": 22020133,
+        "policyDigest": "7bd3ffb2d67d6f2f6defad611c7b6899798c66e059fa34b9e5e4454350ddd4e9",
+        "revokedImageSha256": [
+          "234f9573f7dae65fc54e4cad5b6647dfe390467d82940527205d6402c40d5e69",
+          "2010dafe83e4734350746e3d3ba05822293223c733020d72cbe209cd44503b4a"
+        ]
+      }
+    },
+    "migrate-26-to-28-v2": {
+      "enrolled": {
+        "rootIndex": 22020136,
+        "verityIndex": 22020137,
+        "minimumRootValue": 5
+      },
+      "migration": {
+        "rootIndex": 22020134,
+        "verityIndex": 22020135,
+        "policyDigest": "f278df1e8900fd0263f82d728e82453711327b90d135b10bbee4317118e41d59",
+        "revokedImageSha256": [
+          "234f9573f7dae65fc54e4cad5b6647dfe390467d82940527205d6402c40d5e69",
+          "2010dafe83e4734350746e3d3ba05822293223c733020d72cbe209cd44503b4a",
+          "546b88a7bc9ebf740351b03487234ce0db393405f42408f82591974808e3db7b"
+        ]
+      }
+    }
+  },
+  "status": "Shipped unit. Identity matches lab/misc-recovery/clear-misc.sh."
+}

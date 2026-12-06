@@ -13,3 +13,7 @@ PRODUCT_SDK_ADDON_SYS_IMG_SOURCE_PROP := device/awai/emulator/source.properties
 # prebuilt and Launcher3 input patches before lunch (see build.sh).
 PRODUCT_PACKAGES += AwaiHome AwaiStore
 PRODUCT_ALLOWED_ANDROIDMK_FILES += device/virt/virtio-common/awai-apps/Android.mk
+
+# The pinned checkout includes Motorola vendor trees for other products.
+# Ranchu has no matching Motorola device or MediaTek namespaces.
+PRODUCT_SOURCE_ROOT_DIRS += -vendor/motorola

@@ -47,6 +47,27 @@ release certificate roles under `apkMapping`. The verifier uses public
 certificates and emits their SHA-256 fingerprints. Archive the receipt with the
 other signing checks, then qualify the signed candidate by booting it.
 
+A signed tree can also be checked on its own, without the original certificates.
+Extract the signed target-files and compare the policies with the certificates
+that sign its APKs:
+
+```sh
+python3 android/release-signing/check-seinfo-certs.py "$signed_target_files_dir" \
+  --apk bluetooth="$bt_apex/app/Bluetooth@BUILD/Bluetooth.apk" \
+  --apk nfc="$nfc_apex/priv-app/NfcNciApex@BUILD/NfcNciApex.apk" \
+  --apk sdk_sandbox="$adservices_apex/app/SdkSandbox@BUILD/SdkSandbox.apk" \
+  --require bluetooth --require nfc --require sdk_sandbox
+```
+
+The three `--apk` paths come from `deapexer extract` of `com.android.bt`,
+`com.android.nfcservices` and `com.android.adservices`. The command exits with an
+error when a policy names another certificate for `platform`, `network_stack`,
+`media` or a role passed with `--apk`. Run it before assembling media and again
+after any repack of the signed tree. A mismatch gives the affected system apps
+seinfo `default`; their zygote children abort and the device reboots with
+`reboot,RescueParty` before Welcome. The 7735HS release 1796440390 failed this
+way on the device ([AWAI-3612](https://linear.app/kotobalabs/issue/AWAI-3612)).
+
 The `make` and `verify` commands remain available for the
 [derived development image](../desktop/derived-image/README.md).
 
@@ -75,3 +96,81 @@ pass `-o --key_mapping "awai-ota-release=$OTA_KEY_BASENAME"` to
 `OTA_KEY_BASENAME` is the basename of the same key and certificate pair
 used to generate the Android OTA. Record the prepared digest and verify
 the signed system trust archive against the approved OTA certificate.
+
+## Choose the 7735HS release signing route
+
+Use local block storage for Android releasetools scratch. Exclude direct
+VirtioFS mounts and SSH/NBD from new signing scratch. Direct VirtioFS failed
+while extracting a product APEX. The SSH/NBD fixture took 113.390 seconds
+for 256 MiB of direct writes plus `fdatasync`.
+
+Keep the existing Lima and loop-ext4 route available for the active batch
+and as an explicitly selected fallback. Qualify native x86_64 Linux with
+local block storage for the next Android signing and verification run.
+Use the same pinned inputs and verify the resulting signatures, payload
+contents, and signing-key custody before switching.
+
+Use macOS arm64 as the next candidate for EFI Authenticode signing. A
+fixture signed with `osslsigncode` passed independent `sbverify` and
+booted under OVMF with Secure Boot enabled. Validate the exact
+product-signed EFI independently before switching product signing from
+the existing `sbsign` route. This route covers PE/COFF EFI files.
+
+For wired OTA payload generation, verify that the command actually submits
+a request to GAD. AOSP resolves host tools beside the real executable
+before consulting `PATH`. A symlink to the original
+`ota_from_target_files` therefore keeps selecting the original
+`delta_generator` even when `--path` points elsewhere. Test a pinned copy
+of the executable beside the intended wrapper in private scratch. Read back
+the input digests and the payload receipt before reporting the run as wired.
+The release signer keeps the Android OTA signing key and verifies the
+completed package.
+
+The [OSDK route decisions](https://github.com/network-awai/app-itonami-yataverse/pull/159)
+and [release timing record](https://linear.app/kotobalabs/issue/AWAI-4259)
+hold the measurements and qualification status.
+
+### Verify the wired payload path before the next signing run
+
+Stage the pinned `ota_from_target_files` copy and the intended
+`delta_generator` wrapper as executable files in the same private directory.
+Obtain their hashes from the trusted tool and wrapper records. The check applies
+the adjacent-file rule of the
+[AOSP host tool resolver](https://android.googlesource.com/platform/build/+/refs/heads/main/tools/releasetools/common.py#253).
+Qualify the pinned releasetools revision against that rule.
+
+```sh
+python3 android/release-signing/verify-wired-payload.py select \
+  --runner "$WIRED_TOOL_DIR/ota_from_target_files" \
+  --runner-sha256 "$OTA_FROM_TARGET_FILES_SHA256" \
+  --wrapper "$WIRED_TOOL_DIR/delta_generator" \
+  --wrapper-sha256 "$WIRED_WRAPPER_SHA256"
+```
+
+`selection-verified` confirms the pinned adjacent executable. For a separate
+keyless qualification, use an empty working directory and submit an approved
+test request with the preflighted tools. Retain its raw request SHA-256 at
+dispatch. Get that run's receipt SHA-256 from the authenticated worker connection
+before copying the returned files, and record when the worker returned it.
+Derive the expected partition count from the approved input manifest. Verify
+the received bytes locally.
+
+```sh
+python3 android/release-signing/verify-wired-payload.py verify-dispatch \
+  --request "$RAW_DISPATCH_REQUEST" --request-sha256 "$DISPATCH_REQUEST_SHA256" \
+  --receipt "$WORKER_RECEIPT" --receipt-sha256 "$WORKER_RECEIPT_SHA256" \
+  --payload "$RETURNED_PAYLOAD" --partitions "$EXPECTED_PARTITION_COUNT"
+```
+
+`dispatch-receipt-verified` confirms that the receipt binds the raw request to
+the expected partition count and the returned payload bytes. The expected
+receipt digest relies on the authenticated worker connection. This local
+check precedes the normal OTA signature verification. Keep both JSON results
+with the worker timestamp and qualification evidence.
+
+Adopt the wired route only after both checks pass for the same keyless run
+and the authenticated GAD worker returns that run's receipt. Local fixtures
+qualify the verification commands. A missing authenticated receipt or either
+failed check keeps the route unqualified. Use an approved fallback for the
+new run and carry out the normal OTA signature verification. Existing batches
+continue on their selected route.

@@ -102,7 +102,7 @@ public final class AwaiUpdateInstallerService extends Service {
         Map<String, InstallerCoordinator.Trust> pins = new HashMap<>();
         for (String pkg : PACKAGES) {
             String signer = fingerprint(publishers, pkg);
-            long maximum = STORE.equals(pkg) ? Catalog.MAX_CATALOG_APP_BYTES : Catalog.maxApkBytes(pkg);
+            long maximum = Catalog.maxFdroidApkBytes(pkg);
             pins.put(pkg, new InstallerCoordinator.Trust(signer, repository, earliest, latest, revision, maximum, keys));
         }
         return pins;
