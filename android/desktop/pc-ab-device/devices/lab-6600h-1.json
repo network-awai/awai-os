@@ -149,7 +149,7 @@
       "banner": "AWAI LAB 6600H FACTORY 1796368467 V4 (AWAI-4312)",
       "image": {
         "url": "http://10.10.10.22:8776/Awai-7735HS-1796368467-Factory-V4.raw.zst",
-        "diskGuid": "C6138627-326F-473F-988A-11488443072D",
+        "diskGuid": "DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D",
         "zstSha256": "d5d7644bdd12bd94defbdf97c7666b7b2440c338230596a3ca00d89b11edb136",
         "rawSha256": "51c577fd6a26decc1d0fd126052dba4ca719215d80438fe229a735d9111cba22",
         "rawBytes": 34359738368
