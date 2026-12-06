@@ -11,6 +11,7 @@ development target.
 /path/to/awai-os/android/desktop/mainline-generic/apply-graphics-mapper-labels.sh "$LINEAGE_SRC"
 /path/to/awai-os/android/desktop/mainline-generic/apply-swcodec-seccomp.sh "$LINEAGE_SRC"
 /path/to/awai-os/android/desktop/mainline-generic/apply-wifi-sta-overlay.sh "$LINEAGE_SRC"
+/path/to/awai-os/android/desktop/mainline-generic/apply-gralloc-keep-stdio.sh "$LINEAGE_SRC"
 cd "$LINEAGE_SRC"
 source build/envsetup.sh
 lunch lineage_Generic_x86_64-userdebug
@@ -39,6 +40,16 @@ Wi-Fi enabled and on the first start after Wi-Fi had been turned off. The target
 does not declare the Wi-Fi Direct feature. After the change, verify on the device
 that Wi-Fi stays on across a reboot and across off and on, and that a bug report
 has no `CMD_STA_START_FAILURE`.
+
+`apply-gralloc-keep-stdio.sh` removes the `freopen()` of stdout and stderr from the
+gbm_mesa gralloc mapper. The mapper is loaded into every app process. There the
+log files under `/data/vendor` cannot be opened, the failed call closes both
+streams, and the DRM device opened next receives fd 1. An app that redirects its
+own standard streams then replaces the DRM fd. On the 7735HS this made Tauri apps
+abort at start with `gbm_bo_import failed` (tao redirects fd 1 and 2 to logcat).
+After the change, verify on the device that `/proc/PID/fd/1` and `2` of such an
+app do not point at `/dev/dri`, and that the app draws. As of 2026-12-06 this
+device check is still to be done; it needs a new image.
 
 On a fresh desktop setup, verify the Awai OS mark and message on Welcome.
 Start should open Language with 日本語 first. Selecting it should continue setup
