@@ -66,21 +66,28 @@ def configure_release(checkout, url):
     apply = [*git, "apply", "--unidiff-zero"]
     generic = str(patch_dir / "updater-generic-auto-maintenance.patch")
     maintenance = str(patch_dir / "updater-pc-maintenance.patch")
+    # Applied last: it edits lines the maintenance patch adds, so once it is in, the
+    # reverse checks of the earlier patches no longer pass.
+    default_on = str(patch_dir / "updater-pc-default-on.patch")
 
-    if subprocess.run([*apply, "--reverse", "--check", generic],
+    if subprocess.run([*apply, "--reverse", "--check", default_on],
                       capture_output=True).returncode == 0:
         configure(checkout, url)
         return
 
-    pending = [generic]
-    if subprocess.run([*apply, "--reverse", "--check", maintenance],
+    pending = [default_on]
+    if subprocess.run([*apply, "--reverse", "--check", generic],
                       capture_output=True).returncode != 0:
-        pending = [
-            str(patch_dir / "updater-empty-feed-withdrawal.patch"),
-            str(patch_dir / "updater-serialize-ab-preparation.patch"),
-            maintenance,
-            generic,
-        ]
+        pending = [generic, default_on]
+        if subprocess.run([*apply, "--reverse", "--check", maintenance],
+                          capture_output=True).returncode != 0:
+            pending = [
+                str(patch_dir / "updater-empty-feed-withdrawal.patch"),
+                str(patch_dir / "updater-serialize-ab-preparation.patch"),
+                maintenance,
+                generic,
+                default_on,
+            ]
     applied = []
     try:
         for patch in pending:

@@ -433,9 +433,13 @@ python3 android/desktop/pc-ab-device/updater-feed.py configure-release \
 git -C "$ANDROID_BUILD_TOP/packages/apps/Updater" diff --check
 ```
 
-On the PC pilot, the Updater preference **Automatic PC maintenance** is off by
-default. It is available on A/B `virtio_x86_64` and A/B `Generic_x86_64`
-builds. Enabling it requires scheduled checks and streaming. The worker uses a
+On the PC pilot, the Updater preference **Automatic PC maintenance** is on by
+default (owner decision 2026-12-06, `updater-pc-default-on.patch`); a user can
+turn it off. A device whose user set it explicitly keeps that setting. The same
+patch posts the "new updates" notification for the first offer a PC sees; the
+upstream code stays silent until an earlier offer is stored. The preference is
+available on A/B `virtio_x86_64` and A/B `Generic_x86_64`
+builds. It requires scheduled checks and streaming. The worker uses a
 fresh offer from the pilot feed. It accepts GitHub release assets named by the
 ZIP SHA-256, commit-pinned raw URLs, and HTTPS package URLs under
 `ota.awai.network/v1/pc/pilot/`. UpdateEngine verifies the streamed A/B payload.
