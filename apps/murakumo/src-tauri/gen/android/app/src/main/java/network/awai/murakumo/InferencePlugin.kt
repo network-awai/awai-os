@@ -1,7 +1,9 @@
 package network.awai.murakumo
 import android.app.Activity
 import android.content.Intent
+import android.webkit.WebView
 import androidx.activity.result.ActivityResult
+import androidx.appcompat.app.AppCompatActivity
 import app.tauri.annotation.Command
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.TauriPlugin
@@ -14,6 +16,29 @@ class InferencePlugin(private val owner:Activity):Plugin(owner){
  private data class PendingBrokerRequest(val prompt:String,val maxTokens:Int,val modelId:String)
  @Volatile private var importing:String?=null
  @Volatile private var pendingBroker:PendingBrokerRequest?=null
+ @Volatile private var attachedWebView:WebView?=null
+
+ override fun load(webView:WebView){
+  super.load(webView)
+  attachedWebView=webView
+  BinderBrokerBridge.setDisconnectListener{dispatchBrokerEvent("awai-broker-disconnected")}
+ }
+
+ override fun onResume(activity:AppCompatActivity){
+  super.onResume(activity)
+  dispatchBrokerEvent("awai-broker-resume")
+ }
+
+ override fun onDestroy(activity:AppCompatActivity){
+  BinderBrokerBridge.setDisconnectListener(null)
+  attachedWebView=null
+  super.onDestroy(activity)
+ }
+
+ private fun dispatchBrokerEvent(eventName:String){
+  val wv=attachedWebView?:return
+  wv.post{wv.evaluateJavascript("window.dispatchEvent(new CustomEvent('$eventName'))",null)}
+ }
 
  @Command fun generateViaBroker(invoke:Invoke){
   startBrokerGenerate(invoke,invoke.getArgs())
@@ -91,6 +116,7 @@ class InferencePlugin(private val owner:Activity):Plugin(owner){
  }
 
  @ActivityCallback fun brokerConsentResult(invoke:Invoke,result:ActivityResult){
+  dispatchBrokerEvent("awai-broker-resume")
   val pending=pendingBroker
   pendingBroker=null
   if(pending==null){Models.busy.set(false);invoke.reject("invalid-request");return}

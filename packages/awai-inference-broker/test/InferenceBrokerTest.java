@@ -594,6 +594,21 @@ public final class InferenceBrokerTest {
         check("consent-7: expired VM session refuses consent issuance SESSION_EXPIRED",
                 !expiredSess.isOk() && expiredSess.getErrorCode() == InferenceErrorCode.SESSION_EXPIRED,
                 expiredSess.toString());
+
+        // 8. localLoopback factory preserves accelerator label and rejects invalid port
+        InVmOllamaRuntimeClient labeled = InVmOllamaRuntimeClient.localLoopback(
+                11434, "In-VM Vulkan (Ollama · Apple M4 via Binder)");
+        check("loopback-1: localLoopback sets custom accelerator label and backend",
+                "in-vm-ollama-vulkan".equals(labeled.getBackendName())
+                        && "In-VM Vulkan (Ollama · Apple M4 via Binder)".equals(labeled.getAcceleratorLabel()),
+                labeled.getAcceleratorLabel());
+        boolean badPortRejected = false;
+        try {
+            InVmOllamaRuntimeClient.localLoopback(80, "bad");
+        } catch (IllegalArgumentException expected) {
+            badPortRejected = true;
+        }
+        check("loopback-2: localLoopback rejects privileged port < 1024", badPortRejected, "port 80 allowed");
     }
 
     public static void main(String[] args) throws Exception {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        AWAI-4309 v0.2:
+        Globally prohibit cleartext traffic. Permit cleartext ONLY to explicit guest-local
+        loopback (127.0.0.1) so AwaiInferenceBrokerService can talk to the in-VM Ollama daemon
+        (OLLAMA_VULKAN=1) without ever permitting external, host-bridge, or cloud cleartext HTTP.
+    -->
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

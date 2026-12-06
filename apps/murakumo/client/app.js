@@ -14,7 +14,7 @@ import {createClientConsentHost,createClientOperationBroker} from './runtime.js'
 import {runtimeFor,DOWNLOAD_CAPABILITY,DOWNLOAD_SERVICE,operationFor} from './download-contract.js';
 import {appRuntime,appCapabilities,devicesProblems,USAGE_CAPABILITY,USAGE_OPERATION,USAGE_PATH,usageService} from './devices-contract.js';
 import {verifyReport,readReport} from './usage-report.js';
-import {describeGpuEngine,describeLoadedSummary,selectGenerationRoute,describeGenerationEngine,describeBrokerError} from './broker-status.js';
+import {describeGpuEngine,describeLoadedSummary,describeThisDeviceCard,selectGenerationRoute,describeGenerationEngine,describeBrokerError,createBrokerStatusController} from './broker-status.js';
 import pinnedDevices from './devices.js';
 bind_native(document.documentElement,{tonal:'.tonal,.secondary',text:'#files button'});
 const CONTEXT=2048;const NET=ROLE==='net';
@@ -147,7 +147,7 @@ async function readReports(){if(!broker)return;const button=$('read-reports');bu
   renderDevices();}
   $('devices-status').textContent=L.dev.read;}
  finally{button.disabled=false;}}
-function deviceCard(title,kind,usage,note){
+function deviceCard(title,kind,usage,note,localStatus=null){
  const li=document.createElement('li');li.className='device-card';li.dataset.device=usage?.device??title;
  const v=usage?manager.deviceView(catalog,usage,Date.now(),REPORT_MAX_AGE_MS,CONTEXT):null;const fresh=v?.state==='fresh';
  const h=document.createElement('h3');h.textContent=title;
@@ -157,32 +157,44 @@ function deviceCard(title,kind,usage,note){
  when.textContent=!v?L.dev.none:v.state==='fresh'?t(L.dev.fresh,{age:ago(v['age-ms'])}):v.state==='stale'?t(L.dev.stale,{age:ago(v['age-ms'])}):v.state==='invalid'?L.dev.invalid:L.unknown;
  li.append(h,line,when);
  if(note){const n=document.createElement('p');n.className='label warn';n.textContent=note;li.append(n);}
+ const isThisDevice=localStatus!==null;
+ const localCard=isThisDevice?describeThisDeviceCard(usage,localStatus,catalog,lang(),L,timeFmt):null;
  const box=document.createElement('div');const lab=document.createElement('p');lab.className='label';lab.textContent=L.loaded;const name=document.createElement('p');name.className='loaded-name';
  const ld=v?.loaded;const label=ld&&(catalog.find(m=>m.id===ld.model)?.label??(ld.model==='unrecognized'?L.dev.unrecognized:ld.model));
- name.textContent=!fresh?L.unknown:ld?`${label} · ${L.state[ld.state]}`:usage.engine==='loading'?L.dev.engineLoading:usage.engine==='serving'||usage.engine==='unknown'?L.unknown:L.dev.engineNone;
+ name.textContent=isThisDevice&&!ld&&localCard.gpu.active?localCard.loaded.name:!fresh?L.unknown:ld?`${label} · ${L.state[ld.state]}`:usage.engine==='loading'?L.dev.engineLoading:usage.engine==='serving'||usage.engine==='unknown'?L.unknown:L.dev.engineNone;
  box.append(lab,name);li.append(box);
  const cpu=kind==='android'?usage?.['app-cpu-percent']??null:v?.['cpu-percent']??null;
+ const gpuMeter=isThisDevice?meter(L.gpu,localCard.gpu.text,null,localCard.gpu.active?'active':null):meter(L.gpu,fresh&&v['gpu-percent']!=null?`${v['gpu-percent']} %`:L.unknown,fresh&&v['gpu-percent']!=null?v['gpu-percent']/100:null);
  li.append(meter(L.ram,fresh&&v['ram-total']!=null&&v['ram-used']!=null?`${gib(v['ram-used'])} / ${gib(v['ram-total'])}`:L.unknown,fresh&&v['ram-total']&&v['ram-used']!=null?v['ram-used']/v['ram-total']:null),
   meter(kind==='android'?L.dev.appCpu:L.dev.cpu,fresh&&cpu!=null?`${cpu} %`:L.unknown,fresh&&cpu!=null?cpu/100:null),
-  meter(L.gpu,fresh&&v['gpu-percent']!=null?`${v['gpu-percent']} %`:L.unknown,fresh&&v['gpu-percent']!=null?v['gpu-percent']/100:null),
+  gpuMeter,
   meter(L.disk,fresh&&v['disk-free']!=null?t(L.free,{free:gib(v['disk-free']),total:gib(usage.disk.total)}):L.unknown,fresh&&v['disk-free']!=null&&usage.disk.total?(usage.disk.total-v['disk-free'])/usage.disk.total:null));
  return li;}
 function renderDevices(){
- const cards=[deviceCard(L.thisDevice,'android',usage,null)];
- for(const d of devices){const r=reports.get(d.id);const note=r?.error==='unverified'?t(L.dev.unverified,{reason:r.reason}):r?.error==='unreachable'?L.dev.unreachable:r?.error==='denied'?L.dev.denied:null;cards.push(deviceCard(d.label??d.id,d.kind,r?.usage??null,note));}
+ const cards=[deviceCard(L.thisDevice,'android',usage,null,status??{})];
+ for(const d of devices){const r=reports.get(d.id);const note=r?.error==='unverified'?t(L.dev.unverified,{reason:r.reason}):r?.error==='unreachable'?L.dev.unreachable:r?.error==='denied'?L.dev.denied:null;cards.push(deviceCard(d.label??d.id,d.kind,r?.usage??null,note,null));}
  $('device-list').replaceChildren(...cards);$('read-reports').hidden=!devices.length;if(!devices.length)$('devices-status').textContent=L.dev.noDevices;}
 $('read-reports').addEventListener('click',e=>{if(e.isTrusted)readReports();});
+const statusController=createBrokerStatusController({
+ probeStatus:()=>invoke({action:'status'}),
+ onUpdate:next=>{status=next;renderModels();renderDevice();renderDevices();},
+});
 async function refresh(){
- try{[status,usage]=await Promise.all([invoke({action:'status'}),invoke({action:'usage'})]);
-  const problems=manager.usageProblems(usage);if(problems.length)usage=null;}
- catch{status=null;usage=null;}
+ await Promise.all([
+  statusController.verifyLive(),
+  invoke({action:'usage'}).then(u=>{const problems=manager.usageProblems(u);usage=problems.length?null:u;}).catch(()=>{usage=null;}),
+ ]);
  renderModels();renderDevice();renderDevices();
 }
+window.addEventListener('awai-broker-disconnected',()=>{statusController.invalidateDisconnected('broker-unavailable');});
+window.addEventListener('awai-broker-resume',()=>{statusController.verifyLive();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)statusController.verifyLive();});
+window.addEventListener('focus',()=>{statusController.verifyLive();});
 function setBusy(value){busy=value;$('generate').disabled=value;$('cancel').hidden=!value;renderModels();renderDevice();}
 async function run(request,progress){setBusy(true);$('generation-status').textContent=progress;try{await invoke(request);$('generation-status').textContent=L.ready;}catch(e){$('generation-status').textContent=message(e);}finally{busy=false;await refresh();setBusy(false);}}
 $('release').addEventListener('click',e=>{if(e.isTrusted&&!busy)run({action:'release'},L.releasing);});
 $('cancel').addEventListener('click',e=>{if(e.isTrusted)invoke({action:'cancel'}).catch(()=>{});});
-$('generate-form').addEventListener('submit',async e=>{e.preventDefault();if(!e.isTrusted||busy)return;const prompt=$('prompt').value;if(requestAdmission('text',prompt,128)!=='accepted'){$('generation-status').dataset.state='error';$('generation-status').textContent=L.checkInput;$('prompt').focus();return;}setBusy(true);$('generation-status').dataset.state='';$('generation-status').textContent=L.generating;try{const plan=selectGenerationRoute(status,lang());const req=plan.route==='local'?{action:'generate',modality:'text',prompt,maxTokens:128}:{action:'generate',route:'broker',model:plan.model,modality:'text',prompt,maxTokens:128};const result=await invoke(req);$('result').textContent=result.text;const badge=describeGenerationEngine(result,status,lang());$('result-engine').textContent=badge;$('result-engine').hidden=!badge;window.awaiLastGeneration={engine:result.engine,transport:result.transport??'in-process',model:result.model??status?.loadedModel??'',outputTokens:result.outputTokens};$('generation-status').dataset.state='ok';$('generation-status').textContent=L.generated;}catch(err){$('result').textContent='';$('result-engine').textContent='';$('result-engine').hidden=true;$('generation-status').dataset.state='error';$('generation-status').textContent=message(err);}finally{busy=false;await refresh();setBusy(false);}});
+$('generate-form').addEventListener('submit',async e=>{e.preventDefault();if(!e.isTrusted||busy)return;const prompt=$('prompt').value;if(requestAdmission('text',prompt,128)!=='accepted'){$('generation-status').dataset.state='error';$('generation-status').textContent=L.checkInput;$('prompt').focus();return;}setBusy(true);$('generation-status').dataset.state='';$('generation-status').textContent=L.generating;const t0=performance.now();try{const plan=selectGenerationRoute(status,lang());const req=plan.route==='local'?{action:'generate',modality:'text',prompt,maxTokens:128}:{action:'generate',route:'broker',model:plan.model,modality:'text',prompt,maxTokens:128};const result=await invoke(req);const wallMs=Math.round(performance.now()-t0);$('result').textContent=result.text;const badge=describeGenerationEngine(result,status,lang());$('result-engine').textContent=badge;$('result-engine').hidden=!badge;window.awaiLastGeneration={engine:result.engine,transport:result.transport??'in-process',model:result.model??status?.loadedModel??'',outputTokens:result.outputTokens,durationMs:result.durationMs??wallMs,wallMs};$('generation-status').dataset.state='ok';$('generation-status').textContent=L.generated;}catch(err){if(err==='broker-unavailable')statusController.invalidateDisconnected('broker-unavailable');$('result').textContent='';$('result-engine').textContent='';$('result-engine').hidden=true;$('generation-status').dataset.state='error';$('generation-status').textContent=message(err);}finally{busy=false;await refresh();setBusy(false);}});
 // Sections belong to one app or the other (data-role in index.html).
 for(const el of document.querySelectorAll('[data-role]'))if(el.dataset.role!==ROLE)el.remove();
 if(NET){document.title='Murakumo Net';document.querySelector('header h1').textContent='Murakumo Net';document.querySelector('header p').textContent=L.netContext;}

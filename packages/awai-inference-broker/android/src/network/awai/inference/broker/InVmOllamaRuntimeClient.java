@@ -30,14 +30,25 @@ import java.util.Map;
 public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
     public static final String DEFAULT_HOST = "127.0.0.1";
     public static final int DEFAULT_PORT = 11434;
+    public static final String DEFAULT_ACCELERATOR_LABEL = "In-VM Vulkan (Ollama)";
     private static final int MAX_RESPONSE_BYTES = 131072;
 
     private final String host;
     private final int port;
     private final int connectTimeoutMs;
     private final int readTimeoutMs;
+    private final String acceleratorLabel;
 
     public InVmOllamaRuntimeClient(String host, int port, int connectTimeoutMs, int readTimeoutMs) {
+        this(host, port, connectTimeoutMs, readTimeoutMs, DEFAULT_ACCELERATOR_LABEL);
+    }
+
+    public InVmOllamaRuntimeClient(
+            String host,
+            int port,
+            int connectTimeoutMs,
+            int readTimeoutMs,
+            String acceleratorLabel) {
         validateLoopbackHost(host);
         if (port < 1024 || port > 65535) {
             throw new IllegalArgumentException("port must be in 1024..65535");
@@ -52,10 +63,16 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
         this.port = port;
         this.connectTimeoutMs = connectTimeoutMs;
         this.readTimeoutMs = readTimeoutMs;
+        String cleanLabel = acceleratorLabel == null ? "" : acceleratorLabel.trim();
+        this.acceleratorLabel = cleanLabel.isEmpty() ? DEFAULT_ACCELERATOR_LABEL : cleanLabel;
     }
 
     public static InVmOllamaRuntimeClient defaultLocal() {
-        return new InVmOllamaRuntimeClient(DEFAULT_HOST, DEFAULT_PORT, 1500, 30000);
+        return new InVmOllamaRuntimeClient(DEFAULT_HOST, DEFAULT_PORT, 1500, 60000, DEFAULT_ACCELERATOR_LABEL);
+    }
+
+    public static InVmOllamaRuntimeClient localLoopback(int port, String acceleratorLabel) {
+        return new InVmOllamaRuntimeClient(DEFAULT_HOST, port, 1500, 60000, acceleratorLabel);
     }
 
     /**
@@ -99,7 +116,7 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
 
     @Override
     public String getAcceleratorLabel() {
-        return "In-VM Vulkan (Ollama)";
+        return acceleratorLabel;
     }
 
     @Override

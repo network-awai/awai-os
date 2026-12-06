@@ -30,6 +30,48 @@ internal object BinderBrokerBridge {
  private const val BIND_TIMEOUT_MS = 800L
  private val lock = Any()
  private var client: AwaiInferenceBrokerClient? = null
+ @Volatile private var disconnectListener: (() -> Unit)? = null
+
+ fun setDisconnectListener(listener: (() -> Unit)?) {
+  disconnectListener = listener
+ }
+
+ fun invalidateConnection() {
+  synchronized(lock) { closeLocked() }
+  notifyDisconnectedAsync()
+ }
+
+ private fun notifyDisconnectedAsync() {
+  val listener = disconnectListener ?: return
+  probeExecutor.execute {
+   try {
+    listener.invoke()
+   } catch (_: RuntimeException) {
+    // Never propagate listener errors across Binder callbacks.
+   }
+  }
+ }
+
+ private fun onClientDisconnected(source: AwaiInferenceBrokerClient) {
+  var invalidated = false
+  synchronized(lock) {
+   if (client === source) {
+    closeLocked()
+    invalidated = true
+   }
+  }
+  if (invalidated) {
+   notifyDisconnectedAsync()
+  }
+ }
+
+ private fun invalidateIfSame(target: AwaiInferenceBrokerClient) {
+  synchronized(lock) {
+   if (client === target) {
+    closeLocked()
+   }
+  }
+ }
 
  private fun unavailable(reason: String, connected: Boolean = false, backend: String = "llama.cpp-cpu"): JSONObject =
   JSONObject()
@@ -44,19 +86,20 @@ internal object BinderBrokerBridge {
    .put("allowedModels", JSONArray())
    .put("reason", reason)
 
- private fun ensureBoundLocked(context: Context): AwaiInferenceBrokerClient? {
+ private fun ensureBound(context: Context): AwaiInferenceBrokerClient? = synchronized(lock) {
   val existing = client
   if (existing != null && existing.isBound && existing.isBrokerTrustedAndInstalled) {
-   return existing
+   return@synchronized existing
   }
   closeLocked()
   val next = AwaiInferenceBrokerClient(context.applicationContext)
+  next.setOnDisconnectedListener { onClientDisconnected(next) }
   if (!next.bind(BIND_TIMEOUT_MS)) {
    next.close()
-   return null
+   return@synchronized null
   }
   client = next
-  return next
+  return@synchronized next
  }
 
  private fun closeLocked() {
@@ -78,40 +121,44 @@ internal object BinderBrokerBridge {
   return helper.createVerifiedConsentIntent(InferenceOperation.GENERATE.wireName, trimmedModel)
  }
 
- fun probeStatus(context: Context): JSONObject = synchronized(lock) {
-  val bound = ensureBoundLocked(context) ?: return@synchronized unavailable("broker-unavailable")
+ /**
+  * Always performs a live Binder status verification against the broker service.
+  * Never returns stale cached GPU claims; immediately invalidates the binding on failure.
+  */
+ fun probeStatus(context: Context): JSONObject {
+  val bound = ensureBound(context) ?: return unavailable("broker-unavailable")
   val raw = try {
    bound.brokerStatusJson
   } catch (_: RuntimeException) {
-   closeLocked()
-   return@synchronized unavailable("broker-unavailable")
+   invalidateIfSame(bound)
+   return unavailable("broker-unavailable")
   }
   val json = try {
    JSONObject(raw)
   } catch (_: Exception) {
-   closeLocked()
-   return@synchronized unavailable("broker-unavailable")
+   invalidateIfSame(bound)
+   return unavailable("broker-unavailable")
   }
   if (!json.optBoolean("ok", false)) {
    val errCode = json.optJSONObject("error")?.optString("code", "") ?: ""
    if (errCode == "RUNTIME_UNAVAILABLE") {
-    closeLocked()
+    invalidateIfSame(bound)
    }
-   return@synchronized unavailable("broker-unavailable")
+   return unavailable("broker-unavailable")
   }
   if (json.optBoolean("remote", true)) {
-   return@synchronized unavailable("broker-unavailable")
+   return unavailable("broker-unavailable")
   }
   val backend = json.optString("runtimeBackend", "in-vm-ollama-vulkan").ifBlank { "in-vm-ollama-vulkan" }
   val reachable = json.optBoolean("runtimeReachable", false)
   if (!reachable) {
-   return@synchronized unavailable("runtime-unavailable", connected = true, backend = backend)
+   return unavailable("runtime-unavailable", connected = true, backend = backend)
   }
   val accelerator = json.optString("accelerator", "")
   val vmInstanceId = json.optString("vmInstanceId", "")
   val activeSessionId = json.optString("activeSessionId", "")
   val models = json.optJSONArray("allowedModels") ?: JSONArray()
-  return@synchronized JSONObject()
+  return JSONObject()
    .put("available", true)
    .put("connected", true)
    .put("remote", false)
@@ -136,21 +183,21 @@ internal object BinderBrokerBridge {
   consentToken: String,
   modelId: String = "",
   vmSessionId: String = ""
- ): JSONObject = synchronized(lock) {
+ ): JSONObject {
   require(prompt.isNotBlank() && prompt.toByteArray(Charsets.UTF_8).size <= 8192 && maxTokens in 1..256) { "invalid-request" }
   val cleanConsent = consentToken.trim()
   check(cleanConsent.isNotBlank()) { "broker-consent-required" }
-  val bound = ensureBoundLocked(context) ?: throw IllegalStateException("broker-unavailable")
+  val bound = ensureBound(context) ?: throw IllegalStateException("broker-unavailable")
   val statusRaw = try {
    bound.brokerStatusJson
   } catch (_: RuntimeException) {
-   closeLocked()
+   invalidateIfSame(bound)
    throw IllegalStateException("broker-unavailable")
   }
   val statusJson = try {
    JSONObject(statusRaw)
   } catch (_: Exception) {
-   closeLocked()
+   invalidateIfSame(bound)
    throw IllegalStateException("broker-unavailable")
   }
   if (!statusJson.optBoolean("ok", false)) {
@@ -158,7 +205,7 @@ internal object BinderBrokerBridge {
    when (statusErr) {
     "UNAUTHORIZED_CALLER" -> throw IllegalStateException("caller-denied")
     "RUNTIME_UNAVAILABLE" -> {
-     closeLocked()
+     invalidateIfSame(bound)
      throw IllegalStateException("broker-unavailable")
     }
     else -> throw IllegalStateException("broker-unavailable")
@@ -194,7 +241,7 @@ internal object BinderBrokerBridge {
   val raw = try {
    bound.generateJson(req)
   } catch (_: RuntimeException) {
-   closeLocked()
+   invalidateIfSame(bound)
    throw IllegalStateException("broker-unavailable")
   }
   val json = try {
@@ -218,9 +265,11 @@ internal object BinderBrokerBridge {
   check(text.isNotBlank()) { "empty-result" }
   val backend = json.optString("runtimeBackend", "in-vm-ollama-vulkan").ifBlank { "in-vm-ollama-vulkan" }
   val tokens = json.optInt("outputTokens", 0)
-  return@synchronized JSONObject()
+  val durationMs = json.optLong("durationMs", 0L)
+  return JSONObject()
    .put("text", text)
    .put("outputTokens", tokens)
+   .put("durationMs", durationMs)
    .put("engine", backend)
    .put("accelerator", accelerator)
    .put("model", resolvedModel)
@@ -238,9 +287,9 @@ internal object BinderBrokerBridge {
   consentId: String
  ): JSONObject = generateViaBroker(context, prompt, maxTokens, consentId, modelId, vmSessionId)
 
- fun listModels(context: Context, vmSessionId: String, consentId: String): JSONObject = synchronized(lock) {
+ fun listModels(context: Context, vmSessionId: String, consentId: String): JSONObject {
   check(vmSessionId.isNotBlank() && consentId.isNotBlank()) { "broker-consent-required" }
-  val bound = ensureBoundLocked(context) ?: throw IllegalStateException("broker-unavailable")
+  val bound = ensureBound(context) ?: throw IllegalStateException("broker-unavailable")
   val req = InferenceRequest(
    UUID.randomUUID().toString().lowercase(Locale.ROOT),
    InferenceOperation.MODELS_LIST.wireName,
@@ -256,7 +305,7 @@ internal object BinderBrokerBridge {
   val raw = try {
    bound.listModelsJson(req)
   } catch (_: RuntimeException) {
-   closeLocked()
+   invalidateIfSame(bound)
    throw IllegalStateException("broker-unavailable")
   }
   val json = try {
@@ -274,7 +323,7 @@ internal object BinderBrokerBridge {
     else -> throw IllegalStateException("broker-unavailable")
    }
   }
-  return@synchronized JSONObject()
+  return JSONObject()
    .put("operation", InferenceOperation.MODELS_LIST.wireName)
    .put("backend", json.optString("runtimeBackend", "in-vm-ollama-vulkan"))
    .put("models", json.optJSONArray("models") ?: JSONArray())

@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PermissionInfo;
 import android.content.pm.ResolveInfo;
@@ -45,6 +46,7 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     private final AtomicReference<IAwaiInferenceBroker> remote = new AtomicReference<>();
     private final CountDownLatch connectedLatch = new CountDownLatch(1);
     private volatile boolean bound = false;
+    private volatile Runnable disconnectedListener;
 
     private final ServiceConnection connection = new ServiceConnection() {
         @Override
@@ -55,8 +57,18 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
-            remote.set(null);
-            bound = false;
+            markDisconnected();
+        }
+
+        @Override
+        public void onBindingDied(ComponentName name) {
+            markDisconnected();
+        }
+
+        @Override
+        public void onNullBinding(ComponentName name) {
+            markDisconnected();
+            connectedLatch.countDown();
         }
     };
 
@@ -65,13 +77,33 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     }
 
     /**
-     * Checks that the broker package is installed, declares the signature-protected permission,
-     * and shares a verified signature match with this caller.
+     * Registers a callback invoked immediately when the Binder service disconnects, dies, or fails
+     * with a RemoteException so callers can invalidate any GPU/broker status without stale claims.
+     */
+    public void setOnDisconnectedListener(Runnable listener) {
+        this.disconnectedListener = listener;
+    }
+
+    private void markDisconnected() {
+        remote.set(null);
+        bound = false;
+        Runnable listener = disconnectedListener;
+        if (listener != null) {
+            listener.run();
+        }
+    }
+
+    /**
+     * Checks that the broker package is installed, enabled, declares the signature-protected
+     * permission, and shares a verified signature match with this caller.
      */
     public boolean isBrokerTrustedAndInstalled() {
         try {
             PackageManager pm = appContext.getPackageManager();
-            pm.getPackageInfo(BROKER_PACKAGE, 0);
+            PackageInfo pkgInfo = pm.getPackageInfo(BROKER_PACKAGE, 0);
+            if (pkgInfo.applicationInfo == null || !pkgInfo.applicationInfo.enabled) {
+                return false;
+            }
             PermissionInfo perm = pm.getPermissionInfo(BROKER_PERMISSION, 0);
             boolean sigProtected = (perm.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE)
                     == PermissionInfo.PROTECTION_SIGNATURE;
@@ -85,7 +117,16 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     }
 
     public boolean isBound() {
-        return bound && remote.get() != null;
+        IAwaiInferenceBroker svc = remote.get();
+        if (!bound || svc == null) {
+            return false;
+        }
+        IBinder binder = svc.asBinder();
+        if (binder == null || !binder.isBinderAlive()) {
+            markDisconnected();
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -176,8 +217,7 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
         try {
             return svc.getBrokerStatus();
         } catch (RemoteException e) {
-            remote.set(null);
-            bound = false;
+            markDisconnected();
             return InferenceResponse.failure(
                     "",
                     "broker.status",
@@ -200,6 +240,7 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
         try {
             return svc.listModels(request.toJson());
         } catch (RemoteException e) {
+            markDisconnected();
             return InferenceResponse.failure(
                     request.getRequestId(),
                     InferenceOperation.MODELS_LIST.getWireName(),
@@ -222,6 +263,7 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
         try {
             return svc.generate(request.toJson());
         } catch (RemoteException e) {
+            markDisconnected();
             return InferenceResponse.failure(
                     request.getRequestId(),
                     InferenceOperation.GENERATE.getWireName(),
@@ -233,6 +275,7 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
 
     @Override
     public void close() {
+        disconnectedListener = null;
         if (bound) {
             bound = false;
             remote.set(null);

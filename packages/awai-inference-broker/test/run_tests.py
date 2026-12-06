@@ -83,9 +83,30 @@ def check_manifests():
     broker_services = broker_app.findall("service") if broker_app is not None else []
     broker_activities = broker_app.findall("activity") if broker_app is not None else []
 
+    nsc_path = PKG / "android/res/xml/network_security_config.xml"
+    nsc_ok = False
+    if nsc_path.is_file():
+        nsc_root = ET.parse(nsc_path).getroot()
+        base_cfg = nsc_root.find("base-config")
+        domain_cfgs = nsc_root.findall("domain-config")
+        allowed_domains = []
+        for dc in domain_cfgs:
+            if dc.attrib.get("cleartextTrafficPermitted") == "true":
+                for dom in dc.findall("domain"):
+                    allowed_domains.append((dom.attrib.get("includeSubdomains"), (dom.text or "").strip()))
+        nsc_ok = (
+            base_cfg is not None
+            and base_cfg.attrib.get("cleartextTrafficPermitted") == "false"
+            and allowed_domains == [("false", "127.0.0.1")]
+        )
+
     checks = [
         ("broker manifest sets usesCleartextTraffic=false",
          broker_app is not None and broker_app.attrib.get(f"{ns}usesCleartextTraffic") == "false"),
+        ("broker network_security_config restricts cleartext strictly to 127.0.0.1 loopback",
+         broker_app is not None
+         and broker_app.attrib.get(f"{ns}networkSecurityConfig") == "@xml/network_security_config"
+         and nsc_ok),
         ("broker manifest declares signature permission INFERENCE_BROKER",
          broker_perms.get("network.awai.permission.INFERENCE_BROKER") == "signature"),
         ("broker service guarded by signature permission",
