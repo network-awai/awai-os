@@ -13,7 +13,7 @@ publish の細かいコマンドは [README.md](README.md) の「Publish an offe
 | 3 | release manifest の Ed25519 署名 | owner の Mac の Keychain | **毎回 owner** | 未確認（この経路で公開した記録が無い） |
 | 4 | 公開: GitHub release に ZIP、`publish-index.py`、`wrangler deploy` | Mac | **owner の承認**（顧客向けの公開） | pilot の初回公開（1796450122）を別作業（AWAI-3064）が 2026-12-06 07:41 UTC に実施 |
 | 5 | 実機が feed を読む | 実機 → `ota.awai.network` | 不要 | 確認済み。07:00 UTC は `[]`、07:41 UTC の公開後は 1796450122 の offer |
-| 6 | 実機が取得して適用、再起動 | 実機 | 下の「6 の条件」による | feed からの 1796450122 が実機に入った（07:48 UTC までに slot b、`green`、起動成功の行）。実機が自分で適用したのか、Updater を人が操作したのかは**未確認** |
+| 6 | 実機が取得して適用、再起動 | 実機 | 下の「6 の条件」による | feed からの 1796450122 が実機に入った（07:48 UTC までに slot b、`green`、起動成功の行）。取得と適用の開始は別作業（AWAI-4304）が Updater で操作した。実機が自分で適用する動作は**未確認**（画面を消して 5 分待っても始まらなかった） |
 | 7 | 結果を読む | Mac（実機と同じ LAN） | 不要 | adb での読み取りは確認済み。LAN の外から読む経路は無い |
 | 7' | adb が使えないときの再起動 | Comet（下の「Comet からの再起動」） | 不要 | 確認済み（2026-12-06 07:54 UTC） |
 | 8 | 取り下げ | Mac | owner の承認（公開の変更） | 未確認 |
@@ -49,7 +49,10 @@ publish の細かいコマンドは [README.md](README.md) の「Publish an offe
 `updater-pc-maintenance.patch` から読んだ内容で、実機では未確認。
 
 - Updater の「Automatic PC maintenance」がオン。1796450122 までの build は既定がオフ。
-  `updater-pc-default-on.patch` を含む build からは既定がオン（source build と実機では未確認）。
+  `updater-pc-default-on.patch` を含む build からは既定がオン。patch を当てた Updater の Kotlin は Gradle で
+  コンパイルできた（2026-12-06、Mac、gad の build 出力の framework と SettingsLib の jar を使用）。Android の
+  build（soong）と実機では未確認。
+- 自動の適用は定期確認（Check every の間隔）の中で動く。画面を消した直後には始まらない。
 - 画面が消えている、初期設定が済んでいる、検証済みで従量制でないネットワーク、外部電源。
 - 入っている build より新しい offer だけを選ぶ。
 - 適用後、約 20 分後に自動で再起動する（失敗時は間隔を倍にして再試行）。
@@ -63,7 +66,7 @@ publish の細かいコマンドは [README.md](README.md) の「Publish an offe
 |---|---|---|
 | Ed25519 の署名（段階 3） | 鍵が owner の Mac の Keychain にあり、この Mac 専用 | owner の判断。委任しない方針が記録されている（OSDK `ota-policy.mts`） |
 | 公開の承認（段階 4） | 顧客向けの公開は owner の承認が要る | pilot の path に限った事前承認を owner が出す |
-| 「Automatic PC maintenance」をオンにする（段階 6） | 既定がオフ | ラボの実機は 2026-12-06 にオンにし、確認間隔を Day にした（owner 承認）。出荷の既定をオンにし通知を出すことは owner が決定済み。patch は `updater-pc-default-on.patch`、source build と実機での確認はまだ |
+| 「Automatic PC maintenance」をオンにする（段階 6） | 既定がオフ | ラボの実機は 2026-12-06 にオンにし、確認間隔を Day にした（owner 承認）。出荷の既定をオンにし通知を出すことは owner が決定済み。patch は `updater-pc-default-on.patch`、Android の build と実機での確認はまだ |
 | 結果を読む（段階 7） | adb は同じ LAN だけ。user build は TCP の adb を外してある | 下の「遠隔で結果を読む」 |
 | `/data` を消した後の Wi-Fi 設定とペアリング | 画面でのパスワード入力が要る | feed 経由の更新は `/data` を消さないので、この経路では起きない |
 
@@ -102,5 +105,5 @@ POST https://glkvm.local/api/hid/events/send_shortcut?keys=ControlLeft,AltLeft,D
 
 ## この文書で確かめていないこと
 
-段階 3、8 は実機での通しの記録が無い。段階 6 は feed からの更新が入ったところまでで、条件どおりに実機が自分で
-適用したかは未確認。
+段階 3、8 は実機での通しの記録が無い。段階 6 は人が Install を押して feed からの更新が入ったところまでで、実機が自分で
+適用する動作は未確認。offer があるのは 1796450121 向けの path だけなので、確かめるには次の build の公開が要る。
