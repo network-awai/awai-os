@@ -66,21 +66,28 @@ def configure_release(checkout, url):
     apply = [*git, "apply", "--unidiff-zero"]
     generic = str(patch_dir / "updater-generic-auto-maintenance.patch")
     maintenance = str(patch_dir / "updater-pc-maintenance.patch")
+    # Applied last: it edits lines the maintenance patch adds, so once it is in, the
+    # reverse checks of the earlier patches no longer pass.
+    default_on = str(patch_dir / "updater-pc-default-on.patch")
 
-    if subprocess.run([*apply, "--reverse", "--check", generic],
+    if subprocess.run([*apply, "--reverse", "--check", default_on],
                       capture_output=True).returncode == 0:
         configure(checkout, url)
         return
 
-    pending = [generic]
-    if subprocess.run([*apply, "--reverse", "--check", maintenance],
+    pending = [default_on]
+    if subprocess.run([*apply, "--reverse", "--check", generic],
                       capture_output=True).returncode != 0:
-        pending = [
-            str(patch_dir / "updater-empty-feed-withdrawal.patch"),
-            str(patch_dir / "updater-serialize-ab-preparation.patch"),
-            maintenance,
-            generic,
-        ]
+        pending = [generic, default_on]
+        if subprocess.run([*apply, "--reverse", "--check", maintenance],
+                          capture_output=True).returncode != 0:
+            pending = [
+                str(patch_dir / "updater-empty-feed-withdrawal.patch"),
+                str(patch_dir / "updater-serialize-ab-preparation.patch"),
+                maintenance,
+                generic,
+                default_on,
+            ]
     applied = []
     try:
         for patch in pending:
@@ -140,7 +147,8 @@ MAINLINE_GENERIC_LOGICAL = {"system", "vendor", "system_dlkm", "vendor_dlkm"}
 MAINLINE_GENERIC_AVB = MAINLINE_GENERIC_LOGICAL | {"boot", "vendor_boot"}
 MAINLINE_GENERIC_PROTECTED = {
     "efi", "bios", "esp", "awai_esp", "awai_generic", "misc", "persist",
-    "metadata", "userdata", "awai_ab_metadata", "awai_ab_userdata", "super", "firmware",
+    "metadata", "userdata", "awai_ab_metadata", "awai_ab_userdata", "awai_boot_state",
+    "super", "firmware",
 }
 
 
@@ -390,7 +398,18 @@ def verify_system_ota_certificate(target, expected):
         raise ValueError("system OTA certificate archive does not contain the pinned signing certificate")
 
 
-def target_build(package, digest, *, ota_certificate_sha256=None):
+def read_root_rollback_index(archive):
+    with archive.open("IMAGES/vbmeta.img") as image:
+        header = image.read(256)
+    if len(header) != 256 or header[:4] != b"AVB0":
+        raise ValueError("Mainline Generic requires a complete root vbmeta header")
+    index, _, location = struct.unpack_from(">QII", header, 112)
+    if location != 0:
+        raise ValueError("Mainline Generic requires root AVB rollback location 0")
+    return index
+
+
+def read_target_build(package, digest, *, ota_certificate_sha256=None, read_rollback=False):
     with package.open("rb") as file:
         verified_sha256(file, digest)
         with ZipFile(file) as target:
@@ -402,7 +421,13 @@ def target_build(package, digest, *, ota_certificate_sha256=None):
                 verify_mainline_generic_ab(target, metadata)
                 if ota_certificate_sha256 is not None:
                     verify_system_ota_certificate(target, ota_certificate_sha256)
-            return build
+            rollback = read_root_rollback_index(target) if read_rollback else None
+            return build, rollback
+
+
+def target_build(package, digest, *, ota_certificate_sha256=None):
+    build, _ = read_target_build(package, digest, ota_certificate_sha256=ota_certificate_sha256)
+    return build
 
 
 def verify_certificate(cert, cert_digest):
@@ -412,9 +437,13 @@ def verify_certificate(cert, cert_digest):
 
 
 def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_digest, checker, *,
-               require_streaming=False, require_mainline_generic=False):
+               require_streaming=False, require_mainline_generic=False, installed_build=None, full_ota=False):
     verify_certificate(cert, cert_digest)
-    build = target_build(target, target_digest, ota_certificate_sha256=cert_digest)
+    check_rollback = installed_build is not None
+    if check_rollback and (source is None or source_digest is None):
+        raise ValueError("installed target-files and their SHA-256 are required for publication")
+    build, rollback = read_target_build(target, target_digest, ota_certificate_sha256=cert_digest,
+                                        read_rollback=check_rollback)
     if require_mainline_generic and not is_mainline_generic(build):
         raise ValueError("expected Mainline Generic target-files")
     with ota.open("rb") as file:
@@ -443,20 +472,29 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
         if metadata.get(field) != build[prop]:
             raise ValueError(f"{field} does not match the target build")
 
-    if source is None:
-        if source_digest is not None or {"pre-build", "pre-build-incremental"} & metadata.keys():
-            raise ValueError("expected a full OTA")
-    else:
+    if source is None and source_digest is not None:
+        raise ValueError("expected a full OTA")
+    if (source is None or full_ota) and {"pre-build", "pre-build-incremental"} & metadata.keys():
+        raise ValueError("expected a full OTA")
+    if source is not None:
         if source_digest is None:
             raise ValueError("source target-files SHA-256 is required for an incremental OTA")
-        before = target_build(source, source_digest, ota_certificate_sha256=cert_digest)
+        before, before_rollback = read_target_build(source, source_digest, ota_certificate_sha256=cert_digest,
+                                                    read_rollback=check_rollback)
         if is_mainline_generic(before) != is_mainline_generic(build):
             raise ValueError("cannot incrementally update between Mainline Generic and another device")
-        if (metadata.get("pre-build") != before["ro.build.fingerprint"] or
-            metadata.get("pre-build-incremental") != before["ro.build.version.incremental"]):
+        if not full_ota and (metadata.get("pre-build") != before["ro.build.fingerprint"] or
+                             metadata.get("pre-build-incremental") != before["ro.build.version.incremental"]):
             raise ValueError("OTA does not match the source build")
         if int(build["ro.build.date.utc"]) <= int(before["ro.build.date.utc"]):
-            raise ValueError("expected an incremental OTA to a newer build")
+            raise ValueError("expected an OTA to a newer build")
+        if check_rollback:
+            if before["ro.build.version.incremental"] != installed_build:
+                raise ValueError("installed target-files do not match the OTA feed build")
+            if build["ro.build.version.incremental"] == installed_build:
+                raise ValueError("OTA target must use a different build than the installed build")
+            if rollback < before_rollback:
+                raise ValueError(f"OTA root AVB rollback index {rollback} is below installed index {before_rollback}")
 
     result = subprocess.run(
         [checker, str(cert), str(ota)], capture_output=True, text=True, check=True,
@@ -468,10 +506,14 @@ def verify_ota(ota, cert, cert_digest, target, target_digest, source, source_dig
         raise ValueError("AOSP checker did not verify both package and payload signatures")
     with ota.open("rb") as file:
         verified_sha256(file, ota_digest)
-    return {"otaSha256": ota_digest, "certificateSha256": cert_digest,
-            "targetFilesSha256": target_digest, "sourceTargetFilesSha256": source_digest,
-            "incremental": metadata["post-build-incremental"], "payloadVerified": True,
-            "streamingVerified": require_streaming}
+    receipt = {"otaSha256": ota_digest, "certificateSha256": cert_digest,
+               "targetFilesSha256": target_digest, "sourceTargetFilesSha256": source_digest,
+               "incremental": metadata["post-build-incremental"], "payloadVerified": True,
+               "streamingVerified": require_streaming}
+    if check_rollback:
+        receipt.update(installedBuild=installed_build, installedRootAvbRollbackIndex=before_rollback,
+                       targetRootAvbRollbackIndex=rollback)
+    return receipt
 
 
 def generate_ota(args):
