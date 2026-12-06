@@ -341,7 +341,7 @@ def main():
     # AWAI-3775: the Store trusts a root and a root-signed key list, and the bundled catalog is signed by a listed
     # catalog key, never by the APK key. Defaults: the published development list (store/keys/store-root.der and
     # store/latest/keys-envelope.json) and the development catalog key in ~/.android/awai-store-dev.
-    if not args.unsigned_store_update:
+    if not unsigned_output:
         if not args.key_list:
             args.key_list=out/'key-list';args.key_list.mkdir(exist_ok=True)
             shutil.copyfile(ROOT/'store/keys/store-root.der',args.key_list/'store-root.der')
