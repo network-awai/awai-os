@@ -103,6 +103,46 @@ POST https://glkvm.local/api/hid/events/send_shortcut?keys=ControlLeft,AltLeft,D
 - Comet の Tailscale は 2026-12-06 時点でオフライン。LAN の外からは、同じ LAN の Mac のブラウザ経由で使う。
 - 確認なしで即時に再起動する。物理キーボードの Ctrl+Alt+Del でも同じはずで（未確認）、出荷品での扱いは別に決める。
 
+## Comet での install と復旧
+
+KVM（GL.iNet の Comet、Comet Q）から、実機の再起動、起動メニューでの USB 起動、仮想メディアの切り替えを行う。
+操作は [`android/desktop/pc-ab-device/lab/comet-kvm.js`](../../android/desktop/pc-ab-device/lab/comet-kvm.js) にまとめてある。
+KVM の画面にログイン済みのブラウザのコンソールに貼り、`cometKvm` の関数を呼ぶ。パスワードは扱わない。
+
+配線（実機 1 台につき）:
+
+| KVM の口 | つなぐ先 | 無いとき |
+|---|---|---|
+| HDMI 入力 | 実機の映像出力 | 画面が読めず、起動メニューを検出できない |
+| USB（対象 PC 用） | 実機の USB | キー入力と仮想メディアが届かない |
+| ネットワーク | 操作する Mac から届く網 | 管理画面に届かない |
+| ATX ボード | 実機の電源ボタンの端子 | OS がキー入力を受けないときの電源の入れ直しが手作業になる |
+
+Comet Q の「対象 PC 用」の USB を Mac に挿すと、Mac には「Glinet Composite Device」（キーボード、マウス、ドライブ）として見える。
+これは Mac を操作対象にする口で、Mac から KVM を管理する経路にはならない（2026-12-06 に確認）。
+
+Recovery で工場イメージを書き直す流れ（2026-12-06 に Comet RM1V2、V1.7.0 と 7735HS で実行）:
+
+1. gad で配信サーバーを待ち受ける（`serve-recovery.py assets-<build> 10.10.10.22 8772 10.10.10.250`）。実機の有線 LAN を gad と同じ網につなぐ。
+2. KVM の仮想メディアで Recovery の ISO を選び、`await cometKvm.media(true)`。
+3. `state = cometKvm.bootFromMenu({ entry: 3 })` で見張りを置く。`entry` は起動メニューで上から数えた位置（0 始まり）。
+4. 実機を再起動する。Android が動いていれば `await cometKvm.reboot()`。止まっていれば電源を入れ直す。
+5. 見張りが F7 で起動メニューを開き、仮想メディアを選ぶ。`state.status` が `selected` になる。
+6. Recovery が gad からイメージを取り、書き込み、読み戻して検証し、30 秒後に再起動する。gad の `recovery-result.log` に
+   `NVME_RELEASE_<build>_READBACK_VERIFIED` が出る。2026-12-06 は選択から完了まで約 90 秒だった。
+7. `await cometKvm.media(false)` で仮想メディアを外す。
+
+知っておくこと:
+
+- Recovery v12 は LAN を起動時に 1 度だけ見る。つながっていないと `INSTALLER_NO_GAD_LAN` で止まり、何も書かない。
+  止まった Recovery はキー入力を受けないので、`reboot()` は効かない。LAN をつないでから電源を入れ直す。
+- Recovery v12 は boot_a / boot_b を書かない。1796450117 と 1796450123 は vbmeta の boot の digest が同じなので整合する。
+  boot が変わる build に戻すときは、boot も書く Recovery が要る。
+- 見張りは画面が暗くなってから F7 を送り、1 回選んだら止まる。起動メニューは中央の青い箱で見分ける（AMI のファームウェア）。
+  別のファームウェアでは見分け方と `entry` を確かめ直す。
+- Settings の「Erase all data」は使わない。GBL が recovery の起動を拒否して再起動を繰り返す（AWAI-4308）。初期化は上の Recovery で行う。
+- Comet Q での実行は未確認。最初に `await cometKvm.info()` で、キーボード、仮想メディア、ATX の状態を読む。
+
 ## この文書で確かめていないこと
 
 段階 3、8 は実機での通しの記録が無い。段階 6 は人が Install を押して feed からの更新が入ったところまでで、実機が自分で

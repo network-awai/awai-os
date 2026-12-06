@@ -23,3 +23,11 @@ What it does not do:
 Measured on the 7735HS on 2026-12-06 (AWAI-4303): 1796450121 → 1796450121 (the Updater offers the
 same build), slot `_b` → `_a`, verified boot green, 2 min 31 s from start to result, no person
 involved. This is a lab tool: it is not part of a build, a gate or the customer update path.
+
+## KVM helper
+
+`comet-kvm.js` drives a GL.iNet Comet KVM from a browser tab that is already signed in to it:
+restart the PC, pick the virtual media in the firmware boot menu, connect or disconnect the media.
+The steps and the wiring are in
+[the remote OTA debug guide](../../../../deploy/ota-feed/REMOTE-OTA-DEBUG.md#comet-での-install-と復旧).
+It was run on a Comet (RM1V2) on 2026-12-06 and not yet on a Comet Q.
