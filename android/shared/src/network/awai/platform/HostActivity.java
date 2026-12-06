@@ -66,7 +66,7 @@ public abstract class HostActivity extends Activity {
         });
         setContentView(frame);
         try { assets = new HashSet<>(Arrays.asList(new String(Integrity.read(getAssets().open("assets.list"),65536),StandardCharsets.UTF_8).split("\n"))); }
-        catch (Exception e) { fail("画面のファイルを確認できません。"); return; }
+        catch (Exception e) { fail(Strings.get(this, "awai_assets_unreadable")); return; }
         if("store".equals(mode())){
             try(InputStream pinsStream=getAssets().open("online-pins.json")){
                 String pinsJson=new String(Integrity.read(pinsStream,OnlinePins.MAX_BYTES),StandardCharsets.UTF_8);
@@ -120,7 +120,7 @@ public abstract class HostActivity extends Activity {
         getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,()->web.evaluateJavascript("window.awaiBack ? window.awaiBack() : false",result->{ if (!"true".equals(result) && !"home".equals(mode())) finish(); }));
     }
     private static WebResourceResponse denied() { return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",Collections.emptyMap(),new ByteArrayInputStream(new byte[0])); }
-    private void fail(String message) { new AlertDialog.Builder(this).setTitle("Awai").setMessage(message).setPositiveButton("閉じる",(d,w)->finish()).show(); }
+    private void fail(String message) { new AlertDialog.Builder(this).setTitle("Awai").setMessage(message).setPositiveButton(Strings.get(this, "awai_close"),(d,w)->finish()).show(); }
     @Override protected void onPause() { if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
     @Override protected void onResume() { super.onResume(); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent);setIntent(intent);if(ready&&"home".equals(mode()))web.evaluateJavascript("window.awaiGoHome && window.awaiGoHome()",null); }
@@ -147,7 +147,7 @@ public abstract class HostActivity extends Activity {
     private void launchPackage(String id) {
         try { boolean allowed=false;JSONArray list=launchable();for(int i=0;i<list.length();i++)if(id.equals(list.getJSONObject(i).getString("id")))allowed=true;
             if(!allowed)throw new SecurityException();Intent target=getPackageManager().getLaunchIntentForPackage(id);if(target==null)throw new SecurityException();startActivity(target);
-        }catch(Exception e){message("このアプリは起動できません。");}
+        }catch(Exception e){message(Strings.get(this, "awai_app_launch_failed"));}
     }
     private void recordInstalled(JSONObject installed, String id) throws JSONException {
         try { installed.put(id, getPackageManager().getPackageInfo(id, 0).getLongVersionCode()); }
@@ -183,7 +183,7 @@ public abstract class HostActivity extends Activity {
                     || fragment==null || !fragment.matches("[A-Za-z0-9_-]{1,4000}"))return false;
             runOnUiThread(()->{
                 try {startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}
-                catch(android.content.ActivityNotFoundException unavailable){message("アカウント連携を開けるブラウザがありません。");}
+                catch(android.content.ActivityNotFoundException unavailable){message(Strings.get(HostActivity.this, "awai_no_browser_account_link"));}
             });
             return true;
         }
@@ -206,7 +206,7 @@ public abstract class HostActivity extends Activity {
                     Intent i=new Intent(action);
                     if("ethernet".equals(kind)) i.putExtra("extra_ethernet_settings",true);
                     startActivity(i);
-                }catch(ActivityNotFoundException unavailable){message("対応する Android 設定が見つかりません。");}
+                }catch(ActivityNotFoundException unavailable){message(Strings.get(HostActivity.this, "awai_settings_not_found"));}
             });
         }
         /** PC / desktop wallpaper: Awai original applies to home + lock (AWAI-4072). */
@@ -224,8 +224,8 @@ public abstract class HostActivity extends Activity {
                             int flags=0; if(homeFlag) flags|=android.app.WallpaperManager.FLAG_SYSTEM; if(lockFlag) flags|=android.app.WallpaperManager.FLAG_LOCK;
                             wm.setStream(in,null,false,flags);
                         }
-                        result="Awai の壁紙を反映しました。";
-                    }catch(Exception e){ result="反映できませんでした。Android の壁紙設定から確認してください。"; }
+                        result=Strings.get(HostActivity.this, "awai_wallpaper_applied");
+                    }catch(Exception e){ result=Strings.get(HostActivity.this, "awai_wallpaper_failed"); }
                     final String msg=result;
                     runOnUiThread(()->message(msg));
                 },"awai-wallpaper").start();
@@ -234,10 +234,10 @@ public abstract class HostActivity extends Activity {
         /** Open screensaver / wallpaper picker (Settings-owned). */
         @JavascriptInterface public void openScreensaverSettings(){
             if(!"home".equals(mode()))return;
-            runOnUiThread(()->{ try{ startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)); }catch(Exception e){ message("スクリーンセーバー設定を開けませんでした。"); } });
+            runOnUiThread(()->{ try{ startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)); }catch(Exception e){ message(Strings.get(HostActivity.this, "awai_screensaver_open_failed")); } });
         }
         @JavascriptInterface public String snapshot(){try{
-            JSONObject o=new JSONObject();o.put("mode",mode());o.put("platform","android");o.put("runtime","android");o.put("apps","home".equals(mode())?launchable():new JSONArray());
+            JSONObject o=new JSONObject();o.put("mode",mode());o.put("platform","android");o.put("runtime","android");o.put("locale",Strings.locale(HostActivity.this).toLanguageTag());o.put("apps","home".equals(mode())?launchable():new JSONArray());
             // AWAI-4072: expose PC capability for desktop routing (keyboard/mouse, Ethernet).
             try{
                 Object pcObj = Class.forName("network.awai.home.SetupPlatform").getMethod("pcSnapshot",android.content.Context.class).invoke(null,HostActivity.this);
@@ -278,7 +278,7 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public void openSettings(){runOnUiThread(()->startActivity(new Intent(Settings.ACTION_SETTINGS)));}
         @JavascriptInterface public void launchCategory(String category){runOnUiThread(()->{
             Intent q="phone".equals(category)?new Intent(Intent.ACTION_DIAL):"browser".equals(category)?new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER):"camera".equals(category)?new Intent("android.media.action.STILL_IMAGE_CAMERA"):null;
-            try{if(q==null)throw new SecurityException();ResolveInfo r=getPackageManager().resolveActivity(q,PackageManager.MATCH_DEFAULT_ONLY);if(r==null)throw new SecurityException();launchPackage(r.activityInfo.packageName);}catch(Exception unavailable){message("対応するアプリが見つかりません。");}
+            try{if(q==null)throw new SecurityException();ResolveInfo r=getPackageManager().resolveActivity(q,PackageManager.MATCH_DEFAULT_ONLY);if(r==null)throw new SecurityException();launchPackage(r.activityInfo.packageName);}catch(Exception unavailable){message(Strings.get(HostActivity.this, "awai_category_app_not_found"));}
         });}
         @JavascriptInterface public void chooseHome(){if(!"home".equals(mode()))return;runOnUiThread(()->{RoleManager rm=getSystemService(RoleManager.class);if(rm!=null&&rm.isRoleAvailable(RoleManager.ROLE_HOME)&&!rm.isRoleHeld(RoleManager.ROLE_HOME))startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME),10);});}
         @JavascriptInterface public String admitOnlineCatalog(String raw,String signature){
@@ -348,10 +348,10 @@ public abstract class HostActivity extends Activity {
             }catch(Exception e){return "{}";}
         }
         @JavascriptInterface public void requestAutoUpdate(boolean unmeteredOnly){if(!"store".equals(mode()))return;runOnUiThread(()->confirmAutoUpdate(unmeteredOnly));}
-        @JavascriptInterface public void revokeAutoUpdate(){if(!"store".equals(mode()))return;saveApproval(UpdateApprovalRecord.revoke(loadApproval()));AutoUpdater.sync(HostActivity.this);message("自動更新を止めました。更新はこれまでどおり毎回確認します。");}
+        @JavascriptInterface public void revokeAutoUpdate(){if(!"store".equals(mode()))return;saveApproval(UpdateApprovalRecord.revoke(loadApproval()));AutoUpdater.sync(HostActivity.this);message(Strings.get(HostActivity.this, "store_autoupdate_revoked"));}
         @JavascriptInterface public void excludeFromAutoUpdate(String id){if(!"store".equals(mode()))return;
             try{Catalog.assetFor(id);}catch(SecurityException unknown){return;}
-            saveApproval(UpdateApprovalRecord.exclude(loadApproval(),id));message("このアプリは自動更新の対象外にしました。");}
+            saveApproval(UpdateApprovalRecord.exclude(loadApproval(),id));message(Strings.get(HostActivity.this, "store_autoupdate_excluded"));}
         @JavascriptInterface public void requestAutoUpdateFor(String id){if(!"store".equals(mode()))return;runOnUiThread(()->confirmAutoUpdateFor(id));}
         @JavascriptInterface public String productRepository(String id) {
             return "store".equals(mode()) ? productRepositoryUrl(id) : "";
@@ -377,35 +377,31 @@ public abstract class HostActivity extends Activity {
     /** Native, outside page control. Allow is armed after 600 ms, as in the consent dialog. */
     private void confirmNative(String title,String body,String allow,Runnable onAllow){
         AlertDialog d=new AlertDialog.Builder(this).setTitle(title).setMessage(body)
-            .setPositiveButton(allow,(x,w)->onAllow.run()).setNegativeButton("今はしない",null).create();
+            .setPositiveButton(allow,(x,w)->onAllow.run()).setNegativeButton(Strings.get(this, "store_not_now"),null).create();
         d.setOnShowListener(v->{Button b=d.getButton(AlertDialog.BUTTON_POSITIVE);b.setFilterTouchesWhenObscured(true);b.setEnabled(false);b.postDelayed(()->b.setEnabled(true),600);});
         d.show();
     }
     private void confirmAutoUpdate(boolean unmeteredOnly){
         long now=System.currentTimeMillis()/1000;
-        String until=java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG,Locale.JAPAN).format(new Date((now+UpdatePolicy.MAX_APPROVAL_SECONDS)*1000));
-        String body="対象: この Store で追加したアプリの更新\n"
-            +"取得先: raw.githubusercontent.com（network-awai/awai-os の署名済み配布ファイル）\n"
-            +"操作: 署名済みの鍵の一覧とカタログの読み取り（1 日 1 回まで）と、更新ファイルの取得・インストール\n"
-            +"伝わる情報: IP アドレス、確認の時刻、追加済みのアプリ\n"
-            +"条件: 同じ配布元の署名で、より新しい版で、新しい権限や通信先を追加しない更新だけ。それ以外の更新は、これまでどおり毎回確認します。\n"
-            +"回線: "+(unmeteredOnly?"従量制でない回線（Wi-Fi など）のみ":"すべての回線")+"\n"
-            +"期限: "+until+" まで（90 日）。Store の「更新」からいつでも止められます。\n\n"
-            +"この版の配布は開発用の署名鍵です。本番の鍵はまだありません。";
-        confirmNative("自動更新を有効にしますか？",body,"自動更新を有効にする",()->{
+        String until=java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG,Strings.locale(this)).format(new Date((now+UpdatePolicy.MAX_APPROVAL_SECONDS)*1000));
+        String network=Strings.get(this, unmeteredOnly ? "store_autoupdate_net_unmetered" : "store_autoupdate_net_any");
+        String body=Strings.get(this, "store_autoupdate_confirm_body", network, until);
+        confirmNative(Strings.get(this, "store_autoupdate_confirm_title"),body,Strings.get(this, "store_autoupdate_confirm_allow"),()->{
             saveApproval(UpdateApprovalRecord.grant(System.currentTimeMillis()/1000,unmeteredOnly,loadApproval().excludedApps));
             AutoUpdater.sync(this);
             if(checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},11);
-            message("自動更新を有効にしました。");
+            message(Strings.get(this, "store_autoupdate_enabled"));
         });
     }
     private void confirmAutoUpdateFor(String id){
         String name=id;
         try{name=trustedCatalog().app(id).getString("name");}catch(Exception unknown){return;}
         UpdatePolicy.Approval a=loadApproval();if(!a.enabled||!a.excludedApps.contains(id))return;
-        confirmNative(name+" を自動更新の対象に戻しますか？","有効な自動更新の範囲に "+name+" の更新を加えます。条件と取得先は自動更新の設定と同じです。","対象に戻す",()->{
-            saveApproval(UpdateApprovalRecord.include(loadApproval(),id));message("自動更新の対象に戻しました。");
+        confirmNative(Strings.get(this, "store_autoupdate_include_title", name),
+            Strings.get(this, "store_autoupdate_include_body", name),
+            Strings.get(this, "store_autoupdate_include_allow"),()->{
+            saveApproval(UpdateApprovalRecord.include(loadApproval(),id));message(Strings.get(this, "store_autoupdate_included"));
         });
     }
     private void confirmInstall(String id){
@@ -413,18 +409,28 @@ public abstract class HostActivity extends Activity {
         try{Catalog catalog=trustedCatalog();JSONObject app=catalog.app(id),a=catalog.artifact(id);
             boolean onlineDelivery=catalog.isOnlineDelivery(id);
             if(!getPackageManager().canRequestPackageInstalls()){
-                new AlertDialog.Builder(this).setTitle("Android の追加設定").setMessage("Itonami Store からアプリを追加するには、次の Android 設定でこの Store からの追加を許可してください。その後、追加内容をもう一度確認できます。")
-                    .setPositiveButton("Android 設定を開く",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).setNegativeButton("今は追加しない",null).show();return;
+                new AlertDialog.Builder(this).setTitle(Strings.get(this, "store_install_permission_title"))
+                    .setMessage(Strings.get(this, "store_install_permission_body"))
+                    .setPositiveButton(Strings.get(this, "store_open_android_settings"),(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName()))))
+                    .setNegativeButton(Strings.get(this, "store_dont_install_now"),null).show();return;
             }
             String previous = null;
             try { previous = getPackageManager().getPackageInfo(id, 0).versionName; }
             catch (PackageManager.NameNotFoundException absent) { /* fresh install */ }
             if (confirmProductInstall(catalog, id, previous != null)) return;
-            String operation = previous == null ? "追加" : "更新";
-            new AlertDialog.Builder(this).setTitle(app.getString("name")+" の"+operation+"を確認")
-                .setMessage("配布元: "+app.getString("publisher")+"\n版: "+(previous==null?"":previous+" → ")+app.getString("versionName")+"\n取得先: "+(onlineDelivery?"オンライン配信・検証済みキャッシュ":"この Store に同梱")+"\n外部への送信: なし"+(onlineDelivery?"（取得時に配信先へ IP 等が伝わります）":"")+("network.itonami.torihiki".equals(id)?"\nアプリ使用時: devnet ノードへ読み取り・署名した devnet 取引（送信ごとに確認）":"")+"\n\n署名と SHA-256 を確認した後、Android のインストール画面に進みます。\n\nSHA-256\n"+a.getString("sha256"))
-                .setPositiveButton("今回の"+operation+"に進む",(d,w)->install(id)).setNegativeButton("今は追加しない",null).show();
-        }catch(Exception invalid){message("配布元またはカタログを確認できません。追加を停止しました。");}
+            boolean updating = previous != null;
+            String versionText = (previous == null ? "" : previous + " → ") + app.getString("versionName");
+            String sourceText = Strings.get(this, onlineDelivery ? "store_source_online_cache" : "store_source_bundled");
+            String onlineSuffix = onlineDelivery ? Strings.get(this, "store_send_online_suffix") : "";
+            String torihikiNote = "network.itonami.torihiki".equals(id) ? Strings.get(this, "store_confirm_torihiki_note") : "";
+            String body = Strings.get(this, "store_confirm_install_body",
+                app.getString("publisher"), versionText, sourceText, onlineSuffix, torihikiNote, a.getString("sha256"));
+            new AlertDialog.Builder(this)
+                .setTitle(Strings.get(this, updating ? "store_confirm_update_title" : "store_confirm_install_title", app.getString("name")))
+                .setMessage(body)
+                .setPositiveButton(Strings.get(this, updating ? "store_confirm_update_proceed" : "store_confirm_install_proceed"),(d,w)->install(id))
+                .setNegativeButton(Strings.get(this, "store_dont_install_now"),null).show();
+        }catch(Exception invalid){message(Strings.get(this, "store_catalog_or_publisher_invalid"));}
     }
     protected String productRepositoryUrl(String id) { return ""; }
     protected void confirmProductCatalogRefresh() {}
@@ -456,7 +462,7 @@ public abstract class HostActivity extends Activity {
             installer.abandonSession(sessionId);
             throw failure;
         }
-        message("Android の追加確認をお待ちください。");
+        message(Strings.get(this, "store_wait_android_install"));
     }
 
     private void install(String id) {
@@ -468,7 +474,7 @@ public abstract class HostActivity extends Activity {
                 verified = catalog.verifiedApkFile(this, id);
                 commitConfirmedApk(catalog, id, verified);
             } catch (Exception invalid) {
-                message("ファイルの署名または整合性を確認できません。追加を停止しました。");
+                message(Strings.get(this, "store_file_verify_failed"));
             } finally {
                 if (verified != null && !verified.delete()) verified.deleteOnExit();
                 installing = false;
