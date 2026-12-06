@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Public safety & static freeze verification gate for Bengoshi (network.itonami.bengoshi).
-// Run automatically by `npm test` and standalone via `node scripts/check-public.mjs`.
+// Run automatically by `npm test` and standalone via `node scripts/check-public.mts`.
 
 import { readFile, readdir, lstat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
