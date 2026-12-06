@@ -74,10 +74,12 @@ Lima VM on the operator Mac: Ubuntu 24.04 arm64, kernel 6.8, erofs-utils 1.7.1.
 
 ## Signing
 
-The Awai release key is an Ed25519 key in macOS Keychain (service
-`network.awai.os.release-signing.v1`, id `release-2026-11`). It is stored
-this-device-only and not synchronised. Its public key is
-[keys/release-2026-11.pub](../../release-signing/keys/release-2026-11.pub). The key
+The Awai release key is an Ed25519 key in the owner's 1Password (see "Signing
+keys live in 1Password" in [AGENTS.md](../../../AGENTS.md)). The 2026-11-17 run
+below used the first key, `release-2026-11`, which was kept in macOS Keychain and
+is no longer available; its public key
+[keys/release-2026-11.pub](../../release-signing/keys/release-2026-11.pub) still
+verifies that run's manifest. The key
 signs the release manifest, which pins every image's size and SHA-256, the base
 pins and the derivation inputs. Android's platform, OTA and AVB keys are a separate
 set that the source build will generate.
@@ -85,11 +87,12 @@ set that the source build will generate.
 ```sh
 xcrun swiftc -O android/release-signing/AwaiReleaseSigner.swift -o <signer>
 node android/release-signing/manifest.mjs make <image-dir> <build-report.json> <full-source-revision> <manifest.json>
-<signer> sign release-2026-11 <manifest.json> > <manifest.json>.sig
+op read "$AWAI_RELEASE_KEY_REF" | <signer> sign <manifest.json> > <manifest.json>.sig
 node android/release-signing/manifest.mjs verify <manifest.json> <manifest.json>.sig android/release-signing/keys/release-2026-11.pub [image-dir]
 ```
 
-Verification needs only the public key. On 2026-11-17 these all behaved as expected:
+`AWAI_RELEASE_KEY_REF` is the 1Password secret reference of the private key field; it is not
+recorded in Git. The owner approves the 1Password prompt. Verification needs only the public key. On 2026-11-17 these all behaved as expected:
 - the signed manifest and all 7 image digests verified
 - an edited manifest failed the signature
 - an image with one changed byte failed its digest

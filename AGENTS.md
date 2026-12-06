@@ -91,6 +91,38 @@ Preserve the entry for future updates. Lifecycle changes must be reviewed
 against the pins in installed clients before changing repository trust.
 See [the owner decision](https://linear.app/kotobalabs/issue/AWAI-4261#comment-ea510e8d-1d71-467b-87f4-daee5f0b9694).
 
+## Signing keys live in 1Password (owner decision 2026-12-06)
+
+Every Awai signing key is kept in the owner's 1Password: the release manifest
+key (Ed25519), OTA, AVB, UEFI, APK and APEX, F-Droid repository, catalog and
+pointer keys. Do not create or keep a signing key in macOS Keychain, in a file
+or on a build host. The first release manifest key (`release-2026-11`) existed
+only in one Mac's Keychain and could not be found on 2026-12-06
+([AWAI-4304](https://linear.app/kotobalabs/issue/AWAI-4304)); a release was
+blocked on it.
+
+- **Creation.** Owner approval comes first. Let 1Password generate the key
+  (`op item create --category "SSH Key" --ssh-generate-key Ed25519` for an
+  Ed25519 key), so no tool holds the private key at creation. Then record the
+  role, the public key or certificate SHA-256 and the date in Linear and in
+  the shipment ontology.
+- **Use.** A signing command reads the key from 1Password for that one command
+  and pipes it to the signer (`op read ... | <signer> sign <file>`). Never put a
+  private key in a file, an environment variable, a command argument or a log.
+- **Approval.** The release manifest key and the UEFI keys stay in the owner's
+  vault, so each use needs the owner's own 1Password approval. Only the keys the
+  owner copied into the delegated vault are used without a prompt, inside the
+  rules of [delegated signing](android/release-signing/delegated/README.md).
+- **Lookup failure.** Report it. Do not generate a replacement because a
+  lookup failed; a new key is a new owner decision.
+- **Exception.** The 1Password service-account token for delegated signing is
+  kept in macOS Keychain. It is a credential for reaching 1Password, not a
+  signing key, and the owner types it.
+
+`release-2026-11.pub` stays in the repository so that manifests signed in
+November 2026 can still be verified. New manifests use the key issued under
+this rule.
+
 ## Product OS direction — Android AOSP (owner decision 2026-11-17)
 
 Awai OS uses Android AOSP as its product OS for phones and desktop PCs.

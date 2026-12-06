@@ -4,8 +4,8 @@ The owner sets this up once. After that an agent signs the digests a new OTA bui
 top-level vbmeta, the OTA payload, the OTA whole file) without an approval prompt, inside the rules in
 [`delegated-sign.py`](delegated-sign.py), and every signature is recorded in a ledger.
 
-**State: tooling and tests only.** The owner setup below has not been done, and no signature has
-been made through this path.
+**State: in use.** The owner did the setup on 2026-12-06. Builds 1796450119, 1796450120 and 1796450122
+were signed through this path (ledger entries 1 to 10).
 
 ## What is delegated
 
@@ -14,6 +14,7 @@ been made through this path.
 | Delegated | `ota-release`: OTA payload digests and the OTA whole-file signature |
 | Delegated | `avb-release`: the digest avbtool hands to its signing helper for the top-level vbmeta |
 | Not delegated | UEFI PK and KEK, the Ed25519 release manifest key, any other key |
+| Not delegated, how it is signed | The release manifest key is in the owner's vault: `op read ... \| AwaiReleaseSigner sign`, with the owner's approval each time |
 | Not part of signing | Publishing an OTA feed to customers. That stays a separate owner approval. |
 
 A key is usable only when the owner copied its item into the delegated vault. Leaving the AVB
