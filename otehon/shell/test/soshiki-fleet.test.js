@@ -27,3 +27,31 @@ test('rejects cycles, foreign references and mutable source pins',()=>{
     const bad=structuredClone(catalog);mutate(bad);assert.equal(importFleet(blankState(),bad).error,'bad-fleet');
   }
 });
+
+test('imports Orca identity and retains it through local persistence', async () => {
+  const { loadSoshiki, saveSoshiki } = await import('../src/soshiki.js');
+  const exportFile = { schema: 'awai.orca-bot-directory.v1', host: 'jacob', bots: [
+    { id: 'ad45f581-3245-4279-8cc3-5abd46869b58', name: 'Organizer', profile: 'organizer', agent: 'codex',
+      grants: ['shell'], runtime: 'running' },
+  ]};
+  const source = blankState();
+  const first = importFleet(source, exportFile);
+  assert.equal(first.source, 'orca');
+  const bot = first.state.bots[0];
+  assert.equal(bot.id, 'orca:' + exportFile.bots[0].id);
+  assert.equal(bot.orca.id, exportFile.bots[0].id);
+  assert.equal(bot.orca.host, 'jacob');
+  assert.equal(bot.approval, 'ask');
+  assert.equal(bot.runtime, undefined);
+  assert.equal(bot.grants, undefined);
+  const data = new Map();
+  const storage = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) };
+  saveSoshiki(storage, first.state);
+  assert.deepEqual(importFleet(loadSoshiki(storage), exportFile), first);
+  const conflicting = structuredClone(exportFile);
+  conflicting.host = 'other-host';
+  assert.equal(importFleet(first.state, conflicting).error, 'fleet-conflict');
+  const ambiguous = structuredClone(exportFile);
+  ambiguous.bots.push(structuredClone(ambiguous.bots[0]));
+  assert.equal(importFleet(source, ambiguous).error, 'bad-fleet');
+});
