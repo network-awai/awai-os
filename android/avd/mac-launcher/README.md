@@ -77,34 +77,34 @@ Managed cache & verification behavior:
 
 The Android data partition sets guest capacity. Logs and emulator overhead
 consume additional host space. CPU numbers are guest vCPU counts. The GPU
-picker defaults to **ホスト GPU（推奨・Metal）** (`-gpu host`) for Apple Silicon
-hardware acceleration, with **自動選択** (`auto`) and **ソフトウェア描画**
-(`swiftshader_indirect`) remaining selectable. Snapshots are disabled, so
-persistence checks exercise the disk.
+picker defaults to **ホスト GPU（推奨・Vulkan / Metal）** (`-gpu host -feature Vulkan`)
+for Apple Silicon hardware acceleration and guest Vulkan Compute, with
+**自動選択** (`auto`) and **ソフトウェア描画** (`swiftshader_indirect`) remaining
+selectable. Snapshots are disabled, so persistence checks exercise the disk.
 
-## Host GPU default & Metal Inference Bridge
+## In-VM GPU Paravirtualization (Vulkan Compute over Metal)
 
-Apple Silicon Android Emulator cannot invoke macOS Metal directly from inside
-the Linux/Android guest kernel; running LLM inference on guest CPU degrades
-throughput sharply. Awai VM bridges host-native Apple Silicon Metal inference
-endpoints (`ollama`, `llama-server`, `murakumo`) into the Android guest over
-loopback-only `adb reverse`:
+Per owner decision (2026-12-06) and `AWAI-4309 v0.2`, LLM inference (Ollama /
+`ggml-vulkan`) runs **inside the Awai VM**, not on a host macOS Ollama daemon.
+Host-side Ollama (`:11434`) and `adb reverse` runtime bridging have been removed
+from Awai VM.
 
-- **Loopback-only detection (`127.0.0.1`)**: Probes local Ollama (`:11434`,
-  `GET /api/tags` or `/v1/models`), llama-server / Murakumo OpenAI-compatible
-  (`:8080`, `GET /v1/models` or `/health`), and optional user-configured local
-  ports in `1024...65535`. External hosts and out-of-range ports are rejected
-  fail-closed.
-- **Automatic & manual sync**: Enabled by default in the launcher. When the VM's
-  ADB serial becomes ready (or when clicking **推論ブリッジを再同期**), Awai VM
-  runs `adb -s <serial> reverse tcp:<port> tcp:<port>` for each configured local
-  port and writes a non-secret discovery descriptor at
-  `/data/local/tmp/awai-host-inference.json` (`schema: "awai-vm-host-inference/v1"`,
-  `bridgeMode: "adb-reverse-loopback"`, `hostGpu: "Apple Silicon Metal"`, and
-  guest URLs such as `http://127.0.0.1:11434` and `http://127.0.0.1:8080/v1`).
-- **Guest app inventory & cleanup**: Reads installed guest Awai apps via
-  `adb shell pm list packages` (`network.awai.*`, `network.itonami.*`) and
-  removes reverse rules on VM stop/exit (best-effort).
+- **Guest Vulkan Compute (`-gpu host -feature Vulkan`)**: When `gpu == .host`,
+  Awai VM launches Android Emulator with `-gpu host -feature Vulkan`, enabling
+  the guest `vulkan.ranchu.so` (`gfxstream`) Vulkan 1.3 compute driver backed by
+  Apple Silicon Metal on the host.
+- **Verified host Vulkan ICD selection (`ANDROID_EMU_VK_SELECT_ICD`)**:
+  Defaults to `moltenvk` (`MoltenVK_icd.json` -> Apple Silicon Metal), which
+  measured **34.97 ± 0.33 tok/s** (`tg51`, **94.1%** of native Apple M4 Metal
+  `37.18 tok/s`) and **372.25 ± 2.27 tok/s** (`pp512`, **3.07×** faster than
+  4-core guest CPU) on `gemma3-4b-it-q4_k_m.gguf` inside Android 37 ARM64.
+  `kosmickrisp` (Mesa KosmicKrisp over Metal 4, **25.61 ± 0.11 tok/s** `tg51`)
+  and `auto` remain selectable, with automatic fallback if an ICD file is not
+  installed under `~/Library/Android/sdk/emulator/lib64/vulkan/`.
+- **Read-only guest readiness diagnostics**: When the VM is running, Awai VM
+  reads guest Vulkan properties (`ro.hardware.vulkan`, `android.hardware.vulkan.compute`)
+  and installed Awai packages (`network.awai.*`, `network.itonami.*`) without
+  opening host ports or cleartext reverse tunnels.
 
 ## Awai Drive storage integration
 
@@ -159,17 +159,13 @@ Validate an existing local extracted ARM64 image directory:
 "/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --validate-image "/path/to/arm64-v8a"
 ```
 
-Probe host-local (`127.0.0.1`) Metal inference endpoints and GPU capability:
+Probe host Metal GPU capability, Android Emulator Vulkan ICD availability,
+effective launch flags (`-gpu host -feature Vulkan`), and optional read-only
+guest Vulkan readiness:
 
 ```sh
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --probe-inference --ports 11434,8080
-```
-
-Synchronize `adb reverse` tunnels and `/data/local/tmp/awai-host-inference.json`
-on a running emulator:
-
-```sh
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --sync-bridge emulator-5554 --ports 11434,8080
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --probe-gpu --vulkan-icd moltenvk
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --probe-gpu --serial emulator-5554
 ```
 
 Validate an APFS Awai Drive storage directory and write/verify

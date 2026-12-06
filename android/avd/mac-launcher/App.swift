@@ -23,11 +23,12 @@ enum EntryPoint {
         if arguments.dropFirst().first == "--validate-image" {
             runValidateImage(Array(arguments.dropFirst(2)))
         }
-        if arguments.dropFirst().first == "--probe-inference" {
-            runProbeInference(Array(arguments.dropFirst(2)))
+        if arguments.dropFirst().first == "--probe-gpu" {
+            runProbeGPU(Array(arguments.dropFirst(2)))
         }
-        if arguments.dropFirst().first == "--sync-bridge" {
-            runSyncBridge(Array(arguments.dropFirst(2)))
+        if arguments.dropFirst().first == "--probe-inference" || arguments.dropFirst().first == "--sync-bridge" {
+            fputs("Host Ollama / adb reverse bridge has been removed (AWAI-4309 v0.2). Use --probe-gpu for guest Vulkan Compute diagnostics.\n", stderr)
+            exit(2)
         }
         if arguments.dropFirst().first == "--validate-drive-storage" {
             runValidateDriveStorage(Array(arguments.dropFirst(2)))
@@ -254,95 +255,47 @@ enum EntryPoint {
         }
     }
 
-    private static func runProbeInference(_ args: [String]) -> Never {
-        var ports = InferenceBridge.defaultPorts
+    private static func runProbeGPU(_ args: [String]) -> Never {
+        let usage = "Usage: --probe-gpu [--serial ADB_SERIAL] [--vulkan-icd moltenvk|kosmickrisp|auto] [--graphics host|auto|swiftshader_indirect]\n"
+        var serial: String?
+        var requestedICD = VulkanICD.defaultICD
+        var graphics = Graphics.defaultMode
         var idx = 0
+
         while idx < args.count {
             let flag = args[idx]
             switch flag {
-            case "--ports":
-                guard idx + 1 < args.count else {
-                    fputs("Usage: --probe-inference [--ports 11434,8080]\n", stderr)
-                    fputs("Missing value for --ports\n", stderr)
-                    exit(2)
-                }
-                do {
-                    ports = try InferenceBridge.parsePortList(args[idx + 1], allowEmpty: false)
-                } catch {
-                    fputs("\(error.localizedDescription)\n", stderr)
-                    exit(1)
-                }
-                idx += 2
-            default:
-                fputs("Usage: --probe-inference [--ports 11434,8080]\n", stderr)
-                fputs("Unknown option: \(flag)\n", stderr)
-                exit(2)
-            }
-        }
-
-        let semaphore = DispatchSemaphore(value: 0)
-        final class Box: @unchecked Sendable {
-            var result: Result<InferenceProbeReport, Error>?
-        }
-        let box = Box()
-
-        Task.detached {
-            do {
-                let report = try await InferenceBridge.probeLocalEndpoints(ports: ports)
-                box.result = .success(report)
-            } catch {
-                box.result = .failure(error)
-            }
-            semaphore.signal()
-        }
-        semaphore.wait()
-
-        switch box.result {
-        case let .success(report):
-            do {
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-                let data = try encoder.encode(report)
-                if let text = String(data: data, encoding: .utf8) {
-                    print(text)
-                }
-                exit(0)
-            } catch {
-                fputs("\(error.localizedDescription)\n", stderr)
-                exit(1)
-            }
-        case let .failure(error):
-            fputs("\(error.localizedDescription)\n", stderr)
-            exit(1)
-        case .none:
-            fputs("推論エンドポイントの検出が予期せず終了しました。\n", stderr)
-            exit(1)
-        }
-    }
-
-    private static func runSyncBridge(_ args: [String]) -> Never {
-        let usage = "Usage: --sync-bridge ADB_SERIAL [--ports 11434,8080]\n"
-        guard let serial = args.first, !serial.hasPrefix("--") else {
-            fputs(usage, stderr)
-            exit(2)
-        }
-        var ports = InferenceBridge.defaultPorts
-        var idx = 1
-        while idx < args.count {
-            let flag = args[idx]
-            switch flag {
-            case "--ports":
+            case "--serial":
                 guard idx + 1 < args.count else {
                     fputs(usage, stderr)
-                    fputs("Missing value for --ports\n", stderr)
+                    fputs("Missing value for --serial\n", stderr)
                     exit(2)
                 }
-                do {
-                    ports = try InferenceBridge.parsePortList(args[idx + 1], allowEmpty: false)
-                } catch {
-                    fputs("\(error.localizedDescription)\n", stderr)
+                serial = args[idx + 1]
+                idx += 2
+            case "--vulkan-icd":
+                guard idx + 1 < args.count else {
+                    fputs(usage, stderr)
+                    fputs("Missing value for --vulkan-icd\n", stderr)
+                    exit(2)
+                }
+                guard let parsed = VulkanICD(rawValue: args[idx + 1]) else {
+                    fputs("\(GuestGPUError.invalidVulkanICD(args[idx + 1]).localizedDescription)\n", stderr)
                     exit(1)
                 }
+                requestedICD = parsed
+                idx += 2
+            case "--graphics":
+                guard idx + 1 < args.count else {
+                    fputs(usage, stderr)
+                    fputs("Missing value for --graphics\n", stderr)
+                    exit(2)
+                }
+                guard let parsed = Graphics(rawValue: args[idx + 1]) else {
+                    fputs("\(GuestGPUError.invalidGraphicsMode(args[idx + 1]).localizedDescription)\n", stderr)
+                    exit(1)
+                }
+                graphics = parsed
                 idx += 2
             default:
                 fputs(usage, stderr)
@@ -351,42 +304,21 @@ enum EntryPoint {
             }
         }
 
-        let semaphore = DispatchSemaphore(value: 0)
-        final class Box: @unchecked Sendable {
-            var result: Result<BridgeSyncResult, Error>?
-        }
-        let box = Box()
-
-        Task.detached {
-            do {
-                let syncResult = try await InferenceBridge.syncBridge(serial: serial, ports: ports)
-                box.result = .success(syncResult)
-            } catch {
-                box.result = .failure(error)
+        do {
+            let report = try GuestGPU.probe(
+                graphics: graphics,
+                requestedICD: requestedICD,
+                serial: serial
+            )
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            let data = try encoder.encode(report)
+            if let text = String(data: data, encoding: .utf8) {
+                print(text)
             }
-            semaphore.signal()
-        }
-        semaphore.wait()
-
-        switch box.result {
-        case let .success(syncResult):
-            do {
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-                let data = try encoder.encode(syncResult)
-                if let text = String(data: data, encoding: .utf8) {
-                    print(text)
-                }
-                exit(0)
-            } catch {
-                fputs("\(error.localizedDescription)\n", stderr)
-                exit(1)
-            }
-        case let .failure(error):
+            exit(0)
+        } catch {
             fputs("\(error.localizedDescription)\n", stderr)
-            exit(1)
-        case .none:
-            fputs("推論ブリッジの同期が予期せず終了しました。\n", stderr)
             exit(1)
         }
     }

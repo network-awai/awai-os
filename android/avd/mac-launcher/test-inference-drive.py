@@ -1,62 +1,17 @@
 #!/usr/bin/env python3
-"""Automated verification for Awai VM Host GPU default, Metal Inference Bridge, and Awai Drive storage."""
+"""Automated verification for Awai VM in-VM GPU Vulkan paravirtualization and Awai Drive storage."""
 
 import argparse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
-import socket
 import subprocess
 import sys
 import tempfile
-import threading
 import unittest
 
 
-class MockLoopbackHTTPServer:
-    def __init__(self, routes: dict[str, tuple[int, dict]]):
-        self.routes = routes
-        server_self = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                if self.path not in server_self.routes:
-                    self.send_response(404)
-                    self.end_headers()
-                    return
-                status, payload = server_self.routes[self.path]
-                body = json.dumps(payload).encode("utf-8")
-                self.send_response(status)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def log_message(self, format, *args):
-                return
-
-        self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.port = self._httpd.server_address[1]
-        self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
-
-    def __enter__(self):
-        self._thread.start()
-        return self
-
-    def __exit__(self, exc_type, exc, tb):
-        self._httpd.shutdown()
-        self._httpd.server_close()
-        self._thread.join(timeout=5)
-
-
-def reserve_unused_loopback_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
-class AwaiVMHostGPUInferenceDriveTests(unittest.TestCase):
+class AwaiVMGuestGPUDriveTests(unittest.TestCase):
     app_path: Path = Path()
     binary_path: Path = Path()
     launcher_dir: Path = Path(__file__).resolve().parent
@@ -70,119 +25,124 @@ class AwaiVMHostGPUInferenceDriveTests(unittest.TestCase):
             timeout=30,
         )
 
-    def test_a_default_graphics_mode_is_host(self):
+    def test_a_host_gpu_vulkan_default_and_host_ollama_bridge_removed(self):
         launcher_swift = (self.launcher_dir / "LauncherView.swift").read_text(encoding="utf-8")
         instance_swift = (self.launcher_dir / "Instance.swift").read_text(encoding="utf-8")
+        app_swift = (self.launcher_dir / "App.swift").read_text(encoding="utf-8")
+        guest_gpu_swift = (self.launcher_dir / "GuestGPU.swift").read_text(encoding="utf-8")
 
+        self.assertFalse(
+            (self.launcher_dir / "InferenceBridge.swift").exists(),
+            "Legacy host-Ollama InferenceBridge.swift must be removed",
+        )
         self.assertRegex(
             launcher_swift,
             r'@AppStorage\("graphics"\)\s+private\s+var\s+graphics\s*=\s*Graphics\.host',
-            "LauncherView must default @AppStorage(\"graphics\") to Graphics.host",
+            'LauncherView must default @AppStorage("graphics") to Graphics.host',
         )
         self.assertNotRegex(
             launcher_swift,
             r'@AppStorage\("graphics"\)\s+private\s+var\s+graphics\s*=\s*Graphics\.software',
-            "LauncherView must no longer default graphics to Graphics.software",
+            "LauncherView must not default graphics to Graphics.software",
         )
         self.assertIn('case host = "host"', instance_swift)
         self.assertIn('case automatic = "auto"', instance_swift)
         self.assertIn('case software = "swiftshader_indirect"', instance_swift)
         self.assertIn("static let defaultMode: Graphics = .host", instance_swift)
+        self.assertIn('"-feature", "Vulkan"', instance_swift)
+        self.assertIn("ANDROID_EMU_VK_SELECT_ICD", guest_gpu_swift)
 
-    def test_b_probe_inference_detects_ollama_openai_and_unreachable(self):
-        ollama_routes = {
-            "/api/tags": (
-                200,
-                {
-                    "models": [
-                        {"name": "qwen3:8b"},
-                        {"name": "gemma3:4b"},
-                    ]
-                },
+        # Ensure host Ollama :11434 and adb reverse runtime coupling are removed.
+        for name, text in [
+            ("LauncherView.swift", launcher_swift),
+            ("Instance.swift", instance_swift),
+            ("GuestGPU.swift", guest_gpu_swift),
+        ]:
+            self.assertNotIn("11434", text, f"{name} must not reference host Ollama port 11434")
+            self.assertNotIn("adb reverse", text, f"{name} must not invoke adb reverse")
+            self.assertNotIn('"reverse"', text, f"{name} must not execute adb reverse subcommand")
+            self.assertNotIn("awai-host-inference.json", text, f"{name} must not write legacy host bridge file")
+        self.assertIn("--probe-gpu", app_swift)
+
+    def test_b_probe_gpu_reports_vulkan_launch_args_and_icds(self):
+        proc = self.run_cli("--probe-gpu")
+        self.assertEqual(proc.returncode, 0, f"stderr: {proc.stderr}")
+
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["schema"], "awai-vm-guest-gpu/v1")
+        self.assertEqual(report["architecture"], "in-vm-vulkan-compute")
+        self.assertTrue(report["hostOllamaBridgeRemoved"])
+        self.assertEqual(report["inVMInferenceMode"], "in-vm-ollama-ggml-vulkan")
+
+        gpu = report["hostGpuCapability"]
+        self.assertIn("hostGpu", gpu)
+        self.assertIn("metalAvailable", gpu)
+        self.assertIn("gpuName", gpu)
+
+        emu_vk = report["emulatorVulkan"]
+        self.assertEqual(emu_vk["requestedICD"], "moltenvk")
+        self.assertIn(emu_vk["effectiveICD"], {"moltenvk", "kosmickrisp", "auto"})
+
+        launch = report["launchConfiguration"]
+        self.assertEqual(launch["graphicsMode"], "host")
+        self.assertTrue(launch["vulkanFeatureEnabled"])
+        args = launch["emulatorArguments"]
+        self.assertIn("-gpu", args)
+        self.assertEqual(args[args.index("-gpu") + 1], "host")
+        self.assertIn("-feature", args)
+        self.assertEqual(args[args.index("-feature") + 1], "Vulkan")
+        if emu_vk["moltenVKAvailable"]:
+            self.assertEqual(emu_vk["effectiveICD"], "moltenvk")
+            self.assertFalse(emu_vk["fallbackApplied"])
+            self.assertEqual(launch["emulatorEnvironment"].get("ANDROID_EMU_VK_SELECT_ICD"), "moltenvk")
+
+        # Verify kosmickrisp and auto ICD modes
+        krisp_proc = self.run_cli("--probe-gpu", "--vulkan-icd", "kosmickrisp")
+        self.assertEqual(krisp_proc.returncode, 0, f"stderr: {krisp_proc.stderr}")
+        krisp_report = json.loads(krisp_proc.stdout)
+        self.assertEqual(krisp_report["emulatorVulkan"]["requestedICD"], "kosmickrisp")
+        if krisp_report["emulatorVulkan"]["kosmicKrispAvailable"]:
+            self.assertEqual(krisp_report["emulatorVulkan"]["effectiveICD"], "kosmickrisp")
+            self.assertEqual(
+                krisp_report["launchConfiguration"]["emulatorEnvironment"].get("ANDROID_EMU_VK_SELECT_ICD"),
+                "kosmickrisp",
             )
-        }
-        openai_routes = {
-            "/v1/models": (
-                200,
-                {
-                    "object": "list",
-                    "data": [
-                        {"id": "murakumo-local-qwen"},
-                    ],
-                },
-            )
-        }
-        closed_port = reserve_unused_loopback_port()
 
-        with MockLoopbackHTTPServer(ollama_routes) as mock_ollama, MockLoopbackHTTPServer(
-            openai_routes
-        ) as mock_openai:
-            ports_arg = f"{mock_ollama.port},{mock_openai.port},{closed_port}"
-            proc = self.run_cli("--probe-inference", "--ports", ports_arg)
-            self.assertEqual(proc.returncode, 0, f"stderr: {proc.stderr}")
+        auto_proc = self.run_cli("--probe-gpu", "--vulkan-icd", "auto")
+        self.assertEqual(auto_proc.returncode, 0, f"stderr: {auto_proc.stderr}")
+        auto_report = json.loads(auto_proc.stdout)
+        self.assertEqual(auto_report["emulatorVulkan"]["effectiveICD"], "auto")
+        self.assertNotIn("ANDROID_EMU_VK_SELECT_ICD", auto_report["launchConfiguration"]["emulatorEnvironment"])
 
-            report = json.loads(proc.stdout)
-            self.assertEqual(report["schema"], "awai-vm-host-inference/v1")
-            self.assertEqual(report["loopbackHost"], "127.0.0.1")
+        # Verify software graphics omits -feature Vulkan and ICD override cleanly
+        sw_proc = self.run_cli("--probe-gpu", "--graphics", "swiftshader_indirect")
+        self.assertEqual(sw_proc.returncode, 0, f"stderr: {sw_proc.stderr}")
+        sw_report = json.loads(sw_proc.stdout)
+        sw_launch = sw_report["launchConfiguration"]
+        self.assertFalse(sw_launch["vulkanFeatureEnabled"])
+        self.assertNotIn("-feature", sw_launch["emulatorArguments"])
+        self.assertEqual(sw_launch["emulatorEnvironment"], {})
 
-            gpu = report["hostGpuCapability"]
-            self.assertIn("hostGpu", gpu)
-            self.assertIn("metalAvailable", gpu)
-            self.assertIn("gpuName", gpu)
-
-            endpoints_by_port = {ep["port"]: ep for ep in report["endpoints"]}
-            self.assertEqual(set(endpoints_by_port.keys()), {mock_ollama.port, mock_openai.port, closed_port})
-
-            ollama_ep = endpoints_by_port[mock_ollama.port]
-            self.assertTrue(ollama_ep["reachable"])
-            self.assertEqual(ollama_ep["protocol"], "ollama-openai")
-            self.assertEqual(ollama_ep["probePath"], "/api/tags")
-            self.assertEqual(ollama_ep["guestUrl"], f"http://127.0.0.1:{mock_ollama.port}")
-            self.assertIn("qwen3:8b", ollama_ep["detectedModels"])
-
-            openai_ep = endpoints_by_port[mock_openai.port]
-            self.assertTrue(openai_ep["reachable"])
-            self.assertEqual(openai_ep["protocol"], "openai-v1")
-            self.assertEqual(openai_ep["probePath"], "/v1/models")
-            self.assertEqual(openai_ep["guestUrl"], f"http://127.0.0.1:{mock_openai.port}/v1")
-            self.assertIn("murakumo-local-qwen", openai_ep["detectedModels"])
-
-            closed_ep = endpoints_by_port[closed_port]
-            self.assertFalse(closed_ep["reachable"])
-
-            descriptor = report["descriptor"]
-            self.assertEqual(descriptor["schema"], "awai-vm-host-inference/v1")
-            self.assertEqual(descriptor["bridgeMode"], "adb-reverse-loopback")
-            self.assertEqual(len(descriptor["endpoints"]), 3)
-
-    def test_c_invalid_ports_and_non_loopback_rejected_fail_closed(self):
-        invalid_specs = [
-            "0",
-            "1023",
-            "70000",
-            "not-a-port",
-            "-1",
-            "",
-            "11434,70000",
-            "192.168.1.10:8080",
-            "http://example.com:8080",
+    def test_c_fail_closed_validation_and_removed_legacy_flags(self):
+        invalid_invocations = [
+            ("--probe-gpu", "--vulkan-icd", "invalid-icd"),
+            ("--probe-gpu", "--graphics", "invalid-gpu"),
+            ("--probe-gpu", "--serial", "-bad"),
+            ("--probe-gpu", "--serial", "emulator;rm -rf /"),
+            ("--probe-gpu", "--serial", "bad serial"),
+            ("--probe-gpu", "--unknown-flag"),
+            ("--probe-inference", "--ports", "11434"),
+            ("--sync-bridge", "emulator-5554", "--ports", "11434"),
         ]
-        for spec in invalid_specs:
-            with self.subTest(ports=spec):
-                proc = self.run_cli("--probe-inference", "--ports", spec)
+        for args in invalid_invocations:
+            with self.subTest(args=args):
+                proc = self.run_cli(*args)
                 self.assertNotEqual(
                     proc.returncode,
                     0,
-                    f"Expected non-zero exit for invalid --ports '{spec}', got stdout={proc.stdout}",
+                    f"Expected non-zero exit for {args}, got stdout={proc.stdout}",
                 )
-                self.assertTrue(proc.stderr.strip(), f"Expected error message on stderr for '{spec}'")
-
-        # Also check --sync-bridge rejects invalid ADB serials fail-closed.
-        for bad_serial in ["-bad", "emulator;rm -rf /", "bad serial"]:
-            with self.subTest(serial=bad_serial):
-                proc = self.run_cli("--sync-bridge", bad_serial, "--ports", "11434")
-                self.assertNotEqual(proc.returncode, 0)
-                self.assertTrue(proc.stderr.strip())
+                self.assertTrue(proc.stderr.strip(), f"Expected error on stderr for {args}")
 
     def test_d_validate_drive_storage_apfs_and_reject_sparsebundle(self):
         scratch_parent = self.repo_root / ".agent-output"
@@ -217,7 +177,6 @@ class AwaiVMHostGPUInferenceDriveTests(unittest.TestCase):
             self.assertGreater(meta["freeGiB"], 0)
             self.assertTrue((apfs_dir / "Awai Drive" / "models").is_dir())
 
-            # Fail-closed rejection of .sparsebundle, .sparseimage, .dmg paths (both existing and non-existing)
             prohibited_paths = [
                 apfs_dir / "forbidden.sparsebundle",
                 apfs_dir / "forbidden.sparsebundle" / "vm-data",
@@ -225,7 +184,6 @@ class AwaiVMHostGPUInferenceDriveTests(unittest.TestCase):
                 apfs_dir / "archive.dmg" / "vm",
                 Path("/Volumes/261201/forbidden-top-level"),
             ]
-            # Create a real directory ending in .sparsebundle to verify even existing dirs are rejected.
             (apfs_dir / "forbidden.sparsebundle" / "vm-data").mkdir(parents=True, exist_ok=True)
             for bad_path in prohibited_paths:
                 with self.subTest(path=str(bad_path)):
@@ -261,9 +219,9 @@ class AwaiVMHostGPUInferenceDriveTests(unittest.TestCase):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Verify Awai VM host GPU default, inference bridge, and Drive storage.")
+    parser = argparse.ArgumentParser(description="Verify Awai VM in-VM GPU Vulkan paravirtualization and Drive storage.")
     parser.add_argument("app_path", help="Path to built Awai VM.app bundle")
-    parsed, remaining = parser.parse_known_args()
+    parsed, _ = parser.parse_known_args()
 
     app = Path(parsed.app_path).resolve()
     binary = app / "Contents" / "MacOS" / "AwaiVM"
@@ -271,10 +229,10 @@ def main() -> int:
         print(f"AwaiVM binary not found at: {binary}", file=sys.stderr)
         return 2
 
-    AwaiVMHostGPUInferenceDriveTests.app_path = app
-    AwaiVMHostGPUInferenceDriveTests.binary_path = binary
+    AwaiVMGuestGPUDriveTests.app_path = app
+    AwaiVMGuestGPUDriveTests.binary_path = binary
 
-    suite = unittest.defaultTestLoader.loadTestsFromTestCase(AwaiVMHostGPUInferenceDriveTests)
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(AwaiVMGuestGPUDriveTests)
     runner = unittest.TextTestRunner(verbosity=2)
     result = runner.run(suite)
     return 0 if result.wasSuccessful() else 1

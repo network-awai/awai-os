@@ -33,8 +33,7 @@ struct LauncherView: View {
     @AppStorage("ramMiB") private var ramMiB = 3584
     @AppStorage("diskGiB") private var diskGiB = 8
     @AppStorage("graphics") private var graphics = Graphics.host
-    @AppStorage("inferenceBridgeEnabled") private var inferenceBridgeEnabled = true
-    @AppStorage("inferenceCustomPorts") private var inferenceCustomPorts = ""
+    @AppStorage("vulkanICD") private var vulkanICD = VulkanICD.defaultICD
 
     @State private var running: RunningInstance?
     @State private var status = ""
@@ -47,18 +46,13 @@ struct LauncherView: View {
     @State private var hasAutoFetchedCatalog = false
     @State private var hasLoadedCatalogOnce = false
 
-    // Host Metal Inference Bridge state
-    @State private var inferenceProbeReport: InferenceProbeReport?
-    @State private var inferenceProbeError: String?
-    @State private var isProbingInference = false
-    @State private var isSyncingBridge = false
-    @State private var bridgeSyncResult: BridgeSyncResult?
-    @State private var bridgeStatusMessage = ""
-    @State private var bridgeErrorMessage: String?
-    @State private var activeBridgedSerial: String?
-    @State private var activeBridgedPorts: [Int] = []
-    @State private var probeTask: Task<Void, Never>?
-    @State private var bridgeTask: Task<Void, Never>?
+    // Guest GPU / Vulkan Paravirtualization state
+    @State private var guestGPUReport: GuestGPUProbeReport?
+    @State private var guestGPUError: String?
+    @State private var guestGPUStatusMessage = ""
+    @State private var isProbingGPU = false
+    @State private var gpuProbeTask: Task<Void, Never>?
+    @State private var guestMonitorTask: Task<Void, Never>?
 
     // Awai Drive Storage state
     @State private var driveStorageReport: DriveStorageValidationReport?
@@ -129,11 +123,21 @@ struct LauncherView: View {
                             }
                         }
                         .disabled(running != nil || isDownloading)
+
+                        if graphics == .host {
+                            Picker("Vulkan ICD", selection: $vulkanICD) {
+                                ForEach(VulkanICD.allCases, id: \.self) { icd in
+                                    Text(icd.title).tag(icd)
+                                }
+                            }
+                            .disabled(running != nil || isDownloading)
+                            .accessibilityLabel("ホスト GPU の Vulkan ICD を選択")
+                        }
                     }
                     .disabled(running != nil)
 
                     driveStorageSection
-                    inferenceBridgeSection
+                    guestGPUSection
                     ForecastView(forecast: Forecast(cpu: cpu, memoryMiB: ramMiB, diskGiB: diskGiB))
                 }
                 .padding(.trailing, 4)
@@ -168,7 +172,7 @@ struct LauncherView: View {
         .onAppear {
             refreshPreparedReceipt()
             refreshDriveStorageStatus()
-            refreshInferenceProbe()
+            refreshGuestGPUProbe(serial: running?.adbSerial)
             if imageSourceMode == .web && !hasAutoFetchedCatalog {
                 hasAutoFetchedCatalog = true
                 fetchCatalog(isAutoFetch: true)
@@ -177,10 +181,10 @@ struct LauncherView: View {
         .onDisappear {
             catalogTask?.cancel()
             catalogTask = nil
-            probeTask?.cancel()
-            probeTask = nil
-            bridgeTask?.cancel()
-            bridgeTask = nil
+            gpuProbeTask?.cancel()
+            gpuProbeTask = nil
+            guestMonitorTask?.cancel()
+            guestMonitorTask = nil
         }
         .onChange(of: imageSourceMode) { _, newMode in
             if newMode == .web && !hasAutoFetchedCatalog {
@@ -190,6 +194,8 @@ struct LauncherView: View {
         }
         .onChange(of: imagePath) { refreshPreparedReceipt() }
         .onChange(of: storagePath) { refreshDriveStorageStatus() }
+        .onChange(of: graphics) { refreshGuestGPUProbe(serial: running?.adbSerial) }
+        .onChange(of: vulkanICD) { refreshGuestGPUProbe(serial: running?.adbSerial) }
         .onChange(of: imageURL) { _, newURL in
             let trimmed = newURL.trimmingCharacters(in: .whitespacesAndNewlines)
             if let current = selectedBuild, current.url != trimmed {
@@ -202,18 +208,10 @@ struct LauncherView: View {
                 try? await Task.sleep(for: .milliseconds(500))
                 if Task.isCancelled { return }
             }
-            let serialToClean = activeBridgedSerial
-            let portsToClean = activeBridgedPorts
-            bridgeTask?.cancel()
-            bridgeTask = nil
-            activeBridgedSerial = nil
-            activeBridgedPorts = []
-            bridgeSyncResult = nil
-            if let serialToClean, !portsToClean.isEmpty {
-                Task.detached {
-                    InferenceBridge.removeBridge(serial: serialToClean, ports: portsToClean)
-                }
-            }
+            guestMonitorTask?.cancel()
+            guestMonitorTask = nil
+            guestGPUStatusMessage = ""
+            refreshGuestGPUProbe(serial: nil)
             status = running.process.terminationStatus == 0 ? "停止しました。" :
                 "Emulator が終了しました（\(running.process.terminationStatus)）。ログを確認してください。"
             self.running = nil
@@ -297,20 +295,34 @@ struct LauncherView: View {
     }
 
     @ViewBuilder
-    private var inferenceBridgeSection: some View {
+    private var guestGPUSection: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 8) {
-                    Label("推論ブリッジ（ホスト Metal GPU）", systemImage: "cpu.fill")
+                    Label("ゲスト GPU（Vulkan 準仮想化 / Metal）", systemImage: "cpu.fill")
                         .font(.headline)
                     Spacer()
-                    Toggle("有効", isOn: $inferenceBridgeEnabled)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
-                        .accessibilityLabel("ホスト Metal GPU 推論ブリッジを有効にする")
+                    if graphics == .host, let report = guestGPUReport, report.hostGpuCapability.metalAvailable {
+                        Label(
+                            report.emulatorVulkan.vulkanLoaderAvailable ? "Vulkan Compute 有効" : "Emulator 未検出",
+                            systemImage: report.emulatorVulkan.vulkanLoaderAvailable ? "checkmark.seal.fill" : "exclamationmark.triangle.fill"
+                        )
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(report.emulatorVulkan.vulkanLoaderAvailable ? Color.green : Color.orange)
+                    } else if graphics == .software {
+                        Text("ソフトウェア描画")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("自動選択")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
-                if let gpu = inferenceProbeReport?.hostGpuCapability {
+                if let report = guestGPUReport {
+                    let gpu = report.hostGpuCapability
+                    let vk = report.emulatorVulkan
                     HStack(spacing: 8) {
                         Label(
                             gpu.metalAvailable
@@ -321,98 +333,71 @@ struct LauncherView: View {
                         .font(.caption)
                         .foregroundStyle(gpu.metalAvailable ? Color.secondary : Color.orange)
                     }
-                }
 
-                if let endpoints = inferenceProbeReport?.endpoints, !endpoints.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(endpoints) { endpoint in
-                            HStack(spacing: 6) {
-                                Image(systemName: endpoint.reachable ? "checkmark.circle.fill" : "circle.dashed")
-                                    .foregroundStyle(endpoint.reachable ? Color.green : Color.secondary)
-                                    .font(.caption)
-                                Text(endpointBadgeTitle(endpoint))
-                                    .font(.caption.weight(.medium))
-                                Text(endpoint.guestUrl)
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(endpoint.reachable ? "接続可" : "未起動")
-                                    .font(.caption)
-                                    .foregroundStyle(endpoint.reachable ? Color.green : Color.secondary)
-                            }
-                            .accessibilityElement(children: .combine)
+                    HStack(spacing: 12) {
+                        Text("推論実行: VM 内 Ollama / ggml-vulkan（gfxstream）")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("再検出") {
+                            refreshGuestGPUProbe(serial: running?.adbSerial)
+                        }
+                        .disabled(isProbingGPU)
+                        .accessibilityLabel("ゲスト GPU と Vulkan ICD の状態を再検出")
+                    }
+
+                    if graphics == .host {
+                        let icdLabel = vk.effectiveICD == "moltenvk"
+                            ? "MoltenVK"
+                            : (vk.effectiveICD == "kosmickrisp" ? "KosmicKrisp" : "Emulator 自動")
+                        let fallbackSuffix = vk.fallbackApplied ? "（フォールバック）" : ""
+                        Text("起動構成: -gpu host -feature Vulkan · ICD: \(icdLabel)\(fallbackSuffix)")
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    } else {
+                        Text("起動構成: -gpu \(graphics.rawValue)（Vulkan 準仮想化はホスト GPU 選択時に有効）")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if let guest = report.guestVulkan, guest.adbConnected {
+                        HStack(spacing: 8) {
+                            Image(systemName: guest.vulkanComputeFeature ? "checkmark.circle.fill" : "circle.dashed")
+                                .foregroundStyle(guest.vulkanComputeFeature ? Color.green : Color.orange)
+                                .font(.caption)
+                            Text(
+                                guest.vulkanComputeFeature
+                                    ? "ゲスト Vulkan Compute 準備完了（\(guest.roHardwareVulkan ?? "ranchu") · \(guest.adbSerial)）"
+                                    : "ゲスト Vulkan Compute 未検出（\(guest.adbSerial)）"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(guest.vulkanComputeFeature ? Color.green : Color.orange)
+                        }
+                        if !guest.guestAwaiPackages.isEmpty {
+                            Text("検出済みゲストアプリ: \(guest.guestAwaiPackages.joined(separator: ", "))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                                .textSelection(.enabled)
                         }
                     }
-                } else {
-                    Text("ゲスト接続先: http://127.0.0.1:11434（Ollama） / http://127.0.0.1:8080/v1（Murakumo・llama-server）")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
 
-                HStack(spacing: 8) {
-                    TextField(
-                        "追加ローカルポート（任意）",
-                        text: $inferenceCustomPorts,
-                        prompt: Text("任意: 追加ポート 1024-65535（例: 11435）")
-                    )
-                    .textFieldStyle(.roundedBorder)
-                    .font(.caption)
-                    .disabled(isProbingInference || isSyncingBridge)
-                    .accessibilityLabel("追加のローカル推論ポート（1024 から 65535）")
-
-                    Button("再検出") {
-                        refreshInferenceProbe()
-                    }
-                    .disabled(isProbingInference)
-                    .accessibilityLabel("ホスト推論エンドポイントを再検出")
-
-                    Button("推論ブリッジを再同期") {
-                        syncBridgeManually()
-                    }
-                    .disabled(running == nil || !inferenceBridgeEnabled || isSyncingBridge)
-                    .accessibilityLabel("起動中の VM に推論ブリッジを再同期")
-                }
-
-                if let probeErr = inferenceProbeError {
-                    Label(probeErr, systemImage: "exclamationmark.triangle.fill")
+                if let gpuErr = guestGPUError {
+                    Label(gpuErr, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
                         .foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if let syncErr = bridgeErrorMessage {
-                    Label(syncErr, systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else if !bridgeStatusMessage.isEmpty {
-                    Text(bridgeStatusMessage)
+                } else if !guestGPUStatusMessage.isEmpty {
+                    Text(guestGPUStatusMessage)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if let sync = bridgeSyncResult, !sync.guestAwaiPackages.isEmpty {
-                    Text("検出済みゲストアプリ: \(sync.guestAwaiPackages.joined(separator: ", "))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .textSelection(.enabled)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 4)
-        }
-    }
-
-    private func endpointBadgeTitle(_ endpoint: InferenceEndpointProbeDetail) -> String {
-        switch endpoint.port {
-        case InferenceBridge.ollamaDefaultPort:
-            return "Ollama (:\(endpoint.port))"
-        case InferenceBridge.murakumoDefaultPort:
-            return "Murakumo・llama-server (:\(endpoint.port))"
-        default:
-            return "\(endpoint.name) (:\(endpoint.port))"
         }
     }
 
@@ -672,100 +657,52 @@ struct LauncherView: View {
         }
     }
 
-    private func refreshInferenceProbe() {
-        probeTask?.cancel()
-        let ports: [Int]
-        do {
-            ports = try InferenceBridge.effectivePorts(customPortsRaw: inferenceCustomPorts)
-            inferenceProbeError = nil
-        } catch {
-            inferenceProbeError = error.localizedDescription
-            return
-        }
-
-        isProbingInference = true
-        probeTask = Task {
+    private func refreshGuestGPUProbe(serial: String?) {
+        gpuProbeTask?.cancel()
+        let selectedGraphics = graphics
+        let selectedICD = vulkanICD
+        isProbingGPU = true
+        gpuProbeTask = Task.detached {
             do {
-                let report = try await InferenceBridge.probeLocalEndpoints(ports: ports)
+                let report = try GuestGPU.probe(
+                    graphics: selectedGraphics,
+                    requestedICD: selectedICD,
+                    serial: serial
+                )
                 try Task.checkCancellation()
                 await MainActor.run {
-                    inferenceProbeReport = report
-                    inferenceProbeError = nil
-                    isProbingInference = false
-                    probeTask = nil
+                    guestGPUReport = report
+                    guestGPUError = nil
+                    isProbingGPU = false
+                    gpuProbeTask = nil
                 }
             } catch is CancellationError {
                 await MainActor.run {
-                    isProbingInference = false
-                    probeTask = nil
+                    isProbingGPU = false
+                    gpuProbeTask = nil
                 }
             } catch {
                 await MainActor.run {
-                    inferenceProbeError = error.localizedDescription
-                    isProbingInference = false
-                    probeTask = nil
+                    guestGPUError = error.localizedDescription
+                    isProbingGPU = false
+                    gpuProbeTask = nil
                 }
             }
         }
     }
 
-    private func syncBridgeManually() {
-        guard let running else { return }
-        let ports: [Int]
-        do {
-            ports = try InferenceBridge.effectivePorts(customPortsRaw: inferenceCustomPorts)
-            bridgeErrorMessage = nil
-        } catch {
-            bridgeErrorMessage = error.localizedDescription
-            return
-        }
-
-        let serial = running.adbSerial
-        isSyncingBridge = true
-        bridgeStatusMessage = "推論ブリッジを同期中（\(serial)）…"
-        bridgeTask?.cancel()
-        bridgeTask = Task {
-            do {
-                let syncResult = try await InferenceBridge.syncBridge(serial: serial, ports: ports)
-                let probeReport = try await InferenceBridge.probeLocalEndpoints(ports: ports)
-                try Task.checkCancellation()
-                await MainActor.run {
-                    activeBridgedSerial = serial
-                    activeBridgedPorts = syncResult.forwardedPorts
-                    bridgeSyncResult = syncResult
-                    inferenceProbeReport = probeReport
-                    bridgeErrorMessage = nil
-                    let reachableCount = syncResult.descriptor.endpoints.filter(\.reachable).count
-                    bridgeStatusMessage = "同期完了（\(serial) · ポート \(syncResult.forwardedPorts.map(String.init).joined(separator: ", ")) · 到達可能 \(reachableCount)/\(syncResult.descriptor.endpoints.count)）"
-                    isSyncingBridge = false
-                    bridgeTask = nil
-                }
-            } catch is CancellationError {
-                await MainActor.run {
-                    isSyncingBridge = false
-                    bridgeTask = nil
-                }
-            } catch {
-                await MainActor.run {
-                    bridgeErrorMessage = error.localizedDescription
-                    isSyncingBridge = false
-                    bridgeTask = nil
-                }
-            }
-        }
-    }
-
-    private func startBridgeMonitor(for launch: RunningInstance, ports: [Int]) {
-        bridgeTask?.cancel()
+    private func startGuestVulkanMonitor(for launch: RunningInstance) {
+        guestMonitorTask?.cancel()
         let serial = launch.adbSerial
-        bridgeStatusMessage = "ADB 接続待機中（\(serial)）…"
-        bridgeErrorMessage = nil
+        let selectedGraphics = graphics
+        let selectedICD = vulkanICD
+        guestGPUStatusMessage = "ゲスト Vulkan 状態の準備を確認中（\(serial)）…"
+        guestGPUError = nil
 
-        bridgeTask = Task {
-            // Wait up to ~90s for emulator ADB readiness while the process is running.
+        guestMonitorTask = Task.detached {
             for _ in 0..<45 {
                 if Task.isCancelled || !launch.process.isRunning { return }
-                if InferenceBridge.isADBDeviceReady(serial: serial) {
+                if GuestGPU.isADBDeviceReady(serial: serial) {
                     break
                 }
                 try? await Task.sleep(for: .seconds(2))
@@ -773,43 +710,28 @@ struct LauncherView: View {
             if Task.isCancelled || !launch.process.isRunning { return }
 
             do {
-                let syncResult = try await InferenceBridge.syncBridge(serial: serial, ports: ports)
-                let probeReport = try await InferenceBridge.probeLocalEndpoints(ports: ports)
+                let report = try GuestGPU.probe(
+                    graphics: selectedGraphics,
+                    requestedICD: selectedICD,
+                    serial: serial
+                )
                 if Task.isCancelled { return }
                 await MainActor.run {
-                    activeBridgedSerial = serial
-                    activeBridgedPorts = syncResult.forwardedPorts
-                    bridgeSyncResult = syncResult
-                    inferenceProbeReport = probeReport
-                    bridgeErrorMessage = nil
-                    let reachableCount = syncResult.descriptor.endpoints.filter(\.reachable).count
-                    bridgeStatusMessage = "ホスト Metal GPU 推論ブリッジ接続済み（\(serial) · 到達可能 \(reachableCount)/\(syncResult.descriptor.endpoints.count)）"
-                }
-                if syncResult.guestAwaiPackages.isEmpty {
-                    for _ in 0..<15 {
-                        try? await Task.sleep(for: .seconds(2))
-                        if Task.isCancelled || !launch.process.isRunning { return }
-                        let packages = InferenceBridge.listGuestAwaiPackages(serial: serial)
-                        if !packages.isEmpty {
-                            let refreshed = BridgeSyncResult(
-                                schema: syncResult.schema,
-                                adbSerial: syncResult.adbSerial,
-                                forwardedPorts: syncResult.forwardedPorts,
-                                guestDescriptorPath: syncResult.guestDescriptorPath,
-                                descriptor: syncResult.descriptor,
-                                guestAwaiPackages: packages
-                            )
-                            await MainActor.run {
-                                bridgeSyncResult = refreshed
-                            }
-                            break
-                        }
+                    guestGPUReport = report
+                    guestGPUError = nil
+                    if let guest = report.guestVulkan, guest.adbConnected {
+                        guestGPUStatusMessage = guest.vulkanComputeFeature
+                            ? "ゲスト内 Vulkan Compute を確認しました（\(serial)）。"
+                            : "ゲスト接続済み（\(serial)）。Vulkan Compute は未有効です。"
+                    } else {
+                        guestGPUStatusMessage = ""
                     }
                 }
             } catch {
                 if Task.isCancelled { return }
                 await MainActor.run {
-                    bridgeErrorMessage = error.localizedDescription
+                    guestGPUError = error.localizedDescription
+                    guestGPUStatusMessage = ""
                 }
             }
         }
@@ -958,46 +880,25 @@ struct LauncherView: View {
 
     private func stopVM() {
         guard let running else { return }
-        let serialToClean = activeBridgedSerial
-        let portsToClean = activeBridgedPorts
-        bridgeTask?.cancel()
-        bridgeTask = nil
-        activeBridgedSerial = nil
-        activeBridgedPorts = []
-        if let serialToClean, !portsToClean.isEmpty {
-            Task.detached {
-                InferenceBridge.removeBridge(serial: serialToClean, ports: portsToClean)
-            }
-        }
+        guestMonitorTask?.cancel()
+        guestMonitorTask = nil
         running.process.terminate()
     }
 
     private func start() {
         do {
-            let ports: [Int]
-            if inferenceBridgeEnabled {
-                ports = try InferenceBridge.effectivePorts(customPortsRaw: inferenceCustomPorts)
-            } else {
-                ports = []
-            }
             let storageURL = URL(fileURLWithPath: storagePath)
             _ = try DriveStorage.validatePath(storageURL, requireExistingDirectory: true)
 
             let instance = Instance(image: URL(fileURLWithPath: imagePath), storage: storageURL,
-                                    cpu: cpu, ramMiB: ramMiB, diskGiB: diskGiB, gpu: graphics)
+                                    cpu: cpu, ramMiB: ramMiB, diskGiB: diskGiB, gpu: graphics,
+                                    vulkanICD: vulkanICD)
             let launch = try instance.start()
             running = launch
             logURL = launch.logURL
             refreshDriveStorageStatus()
             status = "Emulator を起動しました（\(graphics.title)）。初回設定は Awai OS のウインドウで行います。"
-
-            if inferenceBridgeEnabled {
-                activeBridgedSerial = launch.adbSerial
-                activeBridgedPorts = ports
-                startBridgeMonitor(for: launch, ports: ports)
-            } else {
-                bridgeStatusMessage = "推論ブリッジはオフです。"
-            }
+            startGuestVulkanMonitor(for: launch)
         } catch {
             status = error.localizedDescription
         }

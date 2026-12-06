@@ -10,7 +10,7 @@ enum Graphics: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .host: "ホスト GPU（推奨・Metal）"
+        case .host: "ホスト GPU（推奨・Vulkan / Metal）"
         case .automatic: "自動選択"
         case .software: "ソフトウェア描画"
         }
@@ -30,6 +30,7 @@ struct Instance {
     let ramMiB: Int
     let diskGiB: Int
     let gpu: Graphics
+    var vulkanICD: VulkanICD = VulkanICD.defaultICD
     var fixture = false
 
     static let sdk = FileManager.default.homeDirectoryForCurrentUser
@@ -169,17 +170,66 @@ struct Instance {
         let effectivePort = port ?? Self.findAvailableEmulatorPort()
         let process = Process()
         process.executableURL = emulator
-        process.environment = ProcessInfo.processInfo.environment.merging(
-            ["ANDROID_AVD_HOME": folder.path, "ANDROID_HOME": Self.sdk.path]) { _, new in new }
-        process.arguments = ["-avd", identity.name, "-no-snapshot", "-no-audio", "-accel", "on", "-gpu", gpu.rawValue]
-        if let effectivePort { process.arguments?.append(contentsOf: ["-port", String(effectivePort)]) }
-        if headless { process.arguments?.append(contentsOf: ["-no-window", "-show-kernel"]) }
+        process.environment = Self.emulatorEnvironment(
+            folder: folder,
+            gpu: gpu,
+            vulkanICD: vulkanICD,
+            baseEnvironment: ProcessInfo.processInfo.environment
+        )
+        process.arguments = Self.emulatorArguments(
+            avdName: identity.name,
+            gpu: gpu,
+            port: effectivePort,
+            headless: headless
+        )
         process.standardOutput = log
         process.standardError = log
         process.terminationHandler = { _ in Darwin.close(lock) }
         try process.run()
         ownsLock = false
         return RunningInstance(process: process, logURL: logURL, port: effectivePort)
+    }
+
+    static func emulatorArguments(
+        avdName: String,
+        gpu: Graphics,
+        port: Int?,
+        headless: Bool
+    ) -> [String] {
+        var args = ["-avd", avdName, "-no-snapshot", "-no-audio", "-accel", "on", "-gpu", gpu.rawValue]
+        if gpu == .host {
+            args.append(contentsOf: ["-feature", "Vulkan"])
+        }
+        if let port {
+            args.append(contentsOf: ["-port", String(port)])
+        }
+        if headless {
+            args.append(contentsOf: ["-no-window", "-show-kernel"])
+        }
+        return args
+    }
+
+    static func emulatorEnvironment(
+        folder: URL,
+        gpu: Graphics,
+        vulkanICD: VulkanICD,
+        baseEnvironment: [String: String],
+        sdkRoot: URL = Instance.sdk
+    ) -> [String: String] {
+        var env = baseEnvironment.merging(
+            ["ANDROID_AVD_HOME": folder.path, "ANDROID_HOME": sdkRoot.path]
+        ) { _, new in new }
+        if gpu == .host {
+            let support = GuestGPU.inspectEmulatorVulkan(requestedICD: vulkanICD, sdkRoot: sdkRoot)
+            if let icdValue = support.icdEnvironmentValue {
+                env[GuestGPU.vulkanICDEnvKey] = icdValue
+            } else {
+                env.removeValue(forKey: GuestGPU.vulkanICDEnvKey)
+            }
+        } else {
+            env.removeValue(forKey: GuestGPU.vulkanICDEnvKey)
+        }
+        return env
     }
 
     static func findAvailableEmulatorPort() -> Int? {
