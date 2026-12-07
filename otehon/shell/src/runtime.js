@@ -4,10 +4,23 @@ import {supportOperations} from './awai-support.js';
 import {computeOperations} from './awai-compute.js';
 import {voiceOperation} from './voice-channel-contract.js';
 import {egovOperation} from './egov-host.js';
+import {
+  CANONICAL_OPERATION_RE,
+  LEGACY_OPERATION_ALIASES,
+  LEGACY_OPERATION_SUNSET,
+  normalizeOperationSelector,
+} from './operation-aliases.js';
+export {
+  CANONICAL_OPERATION_RE,
+  LEGACY_OPERATION_ALIASES,
+  LEGACY_OPERATION_SUNSET,
+  normalizeOperationSelector,
+};
 // External operations of the OS shell and the phone page, through the shared
 // kotoba.app.client-runtime.v1 broker. Each one asks the person first.
 import { createClientConsentHost, createClientOperationBroker } from "./vendor-runtime.gen.js";
 
+export const DEFAULT_RELAY_ORIGIN = "https://relay.awai.network";
 const PASSPORT_ORIGIN = "https://mainnet.optimism.io";
 
 // AWAI-3883: finding-9 disclosures (Legal decision via Organizer, 2026-11-23; recipient
@@ -77,7 +90,7 @@ export function osOperations(relayOrigin, supportDeskOrigin, computeDeskOrigin) 
     {
       capability: "awai-link",
       service: "awai-relay",
-      operation: "await-phone-approval",
+      operation: "link.approval.await",
       consent: "each-operation",
       "data-categories": ["link-topic"],
       endpoint: {
@@ -94,7 +107,7 @@ export function osOperations(relayOrigin, supportDeskOrigin, computeDeskOrigin) 
     {
       capability: "awai-handover",
       service: "awai-relay",
-      operation: "await-handover-approval",
+      operation: "handover.approval.await",
       consent: "each-operation",
       "data-categories": ["handover-topic"],
       endpoint: {
@@ -106,7 +119,7 @@ export function osOperations(relayOrigin, supportDeskOrigin, computeDeskOrigin) 
     {
       capability: "awai-handover",
       service: "awai-relay",
-      operation: "deliver-handover-envelope",
+      operation: "handover.envelope.deliver",
       consent: "each-operation",
       "data-categories": ["encrypted-profile-envelope"],
       endpoint: {
@@ -118,7 +131,7 @@ export function osOperations(relayOrigin, supportDeskOrigin, computeDeskOrigin) 
     {
       capability: "awai-trust",
       service: "human-passport-onchain",
-      operation: "read-score",
+      operation: "score.read",
       consent: "each-operation",
       "data-categories": ["wallet-address"],
       endpoint: { origin: PASSPORT_ORIGIN, method: "POST", path: "/" },
@@ -127,7 +140,7 @@ export function osOperations(relayOrigin, supportDeskOrigin, computeDeskOrigin) 
     {
       capability: "awai-wallet",
       service: "optimism-public-rpc",
-      operation: "read-eth-balance",
+      operation: "balance.read",
       consent: "each-operation",
       "data-categories": ["wallet-address"],
       endpoint: { origin: PASSPORT_ORIGIN, method: "POST", path: "/" },
@@ -142,7 +155,7 @@ export async function requestWalletBalance(broker, address, options) {
     throw new Error("invalid-wallet-address");
   }
   return broker.invoke(
-    { capability: "awai-wallet", service: "optimism-public-rpc", operation: "read-eth-balance" },
+    { capability: "awai-wallet", service: "optimism-public-rpc", operation: "balance.read" },
     {
       input: `${PASSPORT_ORIGIN}/`,
       init: {
@@ -172,14 +185,14 @@ export function phoneOperations(relayOrigin) {
     {
       capability: "awai-link",
       service: "awai-relay",
-      operation: "deliver-approval",
+      operation: "link.approval.deliver",
       consent: "each-operation",
       "data-categories": ["encrypted-link-approval"],
       endpoint: {
         origin: relayOrigin,
         routes: [{ method: "POST", path: "/v1/:topic", "query-params": [] }],
       },
-      // AWAI-3883 phone measurement (2026-11-23): deliver-approval hits the EXTERNAL relay
+      // AWAI-3883 phone measurement (2026-11-23): link.approval.deliver hits the EXTERNAL relay
       // origin (the default relay host, deploy/awai-link Worker), not localhost /
       // tauri:// / appassets — so it stays an external operation with a pending country
       // (operator Awai Network LLC, registration unconfirmed), and the origin is named in
@@ -189,7 +202,7 @@ export function phoneOperations(relayOrigin) {
     {
       capability: "awai-handover",
       service: "awai-relay",
-      operation: "deliver-handover-envelope",
+      operation: "handover.envelope.deliver",
       consent: "each-operation",
       "data-categories": ["encrypted-profile-envelope"],
       endpoint: {
@@ -208,18 +221,25 @@ export function runtimeDescriptor(entry, operations) {
     profile: "trusted-page-v1",
     entry,
     "local-state": { adapter: "localstorage", schema: "awai.account", version: 1 },
+    workers: [],
     operations,
   };
 }
 
 export function createBroker(entry, operations) {
   const selector = (operation) => [operation.capability, operation.service, operation.operation];
-  return createClientOperationBroker({
+  const inner = createClientOperationBroker({
     runtime: runtimeDescriptor(entry, operations),
     requestedCapabilities: [...new Set(operations.map((operation) => operation.capability))],
     approvedOperations: operations,
     hostSupportedOperations: operations.map(selector),
     consentHost: createClientConsentHost(),
+  });
+  return Object.freeze({
+    operations: inner.operations,
+    invoke(opSelector, payload, options) {
+      return inner.invoke(normalizeOperationSelector(opSelector), payload, options);
+    },
   });
 }
 
@@ -237,7 +257,7 @@ export function relayFailureCode(error) {
 // Waits on one stream, so one approval covers the whole wait.
 export async function awaitPhoneApproval(broker, relayOrigin, topic, signal) {
   const response = await broker.invoke(
-    { capability: "awai-link", service: "awai-relay", operation: "await-phone-approval" },
+    { capability: "awai-link", service: "awai-relay", operation: "link.approval.await" },
     { input: `${relayOrigin}/v1/${topic}/json`, init: { method: "GET" } },
     { signal },
   );
@@ -276,7 +296,7 @@ export async function deliverApproval(broker, relayOrigin, topic, sealed) {
     throw new Error("invalid-link-topic");
   }
   const response = await broker.invoke(
-    { capability: "awai-link", service: "awai-relay", operation: "deliver-approval" },
+    { capability: "awai-link", service: "awai-relay", operation: "link.approval.deliver" },
     {
       input: `${relayOrigin}/v1/${topic}`,
       init: { method: "POST", headers: { "content-type": "text/plain" }, body: sealed },
@@ -287,7 +307,7 @@ export async function deliverApproval(broker, relayOrigin, topic, sealed) {
 
 export async function readPassport(broker, call) {
   const response = await broker.invoke(
-    { capability: "awai-trust", service: "human-passport-onchain", operation: "read-score" },
+    { capability: "awai-trust", service: "human-passport-onchain", operation: "score.read" },
     {
       input: `${PASSPORT_ORIGIN}/`,
       init: {

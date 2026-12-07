@@ -36,12 +36,12 @@ const operation = (name, categories, route) => ({
     withdrawal: "送信前の取消し" },
 });
 const TEMPLATES = [
-  operation("prepare-support", ["support-amount"], { method: "POST", path: "/v1/support/cards", "query-params": [] },
+  operation("support.prepare", ["support-amount"], { method: "POST", path: "/v1/support/cards", "query-params": [] },
     "prepare a devnet support card", "cancel before the card is prepared"),
-  operation("send-support", ["support-card", "support-approval-signature", "approval-public-key"],
+  operation("support.send", ["support-card", "support-approval-signature", "approval-public-key"],
     { method: "POST", path: "/v1/support/funds", "query-params": [] },
     "send the approved devnet support card", "do not approve; a sent card cannot be recalled"),
-  operation("read-support-receipt", ["support-transfer-id"],
+  operation("support.receipt.read", ["support-transfer-id"],
     { method: "GET", path: "/v1/support/receipts/:transfer", "query-params": [] },
     "read a devnet support receipt", "cancel the request before it is sent"),
 ];
@@ -124,7 +124,7 @@ export async function approvalKey() {
 
 export async function prepareSupport(broker, deskOrigin, amount) {
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("invalid-support-amount");
-  const r = await broker.invoke(selector("prepare-support"),
+  const r = await broker.invoke(selector("support.prepare"),
     { input: `${deskOrigin}/v1/support/cards`, init: json({ amount }) });
   const v = await r.json();
   if (!r.ok || typeof v["card-text"] !== "string") throw new Error("support-card-unavailable");
@@ -138,7 +138,7 @@ export async function sendSupport(broker, deskOrigin, cardText, approval) {
   const card = parseCard(cardText);
   let r;
   try {
-    r = await broker.invoke(selector("send-support"), {
+    r = await broker.invoke(selector("support.send"), {
       input: `${deskOrigin}/v1/support/funds`,
       init: json({ "transfer-id": card.transferId, "card-text": cardText, approval }),
     });
@@ -156,7 +156,7 @@ export async function sendSupport(broker, deskOrigin, cardText, approval) {
 
 export async function readReceipt(broker, deskOrigin, transferId) {
   if (!/^support-[0-9a-f]{24}$/.test(transferId)) throw new Error("invalid-support-transfer");
-  const r = await broker.invoke(selector("read-support-receipt"),
+  const r = await broker.invoke(selector("support.receipt.read"),
     { input: `${deskOrigin}/v1/support/receipts/${transferId}`, init: { method: "GET" } });
   const v = await r.json();
   if (!r.ok) throw new Error("support-receipt-unavailable");
