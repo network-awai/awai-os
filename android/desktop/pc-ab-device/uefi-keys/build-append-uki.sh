@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # AWAI-4316: build the db/dbx append UKI on gad.
-#   build-append-uki.sh OUT.efi VAR=CERT.pem:FILE.auth [VAR=CERT.pem:FILE.auth]     VAR is db or dbx
+#   build-append-uki.sh OUT.efi VAR=NEEDLE:FILE.auth [VAR=NEEDLE:FILE.auth]     VAR is db or dbx; NEEDLE is CERT.pem or RAW.bin
 # The UKI is the 6600H installer kernel (AWAI-4312) with an initrd whose /autorun.sh is append-autorun.sh,
 # carrying VAR-append.auth and the certificate it adds (VAR-append.der) for the read-back check.
 # It runs in User Mode, so it must be signed by a key already in db before a unit will start it.
@@ -19,7 +19,10 @@ names=()
 for spec in "$@"; do
     var=${spec%%=*}; rest=${spec#*=}; cert=${rest%%:*}; auth=${rest#*:}
     case $var in db|dbx) ;; *) echo "unknown VAR $var" >&2; exit 2 ;; esac
-    openssl x509 -in "$cert" -outform DER | sudo tee "$work/root/uefi/$var-append.der" >/dev/null
+    case $cert in  # read-back needle: the certificate added (PEM), or raw bytes such as a revoked SHA-256 (.bin)
+        *.bin) sudo install -m 0444 "$cert" "$work/root/uefi/$var-append.der" ;;
+        *) openssl x509 -in "$cert" -outform DER | sudo tee "$work/root/uefi/$var-append.der" >/dev/null ;;
+    esac
     sudo install -m 0444 "$auth" "$work/root/uefi/$var-append.auth"
     names+=("$var-append.auth" "$var-append.der")
 done

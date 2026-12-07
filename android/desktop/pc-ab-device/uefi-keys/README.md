@@ -53,6 +53,7 @@ Enrolling the keys does not turn Secure Boot on by itself. On the 7735HS the BIO
 | Date | Subject | Unsigned SHA-256 | Signed SHA-256 | Approval |
 | --- | --- | --- | --- | --- |
 | 2026-12-07 | fleet installer UKI (`installer-fleet.efi`, gad `awai-4316-fleet`) | `fc68accc…4250` | `70a468f7…62ee` | owner, 1Password prompt |
+| 2026-12-07 | db v2 append UKI (`append-db-v2`), for #2 which trusted only db v1 | `0f9cc1d8…` | `987148d0…` | owner, 1Password prompt |
 
 The signed installer booted on 7735HS #2 with Secure Boot enforced. It rewrote the disk with the V4 factory image and
 read the result back (2026-12-07 04:18–04:22Z). GBL then passed AVB. This was needed because GBL tries an Android slot
@@ -80,3 +81,36 @@ reached its session log. db v1 is treated as compromised. Never read a key docum
 | Date | Subject | Unsigned SHA-256 | Signed SHA-256 | Approval |
 | --- | --- | --- | --- | --- |
 | 2026-12-07 | TPM inventory v3 (`Awai-7735HS-TPM-Inventory-v3`) | `571ac334…0809` | `69d8df0a…5109` | owner, 1Password prompt |
+| 2026-12-07 | TPM inventory v3 for unit 7735hs-609d34 (#2) | `3a4bab02…` | `69d40ad1…` | owner, 1Password prompt |
+
+## Recovery chain for 7735hs-609d34 (#2), VM rehearsal (2026-12-07)
+
+#2 is unit 7735hs-609d34 (SMBIOS `C918AE26-AFDD-61FE-9693-0C47A9609D34`, NVMe `eui.541d61c0310e2930`). Its TPM
+holds NV 0x01500024/25 created by the V4 GBL (policy `f5fdb150…61bc`, read on the unit by inventory v3). Any other
+GBL must migrate those indexes, and the migration GBL requires the V4 Authenticode hash `234f9573…5e69` in dbx.
+
+Order on the unit, every EFI signed with db v2:
+
+1. `Awai-7735HS-609d34-Dbx-V4` (append UKI, `build-append-uki.sh … dbx=v4-hash.bin:production-dbx.auth`): appends
+   the KEK-v1-signed `production-dbx.auth` (`a7b1bc4f…`, APPEND_WRITE; revokes `234f9573…` and `2010dafe…`) and checks
+   that dbx then contains the V4 hash. After this V4 no longer starts.
+2. ESP recovery (`build-esp-recovery.py`, EUI `541d61c0310e2930`, ESP `622834EC-24EA-4836-8754-89340ED29701`,
+   predecessor `234f9573…`): refuses unless the hash is in dbx; after R writes the signed migration GBL
+   (`v4mig-609d34`, source 24/25 + `f5fdb150…`, enrolled 28/29, v2 AVB key) to `AWAI-NVME-V4.EFI` and `BOOTX64.EFI`
+   and reads both back. It embeds the signed GBL, so it is built after the GBL is signed.
+3. `Awai-7735HS-609d34-Recovery-v13`: Recovery v12 with the identity check set to this unit and its asset server on
+   10.10.10.22:8779. Writes RC 1796450117 (v2 AVB) and reads every partition back.
+4. Restart from the NVMe: the migration GBL migrates 24/25 to 28/29 and boots.
+
+`vm-chain-609d34.sh` runs all of it on one VM and one swtpm (product PK/KEK/db v1 plus a VM key standing in for
+db v2, the unit's SMBIOS UUID and EUI, a 256060514304-byte disk). Result (run `vm-chain-609d34.Ihbmkp` on gad):
+V4 commissions and boots green; inventory reads the VM policy; the ESP recovery refuses before the dbx append;
+the real `production-dbx.auth` appends and reads back; V4 is then refused (Access Denied); the ESP recovery
+writes and verifies the GBL; Recovery v13 reads back `NVME_RELEASE_1796450117_READBACK_VERIFIED`; the next boot
+prints `AWAI_EFI_TPM_NV_MIGRATED`, AVB green and the kernel handoff, and the boot after that is green again.
+Recovery v13 alone also stopped before any write with the wrong SMBIOS UUID and with a wwid it does not accept.
+
+What the VM run does not cover: the VM migration GBL carries the VM policy digest instead of `f5fdb150…`; the
+VM recovery accepts the QEMU wwid instead of the EUI; the unit commissioned V4 under db v1 alone; PXE, the real
+firmware and the real TPM are not exercised. In the VM, the second NVMe start of V4 panicked
+with `AWAI_EFI_REFUSED=SLOT_STORAGE`; the chain does not depend on V4 starting again, and the cause is unknown.
