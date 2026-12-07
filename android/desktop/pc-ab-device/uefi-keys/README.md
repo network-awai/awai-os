@@ -8,6 +8,7 @@ with Secure Boot disabled.
 | --- | --- |
 | `certs/7735hs-{PK,KEK,db}-v1.pem` | Public certificates. SHA-256 of the DER: PK `0ef3e8bf…`, KEK `2af00756…`, db `f3cf86ca…` |
 | `uefi-auth.py` | Builds the signature lists and the bytes to sign, assembles and checks the `.auth` files. Reads no key |
+| `sign-efi.py` | Signs one EFI image with the db key held in 1Password (owner approval each time), using osslsigncode; checks the input SHA-256 and verifies the result against `certs/7735hs-db-v1.pem` |
 | `sign-request.py` | Signs requests with the PK or KEK held in 1Password (`op document get`, owner approval in 1Password each time). The key stays in the process |
 | `product-v1/` | The signed `PK.auth`, `KEK.auth` (signed by PK) and `db.auth` (signed by KEK), with their signature lists. Public data |
 | `efivar-write.c` | Static helper that writes one authenticated variable through efivarfs (clears the immutable flag) |
@@ -41,3 +42,14 @@ python3 uefi-auth.py assemble db certs/7735hs-db-v1.pem OUT/db.p7 certs/7735hs-K
   - Nothing after the kernel handoff has been observed yet (AWAI-4316).
 
 Enrolling the keys does not turn Secure Boot on by itself. On the 7735HS the BIOS Secure Boot option ships Disabled and has to be set to Enabled.
+
+## Signed with db v1 here
+
+| Date | Subject | Unsigned SHA-256 | Signed SHA-256 | Approval |
+| --- | --- | --- | --- | --- |
+| 2026-12-07 | fleet installer UKI (`installer-fleet.efi`, gad `awai-4316-fleet`) | `fc68accc…4250` | `70a468f7…62ee` | owner, 1Password prompt |
+
+The signed installer booted on 7735HS #2 with Secure Boot enforced. It rewrote the disk with the V4 factory image and
+read the result back (2026-12-07 04:18–04:22Z). GBL then passed AVB. This was needed because GBL tries an Android slot
+that has not been marked successful at most three times (`avb-platform.c`). After that it refuses to boot
+(`UnificationError(InvalidInput)`), and only a reinstall resets the slot state.
