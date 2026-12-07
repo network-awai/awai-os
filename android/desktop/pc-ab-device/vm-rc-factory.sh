@@ -30,12 +30,11 @@ boot() {
     -device nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1 -device nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf \
     -object rng-random,id=rnd,filename=/dev/urandom -device virtio-rng-pci,rng=rnd -device virtio-vga \
     -chardev socket,id=ctpm,path=tpm.sock -tpmdev emulator,id=tpm0,chardev=ctpm -device tpm-tis,tpmdev=tpm0 \
-    -display none -no-reboot -serial "file:serial-$1.log" -debugcon file:ovmf-$1.log -global isa-debugcon.iobase=0x402 \
+    -display none -no-reboot -serial "file:serial-$1.log" \
     > "qemu-$1.log" 2>&1 || true
   swtpm_ioctl --unix tpm.sock -s >/dev/null 2>&1 || true
   echo "== $1"
-  grep -a -c 'Security Violation\|Access Denied' "ovmf-$1.log" | sed 's/^/ovmf-denied-lines: /' || true
-  tr -d '\r' < "serial-$1.log" | grep -aE 'AWAI_EFI_|AVB verification|Booting kernel|Fatal|REFUSED|panicked|unlocked' | cut -c1-150 || true
+  tr -d '\r' < "serial-$1.log" | grep -aE 'AWAI_EFI_|AVB verification|Booting kernel|Fatal|REFUSED|panicked|Access Denied' | cut -c1-150 || true
 }
 boot 1-first
 boot 2-second
