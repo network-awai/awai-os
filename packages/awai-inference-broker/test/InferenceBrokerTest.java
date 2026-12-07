@@ -1334,6 +1334,199 @@ public final class InferenceBrokerTest {
                 emptyConfig.getRefusalReason());
     }
 
+    private static void testBindRegistrationVsConnectedStateAndExactOnceUnbind() {
+        final byte[] brokerCert = "SYNTHETIC-BROKER-SLICE43-CERT".getBytes(StandardCharsets.UTF_8);
+        final String brokerPin = SigningCertValidator.extractSingleCurrentSignerSha256(false, new byte[][]{brokerCert});
+        final String brokerPkg = "network.awai.inference.broker";
+        final String brokerCls = "network.awai.inference.broker.android.AwaiInferenceBrokerService";
+        final BrokerTrustState.BrokerIdentitySnapshot snapV1 =
+                new BrokerTrustState.BrokerIdentitySnapshot(brokerPkg, 10156, 1L, brokerPin, true, true);
+        final BrokerTrustState.BrokerIdentitySnapshot snapV2 =
+                new BrokerTrustState.BrokerIdentitySnapshot(brokerPkg, 10156, 2L, brokerPin, true, true);
+
+        // Helper harness mirroring AwaiInferenceBrokerClient's exact bind/disconnect/close contract.
+        final class SimulatedBinderHandle {
+            final BrokerTrustState state = new BrokerTrustState(
+                    SignerPinConfig.BuildProfile.RELEASE, brokerPin, brokerPkg, brokerCls);
+            final AtomicInteger unbindCount = new AtomicInteger(0);
+            final AtomicInteger remoteExecutions = new AtomicInteger(0);
+            Runnable disconnectListener;
+
+            boolean bind(boolean bindServiceResult, boolean deliverConnect) {
+                if (!state.recordPreBind(snapV1)) {
+                    return false;
+                }
+                if (!state.markBindInitiated()) {
+                    return false;
+                }
+                if (!bindServiceResult) {
+                    state.markDisconnected();
+                    if (state.consumePendingUnbind()) {
+                        unbindCount.incrementAndGet();
+                    }
+                    return false;
+                }
+                if (deliverConnect) {
+                    return state.verifyOnConnect(brokerPkg, brokerCls, snapV1);
+                }
+                return true;
+            }
+
+            void onServiceDisconnected() {
+                state.markDisconnected();
+                if (disconnectListener != null) {
+                    disconnectListener.run();
+                }
+            }
+
+            void onBindingDied() {
+                state.markDisconnected();
+                if (disconnectListener != null) {
+                    disconnectListener.run();
+                }
+            }
+
+            void onNullBinding() {
+                state.markDisconnected();
+                if (disconnectListener != null) {
+                    disconnectListener.run();
+                }
+            }
+
+            boolean executeStaleCheck() {
+                if (!state.isConnected()) {
+                    return false;
+                }
+                remoteExecutions.incrementAndGet();
+                return true;
+            }
+
+            void close() {
+                disconnectListener = null;
+                if (state.closeAndConsumeUnbind()) {
+                    unbindCount.incrementAndGet();
+                }
+            }
+        }
+
+        // 1a. After onServiceDisconnected, bindRegistered stays true until close() calls unbindService exactly once.
+        SimulatedBinderHandle hDisc = new SimulatedBinderHandle();
+        check("unbind-1a: connected handle starts with bindRegistered=true and connected=true",
+                hDisc.bind(true, true) && hDisc.state.isBindRegistered() && hDisc.state.isConnected(),
+                "bindRegistered=" + hDisc.state.isBindRegistered() + " connected=" + hDisc.state.isConnected());
+        long epochBeforeDisc = hDisc.state.getInvalidationEpoch();
+        hDisc.onServiceDisconnected();
+        check("unbind-1b: onServiceDisconnected clears connected + bumps epoch WITHOUT clearing bindRegistered",
+                !hDisc.state.isConnected() && hDisc.state.isBindRegistered()
+                        && hDisc.state.getInvalidationEpoch() > epochBeforeDisc
+                        && hDisc.unbindCount.get() == 0,
+                "connected=" + hDisc.state.isConnected() + " bindReg=" + hDisc.state.isBindRegistered()
+                        + " unbinds=" + hDisc.unbindCount.get());
+        hDisc.close();
+        check("unbind-1c: close() after onServiceDisconnected calls unbindService strictly once (count==1)",
+                hDisc.unbindCount.get() == 1 && !hDisc.state.isBindRegistered() && hDisc.state.isClosed(),
+                "unbinds=" + hDisc.unbindCount.get());
+
+        // 1b. After onBindingDied (with listener calling close() + extra cleanup close()), count == 1.
+        SimulatedBinderHandle hDied = new SimulatedBinderHandle();
+        hDied.disconnectListener = hDied::close;
+        hDied.bind(true, true);
+        hDied.onBindingDied();
+        hDied.close(); // repeated close on cleanup
+        check("unbind-2: onBindingDied + listener close() + extra close() calls unbindService strictly once (count==1)",
+                hDied.unbindCount.get() == 1 && !hDied.state.isBindRegistered() && !hDied.state.isConnected(),
+                "unbinds=" + hDied.unbindCount.get());
+
+        // 1c. After onNullBinding, close() calls unbindService strictly once (count == 1).
+        SimulatedBinderHandle hNull = new SimulatedBinderHandle();
+        hNull.bind(true, false);
+        long epochBeforeNull = hNull.state.getInvalidationEpoch();
+        hNull.onNullBinding();
+        check("unbind-3a: onNullBinding keeps bindRegistered=true and bumps epoch",
+                !hNull.state.isConnected() && hNull.state.isBindRegistered()
+                        && hNull.state.getInvalidationEpoch() > epochBeforeNull,
+                "bindReg=" + hNull.state.isBindRegistered());
+        hNull.close();
+        hNull.close();
+        check("unbind-3b: close() twice after onNullBinding calls unbindService strictly once (count==1)",
+                hNull.unbindCount.get() == 1 && !hNull.state.isBindRegistered(),
+                "unbinds=" + hNull.unbindCount.get());
+
+        // 2. Calling close() twice on an active connected handle is 100% idempotent (count == 1).
+        SimulatedBinderHandle hDoubleClose = new SimulatedBinderHandle();
+        hDoubleClose.bind(true, true);
+        hDoubleClose.close();
+        hDoubleClose.close();
+        check("unbind-4: calling close() twice on connected handle calls unbindService strictly once (count==1)",
+                hDoubleClose.unbindCount.get() == 1 && !hDoubleClose.state.isBindRegistered()
+                        && !hDoubleClose.state.isConnected(),
+                "unbinds=" + hDoubleClose.unbindCount.get());
+
+        // 2b. bindService() returning false cleans up immediately (count == 1) and subsequent close() is a no-op.
+        SimulatedBinderHandle hBindFail = new SimulatedBinderHandle();
+        boolean failBindResult = hBindFail.bind(false, false);
+        hBindFail.close();
+        check("unbind-5: bindService()==false cleans up once and subsequent close() does not double-unbind (count==1)",
+                !failBindResult && hBindFail.unbindCount.get() == 1 && !hBindFail.state.isBindRegistered(),
+                "unbinds=" + hBindFail.unbindCount.get());
+
+        // 2c. close() on a never-bound handle (e.g. resolveConsentIntent helper) calls unbindService 0 times.
+        SimulatedBinderHandle hNeverBound = new SimulatedBinderHandle();
+        hNeverBound.close();
+        check("unbind-6: close() on never-bound handle calls unbindService 0 times",
+                hNeverBound.unbindCount.get() == 0 && hNeverBound.state.isClosed(),
+                "unbinds=" + hNeverBound.unbindCount.get());
+
+        // 3. Stale handle after disconnect / package-update fails closed with 0 executions and invalidates consent epoch.
+        SimulatedBinderHandle hStale = new SimulatedBinderHandle();
+        hStale.bind(true, true);
+        long epochConnected = hStale.state.getInvalidationEpoch();
+        boolean pkgChanged = hStale.state.verifyConnectedUnchanged(snapV2);
+        long epochAfterPkg = hStale.state.getInvalidationEpoch();
+        boolean staleExec1 = hStale.executeStaleCheck();
+        hStale.close();
+        boolean staleExec2 = hStale.executeStaleCheck();
+        boolean lateConnectAfterClose = hStale.state.verifyOnConnect(brokerPkg, brokerCls, snapV1);
+        check("unbind-7: stale handle after package update/close fails closed (0 executions), bumps epoch, rejects late connect, unbinds once",
+                !pkgChanged && epochAfterPkg > epochConnected
+                        && !staleExec1 && !staleExec2 && hStale.remoteExecutions.get() == 0
+                        && !lateConnectAfterClose && !hStale.state.isConnected()
+                        && hStale.unbindCount.get() == 1,
+                "execs=" + hStale.remoteExecutions.get() + " unbinds=" + hStale.unbindCount.get());
+
+        // 3b. Broker restart / session rotation after disconnect invalidates pre-disconnect consent (fresh consent required).
+        Fixture f = new Fixture();
+        InferenceBrokerEngine.ConsentGrant preDiscGrant = f.engine.issuePerOperationConsent(
+                UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        // Simulate Broker process restart: old VM session invalidated / new VM session registered.
+        f.sessions.invalidate(SESSION_ID);
+        String newSessionId = "vmsess-2026-12-08-reconnected";
+        long t = f.now.get();
+        f.sessions.register(new VmSession(newSessionId, VM_INSTANCE_ID, t - 1_000L, t + 600_000L, true, "Apple M4"));
+
+        InferenceRequest staleConsentReq = new InferenceRequest(
+                REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
+                preDiscGrant.getVmSessionId(), preDiscGrant.getConsentId(), MODEL_ID, SECRET_PROMPT, 32, 0.0, null);
+        InferenceResponse staleResp = f.engine.handleJsonRequest(
+                UID_MURAKUMO, InferenceOperation.GENERATE, staleConsentReq.toJson());
+        check("unbind-8a: pre-disconnect consent fails closed after reconnect with 0 runtime executions",
+                !staleResp.isOk() && staleResp.getError().getCode() == InferenceErrorCode.SESSION_EXPIRED
+                        && f.runtime.generateCalls.get() == 0,
+                "resp=" + staleResp + " calls=" + f.runtime.generateCalls.get());
+
+        InferenceBrokerEngine.ConsentGrant freshGrant = f.engine.issuePerOperationConsent(
+                UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        InferenceRequest freshReq = new InferenceRequest(
+                REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
+                freshGrant.getVmSessionId(), freshGrant.getConsentId(), MODEL_ID, SECRET_PROMPT, 32, 0.0, null);
+        InferenceResponse freshResp = f.engine.handleJsonRequest(
+                UID_MURAKUMO, InferenceOperation.GENERATE, freshReq.toJson());
+        check("unbind-8b: fresh per-operation consent after reconnect executes exactly once (count==1)",
+                freshGrant.isOk() && newSessionId.equals(freshGrant.getVmSessionId())
+                        && freshResp.isOk() && f.runtime.generateCalls.get() == 1,
+                "grant=" + freshGrant + " resp=" + freshResp + " calls=" + f.runtime.generateCalls.get());
+    }
+
     public static void main(String[] args) throws Exception {
         testNegativeCaseA_UnapprovedCallerAndWrongCert();
         testNegativeCaseB_TamperedDiscoveryAndUrlInjection();
@@ -1347,6 +1540,7 @@ public final class InferenceBrokerTest {
         testSignerPinInjectionAndReleaseFailClosed();
         testIndependentSignerMutualAuthAndInvalidation();
         testItonamiDirectCallerVerificationAndConsentIndependence();
+        testBindRegistrationVsConnectedStateAndExactOnceUnbind();
 
         System.out.println("SUMMARY: " + passed + " passed, " + failed + " failed");
         if (failed > 0) {

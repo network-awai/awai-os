@@ -129,6 +129,45 @@ class InferenceBrokerBridgeTest {
     }
 
     @Test
+    fun bindRegistrationSeparatedFromConnectedStateUnbindsExactlyOnceOnDisconnectAndRepeatClose() {
+        val state = BrokerTrustState(
+            SignerPinConfig.BuildProfile.RELEASE,
+            brokerPinA,
+            "network.awai.inference.broker",
+            "network.awai.inference.broker.android.AwaiInferenceBrokerService"
+        )
+        val validV1 = BrokerTrustState.BrokerIdentitySnapshot(
+            "network.awai.inference.broker", 10156, 1L, brokerPinA, true, true
+        )
+
+        assertTrue(state.recordPreBind(validV1))
+        assertTrue(state.markBindInitiated())
+        assertTrue(
+            state.verifyOnConnect(
+                "network.awai.inference.broker",
+                "network.awai.inference.broker.android.AwaiInferenceBrokerService",
+                validV1
+            )
+        )
+        assertTrue(state.isConnected)
+        assertTrue(state.isBindRegistered)
+
+        // Disconnect clears connected state & bumps invalidation epoch WITHOUT clearing bindRegistered.
+        val epochBeforeDisconnect = state.invalidationEpoch
+        state.markDisconnected()
+        assertFalse(state.isConnected)
+        assertNull(state.connectedSnapshot)
+        assertTrue(state.isBindRegistered)
+        assertTrue(state.invalidationEpoch > epochBeforeDisconnect)
+
+        // First close() MUST consume pending unbind (returns true); second close() MUST be idempotent (returns false).
+        assertTrue(state.closeAndConsumeUnbind())
+        assertFalse(state.isBindRegistered)
+        assertTrue(state.isClosed)
+        assertFalse(state.closeAndConsumeUnbind())
+    }
+
+    @Test
     fun debugBuildInjectsExplicitNonEmptyDevQaPin() {
         assertEquals("dev-qa", BuildConfig.AWAI_BROKER_BUILD_PROFILE)
         assertNotNull(BuildConfig.AWAI_BROKER_SIGNER_SHA256)
