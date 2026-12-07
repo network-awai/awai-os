@@ -349,16 +349,17 @@ export function parseBoot(lines: string[]) {
 // --------------------------------------------------------------------------------------------- operations
 
 export type RunContext = { writer: Writer; runner: HostRunner; gate?: Gate; dryRun?: boolean; vmScript?: string };
-export type Gate = { admit: (target: string, verify: string, onFailure: string) => { admissionId: string; leaseId?: string };
+export type Gate = { admit: (target: string, verify: string, onFailure: string, authority: string) => { admissionId: string; leaseId?: string };
   receipt: (admissionId: string, outcome: "verified" | "failed", readback: string, leaseId?: string) => string | undefined };
 
 export function gateCli(gatePath: string): Gate {
   const node = (args: string[]) => execFileSync(process.execPath, [gatePath, ...args], { encoding: "utf8", cwd: path.dirname(gatePath), timeout: 120_000 });
   return {
-    admit(target, verify, onFailure) {
+    admit(target, verify, onFailure, authority) {
       let out: string;
       try {
-        out = node(["admit", "--actor", "fleet-ops", "--actor-type", "worker", "--op", "process-spawn", "--target", target,
+        // A worker has no standing grant: the run's approval reference is its authority basis.
+        out = node(["admit", "--actor", "fleet-ops", "--actor-type", "worker", "--authority", authority, "--op", "process-spawn", "--target", target,
           "--verify", verify, "--on-failure", onFailure, "--record", "--lease"]);
       } catch (error) {
         throw new FleetError("GATE_REFUSED", String((error as { stdout?: string }).stdout ?? (error as Error).message).split("\n")[0]);
@@ -369,7 +370,7 @@ export function gateCli(gatePath: string): Gate {
     },
     receipt(admissionId, outcome, readback, leaseId) {
       const out = node(["receipt", "--admission", admissionId, "--outcome", outcome, "--readback", readback, ...(leaseId ? ["--lease", leaseId] : [])]);
-      return /receiptId=(\S+)/.exec(out)?.[1];
+      return /receipt (rcpt-\S+)/.exec(out)?.[1];
     },
   };
 }
@@ -452,7 +453,9 @@ export async function runOperation(ctx: RunContext, operationId: string, approva
   if (!ctx.gate) throw new FleetError("GATE_REQUIRED", "run needs --gate (bot-execution gate.mts)");
   let admission: { admissionId: string; leaseId?: string };
   try {
-    admission = ctx.gate.admit(`${process.env.AWAI_FLEET_HOST || "gad"}:${LIVE}`, `fleet-ops show FleetOperation ${operationId}`, "restore the .bak-* copy the operation left");
+    // The gate judges local folders: the target is the journal the run writes; the host side is named in verify.
+    admission = ctx.gate.admit(ctx.writer.journal.file, `fleet-ops show FleetOperation ${operationId} (${op.kind} on ${process.env.AWAI_FLEET_HOST || "gad"}:${LIVE})`,
+      "restore the .bak-* copy the operation left on the host", approvalRef);
   } catch (error) {
     await transition(ctx.writer, operationId, "refused", { resultSummary: (error as Error).message.slice(0, 300) });
     throw error;

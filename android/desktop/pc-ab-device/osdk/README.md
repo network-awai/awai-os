@@ -16,7 +16,7 @@ ONTOLOGY_OSDK_MODE=off pnpm test
 
 `run` executes a planned operation:
 
-- It asks the bot-execution gate for an admission (`--gate PATH/gate.mts` or `AWAI_FLEET_GATE`).
+- It asks the bot-execution gate for an admission (`--gate PATH/gate.mts` or `AWAI_FLEET_GATE`). The actor is the worker `fleet-ops`, the authority basis is the `--approval` reference, and the target is the local journal, because the gate judges local folders.
 - It moves the operation to `admitted` with the gate admission and the approval reference, then to `running`.
 - It runs a fixed Python program on the factory host over ssh (`AWAI_FLEET_HOST`, default `gad`), with arguments validated on both sides.
 - It finishes in `done` or `failed`, with the SHA-256 of the evidence and the gate receipt.
