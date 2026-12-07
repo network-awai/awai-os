@@ -12,15 +12,18 @@ await writeFile(path.join(dist,'role.js'),`export default ${JSON.stringify(ROLE)
 {const {createHash}=await import('node:crypto');const hash=b=>createHash('sha256').update(b).digest('hex');const vendor=path.join(root,'otehon/shell/vendor');const pinsFile=JSON.parse(await readFile(path.join(vendor,'PINS.json'),'utf8'));
  for(const [src,dest] of [['kotoba-client-runtime.js','runtime.js'],['kotoba-client-consent.css','consent.css']]){const b=await readFile(path.join(vendor,src));if(hash(b)!==pinsFile.files[src])throw Error('canonical runtime pin drift');await writeFile(path.join(dist,dest),b);}
  // AWAI-3377: owner-pinned devices (devices.json) add one consented usage read each. They ship as a module: the CSP has no 'self' in connect-src.
- const {appRuntime,appCapabilities,devicesProblems}=await import('../client/devices-contract.js');const {runtimeFor}=await import('../client/download-contract.js');
+ const {appRuntime,appCapabilities,devicesProblems}=await import('../client/devices-contract.js');
+ const {assertMurakumoDescriptor}=await import('./verify-app-descriptor.js');
  const devices=JSON.parse(await readFile(path.join(app,'devices.json'),'utf8'));
  const deviceProblems=devicesProblems(devices);if(deviceProblems.length)throw Error('invalid devices.json: '+JSON.stringify(deviceProblems));
  const catalog=JSON.parse(await readFile(path.join(app,'catalog.json'),'utf8'));
  const {clientRuntimeProblems,clientRuntimeConnectSrc}=await import(path.join(vendor,'kotoba-client-runtime.js'));
  let descriptor,capabilities,connect,disclosures={};
  if(ROLE==='murakumo'){
-  // No network operation at all: this app has no INTERNET permission (PHI rule).
-  descriptor={...runtimeFor({models:[]}),operations:[]};capabilities=[];connect='connect-src ipc: http://ipc.localhost';
+  // AWAI-4309 §2: git-tracked apps/murakumo/app-descriptor.json is canonical; verify closed-world
+  // schema (operations: [], zero VM metadata), host operations, and Broker operation scopes fail-closed.
+  const verified=assertMurakumoDescriptor({repoRoot:root,appDir:app,checkDist:false});
+  descriptor=verified.descriptor;capabilities=[];connect='connect-src ipc: http://ipc.localhost';
   await writeFile(path.join(dist,'devices.js'),'export default [];\n');
  }else{
   // Every operation's consent screen shows a disclosure (KOTOBA-159 finding 9): recipient, country,
@@ -36,7 +39,13 @@ await writeFile(path.join(dist,'role.js'),`export default ${JSON.stringify(ROLE)
  await writeFile(path.join(dist,'disclosures.js'),'export default '+JSON.stringify(disclosures)+';\n');
  const tauriFile=path.join(host,'src-tauri/tauri.conf.json'),config=JSON.parse(await readFile(tauriFile,'utf8'));
  config.app.security.csp="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; "+connect+"; object-src 'none'; base-uri 'none'; form-action 'none'";
- await writeFile(tauriFile,JSON.stringify(config,null,2)+'\n');await writeFile(path.join(dist,'descriptor.json'),JSON.stringify(descriptor,null,2));}
+ await writeFile(tauriFile,JSON.stringify(config,null,2)+'\n');
+ const serializedDescriptor=JSON.stringify(descriptor,null,2)+'\n';
+ await writeFile(path.join(dist,'descriptor.json'),serializedDescriptor);
+ if(ROLE==='murakumo'){
+  await writeFile(path.join(dist,'app-descriptor.json'),serializedDescriptor);
+  assertMurakumoDescriptor({repoRoot:root,appDir:app,checkDist:true});
+ }}
 await copyFile(path.join(root,'android/client/assets/setup-noto-jp.woff2'),path.join(dist,'noto-jp.woff2'));await copyFile(path.join(root,'android/client/assets/setup-font-OFL.txt'),path.join(dist,'OFL.txt'));
 await copyFile(path.join(app,'catalog.json'),path.join(assets,'catalog.json'));
 if(ROLE==='murakumo')await copyFile(path.join(app,'pins.json'),path.join(assets,'pins.json'));

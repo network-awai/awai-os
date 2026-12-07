@@ -133,6 +133,22 @@ class MurakumoBinderContractTest(unittest.TestCase):
         self.assertIn(".track.active", css)
         self.assertIn(".result-engine", css)
 
+    def test_app_descriptor_exists_offline_and_cross_checks_broker_scopes(self):
+        import json
+        desc_path = APP / "app-descriptor.json"
+        self.assertTrue(desc_path.is_file(), "git-tracked apps/murakumo/app-descriptor.json is required")
+        desc = json.loads(desc_path.read_text(encoding="utf-8"))
+        self.assertEqual(desc.get("schema"), "kotoba.app.client-runtime.v1")
+        self.assertEqual(desc.get("operations"), [])
+        self.assertEqual(desc.get("workers"), [])
+        self.assertEqual(
+            set(desc.keys()),
+            {"schema", "target", "profile", "entry", "local-state", "workers", "operations"},
+        )
+        build_js = (APP / "scripts/build.mjs").read_text(encoding="utf-8")
+        self.assertIn("assertMurakumoDescriptor", build_js)
+        self.assertIn("app-descriptor.json", build_js)
+
 
 if __name__ == "__main__":
     unittest.main()
