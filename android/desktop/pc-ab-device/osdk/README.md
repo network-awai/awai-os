@@ -148,3 +148,32 @@ node disk-control.mts objects --in gad-disk.json               # OSDK objects
   files, or with the owner.
 - **Sizes are upper bounds.** du runs per directory with `-l`, so hard links shared between RC directories
   are counted in each.
+
+## Who owns each disk consumer (AWAI-4350)
+
+`disk-control.mts` leaves a workspace `unknown` until its owner declares it released. `ownership.mts` names that owner instead of leaving it unknown. It joins:
+
+- **AgentSession / Agent**: Claude Code and Codex transcripts that mention the path. The agent is `claude-code`, `codex`, `orca-bot:<name>`, `orca-worker:<repo>` or `wt:<agent>`. Only metadata is recorded, no message text.
+- **LinearIssue**: the issue key in the directory name, with its state measured through `orca linear`.
+- **PullRequest / GitBranch**: PRs whose title or head branch names that key, from `gh pr list` in `PR_REPOS`.
+- **OrcaWorktree**: Orca's own worktree list with its linked issue and PR.
+
+`judge()` gives each consumer one verdict. The rules are checked in this order:
+
+1. In use: `held`.
+2. Open PR: `held`.
+3. Issue state not measured: `held`.
+4. Issue not completed or canceled: `held`.
+5. A session (other than the measuring one) was active within 48 h: `held`.
+6. AOSP tree, container store or system: `held` for an owner decision.
+7. Issue done and an owner session exists: `release-candidate`, which names the session that must release it.
+8. No issue but an owner session exists: `held`.
+9. Otherwise: `unknown`.
+
+The owner is the earliest session of the agent family that the path names. A `release-candidate` is never deleted here: the named owner session (or the owner) releases it through `forest-storage release`.
+
+```sh
+node ownership.mts keys --disk gad-disk.json            # issue keys to measure
+node ownership.mts collect --disk gad-disk.json --issues issues.json --measuring-session claude:<id> --out ownership.json
+node ownership.mts report --in ownership.json
+```
