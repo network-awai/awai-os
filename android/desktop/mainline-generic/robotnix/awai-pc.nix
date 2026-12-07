@@ -11,13 +11,13 @@ let
   projects = import ./manifest.nix { inherit lib; } (desktop + "/manifest/pinned-manifest.xml");
 in
 {
-  # Robotnix's own LineageOS flavor stops at 23.2, so no flavor is selected
-  # and none of its LineageOS patches are applied.
+  # Android 17 / LineageOS 24.0 settings and robotnix patch selection:
+  # ./android-17.nix.
+  imports = [ ./android-17.nix ];
+
   device = "Generic_x86_64";
   arch = "x86_64";
-  productNamePrefix = "lineage_";
   variant = "userdebug";
-  androidVersion = 17;
   stateVersion = "3";
 
   # Generation time of the pinned manifest (2026-11-25T00:59:03Z). Raise it
@@ -36,27 +36,19 @@ in
   ];
 
   source.dirs = lib.mkMerge [
-    (lib.mapAttrs (_: p: {
-      # Pinned by commit. Robotnix's lock format also carries a content hash
-      # per project; producing those needs the full source fetch.
-      manifestSrc = builtins.fetchGit {
-        inherit (p) url;
-        rev = p.revision;
-        shallow = true;
-      };
-      rev = p.revision;
-      inherit (p) groups linkfiles copyfiles;
-    }) projects)
+    (import ./source-dirs.nix { inherit lib; } projects)
     {
       # ../apply-taskbar-default.sh
       "packages/apps/Launcher3".patches = [
         (patches + "/launcher3-pin-taskbar-by-default.patch")
         (patches + "/launcher3-show-pinned-taskbar-on-home.patch")
       ];
-      # ../apply-graphics-mapper-labels.sh and ../apply-swcodec-seccomp.sh
+      # ../apply-graphics-mapper-labels.sh, ../apply-swcodec-seccomp.sh and
+      # ../apply-wifi-sta-overlay.sh
       "device/mainline/common".patches = [
         (patches + "/mainline-common-graphics-mapper-labels.patch")
         (patches + "/mainline-common-swcodec-seccomp.patch")
+        (patches + "/mainline-common-wifi-sta-p2p-disabled.patch")
       ];
       # ../apply-setupwizard-welcome.sh
       "packages/apps/SetupWizard" = {

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="store_app_name">itonami Store</string>
+    <string name="store_repo_config_invalid">Unable to verify the signed repository configuration.</string>
+    <string name="store_catalog_refresh_title">Confirm catalog download</string>
+    <string name="store_catalog_refresh_message">Download the signed standard-app catalog. Your IP address and request details will be sent to the repository host.\n%1$s</string>
+    <string name="store_cancel">Cancel</string>
+    <string name="store_download_and_verify">Download &amp; verify</string>
+    <string name="store_catalog_refresh_ok">Verified the signed standard-app catalog.</string>
+    <string name="store_catalog_refresh_failed">Could not verify the signed standard-app catalog.</string>
+    <string name="store_app_download_title">Confirm app download</string>
+    <string name="store_app_download_message">%1$s · versionCode %2$d\n\nDownload the index and APK from this signed repository. Your IP address and request details will be sent to the repository host.\n%3$s</string>
+    <string name="store_updated">Updated.</string>
+    <string name="store_update_refused_os">Android declined the update.</string>
+    <string name="store_repo_install_failed">Could not verify the install or update from the signed repository.</string>
+</resources>

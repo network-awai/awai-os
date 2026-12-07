@@ -5,6 +5,7 @@
             [shell.android-inference :as android-inference]
             [shell.bot-chat :as bot-chat]
             [shell.screen-tools :as screen]
+            [shell.ui-copy :as ui]
             ["../android-inference.js" :refer [androidInferenceAvailable]]
             [shell.net :refer [bluetooth-panel wifi-panel]]
             ["../net.js" :refer [networkSummary useNetStatus]]
@@ -359,7 +360,7 @@
       [:button.secondary {:type "button" :data-sign-out true :on-click on-sign-out}
        "Sign Out of This Device"]]]))
 
-(defn shell [did account proofs score broker zenoh matter on-proof on-sign-out on-local]
+(defn shell [did account proofs score broker zenoh matter on-proof on-sign-out on-local locale]
   (let [now (use-now)
         [context set-context] (useState MANIMANI)
         [threads add-message update-message] (use-threads)
@@ -413,7 +414,7 @@
                  (and dapp (< score minimum))
                  [locked dapp minimum score open-account]
                  (and (= context "murakumo") (androidInferenceAvailable)) [:f> android-inference/panel]
-                 (= context "itonami") [:main.chat.net-view [:div.net-body [:h1 "Itonami Agent"] [:f> screen/panel "ja"] [:f> fleet/panel "agents"] [:f> awai-support/panel broker support-desk-origin] [:f> awai-compute/panel broker compute-desk-origin compute-provider-did]]]
+                 (= context "itonami") [:main.chat.net-view [:div.net-body [:h1 "Itonami Agent"] [:f> screen/panel locale] [:f> fleet/panel "agents"] [:f> awai-support/panel broker support-desk-origin] [:f> awai-compute/panel broker compute-desk-origin compute-provider-did]]]
                  :else
                  [:f> chat dapp context (or (aget threads context) #js [])
                   (fn [text] (add-message context text))
@@ -433,7 +434,7 @@
           (map (fn [item] [:option {:key (.-id item) :value (.-id item)} (.-title item)]) (.-dapps catalog))
           [:option {:value ACCOUNT} "Account / 認証の保存"]]]
         (when on-local
-         [:button.secondary {:type "button" :on-click on-local} "端末内の会話"])]
+         [:button.secondary {:type "button" :on-click on-local} (ui/t locale :localConversationTitle)])]
        [:f> sidebar context set-context threads now zenoh matter account score]
        body
        (when panel [:f> dapp-panel panel score open-account])
@@ -482,7 +483,16 @@
      #js [enabled?])
     [(when enabled? account) (and enabled? checking)]))
 
-(defn app []
+(defn- detect-shell-locale []
+  (let [android? (androidInferenceAvailable)
+        storage-key (if android? "itonami.signin.language.v1" "otehon.language.v1")
+        fallback (if (.startsWith (or (.-language js/navigator) "") "ja") "ja" "en")]
+    (try
+      (let [saved (.getItem js/localStorage storage-key)]
+        (if (or (= saved "ja") (= saved "en")) saved fallback))
+      (catch :default _ fallback))))
+
+(defn app [locale]
   (let [zenoh (use-service zenoh-up)
         matter (use-service matter-up)
         broker (useMemo (fn [] (createBroker "index.html" (osOperations relay-origin support-desk-origin compute-desk-origin))) #js [])
@@ -499,18 +509,20 @@
         [proofs set-proofs] (useState loadProofs)
         score (trustScore #js {:accountDid (some-> account (.-accountDid)) :proofs proofs})
         open (boolean (and did account (or android? finished)))
-        local? (and android? (or (= route "local")
-                                (and (not open) (or (nil? route) (= route "agent")))))
+        ;; Owner decision 2026-12-06 (AWAI-4285): on Android the wallet and phone-link sign-in is
+        ;; switched off for now. The account comes from Awai OS (the host account) or not at all,
+        ;; so without one the app stays in the on-device conversation.
+        local? (and android? (or (= route "local") (not open)))
         go-local #(set-route "local")]
     (useEffect
      (fn []
        (-> (deviceDid)
-           (.catch (fn [_] (set-setup-error "このアプリの端末鍵を確認できません。") nil))
+           (.catch (fn [_] (set-setup-error :deviceKeyUnavailable) nil))
            (.then (fn [value]
                     (when value (set-account (loadSession value)))
                     (-> (.read setupState)
                         (.then (fn [done] (set-finished done) (set-did value)))
-                        (.catch (fn [_] (set-setup-error "設定の保存状態を確認できません。もう一度お試しください。") (set-did value))))))) js/undefined)
+                        (.catch (fn [_] (set-setup-error :setupStateUnavailable) (set-did value))))))) js/undefined)
      #js [])
     (useEffect
      (fn []
@@ -523,29 +535,35 @@
      #js [zenoh matter open did])
     [:<>
      (when (and android? host-checking (nil? route) (not open))
-      [:main.chat.net-view.android-entry [:div.net-body [:p {:role "status"} "Awai OS のアカウントを確認しています。"]]])
+      [:main.chat.net-view.android-entry [:div.net-body [:p {:role "status"} (ui/t locale :checkingHostAccount)]]])
      (when android?
       [:div.android-entry {:hidden (or (not local?) (and host-checking (nil? route)))}
        [:main.chat.net-view
         [:div.net-body
          [:header
-          [:h1 "端末内の会話"]
-          [:button.secondary {:type "button" :on-click
-                              #(when (.dispatchEvent js/window (js/Event. "awai-request-new-conversation" #js {:cancelable true}))
-                                 (set-route (if open "agent" "account")))}
-           (if open "Agent の会話" "アカウントを接続")]]
-         [:f> bot-chat/panel {:id "profile:local-conversation" :name "Murakumo"} "ja" nil true]]]])
+          [:h1 (ui/t locale :localConversationTitle)]
+          (when open
+           [:button.secondary {:type "button" :on-click
+                               #(when (.dispatchEvent js/window (js/Event. "awai-request-new-conversation" #js {:cancelable true}))
+                                  (set-route "agent"))}
+            (ui/t locale :agentConversation)])
+          (when (and (not open) host-paused)
+           [:button.secondary {:type "button" :on-click
+                               #(do (set-host-paused false) (set-route nil)
+                                    (try (.removeItem js/localStorage host-account-paused-key) (catch :default _ nil)))}
+            (ui/t locale :useHostAccount)])]
+         [:f> bot-chat/panel {:id "profile:local-conversation" :name "Murakumo"} locale nil true]]]])
      (when (and did (not local?))
       (if-not open
        [:<>
         (when android?
-         [:button.secondary.android-entry {:type "button" :on-click go-local} "端末内の会話に戻る"])
+         [:button.secondary.android-entry {:type "button" :on-click go-local} (ui/t locale :backToLocalConversation)])
         (when (and android? host-paused)
           [:button.secondary {:type "button" :on-click
                               #(do (set-host-paused false) (set-route nil)
                                    (try (.removeItem js/localStorage host-account-paused-key) (catch :default _ nil)))}
-           "Awai OS のアカウントを使う"])
-        (when setup-error [:p.problem {:role "alert"} setup-error])
+           (ui/t locale :useHostAccount)])
+        (when setup-error [:p.problem {:role "alert"} (ui/t locale setup-error)])
         [:f> setup broker relay-origin did account finished set-account score
          (fn []
           (-> (.complete setupState)
@@ -561,34 +579,53 @@
                (try (.setItem js/localStorage host-account-paused-key "true") (catch :default _ nil)))
            (do (clearSession) (set-proofs #js {}) (set-account nil)))
          (when android? (go-local)))
-        (when android? go-local)]))]))
+        (when android? go-local)
+        locale]))]))
 
-(defn network-indicator []
+(defn network-indicator [locale]
   (let [status (useNetStatus)
-        summary (networkSummary status)]
+        summary (networkSummary status locale)]
     [:div.network-indicator {:role "status" :data-network-state (.-state summary)}
      [:span.network-light {:aria-hidden "true"}]
      [:span (.-text summary)]]))
 
 (defn theme-app []
-  (let [[theme set-theme] (useState readTheme)]
+  (let [[theme set-theme] (useState readTheme)
+        [locale set-locale] (useState detect-shell-locale)]
     (useEffect
      (fn []
        (set! (.. js/document -documentElement -dataset -theme) theme)
        (saveTheme js/undefined theme) js/undefined)
      #js [theme])
+    (useEffect
+     (fn []
+       (set! (.-lang js/document.documentElement) locale) js/undefined)
+     #js [locale])
+    (useEffect
+     (fn []
+       (let [on-change (fn [event]
+                         (let [next (.-detail event)]
+                           (when (or (= next "ja") (= next "en"))
+                             (set-locale next))))
+             on-lang (fn [] (set-locale (detect-shell-locale)))]
+         (.addEventListener js/window "awai-locale-change" on-change)
+         (.addEventListener js/window "languagechange" on-lang)
+         (fn []
+           (.removeEventListener js/window "awai-locale-change" on-change)
+           (.removeEventListener js/window "languagechange" on-lang))))
+     #js [])
     [:<>
      [:div.system-status
-      [:f> network-indicator]
-      [:fieldset.theme-switcher {:aria-label "テーマ"}
-      [:legend "テーマ"]
+      [:f> network-indicator locale]
+      [:fieldset.theme-switcher {:aria-label (ui/t locale :themeLabel)}
+      [:legend (ui/t locale :themeLabel)]
       (map (fn [theme-name]
              [:button {:key theme-name :type "button"
                         :aria-pressed (= theme theme-name)
                         :on-click #(set-theme theme-name)}
               theme-name])
            THEMES)]]
-     [:f> app]]))
+     [:f> app locale]]))
 
 (defn init []
   (let [root (rdom/create-root (.getElementById js/document "root"))]

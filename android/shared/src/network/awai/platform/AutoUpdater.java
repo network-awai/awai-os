@@ -106,7 +106,7 @@ public final class AutoUpdater {
                 else { log(c, "refused", id, join(r.refusals)); refused++; }
             }
             if (installed + refused == 0) log(c, "current", null, "no updates");
-            if (refused > 0) notify(c, "更新の確認が必要です", refused + " 件の更新は自動では入れられません。Store の「更新」で確認してください。");
+            if (refused > 0) notify(c, Strings.get(c, "store_notif_approval_title"), Strings.get(c, "store_notif_refused_body", refused));
         } catch (Exception e) {
             log(c, "error", null, code(e));
         }
@@ -205,7 +205,7 @@ public final class AutoUpdater {
         if (c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "自動更新", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, Strings.get(c, "store_notif_channel_autoupdate"), NotificationManager.IMPORTANCE_LOW));
         android.content.Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
         Notification.Builder b = new Notification.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle(title).setContentText(text).setAutoCancel(true);

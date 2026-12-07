@@ -80,7 +80,7 @@ test("externs cover every plain-JS boundary property", async () => {
   const have = await declared();
   const missing = new Set();
   const jsFiles = [
-    "src/runtime.js", "src/trust.js", "src/soshiki.js", "src/media.js",
+    "src/runtime.js", "src/operation-aliases.js", "src/trust.js", "src/soshiki.js", "src/media.js",
     "src/net.js", "src/display.js", "src/sound.js", "src/status.js",
     "src/soshiki-runtime.js", "src/soshiki-fleet.js", "src/fleet-projection.js", "src/fleet-circles.js", "src/bot-cycle.js", "src/fleet-organizations.js", "src/fleet-responsibilities.js", "src/ui-copy.js", "src/fleet-activity.js", "src/bot-chat.js", "src/agent-directory.js", "src/agent-ui-state.js",
     "src/voice-channel.js", "src/voice-channel-contract.js", "src/local-speech.js",

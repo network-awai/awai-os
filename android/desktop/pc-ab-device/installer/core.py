@@ -26,6 +26,8 @@ import subprocess
 import sys
 import time
 
+import diagnostics
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_WORK = "/run/awai-pc-installer"
 DEFAULT_MEDIA = "/run/archiso/bootmnt/awai"
@@ -411,6 +413,7 @@ class Reporter:
         self.work, self.on_update, self.last = work, on_update, 0.0
         self.state = {"schema": 1, "state": "running", "device": device, "step": 1, "fraction": 0.0,
                       "written": "none", "partitions": None, "updatedAt": time.time()}
+        self.last_event = None
 
     def push(self, force=True, **kw):
         self.state.update(kw)
@@ -426,6 +429,16 @@ class Reporter:
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, _path(self.work, "state.json"))
+        event = (self.state["state"], self.state["step"], self.state["written"])
+        if event != self.last_event:
+            self.last_event = event
+            phase, step, written = event
+            code = self.state.get("error", {}).get("code")
+            stage = {1: "checking-image", 2: "preparing-write", 3: "install-readback"}[step]
+            if step == 2 and written == "started":
+                stage = "install-write"
+            diagnostics.emit(self.work, stage if phase == "running" else phase,
+                             written=written, code=code, partitions=self.state.get("partitions"))
         if self.on_update:
             self.on_update(dict(self.state))
 
@@ -486,6 +499,7 @@ def _install(host, work, media, request, rep, installer_py):
 
     archive_sha, image_sha = load_pins(media)
     raw = prepare_image(host, media, work, archive_sha, image_sha, lambda f: rep.push(False, step=1, fraction=round(f, 4)))
+    diagnostics.emit(work, "image-verified", imageSha256=image_sha)
     mod = load_installer(installer_py)
     make_checked_plan(mod, path, raw)
 

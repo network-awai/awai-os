@@ -1,0 +1,27 @@
+// AWAI-4341: Agent access. A privileged system_ext app that, with on-screen consent, turns on paired
+// wireless debugging so an AI agent can operate the unit. It ships in the user build; adb TCP 5555
+// stays closed (AWAI-3682). See README.md.
+//
+// It is not signed with the platform key. Its two privileged permissions come from the allowlist below.
+// The build signs it with the default test key; the RC staging step re-signs it with the key the owner
+// chose for this app (PRESIGNED in META/apkcerts.txt, like the standard apps).
+
+android_app {
+    name: "AwaiAgentAccess",
+    srcs: ["src/**/*.java"],
+    resource_dirs: ["res"],
+    manifest: "AndroidManifest.xml",
+    // IAdbManager is a hidden interface. platform_apis marks the app usesNonSdkApi, which a system app
+    // needs to reach hidden APIs without the platform signature.
+    platform_apis: true,
+    privileged: true,
+    system_ext_specific: true,
+    required: ["privapp_allowlist_network.awai.agentaccess.xml"],
+}
+
+prebuilt_etc {
+    name: "privapp_allowlist_network.awai.agentaccess.xml",
+    src: "privapp_allowlist_network.awai.agentaccess.xml",
+    sub_dir: "permissions",
+    system_ext_specific: true,
+}

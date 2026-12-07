@@ -174,20 +174,20 @@ const h0 = await nodeHeight(), f0 = funds();
 // Negative control 1: cancel on the card.
 await tap('[data-support-action="review"]', "review");
 const scope1 = await consent("allow");
-check("preparing the card asks the broker first (prepare-support)", /prepare-support/.test(scope1) && /localhost:18795/.test(scope1), scope1);
+check("preparing the card asks the broker first (support.prepare)", /support\.prepare/.test(scope1) && /localhost:18795/.test(scope1), scope1);
 check("the card appears with the amount and devnet", await waitFor(`document.querySelector(".awai-support")?.dataset.supportState === "card"`), await supportState());
 screenshot("support-card.png");
 await tap('[data-support-action="cancel"]', "cancel on the card");
 check("cancel on the card sends nothing", (await supportState()) === "denied" && funds() === f0 && (await nodeHeight()) === h0, `${await supportState()} funds=${funds()}`);
 
-// Negative control 2: approve the card, then deny the broker's send-support request.
+// Negative control 2: approve the card, then deny the broker's support.send request.
 await tap('[data-support-action="review"]', "review again");
 await consent("allow");
 await waitFor(`document.querySelector(".awai-support")?.dataset.supportState === "card"`);
 await tap('[data-support-action="approve"]', "approve the card");
 const scope2 = await consent("deny");
 await waitFor(`document.querySelector(".awai-support")?.dataset.supportState === "denied"`);
-check("denying send-support in the broker sends nothing, not even a preflight", /send-support/.test(scope2) && fundsAny() === 0 && (await nodeHeight()) === h0, `${scope2} funds=${funds()}`);
+check("denying support.send in the broker sends nothing, not even a preflight", /support\.send/.test(scope2) && fundsAny() === 0 && (await nodeHeight()) === h0, `${scope2} funds=${funds()}`);
 screenshot("support-denied.png");
 
 // The approved support.
@@ -198,7 +198,7 @@ const transfer = await js(`document.querySelector("[data-support-card]")?.datase
 await tap('[data-support-action="approve"]', "approve the card");
 const scope3 = await consent("allow");
 const scope4 = await consent("allow");
-check("sending and reading back each ask the broker", /send-support/.test(scope3) && /read-support-receipt/.test(scope4), `${scope3} | ${scope4}`);
+check("sending and reading back each ask the broker", /support\.send/.test(scope3) && /support\.receipt\.read/.test(scope4), `${scope3} | ${scope4}`);
 check("the panel shows the receipt", await waitFor(`document.querySelector(".awai-support")?.dataset.supportState === "received"`),
   await js(`document.querySelector(".awai-support")?.innerText ?? ""`));
 screenshot("support-received.png");

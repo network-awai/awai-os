@@ -1,0 +1,365 @@
+"""Delegated OTA signing for Awai OS (AWAI-4298).
+
+The owner sets this up once: a 1Password service account that can read one vault holding the
+signing keys the owner chose to delegate, with its token stored in the macOS Keychain by the owner. After that an
+agent can sign OTA and vbmeta digests with no approval prompt. Every signature is checked against the rules
+below and written to a hash-chained ledger before the signature file appears.
+
+  delegated-sign.py check --state DIR
+  delegated-sign.py sign --state DIR --key ota-release --kind ota-payload --digest FILE \\
+      --build N --issue AWAI-123 --cert ota-release.x509.pem --out SIG
+  delegated-sign.py sign --state DIR --key ota-release --kind ota-whole-file --artifact OTA.zip \\
+      --build N --issue AWAI-123 --cert ota-release.x509.pem --out SIG
+
+  delegated-sign.py sign --state DIR --key avb-release --kind vbmeta --digest FILE \\
+      --build N --issue AWAI-123 --cert avb-release-v2-public.pem --out SIG
+
+  delegated-sign.py sign --state DIR --key agent-access-apk --kind apk --artifact unsigned.apk \\
+      --build VERSION_CODE --issue AWAI-123 --cert agent-access-apk.x509.pem --out signed.apk
+
+Not delegated, and refused here: the UEFI PK and KEK, the Ed25519 release manifest key, any key
+not listed in KEYS. A key is usable only if the owner copied its item into the delegated vault. Publishing an OTA feed is a separate step and is not done by this tool.
+
+The checks run in the caller's own process, so they guard against mistakes and leave a record;
+they are not a boundary against a process that already holds the token. The boundary is the
+service account's vault scope, 1Password's usage log, and revoking the account.
+"""
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+from pathlib import Path
+import argparse
+import json
+import os
+import re
+import resource
+import subprocess
+import sys
+
+KEYCHAIN_SERVICE = "awai-release-signing"
+KEYCHAIN_ACCOUNT = "op-service-account"
+DEFAULT_VAULT = "Awai Release Signing (delegated)"
+DAILY_LIMIT = 12  # one new build needs four: the vbmeta, two payload digests and the whole file
+
+KEYS = {
+    "ota-release": {
+        "kinds": ("ota-payload", "ota-whole-file"),
+        "certificate_sha256": "7e0b9ffd7f423b8967ceadd810fdcd85c8ff908e25c23d1c7a6663667f946327",
+        "keystore": ("Awai OS OTA v0.1 — ota-release Keystore", "ota-release.p12"),
+        "password": ("Awai OS OTA v0.1 — ota-release Password", "password"),
+        "signature_bytes": 512,
+    },
+    # The AVB root key of the 7735HS image. The digest is the one avbtool hands to its signing
+    # helper for the top-level vbmeta. Pinned by public key: there is no certificate.
+    "avb-release": {
+        "kinds": ("vbmeta",),
+        "public_key_sha256": "d8fef036ae1197e2b0489e77760a292bad21f0b8ac670189bab4f968969616e8",
+        "document": "Awai OS 7735HS Production AVB v2",
+        "signature_bytes": 512,
+    },
+}
+# AWAI-4349: the APK signing key of network.awai.agentaccess (AwaiAgentAccess). Owner decision
+# 2026-12-08: kept in 1Password and delegated. The key is a PEM document; the build is the versionCode.
+KEYS["agent-access-apk"] = {
+    "kinds": ("apk",),
+    "certificate_sha256": "a27a93b01dc8538dfd9a902a5eda65f323b274bd9dc6ac1fcab9fda6ed819547",
+    "document": "Awai OS AwaiAgentAccess APK signing key",
+}
+APKSIGNER = os.environ.get("AWAI_APKSIGNER") or str(Path.home() / "Library/Android/sdk/build-tools/36.1.0/apksigner")
+NOT_DELEGATED = ("uefi-pk", "uefi-kek", "release-manifest")
+
+
+class Refused(Exception):
+    pass
+
+
+def run(args, data=None, env=None, pass_fds=()):
+    return subprocess.run(args, input=data, capture_output=True, env=env, pass_fds=pass_fds, timeout=180)
+
+
+# --- ledger -----------------------------------------------------------------------------------
+
+def read_ledger(state):
+    """Returns the entries, after checking that each line chains to the one before it."""
+    path = state / "ledger.jsonl"
+    if not path.exists():
+        return []
+    entries, previous = [], "0" * 64
+    for number, line in enumerate(path.read_bytes().splitlines(), 1):
+        entry = json.loads(line)
+        if entry.get("previous") != previous or entry.get("n") != number:
+            raise Refused(f"The ledger is broken at line {number}. Signing is stopped until the owner looks at it.")
+        entries.append(entry)
+        previous = sha256(line).hexdigest()
+    return entries
+
+
+def append_ledger(state, entries, fields):
+    path = state / "ledger.jsonl"
+    previous = "0" * 64
+    if entries:
+        previous = sha256(path.read_bytes().splitlines()[-1]).hexdigest()
+    entry = {"n": len(entries) + 1, "previous": previous, **fields}
+    line = json.dumps(entry, sort_keys=True, ensure_ascii=False).encode() + b"\n"
+    with path.open("ab") as ledger:
+        ledger.write(line)
+        ledger.flush()
+        os.fsync(ledger.fileno())
+    return entry
+
+
+# --- rules ------------------------------------------------------------------------------------
+
+def decide(request, entries, now, stopped):
+    """Raises Refused when the request is outside what the owner delegated."""
+    if stopped:
+        raise Refused("Signing is stopped (STOP file in the state directory).")
+    key = request["key"]
+    if key in NOT_DELEGATED or key not in KEYS:
+        raise Refused(f"The key '{key}' is not delegated. It needs the owner's own approval.")
+    if request["kind"] not in KEYS[key]["kinds"]:
+        raise Refused(f"'{request['kind']}' is not a use the owner delegated for {key}.")
+    if not re.fullmatch(r"[A-Z]+-\d+", request["issue"]):
+        raise Refused("Name the Linear issue this signature belongs to, for example AWAI-123.")
+    build = request["build"]
+    if build <= 0:
+        raise Refused("The build number must be a positive integer.")
+    same_key = [entry for entry in entries if entry["key"] == key]
+    newest = max((entry["build"] for entry in same_key), default=0)
+    if build < newest:
+        raise Refused(f"Build {build} is older than build {newest}, which was already signed.")
+    day_ago = now - timedelta(hours=24)
+    recent = [entry for entry in entries if datetime.fromisoformat(entry["time"]) > day_ago]
+    if len(recent) >= DAILY_LIMIT:
+        raise Refused(f"{DAILY_LIMIT} signatures were made in the last 24 hours. Wait, or ask the owner.")
+    if any(entry["key"] == key and entry["kind"] == request["kind"] and entry["digest"] == request["digest"]
+           for entry in entries):
+        raise Refused("This digest was already signed. Reuse the earlier signature.")
+
+
+def whole_file_digest(path):
+    """SHA-256 of the bytes signapk -w signs: the ZIP without its 2-byte comment length."""
+    size = path.stat().st_size
+    with path.open("rb") as archive:
+        archive.seek(size - 22)
+        end = archive.read(22)
+        if end[:4] != b"PK\x05\x06" or end[20:22] != b"\x00\x00":
+            raise Refused("Expected a ZIP with an empty archive comment.")
+        archive.seek(0)
+        digest, whole, left = sha256(), sha256(), size - 2
+        while left:
+            block = archive.read(min(1 << 20, left))
+            digest.update(block)
+            whole.update(block)
+            left -= len(block)
+        whole.update(archive.read(2))
+    return digest.digest(), whole.hexdigest()
+
+
+# --- key access -------------------------------------------------------------------------------
+
+def service_token():
+    found = run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT, "-w"])
+    if found.returncode or not found.stdout.strip():
+        raise Refused("The owner has not stored the service account token in the Keychain yet.")
+    return found.stdout.strip().decode()
+
+
+def token_present():
+    return run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT]).returncode == 0
+
+
+def load_private_key(key):
+    """Reads the keystore from the delegated vault into memory. Nothing secret reaches disk or output."""
+    env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", ""),
+           "OP_SERVICE_ACCOUNT_TOKEN": service_token()}
+    vault = os.environ.get("AWAI_SIGNING_VAULT", DEFAULT_VAULT)
+
+    def read(title, field):
+        # Item titles contain characters a secret reference cannot carry, so resolve the IDs first.
+        item = run(["op", "item", "get", title, "--vault", vault, "--format", "json"], env=env)
+        if item.returncode:
+            raise Refused("1Password did not return the item to the service account.")
+        found = json.loads(item.stdout)
+        value = run(["op", "read", "--no-newline", f"op://{found['vault']['id']}/{found['id']}/{field}"], env=env)
+        if value.returncode or not value.stdout:
+            raise Refused("1Password did not return the item to the service account.")
+        return value.stdout
+
+    if "document" in KEYS[key]:
+        document = run(["op", "document", "get", KEYS[key]["document"], "--vault", vault], env=env)
+        if document.returncode or b"PRIVATE KEY" not in document.stdout:
+            raise Refused("1Password did not return the key document to the service account.")
+        return document.stdout
+    bundle = read(*KEYS[key]["keystore"])
+    password = read(*KEYS[key]["password"])
+    for extra in ([], ["-legacy"]):
+        read_end, write_end = os.pipe()
+        os.write(write_end, password + b"\n")
+        os.close(write_end)
+        opened = run(["openssl", "pkcs12", "-nocerts", "-nodes", "-passin", f"fd:{read_end}", *extra],
+                     data=bundle, pass_fds=(read_end,))
+        os.close(read_end)
+        if opened.returncode == 0 and b"PRIVATE KEY" in opened.stdout:
+            return opened.stdout
+    raise Refused("The keystore could not be opened.")
+
+
+def check_key(key, certificate, private_key):
+    """Refuses unless the certificate is the pinned one and the private key belongs to it."""
+    if "certificate_sha256" in KEYS[key]:
+        der = run(["openssl", "x509", "-in", certificate, "-outform", "DER"]).stdout
+        if sha256(der).hexdigest() != KEYS[key]["certificate_sha256"]:
+            raise Refused("The certificate differs from the one the device trusts.")
+        public = run(["openssl", "x509", "-in", certificate, "-noout", "-pubkey"]).stdout
+    else:
+        der = run(["openssl", "pkey", "-pubin", "-in", certificate, "-outform", "DER"]).stdout
+        if sha256(der).hexdigest() != KEYS[key]["public_key_sha256"]:
+            raise Refused("The public key differs from the one the device trusts.")
+        public = run(["openssl", "pkey", "-pubin", "-in", certificate]).stdout
+    own = run(["openssl", "pkey", "-pubout"], data=private_key)
+    if own.returncode or own.stdout != public:
+        raise Refused("The key in the vault does not match the pinned public key.")
+    return der
+
+
+def sign_digest(key, digest_path, certificate, private_key):
+    """RSA PKCS#1 v1.5 over DigestInfo(SHA-256, digest); checked against the pinned certificate."""
+    check_key(key, certificate, private_key)
+    signed = run(["openssl", "pkeyutl", "-sign", "-inkey", "/dev/stdin", "-pkeyopt", "digest:sha256",
+                  "-pkeyopt", "rsa_padding_mode:pkcs1", "-in", digest_path], data=private_key)
+    if signed.returncode or len(signed.stdout) != KEYS[key]["signature_bytes"]:
+        raise Refused("Signing failed.")
+    return signed.stdout
+
+
+def sign_apk(key, apk, certificate, private_key, out):
+    """apksigner with the key passed through a pipe: the private key never reaches disk."""
+    cert_der = check_key(key, certificate, private_key)
+    pk8 = run(["openssl", "pkcs8", "-topk8", "-nocrypt", "-outform", "DER"], data=private_key)
+    if pk8.returncode or not pk8.stdout:
+        raise Refused("The key could not be converted for apksigner.")
+    read_end, write_end = os.pipe()
+    try:
+        os.write(write_end, pk8.stdout)
+    finally:
+        os.close(write_end)
+    try:
+        signed = run([APKSIGNER, "sign", "--key", f"/dev/fd/{read_end}", "--cert", str(certificate),
+                      "--v4-signing-enabled", "false", "--out", str(out), str(apk)], pass_fds=(read_end,))
+    finally:
+        os.close(read_end)
+    if signed.returncode or not Path(out).exists():
+        raise Refused("apksigner failed.")
+    verified = run([APKSIGNER, "verify", "--print-certs", str(out)])
+    if verified.returncode or f"certificate SHA-256 digest: {sha256(cert_der).hexdigest()}".encode() not in verified.stdout:
+        Path(out).unlink(missing_ok=True)
+        raise Refused("The signed APK does not verify with the pinned certificate.")
+
+
+# --- commands ---------------------------------------------------------------------------------
+
+def sign(args, now=None, key_loader=load_private_key):
+    state = Path(args.state)
+    state.mkdir(parents=True, exist_ok=True)
+    out = Path(args.out)
+    if out.exists():
+        raise Refused("The output path already exists.")
+    artifact_sha256 = None
+    if args.kind == "apk":
+        if not args.artifact or args.digest:
+            raise Refused("An APK signature takes --artifact (the unsigned APK).")
+        return sign_apk_command(args, state, out, now, key_loader)
+    if args.kind == "ota-whole-file":
+        if not args.artifact or args.digest:
+            raise Refused("A whole-file signature takes --artifact: the digest is computed here, not supplied.")
+        digest, artifact_sha256 = whole_file_digest(Path(args.artifact))
+    else:
+        if not args.digest or args.artifact:
+            raise Refused("A payload or vbmeta signature takes --digest.")
+        digest = Path(args.digest).read_bytes()
+    if len(digest) != 32:
+        raise Refused("Expected a 32-byte SHA-256 digest.")
+    now = now or datetime.now(timezone.utc)
+    entries = read_ledger(state)
+    request = {"key": args.key, "kind": args.kind, "build": args.build, "issue": args.issue, "digest": digest.hex()}
+    decide(request, entries, now, (state / "STOP").exists())
+    digest_path = state / "pending.digest"
+    digest_path.write_bytes(digest)
+    try:
+        private_key = key_loader(args.key)
+        signature = sign_digest(args.key, digest_path, args.cert, private_key)
+        del private_key
+    finally:
+        digest_path.unlink()
+    # The ledger line is written first: a signature never exists without its record.
+    entry = append_ledger(state, entries, {
+        **request, "time": now.isoformat(timespec="seconds"), "session": args.session or "unknown",
+        "artifact_sha256": artifact_sha256, "signature_sha256": sha256(signature).hexdigest()})
+    out.write_bytes(signature)
+    print(f"signed #{entry['n']} {args.key} {args.kind} build {args.build} {args.issue} digest {digest.hex()[:16]}")
+
+
+def sign_apk_command(args, state, out, now, key_loader):
+    apk = Path(args.artifact)
+    apk_sha256 = sha256(apk.read_bytes()).hexdigest()
+    now = now or datetime.now(timezone.utc)
+    entries = read_ledger(state)
+    request = {"key": args.key, "kind": args.kind, "build": args.build, "issue": args.issue, "digest": apk_sha256}
+    decide(request, entries, now, (state / "STOP").exists())
+    pending = state / "pending.apk"
+    pending.unlink(missing_ok=True)
+    try:
+        private_key = key_loader(args.key)
+        sign_apk(args.key, apk, args.cert, private_key, pending)
+        del private_key
+        signed_sha256 = sha256(pending.read_bytes()).hexdigest()
+        # The ledger line is written first: a signed APK never appears without its record.
+        entry = append_ledger(state, entries, {
+            **request, "time": now.isoformat(timespec="seconds"), "session": args.session or "unknown",
+            "artifact_sha256": apk_sha256, "signature_sha256": signed_sha256})
+        pending.replace(out)
+    finally:
+        pending.unlink(missing_ok=True)
+    print(f"signed #{entry['n']} {args.key} apk versionCode {args.build} {args.issue} {signed_sha256[:16]}")
+
+
+def check(args):
+    state = Path(args.state)
+    entries = read_ledger(state) if state.exists() else []
+    day_ago = datetime.now(timezone.utc) - timedelta(hours=24)
+    recent = sum(datetime.fromisoformat(entry["time"]) > day_ago for entry in entries)
+    print(json.dumps({
+        "ledgerEntries": len(entries), "ledgerChain": "ok", "signedInLast24h": recent, "dailyLimit": DAILY_LIMIT,
+        "stopped": (state / "STOP").exists(), "tokenInKeychain": token_present(),
+        "delegatedKeys": {name: list(spec["kinds"]) for name, spec in KEYS.items()},
+        "notDelegated": list(NOT_DELEGATED),
+        "newestBuild": {name: max((e["build"] for e in entries if e["key"] == name), default=None) for name in KEYS},
+    }, indent=2))
+
+
+def main(argv):
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    parser = argparse.ArgumentParser(description="Delegated OTA signing with rules and a ledger.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("check", "sign"):
+        command = commands.add_parser(name)
+        command.add_argument("--state", required=True, help="directory holding ledger.jsonl and the STOP file")
+    signer = commands.choices["sign"]
+    signer.add_argument("--key", required=True)
+    signer.add_argument("--kind", required=True)
+    signer.add_argument("--build", required=True, type=int)
+    signer.add_argument("--issue", required=True)
+    signer.add_argument("--cert", required=True, help="pinned X.509 certificate, or the public key PEM for avb-release")
+    signer.add_argument("--digest")
+    signer.add_argument("--artifact")
+    signer.add_argument("--out", required=True)
+    signer.add_argument("--session")
+    args = parser.parse_args(argv)
+    try:
+        (sign if args.command == "sign" else check)(args)
+    except Refused as refusal:
+        raise SystemExit(f"REFUSED: {refusal}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

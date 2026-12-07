@@ -97,6 +97,24 @@ pass `-o --key_mapping "awai-ota-release=$OTA_KEY_BASENAME"` to
 used to generate the Android OTA. Record the prepared digest and verify
 the signed system trust archive against the approved OTA certificate.
 
+## Reuse verified ramdisk compression
+
+For the legacy LZ4 ramdisk invocation, an isolated releasetools profile may use
+`reuse-lz4-ramdisk.py` as its `lz4` entry point. Keep the existing pinned
+compressor executable at `AWAI_LZ4_REAL` using its absolute path. Set these
+variables from the exact release inputs:
+
+- `AWAI_LZ4_COMPRESSED` is the path to the verified compressed ramdisk.
+- `AWAI_LZ4_COMPRESSED_SHA256` is the verified digest of that raw LZ4 stream.
+- `AWAI_LZ4_CPIO_SHA256` is the digest of the decompressed CPIO. Verify it
+  independently against the expected ramdisk before enabling reuse.
+
+The launcher checks the compressed bytes and the CPIO from the current
+invocation before sending the cached bytes to releasetools. It gives the
+original input to the pinned compressor for other ramdisks and arguments.
+Keep the usual checks on the resulting signed boot image and OTA. The
+launcher only needs the ramdisk and the compressor.
+
 ## Choose the 7735HS release signing route
 
 Use local block storage for Android releasetools scratch. Exclude direct

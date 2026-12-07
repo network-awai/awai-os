@@ -4,7 +4,8 @@ import { createEgovHostBroker, egovOperation, statuteRequest } from "../src/egov
 import { clientRuntimeProblems, clientEndpointAllowsRequest } from "../vendor/kotoba-client-runtime.js";
 import { osOperations, runtimeDescriptor } from "../src/runtime.js";
 
-const selector = { capability: "awai-egov", service: "e-gov-law-api", operation: "read-statute" };
+const selector = { capability: "awai-egov", service: "e-gov-law-api", operation: "statute.read" };
+const legacySelector = { capability: "awai-egov", service: "e-gov-law-api", operation: "read-statute" };
 const payload = { lawId: "342AC0000000081", article: "MainProvision-Article_22" };
 
 test("the guest's one read becomes a host-built e-Gov GET through the shared broker", async () => {
@@ -17,6 +18,9 @@ test("the guest's one read becomes a host-built e-Gov GET through the shared bro
   assert.equal(calls[0][1].input, "https://laws.e-gov.go.jp/api/2/law_data/342AC0000000081?law_full_text_format=json&elm=MainProvision-Article_22");
   assert.deepEqual(calls[0][1].init, { method: "GET" });
   assert.equal(calls[0][2].signal, signal);
+  // Time-bounded legacy alias bridge for pinned guest translates strictly to canonical statute.read.
+  assert.equal(await host.invoke(legacySelector, payload, { signal }), response);
+  assert.deepEqual(calls[1][0], selector);
 });
 
 test("the guest cannot choose another selector, law, article form, endpoint or extra field", async () => {

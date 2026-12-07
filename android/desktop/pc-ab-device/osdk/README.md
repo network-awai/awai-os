@@ -1,0 +1,213 @@
+# Fleet and bootloader operations as OSDK actions
+
+`ontology.mts` defines the `awai-7735hs-fleet` ontology with `@osdk/maker`: fleet units, EFI artifacts and their signing ledger, factory images, fleet operations with guarded state transitions, install steps and boot observations. `fleet-ops.mts` is its executor. Every change it makes goes through one of the ontology's actions.
+
+```bash
+pnpm install
+pnpm compile                      # ontology.mts -> ontology.json
+ONTOLOGY_OSDK_MODE=off pnpm test
+```
+
+## How a change is made
+
+1. `fleet-ops.mts` checks the action locally: primary keys, argument patterns, the operation state machine (`planned → admitted → running → done|failed`, `refused`), sequence numbers.
+2. It appends the action to the local journal (`--history DIR` or `AWAI_FLEET_HISTORY`). The journal is authoritative, as in the bot-execution gate.
+3. When `YATAVERSE_OSDK_URL` is set, it applies the same action to the Yataverse loopback OSDK server with the official `@osdk/client` (`osdk-client.mts`, a copy of the shared bot-execution client: loopback only, token from the environment or the Keychain). The server applies the same validation rules. A rejection makes the exit code 4 and is never written back into the journal.
+
+`run` executes a planned operation:
+
+- It asks the bot-execution gate for an admission (`--gate PATH/gate.mts` or `AWAI_FLEET_GATE`). The actor is the worker `fleet-ops`, the authority basis is the `--approval` reference, and the target is the local journal, because the gate judges local folders.
+- It moves the operation to `admitted` with the gate admission and the approval reference, then to `running`.
+- It runs a fixed Python program on the factory host over ssh (`AWAI_FLEET_HOST`, default `gad`), with arguments validated on both sides.
+- It finishes in `done` or `failed`, with the SHA-256 of the evidence and the gate receipt.
+- A gate refusal moves the operation to `refused` before anything touches the host.
+
+| kind | what runs on the factory host |
+| --- | --- |
+| `arm-pxe-install` | rewrites the unit's existing PXE hosts line to `<mac>,set:installrc,<address>`, keeps a `.bak-*` copy, sends SIGHUP to the fleet dnsmasq (found by its exact command line) |
+| `disarm-pxe` | the same line becomes `<mac>,ignore` |
+| `approve-wipe` | adds a wipe approval only when the fleet server's own probe of the unit read exactly the given disk GUID |
+| `sync-install-steps` | read only: copies the unit's fleet-server events as `FleetInstallStep` rows, once each |
+| `vm-boot-test` | runs `../vm-gbl-bootorder.sh` in a transient systemd unit and records one `BootObservation` per boot |
+
+## Local OSDK server
+
+Until the resident Yataverse server carries `awai-7735hs-fleet` (AWAI-4331), run it on a local loopback server. `local-server.mts` starts Yataverse's own server (`src/osdk/server.mts`) with this folder's `ontology.json`, through Yataverse's maker IR loader, on 127.0.0.1 only, with no synthetic rows:
+
+```bash
+AWAI_FLEET_YATAVERSE=<app-itonami-yataverse checkout with node_modules> pnpm serve --data <absolute dir> --port 8790
+YATAVERSE_OSDK_URL=http://127.0.0.1:8790 YATAVERSE_OSDK_TOKEN="$(cat <dir>/token)" ONTOLOGY_OSDK_MODE=require node fleet-ops.mts ...
+AWAI_FLEET_YATAVERSE=<checkout> pnpm test:e2e
+```
+
+The token is `YATAVERSE_OSDK_TOKEN`, or one generated into `<dir>/token` (mode 0600) on the first start. It is never printed. `fleet-ops.e2e.test.mts` checks two things through `@osdk/client`:
+
+- Every action fleet-ops takes is applied, and reads back equal to the journal.
+- The server itself refuses a stale or terminal transition and a malformed signing record.
+
+## Signing stays outside
+
+Signing is not an operation. `sign-efi.py` signs under the owner's 1Password approval, as before. `record-signing` then records the signed hash, the key and an approval reference. It refuses `op://` paths, so vault paths never enter the ledger.
+
+## Why actions record and do not trigger
+
+The resident Yataverse server has one bearer token and no users. Its acceptance rule (AWAI-4003) allows only shared data and previews without side effects there. So the OSDK actions record what was decided and observed, and the executor runs the operation locally under the gate. Running operations from the server itself needs a server with per-user authorization, which is an owner decision.
+
+## Ship decisions (awai-7735hs-decisions, AWAI-4335)
+
+`decision-ontology.mts` defines DecisionQuestion, DecisionOption and PlanTask. `decisions-7735hs.json` holds the facts (each with where it was read), the plan tasks (three-point estimates, each with its basis and confidence) and the options. `pnpm decide` prints the ranking; `--json` and `--objects` (rows for the ontology) are machine-readable.
+
+The rule, in this order:
+
+1. An option that breaks a hard requirement ranks last.
+2. Theory of constraints: the owner's approvals are the ship line's constraint, so fewer `owner-approval` tasks rank first. Batching work through one approval exploits the constraint.
+3. Critical path (CPM over PERT means `(o + 4m + p) / 6`) plus failure probability × rework is the expected lead time. Two lead times within the larger critical-path standard deviation tie.
+4. Expected cost: the task means, the expected rework and the per-unit time × the likely unit count.
+5. A reusable investment off the ship path (`break-even`) is ranked by `fixed + perUse × n` at the likely forecast, with the break-even count and the low/high forecasts reported.
+
+The estimates are priors with low confidence unless a task names a measured run. When a measured time arrives, change the task and run it again. The output is a recommendation for the owner. It approves nothing.
+
+### Owner choices and measure-first (AWAI-4339)
+
+Every question keeps all of its options, including the ones not taken, so a later comparison can re-run them.
+A question records the owner's choice next to the computed recommendation (`choice`: option, who, when, source).
+The choice may differ from the recommendation; `decide.mts` then says so. Status is `decided`, `open`, or
+`awaiting-measurement`.
+
+`measure-first` is for questions whose ranking depends on device measurements that do not exist yet (adb route,
+proximity transports). It drops options that break a hard requirement, ranks the rest by expected cost, and labels
+the ranking provisional, listing `measurementsNeeded`. Re-run it with measured values once they exist.
+
+Questions recorded on 2026-12-07: q-eth-ipv4, q-pxe-first (break-even over fleet boots), q-adb-path, q-dev-flavor
+(break-even over dev iterations), q-proximity, q-gms-equivalent, plus the owner choices for q-4333, q-4332 and q-4331.
+
+## Before asking the owner about a unit (AWAI-4336)
+
+Owner instruction 2026-12-07: check the network and try Comet Q or adb before asking.
+
+```sh
+node fleet-ops.mts plan --kind network-check --unit 7735hs-609d34 --issue AWAI-4336
+node fleet-ops.mts run --operation op-… --approval "read-only network check"
+node fleet-ops.mts escalate --unit 7735hs-609d34 --tried "adb: …; comet: …" --question "…"
+```
+
+`network-check` is read-only. From the factory host it looks for the unit's wired MAC with a ping sweep and ARP, then scans every TCP port and lists adb mDNS services. It records `networkState` (`unreachable`, `lan-no-adb` or `adb-ready`), `lanAddress` and `adbEndpoint` on the FleetUnit.
+
+`escalate` refuses in these cases:
+
+- the unit has no network-check from the last 30 minutes;
+- the check found adb (use it instead of asking);
+- `--tried` does not say what was done over Comet Q or adb.
+
+When it passes, it records the question and what was tried on the unit. The agent never types a Wi-Fi PSK or another password: that is the point where it asks.
+
+### Why a score changed (AWAI-4347)
+
+`pnpm explain <before.json> [after.json]` compares two versions of the decision data. For every option, it splits the
+change in each score (expected cost, expected lead time, owner approvals, feasibility) across the inputs that changed:
+task fields, tasks added or removed, option fields, forecasts, and a change of method. The split uses Shapley values:
+an input's share is the average change it causes over every order of applying the changes, so the shares add up to
+the whole change. A replay check fails if a changed input is not modelled. `basisFacts` on a task or option names
+the fact a field's value rests on, and that fact becomes the contribution's cause.
+
+`--objects` prints rows for ScoreFunction, DecisionFact, ScoreSnapshot, ScoreChange and ScoreContribution. These are
+linked as option -> snapshots, snapshot -> changes (from and to), change -> contributions, and fact -> contributions.
+The score functions are TypeScript (`SCORE_FUNCTIONS`); maker's `defineFunction` needs Foundry function discovery,
+so each function is a ScoreFunction row with its formula and source path.
+
+Example, comparing #723 with #724:
+
+```bash
+git show 5a1aa414:android/desktop/pc-ab-device/osdk/decisions-7735hs.json > /path/to/before.json
+pnpm explain /path/to/before.json
+# q-dev-flavor dev-userdebug-devkey: expectedCostHours 20.5 -> 35.5 ...
+#   option:dev-userdebug-devkey.perUseHours 0.3 -> 0.8: +15 h (because variant-double-build)
+```
+
+## Build-host disk as a constraint (AWAI-4348)
+
+gad's root volume limits what can be built. `disk-ontology.mts` (`HostVolume`, `DiskConsumer`,
+`DiskAdmission`) and `disk-control.mts` put it under the same record-then-act model as the fleet.
+
+```sh
+node disk-control.mts measure --host gad --out gad-disk.json   # read-only: df, du per task dir, mounts, process cwds
+node disk-control.mts admit --in gad-disk.json --job awai-4341-framework --issue AWAI-4341 --projected-gb 60
+node disk-control.mts objects --in gad-disk.json               # OSDK objects
+```
+
+- **Admission.** A job is admitted only if `free - projected >= floor`. The floor is 40 GiB, the value gad's
+  build scripts already stop at. A refusal reports the shortfall and how much the collectable consumers hold.
+- **Verdicts.** Each directory gets `collectable`, `held` or `unknown`, by the AGENTS.md worktree GC rules:
+  - Anything with a mount or a live process inside is held.
+  - A directory whose owner is not given by the path (`github/{workspaces,wt}/<owner>/<task>`) is held.
+  - A worktree is collectable only when it is clean and its HEAD equals the head of a merged PR, or is an
+    ancestor of the default branch.
+  - A workspace is collectable only after its owner session released it (JUN-1302 `forest-storage release`).
+    Until that is known, it is `unknown`, not collectable.
+- **Nothing is removed.** The tool deletes nothing. Freeing space stays with the session that owns the
+  files, or with the owner.
+- **Sizes are upper bounds.** du runs per directory with `-l`, so hard links shared between RC directories
+  are counted in each.
+
+## Who owns each disk consumer (AWAI-4350)
+
+`disk-control.mts` leaves a workspace `unknown` until its owner declares it released. `ownership.mts` names that owner instead of leaving it unknown. It joins:
+
+- **AgentSession / Agent**: Claude Code and Codex transcripts that mention the path. The agent is `claude-code`, `codex`, `orca-bot:<name>`, `orca-worker:<repo>` or `wt:<agent>`. Only metadata is recorded, no message text.
+- **LinearIssue**: the issue key in the directory name, with its state measured through `orca linear`.
+- **PullRequest / GitBranch**: PRs whose title or head branch names that key, from `gh pr list` in `PR_REPOS`.
+- **OrcaWorktree**: Orca's own worktree list with its linked issue and PR.
+
+`judge()` gives each consumer one verdict. The rules are checked in this order:
+
+1. In use: `held`.
+2. Open PR: `held`.
+3. Issue state not measured: `held`.
+4. Issue not completed or canceled: `held`.
+5. A session (other than the measuring one) was active within 48 h: `held`.
+6. AOSP tree, container store or system: `held` for an owner decision.
+7. Issue done and an owner session exists: `release-candidate`, which names the session that must release it.
+8. No issue but an owner session exists: `held`.
+9. Otherwise: `unknown`.
+
+The owner is the earliest session of the agent family that the path names. A `release-candidate` is never deleted here: the named owner session (or the owner) releases it through `forest-storage release`.
+
+```sh
+node ownership.mts keys --disk gad-disk.json            # issue keys to measure
+node ownership.mts collect --disk gad-disk.json --issues issues.json --measuring-session claude:<id> --out ownership.json
+node ownership.mts report --in ownership.json
+```
+
+## Blockers as measured constraints (AWAI-4351)
+
+`blockers.mts` treats each ship-path blocker as a metric with a threshold, measured by a probe. The probe is one of: `ssh df`, a TCP port or port range, `gh pr` state, or manual.
+
+- **Gap:** the difference between the measured value and the threshold.
+- **Actions:** each action records its TOC step (exploit, subordinate, redefine, elevate, wait), whether the owner must act, its cost, and the change it is expected to make to the metric or the new threshold it sets.
+- **Picking the next action:** an action that closes the gap comes first, then one that needs no owner, then the earlier TOC step, then the cheaper one.
+- **Redefinition:** a redefine action changes the threshold and appends a line to the blocker's `history`. Earlier values are never edited.
+- **Policy blockers:** a policy blocker (for example a command-interceptor rule) is measured the same way. Its action is always the owner's, because agents do not weaken their own safety hooks.
+
+```sh
+node blockers.mts measure --in blockers-7735hs.json --out blockers-7735hs.json
+node blockers.mts report --in blockers-7735hs.json
+```
+
+## Flow control: drum-buffer-rope (AWAI-4352)
+
+`flow.mts` measures the whole work system as a queue.
+
+- **WIP:** issues In Progress.
+- **Stock:** Todo and Backlog issues, plus open PRs.
+- **Throughput:** issues completed per day. This is a proxy: completed issues updated within the window.
+- **Lead time:** WIP / throughput, by Little's law.
+
+It enforces a WIP limit equal to throughput × the target lead time.
+
+- **The rope (`admit`):** a new issue may start only while WIP is under the limit, or when it feeds the drum (the current constraint).
+- **Putting work back:** the longest-idle In Progress issues are listed for putting back, but only as many as the excess and only those idle for more than 7 days. Nothing is changed automatically; bulk state changes to other sessions' issues need the owner's go-ahead.
+
+```sh
+node flow.mts snapshot --team "Awai Network" --drum AWAI-4349 --target-lead-days 3 --out flow-snapshot-awai.json
+node flow.mts admit --in flow-snapshot-awai.json --issue AWAI-1234 [--feeds-drum]
+```

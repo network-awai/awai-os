@@ -433,9 +433,13 @@ python3 android/desktop/pc-ab-device/updater-feed.py configure-release \
 git -C "$ANDROID_BUILD_TOP/packages/apps/Updater" diff --check
 ```
 
-On the PC pilot, the Updater preference **Automatic PC maintenance** is off by
-default. It is available on A/B `virtio_x86_64` and A/B `Generic_x86_64`
-builds. Enabling it requires scheduled checks and streaming. The worker uses a
+On the PC pilot, the Updater preference **Automatic PC maintenance** is on by
+default (owner decision 2026-12-06, `updater-pc-default-on.patch`); a user can
+turn it off. A device whose user set it explicitly keeps that setting. The same
+patch posts the "new updates" notification for the first offer a PC sees; the
+upstream code stays silent until an earlier offer is stored. The preference is
+available on A/B `virtio_x86_64` and A/B `Generic_x86_64`
+builds. It requires scheduled checks and streaming. The worker uses a
 fresh offer from the pilot feed. It accepts GitHub release assets named by the
 ZIP SHA-256, commit-pinned raw URLs, and HTTPS package URLs under
 `ota.awai.network/v1/pc/pilot/`. UpdateEngine verifies the streamed A/B payload.
@@ -707,3 +711,8 @@ vbmeta image. UEFI trust establishment and device acceptance remain in AWAI-3612
 - OVMF skipped the first ESP, which had no loader, and started GRUB from `awai_esp`. Real firmware may
   need a boot entry, or the PXE route may have to chain-load it.
 - No picture without a virtio GPU (headless only), no firmware files in the image, and no release keys.
+- No explicit USB mass-storage settings were found in the inspected product files. `vold` can
+  discover removable media through block uevents when a disk source matches, without a per-device
+  fstab entry. The upstream kernel defconfig, effective kernel configuration, and USB behavior in
+  a built Awai OS image remain unverified. See the
+  [AWAI-4118 static assessment](../../../docs/evidence/awai-4118-usb-media-awai-os-20261125.md).

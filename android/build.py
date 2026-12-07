@@ -237,7 +237,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     appicon = {'home': '@drawable/awai_mark', 'yotei': '@drawable/yotei_crest'}.get(
         kind, '@android:drawable/ic_menu_today')
     round_icon = ' android:roundIcon="@drawable/yotei_crest_round"' if kind == 'yotei' else ''
-    title={'home':'Awai Home','store':'itonami Store','yotei':'Yotei','torihiki':'Torihiki'}[kind]
+    title={'home':'Awai Home','store':'@string/store_app_name','yotei':'Yotei','torihiki':'Torihiki'}[kind]
     known={'network.awai.drive','network.awai.yataverse','network.itonami.yotei','network.itonami.torihiki','network.awai.store'}
     if kind == 'store':
         query_packages = (*query_packages, 'network.awai.installer')
@@ -474,7 +474,13 @@ def main():
             (staged_assets/'index.html').write_text(html)
         files=sorted(str(p.relative_to(staged_assets)).replace(os.sep,'/')for p in staged_assets.rglob('*')if p.is_file()and p.name not in ['assets.list','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig']and not str(p.relative_to(staged_assets)).startswith('packages/'))
         (staged_assets/'assets.list').write_text('\n'.join(files)+'\n')
-        run([tools/'aapt2','compile','--dir',resources,'-o',stage/'resources.zip'])
+        stage_res = stage/'res'
+        if stage_res.exists(): shutil.rmtree(stage_res)
+        shutil.copytree(resources, stage_res)
+        for extra_res in (ROOT/'android/shared/res', ROOT/'android'/kind/'res'):
+            if extra_res.is_dir():
+                shutil.copytree(extra_res, stage_res, dirs_exist_ok=True)
+        run([tools/'aapt2','compile','--dir',stage_res,'-o',stage/'resources.zip'])
         run([tools/'aapt2','link','-o',stage/'resources.apk','--manifest',xml,'-I',jar,'--java',gen,'-R',stage/'resources.zip','-A',staged_assets,'--auto-add-overlay'])
         if kind == 'store':
             fdroid = ROOT/'deploy/fdroid'

@@ -7,16 +7,16 @@
   ["../voice-channel.js" :refer [openVoiceChannel]]
   ["../local-speech.js" :refer [speechAvailable speechStatus beginSpeech listenSpeech speakSpeech stopSpeech]]
   ["../android-inference.js" :refer [localInference androidInferenceAvailable]]))
-(defn image-card [image scope prompt initial]
- (let [[result set-result] (useState initial) [status set-status] (useState nil)]
+(defn image-card [image scope prompt initial & [locale]]
+ (let [tr #(ui/t locale %) [result set-result] (useState initial) [status set-status] (useState nil)]
   [:figure {:data-conversation-image (:imageId image)}
    (if result [:img {:src (.-dataUrl result) :alt prompt :width 512 :height 512 :style {:max-width "100%" :height "auto"}}]
     [:button.secondary {:type "button" :on-click #(-> (.readImage localInference (:imageId image) (clj->js scope) (:sha256 image))
-      (.then set-result) (.catch (fn [_] (set-status "この端末に一致する画像を確認できません。"))))} "端末内の画像を表示"])
+      (.then set-result) (.catch (fn [_] (set-status :localImageMissing))))} (tr :localImageShow)])
    (when result [:button.secondary {:type "button" :on-click #(-> (.saveImage localInference (:imageId image))
-    (.then (fn [_] (set-status "画像の保存と読み戻しを確認しました。")))
-    (.catch (fn [_] (set-status "保存は未確認です。キャンセルした場合は保存されません。"))))} "画像を保存"])
-   (when status [:figcaption {:role "status"} status])]))
+    (.then (fn [_] (set-status :localImageSaved)))
+    (.catch (fn [_] (set-status :localImageSaveUnverified))))} (tr :localImageSave)])
+   (when status [:figcaption {:role "status"} (tr status)])]))
 
 
 (defn voice-panel [bot session-id ensure-session set-busy set-messages set-store locale blocked]
@@ -90,8 +90,9 @@
    (when (seq heard-text) [:p {:data-voice-transcript true :role "status"} heard-text])
    (when remaining-text [:p (tr :voiceRemainingText)])]))
 
-(defn- local-voice [scope busy set-busy set-text reply]
- (let [active (useRef nil)
+(defn- local-voice [scope busy set-busy set-text reply locale]
+ (let [tr #(ui/t locale %)
+       active (useRef nil)
        [action set-action] (useState nil)
        [status set-status] (useState nil)
        stop (fn []
@@ -117,10 +118,10 @@
                          (when (and (= :running @turn) (= kind "listen"))
                           (if-let [heard (not-empty (.trim (.-text result)))]
                            (set-text (fn [draft] (if (seq draft) (str draft "\n" heard) heard)))
-                           (set-status "音声を認識できませんでした。")))))
+                           (set-status :localVoiceNotRecognized)))))
                 (.catch (fn [_]
                           (when-not (= :cancelled @turn)
-                           (set-status "端末内の音声機能を使えませんでした。マイクの許可と音声モデルを確認してください。"))))
+                           (set-status :localVoiceUnavailable))))
                 (.finally (fn [] (set! (.-current active) nil) (set-action nil) (set-busy false)))))))]
   (useEffect
    (fn []
@@ -133,14 +134,14 @@
      (fn [] (.removeEventListener js/document "visibilitychange" hide) (stop)))) #js [])
   [:div.agent-session-toolbar
    (if action
-    [:button.secondary {:type "button" :on-click stop} "停止"]
+    [:button.secondary {:type "button" :on-click stop} (tr :localVoiceStop)]
     [:<>
      [:button.secondary {:type "button" :disabled (or busy (not (speechAvailable))) :on-click #(run "listen")}
-      "マイクで入力"]
+      (tr :localVoiceListen)]
      (when (seq reply)
       [:button.secondary {:type "button" :disabled (or busy (not (speechAvailable))) :on-click #(run "speak")}
-       (if (> (count reply) 512) "応答の冒頭を読み上げる" "応答を読み上げる")])])
-   (when status [:p {:role "status"} status])]))
+       (if (> (count reply) 512) (tr :localVoiceSpeakStart) (tr :localVoiceSpeak))])])
+   (when status [:p {:role "status"} (tr status)])]))
 
 (defn- message-copy [text locale]
  (let [[status set-status] (useState nil)
@@ -345,7 +346,7 @@
                                                   {:id reply :role "assistant" :text (.-text result)})))
                                  (set-last-reply reply)
                                  (set-text ""))))
-                       (.catch (fn [_] (set-local-status "生成を完了できませんでした。Murakumo の許可とモデルを確認してください。")))))
+                       (.catch (fn [_] (set-local-status :localGenerateFailed)))))
        finish-submit (fn [] (set! (.-current submit-lock) false) (set-busy false))
        send (fn [event] (.preventDefault event)
         (when-not (or busy pending (.-current composition) (.-current submit-lock)
@@ -396,13 +397,13 @@
    (if local?
     [:div
      [:p.muted {:role "status"}
-      (cond ready? "Murakumo · この端末のみ"
-            (some-> readiness .-installed) "Murakumo で対応するモデルを準備してください。"
-            :else "この端末で使える Murakumo を確認できません。")]
+      (cond ready? (tr :localMurakumoReady)
+            (some-> readiness .-installed) (tr :localMurakumoPrepare)
+            :else (tr :localMurakumoMissing))]
      (when (and (some-> readiness .-installed) (not ready?))
       [:button.secondary {:type "button" :disabled busy :on-click
-                          #(-> (.open localInference) (.catch (fn [_] (set-local-status "Murakumo を開けませんでした。"))))}
-       "Murakumo を開く"])]
+                          #(-> (.open localInference) (.catch (fn [_] (set-local-status :localMurakumoOpenFailed))))}
+       (tr :localMurakumoOpen)])]
     [:details.chat-connection [:summary (tr :chatDetails)]
      [:div.chat-connection-body
       [:p (tr :chatModelInfo {:model CHAT_MODEL})] [:p CHAT_ORIGIN]
@@ -436,7 +437,7 @@
            (tr :chatFindNone)))]]])])
    (when cursor [:button.secondary {:type "button" :disabled busy :on-click #(history session-id cursor)} (tr :chatEarlier)])
    (if (empty? messages)
-    [:p.chat-empty (if local? "この端末の新しい会話です。" (tr (if (or (not created) store) :chatEmptyDraft :chatEmpty)))]
+    [:p.chat-empty (if local? (tr :localConversationEmpty) (tr (if (or (not created) store) :chatEmptyDraft :chatEmpty)))]
     [:ol.bot-conversation-history {:aria-label (tr :chatTranscript) :ref history-node :tab-index 0 :on-scroll track-history
                                     :style (when (some #(= "local-image" (:kind %)) messages) {:max-height "56dvh"})}
      (for [m messages :let [received? (and (= "user" (:role m)) (or (:peer m) (:work m)))]]
@@ -450,21 +451,21 @@
         (when (seq (:text m))
          [:<> [:p.chat-message-text (:text m)] [:f> message-copy (:text m) locale]]))
        (when (:gaka-handoff m) [:f> gaka-card locale])
-       (when (:localOnly m) [:p {:role "status"} "端末内のみ・Agent の会話には未記録です。履歴の再取得では表示されません。"])
+       (when (:localOnly m) [:p {:role "status"} (tr :localOnlyNotice)])
        (when (= "local-image" (:kind m)) [:f> image-card (:image m) {:botId (:id bot) :sessionId session-id}
-        (or (:text (first (filter #(= (:id %) (:parentId m)) messages))) "会話で生成した画像") (:local-result m)])])])
+        (or (:text (first (filter #(= (:id %) (:parentId m)) messages))) (tr :localImageAlt)) (:local-result m) locale])])])
    (when-not at-latest
     [:button.secondary.chat-latest {:type "button" :on-click jump-latest} (tr :chatLatest)])
    (when busy [:p.chat-waiting {:role "status"} (tr :chatBusy)])
    (when pending [:article {:data-image-record-pending true}
-    [:p {:role "status"} "画像は端末内に生成済みです。会話への記録は未確認です。"]
-    [:f> image-card (js->clj (.-image (:request pending)) :keywordize-keys true) {:botId (:id bot) :sessionId session-id} (:prompt pending) (:result pending)]
-    [:button.secondary {:type "button" :disabled busy :on-click #(do (set-busy true) (-> (record-image pending) (.catch failure) (.finally (fn [] (set-busy false)))))} "この画像を会話に記録"]
+    [:p {:role "status"} (tr :localImageRecordPending)]
+    [:f> image-card (js->clj (.-image (:request pending)) :keywordize-keys true) {:botId (:id bot) :sessionId session-id} (:prompt pending) (:result pending) locale]
+    [:button.secondary {:type "button" :disabled busy :on-click #(do (set-busy true) (-> (record-image pending) (.catch failure) (.finally (fn [] (set-busy false)))))} (tr :localImageRecord)]
     [:button.secondary {:type "button" :disabled busy :on-click
      #(do (set-messages (conj messages {:id (.-requestId (:request pending)) :role "user" :text (:prompt pending) :localOnly true}
           {:id (str (.-requestId (:request pending)) ":local") :role "assistant" :text "" :kind "local-image" :localOnly true
            :parentId (.-requestId (:request pending)) :image (js->clj (.-image (:request pending)) :keywordize-keys true) :local-result (:result pending)}))
-          (set-pending nil) (set-text ""))} "会話に記録せず続ける"]])
+          (set-pending nil) (set-text ""))} (tr :localImageContinueLocal)]])
    (when-let [[action label] (when (and (not local?) (not busy) (nil? pending)
                                        (= "assistant" (:role (last messages)))
                                        (not (contains? #{"peer" "circle-work"} (:kind session-info))))
@@ -473,7 +474,7 @@
      (tr :screenBotProposal {:action (tr label)})])
    (when screen-state [:p {:role "status"} (tr screen-state)])
    (when message [:p.problem {:role "status"} (tr message)])
-   (when local-status [:p {:role "status"} local-status])
+   (when local-status [:p {:role "status"} (tr local-status)])
    (when-not (contains? #{"peer" "circle-work"} (:kind session-info))
     [:form.chat-composer {:on-submit send}
      [:div.agent-session-toolbar {:role "group" :aria-label (tr :conversation)}
@@ -507,7 +508,8 @@
                                   (when (and submit? (not (composing? event))) (send event)))))}]])
      (when (and local? (= mode "voice"))
       [:f> local-voice scope busy set-busy set-text
-       (some->> messages (filter #(and (= "assistant" (:role %)) (seq (:text %)))) last :text)])
+       (some->> messages (filter #(and (= "assistant" (:role %)) (seq (:text %)))) last :text)
+       locale])
      [:div.chat-composer-actions
       [:button.primary {:type "submit" :disabled (or busy (some? pending) (and local? (not ready?)) (empty? (.trim text)))}
        (tr (if (= mode "image") :chatImageSend :chatSend))]]])

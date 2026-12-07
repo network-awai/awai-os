@@ -1,0 +1,1482 @@
+{
+  "schema": "awai.7735hs.decisions.v1",
+  "recordedAt": "2026-12-07T15:45:00Z",
+  "issueKey": "AWAI-4335",
+  "goal": "A ship-ready 7735HS factory image: the standard apps (Murakumo, Itonami, Gaka, Dougaka, Drive, Store) in the signed OS, /data using the whole disk, installed and read back on a fleet unit.",
+  "facts": [
+    {
+      "id": "apps-not-in-rc",
+      "statement": "The RC line 1796450117/119/123 does not carry the standard-apps overlay; unit #2 has only network.awai.store.",
+      "source": "AWAI-4333 (read back 2026-12-07)"
+    },
+    {
+      "id": "apps-bundled",
+      "statement": "Owner decision: Murakumo and the Itonami agent app are bundled in the OS image.",
+      "source": "AWAI-4285, AWAI-4094 (2026-12-07)"
+    },
+    {
+      "id": "userdata-16g",
+      "statement": "p13 userdata is 33554432 sectors (16 GiB) at LBA 26877952 on a 256 GB disk; about 220 GB stay unpartitioned; unit #2 has 10 GB free in /data.",
+      "source": "compose-rc-factory.sh:48; devices/7735hs-shipment-1.json gpt; AWAI-4332"
+    },
+    {
+      "id": "p14-after-userdata",
+      "statement": "p14 awai_boot_state starts right after userdata, at LBA 60432384, so userdata cannot grow in place.",
+      "source": "devices/7735hs-shipment-1.json gpt partitions[13]"
+    },
+    {
+      "id": "gbl-pins-p14",
+      "statement": "The GBL is compiled with the awai_boot_state identity, first_lba 60432384 and last_lba 60434431; moving p14 needs a new GBL.",
+      "source": "devices/golden/7735hs-shipment-1.factory-v4.c:8; gen-efi-profile.py:96"
+    },
+    {
+      "id": "gbl-pins-not-userdata",
+      "statement": "The GBL profile pins the disk GUID, persist and awai_boot_state, not userdata.",
+      "source": "gen-efi-profile.py:7"
+    },
+    {
+      "id": "tpm-pcr4-7",
+      "statement": "The GBL TPM NV indexes are bound to PCR4 and PCR7 (boot applications and Secure Boot policy), not PCR5 (GPT). A new GBL binary changes PCR4.",
+      "source": "uefi-keys/vm-chain-609d34.sh:4; AWAI-4327"
+    },
+    {
+      "id": "image-hash-in-uki",
+      "statement": "The fleet installer pins the factory raw SHA-256 in /autorun.sh inside the installer UKI's initrd, so every new factory image needs a new installer UKI and its db signing.",
+      "source": "gen-installer-autorun.py docstring; devices/fleets/golden/7735hs-fleet-1.autorun.sh raw_sha"
+    },
+    {
+      "id": "fstab-formattable",
+      "statement": "userdata is formattable with metadata encryption, so Android formats a blank /data at first boot.",
+      "source": "AWAI-4332; virtio-userdata-*.patch"
+    },
+    {
+      "id": "owner-gates",
+      "statement": "db signing and the unit deployment of a new GBL each need the owner's approval. OTA/vbmeta product signing is delegated (AWAI-4298). Installer writes to fleet-listed units are standing-approved. BIOS changes on fleet units need no per-change approval (owner, 2026-12-07).",
+      "source": "owner security constraints (session record)"
+    },
+    {
+      "id": "guarded-ontologies",
+      "statement": "Three guarded ontologies so far: pc-7735hs-shipment and storage-worktree (registered 2026-12-03 by hand, tested in guarded-transitions.test.mts) and awai-7735hs-fleet (2026-12-07, refused by the osdk:accept smoke).",
+      "source": "app-itonami-yataverse test/osdk/guarded-transitions.test.mts:45-46; AWAI-4331"
+    },
+    {
+      "id": "dnsmasq-known-only",
+      "statement": "gad's fleet PXE dnsmasq on 10.10.10.0/24 answers only MACs in /srv/awai-fleet-pxe/pxe.hosts (dhcp-ignore=tag:!known). 609cbf was listed as 'ignore'; Android's DHCPDISCOVERs 14:50-14:56Z were logged as ignored.",
+      "source": "gad awai-4316-fleet/live/pxe/dnsmasq.conf and dnsmasq.log, 2026-12-07; AWAI-4333 comment"
+    },
+    {
+      "id": "android-eth-works",
+      "statement": "Android's Ethernet stack on the 7735HS tracks eth0 (EthernetTracker, regex match) and takes a DHCP lease once the server answers: 609cbf got 10.10.10.98 at 14:58:47Z.",
+      "source": "awai-3612-audit-debug logcat 2026-12-06; dnsmasq.log 2026-12-07"
+    },
+    {
+      "id": "pxe-first-boot-order",
+      "statement": "609cbf's firmware tries PXE over IPv4 and then IPv6 before the disk at every boot (seen on the Comet Q, 2026-12-07). The inet tag makes dnsmasq ignore the unit's PXEClient requests, but the firmware still waits for its timeouts.",
+      "source": "Comet Q screen 2026-12-07; dnsmasq.conf dhcp-ignore=tag:inet,tag:pxe"
+    },
+    {
+      "id": "fleet-uses-pxe",
+      "statement": "Fleet enrollment, installs and recovery boot from PXE (dnsmasq tags enroll, install, installrc, rec13, esprec, dbxv4).",
+      "source": "awai-4316-fleet/live/pxe/dnsmasq.conf"
+    },
+    {
+      "id": "user-no-adb-tcp",
+      "statement": "User (shipping) builds close adb over TCP (virt-common-user-no-adb-tcp.patch, AWAI-3682); wireless debugging (paired TLS) is the remaining network adb route on a user build.",
+      "source": "apply-shipping-debug-lockdown.sh"
+    },
+    {
+      "id": "wifi-chip-rtl8851be",
+      "statement": "The 7735HS Wi-Fi is the Realtek RTL8851BE on rtw89 (1x1 Wi-Fi 6). The image ships no android.hardware.wifi.direct.xml or android.hardware.wifi.aware.xml, and the station interface has p2p_disabled=1 (AWAI-4283). rtw89 has no NAN support in mainline (prior, not measured on the unit).",
+      "source": "rtw8851be-20261125.md; tf-1796450124 permissions; AWAI-4283 patch"
+    },
+    {
+      "id": "no-device-inventory",
+      "statement": "No on-device inventory exists for 609cbf: microphone, speaker and Bluetooth controller presence and the DMI/SSD/TPM serials are unknown until captured over adb.",
+      "source": "search of repo and gad workspaces, 2026-12-07"
+    },
+    {
+      "id": "no-gms",
+      "statement": "Awai OS is AOSP/LineageOS without Google Mobile Services, so Nearby Connections, FCM and Play Integrity are unavailable.",
+      "source": "AWAI-4337"
+    },
+    {
+      "id": "dev-key-allowed",
+      "statement": "The owner allows creating a development signing key (2026-12-07). It is a separate key from the product keys, for dev units only.",
+      "source": "Claude Code session b1e335ef, 2026-12-07"
+    },
+    {
+      "id": "variant-double-build",
+      "statement": "user and userdebug are separate full build variants with separate outputs and signing. Keeping a dev unit on each release means a second full build per release (gad machine time 3-12 h, mostly unattended) plus its signing, as well as the user build that ships.",
+      "source": "AOSP build variants; owner question 2026-12-07"
+    },
+    {
+      "id": "rc-cadence",
+      "statement": "RC line 1796450117 to 1796450124 (8 builds) was produced over about three days in December 2026, so releases ran at several per week.",
+      "source": "AWAI-4333 / OTA ledger, 2026-12-05..07"
+    },
+    {
+      "id": "agent-operated",
+      "statement": "Awai OS is operated by AI agents as well as people (owner, 2026-12-07), so an agent needs a sanctioned way into a shipped unit.",
+      "source": "Claude Code session b1e335ef, 2026-12-07"
+    },
+    {
+      "id": "adb-is-full-shell",
+      "statement": "adb gives a full shell and app install on the unit. A paired wireless-debugging key is a standing credential until revoked. Android turns wireless debugging off when the network changes unless the network is marked always allowed.",
+      "source": "AOSP AdbDebuggingManager behaviour (prior, not measured on this build)"
+    },
+    {
+      "id": "eth-adb-needs-framework-patch",
+      "statement": "AOSP wireless debugging needs a Wi-Fi connection: AdbDebuggingManager.getCurrentWifiApInfo() returns null without one (open TODO b/373819573). An Ethernet-only unit needs patches/frameworks-base-adb-ethernet.patch in services.jar.",
+      "source": "frameworks/base at tree e0b6e7689b9e, read 2026-12-08 (AWAI-4341)"
+    },
+    {
+      "id": "platform-key-not-delegated",
+      "statement": "RC system APKs are signed with the Awai product platform key (CN=platform, O=Awai OS). The delegated signer covers only ota-release and avb-release, so a changed platform-signed APK needs an owner signature for every RC.",
+      "source": "apksigner on RC 1796450124 LineageSetupWizard.apk; android/release-signing/delegated/README.md (2026-12-08)"
+    },
+    {
+      "id": "comet-clicks-not-agent-drivable",
+      "statement": "Agent mouse clicks sent through the Comet Q web UI did not register in Android, in Absolute or Relative mode; keyboard input worked on simple pages only.",
+      "source": "measured on 7735hs-609cbf through glkvm.local, 2026-12-07"
+    },
+    {
+      "id": "gad-build-disk-refused",
+      "statement": "The AWAI-4341 framework/app build (estimated 60 GiB) was refused by the disk admission gate: 55.7 GiB free against a 40 GiB floor, shortfall 44.3 GiB, 0 GiB collectable.",
+      "source": "disk-control.mts admit, 2026-12-08 (AWAI-4348)"
+    }
+  ],
+  "tasks": [
+    {
+      "taskId": "rc-recipe",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Find the RC-line recipe and add the standard-apps overlay; check every APK digest, signer and ABI",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 2,
+      "pessimisticHours": 4,
+      "dependsOn": [],
+      "estimateBasis": "prior: the receipt and overlay exist on gad; recipe reading not timed",
+      "confidence": "low"
+    },
+    {
+      "taskId": "rc-build",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Build the next RC-line target-files on gad and check the six APKs against the receipt",
+      "gate": "none",
+      "optimisticHours": 3,
+      "likelyHours": 5,
+      "pessimisticHours": 10,
+      "dependsOn": [
+        "rc-recipe"
+      ],
+      "estimateBasis": "prior: AOSP build on gad, not timed for this line",
+      "confidence": "low"
+    },
+    {
+      "taskId": "product-sign",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Product-sign the RC (owner 1Password approval)",
+      "gate": "standing-approval",
+      "optimisticHours": 0.5,
+      "likelyHours": 2,
+      "pessimisticHours": 24,
+      "dependsOn": [
+        "rc-build"
+      ],
+      "estimateBasis": "prior: the signing itself is short; the pessimistic end is the owner not being available the same day; gate corrected 2026-12-07: OTA and vbmeta product signing is delegated under AWAI-4298 (daily limit 12), not a per-change owner approval",
+      "confidence": "low",
+      "basisFacts": {
+        "gate": "owner-gates"
+      }
+    },
+    {
+      "taskId": "ota-unit2",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "OTA from 1796450123 on unit #2: app list, apps launch, AVB green and locked, user data kept",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 2,
+      "pessimisticHours": 4,
+      "dependsOn": [
+        "product-sign"
+      ],
+      "estimateBasis": "AWAI-4303 adb-only OTA script and AWAI-4307 unattended apply",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "userdata-assets",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "Read what userdata-factory.raw and the factory metadata carry (Recovery v12 assets)",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 2,
+      "pessimisticHours": 4,
+      "dependsOn": [],
+      "estimateBasis": "prior: read-only inspection of two images",
+      "confidence": "low"
+    },
+    {
+      "taskId": "vm-relocate-userdata",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "VM: after the raw write, move p13 userdata to LBA 60434432..end, blank its head and metadata; check setup, full /data, unchanged GBL/TPM/AVB; negative control",
+      "gate": "none",
+      "optimisticHours": 3,
+      "likelyHours": 5,
+      "pessimisticHours": 10,
+      "dependsOn": [
+        "userdata-assets"
+      ],
+      "estimateBasis": "prior: lab/misc-recovery/vm-repro.sh exists; screendump readout of /data",
+      "confidence": "low"
+    },
+    {
+      "taskId": "compose-full-disk",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "Compose a raw the exact size of the 256 GB disk with userdata after p14 to the end",
+      "gate": "none",
+      "optimisticHours": 2,
+      "likelyHours": 3,
+      "pessimisticHours": 6,
+      "dependsOn": [
+        "userdata-assets"
+      ],
+      "estimateBasis": "prior: compose-rc-factory.sh change and a 256 GB sparse raw",
+      "confidence": "low"
+    },
+    {
+      "taskId": "vm-full-disk",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "VM: boot the full-disk raw; check setup, full /data, unchanged GBL/TPM/AVB; negative control",
+      "gate": "none",
+      "optimisticHours": 3,
+      "likelyHours": 5,
+      "pessimisticHours": 10,
+      "dependsOn": [
+        "compose-full-disk"
+      ],
+      "estimateBasis": "prior: as vm-relocate-userdata",
+      "confidence": "low"
+    },
+    {
+      "taskId": "gbl-profile",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "Move p14 to the disk end in the device file, regenerate the EFI profile and build a new GBL",
+      "gate": "none",
+      "optimisticHours": 2,
+      "likelyHours": 4,
+      "pessimisticHours": 8,
+      "dependsOn": [
+        "userdata-assets"
+      ],
+      "estimateBasis": "prior: gen-efi-profile.py and the GBL build",
+      "confidence": "low"
+    },
+    {
+      "taskId": "gbl-db-sign",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "db-sign the new GBL (owner 1Password approval)",
+      "gate": "owner-approval",
+      "optimisticHours": 0.5,
+      "likelyHours": 2,
+      "pessimisticHours": 24,
+      "dependsOn": [
+        "gbl-profile"
+      ],
+      "estimateBasis": "as product-sign",
+      "confidence": "low"
+    },
+    {
+      "taskId": "vm-tpm-recommission",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "VM: new GBL changes PCR4; re-commission the TPM NV indexes and prove no SLOT_STORAGE loop",
+      "gate": "none",
+      "optimisticHours": 4,
+      "likelyHours": 8,
+      "pessimisticHours": 16,
+      "dependsOn": [
+        "gbl-db-sign"
+      ],
+      "estimateBasis": "AWAI-4327 / AWAI-4329: the PCR4 boot loop took most of a day to diagnose",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "gbl-unit-deploy",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "Deploy the new GBL to the fleet units (owner approval)",
+      "gate": "owner-approval",
+      "optimisticHours": 0.5,
+      "likelyHours": 2,
+      "pessimisticHours": 24,
+      "dependsOn": [
+        "vm-tpm-recommission"
+      ],
+      "estimateBasis": "as product-sign",
+      "confidence": "low"
+    },
+    {
+      "taskId": "compose-factory",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Compose the next factory image from the signed RC",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 1.5,
+      "pessimisticHours": 3,
+      "dependsOn": [
+        "product-sign"
+      ],
+      "estimateBasis": "compose-rc-factory.sh run for 1796450117",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "installer-uki",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Regenerate the fleet autorun with the new raw SHA-256 and build the installer UKI",
+      "gate": "none",
+      "optimisticHours": 0.5,
+      "likelyHours": 1,
+      "pessimisticHours": 2,
+      "dependsOn": [
+        "compose-factory"
+      ],
+      "estimateBasis": "gen-installer-autorun.py is deterministic; UKI build",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "installer-db-sign",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "db-sign the installer UKI (owner 1Password approval)",
+      "gate": "owner-approval",
+      "optimisticHours": 0.5,
+      "likelyHours": 2,
+      "pessimisticHours": 24,
+      "dependsOn": [
+        "installer-uki"
+      ],
+      "estimateBasis": "as product-sign",
+      "confidence": "low"
+    },
+    {
+      "taskId": "install-unit",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Install the factory image on 7735hs-609cbf through the fleet and read it back",
+      "gate": "standing-approval",
+      "optimisticHours": 1,
+      "likelyHours": 2,
+      "pessimisticHours": 4,
+      "dependsOn": [
+        "installer-db-sign"
+      ],
+      "estimateBasis": "AWAI-4316 fleet install of 1796450117",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "compose-factory-2",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4332",
+      "title": "Compose the factory image again for the /data change",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 1.5,
+      "pessimisticHours": 3,
+      "dependsOn": [
+        "install-unit",
+        "vm-relocate-userdata"
+      ],
+      "estimateBasis": "as compose-factory",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "installer-uki-2",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4332",
+      "title": "Build the installer UKI again",
+      "gate": "none",
+      "optimisticHours": 0.5,
+      "likelyHours": 1,
+      "pessimisticHours": 2,
+      "dependsOn": [
+        "compose-factory-2"
+      ],
+      "estimateBasis": "as installer-uki",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "installer-db-sign-2",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4332",
+      "title": "db-sign the installer UKI again (owner 1Password approval)",
+      "gate": "owner-approval",
+      "optimisticHours": 0.5,
+      "likelyHours": 2,
+      "pessimisticHours": 24,
+      "dependsOn": [
+        "installer-uki-2"
+      ],
+      "estimateBasis": "as product-sign",
+      "confidence": "low"
+    },
+    {
+      "taskId": "install-unit-2",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4332",
+      "title": "Install again on 7735hs-609cbf and read it back",
+      "gate": "standing-approval",
+      "optimisticHours": 1,
+      "likelyHours": 2,
+      "pessimisticHours": 4,
+      "dependsOn": [
+        "installer-db-sign-2"
+      ],
+      "estimateBasis": "as install-unit",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "eth-dhcp-tag",
+      "questionId": "q-eth-ipv4",
+      "issueKey": "AWAI-4333",
+      "title": "Give the unit an inet-tagged static lease in the fleet dnsmasq and reload it",
+      "gate": "none",
+      "optimisticHours": 0.1,
+      "likelyHours": 0.2,
+      "pessimisticHours": 0.5,
+      "dependsOn": [],
+      "estimateBasis": "measured: done in about 10 minutes on 2026-12-07",
+      "confidence": "high"
+    },
+    {
+      "taskId": "eth-link-flap",
+      "questionId": "q-eth-ipv4",
+      "issueKey": "AWAI-4333",
+      "title": "Make Android retry DHCP (it retried on its own within 3 minutes)",
+      "gate": "none",
+      "optimisticHours": 0,
+      "likelyHours": 0.05,
+      "pessimisticHours": 0.5,
+      "dependsOn": [
+        "eth-dhcp-tag"
+      ],
+      "estimateBasis": "measured 2026-12-07: lease at 14:58:47Z, about 2 minutes after the reload",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "eth-os-rebuild",
+      "questionId": "q-eth-ipv4",
+      "issueKey": "AWAI-4333",
+      "title": "Rebuild an RC with an Ethernet change and OTA it",
+      "gate": "none",
+      "optimisticHours": 3,
+      "likelyHours": 5,
+      "pessimisticHours": 10,
+      "dependsOn": [],
+      "estimateBasis": "prior: RC-line derive + delegated sign + OTA, 1796450124 took about 5 h",
+      "confidence": "low"
+    },
+    {
+      "taskId": "owner-wifi-psk",
+      "questionId": "q-eth-ipv4",
+      "issueKey": "AWAI-4333",
+      "title": "The owner types the Wi-Fi password on the unit (the agent may not)",
+      "gate": "owner-approval",
+      "optimisticHours": 0.1,
+      "likelyHours": 0.25,
+      "pessimisticHours": 1,
+      "dependsOn": [],
+      "estimateBasis": "prior: one screen in setup",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "lan-router-dhcp",
+      "questionId": "q-eth-ipv4",
+      "issueKey": "AWAI-4333",
+      "title": "Turn on a general DHCP server on the fleet LAN",
+      "gate": "none",
+      "optimisticHours": 0.5,
+      "likelyHours": 1,
+      "pessimisticHours": 3,
+      "dependsOn": [],
+      "estimateBasis": "prior",
+      "confidence": "low"
+    },
+    {
+      "taskId": "bios-disk-first",
+      "questionId": "q-pxe-first",
+      "issueKey": "AWAI-4333",
+      "title": "Put the Awai OS boot entry first in the BIOS boot order of a deployed unit, through the Comet Q",
+      "gate": "standing-approval",
+      "optimisticHours": 0.2,
+      "likelyHours": 0.4,
+      "pessimisticHours": 1,
+      "dependsOn": [],
+      "estimateBasis": "prior: one BIOS screen per unit; BIOS changes need no per-change approval (owner 2026-12-07)",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "bios-netboot-off",
+      "questionId": "q-pxe-first",
+      "issueKey": "AWAI-4333",
+      "title": "Disable network boot in the BIOS of every unit",
+      "gate": "standing-approval",
+      "optimisticHours": 0.2,
+      "likelyHours": 0.4,
+      "pessimisticHours": 1,
+      "dependsOn": [],
+      "estimateBasis": "prior",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "bios-boot-menu",
+      "questionId": "q-pxe-first",
+      "issueKey": "AWAI-4333",
+      "title": "Pick the disk from the one-time boot menu at every boot",
+      "gate": "none",
+      "optimisticHours": 0.02,
+      "likelyHours": 0.03,
+      "pessimisticHours": 0.05,
+      "dependsOn": [],
+      "estimateBasis": "prior: a key press per boot",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "dev-options",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4333",
+      "title": "Enable developer options and wireless debugging through the Comet Q",
+      "gate": "none",
+      "optimisticHours": 0.2,
+      "likelyHours": 0.3,
+      "pessimisticHours": 1,
+      "dependsOn": [],
+      "estimateBasis": "prior: Comet keyboard navigation, clicks do not register",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "adb-pair",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4333",
+      "title": "Pair adb with the pairing code and record the endpoint in OSDK",
+      "gate": "none",
+      "optimisticHours": 0.1,
+      "likelyHours": 0.2,
+      "pessimisticHours": 0.5,
+      "dependsOn": [
+        "dev-options"
+      ],
+      "estimateBasis": "prior",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "owner-wifi-psk-adb",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4333",
+      "title": "The owner connects the unit to Wi-Fi (types the password)",
+      "gate": "owner-approval",
+      "optimisticHours": 0.1,
+      "likelyHours": 0.25,
+      "pessimisticHours": 1,
+      "dependsOn": [],
+      "estimateBasis": "prior",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "usb-cable",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4333",
+      "title": "The owner connects a USB cable between gad and the unit and accepts the USB debugging prompt",
+      "gate": "owner-approval",
+      "optimisticHours": 0.1,
+      "likelyHours": 0.3,
+      "pessimisticHours": 1,
+      "dependsOn": [],
+      "estimateBasis": "prior",
+      "confidence": "low"
+    },
+    {
+      "taskId": "dev-unit-flash",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4340",
+      "title": "Install a userdebug dev build with adb on by default (see q-dev-flavor)",
+      "gate": "none",
+      "optimisticHours": 6,
+      "likelyHours": 10,
+      "pessimisticHours": 20,
+      "dependsOn": [],
+      "estimateBasis": "prior: full userdebug build plus dev GBL and install, not timed",
+      "confidence": "low"
+    },
+    {
+      "taskId": "dev-key",
+      "questionId": "q-dev-flavor",
+      "issueKey": "AWAI-4340",
+      "title": "Create the dev AVB/OTA keys (separate from product keys) and record their public halves",
+      "gate": "none",
+      "optimisticHours": 0.3,
+      "likelyHours": 0.5,
+      "pessimisticHours": 1,
+      "dependsOn": [],
+      "estimateBasis": "prior: avbtool + openssl, minutes",
+      "confidence": "high"
+    },
+    {
+      "taskId": "userdebug-build",
+      "questionId": "q-dev-flavor",
+      "issueKey": "AWAI-4340",
+      "title": "Full userdebug build of the lineage desktop target on gad",
+      "gate": "none",
+      "optimisticHours": 3,
+      "likelyHours": 6,
+      "pessimisticHours": 12,
+      "dependsOn": [
+        "dev-key"
+      ],
+      "estimateBasis": "prior: gad AOSP build, not timed for a userdebug variant",
+      "confidence": "low"
+    },
+    {
+      "taskId": "dev-gbl",
+      "questionId": "q-dev-flavor",
+      "issueKey": "AWAI-4340",
+      "title": "Build a GBL that trusts the dev AVB key and get it db-signed for dev units",
+      "gate": "owner-approval",
+      "optimisticHours": 1,
+      "likelyHours": 2,
+      "pessimisticHours": 4,
+      "dependsOn": [
+        "dev-key"
+      ],
+      "estimateBasis": "prior: GBL rebuild and one db signing prompt",
+      "confidence": "low"
+    },
+    {
+      "taskId": "dev-unit-install",
+      "questionId": "q-dev-flavor",
+      "issueKey": "AWAI-4340",
+      "title": "Install the dev build and dev GBL on a dedicated dev unit",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 1.5,
+      "pessimisticHours": 4,
+      "dependsOn": [
+        "userdebug-build",
+        "dev-gbl"
+      ],
+      "estimateBasis": "prior: installer flow",
+      "confidence": "low"
+    },
+    {
+      "taskId": "eng-build",
+      "questionId": "q-dev-flavor",
+      "issueKey": "AWAI-4340",
+      "title": "Full eng build of the lineage desktop target on gad",
+      "gate": "none",
+      "optimisticHours": 3,
+      "likelyHours": 6,
+      "pessimisticHours": 12,
+      "dependsOn": [
+        "dev-key"
+      ],
+      "estimateBasis": "prior: gad AOSP build, not timed for a userdebug variant",
+      "confidence": "low"
+    },
+    {
+      "taskId": "dev-unit-install-eng",
+      "questionId": "q-dev-flavor",
+      "issueKey": "AWAI-4340",
+      "title": "Install the eng build and dev GBL on a dedicated dev unit",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 1.5,
+      "pessimisticHours": 4,
+      "dependsOn": [
+        "eng-build",
+        "dev-gbl"
+      ],
+      "estimateBasis": "prior: installer flow",
+      "confidence": "low"
+    },
+    {
+      "taskId": "setup-agent-step",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4341",
+      "title": "Add an \"Agent access\" step to the setup wizard: with on-screen consent, turn on wireless debugging and show the pairing code or QR; revocable in Settings; adb TCP 5555 stays closed",
+      "gate": "none",
+      "optimisticHours": 4,
+      "likelyHours": 8,
+      "pessimisticHours": 16,
+      "dependsOn": [],
+      "estimateBasis": "prior: LineageSetupWizard page + settings write + tests; not timed",
+      "confidence": "low"
+    },
+    {
+      "taskId": "setup-agent-rc",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4341",
+      "title": "Ship the step in the next RC (RC-line derive, delegated signing, OTA)",
+      "gate": "standing-approval",
+      "optimisticHours": 3,
+      "likelyHours": 5,
+      "pessimisticHours": 10,
+      "dependsOn": [
+        "setup-agent-step"
+      ],
+      "estimateBasis": "measured once: 1796450124 took about 5 h",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "agent-pair-unit",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4341",
+      "title": "Per unit: the person on site approves the step; the agent pairs with the shown code and records the endpoint in OSDK",
+      "gate": "none",
+      "optimisticHours": 0.05,
+      "likelyHours": 0.1,
+      "pessimisticHours": 0.3,
+      "dependsOn": [
+        "setup-agent-rc"
+      ],
+      "estimateBasis": "prior",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "agent-bridge",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4337",
+      "title": "A scoped agent bridge in Awai Services (accessibility and intents with per-operation consent) instead of adb",
+      "gate": "none",
+      "optimisticHours": 20,
+      "likelyHours": 40,
+      "pessimisticHours": 80,
+      "dependsOn": [],
+      "estimateBasis": "prior: new privileged service, part of AWAI-4337",
+      "confidence": "low"
+    }
+  ],
+  "questions": [
+    {
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "question": "When to build the standard-apps RC and compose its factory image, given AWAI-4332 also needs a new factory image",
+      "method": "toc-cpm",
+      "options": [
+        {
+          "optionId": "4333-batch",
+          "label": "Build and product-sign the RC now; compose one factory image with the AWAI-4332 /data change",
+          "taskIds": [
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "ota-unit2",
+            "userdata-assets",
+            "vm-relocate-userdata",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit"
+          ],
+          "extraDependsOn": {
+            "compose-factory": [
+              "vm-relocate-userdata"
+            ]
+          },
+          "breaksRequirement": "",
+          "failureProbability": 0.25,
+          "reworkHours": 6
+        },
+        {
+          "optionId": "4333-separate",
+          "label": "Compose a factory image for the apps now, and another one later for /data",
+          "taskIds": [
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "ota-unit2",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit",
+            "userdata-assets",
+            "vm-relocate-userdata",
+            "compose-factory-2",
+            "installer-uki-2",
+            "installer-db-sign-2",
+            "install-unit-2"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.25,
+          "reworkHours": 6
+        },
+        {
+          "optionId": "4333-wait",
+          "label": "Do not build the RC until AWAI-4332 is settled",
+          "taskIds": [
+            "userdata-assets",
+            "vm-relocate-userdata",
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "ota-unit2",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit"
+          ],
+          "extraDependsOn": {
+            "rc-recipe": [
+              "vm-relocate-userdata"
+            ]
+          },
+          "breaksRequirement": "",
+          "failureProbability": 0.25,
+          "reworkHours": 6
+        }
+      ],
+      "choice": {
+        "optionId": "4333-batch",
+        "decidedBy": "Kawasaki Jun (owner)",
+        "decidedAt": "2026-12-07T14:30:00Z",
+        "source": "Claude Code session b1e335ef, 2026-12-07: \"では推奨を私の判断結果とする\" (recorded on AWAI-4333, AWAI-4332, AWAI-4331)"
+      }
+    },
+    {
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "question": "How to give /data the whole 256 GB disk",
+      "method": "toc-cpm",
+      "unitsForecast": {
+        "low": 2,
+        "likely": 10,
+        "high": 50,
+        "basis": "fleet-1 has 2 units today; later shipments unknown",
+        "confidence": "low"
+      },
+      "options": [
+        {
+          "optionId": "4332-relocate",
+          "label": "Installer moves p13 userdata after p14 to the disk end (GBL, p14 and PCRs unchanged)",
+          "taskIds": [
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "userdata-assets",
+            "vm-relocate-userdata",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit"
+          ],
+          "sharedWith": "4333-batch: compose, UKI and db signing are the ones AWAI-4333 needs anyway",
+          "breaksRequirement": "",
+          "failureProbability": 0.25,
+          "reworkHours": 6,
+          "perUnitHours": 0,
+          "extraDependsOn": {
+            "compose-factory": [
+              "vm-relocate-userdata"
+            ]
+          }
+        },
+        {
+          "optionId": "4332-full-disk-raw",
+          "label": "Compose a raw the exact size of the 256 GB disk",
+          "taskIds": [
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "userdata-assets",
+            "compose-full-disk",
+            "vm-full-disk",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.15,
+          "reworkHours": 6,
+          "perUnitHours": 0.08,
+          "note": "writes and reads back about 220 GB more per unit (about 5 min at 1.5-2 GB/s), fills every NAND block with zeros, and needs one image per disk size",
+          "extraDependsOn": {
+            "compose-factory": [
+              "vm-full-disk"
+            ]
+          }
+        },
+        {
+          "optionId": "4332-move-p14",
+          "label": "Move p14 to the disk end and grow userdata in place (new GBL)",
+          "taskIds": [
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "userdata-assets",
+            "gbl-profile",
+            "gbl-db-sign",
+            "vm-tpm-recommission",
+            "gbl-unit-deploy",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit"
+          ],
+          "extraDependsOn": {
+            "compose-factory": [
+              "gbl-unit-deploy"
+            ]
+          },
+          "breaksRequirement": "",
+          "failureProbability": 0.5,
+          "reworkHours": 12,
+          "perUnitHours": 0
+        },
+        {
+          "optionId": "4332-keep-16g",
+          "label": "Keep /data at 16 GiB",
+          "taskIds": [],
+          "breaksRequirement": "apps-bundled + userdata-16g: the bundled Murakumo needs the text and image models; 10 GB free on unit #2 does not hold them (AWAI-4285)",
+          "failureProbability": 0,
+          "reworkHours": 0,
+          "perUnitHours": 0
+        }
+      ],
+      "choice": {
+        "optionId": "4332-relocate",
+        "decidedBy": "Kawasaki Jun (owner)",
+        "decidedAt": "2026-12-07T14:30:00Z",
+        "source": "Claude Code session b1e335ef, 2026-12-07: \"では推奨を私の判断結果とする\" (recorded on AWAI-4333, AWAI-4332, AWAI-4331)"
+      }
+    },
+    {
+      "questionId": "q-4331",
+      "issueKey": "AWAI-4331",
+      "question": "How to accept guarded ontologies such as awai-7735hs-fleet into Yataverse",
+      "method": "break-even",
+      "usesForecast": {
+        "low": 3,
+        "likely": 6,
+        "high": 12,
+        "basis": "3 guarded ontologies between 2026-12-03 and 2026-12-07; forecast over 90 days, discounted for the early burst",
+        "confidence": "low"
+      },
+      "options": [
+        {
+          "optionId": "4331-acceptance-cases",
+          "label": "Option 1: the smoke takes per-ontology valid cases; criteria-only INVALID on synthetic data becomes a warning",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 2,
+          "fixedHours": 5,
+          "perUseHours": 0.5
+        },
+        {
+          "optionId": "4331-manual",
+          "label": "Option 2: register by hand like pc-7735hs-shipment, with a guarded-transitions test",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 1,
+          "fixedHours": 0,
+          "perUseHours": 1.5
+        }
+      ],
+      "choice": {
+        "optionId": "4331-acceptance-cases",
+        "decidedBy": "Kawasaki Jun (owner)",
+        "decidedAt": "2026-12-07T14:30:00Z",
+        "source": "Claude Code session b1e335ef, 2026-12-07: \"では推奨を私の判断結果とする\" (recorded on AWAI-4333, AWAI-4332, AWAI-4331)"
+      }
+    },
+    {
+      "questionId": "q-eth-ipv4",
+      "issueKey": "AWAI-4333",
+      "question": "How to give 609cbf an IPv4 address on Ethernet so it can be reached for adb and OTA",
+      "method": "toc-cpm",
+      "options": [
+        {
+          "optionId": "eth-dhcp-inet-tag",
+          "label": "Answer the unit in the fleet dnsmasq (inet tag, static 10.10.10.98), as for 609d34",
+          "taskIds": [
+            "eth-dhcp-tag",
+            "eth-link-flap"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.05,
+          "reworkHours": 0.5,
+          "note": "Taken 2026-12-07; lease confirmed."
+        },
+        {
+          "optionId": "eth-os-rebuild",
+          "label": "Change the OS and ship a new RC",
+          "taskIds": [
+            "eth-os-rebuild"
+          ],
+          "breaksRequirement": "the defect is not in the OS (dnsmasq ignored the unit), and the OTA of a new RC needs the adb this is meant to give",
+          "failureProbability": 0.1,
+          "reworkHours": 1,
+          "note": "Proposed before the root cause was found.",
+          "basisFacts": {
+            "breaksRequirement": "dnsmasq-known-only"
+          }
+        },
+        {
+          "optionId": "eth-owner-wifi",
+          "label": "Skip Ethernet and have the owner join the unit to Wi-Fi",
+          "taskIds": [
+            "owner-wifi-psk"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 0.5,
+          "note": "Works, but spends an owner action (the constraint) and leaves Ethernet unused."
+        },
+        {
+          "optionId": "eth-router-dhcp",
+          "label": "Run a general DHCP server on the fleet LAN",
+          "taskIds": [
+            "lan-router-dhcp"
+          ],
+          "breaksRequirement": "the fleet LAN answers only known MACs so that unknown hosts cannot PXE-boot the installers (dhcp-ignore=tag:!known)",
+          "failureProbability": 0.1,
+          "reworkHours": 1
+        }
+      ],
+      "choice": {
+        "optionId": "eth-dhcp-inet-tag",
+        "decidedBy": "agent, under the owner's instruction to fix Ethernet IPv4",
+        "decidedAt": "2026-12-07T15:00:00Z",
+        "source": "Claude Code session b1e335ef; AWAI-4333 comment 2026-12-07"
+      }
+    },
+    {
+      "questionId": "q-pxe-first",
+      "issueKey": "AWAI-4333",
+      "question": "How to stop deployed units from trying PXE before the disk at every boot",
+      "method": "break-even",
+      "options": [
+        {
+          "optionId": "pxe-bios-disk-first",
+          "label": "BIOS: put the Awai OS entry first on deployed units; keep network boot available for re-installs",
+          "taskIds": [
+            "bios-disk-first"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 0.5,
+          "note": "0.4 h per unit in the BIOS through the Comet Q, for about 10 units. Keeps PXE for enrollment and recovery through the one-time boot menu. No per-change owner approval (owner 2026-12-07).",
+          "fixedHours": 4,
+          "perUseHours": 0
+        },
+        {
+          "optionId": "pxe-dnsmasq-ignore",
+          "label": "Leave the boot order; dnsmasq ignores the unit's PXE requests (inet tag)",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0,
+          "reworkHours": 0,
+          "note": "In place since 2026-12-07 as the interim. Each boot still waits for the firmware PXE timeouts (IPv4, then IPv6), about 70 s = 0.02 h.",
+          "fixedHours": 0,
+          "perUseHours": 0.02,
+          "basisFacts": {
+            "perUseHours": "pxe-first-boot-order"
+          }
+        },
+        {
+          "optionId": "pxe-bios-netboot-off",
+          "label": "BIOS: disable network boot on every unit",
+          "taskIds": [
+            "bios-netboot-off"
+          ],
+          "breaksRequirement": "enrollment, installs and recovery boot from PXE (fact fleet-uses-pxe)",
+          "failureProbability": 0.1,
+          "reworkHours": 1,
+          "fixedHours": 4,
+          "perUseHours": 0
+        },
+        {
+          "optionId": "pxe-boot-menu",
+          "label": "Pick the disk from the one-time boot menu at every boot",
+          "taskIds": [
+            "bios-boot-menu"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.2,
+          "reworkHours": 0.1,
+          "note": "Manual at every boot; not for shipped units.",
+          "fixedHours": 0,
+          "perUseHours": 0.03
+        }
+      ],
+      "usesForecast": {
+        "low": 60,
+        "likely": 900,
+        "high": 4500,
+        "basis": "prior: boots across the fleet over 90 days; 2 units today, about 10 likely (as q-4332), 50 high; one boot per unit-day",
+        "confidence": "low"
+      }
+    },
+    {
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4333",
+      "question": "Which adb route to use for fleet units that run a user (shipping) build, counted over the units to bring under adb",
+      "method": "break-even",
+      "options": [
+        {
+          "optionId": "adb-setup-agent-step",
+          "label": "User build with an \"Agent access\" step in setup: on-screen consent turns on paired wireless debugging; revocable",
+          "taskIds": [
+            "setup-agent-step",
+            "setup-agent-rc",
+            "agent-pair-unit"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.2,
+          "reworkHours": 3,
+          "note": "Owner proposal 2026-12-07 (agents operate Android). One build, no dev key. Each unit still needs a person to approve on screen once. Keeps adb TCP 5555 closed (fact user-no-adb-tcp). The pairing key is a standing full-shell credential (fact adb-is-full-shell): revoke on hand-over to a customer. The person approving is the one doing first-boot setup anyway, so no extra trip per unit; the Comet routes need someone to move the Comet to each unit.",
+          "fixedHours": 13,
+          "perUseHours": 0.1,
+          "basisFacts": {
+            "perUseHours": "agent-operated"
+          }
+        },
+        {
+          "optionId": "adb-comet-setup",
+          "label": "User build as is; the agent enables developer options and wireless debugging through the Comet Q",
+          "taskIds": [
+            "dev-options",
+            "adb-pair"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.3,
+          "reworkHours": 0.5,
+          "note": "Owner proposal 2026-12-07. Works today on units with a Comet attached (one Comet per site, moved by hand). Clicks do not register on the Comet; keyboard navigation only. Per unit: about 0.8 h of Comet navigation plus about 0.25 h for a person to move the Comet cables to the unit.",
+          "fixedHours": 0,
+          "perUseHours": 1.05,
+          "basisFacts": {
+            "perUseHours": "agent-operated"
+          }
+        },
+        {
+          "optionId": "adb-wireless-ethernet",
+          "label": "Wireless debugging over Ethernet (no Wi-Fi)",
+          "taskIds": [
+            "dev-options",
+            "adb-pair"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.5,
+          "reworkHours": 0.5,
+          "note": "Android has required Wi-Fi for wireless debugging; unmeasured on this build. No owner action if it works. Per unit it still needs someone at the screen (Comet or on site) to enable developer options. Same screen work as adb-comet-setup; it differs only in not needing Wi-Fi.",
+          "fixedHours": 0,
+          "perUseHours": 1.05
+        },
+        {
+          "optionId": "adb-wireless-wifi",
+          "label": "Wireless debugging over Wi-Fi after the owner joins the unit to Wi-Fi",
+          "taskIds": [
+            "owner-wifi-psk-adb",
+            "dev-options",
+            "adb-pair"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 0.5,
+          "fixedHours": 0,
+          "perUseHours": 1.3
+        },
+        {
+          "optionId": "adb-usb",
+          "label": "USB adb from gad over a cable",
+          "taskIds": [
+            "usb-cable",
+            "dev-options"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.4,
+          "reworkHours": 1,
+          "note": "Depends on USB device mode on the 7735HS, unmeasured.",
+          "fixedHours": 0,
+          "perUseHours": 1.3
+        },
+        {
+          "optionId": "adb-dev-unit",
+          "label": "Use a userdebug dev unit with adb on by default",
+          "taskIds": [
+            "dev-unit-flash"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.2,
+          "reworkHours": 2,
+          "note": "For development, not for product units; see q-dev-flavor.",
+          "fixedHours": 0,
+          "perUseHours": 11
+        },
+        {
+          "optionId": "adb-agent-bridge",
+          "label": "No adb for agents: a scoped agent bridge in Awai Services",
+          "taskIds": [
+            "agent-bridge"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.4,
+          "reworkHours": 10,
+          "note": "Least privilege for customer units; does not cover OS development (no shell).",
+          "fixedHours": 40,
+          "perUseHours": 0.1
+        },
+        {
+          "optionId": "adb-tcp-5555",
+          "label": "adb over TCP port 5555",
+          "taskIds": [],
+          "breaksRequirement": "user builds close adb over TCP (fact user-no-adb-tcp)",
+          "failureProbability": 0.1,
+          "reworkHours": 1,
+          "fixedHours": 0,
+          "perUseHours": 0.1
+        }
+      ],
+      "usesForecast": {
+        "low": 2,
+        "likely": 10,
+        "high": 50,
+        "basis": "units, same forecast as q-4332",
+        "confidence": "low"
+      },
+      "openMeasurements": [
+        "whether wireless debugging starts with Ethernet only on this user build",
+        "whether the 7735HS USB-C port can act as a USB device for adb",
+        "time per unit to enable wireless debugging through the Comet Q (first run on 609cbf)"
+      ],
+      "choice": {
+        "optionId": "adb-setup-agent-step",
+        "decidedBy": "Kawasaki Jun (owner)",
+        "decidedAt": "2026-12-08T00:30:00Z",
+        "source": "Claude Code session b1e335ef, 2026-12-08: \"(b) 別アプリ AwaiAgentAccess を足す方式（推奨）\" (implementation: separate priv-app, recorded on AWAI-4341)"
+      }
+    },
+    {
+      "questionId": "q-dev-flavor",
+      "issueKey": "AWAI-4340",
+      "question": "How to develop and debug Awai OS on 7735HS hardware without reinstalling the product image each time",
+      "method": "break-even",
+      "usesForecast": {
+        "low": 10,
+        "likely": 30,
+        "high": 80,
+        "basis": "prior: dev iterations per month (system change, push, check); December sessions ran a few per working day; unmeasured",
+        "confidence": "low"
+      },
+      "options": [
+        {
+          "optionId": "dev-userdebug-devkey",
+          "label": "Dev units: userdebug build signed with a dev key, adb on, setup skipped; product units stay user",
+          "taskIds": [
+            "dev-key",
+            "userdebug-build",
+            "dev-gbl",
+            "dev-unit-install"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.25,
+          "reworkHours": 4,
+          "fixedHours": 10.5,
+          "perUseHours": 0.8,
+          "note": "LineageOS practice: m <module>, adb root/remount/sync, logcat. Needs one db signing for the dev GBL. Revised 2026-12-07: a second full build and signing per release to keep the dev unit current (fact variant-double-build); attended time about 0.5 h per release at about one release per dev iteration, added to the 0.3 h per iteration.",
+          "basisFacts": {
+            "perUseHours": "variant-double-build"
+          }
+        },
+        {
+          "optionId": "dev-user-ota",
+          "label": "Product user build only; every system change goes through an RC-line OTA",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 1,
+          "fixedHours": 0,
+          "perUseHours": 1.5,
+          "note": "Today's way: derive target-files, delegated signing, ota_cycle.py. 1796450124 took about 5 h end to end with the first-time APK checks."
+        },
+        {
+          "optionId": "dev-eng",
+          "label": "Dev units: eng build",
+          "taskIds": [
+            "dev-key",
+            "eng-build",
+            "dev-gbl",
+            "dev-unit-install-eng"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.4,
+          "reworkHours": 4,
+          "fixedHours": 10.5,
+          "perUseHours": 0.8,
+          "note": "Permissive defaults diverge further from the product than userdebug; bugs found there may not exist on user builds and the reverse. Revised 2026-12-07: a second full build and signing per release to keep the dev unit current (fact variant-double-build); attended time about 0.5 h per release at about one release per dev iteration, added to the 0.3 h per iteration.",
+          "basisFacts": {
+            "perUseHours": "variant-double-build"
+          }
+        },
+        {
+          "optionId": "dev-reinstall",
+          "label": "Reinstall a new factory image for each change",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 1,
+          "fixedHours": 0,
+          "perUseHours": 4,
+          "note": "Each image needs a new installer UKI and an owner db signing (fact image-hash-in-uki): spends the constraint every time."
+        },
+        {
+          "optionId": "dev-user-agent-adb",
+          "label": "Product user build only, with the setup \"Agent access\" step for adb: logs, app installs and settings over adb; system changes still by OTA",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 1,
+          "fixedHours": 13,
+          "perUseHours": 0.9,
+          "note": "Owner proposal 2026-12-07. One build per release. Fixed cost is the setup step and its RC (q-adb-path adb-setup-agent-step). perUse assumes about half of the iterations need a system change (1.5 h OTA) and half only adb (0.3 h); the split is unmeasured."
+        }
+      ]
+    },
+    {
+      "questionId": "q-proximity",
+      "issueKey": "AWAI-4337",
+      "question": "Which transports Murakumo devices use to find each other and pair (sync, connect, setup)",
+      "method": "measure-first",
+      "measurementsNeeded": [
+        "iw list on RTL8851BE: P2P-GO/P2P-client and NAN interface modes",
+        "Bluetooth controller presence and BLE advertising support (dumpsys bluetooth_manager)",
+        "microphone and speaker presence (dumpsys audio, /proc/asound)",
+        "pairing success rate and latency per transport over 20 trials between two units"
+      ],
+      "options": [
+        {
+          "optionId": "prox-mdns-lan",
+          "label": "Discovery by mDNS/DNS-SD on the LAN (NSD), pairing by a short code",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.05,
+          "reworkHours": 0.5,
+          "fixedHours": 0,
+          "note": "Works today on the fleet LAN (adb mdns uses it). Needs a shared network."
+        },
+        {
+          "optionId": "prox-ble",
+          "label": "BLE advertising for discovery when there is no shared network",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.4,
+          "reworkHours": 2,
+          "note": "Needs a Bluetooth controller on the unit (unmeasured)."
+        },
+        {
+          "optionId": "prox-wifi-aware",
+          "label": "Wi-Fi Aware (NAN) discovery and data path",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.8,
+          "reworkHours": 4,
+          "note": "rtw89 has no NAN support in mainline (prior); no wifi.aware feature in the image."
+        },
+        {
+          "optionId": "prox-wifi-direct",
+          "label": "Wi-Fi Direct (P2P) group between units",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.5,
+          "reworkHours": 3,
+          "note": "P2P is disabled on the station interface (AWAI-4283); needs a separate P2P interface and the wifi.direct feature."
+        },
+        {
+          "optionId": "prox-ultrasound",
+          "label": "Ultrasound side channel for a 32-64 bit pairing nonce only",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.6,
+          "reworkHours": 2,
+          "note": "Needs a microphone and a speaker; replayable, so only a nonce, never data."
+        },
+        {
+          "optionId": "prox-qr",
+          "label": "QR code or a 6-digit code on screen as the pairing side channel",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.05,
+          "reworkHours": 0.2,
+          "note": "Needs a screen and a person; works on every unit."
+        },
+        {
+          "optionId": "prox-nearby-gms",
+          "label": "Google Nearby Connections",
+          "taskIds": [],
+          "breaksRequirement": "needs Google Mobile Services, which Awai OS does not ship (fact no-gms)",
+          "failureProbability": 0.1,
+          "reworkHours": 1
+        }
+      ]
+    },
+    {
+      "questionId": "q-gms-equivalent",
+      "issueKey": "AWAI-4337",
+      "question": "How Awai OS provides what apps get from Google Play Services (nearby, push, identity, attestation, location, backup)",
+      "method": "toc-cpm",
+      "options": [
+        {
+          "optionId": "gms-awai-services",
+          "label": "Awai Services: an own privileged system service per AWAI-4337, no Google servers",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.3,
+          "reworkHours": 8,
+          "note": "Every external operation through the Kotoba consent broker."
+        },
+        {
+          "optionId": "gms-microg",
+          "label": "microG",
+          "taskIds": [],
+          "breaksRequirement": "relies on signature spoofing and Google servers by default, against the Kotoba app-environment contract (per-operation consent, no silent remote service)",
+          "failureProbability": 0.1,
+          "reworkHours": 1
+        },
+        {
+          "optionId": "gms-google",
+          "label": "Licensed Google Mobile Services",
+          "taskIds": [],
+          "breaksRequirement": "needs a Google licence and Google accounts; data goes to Google servers",
+          "failureProbability": 0.1,
+          "reworkHours": 1
+        },
+        {
+          "optionId": "gms-none",
+          "label": "Nothing: each app does without",
+          "taskIds": [],
+          "breaksRequirement": "Murakumo setup and sync need nearby, push and attestation",
+          "failureProbability": 0.1,
+          "reworkHours": 1
+        }
+      ],
+      "choice": {
+        "optionId": "gms-awai-services",
+        "decidedBy": "Kawasaki Jun (owner)",
+        "decidedAt": "2026-12-07T14:52:00Z",
+        "source": "Claude Code session b1e335ef, 2026-12-07: \"Play Services と同等のものを設計しておいて\" -> AWAI-4337"
+      }
+    }
+  ]
+}
