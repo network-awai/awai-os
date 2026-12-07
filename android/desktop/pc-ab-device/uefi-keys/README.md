@@ -36,4 +36,8 @@ python3 uefi-auth.py assemble db certs/7735hs-db-v1.pem OUT/db.p7 certs/7735hs-K
   - The factory V4 `BOOTX64.EFI` (`3050d8cf…`, signed with the product db key) was loaded.
 - **7735HS #2 (2026-12-07, PXE from gad):** db, KEK and PK were written and read back (894, 896 and 915 bytes).
   - `SetupMode` still read 1 straight after the PK write. The script now reports that and reboots; the first version stopped there.
-  - The state after a reset is recorded on AWAI-4316.
+  - After a reset the BIOS showed System Mode User. Its Secure Boot option was Disabled, and GBL refused with `SECURE_BOOT_DISABLED`.
+  - With the BIOS option set to Enabled, GBL passed its Secure Boot check. AVB reported green (`unlocked: false`), and GBL handed over to the kernel.
+  - Nothing after the kernel handoff has been observed yet (AWAI-4316).
+
+Enrolling the keys does not turn Secure Boot on by itself. On the 7735HS the BIOS Secure Boot option ships Disabled and has to be set to Enabled.
