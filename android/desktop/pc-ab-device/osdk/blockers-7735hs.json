@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T02:10:00Z",
+  "recordedAt": "2026-12-08T03:20:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -13,7 +13,7 @@
       "metric": "gad / free space",
       "unit": "GiB",
       "comparator": ">=",
-      "threshold": 100,
+      "threshold": 55,
       "probe": {
         "kind": "ssh-df-avail-gib",
         "host": "gad",
@@ -38,8 +38,8 @@
           "costHours": 3,
           "delta": 0,
           "newThreshold": 55,
-          "state": "proposed",
-          "basis": "projected ~15 GiB (target-files zip 2.6 + extracted 5 + images and OTA 7); Wi-Fi path only, the Ethernet services.jar patch is left to a later build; hidden-API access checked 2026-12-08 in e0b6e768 source: ApplicationInfo.isAllowedToUseHiddenApis() allows a system app that is usesNonSdkApi or allowlisted, and SystemConfig reads system_ext/etc/sysconfig with ALLOW_ALL (includes ALLOW_HIDDENAPI_WHITELISTING), so the prebuilt ships with a sysconfig <hidden-api-whitelisted-app package=\"network.awai.agentaccess\"/> next to the privapp allowlist; no platform key"
+          "state": "done",
+          "basis": "projected ~15 GiB (target-files zip 2.6 + extracted 5 + images and OTA 7); Wi-Fi path only, the Ethernet services.jar patch is left to a later build; hidden-API access checked 2026-12-08 in e0b6e768 source: ApplicationInfo.isAllowedToUseHiddenApis() allows a system app that is usesNonSdkApi or allowlisted, and SystemConfig reads system_ext/etc/sysconfig with ALLOW_ALL (includes ALLOW_HIDDENAPI_WHITELISTING), so the prebuilt ships with a sysconfig <hidden-api-whitelisted-app package=\"network.awai.agentaccess\"/> next to the privapp allowlist; no platform key; done 2026-12-08: APK built off-tree and signed (delegated ledger #19); target-files 1796450125 staged on gad from 124 by hard links (QA vbmeta verified, the APK and both allowlists are in system.img), free space 62 GiB after"
         },
         {
           "actionId": "tf-dedupe",
@@ -89,11 +89,18 @@
           "from": null,
           "to": 100,
           "reason": "AWAI-4348 admission: projected 60 GiB + 40 GiB floor; refused at 55.7 GiB free (shortfall 44.3)"
+        },
+        {
+          "at": "2026-12-08T03:20:00Z",
+          "field": "threshold",
+          "from": 100,
+          "to": 55,
+          "reason": "Build only the AwaiAgentAccess APK and repack system_ext into target-files 124 (no full tree build) (projected ~15 GiB (target-files zip 2.6 + extracted 5 + images and OTA 7); Wi-Fi path only, the Ethernet services.jar patch is left to a later build; hidden-API access checked 2026-12-08 in e0b6e768 source: ApplicationInfo.isAllowedToUseHiddenApis() allows a system app that is usesNonSdkApi or allowlisted, and SystemConfig reads system_ext/etc/sysconfig with ALLOW_ALL (includes ALLOW_HIDDENAPI_WHITELISTING), so the prebuilt ships with a sysconfig <hidden-api-whitelisted-app package=\"network.awai.agentaccess\"/> next to the privapp allowlist; no platform key)"
         }
       ],
-      "measured": 63.6,
-      "measuredAt": "2026-12-08T02:10:00Z",
-      "measureSource": "ssh gad df /"
+      "measured": 62,
+      "measuredAt": "2026-12-08T03:20:00Z",
+      "measureSource": "ssh gad df / after staging 1796450125"
     },
     {
       "blockerId": "b-adb-609cbf",
