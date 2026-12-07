@@ -100,3 +100,26 @@ node fleet-ops.mts escalate --unit 7735hs-609d34 --tried "adb: …; comet: …" 
 - `--tried` does not say what was done over Comet Q or adb.
 
 When it passes, it records the question and what was tried on the unit. The agent never types a Wi-Fi PSK or another password: that is the point where it asks.
+
+### Why a score changed (AWAI-4347)
+
+`pnpm explain <before.json> [after.json]` compares two versions of the decision data. For every option, it splits the
+change in each score (expected cost, expected lead time, owner approvals, feasibility) across the inputs that changed:
+task fields, tasks added or removed, option fields, forecasts, and a change of method. The split uses Shapley values:
+an input's share is the average change it causes over every order of applying the changes, so the shares add up to
+the whole change. A replay check fails if a changed input is not modelled. `basisFacts` on a task or option names
+the fact a field's value rests on, and that fact becomes the contribution's cause.
+
+`--objects` prints rows for ScoreFunction, DecisionFact, ScoreSnapshot, ScoreChange and ScoreContribution. These are
+linked as option -> snapshots, snapshot -> changes (from and to), change -> contributions, and fact -> contributions.
+The score functions are TypeScript (`SCORE_FUNCTIONS`); maker's `defineFunction` needs Foundry function discovery,
+so each function is a ScoreFunction row with its formula and source path.
+
+Example, comparing #723 with #724:
+
+```bash
+git show 5a1aa414:android/desktop/pc-ab-device/osdk/decisions-7735hs.json > /path/to/before.json
+pnpm explain /path/to/before.json
+# q-dev-flavor dev-userdebug-devkey: expectedCostHours 20.5 -> 35.5 ...
+#   option:dev-userdebug-devkey.perUseHours 0.3 -> 0.8: +15 h (because variant-double-build)
+```

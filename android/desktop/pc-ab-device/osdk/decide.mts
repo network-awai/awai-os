@@ -22,11 +22,15 @@ export type Task = {
   taskId: string; questionId: string; issueKey: string; title: string; gate: string;
   optimisticHours: number; likelyHours: number; pessimisticHours: number;
   dependsOn: string[]; estimateBasis: string; confidence: string;
+  /** Which fact a field's value rests on, by field name (AWAI-4347). */
+  basisFacts?: Record<string, string>;
 };
 export type Option = {
   optionId: string; label: string; taskIds: string[]; extraDependsOn?: Record<string, string[]>;
   breaksRequirement: string; failureProbability: number; reworkHours: number;
   perUnitHours?: number; fixedHours?: number; perUseHours?: number; note?: string; sharedWith?: string;
+  /** Which fact a field's value rests on, by field name (AWAI-4347): explains a score change by its cause. */
+  basisFacts?: Record<string, string>;
 };
 export type Forecast = { low: number; likely: number; high: number; basis: string; confidence: string };
 export type Choice = { optionId: string; decidedBy: string; decidedAt: string; source: string };
@@ -84,7 +88,7 @@ export function criticalPath(tasks: Task[], extra: Record<string, string[]> = {}
   return { hours: end, path, sdHours: sd };
 }
 
-function scoreOption(d: Decisions, q: Question, o: Option): Score {
+export function scoreOption(d: Decisions, q: Question, o: Option): Score {
   const byId = new Map(d.tasks.map((t) => [t.taskId, t]));
   const tasks = o.taskIds.map((id) => { const t = byId.get(id); if (!t) throw new Error(`${o.optionId}: unknown task ${id}`); return t; });
   const cp = tasks.length ? criticalPath(tasks, o.extraDependsOn) : { hours: 0, path: [], sdHours: 0 };
@@ -167,12 +171,12 @@ export function toOsdkObjects(d: Decisions, results: Result[], computedAt = d.re
       const s = results.find((r) => r.questionId === q.questionId)!.ranking.find((x) => x.optionId === o.optionId)!;
       return {
         optionId: o.optionId, questionId: q.questionId, label: o.label, taskIds: join(o.taskIds), breaksRequirement: o.breaksRequirement,
-        failureProbability: o.failureProbability, reworkHours: o.reworkHours, fixedHours: o.fixedHours ?? 0, perUseHours: o.perUseHours ?? 0, note: o.note ?? "",
+        failureProbability: o.failureProbability, reworkHours: o.reworkHours, fixedHours: o.fixedHours ?? 0, perUseHours: o.perUseHours ?? 0, note: o.note ?? "", basisFacts: JSON.stringify(o.basisFacts ?? {}),
         feasible: s.feasible, ownerApprovals: s.ownerApprovals, criticalPathHours: s.criticalPathHours,
         expectedLeadTimeHours: s.expectedLeadTimeHours, expectedCostHours: s.expectedCostHours, rank: s.rank,
       };
     })),
-    PlanTask: d.tasks.map((t) => ({ ...t, dependsOn: join(t.dependsOn) })),
+    PlanTask: d.tasks.map((t) => ({ ...t, dependsOn: join(t.dependsOn), basisFacts: JSON.stringify(t.basisFacts ?? {}) })),
   };
 }
 

@@ -8,11 +8,12 @@
   },
   "scripts": {
     "compile": "maker -i ontology.mts -o ontology.json && maker -i decision-ontology.mts -o decision-ontology.json",
-    "test": "node --test --test-concurrency=1 fleet-ops.test.mts decide.test.mts",
+    "test": "node --test --test-concurrency=1 fleet-ops.test.mts decide.test.mts score-explain.test.mts",
     "fleet": "node fleet-ops.mts",
     "test:e2e": "node --test --test-concurrency=1 fleet-ops.e2e.test.mts",
     "serve": "node local-server.mts",
-    "decide": "node decide.mts"
+    "decide": "node decide.mts",
+    "explain": "node score-explain.mts"
   },
   "devDependencies": {
     "@osdk/client": "2.96.0",
