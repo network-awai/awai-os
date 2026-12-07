@@ -16,12 +16,24 @@ android_app {
     platform_apis: true,
     privileged: true,
     system_ext_specific: true,
-    required: ["privapp_allowlist_network.awai.agentaccess.xml"],
+    required: [
+        "privapp_allowlist_network.awai.agentaccess.xml",
+        "hiddenapi_allowlist_network.awai.agentaccess.xml",
+    ],
 }
 
 prebuilt_etc {
     name: "privapp_allowlist_network.awai.agentaccess.xml",
     src: "privapp_allowlist_network.awai.agentaccess.xml",
     sub_dir: "permissions",
+    system_ext_specific: true,
+}
+
+// AWAI-4349: the APK-only repack path ships the app as a prebuilt, where the manifest may not carry
+// usesNonSdkApi. This sysconfig allowlist gives a system app the same hidden-API access without the platform key.
+prebuilt_etc {
+    name: "hiddenapi_allowlist_network.awai.agentaccess.xml",
+    src: "hiddenapi_allowlist_network.awai.agentaccess.xml",
+    sub_dir: "sysconfig",
     system_ext_specific: true,
 }
