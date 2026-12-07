@@ -9,7 +9,8 @@ It answers the fleet installer (gen-installer-autorun.py --fleet):
                        against the fleet's reference device and answers plain data, never a script:
                        "id=<id>\\naddress=<cidr>\\n". A unit seen before gets the same id and address.
                        A unit gen-device-json.py refuses (another CPU, a small disk, ...) gets 409.
-  GET  /report/<step>  progress, recorded with the unit found by the sender's address.
+  GET  /report/<step>[?unit=<id>]  progress, recorded with the unit the installer names, or else the
+                       unit holding the sender's address.
   GET  /status         every unit with its last step, as JSON (for the OSDK and remote checks).
   GET  /<image>        the fleet image named in image.url, from --images. Nothing else is served.
 
@@ -28,6 +29,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from urllib.parse import parse_qs
 
 HERE = Path(__file__).resolve().parent
 DEVICES = HERE.parent / "devices"
@@ -111,8 +113,11 @@ class Fleet:
                     return unit["id"]
         return None
 
-    def report(self, sender, step):
-        unit = self.unit_at(sender)
+    def report(self, sender, step, claimed=None):
+        with self.lock:
+            known = {u["id"] for u in self.units.values()}
+        # A registered id sent by the unit wins; otherwise the unit holding the sender's address.
+        unit = claimed if claimed in known else self.unit_at(sender)
         with self.lock:
             for record in self.units.values():
                 if record["id"] == unit:
@@ -155,11 +160,13 @@ def handler_for(fleet):
             self._send(200, f"id={unit_id}\naddress={address}\n")
 
         def do_GET(self):
-            if self.path.startswith("/report/"):
-                step = self.path[len("/report/"):]
+            path, _, query = self.path.partition("?")
+            if path.startswith("/report/"):
+                step = path[len("/report/"):]
                 if not STEP.fullmatch(step):
                     return self._send(400, "bad step\n")
-                fleet.report(self.client_address[0], step)
+                claimed = parse_qs(query).get("unit", [None])[0]
+                fleet.report(self.client_address[0], step, claimed)
                 return self._send(200, "ok\n")
             if self.path == "/status":
                 return self._send(200, json.dumps(fleet.status(), indent=2) + "\n", "application/json")

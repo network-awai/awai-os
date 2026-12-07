@@ -166,7 +166,9 @@ def render_fleet(fleet):
     w(f"raw_sha={raw_sha}\nzst_sha={zst_sha}\n")
     w(f"server={server}\n")
     w(f"printf '%s\\n' {shell_word(fleet['banner'])}\n")
-    w("report() { echo \"REPORT $1\"; wget -q -T 10 -O /dev/null \"$server/report/$1\" 2>/dev/null || :; }\n")
+    # The unit id goes with every report once registered, so the server can tell units apart even when
+    # they share a sender address (NAT, a VM's user networking).
+    w("id=\nreport() { echo \"REPORT $1\"; wget -q -T 10 -O /dev/null \"$server/report/$1?unit=$id\" 2>/dev/null || :; }\n")
     w("nic=\nfor dev in /sys/class/net/*; do\n")
     w("    test -e \"$dev/device\" || continue\n")
     w("    test ! -d \"$dev/wireless\" && test ! -e \"$dev/phy80211\" || continue\n")
