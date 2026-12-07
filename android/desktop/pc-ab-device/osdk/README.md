@@ -177,3 +177,18 @@ node ownership.mts keys --disk gad-disk.json            # issue keys to measure
 node ownership.mts collect --disk gad-disk.json --issues issues.json --measuring-session claude:<id> --out ownership.json
 node ownership.mts report --in ownership.json
 ```
+
+## Blockers as measured constraints (AWAI-4351)
+
+`blockers.mts` treats each ship-path blocker as a metric with a threshold, measured by a probe. The probe is one of: `ssh df`, a TCP port or port range, `gh pr` state, or manual.
+
+- **Gap:** the difference between the measured value and the threshold.
+- **Actions:** each action records its TOC step (exploit, subordinate, redefine, elevate, wait), whether the owner must act, its cost, and the change it is expected to make to the metric or the new threshold it sets.
+- **Picking the next action:** an action that closes the gap comes first, then one that needs no owner, then the earlier TOC step, then the cheaper one.
+- **Redefinition:** a redefine action changes the threshold and appends a line to the blocker's `history`. Earlier values are never edited.
+- **Policy blockers:** a policy blocker (for example a command-interceptor rule) is measured the same way. Its action is always the owner's, because agents do not weaken their own safety hooks.
+
+```sh
+node blockers.mts measure --in blockers-7735hs.json --out blockers-7735hs.json
+node blockers.mts report --in blockers-7735hs.json
+```
