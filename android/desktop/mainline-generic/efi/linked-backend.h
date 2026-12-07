@@ -74,7 +74,19 @@ enum awai_efi_registration_reason {
     AWAI_EFI_TPM_TRANSPORT = 7,
     AWAI_EFI_SLOT_STORAGE = 8,
     AWAI_EFI_PROTOCOL_PUBLISH = 9,
+    /* The TPM rollback index exists but its PCR4/PCR7 policy does not match this boot, and the boot-state partition
+     * has left factory state, so the GBL cannot commission it again. The firmware boot path (boot order, PXE
+     * attempts, firmware update) differs from the one recorded at commissioning (AWAI-4327). */
+    AWAI_EFI_TPM_POLICY_MISMATCH = 10,
 };
+/* Refusal for an enrolled policy that could not be attached on the factory commissioning path: a snapshot that
+ * cannot be read is a storage fault; a readable one that is past factory state means the device was commissioned
+ * under another PCR4/PCR7 and this boot does not match it. */
+static inline uint32_t awai_efi_factory_commission_refusal(bool snapshot_read, bool factory_state) {
+    if (!snapshot_read)
+        return AWAI_EFI_SLOT_STORAGE;
+    return factory_state ? AWAI_EFI_REGISTERED : AWAI_EFI_TPM_POLICY_MISMATCH;
+}
 uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
                                       const struct awai_efi_disk_identity *selected,
                                       const struct awai_efi_partition_identity *persist,
