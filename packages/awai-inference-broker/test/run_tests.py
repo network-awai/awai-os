@@ -133,6 +133,11 @@ def check_manifests():
          and "getLongVersionCode" in binder_client_code
          and "verifyOnConnect" in binder_client_code
          and "verifyConnectedUnchanged" in binder_client_code),
+        ("AwaiInferenceBrokerClient separates bind registration from connected state so close() unbinds once after disconnect/death/null-binding",
+         "markBindInitiated" in binder_client_code
+         and "closeAndConsumeUnbind" in binder_client_code
+         and "consumePendingUnbind" in binder_client_code
+         and "if (bound)" not in binder_client_code),
         ("AndroidCallerVerifier removes getSigningCertificateHistory and enforces same-user + getApkContentsSigners",
          "getSigningCertificateHistory" not in caller_verifier_code
          and "checkSignatures" not in caller_verifier_code

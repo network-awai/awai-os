@@ -59,28 +59,34 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     private final BrokerTrustState trustState;
     private final AtomicReference<IAwaiInferenceBroker> remote = new AtomicReference<>();
     private final CountDownLatch connectedLatch = new CountDownLatch(1);
-    private volatile boolean bound = false;
     private volatile Runnable disconnectedListener;
 
     private final ServiceConnection connection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
             if (name == null || service == null) {
-                markDisconnected();
-                unbindQuietly();
+                remote.set(null);
+                trustState.markDisconnected();
+                unbindIfRegisteredQuietly();
                 connectedLatch.countDown();
+                notifyDisconnected();
                 return;
             }
             BrokerTrustState.BrokerIdentitySnapshot onConnectSnapshot =
                     queryBrokerSnapshot(BROKER_SERVICE_COMPONENT, false);
             if (!trustState.verifyOnConnect(
                     name.getPackageName(), name.getClassName(), onConnectSnapshot)) {
-                markDisconnected();
-                unbindQuietly();
+                remote.set(null);
+                unbindIfRegisteredQuietly();
                 connectedLatch.countDown();
+                notifyDisconnected();
                 return;
             }
             remote.set(IAwaiInferenceBroker.Stub.asInterface(service));
+            if (!trustState.isConnected()) {
+                remote.set(null);
+                unbindIfRegisteredQuietly();
+            }
             connectedLatch.countDown();
         }
 
@@ -96,8 +102,10 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
 
         @Override
         public void onNullBinding(ComponentName name) {
-            markDisconnected();
+            remote.set(null);
+            trustState.markDisconnected();
             connectedLatch.countDown();
+            notifyDisconnected();
         }
     };
 
@@ -124,11 +132,20 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
 
     private void markDisconnected() {
         remote.set(null);
-        bound = false;
-        trustState.invalidate();
+        trustState.markDisconnected();
+        notifyDisconnected();
+    }
+
+    private void notifyDisconnected() {
         Runnable listener = disconnectedListener;
         if (listener != null) {
             listener.run();
+        }
+    }
+
+    private void unbindIfRegisteredQuietly() {
+        if (trustState.consumePendingUnbind()) {
+            unbindQuietly();
         }
     }
 
@@ -224,7 +241,7 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
                 queryBrokerSnapshot(BROKER_SERVICE_COMPONENT, false);
         if (!trustState.verifyConnectedUnchanged(current)) {
             markDisconnected();
-            unbindQuietly();
+            unbindIfRegisteredQuietly();
             return false;
         }
         return true;
@@ -232,7 +249,7 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
 
     public boolean isBound() {
         IAwaiInferenceBroker svc = remote.get();
-        if (!bound || svc == null) {
+        if (!trustState.isConnected() || svc == null) {
             return false;
         }
         IBinder binder = svc.asBinder();
@@ -241,6 +258,14 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
             return false;
         }
         return verifyConnectedBrokerUnchanged();
+    }
+
+    public boolean isBindRegistered() {
+        return trustState.isBindRegistered();
+    }
+
+    public long getInvalidationEpoch() {
+        return trustState.getInvalidationEpoch();
     }
 
     /**
@@ -269,26 +294,37 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
         if (!trustState.recordPreBind(preBindSnapshot)) {
             return false;
         }
+        if (!trustState.markBindInitiated()) {
+            return false;
+        }
         Intent intent = new Intent(ACTION_BIND).setComponent(BROKER_SERVICE_COMPONENT);
-        bound = appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE);
-        if (!bound) {
+        boolean bindAccepted;
+        try {
+            bindAccepted = appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE);
+        } catch (RuntimeException e) {
             markDisconnected();
+            unbindIfRegisteredQuietly();
+            throw e;
+        }
+        if (!bindAccepted) {
+            markDisconnected();
+            unbindIfRegisteredQuietly();
             return false;
         }
         try {
             boolean connected = connectedLatch.await(Math.max(100L, timeoutMs), TimeUnit.MILLISECONDS)
                     && remote.get() != null
-                    && trustState.getConnectedSnapshot() != null;
+                    && trustState.isConnected();
             if (!connected) {
                 markDisconnected();
-                unbindQuietly();
+                unbindIfRegisteredQuietly();
                 return false;
             }
             return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             markDisconnected();
-            unbindQuietly();
+            unbindIfRegisteredQuietly();
             return false;
         }
     }
@@ -389,10 +425,8 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     @Override
     public void close() {
         disconnectedListener = null;
-        trustState.invalidate();
-        if (bound) {
-            bound = false;
-            remote.set(null);
+        remote.set(null);
+        if (trustState.closeAndConsumeUnbind()) {
             unbindQuietly();
         }
     }

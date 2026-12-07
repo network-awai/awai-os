@@ -171,6 +171,12 @@ internal object InferenceBrokerBridge {
             if (client === source) {
                 closeLocked()
                 invalidated = true
+            } else {
+                try {
+                    source.close()
+                } catch (_: RuntimeException) {
+                    // Ignore unbind cleanup races for already-replaced handles.
+                }
             }
         }
         if (invalidated) {

@@ -81,6 +81,9 @@ public final class BrokerTrustState {
     private BrokerIdentitySnapshot preBindSnapshot;
     private BrokerIdentitySnapshot connectedSnapshot;
     private long invalidationEpoch;
+    private boolean bindRegistered;
+    private boolean connected;
+    private boolean closed;
 
     public BrokerTrustState(
             SignerPinConfig.BuildProfile buildProfile,
@@ -108,20 +111,33 @@ public final class BrokerTrustState {
     }
 
     public synchronized boolean recordPreBind(BrokerIdentitySnapshot snapshot) {
-        if (!verifySnapshot(snapshot)) {
-            preBindSnapshot = null;
-            connectedSnapshot = null;
-            invalidationEpoch++;
+        if (closed || !verifySnapshot(snapshot)) {
+            invalidateLocked();
             return false;
         }
         preBindSnapshot = snapshot;
         connectedSnapshot = null;
+        connected = false;
+        return true;
+    }
+
+    /**
+     * Marks that a ServiceConnection registration with Android ActivityManager (bindService) has
+     * been initiated. Kept strictly separate from active connected state so disconnect/death/null
+     * binding never suppresses the eventual unbindService() call in close().
+     */
+    public synchronized boolean markBindInitiated() {
+        if (closed || bindRegistered) {
+            return false;
+        }
+        bindRegistered = true;
         return true;
     }
 
     public synchronized boolean verifyOnConnect(
             String connectedPackage, String connectedClass, BrokerIdentitySnapshot onConnectSnapshot) {
-        if (connectedPackage == null || connectedClass == null
+        if (closed
+                || connectedPackage == null || connectedClass == null
                 || !expectedBrokerPackage.equals(connectedPackage)
                 || !expectedServiceClass.equals(connectedClass)) {
             invalidateLocked();
@@ -136,11 +152,12 @@ public final class BrokerTrustState {
             return false;
         }
         connectedSnapshot = onConnectSnapshot;
+        connected = true;
         return true;
     }
 
     public synchronized boolean verifyConnectedUnchanged(BrokerIdentitySnapshot currentSnapshot) {
-        if (connectedSnapshot == null) {
+        if (closed || !connected || connectedSnapshot == null) {
             return false;
         }
         if (!verifySnapshot(currentSnapshot) || !connectedSnapshot.sameInstalledInstance(currentSnapshot)) {
@@ -150,14 +167,60 @@ public final class BrokerTrustState {
         return true;
     }
 
+    /**
+     * Transitions the active Binder connection to disconnected and bumps invalidationEpoch WITHOUT
+     * clearing bindRegistered so close() still invokes unbindService() exactly once.
+     */
+    public synchronized void markDisconnected() {
+        invalidateLocked();
+    }
+
     public synchronized void invalidate() {
         invalidateLocked();
+    }
+
+    /**
+     * Atomically consumes the bind registration flag so unbindService() runs strictly once.
+     */
+    public synchronized boolean consumePendingUnbind() {
+        if (!bindRegistered) {
+            return false;
+        }
+        bindRegistered = false;
+        return true;
+    }
+
+    /**
+     * Closes the client handle, invalidates active connected state, and returns true strictly once
+     * if a bindService() registration still requires unbindService().
+     */
+    public synchronized boolean closeAndConsumeUnbind() {
+        closed = true;
+        invalidateLocked();
+        if (!bindRegistered) {
+            return false;
+        }
+        bindRegistered = false;
+        return true;
     }
 
     private void invalidateLocked() {
         preBindSnapshot = null;
         connectedSnapshot = null;
+        connected = false;
         invalidationEpoch++;
+    }
+
+    public synchronized boolean isBindRegistered() {
+        return bindRegistered;
+    }
+
+    public synchronized boolean isConnected() {
+        return connected && !closed && connectedSnapshot != null;
+    }
+
+    public synchronized boolean isClosed() {
+        return closed;
     }
 
     public synchronized BrokerIdentitySnapshot getConnectedSnapshot() {
