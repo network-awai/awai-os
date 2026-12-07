@@ -59,15 +59,22 @@ test("every option of the 7735HS decisions names known tasks and a complete plan
 });
 
 test("the 7735HS recommendations as computed on 2026-12-07", () => {
-  const r = Object.fromEntries(decide(data()).map((x) => [x.issueKey, x]));
-  assert.equal(r["AWAI-4333"].recommendedOptionId, "4333-batch");
-  assert.equal(r["AWAI-4332"].recommendedOptionId, "4332-relocate");
-  assert.equal(r["AWAI-4332"].ranking.at(-1)!.optionId, "4332-keep-16g");
-  assert.equal(r["AWAI-4331"].recommendedOptionId, "4331-acceptance-cases");
-  const sep = r["AWAI-4333"].ranking.find((s) => s.optionId === "4333-separate")!;
-  assert.equal(sep.ownerApprovals, 3);
-  assert.equal(r["AWAI-4333"].ranking[0].ownerApprovals, 2);
-  assert.ok(r["AWAI-4331"].breakEvenUses! > 3 && r["AWAI-4331"].breakEvenUses! < 6);
+  const r = Object.fromEntries(decide(data()).map((x) => [x.questionId, x]));
+  assert.equal(r["q-4333"].recommendedOptionId, "4333-batch");
+  assert.equal(r["q-4332"].recommendedOptionId, "4332-relocate");
+  assert.equal(r["q-4332"].ranking.at(-1)!.optionId, "4332-keep-16g");
+  assert.equal(r["q-4331"].recommendedOptionId, "4331-acceptance-cases");
+  // product signing is delegated (AWAI-4298), so only the installer db signing is an owner approval
+  const sep = r["q-4333"].ranking.find((s) => s.optionId === "4333-separate")!;
+  assert.equal(sep.ownerApprovals, 2);
+  assert.equal(r["q-4333"].ranking[0].ownerApprovals, 1);
+  assert.ok(r["q-4331"].breakEvenUses! > 3 && r["q-4331"].breakEvenUses! < 6);
+  for (const id of ["q-4333", "q-4332", "q-4331", "q-eth-ipv4", "q-gms-equivalent"]) assert.equal(r[id].status, "decided", id);
+  assert.equal(r["q-eth-ipv4"].recommendedOptionId, "eth-dhcp-inet-tag");
+  assert.equal(r["q-pxe-first"].recommendedOptionId, "pxe-bios-disk-first");
+  assert.equal(r["q-dev-flavor"].recommendedOptionId, "dev-userdebug-devkey");
+  assert.equal(r["q-adb-path"].status, "awaiting-measurement");
+  assert.equal(r["q-proximity"].ranking.at(-1)!.optionId, "prox-nearby-gms");
 });
 
 test("the objects fit the compiled awai-7735hs-decisions ontology", () => {
@@ -90,4 +97,37 @@ test("the objects fit the compiled awai-7735hs-decisions ontology", () => {
   }
   for (const action of ["record-decision-question", "record-decision-option", "record-plan-task", "record-option-score", "record-recommendation"])
     assert.ok(JSON.stringify(compiled).includes(`"${action}"`), action);
+});
+
+test("an owner choice is recorded next to the recommendation, and must name an option (AWAI-4339)", () => {
+  const d = question([option("a", ["t"]), option("b", ["t", "u"])], [task("t", 1), task("u", 1)]);
+  d.questions[0].choice = { optionId: "b", decidedBy: "owner", decidedAt: "2026-12-07T00:00:00Z", source: "test" };
+  const [r] = decide(d);
+  assert.equal(r.status, "decided");
+  assert.equal(r.recommendedOptionId, "a");
+  assert.match(r.rationale, /owner chose b, not the recommendation/);
+  const q = toOsdkObjects(d, [r]).DecisionQuestion[0];
+  assert.equal(q.chosenOptionId, "b");
+  assert.equal(q.status, "decided");
+  d.questions[0].choice!.optionId = "missing";
+  assert.throws(() => decide(d), /chosen option missing is not an option/);
+});
+
+test("measure-first is provisional, names its measurements and still ranks infeasible options last", () => {
+  const d = question([option("gms", [], { breaksRequirement: "no GMS" }), option("ble", [], { failureProbability: 0.4, reworkHours: 2 }), option("lan", [])], []);
+  d.questions[0].method = "measure-first";
+  assert.throws(() => decide(d), /needs measurementsNeeded/);
+  d.questions[0].measurementsNeeded = ["iw list"];
+  const [r] = decide(d);
+  assert.equal(r.status, "awaiting-measurement");
+  assert.deepEqual(r.ranking.map((s) => s.optionId), ["lan", "ble", "gms"]);
+  assert.match(r.rationale, /provisional.*iw list.*Ruled out by a hard requirement: gms/);
+});
+
+test("every recorded question keeps all of its options, rejected ones included", () => {
+  const d = data();
+  const objects = toOsdkObjects(d, decide(d));
+  assert.equal(objects.DecisionOption.length, d.questions.reduce((n, q) => n + q.options.length, 0));
+  for (const q of d.questions) assert.ok(q.options.length >= 2, `${q.questionId} records the alternatives`);
+  assert.ok(objects.DecisionOption.some((o) => !o.feasible), "infeasible options are kept for comparison");
 });

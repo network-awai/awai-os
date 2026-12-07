@@ -22,7 +22,10 @@ const boolean = { type: "boolean" } as const;
 /** Who or what a task waits on. owner-approval is the constraint resource of the ship line. */
 export const PLAN_TASK_GATES = ["none", "owner-approval", "standing-approval"] as const;
 /** How a question is scored after the hard requirements: on the ship path, or as a reusable investment. */
-export const DECISION_METHODS = ["toc-cpm", "break-even"] as const;
+export const DECISION_METHODS = ["toc-cpm", "break-even", "measure-first"] as const;
+/** Where a question stands: open (no owner choice yet), decided (the owner chose an option), or
+ * awaiting-measurement (measure-first: the ranking is provisional until the listed measurements exist). */
+export const DECISION_STATUSES = ["open", "decided", "awaiting-measurement"] as const;
 
 export const decisionQuestion = defineObject({
   apiName: "DecisionQuestion",
@@ -36,13 +39,23 @@ export const decisionQuestion = defineObject({
     issueKey: string,
     question: string,
     goal: string,
-    /** toc-cpm | break-even */
+    /** toc-cpm | break-even | measure-first */
     method: string,
     recommendedOptionId: string,
     /** The computed ranking, best first, as option ids joined by ">". */
     ranking: string,
     rationale: string,
     computedAt: timestamp,
+    /** open | decided | awaiting-measurement */
+    status: string,
+    /** measure-first: the measurements the ranking still waits on, joined by ";". */
+    measurementsNeeded: string,
+    // the owner's choice (AWAI-4339); empty while open. The choice may differ from the recommendation.
+    chosenOptionId: string,
+    decidedBy: string,
+    decidedAt: timestamp,
+    /** Where the choice was given: a Linear issue, comment or session record. */
+    decisionSource: string,
   },
 });
 
@@ -66,6 +79,8 @@ export const decisionOption = defineObject({
     /** break-even only: hours to build once, and hours per use after that. */
     fixedHours: double,
     perUseHours: double,
+    /** Why the option is or is not taken, and anything a later comparison needs. */
+    note: string,
     // computed by decide.mts
     feasible: boolean,
     ownerApprovals: integer,
@@ -156,4 +171,11 @@ export const recordRecommendation = defineModifyObjectAction({
   apiName: "record-recommendation",
   displayName: "Record Recommendation",
   description: "Record the option decide.mts recommends, the ranking and the rationale. The owner still decides.",
+});
+
+export const recordOwnerChoice = defineModifyObjectAction({
+  objectType: decisionQuestion,
+  apiName: "record-owner-choice",
+  displayName: "Record Owner Choice",
+  description: "Record the option the owner chose, who chose it, when and where. The other options stay on record for comparison.",
 });
