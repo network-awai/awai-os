@@ -497,6 +497,7 @@
         matter (use-service matter-up)
         broker (useMemo (fn [] (createBroker "index.html" (osOperations relay-origin support-desk-origin compute-desk-origin))) #js [])
         [did set-did] (useState nil)
+        [did-ready set-did-ready] (useState false)
         [app-account set-account] (useState nil)
         [route set-route] (useState nil)
         android? (androidInferenceAvailable)
@@ -513,6 +514,7 @@
         ;; switched off for now. The account comes from Awai OS (the host account) or not at all,
         ;; so without one the app stays in the on-device conversation.
         local? (and android? (or (= route "local") (not open)))
+        local-subject (when did-ready (or (some-> account (.-accountDid)) did "device-local"))
         go-local #(set-route "local")]
     (useEffect
      (fn []
@@ -521,8 +523,8 @@
            (.then (fn [value]
                     (when value (set-account (loadSession value)))
                     (-> (.read setupState)
-                        (.then (fn [done] (set-finished done) (set-did value)))
-                        (.catch (fn [_] (set-setup-error :setupStateUnavailable) (set-did value))))))) js/undefined)
+                        (.then (fn [done] (set-finished done) (set-did value) (set-did-ready true)))
+                        (.catch (fn [_] (set-setup-error :setupStateUnavailable) (set-did value) (set-did-ready true))))))) js/undefined)
      #js [])
     (useEffect
      (fn []
@@ -552,7 +554,7 @@
                                #(do (set-host-paused false) (set-route nil)
                                     (try (.removeItem js/localStorage host-account-paused-key) (catch :default _ nil)))}
             (ui/t locale :useHostAccount)])]
-         [:f> bot-chat/panel {:id "profile:local-conversation" :name "Murakumo"} locale nil true]]]])
+         [:f> bot-chat/panel {:id "profile:local-conversation" :name "Murakumo"} locale nil true local-subject]]]])
      (when (and did (not local?))
       (if-not open
        [:<>

@@ -1024,3 +1024,27 @@ Object.prototype.receipt;
 Object.prototype.record;
 Object.prototype.recover;
 Object.prototype.verb;
+
+// AWAI-4309 §4 (G6) / AWAI-4153 & §1: local-conversation IndexedDB persistence & direct Broker bind.
+Object.prototype.actualRev;
+Object.prototype.clearConversation;
+Object.prototype.committedRecord;
+Object.prototype.contains;
+Object.prototype.conversationId;
+Object.prototype.deleted;
+Object.prototype.draft;
+Object.prototype.expectedRev;
+Object.prototype.field;
+Object.prototype.found;
+Object.prototype.indexedDB;
+Object.prototype.inference;
+Object.prototype.invalidateStatus;
+Object.prototype.keyPath;
+Object.prototype.latest;
+Object.prototype.load;
+Object.prototype.nextSessionId;
+Object.prototype.normalized;
+Object.prototype.objectStoreNames;
+Object.prototype.rev;
+Object.prototype.subject;
+Object.prototype.updatedAt;

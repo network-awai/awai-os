@@ -1233,6 +1233,107 @@ public final class InferenceBrokerTest {
                 "disconnect did not invalidate connection");
     }
 
+    private static void testItonamiDirectCallerVerificationAndConsentIndependence() {
+        final int uidItonami = 10202;
+        final int uidMurakumo = 10201;
+        final byte[] itonamiCert = "SYNTHETIC-ITONAMI-PUBLISHER-CERT-C".getBytes(StandardCharsets.UTF_8);
+        final byte[] murakumoCert = "SYNTHETIC-MURAKUMO-PUBLISHER-CERT-B".getBytes(StandardCharsets.UTF_8);
+        final String itonamiPin = SigningCertValidator.extractSingleCurrentSignerSha256(false, new byte[][] { itonamiCert });
+        final String murakumoPin = SigningCertValidator.extractSingleCurrentSignerSha256(false, new byte[][] { murakumoCert });
+
+        final String pinSpec = "network.awai.murakumo=" + murakumoPin + ",network.itonami.app=" + itonamiPin;
+        SignerPinConfig pinConfig = SignerPinConfig.fromPackagePinSpec(
+                SignerPinConfig.BuildProfile.RELEASE, pinSpec);
+        InferenceBrokerPolicy policy = InferenceBrokerPolicy.builder()
+                .allowSigners(pinConfig)
+                .allowModel(new PinnedModel(MODEL_ID, MODEL_ID, MODEL_SHA256, 256))
+                .build();
+
+        CallerIdentityResolver resolver = new CallerIdentityResolver(new CallerIdentityResolver.PlatformLookup() {
+            @Override
+            public boolean isSameAndroidUser(int callingUid) {
+                return true;
+            }
+
+            @Override
+            public String[] getPackagesForUid(int callingUid) {
+                if (callingUid == uidItonami) return new String[] { "network.itonami.app" };
+                if (callingUid == uidMurakumo) return new String[] { "network.awai.murakumo" };
+                return null;
+            }
+
+            @Override
+            public CallerIdentityResolver.CurrentSigners getCurrentApkSigners(String packageName) {
+                if ("network.itonami.app".equals(packageName)) {
+                    return new CallerIdentityResolver.CurrentSigners(false, new byte[][] { itonamiCert });
+                }
+                if ("network.awai.murakumo".equals(packageName)) {
+                    return new CallerIdentityResolver.CurrentSigners(false, new byte[][] { murakumoCert });
+                }
+                return null;
+            }
+        });
+
+        CountingRuntimeClient runtime = new CountingRuntimeClient();
+        InMemoryVmSessionVerifier sessions = new InMemoryVmSessionVerifier(VM_INSTANCE_ID);
+        AtomicLong now = new AtomicLong(1_760_000_000_000L);
+        sessions.register(new VmSession(SESSION_ID, VM_INSTANCE_ID, now.get() - 10_000L, now.get() + 600_000L, true, "Apple M4"));
+        InMemoryConsentStore consents = new InMemoryConsentStore();
+        RecordingAuditLogger audit = new RecordingAuditLogger();
+        InferenceBrokerEngine engine = new InferenceBrokerEngine(
+                policy, resolver::verifyCallingUid, sessions, consents, runtime, audit, now::get);
+
+        // 1. Itonami status probe succeeds without granting inference consent (0 runtime calls).
+        String statusJson = engine.getBrokerStatusJson(uidItonami);
+        check("itonami-1: direct Itonami status probe succeeds alongside Murakumo with 0 runtime generate calls",
+                statusJson.contains("\"ok\":true") && statusJson.contains("\"runtimeReachable\":true")
+                        && statusJson.contains(MODEL_ID) && runtime.generateCalls.get() == 0,
+                statusJson);
+
+        // 2. Without per-operation user consent (e.g. Deny/Cancel), generate fails closed with 0 executions.
+        InferenceRequest noConsentReq = new InferenceRequest(
+                REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.itonami.app",
+                SESSION_ID, "consent-not-granted", MODEL_ID, SECRET_PROMPT, 32, 0.0, null);
+        InferenceResponse denied = engine.handleJsonRequest(uidItonami, InferenceOperation.GENERATE, noConsentReq.toJson());
+        check("itonami-2: generate without per-operation consent fails closed CONSENT_REQUIRED with 0 executions",
+                !denied.isOk() && denied.getError().getCode() == InferenceErrorCode.CONSENT_REQUIRED
+                        && runtime.generateCalls.get() == 0,
+                denied + " calls=" + runtime.generateCalls.get());
+
+        // 3. Per-operation consent minted for Itonami succeeds exactly once, and cannot be used by Murakumo.
+        InferenceBrokerEngine.ConsentGrant grant = engine.issuePerOperationConsent(
+                uidItonami, "network.itonami.app", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        check("itonami-3: Itonami per-operation consent grant succeeds",
+                grant.isOk() && grant.getConsentId() != null && !grant.getConsentId().isEmpty(),
+                grant.toString());
+
+        InferenceRequest crossPkgReq = new InferenceRequest(
+                REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
+                grant.getVmSessionId(), grant.getConsentId(), MODEL_ID, SECRET_PROMPT, 32, 0.0, null);
+        InferenceResponse crossPkgResp = engine.handleJsonRequest(uidMurakumo, InferenceOperation.GENERATE, crossPkgReq.toJson());
+        check("itonami-4: Itonami consent cannot be consumed by Murakumo (0 executions)",
+                !crossPkgResp.isOk() && crossPkgResp.getError().getCode() == InferenceErrorCode.CONSENT_REQUIRED
+                        && runtime.generateCalls.get() == 0,
+                crossPkgResp.toString());
+
+        InferenceRequest validItonamiReq = new InferenceRequest(
+                REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.itonami.app",
+                grant.getVmSessionId(), grant.getConsentId(), MODEL_ID, SECRET_PROMPT, 32, 0.0, null);
+        InferenceResponse okResp = engine.handleJsonRequest(uidItonami, InferenceOperation.GENERATE, validItonamiReq.toJson());
+        check("itonami-5: authenticated Itonami generate with per-operation consent succeeds (1 execution)",
+                okResp.isOk() && SECRET_OUTPUT.equals(okResp.getText()) && runtime.generateCalls.get() == 1,
+                okResp.toString());
+
+        // 4. Fail-closed default BrokerBuildConfig refuses Itonami (0 callers admitted).
+        SignerPinConfig emptyConfig = SignerPinConfig.fromPackagePinSpec(
+                SignerPinConfig.BuildProfile.RELEASE, "");
+        InferenceBrokerPolicy emptyPolicy = InferenceBrokerPolicy.builder().allowSigners(emptyConfig).build();
+        check("itonami-6: fail-closed empty Broker allowlist refuses network.itonami.app",
+                emptyConfig.isFailClosed()
+                        && !emptyPolicy.isAuthorizedCaller(new CallerIdentity(uidItonami, "network.itonami.app", itonamiPin)),
+                emptyConfig.getRefusalReason());
+    }
+
     public static void main(String[] args) throws Exception {
         testNegativeCaseA_UnapprovedCallerAndWrongCert();
         testNegativeCaseB_TamperedDiscoveryAndUrlInjection();
@@ -1245,6 +1346,7 @@ public final class InferenceBrokerTest {
         testUdsSingleWriteFramingAndBufferEfficiency();
         testSignerPinInjectionAndReleaseFailClosed();
         testIndependentSignerMutualAuthAndInvalidation();
+        testItonamiDirectCallerVerificationAndConsentIndependence();
 
         System.out.println("SUMMARY: " + passed + " passed, " + failed + " failed");
         if (failed > 0) {
