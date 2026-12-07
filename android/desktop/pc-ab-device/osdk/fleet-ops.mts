@@ -43,7 +43,7 @@ import { applyActionChecked, describeRoute, osdkRoute, summarizeOutcome } from "
 export const ONTOLOGY = "awai-7735hs-fleet";
 
 // The same values as ontology.mts, which only @osdk/maker can load; fleet-ops.test.mts checks that they agree.
-export const FLEET_OPERATION_KINDS = ["arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test"] as const;
+export const FLEET_OPERATION_KINDS = ["arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check"] as const;
 export const FLEET_OPERATION_EDGES: Record<string, string[]> = {
   planned: ["admitted", "refused"],
   admitted: ["running", "refused"],
@@ -219,8 +219,11 @@ export async function transition(writer: Writer, operationId: string, toState: s
 /** Runs a fixed Python program on the factory host with JSON input on stdin; returns its JSON output. */
 export type HostRunner = (program: string, input: Record<string, unknown>, timeoutMs: number) => Record<string, unknown>;
 
+/** ssh joins its arguments into one remote shell command, so each one is single-quoted for that shell. */
+export const shellQuote = (arg: string) => `'${arg.replace(/'/g, `'\\''`)}'`;
+
 export const sshRunner = (host = process.env.AWAI_FLEET_HOST || "gad"): HostRunner => (program, input, timeoutMs) => {
-  const stdout = execFileSync("ssh", ["-o", "BatchMode=yes", host, "python3", "-I", "-c", program],
+  const stdout = execFileSync("ssh", ["-o", "BatchMode=yes", host, ["python3", "-I", "-c", program].map(shellQuote).join(" ")],
     { input: JSON.stringify(input), encoding: "utf8", timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
   const last = stdout.trim().split("\n").pop() ?? "";
   return JSON.parse(last) as Record<string, unknown>;
@@ -311,6 +314,46 @@ cmd = ["systemd-run", "--unit=" + a["unit"], "--collect", "--wait", "--quiet", "
 rc = subprocess.run(cmd).returncode
 print(json.dumps({"ok": rc == 0, "rc": rc, "log": log, "output": open(log).read() if os.path.exists(log) else ""}))
 `;
+
+/** Find a unit on the factory LAN by its wired MAC and list what answers: ping sweep, ARP, all TCP ports, adb mDNS. Read-only. */
+export const NET_PROGRAM = String.raw`
+import json, re, subprocess, sys
+a = json.load(sys.stdin)
+mac = a["mac"]; assert re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac)
+nets = a["subnets"]; assert all(re.fullmatch(r"(\d{1,3}\.){3}0/24", n) for n in nets)
+run = lambda cmd, t=120: subprocess.run(cmd, capture_output=True, text=True, timeout=t).stdout
+for n in nets: run(["nmap", "-sn", "-n", n])
+address = None
+for line in run(["ip", "-4", "neigh"]).splitlines():
+    f = line.split()
+    if "lladdr" in f and f[f.index("lladdr") + 1].lower() == mac and "FAILED" not in f: address = f[0]
+ports, adb = [], []
+if address:
+    ports = [int(m.group(1)) for m in re.finditer(r"^(\d+)/tcp\s+open", run(["nmap", "-Pn", "-n", "-p-", "--min-rate", "3000", "-T4", address], 300), re.M)]
+    try: adb = [l.split() for l in run(["adb", "mdns", "services"], 30).splitlines() if address + ":" in l]
+    except FileNotFoundError: adb = []
+endpoint = next((x[-1] for x in adb if "_adb-tls-connect" in " ".join(x)), None) or (address + ":5555" if 5555 in ports else None)
+state = "unreachable" if not address else ("adb-ready" if endpoint else "lan-no-adb")
+print(json.dumps({"ok": True, "address": address, "openPorts": ports, "adbServices": [" ".join(x) for x in adb], "adbEndpoint": endpoint, "state": state}))
+`;
+/** Subnets the factory host can reach directly (gad eno1). */
+export const FLEET_SUBNETS = ["10.10.10.0/24"];
+/** How long a network-check stays fresh for an escalation to the owner. */
+export const NETWORK_CHECK_TTL_MS = 30 * 60_000;
+
+/**
+ * The owner is asked about a unit only after the agent did the checks itself (owner instruction 2026-12-07, AWAI-4336):
+ * a network-check of that unit in the last 30 minutes that did not find adb, and a note of what was tried over
+ * Comet Q or adb (for example a Wi-Fi join, an Ethernet check, enabling wireless debugging). Returns why it refuses.
+ */
+export function escalationRefusal(unit: Record<string, unknown>, tried: string, now = Date.now()): string | undefined {
+  const checked = Date.parse(String(unit.networkCheckedAt ?? ""));
+  if (!Number.isFinite(checked)) return "no network-check of this unit yet: plan and run --kind network-check first";
+  if (now - checked > NETWORK_CHECK_TTL_MS) return "the last network-check is older than 30 minutes: run it again";
+  if (unit.networkState === "adb-ready") return `the unit answers on adb at ${unit.adbEndpoint}: use it instead of asking`;
+  if (!/\b(comet|adb)\b/i.test(tried) || tried.trim().length < 20) return "--tried must say what was done over Comet Q or adb (at least 20 characters)";
+  return undefined;
+}
 
 // --------------------------------------------------------------------------------------------- boot parsing
 
@@ -438,6 +481,15 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       const complete = boots.length === kinds.length;
       return { ok: Boolean(result.ok) && complete, summary: boots.map((b) => `${b.bootIndex}-${b.bootKind}: ${parseBoot(b.lines).summary}`).join("; ") || "no boots", evidence: output };
     }
+    case "network-check": {
+      const unit = unitOf(ctx.writer, unitId!);
+      const mac = need(String(unit.wiredMac ?? ""), RE.mac, "the unit's wiredMac");
+      const result = ctx.runner(NET_PROGRAM, { mac, subnets: FLEET_SUBNETS }, 10 * 60_000);
+      const state = String(result.state ?? "unreachable");
+      await act(ctx.writer, "update-fleet-unit", { unitId, networkState: state, networkCheckedAt: new Date().toISOString(),
+        ...(result.address ? { lanAddress: String(result.address) } : {}), adbEndpoint: result.adbEndpoint ? String(result.adbEndpoint) : "", updatedAt: new Date().toISOString() });
+      return { ok: Boolean(result.ok), summary: `${state}${result.address ? ` at ${result.address}` : ""}; open tcp ${JSON.stringify(result.openPorts ?? [])}`, evidence: JSON.stringify(result) };
+    }
     default:
       throw new FleetError("UNKNOWN_KIND", String(op.kind));
   }
@@ -564,6 +616,15 @@ export async function main(argv: string[], deps: { writer?: Writer; runner?: Hos
         imageId: opt(flags.image, RE.id, "--image"), source: subject === "unit" ? "unit-console" : "vm-serial", evidenceRef: path.basename(flags.serial),
         evidenceSha256: sha256(lines.join("\n")), observedAt: now, issueKey: opt(flags.issue, /^[A-Z]+-\d+$/, "--issue"), ...parseBoot(lines),
       });
+    }
+    case "escalate": {
+      const unitId = need(flags.unit, RE.id, "--unit");
+      const unit = unitOf(writer, unitId);
+      const tried = need(flags.tried, RE.text, "--tried"), question = need(flags.question, RE.text, "--question");
+      const refusal = escalationRefusal(unit, tried);
+      if (refusal) throw new FleetError("ESCALATION_REFUSED", refusal);
+      await act(writer, "update-fleet-unit", { unitId, escalation: `${question} | tried: ${tried}`.slice(0, 500), escalatedAt: now, updatedAt: now });
+      return `ask the owner: ${question}`;
     }
     case "show": {
       const objects = writer.journal.objects();

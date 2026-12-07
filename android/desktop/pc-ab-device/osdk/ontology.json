@@ -435,6 +435,148 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "networkState": {
+              "apiName": "networkState",
+              "displayMetadata": {
+                "displayName": "UnitId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "adbEndpoint": {
+              "apiName": "adbEndpoint",
+              "displayMetadata": {
+                "displayName": "UnitId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "networkCheckedAt": {
+              "apiName": "networkCheckedAt",
+              "displayMetadata": {
+                "displayName": "UpdatedAt",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "timestamp",
+                "timestamp": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "escalation": {
+              "apiName": "escalation",
+              "displayMetadata": {
+                "displayName": "UnitId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "escalatedAt": {
+              "apiName": "escalatedAt",
+              "displayMetadata": {
+                "displayName": "UpdatedAt",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "timestamp",
+                "timestamp": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "unitId",
@@ -510,6 +652,26 @@
                   "updatedAt": {
                     "type": "column",
                     "column": "updatedAt"
+                  },
+                  "networkState": {
+                    "type": "column",
+                    "column": "networkState"
+                  },
+                  "adbEndpoint": {
+                    "type": "column",
+                    "column": "adbEndpoint"
+                  },
+                  "networkCheckedAt": {
+                    "type": "column",
+                    "column": "networkCheckedAt"
+                  },
+                  "escalation": {
+                    "type": "column",
+                    "column": "escalation"
+                  },
+                  "escalatedAt": {
+                    "type": "column",
+                    "column": "escalatedAt"
                   }
                 }
               }
@@ -3989,6 +4151,26 @@
                       "updatedAt": {
                         "type": "parameterId",
                         "parameterId": "updatedAt"
+                      },
+                      "networkState": {
+                        "type": "parameterId",
+                        "parameterId": "networkState"
+                      },
+                      "adbEndpoint": {
+                        "type": "parameterId",
+                        "parameterId": "adbEndpoint"
+                      },
+                      "networkCheckedAt": {
+                        "type": "parameterId",
+                        "parameterId": "networkCheckedAt"
+                      },
+                      "escalation": {
+                        "type": "parameterId",
+                        "parameterId": "escalation"
+                      },
+                      "escalatedAt": {
+                        "type": "parameterId",
+                        "parameterId": "escalatedAt"
                       }
                     },
                     "structFieldValues": {}
@@ -4403,6 +4585,146 @@
                     }
                   },
                   "conditionalOverrides": []
+                },
+                "networkState": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "adbEndpoint": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "networkCheckedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "escalation": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "escalatedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
                 }
               },
               "sectionValidations": {}
@@ -4451,7 +4773,12 @@
               "installedImageId",
               "bootOrder",
               "notes",
-              "updatedAt"
+              "updatedAt",
+              "networkState",
+              "adbEndpoint",
+              "networkCheckedAt",
+              "escalation",
+              "escalatedAt"
             ],
             "formContentOrdering": [],
             "parameters": {
@@ -4622,6 +4949,66 @@
                   "description": "",
                   "typeClasses": []
                 }
+              },
+              "networkState": {
+                "id": "networkState",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UnitId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "adbEndpoint": {
+                "id": "adbEndpoint",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UnitId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "networkCheckedAt": {
+                "id": "networkCheckedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UpdatedAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "escalation": {
+                "id": "escalation",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UnitId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "escalatedAt": {
+                "id": "escalatedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UpdatedAt",
+                  "description": "",
+                  "typeClasses": []
+                }
               }
             },
             "sections": {},
@@ -4701,6 +5088,26 @@
                       "updatedAt": {
                         "type": "parameterId",
                         "parameterId": "updatedAt"
+                      },
+                      "networkState": {
+                        "type": "parameterId",
+                        "parameterId": "networkState"
+                      },
+                      "adbEndpoint": {
+                        "type": "parameterId",
+                        "parameterId": "adbEndpoint"
+                      },
+                      "networkCheckedAt": {
+                        "type": "parameterId",
+                        "parameterId": "networkCheckedAt"
+                      },
+                      "escalation": {
+                        "type": "parameterId",
+                        "parameterId": "escalation"
+                      },
+                      "escalatedAt": {
+                        "type": "parameterId",
+                        "parameterId": "escalatedAt"
                       }
                     },
                     "structFieldValues": {}
@@ -5206,6 +5613,181 @@
                     }
                   },
                   "conditionalOverrides": []
+                },
+                "networkState": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "networkState"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "adbEndpoint": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "adbEndpoint"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "networkCheckedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "networkCheckedAt"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "escalation": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "escalation"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "escalatedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "escalatedAt"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
                 }
               },
               "sectionValidations": {}
@@ -5254,7 +5836,12 @@
               "installedImageId",
               "bootOrder",
               "notes",
-              "updatedAt"
+              "updatedAt",
+              "networkState",
+              "adbEndpoint",
+              "networkCheckedAt",
+              "escalation",
+              "escalatedAt"
             ],
             "formContentOrdering": [],
             "parameters": {
@@ -5418,6 +6005,66 @@
               },
               "updatedAt": {
                 "id": "updatedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UpdatedAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "networkState": {
+                "id": "networkState",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UnitId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "adbEndpoint": {
+                "id": "adbEndpoint",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UnitId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "networkCheckedAt": {
+                "id": "networkCheckedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UpdatedAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "escalation": {
+                "id": "escalation",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UnitId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "escalatedAt": {
+                "id": "escalatedAt",
                 "type": {
                   "type": "timestamp",
                   "timestamp": {}
@@ -7570,7 +8217,8 @@
                                 "disarm-pxe",
                                 "approve-wipe",
                                 "sync-install-steps",
-                                "vm-boot-test"
+                                "vm-boot-test",
+                                "network-check"
                               ]
                             }
                           }

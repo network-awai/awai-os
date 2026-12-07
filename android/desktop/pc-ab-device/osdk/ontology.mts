@@ -28,6 +28,7 @@ export const FLEET_OPERATION_KINDS = [
   "approve-wipe",
   "sync-install-steps",
   "vm-boot-test",
+  "network-check",
 ] as const;
 
 /** Allowed state changes of a FleetOperation. done and refused are terminal; failed may be planned again. */
@@ -66,6 +67,14 @@ export const fleetUnit = defineObject({
     bootOrder: string,
     notes: string,
     updatedAt: timestamp,
+    /** unreachable | lan-no-adb | adb-ready: what the last network-check operation saw (AWAI-4336). */
+    networkState: string,
+    /** host:port of the unit's wireless adb, when network-check found one. */
+    adbEndpoint: string,
+    networkCheckedAt: timestamp,
+    /** The last question put to the owner about this unit, with what was tried first (fleet-ops escalate). */
+    escalation: string,
+    escalatedAt: timestamp,
   },
 });
 
