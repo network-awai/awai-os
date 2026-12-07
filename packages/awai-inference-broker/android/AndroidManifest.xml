@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="network.awai.inference.broker">
+
+    <!--
+        AWAI-4309 v0.4 (Independent-Signer Mutual-Authentication IPC + Broker-Exclusive 0600 UDS):
+        - ZERO android.permission.INTERNET even on the Binder Broker APK itself.
+        - Cleartext traffic is strictly disabled globally (usesCleartextTraffic="false") with
+          ZERO network_security_config loopback cleartext exceptions.
+        - Does NOT enforce same-signature-only android:protectionLevel="signature": Broker and
+          client apps (e.g. network.awai.murakumo) are signed by independent, role-separated keys.
+        - Authoritative caller authentication is enforced at runtime via Binder.getCallingUid()
+          before clearCallingIdentity(), same-user single-package UID resolution (rejecting shared
+          UIDs), and current APK contents signer SHA-256 allowlist verification
+          (SigningInfo.getApkContentsSigners(), never getSigningCertificateHistory()).
+        - Release APK packaging may optionally layer android:protectionLevel="signature|knownSigner"
+          with build-time injected android:knownCerts as defense-in-depth, never treating manifest
+          permission alone as sufficient.
+    -->
+    <application
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false">
+
+        <service
+            android:name="network.awai.inference.broker.android.AwaiInferenceBrokerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="network.awai.inference.broker.ACTION_BIND" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name="network.awai.inference.broker.android.AwaiInferenceConsentActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Dialog.Alert">
+            <intent-filter>
+                <action android:name="network.awai.inference.broker.ACTION_REQUEST_CONSENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

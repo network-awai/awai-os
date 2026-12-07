@@ -19,7 +19,8 @@ internal object ErrorCodes {
   // image engine (native/image/image.cpp, ImageModels.kt)
   "release-text-model-required","image-model-missing","image-engine-unavailable","image-model-digest-mismatch","image-options-rejected",
   "image-model-load-failed","image-generation-failed","invalid-image-output","image-encode-failed","image-size-limit","duplicate-image-id","generated-cleanup-failed",
-  // generic fallbacks
+  // generic fallbacks and in-VM Binder broker
+  "broker-unavailable","broker-consent-required","broker-session-expired","model-not-allowed","runtime-unavailable",
   "inference-failed","inference-unavailable")
 
  /** A fixed code for [e]: the listed code its message equals, otherwise [fallback]. Never the message itself. */
