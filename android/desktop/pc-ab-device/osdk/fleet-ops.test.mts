@@ -16,7 +16,8 @@ const writer = (): Writer & { mirrored: string[] } => {
 };
 
 const gate = (log: string[], refuse = false): Gate => ({
-  admit: (target) => {
+  admit: (target, _verify, _onFailure, authority) => {
+    assert.ok(authority, "the gate needs an authority basis");
     log.push(`admit ${target}`);
     if (refuse) throw new FleetError("GATE_REFUSED", "[DENY] test");
     return { admissionId: "adm-1", leaseId: "lease-1" };
