@@ -1,0 +1,17 @@
+{
+  "name": "awai-7735hs-fleet-osdk",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.17.1",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "compile": "maker -i ontology.mts -o ontology.json",
+    "test": "node --test --test-concurrency=1 fleet-ops.test.mts",
+    "fleet": "node fleet-ops.mts"
+  },
+  "devDependencies": {
+    "@osdk/client": "2.96.0",
+    "@osdk/maker": "0.94.0",
+    "@types/node": "24.13.2"
+  }
+}
