@@ -118,3 +118,20 @@ What the VM run does not cover: the VM migration GBL carries the VM policy diges
 VM recovery accepts the QEMU wwid instead of the EUI; the unit commissioned V4 under db v1 alone; PXE, the real
 firmware and the real TPM are not exercised. In the VM, the second NVMe start of V4 panicked
 with `AWAI_EFI_REFUSED=SLOT_STORAGE`; the chain does not depend on V4 starting again, and the cause is unknown.
+
+### On the unit (2026-12-07 08:29–08:45Z)
+
+The chain ran on #2 over PXE from gad, driven through the GLKVM console:
+
+- Dbx-V4: `appended-dbx`, dbx 0 → 152 bytes.
+- The firmware then refused the disk entries ("Secure Boot Violation") and opened Setup. The next boots used
+  Setup › Save & Exit › Boot Override › PXE IPv4, a one-time override that saves nothing.
+- ESP recovery: `AWAI_ESP_RECOVERY_VERIFIED` after R. Leave it with Esc, not Enter; Enter restarts into the new GBL
+  before Recovery v13 has run.
+- A second override PXE in the same firmware session reuses the cached boot filename and size without a new DHCP
+  request, so it cannot pick up a newly armed tag. "Discard Changes and Reset" gives a fresh PXE (PXE is before the disk).
+- Recovery v13: `NVME_RELEASE_1796450117_READBACK_VERIFIED`.
+- First boot from the disk: `AWAI_EFI_TPM_NV_MIGRATED`, AVB green, kernel, Android setup wizard. Second boot
+  (Ctrl-Alt-Del): AVB green, kernel, setup wizard. No TPM clear was needed.
+
+Not yet done: an inventory read of NV 28/29, and the db v1 revocation (`product-v2/dbx-append-db-v1.auth`).
