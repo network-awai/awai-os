@@ -14,6 +14,9 @@ below and written to a hash-chained ledger before the signature file appears.
   delegated-sign.py sign --state DIR --key avb-release --kind vbmeta --digest FILE \\
       --build N --issue AWAI-123 --cert avb-release-v2-public.pem --out SIG
 
+  delegated-sign.py sign --state DIR --key agent-access-apk --kind apk --artifact unsigned.apk \\
+      --build VERSION_CODE --issue AWAI-123 --cert agent-access-apk.x509.pem --out signed.apk
+
 Not delegated, and refused here: the UEFI PK and KEK, the Ed25519 release manifest key, any key
 not listed in KEYS. A key is usable only if the owner copied its item into the delegated vault. Publishing an OTA feed is a separate step and is not done by this tool.
 
@@ -54,6 +57,14 @@ KEYS = {
         "signature_bytes": 512,
     },
 }
+# AWAI-4349: the APK signing key of network.awai.agentaccess (AwaiAgentAccess). Owner decision
+# 2026-12-08: kept in 1Password and delegated. The key is a PEM document; the build is the versionCode.
+KEYS["agent-access-apk"] = {
+    "kinds": ("apk",),
+    "certificate_sha256": "PENDING-KEY-CREATION",
+    "document": "Awai OS AwaiAgentAccess APK signing key",
+}
+APKSIGNER = os.environ.get("AWAI_APKSIGNER") or str(Path.home() / "Library/Android/sdk/build-tools/36.1.0/apksigner")
 NOT_DELEGATED = ("uefi-pk", "uefi-kek", "release-manifest")
 
 
@@ -193,8 +204,8 @@ def load_private_key(key):
     raise Refused("The keystore could not be opened.")
 
 
-def sign_digest(key, digest_path, certificate, private_key):
-    """RSA PKCS#1 v1.5 over DigestInfo(SHA-256, digest); checked against the pinned certificate."""
+def check_key(key, certificate, private_key):
+    """Refuses unless the certificate is the pinned one and the private key belongs to it."""
     if "certificate_sha256" in KEYS[key]:
         der = run(["openssl", "x509", "-in", certificate, "-outform", "DER"]).stdout
         if sha256(der).hexdigest() != KEYS[key]["certificate_sha256"]:
@@ -208,11 +219,41 @@ def sign_digest(key, digest_path, certificate, private_key):
     own = run(["openssl", "pkey", "-pubout"], data=private_key)
     if own.returncode or own.stdout != public:
         raise Refused("The key in the vault does not match the pinned public key.")
+    return der
+
+
+def sign_digest(key, digest_path, certificate, private_key):
+    """RSA PKCS#1 v1.5 over DigestInfo(SHA-256, digest); checked against the pinned certificate."""
+    check_key(key, certificate, private_key)
     signed = run(["openssl", "pkeyutl", "-sign", "-inkey", "/dev/stdin", "-pkeyopt", "digest:sha256",
                   "-pkeyopt", "rsa_padding_mode:pkcs1", "-in", digest_path], data=private_key)
     if signed.returncode or len(signed.stdout) != KEYS[key]["signature_bytes"]:
         raise Refused("Signing failed.")
     return signed.stdout
+
+
+def sign_apk(key, apk, certificate, private_key, out):
+    """apksigner with the key passed through a pipe: the private key never reaches disk."""
+    cert_der = check_key(key, certificate, private_key)
+    pk8 = run(["openssl", "pkcs8", "-topk8", "-nocrypt", "-outform", "DER"], data=private_key)
+    if pk8.returncode or not pk8.stdout:
+        raise Refused("The key could not be converted for apksigner.")
+    read_end, write_end = os.pipe()
+    try:
+        os.write(write_end, pk8.stdout)
+    finally:
+        os.close(write_end)
+    try:
+        signed = run([APKSIGNER, "sign", "--key", f"/dev/fd/{read_end}", "--cert", str(certificate),
+                      "--v4-signing-enabled", "false", "--out", str(out), str(apk)], pass_fds=(read_end,))
+    finally:
+        os.close(read_end)
+    if signed.returncode or not Path(out).exists():
+        raise Refused("apksigner failed.")
+    verified = run([APKSIGNER, "verify", "--print-certs", str(out)])
+    if verified.returncode or f"certificate SHA-256 digest: {sha256(cert_der).hexdigest()}".encode() not in verified.stdout:
+        Path(out).unlink(missing_ok=True)
+        raise Refused("The signed APK does not verify with the pinned certificate.")
 
 
 # --- commands ---------------------------------------------------------------------------------
@@ -224,6 +265,10 @@ def sign(args, now=None, key_loader=load_private_key):
     if out.exists():
         raise Refused("The output path already exists.")
     artifact_sha256 = None
+    if args.kind == "apk":
+        if not args.artifact or args.digest:
+            raise Refused("An APK signature takes --artifact (the unsigned APK).")
+        return sign_apk_command(args, state, out, now, key_loader)
     if args.kind == "ota-whole-file":
         if not args.artifact or args.digest:
             raise Refused("A whole-file signature takes --artifact: the digest is computed here, not supplied.")
@@ -252,6 +297,30 @@ def sign(args, now=None, key_loader=load_private_key):
         "artifact_sha256": artifact_sha256, "signature_sha256": sha256(signature).hexdigest()})
     out.write_bytes(signature)
     print(f"signed #{entry['n']} {args.key} {args.kind} build {args.build} {args.issue} digest {digest.hex()[:16]}")
+
+
+def sign_apk_command(args, state, out, now, key_loader):
+    apk = Path(args.artifact)
+    apk_sha256 = sha256(apk.read_bytes()).hexdigest()
+    now = now or datetime.now(timezone.utc)
+    entries = read_ledger(state)
+    request = {"key": args.key, "kind": args.kind, "build": args.build, "issue": args.issue, "digest": apk_sha256}
+    decide(request, entries, now, (state / "STOP").exists())
+    pending = state / "pending.apk"
+    pending.unlink(missing_ok=True)
+    try:
+        private_key = key_loader(args.key)
+        sign_apk(args.key, apk, args.cert, private_key, pending)
+        del private_key
+        signed_sha256 = sha256(pending.read_bytes()).hexdigest()
+        # The ledger line is written first: a signed APK never appears without its record.
+        entry = append_ledger(state, entries, {
+            **request, "time": now.isoformat(timespec="seconds"), "session": args.session or "unknown",
+            "artifact_sha256": apk_sha256, "signature_sha256": signed_sha256})
+        pending.replace(out)
+    finally:
+        pending.unlink(missing_ok=True)
+    print(f"signed #{entry['n']} {args.key} apk versionCode {args.build} {args.issue} {signed_sha256[:16]}")
 
 
 def check(args):
