@@ -45,6 +45,7 @@ class FleetInstallerTest(unittest.TestCase):
         # A wipe is only of the exact GUID the server sent; without one, a foreign disk is still refused.
         self.assertIn('elif test -n "$wipe" && sgdisk -p "$disk" | grep -Fxq "Disk identifier (GUID): $wipe"; then', script)
         self.assertIn("[0-9A-F]\\{8\\}-", script)
+        self.assertTrue(script.endswith("report done\necho AWAI_FACTORY_WRITTEN\nreport rebooting\nsleep 5\nreboot -f\n"))
 
     def test_overlapping_pools_are_refused(self):
         fleet = json.loads(FLEET_FILE.read_text())
@@ -135,6 +136,26 @@ class FleetServerTest(unittest.TestCase):
         self.assertEqual(self.post(raw), (200, f"id=7735hs-610001\naddress=10.10.10.31/24\nwipe={guid.upper()}\n"))
         approvals.unlink()
         self.assertEqual(self.post(raw)[1], "id=7735hs-610001\naddress=10.10.10.31/24\n")
+
+    def test_pxe_hosts_ignore_a_unit_once_it_is_done(self):
+        root = Path(self.tmp.name)
+        hosts, pid = root / "pxe.hosts", root / "dnsmasq.pid"
+        (root / "state" / "pxe-hosts.json").write_text(json.dumps([
+            {"mac": "0C:47:A9:61:00:01", "address": "10.10.10.99"}, {"mac": "0c:47:a9:61:00:02", "address": "10.10.10.98"}]))
+        fleet = server_mod.Fleet(json.loads(FLEET_FILE.read_text()), root / "state", root / "images", hosts, pid)
+        self.assertEqual(hosts.read_text(), "0c:47:a9:61:00:01,10.10.10.99\n0c:47:a9:61:00:02,10.10.10.98\n")
+        raw, _ = units.probe()
+        unit_id, _, _ = fleet.register(raw, "10.10.10.102")
+        fleet.report("10.10.10.31", "writing", unit_id)
+        self.assertIn("0c:47:a9:61:00:01,10.10.10.99", hosts.read_text())
+        pid.write_text("999999999\n")  # no such process: recorded, not fatal
+        fleet.report("10.10.10.31", "done", unit_id)
+        self.assertEqual(hosts.read_text(), "0c:47:a9:61:00:01,ignore\n0c:47:a9:61:00:02,10.10.10.98\n")
+        events = (root / "state" / "events.jsonl").read_text()
+        self.assertIn("pxe-reload-failed", events)
+        (root / "state" / "pxe-hosts.json").write_text(json.dumps([{"mac": "0c:47:a9:61:00:01;", "address": "x"}]))
+        with self.assertRaises(ValueError):
+            fleet.write_pxe_hosts()
 
     def test_refusals(self):
         _, probe = units.probe(cpu="AMD Ryzen 5 6600H with Radeon Graphics")

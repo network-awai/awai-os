@@ -90,3 +90,6 @@ sgdisk -p "$disk" | grep -Fx "Disk identifier (GUID): $device_guid"
 sync
 report done
 echo AWAI_FACTORY_WRITTEN
+report rebooting
+sleep 5
+reboot -f
