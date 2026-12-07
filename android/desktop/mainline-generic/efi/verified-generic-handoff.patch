@@ -172,7 +172,7 @@ index 4239ec1..10acf7b 100644
  }
 
  /// Builds the selected-disk identity from the verified GPT and the whole-media handle.
-@@ -86,40 +131,112 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
+@@ -86,40 +131,113 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
      }
  }
 
@@ -307,6 +307,7 @@ index 4239ec1..10acf7b 100644
 +            8 => "SLOT_STORAGE",
 +            9 => "PROTOCOL_PUBLISH",
 +            10 => "TPM_POLICY_MISMATCH",
++            11 => "GBL_MEASUREMENT",
 +            _ => "UNRECOGNIZED_STATUS",
 +        };
 +        efi_println!(entry, "AWAI_EFI_REFUSED={reason}");
@@ -1168,3 +1169,37 @@ index abf8c58..45c4b08 100644
  static EfiStatus get_slot_info(GblEfiBootControlProtocol *self, uint8_t index, GblEfiSlotInfo *info)
  {
      const struct awai_efi_tables *t = from_boot(self);
+diff --git a/gbl/efi/app/main.rs b/gbl/efi/app/main.rs
+--- a/gbl/efi/app/main.rs
++++ b/gbl/efi/app/main.rs
+@@ -180,5 +180,29 @@ pub unsafe extern "C" fn efi_main(image_handle: EfiHandle, systab_ptr: *mut EfiS
+     #[cfg(any(feature = "gdb_debug", feature = "always-wait-gdb"))]
+     let _ = wait_gdb(&entry).inspect_err(|_| efi_println!(entry, "Failed to wait gdb connection."));
+ 
+-    app_main(entry).unwrap();
++    // AWAI (AWAI-4329): a refused boot returns to firmware, which then tries its next boot option. A reset
++    // would start the same refused image again and loop.
++    if app_main(entry).is_err() {
++        const MESSAGE: &[u8] = b"AWAI_EFI_RETURN_TO_FIRMWARE\r\n\0";
++        let mut text = [0u16; MESSAGE.len()];
++        for (unit, byte) in text.iter_mut().zip(MESSAGE) {
++            *unit = *byte as u16;
++        }
++        // SAFETY: `systab_ptr` is the firmware system table this image was started with and `image_handle`
++        // is this image. Boot services are still active because the handoff never happened. `exit` does not
++        // return on success.
++        unsafe {
++            let systab = &*systab_ptr;
++            let con_out = systab.con_out;
++            if !con_out.is_null() {
++                if let Some(output_string) = (*con_out).output_string {
++                    output_string(con_out, text.as_mut_ptr());
++                }
++            }
++            if let Some(exit) = (*systab.boot_services).exit {
++                exit(image_handle, efi_types::EFI_STATUS_SECURITY_VIOLATION, 0, core::ptr::null_mut());
++            }
++        }
++        panic!("UEFI Exit returned");
++    }
+ }

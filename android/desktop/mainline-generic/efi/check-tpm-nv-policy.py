@@ -100,6 +100,9 @@ def read():
     assert struct.unpack_from(">IH", response) == (10, 8)
     return struct.unpack_from(">Q", response, 6)[0]
 
+# PCR 13 after the GBL's single policy-epoch extend: SHA-256(zeros || SHA-256("AWAI-GBL-TPM-POLICY-EPOCH:1")).
+GBL_EPOCH_PCR = hashlib.sha256(bytes(32) + hashlib.sha256(b"AWAI-GBL-TPM-POLICY-EPOCH:1").digest()).digest()
+
 U8 = ctypes.c_uint8
 SUBMIT = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.POINTER(U8),
                          ctypes.c_size_t, ctypes.POINTER(U8), ctypes.c_size_t)
@@ -118,7 +121,7 @@ class Rollback(ctypes.Structure):
 
 class BootPcrs(ctypes.Structure):
     _fields_ = [("update_counter", ctypes.c_uint32), ("boot_manager", U8 * 32),
-                ("secure_boot", U8 * 32)]
+                ("secure_boot", U8 * 32), ("gbl_epoch", U8 * 32)]
 
 
 class EnrolledPolicy(ctypes.Structure):
@@ -167,6 +170,8 @@ def build_adapter(source_dir):
     library.awai_tpm_get_random.restype = ctypes.c_bool
     library.awai_tpm_read_boot_pcrs.argtypes = [ctypes.POINTER(Rollback), ctypes.POINTER(BootPcrs)]
     library.awai_tpm_read_boot_pcrs.restype = ctypes.c_bool
+    library.awai_tpm_measure_gbl_epoch.argtypes = [ctypes.POINTER(Rollback)]
+    library.awai_tpm_measure_gbl_epoch.restype = ctypes.c_bool
     library.awai_tpm_nv_attach_enrolled_policy.argtypes = [
         ctypes.POINTER(Rollback), ctypes.POINTER(EnrolledPolicy)]
     library.awai_tpm_nv_attach_enrolled_policy.restype = ctypes.c_bool
@@ -183,27 +188,40 @@ def boot_pcr_readback(adapter):
     context = Rollback(None, adapter_transport)
     result = BootPcrs()
     assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
-    assert bytes(result.boot_manager) == bytes(result.secure_boot) == bytes(32)
+    assert bytes(result.boot_manager) == bytes(result.secure_boot) == bytes(result.gbl_epoch) == bytes(32)
 
-    # Read a real TPM response but replace the reported selection in the fixture.
-    @SUBMIT
-    def wrong_selection(_, command, size, response, capacity):
-        reply = bytearray(submit(ctypes.string_at(command, size)))
-        assert len(reply) == 96 and capacity >= len(reply)
-        reply[21] &= ~0x10
-        ctypes.memmove(response, bytes(reply), len(reply))
-        return True
+    # Read real TPM responses but replace the reported selection of one snapshot in the fixture: the policy
+    # snapshot (PCR 7 and 13) or the diagnostic one (PCR 4 and 7).
+    for selected, clear in (((0x80, 0x20), (22, 0x20)), ((0x90, 0), (21, 0x10))):
+        @SUBMIT
+        def wrong_selection(_, command, size, response, capacity):
+            packet = ctypes.string_at(command, size)
+            reply = bytearray(submit(packet))
+            if struct.unpack_from(">I", packet, 6)[0] == 0x17e and tuple(packet[17:19]) == selected:
+                assert len(reply) == 96 and capacity >= len(reply)
+                reply[clear[0]] &= ~clear[1]
+            ctypes.memmove(response, bytes(reply), len(reply))
+            return True
 
-    malformed = Rollback(None, wrong_selection)
-    before = bytes(result)
-    assert not adapter.awai_tpm_read_boot_pcrs(ctypes.byref(malformed), ctypes.byref(result))
-    assert bytes(result) == before
+        malformed = Rollback(None, wrong_selection)
+        before = bytes(result)
+        assert not adapter.awai_tpm_read_boot_pcrs(ctypes.byref(malformed), ctypes.byref(result))
+        assert not adapter.awai_tpm_measure_gbl_epoch(ctypes.byref(malformed))
+        assert bytes(result) == before
+    assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
+    assert bytes(result.gbl_epoch) == bytes(32)  # A failed read never extends PCR 13.
 
     measurement = bytes(range(32))
     call(0x182, u32(4) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + measurement, tag=SESSIONS)
     assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
     assert bytes(result.boot_manager) == hashlib.sha256(bytes(32) + measurement).digest()
-    assert bytes(result.secure_boot) == bytes(32)
+    assert bytes(result.secure_boot) == bytes(result.gbl_epoch) == bytes(32)
+
+    # The GBL measures its policy epoch into PCR 13 once; a second start in the same boot accepts it.
+    for _ in range(2):
+        assert adapter.awai_tpm_measure_gbl_epoch(ctypes.byref(context))
+        assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
+        assert bytes(result.gbl_epoch) == GBL_EPOCH_PCR
 
 def proven(adapter):
     digest = hashlib.sha256(bytes(96)).digest()
@@ -350,7 +368,9 @@ def enrolled_boot_policy(adapter):
     boot_pcrs = BootPcrs()
     context = Rollback(None, traced_transport)
     assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(boot_pcrs))
-    plan = rollback_policy({4: bytes(boot_pcrs.boot_manager), 7: bytes(boot_pcrs.secure_boot)})
+    assert bytes(boot_pcrs.gbl_epoch) == GBL_EPOCH_PCR
+    plan = rollback_policy({7: bytes(boot_pcrs.secure_boot), 13: bytes(boot_pcrs.gbl_epoch)})
+    assert plan["pcrSelection"] == "802000"
     root_index, verity_index = INDEX + 4, INDEX + 5
     profile = EnrolledPolicy(root_index, verity_index, 5)
     attach = adapter.awai_tpm_nv_attach_enrolled_policy
@@ -383,6 +403,35 @@ def enrolled_boot_policy(adapter):
     other_boot = Rollback(None, traced_transport)
     assert not attach(ctypes.byref(other_boot), ctypes.byref(profile))
     assert not other_boot.locations and bytes(profile.root) == bytes(root)
+    return profile
+
+
+def boot_order_change(adapter, profile):
+    """A firmware boot attempt before this one (PCR 4) no longer changes the policy (AWAI-4327)."""
+    call(0x182, u32(4) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + b"x" * 32, tag=SESSIONS)
+    assert adapter.awai_tpm_measure_gbl_epoch(ctypes.byref(Rollback(None, adapter_transport)))
+    context = Rollback(None, adapter_transport)
+    assert adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(context), ctypes.byref(profile))
+    observed = ctypes.c_uint64()
+    assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(observed)) and observed.value == 5
+    assert adapter.awai_tpm_nv_advance(ctypes.byref(context), 0, 5, 6)
+
+
+def unmeasured_or_foreign_epoch(adapter, profile):
+    """Without this EFI's own epoch in PCR 13 the indexes stay closed and nothing is defined."""
+    context = Rollback(None, adapter_transport)
+    assert not adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(context), ctypes.byref(profile))
+    fresh = EnrolledPolicy(INDEX + 30, INDEX + 31, 5, True)
+    assert not adapter.awai_tpm_nv_commission_enrolled_policy(ctypes.byref(context), ctypes.byref(fresh))
+    rc, _ = call(0x169, u32(INDEX + 30), succeeds=False)
+    assert rc == 0x18b
+    # Another EFI (or another epoch) extended PCR 13 first: refuse, and leave the indexes closed.
+    call(0x182, u32(13) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + b"o" * 32, tag=SESSIONS)
+    assert not adapter.awai_tpm_measure_gbl_epoch(ctypes.byref(context))
+    assert not adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(context), ctypes.byref(profile))
+    result = BootPcrs()
+    assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
+    assert bytes(result.gbl_epoch) == hashlib.sha256(bytes(32) + b"o" * 32).digest()
 
 
 def commission_enrolled_policy(adapter, policy_digest):
@@ -464,9 +513,9 @@ def migrate_enrolled_policy(adapter):
     source = MigrationSource(predecessor.root_index, predecessor.verity_index,
                              predecessor.root.policy_digest)
 
-    # Booting the successor changes PCR4. The old indices remain readable,
-    # but writes under their existing policy must fail from this boot.
-    call(0x182, u32(4) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + b"m" * 32,
+    # Booting the successor (signed under a new db, the predecessor in dbx) changes PCR 7. The old indices
+    # remain readable, but writes under their existing policy must fail from this boot.
+    call(0x182, u32(7) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + b"m" * 32,
          tag=SESSIONS)
     current = Rollback(None, adapter_transport)
     assert not adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(current), ctypes.byref(predecessor))
@@ -572,8 +621,12 @@ with emulator():
     assert adapter.awai_tpm_nv_write_verity(ctypes.byref(context), None, 0)
     assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), None, ctypes.byref(size)) and size.value == 0
     boot_pcr_readback(adapter)
-    enrolled_boot_policy(adapter)
+    enrolled = enrolled_boot_policy(adapter)
     migrate_enrolled_policy(adapter)
+with emulator():
+    unmeasured_or_foreign_epoch(adapter, enrolled)
+with emulator():
+    boot_order_change(adapter, enrolled)
 report["readBackAfterRestart"] = report["readBack"]
 report["lockClearedAfterRestart"] = True
 report["newBootWriteVerified"] = True
@@ -582,4 +635,7 @@ report["livePcrEnrolledPolicyVerifiedWithoutNvWrites"] = True
 report["enrolledCommissioningCompletesInterruptedWriteAtExactFloor"] = True
 report["managedVerityPersistedAndClearedAfterRestart"] = True
 report["protectedMigrationPreservesFloorAndVerityAfterInterruptedWrite"] = True
+report["gblEpochPcr13MeasuredOnceAndRequired"] = True
+report["foreignPcr13RefusedWithoutNvWrites"] = True
+report["bootOrderChangeKeepsPolicy"] = True
 print(json.dumps(report))

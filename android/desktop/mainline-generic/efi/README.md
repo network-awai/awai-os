@@ -170,14 +170,15 @@ To derive the firmware policy inputs from qualified measurements, add
 `--approved-pcr-profile PATH --approved-pcr-profile-sha256 SHA256` to the same
 command. The approved JSON profile contains `device`, `bank` (`sha256`) and
 `pcrs` (PCR numbers mapped to lowercase hex digests). It includes the device's
-boot manager PCR 4 and Secure Boot policy PCR 7 measured before Android handoff.
+Secure Boot policy PCR 7 and the GBL policy-epoch PCR 13 measured before Android
+handoff. The policy uses only PCRs 7 and 13; a PCR 4 entry is ignored.
 The accompanying inventory must report `AWAI_EFI_SECURE_BOOT=ON`.
 
 Keep the emitted PCR selection, composite PCR digest, initial NV attributes,
 both command branch digests, and combined policy digest with the exact
 bootloader and enrollment evidence. Policy preparation reads files only.
-Keep the qualified profile external to the binary measured into PCR 4 so
-generating a profile does not change the EFI image it describes.
+Keep the qualified profile external to the EFI binary so generating a
+profile does not change the EFI image it describes.
 The [TPM 2.0 PolicyPCR](https://trustedcomputinggroup.org/wp-content/uploads/TPM-Rev-2.0-Part-3-Commands-01.38.pdf#page=236)
 and [PolicyOR](https://trustedcomputinggroup.org/wp-content/uploads/TPM-Rev-2.0-Part-3-Commands-01.38.pdf#page=233)
 rules define the digest calculations.
@@ -188,7 +189,7 @@ from the associated verified vbmeta images.
 
 The linked backend can attach to the enrolled product policy at normal
 boot. It supplies the pinned AVB location 0 and managed-verity NV handles
-and the minimum accepted root rollback value. The EFI computes the PCR4/7
+and the minimum accepted root rollback value. The EFI computes the PCR 7/13
 policy from this boot and checks it against both pre-existing TPM public
 areas. It verifies both measured writer commands and the rollback floor
 before enabling the provider. This avoids embedding PCR values in the EFI
@@ -220,14 +221,18 @@ empty managed-verity value. An exact replay can complete a partial definition
 or write. An already initialized pair takes the normal read-only attachment
 path.
 
-PCR 4 also records the firmware's earlier boot attempts (for example PXE before the NVMe), so a commissioned
-unit refuses with `AWAI_EFI_REFUSED=TPM_POLICY_MISMATCH` after a boot-order or boot-device change. See
-[tpm-pcr-binding-options.md](tpm-pcr-binding-options.md) (AWAI-4327).
+The policy binds PCR 7 and PCR 13. Before it reads the policy PCRs, the EFI extends PCR 13 once with
+SHA-256(`AWAI-GBL-TPM-POLICY-EPOCH:1`) and refuses with `AWAI_EFI_REFUSED=GBL_MEASUREMENT` if PCR 13 then holds
+anything else. PCR 4, which also records the firmware's earlier boot attempts (for example PXE before the NVMe),
+is reported for diagnostics only, so a boot-order or boot-device change no longer closes the indexes. A refusal
+returns to firmware (`AWAI_EFI_RETURN_TO_FIRMWARE`), which tries its next boot option instead of restarting the
+same image. See [tpm-pcr-binding-options.md](tpm-pcr-binding-options.md) (AWAI-4327, AWAI-4329).
 
 ## Measured EFI replacement
 
 An already-enrolled PC rejects a direct EFI replacement when the measured
-PCR 4/7 policy changes. A device-bound migration profile pins the predecessor
+PCR 7/13 policy changes (a new Secure Boot db, or a new policy epoch). A unit
+commissioned under the earlier PCR 4/7 policy also needs this path. A device-bound migration profile pins the predecessor
 index pair and its preflighted NV policy digest. It also pins the Authenticode
 SHA-256 hashes of every predecessor capable of booting with that older state.
 
@@ -240,7 +245,7 @@ inventory cannot qualify a production transition.
 
 With firmware revocation in force, the successor reads both pinned TPM
 indices, copies the exact rollback floor and managed-verity state to separate
-indices tied to its current PCR 4/7, and verifies attachment. The old
+indices tied to its current PCR 7/13, and verifies attachment. The old
 definitions and values are retained. A partial write may replay the same
 inputs. An existing successor value is never lowered or replaced on retry.
 Qualify the authenticated `dbx` append, boot selection after a power loss,
@@ -279,6 +284,10 @@ across a clear startup, which restores authorized writes for the new boot.
 
 The fixture uses PCRs 4, 7 and 16 and an isolated NV index for reproducibility.
 It compares the offline policy inputs with the real TPM trial-session results.
+The enrolled-policy cases use the product selection, PCRs 7 and 13. They check
+that the PCR 13 epoch is measured once and accepted again in the same boot,
+that a foreign PCR 13 value or a missing measurement keeps the indexes closed
+and defines nothing, and that a changed PCR 4 still attaches and advances.
 Before using the product backend, qualify the actual firmware PCRs,
 NV identity and authority, and the firmware adapter's monotonic
 compare-and-advance path.

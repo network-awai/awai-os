@@ -274,7 +274,7 @@ static void check_locked_boot(void) {
     const struct awai_tpm_nv_location root = {.nv_index = 0x01500020};
     struct awai_tpm_nv_rollback rollback = {
         .transport = &fixture, .submit = read_locked_nv, .locations = &root,
-        .location_count = 1, .pcr_select = {0x90},
+        .location_count = 1, .pcr_select = {0x80, 0x20},
     };
     const struct awai_avb_platform platform = {.rollback = &rollback};
     const struct awai_efi_policy policy = {
