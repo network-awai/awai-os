@@ -350,7 +350,15 @@ export const UI_COPY = {
     "localOnlyNotice": "端末内のみ・Agent の会話には未記録です。履歴の再取得では表示されません。",
     "localImageRecordPending": "画像は端末内に生成済みです。会話への記録は未確認です。",
     "localImageRecord": "この画像を会話に記録",
-    "localImageContinueLocal": "会話に記録せず続ける"
+    "localImageContinueLocal": "会話に記録せず続ける",
+    "localBrokerReady": "VM 内 Vulkan · {model}",
+    "localBrokerUnavailable": "端末内推論は利用できません。",
+    "localConversationClear": "会話を消去",
+    "localConversationClearConfirm": "消去を確定",
+    "localConversationCleared": "端末内の会話を消去しました。",
+    "localSaveFailed": "保存に失敗しました。直前の保存済み履歴と未送信の下書きは保持されています。",
+    "localSaveConflict": "別の更新と競合しました。上書きせず未送信の下書きを保持しています。",
+    "localConversationReload": "最新の履歴を読み込む"
   },
   "en": {
     "screenTitle": "Screen controls",
@@ -702,7 +710,15 @@ export const UI_COPY = {
     "localOnlyNotice": "On this device only; not recorded in Agent conversation. Reloading history will not show it.",
     "localImageRecordPending": "Image generated on this device. Recording to the conversation is not confirmed.",
     "localImageRecord": "Record image in conversation",
-    "localImageContinueLocal": "Continue without recording"
+    "localImageContinueLocal": "Continue without recording",
+    "localBrokerReady": "In-VM Vulkan · {model}",
+    "localBrokerUnavailable": "On-device inference unavailable.",
+    "localConversationClear": "Clear conversation",
+    "localConversationClearConfirm": "Confirm clear",
+    "localConversationCleared": "Cleared this device’s conversation.",
+    "localSaveFailed": "Save failed. The last saved conversation and your unsent draft are preserved.",
+    "localSaveConflict": "Conversation changed elsewhere. Your unsent draft was kept without overwriting.",
+    "localConversationReload": "Reload saved conversation"
   }
 };
 export function getCopy(locale,key,parameters={}) {

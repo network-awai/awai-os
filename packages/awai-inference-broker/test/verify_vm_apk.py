@@ -305,7 +305,7 @@ public final class BrokerBuildConfig {{
     private static final String LOG_TAG = "AwaiInferenceBroker";
     public static final SignerPinConfig.BuildProfile BUILD_PROFILE = {profile_enum};
     public static final String ALLOWED_CALLER_PIN_SPEC =
-            "network.awai.inference.broker.qa={cert_sha256},network.awai.murakumo={cert_sha256}";
+            "network.awai.inference.broker.qa={cert_sha256},network.awai.murakumo={cert_sha256},network.itonami.app={cert_sha256}";
     private static final String MODEL_SHA =
             "f06e91e18fc74295d0c781bf91622508c75655e2c18ed869d52447ffe1e667e1";
     private static final AtomicInteger BACKEND_CALLS = new AtomicInteger(0);
