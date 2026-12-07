@@ -81,6 +81,8 @@ export const decisionOption = defineObject({
     perUseHours: double,
     /** Why the option is or is not taken, and anything a later comparison needs. */
     note: string,
+    /** JSON object: field name -> DecisionFact id the value rests on (AWAI-4347). */
+    basisFacts: string,
     // computed by decide.mts
     feasible: boolean,
     ownerApprovals: integer,
@@ -113,6 +115,8 @@ export const planTask = defineObject({
     estimateBasis: string,
     /** low | medium | high */
     confidence: string,
+    /** JSON object: field name -> DecisionFact id the value rests on (AWAI-4347). */
+    basisFacts: string,
   },
 });
 
@@ -179,3 +183,115 @@ export const recordOwnerChoice = defineModifyObjectAction({
   displayName: "Record Owner Choice",
   description: "Record the option the owner chose, who chose it, when and where. The other options stay on record for comparison.",
 });
+
+// ---- Why a score changed (AWAI-4347) ----
+// score-explain.mts computes, for each option whose inputs changed between two versions of the decision data,
+// how much each changed input moved each score (Shapley attribution: the contributions add up to the change).
+// The score functions are TypeScript (score-explain.mts SCORE_FUNCTIONS); @osdk/maker's defineFunction needs
+// Foundry's function discovery, so each function is recorded as a ScoreFunction object with its formula and
+// source path, and every snapshot names the functions that produced it.
+
+export const scoreFunction = defineObject({
+  apiName: "ScoreFunction",
+  displayName: "Score Function",
+  pluralDisplayName: "Score Functions",
+  description: "A scoring function decide.mts ranks by: its metric, formula and source.",
+  primaryKeyPropertyApiName: "functionId",
+  titlePropertyApiName: "functionId",
+  properties: { functionId: string, metric: string, formula: string, sourcePath: string },
+});
+
+export const decisionFact = defineObject({
+  apiName: "DecisionFact",
+  displayName: "Decision Fact",
+  pluralDisplayName: "Decision Facts",
+  description: "A fact the decision data rests on, with where it was read. A score contribution names the fact that caused it.",
+  primaryKeyPropertyApiName: "factId",
+  titlePropertyApiName: "statement",
+  properties: { factId: string, statement: string, source: string },
+});
+
+export const scoreSnapshot = defineObject({
+  apiName: "ScoreSnapshot",
+  displayName: "Score Snapshot",
+  pluralDisplayName: "Score Snapshots",
+  description: "An option's scores for one set of inputs (identified by their digest) at one revision of the data.",
+  primaryKeyPropertyApiName: "snapshotId",
+  titlePropertyApiName: "snapshotId",
+  properties: {
+    snapshotId: string,
+    questionId: string,
+    optionId: string,
+    inputsDigest: string,
+    sourceRevision: string,
+    expectedCostHours: double,
+    expectedLeadTimeHours: double,
+    ownerApprovals: integer,
+    feasible: boolean,
+    /** ScoreFunction ids, joined by ",". */
+    functionIds: string,
+    computedAt: timestamp,
+  },
+});
+
+export const scoreChange = defineObject({
+  apiName: "ScoreChange",
+  displayName: "Score Change",
+  pluralDisplayName: "Score Changes",
+  description: "How an option's scores moved from one snapshot to the next, and a one-line reason.",
+  primaryKeyPropertyApiName: "changeId",
+  titlePropertyApiName: "summary",
+  properties: {
+    changeId: string,
+    questionId: string,
+    optionId: string,
+    fromSnapshotId: string,
+    toSnapshotId: string,
+    costDeltaHours: double,
+    leadTimeDeltaHours: double,
+    ownerApprovalsDelta: integer,
+    /** shapley | one-at-a-time */
+    attributionMethod: string,
+    /** Cost change not attributed to an input (0 for shapley). */
+    residualCostHours: double,
+    summary: string,
+    computedAt: timestamp,
+  },
+});
+
+export const scoreContribution = defineObject({
+  apiName: "ScoreContribution",
+  displayName: "Score Contribution",
+  pluralDisplayName: "Score Contributions",
+  description: "One changed input of a score change and how much it moved each score (Shapley value), with the fact that caused it.",
+  primaryKeyPropertyApiName: "contributionId",
+  titlePropertyApiName: "inputRef",
+  properties: {
+    contributionId: string,
+    changeId: string,
+    /** task:<id>.<field> | task:<id> | option:<id>.<field> | forecast:<question>.<field> | question:<id>.method */
+    inputRef: string,
+    inputKind: string,
+    field: string,
+    before: string,
+    after: string,
+    costDeltaHours: double,
+    leadTimeDeltaHours: double,
+    ownerApprovalsDelta: double,
+    feasibleDelta: double,
+    /** The DecisionFact the new value rests on (basisFacts in the data); empty when none is recorded. */
+    causeFactId: string,
+  },
+});
+
+export const optionSnapshots = link("decision-option-snapshots", decisionOption, "snapshots", scoreSnapshot, "option", "optionId");
+export const changesFrom = link("score-snapshot-changes-from", scoreSnapshot, "changesFrom", scoreChange, "fromSnapshot", "fromSnapshotId");
+export const changesTo = link("score-snapshot-changes-to", scoreSnapshot, "changesTo", scoreChange, "toSnapshot", "toSnapshotId");
+export const changeContributions = link("score-change-contributions", scoreChange, "contributions", scoreContribution, "change", "changeId");
+export const factContributions = link("decision-fact-contributions", decisionFact, "causedContributions", scoreContribution, "causeFact", "causeFactId");
+
+export const recordScoreFunction = defineCreateObjectAction({ objectType: scoreFunction, apiName: "record-score-function", displayName: "Record Score Function", description: "Record a scoring function, its formula and source.", primaryKeyOption: "userInput" });
+export const recordDecisionFact = defineCreateObjectAction({ objectType: decisionFact, apiName: "record-decision-fact", displayName: "Record Decision Fact", description: "Record a fact with where it was read.", primaryKeyOption: "userInput" });
+export const recordScoreSnapshot = defineCreateObjectAction({ objectType: scoreSnapshot, apiName: "record-score-snapshot", displayName: "Record Score Snapshot", description: "Record an option's scores for one set of inputs.", primaryKeyOption: "userInput" });
+export const recordScoreChange = defineCreateObjectAction({ objectType: scoreChange, apiName: "record-score-change", displayName: "Record Score Change", description: "Record how an option's scores moved between two snapshots.", primaryKeyOption: "userInput" });
+export const recordScoreContribution = defineCreateObjectAction({ objectType: scoreContribution, apiName: "record-score-contribution", displayName: "Record Score Contribution", description: "Record how much one changed input moved each score, and its cause.", primaryKeyOption: "userInput" });

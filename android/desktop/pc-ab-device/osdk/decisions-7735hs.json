@@ -167,7 +167,10 @@
         "rc-build"
       ],
       "estimateBasis": "prior: the signing itself is short; the pessimistic end is the owner not being available the same day; gate corrected 2026-12-07: OTA and vbmeta product signing is delegated under AWAI-4298 (daily limit 12), not a per-change owner approval",
-      "confidence": "low"
+      "confidence": "low",
+      "basisFacts": {
+        "gate": "owner-gates"
+      }
     },
     {
       "taskId": "ota-unit2",
@@ -1005,7 +1008,10 @@
           "breaksRequirement": "the defect is not in the OS (dnsmasq ignored the unit), and the OTA of a new RC needs the adb this is meant to give",
           "failureProbability": 0.1,
           "reworkHours": 1,
-          "note": "Proposed before the root cause was found."
+          "note": "Proposed before the root cause was found.",
+          "basisFacts": {
+            "breaksRequirement": "dnsmasq-known-only"
+          }
         },
         {
           "optionId": "eth-owner-wifi",
@@ -1064,7 +1070,10 @@
           "reworkHours": 0,
           "note": "In place since 2026-12-07 as the interim. Each boot still waits for the firmware PXE timeouts (IPv4, then IPv6), about 70 s = 0.02 h.",
           "fixedHours": 0,
-          "perUseHours": 0.02
+          "perUseHours": 0.02,
+          "basisFacts": {
+            "perUseHours": "pxe-first-boot-order"
+          }
         },
         {
           "optionId": "pxe-bios-netboot-off",
@@ -1119,7 +1128,10 @@
           "reworkHours": 3,
           "note": "Owner proposal 2026-12-07 (agents operate Android). One build, no dev key. Each unit still needs a person to approve on screen once. Keeps adb TCP 5555 closed (fact user-no-adb-tcp). The pairing key is a standing full-shell credential (fact adb-is-full-shell): revoke on hand-over to a customer. The person approving is the one doing first-boot setup anyway, so no extra trip per unit; the Comet routes need someone to move the Comet to each unit.",
           "fixedHours": 13,
-          "perUseHours": 0.1
+          "perUseHours": 0.1,
+          "basisFacts": {
+            "perUseHours": "agent-operated"
+          }
         },
         {
           "optionId": "adb-comet-setup",
@@ -1133,7 +1145,10 @@
           "reworkHours": 0.5,
           "note": "Owner proposal 2026-12-07. Works today on units with a Comet attached (one Comet per site, moved by hand). Clicks do not register on the Comet; keyboard navigation only. Per unit: about 0.8 h of Comet navigation plus about 0.25 h for a person to move the Comet cables to the unit.",
           "fixedHours": 0,
-          "perUseHours": 1.05
+          "perUseHours": 1.05,
+          "basisFacts": {
+            "perUseHours": "agent-operated"
+          }
         },
         {
           "optionId": "adb-wireless-ethernet",
@@ -1254,7 +1269,10 @@
           "reworkHours": 4,
           "fixedHours": 10.5,
           "perUseHours": 0.8,
-          "note": "LineageOS practice: m <module>, adb root/remount/sync, logcat. Needs one db signing for the dev GBL. Revised 2026-12-07: a second full build and signing per release to keep the dev unit current (fact variant-double-build); attended time about 0.5 h per release at about one release per dev iteration, added to the 0.3 h per iteration."
+          "note": "LineageOS practice: m <module>, adb root/remount/sync, logcat. Needs one db signing for the dev GBL. Revised 2026-12-07: a second full build and signing per release to keep the dev unit current (fact variant-double-build); attended time about 0.5 h per release at about one release per dev iteration, added to the 0.3 h per iteration.",
+          "basisFacts": {
+            "perUseHours": "variant-double-build"
+          }
         },
         {
           "optionId": "dev-user-ota",
@@ -1281,7 +1299,10 @@
           "reworkHours": 4,
           "fixedHours": 10.5,
           "perUseHours": 0.8,
-          "note": "Permissive defaults diverge further from the product than userdebug; bugs found there may not exist on user builds and the reverse. Revised 2026-12-07: a second full build and signing per release to keep the dev unit current (fact variant-double-build); attended time about 0.5 h per release at about one release per dev iteration, added to the 0.3 h per iteration."
+          "note": "Permissive defaults diverge further from the product than userdebug; bugs found there may not exist on user builds and the reverse. Revised 2026-12-07: a second full build and signing per release to keep the dev unit current (fact variant-double-build); attended time about 0.5 h per release at about one release per dev iteration, added to the 0.3 h per iteration.",
+          "basisFacts": {
+            "perUseHours": "variant-double-build"
+          }
         },
         {
           "optionId": "dev-reinstall",
