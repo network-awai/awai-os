@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T03:20:00Z",
+  "recordedAt": "2026-12-08T03:55:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -108,7 +108,7 @@
       "blocks": [
         "q-4333"
       ],
-      "statement": "Unit 609cbf (10.10.10.98) has no adb port open, so the agent cannot install or inspect.",
+      "statement": "Unit 609cbf (10.10.10.98) has no adb port open, so the agent cannot install or inspect. Since 2026-12-08 it has Ethernet IPv4 (dnsmasq lease, ARP REACHABLE).",
       "metric": "adb ports open on 10.10.10.98 (5555 or wireless debugging 37000-44000)",
       "unit": "open",
       "comparator": ">=",
@@ -122,13 +122,13 @@
       "actions": [
         {
           "actionId": "setup-agent-rc",
-          "label": "Ship AwaiAgentAccess (AWAI-4341/4349) in an RC and turn on Agent access",
+          "label": "Install RC 1796450125 (AwaiAgentAccess) on 609cbf and turn on Agent access",
           "step": "subordinate",
-          "needsOwner": false,
-          "costHours": 6,
+          "needsOwner": true,
+          "costHours": 1,
           "delta": 1,
           "state": "proposed",
-          "basis": "blocked by b-gad-disk-4349; the unit on Ethernet needs the services.jar patch"
+          "basis": "RC built and signed 2026-12-08 (delegated ledger #20-#23): Awai-Meiji-7735HS-1796450125-full.zip sha256 8cdd4973..., payload and whole-file signatures verified. Delivery is the remaining gap: without adb the only path is the Updater feed (ota.awai.network pilot), and publishing there is an owner decision. Agent access turns on wireless debugging, which AOSP allows on Wi-Fi only (b/373819573); 609cbf is on Ethernet, so this closes the gap only once the unit has joined Wi-Fi."
         },
         {
           "actionId": "owner-wireless-debug",
@@ -149,12 +149,30 @@
           "delta": 1,
           "state": "proposed",
           "basis": "decisions-7735hs task usb-cable"
+        },
+        {
+          "actionId": "pilot-feed-125",
+          "label": "Publish RC 1796450125 to the pilot Updater feed for 609cbf only",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "delivery path that needs no adb; customer/pilot OTA publishing is owner-approved; enables setup-agent-rc"
         }
       ],
-      "history": [],
+      "history": [
+        {
+          "at": "2026-12-08T03:55:00Z",
+          "field": "actions",
+          "from": "setup-agent-rc needsOwner=false",
+          "to": "setup-agent-rc needsOwner=true; + pilot-feed-125",
+          "reason": "RC 125 built and signed; every remaining route to the unit (pilot feed, Wi-Fi debugging pairing, USB) needs the owner"
+        }
+      ],
       "measured": 0,
-      "measuredAt": "2026-12-07T16:32:37.440Z",
-      "measureSource": "nc -z 10.10.10.98 37000-44000"
+      "measuredAt": "2026-12-08T03:55:00Z",
+      "measureSource": "gad: ping 2/2, nmap -Pn -p 5555,37000-44000 --open: 0 open"
     },
     {
       "blockerId": "b-kotoba-1403",
