@@ -66,3 +66,23 @@ The rule, in this order:
 5. A reusable investment off the ship path (`break-even`) is ranked by `fixed + perUse × n` at the likely forecast, with the break-even count and the low/high forecasts reported.
 
 The estimates are priors with low confidence unless a task names a measured run. When a measured time arrives, change the task and run it again. The output is a recommendation for the owner. It approves nothing.
+
+## Before asking the owner about a unit (AWAI-4336)
+
+Owner instruction 2026-12-07: check the network and try Comet Q or adb before asking.
+
+```sh
+node fleet-ops.mts plan --kind network-check --unit 7735hs-609d34 --issue AWAI-4336
+node fleet-ops.mts run --operation op-… --approval "read-only network check"
+node fleet-ops.mts escalate --unit 7735hs-609d34 --tried "adb: …; comet: …" --question "…"
+```
+
+`network-check` is read-only. From the factory host it looks for the unit's wired MAC with a ping sweep and ARP, then scans every TCP port and lists adb mDNS services. It records `networkState` (`unreachable`, `lan-no-adb` or `adb-ready`), `lanAddress` and `adbEndpoint` on the FleetUnit.
+
+`escalate` refuses in these cases:
+
+- the unit has no network-check from the last 30 minutes;
+- the check found adb (use it instead of asking);
+- `--tried` does not say what was done over Comet Q or adb.
+
+When it passes, it records the question and what was tried on the unit. The agent never types a Wi-Fi PSK or another password: that is the point where it asks.

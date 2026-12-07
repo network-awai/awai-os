@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   EVENTS_PROGRAM, FLEET_GATED_STATES, FLEET_OPERATION_EDGES, FLEET_OPERATION_KINDS, FleetError, Journal, PXE_PROGRAM, VM_PROGRAM, WIPE_PROGRAM,
-  main, osdkParams, parseBoot, splitVmBoots, transition, type Gate, type HostRunner, type Writer,
+  NET_PROGRAM, escalationRefusal, main, shellQuote, osdkParams, parseBoot, splitVmBoots, transition, type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
 
 const writer = (): Writer & { mirrored: string[] } => {
@@ -219,5 +219,43 @@ test("every action the executor sends fits the compiled ontology's parameters", 
     const allowed = declared.get(action);
     assert.ok(allowed, action);
     for (const name of Object.keys(osdkParams(action, params))) assert.ok(allowed.has(name), `${action} has no parameter ${name}`);
+  }
+});
+
+test("network-check finds the unit, records its state, and escalation to the owner needs it first", async () => {
+  const w = writer();
+  await main(UNIT, { writer: w });
+  const ask = ["escalate", "--unit", "7735hs-609cbf", "--question", "Please join the unit to Wi-Fi", "--tried", "comet: setup Internet page shows no Ethernet, Wi-Fi needs a PSK"];
+  await rejects(main(ask, { writer: w }), "ESCALATION_REFUSED");
+  const operationId = String(await main(["plan", "--kind", "network-check", "--unit", "7735hs-609cbf", "--issue", "AWAI-4336"], { writer: w }));
+  const runner: HostRunner = (program, input) => {
+    assert.equal(program, NET_PROGRAM);
+    assert.equal(input.mac, "0c:47:a9:60:9c:bf");
+    return { ok: true, address: "10.10.10.99", openPorts: [], adbServices: [], adbEndpoint: null, state: "lan-no-adb" };
+  };
+  const result = await main(["run", "--operation", operationId, "--approval", "read-only network check"], { writer: w, runner, gate: gate([]) }) as { state: string; summary: string };
+  assert.equal(result.state, "done");
+  assert.match(result.summary, /^lan-no-adb at 10.10.10.99/);
+  const unit = w.journal.objects().get("FleetUnit")?.get("7735hs-609cbf")!;
+  assert.equal(unit.networkState, "lan-no-adb");
+  assert.equal(unit.lanAddress, "10.10.10.99");
+  await rejects(main([...ask.slice(0, -1), "asked"], { writer: w }), "ESCALATION_REFUSED");
+  assert.equal(await main(ask, { writer: w }), "ask the owner: Please join the unit to Wi-Fi");
+  assert.match(String(w.journal.objects().get("FleetUnit")?.get("7735hs-609cbf")?.escalation), /tried: comet/);
+});
+
+test("escalation refuses a stale check and a unit that answers on adb", () => {
+  const now = Date.parse("2026-12-07T15:00:00Z");
+  const tried = "adb: mdns shows nothing; comet: Wi-Fi page needs a PSK";
+  assert.match(escalationRefusal({ networkCheckedAt: "2026-12-07T14:00:00Z", networkState: "lan-no-adb" }, tried, now)!, /older than 30 minutes/);
+  assert.match(escalationRefusal({ networkCheckedAt: "2026-12-07T14:50:00Z", networkState: "adb-ready", adbEndpoint: "10.10.10.99:5555" }, tried, now)!, /use it instead/);
+  assert.equal(escalationRefusal({ networkCheckedAt: "2026-12-07T14:50:00Z", networkState: "unreachable" }, tried, now), undefined);
+});
+
+test("host programs reach the remote shell unchanged (ssh joins its arguments into one command)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  for (const program of [PXE_PROGRAM, WIPE_PROGRAM, EVENTS_PROGRAM, VM_PROGRAM, NET_PROGRAM, "a'b\"c $HOME `x` \\d"]) {
+    const echoed = execFileSync("sh", ["-c", ["printf", "%s", program].map(shellQuote).join(" ")], { encoding: "utf8" });
+    assert.equal(echoed, program);
   }
 });
