@@ -1,0 +1,76 @@
+# Agent access (AWAI-4341)
+
+A privileged system app that lets an AI agent operate a unit over the network. It turns on **paired**
+wireless debugging only after the person at the screen agrees. It ships in the user build. adb over
+TCP 5555 stays closed (AWAI-3682).
+
+Owner decision, 2026-12-08: the app is separate from SetupWizard (option b), so the Awai platform key
+is not needed. That key is not part of the delegated signer (AWAI-4298).
+
+## How it appears
+
+| Where | How |
+|---|---|
+| During setup | LineageOS SetupWizard's `device_specific` step starts any activity for `org.lineageos.settings.device.SUW_SETTINGS` and waits for its result (`DeviceSpecificActivity.kt`). SetupWizard is not changed. |
+| Afterwards | Settings › System › Agent access (an injected Settings tile). |
+
+## What it does
+
+- **Not now / Close:** changes nothing. This is the default.
+- **Turn on:**
+  1. On Ethernet, it records the network as trusted with `allowWirelessDebugging(true, "awai-ethernet:<iface>", "Ethernet <iface>")`. This is the record the system's "always allow on this network" dialog writes. On Wi-Fi, the system dialog asks instead.
+  2. It sets `development_settings_enabled=1` and `adb_wifi_enabled=1`.
+  3. It calls `enablePairingByPairingCode()` and shows `adb pair <ip>:<pairing port> <code>` and `adb connect <ip>:<port>`.
+- **Turn off and forget agents:**
+  1. Stops pairing.
+  2. Unpairs every paired device.
+  3. Clears the authorized adb keys.
+  4. Sets `adb_wifi_enabled=0`.
+
+  Do this before a unit goes to a customer: a paired key is a standing full-shell credential.
+- **Protection against overlays:** the buttons ignore touches while another window covers them.
+
+## Ethernet
+
+AOSP wireless debugging needs a Wi-Fi connection: `AdbDebuggingManager.getCurrentWifiApInfo()` returns null
+without one. Android marks this as an open TODO (b/373819573).
+
+`../patches/frameworks-base-adb-ethernet.patch` falls back to the first Ethernet network that has an
+address and names it `awai-ethernet:<iface>`. That network is still checked against the trusted networks,
+so it needs the same consent.
+
+This build has `allow_adb_wifi_reconnect` enabled (cp2a). Its network monitor only watches Wi-Fi networks,
+so an Ethernet-only unit is not stopped by it. If Wi-Fi is lost later, the TLS service stops, as it does
+in AOSP.
+
+## Permissions
+
+`privapp_allowlist_network.awai.agentaccess.xml` grants `MANAGE_DEBUGGING` (signature|privileged) and
+`WRITE_SECURE_SETTINGS`.
+
+`platform_apis: true` marks the app `usesNonSdkApi`. A system app that is not platform-signed needs that
+mark to reach the hidden `IAdbManager`.
+
+## Building and staging
+
+```sh
+android/desktop/pc-ab-device/apply-agent-access.sh --check <tree>   # then without --check
+```
+
+Then add `AwaiAgentAccess` to the product's `PRODUCT_PACKAGES`, and run `m AwaiAgentAccess services`.
+
+For an RC staged from target files, the steps are:
+1. Copy the APK into `SYSTEM/system_ext/priv-app/AwaiAgentAccess/`.
+2. Copy the allowlist into `SYSTEM/system_ext/etc/permissions/`.
+3. Swap in `services.jar` built with the patch, and drop its stale odex.
+4. Add `filesystem_config.txt` entries, and an `apkcerts.txt` line marked `PRESIGNED`.
+
+## State (2026-12-08)
+
+- **Source:** the app compiles with javac against the SDK `android.jar` and stubs of the hidden
+  `IAdbManager`, `AdbManager` and `ServiceManager`. The framework patch passes `git apply --check` at
+  tree `e0b6e7689b9e`.
+- **Not built:** no Soong build, APK or services.jar yet. The build was **refused** by the disk admission
+  gate (AWAI-4348): gad had 55.7 GiB free against a 40 GiB floor and an estimated 60 GiB build.
+- **Not tested:** the VM acceptance (with consent, without consent, revoke) has not run.
+- **Signing key for the shipping RC:** owner decision pending. A VM test can use a throwaway key.
