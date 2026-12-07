@@ -10,7 +10,8 @@ raw_sha=51c577fd6a26decc1d0fd126052dba4ca719215d80438fe229a735d9111cba22
 zst_sha=d5d7644bdd12bd94defbdf97c7666b7b2440c338230596a3ca00d89b11edb136
 server=http://10.10.10.22:8777
 printf '%s\n' 'AWAI 7735HS FLEET FACTORY 1796368467 V4 (AWAI-4316)'
-report() { echo "REPORT $1"; wget -q -T 10 -O /dev/null "$server/report/$1" 2>/dev/null || :; }
+id=
+report() { echo "REPORT $1"; wget -q -T 10 -O /dev/null "$server/report/$1?unit=$id" 2>/dev/null || :; }
 nic=
 for dev in /sys/class/net/*; do
     test -e "$dev/device" || continue

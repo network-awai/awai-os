@@ -98,9 +98,13 @@ class FleetServerTest(unittest.TestCase):
         # 127.0.0.1 is no unit's address, so this report has no unit; the event is still kept.
         self.assertEqual(self.get("/report/fetching")[0], 200)
         self.fleet.report("10.10.10.31", "writing")
+        self.assertEqual(self.get("/report/fetching?unit=7735hs-610001-2")[0], 200)
+        self.assertEqual(self.get("/report/blank-disk?unit=not-registered")[0], 200)
         status = json.loads(self.get("/status")[1])
         self.assertEqual([(u["id"], u.get("lastStep")) for u in status["units"]],
-                         [("7735hs-610001", "writing"), ("7735hs-610001-2", None)])
+                         [("7735hs-610001", "writing"), ("7735hs-610001-2", "fetching")])
+        events = [json.loads(e) for e in (Path(self.tmp.name) / "state/events.jsonl").read_text().splitlines()]
+        self.assertEqual(events[-1]["unit"], None)  # an unknown claimed id is not recorded as a unit
 
         name = self.fleet.image_name
         self.assertEqual(self.get(f"/{name}"), (200, self.image))
