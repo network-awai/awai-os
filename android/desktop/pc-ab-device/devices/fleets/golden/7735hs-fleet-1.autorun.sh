@@ -9,6 +9,16 @@ device_guid=DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D
 raw_sha=912fcca0d1be07738e9d46d65f0c41f74520b7178b97f4b37492abfb7fdde221
 zst_sha=da85ce32e7e07093dfc92be9e916a8a3b73f1020fb329804a1c0894fac0bc158
 server=http://10.10.10.22:8777
+stopped() {
+    rc=$?
+    trap - EXIT
+    [ "$rc" = 0 ] && return 0
+    echo "AWAI_FLEET_STOPPED rc=$rc; restarting in 60 s"
+    wget -q -T 10 -O /dev/null "$server/report/stopped-rc-$rc?unit=${id:-}" 2>/dev/null || :
+    sync; sleep 60; reboot -f
+}
+trap stopped EXIT
+trap 'exit 143' TERM
 printf '%s\n' 'AWAI 7735HS FLEET FACTORY 1796450117 RC (AWAI-4316)'
 id=
 report() { echo "REPORT $1"; wget -q -T 10 -O /dev/null "$server/report/$1?unit=$id" 2>/dev/null || :; }
