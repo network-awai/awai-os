@@ -61,7 +61,7 @@ KEYS = {
 # 2026-12-08: kept in 1Password and delegated. The key is a PEM document; the build is the versionCode.
 KEYS["agent-access-apk"] = {
     "kinds": ("apk",),
-    "certificate_sha256": "PENDING-KEY-CREATION",
+    "certificate_sha256": "a27a93b01dc8538dfd9a902a5eda65f323b274bd9dc6ac1fcab9fda6ed819547",
     "document": "Awai OS AwaiAgentAccess APK signing key",
 }
 APKSIGNER = os.environ.get("AWAI_APKSIGNER") or str(Path.home() / "Library/Android/sdk/build-tools/36.1.0/apksigner")
