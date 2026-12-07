@@ -499,8 +499,10 @@
         [proofs set-proofs] (useState loadProofs)
         score (trustScore #js {:accountDid (some-> account (.-accountDid)) :proofs proofs})
         open (boolean (and did account (or android? finished)))
-        local? (and android? (or (= route "local")
-                                (and (not open) (or (nil? route) (= route "agent")))))
+        ;; Owner decision 2026-12-06 (AWAI-4285): on Android the wallet and phone-link sign-in is
+        ;; switched off for now. The account comes from Awai OS (the host account) or not at all,
+        ;; so without one the app stays in the on-device conversation.
+        local? (and android? (or (= route "local") (not open)))
         go-local #(set-route "local")]
     (useEffect
      (fn []
@@ -530,10 +532,16 @@
         [:div.net-body
          [:header
           [:h1 "端末内の会話"]
-          [:button.secondary {:type "button" :on-click
-                              #(when (.dispatchEvent js/window (js/Event. "awai-request-new-conversation" #js {:cancelable true}))
-                                 (set-route (if open "agent" "account")))}
-           (if open "Agent の会話" "アカウントを接続")]]
+          (when open
+           [:button.secondary {:type "button" :on-click
+                               #(when (.dispatchEvent js/window (js/Event. "awai-request-new-conversation" #js {:cancelable true}))
+                                  (set-route "agent"))}
+            "Agent の会話"])
+          (when (and (not open) host-paused)
+           [:button.secondary {:type "button" :on-click
+                               #(do (set-host-paused false) (set-route nil)
+                                    (try (.removeItem js/localStorage host-account-paused-key) (catch :default _ nil)))}
+            "Awai OS のアカウントを使う"])]
          [:f> bot-chat/panel {:id "profile:local-conversation" :name "Murakumo"} "ja" nil true]]]])
      (when (and did (not local?))
       (if-not open

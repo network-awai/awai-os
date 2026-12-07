@@ -1,13 +1,13 @@
-// Runs the mailbox Worker in Node with an in-memory Durable Object. usage: node --test test/mailbox.test.mjs
-// MAILBOX_WORKER names another worker file, for the negative controls in the README.
+// Runs the mailbox in Node, as it runs on an Awai node, with mocked timers. usage: node --test test/mailbox.test.mts
+// MAILBOX_MODULE names another module file, for the negative controls in the README.
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 
-const workerPath = resolve(process.env.MAILBOX_WORKER ?? new URL("../worker.js", import.meta.url).pathname);
-const { default: worker, Topic } = await import(pathToFileURL(workerPath).href);
+const modulePath = resolve(process.env.MAILBOX_MODULE ?? new URL("../mailbox.mts", import.meta.url).pathname);
+const { createMailbox } = await import(pathToFileURL(modulePath).href);
 
 // The intervals and timeouts of open streams would keep Node running; nothing here needs them to fire.
 mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
@@ -15,27 +15,11 @@ mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
 let now = 1_800_000_000_000;
 Date.now = () => now;
 
-class Storage {
-  constructor() { this.data = new Map(); this.alarm = null; }
-  async get(key) { return structuredClone(this.data.get(key)); }
-  async put(key, value) { this.data.set(key, structuredClone(value)); }
-  async deleteAll() { this.data.clear(); this.alarm = null; }
-  async setAlarm(at) { this.alarm = at; }
-}
-
-function mailbox() {
-  const objects = new Map();
-  const object = (name) => {
-    if (!objects.has(name)) {
-      const storage = new Storage();
-      objects.set(name, { storage, topic: new Topic({ storage }) });
-    }
-    return objects.get(name);
-  };
-  const env = { TOPIC: { idFromName: (name) => name, get: (id) => ({ fetch: (r) => object(id).topic.fetch(r) }) } };
+function mailbox(options) {
+  const box = createMailbox(options);
   const call = (method, path, body, headers = {}) =>
-    worker.fetch(new Request(`https://mailbox.awai.network${path}`, { method, body, headers }), env);
-  return { call, object };
+    box.fetch(new Request(`https://mailbox.awai.network${path}`, { method, body, headers }));
+  return { call, box };
 }
 
 const topic = () => randomBytes(16).toString("hex");
@@ -103,25 +87,25 @@ test("no CORS header is sent", async () => {
 });
 
 test("only base64url ciphertext is stored: a plaintext prompt is refused", async () => {
-  const { call, object } = mailbox();
+  const { call, box } = mailbox();
   const t = topic();
   const prompt = JSON.stringify({ kind: "awai.compute-order/1", prompt: "Summarise the week. ".repeat(4) });
   assert.equal((await call("POST", `/${t}`, prompt)).status, 400);
   assert.equal((await call("POST", `/${t}`, `${sealed()}=`)).status, 400);
   assert.equal((await call("POST", `/${t}`, sealed(32))).status, 400, "shorter than an HPKE key and tag");
   assert.equal((await call("POST", `/${t}`, "")).status, 400);
-  assert.equal(object(t).storage.data.size, 0);
+  assert.equal(box.store.size, 0);
 });
 
 test("the store holds the ciphertext and its expiry, and nothing else", async () => {
-  const { call, object } = mailbox();
+  const { call, box } = mailbox();
   const t = topic();
   const body = sealed();
   await call("POST", `/${t}`, body, { "x-forwarded-for": "203.0.113.7", "user-agent": "buyer-bot" });
-  const { storage } = object(t);
-  assert.deepEqual([...storage.data.keys()], ["messages"]);
-  assert.deepEqual(storage.data.get("messages"), [{ message: body, expires: now + 3600_000 }]);
-  assert.ok(!JSON.stringify([...storage.data]).includes("203.0.113.7"));
+  assert.deepEqual([...box.store.keys()], [t]);
+  assert.deepEqual(box.store.get(t), [{ message: body, expires: now + 3600_000 }]);
+  assert.ok(!JSON.stringify([...box.store]).includes("203.0.113.7"));
+  assert.ok(!JSON.stringify([...box.store]).includes("buyer-bot"));
 });
 
 test("a body over 64 KiB is refused, declared or not", async () => {
@@ -141,7 +125,7 @@ test("a topic holds at most 16 live messages", async () => {
 });
 
 test("the sender's expiry is kept, clamped to one hour, and must be in the future", async () => {
-  const { call, object } = mailbox();
+  const { call, box } = mailbox();
   const t = topic();
   const seconds = (ms) => String(Math.floor(ms / 1000));
   assert.equal((await call("POST", `/${t}`, sealed(), { "x-expires": seconds(now + 600_000) })).status, 200);
@@ -149,13 +133,13 @@ test("the sender's expiry is kept, clamped to one hour, and must be in the futur
   for (const bad of [seconds(now), seconds(now - 1000), "soon", "1.5", "-1", ""]) {
     assert.equal((await call("POST", `/${t}`, sealed(), { "x-expires": bad })).status, 400, bad);
   }
-  const stored = object(t).storage.data.get("messages").map((m) => m.expires);
+  const stored = box.store.get(t).map((m) => m.expires);
   assert.deepEqual(stored, [now + 600_000, now + 3600_000]);
-  assert.equal(object(t).storage.alarm, now + 600_000);
+  assert.equal(box.sweepAt(t), now + 600_000);
 });
 
-test("an expired message is not delivered, does not count, and the alarm removes it", async () => {
-  const { call, object } = mailbox();
+test("an expired message is not delivered, does not count, and the sweep removes it", async () => {
+  const { call, box } = mailbox();
   const t = topic();
   const start = now;
   const early = sealed();
@@ -165,14 +149,50 @@ test("an expired message is not delivered, does not count, and the alarm removes
   now = start + 120_000;
   try {
     assert.deepEqual(await events(await call("GET", `/${t}/json`), 2), [{ event: "open" }, { event: "message", message: late }]);
-    const { storage, topic: box } = object(t);
-    await box.alarm();
-    assert.deepEqual(storage.data.get("messages").map((m) => m.message), [late]);
-    assert.equal(storage.alarm, start + 3600_000);
+    box.sweep(t);
+    assert.deepEqual(box.store.get(t).map((m) => m.message), [late]);
+    assert.equal(box.sweepAt(t), start + 3600_000);
     now = start + 3600_001;
-    await box.alarm();
-    assert.equal(storage.data.size, 0);
+    box.sweep(t);
+    assert.equal(box.store.size, 0);
+    assert.equal(box.sweepAt(t), null);
     for (let i = 0; i < 16; i += 1) assert.equal((await call("POST", `/${t}`, sealed())).status, 200);
+  } finally {
+    now = start;
+  }
+});
+
+test("the whole process is bounded: past its stored bytes or open streams it answers 503", async () => {
+  const { call, box } = mailbox({ maxStoredBytes: 1024, maxStreams: 1 });
+  const [a, b] = [topic(), topic()];
+  assert.equal((await call("POST", `/${a}`, sealed(600))).status, 200);
+  assert.equal((await call("POST", `/${b}`, sealed(600))).status, 503, "the second body would pass 1 KiB in all");
+  assert.equal(box.store.has(b), false);
+  const first = await call("GET", `/${a}/json`);
+  assert.equal(first.status, 200);
+  assert.equal((await call("GET", `/${b}/json`)).status, 503);
+  await first.body.cancel();
+});
+
+test("no Durable Object or other platform state is used", async () => {
+  const source = await import("node:fs").then((fs) => fs.readFileSync(modulePath, "utf8"));
+  for (const word of ["DurableObject", "idFromName", "env.TOPIC", "state.storage", "setAlarm"]) assert.ok(!source.includes(word), word);
+});
+
+test("the sweep timer itself removes each message at its own expiry", async () => {
+  const { call, box } = mailbox();
+  const t = topic();
+  const start = now;
+  const advance = (ms) => { now += ms; mock.timers.tick(ms); };
+  const seconds = (ms) => String(Math.floor(ms / 1000));
+  try {
+    await call("POST", `/${t}`, sealed(), { "x-expires": seconds(start + 60_000) });
+    await call("POST", `/${t}`, sealed(), { "x-expires": seconds(start + 120_000) });
+    advance(61_000);
+    assert.equal(box.store.get(t)?.length, 1, "the first expired without a request");
+    advance(60_000);
+    assert.equal(box.store.size, 0);
+    assert.equal(box.stats().storedBytes, 0);
   } finally {
     now = start;
   }

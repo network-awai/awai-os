@@ -94,3 +94,31 @@ test('OTA manifest pins a ZIP and requires an authentic OTA manifest', async t =
     publicKeyPath);
   assert.match(wrongKind.stderr, /PC A\/B OTA manifest required/);
 });
+
+test('installer manifests authenticate the device and exact ISO bytes', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'awai-iso-manifest-'));
+  t.after(() => rm(folder, {recursive:true, force:true}));
+  const iso = join(folder, 'installer.iso');
+  const manifest = join(folder, 'manifest.json');
+  const signature = join(folder, 'manifest.sig');
+  const key = join(folder, 'release.pub');
+  const {privateKey, publicKey} = generateKeyPairSync('ed25519');
+  await writeFile(key, publicKey.export({format:'der', type:'spki'}).subarray(-32).toString('base64'));
+  await writeFile(iso, 'abc');
+  const made = cli('make-iso', iso, 'Generic_x86_64', revision, manifest);
+  assert.equal(made.status, 0, made.stderr);
+  const original = await readFile(manifest);
+  const detached = sign(null, original, privateKey).toString('base64');
+  await writeFile(signature, detached);
+  const verified = cli('verify-iso', manifest, signature, key, folder);
+  assert.equal(verified.status, 0, verified.stderr);
+  assert.deepEqual(JSON.parse(verified.stdout), {
+    device: 'Generic_x86_64',
+    files: {'installer.iso': {bytes:3, sha256:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'}},
+    manifest: original.toString('base64'),
+    signature: detached,
+  });
+  assert.match(cli('verify-ota', manifest, signature, key).stderr, /PC A\/B OTA manifest required/);
+  await writeFile(iso, 'abd');
+  assert.match(cli('verify-iso', manifest, signature, key, folder).stderr, /digest installer\.iso/);
+});

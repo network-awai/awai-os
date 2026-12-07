@@ -386,10 +386,11 @@ class MakeBehaviour(unittest.TestCase):
 
 
 class ApplyWiring(unittest.TestCase):
-    def test_apply_sh_applies_both_patches(self):
+    def test_apply_sh_applies_home_and_taskbar_patches(self):
         apply = (HERE / "apply.sh").read_text()
         self.assertIn("virtio-common-awai-apps.patch", apply)
         self.assertIn("launcher3-home-priority-fallback.patch", apply)
+        self.assertIn("launcher3-taskbar-single-app-without-recents.patch", apply)
         self.assertIn("packages/apps/Launcher3", apply)
 
 

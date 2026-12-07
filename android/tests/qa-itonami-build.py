@@ -39,20 +39,22 @@ class QaStoreBuild(unittest.TestCase):
         self.trust_root = 'd' * 64
         self.input = self.root / 'input.apk'
         for name in ['input.apk', 'apk.keystore', 'catalog.keystore', 'keys/store-root.der', 'keys/keys.txt',
-                     'keys/keys.sig', 'sdk/platforms/android-37.0/android.jar', 'jdk/javac',
-                     *(f'sdk/build-tools/36.1.0/{name}' for name in ['aapt2', 'apksigner', 'd8', 'zipalign'])]:
+                     'keys/keys.sig', 'sdk/platforms/android-37.0/android.jar',
+                     'sdk/platforms/android-37.0/framework.aidl', 'jdk/javac',
+                     *(f'sdk/build-tools/36.1.0/{name}' for name in ['aapt2', 'aidl', 'apksigner', 'd8', 'zipalign'])]:
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('fixture')
         (self.root / 'otehon/shell/node_modules/esbuild').mkdir(parents=True)
-        for name in ['android', 'store', 'otehon/branding', 'otehon/shell/vendor', 'packages']:
+        for name in ['android', 'deploy', 'store', 'otehon/branding', 'otehon/shell/vendor', 'packages']:
             (self.root / name).symlink_to(ROOT / name, target_is_directory=True)
         self.common = ['--skip-cljs', '--sdk', str(self.root / 'sdk'), '--java', str(self.root / 'jdk'),
-                       '--out', str(self.out), '--key-list', str(self.root / 'keys'),
-                       '--keystore', str(self.root / 'apk.keystore'), '--key-alias', 'qa',
-                       '--keystore-pass-env', 'MOCK_APK_PASS',
-                       '--catalog-keystore', str(self.root / 'catalog.keystore'),
-                       '--catalog-key-alias', 'catalog', '--catalog-pass-env', 'MOCK_CATALOG_PASS']
+                       '--out', str(self.out)]
+        self.signing = ['--key-list', str(self.root / 'keys'),
+                        '--keystore', str(self.root / 'apk.keystore'), '--key-alias', 'qa',
+                        '--keystore-pass-env', 'MOCK_APK_PASS',
+                        '--catalog-keystore', str(self.root / 'catalog.keystore'),
+                        '--catalog-key-alias', 'catalog', '--catalog-pass-env', 'MOCK_CATALOG_PASS']
 
     def mock_run(self, command, **kwargs):
         command = list(map(str, command))
@@ -97,12 +99,14 @@ class QaStoreBuild(unittest.TestCase):
         elif tool == 'apksigner' and command[1] == 'verify':
             signer = self.app_signer if Path(command[-1]).name == 'itonami.apk' else APK_SHA
             output = f'Signer #1 certificate SHA-256 digest: {signer}'
-        elif tool not in ('aapt2', 'javac', 'd8'):
+        elif tool not in ('aapt2', 'aidl', 'javac', 'd8'):
             self.fail(f'unexpected command: {tool}')
         return subprocess.CompletedProcess(command, 0, stdout=output)
 
-    def invoke(self, *extra, qa=True, input_sha=None):
+    def invoke(self, *extra, qa=True, input_sha=None, signing=True):
         argv = ['build.py', *self.common]
+        if signing:
+            argv.extend(self.signing)
         if qa:
             argv.extend(['--store-only', '--qa-itonami-only', '--itonami-apk', str(self.input),
                          '--qa-itonami-sha256', input_sha or build.digest(self.input)])
@@ -141,8 +145,22 @@ class QaStoreBuild(unittest.TestCase):
                                      ('catalog', ['network.itonami.yotei', 'network.itonami.torihiki']),
                                      ('apk', 'network.awai.store')])
 
+    def test_unsigned_store_update_preserves_inherited_assets(self):
+        inherited = {'catalog.json': b'{"apps":[]}', 'catalog.sig': b'base catalog signature',
+                     'packages/base.apk': b'base bundled APK'}
+        with patch.object(build, 'store_update_assets', return_value=(inherited, b'null')):
+            self.invoke('--unsigned-store-update', str(self.input), '--store-base-sha256', 'b' * 64,
+                        '--store-base-signer-sha256', APK_SHA, qa=False, signing=False)
+        self.assertEqual(self.calls, [])
+        self.assertEqual([path.name for path in self.out.glob('*.apk')], ['store-v1-unsigned.apk'])
+        with zipfile.ZipFile(self.out / 'store-v1-unsigned.apk') as apk:
+            for name, content in inherited.items():
+                self.assertEqual(apk.read('assets/' + name), content)
+
     def test_rejects_unapproved_options_before_signing(self):
         for flags in [('--release',), ('--home-only',), ('--unsigned-home',), ('--online-pins', 'pins.json'),
+                      ('--unsigned-store-update', 'base.apk'), ('--fdroid-update-config', 'fdroid.json'),
+                      ('--store-base-sha256', 'a' * 64), ('--store-base-signer-sha256', 'a' * 64),
                       ('--torihiki-bot-apk', 'torihiki.apk'), ('--bundle-registry-assoc',),
                       ('--local-apps-dir', 'more'), ('--dapp-distribution', 'preview'),
                       ('--store-package', 'network.awai.store.p2p.preview')]:
