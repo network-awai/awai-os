@@ -77,8 +77,52 @@ Managed cache & verification behavior:
 
 The Android data partition sets guest capacity. Logs and emulator overhead
 consume additional host space. CPU numbers are guest vCPU counts. The GPU
-picker controls the emulator renderer. Snapshots are disabled, so persistence
-checks exercise the disk.
+picker defaults to **ホスト GPU（推奨・Vulkan / Metal）** (`-gpu host -feature Vulkan`)
+for Apple Silicon hardware acceleration and guest Vulkan Compute, with
+**自動選択** (`auto`) and **ソフトウェア描画** (`swiftshader_indirect`) remaining
+selectable. Snapshots are disabled, so persistence checks exercise the disk.
+
+## In-VM GPU Paravirtualization (Vulkan Compute over Metal)
+
+Per owner decision (2026-12-06) and `AWAI-4309 v0.2`, LLM inference (Ollama /
+`ggml-vulkan`) runs **inside the Awai VM**, not on a host macOS Ollama daemon.
+Host-side Ollama (`:11434`) and `adb reverse` runtime bridging have been removed
+from Awai VM.
+
+- **Guest Vulkan Compute (`-gpu host -feature Vulkan`)**: When `gpu == .host`,
+  Awai VM launches Android Emulator with `-gpu host -feature Vulkan`, enabling
+  the guest `vulkan.ranchu.so` (`gfxstream`) Vulkan 1.3 compute driver backed by
+  Apple Silicon Metal on the host.
+- **Verified host Vulkan ICD selection (`ANDROID_EMU_VK_SELECT_ICD`)**:
+  Defaults to `moltenvk` (`MoltenVK_icd.json` -> Apple Silicon Metal), which
+  measured **34.97 ± 0.33 tok/s** (`tg51`, **94.1%** of native Apple M4 Metal
+  `37.18 tok/s`) and **372.25 ± 2.27 tok/s** (`pp512`, **3.07×** faster than
+  4-core guest CPU) on `gemma3-4b-it-q4_k_m.gguf` inside Android 37 ARM64.
+  `kosmickrisp` (Mesa KosmicKrisp over Metal 4, **25.61 ± 0.11 tok/s** `tg51`)
+  and `auto` remain selectable, with automatic fallback if an ICD file is not
+  installed under `~/Library/Android/sdk/emulator/lib64/vulkan/`.
+- **Read-only guest readiness diagnostics**: When the VM is running, Awai VM
+  reads guest Vulkan properties (`ro.hardware.vulkan`, `android.hardware.vulkan.compute`)
+  and installed Awai packages (`network.awai.*`, `network.itonami.*`) without
+  opening host ports or cleartext reverse tunnels.
+
+## Awai Drive storage integration
+
+Awai VM enforces AWAI-4118 / JUN-1498 / JUN-1499 live-storage rules fail-closed:
+
+- **APFS-only, no disk-image containers**: Any path inside `.sparsebundle`,
+  `.sparseimage`, or `.dmg`, or backed by a non-APFS / exFAT volume, is rejected
+  with an actionable Japanese error before starting the VM.
+- **External APFS SSD quick-select**: When an external APFS SSD such as
+  `/Volumes/261201` is mounted, the launcher offers a one-click button for
+  `/Volumes/261201/archive/awai-drive-vm` (keeping `/Volumes/261201` top-level
+  limited to `worktrees/` and `archive/` and never mutating storage unless
+  clicked).
+- **`drive-storage.json` metadata**: Inside `<storage>/Awai OS.vm/`, Awai VM
+  writes and verifies `drive-storage.json` (`schema: "awai-vm-drive-storage/v1"`,
+  `modelsCacheRelativePath: "Awai Drive/models"`,
+  `guestSyncMode: "e2ee-yataverse-local-cache"`, backing volume filesystem and
+  free GiB, `sparsebundleProhibited: true`).
 
 ## CLI & automated verification
 
@@ -115,12 +159,30 @@ Validate an existing local extracted ARM64 image directory:
 "/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --validate-image "/path/to/arm64-v8a"
 ```
 
+Probe host Metal GPU capability, Android Emulator Vulkan ICD availability,
+effective launch flags (`-gpu host -feature Vulkan`), and optional read-only
+guest Vulkan readiness:
+
+```sh
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --probe-gpu --vulkan-icd moltenvk
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --probe-gpu --serial emulator-5554
+```
+
+Validate an APFS Awai Drive storage directory and write/verify
+`Awai OS.vm/drive-storage.json`:
+
+```sh
+"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --validate-drive-storage "/path/to/storage"
+```
+
 Run the automated mock-HTTP catalog, download, SHA-256, Zip Slip, symlink,
-cache-reuse, HTTPS-enforcement and local-directory test suite:
+cache-reuse, HTTPS-enforcement and local-directory test suite, plus the host
+GPU / Metal inference bridge / Awai Drive storage verification suite:
 
 ```sh
 app="$(android/avd/mac-launcher/build.sh | tail -n 1)"
 python3 android/avd/mac-launcher/test-image-download.py "$app"
+python3 android/avd/mac-launcher/test-inference-drive.py "$app"
 ```
 
 Use the executable inside the app bundle to run an Awai image over SSH with

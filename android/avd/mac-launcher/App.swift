@@ -23,6 +23,16 @@ enum EntryPoint {
         if arguments.dropFirst().first == "--validate-image" {
             runValidateImage(Array(arguments.dropFirst(2)))
         }
+        if arguments.dropFirst().first == "--probe-gpu" {
+            runProbeGPU(Array(arguments.dropFirst(2)))
+        }
+        if arguments.dropFirst().first == "--probe-inference" || arguments.dropFirst().first == "--sync-bridge" {
+            fputs("Host Ollama / adb reverse bridge has been removed (AWAI-4309 v0.2). Use --probe-gpu for guest Vulkan Compute diagnostics.\n", stderr)
+            exit(2)
+        }
+        if arguments.dropFirst().first == "--validate-drive-storage" {
+            runValidateDriveStorage(Array(arguments.dropFirst(2)))
+        }
         guard let mode = arguments.dropFirst().first,
               mode == "--headless" || mode == "--qa-sdk" else {
             AwaiVMApp.main()
@@ -235,6 +245,116 @@ enum EntryPoint {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let data = try encoder.encode(payload)
+            if let text = String(data: data, encoding: .utf8) {
+                print(text)
+            }
+            exit(0)
+        } catch {
+            fputs("\(error.localizedDescription)\n", stderr)
+            exit(1)
+        }
+    }
+
+    private static func runProbeGPU(_ args: [String]) -> Never {
+        let usage = "Usage: --probe-gpu [--serial ADB_SERIAL] [--vulkan-icd moltenvk|kosmickrisp|auto] [--graphics host|auto|swiftshader_indirect]\n"
+        var serial: String?
+        var requestedICD = VulkanICD.defaultICD
+        var graphics = Graphics.defaultMode
+        var idx = 0
+
+        while idx < args.count {
+            let flag = args[idx]
+            switch flag {
+            case "--serial":
+                guard idx + 1 < args.count else {
+                    fputs(usage, stderr)
+                    fputs("Missing value for --serial\n", stderr)
+                    exit(2)
+                }
+                serial = args[idx + 1]
+                idx += 2
+            case "--vulkan-icd":
+                guard idx + 1 < args.count else {
+                    fputs(usage, stderr)
+                    fputs("Missing value for --vulkan-icd\n", stderr)
+                    exit(2)
+                }
+                guard let parsed = VulkanICD(rawValue: args[idx + 1]) else {
+                    fputs("\(GuestGPUError.invalidVulkanICD(args[idx + 1]).localizedDescription)\n", stderr)
+                    exit(1)
+                }
+                requestedICD = parsed
+                idx += 2
+            case "--graphics":
+                guard idx + 1 < args.count else {
+                    fputs(usage, stderr)
+                    fputs("Missing value for --graphics\n", stderr)
+                    exit(2)
+                }
+                guard let parsed = Graphics(rawValue: args[idx + 1]) else {
+                    fputs("\(GuestGPUError.invalidGraphicsMode(args[idx + 1]).localizedDescription)\n", stderr)
+                    exit(1)
+                }
+                graphics = parsed
+                idx += 2
+            default:
+                fputs(usage, stderr)
+                fputs("Unknown option: \(flag)\n", stderr)
+                exit(2)
+            }
+        }
+
+        do {
+            let report = try GuestGPU.probe(
+                graphics: graphics,
+                requestedICD: requestedICD,
+                serial: serial
+            )
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            let data = try encoder.encode(report)
+            if let text = String(data: data, encoding: .utf8) {
+                print(text)
+            }
+            exit(0)
+        } catch {
+            fputs("\(error.localizedDescription)\n", stderr)
+            exit(1)
+        }
+    }
+
+    private static func runValidateDriveStorage(_ args: [String]) -> Never {
+        let usage = "Usage: --validate-drive-storage PATH [--dry-run] [--qa-sdk]\n"
+        guard let rawPath = args.first, !rawPath.hasPrefix("--") else {
+            fputs(usage, stderr)
+            exit(2)
+        }
+        var dryRun = false
+        var fixture = false
+        for flag in args.dropFirst() {
+            switch flag {
+            case "--dry-run":
+                dryRun = true
+            case "--qa-sdk":
+                fixture = true
+            default:
+                fputs(usage, stderr)
+                fputs("Unknown option: \(flag)\n", stderr)
+                exit(2)
+            }
+        }
+
+        do {
+            let targetURL = URL(fileURLWithPath: rawPath, isDirectory: true)
+            let report = try DriveStorage.prepareAndVerify(
+                storageRoot: targetURL,
+                fixture: fixture,
+                createIfMissing: !dryRun,
+                requireExistingRoot: true
+            )
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            let data = try encoder.encode(report)
             if let text = String(data: data, encoding: .utf8) {
                 print(text)
             }
