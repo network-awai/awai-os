@@ -13,6 +13,7 @@ were signed through this path (ledger entries 1 to 10).
 | --- | --- |
 | Delegated | `ota-release`: OTA payload digests and the OTA whole-file signature |
 | Delegated | `avb-release`: the digest avbtool hands to its signing helper for the top-level vbmeta |
+| Delegated | `agent-access-apk`: the APK signature of AwaiAgentAccess (`network.awai.agentaccess`), owner decision 2026-12-08 (AWAI-4349). The build number is the versionCode. |
 | Not delegated | UEFI PK and KEK, the Ed25519 release manifest key, any other key |
 | Not delegated, how it is signed | The release manifest key is in the owner's vault: `op read ... \| AwaiReleaseSigner sign`, with the owner's approval each time |
 | Not part of signing | Publishing an OTA feed to customers. That stays a separate owner approval. |
@@ -101,3 +102,27 @@ python3 -m unittest android/release-signing/delegated/test_delegated_sign.py
 ```
 
 No key and no 1Password access are needed: the signing path runs with a throwaway key.
+
+## AwaiAgentAccess APK key (AWAI-4349)
+
+The owner decided on 2026-12-08 that this key is kept in 1Password and delegated. It is created once with
+`create-apk-key.py`. The key is generated in memory and is never written to disk or printed. Only the public
+certificate is written.
+
+The script stores the key as a PEM document in both vaults, the owner's `Private` and the delegated vault.
+1Password asks the owner to approve. The script refuses to run if 1Password is not signed in, or if the item
+or the certificate already exists.
+
+```sh
+python3 android/release-signing/delegated/create-apk-key.py \
+  --cert-out android/release-signing/delegated/agent-access-apk.x509.pem \
+  --vault Private --vault "Awai Release Signing (delegated)"
+```
+
+After that, pin the printed `certificate_sha256` in `KEYS["agent-access-apk"]` and commit the certificate.
+Until then, `delegated-sign.py` refuses every signature with this key, because the certificate differs
+from the pinned value.
+
+To sign, the key is passed to apksigner through a pipe (`--key /dev/fd/N`), so it never reaches disk. The
+ledger records the SHA-256 of the unsigned APK and of the signed APK. The signed APK is moved into place
+only after its ledger line is written, and only if it verifies against the pinned certificate.

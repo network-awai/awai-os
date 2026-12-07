@@ -205,10 +205,75 @@ class CheckTest(unittest.TestCase):
         with TemporaryDirectory() as scratch:
             result = subprocess.run(["python3", module_path, "check", "--state", scratch], capture_output=True, check=True)
         report = json.loads(result.stdout)
-        self.assertEqual(report["delegatedKeys"], {"ota-release": ["ota-payload", "ota-whole-file"], "avb-release": ["vbmeta"]})
+        self.assertEqual(report["delegatedKeys"], {"ota-release": ["ota-payload", "ota-whole-file"], "avb-release": ["vbmeta"],
+                                                    "agent-access-apk": ["apk"]})
         self.assertIn("uefi-pk", report["notDelegated"])
         self.assertEqual((report["ledgerEntries"], report["stopped"]), (0, False))
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+BUILD_TOOLS = Path.home() / "Library/Android/sdk/build-tools/36.1.0"
+PLATFORM_JAR = Path.home() / "Library/Android/sdk/platforms/android-36/android.jar"
+
+
+@unittest.skipUnless(shutil.which("openssl") and (BUILD_TOOLS / "aapt2").exists() and PLATFORM_JAR.exists(),
+                     "openssl, aapt2 and an SDK android.jar are needed for the APK path")
+class ApkSignTest(unittest.TestCase):
+    """AWAI-4349: the APK kind, with a throwaway key in place of the vault."""
+
+    def setUp(self):
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.state = self.root / "state"
+        self.key = subprocess.run(["openssl", "genrsa", "2048"], capture_output=True, check=True).stdout
+        self.cert = self.root / "apk.x509.pem"
+        subprocess.run(["openssl", "req", "-new", "-x509", "-key", "/dev/stdin", "-days", "1", "-subj",
+                        "/CN=agent-access-test", "-out", self.cert], input=self.key, capture_output=True, check=True)
+        der = subprocess.run(["openssl", "x509", "-in", self.cert, "-outform", "DER"], capture_output=True, check=True).stdout
+        pinned = signer.KEYS["agent-access-apk"]["certificate_sha256"]
+        signer.KEYS["agent-access-apk"]["certificate_sha256"] = sha256(der).hexdigest()
+        self.addCleanup(signer.KEYS["agent-access-apk"].__setitem__, "certificate_sha256", pinned)
+        signer.APKSIGNER = str(BUILD_TOOLS / "apksigner")
+        manifest = self.root / "AndroidManifest.xml"
+        manifest.write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+                            'package="network.awai.agentaccess.test" android:versionCode="3">'
+                            '<uses-sdk android:minSdkVersion="28"/><application/></manifest>')
+        self.apk = self.root / "unsigned.apk"
+        subprocess.run([BUILD_TOOLS / "aapt2", "link", "-I", PLATFORM_JAR, "--manifest", manifest, "-o", self.apk],
+                       capture_output=True, check=True)
+
+    def args(self, **changes):
+        return SimpleNamespace(**{"state": self.state, "key": "agent-access-apk", "kind": "apk", "build": 3,
+                                  "issue": "AWAI-4349", "cert": self.cert, "digest": None, "artifact": self.apk,
+                                  "out": self.root / "signed.apk", "session": "test", **changes})
+
+    def test_an_apk_is_signed_with_the_pinned_certificate_and_recorded(self):
+        signer.sign(self.args(), now=NOW, key_loader=lambda key: self.key)
+        entry = signer.read_ledger(self.state)[-1]
+        self.assertEqual((entry["key"], entry["kind"], entry["build"]), ("agent-access-apk", "apk", 3))
+        self.assertEqual(entry["artifact_sha256"], sha256(self.apk.read_bytes()).hexdigest())
+        self.assertEqual(entry["signature_sha256"], sha256((self.root / "signed.apk").read_bytes()).hexdigest())
+        self.assertFalse((self.state / "pending.apk").exists())
+
+    def test_the_same_apk_is_signed_once(self):
+        signer.sign(self.args(), now=NOW, key_loader=lambda key: self.key)
+        with self.assertRaises(signer.Refused):
+            signer.sign(self.args(out=self.root / "again.apk"), now=NOW, key_loader=lambda key: self.key)
+
+    def test_a_key_for_another_certificate_is_refused_without_output_or_record(self):
+        other = subprocess.run(["openssl", "genrsa", "2048"], capture_output=True, check=True).stdout
+        with self.assertRaises(signer.Refused):
+            signer.sign(self.args(), now=NOW, key_loader=lambda key: other)
+        self.assertFalse((self.root / "signed.apk").exists())
+        self.assertEqual(signer.read_ledger(self.state), [])
+
+    def test_the_apk_key_signs_nothing_but_apks(self):
+        digest = self.root / "d"
+        digest.write_bytes(b"\0" * 32)
+        with self.assertRaises(signer.Refused):
+            signer.sign(self.args(kind="ota-payload", artifact=None, digest=digest), now=NOW,
+                        key_loader=lambda key: self.key)
