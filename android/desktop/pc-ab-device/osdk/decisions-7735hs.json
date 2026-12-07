@@ -123,6 +123,26 @@
       "id": "adb-is-full-shell",
       "statement": "adb gives a full shell and app install on the unit. A paired wireless-debugging key is a standing credential until revoked. Android turns wireless debugging off when the network changes unless the network is marked always allowed.",
       "source": "AOSP AdbDebuggingManager behaviour (prior, not measured on this build)"
+    },
+    {
+      "id": "eth-adb-needs-framework-patch",
+      "statement": "AOSP wireless debugging needs a Wi-Fi connection: AdbDebuggingManager.getCurrentWifiApInfo() returns null without one (open TODO b/373819573). An Ethernet-only unit needs patches/frameworks-base-adb-ethernet.patch in services.jar.",
+      "source": "frameworks/base at tree e0b6e7689b9e, read 2026-12-08 (AWAI-4341)"
+    },
+    {
+      "id": "platform-key-not-delegated",
+      "statement": "RC system APKs are signed with the Awai product platform key (CN=platform, O=Awai OS). The delegated signer covers only ota-release and avb-release, so a changed platform-signed APK needs an owner signature for every RC.",
+      "source": "apksigner on RC 1796450124 LineageSetupWizard.apk; android/release-signing/delegated/README.md (2026-12-08)"
+    },
+    {
+      "id": "comet-clicks-not-agent-drivable",
+      "statement": "Agent mouse clicks sent through the Comet Q web UI did not register in Android, in Absolute or Relative mode; keyboard input worked on simple pages only.",
+      "source": "measured on 7735hs-609cbf through glkvm.local, 2026-12-07"
+    },
+    {
+      "id": "gad-build-disk-refused",
+      "statement": "The AWAI-4341 framework/app build (estimated 60 GiB) was refused by the disk admission gate: 55.7 GiB free against a 40 GiB floor, shortfall 44.3 GiB, 0 GiB collectable.",
+      "source": "disk-control.mts admit, 2026-12-08 (AWAI-4348)"
     }
   ],
   "tasks": [
@@ -1240,7 +1260,13 @@
         "whether wireless debugging starts with Ethernet only on this user build",
         "whether the 7735HS USB-C port can act as a USB device for adb",
         "time per unit to enable wireless debugging through the Comet Q (first run on 609cbf)"
-      ]
+      ],
+      "choice": {
+        "optionId": "adb-setup-agent-step",
+        "decidedBy": "Kawasaki Jun (owner)",
+        "decidedAt": "2026-12-08T00:30:00Z",
+        "source": "Claude Code session b1e335ef, 2026-12-08: \"(b) 別アプリ AwaiAgentAccess を足す方式（推奨）\" (implementation: separate priv-app, recorded on AWAI-4341)"
+      }
     },
     {
       "questionId": "q-dev-flavor",
