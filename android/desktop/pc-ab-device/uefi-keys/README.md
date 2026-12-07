@@ -7,8 +7,13 @@ with Secure Boot disabled.
 | File | What it is |
 | --- | --- |
 | `certs/7735hs-{PK,KEK,db}-v1.pem` | Public certificates. SHA-256 of the DER: PK `0ef3e8bf…`, KEK `2af00756…`, db `f3cf86ca…` |
+| `certs/7735hs-db-v2.pem` | db v2 certificate, DER SHA-256 `ab8a664b…` (replaces db v1, see below) |
+| `gen-db-key.py` | Generates a db key in memory and stores key and certificate as one 1Password document (owner approval); writes only the certificate |
+| `product-v2/` | `db-append.auth` (adds db v2) and `dbx-append-db-v1.auth` (revokes db v1), both APPEND_WRITE signed by KEK v1 |
+| `append-autorun.sh`, `build-append-uki.sh` | UKI that appends those in User Mode and checks the certificate is in the variable afterwards |
+| `vm-append.sh` | OVMF check of the append and the revocation |
 | `uefi-auth.py` | Builds the signature lists and the bytes to sign, assembles and checks the `.auth` files. Reads no key |
-| `sign-efi.py` | Signs one EFI image with the db key held in 1Password (owner approval each time), using osslsigncode; checks the input SHA-256 and verifies the result against `certs/7735hs-db-v1.pem` |
+| `sign-efi.py` | Signs one EFI image with the db key (`--key v2` by default) held in 1Password (owner approval each time), using osslsigncode; checks the input SHA-256 and verifies the result against the pinned certificate |
 | `sign-request.py` | Signs requests with the PK or KEK held in 1Password (`op document get`, owner approval in 1Password each time). The key stays in the process |
 | `product-v1/` | The signed `PK.auth`, `KEK.auth` (signed by PK) and `db.auth` (signed by KEK), with their signature lists. Public data |
 | `efivar-write.c` | Static helper that writes one authenticated variable through efivarfs (clears the immutable flag) |
@@ -53,3 +58,25 @@ The signed installer booted on 7735HS #2 with Secure Boot enforced. It rewrote t
 read the result back (2026-12-07 04:18–04:22Z). GBL then passed AVB. This was needed because GBL tries an Android slot
 that has not been marked successful at most three times (`avb-platform.c`). After that it refuses to boot
 (`UnificationError(InvalidInput)`), and only a reinstall resets the slot state.
+
+## db v1 exposure and db v2 (2026-12-07)
+
+While diagnosing a failed signing, an agent ran `op document get` for db v1 by hand and part of the private key
+reached its session log. db v1 is treated as compromised. Never read a key document outside the signer's pipe.
+
+- db v2 was generated with `gen-db-key.py v2` (owner approval in 1Password). The key never left 1Password and the
+  process memory.
+- `product-v2/db-append.auth` and `product-v2/dbx-append-db-v1.auth` were built with `uefi-auth.py` and signed by
+  KEK v1 (`sign-request.py KEK`, owner approval).
+- OVMF on gad (`vm-append.sh`, product PK/KEK/db v1 in User Mode). A v2-signed EFI is refused before the append.
+  After the db append it starts, and a v1-signed EFI (factory V4 GBL) still starts. After the dbx append the
+  v1-signed EFI is refused (Access Denied) and the v2-signed EFI still starts.
+- Order on a unit: append db v2, re-sign and install everything it boots with db v2, and only then append dbx
+  (revoking db v1 makes every v1-signed EFI, including the factory V4 GBL, refuse to load).
+- A unit that trusts only db v1 needs the append UKI signed by db v1, or the append done in the firmware setup.
+
+## Signed with db v2 here
+
+| Date | Subject | Unsigned SHA-256 | Signed SHA-256 | Approval |
+| --- | --- | --- | --- | --- |
+| 2026-12-07 | TPM inventory v3 (`Awai-7735HS-TPM-Inventory-v3`) | `571ac334…0809` | `69d8df0a…5109` | owner, 1Password prompt |

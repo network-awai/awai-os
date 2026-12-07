@@ -1,9 +1,10 @@
 /* Write one authenticated UEFI variable through efivarfs (AWAI-4316).
  *
- *   efivar-write NAME-GUID FILE.auth
+ *   efivar-write NAME-GUID FILE.auth [append]
+ *   efivar-write --contains NAME-GUID FILE     exit 0 when the variable's data contains FILE's bytes
  *
- * Writes the 4-byte attributes (NV|BS|RT|TIME_BASED_AUTH) and FILE.auth in one write(2), as efivarfs
- * requires. An existing variable file is immutable; its flag is cleared first. Built static for the
+ * Writes the 4-byte attributes (NV|BS|RT|TIME_BASED_AUTH, plus APPEND_WRITE with "append") and FILE.auth in
+ * one write(2), as efivarfs requires. An existing variable file is immutable; its flag is cleared first. Built static for the
  * installer initrd: gcc -static -Os -o efivar-write efivar-write.c
  */
 #include <errno.h>
@@ -16,9 +17,42 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static unsigned char *slurp(const char *file, long *size) {
+    int fd = open(file, O_RDONLY);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) || st.st_size <= 0 || st.st_size > (1 << 20))
+        return NULL;
+    unsigned char *data = malloc(st.st_size);
+    if (!data || read(fd, data, st.st_size) != st.st_size)
+        return NULL;
+    close(fd);
+    *size = st.st_size;
+    return data;
+}
+
+static int contains(const char *name, const char *file) {
+    char path[512];
+    snprintf(path, sizeof path, "/sys/firmware/efi/efivars/%s", name);
+    long have = 0, want = 0;
+    unsigned char *var = slurp(path, &have), *needle = slurp(file, &want);
+    if (!var || !needle || have < 4) {
+        fprintf(stderr, "EFIVAR_CONTAINS_UNREADABLE %s\n", name);
+        return 1;
+    }
+    for (long at = 4; at + want <= have; at++)
+        if (!memcmp(var + at, needle, want)) {
+            printf("EFIVAR_CONTAINS %s %s\n", name, file);
+            return 0;
+        }
+    printf("EFIVAR_MISSING %s %s\n", name, file);
+    return 1;
+}
+
 int main(int argc, char **argv) {
-    if (argc != 3 || strchr(argv[1], '/')) {
-        fprintf(stderr, "usage: efivar-write NAME-GUID FILE.auth\n");
+    if (argc == 4 && !strcmp(argv[1], "--contains") && !strchr(argv[2], '/'))
+        return contains(argv[2], argv[3]);
+    if (argc < 3 || argc > 4 || strchr(argv[1], '/') || (argc == 4 && strcmp(argv[3], "append"))) {
+        fprintf(stderr, "usage: efivar-write NAME-GUID FILE.auth [append] | --contains NAME-GUID FILE\n");
         return 2;
     }
     char path[512];
@@ -31,7 +65,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     unsigned char *buf = malloc(4 + st.st_size);
-    const unsigned int attributes = 0x27;
+    const unsigned int attributes = argc == 4 ? 0x67 : 0x27;
     memcpy(buf, &attributes, 4);
     if (read(in, buf + 4, st.st_size) != st.st_size) {
         fprintf(stderr, "EFIVAR_INPUT_SHORT %s\n", argv[2]);
