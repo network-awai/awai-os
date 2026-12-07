@@ -30,6 +30,21 @@ ONTOLOGY_OSDK_MODE=off pnpm test
 | `sync-install-steps` | read only: copies the unit's fleet-server events as `FleetInstallStep` rows, once each |
 | `vm-boot-test` | runs `../vm-gbl-bootorder.sh` in a transient systemd unit and records one `BootObservation` per boot |
 
+## Local OSDK server
+
+Until the resident Yataverse server carries `awai-7735hs-fleet` (AWAI-4331), run it on a local loopback server. `local-server.mts` starts Yataverse's own server (`src/osdk/server.mts`) with this folder's `ontology.json`, through Yataverse's maker IR loader, on 127.0.0.1 only, with no synthetic rows:
+
+```bash
+AWAI_FLEET_YATAVERSE=<app-itonami-yataverse checkout with node_modules> pnpm serve --data <absolute dir> --port 8790
+YATAVERSE_OSDK_URL=http://127.0.0.1:8790 YATAVERSE_OSDK_TOKEN="$(cat <dir>/token)" ONTOLOGY_OSDK_MODE=require node fleet-ops.mts ...
+AWAI_FLEET_YATAVERSE=<checkout> pnpm test:e2e
+```
+
+The token is `YATAVERSE_OSDK_TOKEN`, or one generated into `<dir>/token` (mode 0600) on the first start. It is never printed. `fleet-ops.e2e.test.mts` checks two things through `@osdk/client`:
+
+- Every action fleet-ops takes is applied, and reads back equal to the journal.
+- The server itself refuses a stale or terminal transition and a malformed signing record.
+
 ## Signing stays outside
 
 Signing is not an operation. `sign-efi.py` signs under the owner's 1Password approval, as before. `record-signing` then records the signed hash, the key and an approval reference. It refuses `op://` paths, so vault paths never enter the ledger.

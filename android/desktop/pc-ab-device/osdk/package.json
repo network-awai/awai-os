@@ -3,11 +3,15 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.17.1",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "compile": "maker -i ontology.mts -o ontology.json",
     "test": "node --test --test-concurrency=1 fleet-ops.test.mts",
-    "fleet": "node fleet-ops.mts"
+    "fleet": "node fleet-ops.mts",
+    "test:e2e": "node --test --test-concurrency=1 fleet-ops.e2e.test.mts",
+    "serve": "node local-server.mts"
   },
   "devDependencies": {
     "@osdk/client": "2.96.0",
