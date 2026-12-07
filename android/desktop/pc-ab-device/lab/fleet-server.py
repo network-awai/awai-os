@@ -8,13 +8,19 @@ It answers the fleet installer (gen-installer-autorun.py --fleet):
   POST /probe          awai.pc.probe.v1 from probe-unit.sh. Registers the unit with gen-device-json.py
                        against the fleet's reference device and answers plain data, never a script:
                        "id=<id>\\naddress=<cidr>\\n". A unit seen before gets the same id and address.
+                       When wipe-approvals.json in --state approves this unit's id together with the disk
+                       GUID the probe read, the answer adds "wipe=<GUID>": the installer may then overwrite
+                       a disk carrying exactly that GUID. Nothing else widens what the installer writes.
                        A unit gen-device-json.py refuses (another CPU, a small disk, ...) gets 409.
   GET  /report/<step>[?unit=<id>]  progress, recorded with the unit the installer names, or else the
                        unit holding the sender's address.
   GET  /status         every unit with its last step, as JSON (for the OSDK and remote checks).
   GET  /<image>        the fleet image named in image.url, from --images. Nothing else is served.
 
-State (--state): units.json (registrations), units/<id>/{probe,device}.json, events.jsonl. The device
+State (--state): units.json (registrations), units/<id>/{probe,device}.json, events.jsonl, and the
+optional wipe-approvals.json, written by a person for an owner decision:
+  [{"unit": "<id>", "diskGuid": "<GUID the probe read>", "decision": "<who decided, when, where>"}]
+The device
 files can be reviewed and committed to devices/ later. It writes to no disk but its own state
 directory, signs nothing and reads no key. It is a lab tool, not part of a build or a gate.
 """
@@ -35,6 +41,7 @@ HERE = Path(__file__).resolve().parent
 DEVICES = HERE.parent / "devices"
 STEP = re.compile(r"[A-Za-z0-9._=-]{1,200}")
 MAX_PROBE = 64 * 1024
+GUID = re.compile(r"[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
 
 _spec = spec_from_file_location("gen_device_json", HERE.parent / "gen-device-json.py")
 gen = module_from_spec(_spec)
@@ -82,8 +89,25 @@ class Fleet:
             candidate, n = f"{base}-{n}", n + 1
         return candidate
 
+    def approved_wipe(self, unit_id, probe):
+        """The disk GUID an owner decision lets this unit's installer overwrite, or None.
+
+        Read on every registration, so an approval can be added or removed without a restart. It applies
+        only when the probe reads the same GUID: another disk in the same unit is not covered."""
+        path = self.state / "wipe-approvals.json"
+        if not path.exists():
+            return None
+        disk_guid = str((probe.get("disk") or {}).get("diskGuid", "")).upper()
+        for approval in json.loads(path.read_text()):
+            guid = str(approval.get("diskGuid", "")).upper()
+            if approval.get("unit") == unit_id and GUID.fullmatch(guid) and guid == disk_guid and approval.get("decision"):
+                if guid == self.config["image"]["diskGuid"].upper():
+                    return None  # the fleet GUID is rewritten anyway; an approval adds nothing
+                return guid
+        return None
+
     def register(self, raw, sender):
-        """Return (id, address) for a probe, or raise gen.Refused."""
+        """Return (id, address, wipe GUID or None) for a probe, or raise gen.Refused."""
         try:
             probe = json.loads(raw)
         except ValueError as error:
@@ -103,8 +127,9 @@ class Fleet:
             self.units[key] = {**(known or {}), "id": unit_id, "address": address,
                                "probeSha256": hashlib.sha256(raw).hexdigest()}
             self._save()
-        self.event(unit=unit_id, step="probe-registered", sender=sender, address=address)
-        return unit_id, address
+        wipe = self.approved_wipe(unit_id, probe)
+        self.event(unit=unit_id, step="probe-registered", sender=sender, address=address, wipe=wipe)
+        return unit_id, address, wipe
 
     def unit_at(self, ip):
         with self.lock:
@@ -153,11 +178,11 @@ def handler_for(fleet):
                 return self._send(413, "probe must be 1 byte to 64 KiB\n")
             raw = self.rfile.read(length)
             try:
-                unit_id, address = fleet.register(raw, self.client_address[0])
+                unit_id, address, wipe = fleet.register(raw, self.client_address[0])
             except gen.Refused as error:
                 fleet.event(step="probe-refused", sender=self.client_address[0], reason=str(error))
                 return self._send(409, f"REFUSED {error}\n")
-            self._send(200, f"id={unit_id}\naddress={address}\n")
+            self._send(200, f"id={unit_id}\naddress={address}\n" + (f"wipe={wipe}\n" if wipe else ""))
 
         def do_GET(self):
             path, _, query = self.path.partition("?")
