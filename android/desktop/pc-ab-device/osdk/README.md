@@ -52,3 +52,17 @@ Signing is not an operation. `sign-efi.py` signs under the owner's 1Password app
 ## Why actions record and do not trigger
 
 The resident Yataverse server has one bearer token and no users. Its acceptance rule (AWAI-4003) allows only shared data and previews without side effects there. So the OSDK actions record what was decided and observed, and the executor runs the operation locally under the gate. Running operations from the server itself needs a server with per-user authorization, which is an owner decision.
+
+## Ship decisions (awai-7735hs-decisions, AWAI-4335)
+
+`decision-ontology.mts` defines DecisionQuestion, DecisionOption and PlanTask. `decisions-7735hs.json` holds the facts (each with where it was read), the plan tasks (three-point estimates, each with its basis and confidence) and the options. `pnpm decide` prints the ranking; `--json` and `--objects` (rows for the ontology) are machine-readable.
+
+The rule, in this order:
+
+1. An option that breaks a hard requirement ranks last.
+2. Theory of constraints: the owner's approvals are the ship line's constraint, so fewer `owner-approval` tasks rank first. Batching work through one approval exploits the constraint.
+3. Critical path (CPM over PERT means `(o + 4m + p) / 6`) plus failure probability × rework is the expected lead time. Two lead times within the larger critical-path standard deviation tie.
+4. Expected cost: the task means, the expected rework and the per-unit time × the likely unit count.
+5. A reusable investment off the ship path (`break-even`) is ranked by `fixed + perUse × n` at the likely forecast, with the break-even count and the low/high forecasts reported.
+
+The estimates are priors with low confidence unless a task names a measured run. When a measured time arrives, change the task and run it again. The output is a recommendation for the owner. It approves nothing.

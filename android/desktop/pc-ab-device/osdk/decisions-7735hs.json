@@ -1,0 +1,580 @@
+{
+  "schema": "awai.7735hs.decisions.v1",
+  "recordedAt": "2026-12-07T14:10:00Z",
+  "issueKey": "AWAI-4335",
+  "goal": "A ship-ready 7735HS factory image: the standard apps (Murakumo, Itonami, Gaka, Dougaka, Drive, Store) in the signed OS, /data using the whole disk, installed and read back on a fleet unit.",
+  "facts": [
+    {
+      "id": "apps-not-in-rc",
+      "statement": "The RC line 1796450117/119/123 does not carry the standard-apps overlay; unit #2 has only network.awai.store.",
+      "source": "AWAI-4333 (read back 2026-12-07)"
+    },
+    {
+      "id": "apps-bundled",
+      "statement": "Owner decision: Murakumo and the Itonami agent app are bundled in the OS image.",
+      "source": "AWAI-4285, AWAI-4094 (2026-12-07)"
+    },
+    {
+      "id": "userdata-16g",
+      "statement": "p13 userdata is 33554432 sectors (16 GiB) at LBA 26877952 on a 256 GB disk; about 220 GB stay unpartitioned; unit #2 has 10 GB free in /data.",
+      "source": "compose-rc-factory.sh:48; devices/7735hs-shipment-1.json gpt; AWAI-4332"
+    },
+    {
+      "id": "p14-after-userdata",
+      "statement": "p14 awai_boot_state starts right after userdata, at LBA 60432384, so userdata cannot grow in place.",
+      "source": "devices/7735hs-shipment-1.json gpt partitions[13]"
+    },
+    {
+      "id": "gbl-pins-p14",
+      "statement": "The GBL is compiled with the awai_boot_state identity, first_lba 60432384 and last_lba 60434431; moving p14 needs a new GBL.",
+      "source": "devices/golden/7735hs-shipment-1.factory-v4.c:8; gen-efi-profile.py:96"
+    },
+    {
+      "id": "gbl-pins-not-userdata",
+      "statement": "The GBL profile pins the disk GUID, persist and awai_boot_state, not userdata.",
+      "source": "gen-efi-profile.py:7"
+    },
+    {
+      "id": "tpm-pcr4-7",
+      "statement": "The GBL TPM NV indexes are bound to PCR4 and PCR7 (boot applications and Secure Boot policy), not PCR5 (GPT). A new GBL binary changes PCR4.",
+      "source": "uefi-keys/vm-chain-609d34.sh:4; AWAI-4327"
+    },
+    {
+      "id": "image-hash-in-uki",
+      "statement": "The fleet installer pins the factory raw SHA-256 in /autorun.sh inside the installer UKI's initrd, so every new factory image needs a new installer UKI and its db signing.",
+      "source": "gen-installer-autorun.py docstring; devices/fleets/golden/7735hs-fleet-1.autorun.sh raw_sha"
+    },
+    {
+      "id": "fstab-formattable",
+      "statement": "userdata is formattable with metadata encryption, so Android formats a blank /data at first boot.",
+      "source": "AWAI-4332; virtio-userdata-*.patch"
+    },
+    {
+      "id": "owner-gates",
+      "statement": "Product signing, db signing and the unit deployment of a new GBL each need the owner's approval; installer writes to fleet-listed units are standing-approved.",
+      "source": "owner security constraints (session record)"
+    },
+    {
+      "id": "guarded-ontologies",
+      "statement": "Three guarded ontologies so far: pc-7735hs-shipment and storage-worktree (registered 2026-12-03 by hand, tested in guarded-transitions.test.mts) and awai-7735hs-fleet (2026-12-07, refused by the osdk:accept smoke).",
+      "source": "app-itonami-yataverse test/osdk/guarded-transitions.test.mts:45-46; AWAI-4331"
+    }
+  ],
+  "tasks": [
+    {
+      "taskId": "rc-recipe",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Find the RC-line recipe and add the standard-apps overlay; check every APK digest, signer and ABI",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 2,
+      "pessimisticHours": 4,
+      "dependsOn": [],
+      "estimateBasis": "prior: the receipt and overlay exist on gad; recipe reading not timed",
+      "confidence": "low"
+    },
+    {
+      "taskId": "rc-build",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Build the next RC-line target-files on gad and check the six APKs against the receipt",
+      "gate": "none",
+      "optimisticHours": 3,
+      "likelyHours": 5,
+      "pessimisticHours": 10,
+      "dependsOn": [
+        "rc-recipe"
+      ],
+      "estimateBasis": "prior: AOSP build on gad, not timed for this line",
+      "confidence": "low"
+    },
+    {
+      "taskId": "product-sign",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Product-sign the RC (owner 1Password approval)",
+      "gate": "owner-approval",
+      "optimisticHours": 0.5,
+      "likelyHours": 2,
+      "pessimisticHours": 24,
+      "dependsOn": [
+        "rc-build"
+      ],
+      "estimateBasis": "prior: the signing itself is short; the pessimistic end is the owner not being available the same day",
+      "confidence": "low"
+    },
+    {
+      "taskId": "ota-unit2",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "OTA from 1796450123 on unit #2: app list, apps launch, AVB green and locked, user data kept",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 2,
+      "pessimisticHours": 4,
+      "dependsOn": [
+        "product-sign"
+      ],
+      "estimateBasis": "AWAI-4303 adb-only OTA script and AWAI-4307 unattended apply",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "userdata-assets",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "Read what userdata-factory.raw and the factory metadata carry (Recovery v12 assets)",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 2,
+      "pessimisticHours": 4,
+      "dependsOn": [],
+      "estimateBasis": "prior: read-only inspection of two images",
+      "confidence": "low"
+    },
+    {
+      "taskId": "vm-relocate-userdata",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "VM: after the raw write, move p13 userdata to LBA 60434432..end, blank its head and metadata; check setup, full /data, unchanged GBL/TPM/AVB; negative control",
+      "gate": "none",
+      "optimisticHours": 3,
+      "likelyHours": 5,
+      "pessimisticHours": 10,
+      "dependsOn": [
+        "userdata-assets"
+      ],
+      "estimateBasis": "prior: lab/misc-recovery/vm-repro.sh exists; screendump readout of /data",
+      "confidence": "low"
+    },
+    {
+      "taskId": "compose-full-disk",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "Compose a raw the exact size of the 256 GB disk with userdata after p14 to the end",
+      "gate": "none",
+      "optimisticHours": 2,
+      "likelyHours": 3,
+      "pessimisticHours": 6,
+      "dependsOn": [
+        "userdata-assets"
+      ],
+      "estimateBasis": "prior: compose-rc-factory.sh change and a 256 GB sparse raw",
+      "confidence": "low"
+    },
+    {
+      "taskId": "vm-full-disk",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "VM: boot the full-disk raw; check setup, full /data, unchanged GBL/TPM/AVB; negative control",
+      "gate": "none",
+      "optimisticHours": 3,
+      "likelyHours": 5,
+      "pessimisticHours": 10,
+      "dependsOn": [
+        "compose-full-disk"
+      ],
+      "estimateBasis": "prior: as vm-relocate-userdata",
+      "confidence": "low"
+    },
+    {
+      "taskId": "gbl-profile",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "Move p14 to the disk end in the device file, regenerate the EFI profile and build a new GBL",
+      "gate": "none",
+      "optimisticHours": 2,
+      "likelyHours": 4,
+      "pessimisticHours": 8,
+      "dependsOn": [
+        "userdata-assets"
+      ],
+      "estimateBasis": "prior: gen-efi-profile.py and the GBL build",
+      "confidence": "low"
+    },
+    {
+      "taskId": "gbl-db-sign",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "db-sign the new GBL (owner 1Password approval)",
+      "gate": "owner-approval",
+      "optimisticHours": 0.5,
+      "likelyHours": 2,
+      "pessimisticHours": 24,
+      "dependsOn": [
+        "gbl-profile"
+      ],
+      "estimateBasis": "as product-sign",
+      "confidence": "low"
+    },
+    {
+      "taskId": "vm-tpm-recommission",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "VM: new GBL changes PCR4; re-commission the TPM NV indexes and prove no SLOT_STORAGE loop",
+      "gate": "none",
+      "optimisticHours": 4,
+      "likelyHours": 8,
+      "pessimisticHours": 16,
+      "dependsOn": [
+        "gbl-db-sign"
+      ],
+      "estimateBasis": "AWAI-4327 / AWAI-4329: the PCR4 boot loop took most of a day to diagnose",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "gbl-unit-deploy",
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "title": "Deploy the new GBL to the fleet units (owner approval)",
+      "gate": "owner-approval",
+      "optimisticHours": 0.5,
+      "likelyHours": 2,
+      "pessimisticHours": 24,
+      "dependsOn": [
+        "vm-tpm-recommission"
+      ],
+      "estimateBasis": "as product-sign",
+      "confidence": "low"
+    },
+    {
+      "taskId": "compose-factory",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Compose the next factory image from the signed RC",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 1.5,
+      "pessimisticHours": 3,
+      "dependsOn": [
+        "product-sign"
+      ],
+      "estimateBasis": "compose-rc-factory.sh run for 1796450117",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "installer-uki",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Regenerate the fleet autorun with the new raw SHA-256 and build the installer UKI",
+      "gate": "none",
+      "optimisticHours": 0.5,
+      "likelyHours": 1,
+      "pessimisticHours": 2,
+      "dependsOn": [
+        "compose-factory"
+      ],
+      "estimateBasis": "gen-installer-autorun.py is deterministic; UKI build",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "installer-db-sign",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "db-sign the installer UKI (owner 1Password approval)",
+      "gate": "owner-approval",
+      "optimisticHours": 0.5,
+      "likelyHours": 2,
+      "pessimisticHours": 24,
+      "dependsOn": [
+        "installer-uki"
+      ],
+      "estimateBasis": "as product-sign",
+      "confidence": "low"
+    },
+    {
+      "taskId": "install-unit",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "title": "Install the factory image on 7735hs-609cbf through the fleet and read it back",
+      "gate": "standing-approval",
+      "optimisticHours": 1,
+      "likelyHours": 2,
+      "pessimisticHours": 4,
+      "dependsOn": [
+        "installer-db-sign"
+      ],
+      "estimateBasis": "AWAI-4316 fleet install of 1796450117",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "compose-factory-2",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4332",
+      "title": "Compose the factory image again for the /data change",
+      "gate": "none",
+      "optimisticHours": 1,
+      "likelyHours": 1.5,
+      "pessimisticHours": 3,
+      "dependsOn": [
+        "install-unit",
+        "vm-relocate-userdata"
+      ],
+      "estimateBasis": "as compose-factory",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "installer-uki-2",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4332",
+      "title": "Build the installer UKI again",
+      "gate": "none",
+      "optimisticHours": 0.5,
+      "likelyHours": 1,
+      "pessimisticHours": 2,
+      "dependsOn": [
+        "compose-factory-2"
+      ],
+      "estimateBasis": "as installer-uki",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "installer-db-sign-2",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4332",
+      "title": "db-sign the installer UKI again (owner 1Password approval)",
+      "gate": "owner-approval",
+      "optimisticHours": 0.5,
+      "likelyHours": 2,
+      "pessimisticHours": 24,
+      "dependsOn": [
+        "installer-uki-2"
+      ],
+      "estimateBasis": "as product-sign",
+      "confidence": "low"
+    },
+    {
+      "taskId": "install-unit-2",
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4332",
+      "title": "Install again on 7735hs-609cbf and read it back",
+      "gate": "standing-approval",
+      "optimisticHours": 1,
+      "likelyHours": 2,
+      "pessimisticHours": 4,
+      "dependsOn": [
+        "installer-db-sign-2"
+      ],
+      "estimateBasis": "as install-unit",
+      "confidence": "medium"
+    }
+  ],
+  "questions": [
+    {
+      "questionId": "q-4333",
+      "issueKey": "AWAI-4333",
+      "question": "When to build the standard-apps RC and compose its factory image, given AWAI-4332 also needs a new factory image",
+      "method": "toc-cpm",
+      "options": [
+        {
+          "optionId": "4333-batch",
+          "label": "Build and product-sign the RC now; compose one factory image with the AWAI-4332 /data change",
+          "taskIds": [
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "ota-unit2",
+            "userdata-assets",
+            "vm-relocate-userdata",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit"
+          ],
+          "extraDependsOn": {
+            "compose-factory": [
+              "vm-relocate-userdata"
+            ]
+          },
+          "breaksRequirement": "",
+          "failureProbability": 0.25,
+          "reworkHours": 6
+        },
+        {
+          "optionId": "4333-separate",
+          "label": "Compose a factory image for the apps now, and another one later for /data",
+          "taskIds": [
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "ota-unit2",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit",
+            "userdata-assets",
+            "vm-relocate-userdata",
+            "compose-factory-2",
+            "installer-uki-2",
+            "installer-db-sign-2",
+            "install-unit-2"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.25,
+          "reworkHours": 6
+        },
+        {
+          "optionId": "4333-wait",
+          "label": "Do not build the RC until AWAI-4332 is settled",
+          "taskIds": [
+            "userdata-assets",
+            "vm-relocate-userdata",
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "ota-unit2",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit"
+          ],
+          "extraDependsOn": {
+            "rc-recipe": [
+              "vm-relocate-userdata"
+            ]
+          },
+          "breaksRequirement": "",
+          "failureProbability": 0.25,
+          "reworkHours": 6
+        }
+      ]
+    },
+    {
+      "questionId": "q-4332",
+      "issueKey": "AWAI-4332",
+      "question": "How to give /data the whole 256 GB disk",
+      "method": "toc-cpm",
+      "unitsForecast": {
+        "low": 2,
+        "likely": 10,
+        "high": 50,
+        "basis": "fleet-1 has 2 units today; later shipments unknown",
+        "confidence": "low"
+      },
+      "options": [
+        {
+          "optionId": "4332-relocate",
+          "label": "Installer moves p13 userdata after p14 to the disk end (GBL, p14 and PCRs unchanged)",
+          "taskIds": [
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "userdata-assets",
+            "vm-relocate-userdata",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit"
+          ],
+          "sharedWith": "4333-batch: compose, UKI and db signing are the ones AWAI-4333 needs anyway",
+          "breaksRequirement": "",
+          "failureProbability": 0.25,
+          "reworkHours": 6,
+          "perUnitHours": 0,
+          "extraDependsOn": {
+            "compose-factory": [
+              "vm-relocate-userdata"
+            ]
+          }
+        },
+        {
+          "optionId": "4332-full-disk-raw",
+          "label": "Compose a raw the exact size of the 256 GB disk",
+          "taskIds": [
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "userdata-assets",
+            "compose-full-disk",
+            "vm-full-disk",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.15,
+          "reworkHours": 6,
+          "perUnitHours": 0.08,
+          "note": "writes and reads back about 220 GB more per unit (about 5 min at 1.5-2 GB/s), fills every NAND block with zeros, and needs one image per disk size",
+          "extraDependsOn": {
+            "compose-factory": [
+              "vm-full-disk"
+            ]
+          }
+        },
+        {
+          "optionId": "4332-move-p14",
+          "label": "Move p14 to the disk end and grow userdata in place (new GBL)",
+          "taskIds": [
+            "rc-recipe",
+            "rc-build",
+            "product-sign",
+            "userdata-assets",
+            "gbl-profile",
+            "gbl-db-sign",
+            "vm-tpm-recommission",
+            "gbl-unit-deploy",
+            "compose-factory",
+            "installer-uki",
+            "installer-db-sign",
+            "install-unit"
+          ],
+          "extraDependsOn": {
+            "compose-factory": [
+              "gbl-unit-deploy"
+            ]
+          },
+          "breaksRequirement": "",
+          "failureProbability": 0.5,
+          "reworkHours": 12,
+          "perUnitHours": 0
+        },
+        {
+          "optionId": "4332-keep-16g",
+          "label": "Keep /data at 16 GiB",
+          "taskIds": [],
+          "breaksRequirement": "apps-bundled + userdata-16g: the bundled Murakumo needs the text and image models; 10 GB free on unit #2 does not hold them (AWAI-4285)",
+          "failureProbability": 0,
+          "reworkHours": 0,
+          "perUnitHours": 0
+        }
+      ]
+    },
+    {
+      "questionId": "q-4331",
+      "issueKey": "AWAI-4331",
+      "question": "How to accept guarded ontologies such as awai-7735hs-fleet into Yataverse",
+      "method": "break-even",
+      "usesForecast": {
+        "low": 3,
+        "likely": 6,
+        "high": 12,
+        "basis": "3 guarded ontologies between 2026-12-03 and 2026-12-07; forecast over 90 days, discounted for the early burst",
+        "confidence": "low"
+      },
+      "options": [
+        {
+          "optionId": "4331-acceptance-cases",
+          "label": "Option 1: the smoke takes per-ontology valid cases; criteria-only INVALID on synthetic data becomes a warning",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 2,
+          "fixedHours": 5,
+          "perUseHours": 0.5
+        },
+        {
+          "optionId": "4331-manual",
+          "label": "Option 2: register by hand like pc-7735hs-shipment, with a guarded-transitions test",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 1,
+          "fixedHours": 0,
+          "perUseHours": 1.5
+        }
+      ]
+    }
+  ]
+}
