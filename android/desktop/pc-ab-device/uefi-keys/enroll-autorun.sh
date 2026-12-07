@@ -14,6 +14,9 @@ vars=/sys/firmware/efi/efivars
 server=http://10.10.10.22:8777
 mac=unknown
 report() { echo "AWAI_UEFI $1"; wget -q -T 10 -O /dev/null "$server/report/uefi-$1?unit=$mac" 2>/dev/null || :; }
+# Every refusal reports and restarts the unit, so a unit is never left waiting for a person; it then boots its
+# next option unless the PXE list on gad still names it for enrollment.
+stop() { report "$1"; sync; sleep 5; reboot -f; exit 1; }
 
 # Network for the reports only; enrollment does not depend on it.
 nic=
@@ -42,14 +45,14 @@ state() {
     report "state-setup=$(byte SetupMode)-secureboot=$(byte SecureBoot)-pk=$(size PK-$GLOBAL)-kek=$(size KEK-$GLOBAL)-db=$(size db-$IMAGE_DB)-dbx=$(size dbx-$IMAGE_DB)"
 }
 state
-test "$(byte SetupMode)" = 1 || { report refused-not-setup-mode; exit 1; }
-(cd /uefi && sha256sum -c SHA256SUMS) || { report refused-bad-auth-files; exit 1; }
+test "$(byte SetupMode)" = 1 || stop refused-not-setup-mode
+(cd /uefi && sha256sum -c SHA256SUMS) || stop refused-bad-auth-files
 
 enroll() {  # VAR GUID
-    efivar-write "$1-$2" "/uefi/$1.auth" || { report "write-failed-$1"; exit 1; }
+    efivar-write "$1-$2" "/uefi/$1.auth" || stop "write-failed-$1"
     want=$(sha256sum < "/uefi/$1.esl" | cut -d' ' -f1)
     got=$(tail -c +5 "$vars/$1-$2" | sha256sum | cut -d' ' -f1)
-    test "$want" = "$got" || { report "readback-mismatch-$1"; exit 1; }
+    test "$want" = "$got" || stop "readback-mismatch-$1"
     report "enrolled-$1"
 }
 enroll db "$IMAGE_DB"
