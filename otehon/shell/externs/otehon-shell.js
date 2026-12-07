@@ -1002,3 +1002,25 @@ Object.prototype.SUPPORT_DISCLOSURE;
 Object.prototype.RELAY_DISCLOSURE;
 Object.prototype.OPTIMISM_DISCLOSURE;
 Object.prototype.chatDisclosure;
+
+// IndexedDB transaction handlers used by src/identity/device.js (#549).
+Object.prototype.onabort;
+Object.prototype.oncomplete;
+
+// AWAI-4309 §2: runtime descriptor workers field and canonical noun.verb operation exports/names.
+Object.prototype.workers;
+Object.prototype.CANONICAL_OPERATION_RE;
+Object.prototype.LEGACY_OPERATION_ALIASES;
+Object.prototype.LEGACY_OPERATION_SUNSET;
+Object.prototype.normalizeOperationSelector;
+Object.prototype.awai;
+Object.prototype.await;
+Object.prototype.converse;
+Object.prototype.deliver;
+Object.prototype.envelope;
+Object.prototype.list;
+Object.prototype.prepare;
+Object.prototype.receipt;
+Object.prototype.record;
+Object.prototype.recover;
+Object.prototype.verb;

@@ -166,20 +166,20 @@ const h0 = await nodeHeight(), o0 = orders();
 // Negative control 1: cancel on the card.
 await tap('[data-compute-action="review"]', "review");
 const scope1 = await consent("allow");
-check("preparing the offer asks the broker first (prepare-compute)", /prepare-compute/.test(scope1) && new RegExp(`localhost:${deskPort}`).test(scope1), scope1);
+check("preparing the offer asks the broker first (compute.prepare)", /compute\.prepare/.test(scope1) && new RegExp(`localhost:${deskPort}`).test(scope1), scope1);
 check("the offer card appears with provider and devnet", await waitFor(`document.querySelector(".awai-compute")?.dataset.computeState === "card"`), await computeState());
 screenshot("compute-card.png");
 await tap('[data-compute-action="cancel"]', "cancel on the card");
 check("cancel on the card sends nothing", (await computeState()) === "denied" && orders() === o0 && (await nodeHeight()) === h0, `${await computeState()} orders=${orders()}`);
 
-// Negative control 2: approve the offer, then deny the broker's run-compute request.
+// Negative control 2: approve the offer, then deny the broker's compute.run request.
 await tap('[data-compute-action="review"]', "review again");
 await consent("allow");
 await waitFor(`document.querySelector(".awai-compute")?.dataset.computeState === "card"`);
 await tap('[data-compute-action="approve"]', "approve the offer");
 const scope2 = await consent("deny");
 await waitFor(`document.querySelector(".awai-compute")?.dataset.computeState === "denied"`);
-check("denying run-compute in the broker sends nothing, not even a preflight", /run-compute/.test(scope2) && ordersAny() === 0 && (await nodeHeight()) === h0, `${scope2} orders=${orders()}`);
+check("denying compute.run in the broker sends nothing, not even a preflight", /compute\.run/.test(scope2) && ordersAny() === 0 && (await nodeHeight()) === h0, `${scope2} orders=${orders()}`);
 screenshot("compute-denied.png");
 
 // The approved order.
@@ -190,7 +190,7 @@ const orderId = await js(`document.querySelector("[data-compute-card]")?.dataset
 await tap('[data-compute-action="approve"]', "approve the offer");
 const scope3 = await consent("allow");
 const scope4 = await consent("allow");
-check("running and reading back each ask the broker", /run-compute/.test(scope3) && /read-work-receipt/.test(scope4), `${scope3} | ${scope4}`);
+check("running and reading back each ask the broker", /compute\.run/.test(scope3) && /compute\.receipt\.read/.test(scope4), `${scope3} | ${scope4}`);
 check("the panel shows the work receipt", await waitFor(`document.querySelector(".awai-compute")?.dataset.computeState === "received"`),
   await js(`document.querySelector(".awai-compute")?.innerText ?? ""`));
 screenshot("compute-received.png");

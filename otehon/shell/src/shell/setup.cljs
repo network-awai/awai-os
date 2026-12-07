@@ -305,9 +305,12 @@
                                   (set-language chosen))]
     (useEffect
      (fn []
+       (set! (.-lang js/document.documentElement) language)
        (when-not android-shell?
-         (set! (.-lang js/document.documentElement) language)
          (store-language! language-key language))
+       (try
+         (.dispatchEvent js/window (js/CustomEvent. "awai-locale-change" #js {:detail language}))
+         (catch :default _ nil))
        js/undefined)
      #js [android-shell? language])
     [:div.setup (cond-> {:data-step step} android-shell? (assoc :lang language))
@@ -333,11 +336,11 @@
          [:p.muted (:networkNote t)]
          [:f> wifi-panel {:embedded true}]
          [:details
-          [:summary "有線 LAN・iPhone／Android のテザリング"]
-          [:p "有線はルーターへ接続してください。Mac との診断用 LAN だけではインターネットには接続しません。"]
-          [:p "Wi-Fi テザリングは、スマートフォンでインターネット共有を有効にし、上の Wi-Fi 一覧から選びます。"]
-          [:p "iPhone USB はインターネット共有を有効にし、データ対応ケーブルで接続して、iPhone 側でこの PC を信頼してください。"]
-          [:p "Bluetooth PAN は相手端末の対応とペアリング確認が必要です。準備状況は接続サービスで確認します。"]]
+          [:summary (if (= language "ja") "有線 LAN・iPhone／Android のテザリング" "Ethernet and iPhone/Android tethering")]
+          [:p (if (= language "ja") "有線はルーターへ接続してください。Mac との診断用 LAN だけではインターネットには接続しません。" "Connect Ethernet to a router. A diagnostic link to a Mac alone does not provide Internet access.")]
+          [:p (if (= language "ja") "Wi-Fi テザリングは、スマートフォンでインターネット共有を有効にし、上の Wi-Fi 一覧から選びます。" "For Wi-Fi tethering, enable hotspot sharing on your phone and pick it from the Wi-Fi list above.")]
+          [:p (if (= language "ja") "iPhone USB はインターネット共有を有効にし、データ対応ケーブルで接続して、iPhone 側でこの PC を信頼してください。" "For iPhone USB, enable Personal Hotspot, connect with a data cable, and trust this PC on the iPhone.")]
+          [:p (if (= language "ja") "Bluetooth PAN は相手端末の対応とペアリング確認が必要です。準備状況は接続サービスで確認します。" "Bluetooth PAN requires a supported paired device. Check readiness in the network service.")]]
          [:button.primary {:type "button" :data-next true :on-click next-step} (:next t)]])
       (when (= step "signin")
         [:<>

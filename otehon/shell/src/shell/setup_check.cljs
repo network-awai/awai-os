@@ -52,6 +52,11 @@
     (let [html (renderToStaticMarkup (r/as-element [:f> bot-chat/panel {:id "profile:sample" :name "sample"} locale]))]
       (when-not (and (.includes html expected) (.includes html "<textarea") (.includes html "disabled"))
         (throw (js/Error. "agent-conversation-render-failed")))))
+  (doseq [[locale expected forbidden] [["ja" "この端末の新しい会話です。" "New conversation on this device."]
+                                       ["en" "New conversation on this device." "この端末"]]]
+    (let [html (renderToStaticMarkup (r/as-element [:f> bot-chat/panel {:id "profile:local-conversation" :name "Murakumo"} locale nil true]))]
+      (when-not (and (.includes html expected) (not (.includes html forbidden)))
+        (throw (js/Error. "local-conversation-locale-render-failed")))))
   (doseq [locale ["ja" "en"]]
    (let [bots [{:id "profile:codinator" :name "codinator" :repository "cloud-itonami/ao-bot-fleet" :configured false :state "held"}
                {:id "profile:cron-health" :name "cron-health" :repository "cloud-itonami/ao-bot-fleet" :configured false :state "held"}]
