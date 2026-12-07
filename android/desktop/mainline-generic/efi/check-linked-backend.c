@@ -373,6 +373,10 @@ int main(void)
     memcpy(snapshot.env, factory_environment, sizeof(snapshot.env));
     snapshot.generation = 2;
     assert(!awai_factory_snapshot_matches(&snapshot, factory_environment));
+    assert(awai_efi_factory_commission_refusal(false, false) == AWAI_EFI_SLOT_STORAGE);
+    assert(awai_efi_factory_commission_refusal(false, true) == AWAI_EFI_SLOT_STORAGE);
+    assert(awai_efi_factory_commission_refusal(true, false) == AWAI_EFI_TPM_POLICY_MISMATCH);
+    assert(awai_efi_factory_commission_refusal(true, true) == AWAI_EFI_REGISTERED);
     check_locked_boot();
     puts("Unprovisioned reference checkout publishes no EFI protocol handle");
     return EXIT_SUCCESS;

@@ -220,6 +220,10 @@ empty managed-verity value. An exact replay can complete a partial definition
 or write. An already initialized pair takes the normal read-only attachment
 path.
 
+PCR 4 also records the firmware's earlier boot attempts (for example PXE before the NVMe), so a commissioned
+unit refuses with `AWAI_EFI_REFUSED=TPM_POLICY_MISMATCH` after a boot-order or boot-device change. See
+[tpm-pcr-binding-options.md](tpm-pcr-binding-options.md) (AWAI-4327).
+
 ## Measured EFI replacement
 
 An already-enrolled PC rejects a direct EFI replacement when the measured
