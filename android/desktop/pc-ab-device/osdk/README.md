@@ -123,3 +123,28 @@ pnpm explain /path/to/before.json
 # q-dev-flavor dev-userdebug-devkey: expectedCostHours 20.5 -> 35.5 ...
 #   option:dev-userdebug-devkey.perUseHours 0.3 -> 0.8: +15 h (because variant-double-build)
 ```
+
+## Build-host disk as a constraint (AWAI-4348)
+
+gad's root volume limits what can be built. `disk-ontology.mts` (`HostVolume`, `DiskConsumer`,
+`DiskAdmission`) and `disk-control.mts` put it under the same record-then-act model as the fleet.
+
+```sh
+node disk-control.mts measure --host gad --out gad-disk.json   # read-only: df, du per task dir, mounts, process cwds
+node disk-control.mts admit --in gad-disk.json --job awai-4341-framework --issue AWAI-4341 --projected-gb 60
+node disk-control.mts objects --in gad-disk.json               # OSDK objects
+```
+
+- **Admission.** A job is admitted only if `free - projected >= floor`. The floor is 40 GiB, the value gad's
+  build scripts already stop at. A refusal reports the shortfall and how much the collectable consumers hold.
+- **Verdicts.** Each directory gets `collectable`, `held` or `unknown`, by the AGENTS.md worktree GC rules:
+  - Anything with a mount or a live process inside is held.
+  - A directory whose owner is not given by the path (`github/{workspaces,wt}/<owner>/<task>`) is held.
+  - A worktree is collectable only when it is clean and its HEAD equals the head of a merged PR, or is an
+    ancestor of the default branch.
+  - A workspace is collectable only after its owner session released it (JUN-1302 `forest-storage release`).
+    Until that is known, it is `unknown`, not collectable.
+- **Nothing is removed.** The tool deletes nothing. Freeing space stays with the session that owns the
+  files, or with the owner.
+- **Sizes are upper bounds.** du runs per directory with `-l`, so hard links shared between RC directories
+  are counted in each.
