@@ -73,7 +73,10 @@ test("the 7735HS recommendations as computed on 2026-12-07", () => {
   assert.equal(r["q-eth-ipv4"].recommendedOptionId, "eth-dhcp-inet-tag");
   assert.equal(r["q-pxe-first"].recommendedOptionId, "pxe-bios-disk-first");
   assert.equal(r["q-dev-flavor"].recommendedOptionId, "dev-userdebug-devkey");
-  assert.equal(r["q-adb-path"].status, "awaiting-measurement");
+  // owner question 2026-12-07: per unit, the Comet route wins below about 14 units, the setup "Agent access" step above
+  assert.equal(r["q-adb-path"].recommendedOptionId, "adb-comet-setup");
+  assert.ok(r["q-adb-path"].breakEvenUses! > 10 && r["q-adb-path"].breakEvenUses! < 20);
+  assert.equal(r["q-proximity"].status, "awaiting-measurement");
   assert.equal(r["q-proximity"].ranking.at(-1)!.optionId, "prox-nearby-gms");
 });
 

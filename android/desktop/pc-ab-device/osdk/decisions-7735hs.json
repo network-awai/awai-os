@@ -1,6 +1,6 @@
 {
   "schema": "awai.7735hs.decisions.v1",
-  "recordedAt": "2026-12-07T15:20:00Z",
+  "recordedAt": "2026-12-07T15:45:00Z",
   "issueKey": "AWAI-4335",
   "goal": "A ship-ready 7735HS factory image: the standard apps (Murakumo, Itonami, Gaka, Dougaka, Drive, Store) in the signed OS, /data using the whole disk, installed and read back on a fleet unit.",
   "facts": [
@@ -103,6 +103,26 @@
       "id": "dev-key-allowed",
       "statement": "The owner allows creating a development signing key (2026-12-07). It is a separate key from the product keys, for dev units only.",
       "source": "Claude Code session b1e335ef, 2026-12-07"
+    },
+    {
+      "id": "variant-double-build",
+      "statement": "user and userdebug are separate full build variants with separate outputs and signing. Keeping a dev unit on each release means a second full build per release (gad machine time 3-12 h, mostly unattended) plus its signing, as well as the user build that ships.",
+      "source": "AOSP build variants; owner question 2026-12-07"
+    },
+    {
+      "id": "rc-cadence",
+      "statement": "RC line 1796450117 to 1796450124 (8 builds) was produced over about three days in December 2026, so releases ran at several per week.",
+      "source": "AWAI-4333 / OTA ledger, 2026-12-05..07"
+    },
+    {
+      "id": "agent-operated",
+      "statement": "Awai OS is operated by AI agents as well as people (owner, 2026-12-07), so an agent needs a sanctioned way into a shipped unit.",
+      "source": "Claude Code session b1e335ef, 2026-12-07"
+    },
+    {
+      "id": "adb-is-full-shell",
+      "statement": "adb gives a full shell and app install on the unit. A paired wireless-debugging key is a standing credential until revoked. Android turns wireless debugging off when the network changes unless the network is marked always allowed.",
+      "source": "AOSP AdbDebuggingManager behaviour (prior, not measured on this build)"
     }
   ],
   "tasks": [
@@ -665,6 +685,62 @@
       ],
       "estimateBasis": "prior: installer flow",
       "confidence": "low"
+    },
+    {
+      "taskId": "setup-agent-step",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4341",
+      "title": "Add an \"Agent access\" step to the setup wizard: with on-screen consent, turn on wireless debugging and show the pairing code or QR; revocable in Settings; adb TCP 5555 stays closed",
+      "gate": "none",
+      "optimisticHours": 4,
+      "likelyHours": 8,
+      "pessimisticHours": 16,
+      "dependsOn": [],
+      "estimateBasis": "prior: LineageSetupWizard page + settings write + tests; not timed",
+      "confidence": "low"
+    },
+    {
+      "taskId": "setup-agent-rc",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4341",
+      "title": "Ship the step in the next RC (RC-line derive, delegated signing, OTA)",
+      "gate": "standing-approval",
+      "optimisticHours": 3,
+      "likelyHours": 5,
+      "pessimisticHours": 10,
+      "dependsOn": [
+        "setup-agent-step"
+      ],
+      "estimateBasis": "measured once: 1796450124 took about 5 h",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "agent-pair-unit",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4341",
+      "title": "Per unit: the person on site approves the step; the agent pairs with the shown code and records the endpoint in OSDK",
+      "gate": "none",
+      "optimisticHours": 0.05,
+      "likelyHours": 0.1,
+      "pessimisticHours": 0.3,
+      "dependsOn": [
+        "setup-agent-rc"
+      ],
+      "estimateBasis": "prior",
+      "confidence": "medium"
+    },
+    {
+      "taskId": "agent-bridge",
+      "questionId": "q-adb-path",
+      "issueKey": "AWAI-4337",
+      "title": "A scoped agent bridge in Awai Services (accessibility and intents with per-operation consent) instead of adb",
+      "gate": "none",
+      "optimisticHours": 20,
+      "likelyHours": 40,
+      "pessimisticHours": 80,
+      "dependsOn": [],
+      "estimateBasis": "prior: new privileged service, part of AWAI-4337",
+      "confidence": "low"
     }
   ],
   "questions": [
@@ -1027,13 +1103,38 @@
     {
       "questionId": "q-adb-path",
       "issueKey": "AWAI-4333",
-      "question": "Which adb route to use for a fleet unit that runs a user (shipping) build",
-      "method": "measure-first",
-      "measurementsNeeded": [
-        "whether wireless debugging starts with Ethernet only on this user build",
-        "whether the 7735HS USB-C port can act as a USB device for adb"
-      ],
+      "question": "Which adb route to use for fleet units that run a user (shipping) build, counted over the units to bring under adb",
+      "method": "break-even",
       "options": [
+        {
+          "optionId": "adb-setup-agent-step",
+          "label": "User build with an \"Agent access\" step in setup: on-screen consent turns on paired wireless debugging; revocable",
+          "taskIds": [
+            "setup-agent-step",
+            "setup-agent-rc",
+            "agent-pair-unit"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.2,
+          "reworkHours": 3,
+          "note": "Owner proposal 2026-12-07 (agents operate Android). One build, no dev key. Each unit still needs a person to approve on screen once. Keeps adb TCP 5555 closed (fact user-no-adb-tcp). The pairing key is a standing full-shell credential (fact adb-is-full-shell): revoke on hand-over to a customer. The person approving is the one doing first-boot setup anyway, so no extra trip per unit; the Comet routes need someone to move the Comet to each unit.",
+          "fixedHours": 13,
+          "perUseHours": 0.1
+        },
+        {
+          "optionId": "adb-comet-setup",
+          "label": "User build as is; the agent enables developer options and wireless debugging through the Comet Q",
+          "taskIds": [
+            "dev-options",
+            "adb-pair"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.3,
+          "reworkHours": 0.5,
+          "note": "Owner proposal 2026-12-07. Works today on units with a Comet attached (one Comet per site, moved by hand). Clicks do not register on the Comet; keyboard navigation only. Per unit: about 0.8 h of Comet navigation plus about 0.25 h for a person to move the Comet cables to the unit.",
+          "fixedHours": 0,
+          "perUseHours": 1.05
+        },
         {
           "optionId": "adb-wireless-ethernet",
           "label": "Wireless debugging over Ethernet (no Wi-Fi)",
@@ -1044,7 +1145,9 @@
           "breaksRequirement": "",
           "failureProbability": 0.5,
           "reworkHours": 0.5,
-          "note": "Android has required Wi-Fi for wireless debugging; unmeasured on this build. No owner action if it works."
+          "note": "Android has required Wi-Fi for wireless debugging; unmeasured on this build. No owner action if it works. Per unit it still needs someone at the screen (Comet or on site) to enable developer options. Same screen work as adb-comet-setup; it differs only in not needing Wi-Fi.",
+          "fixedHours": 0,
+          "perUseHours": 1.05
         },
         {
           "optionId": "adb-wireless-wifi",
@@ -1056,7 +1159,9 @@
           ],
           "breaksRequirement": "",
           "failureProbability": 0.1,
-          "reworkHours": 0.5
+          "reworkHours": 0.5,
+          "fixedHours": 0,
+          "perUseHours": 1.3
         },
         {
           "optionId": "adb-usb",
@@ -1068,15 +1173,9 @@
           "breaksRequirement": "",
           "failureProbability": 0.4,
           "reworkHours": 1,
-          "note": "Depends on USB device mode on the 7735HS, unmeasured."
-        },
-        {
-          "optionId": "adb-tcp-5555",
-          "label": "adb over TCP port 5555",
-          "taskIds": [],
-          "breaksRequirement": "user builds close adb over TCP (fact user-no-adb-tcp)",
-          "failureProbability": 0.1,
-          "reworkHours": 1
+          "note": "Depends on USB device mode on the 7735HS, unmeasured.",
+          "fixedHours": 0,
+          "perUseHours": 1.3
         },
         {
           "optionId": "adb-dev-unit",
@@ -1087,8 +1186,45 @@
           "breaksRequirement": "",
           "failureProbability": 0.2,
           "reworkHours": 2,
-          "note": "For development, not for product units; see q-dev-flavor."
+          "note": "For development, not for product units; see q-dev-flavor.",
+          "fixedHours": 0,
+          "perUseHours": 11
+        },
+        {
+          "optionId": "adb-agent-bridge",
+          "label": "No adb for agents: a scoped agent bridge in Awai Services",
+          "taskIds": [
+            "agent-bridge"
+          ],
+          "breaksRequirement": "",
+          "failureProbability": 0.4,
+          "reworkHours": 10,
+          "note": "Least privilege for customer units; does not cover OS development (no shell).",
+          "fixedHours": 40,
+          "perUseHours": 0.1
+        },
+        {
+          "optionId": "adb-tcp-5555",
+          "label": "adb over TCP port 5555",
+          "taskIds": [],
+          "breaksRequirement": "user builds close adb over TCP (fact user-no-adb-tcp)",
+          "failureProbability": 0.1,
+          "reworkHours": 1,
+          "fixedHours": 0,
+          "perUseHours": 0.1
         }
+      ],
+      "usesForecast": {
+        "low": 2,
+        "likely": 10,
+        "high": 50,
+        "basis": "units, same forecast as q-4332",
+        "confidence": "low"
+      },
+      "openMeasurements": [
+        "whether wireless debugging starts with Ethernet only on this user build",
+        "whether the 7735HS USB-C port can act as a USB device for adb",
+        "time per unit to enable wireless debugging through the Comet Q (first run on 609cbf)"
       ]
     },
     {
@@ -1117,8 +1253,8 @@
           "failureProbability": 0.25,
           "reworkHours": 4,
           "fixedHours": 10.5,
-          "perUseHours": 0.3,
-          "note": "LineageOS practice: m <module>, adb root/remount/sync, logcat. Needs one db signing for the dev GBL."
+          "perUseHours": 0.8,
+          "note": "LineageOS practice: m <module>, adb root/remount/sync, logcat. Needs one db signing for the dev GBL. Revised 2026-12-07: a second full build and signing per release to keep the dev unit current (fact variant-double-build); attended time about 0.5 h per release at about one release per dev iteration, added to the 0.3 h per iteration."
         },
         {
           "optionId": "dev-user-ota",
@@ -1144,8 +1280,8 @@
           "failureProbability": 0.4,
           "reworkHours": 4,
           "fixedHours": 10.5,
-          "perUseHours": 0.3,
-          "note": "Permissive defaults diverge further from the product than userdebug; bugs found there may not exist on user builds and the reverse."
+          "perUseHours": 0.8,
+          "note": "Permissive defaults diverge further from the product than userdebug; bugs found there may not exist on user builds and the reverse. Revised 2026-12-07: a second full build and signing per release to keep the dev unit current (fact variant-double-build); attended time about 0.5 h per release at about one release per dev iteration, added to the 0.3 h per iteration."
         },
         {
           "optionId": "dev-reinstall",
@@ -1157,6 +1293,17 @@
           "fixedHours": 0,
           "perUseHours": 4,
           "note": "Each image needs a new installer UKI and an owner db signing (fact image-hash-in-uki): spends the constraint every time."
+        },
+        {
+          "optionId": "dev-user-agent-adb",
+          "label": "Product user build only, with the setup \"Agent access\" step for adb: logs, app installs and settings over adb; system changes still by OTA",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 1,
+          "fixedHours": 13,
+          "perUseHours": 0.9,
+          "note": "Owner proposal 2026-12-07. One build per release. Fixed cost is the setup step and its RC (q-adb-path adb-setup-agent-step). perUse assumes about half of the iterations need a system change (1.5 h OTA) and half only adb (0.3 h); the split is unmeasured."
         }
       ]
     },
