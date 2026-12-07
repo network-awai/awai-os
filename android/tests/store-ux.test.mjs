@@ -2,10 +2,12 @@
 // Pins the Play / App Store conventions and quiet-by-design copy so a
 // refactor cannot silently introduce badges, promos or silent installs.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { actionLabel, artifactBytes, categories, catalogStatus, detailActionLabel,
-  deliveryLabel, featuredAndRest, formatSize, pendingUpdateLine, reviewCancelLabel,
-  reviewConfirmLabel, reviewPageTitle, reviewTitle, rowMeta, searchText, versionTransition,
+  deliveryLabel, featuredAndRest, featuredCategory, formatSize, pendingUpdateLine,
+  resolveStoreLocale, reviewCancelLabel, reviewConfirmLabel, reviewPageTitle, reviewTitle,
+  rowMeta, searchText, storeCopy, storePresentation, versionTransition,
   visibleApps } from '../client/store-ux.js';
 
 const presentations = {
@@ -94,4 +96,138 @@ test('size, artifact and catalog status are plain facts, not urgency', () => {
   const all = [actionLabel('available'), reviewTitle(yotei, 'update'), catalogStatus(1, 2),
     pendingUpdateLine(3), rowMeta(yotei, 'available', false)].join(' ');
   assert(!/バッジ|おすすめクーポン|今だけ|★|個/.test(all) || /件|回/.test(all), 'no invented urgency');
+});
+
+const JAPANESE_RE = /[\u3040-\u30ff\u4e00-\u9fff]/;
+
+test('AWAI-4258: en-US locale produces natural English copy with zero hardcoded Japanese', () => {
+  assert.equal(resolveStoreLocale('en-US'), 'en');
+  assert.equal(resolveStoreLocale('en'), 'en');
+  assert.equal(resolveStoreLocale('fr-FR'), 'en');
+  assert.equal(resolveStoreLocale('ja-JP'), 'ja');
+  assert.equal(resolveStoreLocale('ja'), 'ja');
+  assert.equal(resolveStoreLocale(), 'ja');
+  assert.equal(featuredCategory('en-US'), 'Featured');
+  assert.equal(featuredCategory('ja-JP'), 'おすすめ');
+
+  const [yotei] = apps;
+  const enStrings = [
+    rowMeta(yotei, 'available', false, 'en-US'),
+    rowMeta(yotei, 'available', true, 'en-US'),
+    rowMeta(yotei, 'installed', true, 'en-US'),
+    actionLabel('available', 'en-US'),
+    actionLabel('update', 'en-US'),
+    actionLabel('installed', 'en-US'),
+    deliveryLabel({ viaOnline: false, installed: false }, 'en-US'),
+    detailActionLabel('installed', 'Yotei', 'en-US'),
+    detailActionLabel('update', 'Yotei', 'en-US'),
+    detailActionLabel('available', 'Yotei', 'en-US'),
+    reviewTitle(yotei, 'available', 'en-US'),
+    reviewTitle(yotei, 'update', 'en-US'),
+    reviewConfirmLabel('available', 'en-US'),
+    reviewConfirmLabel('update', 'en-US'),
+    reviewCancelLabel('available', 'en-US'),
+    reviewCancelLabel('update', 'en-US'),
+    reviewPageTitle(yotei, 'available', 'en-US'),
+    reviewPageTitle(yotei, 'update', 'en-US'),
+    reviewPageTitle(null, null, 'en-US'),
+    catalogStatus(109, 1797839590, 'en-US'),
+    pendingUpdateLine(0, 'en-US'),
+    pendingUpdateLine(1, 'en-US'),
+    pendingUpdateLine(2, 'en-US'),
+  ];
+  assert.equal(actionLabel('available', 'en-US'), 'Get');
+  assert.equal(actionLabel('update', 'en-US'), 'Update');
+  assert.equal(actionLabel('installed', 'en-US'), 'Open');
+  assert.equal(actionLabel('unavailable', 'en-US'), null);
+  assert.equal(rowMeta(yotei, 'available', false, 'en-US'), 'v0.2.1 · Bundled');
+  assert.equal(rowMeta(yotei, 'available', true, 'en-US'), 'v0.2.1 · Online');
+  assert.equal(rowMeta(yotei, 'installed', true, 'en-US'), 'v0.2.1 · Installed');
+  assert.equal(reviewTitle(yotei, 'available', 'en-US'), 'Install Yotei?');
+  assert.equal(reviewTitle(yotei, 'update', 'en-US'), 'Update Yotei?');
+  assert.match(catalogStatus(109, 1797839590, 'en-US'), /^Signed catalog revision 109 \(valid until \d{4}-\d{2}-\d{2}\)\./);
+  assert.equal(pendingUpdateLine(0, 'en-US'), 'All installed apps are up to date.');
+  assert.equal(pendingUpdateLine(1, 'en-US'), '1 update available. Review changes before updating.');
+  assert.equal(pendingUpdateLine(2, 'en-US'), '2 updates available. Review changes before updating.');
+  for (const text of enStrings) {
+    assert(!JAPANESE_RE.test(text), `Unexpected Japanese character in en-US string: ${text}`);
+  }
+});
+
+test('AWAI-4258: storeCopy and storePresentation have en/ja key parity and zero Japanese leaks in en-US', () => {
+  const ja = storeCopy('ja-JP');
+  const en = storeCopy('en-US');
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(ja).sort(), 'storeCopy top-level keys match');
+  for (const mapKey of ['refusalCodes', 'reasonLabels', 'kindLabels', 'permissionLabels']) {
+    assert.deepEqual(Object.keys(en[mapKey]).sort(), Object.keys(ja[mapKey]).sort(), `storeCopy.${mapKey} keys match`);
+  }
+  const collectStrings = (obj, path = '') => {
+    const out = [];
+    for (const [k, v] of Object.entries(obj)) {
+      const p = path ? `${path}.${k}` : k;
+      if (typeof v === 'string') out.push([p, v]);
+      else if (typeof v === 'function') {
+        const sample = k === 'detailSourceLine'
+          ? v({ source: 'Bundled', size: '1.2 MB', installed: 1 })
+          : v('Sample', 'Publisher');
+        out.push([p, String(sample)]);
+      } else if (v && typeof v === 'object') out.push(...collectStrings(v, p));
+    }
+    return out;
+  };
+  for (const [p, val] of collectStrings(en)) {
+    assert(!JAPANESE_RE.test(val), `Unexpected Japanese character in storeCopy('en-US').${p}: ${val}`);
+  }
+
+  const catalogSamples = [
+    { id: 'network.itonami.yotei', name: 'Yotei', description: '予定をこの端末に保存します。', publisher: 'Awai Network LLC' },
+    { id: 'network.itonami.torihiki', name: 'Torihiki', description: '取引所 devnet の価格・板・ノード状態を表示します。', publisher: 'Awai Network LLC' },
+    { id: 'network.itonami.torihiki.bot', name: 'Torihiki Bot', description: '市場運営 bot', publisher: 'Awai Network LLC' },
+    { id: 'network.itonami.deai', name: 'Deai', description: '出会いの準備', publisher: 'Awai Network LLC' },
+    { id: 'network.itonami.tabimikake', name: 'Tabi Mikake', description: '旅の価格', publisher: 'Awai Network LLC' },
+    { id: 'network.itonami.kumade', name: 'Kumade', description: '公開 Web', publisher: 'Awai Network LLC' },
+    { id: 'network.itonami.hiring', name: 'Hiring', description: '求職・求人', publisher: 'Awai Network LLC' },
+    { id: 'network.awai.drive', name: 'Awai Drive', description: 'ファイル管理', publisher: 'Awai Network LLC' },
+    { id: 'network.itonami.app', name: 'Itonami', description: 'Itonami アプリ', publisher: 'Awai Network LLC' },
+    { id: 'network.awai.gaka', name: 'Gaka', description: '画像生成', publisher: 'Awai Network LLC' },
+    { id: 'network.itonami.dougaka', name: 'Dougaka', description: '動画制作', publisher: 'Awai Network LLC' },
+    { id: 'network.awai.murakumo', name: 'Murakumo', description: 'ローカル推論', publisher: 'Awai Network LLC' },
+    { id: 'network.itonami.syachi', name: 'Syachi', description: 'ブラウザ', publisher: 'Awai Network LLC' },
+    { id: 'network.itonami.ki', name: 'Ki', description: '樹液 — ローカルアプリ', publisher: 'Awai Network LLC' },
+    { id: 'network.itonami.unknownapp', name: 'Unknown App', description: '日本語だけの説明文です。', publisher: 'Awai Network LLC' },
+  ];
+  const enPres = (app) => storePresentation(app, 'en-US');
+  const enCats = categories(catalogSamples, enPres, neverUnavailable, 'en-US');
+  assert.equal(enCats[0], 'Featured');
+  assert(enCats.every((c) => !JAPANESE_RE.test(c)), `English categories must not contain Japanese: ${enCats}`);
+  assert.equal(visibleApps(catalogSamples, { query: '', category: 'Featured' }, { presentationOf: enPres, isUnavailable: neverUnavailable, locale: 'en-US' }).length, catalogSamples.length);
+  assert.equal(visibleApps(catalogSamples, { query: 'schedule', category: 'Featured' }, { presentationOf: enPres, isUnavailable: neverUnavailable, locale: 'en-US' }).map((a) => a.id)[0], 'network.itonami.yotei');
+  for (const app of catalogSamples) {
+    const info = storePresentation(app, 'en-US');
+    for (const [k, v] of Object.entries(info)) {
+      if (typeof v === 'string') {
+        assert(!JAPANESE_RE.test(v), `Unexpected Japanese in en-US presentation[${app.id}].${k}: ${v}`);
+      }
+    }
+  }
+});
+
+test('AWAI-4258: Android res/values (English default) and res/values-ja (Japanese) strings have exact key parity', () => {
+  const parseXmlKeys = (url) => {
+    const xml = readFileSync(url, 'utf8');
+    const entries = [...xml.matchAll(/<string name="([^"]+)">([\s\S]*?)<\/string>/g)];
+    return new Map(entries.map(([, k, v]) => [k, v]));
+  };
+  for (const [enRel, jaRel] of [
+    ['../store/res/values/strings.xml', '../store/res/values-ja/strings.xml'],
+    ['../shared/res/values/shared_strings.xml', '../shared/res/values-ja/shared_strings.xml'],
+  ]) {
+    const enMap = parseXmlKeys(new URL(enRel, import.meta.url));
+    const jaMap = parseXmlKeys(new URL(jaRel, import.meta.url));
+    assert(enMap.size > 0, `${enRel} has string entries`);
+    assert.deepEqual([...enMap.keys()].sort(), [...jaMap.keys()].sort(), `XML key parity for ${enRel} vs ${jaRel}`);
+    for (const [k, v] of enMap) {
+      assert(!JAPANESE_RE.test(v), `Default English XML ${enRel} key ${k} contains Japanese: ${v}`);
+    }
+  }
 });
