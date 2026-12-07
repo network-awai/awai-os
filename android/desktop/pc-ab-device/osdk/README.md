@@ -192,3 +192,22 @@ node ownership.mts report --in ownership.json
 node blockers.mts measure --in blockers-7735hs.json --out blockers-7735hs.json
 node blockers.mts report --in blockers-7735hs.json
 ```
+
+## Flow control: drum-buffer-rope (AWAI-4352)
+
+`flow.mts` measures the whole work system as a queue.
+
+- **WIP:** issues In Progress.
+- **Stock:** Todo and Backlog issues, plus open PRs.
+- **Throughput:** issues completed per day. This is a proxy: completed issues updated within the window.
+- **Lead time:** WIP / throughput, by Little's law.
+
+It enforces a WIP limit equal to throughput × the target lead time.
+
+- **The rope (`admit`):** a new issue may start only while WIP is under the limit, or when it feeds the drum (the current constraint).
+- **Putting work back:** the longest-idle In Progress issues are listed for putting back, but only as many as the excess and only those idle for more than 7 days. Nothing is changed automatically; bulk state changes to other sessions' issues need the owner's go-ahead.
+
+```sh
+node flow.mts snapshot --team "Awai Network" --drum AWAI-4349 --target-lead-days 3 --out flow-snapshot-awai.json
+node flow.mts admit --in flow-snapshot-awai.json --issue AWAI-1234 [--feeds-drum]
+```
