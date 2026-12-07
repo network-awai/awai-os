@@ -82,6 +82,10 @@ reached its session log. db v1 is treated as compromised. Never read a key docum
 | --- | --- | --- | --- | --- |
 | 2026-12-07 | TPM inventory v3 (`Awai-7735HS-TPM-Inventory-v3`) | `571ac334…0809` | `69d8df0a…5109` | owner, 1Password prompt |
 | 2026-12-07 | TPM inventory v3 for unit 7735hs-609d34 (#2) | `3a4bab02…` | `69d40ad1…` | owner, 1Password prompt |
+| 2026-12-07 | migration GBL `Awai-7735HS-609d34-GBL-V4mig` (Authenticode `518b4172…`) | `0f5fbe8b…2d6a` | `224dec9b…5b34` | owner, 1Password prompt |
+| 2026-12-07 | `Awai-7735HS-609d34-Recovery-v13` | `12ad5f29…bc2f` | `71558e5a…cf7c` | owner, 1Password prompt |
+| 2026-12-07 | `Awai-7735HS-609d34-Dbx-V4` append UKI | `289a5e44…d0b` | `527acfc9…5398` | owner, 1Password prompt |
+| 2026-12-07 | `Awai-7735HS-609d34-ESP-Recovery` (embeds the signed GBL `224dec9b…`) | `2dade734…e952` | `4e1d58c9…4f6b` | owner, 1Password prompt (second request; first not returned) |
 
 ## Recovery chain for 7735hs-609d34 (#2), VM rehearsal (2026-12-07)
 
