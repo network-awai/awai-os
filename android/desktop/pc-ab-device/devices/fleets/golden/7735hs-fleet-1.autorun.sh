@@ -30,7 +30,7 @@ mac=$(cat "/sys/class/net/$nic/address")
 last=$((0x${mac##*:}))
 temp=
 for step in 0 1 2 3 4; do
-    candidate=10.10.10.$((200 + (last + step * 7) % 50))
+    candidate=10.10.10.$((100 + (last + step * 7) % 50))
     if arping -D -c 2 -w 4 -I "$nic" "$candidate"; then temp=$candidate; break; fi
 done
 test -n "$temp" || { echo NO_FREE_PROBE_ADDRESS; exit 1; }

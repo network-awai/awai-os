@@ -1,7 +1,7 @@
 {
   "schema": "awai.pc.fleet.v1",
   "fleetId": "7735hs-fleet-1",
-  "comment": "AWAI-4316: the ~10 7735HS units set up through Comet Q. One installer image for all of them. The image is the current factory V4; which release ships is still an owner decision.",
+  "comment": "AWAI-4316: the ~10 7735HS units set up through Comet Q. One installer image for all of them. The image is the current factory V4; which release ships is still an owner decision. Probe addresses moved to .100-.149 on 2026-12-07: .200-.210 are in use on the factory LAN.",
   "banner": "AWAI 7735HS FLEET FACTORY 1796368467 V4 (AWAI-4316)",
   "reference": "7735hs-shipment-1",
   "idPrefix": "7735hs",
@@ -13,6 +13,16 @@
     "rawSha256": "51c577fd6a26decc1d0fd126052dba4ca719215d80438fe229a735d9111cba22",
     "rawBytes": 34359738368
   },
-  "lanPool": {"network": "10.10.10.", "first": 31, "last": 60, "prefix": 24},
-  "probeAddresses": {"network": "10.10.10.", "first": 200, "count": 50, "prefix": 24}
+  "lanPool": {
+    "network": "10.10.10.",
+    "first": 31,
+    "last": 60,
+    "prefix": 24
+  },
+  "probeAddresses": {
+    "network": "10.10.10.",
+    "first": 100,
+    "count": 50,
+    "prefix": 24
+  }
 }
