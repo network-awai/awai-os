@@ -85,6 +85,18 @@ def check_manifests():
 
     nsc_path = PKG / "android/res/xml/network_security_config.xml"
     client_src = (CORE_SRC / "InVmOllamaRuntimeClient.java").read_text(encoding="utf-8")
+    binder_client_src = (ANDROID_SRC / "AwaiInferenceBrokerClient.java").read_text(encoding="utf-8")
+    caller_verifier_src = (ANDROID_SRC / "AndroidCallerVerifier.java").read_text(encoding="utf-8")
+    broker_service_src = (ANDROID_SRC / "AwaiInferenceBrokerService.java").read_text(encoding="utf-8")
+
+    def strip_java_comments(src: str) -> str:
+        import re
+        no_block = re.sub(r"/\*[\s\S]*?\*/", "", src)
+        return re.sub(r"//.*", "", no_block)
+
+    binder_client_code = strip_java_comments(binder_client_src)
+    caller_verifier_code = strip_java_comments(caller_verifier_src)
+    broker_service_code = strip_java_comments(broker_service_src)
 
     checks = [
         ("broker manifest has zero android.permission.INTERNET",
@@ -97,21 +109,38 @@ def check_manifests():
          broker_app is not None
          and broker_app.attrib.get(f"{ns}networkSecurityConfig") is None
          and not nsc_path.exists()),
-        ("broker manifest declares signature permission INFERENCE_BROKER",
-         broker_perms.get("network.awai.permission.INFERENCE_BROKER") == "signature"),
-        ("broker service guarded by signature permission",
+        ("broker base manifest has NO same-signature-only protectionLevel=signature blocking independent signers",
+         all(level != "signature" for level in broker_perms.values())),
+        ("broker service exported with fixed canonical AwaiInferenceBrokerService class",
          any(
-             s.attrib.get(f"{ns}permission") == "network.awai.permission.INFERENCE_BROKER"
+             s.attrib.get(f"{ns}name") == "network.awai.inference.broker.android.AwaiInferenceBrokerService"
              and s.attrib.get(f"{ns}exported") == "true"
              for s in broker_services
          )),
-        ("broker consent activity guarded by signature permission and excluded from recents",
+        ("broker consent activity exported with fixed class and excluded from recents",
          any(
-             a.attrib.get(f"{ns}permission") == "network.awai.permission.INFERENCE_BROKER"
+             a.attrib.get(f"{ns}name") == "network.awai.inference.broker.android.AwaiInferenceConsentActivity"
              and a.attrib.get(f"{ns}exported") == "true"
              and a.attrib.get(f"{ns}excludeFromRecents") == "true"
              for a in broker_activities
          )),
+        ("AwaiInferenceBrokerClient removes checkSignatures/getSigningCertificateHistory/implicit resolve and verifies pre-bind + on-connect + package update",
+         "checkSignatures" not in binder_client_code
+         and "getSigningCertificateHistory" not in binder_client_code
+         and "resolveService(" not in binder_client_code
+         and "resolveActivity(" not in binder_client_code
+         and "getApkContentsSigners" in binder_client_code
+         and "getLongVersionCode" in binder_client_code
+         and "verifyOnConnect" in binder_client_code
+         and "verifyConnectedUnchanged" in binder_client_code),
+        ("AndroidCallerVerifier removes getSigningCertificateHistory and enforces same-user + getApkContentsSigners",
+         "getSigningCertificateHistory" not in caller_verifier_code
+         and "checkSignatures" not in caller_verifier_code
+         and "getApkContentsSigners" in caller_verifier_code
+         and "getUserHandleForUid" in caller_verifier_code),
+        ("AwaiInferenceBrokerService captures Binder.getCallingUid() before clearCallingIdentity()",
+         broker_service_code.find("Binder.getCallingUid()") != -1
+         and broker_service_code.find("Binder.getCallingUid()") < broker_service_code.find("Binder.clearCallingIdentity()")),
         ("InVmOllamaRuntimeClient contains zero TCP/HttpURLConnection/127.0.0.1 transport code",
          "HttpURLConnection" not in client_src
          and "InetAddress" not in client_src
@@ -155,9 +184,25 @@ def check_manifests():
             [sys.executable, str(builder_script), "--validate-pin", "--profile", "dev-qa", "--signer-sha256", dev_pin],
             capture_output=True, text=True,
         )
+        r_spec_ok = subprocess.run(
+            [sys.executable, str(builder_script), "--validate-pin", "--profile", "release",
+             "--caller-pins", f"network.awai.murakumo={prod_pin}"],
+            capture_output=True, text=True,
+        )
+        r_spec_dev = subprocess.run(
+            [sys.executable, str(builder_script), "--validate-pin", "--profile", "release",
+             "--caller-pins", f"network.awai.murakumo={dev_pin}"],
+            capture_output=True, text=True,
+        )
+        r_spec_empty = subprocess.run(
+            [sys.executable, str(builder_script), "--validate-pin", "--profile", "release",
+             "--caller-pins", ""],
+            capture_output=True, text=True,
+        )
         checks.append((
-            "build_android_ollama_uds.py --validate-pin enforces fail-closed release pin guard",
-            r_ok.returncode == 0 and r_empty.returncode == 1 and r_dev.returncode == 1 and r_dev_ok.returncode == 0,
+            "build_android_ollama_uds.py --validate-pin enforces fail-closed release pin & caller-pins guard",
+            r_ok.returncode == 0 and r_empty.returncode == 1 and r_dev.returncode == 1 and r_dev_ok.returncode == 0
+            and r_spec_ok.returncode == 0 and r_spec_dev.returncode == 1 and r_spec_empty.returncode == 1,
         ))
 
     failures = []

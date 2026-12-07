@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <permission android:name="network.awai.permission.LOCAL_INFERENCE" android:protectionLevel="signature" />
-    <!-- Signature-level Binder permission for the in-VM Vulkan inference broker (AWAI-4309 v0.2).
+    <!-- Independent-signer mutual-authentication Binder IPC for the in-VM Vulkan inference broker
+         (AWAI-4309 v0.4; compatible with optional knownSigner defense-in-depth).
          Zero INTERNET permission: prompts/outputs remain strictly on-device / in-VM. -->
     <uses-permission android:name="network.awai.permission.INFERENCE_BROKER" />
     <!-- PHI rule: no INTERNET permission. Prompts (karute's medical text) and outputs cannot leave this

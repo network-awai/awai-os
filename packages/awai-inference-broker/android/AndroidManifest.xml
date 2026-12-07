@@ -2,22 +2,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="network.awai.inference.broker">
 
-    <!-- Signature-protected Binder IPC permission for authenticated in-VM inference callers. -->
-    <permission
-        android:name="network.awai.permission.INFERENCE_BROKER"
-        android:protectionLevel="signature" />
-
     <!--
-        AWAI-4309 v0.3 (Broker-Exclusive 0600 UDS, Zero INTERNET):
+        AWAI-4309 v0.4 (Independent-Signer Mutual-Authentication IPC + Broker-Exclusive 0600 UDS):
         - ZERO android.permission.INTERNET even on the Binder Broker APK itself.
         - Cleartext traffic is strictly disabled globally (usesCleartextTraffic="false") with
           ZERO network_security_config loopback cleartext exceptions.
-        - The broker communicates strictly with the in-VM guest Vulkan inference runtime over a
-          broker-owned 0700/0600 filesystem Unix Domain Socket (AF_UNIX) inside the broker's
-          private files directory (files/runtime/ollama.sock); zero TCP listeners, zero external
-          or cloud hosts.
-        - Client apps (e.g. network.awai.murakumo, network.itonami.app) bind over Binder using
-          network.awai.permission.INFERENCE_BROKER and also retain ZERO android.permission.INTERNET.
+        - Does NOT enforce same-signature-only android:protectionLevel="signature": Broker and
+          client apps (e.g. network.awai.murakumo) are signed by independent, role-separated keys.
+        - Authoritative caller authentication is enforced at runtime via Binder.getCallingUid()
+          before clearCallingIdentity(), same-user single-package UID resolution (rejecting shared
+          UIDs), and current APK contents signer SHA-256 allowlist verification
+          (SigningInfo.getApkContentsSigners(), never getSigningCertificateHistory()).
+        - Release APK packaging may optionally layer android:protectionLevel="signature|knownSigner"
+          with build-time injected android:knownCerts as defense-in-depth, never treating manifest
+          permission alone as sufficient.
     -->
     <application
         android:allowBackup="false"
@@ -25,8 +23,7 @@
 
         <service
             android:name="network.awai.inference.broker.android.AwaiInferenceBrokerService"
-            android:exported="true"
-            android:permission="network.awai.permission.INFERENCE_BROKER">
+            android:exported="true">
             <intent-filter>
                 <action android:name="network.awai.inference.broker.ACTION_BIND" />
             </intent-filter>
@@ -36,7 +33,6 @@
             android:name="network.awai.inference.broker.android.AwaiInferenceConsentActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:permission="network.awai.permission.INFERENCE_BROKER"
             android:theme="@android:style/Theme.Material.Dialog.Alert">
             <intent-filter>
                 <action android:name="network.awai.inference.broker.ACTION_REQUEST_CONSENT" />

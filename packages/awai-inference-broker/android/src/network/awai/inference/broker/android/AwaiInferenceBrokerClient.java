@@ -7,34 +7,39 @@ import android.content.ServiceConnection;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.PermissionInfo;
-import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
 import android.os.IBinder;
 import android.os.RemoteException;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import network.awai.inference.broker.BrokerTrustState;
 import network.awai.inference.broker.IAwaiInferenceBroker;
 import network.awai.inference.broker.InferenceErrorCode;
 import network.awai.inference.broker.InferenceOperation;
 import network.awai.inference.broker.InferenceRequest;
 import network.awai.inference.broker.InferenceResponse;
 import network.awai.inference.broker.SignerPinConfig;
+import network.awai.inference.broker.SigningCertValidator;
 
 /**
- * Android Binder client helper for Awai apps (e.g. Murakumo, Itonami) talking to the in-VM
- * AwaiInferenceBrokerService.
+ * Android Binder client helper for Awai apps (e.g. Murakumo, Itonami) talking to the independently
+ * signed in-VM AwaiInferenceBrokerService (AWAI-4309 addendum 463ffb14).
  *
- * Security invariants (AWAI-4309 v0.2):
+ * Security invariants:
  * - Requires ZERO android.permission.INTERNET on client apps.
- * - Verifies broker package + signature-level permission before binding.
- * - Binds explicitly by ComponentName (no implicit broadcast/service resolution).
+ * - Does NOT require same-signer PackageManager.checkSignatures() equality or signature-only
+ *   manifest permissions between client and broker.
+ * - Binds strictly to the explicit fixed Broker package and fixed ComponentName (no implicit
+ *   intent resolution).
+ * - Verifies Broker current APK signer SHA-256 (SigningInfo.getApkContentsSigners() ONLY,
+ *   rejecting multi-signer and past-cert-only matches) BOTH pre-bind AND on-connect.
+ * - Tracks (uid, longVersionCode, currentSignerSha256) and immediately invalidates cached
+ *   connection & notifies callers on service disconnect, binding death, null binding, or
+ *   Broker package update/change.
  * - Never falls back to host loopback HTTP or cloud endpoints when unbound/unavailable.
  */
 public final class AwaiInferenceBrokerClient implements AutoCloseable {
@@ -45,11 +50,13 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
             "network.awai.inference.broker.android.AwaiInferenceBrokerService";
     public static final String BROKER_CONSENT_ACTIVITY_CLASS =
             "network.awai.inference.broker.android.AwaiInferenceConsentActivity";
-    public static final String BROKER_PERMISSION = "network.awai.permission.INFERENCE_BROKER";
+    public static final ComponentName BROKER_SERVICE_COMPONENT =
+            new ComponentName(BROKER_PACKAGE, BROKER_SERVICE_CLASS);
+    public static final ComponentName BROKER_CONSENT_COMPONENT =
+            new ComponentName(BROKER_PACKAGE, BROKER_CONSENT_ACTIVITY_CLASS);
 
     private final Context appContext;
-    private final SignerPinConfig.BuildProfile buildProfile;
-    private final String expectedBrokerSignerSha256;
+    private final BrokerTrustState trustState;
     private final AtomicReference<IAwaiInferenceBroker> remote = new AtomicReference<>();
     private final CountDownLatch connectedLatch = new CountDownLatch(1);
     private volatile boolean bound = false;
@@ -58,6 +65,21 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     private final ServiceConnection connection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
+            if (name == null || service == null) {
+                markDisconnected();
+                unbindQuietly();
+                connectedLatch.countDown();
+                return;
+            }
+            BrokerTrustState.BrokerIdentitySnapshot onConnectSnapshot =
+                    queryBrokerSnapshot(BROKER_SERVICE_COMPONENT, false);
+            if (!trustState.verifyOnConnect(
+                    name.getPackageName(), name.getClassName(), onConnectSnapshot)) {
+                markDisconnected();
+                unbindQuietly();
+                connectedLatch.countDown();
+                return;
+            }
             remote.set(IAwaiInferenceBroker.Stub.asInterface(service));
             connectedLatch.countDown();
         }
@@ -79,22 +101,22 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
         }
     };
 
-    public AwaiInferenceBrokerClient(Context context) {
-        this(context, SignerPinConfig.BuildProfile.DEV_QA, "");
-    }
-
     public AwaiInferenceBrokerClient(
             Context context,
             SignerPinConfig.BuildProfile buildProfile,
             String expectedBrokerSignerSha256) {
         this.appContext = Objects.requireNonNull(context, "context").getApplicationContext();
-        this.buildProfile = buildProfile == null ? SignerPinConfig.BuildProfile.RELEASE : buildProfile;
-        this.expectedBrokerSignerSha256 = SignerPinConfig.normalizeSha256(expectedBrokerSignerSha256);
+        this.trustState = new BrokerTrustState(
+                buildProfile,
+                expectedBrokerSignerSha256,
+                BROKER_PACKAGE,
+                BROKER_SERVICE_CLASS);
     }
 
     /**
-     * Registers a callback invoked immediately when the Binder service disconnects, dies, or fails
-     * with a RemoteException so callers can invalidate any GPU/broker status without stale claims.
+     * Registers a callback invoked immediately when the Binder service disconnects, dies, fails
+     * verification on-connect/update, or raises RemoteException so callers invalidate cached
+     * connection, GPU status, and consent state without stale claims.
      */
     public void setOnDisconnectedListener(Runnable listener) {
         this.disconnectedListener = listener;
@@ -103,71 +125,109 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     private void markDisconnected() {
         remote.set(null);
         bound = false;
+        trustState.invalidate();
         Runnable listener = disconnectedListener;
         if (listener != null) {
             listener.run();
         }
     }
 
+    private void unbindQuietly() {
+        try {
+            appContext.unbindService(connection);
+        } catch (IllegalArgumentException | SecurityException ignored) {
+            // Already unbound or rejected before bind completed.
+        }
+    }
+
     /**
-     * Checks that the broker package is installed, enabled, declares the signature-protected
-     * permission, shares a verified signature match with this caller, and (when in RELEASE profile
-     * or explicitly pinned) matches the injected signing certificate SHA-256 fail-closed.
+     * Queries PackageManager explicitly for the fixed Broker package and fixed ComponentName
+     * (zero implicit intent resolution) and extracts ONLY the single current APK contents signer.
      */
-    public boolean isBrokerTrustedAndInstalled() {
+    private BrokerTrustState.BrokerIdentitySnapshot queryBrokerSnapshot(
+            ComponentName fixedComponent, boolean isActivity) {
         try {
             PackageManager pm = appContext.getPackageManager();
             PackageInfo pkgInfo = pm.getPackageInfo(
                     BROKER_PACKAGE, PackageManager.GET_SIGNING_CERTIFICATES);
-            if (pkgInfo.applicationInfo == null || !pkgInfo.applicationInfo.enabled) {
-                return false;
+            if (pkgInfo == null || pkgInfo.applicationInfo == null) {
+                return null;
             }
-            PermissionInfo perm = pm.getPermissionInfo(BROKER_PERMISSION, 0);
-            boolean sigProtected = (perm.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE)
-                    == PermissionInfo.PROTECTION_SIGNATURE;
-            boolean baseTrust = BROKER_PACKAGE.equals(perm.packageName)
-                    && sigProtected
-                    && pm.checkSignatures(appContext.getPackageName(), BROKER_PACKAGE)
-                    == PackageManager.SIGNATURE_MATCH;
-            if (!baseTrust) {
-                return false;
+            boolean pkgEnabled = pkgInfo.applicationInfo.enabled;
+            boolean componentOk = false;
+            if (isActivity) {
+                ActivityInfo ai = pm.getActivityInfo(fixedComponent, 0);
+                componentOk = ai != null
+                        && BROKER_PACKAGE.equals(ai.packageName)
+                        && fixedComponent.getClassName().equals(ai.name)
+                        && ai.enabled
+                        && ai.exported;
+            } else {
+                ServiceInfo si = pm.getServiceInfo(fixedComponent, 0);
+                componentOk = si != null
+                        && BROKER_PACKAGE.equals(si.packageName)
+                        && fixedComponent.getClassName().equals(si.name)
+                        && si.enabled
+                        && si.exported;
             }
-            if (buildProfile == SignerPinConfig.BuildProfile.RELEASE
-                    || !expectedBrokerSignerSha256.isEmpty()) {
-                String observedSha256 = resolveSingleSignerSha256(pkgInfo.signingInfo);
-                return SignerPinConfig.isValidBrokerSignerPin(
-                        buildProfile, expectedBrokerSignerSha256, observedSha256);
+            String currentSignerSha256 = resolveSingleCurrentSignerSha256(pkgInfo.signingInfo);
+            if (currentSignerSha256 == null) {
+                return null;
             }
-            return true;
+            return new BrokerTrustState.BrokerIdentitySnapshot(
+                    pkgInfo.packageName,
+                    pkgInfo.applicationInfo.uid,
+                    pkgInfo.getLongVersionCode(),
+                    currentSignerSha256,
+                    pkgEnabled,
+                    componentOk);
         } catch (PackageManager.NameNotFoundException | SecurityException e) {
-            return false;
+            return null;
         }
     }
 
-    private static String resolveSingleSignerSha256(SigningInfo signingInfo) {
-        if (signingInfo == null || signingInfo.hasMultipleSigners()) {
+    private static String resolveSingleCurrentSignerSha256(SigningInfo signingInfo) {
+        if (signingInfo == null) {
             return null;
         }
-        Signature[] signers = signingInfo.getSigningCertificateHistory();
-        if (signers == null || signers.length == 0) {
-            return null;
-        }
-        Signature current = signers[signers.length - 1];
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest(current.toByteArray());
-            StringBuilder sb = new StringBuilder(digest.length * 2);
-            for (byte b : digest) {
-                int v = b & 0xff;
-                if (v < 0x10) {
-                    sb.append('0');
-                }
-                sb.append(Integer.toHexString(v));
+        Signature[] raw = signingInfo.getApkContentsSigners();
+        byte[][] certBytes = null;
+        if (raw != null) {
+            certBytes = new byte[raw.length][];
+            for (int i = 0; i < raw.length; i++) {
+                certBytes[i] = raw[i] == null ? null : raw[i].toByteArray();
             }
-            return sb.toString();
-        } catch (NoSuchAlgorithmException e) {
-            return null;
         }
+        return SigningCertValidator.extractSingleCurrentSignerSha256(
+                signingInfo.hasMultipleSigners(), certBytes);
+    }
+
+    /**
+     * Checks that the fixed Broker package is installed, enabled, exports the exact fixed
+     * AwaiInferenceBrokerService component, and matches the pinned current APK signing
+     * certificate SHA-256 (independent of this client's own signing certificate).
+     */
+    public boolean isBrokerTrustedAndInstalled() {
+        BrokerTrustState.BrokerIdentitySnapshot snapshot =
+                queryBrokerSnapshot(BROKER_SERVICE_COMPONENT, false);
+        return trustState.verifySnapshot(snapshot);
+    }
+
+    /**
+     * Verifies the currently bound Broker instance still has the exact same installed UID,
+     * longVersionCode, and pinned current signing certificate SHA-256 as when bound.
+     * Immediately invalidates and unbinds if the Broker package was updated, reinstalled,
+     * disabled, or re-signed.
+     */
+    public boolean verifyConnectedBrokerUnchanged() {
+        BrokerTrustState.BrokerIdentitySnapshot current =
+                queryBrokerSnapshot(BROKER_SERVICE_COMPONENT, false);
+        if (!trustState.verifyConnectedUnchanged(current)) {
+            markDisconnected();
+            unbindQuietly();
+            return false;
+        }
+        return true;
     }
 
     public boolean isBound() {
@@ -180,85 +240,68 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
             markDisconnected();
             return false;
         }
-        return true;
+        return verifyConnectedBrokerUnchanged();
     }
 
     /**
-     * Builds an explicit Intent targeting the broker's signature-protected per-operation consent
-     * Activity. Returns null fail-closed if the broker is missing, disabled, untrusted, or lacks
-     * a verified consent Activity. Never accepts or attaches prompt text.
+     * Builds an explicit Intent targeting the fixed Broker consent Activity ComponentName after
+     * verifying Broker package + current APK signer SHA-256 pin + exported consent component.
+     * Never uses implicit intent resolution and never attaches prompt text.
      */
     public Intent createVerifiedConsentIntent(String operationWire, String modelId) {
-        if (!isBrokerTrustedAndInstalled()) {
-            return null;
-        }
         if (operationWire == null || operationWire.trim().isEmpty()) {
             return null;
         }
-        try {
-            PackageManager pm = appContext.getPackageManager();
-            Intent query = new Intent(ACTION_REQUEST_CONSENT).setPackage(BROKER_PACKAGE);
-            ResolveInfo info = pm.resolveActivity(query, 0);
-            if (info == null || info.activityInfo == null) {
-                return null;
-            }
-            ActivityInfo ai = info.activityInfo;
-            if (!BROKER_PACKAGE.equals(ai.packageName)
-                    || !BROKER_PERMISSION.equals(ai.permission)
-                    || !ai.exported
-                    || ai.name == null
-                    || ai.name.isEmpty()) {
-                return null;
-            }
-            return new Intent(ACTION_REQUEST_CONSENT)
-                    .setComponent(new ComponentName(BROKER_PACKAGE, ai.name))
-                    .putExtra("operation", operationWire.trim())
-                    .putExtra("modelId", modelId == null ? "" : modelId.trim());
-        } catch (RuntimeException e) {
+        BrokerTrustState.BrokerIdentitySnapshot consentSnapshot =
+                queryBrokerSnapshot(BROKER_CONSENT_COMPONENT, true);
+        if (!trustState.verifySnapshot(consentSnapshot)) {
             return null;
         }
-    }
-
-    private ComponentName resolveVerifiedBrokerComponent() {
-        try {
-            PackageManager pm = appContext.getPackageManager();
-            Intent query = new Intent(ACTION_BIND).setPackage(BROKER_PACKAGE);
-            ResolveInfo info = pm.resolveService(query, 0);
-            if (info != null && info.serviceInfo != null) {
-                ServiceInfo si = info.serviceInfo;
-                if (BROKER_PACKAGE.equals(si.packageName)
-                        && BROKER_PERMISSION.equals(si.permission)
-                        && si.exported
-                        && si.name != null
-                        && !si.name.isEmpty()) {
-                    return new ComponentName(BROKER_PACKAGE, si.name);
-                }
-            }
-        } catch (RuntimeException ignored) {
-            // Fall through to default explicit component.
-        }
-        return new ComponentName(BROKER_PACKAGE, BROKER_SERVICE_CLASS);
+        return new Intent(ACTION_REQUEST_CONSENT)
+                .setComponent(BROKER_CONSENT_COMPONENT)
+                .putExtra("operation", operationWire.trim())
+                .putExtra("modelId", modelId == null ? "" : modelId.trim());
     }
 
     public boolean bind(long timeoutMs) {
-        if (!isBrokerTrustedAndInstalled()) {
+        BrokerTrustState.BrokerIdentitySnapshot preBindSnapshot =
+                queryBrokerSnapshot(BROKER_SERVICE_COMPONENT, false);
+        if (!trustState.recordPreBind(preBindSnapshot)) {
             return false;
         }
-        Intent intent = new Intent(ACTION_BIND).setComponent(resolveVerifiedBrokerComponent());
+        Intent intent = new Intent(ACTION_BIND).setComponent(BROKER_SERVICE_COMPONENT);
         bound = appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE);
         if (!bound) {
+            markDisconnected();
             return false;
         }
         try {
-            return connectedLatch.await(Math.max(100L, timeoutMs), TimeUnit.MILLISECONDS)
-                    && remote.get() != null;
+            boolean connected = connectedLatch.await(Math.max(100L, timeoutMs), TimeUnit.MILLISECONDS)
+                    && remote.get() != null
+                    && trustState.getConnectedSnapshot() != null;
+            if (!connected) {
+                markDisconnected();
+                unbindQuietly();
+                return false;
+            }
+            return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            markDisconnected();
+            unbindQuietly();
             return false;
         }
     }
 
     public String getBrokerStatusJson() {
+        if (!isBound()) {
+            return InferenceResponse.failure(
+                    "",
+                    "broker.status",
+                    InferenceErrorCode.RUNTIME_UNAVAILABLE,
+                    "broker not bound",
+                    0L).toJson();
+        }
         IAwaiInferenceBroker svc = remote.get();
         if (svc == null) {
             return InferenceResponse.failure(
@@ -282,6 +325,14 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     }
 
     public String listModelsJson(InferenceRequest request) {
+        if (!isBound()) {
+            return InferenceResponse.failure(
+                    request == null ? "" : request.getRequestId(),
+                    InferenceOperation.MODELS_LIST.getWireName(),
+                    InferenceErrorCode.RUNTIME_UNAVAILABLE,
+                    "broker not bound",
+                    0L).toJson();
+        }
         IAwaiInferenceBroker svc = remote.get();
         if (svc == null) {
             return InferenceResponse.failure(
@@ -305,6 +356,14 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     }
 
     public String generateJson(InferenceRequest request) {
+        if (!isBound()) {
+            return InferenceResponse.failure(
+                    request == null ? "" : request.getRequestId(),
+                    InferenceOperation.GENERATE.getWireName(),
+                    InferenceErrorCode.RUNTIME_UNAVAILABLE,
+                    "broker not bound",
+                    0L).toJson();
+        }
         IAwaiInferenceBroker svc = remote.get();
         if (svc == null) {
             return InferenceResponse.failure(
@@ -330,14 +389,11 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
     @Override
     public void close() {
         disconnectedListener = null;
+        trustState.invalidate();
         if (bound) {
             bound = false;
             remote.set(null);
-            try {
-                appContext.unbindService(connection);
-            } catch (IllegalArgumentException ignored) {
-                // Already unbound.
-            }
+            unbindQuietly();
         }
     }
 }

@@ -15,12 +15,13 @@ import network.awai.inference.broker.InferenceErrorCode;
 import network.awai.inference.broker.InferenceOperation;
 
 /**
- * Broker-owned per-operation explicit user consent Activity (AWAI-4309 v0.2).
+ * Broker-owned per-operation explicit user consent Activity (AWAI-4309 v0.4).
  *
  * Security invariants:
- * - Signature-protected by network.awai.permission.INFERENCE_BROKER.
- * - Verifies OS-attested callingPackage + UID + signing certificate SHA-256 + pinned model +
- *   active VM session before showing any dialog (fail-closed).
+ * - Authoritative runtime caller authentication independent of manifest protectionLevel:
+ *   verifies OS-attested callingPackage + same-user single-package UID + current APK contents
+ *   signing certificate SHA-256 allowlist + pinned model + active VM session BEFORE showing any
+ *   dialog (fail-closed).
  * - Never receives, displays, or logs prompt text, outputs, or consent token material.
  * - Marks both Activity and AlertDialog windows FLAG_SECURE and disables Recents snapshots.
  * - Mints a single-use, short-lived consent token only after the user explicitly confirms.

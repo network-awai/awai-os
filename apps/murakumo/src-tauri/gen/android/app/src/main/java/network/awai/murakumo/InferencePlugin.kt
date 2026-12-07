@@ -13,7 +13,7 @@ import app.tauri.plugin.JSObject
 
 @TauriPlugin
 class InferencePlugin(private val owner:Activity):Plugin(owner){
- private data class PendingBrokerRequest(val prompt:String,val maxTokens:Int,val modelId:String)
+ private data class PendingBrokerRequest(val prompt:String,val maxTokens:Int,val modelId:String,val brokerEpoch:Long)
  @Volatile private var importing:String?=null
  @Volatile private var pendingBroker:PendingBrokerRequest?=null
  @Volatile private var attachedWebView:WebView?=null
@@ -21,11 +21,15 @@ class InferencePlugin(private val owner:Activity):Plugin(owner){
  override fun load(webView:WebView){
   super.load(webView)
   attachedWebView=webView
-  BinderBrokerBridge.setDisconnectListener{dispatchBrokerEvent("awai-broker-disconnected")}
+  BinderBrokerBridge.setDisconnectListener{
+   pendingBroker=null
+   dispatchBrokerEvent("awai-broker-disconnected")
+  }
  }
 
  override fun onResume(activity:AppCompatActivity){
   super.onResume(activity)
+  BinderBrokerBridge.probeExecutor.execute{BinderBrokerBridge.verifyActiveBroker(owner)}
   dispatchBrokerEvent("awai-broker-resume")
  }
 
@@ -106,7 +110,7 @@ class InferencePlugin(private val owner:Activity):Plugin(owner){
     if(targetModel.isBlank()){Models.busy.set(false);invoke.reject("model-not-allowed");return@execute}
     val consentIntent=BinderBrokerBridge.resolveConsentIntent(owner,targetModel)
     if(consentIntent==null){Models.busy.set(false);invoke.reject("broker-consent-required");return@execute}
-    pendingBroker=PendingBrokerRequest(prompt,count,targetModel)
+    pendingBroker=PendingBrokerRequest(prompt,count,targetModel,BinderBrokerBridge.currentConnectionEpoch())
     owner.runOnUiThread{
      try{startActivityForResult(invoke,consentIntent,"brokerConsentResult")}
      catch(e:Exception){pendingBroker=null;Models.busy.set(false);invoke.reject("broker-unavailable")}
@@ -120,6 +124,11 @@ class InferencePlugin(private val owner:Activity):Plugin(owner){
   val pending=pendingBroker
   pendingBroker=null
   if(pending==null){Models.busy.set(false);invoke.reject("invalid-request");return}
+  if(BinderBrokerBridge.currentConnectionEpoch()!=pending.brokerEpoch){
+   Models.busy.set(false)
+   invoke.reject("broker-session-expired")
+   return
+  }
   if(result.resultCode!=Activity.RESULT_OK){
    val rawErr=result.data?.getStringExtra("error")?:""
    val code=when(rawErr){

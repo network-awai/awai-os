@@ -926,7 +926,7 @@ public final class InferenceBrokerTest {
                                         SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256)),
                 "devQaValid failClosed=" + devQaValid.isFailClosed());
 
-        check("pin-8: client broker pin check refuses empty/dev-QA/mismatch in RELEASE and accepts exact match",
+        check("pin-8: client broker pin check refuses empty/dev-QA/mismatch in RELEASE & empty in DEV_QA and accepts exact match",
                 !SignerPinConfig.isValidBrokerSignerPin(SignerPinConfig.BuildProfile.RELEASE, "", prodPin)
                         && !SignerPinConfig.isValidBrokerSignerPin(
                                 SignerPinConfig.BuildProfile.RELEASE,
@@ -936,8 +936,12 @@ public final class InferenceBrokerTest {
                                 SignerPinConfig.BuildProfile.RELEASE, prodPin, drivePin)
                         && SignerPinConfig.isValidBrokerSignerPin(
                                 SignerPinConfig.BuildProfile.RELEASE, prodPin, prodPin)
+                        && !SignerPinConfig.isValidBrokerSignerPin(
+                                SignerPinConfig.BuildProfile.DEV_QA, "", SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256)
                         && SignerPinConfig.isValidBrokerSignerPin(
-                                SignerPinConfig.BuildProfile.DEV_QA, "", SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256),
+                                SignerPinConfig.BuildProfile.DEV_QA,
+                                SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256,
+                                SignerPinConfig.DEV_QA_DEBUG_SIGNER_SHA256),
                 "client pin check mismatch");
 
         SignerPinConfig multiSpec = SignerPinConfig.fromPackagePinSpec(
@@ -959,6 +963,276 @@ public final class InferenceBrokerTest {
                 badSpec.getRefusalReason());
     }
 
+    private static void testIndependentSignerMutualAuthAndInvalidation() {
+        final byte[] brokerCertA = "BROKER-SYNTHETIC-CERT-A-KEY-ROLE".getBytes(StandardCharsets.UTF_8);
+        final byte[] murakumoCertB = "MURAKUMO-SYNTHETIC-CERT-B-KEY-ROLE".getBytes(StandardCharsets.UTF_8);
+        final byte[] rogueCertC = "ROGUE-SYNTHETIC-CERT-C-UNAPPROVED".getBytes(StandardCharsets.UTF_8);
+        final String pinBrokerA = SigningCertValidator.extractSingleCurrentSignerSha256(
+                false, new byte[][]{brokerCertA});
+        final String pinMurakumoB = SigningCertValidator.extractSingleCurrentSignerSha256(
+                false, new byte[][]{murakumoCertB});
+        final String pinRogueC = SigningCertValidator.extractSingleCurrentSignerSha256(
+                false, new byte[][]{rogueCertC});
+
+        check("indep-1: distinct independent certs A != B extract valid 64-hex digests",
+                pinBrokerA != null && pinMurakumoB != null && pinRogueC != null
+                        && !pinBrokerA.equals(pinMurakumoB) && !pinMurakumoB.equals(pinRogueC),
+                "A=" + pinBrokerA + " B=" + pinMurakumoB);
+
+        // Multi-signer and empty/malformed current signer checks
+        check("indep-2: SigningCertValidator rejects multi-signer (hasMultipleSigners=true or length!=1)",
+                SigningCertValidator.extractSingleCurrentSignerSha256(true, new byte[][]{murakumoCertB}) == null
+                        && SigningCertValidator.extractSingleCurrentSignerSha256(false, new byte[][]{murakumoCertB, brokerCertA}) == null
+                        && SigningCertValidator.extractSingleCurrentSignerSha256(false, new byte[0][]) == null
+                        && SigningCertValidator.extractSingleCurrentSignerSha256(false, null) == null
+                        && SigningCertValidator.extractSingleCurrentSignerSha256(false, new byte[][]{new byte[0]}) == null,
+                "multi-signer or empty cert unexpectedly accepted");
+
+        // Broker-side CallerIdentityResolver tests (shared UID, unresolvable UID, cross-user, multi-signer, past-cert-only)
+        final int uidValidB = 10201;
+        final int uidSameCertA = 10202;
+        final int uidShared = 10203;
+        final int uidUnresolvable = 10204;
+        final int uidCrossUser = 110201;
+        final int uidMultiSigner = 10205;
+        final int uidPastCertOnly = 10206;
+        final int uidRoguePkgValidB = 10207;
+
+        CallerIdentityResolver resolver = new CallerIdentityResolver(new CallerIdentityResolver.PlatformLookup() {
+            @Override
+            public boolean isSameAndroidUser(int callingUid) {
+                return callingUid != uidCrossUser;
+            }
+
+            @Override
+            public String[] getPackagesForUid(int callingUid) {
+                switch (callingUid) {
+                    case uidValidB:
+                    case uidSameCertA:
+                    case uidMultiSigner:
+                    case uidPastCertOnly:
+                        return new String[]{"network.awai.murakumo"};
+                    case uidShared:
+                        return new String[]{"network.awai.murakumo", "com.evil.shared"};
+                    case uidRoguePkgValidB:
+                        return new String[]{"com.evil.unallowlisted"};
+                    case uidUnresolvable:
+                    default:
+                        return new String[0];
+                }
+            }
+
+            @Override
+            public CallerIdentityResolver.CurrentSigners getCurrentApkSigners(String packageName) {
+                // Controlled via currentUid hack? Better: distinguish by distinct package names below
+                return null;
+            }
+        });
+        check("indep-3: shared UID rejected unconditionally even when declaredPackageHint matches",
+                resolver.verifyCallingUid(uidShared, "network.awai.murakumo") == null
+                        && resolver.verifyCallingUid(uidShared, null) == null
+                        && resolver.verifyCallingUid(uidUnresolvable, null) == null
+                        && resolver.verifyCallingUid(-1, null) == null
+                        && resolver.verifyCallingUid(uidCrossUser, "network.awai.murakumo") == null,
+                "shared/unresolvable/cross-user UID unexpectedly accepted");
+
+        // Full Broker-side engine test with independent pins (Broker=A, Murakumo=B, A != B)
+        final AtomicLong now = new AtomicLong(1_800_000_000_000L);
+        final Map<Integer, String[]> uidToPkgs = new HashMap<>();
+        final Map<String, CallerIdentityResolver.CurrentSigners> pkgToCurrentSigners = new HashMap<>();
+
+        uidToPkgs.put(uidValidB, new String[]{"network.awai.murakumo"});
+        uidToPkgs.put(uidSameCertA, new String[]{"network.awai.murakumo.samecert"});
+        uidToPkgs.put(uidShared, new String[]{"network.awai.murakumo", "com.evil.shared"});
+        uidToPkgs.put(uidMultiSigner, new String[]{"network.awai.murakumo.multi"});
+        uidToPkgs.put(uidPastCertOnly, new String[]{"network.awai.murakumo.rotated"});
+        uidToPkgs.put(uidRoguePkgValidB, new String[]{"com.evil.unallowlisted"});
+
+        pkgToCurrentSigners.put("network.awai.murakumo",
+                new CallerIdentityResolver.CurrentSigners(false, new byte[][]{murakumoCertB}));
+        pkgToCurrentSigners.put("network.awai.murakumo.samecert",
+                new CallerIdentityResolver.CurrentSigners(false, new byte[][]{brokerCertA}));
+        pkgToCurrentSigners.put("network.awai.murakumo.multi",
+                new CallerIdentityResolver.CurrentSigners(true, new byte[][]{murakumoCertB, brokerCertA}));
+        // Past-cert-only: history would have held murakumoCertB, but current apkContentsSigners holds rogueCertC!
+        pkgToCurrentSigners.put("network.awai.murakumo.rotated",
+                new CallerIdentityResolver.CurrentSigners(false, new byte[][]{rogueCertC}));
+        pkgToCurrentSigners.put("com.evil.unallowlisted",
+                new CallerIdentityResolver.CurrentSigners(false, new byte[][]{murakumoCertB}));
+
+        CallerIdentityResolver fullResolver = new CallerIdentityResolver(new CallerIdentityResolver.PlatformLookup() {
+            @Override
+            public boolean isSameAndroidUser(int callingUid) {
+                return callingUid != uidCrossUser;
+            }
+
+            @Override
+            public String[] getPackagesForUid(int callingUid) {
+                return uidToPkgs.get(callingUid);
+            }
+
+            @Override
+            public CallerIdentityResolver.CurrentSigners getCurrentApkSigners(String packageName) {
+                return pkgToCurrentSigners.get(packageName);
+            }
+        });
+
+        SignerPinConfig brokerPins = SignerPinConfig.fromPackagePinSpec(
+                SignerPinConfig.BuildProfile.RELEASE,
+                "network.awai.murakumo=" + pinMurakumoB
+                        + ",network.awai.murakumo.samecert=" + pinMurakumoB
+                        + ",network.awai.murakumo.multi=" + pinMurakumoB
+                        + ",network.awai.murakumo.rotated=" + pinMurakumoB);
+        InferenceBrokerPolicy indepPolicy = InferenceBrokerPolicy.builder()
+                .allowSigners(brokerPins)
+                .allowModel(new PinnedModel(MODEL_ID, "gemma3-4b-local", MODEL_SHA256, 256))
+                .build();
+        InMemoryVmSessionVerifier sessions = new InMemoryVmSessionVerifier(VM_INSTANCE_ID);
+        sessions.register(new VmSession(SESSION_ID, VM_INSTANCE_ID, now.get() - 60_000L, now.get() + 600_000L, true, "Vulkan"));
+        InMemoryConsentStore consents = new InMemoryConsentStore();
+        CountingRuntimeClient runtime = new CountingRuntimeClient();
+        RecordingAuditLogger audit = new RecordingAuditLogger();
+        InferenceBrokerEngine indepEngine = new InferenceBrokerEngine(
+                indepPolicy, fullResolver, sessions, consents, runtime, audit, now::get);
+
+        // Positive: Murakumo signed by independent key B passes consent + generate even though Broker is signed by A
+        InferenceBrokerEngine.ConsentGrant okGrant = indepEngine.issuePerOperationConsent(
+                uidValidB, "network.awai.murakumo", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        InferenceResponse okGen = okGrant.isOk()
+                ? indepEngine.handleJsonRequest(uidValidB, InferenceOperation.GENERATE,
+                        new InferenceRequest(REQ_UUID, InferenceOperation.GENERATE.getWireName(),
+                                "network.awai.murakumo", okGrant.getVmSessionId(), okGrant.getConsentId(),
+                                MODEL_ID, "hello", 16, 0.0, null).toJson())
+                : null;
+        check("indep-4: Broker (pin B) accepts independent Murakumo (signed B != Broker A) for consent + generate",
+                okGrant.isOk() && okGen != null && okGen.isOk() && runtime.generateCalls.get() == 1,
+                "grant=" + okGrant + " gen=" + okGen);
+
+        // Negative: same-cert as Broker (A) rejected when Murakumo pin is B (0 executions, consent denied)
+        InferenceBrokerEngine.ConsentGrant sameCertDenied = indepEngine.issuePerOperationConsent(
+                uidSameCertA, "network.awai.murakumo.samecert", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        InferenceResponse sameCertGen = indepEngine.handleJsonRequest(
+                uidSameCertA, InferenceOperation.GENERATE, "{\"broken\":");
+        check("indep-5: Broker rejects caller signed with Broker's own cert A when distinct pin B expected (0 exec)",
+                !sameCertDenied.isOk() && sameCertDenied.getErrorCode() == InferenceErrorCode.UNAUTHORIZED_CALLER
+                        && !sameCertGen.isOk() && sameCertGen.getError().getCode() == InferenceErrorCode.UNAUTHORIZED_CALLER
+                        && runtime.generateCalls.get() == 1,
+                sameCertDenied + " / " + sameCertGen);
+
+        // Negative: multi-signer APK rejected before consent & inference
+        InferenceBrokerEngine.ConsentGrant multiDenied = indepEngine.issuePerOperationConsent(
+                uidMultiSigner, "network.awai.murakumo.multi", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        check("indep-6: Broker rejects multi-signer APK before consent issuance",
+                !multiDenied.isOk() && multiDenied.getErrorCode() == InferenceErrorCode.UNAUTHORIZED_CALLER,
+                multiDenied.toString());
+
+        // Negative: past-cert-only (current signer rotated to C != B) rejected before consent & inference
+        InferenceBrokerEngine.ConsentGrant pastDenied = indepEngine.issuePerOperationConsent(
+                uidPastCertOnly, "network.awai.murakumo.rotated", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        check("indep-7: Broker rejects past-cert-only caller whose current apkContentsSigner != pinned B",
+                !pastDenied.isOk() && pastDenied.getErrorCode() == InferenceErrorCode.UNAUTHORIZED_CALLER,
+                pastDenied.toString());
+
+        // Negative: valid Murakumo signer B on non-allowlisted package rejected before consent & inference
+        InferenceBrokerEngine.ConsentGrant roguePkgDenied = indepEngine.issuePerOperationConsent(
+                uidRoguePkgValidB, "com.evil.unallowlisted", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        InferenceResponse rogueList = indepEngine.handleJsonRequest(
+                uidRoguePkgValidB, InferenceOperation.MODELS_LIST, "{}");
+        check("indep-8: Broker rejects valid signer B on non-allowlisted package (0 backend executions)",
+                !roguePkgDenied.isOk() && roguePkgDenied.getErrorCode() == InferenceErrorCode.UNAUTHORIZED_CALLER
+                        && !rogueList.isOk() && rogueList.getError().getCode() == InferenceErrorCode.UNAUTHORIZED_CALLER
+                        && runtime.totalCalls() == 1,
+                roguePkgDenied + " / " + rogueList);
+
+        // Negative: shared UID rejected before consent & model list
+        InferenceBrokerEngine.ConsentGrant sharedDenied = indepEngine.issuePerOperationConsent(
+                uidShared, "network.awai.murakumo", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+        InferenceResponse sharedList = indepEngine.handleJsonRequest(
+                uidShared, InferenceOperation.MODELS_LIST, "{}");
+        check("indep-9: Broker rejects shared-UID caller before consent & model listing (0 backend executions)",
+                !sharedDenied.isOk() && sharedDenied.getErrorCode() == InferenceErrorCode.UNAUTHORIZED_CALLER
+                        && !sharedList.isOk() && sharedList.getError().getCode() == InferenceErrorCode.UNAUTHORIZED_CALLER
+                        && runtime.totalCalls() == 1,
+                sharedDenied + " / " + sharedList);
+
+        // Client-side (Murakumo) BrokerTrustState verification: pre-bind, on-connect, wrong pin, disconnect, package update
+        String brokerPkg = "network.awai.inference.broker";
+        String brokerCls = "network.awai.inference.broker.android.AwaiInferenceBrokerService";
+        BrokerTrustState clientTrust = new BrokerTrustState(
+                SignerPinConfig.BuildProfile.RELEASE, pinBrokerA, brokerPkg, brokerCls);
+
+        BrokerTrustState.BrokerIdentitySnapshot snapValidA =
+                new BrokerTrustState.BrokerIdentitySnapshot(brokerPkg, 10156, 1L, pinBrokerA, true, true);
+        BrokerTrustState.BrokerIdentitySnapshot snapWrongCertB =
+                new BrokerTrustState.BrokerIdentitySnapshot(brokerPkg, 10156, 1L, pinMurakumoB, true, true);
+        BrokerTrustState.BrokerIdentitySnapshot snapUpgradedV2 =
+                new BrokerTrustState.BrokerIdentitySnapshot(brokerPkg, 10156, 2L, pinBrokerA, true, true);
+        BrokerTrustState.BrokerIdentitySnapshot snapReinstalledUid =
+                new BrokerTrustState.BrokerIdentitySnapshot(brokerPkg, 10199, 1L, pinBrokerA, true, true);
+        BrokerTrustState.BrokerIdentitySnapshot snapDisabled =
+                new BrokerTrustState.BrokerIdentitySnapshot(brokerPkg, 10156, 1L, pinBrokerA, false, true);
+
+        check("indep-10: Client rejects Broker signed by Murakumo's own cert B when pinned to Broker cert A",
+                !clientTrust.recordPreBind(snapWrongCertB) && clientTrust.getConnectedSnapshot() == null,
+                "wrong Broker cert B unexpectedly accepted");
+
+        long epochBeforeBind = clientTrust.getInvalidationEpoch();
+        boolean preBindOk = clientTrust.recordPreBind(snapValidA);
+        boolean wrongCompOnConnect = clientTrust.verifyOnConnect(brokerPkg, "com.evil.FakeService", snapValidA);
+        check("indep-11: Client rejects wrong ComponentName on-connect and bumps invalidationEpoch",
+                preBindOk && !wrongCompOnConnect
+                        && clientTrust.getConnectedSnapshot() == null
+                        && clientTrust.getInvalidationEpoch() > epochBeforeBind,
+                "wrong component on-connect unexpectedly accepted");
+
+        clientTrust.recordPreBind(snapValidA);
+        boolean swappedOnConnect = clientTrust.verifyOnConnect(brokerPkg, brokerCls, snapUpgradedV2);
+        check("indep-12: Client rejects Broker version/instance change between pre-bind and on-connect",
+                !swappedOnConnect && clientTrust.getConnectedSnapshot() == null,
+                "swapped Broker between pre-bind and on-connect unexpectedly accepted");
+
+        boolean preBindOk2 = clientTrust.recordPreBind(snapValidA);
+        boolean onConnectOk = clientTrust.verifyOnConnect(brokerPkg, brokerCls, snapValidA);
+        boolean unchangedOk = clientTrust.verifyConnectedUnchanged(snapValidA);
+        long epochConnected = clientTrust.getInvalidationEpoch();
+        check("indep-13: Client accepts Broker signed by independent cert A on both pre-bind and on-connect",
+                preBindOk2 && onConnectOk && unchangedOk && clientTrust.getConnectedSnapshot() != null,
+                "valid independent Broker A failed pre-bind/on-connect");
+
+        boolean afterUpgrade = clientTrust.verifyConnectedUnchanged(snapUpgradedV2);
+        long epochAfterUpgrade = clientTrust.getInvalidationEpoch();
+        check("indep-14: Client invalidates cached connection & consent epoch on Broker longVersionCode update",
+                !afterUpgrade && clientTrust.getConnectedSnapshot() == null && epochAfterUpgrade > epochConnected,
+                "Broker longVersionCode update did not invalidate connection");
+
+        clientTrust.recordPreBind(snapValidA);
+        clientTrust.verifyOnConnect(brokerPkg, brokerCls, snapValidA);
+        long epochBeforeUidChange = clientTrust.getInvalidationEpoch();
+        boolean afterUidChange = clientTrust.verifyConnectedUnchanged(snapReinstalledUid);
+        check("indep-15: Client invalidates cached connection & consent epoch on Broker UID change",
+                !afterUidChange && clientTrust.getConnectedSnapshot() == null
+                        && clientTrust.getInvalidationEpoch() > epochBeforeUidChange,
+                "Broker UID change did not invalidate connection");
+
+        clientTrust.recordPreBind(snapValidA);
+        clientTrust.verifyOnConnect(brokerPkg, brokerCls, snapValidA);
+        long epochBeforeDisable = clientTrust.getInvalidationEpoch();
+        boolean afterDisable = clientTrust.verifyConnectedUnchanged(snapDisabled);
+        check("indep-16: Client invalidates cached connection on Broker disabled",
+                !afterDisable && clientTrust.getConnectedSnapshot() == null
+                        && clientTrust.getInvalidationEpoch() > epochBeforeDisable,
+                "Broker disable did not invalidate connection");
+
+        clientTrust.recordPreBind(snapValidA);
+        clientTrust.verifyOnConnect(brokerPkg, brokerCls, snapValidA);
+        long epochBeforeDisc = clientTrust.getInvalidationEpoch();
+        clientTrust.invalidate();
+        check("indep-17: Service disconnect invalidates connectedSnapshot and bumps consent invalidationEpoch",
+                clientTrust.getConnectedSnapshot() == null
+                        && clientTrust.getInvalidationEpoch() > epochBeforeDisc,
+                "disconnect did not invalidate connection");
+    }
+
     public static void main(String[] args) throws Exception {
         testNegativeCaseA_UnapprovedCallerAndWrongCert();
         testNegativeCaseB_TamperedDiscoveryAndUrlInjection();
@@ -970,6 +1244,7 @@ public final class InferenceBrokerTest {
         testPerOperationOneTimeConsentFlow();
         testUdsSingleWriteFramingAndBufferEfficiency();
         testSignerPinInjectionAndReleaseFailClosed();
+        testIndependentSignerMutualAuthAndInvalidation();
 
         System.out.println("SUMMARY: " + passed + " passed, " + failed + " failed");
         if (failed > 0) {

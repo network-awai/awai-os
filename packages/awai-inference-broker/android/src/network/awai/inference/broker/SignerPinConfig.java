@@ -104,8 +104,11 @@ public final class SignerPinConfig {
     }
 
     /**
-     * Verifies a broker APK's observed signing certificate SHA-256 against the configured profile
-     * and injected pin. In RELEASE profile, a valid non-dev-QA injected pin is mandatory.
+     * Verifies a broker APK's observed current signing certificate SHA-256 against the configured
+     * profile and injected pin. Under independent-signer mutual authentication (AWAI-4309 addendum
+     * 463ffb14), an explicit valid 64-hex pin is mandatory in BOTH RELEASE and DEV_QA profiles
+     * (never falling back to PackageManager.checkSignatures() equality). In RELEASE profile,
+     * dev-QA fingerprints are also strictly refused on both the expected pin and observed cert.
      */
     public static boolean isValidBrokerSignerPin(
             BuildProfile profile, String injectedExpectedPin, String observedBrokerCertSha256) {
@@ -115,20 +118,10 @@ public final class SignerPinConfig {
             return false;
         }
         String injected = normalizeSha256(injectedExpectedPin);
-        if (effective == BuildProfile.RELEASE) {
-            if (validatePinForProfile(BuildProfile.RELEASE, injected) != null) {
-                return false;
-            }
-            if (isDevQaDebugPin(observed)) {
-                return false;
-            }
-            return injected.equals(observed);
+        if (validatePinForProfile(effective, injected) != null) {
+            return false;
         }
-        if (injected.isEmpty()) {
-            // DEV_QA without an explicit pin relies on PackageManager.SIGNATURE_MATCH.
-            return true;
-        }
-        if (validatePinForProfile(BuildProfile.DEV_QA, injected) != null) {
+        if (effective == BuildProfile.RELEASE && isDevQaDebugPin(observed)) {
             return false;
         }
         return injected.equals(observed);

@@ -1,7 +1,10 @@
 package network.awai.murakumo
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.PatternMatcher
 import network.awai.inference.broker.InferenceOperation
 import network.awai.inference.broker.InferenceRequest
 import network.awai.inference.broker.SignerPinConfig
@@ -11,14 +14,19 @@ import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Authenticated In-VM Binder Inference Broker adapter for Murakumo's normal entrypoint
- * (AWAI-4309 v0.2).
+ * (AWAI-4309 v0.4 independent-signer mutual-authentication IPC).
  *
  * Security invariants:
- * - Uses AwaiInferenceBrokerClient strictly over Android Binder IPC guarded by
- *   network.awai.permission.INFERENCE_BROKER (zero INTERNET permission, zero loopback HTTP).
+ * - Uses AwaiInferenceBrokerClient strictly over explicit ComponentName Android Binder IPC
+ *   with independent-signer current-certificate SHA-256 pinning (zero INTERNET permission,
+ *   zero loopback HTTP, zero same-signature checkSignatures() assumption).
+ * - Invalidates cached connection and bumps connectionEpoch on disconnect, binding death,
+ *   null binding, or Broker package update/change so pending consent state cannot survive.
  * - Never fabricates GPU availability when the broker or in-VM Vulkan runtime is absent.
  * - Never falls back to remote/cloud endpoints.
  * - Never logs prompts, outputs, tokens, or consent identifiers (PHI path rule).
@@ -31,7 +39,11 @@ internal object BinderBrokerBridge {
  private const val BIND_TIMEOUT_MS = 800L
  private val lock = Any()
  private var client: AwaiInferenceBrokerClient? = null
+ private val connectionEpoch = AtomicLong(0L)
+ private val packageReceiverRegistered = AtomicBoolean(false)
  @Volatile private var disconnectListener: (() -> Unit)? = null
+
+ fun currentConnectionEpoch(): Long = connectionEpoch.get()
 
  fun setDisconnectListener(listener: (() -> Unit)?) {
   disconnectListener = listener
@@ -39,7 +51,47 @@ internal object BinderBrokerBridge {
 
  fun invalidateConnection() {
   synchronized(lock) { closeLocked() }
+  connectionEpoch.incrementAndGet()
   notifyDisconnectedAsync()
+ }
+
+ fun verifyActiveBroker(context: Context): Boolean {
+  ensurePackageMonitor(context)
+  val active = synchronized(lock) { client } ?: return false
+  if (active.isBound) {
+   return true
+  }
+  onClientDisconnected(active)
+  return false
+ }
+
+ private fun ensurePackageMonitor(context: Context) {
+  if (!packageReceiverRegistered.compareAndSet(false, true)) {
+   return
+  }
+  val appCtx = context.applicationContext
+  val filter = IntentFilter().apply {
+   addAction(Intent.ACTION_PACKAGE_REPLACED)
+   addAction(Intent.ACTION_PACKAGE_CHANGED)
+   addAction(Intent.ACTION_PACKAGE_REMOVED)
+   addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED)
+   addAction(Intent.ACTION_PACKAGE_RESTARTED)
+   addDataScheme("package")
+   addDataSchemeSpecificPart(AwaiInferenceBrokerClient.BROKER_PACKAGE, PatternMatcher.PATTERN_LITERAL)
+  }
+  val receiver = object : BroadcastReceiver() {
+   override fun onReceive(ctx: Context?, intent: Intent?) {
+    val pkg = intent?.data?.schemeSpecificPart ?: ""
+    if (pkg == AwaiInferenceBrokerClient.BROKER_PACKAGE) {
+     invalidateConnection()
+    }
+   }
+  }
+  try {
+   appCtx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+  } catch (_: RuntimeException) {
+   packageReceiverRegistered.set(false)
+  }
  }
 
  private fun notifyDisconnectedAsync() {
@@ -62,15 +114,21 @@ internal object BinderBrokerBridge {
    }
   }
   if (invalidated) {
+   connectionEpoch.incrementAndGet()
    notifyDisconnectedAsync()
   }
  }
 
  private fun invalidateIfSame(target: AwaiInferenceBrokerClient) {
+  var invalidated = false
   synchronized(lock) {
    if (client === target) {
     closeLocked()
+    invalidated = true
    }
+  }
+  if (invalidated) {
+   connectionEpoch.incrementAndGet()
   }
  }
 
@@ -92,20 +150,26 @@ internal object BinderBrokerBridge {
   return AwaiInferenceBrokerClient(context.applicationContext, profile, BuildConfig.AWAI_BROKER_SIGNER_SHA256)
  }
 
- private fun ensureBound(context: Context): AwaiInferenceBrokerClient? = synchronized(lock) {
-  val existing = client
-  if (existing != null && existing.isBound && existing.isBrokerTrustedAndInstalled) {
-   return@synchronized existing
+ private fun ensureBound(context: Context): AwaiInferenceBrokerClient? {
+  ensurePackageMonitor(context)
+  return synchronized(lock) {
+   val existing = client
+   if (existing != null && existing.isBound) {
+    return@synchronized existing
+   }
+   if (existing != null) {
+    closeLocked()
+    connectionEpoch.incrementAndGet()
+   }
+   val next = newBrokerClient(context)
+   next.setOnDisconnectedListener { onClientDisconnected(next) }
+   if (!next.bind(BIND_TIMEOUT_MS)) {
+    next.close()
+    return@synchronized null
+   }
+   client = next
+   return@synchronized next
   }
-  closeLocked()
-  val next = newBrokerClient(context)
-  next.setOnDisconnectedListener { onClientDisconnected(next) }
-  if (!next.bind(BIND_TIMEOUT_MS)) {
-   next.close()
-   return@synchronized null
-  }
-  client = next
-  return@synchronized next
  }
 
  private fun closeLocked() {

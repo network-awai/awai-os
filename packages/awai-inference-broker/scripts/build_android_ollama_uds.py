@@ -45,6 +45,7 @@ CMAKE_VERSION = "3.31.6"
 
 DEV_QA_DEBUG_SIGNER_SHA256 = "1c73b625bebc3e897b27d74e32813c12c34628288f037eed59ec6120d6f65061"
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+ANDROID_PKG_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$")
 
 
 def normalize_sha256(raw: str) -> str:
@@ -66,6 +67,34 @@ def validate_signer_pin(profile: str, raw_pin: str) -> tuple[bool, str]:
     if prof == "release" and pin == DEV_QA_DEBUG_SIGNER_SHA256:
         return False, "release-pin-dev-qa-forbidden"
     return True, pin
+
+
+def validate_caller_pin_spec(profile: str, raw_spec: str) -> tuple[bool, dict[str, str] | str]:
+    """Validates comma-separated independent-signer package=sha256 allowlist specs fail-closed."""
+    prof = (profile or "release").strip().lower()
+    if prof not in ("dev-qa", "release"):
+        return False, f"unsupported-build-profile:{prof}"
+    spec = (raw_spec or "").strip()
+    if not spec:
+        return False, f"{prof}-pin-missing"
+    parsed: dict[str, str] = {}
+    for raw_entry in spec.split(","):
+        entry = raw_entry.strip()
+        if not entry or "=" not in entry:
+            return False, "invalid-pin-spec"
+        pkg, raw_pin = entry.split("=", 1)
+        pkg = pkg.strip()
+        if not pkg or pkg == "*" or not ANDROID_PKG_RE.match(pkg):
+            return False, "invalid-caller-package"
+        ok, norm_or_reason = validate_signer_pin(prof, raw_pin)
+        if not ok:
+            return False, norm_or_reason
+        if pkg in parsed and parsed[pkg] != norm_or_reason:
+            return False, "conflicting-caller-package-pin"
+        parsed[pkg] = norm_or_reason
+    if not parsed:
+        return False, "caller-allowlist-empty"
+    return True, parsed
 
 
 def sha256_file(path: pathlib.Path) -> str:
@@ -265,6 +294,203 @@ def build_all(work_dir: pathlib.Path, sdk_manager: pathlib.Path, java_home: path
     print(f"OK: built real Ollama v{OLLAMA_VERSION} Android arm64-v8a UDS runtime in {out_prefix}")
 
 
+def find_latest_sdk_tool(sdk_root: pathlib.Path, sub: str, name: str) -> pathlib.Path:
+    base = sdk_root / sub
+    if not base.is_dir():
+        raise FileNotFoundError(f"Android SDK directory not found: {base}")
+    for ver in sorted([p for p in base.iterdir() if p.is_dir()], reverse=True):
+        cand = ver / name
+        if cand.is_file():
+            return cand
+    raise FileNotFoundError(f"Tool {name} not found under {base}")
+
+
+def build_unsigned_broker_apk(
+    out_apk: pathlib.Path,
+    profile: str,
+    caller_pin_spec: str,
+    jni_libs_dir: pathlib.Path,
+    java_home: pathlib.Path,
+    sdk_root: pathlib.Path,
+    use_known_signer: bool = True,
+) -> dict:
+    """Assembles an UNSIGNED Broker release candidate APK bundling real arm64 Ollama binaries and
+    validated independent-signer caller pins (AWAI-4309 addendum 463ffb14).
+
+    Never signs the APK, never touches 1Password, and never generates or reads private keys.
+    """
+    ok, parsed_or_err = validate_caller_pin_spec(profile, caller_pin_spec)
+    if not ok:
+        raise ValueError(f"caller pin spec refused fail-closed ({profile}): {parsed_or_err}")
+    assert isinstance(parsed_or_err, dict)
+    canonical_spec = ",".join(f"{pkg}={pin}" for pkg, pin in sorted(parsed_or_err.items()))
+    distinct_upper_pins = sorted({pin.upper() for pin in parsed_or_err.values()})
+
+    abi_dir = jni_libs_dir / "arm64-v8a"
+    for req_lib in ("libollama.so", "libllama_server.so", "libggml-vulkan.so"):
+        if not (abi_dir / req_lib).is_file():
+            raise FileNotFoundError(f"Missing required arm64-v8a native library: {abi_dir / req_lib}")
+
+    aapt2 = find_latest_sdk_tool(sdk_root, "build-tools", "aapt2")
+    aidl = find_latest_sdk_tool(sdk_root, "build-tools", "aidl")
+    d8 = find_latest_sdk_tool(sdk_root, "build-tools", "d8")
+    zipalign = find_latest_sdk_tool(sdk_root, "build-tools", "zipalign")
+    android_jar = find_latest_sdk_tool(sdk_root, "platforms", "android.jar")
+    javac = java_home / "bin/javac"
+    if not javac.is_file():
+        raise FileNotFoundError(f"javac not found at {javac}")
+
+    core_src = PKG / "android/src/network/awai/inference/broker"
+    android_src = core_src / "android"
+    aidl_dir = PKG / "android/aidl"
+    profile_enum = "SignerPinConfig.BuildProfile.RELEASE" if profile == "release" else "SignerPinConfig.BuildProfile.DEV_QA"
+
+    import tempfile
+
+    out_apk = out_apk.resolve()
+    out_apk.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="awai-broker-unsigned-", dir=str(out_apk.parent)) as tmp:
+        work = pathlib.Path(tmp)
+        gen_dir = work / "gen"
+        src_dir = work / "src"
+        cls_dir = work / "classes"
+        dex_dir = work / "dex"
+        res_dir = work / "res/values"
+        flat_dir = work / "flat"
+        for d in (gen_dir, src_dir, cls_dir, dex_dir, res_dir, flat_dir):
+            d.mkdir(parents=True, exist_ok=True)
+
+        # Generate validated BrokerBuildConfig.java (non-secret public pins only)
+        cfg_java = src_dir / "network/awai/inference/broker/android/BrokerBuildConfig.java"
+        cfg_java.parent.mkdir(parents=True, exist_ok=True)
+        cfg_java.write_text(
+            f"""package network.awai.inference.broker.android;
+
+import network.awai.inference.broker.InferenceBrokerEngine;
+import network.awai.inference.broker.SignerPinConfig;
+
+public final class BrokerBuildConfig {{
+    public static final SignerPinConfig.BuildProfile BUILD_PROFILE = {profile_enum};
+    public static final String ALLOWED_CALLER_PIN_SPEC = "{canonical_spec}";
+    private BrokerBuildConfig() {{}}
+    public static InferenceBrokerEngine createCustomEngineOrNull(AwaiInferenceBrokerService service) {{
+        return null;
+    }}
+}}
+""",
+            encoding="utf-8",
+        )
+
+        # Optional knownSigner defense-in-depth (NEVER same-signature-only protectionLevel="signature")
+        perm_decl = ""
+        comp_perm = ""
+        if use_known_signer:
+            items_xml = "\n".join(f"        <item>{p}</item>" for p in distinct_upper_pins)
+            (res_dir / "known_signers.xml").write_text(
+                f"""<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="awai_inference_broker_known_signers">
+{items_xml}
+    </string-array>
+</resources>
+""",
+                encoding="utf-8",
+            )
+            perm_decl = """
+    <permission
+        android:name="network.awai.permission.INFERENCE_BROKER"
+        android:protectionLevel="signature|knownSigner"
+        android:knownCerts="@array/awai_inference_broker_known_signers" />
+"""
+            comp_perm = '\n            android:permission="network.awai.permission.INFERENCE_BROKER"'
+
+        manifest_path = work / "AndroidManifest.xml"
+        manifest_path.write_text(
+            f"""<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="network.awai.inference.broker"
+    android:versionCode="1"
+    android:versionName="0.4-{profile}">{perm_decl}
+    <application
+        android:label="Awai Inference Broker"
+        android:debuggable="false"
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:usesCleartextTraffic="false">
+
+        <service
+            android:name="network.awai.inference.broker.android.AwaiInferenceBrokerService"
+            android:exported="true"{comp_perm}>
+            <intent-filter>
+                <action android:name="network.awai.inference.broker.ACTION_BIND" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name="network.awai.inference.broker.android.AwaiInferenceConsentActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"{comp_perm}
+            android:theme="@android:style/Theme.Material.Dialog.Alert">
+            <intent-filter>
+                <action android:name="network.awai.inference.broker.ACTION_REQUEST_CONSENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+""",
+            encoding="utf-8",
+        )
+
+        env = os.environ.copy()
+        env["JAVA_HOME"] = str(java_home)
+        for aidl_file in sorted(aidl_dir.rglob("*.aidl")):
+            run([aidl, f"-I{aidl_dir}", f"-o{gen_dir}", aidl_file], env=env)
+
+        java_files = sorted(str(p) for p in gen_dir.rglob("*.java"))
+        java_files.extend(sorted(str(p) for p in core_src.glob("*.java")))
+        java_files.extend(
+            sorted(str(p) for p in android_src.glob("*.java") if p.name != "BrokerBuildConfig.java")
+        )
+        java_files.append(str(cfg_java))
+
+        run([javac, "--release", "11", "-cp", str(android_jar), "-d", str(cls_dir), *java_files], env=env)
+        class_files = sorted(str(p) for p in cls_dir.rglob("*.class"))
+        run([d8, "--min-api", "35", "--lib", str(android_jar), "--output", str(dex_dir), *class_files], env=env)
+
+        unaligned = work / "broker-unaligned.apk"
+        link_cmd = [
+            aapt2, "link",
+            "-I", str(android_jar),
+            "--manifest", str(manifest_path),
+            "--min-sdk-version", "35",
+            "--target-sdk-version", "37",
+            "-o", str(unaligned),
+        ]
+        if use_known_signer:
+            res_zip = flat_dir / "res.zip"
+            run([aapt2, "compile", "--dir", str(work / "res"), "-o", str(res_zip)], env=env)
+            link_cmd.append(str(res_zip))
+        run(link_cmd, env=env)
+
+        run(["zip", "-q", "-j", str(unaligned), str(dex_dir / "classes.dex")], env=env)
+        lib_stage = work / "apk_stage"
+        shutil.copytree(jni_libs_dir, lib_stage / "lib")
+        run(["zip", "-q", "-r", "-0", str(unaligned), "lib"], cwd=lib_stage, env=env)
+        # 16 KB page alignment for uncompressed ARM64 ELF binaries (Android 15+/API 35-37)
+        run([zipalign, "-P", "16", "-f", "4", str(unaligned), str(out_apk)], env=env)
+        run([zipalign, "-c", "-P", "16", "4", str(out_apk)], env=env)
+
+    return {
+        "apk": str(out_apk),
+        "bytes": out_apk.stat().st_size,
+        "sha256": sha256_file(out_apk),
+        "profile": profile,
+        "knownSignerDefenseInDepth": use_known_signer,
+        "allowedCallerPackages": sorted(parsed_or_err.keys()),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description="Build/stage Android arm64 real Ollama 0600 UDS runtime & validate signer pins")
     parser.add_argument("--work-dir", type=pathlib.Path, help="External SSD build directory (outside repo & /tmp)")
@@ -272,14 +498,31 @@ def main():
     parser.add_argument("--from-existing-prefix", type=pathlib.Path, help="Stage APK jniLibs from an already-built ollama-android prefix")
     parser.add_argument("--sdk-manager", type=pathlib.Path,
                         default=pathlib.Path.home() / "Library/Android/sdk/cmdline-tools/latest/bin/sdkmanager")
+    parser.add_argument("--sdk-root", type=pathlib.Path,
+                        default=pathlib.Path(os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME") or (pathlib.Path.home() / "Library/Android/sdk")))
     parser.add_argument("--java-home", type=pathlib.Path,
                         default=pathlib.Path("/opt/homebrew/opt/openjdk@21"))
     parser.add_argument("--validate-pin", action="store_true", help="Validate build-profile signer SHA-256 pin fail-closed and exit")
     parser.add_argument("--profile", default="release", choices=("dev-qa", "release"))
     parser.add_argument("--signer-sha256", default=None, help="Certificate SHA-256 pin (or AWAI_RELEASE_SIGNER_SHA256 env)")
+    parser.add_argument("--caller-pins", default=None, help="Independent-signer allowlist CSV package=sha256[,...] (or AWAI_BROKER_ALLOWED_CALLER_PINS env)")
+    parser.add_argument("--build-unsigned-broker-apk", type=pathlib.Path, default=None,
+                        help="Build an UNSIGNED Broker release candidate APK with bundled arm64 Ollama binaries")
+    parser.add_argument("--jni-libs-dir", type=pathlib.Path, default=None,
+                        help="Staged jniLibs directory (containing arm64-v8a/libollama.so etc.) for --build-unsigned-broker-apk")
+    parser.add_argument("--no-known-signer", action="store_true",
+                        help="Omit optional signature|knownSigner defense-in-depth manifest permission (runtime-only auth)")
     args = parser.parse_args()
 
     if args.validate_pin:
+        if args.caller_pins is not None:
+            ok, detail = validate_caller_pin_spec(args.profile, args.caller_pins)
+            if ok:
+                assert isinstance(detail, dict)
+                print(f"PASS: caller pin spec valid for profile={args.profile} packages={sorted(detail.keys())}")
+                return 0
+            print(f"FAIL: caller pin spec refused fail-closed for profile={args.profile} reason={detail}", file=sys.stderr)
+            return 1
         raw_pin = args.signer_sha256 if args.signer_sha256 is not None else os.environ.get("AWAI_RELEASE_SIGNER_SHA256", "")
         ok, detail = validate_signer_pin(args.profile, raw_pin)
         if ok:
@@ -287,6 +530,31 @@ def main():
             return 0
         print(f"FAIL: signer pin refused fail-closed for profile={args.profile} reason={detail}", file=sys.stderr)
         return 1
+
+    if args.build_unsigned_broker_apk:
+        caller_spec = (
+            args.caller_pins
+            if args.caller_pins is not None
+            else os.environ.get("AWAI_BROKER_ALLOWED_CALLER_PINS", "")
+        )
+        ok, detail = validate_caller_pin_spec(args.profile, caller_spec)
+        if not ok:
+            print(f"FAIL: unsigned broker APK refused fail-closed for profile={args.profile} reason={detail}", file=sys.stderr)
+            return 1
+        if not args.jni_libs_dir:
+            print("FAIL: --build-unsigned-broker-apk requires --jni-libs-dir", file=sys.stderr)
+            return 1
+        info = build_unsigned_broker_apk(
+            out_apk=args.build_unsigned_broker_apk,
+            profile=args.profile,
+            caller_pin_spec=caller_spec,
+            jni_libs_dir=args.jni_libs_dir,
+            java_home=args.java_home,
+            sdk_root=args.sdk_root,
+            use_known_signer=not args.no_known_signer,
+        )
+        print(json.dumps(info, indent=2, sort_keys=True))
+        return 0
 
     if args.from_existing_prefix:
         if not args.stage_apk_libs:
@@ -297,7 +565,7 @@ def main():
         return 0
 
     if not args.work_dir:
-        parser.error("--work-dir is required unless --validate-pin or --from-existing-prefix is specified")
+        parser.error("--work-dir is required unless --validate-pin, --from-existing-prefix, or --build-unsigned-broker-apk is specified")
     build_all(args.work_dir, args.sdk_manager, args.java_home, args.stage_apk_libs)
     return 0
 

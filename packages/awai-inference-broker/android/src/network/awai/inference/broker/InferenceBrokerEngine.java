@@ -119,18 +119,19 @@ public final class InferenceBrokerEngine {
         long startMs = clock.nowEpochMs();
         String expectedOpWire = expectedOperation == null ? "" : expectedOperation.getWireName();
 
-        // Pre-parse declaredPackage hint if JSON is well-formed; never trust it without UID check.
+        // 1. Always authenticate OS-attested callingUid + package + current signer pin BEFORE
+        // parsing any untrusted request JSON, issuing consent, listing models, or running inference.
+        CallerIdentity preAuthIdentity = callerVerifier.verifyCallingUid(callingUid, null);
+        if (!policy.isAuthorizedCaller(preAuthIdentity)) {
+            return deny(startMs, "", expectedOpWire, callingUid, null, null,
+                    InferenceErrorCode.UNAUTHORIZED_CALLER, "caller uid, package, or signing certificate rejected");
+        }
+
         InferenceRequest request;
         try {
             request = InferenceRequest.parseJson(rawRequestJson);
         } catch (RuntimeException parseErr) {
-            // Even on malformed input, check caller first so unauthorized probes cannot probe schema.
-            CallerIdentity identity = callerVerifier.verifyCallingUid(callingUid, null);
-            if (!policy.isAuthorizedCaller(identity)) {
-                return deny(startMs, "", expectedOpWire, callingUid, null, null,
-                        InferenceErrorCode.UNAUTHORIZED_CALLER, "caller uid or signature not allowed");
-            }
-            return deny(startMs, "", expectedOpWire, callingUid, identity.getPackageName(), null,
+            return deny(startMs, "", expectedOpWire, callingUid, preAuthIdentity.getPackageName(), null,
                     InferenceErrorCode.INVALID_REQUEST, "malformed or unallowed request fields");
         }
 

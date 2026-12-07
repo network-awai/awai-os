@@ -127,7 +127,10 @@ def build_apk(
     if include_broker_core:
         java_files.extend(sorted(str(p) for p in CORE_SRC.glob("*.java")))
     if include_broker_android:
-        java_files.extend(sorted(str(p) for p in ANDROID_SRC.glob("*.java")))
+        skip_names = set(pathlib.Path(k).name for k in extra_java_files.keys())
+        java_files.extend(
+            sorted(str(p) for p in ANDROID_SRC.glob("*.java") if p.name not in skip_names)
+        )
 
     for rel_path, content in extra_java_files.items():
         dst = src_dir / rel_path
@@ -206,7 +209,8 @@ def broker_apk_sources(
 
     <permission
         android:name="network.awai.permission.INFERENCE_BROKER"
-        android:protectionLevel="signature" />
+        android:protectionLevel="signature|knownSigner"
+        android:knownCerts="@array/awai_inference_broker_known_signers" />
 
     <application
         android:label="Awai Inference Broker"
@@ -214,7 +218,7 @@ def broker_apk_sources(
         android:usesCleartextTraffic="false">
 
         <service
-            android:name="network.awai.inference.broker.qa.QaAwaiInferenceBrokerService"
+            android:name="network.awai.inference.broker.android.AwaiInferenceBrokerService"
             android:exported="true"
             android:permission="network.awai.permission.INFERENCE_BROKER">
             <intent-filter>
@@ -238,7 +242,7 @@ def broker_apk_sources(
 """
     if use_ollama:
         runtime_block = f"""        final InVmOllamaRuntimeClient ollamaDelegate = InVmOllamaRuntimeClient.forBrokerPrivateDir(
-                ensurePrivateRuntimeDir(),
+                service.ensurePrivateRuntimeDir(),
                 "{socket_name}",
                 "In-VM Vulkan (Ollama · Apple M4 via Binder)",
                 new AndroidLocalSocketConnector());
@@ -273,7 +277,7 @@ def broker_apk_sources(
             }}
         }};"""
 
-    qa_service = f"""package network.awai.inference.broker.qa;
+    qa_config = f"""package network.awai.inference.broker.android;
 
 import android.util.Log;
 import java.util.Arrays;
@@ -281,6 +285,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import network.awai.inference.broker.AuditLogger;
+import network.awai.inference.broker.ConsentRecord;
 import network.awai.inference.broker.InMemoryConsentStore;
 import network.awai.inference.broker.InMemoryVmSessionVerifier;
 import network.awai.inference.broker.InVmOllamaRuntimeClient;
@@ -291,37 +296,27 @@ import network.awai.inference.broker.InferenceRuntimeClient;
 import network.awai.inference.broker.PinnedModel;
 import network.awai.inference.broker.SignerPinConfig;
 import network.awai.inference.broker.VmSession;
-import network.awai.inference.broker.ConsentRecord;
-import network.awai.inference.broker.android.AndroidCallerVerifier;
-import network.awai.inference.broker.android.AndroidLocalSocketConnector;
-import network.awai.inference.broker.android.AwaiInferenceBrokerService;
 
 /**
- * Profile-wired subclass of AwaiInferenceBrokerService for live Android VM cross-process Binder QA.
- * Uses real AndroidCallerVerifier (Binder.getCallingUid() + PackageManager signing cert SHA-256)
- * and fail-closed SignerPinConfig enforcement.
+ * Profile-wired BrokerBuildConfig for live Android VM cross-process Binder QA.
+ * Keeps the exact fixed ComponentName AwaiInferenceBrokerService.
  */
-public final class QaAwaiInferenceBrokerService extends AwaiInferenceBrokerService {{
+public final class BrokerBuildConfig {{
     private static final String LOG_TAG = "AwaiInferenceBroker";
-    private static final SignerPinConfig.BuildProfile BUILD_PROFILE = {profile_enum};
-    private static final String INJECTED_SIGNER_PIN = "{cert_sha256}";
+    public static final SignerPinConfig.BuildProfile BUILD_PROFILE = {profile_enum};
+    public static final String ALLOWED_CALLER_PIN_SPEC =
+            "network.awai.inference.broker.qa={cert_sha256},network.awai.murakumo={cert_sha256}";
     private static final String MODEL_SHA =
             "f06e91e18fc74295d0c781bf91622508c75655e2c18ed869d52447ffe1e667e1";
     private static final AtomicInteger BACKEND_CALLS = new AtomicInteger(0);
 
-    @Override
-    protected SignerPinConfig resolveSignerPinConfig() {{
-        return SignerPinConfig.forProfile(
-                BUILD_PROFILE,
-                INJECTED_SIGNER_PIN,
-                Arrays.asList("network.awai.inference.broker.qa", "network.awai.murakumo"));
-    }}
+    private BrokerBuildConfig() {{}}
 
-    @Override
-    protected InferenceBrokerEngine createDefaultEngine() {{
+    public static InferenceBrokerEngine createCustomEngineOrNull(AwaiInferenceBrokerService service) {{
         long now = System.currentTimeMillis();
+        SignerPinConfig pinConfig = SignerPinConfig.fromPackagePinSpec(BUILD_PROFILE, ALLOWED_CALLER_PIN_SPEC);
         InferenceBrokerPolicy policy = InferenceBrokerPolicy.builder()
-                .allowSigners(resolveSignerPinConfig())
+                .allowSigners(pinConfig)
                 .allowModel(new PinnedModel("gemma3-4b-local", "gemma3-4b-local", MODEL_SHA, 256))
                 .build();
 
@@ -363,7 +358,7 @@ public final class QaAwaiInferenceBrokerService extends AwaiInferenceBrokerServi
 
         return new InferenceBrokerEngine(
                 policy,
-                new AndroidCallerVerifier(this),
+                new AndroidCallerVerifier(service),
                 sessions,
                 consents,
                 localRuntime,
@@ -372,7 +367,7 @@ public final class QaAwaiInferenceBrokerService extends AwaiInferenceBrokerServi
     }}
 }}
 """
-    return manifest, {"network/awai/inference/broker/qa/QaAwaiInferenceBrokerService.java": qa_service}
+    return manifest, {"network/awai/inference/broker/android/BrokerBuildConfig.java": qa_config}
 
 
 def client_apk_sources(runtime_mode: str = "sentinel"):
@@ -513,7 +508,7 @@ public final class BrokerQaActivity extends Activity {{
         Intent intent = new Intent("network.awai.inference.broker.ACTION_BIND")
                 .setComponent(new ComponentName(
                         "network.awai.inference.broker",
-                        "network.awai.inference.broker.qa.QaAwaiInferenceBrokerService"));
+                        "network.awai.inference.broker.android.AwaiInferenceBrokerService"));
         bound = bindService(intent, conn, Context.BIND_AUTO_CREATE);
         if (!bound) {{
             statusView.setText("FAIL: bindService returned false");
@@ -757,10 +752,23 @@ def main():
             profile=args.profile,
             extract_native_libs=bool(args.bundle_ollama_dir),
         )
+        broker_res_dir = work / "broker_res"
+        (broker_res_dir / "values").mkdir(parents=True, exist_ok=True)
+        (broker_res_dir / "values/known_signers.xml").write_text(
+            f"""<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="awai_inference_broker_known_signers">
+        <item>{cert_sha256.upper()}</item>
+    </string-array>
+</resources>
+""",
+            encoding="utf-8",
+        )
         broker_apk = build_apk(
             "awai-inference-broker-qa", broker_manifest, broker_extra,
             include_broker_core=True, include_broker_android=True,
             jdk_bin=jdk_bin, sdk=sdk, keystore=keystore, work_dir=work, env=env,
+            res_dir=broker_res_dir,
             jni_libs_dir=args.bundle_ollama_dir,
         )
         if args.save_broker_apk:
@@ -818,8 +826,8 @@ def main():
              "Neg-UDS cross-UID direct connect refused" in ui_xml
              and "CROSS_UID_UDS_PROBE" in logcat_out
              and "blocked=true" in logcat_out),
-            ("dumpsys activity services shows active bound QaAwaiInferenceBrokerService",
-             "QaAwaiInferenceBrokerService" in services_dump
+            ("dumpsys activity services shows active bound AwaiInferenceBrokerService",
+             "AwaiInferenceBrokerService" in services_dump
              and ("Bindings:" in services_dump or "hasBound=true" in services_dump)),
             ("Broker package has ZERO android.permission.INTERNET",
              "android.permission.INTERNET" not in pkg_broker_dump),

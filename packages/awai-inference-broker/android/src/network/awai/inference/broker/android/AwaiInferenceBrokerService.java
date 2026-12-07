@@ -7,7 +7,6 @@ import android.os.IBinder;
 import android.system.Os;
 import android.util.Log;
 import java.io.File;
-import java.util.Collections;
 import network.awai.inference.broker.AuditLogger;
 import network.awai.inference.broker.IAwaiInferenceBroker;
 import network.awai.inference.broker.InMemoryConsentStore;
@@ -133,13 +132,14 @@ public class AwaiInferenceBrokerService extends Service {
     /**
      * Resolves the build-profile signer certificate pin configuration.
      *
-     * Default implementation is strictly fail-closed in RELEASE profile with no injected pin,
-     * admitting zero callers until a production release build injects an approved publisher
-     * certificate SHA-256 (never a dev-QA keystore pin or private key material).
+     * Checked-in default BrokerBuildConfig is strictly fail-closed in RELEASE profile with an
+     * empty pin spec, admitting zero callers until a release or QA build injects explicit
+     * per-package public certificate SHA-256 pins (never private keys and never dev-QA pins in
+     * RELEASE builds).
      */
     protected SignerPinConfig resolveSignerPinConfig() {
-        return SignerPinConfig.forProfile(
-                SignerPinConfig.BuildProfile.RELEASE, "", Collections.<String>emptyList());
+        return SignerPinConfig.fromPackagePinSpec(
+                BrokerBuildConfig.BUILD_PROFILE, BrokerBuildConfig.ALLOWED_CALLER_PIN_SPEC);
     }
 
     /**
@@ -150,6 +150,10 @@ public class AwaiInferenceBrokerService extends Service {
      * Default policy is strictly fail-closed (empty caller allowlist and empty model allowlist).
      */
     protected InferenceBrokerEngine createDefaultEngine() {
+        InferenceBrokerEngine custom = BrokerBuildConfig.createCustomEngineOrNull(this);
+        if (custom != null) {
+            return custom;
+        }
         InferenceBrokerPolicy failClosedPolicy = InferenceBrokerPolicy.builder()
                 .allowSigners(resolveSignerPinConfig())
                 .build();

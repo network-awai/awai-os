@@ -19,6 +19,7 @@ val syncBrokerClientSources = tasks.register<Sync>("syncBrokerClientSources") {
     from(file("../../../../../../packages/awai-inference-broker/android/src"))
     include(
         "network/awai/inference/broker/BrokerJson.java",
+        "network/awai/inference/broker/BrokerTrustState.java",
         "network/awai/inference/broker/CallerIdentity.java",
         "network/awai/inference/broker/InferenceError.java",
         "network/awai/inference/broker/InferenceErrorCode.java",
@@ -26,13 +27,16 @@ val syncBrokerClientSources = tasks.register<Sync>("syncBrokerClientSources") {
         "network/awai/inference/broker/InferenceRequest.java",
         "network/awai/inference/broker/InferenceResponse.java",
         "network/awai/inference/broker/SignerPinConfig.java",
+        "network/awai/inference/broker/SigningCertValidator.java",
         "network/awai/inference/broker/android/AwaiInferenceBrokerClient.java"
     )
     into(brokerClientGenDir)
 }
 
 val awaiDevQaSignerSha256 = "1c73b625bebc3e897b27d74e32813c12c34628288f037eed59ec6120d6f65061"
-val awaiReleaseSignerSha256Raw = providers.gradleProperty("awaiReleaseSignerSha256")
+val awaiReleaseSignerSha256Raw = providers.gradleProperty("awaiBrokerSignerSha256")
+    .orElse(providers.environmentVariable("AWAI_BROKER_SIGNER_SHA256"))
+    .orElse(providers.gradleProperty("awaiReleaseSignerSha256"))
     .orElse(providers.environmentVariable("AWAI_RELEASE_SIGNER_SHA256"))
     .orElse("")
     .get()
@@ -45,6 +49,17 @@ val awaiReleaseSignerPinValid =
         awaiReleaseSignerSha256Raw != "f".repeat(64)
 val awaiReleaseSignerSha256Injected = if (awaiReleaseSignerPinValid) awaiReleaseSignerSha256Raw else ""
 
+val awaiDebugBrokerSignerSha256Raw = providers.gradleProperty("awaiDebugBrokerSignerSha256")
+    .orElse(providers.environmentVariable("AWAI_DEBUG_BROKER_SIGNER_SHA256"))
+    .orElse(awaiDevQaSignerSha256)
+    .get()
+    .trim().replace(":", "").lowercase()
+val awaiDebugBrokerSignerSha256Injected =
+    if (awaiReleaseSignerSha256Regex.matches(awaiDebugBrokerSignerSha256Raw) &&
+        awaiDebugBrokerSignerSha256Raw != "0".repeat(64) &&
+        awaiDebugBrokerSignerSha256Raw != "f".repeat(64)
+    ) awaiDebugBrokerSignerSha256Raw else ""
+
 abstract class VerifyReleaseBrokerSignerPinTask : DefaultTask() {
     @get:Input
     abstract val pinValid: Property<Boolean>
@@ -53,7 +68,7 @@ abstract class VerifyReleaseBrokerSignerPinTask : DefaultTask() {
     fun verify() {
         if (!pinValid.get()) {
             throw GradleException(
-                "AWAI_RELEASE_SIGNER_SHA256 (-PawaiReleaseSignerSha256) must be a valid 64-hex production publisher certificate SHA-256 (empty, malformed, placeholder, and dev-QA debug pins are refused fail-closed for release builds)."
+                "AWAI_BROKER_SIGNER_SHA256 (-PawaiBrokerSignerSha256) or AWAI_RELEASE_SIGNER_SHA256 (-PawaiReleaseSignerSha256) must be a valid 64-hex independent Broker publisher certificate SHA-256 (empty, malformed, placeholder, and dev-QA debug pins are refused fail-closed for release builds)."
             )
         }
     }
@@ -82,7 +97,7 @@ android {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "false"
             buildConfigField("String", "AWAI_BROKER_BUILD_PROFILE", "\"dev-qa\"")
-            buildConfigField("String", "AWAI_BROKER_SIGNER_SHA256", "\"\"")
+            buildConfigField("String", "AWAI_BROKER_SIGNER_SHA256", "\"$awaiDebugBrokerSignerSha256Injected\"")
             isDebuggable = true
             isJniDebuggable = false
             isMinifyEnabled = false
