@@ -67,6 +67,20 @@ The rule, in this order:
 
 The estimates are priors with low confidence unless a task names a measured run. When a measured time arrives, change the task and run it again. The output is a recommendation for the owner. It approves nothing.
 
+### Owner choices and measure-first (AWAI-4339)
+
+Every question keeps all of its options, including the ones not taken, so a later comparison can re-run them.
+A question records the owner's choice next to the computed recommendation (`choice`: option, who, when, source).
+The choice may differ from the recommendation; `decide.mts` then says so. Status is `decided`, `open`, or
+`awaiting-measurement`.
+
+`measure-first` is for questions whose ranking depends on device measurements that do not exist yet (adb route,
+proximity transports). It drops options that break a hard requirement, ranks the rest by expected cost, and labels
+the ranking provisional, listing `measurementsNeeded`. Re-run it with measured values once they exist.
+
+Questions recorded on 2026-12-07: q-eth-ipv4, q-pxe-first (break-even over fleet boots), q-adb-path, q-dev-flavor
+(break-even over dev iterations), q-proximity, q-gms-equivalent, plus the owner choices for q-4333, q-4332 and q-4331.
+
 ## Before asking the owner about a unit (AWAI-4336)
 
 Owner instruction 2026-12-07: check the network and try Comet Q or adb before asking.

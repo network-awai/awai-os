@@ -29,9 +29,14 @@ export type Option = {
   perUnitHours?: number; fixedHours?: number; perUseHours?: number; note?: string; sharedWith?: string;
 };
 export type Forecast = { low: number; likely: number; high: number; basis: string; confidence: string };
+export type Choice = { optionId: string; decidedBy: string; decidedAt: string; source: string };
 export type Question = {
   questionId: string; issueKey: string; question: string; method: string; options: Option[];
   unitsForecast?: Forecast; usesForecast?: Forecast;
+  /** measure-first: measurements the ranking waits on. */
+  measurementsNeeded?: string[];
+  /** The owner's choice, when one was given. */
+  choice?: Choice;
 };
 export type Decisions = { schema: string; recordedAt: string; issueKey: string; goal: string; facts: unknown[]; tasks: Task[]; questions: Question[] };
 
@@ -41,7 +46,10 @@ export type Score = {
   expectedLeadTimeHours: number; expectedCostHours: number; leadTimeSdHours: number;
   costAt?: { low: number; likely: number; high: number }; rank: number;
 };
-export type Result = { questionId: string; issueKey: string; question: string; method: string; ranking: Score[]; recommendedOptionId: string; rationale: string; breakEvenUses?: number };
+export type Result = {
+  questionId: string; issueKey: string; question: string; method: string; ranking: Score[]; recommendedOptionId: string; rationale: string;
+  breakEvenUses?: number; status: "open" | "decided" | "awaiting-measurement"; measurementsNeeded: string[]; choice?: Choice;
+};
 
 const round = (x: number) => Math.round(x * 100) / 100;
 export const pertMean = (t: Pick<Task, "optimisticHours" | "likelyHours" | "pessimisticHours">) =>
@@ -106,18 +114,22 @@ export const leadTimeGap = (a: Score, b: Score) => {
 };
 const byRule = (method: string) => (a: Score, b: Score) =>
   Number(b.feasible) - Number(a.feasible) ||
-  (method === "break-even" ? 0 : a.ownerApprovals - b.ownerApprovals || leadTimeGap(a, b)) ||
+  (method !== "toc-cpm" ? 0 : a.ownerApprovals - b.ownerApprovals || leadTimeGap(a, b)) ||
   a.expectedCostHours - b.expectedCostHours;
 
 export function decide(d: Decisions): Result[] {
   if (d.schema !== "awai.7735hs.decisions.v1") throw new Error(`unknown schema ${d.schema}`);
   return d.questions.map((q) => {
-    if (q.method !== "toc-cpm" && q.method !== "break-even") throw new Error(`${q.questionId}: unknown method ${q.method}`);
+    if (!["toc-cpm", "break-even", "measure-first"].includes(q.method)) throw new Error(`${q.questionId}: unknown method ${q.method}`);
+    if (q.choice && !q.options.some((o) => o.optionId === q.choice!.optionId)) throw new Error(`${q.questionId}: chosen option ${q.choice.optionId} is not an option`);
+    const measurementsNeeded = q.method === "measure-first" ? q.measurementsNeeded ?? [] : [];
+    if (q.method === "measure-first" && !measurementsNeeded.length) throw new Error(`${q.questionId}: measure-first needs measurementsNeeded`);
     const ranking = q.options.map((o) => scoreOption(d, q, o)).sort(byRule(q.method));
     ranking.forEach((s, i) => { s.rank = i + 1; });
     const [best, next] = ranking;
     if (!best?.feasible) throw new Error(`${q.questionId}: no feasible option`);
-    const result: Result = { questionId: q.questionId, issueKey: q.issueKey, question: q.question, method: q.method, ranking, recommendedOptionId: best.optionId, rationale: "" };
+    const status = q.choice ? "decided" : measurementsNeeded.length ? "awaiting-measurement" : "open";
+    const result: Result = { questionId: q.questionId, issueKey: q.issueKey, question: q.question, method: q.method, ranking, recommendedOptionId: best.optionId, rationale: "", status, measurementsNeeded, choice: q.choice };
     if (q.method === "break-even") {
       const [a, b] = q.options;
       const perUseGap = Math.abs((a.perUseHours ?? 0) - (b.perUseHours ?? 0));
@@ -125,6 +137,10 @@ export function decide(d: Decisions): Result[] {
       result.breakEvenUses = perUseGap ? round(fixedGap / perUseGap) : Infinity;
       const f = q.usesForecast!;
       result.rationale = `cost at the likely ${f.likely} uses: ${best.expectedCostHours} h vs ${next?.expectedCostHours} h; break-even at ${result.breakEvenUses} uses (forecast ${f.low}-${f.high}, ${f.confidence} confidence). Off the ship path: schedule it in the wait for an owner approval.`;
+    } else if (q.method === "measure-first") {
+      const out = ranking.filter((s) => !s.feasible).map((s) => s.optionId);
+      result.rationale = `provisional: ranked by feasibility, then expected cost (${best.expectedCostHours} h); the ranking waits on ${measurementsNeeded.join("; ")}.` +
+        (out.length ? ` Ruled out by a hard requirement: ${out.join(", ")}.` : "");
     } else {
       const why = !next ? "only option" : !next.feasible ? `the others break a requirement (${next.optionId}: ${next.breaksRequirement})`
         : best.ownerApprovals < next.ownerApprovals ? `${best.ownerApprovals} owner approvals instead of ${next.ownerApprovals} (the constraint)`
@@ -132,6 +148,7 @@ export function decide(d: Decisions): Result[] {
         : `same owner approvals (${best.ownerApprovals}) and lead times within one standard deviation (${best.expectedLeadTimeHours} h vs ${next.expectedLeadTimeHours} h); expected cost ${best.expectedCostHours} h vs ${next.expectedCostHours} h`;
       result.rationale = `${why}. Critical path: ${best.criticalPath.join(" > ")} (${best.criticalPathHours} h, sd ${best.leadTimeSdHours} h).`;
     }
+    if (q.choice && q.choice.optionId !== best.optionId) result.rationale += ` The owner chose ${q.choice.optionId}, not the recommendation.`;
     return result;
   });
 }
@@ -143,12 +160,14 @@ export function toOsdkObjects(d: Decisions, results: Result[], computedAt = d.re
     DecisionQuestion: results.map((r) => ({
       questionId: r.questionId, issueKey: r.issueKey, question: r.question, goal: d.goal, method: r.method,
       recommendedOptionId: r.recommendedOptionId, ranking: r.ranking.map((s) => s.optionId).join(">"), rationale: r.rationale, computedAt,
+      status: r.status, measurementsNeeded: r.measurementsNeeded.join(";"), chosenOptionId: r.choice?.optionId ?? "",
+      decidedBy: r.choice?.decidedBy ?? "", decidedAt: r.choice?.decidedAt ?? null, decisionSource: r.choice?.source ?? "",
     })),
     DecisionOption: d.questions.flatMap((q) => q.options.map((o) => {
       const s = results.find((r) => r.questionId === q.questionId)!.ranking.find((x) => x.optionId === o.optionId)!;
       return {
         optionId: o.optionId, questionId: q.questionId, label: o.label, taskIds: join(o.taskIds), breaksRequirement: o.breaksRequirement,
-        failureProbability: o.failureProbability, reworkHours: o.reworkHours, fixedHours: o.fixedHours ?? 0, perUseHours: o.perUseHours ?? 0,
+        failureProbability: o.failureProbability, reworkHours: o.reworkHours, fixedHours: o.fixedHours ?? 0, perUseHours: o.perUseHours ?? 0, note: o.note ?? "",
         feasible: s.feasible, ownerApprovals: s.ownerApprovals, criticalPathHours: s.criticalPathHours,
         expectedLeadTimeHours: s.expectedLeadTimeHours, expectedCostHours: s.expectedCostHours, rank: s.rank,
       };
@@ -164,7 +183,8 @@ function main(argv: string[]) {
   if (argv.includes("--objects")) return console.log(JSON.stringify(toOsdkObjects(d, results), null, 2));
   if (argv.includes("--json")) return console.log(JSON.stringify(results, null, 2));
   for (const r of results) {
-    console.log(`\n${r.issueKey} ${r.question}\n  recommended: ${r.recommendedOptionId}\n  ${r.rationale}`);
+    const chose = r.choice ? `\n  owner chose: ${r.choice.optionId} (${r.choice.decidedBy}, ${r.choice.decidedAt}, ${r.choice.source})` : "";
+    console.log(`\n${r.issueKey} ${r.question} [${r.status}]\n  recommended: ${r.recommendedOptionId}${chose}\n  ${r.rationale}`);
     for (const s of r.ranking) {
       const cost = s.costAt ? `cost ${s.costAt.low}/${s.costAt.likely}/${s.costAt.high} h (low/likely/high uses)` : `owner ${s.ownerApprovals}, lead ${s.expectedLeadTimeHours} h, cost ${s.expectedCostHours} h`;
       console.log(`  ${s.rank}. ${s.optionId}${s.feasible ? "" : " [infeasible]"}: ${cost}`);
