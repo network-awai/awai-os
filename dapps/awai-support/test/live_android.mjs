@@ -5,6 +5,11 @@
 //   node test/live_android.mjs SERIAL APK STACK_DIR OUT_DIR
 //   AWAI_PHYSICAL=1 for a physical device: keep its app data (no `pm clear`), change no display or
 //   system setting, and stop instead of signing in a test wallet if the app is not signed in.
+//   AWAI-4285 keeps in-app wallet/phone-link sign-in disabled on Android (normal unauthenticated
+//   launches stay in the on-device conversation unless an Awai OS host account is present). For
+//   ephemeral emulator QA without a host account, set AWAI_DEVNET_LINK_SESSION=1 (ignored when
+//   AWAI_PHYSICAL=1) to write a cryptographically verified ephemeral awai.link.v1 session bound to
+//   the WebView's real non-exportable P-256 device key, without changing production app code.
 //
 // Every decision is a real tap through `adb shell input tap` (trusted input), including the shared
 // broker's "Allow once" / "Deny" and the panel's approve/cancel buttons. Chrome DevTools on the debug
@@ -16,6 +21,8 @@ import { mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs"
 import path from "node:path";
 import { secp256k1 } from "../../../otehon/shell/node_modules/@noble/curves/secp256k1.js";
 import { keccak_256 } from "../../../otehon/shell/node_modules/@noble/hashes/sha3.js";
+import { checksumAddress, compressP256, createLinkRequest, p256Did, personalMessageHash, siweMessage, verifyLink }
+  from "../../../otehon/shell/src/identity/link.js";
 
 const [serial, apk, stackDir, outArg] = process.argv.slice(2);
 const out = path.resolve(outArg); mkdirSync(out, { recursive: true });
@@ -116,9 +123,13 @@ const consentScope = () => js(`document.querySelector("dialog.kotoba-client-cons
 async function consent(choice) {
   if (!(await waitFor(`!!document.querySelector("dialog.kotoba-client-consent[open]")`))) throw Error("no consent dialog");
   const scope = await consentScope();
-  await sleep(1200); // the broker arms Allow only after the dialog has been visible for a moment
   const index = choice === "allow" ? "last-of-type" : "first-of-type";
-  await tap(`dialog.kotoba-client-consent[open] button:${index}`, `consent ${choice}`);
+  const sel = `dialog.kotoba-client-consent[open] .kotoba-client-consent-actions button.kotoba-client-consent-choice:${index}`;
+  if (choice === "allow") {
+    await sleep(1200); // the broker arms Allow only after the dialog has been visible for a moment
+    await waitFor(`!document.querySelector(${JSON.stringify(sel)})?.disabled`, 5000);
+  }
+  await tap(sel, `consent ${choice}`);
   return scope;
 }
 const screenshot = (name) => writeFileSync(path.join(out, name), execFileSync("adb", ["-s", serial, "exec-out", "screencap", "-p"]));
@@ -126,40 +137,74 @@ const supportState = () => js(`document.querySelector(".awai-support")?.dataset.
 
 // ---- first-run sign-in with a test wallet made for this run
 step("sign-in");
-await waitFor(`!!document.querySelector("#local-start, [data-next], .sidebar")`, 60000);
+await waitFor(`!!document.querySelector("#local-start, [data-next], .sidebar, .android-entry")`, 60000);
 const alreadySignedIn = await js(`!!document.querySelector(".sidebar")`);
 if (!alreadySignedIn && physical) {
   console.error("the app on this physical device is not signed in; not linking a test wallet to it");
   process.exit(3);
 }
 let address = null;
+let signInMode = alreadySignedIn ? "existing account on the device, untouched" : "test wallet";
 if (!alreadySignedIn) {
-if (await js(`!!document.querySelector("[data-next]") && !document.querySelector("#local-start")`)) await tap("[data-next]", "next");
-await waitFor(`!!document.querySelector("#local-start")`);
-for (let i = 0; i < 5 && !(await js(`!!document.querySelector("#local-address")`)); i++) {
-  waitOnAnr();
-  if (await js(`!!document.querySelector("#local-start")`)) await tap("#local-start", "use a wallet on this device");
-  await sleep(1500);
-}
-const wallet = secp256k1.utils.randomSecretKey();
-const pub = secp256k1.getPublicKey(wallet, false).slice(1);
-address = "0x" + Buffer.from(keccak_256(pub).slice(-20)).toString("hex");
-const setValue = (sel, v) => js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});const s=Object.getOwnPropertyDescriptor(e.constructor.prototype,"value").set;s.call(e,${JSON.stringify(v)});e.dispatchEvent(new Event("input",{bubbles:true}));return true})()`);
-await waitFor(`!!document.querySelector("#local-address")`);
-await setValue("#local-address", address);
-if (!(await waitFor(`!!document.querySelector("#local-message")?.value`, 40000))) throw Error("sign-in message did not appear");
-const message = await js(`document.querySelector("#local-message").value`);
-const bytes = Buffer.from(message, "utf8");
-const digest = keccak_256(Buffer.concat([Buffer.from(`\x19Ethereum Signed Message:\n${bytes.length}`), bytes]));
-const sig = secp256k1.sign(digest, wallet, { prehash: false, format: "recovered" }); // [recovery, r, s]
-const signature = "0x" + Buffer.from(sig.slice(1)).toString("hex") + (27 + sig[0]).toString(16);
-await setValue("#local-signature", signature);
-await tap("#local-verify", "verify signature");
-for (let i = 0; i < 6 && !(await js(`!!document.querySelector(".sidebar")`)); i++) {
-  if (await js(`!!document.querySelector("[data-finish]:not([disabled])")`)) await tap("[data-finish]", "finish setup");
-  else if (await js(`!!document.querySelector("[data-next]")`)) await tap("[data-next]", "next");
-  else await sleep(1000);
-}
+  const hasInAppSetup = await js(`!!document.querySelector("#local-start, [data-next]")`);
+  if (!hasInAppSetup) {
+    if (process.env.AWAI_DEVNET_LINK_SESSION !== "1") {
+      console.error("AWAI-4285 keeps Android in-app sign-in disabled on unauthenticated launch; use an Awai OS host account or set AWAI_DEVNET_LINK_SESSION=1 on an ephemeral emulator.");
+      process.exit(3);
+    }
+    step("inject verified ephemeral awai.link.v1 devnet session (emulator QA only)");
+    let rawPub = null;
+    for (let i = 0; i < 30 && !rawPub; i++) {
+      rawPub = await js(`(async()=>{try{const db=await new Promise((res,rej)=>{const r=indexedDB.open("otehon-device",1);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});const p=await new Promise((res,rej)=>{const tx=db.transaction("keys","readonly");const r=tx.objectStore("keys").get("device");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});db.close();if(!p?.publicKey)return null;return Array.from(new Uint8Array(await crypto.subtle.exportKey("raw",p.publicKey)));}catch{return null;}})()`);
+      if (!rawPub) await sleep(500);
+    }
+    if (!rawPub) throw Error("device public key not found in IndexedDB otehon-device");
+    const devDid = p256Did(compressP256(Uint8Array.from(rawPub)));
+    const now = Date.now();
+    const { request } = await createLinkRequest(devDid, now);
+    const wallet = secp256k1.utils.randomSecretKey();
+    const pub = secp256k1.getPublicKey(wallet, false).slice(1);
+    address = checksumAddress("0x" + Buffer.from(keccak_256(pub).slice(-20)).toString("hex"));
+    const issuedAt = new Date(now).toISOString();
+    const expiresAt = new Date(now + 3600_000).toISOString();
+    const chainId = 1;
+    const msg = siweMessage({ address, chainId, device: request.device, nonce: request.nonce, issuedAt, expiresAt });
+    const sig = secp256k1.sign(personalMessageHash(msg), wallet, { prehash: false, format: "recovered" });
+    const signature = "0x" + Buffer.from(sig.slice(1)).toString("hex") + (27 + sig[0]).toString(16).padStart(2, "0");
+    const response = { method: "wallet", address, chainId, issuedAt, expiresAt, signature };
+    verifyLink({ request, response, deviceDid: devDid, now, atLink: true });
+    await js(`localStorage.setItem("otehon.account.v1", ${JSON.stringify(JSON.stringify({ request, response }))})`);
+    await js(`location.reload()`);
+    await sleep(3000);
+    signInMode = "verified ephemeral awai.link.v1 devnet session (AWAI-4285 preserved)";
+  } else {
+    if (await js(`!!document.querySelector("[data-next]") && !document.querySelector("#local-start")`)) await tap("[data-next]", "next");
+    await waitFor(`!!document.querySelector("#local-start")`);
+    for (let i = 0; i < 5 && !(await js(`!!document.querySelector("#local-address")`)); i++) {
+      waitOnAnr();
+      if (await js(`!!document.querySelector("#local-start")`)) await tap("#local-start", "use a wallet on this device");
+      await sleep(1500);
+    }
+    const wallet = secp256k1.utils.randomSecretKey();
+    const pub = secp256k1.getPublicKey(wallet, false).slice(1);
+    address = "0x" + Buffer.from(keccak_256(pub).slice(-20)).toString("hex");
+    const setValue = (sel, v) => js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});const s=Object.getOwnPropertyDescriptor(e.constructor.prototype,"value").set;s.call(e,${JSON.stringify(v)});e.dispatchEvent(new Event("input",{bubbles:true}));return true})()`);
+    await waitFor(`!!document.querySelector("#local-address")`);
+    await setValue("#local-address", address);
+    if (!(await waitFor(`!!document.querySelector("#local-message")?.value`, 40000))) throw Error("sign-in message did not appear");
+    const message = await js(`document.querySelector("#local-message").value`);
+    const bytes = Buffer.from(message, "utf8");
+    const digest = keccak_256(Buffer.concat([Buffer.from(`\x19Ethereum Signed Message:\n${bytes.length}`), bytes]));
+    const sig = secp256k1.sign(digest, wallet, { prehash: false, format: "recovered" }); // [recovery, r, s]
+    const signature = "0x" + Buffer.from(sig.slice(1)).toString("hex") + (27 + sig[0]).toString(16);
+    await setValue("#local-signature", signature);
+    await tap("#local-verify", "verify signature");
+    for (let i = 0; i < 6 && !(await js(`!!document.querySelector(".sidebar")`)); i++) {
+      if (await js(`!!document.querySelector("[data-finish]:not([disabled])")`)) await tap("[data-finish]", "finish setup");
+      else if (await js(`!!document.querySelector("[data-next]")`)) await tap("[data-next]", "next");
+      else await sleep(1000);
+    }
+  }
 }
 check(alreadySignedIn ? "the app was already signed in; its account was left as it was" : "first-run sign-in with the test wallet reaches the shell", await waitFor(`!!document.querySelector(".sidebar")`), await js(`document.body.innerText.slice(0,300)`));
 
@@ -223,7 +268,7 @@ const evidence = {
   apk: { sha256: execFileSync("shasum", ["-a", "256", apk], { encoding: "utf8" }).split(" ")[0], build: `debug, ${adb("shell", "getprop", "ro.product.cpu.abi").trim()}, debug-only trust of this run's devnet CA` },
   stack: { desk: stack.desk, node: stack.node, chain: "awai-en-devnet/awai-3170", valueClass: "devnet", finality: "single-operator-devnet" },
   recipient: "Awai Network LLC", wording: "support (donation wording undecided)",
-  anrWaits, signIn: alreadySignedIn ? "existing account on the device, untouched" : "test wallet", testWallet: alreadySignedIn ? null : { address, note: "secp256k1 key made for this run; signs the app's own sign-in message" },
+  anrWaits, signIn: signInMode, testWallet: alreadySignedIn ? null : { address, note: "secp256k1 key made for this run; signs the app's own sign-in message" },
   transfer, deskReceipt: receipt, consentScopes: [scope1, scope2, scope3, scope4],
   deskRequests: deskRequests(), checks, passed, total: checks.length,
 };

@@ -46,13 +46,30 @@ const TEMPLATES = [
     "read a devnet support receipt", "cancel the request before it is sent"),
 ];
 
-const ORIGIN = /^https:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/;
+const ORIGIN = /^https:\/\/([a-z0-9.-]+)(?::([0-9]{1,5}))?$/;
+const LAN_HOST = /(?:^|[.])(?:localhost|local|home[.]arpa|internal)$/;
+
+function isLanHost(host) {
+  const name = host.replace(/[.]$/, "");
+  if (LAN_HOST.test(name)) return true;
+  if (/^\d{1,3}(?:[.]\d{1,3}){3}$/.test(name)) {
+    const [a, b] = name.split(".").map(Number);
+    return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 169 && b === 254)
+      || (a === 100 && b >= 64 && b <= 127);
+  }
+  return false;
+}
 
 // The desk origin is fixed at build time (AWAI_SUPPORT_DESK_ORIGIN). No origin, no operations.
 export function supportOperations(deskOrigin) {
   if (!deskOrigin) return [];
-  if (!ORIGIN.test(deskOrigin)) throw new Error("invalid-support-desk-origin");
-  return TEMPLATES.map((t) => ({ ...t, endpoint: { ...t.endpoint, origin: deskOrigin } }));
+  const match = ORIGIN.exec(deskOrigin);
+  if (!match || (match[2] && (Number(match[2]) < 1 || Number(match[2]) > 65535))) {
+    throw new Error("invalid-support-desk-origin");
+  }
+  const extra = isLanHost(match[1]) ? { scope: "lan" } : {};
+  return TEMPLATES.map((t) => ({ ...t, ...extra, endpoint: { ...t.endpoint, origin: deskOrigin } }));
 }
 
 const selector = (name) => ({ capability: CAPABILITY, service: SERVICE, operation: name });
