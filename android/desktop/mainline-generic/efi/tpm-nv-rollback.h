@@ -31,13 +31,19 @@ struct awai_tpm_nv_rollback {
 bool awai_tpm_get_random(const struct awai_tpm_nv_rollback *ctx, uint8_t *out, size_t size);
 
 struct awai_tpm_boot_pcrs {
-    uint32_t update_counter;
-    uint8_t boot_manager[32];
-    uint8_t secure_boot[32];
+    uint32_t update_counter;  /* Of the PCR 7 and 13 snapshot. */
+    uint8_t boot_manager[32]; /* PCR 4, diagnostics only. */
+    uint8_t secure_boot[32];  /* PCR 7. */
+    uint8_t gbl_epoch[32];    /* PCR 13. */
 };
 
-/* Read SHA-256 PCRs 4 and 7 in one TPM snapshot. */
+/* Read SHA-256 PCRs 7 and 13 in one TPM snapshot, and PCR 4 for diagnostics. */
 bool awai_tpm_read_boot_pcrs(const struct awai_tpm_nv_rollback *ctx, struct awai_tpm_boot_pcrs *out);
+
+/* Extend PCR 13 once with this EFI's TPM policy epoch, before any policy is derived. Succeeds if PCR 13 now
+ * holds exactly that one measurement (also when an earlier start of this EFI in the same boot made it); fails
+ * closed if anything else was extended into PCR 13. The rollback policy covers PCR 7 and PCR 13. */
+bool awai_tpm_measure_gbl_epoch(const struct awai_tpm_nv_rollback *ctx);
 
 /* Firmware must serialize calls and restrict the configured write policy to
  * the measured, trusted writer. The adapter never creates TPM NV indices. */

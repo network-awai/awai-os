@@ -9,7 +9,10 @@
 #   pxe   a virtio-net PXE option comes first (bootindex 0) on a restricted user network with no boot file, so the
 #         firmware tries and gives up on PXE and then starts the NVMe. This is what the 7735HS does with its shipped
 #         order "PXE IPv4, PXE IPv6, UEFI OS", and it changes what PCR4 records before the GBL starts.
-# For each boot it prints the GBL markers, AVB, the kernel handoff and any refusal or panic.
+#   swap  no boot: replace EFI/BOOT/BOOTX64.EFI and AWAI-NVME-V4.EFI on the disk copy's ESP with $SWAP_EFI (another
+#         signed GBL, for example one with a different PCR 13 policy epoch, AWAI-4329). Needs root for losetup.
+# For each boot it prints the GBL markers, AVB, the kernel handoff, any refusal or panic, and how often the GBL
+# started (more than once means firmware restarted it).
 set -euo pipefail
 raw=$(readlink -f "$1") db=$(readlink -f "$2") label=${3:-bootorder} sequence=${4:-disk disk pxe disk}
 c=/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output
@@ -29,6 +32,11 @@ for kind in $sequence; do
   case $kind in
     disk) net=() ;;
     pxe) net=(-netdev user,id=n0,restrict=on -device virtio-net-pci,netdev=n0,bootindex=0) ;;
+    swap)
+      loop=$(losetup -P --show -f disk.raw); mkdir -p esp; mount "${loop}p1" esp
+      cp "$(readlink -f "$SWAP_EFI")" esp/EFI/BOOT/BOOTX64.EFI; cp esp/EFI/BOOT/BOOTX64.EFI esp/EFI/BOOT/AWAI-NVME-V4.EFI
+      sha256sum esp/EFI/BOOT/BOOTX64.EFI esp/EFI/BOOT/AWAI-NVME-V4.EFI; umount esp; losetup -d "$loop"
+      echo "== $name"; continue ;;
     *) echo "unknown boot kind $kind" >&2; exit 2 ;;
   esac
   swtpm socket --tpm2 --tpmstate dir=tpm --ctrl type=unixio,path=tpm.sock --pid file=tpm.pid --daemon
@@ -47,6 +55,7 @@ for kind in $sequence; do
   swtpm_ioctl --unix tpm.sock -s >/dev/null 2>&1 || true
   echo "== $name"
   tr -d '\r' < "serial-$name.log" \
-    | grep -aE 'AWAI_EFI_|AVB verification|Booting kernel|Fatal|REFUSED|panicked|Access Denied|PXE' | cut -c1-150 || true
+    | grep -aE 'AWAI_EFI_|AVB verification|Booting kernel|Fatal|REFUSED|panicked|Resetting|Access Denied|PXE|BdsDxe: failed' | cut -c1-150 || true
+  echo "GBL_STARTS=$(grep -ac 'Generic Bootloader (GBL)' "serial-$name.log" || true)"
 done
 rm -f disk.raw

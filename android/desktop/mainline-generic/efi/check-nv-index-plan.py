@@ -85,9 +85,11 @@ def approved_policy(path, expected_digest, device, inventory):
                 or not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)):
             raise ValueError("expected canonical PCR indexes and lowercase SHA-256 values")
         pcrs[int(index)] = bytes.fromhex(value)
-    if not {4, 7} <= pcrs.keys():
-        raise ValueError("approved PCR profile must include boot manager PCR 4 and Secure Boot policy PCR 7")
-    return rollback_policy(pcrs)
+    if not {7, 13} <= pcrs.keys():
+        raise ValueError("approved PCR profile must include Secure Boot policy PCR 7 and GBL epoch PCR 13")
+    # AWAI-4329: the rollback policy binds PCR 7 and the GBL epoch in PCR 13 only. PCR 4 records firmware boot
+    # attempts, so it stays out of the policy even when the approved profile records it.
+    return rollback_policy({7: pcrs[7], 13: pcrs[13]})
 
 
 def main():
