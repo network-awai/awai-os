@@ -6,10 +6,10 @@ set -o pipefail
 export PATH=/bin
 disk=/dev/nvme0n1
 device_guid=DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D
-raw_sha=51c577fd6a26decc1d0fd126052dba4ca719215d80438fe229a735d9111cba22
-zst_sha=d5d7644bdd12bd94defbdf97c7666b7b2440c338230596a3ca00d89b11edb136
+raw_sha=912fcca0d1be07738e9d46d65f0c41f74520b7178b97f4b37492abfb7fdde221
+zst_sha=da85ce32e7e07093dfc92be9e916a8a3b73f1020fb329804a1c0894fac0bc158
 server=http://10.10.10.22:8777
-printf '%s\n' 'AWAI 7735HS FLEET FACTORY 1796368467 V4 (AWAI-4316)'
+printf '%s\n' 'AWAI 7735HS FLEET FACTORY 1796450117 RC (AWAI-4316)'
 id=
 report() { echo "REPORT $1"; wget -q -T 10 -O /dev/null "$server/report/$1?unit=$id" 2>/dev/null || :; }
 nic=
@@ -75,7 +75,7 @@ fi
 archive=/run/factory.raw.zst
 mkdir -p /run
 report fetching
-wget -T 35 -O "$archive" http://10.10.10.22:8777/Awai-7735HS-1796368467-Factory-V4.raw.zst
+wget -T 35 -O "$archive" http://10.10.10.22:8777/Awai-7735HS-1796450117-Factory-RC.raw.zst
 printf '%s  %s\n' "$zst_sha" "$archive" | sha256sum -c
 result=$(zstd -dc "$archive" | sha256sum)
 test "${result%% *}" = "$raw_sha"

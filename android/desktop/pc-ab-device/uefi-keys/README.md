@@ -86,6 +86,8 @@ reached its session log. db v1 is treated as compromised. Never read a key docum
 | 2026-12-07 | `Awai-7735HS-609d34-Recovery-v13` | `12ad5f29…bc2f` | `71558e5a…cf7c` | owner, 1Password prompt |
 | 2026-12-07 | `Awai-7735HS-609d34-Dbx-V4` append UKI | `289a5e44…d0b` | `527acfc9…5398` | owner, 1Password prompt |
 | 2026-12-07 | `Awai-7735HS-609d34-ESP-Recovery` (embeds the signed GBL `224dec9b…`) | `2dade734…e952` | `4e1d58c9…4f6b` | owner, 1Password prompt (second request; first not returned) |
+| 2026-12-07 | fresh-TPM fleet GBL `Awai-7735HS-GBL-V4p-v2key` (V4 TPM profile = `7735hs-shipment-1.factory-v4.c`, v2 AVB key), for the RC factory image | `adf5094b…288a` | `fa58f262…2645` | owner, 1Password prompt |
+| 2026-12-07 | RC fleet installer UKI `installer-fleet-rc.efi` (`7735hs-fleet-1.autorun.sh` for RC 1796450117) | `4ff68bc8…fc8c` | `fc5651ce…f331` | owner, 1Password prompt |
 
 ## Recovery chain for 7735hs-609d34 (#2), VM rehearsal (2026-12-07)
 
@@ -135,3 +137,42 @@ The chain ran on #2 over PXE from gad, driven through the GLKVM console:
   (Ctrl-Alt-Del): AVB green, kernel, setup wizard. No TPM clear was needed.
 
 Not yet done: an inventory read of NV 28/29, and the db v1 revocation (`product-v2/dbx-append-db-v1.auth`).
+
+## RC factory image (2026-12-07)
+
+Owner decision 2026-12-07: RC 1796450117 is the 7735HS factory image, in place of factory V4 1796368467.
+`../compose-rc-factory.sh` builds it on gad:
+
+- It starts from the factory V4 raw (same GPT, disk GUID `DE8E770F-…`).
+- It writes what Recovery v12/v13 writes on a unit, at the same offsets: super, vendor_boot_a/b, vbmeta_a/b, a zeroed misc, factory metadata and userdata, and the boot-state seed.
+- It puts the db-v2-signed fresh-TPM GBL `fa58f262…` on the ESP as `BOOTX64.EFI` and `AWAI-NVME-V4.EFI`.
+- Every input is checked against its pinned SHA-256, and every written partition is read back.
+
+| Output | SHA-256 |
+| --- | --- |
+| `Awai-7735HS-1796450117-Factory-RC.raw` (34359738368 bytes) | `912fcca0d1be07738e9d46d65f0c41f74520b7178b97f4b37492abfb7fdde221` |
+| `Awai-7735HS-1796450117-Factory-RC.raw.zst` (1383009301 bytes) | `da85ce32e7e07093dfc92be9e916a8a3b73f1020fb329804a1c0894fac0bc158` |
+
+The first build stopped at the super read-back, which was correct. `dd conv=sparse` skips zero blocks, so it had
+left V4 bytes under the RC super. The script now writes without `sparse`. The earlier VM rehearsal disk of
+`vm-v4p-rc.sh` (gad `awai-4316-uefi-enroll/src`) was built the same way, so it held V4 bytes under the RC super.
+
+`../vm-rc-factory.sh` (OVMF with Secure Boot enforced, a fresh swtpm, VM-only PK/KEK, two boots):
+
+- **db = `certs/7735hs-db-v2.pem`** (run `vm-v2.hwVXQ4`):
+  - First boot: `AWAI_EFI_TPM2_NV=COMMISSIONED`, AVB green (`unlocked: false`), kernel handoff.
+  - Second boot: AVB green and kernel handoff again.
+- **db = `certs/7735hs-db-v1.pem` only, the negative control** (run `vm-neg-v1.URMFe1`): OVMF refuses the disk's
+  GBL on both boots with `Access Denied`.
+
+`devices/fleets/7735hs-fleet-1.json` now names this image. The RC fleet installer is `installer-fleet-rc.efi`
+(signed with db v2, `fc5651ce…`); its `/autorun.sh` is the regenerated golden.
+
+New units take this path:
+1. In Setup Mode, the product-v1 enrollment UKI writes PK, KEK and db v1.
+2. The db v2 append UKI (`987148d0…`, signed with db v1) adds db v2.
+3. The RC fleet installer writes the image.
+
+Under the owner's standing approval (2026-12-07), a unit listed in the fleet JSON and `pxe.hosts` needs no approval
+for each enrollment or installer write. Signing with a product key still asks in 1Password every time. db v1 is
+not revoked on these units yet; that stays the owner gate for the whole fleet.
