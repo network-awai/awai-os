@@ -41,6 +41,7 @@ wget -q -T 20 -O /run/plan --header 'Content-Type: application/json' --post-file
     { echo REGISTRATION_REFUSED; exit 1; }
 id=$(sed -n 's/^id=\([a-z0-9][a-z0-9-]*\)$/\1/p' /run/plan)
 address=$(sed -n 's/^address=\([0-9][0-9.]*\/[0-9][0-9]*\)$/\1/p' /run/plan)
+wipe=$(sed -n 's/^wipe=\([0-9A-F]\{8\}-[0-9A-F]\{4\}-[0-9A-F]\{4\}-[0-9A-F]\{4\}-[0-9A-F]\{12\}\)$/\1/p' /run/plan)
 test -n "$id" && test -n "$address" || { echo BAD_PLAN; exit 1; }
 case "$address" in 10.10.10.*/24) ;; *) echo BAD_PLAN_ADDRESS; exit 1 ;; esac
 ip addr del "$temp/24" dev "$nic"
@@ -60,6 +61,8 @@ head_bytes=$(dd if="$disk" bs=512 count=34 2>/dev/null | tr -d '\000' | wc -c)
 if [ "$head_bytes" != 0 ]; then
     if sgdisk -p "$disk" | grep -Fxq "Disk identifier (GUID): $device_guid"; then
         report existing-device-guid-rewrite
+    elif test -n "$wipe" && sgdisk -p "$disk" | grep -Fxq "Disk identifier (GUID): $wipe"; then
+        report approved-wipe
     else
         sgdisk -p "$disk" || :
         report existing-data-not-written

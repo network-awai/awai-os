@@ -132,7 +132,9 @@ def render_fleet(fleet):
 
     The unit takes a temporary probe address, sends probe-unit.sh's output to the fleet server, and gets
     back plain data (its id and LAN address), never a script. It then writes the fleet image only to a
-    blank disk or one that already carries the fleet's disk GUID, as the per-unit script does."""
+    blank disk or one that already carries the fleet's disk GUID, as the per-unit script does. The one
+    exception is a "wipe=<GUID>" line in the answer, which the server sends only for an owner-approved
+    unit and disk: then a disk carrying exactly that GUID is overwritten too."""
     if fleet.get("schema") != "awai.pc.fleet.v1":
         refuse("not an awai.pc.fleet.v1 file")
     image = fleet["image"]
@@ -190,6 +192,7 @@ def render_fleet(fleet):
     w("    { echo REGISTRATION_REFUSED; exit 1; }\n")
     w("id=$(sed -n 's/^id=\\([a-z0-9][a-z0-9-]*\\)$/\\1/p' /run/plan)\n")
     w("address=$(sed -n 's/^address=\\([0-9][0-9.]*\\/[0-9][0-9]*\\)$/\\1/p' /run/plan)\n")
+    w("wipe=$(sed -n 's/^wipe=\\([0-9A-F]\\{8\\}-[0-9A-F]\\{4\\}-[0-9A-F]\\{4\\}-[0-9A-F]\\{4\\}-[0-9A-F]\\{12\\}\\)$/\\1/p' /run/plan)\n")
     w("test -n \"$id\" && test -n \"$address\" || { echo BAD_PLAN; exit 1; }\n")
     w(f"case \"$address\" in {lan_network}*/{lan['prefix']}) ;; *) echo BAD_PLAN_ADDRESS; exit 1 ;; esac\n")
     w(f"ip addr del \"$temp/{prefix}\" dev \"$nic\"\n")
@@ -198,11 +201,11 @@ def render_fleet(fleet):
     w("size=$(blockdev --getsize64 \"$disk\")\nss=$(blockdev --getss \"$disk\")\n")
     w("report \"disk-size=$size-ss=$ss\"\ntest \"$ss\" = 512\n")
     w(f"test \"$size\" -ge {raw_bytes} || {{ echo DISK_TOO_SMALL; exit 1; }}\n")
-    write_disk(w, url, raw_bytes, False)
+    write_disk(w, url, raw_bytes, False, approved_wipe=True)
     return "".join(out)
 
 
-def write_disk(w, url, raw_bytes, set_guid):
+def write_disk(w, url, raw_bytes, set_guid, approved_wipe=False):
     """Refuse a mounted or foreign disk, then fetch, verify, write, read back and set $device_guid.
 
     The caller has defined $disk, $device_guid, $raw_sha, $zst_sha and report()."""
@@ -211,7 +214,12 @@ def write_disk(w, url, raw_bytes, set_guid):
     w("head_bytes=$(dd if=\"$disk\" bs=512 count=34 2>/dev/null | tr -d '\\000' | wc -c)\n")
     w("if [ \"$head_bytes\" != 0 ]; then\n")
     w("    if sgdisk -p \"$disk\" | grep -Fxq \"Disk identifier (GUID): $device_guid\"; then\n")
-    w("        report existing-device-guid-rewrite\n    else\n")
+    w("        report existing-device-guid-rewrite\n")
+    if approved_wipe:
+        # $wipe is empty unless the server sent an owner-approved GUID for this unit's disk.
+        w("    elif test -n \"$wipe\" && sgdisk -p \"$disk\" | grep -Fxq \"Disk identifier (GUID): $wipe\"; then\n")
+        w("        report approved-wipe\n")
+    w("    else\n")
     w("        sgdisk -p \"$disk\" || :\n        report existing-data-not-written\n")
     w("        echo EXISTING_DATA_NOT_WRITTEN\n        exit 1\n    fi\nelse\n    report blank-disk\nfi\n")
     w("archive=/run/factory.raw.zst\nmkdir -p /run\nreport fetching\n")

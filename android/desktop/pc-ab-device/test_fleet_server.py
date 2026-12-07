@@ -42,6 +42,9 @@ class FleetInstallerTest(unittest.TestCase):
         self.assertIn("case \"$address\" in 10.10.10.*/24) ;;", script)
         self.assertIn("EXISTING_DATA_NOT_WRITTEN", script)
         self.assertNotIn("sgdisk -U", script)  # the image carries the fleet disk GUID
+        # A wipe is only of the exact GUID the server sent; without one, a foreign disk is still refused.
+        self.assertIn('elif test -n "$wipe" && sgdisk -p "$disk" | grep -Fxq "Disk identifier (GUID): $wipe"; then', script)
+        self.assertIn("[0-9A-F]\\{8\\}-", script)
 
     def test_overlapping_pools_are_refused(self):
         fleet = json.loads(FLEET_FILE.read_text())
@@ -111,6 +114,27 @@ class FleetServerTest(unittest.TestCase):
         self.assertEqual(self.get("/../units.json")[0], 404)
         self.assertEqual(self.get("/units.json")[0], 404)
         self.assertEqual(self.get("/report/a;reboot")[0], 400)
+
+    def test_wipe_needs_an_approval_for_this_unit_and_disk(self):
+        _, probe = units.probe()
+        guid = "1111AAAA-2222-4333-8444-555566667777"
+        probe["disk"]["diskGuid"] = guid
+        raw = json.dumps(probe).encode()
+        self.assertEqual(self.post(raw), (200, "id=7735hs-610001\naddress=10.10.10.31/24\n"))
+        approvals = Path(self.tmp.name) / "state" / "wipe-approvals.json"
+        # A probe that read no GUID is never approved, even with an approval naming an empty GUID.
+        _, blank = units.probe()
+        approvals.write_text(json.dumps([{"unit": "7735hs-610001", "diskGuid": "", "decision": "x"}]))
+        self.assertEqual(self.post(json.dumps(blank).encode())[1], "id=7735hs-610001\naddress=10.10.10.31/24\n")
+        for wrong in ([{"unit": "7735hs-999999", "diskGuid": guid, "decision": "x"}],     # another unit
+                      [{"unit": "7735hs-610001", "diskGuid": "C6138627-326F-473F-988A-11488443072D", "decision": "x"}],  # another disk
+                      [{"unit": "7735hs-610001", "diskGuid": guid}]):                      # no decision named
+            approvals.write_text(json.dumps(wrong))
+            self.assertEqual(self.post(raw), (200, "id=7735hs-610001\naddress=10.10.10.31/24\n"))
+        approvals.write_text(json.dumps([{"unit": "7735hs-610001", "diskGuid": guid.lower(), "decision": "owner, chat, 2026-12-07"}]))
+        self.assertEqual(self.post(raw), (200, f"id=7735hs-610001\naddress=10.10.10.31/24\nwipe={guid.upper()}\n"))
+        approvals.unlink()
+        self.assertEqual(self.post(raw)[1], "id=7735hs-610001\naddress=10.10.10.31/24\n")
 
     def test_refusals(self):
         _, probe = units.probe(cpu="AMD Ryzen 5 6600H with Radeon Graphics")
