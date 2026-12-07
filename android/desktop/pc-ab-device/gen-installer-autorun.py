@@ -167,6 +167,17 @@ def render_fleet(fleet):
     w(f"device_guid={guid}\n")
     w(f"raw_sha={raw_sha}\nzst_sha={zst_sha}\n")
     w(f"server={server}\n")
+    # A stop must not need a person at the unit: report it, wait, and restart. PXE then runs this again, so a
+    # refusal that is later resolved on the server (e.g. a wipe approval) proceeds without touching the unit.
+    w("stopped() {\n")
+    w("    rc=$?\n")
+    w("    trap - EXIT\n")
+    w("    [ \"$rc\" = 0 ] && return 0\n")
+    w("    echo \"AWAI_FLEET_STOPPED rc=$rc; restarting in 60 s\"\n")
+    w("    wget -q -T 10 -O /dev/null \"$server/report/stopped-rc-$rc?unit=${id:-}\" 2>/dev/null || :\n")
+    w("    sync; sleep 60; reboot -f\n")
+    w("}\n")
+    w("trap stopped EXIT\ntrap 'exit 143' TERM\n")
     w(f"printf '%s\\n' {shell_word(fleet['banner'])}\n")
     # The unit id goes with every report once registered, so the server can tell units apart even when
     # they share a sender address (NAT, a VM's user networking).
