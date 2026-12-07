@@ -202,6 +202,9 @@ def render_fleet(fleet):
     w("report \"disk-size=$size-ss=$ss\"\ntest \"$ss\" = 512\n")
     w(f"test \"$size\" -ge {raw_bytes} || {{ echo DISK_TOO_SMALL; exit 1; }}\n")
     write_disk(w, url, raw_bytes, False, approved_wipe=True)
+    # Nobody needs to be at the unit to start it from its disk: the server stops answering its PXE once
+    # it reports done, so this restart passes PXE by. busybox reboot -f does not need a working init.
+    w("report rebooting\nsleep 5\nreboot -f\n")
     return "".join(out)
 
 
