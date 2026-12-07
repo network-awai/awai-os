@@ -1002,3 +1002,7 @@ Object.prototype.SUPPORT_DISCLOSURE;
 Object.prototype.RELAY_DISCLOSURE;
 Object.prototype.OPTIMISM_DISCLOSURE;
 Object.prototype.chatDisclosure;
+
+// IndexedDB transaction handlers used by src/identity/device.js (#549).
+Object.prototype.onabort;
+Object.prototype.oncomplete;
