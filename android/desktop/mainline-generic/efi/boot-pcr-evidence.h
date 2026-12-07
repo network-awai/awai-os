@@ -33,6 +33,7 @@ static inline void report_boot_pcrs(const EfiSystemTable *system,
     }
     print_pcr_digest(system, u"AWAI_EFI_TPM2_PCR4_SHA256=", snapshot.boot_manager);
     print_pcr_digest(system, u"AWAI_EFI_TPM2_PCR7_SHA256=", snapshot.secure_boot);
+    print_pcr_digest(system, u"AWAI_EFI_TPM2_PCR13_SHA256=", snapshot.gbl_epoch);
     system->con_out->output_string(system->con_out, u"AWAI_EFI_TPM2_PCR_READ=COMPLETE\r\n");
 }
 

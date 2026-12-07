@@ -78,6 +78,8 @@ enum awai_efi_registration_reason {
      * has left factory state, so the GBL cannot commission it again. The firmware boot path (boot order, PXE
      * attempts, firmware update) differs from the one recorded at commissioning (AWAI-4327). */
     AWAI_EFI_TPM_POLICY_MISMATCH = 10,
+    /* PCR 13 already held a measurement other than this EFI's policy epoch, or the extend failed (AWAI-4329). */
+    AWAI_EFI_GBL_MEASUREMENT = 11,
 };
 /* Refusal for an enrolled policy that could not be attached on the factory commissioning path: a snapshot that
  * cannot be read is a storage fault; a readable one that is past factory state means the device was commissioned

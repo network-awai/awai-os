@@ -173,6 +173,10 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         return AWAI_EFI_PROVIDER_POLICY;
     if (!awai_tpm_nv_bind_tcg2(registrar, request.rollback))
         return AWAI_EFI_TPM_TRANSPORT;
+    if (!awai_tpm_measure_gbl_epoch(request.rollback)) {
+        report_boot_pcrs(system_table, request.rollback, linked_pcr_source);
+        return AWAI_EFI_GBL_MEASUREMENT;
+    }
     const bool needs_commissioning = request.enrolled_policy
         && !awai_tpm_nv_attach_enrolled_policy(request.rollback, request.enrolled_policy);
     if (needs_commissioning && !request.factory_environment && !request.migration) {
