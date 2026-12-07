@@ -11,6 +11,9 @@ Reads no private key. Signing happens elsewhere (sign-request.py, owner-approved
   uefi-auth.py check VAR CERT.pem SIGNER.pem FILE.auth
       re-derives the ESL and the signed bytes from the certificate and verifies FILE.auth
 
+VAR is PK, KEK or db (full writes, Setup Mode, 2026-12-07T00:00:00Z) or db-append or dbx-append (APPEND_WRITE of
+one certificate to db or dbx in User Mode, signed by KEK, 2026-12-07T08:00:00Z).
+
 The timestamp and the signature owner GUID are fixed, so the same certificate always gives the same
 ESL and the same bytes to sign.
 """
@@ -27,9 +30,14 @@ X509 = uuid.UUID("a5c059a1-94e4-4aa7-87b5-ab155c2bf072")    # EFI_CERT_X509_GUID
 PKCS7 = uuid.UUID("4aafd29d-68df-49ee-8aa9-347d375665a7")   # EFI_CERT_TYPE_PKCS7_GUID
 GLOBAL = uuid.UUID("8be4df61-93ca-11d2-aa0d-00e098032b8c")  # EFI_GLOBAL_VARIABLE
 IMAGE_DB = uuid.UUID("d719b2cb-3d3a-4596-a3bc-dad00e67656f")  # EFI_IMAGE_SECURITY_DATABASE_GUID
-VARIABLES = {"PK": GLOBAL, "KEK": GLOBAL, "db": IMAGE_DB}
-SIGNER_ROLE = {"PK": "PK", "KEK": "PK", "db": "KEK"}
 ATTRIBUTES = 0x01 | 0x02 | 0x04 | 0x20  # NV, BS, RT, TIME_BASED_AUTHENTICATED_WRITE_ACCESS
+APPEND = ATTRIBUTES | 0x40               # + APPEND_WRITE
+APPEND_TIMESTAMP = (2026, 12, 7, 8, 0, 0)
+# VAR: (UEFI variable name, vendor GUID, attributes, EFI_TIME)
+VARIABLES = {"PK": ("PK", GLOBAL, ATTRIBUTES, TIMESTAMP), "KEK": ("KEK", GLOBAL, ATTRIBUTES, TIMESTAMP),
+             "db": ("db", IMAGE_DB, ATTRIBUTES, TIMESTAMP),
+             "db-append": ("db", IMAGE_DB, APPEND, APPEND_TIMESTAMP), "dbx-append": ("dbx", IMAGE_DB, APPEND, APPEND_TIMESTAMP)}
+SIGNER_ROLE = {"PK": "PK", "KEK": "PK", "db": "KEK", "db-append": "KEK", "dbx-append": "KEK"}
 
 
 def der_of(cert: Path) -> bytes:
@@ -37,8 +45,8 @@ def der_of(cert: Path) -> bytes:
                           capture_output=True, check=True).stdout
 
 
-def efi_time() -> bytes:
-    year, month, day, hour, minute, second = TIMESTAMP
+def efi_time(var: str = "PK") -> bytes:
+    year, month, day, hour, minute, second = VARIABLES[var][3]
     return struct.pack("<HBBBBBBIhBB", year, month, day, hour, minute, second, 0, 0, 0, 0, 0)
 
 
@@ -49,7 +57,8 @@ def esl(cert: Path) -> bytes:
 
 
 def tosign(var: str, cert: Path) -> bytes:
-    return var.encode("utf-16-le") + VARIABLES[var].bytes_le + struct.pack("<I", ATTRIBUTES) + efi_time() + esl(cert)
+    name, guid, attributes, _ = VARIABLES[var]
+    return name.encode("utf-16-le") + guid.bytes_le + struct.pack("<I", attributes) + efi_time(var) + esl(cert)
 
 
 def _length(data: bytes, at: int):
@@ -97,9 +106,9 @@ def _der_length(length: int) -> bytes:
     return bytes([0x80 | len(raw)]) + raw
 
 
-def auth(cert: Path, signature: bytes) -> bytes:
+def auth(var: str, cert: Path, signature: bytes) -> bytes:
     certificate = struct.pack("<IHH", 24 + len(signature), 0x0200, 0x0EF1) + PKCS7.bytes_le + signature
-    return efi_time() + certificate + esl(cert)
+    return efi_time(var) + certificate + esl(cert)
 
 
 def split_auth(data: bytes):
@@ -124,10 +133,10 @@ def main(argv):
         output = Path(argv[6])
         if output.exists():
             raise SystemExit(f"{output} exists.")
-        output.write_bytes(auth(cert, signature))
+        output.write_bytes(auth(var, cert, signature))
     elif command == "check" and len(argv) == 6:
         timestamp, signature, payload = split_auth(Path(argv[5]).read_bytes())
-        if timestamp != efi_time() or payload != esl(cert):
+        if timestamp != efi_time(var) or payload != esl(cert):
             raise SystemExit("The timestamp or the signature list differs from the certificate.")
         verify(tosign(var, cert), signature, Path(argv[4]))
     else:

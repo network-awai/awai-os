@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sign one EFI image with the 7735HS product db key held in 1Password (AWAI-4316).
 
-  sign-efi.py OSSLSIGNCODE IN.efi SHA256 OUT.efi
+  sign-efi.py [--key v1|v2] OSSLSIGNCODE IN.efi SHA256 OUT.efi      (default key: v2)
 
 The input must match its stated SHA-256 and carry no signature. The key is read once with `op document get`,
 which asks the owner to approve in 1Password, kept in this process, passed to osslsigncode on stdin, and never
@@ -17,15 +17,20 @@ import sys
 
 resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 HERE = Path(__file__).resolve().parent
-TITLE = "Awai OS 7735HS UEFI Secure Boot db v1"
-CERT = HERE / "certs/7735hs-db-v1.pem"
-LEAF = "f3cf86caba4898bd24346ab02a3646872da53b0c21f8d969b72214dc752284ab"
+KEYS = {  # db v1 was exposed in an agent session log on 2026-12-07 and is being replaced by v2 (AWAI-4316).
+    "v1": "f3cf86caba4898bd24346ab02a3646872da53b0c21f8d969b72214dc752284ab",
+    "v2": "ab8a664b3c8a08b6c4455036a25b968c6553b2c050fa7b6dde4ff659a538fc8a",
+}
 SECRET_BLOCK = re.compile(rb"-----BEGIN (?:RSA |EC )?PRIVATE KEY-----.+?-----END (?:RSA |EC )?PRIVATE KEY-----\n?", re.S)
 
 
 def main(argv):
-    if len(argv) != 5:
+    version = "v2"
+    if len(argv) > 2 and argv[1] == "--key":
+        version, argv = argv[2], argv[:1] + argv[3:]
+    if len(argv) != 5 or version not in KEYS:
         raise SystemExit(__doc__)
+    TITLE, CERT, LEAF = f"Awai OS 7735HS UEFI Secure Boot db {version}", HERE / f"certs/7735hs-db-{version}.pem", KEYS[version]
     signer, source, expected, output = argv[1], Path(argv[2]), argv[3], Path(argv[4])
     part = output.with_suffix(".part")
     if output.exists() or part.exists():
@@ -41,7 +46,8 @@ def main(argv):
     cert_public = subprocess.run(["openssl", "x509", "-in", CERT, "-noout", "-pubkey"], capture_output=True, check=True).stdout
     document = subprocess.run(["op", "document", "get", TITLE, "--vault", "Private", "--force"], capture_output=True, timeout=1800)
     if document.returncode:
-        raise SystemExit("1Password did not return the db document.")
+        # Never debug this by running `op document get` by hand: its output is the private key.
+        raise SystemExit("1Password did not return the db document (approval declined, timed out, or the app is locked).")
     blocks = SECRET_BLOCK.findall(document.stdout)
     del document
     if len(blocks) != 1:
