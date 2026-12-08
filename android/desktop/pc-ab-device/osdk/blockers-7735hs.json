@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T08:25:00Z",
+  "recordedAt": "2026-12-08T09:00:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -759,6 +759,63 @@
       "measured": 3,
       "measuredAt": "2026-12-08T08:18:00Z",
       "measureSource": "delegated-sign.py refusal + ledger.jsonl times"
+    },
+    {
+      "blockerId": "b-vm-ui-unreachable",
+      "issueKey": "AWAI-4357",
+      "blocks": [
+        "VM HOME check of RC 126 (HOME -> network.awai.home, Quickstep alive)"
+      ],
+      "statement": "RC 126 and RC 125 (control) both boot in the OVMF Secure Boot + swtpm VM with AVB green, but Android never reaches UI: cameraserver/media/traced restart every ~15 s (zygote restart loop) for 10 min, kernel console stays on the framebuffer. Same in 125, so it is not a 126 regression. Likely the 7735HS product graphics stack on virtio-vga, or 117 factory userdata/metadata; serial carries no Android log, the RC is user/release-keys (no adb, -nic none).",
+      "metric": "HOME checks of RC 126 that can observe the home screen",
+      "unit": "check",
+      "comparator": ">=",
+      "threshold": 1,
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "unit-home-check",
+          "label": "HOME check on the 7735HS unit after the 125 -> 126 OTA (unit-ota step): screenshot + cmd package resolve-activity over Agent access/adb",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "unit-ota already in route; owner offers the OTA"
+        },
+        {
+          "actionId": "vm-loop-diagnose",
+          "label": "Find which service crashes in the VM (loop seen in 125 too) to make VM acceptance able to reach UI",
+          "step": "elevate",
+          "needsOwner": false,
+          "costHours": 3,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "needs a log channel; user build has no shell"
+        },
+        {
+          "actionId": "emu-priority-check",
+          "label": "Emulator check of the -1 priority mechanism (AwaiHome 0 non-privileged vs Launcher3 -1 privileged): HOME role and Quickstep alive",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "AVD Awai_Home_AWAI4357; earlier run rejected the component-override"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-08T08:58:00Z",
+          "measured": 0,
+          "note": "126 and 125 VM: AVB green, restart loop, no UI"
+        }
+      ],
+      "measured": 0,
+      "measuredAt": "2026-12-08T08:58:00Z",
+      "measureSource": "gad VM runs run.m8UGzc (126) and run.R8NNjf (125) QMP screendumps"
     }
   ]
 }
