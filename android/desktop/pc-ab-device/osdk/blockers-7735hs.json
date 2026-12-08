@@ -977,7 +977,7 @@
       "threshold": 0,
       "probe": {
         "kind": "manual",
-        "how": "workspaces/claude/awai-home-ui-loop/flow.sh OUT pc APK: screenrecord, scene-cut frames, page errors, setupRemounts counter; home.sh OUT pc: Home interactions (All apps -> back, agenda -> back, scroll), counts Home loading-state appearances; phone mode runs flow.sh first (mobile setup is separate from PC setup); cdp forwards to webview_devtools_remote_<pidof network.awai.home> (the first socket can be the Store); adb is pinned to -s ${ANDROID_SERIAL:-emulator-5554} (tick-12: a second device made the cleanup fail); kbd.sh OUT N: Tab walk with focused element, focus ring, :focus-visible and screencap per press"
+        "how": "workspaces/claude/awai-home-ui-loop/flow.sh OUT pc APK: screenrecord, scene-cut frames, page errors, setupRemounts counter; home.sh OUT pc: Home interactions (All apps -> back, agenda -> back, scroll), counts Home loading-state appearances; phone mode runs flow.sh first (mobile setup is separate from PC setup); cdp forwards to webview_devtools_remote_<pidof network.awai.home> (the first socket can be the Store); adb is pinned to -s ${ANDROID_SERIAL:-emulator-5554} (tick-12: a second device made the cleanup fail); kbd.sh OUT N: Tab walk with focused element, focus ring, :focus-visible and screencap per press; apps.sh OUT: All apps opened with Enter from the dock, search (match, no match), Tab to a result, Escape, Back, focus after each"
       },
       "actions": [
         {
@@ -1119,6 +1119,16 @@
           "delta": -1,
           "state": "done",
           "basis": "tick-11 (dark mode, pc, Store installed since tick-09): Apps grid showed 'Store' tile and 'itonami Store'. Fix build on the AVD: grid labels end Store, Appearance; errors 0, loadingShown 0"
+        },
+        {
+          "actionId": "allapps-escape-focus",
+          "label": "Escape leaves All apps (first clears a search with text) and focus returns to the control that opened it",
+          "step": "android/client/client.js navigate() keeps the Home opener; document keydown Escape in the apps route; test/home-nav.test.mts",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -1,
+          "state": "done",
+          "basis": "tick-14 before: Escape twice stayed in All apps, Back put focus on the clock heading. After (fix build on the AVD): Escape -> Home with focus on 'All apps'; Escape in a search with text clears it first; Back also returns focus; page errors 0"
         }
       ],
       "history": [
@@ -1196,11 +1206,21 @@
           "at": "2026-12-09T03:06:00Z",
           "measured": 0,
           "note": "tick-13: keyboard walk, 22 stops in reading order, all with a visible focus ring and in view; new defects 0"
+        },
+        {
+          "at": "2026-12-09T03:20:00Z",
+          "measured": 1,
+          "note": "tick-14: D15 All apps ignores Escape and Back leaves focus on the clock heading instead of the All apps button"
+        },
+        {
+          "at": "2026-12-09T03:27:00Z",
+          "measured": 0,
+          "note": "tick-14 fix build: Escape closes All apps (clears search text first), focus returns to All apps; errors 0"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T03:06:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-13"
+      "measuredAt": "2026-12-09T03:27:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-14"
     },
     {
       "blockerId": "b-home-avd-lock",

@@ -93,7 +93,15 @@ function notify(text,persistent=false) { status.textContent=text; clearTimeout(s
 function readLocal(key,fallback) { try { const v=localStorage.getItem(key); return v?JSON.parse(v):fallback; } catch { notify(copy().readLocalError); return fallback; } }
 function writeLocal(key,data) { localStorage.setItem(key,JSON.stringify(data)); }
 function refresh() { if(host){native=JSON.parse(host.snapshot()); catalog=JSON.parse(host.catalog());} }
-function navigate(next) { route=next; query=''; render(); root.querySelector('h1')?.focus(); window.scrollTo(0,0); }
+// AWAI-4358 D15: Home keeps its React tree (homeHost), so the control that left Home still exists on return;
+// focus goes back to it instead of the clock heading.
+let homeOpener=null;
+function navigate(next) { const from=route; if(from==='home'&&next!=='home')homeOpener=document.activeElement; route=next; query=''; render();
+  const back=next==='home'&&homeOpener&&homeOpener.isConnected&&root.contains(homeOpener)?homeOpener:null; homeOpener=next==='home'?null:homeOpener;
+  if(back)back.focus(); else root.querySelector('h1')?.focus(); if(!back)window.scrollTo(0,0); }
+// Escape leaves All apps like the back button; in a search field that has text it only clears the text (the browser does that).
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented||mode!=='home'||route!=='apps'||document.querySelector('dialog[open]'))return;
+  if(e.target instanceof HTMLInputElement&&e.target.type==='search'&&e.target.value)return; e.preventDefault(); navigate('home');});
 function page(title, back) { const p=el('section','page'); const bar=el('header','app-bar'); if(back){const b=button('‹',back,'back'); b.setAttribute('aria-label',copy().backAria);bar.append(b);} const h=el('h1','',title); h.tabIndex=-1;bar.append(h);p.append(bar);root.append(p);return p; }
 function search(parent,label,onInput) { const box=el('search','search-box'); const id='search-'+Math.random().toString(36).slice(2); const input=el('input');input.id=id;input.name='query';input.type='search';input.placeholder=label;input.setAttribute('aria-label',label);input.enterKeyHint='search';input.spellcheck=false;input.autocapitalize='none';input.addEventListener('input',()=>onInput(input.value));box.append(icon('search'),input);parent.append(box);return input; }
 function appButton(label,name,action,realIcon) { const b=button('',action,'app-button');const box=el('span','icon-box'); if(realIcon){const i=el('img','system-app-icon');i.src=realIcon;i.alt='';i.width=32;i.height=32;box.append(i);}else box.append(icon(name));b.append(box,el('span','app-label',label));return b; }
