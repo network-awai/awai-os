@@ -1744,6 +1744,56 @@
       "blocks": [
         "itonami-apps-M5"
       ]
+    },
+    {
+      "blockerId": "b-owner-decision-queue",
+      "issueKey": "AWAI-4357",
+      "statement": "Since tick 49 (16:30Z) every open blocker's next closing step is owner-gated or blocked on a tool fault; agent ticks 49-55 moved no maturity number. The system constraint is the owner decision queue, not agent capacity.",
+      "metric": "proposed needsOwner actions on open blockers, plus owner-gated route edges and decisions the owner was asked for in chat",
+      "threshold": 3,
+      "comparator": "<=",
+      "unit": "decisions",
+      "measured": 16,
+      "measuredAt": "2026-12-08T19:20:00Z",
+      "measureSource": "blockers.mts status 19:19Z: 15 proposed needsOwner actions across 8 open blockers (gad-disk 3, bios-pxe 2, home-avd-lock 2, media-inference 5, syachi-ui 1, macos-runner 2) + unit-ota approval on 609cbf (owner approval for unit deployment). Orca restart and the api.murakumo.cloud source repo were also asked in chat but have no blocker action yet.",
+      "blocks": [
+        "ship-1212",
+        "itonami-apps-M5"
+      ],
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "owner-decision-batch",
+          "label": "Put the queue to the owner as one ranked list (route impact first: unit-ota, AVD wipe, Orca restart) instead of per-tick questions",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.2,
+          "delta": 0,
+          "state": "done",
+          "basis": "asked in chat at ticks 48-55; ranked list in the tick 55 report"
+        },
+        {
+          "actionId": "owner-decides-top3",
+          "label": "Owner decides unit-ota on 609cbf, AVD recreation (b-home-avd-lock) and Orca restart",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.2,
+          "delta": 3,
+          "state": "proposed",
+          "basis": "these three unblock the ship route and both agent loops"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-08T19:20:00Z",
+          "field": "defined",
+          "from": null,
+          "to": 16,
+          "reason": "redefinition: ledger ticks 49-55 show no agent-side movement; the constraint moved to owner decisions"
+        }
+      ]
     }
   ]
 }
