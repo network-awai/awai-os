@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T01:08:00Z",
+  "recordedAt": "2026-12-08T01:40:32Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -159,6 +159,16 @@
           "delta": 0,
           "state": "done",
           "basis": "The feed key is device + installed build, so an offer reaches every unit on that build, not 609cbf alone. Live feed 2026-12-07: 117->123, 121->122, 122->123; 123 and 124 have no offer. Precedent #685 (owner approved each offer). Inputs on gad: target-files 117 and 123 in awai-4307-pilot-feed-123/staging; signed OTA 125 (sha256 8cdd4973...). Still to make: the signed target-files zip for 125 (~2.6 GiB, gad 59 GiB free vs 55 floor) and the Ed25519 release manifest. Owner steps: approve the offer, the manifest signature, and the public release-asset upload. publish-index.py checks public byte ranges, so it runs after upload.; done 2026-12-08 (owner chose this route): release awai-meiji-7735hs-1796450125-os-ota (prerelease, asset sha256 8cdd4973...), manifest signed via owner 1Password approval, publish-index.py exit 0 for 117 and 123, awai-os #741 fcb9dd98, Worker version 95bdadf0; live feed: 117 -> 125, 123 -> 125"
+        },
+        {
+          "actionId": "comet-hid",
+          "label": "Drive 609cbf's setup, Updater install and Agent access through the Comet (kvm-pilot 1.0.1, HID gated per call)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "2026-12-08: kvm-pilot authenticates to glkvm.local (V1.8.5, user admin, password via op run), info and HID work; blocked by b-comet-video-609cbf (no screen to act on). The Wi-Fi password is still entered by the owner."
         }
       ],
       "history": [
@@ -182,11 +192,18 @@
           "from": "pilot-feed-125 proposed",
           "to": "pilot-feed-125 done",
           "reason": "owner decision 2026-12-08: pilot feed 117/123 -> 125; offers live"
+        },
+        {
+          "at": "2026-12-08T01:40:32Z",
+          "field": "actions",
+          "from": null,
+          "to": "+ comet-hid",
+          "reason": "owner approved kvm-pilot; the Comet API works except video"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-08T00:40:30Z",
-      "measureSource": "gad: ping up, nmap -Pn -p 5555,37000-44000 --open: 0 open (tick 15; the 19:45Z value of tick 14 was a recording error, actual ~00:15Z)"
+      "measuredAt": "2026-12-08T01:40:32Z",
+      "measureSource": "gad: nmap -Pn -p 5555,37000-44000 --open: 0 open"
     },
     {
       "blockerId": "b-kotoba-1403",
@@ -292,6 +309,57 @@
       "measured": 10,
       "measuredAt": "2026-12-08T00:40:45Z",
       "measureSource": "kanji/itonami-p0-dapp-ontology pnpm probe (osdk-signal-probe.mts --probe --fetch), probes/osdk-signals-2026-12-08T00-40-45Z.json"
+    },
+    {
+      "blockerId": "b-comet-video-609cbf",
+      "issueKey": "AWAI-4349",
+      "blocks": [
+        "comet-hid"
+      ],
+      "statement": "The Comet attached to 609cbf reports no HDMI signal, so no screen can be captured or acted on.",
+      "metric": "Comet hdmi_signal",
+      "unit": "signal",
+      "comparator": ">=",
+      "threshold": 1,
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "wake-hid",
+          "label": "Wake the display with a mouse move and a Shift key",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.1,
+          "delta": 0,
+          "state": "done",
+          "basis": "2026-12-08T01:3xZ: no change (hdmi_signal stayed false)"
+        },
+        {
+          "actionId": "owner-hdmi-check",
+          "label": "Owner checks the HDMI cable and that 609cbf's display is on (unit answers ping 10.10.10.98)",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "the owner saw video in the web UI shortly before; the unit is on the network"
+        },
+        {
+          "actionId": "atx-wire",
+          "label": "Wire the Comet ATX board for out-of-band reset",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "kvm-pilot preflight CRITICAL: no out-of-band reset path"
+        }
+      ],
+      "history": [],
+      "measured": 0,
+      "measuredAt": "2026-12-08T01:40:32Z",
+      "measureSource": "kvm-pilot snapshot: 503, online=True hdmi_signal=False streamer_idle=True"
     }
   ]
 }
