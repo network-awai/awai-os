@@ -153,6 +153,11 @@
           "at": "2026-12-08T07:11Z",
           "result": "partial",
           "note": "#777 merged d4b523d1 (Neon): setup actions above the fold at 360x640/375x812, wallpaper full-bleed at 1280x800/1920x1080. Left: SetupWizard patch restyle, VM acceptance, flip --setup-engine default to react"
+        },
+        {
+          "at": "2026-12-08T12:01Z",
+          "result": "partial",
+          "note": "#795 merged 434929e9 (Neon): Theme.AwaiSetup over all SetupWizard-owned pages; apply/reverse re-checked on 1d158e23. Left: APK build + visual/provisioning acceptance (VM cannot reach UI on the RC line), flip --setup-engine default to react"
         }
       ]
     },
