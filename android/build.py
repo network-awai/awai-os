@@ -250,6 +250,11 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     if kind == 'store':
         query_packages = (*query_packages, 'network.awai.installer')
     listed=''.join(f'<package android:name="{p}"/>' for p in query_packages if p not in known)
+    # AWAI-4358 D20: rotating, resizing or plugging a keyboard into the PC recreated Home's activity, which reloaded
+    # its page and dropped All apps, the search text and keyboard focus. Home keeps its WebView instead; the page's
+    # layout follows the viewport and HostActivity.onConfigurationChanged re-renders. uiMode, fontScale and locale
+    # still recreate the activity because the host reads them in onCreate.
+    keep = ' android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"' if kind == 'home' else ''
     return f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="{version}" android:versionName="0.1.{version-1}">
       <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37"/>{perms}
       <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
@@ -257,7 +262,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
       <intent><action android:name="android.intent.action.DIAL"/></intent><intent><action android:name="android.media.action.STILL_IMAGE_CAMERA"/></intent>
       <package android:name="network.awai.drive"/><package android:name="network.awai.yataverse"/><package android:name="network.itonami.yotei"/><package android:name="network.itonami.torihiki"/><package android:name="network.awai.store"/>{listed}<provider android:authorities="network.itonami.yotei.agenda"/></queries>
       <application android:theme="@style/{theme}" android:label="{title}" android:icon="{appicon}"{round_icon} android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="{str(debuggable).lower()}" android:enableOnBackInvokedCallback="true">
-      <activity android:name="{activity}" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+      <activity android:name="{activity}" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"{keep}>
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>{home}</activity>{extra}</application></manifest>'''
 
 def validate_itonami_qa_args(ap, args):

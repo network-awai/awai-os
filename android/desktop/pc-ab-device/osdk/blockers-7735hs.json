@@ -1169,6 +1169,16 @@
           "delta": -1,
           "state": "done",
           "basis": "tick-20 hover.mts (CDP mouse, press released outside so nothing is clicked): before, hover changed only for app tiles and dock items, pressed changed for none of 5 control kinds. Fix build: hover and pressed change for 5 of 5"
+        },
+        {
+          "actionId": "d20-keep-page-on-config-change",
+          "label": "Home keeps its WebView across rotation, resize and keyboard; search box keeps query and focus after a host refresh",
+          "step": "android/build.py configChanges for home; HostActivity.onConfigurationChanged -> awaiRefresh; client.js search() value and awaiRefresh focus",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": -1,
+          "state": "done",
+          "basis": "tick-22 fixed/steps.log: rotation keeps All apps, \"set\" and focus"
         }
       ],
       "history": [
@@ -1311,11 +1321,21 @@
           "at": "2026-12-08T20:12:00Z",
           "measured": 0,
           "note": "tick-21: long press on tile, clock and agenda: no selection, no stray launch; new defects 0 (no long-press actions: feature gap, not counted)"
+        },
+        {
+          "at": "2026-12-08T20:27:55Z",
+          "measured": 1,
+          "note": "tick-22 main build: D20, rotation (also resize, keyboard plug) recreated HomeActivity and reloaded the page: All apps, search text and focus lost"
+        },
+        {
+          "at": "2026-12-08T20:27:55Z",
+          "measured": 0,
+          "note": "tick-22 fix build: rotation keeps All apps, search text and focus; D20 1 -> 0"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-08T20:12:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-21"
+      "measuredAt": "2026-12-08T20:27:55Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-22"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1332,9 +1352,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop (unconfirmed observations and feature gaps not counted)"
       },
-      "measured": 0.6,
-      "measuredAt": "2026-12-08T20:12:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop tick-17..21 READMEs: 0, 1 (D17), 1 (D18), 1 (D19), 0 = 3/5",
+      "measured": 0.8,
+      "measuredAt": "2026-12-08T20:27:55Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop tick-18..22 READMEs: 1 (D17), 1 (D18), 1 (D19), 0, 1 (D20) = 4/5",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1362,6 +1382,11 @@
           "at": "2026-12-08T20:12:00Z",
           "measured": 0.6,
           "note": "Defined. b-home-ui-defects returns to 0 at the end of every tick, so it cannot show whether Home still hides defects. Ticks 9-21 found D14-D19 (6 in 13 ticks, 0.46/tick); the last 5 found 3."
+        },
+        {
+          "at": "2026-12-08T20:27:55Z",
+          "measured": 0.8,
+          "note": "tick-22 (rotation, process death; first of probe-untested-angles) found D20. Untested angles left: WebView reload under memory pressure, RTL locale"
         }
       ]
     },
