@@ -2,7 +2,7 @@
   "routeId": "route-7735hs-wired-adb",
   "issueKey": "AWAI-4349",
   "ownerPenaltyHours": 1,
-  "current": "wifi-paired",
+  "current": "eth-only-125",
   "goal": "wired-adb",
   "states": {
     "wifi-adb-125": "609cbf on RC 125, on Wi-Fi NSD1K-B6A0-a (always-allowed for wireless debugging), Agent access shows adb connect 192.168.1.35:34291, not yet paired; Ethernet unplugged (2026-12-08)",
@@ -18,7 +18,8 @@
     "r-installed": "609cbf runs RC 126",
     "r-consent": "owner pressed Turn on over Ethernet; awai-ethernet:<iface> recorded as trusted; pairing code shown",
     "r-paired": "agent host paired over Ethernet",
-    "wired-adb": "adb from gad over Ethernet 10.10.10.x works, Wi-Fi not required (goal)"
+    "wired-adb": "adb from gad over Ethernet 10.10.10.x works, Wi-Fi not required (goal)",
+    "eth-only-125": "Ethernet replugged; Android lingered then tore down Wi-Fi (Ethernet became default), so the TLS service stopped; port 34291 refused on 10.10.10.98 (2026-12-08 04:08Z)"
   },
   "edges": [
     {
@@ -38,14 +39,30 @@
       ]
     },
     {
+      "actionId": "X-wifi-back",
+      "from": "eth-only-125",
+      "to": "wifi-paired",
+      "label": "Owner unplugs Ethernet; Wi-Fi rejoins (always-allowed network); Agent access Turn on by keys; the Mac key is already paired",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "measured 2026-12-08: the paired key survives; Wi-Fi rejoin is automatic for a saved network"
+    },
+    {
       "actionId": "W-replug",
       "from": "wifi-paired",
       "to": "eth-replugged-wifi-up",
       "label": "Owner replugs Ethernet; check whether Wi-Fi stays associated",
       "costHours": 0.05,
       "needsOwner": true,
-      "state": "proposed",
-      "basis": "2026-12-08: Settings refused to switch to Wi-Fi while Ethernet was connected; whether an already-joined Wi-Fi survives a replug is unknown"
+      "state": "done",
+      "basis": "2026-12-08: Settings refused to switch to Wi-Fi while Ethernet was connected; whether an already-joined Wi-Fi survives a replug is unknown",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:07:13Z",
+          "result": "owner replugged; eth0 10.10.10.98 became the default network, Wi-Fi network marked lingering"
+        }
+      ]
     },
     {
       "actionId": "W-eth-probe",
@@ -54,8 +71,18 @@
       "label": "adb connect 10.10.10.98:<TLS port> from gad: the TLS service may listen on all interfaces while Wi-Fi is up",
       "costHours": 0.05,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "probe, unmeasured; README: if Wi-Fi is lost the TLS service stops, so this still depends on Wi-Fi; measured 2026-12-08: the TLS port 34291 listens on :: (all interfaces), so the probe hinges only on Wi-Fi staying up after the replug"
+      "state": "failed",
+      "basis": "probe, unmeasured; README: if Wi-Fi is lost the TLS service stops, so this still depends on Wi-Fi; measured 2026-12-08: the TLS port 34291 listens on :: (all interfaces), so the probe hinges only on Wi-Fi staying up after the replug",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:07:40Z",
+          "result": "worked during the linger window only: adb via gad tunnel to 10.10.10.98:34291 -> device, build 1796450125"
+        },
+        {
+          "at": "2026-12-08T04:08:06Z",
+          "result": "Wi-Fi torn down; both transports offline; 10.10.10.98:34291 connection refused; Ethernet ping ok"
+        }
+      ]
     },
     {
       "actionId": "T-tcpip",
@@ -79,7 +106,7 @@
     },
     {
       "actionId": "R-tree",
-      "from": "wifi-adb-125",
+      "from": "eth-only-125",
       "to": "r-tree",
       "label": "Find the tree/product that built 125 (gad: awai-desktop-e0b6e768/src, out/ 41G is lineage_virtio_x86_64); apply-agent-access.sh --check then apply",
       "costHours": 0.3,
@@ -184,11 +211,11 @@
     "Before a unit goes to a customer: Agent access > Turn off and forget agents."
   ],
   "computed": {
-    "at": "2026-12-08T04:05Z",
-    "W": "0.2 h, 2 owner steps, weight 2.2",
-    "T": "0.2 h, 3 owner steps, weight 3.2",
+    "at": "2026-12-08T04:12Z",
+    "W": "failed: Android keeps Wi-Fi only for the linger window after Ethernet returns; the TLS service then stops",
+    "T": "0.2 h, 3 owner steps, weight 3.2; until reboot; owner's adb-policy decision",
     "R": "5.4 h, 3 owner steps, weight 8.4",
-    "R-later-unit": "0.3 h, 2 owner steps (consent, pair) once RC 126 is in the provisioned image",
-    "best": "Planner picks W (weight 2.2) as a probe on 125; it still needs Wi-Fi. T (weight 3.2) lasts until reboot and needs the owner's adb-policy decision. R (weight 8.4) is the durable wired path and the fleet default; its first gate is the gad disk (measure the incremental services build)."
+    "R-later-unit": "0.3 h, 2 owner steps once RC 126 is in the provisioned image",
+    "best": "R is the only path that keeps adb over Ethernet with Wi-Fi gone; T is the stopgap until reboot"
   }
 }
