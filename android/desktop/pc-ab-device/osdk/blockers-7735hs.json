@@ -892,8 +892,28 @@
           "needsOwner": false,
           "costHours": 0.5,
           "delta": 1,
+          "state": "done",
+          "basis": "source: AgentHome.tsx defaulted lang to ja before HomeDevice loaded; fixed to page locale. firstpaint before [\"読み込み中…\",...] after [\"Loading…\",...] with <html lang=en>"
+        },
+        {
+          "actionId": "stable-osdk-client",
+          "label": "Keep the Home OSDK client while the host snapshot is unchanged",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.3,
+          "delta": 1,
+          "state": "done",
+          "basis": "D3 found in tick-02: each awaiRefresh rebuilt engine+client and flashed Loading. 3 refreshes -> loading flashes 1 before, 0 after"
+        },
+        {
+          "actionId": "preload-setup-images",
+          "label": "Preload the setup logo and wallpaper so step 1 first paints with them",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.3,
+          "delta": 1,
           "state": "proposed",
-          "basis": "frame 'loading' in tick-01 after/flow-pc.mp4; not found in android/client or android/home sources by grep"
+          "basis": "D4: tick-02 frames show step 1 painted once without logo and wallpaper (cold image load)"
         }
       ],
       "history": [
@@ -906,11 +926,16 @@
           "at": "2026-12-08T12:40:00Z",
           "measured": 1,
           "note": "after keep-react-host: setupRemounts 0, D1 gone; D2 open"
+        },
+        {
+          "at": "2026-12-08T13:00:00Z",
+          "measured": 1,
+          "note": "tick-02: D2 locale fixed, D3 refresh loading flash found and fixed, D4 cold first paint of setup images found (open)"
         }
       ],
       "measured": 1,
-      "measuredAt": "2026-12-08T12:40:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-01"
+      "measuredAt": "2026-12-08T13:00:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-02"
     }
   ]
 }

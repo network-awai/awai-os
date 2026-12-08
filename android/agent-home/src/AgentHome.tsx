@@ -44,6 +44,12 @@ const COPY = {
   },
 } as const;
 
+function pageLocale(): string {
+  if (typeof document !== "undefined" && document.documentElement.lang) return document.documentElement.lang;
+  if (typeof navigator !== "undefined" && navigator.language) return navigator.language;
+  return "ja";
+}
+
 function useNow(intervalMs = 15000): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -70,7 +76,9 @@ export function AgentHome({ actions, lang: forced }: { actions: HomeActions; lan
   const now = useNow();
 
   const d = device.data?.[0] as Record<string, string> | undefined;
-  const lang: Lang = forced ?? (String(d?.locale ?? "ja").toLowerCase().startsWith("en") ? "en" : "ja");
+  // Before HomeDevice loads, use the page language (client.js sets <html lang>) instead of assuming Japanese,
+  // so the loading state matches the UI locale (AWAI-4358: "読み込み中…" showed under en-US).
+  const lang: Lang = forced ?? (String(d?.locale ?? pageLocale()).toLowerCase().startsWith("en") ? "en" : "ja");
   const t = COPY[lang];
   const error = device.error ?? agents.error ?? apps.error ?? events.error;
   if (error) return <div className="ah-root" role="alert"><p className="ah-error">{t.failed}</p></div>;
