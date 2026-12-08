@@ -2,7 +2,7 @@
   "routeId": "route-609cbf-adb",
   "issueKey": "AWAI-4349",
   "ownerPenaltyHours": 1,
-  "current": "no-video",
+  "current": "setup-done",
   "goal": "adb-open",
   "states": {
     "no-video": "609cbf answers ping on 10.10.10.98, but the Comet reports hdmi_signal=false (screen saver or display asleep)",
@@ -113,8 +113,14 @@
       "label": "kvm-pilot: step through the setup wizard (date and time, ..., skip account)",
       "costHours": 0.5,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "the wizard was on 日付と時刻 in the owner's screenshot; HID works"
+      "state": "done",
+      "basis": "the wizard was on 日付と時刻 in the owner's screenshot; HID works",
+      "attempts": [
+        {
+          "at": "2026-12-08T02:54:59Z",
+          "result": "setup wizard finished with kvm-pilot keys only (Tab/Shift+Tab/Space/Enter): Japanese kept, date/time default, restore skipped, location and accuracy off, diagnostics off, screen lock skipped (owner sets it), dark theme, gestures; no Wi-Fi page because Ethernet is up; home screen at 02:55Z"
+        }
+      ]
     },
     {
       "actionId": "owner-wifi-psk",
@@ -154,7 +160,7 @@
       "costHours": 0.1,
       "needsOwner": false,
       "state": "proposed",
-      "basis": "b-adb-609cbf probe"
+      "basis": "b-adb-609cbf probe; caveat: RC 125 carries the Wi-Fi path only, so wireless debugging needs Wi-Fi (b/373819573) unless the Ethernet services.jar patch ships; on an Ethernet-only unit this edge is expected to fail"
     },
     {
       "actionId": "owner-wireless-debug",
@@ -175,11 +181,22 @@
       "needsOwner": true,
       "state": "proposed",
       "basis": "b-adb-609cbf action usb-cable; needs developer options turned on as well; estimate, not measured: whether a cable can reach gad is unknown"
+    },
+    {
+      "actionId": "comet-updater-ethernet",
+      "from": "setup-done",
+      "to": "rc125-installed",
+      "label": "kvm-pilot: Settings > System > Updater over Ethernet; install 1796450125 from the pilot feed (relative mouse + keys)",
+      "costHours": 0.5,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "Android has an Ethernet lease (fact android-eth-works) and the pilot feed offers 117->125 and 123->125; whether the fleet LAN routes to ota.awai.network is unknown"
     }
   ],
   "readPaths": {
     "comet-web-ui": "Claude in Chrome screenshot of the glkvm.local tab (works; WebRTC H.264)",
-    "kvm-pilot-snapshot": "V1.8.5 returns H.264 P-frames (176 bytes, not decodable alone), kvm-pilot #107"
+    "kvm-pilot-snapshot": "V1.8.5 returns H.264 P-frames (176 bytes, not decodable alone), kvm-pilot #107",
+    "comet-mouse": "owner 2026-12-08: the Comet mouse works only in Relative mode (Absolute does not register in Android)"
   },
   "observations": [
     {
@@ -205,6 +222,14 @@
     {
       "at": "2026-12-08T02:01:30Z",
       "what": "Comet shows No Video signal again once Android is up: Android turns the display off (screen timeout during setup), so waking from Android needs an input it accepts"
+    },
+    {
+      "at": "2026-12-08T02:55:30Z",
+      "what": "keyboard focus order in the wizard: back, left panel, right panel, controls; the Next button is one Shift+Tab before the left panel. The wizard did not show an Agent access step (unit is not on 1796450125)."
+    },
+    {
+      "at": "2026-12-08T02:56:00Z",
+      "what": "owner: Comet mouse mode must be Relative for Android to react"
     }
   ]
 }
