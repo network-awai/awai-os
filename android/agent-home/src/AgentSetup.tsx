@@ -601,10 +601,12 @@ export function AgentSetup({
       data-pc={String(isPC)}
       data-motion-reduced={String(motionReduced)}
     >
+      {/* AWAI-4358: display-size WebP copies of the shared wallpaper (1.5 MB PNG) and logo (1.0 MB PNG); the originals
+          stay for the native and boot-animation users. The large PNGs painted late on the first setup frame. */}
       <div className="ah-setup-backdrop" aria-hidden="true">
         <img
           className="ah-setup-bg"
-          src={`${assetBase}awai-original-source-wallpaper.png`}
+          src={`${assetBase}setup-wallpaper-bg.webp`}
           alt=""
           aria-hidden="true"
         />
@@ -614,7 +616,7 @@ export function AgentSetup({
           <div className="ah-setup-hero-top">
             <img
               className="ah-setup-mark"
-              src={`${assetBase}setup-logo.png`}
+              src={`${assetBase}setup-logo-384.webp`}
               width={stage === 0 ? 120 : 72}
               height={stage === 0 ? 120 : 72}
               alt=""

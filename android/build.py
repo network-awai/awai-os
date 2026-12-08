@@ -529,6 +529,11 @@ def main():
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://relay.awai.network")
             html=html.replace('<html lang="en">',f'<html lang="en" data-setup-engine="{args.setup_engine}">',1)
             html=html.replace('<script type="module" src="client.js"></script>','<link rel="stylesheet" href="agent-home.css">\n  <script type="module" src="agent-home.js"></script>\n  <script type="module" src="client.js"></script>')
+            if args.setup_engine == 'react':
+                # AWAI-4358: start fetching and decoding the setup wallpaper and logo before React mounts Setup,
+                # so its first frame already has them.
+                html=html.replace('<link rel="stylesheet" href="agent-home.css">','<link rel="preload" as="image" href="assets/setup-wallpaper-bg.webp" type="image/webp">\n  <link rel="preload" as="image" href="assets/setup-logo-384.webp" type="image/webp">\n  <link rel="stylesheet" href="agent-home.css">',1)
+                if 'rel="preload" as="image" href="assets/setup-logo-384.webp"' not in html:raise SystemExit('Home index.html: setup image preload was not injected')
             if 'agent-home.js' not in html:raise SystemExit('Home index.html: agent home script was not injected')
             if f'data-setup-engine="{args.setup_engine}"' not in html:raise SystemExit('Home index.html: setup engine flag was not injected')
             (staged_assets/'index.html').write_text(html)

@@ -912,8 +912,18 @@
           "needsOwner": false,
           "costHours": 0.3,
           "delta": 1,
+          "state": "done",
+          "basis": "frames until setup logo+wallpaper decoded after reload (3 runs): 2-3 (~48 ms) with 1.5 MB/1.0 MB PNG; 1-2 with WebP copies (24 KB/7 KB); 0 with WebP + <link rel=preload>"
+        },
+        {
+          "actionId": "styled-loading-state",
+          "label": "Give Home's loading state the Home layout (clock/date skeleton) instead of a bare text line on white",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
           "state": "proposed",
-          "basis": "D4: tick-02 frames show step 1 painted once without logo and wallpaper (cold image load)"
+          "basis": "D5: tick-03 frames show 'Loading…' as plain text at the top left of a white page for one frame before Home"
         }
       ],
       "history": [
@@ -931,11 +941,16 @@
           "at": "2026-12-08T13:00:00Z",
           "measured": 1,
           "note": "tick-02: D2 locale fixed, D3 refresh loading flash found and fixed, D4 cold first paint of setup images found (open)"
+        },
+        {
+          "at": "2026-12-08T13:12:00Z",
+          "measured": 1,
+          "note": "tick-03: D4 fixed (image-ready frame 0 in 3/3 runs); D5 bare loading text found (open)"
         }
       ],
       "measured": 1,
-      "measuredAt": "2026-12-08T13:00:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-02"
+      "measuredAt": "2026-12-08T13:12:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-03"
     }
   ]
 }
