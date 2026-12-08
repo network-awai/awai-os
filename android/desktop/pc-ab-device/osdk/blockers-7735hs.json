@@ -1241,11 +1241,16 @@
           "at": "2026-12-09T03:55:00Z",
           "measured": 0,
           "note": "tick-16 fix build: portrait stacks, landscape unchanged, no clipped section"
+        },
+        {
+          "at": "2026-12-09T04:10:00Z",
+          "measured": 0,
+          "note": "tick-17: portrait All apps keyboard (Escape, focus return) and portrait dark mode fine; one first-Enter miss right after rotation+night-mode change did not reproduce in 4 tries (unconfirmed, not counted); new defects 0"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T03:55:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-16"
+      "measuredAt": "2026-12-09T04:10:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-17"
     },
     {
       "blockerId": "b-home-avd-lock",
