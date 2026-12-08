@@ -2,7 +2,7 @@
   "routeId": "route-609cbf-adb",
   "issueKey": "AWAI-4349",
   "ownerPenaltyHours": 1,
-  "current": "setup-done",
+  "current": "rc125-rebooted",
   "goal": "adb-open",
   "states": {
     "no-video": "609cbf answers ping on 10.10.10.98, but the Comet reports hdmi_signal=false (screen saver or display asleep)",
@@ -11,7 +11,8 @@
     "wifi-joined": "609cbf is on Wi-Fi (wireless debugging needs Wi-Fi, b/373819573)",
     "rc125-installed": "609cbf runs 1796450125 (the pilot feed offers it to 117 and 123)",
     "agent-access-on": "Agent access is turned on in AwaiAgentAccess",
-    "adb-open": "An adb port is open on 10.10.10.98 (5555 or 37000-44000): b-adb-609cbf is closed"
+    "adb-open": "An adb port is open on 10.10.10.98 (5555 or 37000-44000): b-adb-609cbf is closed",
+    "rc125-rebooted": "609cbf rebooted after the Updater installed the pilot-feed offer; the build number has not been read yet"
   },
   "edges": [
     {
@@ -185,18 +186,29 @@
     {
       "actionId": "comet-updater-ethernet",
       "from": "setup-done",
-      "to": "rc125-installed",
+      "to": "rc125-rebooted",
       "label": "kvm-pilot: Settings > System > Updater over Ethernet; install 1796450125 from the pilot feed (relative mouse + keys)",
       "costHours": 0.5,
       "needsOwner": false,
+      "state": "done",
+      "basis": "Android has an Ethernet lease (fact android-eth-works) and the pilot feed offers 117->125 and 123->125; whether the fleet LAN routes to ota.awai.network is unknown; done 2026-12-08 ~03:12Z: offer 「12月5日 LineageOS 24.0」 1.3 GB (the feed offers only 117/123 -> 125), installed over Ethernet with GLKVM web UI keys, rebooted via the Updater; PXE IPv4/IPv6 then UEFI OS, Android up 03:15Z"
+    },
+    {
+      "actionId": "verify-build-125",
+      "from": "rc125-rebooted",
+      "to": "rc125-installed",
+      "label": "Read the build number in Settings > About (デバイス情報); owner opens Settings once, the agent reads it with keys",
+      "costHours": 0.1,
+      "needsOwner": true,
       "state": "proposed",
-      "basis": "Android has an Ethernet lease (fact android-eth-works) and the pilot feed offers 117->125 and 123->125; whether the fleet LAN routes to ota.awai.network is unknown"
+      "basis": "mouse clicks do not register and the home screen takes no keys, so the agent cannot open Settings from home"
     }
   ],
   "readPaths": {
     "comet-web-ui": "Claude in Chrome screenshot of the glkvm.local tab (works; WebRTC H.264)",
     "kvm-pilot-snapshot": "V1.8.5 returns H.264 P-frames (176 bytes, not decodable alone), kvm-pilot #107",
-    "comet-mouse": "owner 2026-12-08: the Comet mouse works only in Relative mode (Absolute does not register in Android)"
+    "comet-mouse": "owner 2026-12-08: the Comet mouse works only in Relative mode (Absolute does not register in Android); 2026-12-08 03:07Z: clicks from the GLKVM web UI do not register either (cursor moves), same as kvmd HTTP/ws button events",
+    "comet-keys": "GLKVM web UI key events reach Android in apps (Esc, arrows, Tab, Enter, Space); the launcher home takes none"
   },
   "observations": [
     {
@@ -230,6 +242,14 @@
     {
       "at": "2026-12-08T02:56:00Z",
       "what": "owner: Comet mouse mode must be Relative for Android to react"
+    },
+    {
+      "at": "2026-12-08T03:09:00Z",
+      "what": "Updater dialog 「アップデートを適用」 opens with focus on キャンセル: Enter alone cancels; Tab then Enter starts the install"
+    },
+    {
+      "at": "2026-12-08T03:15:00Z",
+      "what": "after the Updater reboot the unit went PXE IPv4 -> PXE IPv6 -> UEFI OS and Android came up (PXE-first order does not block OTA reboots)"
     }
   ]
 }
