@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Local preview of the agent home with a sample host snapshot (not shipped in the APK). -->
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Awai agent home preview</title>
+<style>@layer tokens { :root { color-scheme:light dark; --background:#ffffff;--surface:#f5f6f8;--text:#182332;--muted:#485c74;--primary:#1e50a2;--onPrimary:#ffffff;--container:#e1eaff;--error:#bc002d; }
+@media (prefers-color-scheme:dark){:root{--background:#14110f;--surface:#272422;--text:#ffffff;--muted:#b8b8b7;--primary:#b5cfff;--onPrimary:#182332;--container:#26354e;--error:#ffd1cb;}} }
+@layer base { body{margin:0;background:var(--background);color:var(--text);font-family:"Noto Sans JP",system-ui,sans-serif;} }</style>
+<link rel="stylesheet" href="../agent-home.css">
+</head><body><main id="app"></main>
+<script type="module">
+import "../dist/agent-home.js";
+const params = new URLSearchParams(location.search);
+const pc = params.get("pc") === "1";
+const snapshot = { platform:"android", locale: params.get("lang") === "en" ? "en-US" : "ja-JP", isPC: pc, isDefaultHome:false, storageKind:"persistent",
+  apps:[{id:"network.itonami.app",label:"Itonami"},{id:"org.lineageos.jelly",label:"ブラウザ"},{id:"org.lineageos.etar",label:"カレンダー"},
+        {id:"com.android.camera2",label:"カメラ"},{id:"org.lineageos.aperture",label:"Aperture"},{id:"com.android.contacts",label:"連絡先"},
+        {id:"app.aozora",label:"Aozora"},{id:"network.itonami.yotei",label:"Yotei"}],
+  agenda:[{id:"e1",title:"Awai OS 出荷",at:"2026-12-12T03:00:00Z"}] };
+if (params.get("noagent") === "1") snapshot.apps = snapshot.apps.filter(a => a.id !== "network.itonami.app");
+const log = (m) => () => console.log("host:", m);
+window.AwaiAgentHome.mount(document.getElementById("app"), snapshot, {
+  launch:(id)=>console.log("host: launch", id), launchCategory:(c)=>console.log("host: category", c),
+  openStore:log("openStore"), openAgenda:log("openAgenda"), openSettings:log("openSettings"), openAllApps:log("openAllApps"),
+  chooseHome:log("chooseHome") });
+</script></body></html>

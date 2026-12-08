@@ -1,0 +1,50 @@
+/* Awai agent home v1 (AWAI-4357). Uses the shared Awai tokens (tokens.css: --background, --surface,
+   --text, --muted, --primary, --onPrimary, --container, --error) so light and dark follow the OS. */
+@layer components {
+  .ah-root { inline-size:min(100%,52rem); margin-inline:auto; padding:1.5rem 1.25rem 7.5rem; min-block-size:100dvh;
+    display:flex; flex-direction:column; gap:1.25rem; }
+  /* No container on .ah-root: layout containment would make it the containing block of the fixed dock. */
+  .ah-root.ah-pc { inline-size:min(100%,72rem); display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+    grid-template-areas:"header header" "agents agenda" "agents apps" "actions apps"; align-content:start; column-gap:1.5rem; }
+  .ah-pc .ah-header { grid-area:header; } .ah-pc .ah-agents { grid-area:agents; } .ah-pc .ah-agenda { grid-area:agenda; }
+  .ah-pc .ah-apps { grid-area:apps; } .ah-pc .ah-actions { grid-area:actions; }
+  .ah-header { display:flex; flex-direction:column; gap:.25rem; }
+  .ah-date { font-size:.875rem; font-weight:500; color:var(--muted); }
+  .ah-clock { font-size:min(4.5rem,20vw); font-weight:300; letter-spacing:-.02em; line-height:1.2; font-variant-numeric:tabular-nums; margin:0; }
+  .ah-chip { align-self:flex-start; padding:.375rem .75rem; border-radius:999px; font-size:.75rem; background:var(--surface); }
+  .ah-warn { background:var(--container); }
+  .ah-section { display:flex; flex-direction:column; gap:.75rem; }
+  .ah-section-title { font-size:.8125rem; font-weight:600; letter-spacing:.06em; color:var(--muted); margin:0; }
+  .ah-agent-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.75rem; }
+  .ah-agent { padding:1.25rem; border-radius:28px; background:var(--surface); display:flex; flex-direction:column; gap:.75rem; }
+  .ah-agent.ah-ready { background:var(--container); }
+  .ah-agent-head { display:flex; align-items:center; gap:.875rem; }
+  .ah-avatar { inline-size:48px; block-size:48px; border-radius:50%; display:grid; place-items:center; flex:none;
+    background:var(--primary); color:var(--onPrimary); font-size:1.25rem; font-weight:600; }
+  .ah-agent-name { font-size:1.25rem; font-weight:500; margin:0; }
+  .ah-state { font-weight:500; }
+  .ah-ready .ah-state { color:var(--primary); }
+  .ah-muted { color:var(--muted); margin:0; } .ah-small { font-size:.8125rem; } .ah-accent { color:var(--primary); font-weight:500; }
+  .ah-button { min-block-size:48px; border-radius:999px; padding:.75rem 1.25rem; font-weight:500; border:0; cursor:pointer; }
+  .ah-primary { background:var(--primary); color:var(--onPrimary); align-self:flex-start; }
+  .ah-tonal { background:var(--surface); color:var(--text); }
+  .ah-card { text-align:start; padding:1.25rem; border-radius:28px; background:var(--surface); color:var(--text);
+    display:flex; flex-direction:column; gap:.375rem; border:0; cursor:pointer; min-block-size:48px; }
+  .ah-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(5.25rem,1fr)); gap:.75rem .5rem; }
+  .ah-app { display:flex; flex-direction:column; align-items:center; gap:.375rem; padding:.5rem .25rem; border-radius:20px;
+    background:transparent; border:0; color:var(--text); cursor:pointer; min-block-size:48px; }
+  .ah-app img, .ah-app-blank { inline-size:48px; block-size:48px; border-radius:14px; }
+  .ah-app-blank { display:block; background:var(--container); }
+  .ah-app-label { font-size:.75rem; text-align:center; overflow:hidden; text-overflow:ellipsis; display:-webkit-box;
+    -webkit-line-clamp:2; -webkit-box-orient:vertical; max-inline-size:100%; }
+  .ah-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+  .ah-dock { position:fixed; inset-inline:0; inset-block-end:0; margin-inline:auto; inline-size:min(100% - 1.5rem,40rem);
+    margin-block-end:.75rem; padding:.5rem; border-radius:999px; background:var(--surface);
+    display:grid; grid-template-columns:repeat(4,1fr); gap:.25rem; box-shadow:0 2px 16px rgb(0 0 0 / .12); }
+  .ah-dock-item { min-block-size:48px; border-radius:999px; border:0; background:transparent; color:var(--text); font-size:.8125rem; cursor:pointer; }
+  .ah-dock-item:hover, .ah-app:hover { background:var(--container); }
+  .ah-error { color:var(--error); }
+  @media (prefers-reduced-motion:no-preference) {
+    .ah-agent, .ah-card, .ah-app { transition:background-color .15s ease-out; }
+  }
+}
