@@ -1369,8 +1369,8 @@
           "needsOwner": false,
           "costHours": 0.3,
           "delta": 1,
-          "state": "proposed",
-          "basis": "S5 (tick-03): white on #ea580c = 3.56:1 in the light theme. Fix: --sy-agent-question-text background; measured 5.18:1 light, 11.74:1 dark. cloud-itonami/app-itonami-syachi#98"
+          "state": "done",
+          "basis": "S5 (tick-03): white on #ea580c = 3.56:1 in the light theme. Fix: --sy-agent-question-text background; measured 5.18:1 light, 11.74:1 dark. cloud-itonami/app-itonami-syachi#98; merged 3f7e0985 2026-12-08T16:05:01Z"
         },
         {
           "actionId": "terminal-tooltip-locale",
@@ -1379,8 +1379,8 @@
           "needsOwner": false,
           "costHours": 0.3,
           "delta": 1,
-          "state": "proposed",
-          "basis": "S6 (tick-03): tooltip 'Toggle Floating Terminal' in Japanese mode. Fix: same t() as the aria-label. #98"
+          "state": "done",
+          "basis": "S6 (tick-03): tooltip 'Toggle Floating Terminal' in Japanese mode. Fix: same t() as the aria-label. #98; merged 3f7e0985 2026-12-08T16:05:01Z"
         },
         {
           "actionId": "activity-bar-fit",
@@ -1389,13 +1389,33 @@
           "needsOwner": false,
           "costHours": 0.3,
           "delta": 1,
+          "state": "done",
+          "basis": "S7 (tick-04): 8 x 36px = 296px in a 280px sidebar (220 min); toggle right edge 1293-1297 in a 1280 window. Fix: flex 0 1 36px, min 24px; measured 1276 at 280 and 220. #98; merged 3f7e0985 2026-12-08T16:05:01Z"
+        },
+        {
+          "actionId": "palette-keyboard",
+          "label": "Command palette keeps the keyboard selection in view and returns focus to its opener on cancel",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 2,
+          "state": "done",
+          "basis": "S8/S9 (tick-05): selection at y=944 outside list 117-717; Escape left focus on body (StrictMode recorded the palette input as opener). Merged in #98 3f7e0985."
+        },
+        {
+          "actionId": "composer-focus",
+          "label": "Chat composer box shows keyboard focus (:focus-within ring)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.2,
+          "delta": 1,
           "state": "proposed",
-          "basis": "S7 (tick-04): 8 x 36px = 296px in a 280px sidebar (220 min); toggle right edge 1293-1297 in a 1280 window. Fix: flex 0 1 36px, min 24px; measured 1276 at 280 and 220. #98"
+          "basis": "S10 (tick-06): textarea outline none and no box focus style; border/shadow/outline unchanged on focus. Fix: --sy-ring border + 1px ring. cloud-itonami/app-itonami-syachi#99"
         }
       ],
-      "measured": 5,
-      "measuredAt": "2026-12-08T15:36:00Z",
-      "measureSource": "workspaces/claude/syachi-ui-loop/tick-04",
+      "measured": 3,
+      "measuredAt": "2026-12-08T16:06:00Z",
+      "measureSource": "workspaces/claude/syachi-ui-loop/tick-06",
       "history": [
         {
           "at": "2026-12-08T14:45:00Z",
@@ -1411,6 +1431,11 @@
           "at": "2026-12-08T15:40:00Z",
           "measured": 5,
           "note": "tick-03/04: S5 badge contrast, S6 tooltip locale, S7 activity bar overflow found and fixed in PR 98 (open). S4 (#97) and #98 wait on b-syachi-macos-runner. S4b open (design choice)."
+        },
+        {
+          "at": "2026-12-08T16:10:00Z",
+          "measured": 3,
+          "note": "S5-S9 merged (#98). Open: S4 (#97, blocked by b-syachi-macos-runner), S4b (design choice), S10 (#99)."
         }
       ]
     },
@@ -1422,10 +1447,10 @@
         "syachi-desktop"
       ],
       "statement": "Syachi PRs and main cannot get the required Rust (cargo test, macOS) result because GitHub-hosted macos-26 runners are not acquired; the job is cancelled after 15 min with 'not acquired by Runner'. Merges and main verification wait on reruns.",
-      "metric": "first-attempt Rust jobs cancelled as not acquired by a runner since 14:00Z",
-      "unit": "jobs",
+      "metric": "share of finished Rust (cargo test, macOS) job attempts not acquired by a runner since 14:00Z (superseded attempts excluded)",
+      "unit": "ratio",
       "comparator": "<=",
-      "threshold": 0,
+      "threshold": 0.1,
       "probe": {
         "kind": "gh",
         "how": "gh run list --repo cloud-itonami/app-itonami-syachi --created >=WINDOW; per run attempts/1/jobs Rust job; check-run annotation 'The job was not acquired by Runner of type hosted'"
@@ -1439,7 +1464,7 @@
           "costHours": 0.1,
           "delta": 0,
           "state": "done",
-          "basis": "Re-ran #95 (passed on attempt 2), #97 twice, main 1e6fe34 once. Keeps merges moving but does not reduce the cancel rate."
+          "basis": "Re-ran #95 (passed on attempt 2), #97 twice, main 1e6fe34 once. Keeps merges moving but does not reduce the cancel rate. By 16:10Z: 9 reruns; 2 succeeded (#95 attempt 2, #98 attempt 3)."
         },
         {
           "actionId": "runner-label-fallback",
@@ -1462,14 +1487,19 @@
           "basis": "Needs owner approval for a self-hosted runner and its security boundary."
         }
       ],
-      "measured": 5,
-      "measuredAt": "2026-12-08T15:40:00Z",
-      "measureSource": "gh run list 2026-12-08T12:00Z..15:40Z: 27 first-attempt Rust jobs; 0 not-acquired cancels 12:00-14:00, 5 since 14:19 (cli-store-refresh x2, syachi-ui-loop, syachi-page-body, main). Others: success or superseded by concurrency.",
+      "measured": 0.73,
+      "measuredAt": "2026-12-08T16:10:00Z",
+      "measureSource": "gh run attempts/N/jobs + check-run annotations, all runs 14:00Z..16:10Z: 11 not-acquired, 4 success, 5 superseded by concurrency, 2 pending",
       "history": [
         {
           "at": "2026-12-08T15:40:00Z",
           "measured": 5,
           "note": "defined: macOS arm64 capacity notice on every job since 12:00; acquisition failures began 14:19Z. main 1e6fe34 has no Rust result yet (rerun queued)."
+        },
+        {
+          "at": "2026-12-08T16:10:00Z",
+          "measured": 0.73,
+          "note": "redefined: the first-attempt count (5) grew with every rerun and hid that reruns also fail. Now a share of finished attempts: 11/(11+4). #97 has 4 not-acquired attempts in a row; #98 passed on attempt 3; main has no Rust result for 1e6fe34 (superseded) and 3f7e0985 is queued."
         }
       ]
     },
