@@ -1,0 +1,172 @@
+{
+  "routeId": "route-609cbf-adb",
+  "issueKey": "AWAI-4349",
+  "ownerPenaltyHours": 1,
+  "current": "no-video",
+  "goal": "adb-open",
+  "states": {
+    "no-video": "609cbf answers ping on 10.10.10.98, but the Comet reports hdmi_signal=false (screen saver or display asleep)",
+    "screen-visible": "The Comet shows 609cbf's screen; kvm-pilot snapshot returns a JPEG",
+    "setup-done": "The setup wizard on 609cbf is finished",
+    "wifi-joined": "609cbf is on Wi-Fi (wireless debugging needs Wi-Fi, b/373819573)",
+    "rc125-installed": "609cbf runs 1796450125 (the pilot feed offers it to 117 and 123)",
+    "agent-access-on": "Agent access is turned on in AwaiAgentAccess",
+    "adb-open": "An adb port is open on 10.10.10.98 (5555 or 37000-44000): b-adb-609cbf is closed"
+  },
+  "edges": [
+    {
+      "actionId": "wake-mouse-shift",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "kvm-pilot: mouse move to the center and one Shift key",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "cheapest wake",
+      "attempts": [
+        {
+          "at": "2026-12-08T01:36:00Z",
+          "result": "hdmi_signal stayed false"
+        }
+      ]
+    },
+    {
+      "actionId": "wake-click",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "kvm-pilot: one left click at the current pointer",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "owner: a click wakes the screen saver",
+      "attempts": [
+        {
+          "at": "2026-12-08T01:44:00Z",
+          "result": "hdmi_signal stayed false after 4 s"
+        }
+      ]
+    },
+    {
+      "actionId": "wake-power-key",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "kvm-pilot: one Power key (Android screen on)",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "Android wakes the screen on a short Power press",
+      "attempts": [
+        {
+          "at": "2026-12-08T01:45:00Z",
+          "result": "hdmi_signal stayed false after 5 s and 17 s; the unit still answers ping"
+        }
+      ]
+    },
+    {
+      "actionId": "wake-click-absolute",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "kvm-pilot: left click at an absolute position (--at 50 50 --space percent), the way the web UI sends it",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "the web UI click works for the owner; the failed click was sent without a position",
+      "attempts": [
+        {
+          "at": "2026-12-08T01:48:00Z",
+          "result": "hdmi_signal stayed false after 5 s"
+        }
+      ]
+    },
+    {
+      "actionId": "owner-web-ui-click",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "Owner clicks in the Comet web UI (glkvm.local) to wake the screen",
+      "costHours": 0.05,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "owner reported 2026-12-08 that a click in the web UI moves past the screen saver"
+    },
+    {
+      "actionId": "owner-hdmi-check",
+      "from": "no-video",
+      "to": "screen-visible",
+      "label": "Owner checks the HDMI cable and the display on 609cbf",
+      "costHours": 0.2,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "b-comet-video-609cbf"
+    },
+    {
+      "actionId": "comet-setup",
+      "from": "screen-visible",
+      "to": "setup-done",
+      "label": "kvm-pilot: step through the setup wizard (date and time, ..., skip account)",
+      "costHours": 0.5,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "the wizard was on 日付と時刻 in the owner's screenshot; HID works"
+    },
+    {
+      "actionId": "owner-wifi-psk",
+      "from": "setup-done",
+      "to": "wifi-joined",
+      "label": "Owner picks the Wi-Fi network and enters its password",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "the agent may not type Wi-Fi passwords"
+    },
+    {
+      "actionId": "comet-updater-install",
+      "from": "wifi-joined",
+      "to": "rc125-installed",
+      "label": "kvm-pilot: Settings > Updater, install 1796450125 (1.3 GB), reboot",
+      "costHours": 0.7,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "the pilot feed offers 117 and 123 -> 125 (awai-os #741)"
+    },
+    {
+      "actionId": "comet-agent-access",
+      "from": "rc125-installed",
+      "to": "agent-access-on",
+      "label": "kvm-pilot: open AwaiAgentAccess and turn Agent access on (the on-screen consent is the owner's, taken on the unit)",
+      "costHours": 0.2,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "AWAI-4341/4349"
+    },
+    {
+      "actionId": "agent-access-adb",
+      "from": "agent-access-on",
+      "to": "adb-open",
+      "label": "Agent access turns on wireless debugging; measure the port from gad",
+      "costHours": 0.1,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "b-adb-609cbf probe"
+    },
+    {
+      "actionId": "owner-wireless-debug",
+      "from": "wifi-joined",
+      "to": "adb-open",
+      "label": "Owner turns on Wireless debugging by hand and pairs (no RC 125 needed)",
+      "costHours": 0.3,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "b-adb-609cbf action owner-wireless-debug"
+    },
+    {
+      "actionId": "usb-cable",
+      "from": "setup-done",
+      "to": "adb-open",
+      "label": "USB cable from gad with USB debugging",
+      "costHours": 0.5,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "b-adb-609cbf action usb-cable; needs developer options turned on as well; estimate, not measured: whether a cable can reach gad is unknown"
+    }
+  ]
+}
