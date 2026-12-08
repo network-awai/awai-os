@@ -1356,8 +1356,8 @@
           "needsOwner": false,
           "costHours": 0.3,
           "delta": 1,
-          "state": "proposed",
-          "basis": "S4 (tick-02, 720x840 both sidebars open, center ends x=500): Automations card 3750 px wide, Tasks table right edge 1646. With the fix injected: Automations 480, Tasks 596. cloud-itonami/app-itonami-syachi#97"
+          "state": "done",
+          "basis": "S4 (tick-02, 720x840 both sidebars open, center ends x=500): Automations card 3750 px wide, Tasks table right edge 1646. With the fix injected: Automations 480, Tasks 596. cloud-itonami/app-itonami-syachi#97; merged a2e1dc21 2026-12-08T16:20:05Z (Rust passed on attempt 5). Verified on main at 1280: page-body overflow 0 in all views."
         },
         {
           "actionId": "narrow-desktop-center",
@@ -1416,13 +1416,23 @@
           "needsOwner": false,
           "costHours": 0.2,
           "delta": 1,
+          "state": "done",
+          "basis": "S10 (tick-06): textarea outline none and no box focus style; border/shadow/outline unchanged on focus. Fix: --sy-ring border + 1px ring. cloud-itonami/app-itonami-syachi#99; merged 6e8933e2 2026-12-08T16:40:27Z (Rust passed on attempt 3)."
+        },
+        {
+          "actionId": "filterlist-checkbox-name",
+          "label": "FilterList listogram rows: give the inner checkbox a name, or take it out of the tab order (library @osdk/react-components 0.74.0)",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 1,
+          "delta": 1,
           "state": "proposed",
-          "basis": "S10 (tick-06): textarea outline none and no box focus style; border/shadow/outline unchanged on focus. Fix: --sy-ring border + 1px ring. cloud-itonami/app-itonami-syachi#99"
+          "basis": "S11 (tick-08): Tasks FilterList has 9 focusable role=checkbox (tabindex 0) with no accessible name; the row button has the name and aria-pressed. ListogramInput.js passes no aria-label to Checkbox (which forwards ...rest). Not fixable through Syachi props; no pnpm patchedDependencies. Options: local pnpm patch, or an upstream report to palantir/osdk-ts (outward-facing, needs approval)."
         }
       ],
-      "measured": 3,
-      "measuredAt": "2026-12-08T16:06:00Z",
-      "measureSource": "workspaces/claude/syachi-ui-loop/tick-06",
+      "measured": 2,
+      "measuredAt": "2026-12-08T16:36:00Z",
+      "measureSource": "workspaces/claude/syachi-ui-loop/tick-08",
       "history": [
         {
           "at": "2026-12-08T14:45:00Z",
@@ -1443,6 +1453,11 @@
           "at": "2026-12-08T16:10:00Z",
           "measured": 3,
           "note": "S5-S9 merged (#98). Open: S4 (#97, blocked by b-syachi-macos-runner), S4b (design choice), S10 (#99)."
+        },
+        {
+          "at": "2026-12-08T16:42:00Z",
+          "measured": 2,
+          "note": "S4 merged (#97), S10 merged (#99). Open: S4b (center 180px at 720, design choice) and S11 (library checkbox name, owner choice). Main a2e1dc2 verified at 1280: no overflow, console errors 0."
         }
       ]
     },
@@ -1494,9 +1509,9 @@
           "basis": "Needs owner approval for a self-hosted runner and its security boundary."
         }
       ],
-      "measured": 0.73,
-      "measuredAt": "2026-12-08T16:10:00Z",
-      "measureSource": "gh run attempts/N/jobs + check-run annotations, all runs 14:00Z..16:10Z: 11 not-acquired, 4 success, 5 superseded by concurrency, 2 pending",
+      "measured": 0.71,
+      "measuredAt": "2026-12-08T16:42:00Z",
+      "measureSource": "gh run attempts/N/jobs + check-run annotations, all runs 14:00Z..16:42Z: 15 not-acquired, 6 success, 5 superseded, 1 pending",
       "history": [
         {
           "at": "2026-12-08T15:40:00Z",
@@ -1507,6 +1522,11 @@
           "at": "2026-12-08T16:10:00Z",
           "measured": 0.73,
           "note": "redefined: the first-attempt count (5) grew with every rerun and hid that reruns also fail. Now a share of finished attempts: 11/(11+4). #97 has 4 not-acquired attempts in a row; #98 passed on attempt 3; main has no Rust result for 1e6fe34 (superseded) and 3f7e0985 is queued."
+        },
+        {
+          "at": "2026-12-08T16:42:00Z",
+          "measured": 0.71,
+          "note": "15/(15+6). #97 passed on attempt 5, #99 on attempt 3. main has had no Rust success since 14:25Z: 1e6fe34 and 3f7e0985 superseded, a2e1dc2 not acquired, 6e8933e pending."
         }
       ]
     },
