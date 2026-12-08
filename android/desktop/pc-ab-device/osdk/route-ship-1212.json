@@ -142,7 +142,7 @@
       "costHours": 4,
       "needsOwner": false,
       "state": "partial",
-      "basis": "LineageOS wizard owns provisioning flags; Awai setup.js never writes them; React setup steps + Agent access merged in #773 (Neon worker, opt-in --setup-engine react). Left: LineageOS SetupWizard patch restyle, overflow fixes (mobile scroll, desktop wallpaper strip), VM acceptance, then flip default to react",
+      "basis": "LineageOS wizard owns provisioning flags; Awai setup.js never writes them; React setup steps + Agent access merged in #773 (Neon worker, opt-in --setup-engine react). Left: LineageOS SetupWizard patch restyle, overflow fixes (mobile scroll, desktop wallpaper strip), VM acceptance; --setup-engine default flipped to react on owner instruction 2026-12-08 (legacy stays opt-in)",
       "attempts": [
         {
           "at": "2026-12-08T06:40Z",
@@ -158,6 +158,11 @@
           "at": "2026-12-08T12:01Z",
           "result": "partial",
           "note": "#795 merged 434929e9 (Neon): Theme.AwaiSetup over all SetupWizard-owned pages; apply/reverse re-checked on 1d158e23. Left: APK build + visual/provisioning acceptance (VM cannot reach UI on the RC line), flip --setup-engine default to react"
+        },
+        {
+          "at": "2026-12-08T12:40Z",
+          "result": "partial",
+          "note": "owner instruction: --setup-engine default flipped to react (build.py + client.js fallback); legacy via --setup-engine legacy. Left: APK build + visual/provisioning acceptance"
         }
       ]
     },
