@@ -14,6 +14,7 @@ were signed through this path (ledger entries 1 to 10).
 | Delegated | `ota-release`: OTA payload digests and the OTA whole-file signature |
 | Delegated | `avb-release`: the digest avbtool hands to its signing helper for the top-level vbmeta |
 | Delegated | `agent-access-apk`: the APK signature of AwaiAgentAccess (`network.awai.agentaccess`), owner decision 2026-12-08 (AWAI-4349). The build number is the versionCode. |
+| Delegated | `platform-apk`, `releasekey-apk`, `home-store-apk`: the APK keys RC 126 needs, owner decision 2026-12-08 (AWAI-4357). Each signs only the packages listed in `KEYS` (see below). |
 | Not delegated | UEFI PK and KEK, the Ed25519 release manifest key, any other key |
 | Not delegated, how it is signed | The release manifest key is in the owner's vault: `op read ... \| AwaiReleaseSigner sign`, with the owner's approval each time |
 | Not part of signing | Publishing an OTA feed to customers. That stays a separate owner approval. |
@@ -126,3 +127,21 @@ from the pinned value.
 To sign, the key is passed to apksigner through a pipe (`--key /dev/fd/N`), so it never reaches disk. The
 ledger records the SHA-256 of the unsigned APK and of the signed APK. The signed APK is moved into place
 only after its ledger line is written, and only if it verifies against the pinned certificate.
+
+## RC 126 APK keys (AWAI-4357)
+
+The owner decided on 2026-12-08 to delegate the three APK keys RC 126 needs: a rebuilt Launcher3 with the
+-1 HOME priority, a rebuilt LineageSetupWizard and AwaiHome. Each key is pinned to a certificate that RC 125
+already ships, and each signs only the listed packages. The tool reads the package name and versionCode
+from the APK with aapt2, refuses another package before loading the key, and requires `--build` to equal the
+versionCode. A key that signs several packages keeps one versionCode counter per package.
+
+| Key | Certificate (SHA-256, file) | Packages | Copy into the delegated vault |
+| --- | --- | --- | --- |
+| `platform-apk` | `f4387023…ac819`, `platform-apk.x509.pem` (CN=platform, O=Awai OS; LineageSetupWizard and Settings in RC 125) | `org.lineageos.setupwizard` | Document `Awai OS platform APK signing key`: the platform private key, PEM or the AOSP `platform.pk8` (unencrypted DER PKCS#8) |
+| `releasekey-apk` | `614bd915…8a467`, `releasekey-apk.x509.pem` (CN=releasekey, O=Awai OS; Launcher3QuickStep in RC 125) | `com.android.launcher3` | Document `Awai OS releasekey APK signing key`: PEM or `releasekey.pk8` |
+| `home-store-apk` | `424f814d…849d5`, `home-store-apk.x509.pem` (CN=Awai OS Production Store Release; Itonami Store in RC 125, and the key `build.py --release` signs Home with) | `network.awai.home`, `network.awai.store` | `Awai OS Production Store Release — Keystore` with the PKCS#12 file attached as `store-release.p12`, and `Awai OS Production Store Release — Password` with the field `password` |
+
+Until an item is in the delegated vault, the tool refuses with "1Password did not return …". The service
+account keeps read access to that vault only. The platform key signs code that runs as the system user,
+so its package list stays as narrow as above; widening it is an owner decision.

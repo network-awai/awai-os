@@ -64,7 +64,30 @@ KEYS["agent-access-apk"] = {
     "certificate_sha256": "a27a93b01dc8538dfd9a902a5eda65f323b274bd9dc6ac1fcab9fda6ed819547",
     "document": "Awai OS AwaiAgentAccess APK signing key",
 }
+# AWAI-4357: owner decision 2026-12-08 ("鍵を委任する"): the APK keys RC 126 needs. Each is pinned to the
+# certificate already shipped in RC 125 (or, for Home, the Store release certificate that build.py --release
+# also signs Home with) and limited to the packages it may sign, because a platform-signed APK runs as system.
+KEYS["platform-apk"] = {
+    "kinds": ("apk",),
+    "certificate_sha256": "f4387023c0e9c3bac91e0d74ae8b9ee72f9b84a6173011030bfe2aea634ac819",
+    "document": "Awai OS platform APK signing key",
+    "packages": ("org.lineageos.setupwizard",),
+}
+KEYS["releasekey-apk"] = {
+    "kinds": ("apk",),
+    "certificate_sha256": "614bd9150c132c4306816a15c69e39835eb8ad776bed5e7d3643cf1d0cd8a467",
+    "document": "Awai OS releasekey APK signing key",
+    "packages": ("com.android.launcher3",),
+}
+KEYS["home-store-apk"] = {
+    "kinds": ("apk",),
+    "certificate_sha256": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
+    "keystore": ("Awai OS Production Store Release — Keystore", "store-release.p12"),
+    "password": ("Awai OS Production Store Release — Password", "password"),
+    "packages": ("network.awai.home", "network.awai.store"),
+}
 APKSIGNER = os.environ.get("AWAI_APKSIGNER") or str(Path.home() / "Library/Android/sdk/build-tools/36.1.0/apksigner")
+AAPT2 = os.environ.get("AWAI_AAPT2") or str(Path(APKSIGNER).with_name("aapt2"))
 NOT_DELEGATED = ("uefi-pk", "uefi-kek", "release-manifest")
 
 
@@ -123,7 +146,12 @@ def decide(request, entries, now, stopped):
     build = request["build"]
     if build <= 0:
         raise Refused("The build number must be a positive integer.")
-    same_key = [entry for entry in entries if entry["key"] == key]
+    package = request.get("package")
+    allowed = KEYS[key].get("packages")
+    if allowed is not None and package not in allowed:
+        raise Refused(f"{key} may sign only {', '.join(allowed)}, not {package}.")
+    # A key that signs several packages keeps one versionCode counter per package.
+    same_key = [entry for entry in entries if entry["key"] == key and entry.get("package") == package]
     newest = max((entry["build"] for entry in same_key), default=0)
     if build < newest:
         raise Refused(f"Build {build} is older than build {newest}, which was already signed.")
@@ -187,9 +215,15 @@ def load_private_key(key):
 
     if "document" in KEYS[key]:
         document = run(["op", "document", "get", KEYS[key]["document"], "--vault", vault], env=env)
-        if document.returncode or b"PRIVATE KEY" not in document.stdout:
+        if document.returncode or not document.stdout:
             raise Refused("1Password did not return the key document to the service account.")
-        return document.stdout
+        if b"PRIVATE KEY" in document.stdout:
+            return document.stdout
+        # AOSP keys (platform.pk8, releasekey.pk8) are unencrypted DER PKCS#8: convert in memory.
+        converted = run(["openssl", "pkcs8", "-inform", "DER", "-nocrypt"], data=document.stdout)
+        if converted.returncode or b"PRIVATE KEY" not in converted.stdout:
+            raise Refused("The key document is neither a PEM private key nor an unencrypted DER PKCS#8 key.")
+        return converted.stdout
     bundle = read(*KEYS[key]["keystore"])
     password = read(*KEYS[key]["password"])
     for extra in ([], ["-legacy"]):
@@ -305,6 +339,11 @@ def sign_apk_command(args, state, out, now, key_loader):
     now = now or datetime.now(timezone.utc)
     entries = read_ledger(state)
     request = {"key": args.key, "kind": args.kind, "build": args.build, "issue": args.issue, "digest": apk_sha256}
+    if args.key in KEYS and "packages" in KEYS[args.key]:
+        package, version_code = apk_identity(apk)
+        if version_code != args.build:
+            raise Refused(f"--build {args.build} differs from the APK versionCode {version_code}.")
+        request["package"] = package
     decide(request, entries, now, (state / "STOP").exists())
     pending = state / "pending.apk"
     pending.unlink(missing_ok=True)
@@ -321,6 +360,15 @@ def sign_apk_command(args, state, out, now, key_loader):
     finally:
         pending.unlink(missing_ok=True)
     print(f"signed #{entry['n']} {args.key} apk versionCode {args.build} {args.issue} {signed_sha256[:16]}")
+
+
+def apk_identity(apk):
+    """Package name and versionCode from the unsigned APK, read with aapt2."""
+    badging = run([AAPT2, "dump", "badging", str(apk)])
+    found = re.search(rb"^package: name='([^']+)' versionCode='(\d+)'", badging.stdout, re.M)
+    if badging.returncode or not found:
+        raise Refused("aapt2 could not read the package name and versionCode of the APK.")
+    return found.group(1).decode(), int(found.group(2))
 
 
 def check(args):
