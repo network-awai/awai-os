@@ -1499,13 +1499,13 @@
         "syachi-desktop"
       ],
       "statement": "Syachi PRs and main cannot get the required Rust (cargo test, macOS) result because GitHub-hosted macos-26 runners are not acquired; the job is cancelled after 15 min with 'not acquired by Runner'. Merges and main verification wait on reruns.",
-      "metric": "share of finished Rust (cargo test, macOS) job attempts not acquired by a runner since 14:00Z (superseded attempts excluded)",
+      "metric": "share of finished Rust (cargo test, macOS) job attempts not acquired by a runner in the last 24 h (superseded attempts excluded; unknown when no attempt finished)",
       "unit": "ratio",
       "comparator": "<=",
       "threshold": 0.1,
       "probe": {
         "kind": "gh",
-        "how": "gh run list --repo cloud-itonami/app-itonami-syachi --created >=WINDOW; per run attempts/1/jobs Rust job; check-run annotation 'The job was not acquired by Runner of type hosted'"
+        "how": "gh api actions/runs?created=>=NOW-24h, attempts/N/jobs Rust job; check-run annotation 'The job was not acquired by Runner of type hosted' = not-acquired; cancelled without it = superseded; share = not-acquired / (not-acquired + success + failure)"
       },
       "actions": [
         {
@@ -1540,8 +1540,8 @@
         }
       ],
       "measured": 0.7,
-      "measuredAt": "2026-12-08T17:30:00Z",
-      "measureSource": "gh run attempts/N/jobs + check-run annotations, all runs created 14:00Z..17:30Z: 16 not-acquired, 7 success, 5 superseded (scratch runner.mts)",
+      "measuredAt": "2026-12-08T17:45:00Z",
+      "measureSource": "window 2026-12-07T17:45Z..2026-12-08T17:45Z (no runs created since 16:42Z): 16 not-acquired, 7 success, 5 superseded",
       "history": [
         {
           "at": "2026-12-08T15:40:00Z",
@@ -1562,6 +1562,11 @@
           "at": "2026-12-08T17:30:00Z",
           "measured": 0.7,
           "note": "17:12Z rerun of main 6e8933e (run 48108866622 a2) was acquired after ~10 min and passed (17:22-17:24Z): first Rust success on main since 14:25Z. Share 16/23. No new runs since 16:42Z, so the evening sample is one attempt; owner actions unchanged"
+        },
+        {
+          "at": "2026-12-08T17:45:00Z",
+          "measured": 0.7,
+          "note": "Redefined: the fixed 14:00Z start could not show recovery and kept old failures forever. Now a rolling 24 h window, unknown with no finished attempt. Value unchanged (0.70): no new runs since 16:42Z"
         }
       ]
     },
