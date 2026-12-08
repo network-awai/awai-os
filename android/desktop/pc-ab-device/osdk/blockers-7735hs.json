@@ -396,11 +396,18 @@
           "from": 6,
           "to": 4,
           "reason": "re-probe with the CDP rule: torihiki and itonami-lib now true"
+        },
+        {
+          "at": "2026-12-08T14:48:00Z",
+          "field": "measured",
+          "from": 4,
+          "to": 3,
+          "reason": "AWAI-4367 Kokyaku runtime UI test merged; remaining mottai (PR 12 in review), kaisha, kaikei"
         }
       ],
-      "measured": 4,
-      "measuredAt": "2026-12-08T14:17:00Z",
-      "measureSource": "kanji osdk-signal-probe 2026-12-08T14:13:41Z (M2=4 M3=2 M4=5, mean 86.4%); missing: kaisha, kokyaku, kaikei, mottai"
+      "measured": 3,
+      "measuredAt": "2026-12-08T14:48:00Z",
+      "measureSource": "cloud-itonami/app-itonami-kokyaku#19 merged 08ed2ff9 14:44:46Z (re-probe pending)"
     },
     {
       "blockerId": "b-comet-video-609cbf",
@@ -826,8 +833,8 @@
           "needsOwner": false,
           "costHours": 0,
           "delta": 3,
-          "state": "proposed",
-          "basis": "ledger times #15-#18 + 24 h"
+          "state": "done",
+          "basis": "ledger times #15-#18 + 24 h; done 14:43-14:46Z"
         },
         {
           "actionId": "owner-raise-limit",
@@ -860,11 +867,18 @@
           "at": "2026-12-08T12:11:00Z",
           "measured": 3,
           "note": "unchanged; oldest window entries free 14:26-14:29Z; resume generate-ota-126 then"
+        },
+        {
+          "at": "2026-12-08T14:48:00Z",
+          "field": "measured",
+          "from": 3,
+          "to": 0,
+          "reason": "window freed; 3 RC 126 OTA signatures made"
         }
       ],
-      "measured": 3,
-      "measuredAt": "2026-12-08T08:18:00Z",
-      "measureSource": "delegated-sign.py refusal + ledger.jsonl times"
+      "measured": 0,
+      "measuredAt": "2026-12-08T14:48:00Z",
+      "measureSource": "delegated-sign.py ledger: #27 #28 #29 signed 14:43-14:46Z; window now 11/12"
     },
     {
       "blockerId": "b-vm-ui-unreachable",
