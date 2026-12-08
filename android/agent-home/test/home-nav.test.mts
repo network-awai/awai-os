@@ -75,3 +75,13 @@ test("a host refresh keeps focus on the same control (D17)", () => {
   assert.match(body, /const focused=document\.activeElement;try\{render\(\)/);
   assert.match(body, /focused\.isConnected&&document\.activeElement!==focused\)focused\.focus\(\{preventScroll:true\}\)/);
 });
+
+test("the clock wakes just after each minute boundary (D18)", async () => {
+  const { msToNextMinute } = await import("../src/engine.ts");
+  assert.equal(msToNextMinute(new Date(2026, 11, 9, 4, 35, 0, 0)), 60_020);
+  assert.equal(msToNextMinute(new Date(2026, 11, 9, 4, 35, 59, 990)), 30);
+  assert.equal(msToNextMinute(new Date(2026, 11, 9, 4, 35, 4, 260)), 55_760);
+  const home = fs.readFileSync(new URL("../src/AgentHome.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(home, /setInterval\(\(\) => setNow/);
+  assert.match(home, /setTimeout\(\(\) => \{ setNow\(new Date\(\)\); schedule\(\); \}, msToNextMinute\(new Date\(\)\)\)/);
+});

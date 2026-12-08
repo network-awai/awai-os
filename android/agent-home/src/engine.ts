@@ -14,6 +14,11 @@ const HOME_PACKAGE = "network.awai.home";
 // Home's own Store tile opens this package (HostActivity.openStore), so the Apps grid does not list it again (D14).
 export const STORE_PACKAGE = "network.awai.store";
 
+/** Milliseconds until just after the next local minute boundary (D18: Home's clock changes with the status bar). */
+export function msToNextMinute(d: Date, slackMs = 20): number {
+  return 60_000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + slackMs;
+}
+
 /** Agents Home knows how to reach, by the app that hosts them. */
 export const KNOWN_AGENTS = [
   { agentId: "manimani", displayName: "Manimani", appId: "network.itonami.app", provider: "Itonami" },
