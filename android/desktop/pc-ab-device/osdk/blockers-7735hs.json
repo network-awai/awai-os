@@ -341,6 +341,16 @@
           "delta": 4,
           "state": "proposed",
           "basis": "probe: SemanticProjection missing in 3, DryRunApprovalAudit in 2; estimate"
+        },
+        {
+          "actionId": "probe-cdp-detection",
+          "label": "Count raw-CDP headless Chrome tests (--remote-debugging-port + Runtime.evaluate) as runtime UI tests in osdk-signal-probe hasRuntimeUiTests",
+          "step": "redefine",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "torihiki app/test/order-app-browser.mts drives headless Chrome over CDP with 28 asserts; pnpm run test:browser passes 14:13Z (outbound 0) but the probe only matches playwright/puppeteer/webdriverio/@testing-library/selenium. Probe source repo being confirmed."
         }
       ],
       "history": [
@@ -365,11 +375,18 @@
           "from": 7,
           "to": 7,
           "reason": "no app moved since 13:15Z; #488 (itonami, 7->6 on merge) waits for its Windows CI job"
+        },
+        {
+          "at": "2026-12-08T14:15:00Z",
+          "field": "measured",
+          "from": 7,
+          "to": 6,
+          "reason": "AWAI-4365 itonami #488 merged a7f0407b 14:10:36Z -> M4"
         }
       ],
-      "measured": 7,
-      "measuredAt": "2026-12-08T13:45:00Z",
-      "measureSource": "kanji osdk-signal-probe 2026-12-08T13:40:57Z (M2=4 M3=3 M4=4, mean 81.8%)"
+      "measured": 6,
+      "measuredAt": "2026-12-08T14:15:00Z",
+      "measureSource": "kanji osdk-signal-probe 2026-12-08T14:10:57Z (M2=4 M3=2 M4=5, mean 83.3%)"
     },
     {
       "blockerId": "b-comet-video-609cbf",
