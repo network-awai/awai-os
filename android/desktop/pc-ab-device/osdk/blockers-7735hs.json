@@ -329,7 +329,7 @@
           "needsOwner": false,
           "costHours": 3,
           "delta": 6,
-          "state": "in-progress",
+          "state": "done",
           "basis": "probe 2026-12-08T00:40:45Z: these 6 miss only hasRuntimeUiTests; browser is the only M4 app; cost is an estimate (1 h per app), not measured; pilot AWAI-4362 (kumade) started 12:12Z; measured 0.5 h/app incl. review on kumade, so 6 apps ~3 h; AWAI-4365 itonami PR cloud-itonami/app-itonami-cloud-itonami-app#488 reviewed 13:45Z (build ok, test:browser 6/6, pnpm test pass), waiting on windows-launch-smoke because it changes that job's install npm->pnpm; 15:12Z: mottai#12 (1aa8a362, merged 14:53Z by the shared account before review; post-merge main verified: build ok, test:browser 4/4, CI green), kaisha#24 (190bcd4a, reviewed + merged 15:11Z, 4/4); kaikei AWAI-4370 dispatched"
         },
         {
@@ -410,11 +410,18 @@
           "from": 3,
           "to": 1,
           "reason": "mottai and kaisha runtime UI tests merged"
+        },
+        {
+          "at": "2026-12-08T15:55:00Z",
+          "field": "measured",
+          "from": 1,
+          "to": 0,
+          "reason": "AWAI-4370 Kaikei runtime UI test merged (cloud-itonami/app-itonami-kaikei#28, fd9f9047); post-merge verify build ok, test:browser 4/4"
         }
       ],
-      "measured": 1,
-      "measuredAt": "2026-12-08T15:15:00Z",
-      "measureSource": "kanji osdk-signal-probe 2026-12-08T15:11:58Z (M2=4 M4=7, mean 90.9%); missing: kaikei"
+      "measured": 0,
+      "measuredAt": "2026-12-08T15:55:00Z",
+      "measureSource": "kanji osdk-signal-probe 2026-12-08T15:49:52Z (M2=4 M4=7, mean 92.4%); missing: none"
     },
     {
       "blockerId": "b-comet-video-609cbf",
@@ -1464,6 +1471,45 @@
           "measured": 5,
           "note": "defined: macOS arm64 capacity notice on every job since 12:00; acquisition failures began 14:19Z. main 1e6fe34 has no Rust result yet (rerun queued)."
         }
+      ]
+    },
+    {
+      "blockerId": "b-apps-projection-audit",
+      "issueKey": "AWAI-4370",
+      "metric": "missing hasSemanticProjection + hasDryRunApprovalAudit signals across Itonami apps",
+      "threshold": 0,
+      "comparator": "<=",
+      "unit": "signals",
+      "measured": 5,
+      "measuredAt": "2026-12-08T15:55:00Z",
+      "measureSource": "kanji osdk-signal-probe 2026-12-08T15:49:52Z: hasSemanticProjection missing torihiki, kokyaku, kaikei; hasDryRunApprovalAudit missing torihiki, itonami-lib",
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "fill-projection-audit",
+          "label": "Add a semantic projection to torihiki, kokyaku and kaikei and a dry-run/approval/audit path to torihiki and itonami-lib, one PR per app (Syachi workers, WIP 2)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 8,
+          "delta": 5,
+          "state": "proposed",
+          "basis": "moved here from b-apps-runtime-ui-tests, whose metric is now 0"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-08T15:55:00Z",
+          "field": "defined",
+          "from": null,
+          "to": 5,
+          "reason": "redefinition: after runtime UI tests reached 0 the next missing app signals are projection and audit (the M4->M5 gap)"
+        }
+      ],
+      "statement": "Itonami apps still lack a semantic projection (torihiki, kokyaku, kaikei) or a dry-run/approval/audit path (torihiki, itonami-lib): the M4 -> M5 maturity gap",
+      "blocks": [
+        "itonami-apps-M5"
       ]
     }
   ]
