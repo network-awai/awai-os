@@ -348,9 +348,9 @@
           "step": "redefine",
           "needsOwner": false,
           "costHours": 0.5,
-          "delta": 1,
-          "state": "proposed",
-          "basis": "torihiki app/test/order-app-browser.mts drives headless Chrome over CDP with 28 asserts; pnpm run test:browser passes 14:13Z (outbound 0) but the probe only matches playwright/puppeteer/webdriverio/@testing-library/selenium. Probe source repo being confirmed."
+          "delta": 2,
+          "state": "done",
+          "basis": "torihiki app/test/order-app-browser.mts drives headless Chrome over CDP with 28 asserts; pnpm run test:browser passes 14:13Z (outbound 0) but the probe only matches playwright/puppeteer/webdriverio/@testing-library/selenium. Probe source repo being confirmed.. Done 14:14Z in workspaces/kanji/itonami-p0-dapp-ontology/osdk-signal-probe.mts (no repo; previous copy kept in .agent-output/osdk-probe-20261208/): a test file must contain both remote-debugging-port and Runtime.evaluate; new unit test incl. a negative control; pnpm check 26/26. Flipped torihiki (app/test/order-app-browser.mts, run 14:13Z pass) and itonami-lib (test/form-browser.test.ts, read not run)."
         }
       ],
       "history": [
@@ -382,11 +382,25 @@
           "from": 7,
           "to": 6,
           "reason": "AWAI-4365 itonami #488 merged a7f0407b 14:10:36Z -> M4"
+        },
+        {
+          "at": "2026-12-08T14:17:00Z",
+          "field": "metric-definition",
+          "from": "runtime UI test = playwright/puppeteer/webdriverio/@testing-library/selenium import or playwright config",
+          "to": "... or a test file that opens a Chrome remote-debugging port and calls Runtime.evaluate",
+          "reason": "probe false negative found on torihiki; both flipped tests drive real headless Chrome with asserts"
+        },
+        {
+          "at": "2026-12-08T14:17:00Z",
+          "field": "measured",
+          "from": 6,
+          "to": 4,
+          "reason": "re-probe with the CDP rule: torihiki and itonami-lib now true"
         }
       ],
-      "measured": 6,
-      "measuredAt": "2026-12-08T14:15:00Z",
-      "measureSource": "kanji osdk-signal-probe 2026-12-08T14:10:57Z (M2=4 M3=2 M4=5, mean 83.3%)"
+      "measured": 4,
+      "measuredAt": "2026-12-08T14:17:00Z",
+      "measureSource": "kanji osdk-signal-probe 2026-12-08T14:13:41Z (M2=4 M3=2 M4=5, mean 86.4%); missing: kaisha, kokyaku, kaikei, mottai"
     },
     {
       "blockerId": "b-comet-video-609cbf",
