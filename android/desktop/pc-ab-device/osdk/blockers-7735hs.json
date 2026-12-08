@@ -517,8 +517,8 @@
           "needsOwner": false,
           "costHours": 0.1,
           "delta": 1,
-          "state": "in-progress",
-          "basis": "runs 24 (12:13Z scheduled) and 25 (12:40Z manual) dispatch_failed: codex agent could not finish the response; run 26 started 13:11Z on Neon"
+          "state": "done",
+          "basis": "runs 24 (12:13Z scheduled) and 25 (12:40Z manual) dispatch_failed: codex agent could not finish the response; run 26 started 13:11Z on Neon; run 26 on Neon wrote cycle itonami-qwen4-2026-12-08T13-13-41-969Z (pool healthy, 91/91 bots skill+SOUL rail)"
         }
       ],
       "history": [
@@ -563,11 +563,16 @@
           "at": "2026-12-08T13:10:00Z",
           "measured": 115,
           "note": "two codex dispatch failures; agent switched to Neon, run 26 pending; crosses 120 at 13:15Z unless run 26 writes the ledger"
+        },
+        {
+          "at": "2026-12-08T13:27:00Z",
+          "measured": 20,
+          "note": "Neon run 26 wrote the ledger at 13:13:41Z; under the 120 min threshold. Gateway probe 13:26Z: chat 200 in 2.95 s, 38/41 ok, 2 failed (dan-lan HTTP 400, body not kept)"
         }
       ],
-      "measured": 115,
-      "measuredAt": "2026-12-08T13:10:00Z",
-      "measureSource": "kanji hourly-dapp-inference-ledger last cycleId 2026-12-08T11-15-13-815Z"
+      "measured": 20,
+      "measuredAt": "2026-12-08T13:27:00Z",
+      "measureSource": "kanji hourly-dapp-inference-ledger last cycleId itonami-qwen4-2026-12-08T13-13-41-969Z"
     },
     {
       "blockerId": "b-codex-quota",
