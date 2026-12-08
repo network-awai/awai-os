@@ -163,6 +163,11 @@
           "at": "2026-12-08T12:40Z",
           "result": "partial",
           "note": "owner instruction: --setup-engine default flipped to react (build.py + client.js fallback); legacy via --setup-engine legacy. Left: APK build + visual/provisioning acceptance"
+        },
+        {
+          "at": "2026-12-08T12:09Z",
+          "result": "partial",
+          "note": "emulator acceptance on 058ed7d6 (react default): all 9 React setup steps render on AVD 1280x800; Ready blocks Open Awai without screen lock; with a test PIN Open Awai reaches Home. Found: floating dock covers Apps grid row 2 on Home. Not covered: ja locale, phone width, patched LineageOS SetupWizard path. Evidence workspaces/claude/awai-4358-emu-setup-react"
         }
       ]
     },

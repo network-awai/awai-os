@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T11:17:00Z",
+  "recordedAt": "2026-12-08T12:15:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -322,8 +322,8 @@
           "needsOwner": false,
           "costHours": 6,
           "delta": 6,
-          "state": "proposed",
-          "basis": "probe 2026-12-08T00:40:45Z: these 6 miss only hasRuntimeUiTests; browser is the only M4 app; cost is an estimate (1 h per app), not measured"
+          "state": "in-progress",
+          "basis": "probe 2026-12-08T00:40:45Z: these 6 miss only hasRuntimeUiTests; browser is the only M4 app; cost is an estimate (1 h per app), not measured; pilot AWAI-4362 (kumade) started 12:12Z"
         },
         {
           "actionId": "fill-projection-audit",
@@ -336,10 +336,16 @@
           "basis": "probe: SemanticProjection missing in 3, DryRunApprovalAudit in 2; estimate"
         }
       ],
-      "history": [],
+      "history": [
+        {
+          "at": "2026-12-08T12:11:51Z",
+          "measured": 10,
+          "note": "re-probe: M2=4 M3=6 M4=1, mean 77.3%. Pilot dispatched: AWAI-4362 Kumade on an Antigravity Neon worker to calibrate the 1 h/app estimate. Metric caveat: the probe greps for playwright/puppeteer imports, so the acceptance requires a driven UI flow and zero outside requests, not an import."
+        }
+      ],
       "measured": 10,
-      "measuredAt": "2026-12-08T00:40:45Z",
-      "measureSource": "kanji/itonami-p0-dapp-ontology pnpm probe (osdk-signal-probe.mts --probe --fetch), probes/osdk-signals-2026-12-08T00-40-45Z.json"
+      "measuredAt": "2026-12-08T12:11:51Z",
+      "measureSource": "kanji/itonami-p0-dapp-ontology pnpm probe, probes/osdk-signals-2026-12-08T12-11-51Z.json"
     },
     {
       "blockerId": "b-comet-video-609cbf",
@@ -522,10 +528,15 @@
           "at": "2026-12-08T11:16:00Z",
           "measured": 1,
           "note": "cycle itonami-qwen4-2026-12-08T11-15-13-815Z; pool ok (3 nodes, queue 0, 42 tok/s); adoption 91/91"
+        },
+        {
+          "at": "2026-12-08T12:11:00Z",
+          "measured": 56,
+          "note": "last cycle 11:15:13Z; 12:10Z scheduled automation run due (nextRunAt 12:10Z), not yet in the ledger"
         }
       ],
-      "measured": 1,
-      "measuredAt": "2026-12-08T11:16:00Z",
+      "measured": 56,
+      "measuredAt": "2026-12-08T12:11:00Z",
       "measureSource": "kanji hourly-dapp-inference-ledger last cycleId 2026-12-08T11-15-13-815Z"
     },
     {
@@ -764,6 +775,11 @@
           "at": "2026-12-08T08:18:00Z",
           "measured": 3,
           "note": "REFUSED: 12 signatures in the last 24 hours"
+        },
+        {
+          "at": "2026-12-08T12:11:00Z",
+          "measured": 3,
+          "note": "unchanged; oldest window entries free 14:26-14:29Z; resume generate-ota-126 then"
         }
       ],
       "measured": 3,
