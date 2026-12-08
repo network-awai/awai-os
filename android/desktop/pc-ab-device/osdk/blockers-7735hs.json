@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T09:16:00Z",
+  "recordedAt": "2026-12-08T09:41:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -512,10 +512,15 @@
         {
           "at": "2026-12-08T06:45:00Z",
           "measured": 271
+        },
+        {
+          "at": "2026-12-08T09:40:00Z",
+          "measured": 447,
+          "note": "last cycle still 02:13:37Z; restart-cycle waits on the owner"
         }
       ],
-      "measured": 299,
-      "measuredAt": "2026-12-08T07:12:00Z",
+      "measured": 447,
+      "measuredAt": "2026-12-08T09:40:00Z",
       "measureSource": "last cycleId itonami-qwen4-2026-12-08T02-13-37-582Z in kanji hourly-dapp-inference-ledger (owned by another session; not run here)"
     },
     {
