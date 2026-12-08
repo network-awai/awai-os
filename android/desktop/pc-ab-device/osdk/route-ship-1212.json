@@ -52,18 +52,24 @@
       "label": "Owner decides AWAI-3770 items 6 and 7 (and says whether 1/3 can wait)",
       "costHours": 0.5,
       "needsOwner": true,
-      "state": "proposed",
-      "basis": "AWAI-3770: no implementation before the decision"
+      "state": "done",
+      "basis": "AWAI-3770: no implementation before the decision",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:51Z",
+          "result": "owner: 「決定を書く」; items 6 (a) and 7 (a) recorded in #766"
+        }
+      ]
     },
     {
       "actionId": "home-webview",
       "from": "decided",
       "to": "home-shell",
-      "label": "Agent home v1 as a React + @osdk/react bundle in the existing network.awai.home WebView host",
-      "costHours": 10,
+      "label": "Agent home v1 as a React + @osdk/react bundle in the network.awai.home WebView host, and put AwaiHome into the RC line (it is absent on 125)",
+      "costHours": 12,
       "needsOwner": false,
       "state": "proposed",
-      "basis": "HostActivity loads /awai/index.html; HOME priority 0 over Launcher3 -1 already in the image"
+      "basis": "measured 2026-12-08 05:00Z (maturity.mts probe-unit): network.awai.home is not installed on 609cbf/125 and HOME resolves to Launcher3 QuickStep; the host exists in source (HostActivity, HOME priority 0, virtio-common-awai-apps.patch) but the RC line never staged it: +2 h to build, sign and stage the APK"
     },
     {
       "actionId": "home-tauri",
@@ -193,12 +199,12 @@
     }
   ],
   "computed": {
-    "at": "2026-12-08T05:05Z",
+    "at": "2026-12-08T05:00Z",
     "hoursToDeadline": 94,
-    "H1 WebView home": "42.8 h work, 4 owner steps, weight 46.8",
-    "H2 Tauri syachi home": "62.8 h work, 4 owner steps, weight 66.8",
-    "D defer home": "26.3 h work, 3 owner steps, weight 29.3",
-    "H1 before freeze": "32.5 h of feature work must land by the freeze (2026-12-11 03:00Z, ~70 h away)",
+    "H1 WebView home": "44.3 h work left, 3 owner steps, weight 47.3",
+    "H2 Tauri syachi home": "62.3 h work left, 3 owner steps, weight 65.3",
+    "D defer home": "26.3 h work left, 3 owner steps, weight 29.3",
+    "H1 before freeze": "34 h of feature work must land by the freeze (2026-12-11 03:00Z)",
     "best": "H1: reuse the network.awai.home WebView host (HOME priority, signing, image slot already in place) for a React + @osdk/react agent home; H2 adds ~20 h for a new Android backend and misses nothing H1 needs for 12/12. D is the fallback if AWAI-3770 items 6/7 are not decided by 2026-12-09 03:00Z.",
     "ownerGates": [
       "AWAI-3770 items 6/7 by 2026-12-09 03:00Z",
