@@ -124,10 +124,10 @@
       "from": "home-data",
       "to": "wizard",
       "label": "Restyle LineageOS SetupWizard (patch) and move Awai setup steps to React in the Home host",
-      "costHours": 8,
+      "costHours": 5,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "LineageOS wizard owns provisioning flags; Awai setup.js never writes them"
+      "state": "partial",
+      "basis": "LineageOS wizard owns provisioning flags; Awai setup.js never writes them; React setup steps + Agent access merged in #773 (Neon worker, opt-in --setup-engine react). Left: LineageOS SetupWizard patch restyle, overflow fixes (mobile scroll, desktop wallpaper strip), VM acceptance, then flip default to react"
     },
     {
       "actionId": "svc-overlay",
@@ -227,13 +227,13 @@
     }
   ],
   "computed": {
-    "at": "2026-12-08T05:50Z",
-    "hoursToDeadline": 93.2,
-    "hoursToFreeze": 69.2,
-    "H1 WebView home": "23.3 h work left (was 44.3 at 05:00Z; #767/#768/#769 landed), 3 owner steps, weight 26.3",
-    "H1 before freeze": "17.8 h of feature work (home-webview 5, wizard 8, svc 3, rc-stage 1.5, rc-sign 0.3) must land by the freeze; 69.2 h of wall time left",
+    "at": "2026-12-08T06:12Z",
+    "hoursToDeadline": 92.8,
+    "hoursToFreeze": 68.8,
+    "H1 WebView home": "20.3 h work left (was 23.3 at tick 28; #773 took 3 h off wizard-restyle), 3 owner steps",
+    "H1 before freeze": "14.8 h of feature work (home-webview 5, wizard 5, svc 3, rc-stage 1.5, rc-sign 0.3) by the freeze; 68.8 h of wall time left",
     "best": "H1, unchanged. Constraint moves from the agent home to the setup wizard (AWAI-4358) once AwaiHome is in the RC line.",
-    "capacity": "codex bots unavailable until about 2026-12-10 (b-codex-quota); this session carries the drum",
+    "capacity": "Antigravity gemini-4-neon workers via Orca proven by #773 (b-codex-quota cleared); codex bots back ~2026-12-10",
     "ownerGates": [
       "feed offer + manifest after VM acceptance",
       "ship decision",

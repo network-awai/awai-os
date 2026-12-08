@@ -500,11 +500,15 @@
           "at": "2026-12-08T05:12:00Z",
           "measured": 178,
           "note": "tick 27"
+        },
+        {
+          "at": "2026-12-08T05:49:00Z",
+          "measured": 216
         }
       ],
-      "measured": 216,
-      "measuredAt": "2026-12-08T05:49:00Z",
-      "measureSource": "ledger file mtime and last cycleId itonami-qwen4-2026-12-08T02-13-37-582Z; gateway /health ok, tunnel up, queue 0"
+      "measured": 239,
+      "measuredAt": "2026-12-08T06:12:00Z",
+      "measureSource": "last cycleId itonami-qwen4-2026-12-08T02-13-37-582Z in kanji hourly-dapp-inference-ledger (owned by another session; not run here)"
     },
     {
       "blockerId": "b-codex-quota",
@@ -513,7 +517,7 @@
         "codex bots in Syachi/Orca (Awai OS, Design, Hinshitsu and 104 others) taking AWAI-4357/4358/4349 work"
       ],
       "statement": "Codex returned a usage-limit error to the Syachi Awai OS bot handoff on 2026-12-08 (retry from 2026-12-10 ~04:3x per the error text; minute and time zone not readable). 107 of 114 Orca bots run on codex, so bot capacity for the 12/12 release is near zero until then.",
-      "metric": "hours until codex bots can take work again",
+      "metric": "hours without substitute bot capacity (Antigravity Neon workers)",
       "unit": "h",
       "comparator": "<=",
       "threshold": 0,
@@ -538,8 +542,8 @@
           "needsOwner": false,
           "costHours": 0.2,
           "delta": 0,
-          "state": "in-progress",
-          "basis": "owner chat 2026-12-08: antigravity を使う, neon model; gate admission adm-2026-12-08T05-53-46-170Z-c35ce0ce4259 allow"
+          "state": "done",
+          "basis": "owner chat 2026-12-08: antigravity を使う, neon model; gate admission adm-2026-12-08T05-53-46-170Z-c35ce0ce4259 allow; #773 merged 0d8f8505"
         },
         {
           "actionId": "claude-bots",
@@ -567,11 +571,16 @@
           "at": "2026-12-08T06:00:00Z",
           "measured": 46,
           "note": "redefine: codex quota no longer gates the drum; capacity comes from Antigravity Neon workers. Blocker stays open until the first Neon PR passes review (proves the substitute works)."
+        },
+        {
+          "at": "2026-12-08T06:12:00Z",
+          "measured": 46,
+          "note": "redefine: metric becomes hours without substitute bot capacity. Antigravity gemini-4-neon PR #773 (AWAI-4358 unit 1) passed review with one coordinator fix (setup-engine default legacy) and merged 0d8f8505; substitute capacity proven."
         }
       ],
-      "measured": 46,
-      "measuredAt": "2026-12-08T05:49:00Z",
-      "measureSource": "Syachi send error on the Awai OS bot Home Chat 2026-12-08 ~05:36Z: usage limit, retry at Dec 10th 2026 4:3x (assumed UTC; 46 h if UTC, 37 h if JST)"
+      "measured": 0,
+      "measuredAt": "2026-12-08T06:12:00Z",
+      "measureSource": "network-awai/awai-os#773 merged 2026-12-08T06:11:23Z by review; codex reset still ~2026-12-10"
     }
   ]
 }
