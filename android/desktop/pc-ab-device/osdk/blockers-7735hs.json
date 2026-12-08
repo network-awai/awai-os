@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T05:49:00Z",
+  "recordedAt": "2026-12-08T07:50:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -650,6 +650,53 @@
       "measured": 0,
       "measuredAt": "2026-12-08T07:58:00Z",
       "measureSource": "owner-approved op copy of 6 items (Home/platform/releasekey keystore+password) into the delegated vault; #782 merged e2daa640; service-account load_private_key+check_key OK for platform-apk, releasekey-apk, home-apk"
+    },
+    {
+      "blockerId": "b-gad-vm-overlap",
+      "issueKey": "AWAI-4357",
+      "blocks": [
+        "svc-overlay incremental build on gad (services, LineageSetupWizard, Launcher3QuickStep -1) and therefore RC 126 staging and VM HOME check"
+      ],
+      "statement": "gad convention: builds and VMs do not overlap (run-local-kvm.sh). Another session's AWAI-3612 v2-transition vm-long qemu (pid 209326, 3 vCPU / 4 GiB) has run 3d22h with its waiter loop; its memlogs were last written 2026-12-05. The agent may not stop another session's VM.",
+      "metric": "foreign VMs running on gad that the svc-overlay build would overlap",
+      "unit": "vm",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "owner-allow-overlap",
+          "label": "Owner allows the svc-overlay build to run alongside the VM (gad: 32 cores, 86 GiB available, load 0.7; VM uses 3 vCPU / 4 GiB)",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "gad measure 2026-12-08T07:48Z"
+        },
+        {
+          "actionId": "owner-stop-vm",
+          "label": "Owner (or the AWAI-3612 session) stops the stale vm-long run",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.2,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "memlogs stale since 2026-12-05"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-08T07:48:00Z",
+          "measured": 1,
+          "note": "pid 209326 elapsed 3-22:04"
+        }
+      ],
+      "measured": 1,
+      "measuredAt": "2026-12-08T07:48:00Z",
+      "measureSource": "ssh gad ps/uptime/free 2026-12-08T07:48Z"
     }
   ]
 }
