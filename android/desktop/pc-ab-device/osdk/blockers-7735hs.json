@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T01:40:32Z",
+  "recordedAt": "2026-12-08T02:17:50Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -202,8 +202,8 @@
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-08T01:40:32Z",
-      "measureSource": "gad: nmap -Pn -p 5555,37000-44000 --open: 0 open"
+      "measuredAt": "2026-12-08T02:17:50Z",
+      "measureSource": "gad: /dev/tcp 5555 and 37000 closed; nmap -Pn -p 37000-44000 --open: 0 open"
     },
     {
       "blockerId": "b-kotoba-1403",
@@ -356,10 +356,69 @@
           "basis": "kvm-pilot preflight CRITICAL: no out-of-band reset path"
         }
       ],
-      "history": [],
-      "measured": 0,
-      "measuredAt": "2026-12-08T01:40:32Z",
-      "measureSource": "kvm-pilot snapshot: 503, online=True hdmi_signal=False streamer_idle=True"
+      "history": [
+        {
+          "at": "2026-12-08T02:17:50Z",
+          "field": "measured",
+          "from": 0,
+          "to": 1,
+          "reason": "owner woke the screen ~02:00; Chrome screenshots of glkvm.local show the setup wizard at 1920x1080 through 02:17"
+        }
+      ],
+      "measured": 1,
+      "measuredAt": "2026-12-08T02:17:50Z",
+      "measureSource": "Claude in Chrome screenshot of glkvm.local (WebRTC H.264 1920x1080, setup wizard visible)"
+    },
+    {
+      "blockerId": "b-bios-pxe-first-609cbf",
+      "issueKey": "AWAI-4349",
+      "blocks": [
+        "609cbf boots without a PXE detour; owner request 2026-12-08"
+      ],
+      "statement": "609cbf's firmware tries PXE before NVMe at every boot (firmware DHCPDISCOVERs are logged as 'ignored' by the fleet dnsmasq).",
+      "metric": "firmware PXE DHCPDISCOVERs from 0c:47:a9:60:9c:bf at the latest boot",
+      "unit": "discovers",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": "gad: grep the fleet dnsmasq.log for the MAC; count ignored DISCOVERs between the last two Android leases",
+      "actions": [
+        {
+          "actionId": "ctrl-alt-del-del-f7",
+          "kind": "exploit",
+          "label": "kvm-pilot: Ctrl+Alt+Del, then Delete/F7 during POST; set Boot Option #1 = NVMe (route-609cbf-bios.json)",
+          "needsOwner": false,
+          "state": "blocked",
+          "basis": "1Password approval for op run timed out twice (02:15:10, 02:17:15); nothing sent"
+        },
+        {
+          "actionId": "owner-1password-approve",
+          "kind": "subordinate",
+          "label": "Owner approves the 1Password prompt for op run (comet.env)",
+          "needsOwner": true,
+          "state": "proposed",
+          "basis": "op run needs a fresh approval once the session expires"
+        },
+        {
+          "actionId": "owner-power-button",
+          "kind": "elevate",
+          "label": "Owner presses the power button; agent sends Delete through the Comet",
+          "needsOwner": true,
+          "state": "proposed",
+          "basis": "route-609cbf-bios.json edge owner-power-button"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-08T02:17:50Z",
+          "field": "created",
+          "from": null,
+          "to": "b-bios-pxe-first-609cbf",
+          "reason": "owner request: NVMe before PXE; reboot via Power key x2 and long press failed (route-609cbf-bios.json, PR #747 fe6269cc)"
+        }
+      ],
+      "measured": 1,
+      "measuredAt": "2026-12-08T02:17:50Z",
+      "measureSource": "gad dnsmasq.log: DHCPDISCOVER ignored at 02:04:40 before the 02:06:32 Android lease"
     }
   ]
 }
