@@ -1087,8 +1087,8 @@
           "needsOwner": false,
           "costHours": 0.5,
           "delta": 0,
-          "state": "proposed",
-          "basis": "D10 (tick-07): agenda -> openStore toasts 'Unable to open this app.' because the AVD has only network.awai.home (home-only build); not counted as a product defect until reproduced with Store installed"
+          "state": "done",
+          "basis": "D10 (tick-07): agenda -> openStore toasts 'Unable to open this app.' because the AVD has only network.awai.home (home-only build); not counted as a product defect until reproduced with Store installed tick-09 (2026-12-09): with network.awai.store v2 installed on the AVD, the agenda tap opened StoreActivity for 6 s and returned to Home; no \"Unable to open this app.\" toast, page errors 0, loadingShown 0. D10 is AVD environment only, not a Home defect."
         },
         {
           "actionId": "distinct-settings-label",
@@ -1156,10 +1156,15 @@
           "at": "2026-12-08T14:35:00Z",
           "measured": 0,
           "note": "tick-08: D12 (Appearance label) and D13 (Home not in its own All apps) fixed; loadingShown 0, page errors 0. D10 stays AVD-environment (avd-with-store proposed)"
+        },
+        {
+          "at": "2026-12-09T02:30:00Z",
+          "measured": 0,
+          "note": "tick-09: D10 confirmed AVD-environment (Store installed -> StoreActivity opens, no toast); avd-with-store done. Store v2 local build itself shows catalog expired/unverifiable (fail-closed), outside this blocker"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-08T14:35:00Z",
+      "measuredAt": "2026-12-09T02:30:00Z",
       "measureSource": "workspaces/claude/awai-home-ui-loop/tick-08"
     },
     {
