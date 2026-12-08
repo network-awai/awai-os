@@ -12,7 +12,9 @@
     "stay-awake": "開発者向けオプション > スリープモードにしない is on (the unit is charging), so the display no longer sleeps within ~1 min",
     "system": "Settings > システム page is open (stay-awake on)",
     "devopts-2": "開発者向けオプション reopened from システム (stay-awake on)",
-    "wd-screen": "ワイヤレス デバッグ detail screen is shown: IP:port readable from the Comet video (goal)"
+    "wd-screen": "ワイヤレス デバッグ detail screen is shown: IP:port readable from the Comet video (goal)",
+    "drawer": "launcher app drawer is open (keys work: typing goes to its search box, Tab focuses the grid, arrows move, Enter launches)",
+    "agent-access": "Settings > System > エージェントのアクセス (AwaiAgentAccess) is open"
   },
   "edges": [
     {
@@ -80,12 +82,16 @@
       "label": "Meta+I from the GLKVM web UI (Android system shortcut for Settings on recent releases)",
       "costHours": 0.02,
       "needsOwner": false,
-      "state": "proposed",
+      "state": "failed",
       "basis": "untested; the web UI key path differs from kvm-pilot (keys that failed there were sent by kvm-pilot). Risk: none (no data change)",
       "attempts": [
         {
           "at": "2026-12-08T03:30Z",
           "result": "inconclusive: Settings (インターネット) was already in front, opened by the owner; no change on screen. Retest from home."
+        },
+        {
+          "at": "2026-12-08T03:34Z",
+          "result": "from the app drawer, Meta+I typed 'i' into the app search (Itonami apps listed); no Settings shortcut"
         }
       ]
     },
@@ -136,8 +142,8 @@
       "label": "Left pane: arrows to システム, Enter; right pane: arrows to 開発者向けオプション, Enter. Never Esc at the top of Settings (it closes the task)",
       "costHours": 0.05,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "keys measured in Settings; Esc at the top level closed Settings at 03:19Z (route-609cbf observation)"
+      "state": "done",
+      "basis": "keys measured in Settings; Esc at the top level closed Settings at 03:19Z (route-609cbf observation); done 2026-12-08 03:36Z: Shift+Tab to the left pane, Down x10 to システム, Enter, paced Down to 開発者向けオプション, Enter. Repeated keys must be paced (>= 0.5 s); a burst drops presses"
     },
     {
       "actionId": "keys-stay-awake",
@@ -146,8 +152,8 @@
       "label": "Arrows to スリープモードにしない, Enter (toggle on)",
       "costHours": 0.03,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "the display sleeps in ~1 min and Space wakes it, but each sleep risks losing focus position; the unit is charging so the option applies"
+      "state": "done",
+      "basis": "the display sleeps in ~1 min and Space wakes it, but each sleep risks losing focus position; the unit is charging so the option applies; seen on 2026-12-08 03:36Z (toggle on)"
     },
     {
       "actionId": "keys-back-to-system",
@@ -176,8 +182,14 @@
       "label": "Arrows to ワイヤレス デバッグ, then Right to the row text (not the switch) and Enter",
       "costHours": 0.02,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "the row has a separate switch; Enter on the switch would toggle it off"
+      "state": "failed",
+      "basis": "the row has a separate switch; Enter on the switch would toggle it off",
+      "attempts": [
+        {
+          "at": "2026-12-08T03:37Z",
+          "result": "same list as keys-open-wd-direct: focus sticks under the sticky bar before ワイヤレス デバッグ (row 15)"
+        }
+      ]
     },
     {
       "actionId": "keys-open-wd-direct",
@@ -186,8 +198,54 @@
       "label": "Without stay-awake: arrows to ワイヤレス デバッグ, Enter on the row text",
       "costHours": 0.02,
       "needsOwner": false,
+      "state": "failed",
+      "basis": "works only if the display does not sleep mid-way",
+      "attempts": [
+        {
+          "at": "2026-12-08T03:36Z",
+          "result": "paced Down reached 文法性 (row 13); the next two Downs jumped the list far down and focus stuck under the sticky 開発者向けオプションを使用 bar; Up did not move; reopening keeps the scroll position; the mouse wheel from the web UI does not scroll"
+        }
+      ]
+    },
+    {
+      "actionId": "drawer-keys-settings",
+      "from": "drawer",
+      "to": "settings-open",
+      "label": "Tab (focus カメラ), Down, Right x3 to 設定, Enter",
+      "costHours": 0.01,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "measured 2026-12-08 03:34Z; typing 'settings' finds nothing (the label is 設定)"
+    },
+    {
+      "actionId": "probe-home-to-drawer",
+      "from": "home",
+      "to": "drawer",
+      "label": "Open the app drawer from home with a key (untested: Meta alone, Up, Shift+Meta)",
+      "costHours": 0.03,
+      "needsOwner": false,
       "state": "proposed",
-      "basis": "works only if the display does not sleep mid-way"
+      "basis": "Esc from Settings returned to the drawer when the owner had opened Settings from it"
+    },
+    {
+      "actionId": "keys-agent-access-tile",
+      "from": "settings-open",
+      "to": "agent-access",
+      "label": "Shift+Tab, Down x10 to システム, Enter, paced Down to エージェントのアクセス (row 12), Enter",
+      "costHours": 0.03,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "the tile is above 開発者向けオプション, so the sticky-bar problem does not apply; it shows adb pair/connect itself (agent-access README)"
+    },
+    {
+      "actionId": "agent-access-turn-on",
+      "from": "agent-access",
+      "to": "wd-screen",
+      "label": "Owner presses Turn on; the app shows adb pair <ip>:<port> and adb connect <ip>:<port>",
+      "costHours": 0.05,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "125 has no Ethernet fallback (services.jar 2026-12-04 < #727), so Wi-Fi must be joined first; consent is the owner's"
     }
   ],
   "readPaths": {
@@ -198,6 +256,7 @@
   "rules": [
     "Never send Esc while Settings is at its top level: it closes the task and drops back to home, which needs the owner again.",
     "Wake with Space, not Esc (Esc on the keyguard returns to the ambient clock).",
-    "Turn on stay-awake first so the next visits keep the screen and the focus position."
+    "Turn on stay-awake first so the next visits keep the screen and the focus position.",
+    "Pace repeated keys at >= 0.5 s; a burst of 9-13 Downs moved focus by only a few rows."
   ]
 }
