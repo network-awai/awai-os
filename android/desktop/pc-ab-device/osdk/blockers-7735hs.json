@@ -330,7 +330,7 @@
           "costHours": 3,
           "delta": 6,
           "state": "in-progress",
-          "basis": "probe 2026-12-08T00:40:45Z: these 6 miss only hasRuntimeUiTests; browser is the only M4 app; cost is an estimate (1 h per app), not measured; pilot AWAI-4362 (kumade) started 12:12Z; measured 0.5 h/app incl. review on kumade, so 6 apps ~3 h"
+          "basis": "probe 2026-12-08T00:40:45Z: these 6 miss only hasRuntimeUiTests; browser is the only M4 app; cost is an estimate (1 h per app), not measured; pilot AWAI-4362 (kumade) started 12:12Z; measured 0.5 h/app incl. review on kumade, so 6 apps ~3 h; AWAI-4365 itonami PR cloud-itonami/app-itonami-cloud-itonami-app#488 reviewed 13:45Z (build ok, test:browser 6/6, pnpm test pass), waiting on windows-launch-smoke because it changes that job's install npm->pnpm"
         },
         {
           "actionId": "fill-projection-audit",
@@ -358,11 +358,18 @@
           "at": "2026-12-08T13:13:00Z",
           "measured": 7,
           "note": "dougaka#25 9aded93d, mail-relay#21 59a124de merged after local test:browser 4/4 each; M2=4 M3=3 M4=4 mean 81.8%. Next AWAI-4365 (itonami app). Unit: ~7 min worker, ~30 min to merge."
+        },
+        {
+          "at": "2026-12-08T13:45:00Z",
+          "field": "measured",
+          "from": 7,
+          "to": 7,
+          "reason": "no app moved since 13:15Z; #488 (itonami, 7->6 on merge) waits for its Windows CI job"
         }
       ],
       "measured": 7,
-      "measuredAt": "2026-12-08T13:13:00Z",
-      "measureSource": "probe after dougaka#25 and mail-relay#21 (osdk-signal-probe 13:13Z)"
+      "measuredAt": "2026-12-08T13:45:00Z",
+      "measureSource": "kanji osdk-signal-probe 2026-12-08T13:40:57Z (M2=4 M3=3 M4=4, mean 81.8%)"
     },
     {
       "blockerId": "b-comet-video-609cbf",
