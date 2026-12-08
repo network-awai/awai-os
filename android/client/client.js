@@ -184,6 +184,15 @@ document.addEventListener('visibilitychange',syncMotion);
 window.awaiVisibility=hidden=>{hostHidden=hidden;syncMotion();};
 const isPC = ()=> !!(native && native.isPC);
 function home() {
+  // Agent home v1 (AWAI-4357): React + @osdk/react over the on-device Home ontology (android/agent-home).
+  // The Home APK loads agent-home.js before this script; the classic view below stays for the other runtimes.
+  if(mode==='home'&&window.AwaiAgentHome){
+    const ht=homeCopy(uiLocale());const p=el('div','agent-home');root.append(p);
+    window.AwaiAgentHome.mount(p,native,{launch,launchCategory,openStore:()=>host?host.openStore():navigate('discover'),openAgenda:openYotei,
+      openSettings:()=>host?host.openAppearance():notify(ht.androidSettingsNote),openAllApps:()=>navigate('apps'),
+      chooseHome:host&&!native.isDefaultHome?()=>host.chooseHome():undefined,linkAccount:setup.canLinkAccount()?()=>setup.openAccountLink():undefined});
+    return;
+  }
   const ht=homeCopy(uiLocale());
   const p=el('section','page home'+(isPC()?' pc-desktop':' '));p.setAttribute('data-pc',String(isPC()));root.append(p);
   if(firstHomeAppearance&&!native.motionReduced){p.classList.add('first-appearance');firstHomeAppearance=false;}

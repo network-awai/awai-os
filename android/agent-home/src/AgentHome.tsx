@@ -1,0 +1,149 @@
+// Awai agent home v1 (AWAI-4357): Home as an agent OS surface, built on @osdk/react.
+//
+// Everything on screen is an OSDK object loaded through useOsdkObjects from the on-device engine
+// (src/engine.ts): the agents, the apps, this device and the agenda. Buttons call host operations that
+// client.js passes in (launch an app, open the store); the component itself never reaches the network.
+import { useEffect, useState, type ReactNode } from "react";
+import { useOsdkObjects } from "@osdk/react";
+import { HomeAgendaEvent, HomeAgent, HomeApp, HomeDevice } from "./ontology.ts";
+
+export interface HomeActions {
+  launch(appId: string): void;
+  launchCategory(category: "phone" | "browser" | "camera"): void;
+  openStore(): void;
+  openAgenda(): void;
+  openSettings(): void;
+  openAllApps(): void;
+  chooseHome?: () => void;
+  linkAccount?: () => void;
+}
+
+type Lang = "ja" | "en";
+const COPY = {
+  ja: {
+    agents: "エージェント", ready: "話せます", notInstalled: "まだ入っていません",
+    talk: (n: string) => `${n} と話す`, get: (p: string) => `${p} を入手`,
+    activityUnknown: "最近の活動は、この端末にはまだ記録がありません。",
+    today: "次の予定", noEvents: "予定はありません。", agendaHint: "予定はこの端末だけに保存されます。",
+    apps: "アプリ", allApps: "すべてのアプリ", store: "Store", settings: "設定",
+    phone: "電話", browser: "ブラウザ", camera: "カメラ", dock: "よく使う操作",
+    setDefault: "Awai Home を既定のホームにする", link: "アカウントを連携",
+    loading: "読み込み中…", failed: "ホームの情報を読み込めませんでした。",
+    temporary: "一時ストレージで動いています。再起動で消えます。", locale: "ja-JP",
+  },
+  en: {
+    agents: "Agents", ready: "Ready to talk", notInstalled: "Not installed yet",
+    talk: (n: string) => `Talk to ${n}`, get: (p: string) => `Get ${p}`,
+    activityUnknown: "No recent activity has been recorded on this device yet.",
+    today: "Next event", noEvents: "No events.", agendaHint: "Events stay on this device.",
+    apps: "Apps", allApps: "All apps", store: "Store", settings: "Settings",
+    phone: "Phone", browser: "Browser", camera: "Camera", dock: "Quick actions",
+    setDefault: "Make Awai Home the default home", link: "Link account",
+    loading: "Loading…", failed: "Home could not load its information.",
+    temporary: "Running on temporary storage. It is cleared on restart.", locale: "en-US",
+  },
+} as const;
+
+function useNow(intervalMs = 15000): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return now;
+}
+
+function Section({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={`ah-section ${className}`} aria-label={title}>
+      <h2 className="ah-section-title">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function AgentHome({ actions, lang: forced }: { actions: HomeActions; lang?: Lang }) {
+  const device = useOsdkObjects(HomeDevice);
+  const agents = useOsdkObjects(HomeAgent);
+  const apps = useOsdkObjects(HomeApp, { orderBy: { label: "asc" } } as never);
+  const events = useOsdkObjects(HomeAgendaEvent, { orderBy: { at: "asc" } } as never);
+  const now = useNow();
+
+  const d = device.data?.[0] as Record<string, string> | undefined;
+  const lang: Lang = forced ?? (String(d?.locale ?? "ja").toLowerCase().startsWith("en") ? "en" : "ja");
+  const t = COPY[lang];
+  const error = device.error ?? agents.error ?? apps.error ?? events.error;
+  if (error) return <div className="ah-root" role="alert"><p className="ah-error">{t.failed}</p></div>;
+  if (!d) return <div className="ah-root" aria-busy="true"><p className="ah-muted">{t.loading}</p></div>;
+
+  const isPC = d.isPC === "true";
+  const nextEvent = (events.data as Record<string, string>[] | undefined)?.find((e) => Date.parse(e.at) >= now.getTime());
+  const appRows = ((apps.data ?? []) as Record<string, string>[]).filter((a) => a.role !== "agent");
+  const shown = appRows.slice(0, isPC ? 12 : 8);
+
+  return (
+    <div className={`ah-root${isPC ? " ah-pc" : ""}`} data-pc={String(isPC)}>
+      <header className="ah-header">
+        <p className="ah-date">{new Intl.DateTimeFormat(t.locale, { month: "long", day: "numeric", weekday: "long" }).format(now)}</p>
+        <h1 className="ah-clock" tabIndex={-1}>{new Intl.DateTimeFormat(t.locale, { hour: "2-digit", minute: "2-digit", hour12: false }).format(now)}</h1>
+        {d.storageKind === "temporary" && <p className="ah-chip ah-warn" role="status">{t.temporary}</p>}
+      </header>
+
+      <Section title={t.agents} className="ah-agents">
+        <ul className="ah-agent-list">
+          {((agents.data ?? []) as Record<string, string>[]).map((a) => {
+            const ready = a.availability === "ready";
+            return (
+              <li key={a.agentId} className={`ah-agent${ready ? " ah-ready" : ""}`}>
+                <div className="ah-agent-head">
+                  <span className="ah-avatar" aria-hidden="true">{a.displayName.slice(0, 1)}</span>
+                  <div>
+                    <p className="ah-agent-name">{a.displayName}</p>
+                    <p className="ah-muted ah-small">{a.provider} · <span className="ah-state">{ready ? t.ready : t.notInstalled}</span></p>
+                  </div>
+                </div>
+                <p className="ah-muted ah-small">{a.activity === "unknown" ? t.activityUnknown : a.activity}</p>
+                <button type="button" className="ah-button ah-primary" onClick={() => (ready ? actions.launch(a.appId) : actions.openStore())}>
+                  {ready ? t.talk(a.displayName) : t.get(a.provider)}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Section>
+
+      <button type="button" className="ah-card ah-agenda" onClick={actions.openAgenda}>
+        <span className="ah-small ah-accent">{t.today}</span>
+        <span>{nextEvent ? `${new Intl.DateTimeFormat(t.locale, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(nextEvent.at))}  ${nextEvent.title}` : t.noEvents}</span>
+        <span className="ah-small ah-muted">{t.agendaHint}</span>
+      </button>
+
+      <Section title={t.apps} className="ah-apps">
+        <div className="ah-grid">
+          {shown.map((a) => (
+            <button type="button" key={a.appId} className="ah-app" onClick={() => actions.launch(a.appId)}>
+              {a.icon ? <img src={a.icon} alt="" width={48} height={48} /> : <span className="ah-app-blank" aria-hidden="true" />}
+              <span className="ah-app-label">{a.label}</span>
+            </button>
+          ))}
+          <button type="button" className="ah-app" onClick={actions.openStore}><span className="ah-app-blank ah-icon-store" aria-hidden="true" /><span className="ah-app-label">{t.store}</span></button>
+          <button type="button" className="ah-app" onClick={actions.openSettings}><span className="ah-app-blank ah-icon-settings" aria-hidden="true" /><span className="ah-app-label">{t.settings}</span></button>
+        </div>
+      </Section>
+
+      {(d.isDefaultHome === "false" && actions.chooseHome) || actions.linkAccount ? (
+        <div className="ah-actions">
+          {d.isDefaultHome === "false" && actions.chooseHome && <button type="button" className="ah-button ah-tonal" onClick={actions.chooseHome}>{t.setDefault}</button>}
+          {actions.linkAccount && <button type="button" className="ah-button ah-tonal" onClick={actions.linkAccount}>{t.link}</button>}
+        </div>
+      ) : null}
+
+      <nav className="ah-dock" aria-label={t.dock}>
+        <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("phone")}>{t.phone}</button>
+        <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("browser")}>{t.browser}</button>
+        <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("camera")}>{t.camera}</button>
+        <button type="button" className="ah-dock-item" onClick={actions.openAllApps}>{t.allApps}</button>
+      </nav>
+    </div>
+  );
+}

@@ -429,6 +429,9 @@ def main():
     if not (ROOT/'otehon/shell/node_modules/esbuild').is_dir():raise SystemExit('missing build prerequisite: run `npm ci` in otehon/shell (esbuild for the identity bundle)')
     generated=out/'generated';generated.mkdir(exist_ok=True)
     run(['node',ROOT/'android/build-identity.mjs',generated],cwd=ROOT)
+    # Agent home v1 (AWAI-4357): React + @osdk/react bundle, Home APK only. Needs `pnpm install` in android/agent-home.
+    if not (ROOT/'android/agent-home/node_modules/@osdk/react').is_dir():raise SystemExit('missing build prerequisite: run `pnpm install` in android/agent-home')
+    run(['node',ROOT/'android/agent-home/build.mts',generated],cwd=ROOT)
     if not (ROOT/'android/client/generated/domain.js').is_file():raise SystemExit('shared CLJS domain is not built')
     run(['bb','-cp','android/contracts/src','android/contracts/export.clj',out/'shared.json'],cwd=ROOT)
     common=json.loads((out/'shared.json').read_text());assets=out/'web';assets.mkdir(exist_ok=True)
@@ -512,7 +515,11 @@ def main():
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://torihiki-node.04-feasts-minded.workers.dev")
             (staged_assets/'index.html').write_text(html)
         if kind=='home':
+            shutil.copyfile(generated/'agent-home.js',staged_assets/'agent-home.js')
+            shutil.copyfile(ROOT/'android/agent-home/agent-home.css',staged_assets/'agent-home.css')
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://relay.awai.network")
+            html=html.replace('<script type="module" src="client.js"></script>','<link rel="stylesheet" href="agent-home.css">\n  <script type="module" src="agent-home.js"></script>\n  <script type="module" src="client.js"></script>')
+            if 'agent-home.js' not in html:raise SystemExit('Home index.html: agent home script was not injected')
             (staged_assets/'index.html').write_text(html)
         files=sorted(str(p.relative_to(staged_assets)).replace(os.sep,'/')for p in staged_assets.rglob('*')if p.is_file()and p.name not in ['assets.list','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig']and not str(p.relative_to(staged_assets)).startswith('packages/'))
         (staged_assets/'assets.list').write_text('\n'.join(files)+'\n')

@@ -1,0 +1,217 @@
+// In-process Foundry v2 engine for the Awai Home ontology (AWAI-4357).
+//
+// @osdk/client talks to it through a fetch function, the same way Syachi's local-inprocess route does
+// (cloud-itonami/app-itonami-syachi src/lib/local-foundry-v2.ts). The objects come only from the host
+// snapshot passed in; the engine never makes a network request, and any URL outside its own origin or
+// ontology fails closed. It is read-only: Home's actions are host operations (launch an app, open the
+// store), not ontology edits.
+import ontologyBundle from "../home-ontology.json" with { type: "json" };
+
+export const HOME_OSDK_URL = "https://awai-home.invalid";
+export const HOME_ONTOLOGY_RID = "ri.awai-home";
+const HOME_ONTOLOGY_API_NAME = "awai-home";
+
+/** Agents Home knows how to reach, by the app that hosts them. */
+export const KNOWN_AGENTS = [
+  { agentId: "manimani", displayName: "Manimani", appId: "network.itonami.app", provider: "Itonami" },
+] as const;
+
+export interface HostApp { id: string; label: string; icon?: string }
+export interface HostEvent { id?: string; title: string; at: number | string }
+/** The subset of AwaiHost.snapshot() Home reads. */
+export interface HostSnapshot {
+  platform?: string;
+  locale?: string;
+  apps?: HostApp[];
+  agenda?: HostEvent[];
+  isPC?: boolean;
+  isDefaultHome?: boolean;
+  hasEthernet?: boolean;
+  hasWifi?: boolean;
+  storageKind?: string;
+  motionReduced?: boolean;
+}
+
+type Row = Record<string, unknown>;
+type Rows = Record<string, Row[]>;
+
+const tri = (v: unknown): string => (v === true ? "true" : v === false ? "false" : "unknown");
+
+/** Maps a host snapshot to rows per object type. Missing host values become "unknown". */
+export function rowsFromSnapshot(s: HostSnapshot): Rows {
+  const apps = Array.isArray(s.apps) ? s.apps : [];
+  const installed = new Set(apps.map((a) => a.id));
+  const agentApps = new Set<string>(KNOWN_AGENTS.map((a) => a.appId));
+  return {
+    HomeAgent: KNOWN_AGENTS.map((a) => ({
+      ...a,
+      availability: installed.has(a.appId) ? "ready" : "not-installed",
+      activity: "unknown",
+    })),
+    HomeApp: apps
+      .filter((a) => typeof a?.id === "string" && typeof a?.label === "string")
+      .map((a) => ({ appId: a.id, label: a.label, icon: typeof a.icon === "string" ? a.icon : "", role: agentApps.has(a.id) ? "agent" : "app" })),
+    HomeDevice: [{
+      deviceId: "this-device",
+      platform: s.platform ?? "unknown",
+      locale: s.locale ?? "unknown",
+      isPC: tri(s.isPC),
+      isDefaultHome: tri(s.isDefaultHome),
+      hasEthernet: tri(s.hasEthernet),
+      hasWifi: tri(s.hasWifi),
+      storageKind: s.storageKind ?? "unknown",
+      motionReduced: tri(s.motionReduced),
+    }],
+    HomeAgendaEvent: (Array.isArray(s.agenda) ? s.agenda : [])
+      .map((e, i) => ({ eventId: String(e.id ?? i), title: String(e.title ?? ""), at: new Date(e.at).toISOString() }))
+      .filter((e) => !Number.isNaN(Date.parse(e.at))),
+  };
+}
+
+type MakerObjectType = {
+  objectType: {
+    apiName: string;
+    primaryKeys: string[];
+    titlePropertyTypeRid?: string;
+    displayMetadata: { displayName: string; pluralDisplayName: string; description?: string };
+    propertyTypes: Record<string, { type: { type: string }; displayMetadata?: { displayName?: string } }>;
+  };
+};
+const OBJECT_TYPES = (ontologyBundle as unknown as { ontology: { objectTypes: Record<string, MakerObjectType> } }).ontology.objectTypes;
+
+function fullMetadata(name: string) {
+  const t = OBJECT_TYPES[name]?.objectType;
+  if (!t) return null;
+  const properties: Record<string, unknown> = {};
+  for (const [p, def] of Object.entries(t.propertyTypes)) {
+    properties[p] = {
+      displayName: def.displayMetadata?.displayName ?? p,
+      rid: `ri.${name}.${p}`,
+      status: { type: "active" },
+      visibility: "NORMAL",
+      dataType: { type: def.type.type },
+      typeClasses: [],
+    };
+  }
+  return {
+    objectType: {
+      apiName: name,
+      displayName: t.displayMetadata.displayName,
+      pluralDisplayName: t.displayMetadata.pluralDisplayName,
+      description: t.displayMetadata.description,
+      primaryKey: t.primaryKeys[0],
+      titleProperty: t.titlePropertyTypeRid ?? t.primaryKeys[0],
+      icon: { type: "blueprint", color: "#2D72D2", name: "cube" },
+      status: "ACTIVE",
+      rid: `ri.${name}`,
+      properties,
+    },
+    linkTypes: [],
+    implementsInterfaces: [],
+    implementsInterfaces2: {},
+    sharedPropertyTypeMapping: {},
+  };
+}
+
+const notFound = (path: string) => ({ status: 404, body: { errorCode: "NOT_FOUND", errorName: "EndpointNotFound", parameters: { path } } });
+
+function enrich(name: string, row: Row): Row {
+  const pk = OBJECT_TYPES[name].objectType.primaryKeys[0];
+  return { ...row, __apiName: name, __primaryKey: row[pk], __title: row[OBJECT_TYPES[name].objectType.titlePropertyTypeRid ?? pk], __rid: `ri.${name}.${String(row[pk])}` };
+}
+
+type Where = { type: string; field?: string; value?: unknown };
+type ObjectSet = { type?: string; objectType?: string; objectSet?: ObjectSet; where?: Where };
+
+/** The subset of Foundry v2 where clauses Home's hooks send; anything else is refused, not ignored. */
+function matches(row: Row, where: Where): boolean | null {
+  const value = where.value;
+  switch (where.type) {
+    case "and": return (value as Where[]).every((w) => matches(row, w) === true) ? true : (value as Where[]).some((w) => matches(row, w) === null) ? null : false;
+    case "or": { const r = (value as Where[]).map((w) => matches(row, w)); return r.includes(null) ? null : r.includes(true); }
+    case "not": { const r = matches(row, value as Where); return r === null ? null : !r; }
+    case "eq": return String(row[where.field!]) === String(value);
+    case "isNull": return (row[where.field!] == null) === Boolean(value);
+    default: return null;
+  }
+}
+
+export class HomeEngine {
+  #rows: Rows;
+  constructor(snapshot: HostSnapshot) { this.#rows = rowsFromSnapshot(snapshot); }
+
+  #resolve(set: ObjectSet | undefined): { name: string; rows: Row[] } | null {
+    if (set?.type === "base" && OBJECT_TYPES[String(set.objectType)]) {
+      return { name: String(set.objectType), rows: this.#rows[String(set.objectType)] ?? [] };
+    }
+    if (set?.type === "filter" && set.where) {
+      const inner = this.#resolve(set.objectSet);
+      if (!inner) return null;
+      const out: Row[] = [];
+      for (const row of inner.rows) {
+        const m = matches(row, set.where);
+        if (m === null) return null;
+        if (m) out.push(row);
+      }
+      return { name: inner.name, rows: out };
+    }
+    return null;
+  }
+
+  handle(method: string, url: string, body?: Record<string, unknown>): { status: number; body: unknown } {
+    const parsed = new URL(url);
+    if (parsed.origin !== HOME_OSDK_URL) return { status: 403, body: { errorCode: "PERMISSION_DENIED", errorName: "RouteMismatchFailClosed" } };
+    const parts = parsed.pathname.replace(/^\/+/, "").split("/");
+    if (parts[0] !== "api" || parts[1] !== "v2" || parts[2] !== "ontologies") return notFound(parsed.pathname);
+    if (parts[3] !== HOME_ONTOLOGY_RID && parts[3] !== HOME_ONTOLOGY_API_NAME) return { status: 404, body: { errorCode: "NOT_FOUND", errorName: "OntologyNotFound" } };
+    const tail = parts.slice(4);
+    const m = method.toUpperCase();
+    if (m === "GET" && tail.length === 0) {
+      return { status: 200, body: { apiName: HOME_ONTOLOGY_API_NAME, rid: HOME_ONTOLOGY_RID, displayName: "Awai Home", description: "" } };
+    }
+    if (m === "GET" && tail.length === 1 && tail[0] === "fullMetadata") {
+      const objectTypes = Object.fromEntries(Object.keys(OBJECT_TYPES).map((n) => [n, fullMetadata(n)]));
+      return { status: 200, body: { ontology: { apiName: HOME_ONTOLOGY_API_NAME, rid: HOME_ONTOLOGY_RID, displayName: "Awai Home", description: "" }, objectTypes, actionTypes: {}, queryTypes: {}, interfaceTypes: {}, sharedPropertyTypes: {}, valueTypes: {} } };
+    }
+    if (m === "GET" && tail.length === 3 && tail[0] === "objectTypes" && tail[2] === "fullMetadata") {
+      const meta = fullMetadata(decodeURIComponent(tail[1]));
+      return meta ? { status: 200, body: meta } : notFound(parsed.pathname);
+    }
+    if (m === "GET" && tail.length === 2 && tail[0] === "objectTypes") {
+      const meta = fullMetadata(decodeURIComponent(tail[1]));
+      return meta ? { status: 200, body: meta.objectType } : notFound(parsed.pathname);
+    }
+    if (m === "POST" && tail.length === 2 && tail[0] === "objectSets" && (tail[1] === "loadObjects" || tail[1] === "aggregate")) {
+      const resolved = this.#resolve(body?.objectSet as ObjectSet | undefined);
+      if (!resolved) return { status: 400, body: { errorCode: "INVALID_ARGUMENT", errorName: "ObjectSetNotSupported" } };
+      const { name } = resolved;
+      const rows = [...resolved.rows];
+      if (tail[1] === "aggregate") {
+        return { status: 200, body: { data: [{ group: {}, metrics: [{ name: "count", value: rows.length }] }], accuracy: "ACCURATE" } };
+      }
+      const order = (body?.orderBy as { fields?: { field: string; direction?: string }[] } | undefined)?.fields?.[0];
+      if (order) {
+        const desc = String(order.direction ?? "").toLowerCase() === "desc";
+        rows.sort((a, b) => String(a[order.field] ?? "").localeCompare(String(b[order.field] ?? "")) * (desc ? -1 : 1));
+      }
+      const pageSize = Number(body?.pageSize ?? 1000);
+      return { status: 200, body: { data: rows.slice(0, pageSize).map((r) => enrich(name, r)), nextPageToken: undefined, totalCount: String(rows.length) } };
+    }
+    if (m === "GET" && tail.length === 3 && tail[0] === "objects") {
+      const name = decodeURIComponent(tail[1]);
+      const pk = OBJECT_TYPES[name]?.objectType.primaryKeys[0];
+      const row = pk ? this.#rows[name]?.find((r) => String(r[pk]) === decodeURIComponent(tail[2])) : undefined;
+      return row ? { status: 200, body: enrich(name, row) } : notFound(parsed.pathname);
+    }
+    return notFound(parsed.pathname);
+  }
+
+  /** A fetch that answers only this engine's origin. */
+  fetch: typeof fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const text = request.method === "GET" ? "" : await request.text();
+    const result = this.handle(request.method, request.url, text ? JSON.parse(text) : undefined);
+    if (result.status >= 400) console.warn("awai-home engine", request.method, request.url, text, result.status);
+    return new Response(JSON.stringify(result.body), { status: result.status, headers: { "Content-Type": "application/json" } });
+  };
+}
