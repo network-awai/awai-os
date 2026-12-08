@@ -977,7 +977,7 @@
       "threshold": 0,
       "probe": {
         "kind": "manual",
-        "how": "workspaces/claude/awai-home-ui-loop/flow.sh OUT pc APK: screenrecord, scene-cut frames, page errors, setupRemounts counter; home.sh OUT pc: Home interactions (All apps -> back, agenda -> back, scroll), counts Home loading-state appearances"
+        "how": "workspaces/claude/awai-home-ui-loop/flow.sh OUT pc APK: screenrecord, scene-cut frames, page errors, setupRemounts counter; home.sh OUT pc: Home interactions (All apps -> back, agenda -> back, scroll), counts Home loading-state appearances; phone mode runs flow.sh first (mobile setup is separate from PC setup); cdp forwards to webview_devtools_remote_<pidof network.awai.home> (the first socket can be the Store)"
       },
       "actions": [
         {
@@ -1161,11 +1161,16 @@
           "at": "2026-12-09T02:30:00Z",
           "measured": 0,
           "note": "tick-09: D10 confirmed AVD-environment (Store installed -> StoreActivity opens, no toast); avd-with-store done. Store v2 local build itself shows catalog expired/unverifiable (fail-closed), outside this blocker"
+        },
+        {
+          "at": "2026-12-09T02:35:00Z",
+          "measured": 0,
+          "note": "tick-10: phone mode 540x1080: setup 5 steps -> Home, All apps, agenda -> Store, back, scroll; errors 0, setupRemounts 0, loadingShown 0, new defects 0. Probe fixed to pick the Home WebView socket"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T02:30:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-08"
+      "measuredAt": "2026-12-09T02:35:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-10"
     },
     {
       "blockerId": "b-media-inference-rails",
@@ -1514,9 +1519,9 @@
           "basis": "Needs owner approval for a self-hosted runner and its security boundary."
         }
       ],
-      "measured": 0.71,
-      "measuredAt": "2026-12-08T16:42:00Z",
-      "measureSource": "gh run attempts/N/jobs + check-run annotations, all runs 14:00Z..16:42Z: 15 not-acquired, 6 success, 5 superseded, 1 pending",
+      "measured": 0.7,
+      "measuredAt": "2026-12-08T17:30:00Z",
+      "measureSource": "gh run attempts/N/jobs + check-run annotations, all runs created 14:00Z..17:30Z: 16 not-acquired, 7 success, 5 superseded (scratch runner.mts)",
       "history": [
         {
           "at": "2026-12-08T15:40:00Z",
@@ -1532,6 +1537,11 @@
           "at": "2026-12-08T16:42:00Z",
           "measured": 0.71,
           "note": "15/(15+6). #97 passed on attempt 5, #99 on attempt 3. main has had no Rust success since 14:25Z: 1e6fe34 and 3f7e0985 superseded, a2e1dc2 not acquired, 6e8933e pending."
+        },
+        {
+          "at": "2026-12-08T17:30:00Z",
+          "measured": 0.7,
+          "note": "17:12Z rerun of main 6e8933e (run 48108866622 a2) was acquired after ~10 min and passed (17:22-17:24Z): first Rust success on main since 14:25Z. Share 16/23. No new runs since 16:42Z, so the evening sample is one attempt; owner actions unchanged"
         }
       ]
     },
