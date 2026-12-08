@@ -963,6 +963,36 @@
           "delta": 1,
           "state": "done",
           "basis": "D5 (tick-03): bare 'Loading…' on white for one frame. Fix: loading state renders the Home layout (date, clock, agent/agenda skeletons, dock; Loading… kept as a role=status screen-reader line; PC layout from the host isPC hint). tick-04 first paint after reload: [ah-root ah-loading ah-pc clock dock] then Home; phone video frame shows the same frames before Home. page errors 0, setupRemounts 0"
+        },
+        {
+          "actionId": "sync-first-react-commit",
+          "label": "Commit the first Setup/Home React render synchronously (flushSync) into the container client.js appends after removing the startup screen",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.3,
+          "delta": 1,
+          "state": "done",
+          "basis": "D6 (tick-05): a white frame of 150-167 ms between the Awai startup screen and setup step 1 (2/2 runs before). After: 0/3 runs (blank.py white-blank runs on flow-pc.mp4 pts)"
+        },
+        {
+          "actionId": "small-startup-mark",
+          "label": "Serve the startup mark as a 4 KB 320px WebP with preload and decoding=sync (was a 205 KB 512px PNG)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.2,
+          "delta": 1,
+          "state": "done",
+          "basis": "D7 (tick-05): the startup mark painted half-decoded for one frame in 1 of 2 runs before; 0 of 3 after (small sample)"
+        },
+        {
+          "actionId": "splash-to-webview-handoff",
+          "label": "Remove the white gap between the Android splash and the WebView's first paint (window background / splash exit timed to the first WebView frame)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "D8 (tick-05): white gap after the system splash, 121-137 ms before, 6-83 ms after the D7 change (3 runs); Android side, not the page"
         }
       ],
       "history": [
@@ -990,11 +1020,16 @@
           "at": "2026-12-08T13:35:00Z",
           "measured": 0,
           "note": "tick-04: D5 fixed (first paint after reload is the Home layout with clock and dock, PC and phone); no new defect in the recorded flow"
+        },
+        {
+          "at": "2026-12-08T13:55:00Z",
+          "measured": 1,
+          "note": "tick-05: D6 (white frame startup->setup) and D7 (half-decoded startup mark) found and fixed; D8 (white gap after Android splash, 6-83 ms) open"
         }
       ],
-      "measured": 0,
-      "measuredAt": "2026-12-08T13:35:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-04"
+      "measured": 1,
+      "measuredAt": "2026-12-08T13:55:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-05"
     },
     {
       "blockerId": "b-media-inference-rails",
