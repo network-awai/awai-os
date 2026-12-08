@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 
-const script = fileURLToPath(new URL('./manifest.mjs', import.meta.url));
+const script = fileURLToPath(new URL('./manifest.mts', import.meta.url));
 const cli = (...args) => spawnSync(process.execPath, [script, ...args], {encoding:'utf8'});
 const revision = 'a'.repeat(40);
 

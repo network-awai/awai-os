@@ -72,7 +72,7 @@ def validate_artifact(url, filename, sha256, size):
 
 def verify_manifest(manifest, signature, filename, sha256, size):
     result = subprocess.run(
-        ["node", str(RELEASE_SIGNING / "manifest.mjs"), "verify-ota", str(manifest), str(signature),
+        ["node", str(RELEASE_SIGNING / "manifest.mts"), "verify-ota", str(manifest), str(signature),
          release_key(manifest)],
         capture_output=True, text=True,
     )
@@ -153,7 +153,7 @@ def iso_offer(iso, url, sha256, manifest, signature, device):
     if not 0 < size < ASSET_LIMIT:
         raise ValueError("a GitHub release asset must be nonempty and under 2 GiB")
     result = subprocess.run(
-        ["node", str(RELEASE_SIGNING / "manifest.mjs"), "verify-iso", str(manifest), str(signature),
+        ["node", str(RELEASE_SIGNING / "manifest.mts"), "verify-iso", str(manifest), str(signature),
          release_key(manifest), str(iso.parent)],
         capture_output=True, text=True,
     )

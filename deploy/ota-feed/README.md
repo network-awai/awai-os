@@ -48,7 +48,7 @@ that installation.
    ```sh
    ASSET="$STAGING_DIR/$SIGNED_OTA_SHA256.zip"
    cp "$VERIFIED_OTA_ZIP" "$ASSET"
-   node android/release-signing/manifest.mjs make-ota \
+   node android/release-signing/manifest.mts make-ota \
      "$ASSET" "$SOURCE_REVISION" "$STAGING_DIR/ota-manifest.json"
    ```
 
@@ -112,7 +112,7 @@ asset URL, the base64-encoded exact manifest bytes, and the base64-encoded
 detached Ed25519 signature. Installed PCs still use `builds.json` for A/B updates.
 
 1. After release acceptance, stage the verified ISO as `<sha256>.iso` and use
-   `node android/release-signing/manifest.mjs make-iso "$ISO" "$DEVICE" "$SOURCE_REVISION" "$MANIFEST"`.
+   `node android/release-signing/manifest.mts make-iso "$ISO" "$DEVICE" "$SOURCE_REVISION" "$MANIFEST"`.
    Sign the manifest with the existing Awai release key and attach the ISO to
    the Awai OS release as a GitHub release asset under 2 GiB.
 2. Generate the index. The publisher checks the signed device, local ISO bytes,
@@ -127,7 +127,7 @@ detached Ed25519 signature. Installed PCs still use `builds.json` for A/B update
 
 3. Deploy and read back the device's `iso.json`. Before using or mounting an
    ISO, decode `manifest` to the original JSON bytes and save `signature` in
-   base64. Run `node android/release-signing/manifest.mjs verify-iso "$MANIFEST" "$SIGNATURE" "$RELEASE_PUBLIC_KEY" "$ISO_DIRECTORY"`
+   base64. Run `node android/release-signing/manifest.mts verify-iso "$MANIFEST" "$SIGNATURE" "$RELEASE_PUBLIC_KEY" "$ISO_DIRECTORY"`
    and compare the returned `device` with the intended PC target.
 
 To withdraw the ISO without changing available OS updates, pass
@@ -282,7 +282,7 @@ attaching, and never delete R2 objects while switching.
 ## Local tests
 
 ```sh
-node --test deploy/ota-feed/test/*.test.js android/release-signing/manifest.test.mjs
+node --test deploy/ota-feed/test/*.test.js android/release-signing/manifest.test.mts
 PYTHONDONTWRITEBYTECODE=1 python3.11 -m unittest discover -s deploy/ota-feed/test
 python3.11 deploy/ota-feed/scripts/publish-vm-builds.py --validate
 sh deploy/ota-feed/test/test-updater-policy.sh
