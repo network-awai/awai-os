@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T07:50:00Z",
+  "recordedAt": "2026-12-08T08:05:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -673,8 +673,8 @@
           "needsOwner": true,
           "costHours": 0.1,
           "delta": 1,
-          "state": "proposed",
-          "basis": "gad measure 2026-12-08T07:48Z"
+          "state": "done",
+          "basis": "gad measure 2026-12-08T07:48Z; owner chose this in chat 2026-12-08 08:00Z"
         },
         {
           "actionId": "owner-stop-vm",
@@ -683,7 +683,7 @@
           "needsOwner": true,
           "costHours": 0.2,
           "delta": 1,
-          "state": "proposed",
+          "state": "superseded",
           "basis": "memlogs stale since 2026-12-05"
         }
       ],
@@ -692,11 +692,16 @@
           "at": "2026-12-08T07:48:00Z",
           "measured": 1,
           "note": "pid 209326 elapsed 3-22:04"
+        },
+        {
+          "at": "2026-12-08T08:03:00Z",
+          "measured": 0,
+          "note": "owner allowed overlap; Launcher3 build started in own overlay (lower e0b6e768 never written)"
         }
       ],
-      "measured": 1,
-      "measuredAt": "2026-12-08T07:48:00Z",
-      "measureSource": "ssh gad ps/uptime/free 2026-12-08T07:48Z"
+      "measured": 0,
+      "measuredAt": "2026-12-08T08:03:00Z",
+      "measureSource": "owner chat decision 2026-12-08: run alongside the VM"
     }
   ]
 }

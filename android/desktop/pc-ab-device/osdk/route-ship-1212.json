@@ -163,8 +163,15 @@
       "label": "Overlay incremental m services (+ LineageSetupWizard, + Launcher3QuickStep with launcher3-home-priority-fallback.patch) on e0b6e768 under forest-storage run; measure disk delta",
       "costHours": 3.5,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "125 services.jar sha256 = tree intermediate (2026-12-08)"
+      "state": "partial",
+      "basis": "125 services.jar sha256 = tree intermediate (2026-12-08)",
+      "attempts": [
+        {
+          "at": "2026-12-08T08:03Z",
+          "result": "running",
+          "note": "Owner allowed overlap with the AWAI-3612 VM. Scope narrowed: m Launcher3QuickStep (-1 patch) on lineage_virtio_x86_64 in an own overlay over e0b6e768 (lower never written). The RC line source disks (codex nbd mounts) return I/O errors. services and LineageSetupWizard have no source change yet (wizard restyle pending), so they are not rebuilt now."
+        }
+      ]
     },
     {
       "actionId": "rc-stage",
