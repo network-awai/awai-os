@@ -1354,11 +1354,41 @@
           "delta": 1,
           "state": "proposed",
           "basis": "S4b (tick-02): at 720 with both sidebars open (rail 48 + left 280 + right 280) the center pane is 180 px, narrower than the Tasks filter column (240 px min). Behaviour change for desktop; needs a design choice before code."
+        },
+        {
+          "actionId": "badge-contrast",
+          "label": "App-bar needs-you count badge meets 4.5:1 (9px text)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.3,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "S5 (tick-03): white on #ea580c = 3.56:1 in the light theme. Fix: --sy-agent-question-text background; measured 5.18:1 light, 11.74:1 dark. cloud-itonami/app-itonami-syachi#98"
+        },
+        {
+          "actionId": "terminal-tooltip-locale",
+          "label": "Status bar Floating Terminal tooltip follows the UI language",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.3,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "S6 (tick-03): tooltip 'Toggle Floating Terminal' in Japanese mode. Fix: same t() as the aria-label. #98"
+        },
+        {
+          "actionId": "activity-bar-fit",
+          "label": "Right sidebar activity buttons shrink so the hide-sidebar toggle stays on screen",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.3,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "S7 (tick-04): 8 x 36px = 296px in a 280px sidebar (220 min); toggle right edge 1293-1297 in a 1280 window. Fix: flex 0 1 36px, min 24px; measured 1276 at 280 and 220. #98"
         }
       ],
-      "measured": 2,
-      "measuredAt": "2026-12-08T15:05:00Z",
-      "measureSource": "workspaces/claude/syachi-ui-loop/tick-02",
+      "measured": 5,
+      "measuredAt": "2026-12-08T15:36:00Z",
+      "measureSource": "workspaces/claude/syachi-ui-loop/tick-04",
       "history": [
         {
           "at": "2026-12-08T14:45:00Z",
@@ -1369,6 +1399,70 @@
           "at": "2026-12-08T15:10:00Z",
           "measured": 2,
           "note": "tick-02: S1+S3 merged (#95), S2 merged (#96). New: S4 page body grid overflow at 720 (PR 97 open), S4b center pane 180 px at 720 with both sidebars open. Views at 720: Agent dashboard, Session history, Usage stats, SSH hosts clean; console errors 0"
+        },
+        {
+          "at": "2026-12-08T15:40:00Z",
+          "measured": 5,
+          "note": "tick-03/04: S5 badge contrast, S6 tooltip locale, S7 activity bar overflow found and fixed in PR 98 (open). S4 (#97) and #98 wait on b-syachi-macos-runner. S4b open (design choice)."
+        }
+      ]
+    },
+    {
+      "blockerId": "b-syachi-macos-runner",
+      "issueKey": "JUN-1651",
+      "blocks": [
+        "b-syachi-ui-defects",
+        "syachi-desktop"
+      ],
+      "statement": "Syachi PRs and main cannot get the required Rust (cargo test, macOS) result because GitHub-hosted macos-26 runners are not acquired; the job is cancelled after 15 min with 'not acquired by Runner'. Merges and main verification wait on reruns.",
+      "metric": "first-attempt Rust jobs cancelled as not acquired by a runner since 14:00Z",
+      "unit": "jobs",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "gh",
+        "how": "gh run list --repo cloud-itonami/app-itonami-syachi --created >=WINDOW; per run attempts/1/jobs Rust job; check-run annotation 'The job was not acquired by Runner of type hosted'"
+      },
+      "actions": [
+        {
+          "actionId": "rerun-failed",
+          "label": "Re-run only the cancelled Rust job (gh run rerun --failed)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.1,
+          "delta": 0,
+          "state": "done",
+          "basis": "Re-ran #95 (passed on attempt 2), #97 twice, main 1e6fe34 once. Keeps merges moving but does not reduce the cancel rate."
+        },
+        {
+          "actionId": "runner-label-fallback",
+          "label": "Decide whether the Rust job may run on a more available hosted image (macos-15 / macos-latest) instead of macos-26",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.5,
+          "delta": 5,
+          "state": "proposed",
+          "basis": "Workflow ci.yml runs-on macos-26 (timeout 45). Whether Tauri v3 / Xcode needs macos-26 is unknown; repository decision."
+        },
+        {
+          "actionId": "self-hosted-mac",
+          "label": "Run the Rust job on an owned Mac runner (for example the 21mbp build host) as a fallback",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 2,
+          "delta": 5,
+          "state": "proposed",
+          "basis": "Needs owner approval for a self-hosted runner and its security boundary."
+        }
+      ],
+      "measured": 5,
+      "measuredAt": "2026-12-08T15:40:00Z",
+      "measureSource": "gh run list 2026-12-08T12:00Z..15:40Z: 27 first-attempt Rust jobs; 0 not-acquired cancels 12:00-14:00, 5 since 14:19 (cli-store-refresh x2, syachi-ui-loop, syachi-page-body, main). Others: success or superseded by concurrency.",
+      "history": [
+        {
+          "at": "2026-12-08T15:40:00Z",
+          "measured": 5,
+          "note": "defined: macOS arm64 capacity notice on every job since 12:00; acquisition failures began 14:19Z. main 1e6fe34 has no Rust result yet (rerun queued)."
         }
       ]
     }
