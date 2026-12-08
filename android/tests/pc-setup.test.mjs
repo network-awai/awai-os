@@ -55,3 +55,36 @@ test('PC desktop is not blank: topbar + dock + apps always visible',()=>{
   assert.match(client,/pc-topbar/);
   assert.match(client,/ホームに設定|pc-topbar-btn/);
 });
+test('Awai Home localizes desktop, drawer, setup transfer note, and AppearanceActivity for en-US and ja-JP',()=>{
+  const client=fs.readFileSync(new URL('../client/client.js',import.meta.url),'utf8');
+  const css=fs.readFileSync(new URL('../client/client.css',import.meta.url),'utf8');
+  const setupJs=fs.readFileSync(new URL('../client/setup.js',import.meta.url),'utf8');
+  const appearance=fs.readFileSync(new URL('../home/src/network/awai/home/AppearanceActivity.java',import.meta.url),'utf8');
+  const setupPlatform=fs.readFileSync(new URL('../home/src/network/awai/home/SetupPlatform.java',import.meta.url),'utf8');
+  const enStrings=fs.readFileSync(new URL('../home/res/values/strings.xml',import.meta.url),'utf8');
+  const jaStrings=fs.readFileSync(new URL('../home/res/values-ja/strings.xml',import.meta.url),'utf8');
+
+  // client.js provides full en-US dictionary for Home desktop & drawer
+  for(const phrase of ['How can I help?','Find Itonami in Store','Set Awai as Home','Screensaver','Search this device','All apps']){
+    assert.ok(client.includes(phrase), `client.js missing en-US home string: ${phrase}`);
+  }
+  assert.doesNotMatch(client,/Intl\.DateTimeFormat\('ja-JP'/,'Home clock/date must use locale-aware intlLocale, not hardcoded ja-JP');
+  // Home cards and actions are wrapped in non-overlapping containers in desktop grid
+  assert.match(client,/home-cards/);
+  assert.match(client,/home-actions/);
+  assert.match(css,/\.home > \.pc-topbar\s*\{[^}]*grid-row:1/);
+  assert.match(css,/\.home > \.home-cards\s*\{[^}]*grid-row:4/);
+  assert.match(css,/\.home > \.home-actions\s*\{[^}]*grid-row:4/);
+
+  // AppearanceActivity uses localized string resources and shared SystemBars (no hardcoded Japanese)
+  const jpRe=/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/;
+  assert.ok(!jpRe.test(appearance), 'AppearanceActivity.java must not hardcode Japanese UI copy');
+  assert.match(appearance,/SystemBars\.applyForUiMode/);
+  assert.match(appearance,/Strings\.get/);
+  assert.ok(!jpRe.test(enStrings), 'android/home/res/values/strings.xml must contain zero Japanese characters');
+  assert.ok(jpRe.test(jaStrings), 'android/home/res/values-ja/strings.xml must contain Japanese translations');
+
+  // SetupPlatform & setup.js localize profileTransferNote
+  assert.match(setupPlatform,/home_setup_profile_transfer_note/);
+  assert.match(setupJs,/Profile transfer is not available yet/);
+});

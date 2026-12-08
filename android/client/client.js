@@ -97,7 +97,81 @@ function page(title, back) { const p=el('section','page'); const bar=el('header'
 function search(parent,label,onInput) { const box=el('search','search-box'); const id='search-'+Math.random().toString(36).slice(2); const input=el('input');input.id=id;input.name='query';input.type='search';input.placeholder=label;input.setAttribute('aria-label',label);input.enterKeyHint='search';input.spellcheck=false;input.autocapitalize='none';input.addEventListener('input',()=>onInput(input.value));box.append(icon('search'),input);parent.append(box);return input; }
 function appButton(label,name,action,realIcon) { const b=button('',action,'app-button');const box=el('span','icon-box'); if(realIcon){const i=el('img','system-app-icon');i.src=realIcon;i.alt='';i.width=32;i.height=32;box.append(i);}else box.append(icon(name));b.append(box,el('span','app-label',label));return b; }
 function launch(id) { if(host){host.launch(id);return;} if(id==='network.itonami.yotei')navigate('yotei');else notify(copy().androidHostRequired); }
-function launchCategory(category) { if(host)host.launchCategory(category);else notify('Android の端末操作です。'); }
+function homeCopy(lang) {
+  if (lang === 'en') {
+    return {
+      intlLocale: 'en-US',
+      androidActionNote: 'Android device action.',
+      androidSettingsNote: 'Android device settings.',
+      motionSaveErr: 'Applied for this session. Settings could not be saved.',
+      motionReduced: 'Background still',
+      motionPause: 'Pause background',
+      motionPlay: 'Play background',
+      setDefaultHome: 'Set Awai as Home',
+      desktopToolbar: 'Desktop',
+      settings: 'Settings',
+      wallpaper: 'Wallpaper',
+      screensaver: 'Screensaver',
+      convHeading: 'How can I help?',
+      askManimani: 'Ask Manimani',
+      findItonami: 'Find Itonami in Store',
+      apps: 'Apps',
+      nextEvent: 'Next event',
+      scheduleTitle: 'Keep your schedule close.',
+      noEvents: 'No upcoming events',
+      addYoteiHint: 'Add Yotei from Store',
+      atYourPace: 'At your own pace.',
+      localOnlyNote: 'Stored on this device. Never sent externally.',
+      addYotei: 'Add Yotei',
+      allAppsShort: 'All',
+      linkAccount: 'Link Awai account',
+      dockAria: 'Pinned apps',
+      phone: 'Phone',
+      browser: 'Browser',
+      camera: 'Camera',
+      searchDevice: 'Search this device',
+      allAppsTitle: 'All apps',
+      searchAppsPlaceholder: 'Search apps',
+      noMatchingApps: 'No matching apps.',
+    };
+  }
+  return {
+    intlLocale: 'ja-JP',
+    androidActionNote: 'Android の端末操作です。',
+    androidSettingsNote: 'Android の端末設定です。',
+    motionSaveErr: 'この回の設定を反映しました。設定の保存はできませんでした。',
+    motionReduced: '背景は静止',
+    motionPause: '背景を停止',
+    motionPlay: '背景を再生',
+    setDefaultHome: 'Awai をホームに設定',
+    desktopToolbar: 'デスクトップ',
+    settings: '設定',
+    wallpaper: '壁紙',
+    screensaver: 'スクリーンセーバー',
+    convHeading: '何を手伝いましょうか？',
+    askManimani: 'Manimani に相談する',
+    findItonami: 'Itonami を Store で探す',
+    apps: 'アプリ',
+    nextEvent: '次の予定',
+    scheduleTitle: '予定を、手元に。',
+    noEvents: 'まだ予定はありません',
+    addYoteiHint: 'Yotei を Store から追加できます',
+    atYourPace: 'あとで、自分のペースで。',
+    localOnlyNote: 'この端末に保存。外部には送信しません。',
+    addYotei: 'Yotei を追加',
+    allAppsShort: 'すべて',
+    linkAccount: 'Awai アカウントを連携',
+    dockAria: 'よく使うアプリ',
+    phone: '電話',
+    browser: 'ブラウザ',
+    camera: 'カメラ',
+    searchDevice: 'この端末を検索',
+    allAppsTitle: 'すべてのアプリ',
+    searchAppsPlaceholder: 'アプリを検索',
+    noMatchingApps: '一致するアプリはありません。',
+  };
+}
+function launchCategory(category) { if(host)host.launchCategory(category);else notify(homeCopy(uiLocale()).androidActionNote); }
 function openYotei(){if(native.platform==='nixos'&&readLocal('itonami.store.enabled.v1',{})['network.itonami.yotei'])navigate('yotei');else if(native.installed['network.itonami.yotei'])launch('network.itonami.yotei');else mode==='home'&&host?host.openStore():navigate('detail');}
 function nextEvent() { const events=mode==='yotei'?readLocal('itonami.yotei.events.v1',[]):(native.agenda||[]);return domain.nextEvent(JSON.stringify(events),Date.now()); }
 let firstHomeAppearance=true;
@@ -110,41 +184,45 @@ document.addEventListener('visibilitychange',syncMotion);
 window.awaiVisibility=hidden=>{hostHidden=hidden;syncMotion();};
 const isPC = ()=> !!(native && native.isPC);
 function home() {
+  const ht=homeCopy(uiLocale());
   const p=el('section','page home'+(isPC()?' pc-desktop':' '));p.setAttribute('data-pc',String(isPC()));root.append(p);
   if(firstHomeAppearance&&!native.motionReduced){p.classList.add('first-appearance');firstHomeAppearance=false;}
   const atmosphere=el('div','home-atmosphere');atmosphere.setAttribute('aria-hidden','true');
   const artwork=el('img');artwork.src='assets/awai-original-source-wallpaper.png';artwork.alt='';atmosphere.append(artwork);p.append(atmosphere);
-  const date=el('p','date',new Intl.DateTimeFormat('ja-JP',{month:'long',day:'numeric',weekday:'long'}).format(new Date()));
-  const time=el('h1','clock',new Intl.DateTimeFormat('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()));time.tabIndex=-1;
-  const heading=el('div','home-heading');const motion=button('',()=>{
-    motionEnabled=!motionEnabled;
-    try{writeLocal('awai.home.motion.v1',motionEnabled);}catch{notify('この回の設定を反映しました。設定の保存はできませんでした。');}
-    labelMotion();syncMotion();
-  },'motion-control');
-  function labelMotion(){motion.textContent=native.motionReduced?'背景は静止':motionEnabled?'背景を停止':'背景を再生';motion.disabled=!!native.motionReduced;}
-  labelMotion();heading.append(date,motion);p.append(heading,time);
-  if(host&&!native.isDefaultHome){p.append(button('Awai をホームに設定',()=>host.chooseHome(),'button tonal'));}
   // PC desktop: permanent top strip so the desktop never looks blank (AWAI-4072).
   if(isPC()){
-    const bar=el('div','pc-topbar');bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','デスクトップ');
-    bar.append(button('設定',()=>host.openAppearance(),'pc-topbar-btn'),button('壁紙',()=>host.setAwaiWallpaper&&host.setAwaiWallpaper('both'),'pc-topbar-btn'),button('スクリーンセーバー',()=>host.openScreensaverSettings&&host.openScreensaverSettings(),'pc-topbar-btn'));
+    const bar=el('div','pc-topbar');bar.setAttribute('role','toolbar');bar.setAttribute('aria-label',ht.desktopToolbar);
+    bar.append(button(ht.settings,()=>host.openAppearance(),'pc-topbar-btn'),button(ht.wallpaper,()=>host.setAwaiWallpaper&&host.setAwaiWallpaper('both'),'pc-topbar-btn'),button(ht.screensaver,()=>host.openScreensaverSettings&&host.openScreensaverSettings(),'pc-topbar-btn'));
     p.append(bar);
   }
+  const date=el('p','date',new Intl.DateTimeFormat(ht.intlLocale,{month:'long',day:'numeric',weekday:'long'}).format(new Date()));
+  const time=el('h1','clock',new Intl.DateTimeFormat(ht.intlLocale,{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()));time.tabIndex=-1;
+  const heading=el('div','home-heading');const motion=button('',()=>{
+    motionEnabled=!motionEnabled;
+    try{writeLocal('awai.home.motion.v1',motionEnabled);}catch{notify(ht.motionSaveErr);}
+    labelMotion();syncMotion();
+  },'motion-control');
+  function labelMotion(){motion.textContent=native.motionReduced?ht.motionReduced:motionEnabled?ht.motionPause:ht.motionPlay;motion.disabled=!!native.motionReduced;}
+  labelMotion();heading.append(date,motion);p.append(heading,time);
+  const cards=el('div','home-cards');
   const conversation=el('section','card primary');
-  conversation.append(el('h2','','何を手伝いましょうか？'));
+  conversation.append(el('h2','',ht.convHeading));
   const itonamiInstalled=native.apps.some(app=>app.id==='network.itonami.app');
-  conversation.append(button(itonamiInstalled?'Manimani に相談する':'Itonami を Store で探す',
+  conversation.append(button(itonamiInstalled?ht.askManimani:ht.findItonami,
     ()=>itonamiInstalled?launch('network.itonami.app'):host?host.openStore():navigate('discover')));
-  conversation.append(button('アプリ',()=>navigate('apps'),'button tonal'));
-  p.append(conversation);
-  const w=button('',openYotei,'card');const event=nextEvent();w.append(el('span','caption primary-text',event?'次の予定':'予定を、手元に。'),el('span','',event?`${new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(event.at))}  ${event.title}`:native.installed['network.itonami.yotei']?'まだ予定はありません':'Yotei を Store から追加できます'),el('span','caption muted',event?'あとで、自分のペースで。':'この端末に保存。外部には送信しません。'));p.append(w,el('div','space'));
-  const apps=el('div','app-grid');apps.append(appButton('Store','store',()=>host?host.openStore():navigate('discover')),appButton(native.installed['network.itonami.yotei']?'Yotei':'Yotei を追加','calendar',openYotei),appButton('設定','settings',()=>host?host.openAppearance():notify('Android の端末設定です。')),appButton('すべて','apps',()=>navigate('apps')));p.append(apps);
-  if(setup.canLinkAccount())p.append(button('Awai アカウントを連携',()=>setup.openAccountLink(),'button tonal'));
-  const bottom=el('div','home-bottom');const dock=el('nav','app-grid dock');dock.setAttribute('aria-label','よく使うアプリ');dock.append(appButton('電話','phone',()=>launchCategory('phone')),appButton('ブラウザ','search',()=>launchCategory('browser')),appButton('カメラ','camera',()=>launchCategory('camera')),appButton('すべて','apps',()=>navigate('apps')));bottom.append(dock);
-  const sb=button('',()=>navigate('apps'),'search-box home-search');sb.append(icon('search'),el('span','muted','この端末を検索'));bottom.append(sb);p.append(bottom);
+  conversation.append(button(ht.apps,()=>navigate('apps'),'button tonal'));
+  const w=button('',openYotei,'card');const event=nextEvent();w.append(el('span','caption primary-text',event?ht.nextEvent:ht.scheduleTitle),el('span','',event?`${new Intl.DateTimeFormat(ht.intlLocale,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(event.at))}  ${event.title}`:native.installed['network.itonami.yotei']?ht.noEvents:ht.addYoteiHint),el('span','caption muted',event?ht.atYourPace:ht.localOnlyNote));
+  cards.append(conversation,w);p.append(cards,el('div','space'));
+  const apps=el('div','app-grid');apps.append(appButton('Store','store',()=>host?host.openStore():navigate('discover')),appButton(native.installed['network.itonami.yotei']?'Yotei':ht.addYotei,'calendar',openYotei),appButton(ht.settings,'settings',()=>host?host.openAppearance():notify(ht.androidSettingsNote)),appButton(ht.allAppsShort,'apps',()=>navigate('apps')));p.append(apps);
+  const actions=el('div','home-actions');
+  if(host&&!native.isDefaultHome){actions.append(button(ht.setDefaultHome,()=>host.chooseHome(),'button tonal'));}
+  if(setup.canLinkAccount())actions.append(button(ht.linkAccount,()=>setup.openAccountLink(),'button tonal'));
+  if(actions.children.length)p.append(actions);
+  const bottom=el('div','home-bottom');const dock=el('nav','app-grid dock');dock.setAttribute('aria-label',ht.dockAria);dock.append(appButton(ht.phone,'phone',()=>launchCategory('phone')),appButton(ht.browser,'search',()=>launchCategory('browser')),appButton(ht.camera,'camera',()=>launchCategory('camera')),appButton(ht.allAppsShort,'apps',()=>navigate('apps')));bottom.append(dock);
+  const sb=button('',()=>navigate('apps'),'search-box home-search');sb.append(icon('search'),el('span','muted',ht.searchDevice));bottom.append(sb);p.append(bottom);
   let sy; p.addEventListener('touchstart',e=>sy=e.changedTouches[0].clientY,{passive:true});p.addEventListener('touchend',e=>{if(sy-e.changedTouches[0].clientY>90&&!e.target.closest('button'))navigate('apps');},{passive:true});
 }
-function drawer(){const p=page('すべてのアプリ',()=>navigate('home'));let grid;search(p,'アプリを検索',q=>{query=q;fill();});grid=el('div','app-grid');p.append(grid);function fill(){grid.replaceChildren();for(const a of native.apps.filter(a=>a.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()))){grid.append(appButton(a.label,'apps',()=>launch(a.id),a.icon));}if(!grid.children.length)grid.append(el('p','muted','一致するアプリはありません。'));}fill();}
+function drawer(){const ht=homeCopy(uiLocale());const p=page(ht.allAppsTitle,()=>navigate('home'));let grid;search(p,ht.searchAppsPlaceholder,q=>{query=q;fill();});grid=el('div','app-grid');p.append(grid);function fill(){grid.replaceChildren();for(const a of native.apps.filter(a=>a.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()))){grid.append(appButton(a.label,'apps',()=>launch(a.id),a.icon));}if(!grid.children.length)grid.append(el('p','muted',ht.noMatchingApps));}fill();}
 function onlineDelivery(app){return !(host && app.bundledDelivery) && (onlineEnvelope || native.catalogOnline);}
 function storeApps(){return Array.isArray(catalog?.apps)?catalog.apps:[];}
 function currentApp(){const apps=storeApps();return apps.find(a=>a.id===selectedId)||apps[0];}
@@ -193,7 +271,7 @@ const permissionCache=new Map();
 function permissionNote(app){if(native.platform!=='android')return '';const t=copy();if(!host||!host.permissionChanges)return t.permFallbackAndroid;const key=app.id+'@'+app.versionCode+'@'+installedVersion(app);if(!permissionCache.has(key)){let ch={};try{ch=JSON.parse(host.permissionChanges(app.id));}catch{ch={};}permissionCache.set(key,ch);}const ch=permissionCache.get(key);if(!ch.known||ch.versionCode!==app.versionCode||!Array.isArray(ch.added))return t.permPending;return ch.added.length?t.permAddedPrefix(ch.added.map(p=>t.permissionLabels[p]?t.permFormat(t.permissionLabels[p],p):p).join(t.listSeparator)):t.permNoneAdded;}
 function library(updates=false){const lang=uiLocale(),t=copy(),p=page(updates?t.updatesTitle:t.libraryTitle);const apps=storeApps();if(updates){autoUpdateCard(p);const pending=apps.filter(a=>appState(a)==='update');p.append(el('p','muted',pendingUpdateLine(pending.length,lang)));for(const app of pending){p.append(appRow(app,t.updateAvailableDesc(app.versionName),()=>choose(app)),el('p','',presentation(app).updateNote));const perms=permissionNote(app);if(perms)p.append(el('p','muted',perms));p.append(button(t.reviewUpdateButton,()=>choose(app,'review')));}}else{const added=apps.filter(a=>['installed','update'].includes(appState(a)));for(const app of added){p.append(appRow(app,t.installedDesc(installedVersion(app)),()=>choose(app)),button(t.openAppButton(app.name),()=>openApp(app)));if(presentation(app).libraryNote)p.append(el('p','muted',presentation(app).libraryNote));}if(!added.length)p.append(el('p','empty muted',t.libraryEmpty),button(t.browseAppsButton,()=>navigate('discover')));}nav(p,updates?'updates':'library');}
 function saveEvents(events){writeLocal('itonami.yotei.events.v1',events);if(host&&mode==='yotei')host.persistEvents(JSON.stringify(events));}
-function yotei(){const p=page('Yotei',mode==='yotei'?null:()=>navigate('library'));p.append(el('p','muted','予定を、手元に。'),button('予定を追加',()=>eventForm()));const events=readLocal('itonami.yotei.events.v1',[]);const list=el('ul','events');for(const event of events){const li=el('li','event');li.append(el('p','label primary-text',new Intl.DateTimeFormat('ja-JP',{dateStyle:'medium',timeStyle:'short'}).format(new Date(event.at))),el('h2','',event.title),button('予定を削除',()=>{const d=document.createElement('dialog');d.append(el('h2','','この予定を削除しますか？'),button('削除',()=>{saveEvents(events.filter(x=>x.id!==event.id));d.close();d.remove();render();},'button danger'),button('残す',()=>{d.close();d.remove();},'button tonal'));document.body.append(d);d.showModal();},'button text'));list.append(li);}if(!events.length)p.append(el('p','empty muted','まだ予定はありません。追加した予定はこの端末に保存されます。'));p.append(list,el('p','caption muted','通知の配信・外部同期は、この版では行いません。'));}
+function yotei(){const p=page('Yotei',mode==='yotei'?null:()=>navigate('library'));p.append(el('p','muted','予定を、手元に。'),button('予定を追加',()=>eventForm()));const events=readLocal('itonami.yotei.events.v1',[]);const list=el('ul','events');for(const event of events){const li=el('li','event');li.append(el('p','label primary-text',new Intl.DateTimeFormat(homeCopy(uiLocale()).intlLocale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(event.at))),el('h2','',event.title),button('予定を削除',()=>{const d=document.createElement('dialog');d.append(el('h2','','この予定を削除しますか？'),button('削除',()=>{saveEvents(events.filter(x=>x.id!==event.id));d.close();d.remove();render();},'button danger'),button('残す',()=>{d.close();d.remove();},'button tonal'));document.body.append(d);d.showModal();},'button text'));list.append(li);}if(!events.length)p.append(el('p','empty muted','まだ予定はありません。追加した予定はこの端末に保存されます。'));p.append(list,el('p','caption muted','通知の配信・外部同期は、この版では行いません。'));}
 function eventForm(){const d=document.createElement('dialog'),f=el('form');f.method='dialog';const heading=el('h2','','予定を追加');f.append(heading);const title=el('input');title.id='event-title';title.name='title';title.required=true;title.maxLength=160;const tf=el('div','field'),tl=el('label','','予定の名前');tl.htmlFor=title.id;tf.append(tl,title);const date=el('input');date.type='datetime-local';date.id='event-date';date.name='date';date.required=true;date.value=new Date(Date.now()+3600000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);const df=el('div','field'),dl=el('label','','日時');dl.htmlFor=date.id;df.append(dl,date);const submit=el('button','button','保存');submit.type='submit';f.append(tf,df,submit,button('キャンセル',()=>{d.close();d.remove();},'button tonal'));f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;const entry={id:crypto.randomUUID(),title:title.value.trim(),at:new Date(date.value).getTime()};const result=JSON.parse(domain.saveEvent(JSON.stringify(readLocal('itonami.yotei.events.v1',[])),JSON.stringify(entry)));if(result.error){notify('予定の名前と日時を確認してください。');return;}try{saveEvents(result.events);d.close();d.remove();render();notify('予定を保存しました。');}catch{notify('保存できませんでした。元の予定は保持しています。');}});d.append(f);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();title.focus();}
 const setup = createSetup({host,domain,root,button,el,icon,notify,render:()=>render()});
 function render(){refresh();const t=copy();document.documentElement.lang=t.lang;syncMotion();root.replaceChildren();if(native.temporaryStorage){const notice=el('p','session-notice',t.temporaryStorageNotice);notice.setAttribute('role','status');root.append(notice);}if(mode==='home'&&setup.render())return;if(mode==='store'&&!domain.validCatalog(JSON.stringify(catalog),Math.floor(Date.now()/1000))){const p=page(t.invalidCatalogTitle);p.append(el('p','',t.invalidCatalogBody));return;}({home,apps:drawer,discover,detail,review,library,updates:()=>library(true),yotei,torihiki:()=>renderTorihiki({root,page,el,button,notify,client:torihikiClient,state:torihikiState})}[route]||discover)();}
@@ -212,4 +290,4 @@ async function bootstrap(){
   }
   render();
 }
-bootstrap();setInterval(()=>{if(route==='home'){const c=root.querySelector('.clock');if(c)c.textContent=new Intl.DateTimeFormat('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());}},15000);
+bootstrap();setInterval(()=>{if(route==='home'){const c=root.querySelector('.clock');if(c)c.textContent=new Intl.DateTimeFormat(homeCopy(uiLocale()).intlLocale,{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());}},15000);

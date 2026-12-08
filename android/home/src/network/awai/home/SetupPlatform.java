@@ -116,7 +116,14 @@ public final class SetupPlatform {
         o.put("identityEnrollment",true);
         o.put("osProvisioning",false); // never set DEVICE_PROVISIONED / user_setup_complete
         o.put("profileTransferUnavailable",true);
-        o.put("profileTransferNote","プロフィールの転送はまだ利用できません。この端末で続けるか、あとで設定してください。");
+        String transferNote=network.awai.platform.Strings.get(c,"home_setup_profile_transfer_note");
+        if("home_setup_profile_transfer_note".equals(transferNote)){
+            String lang=c.getResources().getConfiguration().getLocales().get(0).getLanguage();
+            transferNote="ja".equals(lang)
+                ?"プロフィールの転送はまだ利用できません。この端末で続けるか、あとで設定してください。"
+                :"Profile transfer is not available yet. Continue on this device or set it up later.";
+        }
+        o.put("profileTransferNote",transferNote);
         return o;
     }
 

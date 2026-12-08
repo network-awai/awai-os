@@ -68,7 +68,7 @@ export function createSetup({host,domain,root,button,el,icon,notify,render}) {
     hero.append(mark,el('p','muted','Awai OS Meiji'),heading,el('p','setup-subtitle muted',subtitles[stage]));
     const panel=el('div','setup-panel');page.append(panel);panel.append(el('h2','',stage===0?tr('ようこそ','Welcome'):tr('設定','Setup')));
     const network=s.validated?tr('接続済み · インターネット利用可能','Connected · Internet available'):s.captive?tr('ネットワークのログインが必要','Network sign-in required'):s.connected?tr('接続済み · インターネット未確認','Connected · Internet not verified'):tr('未接続','Not connected');
-    const honestNote=s.profileTransferNote||'プロフィールの転送はまだ利用できません。この端末で続けるか、あとで設定してください。';
+    const honestNote=s.profileTransferNote||tr('プロフィールの転送はまだ利用できません。この端末で続けるか、あとで設定してください。','Profile transfer is not available yet. Continue on this device or set it up later.');
 
     // Welcome: language, accessibility, wallpaper/screensaver, network summary
     if(stage===0)rows(panel,[

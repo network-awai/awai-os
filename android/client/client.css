@@ -96,22 +96,35 @@
   .empty { padding:1.5rem 0; }
   @media (prefers-color-scheme:dark) { .static-icon { filter:invert(1); } }
   @media (min-width:50em) { .page { padding:2rem; } .app-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } .home .app-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  .home-cards { display:flex; flex-direction:column; gap:.75rem; min-inline-size:0; }
+  .home-cards > .card { min-inline-size:0; text-align:start; }
+  .home-actions { display:flex; flex-direction:column; gap:.75rem; min-inline-size:0; }
   /* AWAI-2992 / Figma 225:94: share the Android launcher, not a second shell. */
   @media (min-width:70em) {
     .page.home {
       inline-size:min(100%,80rem);
+      padding:.75rem 2rem;
       display:grid;
       grid-template-columns:repeat(2,minmax(0,1fr));
-      grid-template-rows:auto auto auto minmax(3rem,1fr) auto auto;
-      column-gap:4rem;
+      grid-template-rows:auto auto auto auto minmax(0,1fr) auto;
+      column-gap:3.5rem;
+      row-gap:.5rem;
       align-content:start;
     }
-    .home > .date { grid-column:1; grid-row:1; }
-    .home > .clock { grid-column:1; grid-row:2; }
-    .home > .card { grid-column:1; grid-row:3; min-inline-size:0; text-align:start; }
-    .home > .app-grid { grid-column:2; grid-row:1 / 4; align-self:center; }
-    .home > .space { grid-column:1 / -1; grid-row:4; }
-    .home > .home-bottom { grid-column:1 / -1; grid-row:5; inline-size:min(100%,45rem); justify-self:center; margin-block-start:0; }
+    .home > .pc-topbar { grid-column:1 / -1; grid-row:1; padding:.375rem; }
+    .home > .home-heading { grid-column:1; grid-row:2; }
+    .home > .clock { grid-column:1; grid-row:3; font-size:min(3.25rem,18cqi); line-height:1.05; }
+    .home > .home-cards { grid-column:1; grid-row:4; gap:.5rem; }
+    .home > .home-cards > .card { padding:.875rem 1.25rem; gap:.375rem; }
+    .home > .home-cards > .card.primary { padding:1rem 1.25rem; gap:.625rem; }
+    .home > .home-cards > .card.primary .button { min-block-size:48px; padding:.625rem 1.25rem; }
+    .home > .app-grid { grid-column:2; grid-row:2 / 4; align-self:end; }
+    .home > .home-actions { grid-column:2; grid-row:4; align-self:start; gap:.5rem; }
+    .home > .space { grid-column:1 / -1; grid-row:5; min-block-size:0; }
+    .home > .home-bottom, .page.home.pc-desktop > .home-bottom { grid-column:1 / -1; grid-row:6; position:static; background:transparent; inline-size:min(100%,45rem); justify-self:center; margin-block-start:0; gap:.5rem; padding:0; }
+    .home > .home-bottom .dock { padding:.5rem 0; }
+    .home > .home-bottom .app-button { min-block-size:76px; gap:.25rem; }
+    .home > .home-bottom .home-search { min-block-size:48px; padding:.5rem 1.25rem; }
     .home > .button { grid-column:1 / -1; grid-row:6; }
   }
 @media (prefers-reduced-motion:no-preference) { button { transition:background-color .12s ease; } }

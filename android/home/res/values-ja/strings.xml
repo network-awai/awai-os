@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_appearance_back">‹ ホームに戻る</string>
+    <string name="home_appearance_title">Awai の外観</string>
+    <string name="home_appearance_tagline">暮らしの、そのあいだに。</string>
+    <string name="home_appearance_desktop_heading">デスクトップとロック画面</string>
+    <string name="home_appearance_desktop_body">Awai の原画をデスクトップとロック画面に反映します。スクリーンセーバーも設定できます。</string>
+    <string name="home_appearance_apply_wallpaper">デスクトップ＋ロック画面に Awai を反映</string>
+    <string name="home_appearance_wallpaper_applied">デスクトップとロック画面に反映しました。</string>
+    <string name="home_appearance_wallpaper_failed">反映できませんでした。Android の壁紙設定から確認してください。</string>
+    <string name="home_appearance_clock_heading">時計・配色・PIN</string>
+    <string name="home_appearance_clock_body">時計や色は Android の壁紙・スタイル設定で調整できます。PIN と指紋による認証は Android が管理します。</string>
+    <string name="home_appearance_wallpaper_style">壁紙・時計・配色を調整</string>
+    <string name="home_appearance_screensaver">スクリーンセーバーを選ぶ</string>
+    <string name="home_appearance_screen_lock">画面ロックの設定</string>
+    <string name="home_appearance_android_settings">Android の設定を開く</string>
+    <string name="home_appearance_settings_unavailable">この端末では設定画面を開けません。Android の設定から確認してください。</string>
+    <string name="home_setup_profile_transfer_note">プロフィールの転送はまだ利用できません。この端末で続けるか、あとで設定してください。</string>
+</resources>
