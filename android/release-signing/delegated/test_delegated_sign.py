@@ -55,6 +55,22 @@ class RulesTest(unittest.TestCase):
     def test_an_older_build_is_refused(self):
         self.refused("older than build 1796450119", request(build=1796450118), [entry()], NOW, False)
 
+    def test_apk_keys_sign_only_their_packages(self):
+        # AWAI-4357: the platform key may sign the setup wizard and nothing else.
+        apk = dict(kind="apk", build=7)
+        signer.decide(request(key="platform-apk", package="org.lineageos.setupwizard", **apk), [], NOW, False)
+        self.refused("may sign only", request(key="platform-apk", package="com.android.settings", **apk), [], NOW, False)
+        self.refused("may sign only", request(key="platform-apk", **apk), [], NOW, False)
+        self.refused("may sign only", request(key="releasekey-apk", package="network.awai.home", **apk), [], NOW, False)
+        for package in ("network.awai.home", "network.awai.store"):
+            signer.decide(request(key="home-store-apk", package=package, **apk), [], NOW, False)
+
+    def test_build_numbers_are_tracked_per_package_for_a_shared_key(self):
+        signed = [entry(key="home-store-apk", kind="apk", package="network.awai.store", build=30)]
+        signer.decide(request(key="home-store-apk", kind="apk", package="network.awai.home", build=16), signed, NOW, False)
+        self.refused("older than build 30", request(key="home-store-apk", kind="apk", package="network.awai.store",
+                                                    build=29), signed, NOW, False)
+
     def test_an_issue_is_required(self):
         self.refused("Linear issue", request(issue="later"), [], NOW, False)
 
@@ -200,13 +216,22 @@ class SignTest(unittest.TestCase):
         self.assertEqual(signer.read_ledger(self.state), [])
 
 
+class PinnedCertificateTest(unittest.TestCase):
+    def test_committed_certificates_match_the_pins(self):
+        for key in ("agent-access-apk", "platform-apk", "releasekey-apk", "home-store-apk"):
+            der = subprocess.run(["openssl", "x509", "-in", module_path.with_name(f"{key}.x509.pem"), "-outform", "DER"],
+                                 capture_output=True, check=True).stdout
+            self.assertEqual(sha256(der).hexdigest(), signer.KEYS[key]["certificate_sha256"], key)
+
+
 class CheckTest(unittest.TestCase):
     def test_check_reports_the_delegation(self):
         with TemporaryDirectory() as scratch:
             result = subprocess.run(["python3", module_path, "check", "--state", scratch], capture_output=True, check=True)
         report = json.loads(result.stdout)
         self.assertEqual(report["delegatedKeys"], {"ota-release": ["ota-payload", "ota-whole-file"], "avb-release": ["vbmeta"],
-                                                    "agent-access-apk": ["apk"]})
+                                                    "agent-access-apk": ["apk"], "platform-apk": ["apk"],
+                                                    "releasekey-apk": ["apk"], "home-store-apk": ["apk"]})
         self.assertIn("uefi-pk", report["notDelegated"])
         self.assertEqual((report["ledgerEntries"], report["stopped"]), (0, False))
 
@@ -270,6 +295,35 @@ class ApkSignTest(unittest.TestCase):
             signer.sign(self.args(), now=NOW, key_loader=lambda key: other)
         self.assertFalse((self.root / "signed.apk").exists())
         self.assertEqual(signer.read_ledger(self.state), [])
+
+    def pin(self, key):
+        der = subprocess.run(["openssl", "x509", "-in", self.cert, "-outform", "DER"], capture_output=True, check=True).stdout
+        pinned = signer.KEYS[key]["certificate_sha256"]
+        signer.KEYS[key]["certificate_sha256"] = sha256(der).hexdigest()
+        self.addCleanup(signer.KEYS[key].__setitem__, "certificate_sha256", pinned)
+        signer.AAPT2 = str(BUILD_TOOLS / "aapt2")
+
+    def test_a_package_limited_key_refuses_another_package_before_loading_the_key(self):
+        self.pin("platform-apk")
+        def must_not_load(key):
+            raise AssertionError("the key was loaded")
+        with self.assertRaisesRegex(signer.Refused, "may sign only"):
+            signer.sign(self.args(key="platform-apk"), now=NOW, key_loader=must_not_load)
+        self.assertEqual(signer.read_ledger(self.state), [])
+
+    def test_the_build_must_be_the_apk_version_code(self):
+        self.pin("platform-apk")
+        with self.assertRaisesRegex(signer.Refused, "versionCode 3"):
+            signer.sign(self.args(key="platform-apk", build=4), now=NOW, key_loader=lambda key: self.key)
+
+    def test_an_allowed_package_is_signed_and_its_package_recorded(self):
+        self.pin("platform-apk")
+        limited = signer.KEYS["platform-apk"]["packages"]
+        signer.KEYS["platform-apk"]["packages"] = ("network.awai.agentaccess.test",)
+        self.addCleanup(signer.KEYS["platform-apk"].__setitem__, "packages", limited)
+        signer.sign(self.args(key="platform-apk"), now=NOW, key_loader=lambda key: self.key)
+        entry = signer.read_ledger(self.state)[-1]
+        self.assertEqual((entry["key"], entry["package"], entry["build"]), ("platform-apk", "network.awai.agentaccess.test", 3))
 
     def test_the_apk_key_signs_nothing_but_apks(self):
         digest = self.root / "d"
