@@ -87,9 +87,9 @@ set that the source build will generate.
 
 ```sh
 xcrun swiftc -O android/release-signing/AwaiReleaseSigner.swift -o <signer>
-node android/release-signing/manifest.mjs make <image-dir> <build-report.json> <full-source-revision> <manifest.json>
+node android/release-signing/manifest.mts make <image-dir> <build-report.json> <full-source-revision> <manifest.json>
 op read "$AWAI_RELEASE_KEY_REF" | <signer> sign <manifest.json> > <manifest.json>.sig
-node android/release-signing/manifest.mjs verify <manifest.json> <manifest.json>.sig android/release-signing/keys/release-2026-11.pub [image-dir]
+node android/release-signing/manifest.mts verify <manifest.json> <manifest.json>.sig android/release-signing/keys/release-2026-11.pub [image-dir]
 ```
 
 `AWAI_RELEASE_KEY_REF` is the 1Password secret reference of the private key field; it is not

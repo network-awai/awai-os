@@ -8,7 +8,7 @@ come from a trusted copy of this repository, independently of the download.
 Install Node.js and place the downloaded image in the specified directory.
 
 ```sh
-node android/release-signing/manifest.mjs verify-pc \
+node android/release-signing/manifest.mts verify-pc \
   ./download/manifest.json ./download/manifest.sig \
   android/release-signing/keys/release-2026-11.pub ./download
 ```
@@ -20,7 +20,7 @@ bundle before installing it.
 For release preparation, record the qualified image and full source revision:
 
 ```sh
-node android/release-signing/manifest.mjs make-pc \
+node android/release-signing/manifest.mts make-pc \
   ./candidate/awai-os-pc.iso "$source_revision" ./candidate/manifest.json
 ```
 

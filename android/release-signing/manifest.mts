@@ -1,14 +1,14 @@
 // Awai release manifests (AWAI-3067, AWAI-3062). Verification uses only the committed
 // public key, never Keychain.
 //
-//   node manifest.mjs make <image-dir> <build-report.json> <source-revision> <out.json>
-//   node manifest.mjs verify <manifest.json> <manifest.sig> <public-key-file> [image-dir]
-//   node manifest.mjs make-pc <image-file> <source-revision> <out.json>
-//   node manifest.mjs verify-pc <manifest.json> <manifest.sig> <public-key-file> <image-dir>
-//   node manifest.mjs make-ota <ota.zip> <source-revision> <out.json>
-//   node manifest.mjs verify-ota <manifest.json> <manifest.sig> <public-key-file>
-//   node manifest.mjs make-iso <installer.iso> <device> <source-revision> <out.json>
-//   node manifest.mjs verify-iso <manifest.json> <manifest.sig> <public-key-file> [image-dir]
+//   node manifest.mts make <image-dir> <build-report.json> <source-revision> <out.json>
+//   node manifest.mts verify <manifest.json> <manifest.sig> <public-key-file> [image-dir]
+//   node manifest.mts make-pc <image-file> <source-revision> <out.json>
+//   node manifest.mts verify-pc <manifest.json> <manifest.sig> <public-key-file> <image-dir>
+//   node manifest.mts make-ota <ota.zip> <source-revision> <out.json>
+//   node manifest.mts verify-ota <manifest.json> <manifest.sig> <public-key-file>
+//   node manifest.mts make-iso <installer.iso> <device> <source-revision> <out.json>
+//   node manifest.mts verify-iso <manifest.json> <manifest.sig> <public-key-file> [image-dir]
 import {createHash, createPublicKey, verify} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {lstat, readFile, readdir, stat, writeFile} from 'node:fs/promises';
