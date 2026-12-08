@@ -1,0 +1,109 @@
+{
+  "routeId": "609cbf-bios-nvme-first",
+  "issueKey": "AWAI-4349",
+  "ownerPenaltyHours": 4,
+  "current": "android-up",
+  "goal": "nvme-first-verified",
+  "states": {
+    "android-up": "609cbf runs Android (setup wizard on screen, ping up); firmware boot order still tries PXE before NVMe",
+    "rebooting": "609cbf has been restarted and is in firmware POST",
+    "bios-setup": "The firmware setup screen is visible through the Comet",
+    "boot-menu": "The one-time firmware boot menu is visible (does not change the stored order)",
+    "nvme-first": "Boot Option #1 is the NVMe drive, saved; the original order is recorded",
+    "nvme-first-verified": "At the next boot the fleet dnsmasq log shows no firmware PXE DHCPDISCOVER before Android's lease"
+  },
+  "edges": [
+    {
+      "actionId": "power-key-sleep-wake-reboot",
+      "from": "android-up", "to": "rebooting",
+      "label": "kvm-pilot: Power (screen off), wait, Power (wake); rely on the wake-reboot seen at 01:48, 01:53 and 02:04",
+      "costHours": 0.1, "needsOwner": false, "state": "failed",
+      "basis": "three reboots right after wake attempts earlier on 2026-12-08",
+      "attempts": [
+        { "at": "2026-12-08T02:07:12Z", "result": "screen off then wake at 02:07:40; screen came back to the setup wizard, no reboot, no PXE DISCOVER" },
+        { "at": "2026-12-08T02:09:47Z", "result": "jiggler off, screen off 3 min (ping up throughout), wake at 02:12:53; no reboot" }
+      ]
+    },
+    {
+      "actionId": "power-long-press-menu",
+      "from": "android-up", "to": "rebooting",
+      "label": "kvmd send_key Power held 2.5 s, then Restart in the Android power menu",
+      "costHours": 0.05, "needsOwner": false, "state": "failed",
+      "basis": "Android opens the global actions menu on a long Power press",
+      "attempts": [
+        { "at": "2026-12-08T02:08:28Z", "result": "both kvmd calls returned 200; no power menu appeared over the setup wizard" }
+      ]
+    },
+    {
+      "actionId": "ctrl-alt-del",
+      "from": "android-up", "to": "rebooting",
+      "label": "kvm-pilot: Ctrl+Alt+Del chord (power_soft class in the kvm-pilot MCP)",
+      "costHours": 0.05, "needsOwner": false, "state": "proposed",
+      "basis": "estimate; whether this AOSP desktop build reboots on Ctrl+Alt+Del is unknown"
+    },
+    {
+      "actionId": "owner-power-button",
+      "from": "android-up", "to": "rebooting",
+      "label": "Owner presses 609cbf's power button (hold to power off, press to start)",
+      "costHours": 0.05, "needsOwner": true, "state": "proposed",
+      "basis": "physical access; no ATX wiring on the Comet"
+    },
+    {
+      "actionId": "atx-wire",
+      "from": "android-up", "to": "rebooting",
+      "label": "Wire the Comet's ATX board to 609cbf, then kvm-pilot power cycle",
+      "costHours": 1, "needsOwner": true, "state": "proposed",
+      "basis": "b-comet-video-609cbf action atx-wire; estimate"
+    },
+    {
+      "actionId": "del-at-post",
+      "from": "rebooting", "to": "bios-setup",
+      "label": "kvm-pilot: Delete repeatedly during POST",
+      "costHours": 0.05, "needsOwner": false, "state": "proposed",
+      "basis": "AMI Aptio setup key on most 7735HS mini PCs; this board's key is unconfirmed"
+    },
+    {
+      "actionId": "f2-at-post",
+      "from": "rebooting", "to": "bios-setup",
+      "label": "kvm-pilot: F2 repeatedly during POST",
+      "costHours": 0.05, "needsOwner": false, "state": "proposed",
+      "basis": "alternative setup key; unconfirmed on this board"
+    },
+    {
+      "actionId": "f7-at-post",
+      "from": "rebooting", "to": "boot-menu",
+      "label": "kvm-pilot: F7 repeatedly during POST (owner suggestion 2026-12-08)",
+      "costHours": 0.05, "needsOwner": false, "state": "proposed",
+      "basis": "owner: F7 may be the key; on AMI boards F7 is usually the one-time boot menu"
+    },
+    {
+      "actionId": "boot-menu-enter-setup",
+      "from": "boot-menu", "to": "bios-setup",
+      "label": "Choose 'Enter Setup' in the boot menu",
+      "costHours": 0.05, "needsOwner": false, "state": "proposed",
+      "basis": "AMI boot menus usually list Enter Setup; unconfirmed"
+    },
+    {
+      "actionId": "set-boot-option-1-nvme",
+      "from": "bios-setup", "to": "nvme-first",
+      "label": "Record the current order from the screen, set Boot Option #1 to the NVMe drive, F10 save and exit; no password is set",
+      "costHours": 0.1, "needsOwner": false, "state": "proposed",
+      "basis": "owner request 2026-12-08; PXE stays in the list after NVMe so fleet PXE recovery remains possible from the boot menu"
+    },
+    {
+      "actionId": "verify-no-pxe",
+      "from": "nvme-first", "to": "nvme-first-verified",
+      "label": "Watch the fleet dnsmasq log for 0c:47:a9:60:9c:bf through the next boot",
+      "costHours": 0.05, "needsOwner": false, "state": "proposed",
+      "basis": "firmware PXE DISCOVERs are logged as 'ignored'; Android's DISCOVER is answered"
+    }
+  ],
+  "readPaths": {
+    "comet-web-ui": "Claude in Chrome screenshot of the glkvm.local tab",
+    "fleet-dhcp": "gad dnsmasq log, lines for 0c:47:a9:60:9c:bf"
+  },
+  "observations": [
+    { "at": "2026-12-08T02:06:32Z", "what": "Android lease after the 02:04:16 reboot; setup wizard on screen" },
+    { "at": "2026-12-08T02:12:53Z", "what": "two Power-key sleep/wake cycles did not reboot; the wake-reboot is not reproduced by the Power key, so the earlier reboots more likely came from the power menu (01:48) or another input" }
+  ]
+}
