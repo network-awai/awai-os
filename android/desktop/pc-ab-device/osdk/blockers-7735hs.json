@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T12:45:00Z",
+  "recordedAt": "2026-12-08T13:15:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -346,11 +346,16 @@
           "at": "2026-12-08T12:41:50Z",
           "measured": 9,
           "note": "Kumade M4 via kumade#46 (AWAI-4362). Measured unit cost: worker 9 min, dispatch->merge 29 min incl. review (estimate was 1 h). Next: AWAI-4363 dougaka, AWAI-4364 mail-relay on Neon; WIP 2 because review is the drum."
+        },
+        {
+          "at": "2026-12-08T13:13:00Z",
+          "measured": 7,
+          "note": "dougaka#25 9aded93d, mail-relay#21 59a124de merged after local test:browser 4/4 each; M2=4 M3=3 M4=4 mean 81.8%. Next AWAI-4365 (itonami app). Unit: ~7 min worker, ~30 min to merge."
         }
       ],
-      "measured": 9,
-      "measuredAt": "2026-12-08T12:41:50Z",
-      "measureSource": "probes/osdk-signals-2026-12-08T12-41-50Z.json"
+      "measured": 7,
+      "measuredAt": "2026-12-08T13:13:00Z",
+      "measureSource": "probe after dougaka#25 and mail-relay#21 (osdk-signal-probe 13:13Z)"
     },
     {
       "blockerId": "b-comet-video-609cbf",
@@ -504,6 +509,16 @@
           "delta": 60,
           "state": "done",
           "basis": "no launchd job or live process found on this Mac 2026-12-08; owner approved 2026-12-08 11:13Z. Cause: Orca automation d2efd48f dispatched into a fixed Codex chat (c9872d6b) Orca could no longer reach (dispatch_failed every hour since 03:10Z). Fix: runs-in new; manual run 23 -> cycle 11:15:13Z"
+        },
+        {
+          "actionId": "automation-agent-neon",
+          "label": "Switch hourly automation d2efd48f agent codex -> antigravity gemini-4-neon (same substitute capacity as b-codex-quota); revert with orca automations edit --agent codex",
+          "step": "redefine",
+          "needsOwner": false,
+          "costHours": 0.1,
+          "delta": 1,
+          "state": "in-progress",
+          "basis": "runs 24 (12:13Z scheduled) and 25 (12:40Z manual) dispatch_failed: codex agent could not finish the response; run 26 started 13:11Z on Neon"
         }
       ],
       "history": [
@@ -543,10 +558,15 @@
           "at": "2026-12-08T12:45:00Z",
           "measured": 90,
           "note": "12:13Z scheduled run 24 dispatch_failed (agent could not finish the response); manual run 25 started 12:41Z"
+        },
+        {
+          "at": "2026-12-08T13:10:00Z",
+          "measured": 115,
+          "note": "two codex dispatch failures; agent switched to Neon, run 26 pending; crosses 120 at 13:15Z unless run 26 writes the ledger"
         }
       ],
-      "measured": 90,
-      "measuredAt": "2026-12-08T12:45:00Z",
+      "measured": 115,
+      "measuredAt": "2026-12-08T13:10:00Z",
       "measureSource": "kanji hourly-dapp-inference-ledger last cycleId 2026-12-08T11-15-13-815Z"
     },
     {
