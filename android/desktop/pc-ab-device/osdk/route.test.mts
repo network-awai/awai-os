@@ -46,6 +46,8 @@ test("route-609cbf.json: valid, reachable, and every failed edge records an atte
   const r: Route = JSON.parse(readFileSync(new URL("./route-609cbf.json", import.meta.url), "utf8"));
   const p = plan(r);
   assert.equal(p.reachable, true);
-  assert.equal(p.path.at(-1)!.to, r.goal);
+  // At the goal the path is empty; otherwise it must end at the goal.
+  if (r.current === r.goal) assert.equal(p.path.length, 0);
+  else assert.equal(p.path.at(-1)!.to, r.goal);
   for (const x of r.edges.filter(x => x.state === "failed")) assert.ok(x.attempts?.length, `${x.actionId} has no attempt`);
 });

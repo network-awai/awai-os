@@ -2,7 +2,7 @@
   "routeId": "route-7735hs-wired-adb",
   "issueKey": "AWAI-4349",
   "ownerPenaltyHours": 1,
-  "current": "wifi-adb-125",
+  "current": "wifi-paired",
   "goal": "wired-adb",
   "states": {
     "wifi-adb-125": "609cbf on RC 125, on Wi-Fi NSD1K-B6A0-a (always-allowed for wireless debugging), Agent access shows adb connect 192.168.1.35:34291, not yet paired; Ethernet unplugged (2026-12-08)",
@@ -28,8 +28,14 @@
       "label": "Owner presses Turn on in Agent access and runs adb pair with the shown code (Mac 192.168.1.33)",
       "costHours": 0.1,
       "needsOwner": true,
-      "state": "proposed",
-      "basis": "one-time code stays with the owner"
+      "state": "done",
+      "basis": "one-time code stays with the owner",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:02Z",
+          "result": "paired from the Mac (192.168.1.33); connect 192.168.1.35:34291 works"
+        }
+      ]
     },
     {
       "actionId": "W-replug",
@@ -49,7 +55,7 @@
       "costHours": 0.05,
       "needsOwner": false,
       "state": "proposed",
-      "basis": "probe, unmeasured; README: if Wi-Fi is lost the TLS service stops, so this still depends on Wi-Fi"
+      "basis": "probe, unmeasured; README: if Wi-Fi is lost the TLS service stops, so this still depends on Wi-Fi; measured 2026-12-08: the TLS port 34291 listens on :: (all interfaces), so the probe hinges only on Wi-Fi staying up after the replug"
     },
     {
       "actionId": "T-tcpip",
@@ -79,7 +85,7 @@
       "costHours": 0.3,
       "needsOwner": false,
       "state": "proposed",
-      "basis": "tree e0b6e7689b9e passes git apply --check (README); which product built 125 is unknown"
+      "basis": "tree e0b6e7689b9e passes git apply --check (README); which product built 125 is unknown; measured: ro.product.name=lineage_Generic_x86_64_awai_ab, build 1796450125 CP2A.260605.016"
     },
     {
       "actionId": "R-services",
