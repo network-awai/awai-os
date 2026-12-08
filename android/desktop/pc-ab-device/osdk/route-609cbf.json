@@ -59,6 +59,10 @@
         {
           "at": "2026-12-08T01:45:00Z",
           "result": "hdmi_signal stayed false after 5 s and 17 s; the unit still answers ping"
+        },
+        {
+          "at": "2026-12-08T01:48:37Z",
+          "result": "the unit rebooted ~3 min later (PXE DISCOVER in the fleet dnsmasq log); possibly the Power key opened the power menu and the centre click hit Restart; cause unconfirmed"
         }
       ]
     },
@@ -75,6 +79,10 @@
         {
           "at": "2026-12-08T01:48:00Z",
           "result": "hdmi_signal stayed false after 5 s"
+        },
+        {
+          "at": "2026-12-08T01:48:37Z",
+          "result": "followed by the reboot above; blind HID (Power key, positioned clicks) is no longer used without a visible screen"
         }
       ]
     },
@@ -167,6 +175,36 @@
       "needsOwner": true,
       "state": "proposed",
       "basis": "b-adb-609cbf action usb-cable; needs developer options turned on as well; estimate, not measured: whether a cable can reach gad is unknown"
+    }
+  ],
+  "readPaths": {
+    "comet-web-ui": "Claude in Chrome screenshot of the glkvm.local tab (works; WebRTC H.264)",
+    "kvm-pilot-snapshot": "V1.8.5 returns H.264 P-frames (176 bytes, not decodable alone), kvm-pilot #107"
+  },
+  "observations": [
+    {
+      "at": "2026-12-08T01:48:37Z",
+      "what": "reboot 1 (PXE DISCOVER after Android renewals every 5 min up to 01:44)"
+    },
+    {
+      "at": "2026-12-08T01:50:52Z",
+      "what": "Android lease (DHCPACK)"
+    },
+    {
+      "at": "2026-12-08T01:53:35Z",
+      "what": "reboot 2 (PXE DISCOVER); cause unknown"
+    },
+    {
+      "at": "2026-12-08T01:55:00Z",
+      "what": "Comet web UI shows the firmware PXE screen: video is present during firmware boot"
+    },
+    {
+      "at": "2026-12-08T01:55:50Z",
+      "what": "Android lease; renewed 02:00:50; ping up at 02:01:24 (no loop in 7 min)"
+    },
+    {
+      "at": "2026-12-08T02:01:30Z",
+      "what": "Comet shows No Video signal again once Android is up: Android turns the display off (screen timeout during setup), so waking from Android needs an input it accepts"
     }
   ]
 }
