@@ -597,7 +597,7 @@
         "AwaiHome, rebuilt Launcher3QuickStep (-1 HOME priority) and rebuilt LineageSetupWizard entering RC 126 with release signatures"
       ],
       "statement": "RC 126 needs three APKs signed with keys that are not delegated: AwaiHome (Home release key, PRESIGNED product app), Launcher3QuickStep (releasekey / testkey class) and LineageSetupWizard (platform class). delegated-sign.py only holds ota-release, avb-release and agent-access-apk.",
-      "metric": "APKs needed for RC 126 that lack an available release-signing path",
+      "metric": "APKs needed for RC 126 whose delegated key is not yet usable (item missing from the delegated vault)",
       "unit": "apk",
       "comparator": "<=",
       "threshold": 0,
@@ -612,8 +612,8 @@
           "needsOwner": true,
           "costHours": 0.3,
           "delta": 3,
-          "state": "proposed",
-          "basis": "agent-access-apk precedent (owner decision 2026-12-08)"
+          "state": "in-progress",
+          "basis": "agent-access-apk precedent (owner decision 2026-12-08); owner chose this 2026-12-08; agent side done in #780; owner copies 3 items into the delegated vault"
         },
         {
           "actionId": "owner-signs",
@@ -622,7 +622,7 @@
           "needsOwner": true,
           "costHours": 0.5,
           "delta": 3,
-          "state": "proposed",
+          "state": "superseded",
           "basis": "build.py --unsigned-home exists; unsigned Home v16 c35ab402 built"
         },
         {
@@ -636,10 +636,16 @@
           "basis": "tf-1796450126-qa on gad 2026-12-08; emulator check rejected component-override"
         }
       ],
-      "history": [],
+      "history": [
+        {
+          "at": "2026-12-08T07:35:00Z",
+          "measured": 3,
+          "note": "owner chose delegation 2026-12-08"
+        }
+      ],
       "measured": 3,
-      "measuredAt": "2026-12-08T07:35:00Z",
-      "measureSource": "gad tf-1796450125 META/apkcerts.txt (Launcher3QuickStep testkey, LineageSetupWizard platform) and delegated-sign.py KEYS"
+      "measuredAt": "2026-12-08T07:38:00Z",
+      "measureSource": "#780 merged 877c8184: platform-apk, releasekey-apk, home-store-apk in delegated-sign.py KEYS (package-limited, pinned to RC 125 certs); vault items not yet copied by the owner"
     }
   ]
 }
