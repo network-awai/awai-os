@@ -457,6 +457,48 @@
       "measured": 1,
       "measuredAt": "2026-12-08T02:45:00Z",
       "measureSource": "gad dnsmasq.log: ignored PXE DISCOVERs at 02:39:19-02:39:46 after the restore"
+    },
+    {
+      "blockerId": "b-bot-ledger-stale",
+      "issueKey": "AWAI-4355",
+      "blocks": [
+        "bots maturity",
+        "inference node readiness"
+      ],
+      "statement": "The hourly Itonami bot / Murakumo ledger (kanji itonami-p0-dapp-ontology hourly-dapp-inference-cycle.mts) last ran at 2026-12-08T02:13:37Z, so bot maturity and per-node readiness read as unknown (maturity.mts treats a ledger older than 120 min as stale).",
+      "metric": "minutes since the last hourly cycle",
+      "unit": "min",
+      "comparator": "<=",
+      "threshold": 120,
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "gateway-direct",
+          "label": "Measure inference from the local Murakumo gateway /health directly (maturity.mts --gateway), independent of the ledger",
+          "step": "redefine",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "done",
+          "basis": "2026-12-08: gateway ok, tunnel up, 238/241 completed, 0 failed; per-node readiness is not in /health"
+        },
+        {
+          "actionId": "restart-cycle",
+          "label": "The session or owner that runs hourly-dapp-inference-cycle.mts restarts it (it writes that session's ledger and may post Orca item comments, so this session does not run it)",
+          "step": "exploit",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 60,
+          "state": "proposed",
+          "basis": "no launchd job or live process found on this Mac 2026-12-08"
+        }
+      ],
+      "history": [],
+      "measured": 178,
+      "measuredAt": "2026-12-08T05:12:00Z",
+      "measureSource": "maturity.mts objects --bot-ledger: cycle 2026-12-08T02:13:37.582Z"
     }
   ]
 }

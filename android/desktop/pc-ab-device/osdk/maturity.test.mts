@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appLevel, appObjects, assess, blockerObjects, cleared, ledgerObjects, merge, parseSums, probeUnit, routeObjects, unitObjects, type Shell } from "./maturity.mts";
+import { gatewayObjects, appLevel, appObjects, assess, blockerObjects, cleared, ledgerObjects, merge, parseSums, probeUnit, routeObjects, unitObjects, type Shell } from "./maturity.mts";
 import { readFileSync } from "node:fs";
 
 const AT = "2026-12-08T04:45:00.000Z";
@@ -108,4 +108,15 @@ test("route edges carry their Dijkstra plan membership (route-ship-1212)", () =>
   const onPlan = o.RouteEdge.filter(e => e.onPlan === "true").map(e => String(e.edgeId).split(":")[1]);
   assert.ok(onPlan.includes("home-webview"));
   assert.ok(!onPlan.includes("home-tauri"));
+});
+
+test("gateway health gives a fresh inference score; unreachable is 0, not unknown", () => {
+  const h = { ok: true, version: "2.0.0", model: "qwen4-35b-a3b", tunnel: { up: true }, pool: { in_flight: 0, queued: 0 }, metrics: { requests_total: 241, completed_ok: 238, failed: 0, retries_503: 0, avg_latency_ms: 7093, last_node: "issachar" } };
+  const stale = merge(ledgerObjects(LEDGER), gatewayObjects(h, AT, "http://127.0.0.1:18236"));
+  const inf = assess(stale, AT, { unit: false, apps: false, ledger: true, gateway: true }).find(x => x.subject === "inference")!;
+  assert.equal(inf.score, "0.988");
+  assert.match(String(inf.summary), /238\/241 completed/);
+  assert.equal(assess(merge(gatewayObjects(undefined, AT, "u")), AT, { unit: false, apps: false, ledger: false, gateway: true }).find(x => x.subject === "inference")!.score, "0");
+  const down = gatewayObjects({ ...h, tunnel: { up: false } }, AT, "u");
+  assert.equal(assess(down, AT, { unit: false, apps: false, ledger: false, gateway: true }).find(x => x.subject === "inference")!.score, "0");
 });

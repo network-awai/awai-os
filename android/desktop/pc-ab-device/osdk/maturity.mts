@@ -1,7 +1,7 @@
 // Awai OS maturity loader (AWAI-4356). See maturity-ontology.mts.
 //
 //   node maturity.mts probe-unit --unit 609cbf --serial 10.10.10.98:5555 [--ssh gad] [--receipt SHA256SUMS] [--launch] --out FILE
-//   node maturity.mts objects [--unit-probe F] [--apps-probe F] [--bot-ledger F] [--flow F] [--blockers F] [--route F]... [--at ISO]
+//   node maturity.mts objects [--unit-probe F] [--apps-probe F] [--bot-ledger F] [--gateway URL] [--blockers F] [--route F]... [--at ISO]
 //
 // probe-unit reads a unit over adb (read-only, except --launch, which opens each standard app and returns Home).
 // objects turns the measured sources into OSDK objects keyed by type. A source that is not given or cannot be read
@@ -146,6 +146,27 @@ export function ledgerObjects(l: LedgerLine): Objects {
   };
 }
 
+export interface GatewayHealth {
+  ok?: boolean; version?: string; model?: string; tunnel?: { up?: boolean; reconnects?: number };
+  pool?: { in_flight?: number; queued?: number; max_concurrent?: number };
+  metrics?: { requests_total?: number; completed_ok?: number; failed?: number; retries_503?: number; avg_latency_ms?: number; last_node?: string; last_error?: string | null };
+}
+
+/** The local Murakumo gateway's /health, read directly (loopback, GET only), so inference is measured even when the bot ledger is stale. */
+export function gatewayObjects(h: GatewayHealth | undefined, at: string, url: string): Objects {
+  const id = `gateway:${at}`;
+  const m = (name: string, v: unknown) => ({ metricId: `${id}:${name}`, pool: "qwen4", name, value: v === undefined || v === null ? "unknown" : String(v), observedAt: at, cycleId: `gateway ${url}` });
+  if (!h) return { InferenceMetric: [m("gatewayReachable", false)] };
+  const x = h.metrics ?? {};
+  return {
+    InferenceMetric: [
+      m("gatewayReachable", true), m("gatewayOk", h.ok), m("gatewayVersion", h.version), m("model", h.model), m("tunnelUp", h.tunnel?.up),
+      m("inFlight", h.pool?.in_flight), m("queued", h.pool?.queued), m("requestsTotal", x.requests_total), m("completedOk", x.completed_ok),
+      m("failed", x.failed), m("retries503", x.retries_503), m("avgLatencyMs", x.avg_latency_ms), m("lastNode", x.last_node),
+    ],
+  };
+}
+
 export function cleared(measured: unknown, comparator: string, threshold: number): Tri {
   if (typeof measured !== "number") return "unknown";
   switch (comparator) {
@@ -184,7 +205,7 @@ export const STALE_AFTER_MIN = 120;
 const ratio = (n: number, d: number) => (d === 0 ? "unknown" : (Math.round((n / d) * 1000) / 1000).toString());
 
 /** Rolled-up scores. Each subject's score is "unknown" when its source was not given. */
-export function assess(o: Objects, at: string, sources: { unit: boolean; apps: boolean; ledger: boolean }): Record<string, unknown>[] {
+export function assess(o: Objects, at: string, sources: { unit: boolean; apps: boolean; ledger: boolean; gateway?: boolean }): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
   const comps = (o.OsComponent ?? []).filter(c => c.role === "standard-app");
   const unitRow = (o.Unit ?? [])[0];
@@ -201,7 +222,8 @@ export function assess(o: Objects, at: string, sources: { unit: boolean; apps: b
     out.push({ assessmentId: `apps:${at}`, subject: "apps", score: ratio(apps.reduce((t, a) => t + (a.signalsTrue as number), 0), apps.length * APP_SIGNALS.length),
       summary: `M1=${lv("M1")} M2=${lv("M2")} M3=${lv("M3")} M4=${lv("M4")} of ${apps.length}`, basis: "mean share of the 6 OSDK signals per app", measuredAt: at });
   } else out.push({ assessmentId: `apps:${at}`, subject: "apps", score: "unknown", summary: "no apps probe", basis: "source missing", measuredAt: at });
-  const bots = o.Bot ?? [], m = o.InferenceMetric ?? [], nodes = o.InferenceNode ?? [];
+  const bots = o.Bot ?? [], all = o.InferenceMetric ?? [], nodes = o.InferenceNode ?? [];
+  const gw = all.filter(x => String(x.metricId).startsWith("gateway:")), m = all.filter(x => !String(x.metricId).startsWith("gateway:"));
   if (sources.ledger && (bots.length || m.length)) {
     const obs = String((bots[0] ?? m[0]).observedAt), staleMin = Math.round((Date.parse(at) - Date.parse(obs)) / 60000);
     const totals = bots.reduce((t, b) => ({ ip: t.ip + (b.inProgress as number), w: t.w + (b.waiting as number), n: t.n + (b.needsYou as number) }), { ip: 0, w: 0, n: 0 });
@@ -214,6 +236,17 @@ export function assess(o: Objects, at: string, sources: { unit: boolean; apps: b
   } else {
     out.push({ assessmentId: `bots:${at}`, subject: "bots", score: "unknown", summary: "no bot ledger", basis: "source missing", measuredAt: at });
     out.push({ assessmentId: `inference:${at}`, subject: "inference", score: "unknown", summary: "no bot ledger", basis: "source missing", measuredAt: at });
+  }
+  if (sources.gateway) {
+    const v = (n: string) => gw.find(x => x.name === n)?.value;
+    const total = Number(v("requestsTotal")), ok = Number(v("completedOk"));
+    const usable = v("gatewayReachable") === "true" && v("gatewayOk") === "true" && v("tunnelUp") === "true";
+    const i = out.findIndex(x => x.subject === "inference");
+    const row = { assessmentId: `inference:${at}`, subject: "inference",
+      score: v("gatewayReachable") !== "true" ? "0" : !usable ? "0" : Number.isFinite(total) && total > 0 && Number.isFinite(ok) ? ratio(ok, total) : "unknown",
+      summary: `gateway ${v("gatewayReachable") === "true" ? `ok=${v("gatewayOk")} tunnel=${v("tunnelUp")} ${v("model")} ${v("gatewayVersion")}; ${ok}/${total} completed, failed ${v("failed")}, 503 retries ${v("retries503")}, avg ${v("avgLatencyMs")} ms, in flight ${v("inFlight")}, queued ${v("queued")}, last node ${v("lastNode")}` : "unreachable"}`,
+      basis: "local Murakumo gateway /health read directly: 0 if unreachable, not ok or tunnel down; else completed_ok / requests_total since gateway start. Per-node readiness still comes from the bot ledger", measuredAt: at };
+    if (i >= 0) out[i] = row; else out.push(row);
   }
   return out;
 }
@@ -243,6 +276,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const text = JSON.stringify(u, null, 2) + "\n";
     if (one("--out")) writeFileSync(one("--out")!, text); else process.stdout.write(text);
   } else if (cmd === "objects") {
+    const gwUrl = one("--gateway");
+    let gwHealth: GatewayHealth | undefined;
+    if (gwUrl) {
+      if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(gwUrl)) { console.error("--gateway must be a loopback http origin"); process.exit(2); }
+      try { const r = await fetch(`${gwUrl}/health`, { signal: AbortSignal.timeout(5000) }); gwHealth = r.ok ? await r.json() as GatewayHealth : undefined; } catch { gwHealth = undefined; }
+    }
     const up = one("--unit-probe"), ap = one("--apps-probe"), bl = one("--bot-ledger"), bk = one("--blockers");
     const o = merge(
       up ? unitObjects(JSON.parse(readFileSync(up, "utf8"))) : {},
@@ -250,8 +289,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       bl ? ledgerObjects(lastJsonLine(bl)) : {},
       bk ? blockerObjects(JSON.parse(readFileSync(bk, "utf8"))) : {},
       ...all("--route").map(f => routeObjects(JSON.parse(readFileSync(f, "utf8")))),
+      gwUrl ? gatewayObjects(gwHealth, at, gwUrl) : {},
     );
-    o.MaturityAssessment = assess(o, at, { unit: !!up, apps: !!ap, ledger: !!bl });
+    o.MaturityAssessment = assess(o, at, { unit: !!up, apps: !!ap, ledger: !!bl, gateway: !!gwUrl });
     process.stdout.write(JSON.stringify(o, null, 2) + "\n");
   } else {
     console.error("usage: maturity.mts probe-unit ... | objects ..."); process.exit(2);
