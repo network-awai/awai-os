@@ -7,7 +7,7 @@ import { createClient } from "@osdk/client";
 import { OsdkProvider } from "@osdk/react";
 import { AgentHome, type HomeActions } from "./AgentHome.tsx";
 import { AgentSetup, type AgentSetupProps } from "./AgentSetup.tsx";
-import { HOME_ONTOLOGY_RID, HOME_OSDK_URL, HomeEngine, type HostSnapshot } from "./engine.ts";
+import { HOME_ONTOLOGY_RID, HOME_OSDK_URL, HomeEngine, homeSnapshotKey, type HostSnapshot } from "./engine.ts";
 import { createSetupController } from "./setup-state.ts";
 
 // client.js replaces the whole page on every render, so Home keeps one root: mounting into a new element
@@ -21,7 +21,7 @@ export function mount(element: Element, snapshot: HostSnapshot, actions: HomeAct
   if (!current) current = { element, root: createRoot(element) };
   // AWAI-4358: a refresh with an unchanged host snapshot keeps the same OSDK client, so the loaded objects stay on
   // screen. A new client on every refresh reset the queries and flashed the loading state on each resume.
-  const snapshotKey = JSON.stringify(snapshot);
+  const snapshotKey = homeSnapshotKey(snapshot);
   if (!current.client || current.snapshotKey !== snapshotKey) {
     const engine = new HomeEngine(snapshot);
     current.client = createClient(HOME_OSDK_URL, HOME_ONTOLOGY_RID, async () => "awai-home-inprocess", undefined, engine.fetch);

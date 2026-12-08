@@ -1,0 +1,35 @@
+// AWAI-4358 (D9): Home keeps its loaded objects across a return from another route and across a host refresh that
+// only adds a transient field (a launch-failure message). Before, both showed Home's loading state again.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "node:test";
+import { HOME_SNAPSHOT_FIELDS, homeSnapshotKey } from "../src/engine.ts";
+
+const base = { platform: "android", locale: "en-US", apps: [{ id: "a", label: "A" }], isPC: true };
+
+test("a transient message does not change Home's snapshot identity", () => {
+  assert.equal(homeSnapshotKey({ ...base, message: "Unable to open this app." }), homeSnapshotKey(base));
+});
+
+test("a field Home reads does change it", () => {
+  assert.notEqual(homeSnapshotKey({ ...base, apps: [] }), homeSnapshotKey(base));
+  assert.notEqual(homeSnapshotKey({ ...base, locale: "ja-JP" }), homeSnapshotKey(base));
+  assert.ok(HOME_SNAPSHOT_FIELDS.includes("agenda"));
+});
+
+test("entry keys the OSDK client by homeSnapshotKey, and leaving Home does not unmount it", () => {
+  const entry = fs.readFileSync(new URL("../src/entry.tsx", import.meta.url), "utf8");
+  assert.match(entry, /const snapshotKey = homeSnapshotKey\(snapshot\);/);
+  const client = fs.readFileSync(new URL("../../client/client.js", import.meta.url), "utf8");
+  const head = client.slice(client.indexOf("function render(){"), client.indexOf("function render(){") + 200);
+  assert.doesNotMatch(head, /AwaiAgentHome\.unmount\(\)/);
+  assert.match(head, /unmountSetup\?\.\(\)/);
+});
+
+test("Store and Settings tiles have icons (D11)", () => {
+  const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8");
+  for (const [cls, file] of [["ah-icon-store", "android-v2-icon-store.svg"], ["ah-icon-settings", "android-v2-icon-settings.svg"]]) {
+    assert.match(css, new RegExp(`\\.${cls}::after \\{ mask:url\\("assets/${file}"\\)`));
+    assert.ok(fs.existsSync(new URL(`../../client/assets/${file}`, import.meta.url)), file);
+  }
+});
