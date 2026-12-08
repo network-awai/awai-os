@@ -10,6 +10,7 @@ const snapshot = {
     { id: "org.lineageos.jelly", label: "ブラウザ", icon: "data:image/png;base64,AA==" },
     { id: "network.itonami.app", label: "Itonami" },
     { id: "network.awai.store", label: "Store" },
+    { id: "network.awai.home", label: "Awai Home" },
   ],
   agenda: [{ id: "e1", title: "出荷", at: "2026-12-12T03:00:00Z" }],
 };

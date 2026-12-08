@@ -2,14 +2,15 @@
    --text, --muted, --primary, --onPrimary, --container, --error) so light and dark follow the OS. */
 @layer components {
   .ah-root { inline-size:min(100%,52rem); margin-inline:auto; padding:1.5rem 1.25rem 7.5rem; min-block-size:100dvh;
-    display:flex; flex-direction:column; gap:1.25rem; container:ah / inline-size; }
+    display:flex; flex-direction:column; gap:1.25rem; }
+  /* No container on .ah-root: layout containment would make it the containing block of the fixed dock. */
   .ah-root.ah-pc { inline-size:min(100%,72rem); display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
     grid-template-areas:"header header" "agents agenda" "agents apps" "actions apps"; align-content:start; column-gap:1.5rem; }
   .ah-pc .ah-header { grid-area:header; } .ah-pc .ah-agents { grid-area:agents; } .ah-pc .ah-agenda { grid-area:agenda; }
   .ah-pc .ah-apps { grid-area:apps; } .ah-pc .ah-actions { grid-area:actions; }
   .ah-header { display:flex; flex-direction:column; gap:.25rem; }
   .ah-date { font-size:.875rem; font-weight:500; color:var(--muted); }
-  .ah-clock { font-size:min(4.5rem,22cqi); font-weight:300; letter-spacing:-.02em; line-height:1.2; font-variant-numeric:tabular-nums; margin:0; }
+  .ah-clock { font-size:min(4.5rem,20vw); font-weight:300; letter-spacing:-.02em; line-height:1.2; font-variant-numeric:tabular-nums; margin:0; }
   .ah-chip { align-self:flex-start; padding:.375rem .75rem; border-radius:999px; font-size:.75rem; background:var(--surface); }
   .ah-warn { background:var(--container); }
   .ah-section { display:flex; flex-direction:column; gap:.75rem; }

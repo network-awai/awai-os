@@ -10,6 +10,7 @@ import ontologyBundle from "../home-ontology.json" with { type: "json" };
 export const HOME_OSDK_URL = "https://awai-home.invalid";
 export const HOME_ONTOLOGY_RID = "ri.awai-home";
 const HOME_ONTOLOGY_API_NAME = "awai-home";
+const HOME_PACKAGE = "network.awai.home";
 
 /** Agents Home knows how to reach, by the app that hosts them. */
 export const KNOWN_AGENTS = [
@@ -49,7 +50,8 @@ export function rowsFromSnapshot(s: HostSnapshot): Rows {
       activity: "unknown",
     })),
     HomeApp: apps
-      .filter((a) => typeof a?.id === "string" && typeof a?.label === "string")
+      // Home is where the list is shown; it does not list itself.
+      .filter((a) => typeof a?.id === "string" && typeof a?.label === "string" && a.id !== HOME_PACKAGE)
       .map((a) => ({ appId: a.id, label: a.label, icon: typeof a.icon === "string" ? a.icon : "", role: agentApps.has(a.id) ? "agent" : "app" })),
     HomeDevice: [{
       deviceId: "this-device",
