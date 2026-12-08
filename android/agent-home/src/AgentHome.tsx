@@ -5,7 +5,7 @@
 // client.js passes in (launch an app, open the store); the component itself never reaches the network.
 import { useEffect, useState, type ReactNode } from "react";
 import { useOsdkObjects } from "@osdk/react";
-import { STORE_PACKAGE } from "./engine.ts";
+import { STORE_PACKAGE, msToNextMinute } from "./engine.ts";
 import { HomeAgendaEvent, HomeAgent, HomeApp, HomeDevice } from "./ontology.ts";
 
 export interface HomeActions {
@@ -90,12 +90,16 @@ function HomeLoading({ t, now, isPC, actions }: { t: Copy; now: Date; isPC: bool
   );
 }
 
-function useNow(intervalMs = 15000): Date {
+// D18: a 15 s interval left the clock up to 15 s behind the status bar at each minute change (measured 4.3 s).
+// Wake just after each minute boundary instead; a late timer (paused WebView) still reads the current time.
+function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
+    let id: ReturnType<typeof setTimeout>;
+    const schedule = () => { id = setTimeout(() => { setNow(new Date()); schedule(); }, msToNextMinute(new Date())); };
+    schedule();
+    return () => clearTimeout(id);
+  }, []);
   return now;
 }
 

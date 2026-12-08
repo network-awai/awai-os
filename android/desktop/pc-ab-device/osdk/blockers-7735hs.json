@@ -977,7 +977,7 @@
       "threshold": 0,
       "probe": {
         "kind": "manual",
-        "how": "workspaces/claude/awai-home-ui-loop/flow.sh OUT pc APK: screenrecord, scene-cut frames, page errors, setupRemounts counter; home.sh OUT pc: Home interactions (All apps -> back, agenda -> back, scroll), counts Home loading-state appearances; phone mode runs flow.sh first (mobile setup is separate from PC setup); cdp forwards to webview_devtools_remote_<pidof network.awai.home> (the first socket can be the Store); adb is pinned to -s ${ANDROID_SERIAL:-emulator-5554} (tick-12: a second device made the cleanup fail); kbd.sh OUT N: Tab walk with focused element, focus ring, :focus-visible and screencap per press; apps.sh OUT: All apps opened with Enter from the dock, search (match, no match), Tab to a result, Escape, Back, focus after each"
+        "how": "workspaces/claude/awai-home-ui-loop/flow.sh OUT pc APK: screenrecord, scene-cut frames, page errors, setupRemounts counter; home.sh OUT pc: Home interactions (All apps -> back, agenda -> back, scroll), counts Home loading-state appearances; phone mode runs flow.sh first (mobile setup is separate from PC setup); cdp forwards to webview_devtools_remote_<pidof network.awai.home> (the first socket can be the Store); adb is pinned to -s ${ANDROID_SERIAL:-emulator-5554} (tick-12: a second device made the cleanup fail); kbd.sh OUT N: Tab walk with focused element, focus ring, :focus-visible and screencap per press; apps.sh OUT: All apps opened with Enter from the dock, search (match, no match), Tab to a result, Escape, Back, focus after each; clock lag: cdp polls .ah-clock every 50-100 ms and records when its text changes against the minute boundary"
       },
       "actions": [
         {
@@ -1149,6 +1149,16 @@
           "delta": -1,
           "state": "done",
           "basis": "tick-18: after the default-home dialog, the Store or an app and Back, focus was on <body> (render() re-inserts Home and blurs it). Fix build: focus back on Make Awai Home the default home / Get Itonami / Calendar with keyboard (ring), on Camera without a ring after a tap. Default home role unchanged (launcher3)"
+        },
+        {
+          "actionId": "clock-on-minute",
+          "label": "Home clock changes at the minute boundary instead of on a 15 s interval",
+          "step": "android/agent-home/src/AgentHome.tsx useNow schedules msToNextMinute (engine.ts); test/home-nav.test.mts",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -1,
+          "state": "done",
+          "basis": "tick-19: clock changed 4.26 s after each minute (3 of 3; up to 15 s by design), so it disagreed with the status bar (also seen in tick-16 home.png 3:50 vs 03:49). Fix build: changes at +38, +151, +38 ms (probe polls every 50 ms)"
         }
       ],
       "history": [
@@ -1266,11 +1276,21 @@
           "at": "2026-12-09T04:35:00Z",
           "measured": 0,
           "note": "tick-18 fix build: focus kept across resume for keyboard and touch"
+        },
+        {
+          "at": "2026-12-09T04:37:00Z",
+          "measured": 1,
+          "note": "tick-19: D18 Home clock changes 4.26 s late each minute (15 s interval)"
+        },
+        {
+          "at": "2026-12-09T04:45:00Z",
+          "measured": 0,
+          "note": "tick-19 fix build: clock changes within 0.15 s of the minute"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T04:35:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-18"
+      "measuredAt": "2026-12-09T04:45:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-19"
     },
     {
       "blockerId": "b-home-avd-lock",
