@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closes, evaluate, gap, redefine, type Blocker } from "./blockers.mts";
+import { checkPasses, closes, evaluate, gap, redefine, type Blocker } from "./blockers.mts";
 
 const disk: Blocker = {
   blockerId: "b", issueKey: "X-1", blocks: [], statement: "", metric: "free", unit: "GiB", comparator: ">=", threshold: 100,
@@ -44,4 +44,14 @@ test("redefinition changes the threshold and appends history", () => {
   assert.equal(r.history.at(-1)?.from, 100);
   assert.equal(evaluate(r).status, "cleared");
   assert.throws(() => redefine(disk, "small", "t"));
+});
+
+test("http-probes checks: status and body decide pass/fail (AWAI-4366)", () => {
+  assert.equal(checkPasses("2xx", 200, ""), true);
+  assert.equal(checkPasses("2xx", 502, ""), false);
+  assert.equal(checkPasses("not-5xx", 404, ""), true);
+  assert.equal(checkPasses("not-5xx", 0, ""), false, "no response is a failure");
+  assert.equal(checkPasses("json-ok", 200, '{"ok":true}'), true);
+  assert.equal(checkPasses("json-ok", 200, '{"ok":false,"requested-model":"mishima"}'), false);
+  assert.equal(checkPasses("json-ok", 200, "error code: 502"), false);
 });
