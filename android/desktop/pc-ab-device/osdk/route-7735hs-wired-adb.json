@@ -111,18 +111,24 @@
       "label": "Find the tree/product that built 125 (gad: awai-desktop-e0b6e768/src, out/ 41G is lineage_virtio_x86_64); apply-agent-access.sh --check then apply",
       "costHours": 0.3,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "tree e0b6e7689b9e passes git apply --check (README); which product built 125 is unknown; measured: ro.product.name=lineage_Generic_x86_64_awai_ab, build 1796450125 CP2A.260605.016"
+      "state": "done",
+      "basis": "tree e0b6e7689b9e passes git apply --check (README); which product built 125 is unknown; measured: ro.product.name=lineage_Generic_x86_64_awai_ab, build 1796450125 CP2A.260605.016",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:20Z",
+          "result": "125 = target-files 124 + AwaiAgentAccess (stage-125.sh, no Soong). Its SYSTEM/framework/services.jar sha256 31698abf... equals gad:awai-desktop-e0b6e768/src out/soong/.intermediates/frameworks/base/services/services/android_common/aligned/services.jar, so tree e0b6e768 (frameworks/base 0a607d06) built it; services intermediates exist (2026-11-26)"
+        }
+      ]
     },
     {
       "actionId": "R-services",
       "from": "r-tree",
       "to": "r-services",
-      "label": "Incremental m services on the existing out/ under forest-storage run (measure the free-space delta)",
+      "label": "Incremental m services in an own overlay (lower = e0b6e768/src, own upper/work) with the patch applied, under forest-storage run; measure the free-space delta",
       "costHours": 2,
       "needsOwner": false,
       "state": "proposed",
-      "basis": "disk gate refused a full build (est 60 GiB, gad 56 GiB free 2026-12-08); an incremental services build is expected far smaller: measure, then redefine b-gad-disk"
+      "basis": "do not write into e0b6e768/src itself: it is the lowerdir of another session's overlay (awai-4258-arm64-avd); intermediates exist, so the delta should be far below the 60 GiB full-build estimate (unmeasured); gad 56 GiB free, floor 40"
     },
     {
       "actionId": "R-stage",
@@ -211,10 +217,10 @@
     "Before a unit goes to a customer: Agent access > Turn off and forget agents."
   ],
   "computed": {
-    "at": "2026-12-08T04:12Z",
+    "at": "2026-12-08T04:20Z",
     "W": "failed: Android keeps Wi-Fi only for the linger window after Ethernet returns; the TLS service then stops",
     "T": "0.2 h, 3 owner steps, weight 3.2; until reboot; owner's adb-policy decision",
-    "R": "5.4 h, 3 owner steps, weight 8.4",
+    "R": "5.1 h left after R-tree, 3 owner steps",
     "R-later-unit": "0.3 h, 2 owner steps once RC 126 is in the provisioned image",
     "best": "R is the only path that keeps adb over Ethernet with Wi-Fi gone; T is the stopgap until reboot"
   }
