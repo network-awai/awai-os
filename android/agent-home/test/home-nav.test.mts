@@ -52,3 +52,11 @@ test("the Apps grid lists the Store once: its own tile, not the installed packag
   const host = fs.readFileSync(new URL("../../shared/src/network/awai/platform/HostActivity.java", import.meta.url), "utf8");
   assert.match(host, /openStore\(\)\{runOnUiThread\(\(\)->launchPackage\("network\.awai\.store"\)\)/);
 });
+
+test("All apps closes on Escape and returns focus to the control that opened it (D15)", () => {
+  const client = fs.readFileSync(new URL("../../client/client.js", import.meta.url), "utf8");
+  assert.match(client, /if\(from==='home'&&next!=='home'\)homeOpener=document\.activeElement/);
+  assert.match(client, /homeOpener\.isConnected&&root\.contains\(homeOpener\)/);
+  assert.match(client, /e\.key!=='Escape'.*route!=='apps'/);
+  assert.match(client, /e\.target\.type==='search'&&e\.target\.value\)return/);
+});
