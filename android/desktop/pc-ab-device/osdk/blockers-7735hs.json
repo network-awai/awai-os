@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-07T19:45:00Z",
+  "recordedAt": "2026-12-08T00:40:30Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -170,7 +170,7 @@
           "reason": "RC 125 built and signed; every remaining route to the unit (pilot feed, Wi-Fi debugging pairing, USB) needs the owner"
         },
         {
-          "at": "2026-12-07T19:45:00Z",
+          "at": "2026-12-08T00:15:00Z",
           "field": "actions",
           "from": "pilot-feed-125: 609cbf only",
           "to": "pilot-feed-125: offers 117/123 -> 125",
@@ -178,8 +178,8 @@
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-07T19:45:00Z",
-      "measureSource": "gad: ping up, nmap -Pn -p 5555,37000-44000 --open: 0 open"
+      "measuredAt": "2026-12-08T00:40:30Z",
+      "measureSource": "gad: ping up, nmap -Pn -p 5555,37000-44000 --open: 0 open (tick 15; the 19:45Z value of tick 14 was a recording error, actual ~00:15Z)"
     },
     {
       "blockerId": "b-kotoba-1403",
@@ -244,6 +244,47 @@
         }
       ],
       "history": []
+    },
+    {
+      "blockerId": "b-apps-runtime-ui-tests",
+      "issueKey": "AWAI-4352",
+      "blocks": [
+        "itonami-apps-M4"
+      ],
+      "statement": "10 of 11 Itonami apps have no runtime UI tests on origin/main, so they cannot reach M4 (OsdkMaturityAssessment).",
+      "metric": "Itonami apps missing hasRuntimeUiTests",
+      "unit": "apps",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "runtime-ui-test-template",
+          "label": "Copy app-itonami-browser's runtime UI test setup to the apps that already have the other five signals (itonami, dougaka, mail, kaisha, mottai, kumade)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 6,
+          "delta": 6,
+          "state": "proposed",
+          "basis": "probe 2026-12-08T00:40:45Z: these 6 miss only hasRuntimeUiTests; browser is the only M4 app; cost is an estimate (1 h per app), not measured"
+        },
+        {
+          "actionId": "fill-projection-audit",
+          "label": "Add the missing semantic projection / dry-run approval audit to torihiki, itonami-lib, kokyaku, kaikei before their UI tests",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 8,
+          "delta": 4,
+          "state": "proposed",
+          "basis": "probe: SemanticProjection missing in 3, DryRunApprovalAudit in 2; estimate"
+        }
+      ],
+      "history": [],
+      "measured": 10,
+      "measuredAt": "2026-12-08T00:40:45Z",
+      "measureSource": "kanji/itonami-p0-dapp-ontology pnpm probe (osdk-signal-probe.mts --probe --fetch), probes/osdk-signals-2026-12-08T00-40-45Z.json"
     }
   ]
 }
