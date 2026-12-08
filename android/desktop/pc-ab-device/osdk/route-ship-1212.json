@@ -80,7 +80,7 @@
       "from": "decided",
       "to": "home-shell",
       "label": "Agent home v1 as a React + @osdk/react bundle in the network.awai.home WebView host, and put AwaiHome into the RC line (it is absent on 125)",
-      "costHours": 5,
+      "costHours": 3,
       "needsOwner": false,
       "state": "proposed",
       "basis": "12 h planned; #769 landed the bundle and host wiring (~7 h). Remaining ~5 h: product makefile line for AwaiHome, setup->Home on VM, Figma comparison",
@@ -94,6 +94,11 @@
           "at": "2026-12-08T06:45Z",
           "result": "measured",
           "note": "609cbf RC 125 (read-only adb via gad): network.awai.home absent; HOME resolves to com.android.launcher3/.uioverrides.QuickstepLauncher. 6 standard apps come from mainline-standard-apps/stage-standard-apps.py, which has no Home entry. Unit 2 (Home into that staging with the AWAI-4094 default-home input) handed to an Antigravity Neon worker."
+        },
+        {
+          "at": "2026-12-08T07:11Z",
+          "result": "partial",
+          "note": "#776 merged 37425a40 (Neon): stage-standard-apps.py stages AwaiHome (priority 0) and fails closed unless Launcher3 carries launcher3-home-priority-fallback.patch (-1). Left: apply the Launcher3 patch + staging in the RC 126 tree, VM HOME check, Figma comparison"
         }
       ]
     },
@@ -129,7 +134,7 @@
       "from": "home-data",
       "to": "wizard",
       "label": "Restyle LineageOS SetupWizard (patch) and move Awai setup steps to React in the Home host",
-      "costHours": 5,
+      "costHours": 4,
       "needsOwner": false,
       "state": "partial",
       "basis": "LineageOS wizard owns provisioning flags; Awai setup.js never writes them; React setup steps + Agent access merged in #773 (Neon worker, opt-in --setup-engine react). Left: LineageOS SetupWizard patch restyle, overflow fixes (mobile scroll, desktop wallpaper strip), VM acceptance, then flip default to react",
@@ -138,6 +143,11 @@
           "at": "2026-12-08T06:40Z",
           "result": "in-progress",
           "note": "unit 2 (setup layout fixes) on an Antigravity Neon worker"
+        },
+        {
+          "at": "2026-12-08T07:11Z",
+          "result": "partial",
+          "note": "#777 merged d4b523d1 (Neon): setup actions above the fold at 360x640/375x812, wallpaper full-bleed at 1280x800/1920x1080. Left: SetupWizard patch restyle, VM acceptance, flip --setup-engine default to react"
         }
       ]
     },
@@ -239,13 +249,13 @@
     }
   ],
   "computed": {
-    "at": "2026-12-08T06:45Z",
-    "hoursToDeadline": 92.2,
-    "hoursToFreeze": 68.2,
+    "at": "2026-12-08T07:12Z",
+    "hoursToDeadline": 91.8,
+    "hoursToFreeze": 67.8,
     "H1 WebView home": "20.3 h work left (was 23.3 at tick 28; #773 took 3 h off wizard-restyle), 3 owner steps",
     "H1 before freeze": "14.8 h of feature work (home-webview 5, wizard 5, svc 3, rc-stage 1.5, rc-sign 0.3) by the freeze; 68.8 h of wall time left",
     "best": "H1, unchanged. Constraint moves from the agent home to the setup wizard (AWAI-4358) once AwaiHome is in the RC line.",
-    "capacity": "2 Antigravity gemini-4-neon workers running (AWAI-4357 unit 2, AWAI-4358 unit 2); this session reviews and merges",
+    "capacity": "Antigravity Neon: 3 PRs merged (#773, #776, #777), 1 review fix in 3; ~20-30 min each from start to PR",
     "ownerGates": [
       "feed offer + manifest after VM acceptance",
       "ship decision",
