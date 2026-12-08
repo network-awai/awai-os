@@ -43,6 +43,12 @@
     background:transparent; border:0; color:var(--text); cursor:pointer; min-block-size:48px; }
   .ah-app img, .ah-app-blank { inline-size:48px; block-size:48px; border-radius:14px; }
   .ah-app-blank { display:block; background:var(--container); }
+  /* AWAI-4358 (D11): Store and Settings tiles had classes without styles and showed empty squares. The shared 24px
+     icons are used as masks so the glyph takes the theme's primary color in light and dark. */
+  .ah-icon-store, .ah-icon-settings { position:relative; }
+  .ah-icon-store::after, .ah-icon-settings::after { content:""; position:absolute; inset:12px; background:var(--primary); }
+  .ah-icon-store::after { mask:url("assets/android-v2-icon-store.svg") center / contain no-repeat; }
+  .ah-icon-settings::after { mask:url("assets/android-v2-icon-settings.svg") center / contain no-repeat; }
   .ah-app-label { font-size:.75rem; text-align:center; overflow:hidden; text-overflow:ellipsis; display:-webkit-box;
     -webkit-line-clamp:2; -webkit-box-orient:vertical; max-inline-size:100%; }
   .ah-actions { display:flex; flex-wrap:wrap; gap:.5rem; }

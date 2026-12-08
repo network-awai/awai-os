@@ -33,6 +33,19 @@ export interface HostSnapshot {
   motionReduced?: boolean;
 }
 
+/** The HostSnapshot fields Home reads; anything else in AwaiHost.snapshot() (for example a one-off `message`) is ignored. */
+export const HOME_SNAPSHOT_FIELDS = [
+  "platform", "locale", "apps", "agenda", "isPC", "isDefaultHome", "hasEthernet", "hasWifi", "storageKind", "motionReduced",
+] as const satisfies readonly (keyof HostSnapshot)[];
+
+/**
+ * AWAI-4358 (D9): identity of the snapshot for Home's OSDK client. Only the fields Home reads count, so a host
+ * refresh that only adds a transient field (a launch-failure `message`) keeps the client and the loaded objects.
+ */
+export function homeSnapshotKey(s: HostSnapshot & Record<string, unknown>): string {
+  return JSON.stringify(HOME_SNAPSHOT_FIELDS.map((k) => [k, s[k] ?? null]));
+}
+
 type Row = Record<string, unknown>;
 type Rows = Record<string, Row[]>;
 

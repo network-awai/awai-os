@@ -942,7 +942,7 @@
       "threshold": 0,
       "probe": {
         "kind": "manual",
-        "how": "workspaces/claude/awai-home-ui-loop/flow.sh OUT pc APK: screenrecord, scene-cut frames, page errors, setupRemounts counter"
+        "how": "workspaces/claude/awai-home-ui-loop/flow.sh OUT pc APK: screenrecord, scene-cut frames, page errors, setupRemounts counter; home.sh OUT pc: Home interactions (All apps -> back, agenda -> back, scroll), counts Home loading-state appearances"
       },
       "actions": [
         {
@@ -1024,6 +1024,56 @@
           "delta": 1,
           "state": "done",
           "basis": "D8 (tick-05/06): white gap after the system splash 121-137 ms (tick-05 before), 6-83 ms after D7, 29 ms (tick-06 before). After: no white-blank run in 3/3 runs; logcat 'splash released at first page commit after 222/265/285 ms', no timeout. Splash fades straight into the startup screen"
+        },
+        {
+          "actionId": "keep-home-root",
+          "label": "Keep Home's React root and OSDK client across route changes and host refreshes that only add transient fields",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.4,
+          "delta": 1,
+          "state": "done",
+          "basis": "D9 (tick-07): loading state shown again after All apps -> back and after a launch-failure message (render() unmounted Home on route change; client key was the whole snapshot incl. message). home.sh loadingShown before 2, after 0 in 4/4 runs"
+        },
+        {
+          "actionId": "tile-icons",
+          "label": "Give the Store and Settings tiles their icons (classes had no styles)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.2,
+          "delta": 1,
+          "state": "done",
+          "basis": "D11 (tick-07): empty squares for Store and Settings; after: shared 24px icons as theme-colored masks, seen in the recorded frame"
+        },
+        {
+          "actionId": "avd-with-store",
+          "label": "Re-measure the agenda tap with the Awai Store installed on the AVD",
+          "step": "elevate",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "D10 (tick-07): agenda -> openStore toasts 'Unable to open this app.' because the AVD has only network.awai.home (home-only build); not counted as a product defect until reproduced with Store installed"
+        },
+        {
+          "actionId": "distinct-settings-label",
+          "label": "Name Awai's settings tile apart from the system Settings app (two tiles read 'Settings')",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.3,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "D12 (tick-07): Apps grid shows system Settings and Awai Settings with the same label"
+        },
+        {
+          "actionId": "hide-self-in-all-apps",
+          "label": "Leave Awai Home out of its own All apps list",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.3,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "D13 (tick-07): All apps lists 'Awai Home' (the launcher itself)"
         }
       ],
       "history": [
@@ -1061,11 +1111,16 @@
           "at": "2026-12-08T14:05:00Z",
           "measured": 0,
           "note": "tick-06: D8 fixed (splash held until the first WebView commit; white gap 0 in 3/3 runs, hold 222-285 ms, no timeout)"
+        },
+        {
+          "at": "2026-12-08T14:20:00Z",
+          "measured": 2,
+          "note": "tick-07 (Home interactions): D9 loading flash on navigation (2 -> 0) and D11 empty tile icons fixed; D12 duplicate Settings label and D13 Home listed in All apps open; D10 Store toast recorded as AVD-environment (Store not installed)"
         }
       ],
-      "measured": 0,
-      "measuredAt": "2026-12-08T14:05:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-06"
+      "measured": 2,
+      "measuredAt": "2026-12-08T14:20:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-07"
     },
     {
       "blockerId": "b-media-inference-rails",
