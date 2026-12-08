@@ -120,11 +120,18 @@
           "from": 56,
           "to": 46.7,
           "reason": "re-measured by blockers.mts measure during AWAI-4366 (ssh gad df /); gad now also runs Cuttlefish"
+        },
+        {
+          "at": "2026-12-08T16:30:00Z",
+          "field": "measured",
+          "from": 46.7,
+          "to": 39,
+          "reason": "df on gad 16:19Z: 39 GiB free. RC 126 publication added staging/target-files-1796450126.zip (signed target-files, pinned b116cc22 in the feed offer); 117/123/125 are hardlinks. Kept as publication evidence until 126 ships."
         }
       ],
-      "measured": 46.7,
-      "measuredAt": "2026-12-08T13:34:34.647Z",
-      "measureSource": "ssh gad df /"
+      "measured": 39,
+      "measuredAt": "2026-12-08T16:30:00Z",
+      "measureSource": "ssh gad df -BG / 2026-12-08T16:19Z"
     },
     {
       "blockerId": "b-adb-609cbf",
@@ -1525,7 +1532,14 @@
           "costHours": 8,
           "delta": 5,
           "state": "proposed",
-          "basis": "moved here from b-apps-runtime-ui-tests, whose metric is now 0"
+          "basis": "moved here from b-apps-runtime-ui-tests, whose metric is now 0",
+          "attempts": [
+            {
+              "at": "2026-12-08T16:30:00Z",
+              "result": "blocked",
+              "note": "AWAI-4371 (kokyaku) and AWAI-4372 (kaikei) semantic-projection specs written; Syachi worktree create returned agent_session_operation_unknown 2-3 times with no worktree created, and --retry-launch returned agent_session_operation_conflict. No worker running. Resume: re-dispatch when Orca launches succeed."
+            }
+          ]
         }
       ],
       "history": [
