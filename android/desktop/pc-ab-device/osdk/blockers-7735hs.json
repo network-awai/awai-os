@@ -273,7 +273,7 @@
       ],
       "history": [],
       "measured": 1,
-      "measuredAt": "2026-12-08T13:34:34.647Z",
+      "measuredAt": "2026-12-07T16:32:37.440Z",
       "measureSource": "gh pr view kotoba-lang/kotoba#1403"
     },
     {
@@ -954,8 +954,8 @@
           "needsOwner": false,
           "costHours": 0.5,
           "delta": 1,
-          "state": "proposed",
-          "basis": "D5: tick-03 frames show 'Loading…' as plain text at the top left of a white page for one frame before Home"
+          "state": "done",
+          "basis": "D5 (tick-03): bare 'Loading…' on white for one frame. Fix: loading state renders the Home layout (date, clock, agent/agenda skeletons, dock; Loading… kept as a role=status screen-reader line; PC layout from the host isPC hint). tick-04 first paint after reload: [ah-root ah-loading ah-pc clock dock] then Home; phone video frame shows the same frames before Home. page errors 0, setupRemounts 0"
         }
       ],
       "history": [
@@ -978,11 +978,16 @@
           "at": "2026-12-08T13:12:00Z",
           "measured": 1,
           "note": "tick-03: D4 fixed (image-ready frame 0 in 3/3 runs); D5 bare loading text found (open)"
+        },
+        {
+          "at": "2026-12-08T13:35:00Z",
+          "measured": 0,
+          "note": "tick-04: D5 fixed (first paint after reload is the Home layout with clock and dock, PC and phone); no new defect in the recorded flow"
         }
       ],
-      "measured": 1,
-      "measuredAt": "2026-12-08T13:12:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-03"
+      "measured": 0,
+      "measuredAt": "2026-12-08T13:35:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-04"
     },
     {
       "blockerId": "b-media-inference-rails",
