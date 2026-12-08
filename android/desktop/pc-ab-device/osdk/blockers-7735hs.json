@@ -109,7 +109,7 @@
         "q-4333"
       ],
       "statement": "Unit 609cbf (10.10.10.98) has no adb port open, so the agent cannot install or inspect. Since 2026-12-08 it has Ethernet IPv4 (dnsmasq lease, ARP REACHABLE).",
-      "metric": "adb ports open on 10.10.10.98 (5555 or wireless debugging 37000-44000)",
+      "metric": "adb ports open on 609cbf (Ethernet 10.10.10.98 or Wi-Fi 192.168.1.35)",
       "unit": "open",
       "comparator": ">=",
       "threshold": 1,
@@ -199,11 +199,18 @@
           "from": null,
           "to": "+ comet-hid",
           "reason": "owner approved kvm-pilot; the Comet API works except video"
+        },
+        {
+          "at": "2026-12-08T04:02Z",
+          "field": "metric",
+          "from": "adb ports open on 10.10.10.98 (5555 or wireless debugging 37000-44000)",
+          "to": "adb ports open on 609cbf (Ethernet 10.10.10.98 or Wi-Fi 192.168.1.35)",
+          "reason": "the unit reached adb over Wi-Fi; the Ethernet-only path is tracked in route-7735hs-wired-adb"
         }
       ],
-      "measured": 0,
-      "measuredAt": "2026-12-08T02:17:50Z",
-      "measureSource": "gad: /dev/tcp 5555 and 37000 closed; nmap -Pn -p 37000-44000 --open: 0 open"
+      "measured": 1,
+      "measuredAt": "2026-12-08T04:02Z",
+      "measureSource": "Mac: adb pair 192.168.1.35:35447 ok; adb connect 192.168.1.35:34291 -> device; incremental 1796450125, model MQ, wlan0 192.168.1.35"
     },
     {
       "blockerId": "b-kotoba-1403",

@@ -2,7 +2,7 @@
   "routeId": "route-609cbf-adb",
   "issueKey": "AWAI-4349",
   "ownerPenaltyHours": 1,
-  "current": "rc125-installed",
+  "current": "adb-open",
   "goal": "adb-open",
   "states": {
     "no-video": "609cbf answers ping on 10.10.10.98, but the Comet reports hdmi_signal=false (screen saver or display asleep)",
@@ -158,8 +158,14 @@
       "label": "Keys to Settings > System > エージェントのアクセス (row 12); the owner presses Turn on",
       "costHours": 0.2,
       "needsOwner": true,
-      "state": "proposed",
-      "basis": "AWAI-4341/4349; 125 services.jar (2026-12-04) predates the Ethernet patch #727, so Wi-Fi first"
+      "state": "done",
+      "basis": "AWAI-4341/4349; 125 services.jar (2026-12-04) predates the Ethernet patch #727, so Wi-Fi first",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:02Z",
+          "result": "Agent access opened by keys (Left, 10 Down, Enter, 12 Down, Enter); Turn on shown adb pair 192.168.1.35:35447"
+        }
+      ]
     },
     {
       "actionId": "agent-access-adb",
@@ -168,8 +174,14 @@
       "label": "Agent access shows adb pair/connect; the owner runs adb pair with the code, the agent connects and measures the port from gad",
       "costHours": 0.1,
       "needsOwner": true,
-      "state": "proposed",
-      "basis": "b-adb-609cbf probe; caveat: RC 125 carries the Wi-Fi path only, so wireless debugging needs Wi-Fi (b/373819573) unless the Ethernet services.jar patch ships; on an Ethernet-only unit this edge is expected to fail"
+      "state": "done",
+      "basis": "b-adb-609cbf probe; caveat: RC 125 carries the Wi-Fi path only, so wireless debugging needs Wi-Fi (b/373819573) unless the Ethernet services.jar patch ships; on an Ethernet-only unit this edge is expected to fail",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:02Z",
+          "result": "owner approved the connection in chat; adb pair from the Mac succeeded; adb connect 192.168.1.35:34291 -> device"
+        }
+      ]
     },
     {
       "actionId": "owner-wireless-debug",
@@ -218,8 +230,14 @@
       "label": "Owner pulls 609cbf's Ethernet cable for about a minute",
       "costHours": 0.05,
       "needsOwner": true,
-      "state": "proposed",
-      "basis": "Settings blocks switching to Wi-Fi while Ethernet is connected (measured 03:47Z)"
+      "state": "done",
+      "basis": "Settings blocks switching to Wi-Fi while Ethernet is connected (measured 03:47Z)",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:02Z",
+          "result": "owner unplugged Ethernet"
+        }
+      ]
     },
     {
       "actionId": "keys-join-saved-wifi",
@@ -228,8 +246,14 @@
       "label": "Keys: Settings > ネットワークとインターネット > インターネット, paced Down to the saved NSD1K-B6A0-a, Enter; then the owner plugs Ethernet back",
       "costHours": 0.05,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "the network is saved, so no PSK is typed; keys reach the entry (measured 03:47Z)"
+      "state": "done",
+      "basis": "the network is saved, so no PSK is typed; keys reach the entry (measured 03:47Z)",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:02Z",
+          "result": "joined NSD1K-B6A0-a by keys; always-allow wireless debugging on this network"
+        }
+      ]
     }
   ],
   "readPaths": {
