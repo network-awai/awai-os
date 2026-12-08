@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T03:55:00Z",
+  "recordedAt": "2026-12-07T19:45:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -152,13 +152,13 @@
         },
         {
           "actionId": "pilot-feed-125",
-          "label": "Publish RC 1796450125 to the pilot Updater feed for 609cbf only",
+          "label": "Add pilot feed offers Generic_x86_64/{1796450117,1796450123} -> 1796450125 (the AWAI-4307 route)",
           "step": "elevate",
           "needsOwner": true,
-          "costHours": 0.5,
+          "costHours": 1.5,
           "delta": 0,
           "state": "proposed",
-          "basis": "delivery path that needs no adb; customer/pilot OTA publishing is owner-approved; enables setup-agent-rc"
+          "basis": "The feed key is device + installed build, so an offer reaches every unit on that build, not 609cbf alone. Live feed 2026-12-07: 117->123, 121->122, 122->123; 123 and 124 have no offer. Precedent #685 (owner approved each offer). Inputs on gad: target-files 117 and 123 in awai-4307-pilot-feed-123/staging; signed OTA 125 (sha256 8cdd4973...). Still to make: the signed target-files zip for 125 (~2.6 GiB, gad 59 GiB free vs 55 floor) and the Ed25519 release manifest. Owner steps: approve the offer, the manifest signature, and the public release-asset upload. publish-index.py checks public byte ranges, so it runs after upload."
         }
       ],
       "history": [
@@ -168,11 +168,18 @@
           "from": "setup-agent-rc needsOwner=false",
           "to": "setup-agent-rc needsOwner=true; + pilot-feed-125",
           "reason": "RC 125 built and signed; every remaining route to the unit (pilot feed, Wi-Fi debugging pairing, USB) needs the owner"
+        },
+        {
+          "at": "2026-12-07T19:45:00Z",
+          "field": "actions",
+          "from": "pilot-feed-125: 609cbf only",
+          "to": "pilot-feed-125: offers 117/123 -> 125",
+          "reason": "the feed is keyed by device+installed build; a per-unit offer is not possible"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-08T03:55:00Z",
-      "measureSource": "gad: ping 2/2, nmap -Pn -p 5555,37000-44000 --open: 0 open"
+      "measuredAt": "2026-12-07T19:45:00Z",
+      "measureSource": "gad: ping up, nmap -Pn -p 5555,37000-44000 --open: 0 open"
     },
     {
       "blockerId": "b-kotoba-1403",
