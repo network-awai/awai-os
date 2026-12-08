@@ -219,8 +219,15 @@
       "label": "VM acceptance incl. OTA 125 -> 126",
       "costHours": 3,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "VM rc factory on gad"
+      "state": "partial",
+      "basis": "VM rc factory on gad",
+      "attempts": [
+        {
+          "at": "2026-12-08T08:58Z",
+          "result": "partial",
+          "note": "Boot chain verified for RC 126 (qcow2 overlay over the 117 factory raw + 126 super/boot/vendor_boot/product vbmeta; Secure Boot db v2, swtpm): AVB green, 0 missed partitions, kernel boots. UI not reached (restart loop) for 126 and the 125 control alike: b-vm-ui-unreachable. HOME check moves to the unit after OTA."
+        }
+      ]
     },
     {
       "actionId": "owner-offer",
