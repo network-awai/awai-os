@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T09:41:00Z",
+  "recordedAt": "2026-12-08T11:17:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -491,8 +491,8 @@
           "needsOwner": true,
           "costHours": 0.1,
           "delta": 60,
-          "state": "proposed",
-          "basis": "no launchd job or live process found on this Mac 2026-12-08"
+          "state": "done",
+          "basis": "no launchd job or live process found on this Mac 2026-12-08; owner approved 2026-12-08 11:13Z. Cause: Orca automation d2efd48f dispatched into a fixed Codex chat (c9872d6b) Orca could no longer reach (dispatch_failed every hour since 03:10Z). Fix: runs-in new; manual run 23 -> cycle 11:15:13Z"
         }
       ],
       "history": [
@@ -517,11 +517,16 @@
           "at": "2026-12-08T09:40:00Z",
           "measured": 447,
           "note": "last cycle still 02:13:37Z; restart-cycle waits on the owner"
+        },
+        {
+          "at": "2026-12-08T11:16:00Z",
+          "measured": 1,
+          "note": "cycle itonami-qwen4-2026-12-08T11-15-13-815Z; pool ok (3 nodes, queue 0, 42 tok/s); adoption 91/91"
         }
       ],
-      "measured": 447,
-      "measuredAt": "2026-12-08T09:40:00Z",
-      "measureSource": "last cycleId itonami-qwen4-2026-12-08T02-13-37-582Z in kanji hourly-dapp-inference-ledger (owned by another session; not run here)"
+      "measured": 1,
+      "measuredAt": "2026-12-08T11:16:00Z",
+      "measureSource": "kanji hourly-dapp-inference-ledger last cycleId 2026-12-08T11-15-13-815Z"
     },
     {
       "blockerId": "b-codex-quota",
