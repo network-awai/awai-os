@@ -85,3 +85,10 @@ test("the clock wakes just after each minute boundary (D18)", async () => {
   assert.doesNotMatch(home, /setInterval\(\(\) => setNow/);
   assert.match(home, /setTimeout\(\(\) => \{ setNow\(new Date\(\)\); schedule\(\); \}, msToNextMinute\(new Date\(\)\)\)/);
 });
+
+test("Home controls show hover and pressed feedback (D19)", () => {
+  const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.ah-root \.ah-agenda:hover, \.ah-root \.ah-tonal:hover \{ background:var\(--container\); \}/);
+  assert.match(css, /\.ah-root \.ah-primary:hover \{ filter:brightness\(1\.1\); \}/);
+  assert.match(css, /\.ah-root :is\(\.ah-card, \.ah-app, \.ah-dock-item, \.ah-button\):not\(:disabled\):active \{ filter:brightness\(\.9\); \}/);
+});
