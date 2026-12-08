@@ -1216,11 +1216,16 @@
           "at": "2026-12-09T03:27:00Z",
           "measured": 0,
           "note": "tick-14 fix build: Escape closes All apps (clears search text first), focus returns to All apps; errors 0"
+        },
+        {
+          "at": "2026-12-09T03:40:00Z",
+          "measured": 0,
+          "note": "tick-15: Japanese per-app locale: Home and All apps copy, layout, search, Escape and focus return fine; touch shows no focus ring; new defects 0"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T03:27:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-14"
+      "measuredAt": "2026-12-09T03:40:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-15"
     },
     {
       "blockerId": "b-home-avd-lock",
