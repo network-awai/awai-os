@@ -223,11 +223,18 @@
           "from": "adb ports open on 10.10.10.98 (5555 or wireless debugging 37000-44000)",
           "to": "adb ports open on 609cbf (Ethernet 10.10.10.98 or Wi-Fi 192.168.1.35)",
           "reason": "the unit reached adb over Wi-Fi; the Ethernet-only path is tracked in route-7735hs-wired-adb"
+        },
+        {
+          "at": "2026-12-08T04:45Z",
+          "field": "measured",
+          "from": "1 (Wi-Fi)",
+          "to": "1 (Ethernet 10.10.10.98:5555 from gad, until reboot)",
+          "reason": "q-4333 checks run over this channel: 6/6 standard APKs present at /system/product/app/AwaiStandard*, versionCodes and full SHA-256 equal the receipt SHA256SUMS; 6/6 launch to their main activity with 0 crash and 0 ANR; verifiedbootstate green, vbmeta device_state locked, slot _b, user build. User-data-kept: unknown (no marker written before the update)."
         }
       ],
       "measured": 1,
       "measuredAt": "2026-12-08T04:02Z",
-      "measureSource": "Mac: adb pair 192.168.1.35:35447 ok; adb connect 192.168.1.35:34291 -> device; incremental 1796450125, model MQ, wlan0 192.168.1.35"
+      "measureSource": "gad: adb -s 10.10.10.98:5555 (2026-12-08T04:45Z)"
     },
     {
       "blockerId": "b-kotoba-1403",
