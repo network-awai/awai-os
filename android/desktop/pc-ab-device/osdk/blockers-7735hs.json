@@ -532,6 +532,16 @@
           "basis": "owner chose this on 2026-12-08; #769 merged"
         },
         {
+          "actionId": "antigravity-neon",
+          "label": "Route bot/worker work to Antigravity (agy) on gemini-4-neon via Orca; first worker: AWAI-4358 unit 1 (setup steps in React), worktree awai-4358-setup-react",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 0.2,
+          "delta": 0,
+          "state": "in-progress",
+          "basis": "owner chat 2026-12-08: antigravity を使う, neon model; gate admission adm-2026-12-08T05-53-46-170Z-c35ce0ce4259 allow"
+        },
+        {
           "actionId": "claude-bots",
           "label": "Route bot work to the 7 claude-runtime bots (Roadmap and others) where their role fits",
           "step": "exploit",
@@ -548,11 +558,17 @@
           "needsOwner": true,
           "costHours": 0.1,
           "delta": 46,
-          "state": "proposed",
-          "basis": "spending is the owner's decision"
+          "state": "superseded",
+          "basis": "spending is the owner's decision; owner chose Antigravity Neon instead (2026-12-08)"
         }
       ],
-      "history": [],
+      "history": [
+        {
+          "at": "2026-12-08T06:00:00Z",
+          "measured": 46,
+          "note": "redefine: codex quota no longer gates the drum; capacity comes from Antigravity Neon workers. Blocker stays open until the first Neon PR passes review (proves the substitute works)."
+        }
+      ],
       "measured": 46,
       "measuredAt": "2026-12-08T05:49:00Z",
       "measureSource": "Syachi send error on the Awai OS bot Home Chat 2026-12-08 ~05:36Z: usage limit, retry at Dec 10th 2026 4:3x (assumed UTC; 46 h if UTC, 37 h if JST)"
