@@ -1,0 +1,197 @@
+{
+  "routeId": "route-609cbf-wd-keys",
+  "issueKey": "AWAI-4349",
+  "ownerPenaltyHours": 1,
+  "current": "home",
+  "goal": "wd-screen",
+  "states": {
+    "asleep": "display off or ambient clock; the keyguard has no PIN",
+    "home": "launcher home: measured to take no keys (Tab, typing, Meta, Meta+N; 2026-12-08)",
+    "settings-open": "Settings is in front; keys work in it (arrows, Tab, Enter, Esc measured 2026-12-08)",
+    "devopts": "開発者向けオプション page is open",
+    "stay-awake": "開発者向けオプション > スリープモードにしない is on (the unit is charging), so the display no longer sleeps within ~1 min",
+    "system": "Settings > システム page is open (stay-awake on)",
+    "devopts-2": "開発者向けオプション reopened from システム (stay-awake on)",
+    "wd-screen": "ワイヤレス デバッグ detail screen is shown: IP:port readable from the Comet video (goal)"
+  },
+  "edges": [
+    {
+      "actionId": "wake-space",
+      "from": "asleep",
+      "to": "home",
+      "label": "Space from the GLKVM web UI: wakes and passes the keyguard",
+      "costHours": 0.01,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "measured 2026-12-08 03:05-03:26Z several times; Escape instead returns to the ambient clock"
+    },
+    {
+      "actionId": "home-typing-search",
+      "from": "home",
+      "to": "settings-open",
+      "label": "Type on the launcher to start app search",
+      "costHours": 0.02,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "measured: no effect",
+      "attempts": [
+        {
+          "at": "2026-12-08T03:16Z",
+          "result": "'sett' typed, nothing shown"
+        }
+      ]
+    },
+    {
+      "actionId": "home-tab-taskbar",
+      "from": "home",
+      "to": "settings-open",
+      "label": "Tab to the taskbar, then Enter",
+      "costHours": 0.02,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "measured: no visible focus",
+      "attempts": [
+        {
+          "at": "2026-12-08T03:16Z",
+          "result": "no focus ring"
+        }
+      ]
+    },
+    {
+      "actionId": "home-meta-n",
+      "from": "home",
+      "to": "settings-open",
+      "label": "Meta+N (notification shade), arrows to the gear",
+      "costHours": 0.02,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "measured through kvm-pilot: no effect",
+      "attempts": [
+        {
+          "at": "2026-12-08T02:5xZ",
+          "result": "no shade"
+        }
+      ]
+    },
+    {
+      "actionId": "probe-webui-meta-i",
+      "from": "home",
+      "to": "settings-open",
+      "label": "Meta+I from the GLKVM web UI (Android system shortcut for Settings on recent releases)",
+      "costHours": 0.02,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "untested; the web UI key path differs from kvm-pilot (keys that failed there were sent by kvm-pilot). Risk: none (no data change)"
+    },
+    {
+      "actionId": "probe-webui-meta-n",
+      "from": "home",
+      "to": "settings-open",
+      "label": "Meta+N from the web UI, then arrows/Enter to the Settings gear in the shade",
+      "costHours": 0.04,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "untested through the web UI"
+    },
+    {
+      "actionId": "probe-webui-recents",
+      "from": "home",
+      "to": "settings-open",
+      "label": "Alt+Tab / Meta+Tab from the web UI to bring back a recent Settings task",
+      "costHours": 0.03,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "Alt+Tab measured with no effect inside Settings (03:05Z); from home untested; needs Settings to be in recents"
+    },
+    {
+      "actionId": "probe-consumer-settings",
+      "from": "home",
+      "to": "settings-open",
+      "label": "Send a HID consumer key that Android maps to KEYCODE_SETTINGS, if kvmd/GLKVM can send consumer usages",
+      "costHours": 0.2,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "unknown whether GLKVM V1.8.5 exposes consumer-page keys"
+    },
+    {
+      "actionId": "owner-open-settings",
+      "from": "home",
+      "to": "settings-open",
+      "label": "Owner opens Settings once",
+      "costHours": 0.03,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "works (owner did it 03:2xZ)"
+    },
+    {
+      "actionId": "keys-to-devopts",
+      "from": "settings-open",
+      "to": "devopts",
+      "label": "Left pane: arrows to システム, Enter; right pane: arrows to 開発者向けオプション, Enter. Never Esc at the top of Settings (it closes the task)",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "keys measured in Settings; Esc at the top level closed Settings at 03:19Z (route-609cbf observation)"
+    },
+    {
+      "actionId": "keys-stay-awake",
+      "from": "devopts",
+      "to": "stay-awake",
+      "label": "Arrows to スリープモードにしない, Enter (toggle on)",
+      "costHours": 0.03,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "the display sleeps in ~1 min and Space wakes it, but each sleep risks losing focus position; the unit is charging so the option applies"
+    },
+    {
+      "actionId": "keys-back-to-system",
+      "from": "stay-awake",
+      "to": "system",
+      "label": "Esc once (back inside Settings, not at its top)",
+      "costHours": 0.01,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "Esc inside a sub-page goes back one level (measured 03:12Z: Updater -> システム)"
+    },
+    {
+      "actionId": "keys-devopts-again",
+      "from": "system",
+      "to": "devopts-2",
+      "label": "Enter on 開発者向けオプション (focus is restored on the row)",
+      "costHours": 0.02,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "focus restore measured 03:12Z (システムアップデート row stayed focused)"
+    },
+    {
+      "actionId": "keys-open-wd",
+      "from": "devopts-2",
+      "to": "wd-screen",
+      "label": "Arrows to ワイヤレス デバッグ, then Right to the row text (not the switch) and Enter",
+      "costHours": 0.02,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "the row has a separate switch; Enter on the switch would toggle it off"
+    },
+    {
+      "actionId": "keys-open-wd-direct",
+      "from": "devopts",
+      "to": "wd-screen",
+      "label": "Without stay-awake: arrows to ワイヤレス デバッグ, Enter on the row text",
+      "costHours": 0.02,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "works only if the display does not sleep mid-way"
+    }
+  ],
+  "readPaths": {
+    "comet-keys": "GLKVM web UI key events (Claude in Chrome on glkvm.local) reach Android apps; the launcher home takes none",
+    "comet-clicks": "no click path registers (web UI, kvmd HTTP, ws)",
+    "comet-video": "Claude in Chrome screenshot/zoom of the web UI"
+  },
+  "rules": [
+    "Never send Esc while Settings is at its top level: it closes the task and drops back to home, which needs the owner again.",
+    "Wake with Space, not Esc (Esc on the keyguard returns to the ambient clock).",
+    "Turn on stay-awake first so the next visits keep the screen and the focus position."
+  ]
+}
