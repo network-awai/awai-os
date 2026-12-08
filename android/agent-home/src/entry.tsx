@@ -25,7 +25,7 @@ export function mount(element: Element, snapshot: HostSnapshot, actions: HomeAct
     current.client = createClient(HOME_OSDK_URL, HOME_ONTOLOGY_RID, async () => "awai-home-inprocess", undefined, engine.fetch);
     current.snapshotKey = snapshotKey;
   }
-  current.root.render(<OsdkProvider client={current.client}><AgentHome actions={actions} /></OsdkProvider>);
+  current.root.render(<OsdkProvider client={current.client}><AgentHome actions={actions} pcHint={Boolean(snapshot.isPC)} /></OsdkProvider>);
 }
 
 export function unmount(): void {

@@ -50,6 +50,45 @@ function pageLocale(): string {
   return "ja";
 }
 
+type Copy = (typeof COPY)[Lang];
+
+function Clock({ t, now }: { t: Copy; now: Date }) {
+  return (
+    <>
+      <p className="ah-date">{new Intl.DateTimeFormat(t.locale, { month: "long", day: "numeric", weekday: "long" }).format(now)}</p>
+      <h1 className="ah-clock" tabIndex={-1}>{new Intl.DateTimeFormat(t.locale, { hour: "2-digit", minute: "2-digit", hour12: false }).format(now)}</h1>
+    </>
+  );
+}
+
+function Dock({ t, actions }: { t: Copy; actions: HomeActions }) {
+  return (
+    <nav className="ah-dock" aria-label={t.dock}>
+      <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("phone")}>{t.phone}</button>
+      <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("browser")}>{t.browser}</button>
+      <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("camera")}>{t.camera}</button>
+      <button type="button" className="ah-dock-item" onClick={actions.openAllApps}>{t.allApps}</button>
+    </nav>
+  );
+}
+
+function HomeLoading({ t, now, isPC, actions }: { t: Copy; now: Date; isPC: boolean; actions: HomeActions }) {
+  return (
+    <div className={`ah-root ah-loading${isPC ? " ah-pc" : ""}`} data-pc={String(isPC)} aria-busy="true">
+      <header className="ah-header"><Clock t={t} now={now} /></header>
+      <p className="ah-sr" role="status">{t.loading}</p>
+      <Section title={t.agents} className="ah-agents"><div className="ah-skel ah-skel-agent" aria-hidden="true" /></Section>
+      <div className="ah-skel ah-skel-agenda ah-agenda" aria-hidden="true" />
+      <Section title={t.apps} className="ah-apps">
+        <div className="ah-grid" aria-hidden="true">
+          {Array.from({ length: isPC ? 8 : 4 }, (_, i) => <span key={i} className="ah-app"><span className="ah-app-blank" /></span>)}
+        </div>
+      </Section>
+      <Dock t={t} actions={actions} />
+    </div>
+  );
+}
+
 function useNow(intervalMs = 15000): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -68,7 +107,7 @@ function Section({ title, children, className = "" }: { title: string; children:
   );
 }
 
-export function AgentHome({ actions, lang: forced }: { actions: HomeActions; lang?: Lang }) {
+export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActions; lang?: Lang; pcHint?: boolean }) {
   const device = useOsdkObjects(HomeDevice);
   const agents = useOsdkObjects(HomeAgent);
   const apps = useOsdkObjects(HomeApp, { orderBy: { label: "asc" } } as never);
@@ -82,7 +121,9 @@ export function AgentHome({ actions, lang: forced }: { actions: HomeActions; lan
   const t = COPY[lang];
   const error = device.error ?? agents.error ?? apps.error ?? events.error;
   if (error) return <div className="ah-root" role="alert"><p className="ah-error">{t.failed}</p></div>;
-  if (!d) return <div className="ah-root" aria-busy="true"><p className="ah-muted">{t.loading}</p></div>;
+  // AWAI-4358 (D5): while HomeDevice loads, paint the Home layout itself (date, clock, section frames, dock) instead of a
+  // bare text line on a white page. The clock needs no device data; the host's isPC hint picks the same layout.
+  if (!d) return <HomeLoading t={t} now={now} isPC={Boolean(pcHint)} actions={actions} />;
 
   const isPC = d.isPC === "true";
   const nextEvent = (events.data as Record<string, string>[] | undefined)?.find((e) => Date.parse(e.at) >= now.getTime());
@@ -92,8 +133,7 @@ export function AgentHome({ actions, lang: forced }: { actions: HomeActions; lan
   return (
     <div className={`ah-root${isPC ? " ah-pc" : ""}`} data-pc={String(isPC)}>
       <header className="ah-header">
-        <p className="ah-date">{new Intl.DateTimeFormat(t.locale, { month: "long", day: "numeric", weekday: "long" }).format(now)}</p>
-        <h1 className="ah-clock" tabIndex={-1}>{new Intl.DateTimeFormat(t.locale, { hour: "2-digit", minute: "2-digit", hour12: false }).format(now)}</h1>
+        <Clock t={t} now={now} />
         {d.storageKind === "temporary" && <p className="ah-chip ah-warn" role="status">{t.temporary}</p>}
       </header>
 
@@ -146,12 +186,7 @@ export function AgentHome({ actions, lang: forced }: { actions: HomeActions; lan
         </div>
       ) : null}
 
-      <nav className="ah-dock" aria-label={t.dock}>
-        <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("phone")}>{t.phone}</button>
-        <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("browser")}>{t.browser}</button>
-        <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("camera")}>{t.camera}</button>
-        <button type="button" className="ah-dock-item" onClick={actions.openAllApps}>{t.allApps}</button>
-      </nav>
+      <Dock t={t} actions={actions} />
     </div>
   );
 }
