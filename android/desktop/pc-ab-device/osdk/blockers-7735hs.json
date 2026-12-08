@@ -1129,6 +1129,16 @@
           "delta": -1,
           "state": "done",
           "basis": "tick-14 before: Escape twice stayed in All apps, Back put focus on the clock heading. After (fix build on the AVD): Escape -> Home with focus on 'All apps'; Escape in a search with text clears it first; Back also returns focus; page errors 0"
+        },
+        {
+          "actionId": "pc-portrait-stack",
+          "label": "PC layout stacks into the phone flex column below 720px",
+          "step": "android/agent-home/agent-home.css @media (max-width:719px) .ah-root.ah-pc display:flex; test/home-nav.test.mts",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -1,
+          "state": "done",
+          "basis": "tick-16: portrait 800x1280 (602 CSS px) kept two columns (Apps 2 per row, half the screen empty). A first one-column grid attempt collapsed the agenda row to 48px; flex column fixed it. Fix build: portrait flex, Apps 6 per row, no clipped section; landscape 962 px still grid"
         }
       ],
       "history": [
@@ -1221,11 +1231,21 @@
           "at": "2026-12-09T03:40:00Z",
           "measured": 0,
           "note": "tick-15: Japanese per-app locale: Home and All apps copy, layout, search, Escape and focus return fine; touch shows no focus ring; new defects 0"
+        },
+        {
+          "at": "2026-12-09T03:50:00Z",
+          "measured": 1,
+          "note": "tick-16: D16 PC layout kept two columns in portrait (602 CSS px)"
+        },
+        {
+          "at": "2026-12-09T03:55:00Z",
+          "measured": 0,
+          "note": "tick-16 fix build: portrait stacks, landscape unchanged, no clipped section"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T03:40:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-15"
+      "measuredAt": "2026-12-09T03:55:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-16"
     },
     {
       "blockerId": "b-home-avd-lock",
