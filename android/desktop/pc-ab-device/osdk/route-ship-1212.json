@@ -80,7 +80,7 @@
       "from": "decided",
       "to": "home-shell",
       "label": "Agent home v1 as a React + @osdk/react bundle in the network.awai.home WebView host, and put AwaiHome into the RC line (it is absent on 125)",
-      "costHours": 3,
+      "costHours": 2,
       "needsOwner": false,
       "state": "proposed",
       "basis": "12 h planned; #769 landed the bundle and host wiring (~7 h). Remaining ~5 h: product makefile line for AwaiHome, setup->Home on VM, Figma comparison",
@@ -99,6 +99,11 @@
           "at": "2026-12-08T07:11Z",
           "result": "partial",
           "note": "#776 merged 37425a40 (Neon): stage-standard-apps.py stages AwaiHome (priority 0) and fails closed unless Launcher3 carries launcher3-home-priority-fallback.patch (-1). Left: apply the Launcher3 patch + staging in the RC 126 tree, VM HOME check, Figma comparison"
+        },
+        {
+          "at": "2026-12-08T07:35Z",
+          "result": "redefined",
+          "note": "RC 126 staged as QA target-files on gad (125 + AwaiHome v16 + sysconfig component-override disabling Launcher3 HOME): images OK. Emulator check: HOME -> network.awai.home, but Quickstep crashes (TouchInteractionService NPE, OverviewComponentObserver needs its own HOME activity). component-override rejected; Launcher3 must be rebuilt with the -1 priority patch (#776 design) in the svc-overlay build and release-signed (testkey class) like LineageSetupWizard (platform class)."
         }
       ]
     },
@@ -155,8 +160,8 @@
       "actionId": "svc-overlay",
       "from": "wizard",
       "to": "svc-jar",
-      "label": "Overlay incremental m services (+ LineageSetupWizard) on e0b6e768 under forest-storage run; measure disk delta",
-      "costHours": 3,
+      "label": "Overlay incremental m services (+ LineageSetupWizard, + Launcher3QuickStep with launcher3-home-priority-fallback.patch) on e0b6e768 under forest-storage run; measure disk delta",
+      "costHours": 3.5,
       "needsOwner": false,
       "state": "proposed",
       "basis": "125 services.jar sha256 = tree intermediate (2026-12-08)"
