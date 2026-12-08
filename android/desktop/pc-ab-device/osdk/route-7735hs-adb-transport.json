@@ -1,0 +1,186 @@
+{
+  "routeId": "route-7735hs-adb-transport",
+  "issueKey": "AWAI-4349",
+  "ownerPenaltyHours": 1,
+  "current": "now",
+  "goal": "adb-open",
+  "states": {
+    "now": "609cbf on 125: Wi-Fi radio on but not joined; Developer options and Wireless debugging on; Ethernet lease 10.10.10.98; no adb port",
+    "adb-open": "adb from the agent host works (goal)",
+    "a-wifi": "unit joined to an existing Wi-Fi network",
+    "a-endpoint": "Wireless debugging IP:port read from the Comet video",
+    "a-paired": "agent host paired",
+    "h-build": "a signed RC whose Agent access can start a setup AP (LocalOnlyHotspot) and whose adbd TLS service accepts the SoftAP interface",
+    "h-installed": "that RC runs on the unit (OTA via the pilot feed, or PXE factory reinstall)",
+    "h-ap-up": "the unit's setup AP is up (owner accepted Agent access on screen; SSID/PSK shown on screen)",
+    "h-host-joined": "the agent host is on the unit's AP",
+    "h-paired": "agent host paired over the AP",
+    "e-build": "a signed RC that includes frameworks-base-adb-ethernet.patch (Agent access over Ethernet)",
+    "e-installed": "that RC runs on the unit",
+    "e-consent": "owner accepted Agent access on screen; pairing command shown",
+    "e-paired": "agent host paired over Ethernet"
+  },
+  "edges": [
+    {
+      "actionId": "A-owner-wifi",
+      "from": "now",
+      "to": "a-wifi",
+      "label": "Owner picks a Wi-Fi network and types its password (Settings > インターネット is open now)",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "the agent never types Wi-Fi PSKs; 2026-12-08 03:30Z screen shows Wi-Fi on, not joined"
+    },
+    {
+      "actionId": "A-read-endpoint",
+      "from": "a-wifi",
+      "to": "a-endpoint",
+      "label": "Keys to システム > 開発者向けオプション > ワイヤレス デバッグ; read IP:port",
+      "costHours": 0.07,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "route-609cbf-wd-keys (#755) from settings-open: 0.07 h"
+    },
+    {
+      "actionId": "A-owner-pair",
+      "from": "a-endpoint",
+      "to": "a-paired",
+      "label": "Owner shows the pairing code and runs adb pair",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "one-time code stays with the owner"
+    },
+    {
+      "actionId": "A-connect",
+      "from": "a-paired",
+      "to": "adb-open",
+      "label": "adb connect",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": ""
+    },
+    {
+      "actionId": "H-build",
+      "from": "now",
+      "to": "h-build",
+      "label": "Patch adbd's TLS network check to accept the SoftAP interface (like the Ethernet fallback); Agent access gains 'setup AP' (startLocalOnlyHotspot, WPA2/3, random PSK, only until Agent access is turned off); build, sign with release keys, RC",
+      "costHours": 12,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "owner security decision: a unit-published AP during setup is a new exposure. Unknowns: whether the 7735HS Wi-Fi driver supports AP mode in this build (hostapd is configured; P2P was disabled for a supplicant bug, AWAI-4283)"
+    },
+    {
+      "actionId": "H-deliver-ota",
+      "from": "h-build",
+      "to": "h-installed",
+      "label": "Pilot-feed offer + manifest signature (owner), Updater install with keys",
+      "costHours": 1.3,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "Updater by keys measured 2026-12-08 (03:05-03:15Z); opening Settings from home needs the owner or a key probe"
+    },
+    {
+      "actionId": "H-consent-ap",
+      "from": "h-installed",
+      "to": "h-ap-up",
+      "label": "Owner accepts Agent access on screen; the unit shows the AP SSID/PSK",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "consent is the owner's"
+    },
+    {
+      "actionId": "H-host-join",
+      "from": "h-ap-up",
+      "to": "h-host-joined",
+      "label": "Join the agent host to the unit's AP: gad has no Wi-Fi radio (only eno1), so a USB Wi-Fi adapter or the Mac; the owner enters the PSK",
+      "costHours": 0.5,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "measured: gad interfaces eno1/docker/cvd only (2026-12-08); the agent does not type PSKs"
+    },
+    {
+      "actionId": "H-owner-pair",
+      "from": "h-host-joined",
+      "to": "h-paired",
+      "label": "Pairing code",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "as A"
+    },
+    {
+      "actionId": "H-connect",
+      "from": "h-paired",
+      "to": "adb-open",
+      "label": "adb connect over the AP",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": ""
+    },
+    {
+      "actionId": "E-build",
+      "from": "now",
+      "to": "e-build",
+      "label": "Next RC with #727 (Ethernet wireless debugging, consent-gated); build, sign (delegated signer), owner approves the feed offer and manifest",
+      "costHours": 6,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "patch merged 2026-12-08 00:57 JST; 125's services.jar is from 2026-12-04, so 125 lacks it (measured)"
+    },
+    {
+      "actionId": "E-install",
+      "from": "e-build",
+      "to": "e-installed",
+      "label": "Updater install with keys, reboot",
+      "costHours": 0.3,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "measured 2026-12-08"
+    },
+    {
+      "actionId": "E-consent",
+      "from": "e-installed",
+      "to": "e-consent",
+      "label": "Keys to Settings > System > Agent access; owner presses Turn on",
+      "costHours": 0.15,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "consent is the owner's; Ethernet is recorded as trusted by the app"
+    },
+    {
+      "actionId": "E-owner-pair",
+      "from": "e-consent",
+      "to": "e-paired",
+      "label": "Pairing code shown by Agent access; owner runs adb pair (or approves the agent using it)",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "one-time code"
+    },
+    {
+      "actionId": "E-connect",
+      "from": "e-paired",
+      "to": "adb-open",
+      "label": "adb connect over Ethernet 10.10.10.98",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": ""
+    }
+  ],
+  "notes": [
+    "Compares the transport for the agent adb channel: existing Wi-Fi (A), a unit-published setup AP (H, owner request 2026-12-08), Ethernet Agent access (E).",
+    "Per later unit, H and E drop their build cost: H = OTA/consent/host-join/pair, E = install/consent/pair."
+  ],
+  "computed": {
+    "at": "2026-12-08T03:31Z",
+    "A": "2.32 h, 2 owner steps (per unit 2.32)",
+    "H": "19.05 h, 5 owner steps (later units 6.05)",
+    "E": "9.60 h, 3 owner steps (later units 2.60)",
+    "best": "A now (the owner is on the インターネット page); E for the fleet (cheapest per later unit, patch already merged); H is dominated: the agent host has no Wi-Fi radio and every AP join needs the owner to enter a PSK"
+  }
+}

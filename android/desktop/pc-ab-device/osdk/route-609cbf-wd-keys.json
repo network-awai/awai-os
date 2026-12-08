@@ -81,7 +81,13 @@
       "costHours": 0.02,
       "needsOwner": false,
       "state": "proposed",
-      "basis": "untested; the web UI key path differs from kvm-pilot (keys that failed there were sent by kvm-pilot). Risk: none (no data change)"
+      "basis": "untested; the web UI key path differs from kvm-pilot (keys that failed there were sent by kvm-pilot). Risk: none (no data change)",
+      "attempts": [
+        {
+          "at": "2026-12-08T03:30Z",
+          "result": "inconclusive: Settings (インターネット) was already in front, opened by the owner; no change on screen. Retest from home."
+        }
+      ]
     },
     {
       "actionId": "probe-webui-meta-n",
