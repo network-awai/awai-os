@@ -64,27 +64,32 @@ KEYS["agent-access-apk"] = {
     "certificate_sha256": "a27a93b01dc8538dfd9a902a5eda65f323b274bd9dc6ac1fcab9fda6ed819547",
     "document": "Awai OS AwaiAgentAccess APK signing key",
 }
-# AWAI-4357: owner decision 2026-12-08 ("鍵を委任する"): the APK keys RC 126 needs. Each is pinned to the
-# certificate already shipped in RC 125 (or, for Home, the Store release certificate that build.py --release
-# also signs Home with) and limited to the packages it may sign, because a platform-signed APK runs as system.
+# AWAI-4357: owner decision 2026-12-08 ("鍵を委任する"): the APK keys RC 126 needs. The owner's Private vault
+# items were copied into the delegated vault with their titles. Each key is pinned to its certificate
+# (platform and releasekey as shipped in RC 125) and limited to the packages it may sign, because a
+# platform-signed APK runs as the system user.
+def _production_keystore(name, file_name):
+    return {"keystore": (f"Awai OS Production Signing Keystore — {name}", file_name),
+            "password": (f"Awai OS Production Signing Password — {name}", "password")}
+
+
 KEYS["platform-apk"] = {
     "kinds": ("apk",),
     "certificate_sha256": "f4387023c0e9c3bac91e0d74ae8b9ee72f9b84a6173011030bfe2aea634ac819",
-    "document": "Awai OS platform APK signing key",
+    **_production_keystore("platform (2026-11-28)", "awai-os-platform-release.p12"),
     "packages": ("org.lineageos.setupwizard",),
 }
 KEYS["releasekey-apk"] = {
     "kinds": ("apk",),
     "certificate_sha256": "614bd9150c132c4306816a15c69e39835eb8ad776bed5e7d3643cf1d0cd8a467",
-    "document": "Awai OS releasekey APK signing key",
+    **_production_keystore("releasekey (2026-11-28)", "awai-os-releasekey-release.p12"),
     "packages": ("com.android.launcher3",),
 }
-KEYS["home-store-apk"] = {
+KEYS["home-apk"] = {
     "kinds": ("apk",),
-    "certificate_sha256": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
-    "keystore": ("Awai OS Production Store Release — Keystore", "store-release.p12"),
-    "password": ("Awai OS Production Store Release — Password", "password"),
-    "packages": ("network.awai.home", "network.awai.store"),
+    "certificate_sha256": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
+    **_production_keystore("Home APK Release (2026-11-27)", "awai-home-apk-release.p12"),
+    "packages": ("network.awai.home",),
 }
 APKSIGNER = os.environ.get("AWAI_APKSIGNER") or str(Path.home() / "Library/Android/sdk/build-tools/36.1.0/apksigner")
 AAPT2 = os.environ.get("AWAI_AAPT2") or str(Path(APKSIGNER).with_name("aapt2"))

@@ -62,13 +62,16 @@ class RulesTest(unittest.TestCase):
         self.refused("may sign only", request(key="platform-apk", package="com.android.settings", **apk), [], NOW, False)
         self.refused("may sign only", request(key="platform-apk", **apk), [], NOW, False)
         self.refused("may sign only", request(key="releasekey-apk", package="network.awai.home", **apk), [], NOW, False)
-        for package in ("network.awai.home", "network.awai.store"):
-            signer.decide(request(key="home-store-apk", package=package, **apk), [], NOW, False)
+        signer.decide(request(key="home-apk", package="network.awai.home", **apk), [], NOW, False)
+        self.refused("may sign only", request(key="home-apk", package="network.awai.store", **apk), [], NOW, False)
 
     def test_build_numbers_are_tracked_per_package_for_a_shared_key(self):
-        signed = [entry(key="home-store-apk", kind="apk", package="network.awai.store", build=30)]
-        signer.decide(request(key="home-store-apk", kind="apk", package="network.awai.home", build=16), signed, NOW, False)
-        self.refused("older than build 30", request(key="home-store-apk", kind="apk", package="network.awai.store",
+        limited = signer.KEYS["home-apk"]["packages"]
+        signer.KEYS["home-apk"]["packages"] = ("network.awai.home", "network.awai.store")
+        self.addCleanup(signer.KEYS["home-apk"].__setitem__, "packages", limited)
+        signed = [entry(key="home-apk", kind="apk", package="network.awai.store", build=30)]
+        signer.decide(request(key="home-apk", kind="apk", package="network.awai.home", build=16), signed, NOW, False)
+        self.refused("older than build 30", request(key="home-apk", kind="apk", package="network.awai.store",
                                                     build=29), signed, NOW, False)
 
     def test_an_issue_is_required(self):
@@ -218,7 +221,7 @@ class SignTest(unittest.TestCase):
 
 class PinnedCertificateTest(unittest.TestCase):
     def test_committed_certificates_match_the_pins(self):
-        for key in ("agent-access-apk", "platform-apk", "releasekey-apk", "home-store-apk"):
+        for key in ("agent-access-apk", "platform-apk", "releasekey-apk", "home-apk"):
             der = subprocess.run(["openssl", "x509", "-in", module_path.with_name(f"{key}.x509.pem"), "-outform", "DER"],
                                  capture_output=True, check=True).stdout
             self.assertEqual(sha256(der).hexdigest(), signer.KEYS[key]["certificate_sha256"], key)
@@ -231,7 +234,7 @@ class CheckTest(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["delegatedKeys"], {"ota-release": ["ota-payload", "ota-whole-file"], "avb-release": ["vbmeta"],
                                                     "agent-access-apk": ["apk"], "platform-apk": ["apk"],
-                                                    "releasekey-apk": ["apk"], "home-store-apk": ["apk"]})
+                                                    "releasekey-apk": ["apk"], "home-apk": ["apk"]})
         self.assertIn("uefi-pk", report["notDelegated"])
         self.assertEqual((report["ledgerEntries"], report["stopped"]), (0, False))
 
