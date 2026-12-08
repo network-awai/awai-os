@@ -1,0 +1,210 @@
+{
+  "routeId": "route-ship-1212",
+  "issueKey": "AWAI-4349",
+  "ownerPenaltyHours": 1,
+  "current": "now",
+  "goal": "shipped-1212",
+  "deadline": "2026-12-12T03:00:00Z",
+  "deadlineLocal": "2026-12-12 12:00 JST (owner, 2026-12-08)",
+  "freeze": "2026-12-11T03:00:00Z",
+  "states": {
+    "now": "2026-12-08 05:00Z: 609cbf on RC 125 (6/6 standard apps launch, AVB green/locked), wired adb until reboot; home = Launcher3 QuickStep, wizard = org.lineageos.setupwizard then Awai setup.js in the Home WebView",
+    "ont-defined": "awai-os maturity ontology (@osdk/maker): OsRelease, Unit, OsComponent, App, Bot, InferenceNode, InferenceMetric, MaturityAssessment, Blocker, RouteEdge",
+    "ont-fed": "loaders fill it from measured sources: adb unit probes, apps probes (itonami-p0-dapp-ontology), hourly bot ledger, Murakumo pool ledger, flow snapshot, OSDK blockers/routes",
+    "decided": "owner decided the AWAI-3770 items the agent home v1 needs (6 bot status source, 7 agent connection target; 1/3 may stay open if v1 leaves Manimani out)",
+    "home-shell": "agent home v1: React + @osdk/react bundle served by the existing network.awai.home WebView host (HOME intent, signing and image slot unchanged), Awai OS agent design from AWAI-3773 Figma + awai-design-system tokens",
+    "home-data": "home reads the on-device ontology through an OsdkProvider fetch shim (local data; any remote read such as Murakumo status only through the kotoba client-runtime broker with per-operation consent)",
+    "wizard": "setup wizard in the Awai OS agent design: LineageOS SetupWizard restyled (patch/RRO, still owns DEVICE_PROVISIONED) + Awai setup steps (incl. Agent access) moved to React in the Home host",
+    "svc-jar": "services.jar with #727 (Ethernet wireless debugging) from an overlay incremental build on tree e0b6e768",
+    "rc-staged": "RC 126 staged from 125 target files: new AwaiHome, rebuilt LineageSetupWizard, patched services.jar",
+    "rc-signed": "RC 126 signed by the delegated signer",
+    "vm-ok": "VM acceptance: home is default after setup, wizard completes, Agent access over Ethernet, 6 apps launch, OTA 125 -> 126",
+    "offered": "owner approved the pilot-feed offer and the release manifest",
+    "unit-ok": "609cbf updated 125 -> 126 by the Updater; user-data marker kept; home/wizard/apps/agent access verified over adb; ontology shows the unit at 126",
+    "ship-ok": "owner ship decision with the measured evidence",
+    "shipped-1212": "RC 126 shipped by 2026-12-12 12:00 JST (goal)"
+  },
+  "edges": [
+    {
+      "actionId": "ont-maker",
+      "from": "now",
+      "to": "ont-defined",
+      "label": "Define the maturity ontology with @osdk/maker next to the existing fleet/decision/ownership/disk ontologies; reuse SyachiBot/SyachiSession and itonami-p0 OsdkMaturityAssessment shapes",
+      "costHours": 4,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "no Murakumo inference ontology exists (survey 2026-12-08)"
+    },
+    {
+      "actionId": "ont-load",
+      "from": "ont-defined",
+      "to": "ont-fed",
+      "label": "Loaders: adb probes (build, AVB, packages, launch), apps probes, hourly bot ledger, Murakumo pool ledger, flow snapshot, blockers/routes; missing = unknown",
+      "costHours": 4,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "sources measured in ticks 1-26"
+    },
+    {
+      "actionId": "owner-3770",
+      "from": "ont-fed",
+      "to": "decided",
+      "label": "Owner decides AWAI-3770 items 6 and 7 (and says whether 1/3 can wait)",
+      "costHours": 0.5,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "AWAI-3770: no implementation before the decision"
+    },
+    {
+      "actionId": "home-webview",
+      "from": "decided",
+      "to": "home-shell",
+      "label": "Agent home v1 as a React + @osdk/react bundle in the existing network.awai.home WebView host",
+      "costHours": 10,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "HostActivity loads /awai/index.html; HOME priority 0 over Launcher3 -1 already in the image"
+    },
+    {
+      "actionId": "home-tauri",
+      "from": "decided",
+      "to": "home-shell",
+      "label": "Agent home as syachi Tauri Android app with a HOME intent",
+      "costHours": 30,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "syachi host is macOS-specific (Keychain, ptyd, ssh); needs a new Android backend"
+    },
+    {
+      "actionId": "home-osdk-data",
+      "from": "home-shell",
+      "to": "home-data",
+      "label": "OsdkProvider + fetch shim over on-device data; remote reads via the client-runtime broker with consent",
+      "costHours": 6,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "app-environment contract: no app-origin API, per-operation consent"
+    },
+    {
+      "actionId": "wizard-restyle",
+      "from": "home-data",
+      "to": "wizard",
+      "label": "Restyle LineageOS SetupWizard (patch) and move Awai setup steps to React in the Home host",
+      "costHours": 8,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "LineageOS wizard owns provisioning flags; Awai setup.js never writes them"
+    },
+    {
+      "actionId": "svc-overlay",
+      "from": "wizard",
+      "to": "svc-jar",
+      "label": "Overlay incremental m services (+ LineageSetupWizard) on e0b6e768 under forest-storage run; measure disk delta",
+      "costHours": 3,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "125 services.jar sha256 = tree intermediate (2026-12-08)"
+    },
+    {
+      "actionId": "rc-stage",
+      "from": "svc-jar",
+      "to": "rc-staged",
+      "label": "Stage RC 126 from 125 target files",
+      "costHours": 1.5,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "stage-125.sh pattern"
+    },
+    {
+      "actionId": "rc-sign",
+      "from": "rc-staged",
+      "to": "rc-signed",
+      "label": "Delegated signer (daily limit 12)",
+      "costHours": 0.3,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": ""
+    },
+    {
+      "actionId": "vm-accept",
+      "from": "rc-signed",
+      "to": "vm-ok",
+      "label": "VM acceptance incl. OTA 125 -> 126",
+      "costHours": 3,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "VM rc factory on gad"
+    },
+    {
+      "actionId": "owner-offer",
+      "from": "vm-ok",
+      "to": "offered",
+      "label": "Owner approves feed offer + manifest (1Password)",
+      "costHours": 0.3,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "owner approval boundary"
+    },
+    {
+      "actionId": "unit-ota",
+      "from": "offered",
+      "to": "unit-ok",
+      "label": "Write a user-data marker, Updater by adb/keys, verify over adb, ontology readback",
+      "costHours": 1.5,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "wired adb lasts until reboot: re-enable 5555 via Wi-Fi after the OTA reboot, or Agent access over Ethernet on 126"
+    },
+    {
+      "actionId": "owner-ship",
+      "from": "unit-ok",
+      "to": "ship-ok",
+      "label": "Owner ship decision",
+      "costHours": 0.5,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": ""
+    },
+    {
+      "actionId": "ship",
+      "from": "ship-ok",
+      "to": "shipped-1212",
+      "label": "Ship (feed/customer steps as the owner decides)",
+      "costHours": 0.2,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "customer OTA publishing is an owner approval"
+    }
+  ],
+  "notes": [
+    "Owner instruction 2026-12-08: next release cycle ships 2026-12-12 12:00 JST; replace Launcher3 home and the setup wizard with an Awai OS agent-OS design on syachi/OSDK React; map Murakumo inference, Itonami apps, syachi and Itonami bots in OSDK.",
+    "Freeze 2026-12-11 12:00 JST: RC staging, VM, OTA and acceptance need about 7 h plus owner gates."
+  ],
+  "fallbacks": [
+    {
+      "actionId": "home-defer",
+      "from": "ont-fed",
+      "to": "home-data",
+      "label": "Ship 12/12 without the agent home (Launcher3 stays; ontology only); home moves to the next cycle",
+      "costHours": 0,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "fallback if AWAI-3770 is not decided by 2026-12-09"
+    }
+  ],
+  "computed": {
+    "at": "2026-12-08T05:05Z",
+    "hoursToDeadline": 94,
+    "H1 WebView home": "42.8 h work, 4 owner steps, weight 46.8",
+    "H2 Tauri syachi home": "62.8 h work, 4 owner steps, weight 66.8",
+    "D defer home": "26.3 h work, 3 owner steps, weight 29.3",
+    "H1 before freeze": "32.5 h of feature work must land by the freeze (2026-12-11 03:00Z, ~70 h away)",
+    "best": "H1: reuse the network.awai.home WebView host (HOME priority, signing, image slot already in place) for a React + @osdk/react agent home; H2 adds ~20 h for a new Android backend and misses nothing H1 needs for 12/12. D is the fallback if AWAI-3770 items 6/7 are not decided by 2026-12-09 03:00Z.",
+    "ownerGates": [
+      "AWAI-3770 items 6/7 by 2026-12-09 03:00Z",
+      "feed offer + manifest after VM acceptance",
+      "ship decision",
+      "customer feed steps"
+    ]
+  }
+}
