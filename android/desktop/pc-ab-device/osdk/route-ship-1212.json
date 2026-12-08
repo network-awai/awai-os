@@ -202,8 +202,15 @@
       "label": "Delegated signer (daily limit 12)",
       "costHours": 0.3,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": ""
+      "state": "partial",
+      "basis": "",
+      "attempts": [
+        {
+          "at": "2026-12-08T08:18Z",
+          "result": "blocked",
+          "note": "product vbmeta 1796450126 signed (#26, 45cd48a9, rollback 5). Payload signature refused by the 24 h window (b-signing-window); OTA run stopped; resume after 14:29Z."
+        }
+      ]
     },
     {
       "actionId": "vm-accept",
