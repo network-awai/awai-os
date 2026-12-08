@@ -103,7 +103,7 @@ function navigate(next) { const from=route; if(from==='home'&&next!=='home')home
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented||mode!=='home'||route!=='apps'||document.querySelector('dialog[open]'))return;
   if(e.target instanceof HTMLInputElement&&e.target.type==='search'&&e.target.value)return; e.preventDefault(); navigate('home');});
 function page(title, back) { const p=el('section','page'); const bar=el('header','app-bar'); if(back){const b=button('‹',back,'back'); b.setAttribute('aria-label',copy().backAria);bar.append(b);} const h=el('h1','',title); h.tabIndex=-1;bar.append(h);p.append(bar);root.append(p);return p; }
-function search(parent,label,onInput) { const box=el('search','search-box'); const id='search-'+Math.random().toString(36).slice(2); const input=el('input');input.id=id;input.name='query';input.type='search';input.placeholder=label;input.setAttribute('aria-label',label);input.enterKeyHint='search';input.spellcheck=false;input.autocapitalize='none';input.addEventListener('input',()=>onInput(input.value));box.append(icon('search'),input);parent.append(box);return input; }
+function search(parent,label,onInput) { const box=el('search','search-box'); const id='search-'+Math.random().toString(36).slice(2); const input=el('input');input.id=id;input.name='query';input.type='search';input.placeholder=label;input.setAttribute('aria-label',label);input.enterKeyHint='search';input.spellcheck=false;input.autocapitalize='none';input.value=query;input.addEventListener('input',()=>onInput(input.value));box.append(icon('search'),input);parent.append(box);return input; }
 function appButton(label,name,action,realIcon) { const b=button('',action,'app-button');const box=el('span','icon-box'); if(realIcon){const i=el('img','system-app-icon');i.src=realIcon;i.alt='';i.width=32;i.height=32;box.append(i);}else box.append(icon(name));b.append(box,el('span','app-label',label));return b; }
 function launch(id) { if(host){host.launch(id);return;} if(id==='network.itonami.yotei')navigate('yotei');else notify(copy().androidHostRequired); }
 function homeCopy(lang) {
@@ -346,7 +346,9 @@ function render(){refresh();if(window.AwaiAgentHome&&route!=='home'){window.Awai
 // and puts it back, which blurs the focused control, so a keyboard user came back from a system dialog or another app with
 // focus on <body>. Keep focus on the same control when it is still in the page.
 window.awaiRefresh=()=>{const focused=document.activeElement;try{render();if(native.message)notify(native.message);}catch{notify(copy().refreshError);}
-  if(focused&&focused!==document.body&&focused.isConnected&&document.activeElement!==focused)focused.focus({preventScroll:true});};
+  if(focused&&focused!==document.body&&focused.isConnected&&document.activeElement!==focused)focused.focus({preventScroll:true});
+  // AWAI-4358 D20: render() replaces the search box (rotation, resume); put focus and the caret back in the new one.
+  else if(focused instanceof HTMLInputElement&&focused.type==='search'&&!focused.isConnected){const s=root.querySelector('input[type=search]');if(s){s.focus({preventScroll:true});const n=s.value.length;s.setSelectionRange(Math.min(focused.selectionStart??n,n),Math.min(focused.selectionEnd??n,n));}}};
 window.awaiGoHome=()=>navigate('home');
 window.awaiBack=()=>{if(mode==='home'&&setup.back())return true;const dialog=document.querySelector('dialog[open]');if(dialog){dialog.close();return true;}if(mode==='torihiki'&&torihikiState.view){torihikiState.view=null;render();return true;}if(route==='home'||(mode==='store'&&route==='discover')||(mode==='yotei'&&route==='yotei')||(mode==='torihiki'&&route==='torihiki'))return false;navigate(mode==='home'?'home':mode==='yotei'?'yotei':mode==='torihiki'?'torihiki':'discover');return true;};
 async function bootstrap(){

@@ -76,6 +76,17 @@ test("a host refresh keeps focus on the same control (D17)", () => {
   assert.match(body, /focused\.isConnected&&document\.activeElement!==focused\)focused\.focus\(\{preventScroll:true\}\)/);
 });
 
+test("a host refresh keeps the search text and caret in the rebuilt search box (D20)", () => {
+  const client = fs.readFileSync(new URL("../../client/client.js", import.meta.url), "utf8");
+  const s = client.indexOf("function search(");
+  assert.match(client.slice(s, client.indexOf("\n", s)), /input\.value=query;/);
+  const i = client.indexOf("window.awaiRefresh=");
+  const body = client.slice(i, client.indexOf("};", i) + 2);
+  assert.match(body, /else if\(focused instanceof HTMLInputElement&&focused\.type==='search'&&!focused\.isConnected\)/);
+  assert.match(body, /root\.querySelector\('input\[type=search\]'\)/);
+  assert.match(body, /setSelectionRange\(/);
+});
+
 test("the clock wakes just after each minute boundary (D18)", async () => {
   const { msToNextMinute } = await import("../src/engine.ts");
   assert.equal(msToNextMinute(new Date(2026, 11, 9, 4, 35, 0, 0)), 60_020);

@@ -165,6 +165,23 @@ class HomeDefault(unittest.TestCase):
                 "ComponentResolver.adjustPriority and only ties Launcher3")
         self.assertGreater(priority, -1, "Home must outrank Launcher3's -1")
 
+    def test_home_keeps_its_page_across_rotation_resize_and_keyboard(self):
+        # AWAI-4358 D20 (tick-22): rotation recreated HomeActivity, reloading the page and
+        # dropping All apps, the search text and focus. uiMode/fontScale/locale stay out:
+        # HostActivity reads them in onCreate.
+        spec = importlib.util.spec_from_file_location("awai_android_build", BUILD_PY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        m = re.search(r'android:configChanges="([^"]*)"', home_manifest())
+        self.assertIsNotNone(m)
+        kept = set(m.group(1).split("|"))
+        self.assertTrue({"orientation", "screenSize", "screenLayout", "smallestScreenSize", "keyboard", "keyboardHidden"} <= kept)
+        self.assertFalse({"uiMode", "fontScale", "locale", "density"} & kept)
+        store = module.manifest("network.awai.store", "network.awai.store.StoreActivity", 1, "store")
+        self.assertNotIn("android:configChanges", store)
+        host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        self.assertRegex(host, r"onConfigurationChanged\(Configuration c\)[^\n]*awaiRefresh")
+
     def test_launcher3_home_filter_is_minus_one(self):
         patch = LAUNCHER3.read_text()
         touched = sorted(l[6:] for l in patch.splitlines() if l.startswith("+++ b/"))
