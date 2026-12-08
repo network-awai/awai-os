@@ -1,9 +1,17 @@
 /* Awai agent home v1 (AWAI-4357). Uses the shared Awai tokens (tokens.css: --background, --surface,
    --text, --muted, --primary, --onPrimary, --container, --error) so light and dark follow the OS. */
 @layer components {
-  .ah-root { inline-size:min(100%,52rem); margin-inline:auto; padding:1.5rem 1.25rem 7.5rem; min-block-size:100dvh;
-    display:flex; flex-direction:column; gap:1.25rem; }
-  /* No container on .ah-root: layout containment would make it the containing block of the fixed dock. */
+  /* The dock is fixed to the bottom of the viewport. Home scrolls inside .ah-root, which ends at the dock's top edge
+     (--ah-dock-reserve = dock item 48px + dock padding 2 x .5rem + dock margin .75rem + .5rem gap), so no app or card
+     ever rests under the dock (AWAI-4358: at 1280x800 the second Apps row sat under it). */
+  .ah-root, .ah-dock { --ah-dock-reserve:calc(48px + 1rem + .75rem + .5rem); }
+  .ah-root { box-sizing:border-box; inline-size:min(100%,52rem); margin-inline:auto; padding:1.5rem 1.25rem;
+    block-size:calc(100vh - var(--ah-dock-reserve)); block-size:calc(100dvh - var(--ah-dock-reserve));
+    overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:1.25rem; }
+  /* With a fixed block size, flex items would shrink to fit and overlap; keep each section at its content size and scroll. */
+  .ah-root > * { flex-shrink:0; }
+  /* No container on .ah-root: layout containment would make it the containing block of the fixed dock.
+     overflow does not, so the dock stays fixed to the viewport. */
   .ah-root.ah-pc { inline-size:min(100%,72rem); display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
     grid-template-areas:"header header" "agents agenda" "agents apps" "actions apps"; align-content:start; column-gap:1.5rem; }
   .ah-pc .ah-header { grid-area:header; } .ah-pc .ah-agents { grid-area:agents; } .ah-pc .ah-agenda { grid-area:agenda; }
