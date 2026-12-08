@@ -80,6 +80,16 @@
           "delta": 0,
           "state": "proposed",
           "basis": "moves compile time, not out/ bytes, for Soong; needs a cache host"
+        },
+        {
+          "actionId": "overlay-incremental-services",
+          "label": "Build only services.jar with the #727 patch: incremental m services in an own overlay over e0b6e768/src",
+          "step": "redefine",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "measured 2026-12-08: 125's services.jar equals that tree's Soong intermediate; the threshold for this build is set from the measured delta of the first run, not from the 60 GiB full-build estimate"
         }
       ],
       "history": [
@@ -96,11 +106,18 @@
           "from": 100,
           "to": 55,
           "reason": "Build only the AwaiAgentAccess APK and repack system_ext into target-files 124 (no full tree build) (projected ~15 GiB (target-files zip 2.6 + extracted 5 + images and OTA 7); Wi-Fi path only, the Ethernet services.jar patch is left to a later build; hidden-API access checked 2026-12-08 in e0b6e768 source: ApplicationInfo.isAllowedToUseHiddenApis() allows a system app that is usesNonSdkApi or allowlisted, and SystemConfig reads system_ext/etc/sysconfig with ALLOW_ALL (includes ALLOW_HIDDENAPI_WHITELISTING), so the prebuilt ships with a sysconfig <hidden-api-whitelisted-app package=\"network.awai.agentaccess\"/> next to the privapp allowlist; no platform key)"
+        },
+        {
+          "at": "2026-12-08T04:20Z",
+          "field": "actions",
+          "from": null,
+          "to": "+ overlay-incremental-services",
+          "reason": "route-7735hs-wired-adb R: the Ethernet patch needs only services.jar; 125's services.jar comes from tree e0b6e768 (sha256 match)"
         }
       ],
-      "measured": 62,
-      "measuredAt": "2026-12-08T03:20:00Z",
-      "measureSource": "ssh gad df / after staging 1796450125"
+      "measured": 56,
+      "measuredAt": "2026-12-08T04:20Z",
+      "measureSource": "ssh gad df -BG / : 56G avail"
     },
     {
       "blockerId": "b-adb-609cbf",
