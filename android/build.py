@@ -236,9 +236,15 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     if kind == 'torihiki':
         perms = '<uses-permission android:name="android.permission.INTERNET"/>'
     theme='AwaiHomeTheme' if kind=='home' else 'AwaiTheme'
-    appicon = {'home': '@drawable/awai_mark', 'yotei': '@drawable/yotei_crest'}.get(
-        kind, '@android:drawable/ic_menu_today')
-    round_icon = ' android:roundIcon="@drawable/yotei_crest_round"' if kind == 'yotei' else ''
+    appicon = {
+        'home': '@drawable/awai_mark',
+        'store': '@mipmap/ic_launcher',
+        'yotei': '@drawable/yotei_crest',
+    }.get(kind, '@android:drawable/ic_menu_today')
+    round_icon = {
+        'store': ' android:roundIcon="@mipmap/ic_launcher_round"',
+        'yotei': ' android:roundIcon="@drawable/yotei_crest_round"',
+    }.get(kind, '')
     title={'home':'Awai Home','store':'@string/store_app_name','yotei':'Yotei','torihiki':'Torihiki'}[kind]
     known={'network.awai.drive','network.awai.yataverse','network.itonami.yotei','network.itonami.torihiki','network.awai.store'}
     if kind == 'store':
