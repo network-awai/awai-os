@@ -1203,6 +1203,70 @@
       "measureSource": "workspaces/claude/awai-home-ui-loop/tick-13"
     },
     {
+      "blockerId": "b-home-avd-lock",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "home-shell",
+        "wizard"
+      ],
+      "statement": "The Home loop AVD (emulator-5554, Awai_Home_AWAI4357) holds a test PIN the loop does not know (tick-12 cleanup failed when a second adb device joined). home.sh/flow.sh cannot set their own test PIN, so the setup->Home probes stop; kbd.sh still runs while the keyguard is not showing.",
+      "metric": "lock credentials on the loop AVD that the loop cannot clear",
+      "unit": "credentials",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "adb",
+        "how": "adb -s emulator-5554 shell dumpsys lock_settings | grep CredentialType (NONE = 0) and whether workspaces/claude/awai-home-ui-loop/.pin-recovery holds the PIN"
+      },
+      "measured": 1,
+      "measuredAt": "2026-12-08T18:15:00Z",
+      "measureSource": "dumpsys lock_settings: CredentialType PIN; no .pin-recovery (tick-12 predates it)",
+      "actions": [
+        {
+          "actionId": "pin-recovery-file",
+          "label": "Scripts pin -s emulator-5554, stop when set-pin fails and keep a mode-600 recovery copy when clearing fails",
+          "step": "workspaces/claude/awai-home-ui-loop home.sh/flow.sh",
+          "needsOwner": false,
+          "costHours": 0.25,
+          "delta": 0,
+          "state": "done",
+          "basis": "Prevents a repeat; does not clear the current PIN"
+        },
+        {
+          "actionId": "wipe-lock-settings",
+          "label": "As root on the AVD, remove only the lock-settings credential files and reboot; Home and Store stay installed",
+          "step": "adb -s emulator-5554 root; remove the AVD lock credential files; reboot; unroot",
+          "needsOwner": true,
+          "costHours": 0.25,
+          "delta": -1,
+          "state": "proposed",
+          "basis": "Smallest change that returns the AVD to no credential; changes the AVD, so it waits for the owner"
+        },
+        {
+          "actionId": "wipe-avd-data",
+          "label": "Wipe the AVD data (cold boot with wipe) and reinstall Home and Store",
+          "step": "emulator -avd Awai_Home_AWAI4357 -wipe-data; reinstall Home, Store",
+          "needsOwner": true,
+          "costHours": 0.5,
+          "delta": -1,
+          "state": "proposed",
+          "basis": "Certain but loses installed apps; fallback if the lighter wipe fails"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-09T02:50:00Z",
+          "measured": 1,
+          "note": "tick-12: second adb device joined mid-run; locksettings clear failed with 'more than one device'"
+        },
+        {
+          "at": "2026-12-08T18:15:00Z",
+          "measured": 1,
+          "note": "Defined as a blocker: it stops home.sh/flow.sh probes for b-home-ui-defects"
+        }
+      ]
+    },
+    {
       "blockerId": "b-media-inference-rails",
       "issueKey": "AWAI-4366",
       "blocks": [
@@ -1549,9 +1613,9 @@
           "basis": "Needs owner approval for a self-hosted runner and its security boundary."
         }
       ],
-      "measured": 0.7,
-      "measuredAt": "2026-12-08T17:45:00Z",
-      "measureSource": "window 2026-12-07T17:45Z..2026-12-08T17:45Z (no runs created since 16:42Z): 16 not-acquired, 7 success, 5 superseded",
+      "measured": 0.41,
+      "measuredAt": "2026-12-08T18:15:00Z",
+      "measureSource": "rolling 24 h 2026-12-07T18:12Z..2026-12-08T18:12Z: 16 not-acquired, 22 success, 1 failure, 7 superseded (no Syachi runs since 16:42Z)",
       "history": [
         {
           "at": "2026-12-08T15:40:00Z",
@@ -1577,6 +1641,11 @@
           "at": "2026-12-08T17:45:00Z",
           "measured": 0.7,
           "note": "Redefined: the fixed 14:00Z start could not show recovery and kept old failures forever. Now a rolling 24 h window, unknown with no finished attempt. Value unchanged (0.70): no new runs since 16:42Z"
+        },
+        {
+          "at": "2026-12-08T18:15:00Z",
+          "measured": 0.41,
+          "note": "First value under the rolling 24 h definition. The drop from 0.70 is the wider window (12 successes before 14:00Z), not a recovery: the not-acquired count is unchanged at 16"
         }
       ]
     },
