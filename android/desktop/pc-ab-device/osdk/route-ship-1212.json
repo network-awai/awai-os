@@ -263,6 +263,11 @@
           "at": "2026-12-08T11:20Z",
           "result": "approved",
           "note": "Owner in chat 2026-12-08: \"OTA オファーを承認します\" (RC 1796450126). Executes after rc-sign: manifest (release-2026-12, owner 1Password prompt per signature) + ota-feed publish. Approval covers this RC 126 offer only."
+        },
+        {
+          "at": "2026-12-09T00:05Z",
+          "result": "partial",
+          "note": "Release manifest for RC 1796450126 made (manifest.mts make-ota at ffecabb1, sha256 a24f1067) and Ed25519-signed with the owner's 1Password approval (release-2026-12; sig sha256 20d56d1e). verify-ota and the Swift signer both verify. Still to do: public release-asset upload of the OTA zip + manifest + sig and the feed offer (publish-index.py after upload)."
         }
       ]
     },
