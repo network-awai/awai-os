@@ -1,16 +1,16 @@
 {
   "Generic_x86_64/1796450117": [
     {
-      "datetime": 1796450125,
+      "datetime": 1796450126,
       "files": [
         {
-          "filename": "8cdd4973d7a2c0df80faa133413e2cd645005d37d7d88f5cdb3ba43b4f486fcf.zip",
+          "filename": "ebcfb0311e44d14f53a5afb9299772ae2a361adc0ea5ab81a18d05576400b65b.zip",
           "os_patch_level": "2026-11-01",
           "os_sdk_level": 37,
-          "ota_property_files": "payload_metadata.bin:4707:60138,payload.bin:4707:1314638444,payload_properties.txt:1314643209:155,apex_info.pb:2086:1894,care_map.pb:4027:633,metadata:69:711,metadata.pb:848:1190                        ",
-          "sha256": "8cdd4973d7a2c0df80faa133413e2cd645005d37d7d88f5cdb3ba43b4f486fcf",
-          "size": 1314647424,
-          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450125-os-ota/8cdd4973d7a2c0df80faa133413e2cd645005d37d7d88f5cdb3ba43b4f486fcf.zip"
+          "ota_property_files": "payload_metadata.bin:4707:60257,payload.bin:4707:1318885358,payload_properties.txt:1318890123:155,apex_info.pb:2086:1894,care_map.pb:4027:633,metadata:69:711,metadata.pb:848:1190                        ",
+          "sha256": "ebcfb0311e44d14f53a5afb9299772ae2a361adc0ea5ab81a18d05576400b65b",
+          "size": 1318894338,
+          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450126-os-ota/ebcfb0311e44d14f53a5afb9299772ae2a361adc0ea5ab81a18d05576400b65b.zip"
         }
       ],
       "type": "UNOFFICIAL",
@@ -55,16 +55,34 @@
   ],
   "Generic_x86_64/1796450123": [
     {
-      "datetime": 1796450125,
+      "datetime": 1796450126,
       "files": [
         {
-          "filename": "8cdd4973d7a2c0df80faa133413e2cd645005d37d7d88f5cdb3ba43b4f486fcf.zip",
+          "filename": "ebcfb0311e44d14f53a5afb9299772ae2a361adc0ea5ab81a18d05576400b65b.zip",
           "os_patch_level": "2026-11-01",
           "os_sdk_level": 37,
-          "ota_property_files": "payload_metadata.bin:4707:60138,payload.bin:4707:1314638444,payload_properties.txt:1314643209:155,apex_info.pb:2086:1894,care_map.pb:4027:633,metadata:69:711,metadata.pb:848:1190                        ",
-          "sha256": "8cdd4973d7a2c0df80faa133413e2cd645005d37d7d88f5cdb3ba43b4f486fcf",
-          "size": 1314647424,
-          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450125-os-ota/8cdd4973d7a2c0df80faa133413e2cd645005d37d7d88f5cdb3ba43b4f486fcf.zip"
+          "ota_property_files": "payload_metadata.bin:4707:60257,payload.bin:4707:1318885358,payload_properties.txt:1318890123:155,apex_info.pb:2086:1894,care_map.pb:4027:633,metadata:69:711,metadata.pb:848:1190                        ",
+          "sha256": "ebcfb0311e44d14f53a5afb9299772ae2a361adc0ea5ab81a18d05576400b65b",
+          "size": 1318894338,
+          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450126-os-ota/ebcfb0311e44d14f53a5afb9299772ae2a361adc0ea5ab81a18d05576400b65b.zip"
+        }
+      ],
+      "type": "UNOFFICIAL",
+      "version": "24.0"
+    }
+  ],
+  "Generic_x86_64/1796450125": [
+    {
+      "datetime": 1796450126,
+      "files": [
+        {
+          "filename": "ebcfb0311e44d14f53a5afb9299772ae2a361adc0ea5ab81a18d05576400b65b.zip",
+          "os_patch_level": "2026-11-01",
+          "os_sdk_level": 37,
+          "ota_property_files": "payload_metadata.bin:4707:60257,payload.bin:4707:1318885358,payload_properties.txt:1318890123:155,apex_info.pb:2086:1894,care_map.pb:4027:633,metadata:69:711,metadata.pb:848:1190                        ",
+          "sha256": "ebcfb0311e44d14f53a5afb9299772ae2a361adc0ea5ab81a18d05576400b65b",
+          "size": 1318894338,
+          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450126-os-ota/ebcfb0311e44d14f53a5afb9299772ae2a361adc0ea5ab81a18d05576400b65b.zip"
         }
       ],
       "type": "UNOFFICIAL",
