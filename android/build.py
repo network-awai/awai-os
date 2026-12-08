@@ -284,6 +284,8 @@ def main():
     ap.add_argument('--agent-trace-sha256', help='Expected SHA-256 from the source app build receipt')
     ap.add_argument('--bundle-registry-assoc', action='store_true', help='Bundle the pinned release-signed Registry Assoc APK')
     ap.add_argument('--unsigned-home', action='store_true', help='Build a non-debuggable Home APK for a separate APK signing service')
+    ap.add_argument('--setup-engine', choices=['react', 'legacy'], default='legacy',
+                    help='Explicit Home setup implementation: legacy (setup.js, default until AWAI-4358 VM acceptance) or react (agent-home bundle)')
     ap.add_argument('--unsigned-store-update', type=pathlib.Path,
                     help='prepare an unsigned Store update using the trusted assets from this signed base Store APK')
     ap.add_argument('--store-base-sha256')
@@ -515,11 +517,20 @@ def main():
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://torihiki-node.04-feasts-minded.workers.dev")
             (staged_assets/'index.html').write_text(html)
         if kind=='home':
-            shutil.copyfile(generated/'agent-home.js',staged_assets/'agent-home.js')
+            agent_home_bundle = generated/'agent-home.js'
+            if not agent_home_bundle.is_file() or agent_home_bundle.stat().st_size == 0:
+                raise SystemExit('Home build failed: missing generated agent-home.js bundle')
+            if args.setup_engine == 'react':
+                bundle_text = agent_home_bundle.read_text(encoding='utf-8')
+                if 'mountSetup' not in bundle_text or 'unmountSetup' not in bundle_text:
+                    raise SystemExit('Home build failed: agent-home.js is missing mountSetup/unmountSetup exports')
+            shutil.copyfile(agent_home_bundle,staged_assets/'agent-home.js')
             shutil.copyfile(ROOT/'android/agent-home/agent-home.css',staged_assets/'agent-home.css')
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://relay.awai.network")
+            html=html.replace('<html lang="en">',f'<html lang="en" data-setup-engine="{args.setup_engine}">',1)
             html=html.replace('<script type="module" src="client.js"></script>','<link rel="stylesheet" href="agent-home.css">\n  <script type="module" src="agent-home.js"></script>\n  <script type="module" src="client.js"></script>')
             if 'agent-home.js' not in html:raise SystemExit('Home index.html: agent home script was not injected')
+            if f'data-setup-engine="{args.setup_engine}"' not in html:raise SystemExit('Home index.html: setup engine flag was not injected')
             (staged_assets/'index.html').write_text(html)
         files=sorted(str(p.relative_to(staged_assets)).replace(os.sep,'/')for p in staged_assets.rglob('*')if p.is_file()and p.name not in ['assets.list','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig']and not str(p.relative_to(staged_assets)).startswith('packages/'))
         (staged_assets/'assets.list').write_text('\n'.join(files)+'\n')

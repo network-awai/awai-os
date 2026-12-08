@@ -1,0 +1,672 @@
+// Awai setup steps in React (AWAI-4358), hosted inside android/agent-home.
+//
+// Renders the Awai first-run wizard (mobile + PC) and the Agent access consent
+// step (AWAI-4341) using the shared agent-home tokens and styles.
+// Never writes user_setup_complete or device_provisioned.
+
+import { useEffect, useRef } from "react";
+import {
+  getSetupCopy,
+  networkSummary,
+  stepOrder,
+  type SetupController,
+  type SetupIdentityAdapter,
+  type SetupStepId,
+} from "./setup-state.ts";
+
+const STATIC_ICONS: Record<string, string> = {
+  language: "setup-language.svg",
+  accessibility: "setup-accessibility.svg",
+  wallpaper: "setup-wallpaper.svg",
+  lock: "setup-lock.svg",
+  wifi: "android-v2-icon-wifi.svg",
+  settings: "android-v2-icon-settings.svg",
+  phone: "android-v2-icon-phone.svg",
+  calendar: "android-v2-icon-calendar.svg",
+};
+
+interface SetupRowItem {
+  key: string;
+  title: string;
+  summary: string;
+  onClick?: () => void;
+  icon: keyof typeof STATIC_ICONS | "agent-access";
+}
+
+function RowIcon({ name, assetBase }: { name: SetupRowItem["icon"]; assetBase: string }) {
+  if (name === "agent-access") {
+    return (
+      <svg
+        className="ah-setup-row-icon"
+        width={24}
+        height={24}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M12 3L5 6v6c0 4.4 3 8.4 7 9.5 4-1.1 7-5.1 7-9.5V6l-7-3z"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          strokeLinejoin="round"
+        />
+        <path
+          d="M9.5 12.2l1.8 1.8 3.5-3.8"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  const file = STATIC_ICONS[name] ?? STATIC_ICONS.settings;
+  return (
+    <img
+      className="ah-setup-row-icon"
+      src={`${assetBase}${file}`}
+      width={24}
+      height={24}
+      alt=""
+    />
+  );
+}
+
+function SetupRows({ items, assetBase }: { items: SetupRowItem[]; assetBase: string }) {
+  return (
+    <div className="ah-setup-rows">
+      {items.map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          className="ah-setup-row"
+          disabled={!item.onClick}
+          onClick={item.onClick}
+        >
+          <RowIcon name={item.icon} assetBase={assetBase} />
+          <span className="ah-setup-row-copy">
+            <span className="ah-setup-row-title">{item.title}</span>
+            <small className="ah-muted ah-small">{item.summary}</small>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export interface AgentSetupProps {
+  controller: SetupController;
+  identity?: SetupIdentityAdapter | null;
+  motionReduced?: boolean;
+  assetBase?: string;
+  /** Monotonic render revision so external refreshes re-read the host snapshot. */
+  revision?: number;
+}
+
+export function AgentSetup({
+  controller,
+  identity = null,
+  motionReduced = false,
+  assetBase = "assets/",
+  revision = 0,
+}: AgentSetupProps) {
+  void revision;
+  const view = controller.evaluateView();
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const qrToggleRef = useRef<HTMLButtonElement | null>(null);
+  const currentStep: SetupStepId | null = view.show && view.kind === "wizard" ? view.step : null;
+  const currentLang = view.show && view.kind === "wizard" ? view.lang : null;
+
+  useEffect(() => {
+    if (currentLang && typeof document !== "undefined") {
+      document.documentElement.lang = currentLang;
+    }
+  }, [currentLang]);
+
+  useEffect(() => {
+    if (currentStep) {
+      headingRef.current?.focus();
+    }
+  }, [currentStep]);
+
+  if (!view.show) return null;
+
+  if (view.kind === "loading-account") {
+    return (
+      <section className="ah-setup-message" role="status">
+        <p>アカウントを確認しています…</p>
+      </section>
+    );
+  }
+
+  if (view.kind === "relink-error") {
+    return (
+      <section className="ah-setup-message" role="alert">
+        <p className="ah-error">
+          アカウント状態を確認できません。保存領域を確認して再起動してください。
+        </p>
+      </section>
+    );
+  }
+
+  if (view.kind === "missing-snapshot") {
+    return (
+      <section className="ah-setup-message" role="alert">
+        <p className="ah-error">
+          {view.isPC
+            ? "PC の初期設定を読み取れません。ホームを開く前に再起動して確認してください。"
+            : "Android の初期設定を読み取れません。ホームを開く前に再起動して確認してください。"}
+        </p>
+      </section>
+    );
+  }
+
+  const { isPC, snapshot: s, stage, step, lang, accountLink } = view;
+  const ui = controller.ui;
+  const copy = getSetupCopy(lang, isPC);
+  const network = networkSummary(s, copy);
+  const order = stepOrder(isPC);
+  const stepIndex = Math.max(0, order.indexOf(step));
+  const idState = identity?.state ?? { status: "ready" };
+  const hasLinkedAccount = Boolean(identity?.account);
+
+  const accountMessage = hasLinkedAccount
+    ? copy.accountVerified
+    : idState.status === "waiting"
+      ? copy.accountWaiting
+      : idState.status === "asking"
+        ? copy.accountAsking
+        : ["expired", "unavailable", "denied-or-unavailable", "storage-error"].includes(
+              idState.status,
+            )
+          ? copy.accountFailed
+          : copy.accountStartPrompt;
+
+  const agentAccessStatus = s.agentAccessEnabled
+    ? copy.agentAccessStatusOn
+    : ui.agentAccessDecision === "requested"
+      ? copy.agentAccessStatusRequested
+      : ui.agentAccessDecision === "unavailable"
+        ? copy.agentAccessStatusUnavailable
+        : copy.agentAccessStatusOff;
+
+  const agentAccessSummary = s.agentAccessEnabled
+    ? copy.agentAccessSummaryOn
+    : ui.agentAccessDecision === "requested"
+      ? copy.agentAccessSummaryRequested
+      : copy.agentAccessSummaryOff;
+
+  const renderStepContent = () => {
+    if (step === "welcome") {
+      const items: SetupRowItem[] = [
+        {
+          key: "language",
+          title: copy.rowLanguage,
+          summary: s.locale,
+          onClick: () => controller.openSettings("language"),
+          icon: "language",
+        },
+        {
+          key: "accessibility",
+          title: copy.rowAccessibility,
+          summary: copy.rowAccessibilityDesc,
+          onClick: () => controller.openSettings("accessibility"),
+          icon: "accessibility",
+        },
+      ];
+      if (isPC) {
+        items.push({
+          key: "wallpaper",
+          title: copy.rowWallpaper,
+          summary: copy.rowWallpaperDesc,
+          onClick: () => controller.applyWallpaper(),
+          icon: "wallpaper",
+        });
+      }
+      return <SetupRows items={items} assetBase={assetBase} />;
+    }
+
+    if (step === "language") {
+      return (
+        <SetupRows
+          assetBase={assetBase}
+          items={[
+            {
+              key: "language-region",
+              title: copy.rowLanguageRegion,
+              summary: `${s.locale} · ${s.timeZone}`,
+              onClick: () => controller.openSettings("language"),
+              icon: "language",
+            },
+            {
+              key: "accessibility",
+              title: copy.rowAccessibility,
+              summary: copy.rowAccessibilityShort,
+              onClick: () => controller.openSettings("accessibility"),
+              icon: "accessibility",
+            },
+          ]}
+        />
+      );
+    }
+
+    if (step === "network") {
+      const transports: SetupRowItem[] = [];
+      if (s.hasEthernet) {
+        transports.push({
+          key: "ethernet",
+          title: copy.rowEthernet,
+          summary: copy.rowEthernetDesc,
+          onClick: () => controller.openSettings("ethernet"),
+          icon: "settings",
+        });
+      }
+      if (s.hasWifi) {
+        transports.push({
+          key: "wifi",
+          title: copy.rowWifi,
+          summary: copy.rowWifiDesc,
+          onClick: () => controller.openSettings("wifi"),
+          icon: "wifi",
+        });
+      }
+      if (s.hasTethering || s.hasWifi) {
+        transports.push({
+          key: "tether",
+          title: copy.rowTethering,
+          summary: copy.rowTetheringDesc,
+          onClick: () => controller.openSettings("tether"),
+          icon: "phone",
+        });
+      }
+      if (!transports.length) {
+        transports.push({
+          key: "network",
+          title: copy.rowNetwork,
+          summary: s.connected ? network : copy.networkOffline,
+          onClick: () => controller.openSettings("network"),
+          icon: "wifi",
+        });
+      }
+      return (
+        <>
+          <SetupRows items={transports} assetBase={assetBase} />
+          <p className="ah-muted ah-small" role="status">
+            {copy.networkStatusNote}
+          </p>
+        </>
+      );
+    }
+
+    if (step === "datetime") {
+      return (
+        <SetupRows
+          assetBase={assetBase}
+          items={[
+            {
+              key: "datetime",
+              title: copy.rowDateTime,
+              summary: s.timeZone,
+              onClick: () => controller.openSettings("datetime"),
+              icon: "calendar",
+            },
+            {
+              key: "timezone",
+              title: copy.rowTimeZone,
+              summary: s.timeZone,
+              onClick: () => controller.openSettings("datetime"),
+              icon: "language",
+            },
+          ]}
+        />
+      );
+    }
+
+    if (step === "account") {
+      const honestNote = s.profileTransferNote || copy.honestTransferFallback;
+      return (
+        <div className="ah-setup-stack">
+          {isPC && <p className="ah-setup-copy">{honestNote}</p>}
+          {!ui.detail && (
+            <button
+              type="button"
+              className="ah-button ah-primary ah-setup-full"
+              onClick={() => controller.showAccountDetail()}
+            >
+              {copy.continueOnDevice}
+            </button>
+          )}
+          {ui.detail && (
+            <div className="ah-setup-stack">
+              <p className="ah-setup-copy" role="status">
+                {accountMessage}
+              </p>
+              {!isPC && hasLinkedAccount && (
+                <p className="ah-muted ah-small">{copy.mobileHandoverNote}</p>
+              )}
+              {idState.status === "waiting" && (
+                <>
+                  <button
+                    type="button"
+                    className="ah-button ah-primary ah-setup-full"
+                    onClick={() => identity?.continueHere()}
+                  >
+                    {copy.approveInBrowser}
+                  </button>
+                  {idState.browserFailed && (
+                    <p className="ah-muted ah-small">{copy.browserFailed}</p>
+                  )}
+                  <button
+                    ref={qrToggleRef}
+                    id="account-qr-toggle"
+                    type="button"
+                    className="ah-button ah-text ah-setup-full"
+                    aria-expanded={ui.useQr}
+                    onClick={() => {
+                      controller.toggleQr();
+                      queueMicrotask(() => qrToggleRef.current?.focus());
+                    }}
+                  >
+                    {copy.useQrOtherDevice}
+                  </button>
+                  {ui.useQr && idState.qr && (
+                    <div className="ah-setup-qr-box">
+                      <img
+                        className="ah-setup-qr"
+                        src={idState.qr}
+                        alt={copy.qrAlt}
+                        width={224}
+                        height={224}
+                      />
+                      <p className="ah-setup-copy">
+                        {copy.compareCodePrefix}
+                        {idState.code ?? ""}
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+              {hasLinkedAccount ? (
+                <button
+                  type="button"
+                  className="ah-button ah-primary ah-setup-full"
+                  onClick={() => controller.confirmLinkedAccount()}
+                >
+                  {copy.continueWithAccount}
+                </button>
+              ) : (
+                !["asking", "waiting", "loading"].includes(idState.status) && (
+                  <button
+                    type="button"
+                    className="ah-button ah-primary ah-setup-full"
+                    onClick={() => identity?.begin()}
+                  >
+                    {copy.startLinking}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                className="ah-button ah-text ah-setup-full"
+                onClick={() => controller.openSettings("network")}
+              >
+                {copy.checkNetwork}
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (step === "privacy") {
+      return (
+        <SetupRows
+          assetBase={assetBase}
+          items={[
+            {
+              key: "location",
+              title: copy.rowLocation,
+              summary: copy.rowLocationDesc,
+              icon: "settings",
+            },
+            {
+              key: "diagnostics",
+              title: copy.rowDiagnostics,
+              summary: copy.rowDiagnosticsDesc,
+              icon: "settings",
+            },
+            {
+              key: "account",
+              title: copy.rowAccount,
+              summary: hasLinkedAccount
+                ? copy.accountVerifiedSyncNote
+                : copy.accountNotLinkedNote,
+              icon: "settings",
+            },
+          ]}
+        />
+      );
+    }
+
+    if (step === "lock") {
+      return (
+        <SetupRows
+          assetBase={assetBase}
+          items={[
+            {
+              key: "lock",
+              title: copy.rowScreenLock,
+              summary: s.secure ? copy.screenLockSet : copy.screenLockNotSet,
+              onClick: () => controller.openSettings("lock"),
+              icon: "lock",
+            },
+          ]}
+        />
+      );
+    }
+
+    if (step === "agent-access") {
+      return (
+        <div className="ah-setup-stack">
+          <div className="ah-setup-consent">
+            <p className="ah-setup-copy">{copy.agentAccessBody}</p>
+            <p className="ah-chip ah-setup-status-chip" role="status">
+              {agentAccessStatus}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="ah-button ah-tonal ah-setup-full"
+            onClick={() => controller.requestAgentAccess()}
+          >
+            {copy.agentAccessTurnOn}
+          </button>
+        </div>
+      );
+    }
+
+    // step === "done"
+    return (
+      <div className="ah-setup-stack">
+        <SetupRows
+          assetBase={assetBase}
+          items={[
+            {
+              key: "language",
+              title: copy.rowLanguageRegion,
+              summary: `${s.locale} · ${s.timeZone}`,
+              icon: "language",
+            },
+            {
+              key: "network",
+              title: copy.rowNetwork,
+              summary: network,
+              icon: "wifi",
+            },
+            {
+              key: "lock",
+              title: copy.rowScreenLock,
+              summary: s.secure ? copy.screenLockSet : copy.screenLockNotSet,
+              icon: "lock",
+            },
+            {
+              key: "account",
+              title: copy.rowAccount,
+              summary: hasLinkedAccount ? copy.accountVerifiedShort : copy.accountSetLater,
+              icon: "settings",
+            },
+            {
+              key: "agent-access",
+              title: copy.rowAgentAccess,
+              summary: agentAccessSummary,
+              icon: "agent-access",
+            },
+          ]}
+        />
+        {isPC && (
+          <button
+            type="button"
+            className="ah-button ah-tonal ah-setup-full"
+            onClick={() => controller.openScreensaver()}
+          >
+            {copy.setWallpaperScreensaverBtn}
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const leftButtonLabel =
+    step === "welcome" && !accountLink ? copy.btnAccessibility : copy.btnBack;
+  const handleLeftClick = () => {
+    if (accountLink) {
+      controller.closeAccountLink();
+    } else if (step === "welcome") {
+      controller.openSettings("accessibility");
+    } else {
+      controller.back();
+    }
+  };
+
+  const agentAccessContinueMode =
+    step === "agent-access" &&
+    (Boolean(s.agentAccessEnabled) || ui.agentAccessDecision === "requested");
+
+  const nextButtonLabel =
+    step === "welcome"
+      ? copy.btnGetStarted
+      : step === "account"
+        ? copy.btnSetUpLater
+        : step === "agent-access"
+          ? agentAccessContinueMode
+            ? copy.btnNext
+            : copy.agentAccessNotNow
+          : step === "done"
+            ? copy.btnOpenAwai
+            : copy.btnNext;
+
+  const nextDisabled = step === "done" && !s.secure;
+
+  const handleRightClick = () => {
+    if (step === "agent-access" && !agentAccessContinueMode) {
+      controller.declineAgentAccess();
+    } else {
+      controller.next();
+    }
+  };
+
+  return (
+    <section
+      className={`ah-setup${isPC ? " ah-setup-pc" : ""}`}
+      data-stage={step}
+      data-pc={String(isPC)}
+      data-motion-reduced={String(motionReduced)}
+    >
+      <img
+        className="ah-setup-bg"
+        src={`${assetBase}awai-original-source-wallpaper.png`}
+        alt=""
+        aria-hidden="true"
+      />
+      <div className="ah-setup-shell">
+        <header className={`ah-setup-hero${stage === 0 ? " ah-setup-welcome" : ""}`}>
+          <img
+            className="ah-setup-mark"
+            src={`${assetBase}setup-logo.png`}
+            width={stage === 0 ? 120 : 72}
+            height={stage === 0 ? 120 : 72}
+            alt=""
+          />
+          <p className="ah-muted ah-small">{copy.brand}</p>
+          {!accountLink && (
+            <div
+              className="ah-setup-progress"
+              aria-label={copy.stepProgress(stepIndex + 1, order.length)}
+            >
+              <span className="ah-muted ah-small">
+                {copy.stepProgress(stepIndex + 1, order.length)}
+              </span>
+              <span className="ah-setup-dots" aria-hidden="true">
+                {order.map((id, i) => (
+                  <span
+                    key={id}
+                    className={`ah-setup-dot${i === stepIndex ? " ah-active" : i < stepIndex ? " ah-done" : ""}`}
+                  />
+                ))}
+              </span>
+            </div>
+          )}
+          <h1 ref={headingRef} className="ah-setup-title" tabIndex={-1}>
+            {copy.titles[step]}
+          </h1>
+          <p className="ah-setup-subtitle ah-muted">{copy.subtitles[step]}</p>
+        </header>
+
+        <div className="ah-setup-panel">
+          <h2 className="ah-setup-panel-title">
+            {step === "welcome" ? copy.welcomeHeading : copy.setupHeading}
+          </h2>
+          {renderStepContent()}
+          <div className="ah-setup-actions">
+            <button
+              type="button"
+              className="ah-button ah-text"
+              onClick={handleLeftClick}
+            >
+              {leftButtonLabel}
+            </button>
+            {!accountLink && (
+              <button
+                type="button"
+                className="ah-button ah-primary"
+                disabled={nextDisabled}
+                aria-describedby={nextDisabled ? "setup-lock-note" : undefined}
+                onClick={handleRightClick}
+              >
+                {nextButtonLabel}
+              </button>
+            )}
+          </div>
+          {nextDisabled && (
+            <div className="ah-setup-lock-gate">
+              <p id="setup-lock-note" className="ah-setup-lock-note ah-muted ah-small">
+                {copy.lockRequiredNote}
+              </p>
+              <button
+                type="button"
+                className="ah-button ah-primary ah-setup-full"
+                onClick={() => controller.openSettings("lock")}
+              >
+                {copy.setScreenLockBtn}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <p className="ah-setup-status ah-muted ah-small" role="status">
+        {network} · {copy.brand}
+      </p>
+    </section>
+  );
+}
