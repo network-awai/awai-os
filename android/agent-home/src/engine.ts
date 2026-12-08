@@ -11,6 +11,8 @@ export const HOME_OSDK_URL = "https://awai-home.invalid";
 export const HOME_ONTOLOGY_RID = "ri.awai-home";
 const HOME_ONTOLOGY_API_NAME = "awai-home";
 const HOME_PACKAGE = "network.awai.home";
+// Home's own Store tile opens this package (HostActivity.openStore), so the Apps grid does not list it again (D14).
+export const STORE_PACKAGE = "network.awai.store";
 
 /** Agents Home knows how to reach, by the app that hosts them. */
 export const KNOWN_AGENTS = [

@@ -5,6 +5,7 @@
 // client.js passes in (launch an app, open the store); the component itself never reaches the network.
 import { useEffect, useState, type ReactNode } from "react";
 import { useOsdkObjects } from "@osdk/react";
+import { STORE_PACKAGE } from "./engine.ts";
 import { HomeAgendaEvent, HomeAgent, HomeApp, HomeDevice } from "./ontology.ts";
 
 export interface HomeActions {
@@ -127,7 +128,8 @@ export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActi
 
   const isPC = d.isPC === "true";
   const nextEvent = (events.data as Record<string, string>[] | undefined)?.find((e) => Date.parse(e.at) >= now.getTime());
-  const appRows = ((apps.data ?? []) as Record<string, string>[]).filter((a) => a.role !== "agent");
+  // The Store tile below opens network.awai.store; listing the installed Store too showed it twice (D14).
+  const appRows = ((apps.data ?? []) as Record<string, string>[]).filter((a) => a.role !== "agent" && a.appId !== STORE_PACKAGE);
   const shown = appRows.slice(0, isPC ? 12 : 8);
 
   return (

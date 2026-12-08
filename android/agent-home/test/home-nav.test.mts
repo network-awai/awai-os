@@ -44,3 +44,11 @@ test("Home leaves itself out of its app list (D13)", () => {
   const host = fs.readFileSync(new URL("../../shared/src/network/awai/platform/HostActivity.java", import.meta.url), "utf8");
   assert.match(host, /if\("home"\.equals\(mode\(\)\)&&getPackageName\(\)\.equals\(id\)\)continue;/);
 });
+
+test("the Apps grid lists the Store once: its own tile, not the installed package as well (D14)", () => {
+  const home = fs.readFileSync(new URL("../src/AgentHome.tsx", import.meta.url), "utf8");
+  assert.match(home, /a\.appId !== STORE_PACKAGE/);
+  assert.match(home, /onClick=\{actions\.openStore\}/);
+  const host = fs.readFileSync(new URL("../../shared/src/network/awai/platform/HostActivity.java", import.meta.url), "utf8");
+  assert.match(host, /openStore\(\)\{runOnUiThread\(\(\)->launchPackage\("network\.awai\.store"\)\)/);
+});

@@ -1109,6 +1109,16 @@
           "delta": 1,
           "state": "done",
           "basis": "D13 (tick-07): All apps lists 'Awai Home' (the launcher itself); after (tick-08): All apps starts Calendar, Camera, Clock… without Awai Home"
+        },
+        {
+          "actionId": "store-listed-once",
+          "label": "Apps grid lists the Store once (its own tile), not the installed network.awai.store as well",
+          "step": "android/agent-home/src/AgentHome.tsx filters STORE_PACKAGE from the Apps grid; test/home-nav.test.mts",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -1,
+          "state": "done",
+          "basis": "tick-11 (dark mode, pc, Store installed since tick-09): Apps grid showed 'Store' tile and 'itonami Store'. Fix build on the AVD: grid labels end Store, Appearance; errors 0, loadingShown 0"
         }
       ],
       "history": [
@@ -1166,11 +1176,21 @@
           "at": "2026-12-09T02:35:00Z",
           "measured": 0,
           "note": "tick-10: phone mode 540x1080: setup 5 steps -> Home, All apps, agenda -> Store, back, scroll; errors 0, setupRemounts 0, loadingShown 0, new defects 0. Probe fixed to pick the Home WebView socket"
+        },
+        {
+          "at": "2026-12-09T02:38:00Z",
+          "measured": 1,
+          "note": "tick-11: dark mode pc renders correctly; D14 Store listed twice on Home once the Store is installed (hidden while the AVD had no Store)"
+        },
+        {
+          "at": "2026-12-09T02:45:00Z",
+          "measured": 0,
+          "note": "tick-11 fix build: Store listed once; errors 0, loadingShown 0"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T02:35:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-10"
+      "measuredAt": "2026-12-09T02:45:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-11"
     },
     {
       "blockerId": "b-media-inference-rails",
