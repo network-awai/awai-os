@@ -154,7 +154,8 @@ public abstract class HostActivity extends Activity {
         List<ResolveInfo> found=getPackageManager().queryIntentActivities(query,0);
         found.sort((a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));
         JSONArray out=new JSONArray();Set<String> seen=new HashSet<>();
-        for(ResolveInfo r:found){String id=r.activityInfo.packageName;if(!seen.add(id))continue;
+        // AWAI-4358 (D13): Home does not list (or launch) itself; its own screens open through their own bridge calls.
+        for(ResolveInfo r:found){String id=r.activityInfo.packageName;if("home".equals(mode())&&getPackageName().equals(id))continue;if(!seen.add(id))continue;
             JSONObject item=new JSONObject();item.put("id",id);item.put("label",r.loadLabel(getPackageManager()).toString());
             Drawable drawable=r.loadIcon(getPackageManager());Bitmap image=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);
             drawable.setBounds(0,0,64,64);drawable.draw(new Canvas(image));ByteArrayOutputStream bytes=new ByteArrayOutputStream();image.compress(Bitmap.CompressFormat.PNG,100,bytes);image.recycle();
