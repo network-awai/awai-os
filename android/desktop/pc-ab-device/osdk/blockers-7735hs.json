@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T12:15:00Z",
+  "recordedAt": "2026-12-08T12:40:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -847,6 +847,60 @@
       "measured": 0,
       "measuredAt": "2026-12-08T08:58:00Z",
       "measureSource": "gad VM runs run.m8UGzc (126) and run.R8NNjf (125) QMP screendumps"
+    },
+    {
+      "blockerId": "b-home-ui-defects",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "wizard",
+        "home-shell"
+      ],
+      "statement": "UI defects seen in the recorded setup->Home flow on the AVD (screen video + WebView DevTools), 15-minute loop.",
+      "metric": "open UI defects in the last recorded flow",
+      "unit": "defects",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "manual",
+        "how": "workspaces/claude/awai-home-ui-loop/flow.sh OUT pc APK: screenrecord, scene-cut frames, page errors, setupRemounts counter"
+      },
+      "actions": [
+        {
+          "actionId": "keep-react-host",
+          "label": "Reuse one host element per React root in client.js (setup and Home)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "done",
+          "basis": "setupRemounts 10 -> 0 on the same flow; logo, icons and wallpaper no longer flash on each step"
+        },
+        {
+          "actionId": "loading-text-locale",
+          "label": "Find where the Japanese loading text shown on Home relaunch under en-US comes from and localize it",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "frame 'loading' in tick-01 after/flow-pc.mp4; not found in android/client or android/home sources by grep"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-08T12:35:00Z",
+          "measured": 2,
+          "note": "tick-01 before: D1 setup React root remounted on every step (10 per flow, images reload/flash), D2 Japanese loading text under en-US on relaunch"
+        },
+        {
+          "at": "2026-12-08T12:40:00Z",
+          "measured": 1,
+          "note": "after keep-react-host: setupRemounts 0, D1 gone; D2 open"
+        }
+      ],
+      "measured": 1,
+      "measuredAt": "2026-12-08T12:40:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-01"
     }
   ]
 }
