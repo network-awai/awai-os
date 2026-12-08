@@ -236,8 +236,15 @@
       "label": "Owner approves feed offer + manifest (1Password)",
       "costHours": 0.3,
       "needsOwner": true,
-      "state": "proposed",
-      "basis": "owner approval boundary"
+      "state": "partial",
+      "basis": "owner approval boundary",
+      "attempts": [
+        {
+          "at": "2026-12-08T11:20Z",
+          "result": "approved",
+          "note": "Owner in chat 2026-12-08: \"OTA オファーを承認します\" (RC 1796450126). Executes after rc-sign: manifest (release-2026-12, owner 1Password prompt per signature) + ota-feed publish. Approval covers this RC 126 offer only."
+        }
+      ]
     },
     {
       "actionId": "unit-ota",
