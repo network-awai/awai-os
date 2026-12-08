@@ -589,6 +589,57 @@
       "measured": 0,
       "measuredAt": "2026-12-08T06:12:00Z",
       "measureSource": "network-awai/awai-os#773 merged 2026-12-08T06:11:23Z by review; codex reset still ~2026-12-10"
+    },
+    {
+      "blockerId": "b-rc126-apk-release-signing",
+      "issueKey": "AWAI-4357",
+      "blocks": [
+        "AwaiHome, rebuilt Launcher3QuickStep (-1 HOME priority) and rebuilt LineageSetupWizard entering RC 126 with release signatures"
+      ],
+      "statement": "RC 126 needs three APKs signed with keys that are not delegated: AwaiHome (Home release key, PRESIGNED product app), Launcher3QuickStep (releasekey / testkey class) and LineageSetupWizard (platform class). delegated-sign.py only holds ota-release, avb-release and agent-access-apk.",
+      "metric": "APKs needed for RC 126 that lack an available release-signing path",
+      "unit": "apk",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "delegate-apk-keys",
+          "label": "Owner copies the Home APK key (and the platform/releasekey pair if they want the agent to sign rebuilt system APKs) into the delegated vault; agent adds them to delegated-sign.py KEYS like agent-access-apk",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.3,
+          "delta": 3,
+          "state": "proposed",
+          "basis": "agent-access-apk precedent (owner decision 2026-12-08)"
+        },
+        {
+          "actionId": "owner-signs",
+          "label": "Owner signs the three APKs with their own tooling from unsigned inputs the agent stages",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.5,
+          "delta": 3,
+          "state": "proposed",
+          "basis": "build.py --unsigned-home exists; unsigned Home v16 c35ab402 built"
+        },
+        {
+          "actionId": "qa-stage",
+          "label": "Stage RC 126 QA target-files with QA-signed inputs to prove the staging and the mechanism before release signing",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0,
+          "delta": 0,
+          "state": "done",
+          "basis": "tf-1796450126-qa on gad 2026-12-08; emulator check rejected component-override"
+        }
+      ],
+      "history": [],
+      "measured": 3,
+      "measuredAt": "2026-12-08T07:35:00Z",
+      "measureSource": "gad tf-1796450125 META/apkcerts.txt (Launcher3QuickStep testkey, LineageSetupWizard platform) and delegated-sign.py KEYS"
     }
   ]
 }
