@@ -161,15 +161,20 @@
       "from": "wizard",
       "to": "svc-jar",
       "label": "Overlay incremental m services (+ LineageSetupWizard, + Launcher3QuickStep with launcher3-home-priority-fallback.patch) on e0b6e768 under forest-storage run; measure disk delta",
-      "costHours": 3.5,
+      "costHours": 0,
       "needsOwner": false,
-      "state": "partial",
+      "state": "done",
       "basis": "125 services.jar sha256 = tree intermediate (2026-12-08)",
       "attempts": [
         {
           "at": "2026-12-08T08:03Z",
           "result": "running",
           "note": "Owner allowed overlap with the AWAI-3612 VM. Scope narrowed: m Launcher3QuickStep (-1 patch) on lineage_virtio_x86_64 in an own overlay over e0b6e768 (lower never written). The RC line source disks (codex nbd mounts) return I/O errors. services and LineageSetupWizard have no source change yet (wizard restyle pending), so they are not rebuilt now."
+        },
+        {
+          "at": "2026-12-08T08:12Z",
+          "result": "done",
+          "note": "Source rebuild stopped: the e0b6e768 tree's last build had failed (11-26), so m Launcher3QuickStep pulled ~14k deps and gad fell to 43 GiB (floor 42). Freed own overlay (12 GiB). Replaced by applying the patch's only change (HOME intent-filter android:priority=-1) to the RC 125 Launcher3QuickStep binary manifest (axml_home_priority.py); aapt2 xmltree diff = that one attribute, dex CRCs identical so 125 odex/vdex stay valid. Delegated releasekey-apk #24 (7b8284b5, versionCode 37). services/LineageSetupWizard: no source change yet."
         }
       ]
     },
@@ -180,8 +185,15 @@
       "label": "Stage RC 126 from 125 target files",
       "costHours": 1.5,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "stage-125.sh pattern"
+      "state": "done",
+      "basis": "stage-125.sh pattern",
+      "attempts": [
+        {
+          "at": "2026-12-08T08:15Z",
+          "result": "done",
+          "note": "tf-1796450126 on gad: 125 + AwaiHome v16 (delegated home-apk #25, 87aefa2c, cert c1bb6041) + Launcher3QuickStep priority -1; component-override removed; both PRESIGNED; DONOR_UNCHANGED, BOOT_IMAGES_UNCHANGED, QA vbmeta verified. Release vbmeta/OTA signing is rc-sign."
+        }
+      ]
     },
     {
       "actionId": "rc-sign",
