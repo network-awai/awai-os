@@ -2,7 +2,7 @@
   "routeId": "route-609cbf-adb",
   "issueKey": "AWAI-4349",
   "ownerPenaltyHours": 1,
-  "current": "rc125-rebooted",
+  "current": "rc125-installed",
   "goal": "adb-open",
   "states": {
     "no-video": "609cbf answers ping on 10.10.10.98, but the Comet reports hdmi_signal=false (screen saver or display asleep)",
@@ -12,7 +12,9 @@
     "rc125-installed": "609cbf runs 1796450125 (the pilot feed offers it to 117 and 123)",
     "agent-access-on": "Agent access is turned on in AwaiAgentAccess",
     "adb-open": "An adb port is open on 10.10.10.98 (5555 or 37000-44000): b-adb-609cbf is closed",
-    "rc125-rebooted": "609cbf rebooted after the Updater installed the pilot-feed offer; the build number has not been read yet"
+    "rc125-rebooted": "609cbf rebooted after the Updater installed the pilot-feed offer; the build number has not been read yet",
+    "eth-unplugged": "609cbf's Ethernet cable is out for a moment (the Comet keeps video and keys; only the fleet LAN path is down)",
+    "rc125-wifi": "609cbf runs 125 and is joined to Wi-Fi (125 Agent access needs Wi-Fi; no Ethernet fallback before #727)"
   },
   "edges": [
     {
@@ -131,7 +133,13 @@
       "costHours": 0.1,
       "needsOwner": true,
       "state": "proposed",
-      "basis": "the agent may not type Wi-Fi passwords"
+      "basis": "the agent may not type Wi-Fi passwords",
+      "attempts": [
+        {
+          "at": "2026-12-08T03:47Z",
+          "result": "Enter on the saved network NSD1K-B6A0-a does nothing (stays 保存済み, never 接続中); the owner saw the same. Settings > インターネット shows 'ネットワークを切り替えるには、イーサネット接続を解除してください': while Ethernet is the connected network, Settings does not switch to Wi-Fi"
+        }
+      ]
     },
     {
       "actionId": "comet-updater-install",
@@ -145,21 +153,21 @@
     },
     {
       "actionId": "comet-agent-access",
-      "from": "rc125-installed",
+      "from": "rc125-wifi",
       "to": "agent-access-on",
-      "label": "kvm-pilot: open AwaiAgentAccess and turn Agent access on (the on-screen consent is the owner's, taken on the unit)",
+      "label": "Keys to Settings > System > エージェントのアクセス (row 12); the owner presses Turn on",
       "costHours": 0.2,
-      "needsOwner": false,
+      "needsOwner": true,
       "state": "proposed",
-      "basis": "AWAI-4341/4349"
+      "basis": "AWAI-4341/4349; 125 services.jar (2026-12-04) predates the Ethernet patch #727, so Wi-Fi first"
     },
     {
       "actionId": "agent-access-adb",
       "from": "agent-access-on",
       "to": "adb-open",
-      "label": "Agent access turns on wireless debugging; measure the port from gad",
+      "label": "Agent access shows adb pair/connect; the owner runs adb pair with the code, the agent connects and measures the port from gad",
       "costHours": 0.1,
-      "needsOwner": false,
+      "needsOwner": true,
       "state": "proposed",
       "basis": "b-adb-609cbf probe; caveat: RC 125 carries the Wi-Fi path only, so wireless debugging needs Wi-Fi (b/373819573) unless the Ethernet services.jar patch ships; on an Ethernet-only unit this edge is expected to fail"
     },
@@ -199,9 +207,29 @@
       "to": "rc125-installed",
       "label": "Read the build number in Settings > About (デバイス情報); owner opens Settings once, the agent reads it with keys",
       "costHours": 0.1,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "mouse clicks do not register and the home screen takes no keys, so the agent cannot open Settings from home; done 2026-12-08 03:46Z with keys: デバイス情報 shows LineageOS 24.0-20261203-UNOFFICIAL-Generic_x86_64_awai_ab, build ID CP2A.260605.016 (same for 117/123/125). 125 is identified by content only it has: the drawer lists Awai Drive, dougakaStudio, Itonami, Itonami Store, Murakumo, and System shows エージェントのアクセス (AwaiAgentAccess)"
+    },
+    {
+      "actionId": "owner-unplug-eth",
+      "from": "rc125-installed",
+      "to": "eth-unplugged",
+      "label": "Owner pulls 609cbf's Ethernet cable for about a minute",
+      "costHours": 0.05,
       "needsOwner": true,
       "state": "proposed",
-      "basis": "mouse clicks do not register and the home screen takes no keys, so the agent cannot open Settings from home"
+      "basis": "Settings blocks switching to Wi-Fi while Ethernet is connected (measured 03:47Z)"
+    },
+    {
+      "actionId": "keys-join-saved-wifi",
+      "from": "eth-unplugged",
+      "to": "rc125-wifi",
+      "label": "Keys: Settings > ネットワークとインターネット > インターネット, paced Down to the saved NSD1K-B6A0-a, Enter; then the owner plugs Ethernet back",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "the network is saved, so no PSK is typed; keys reach the entry (measured 03:47Z)"
     }
   ],
   "readPaths": {
@@ -250,6 +278,10 @@
     {
       "at": "2026-12-08T03:15:00Z",
       "what": "after the Updater reboot the unit went PXE IPv4 -> PXE IPv6 -> UEFI OS and Android came up (PXE-first order does not block OTA reboots)"
+    },
+    {
+      "at": "2026-12-08T03:47:00Z",
+      "what": "Wi-Fi join is blocked while Ethernet is connected: the インターネット page says to disconnect Ethernet to switch networks, and Enter on a saved network has no effect"
     }
   ]
 }
