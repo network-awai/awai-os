@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T12:40:00Z",
+  "recordedAt": "2026-12-08T12:45:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -320,10 +320,10 @@
           "label": "Copy app-itonami-browser's runtime UI test setup to the apps that already have the other five signals (itonami, dougaka, mail, kaisha, mottai, kumade)",
           "step": "exploit",
           "needsOwner": false,
-          "costHours": 6,
+          "costHours": 3,
           "delta": 6,
           "state": "in-progress",
-          "basis": "probe 2026-12-08T00:40:45Z: these 6 miss only hasRuntimeUiTests; browser is the only M4 app; cost is an estimate (1 h per app), not measured; pilot AWAI-4362 (kumade) started 12:12Z"
+          "basis": "probe 2026-12-08T00:40:45Z: these 6 miss only hasRuntimeUiTests; browser is the only M4 app; cost is an estimate (1 h per app), not measured; pilot AWAI-4362 (kumade) started 12:12Z; measured 0.5 h/app incl. review on kumade, so 6 apps ~3 h"
         },
         {
           "actionId": "fill-projection-audit",
@@ -341,11 +341,16 @@
           "at": "2026-12-08T12:11:51Z",
           "measured": 10,
           "note": "re-probe: M2=4 M3=6 M4=1, mean 77.3%. Pilot dispatched: AWAI-4362 Kumade on an Antigravity Neon worker to calibrate the 1 h/app estimate. Metric caveat: the probe greps for playwright/puppeteer imports, so the acceptance requires a driven UI flow and zero outside requests, not an import."
+        },
+        {
+          "at": "2026-12-08T12:41:50Z",
+          "measured": 9,
+          "note": "Kumade M4 via kumade#46 (AWAI-4362). Measured unit cost: worker 9 min, dispatch->merge 29 min incl. review (estimate was 1 h). Next: AWAI-4363 dougaka, AWAI-4364 mail-relay on Neon; WIP 2 because review is the drum."
         }
       ],
-      "measured": 10,
-      "measuredAt": "2026-12-08T12:11:51Z",
-      "measureSource": "kanji/itonami-p0-dapp-ontology pnpm probe, probes/osdk-signals-2026-12-08T12-11-51Z.json"
+      "measured": 9,
+      "measuredAt": "2026-12-08T12:41:50Z",
+      "measureSource": "probes/osdk-signals-2026-12-08T12-41-50Z.json"
     },
     {
       "blockerId": "b-comet-video-609cbf",
@@ -533,10 +538,15 @@
           "at": "2026-12-08T12:11:00Z",
           "measured": 56,
           "note": "last cycle 11:15:13Z; 12:10Z scheduled automation run due (nextRunAt 12:10Z), not yet in the ledger"
+        },
+        {
+          "at": "2026-12-08T12:45:00Z",
+          "measured": 90,
+          "note": "12:13Z scheduled run 24 dispatch_failed (agent could not finish the response); manual run 25 started 12:41Z"
         }
       ],
-      "measured": 56,
-      "measuredAt": "2026-12-08T12:11:00Z",
+      "measured": 90,
+      "measuredAt": "2026-12-08T12:45:00Z",
       "measureSource": "kanji hourly-dapp-inference-ledger last cycleId 2026-12-08T11-15-13-815Z"
     },
     {
