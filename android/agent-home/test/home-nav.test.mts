@@ -33,3 +33,14 @@ test("Store and Settings tiles have icons (D11)", () => {
     assert.ok(fs.existsSync(new URL(`../../client/assets/${file}`, import.meta.url)), file);
   }
 });
+
+test("Awai's appearance tile is not labelled like the system Settings app (D12)", () => {
+  const src = fs.readFileSync(new URL("../src/AgentHome.tsx", import.meta.url), "utf8");
+  assert.match(src, /settings: "外観"/);
+  assert.match(src, /settings: "Appearance"/);
+});
+
+test("Home leaves itself out of its app list (D13)", () => {
+  const host = fs.readFileSync(new URL("../../shared/src/network/awai/platform/HostActivity.java", import.meta.url), "utf8");
+  assert.match(host, /if\("home"\.equals\(mode\(\)\)&&getPackageName\(\)\.equals\(id\)\)continue;/);
+});

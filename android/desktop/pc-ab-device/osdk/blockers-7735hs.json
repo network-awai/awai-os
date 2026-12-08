@@ -1057,23 +1057,23 @@
         },
         {
           "actionId": "distinct-settings-label",
-          "label": "Name Awai's settings tile apart from the system Settings app (two tiles read 'Settings')",
+          "label": "Label Awai's appearance tile 'Appearance' / '外観' (it opens AppearanceActivity), apart from the system Settings app",
           "step": "exploit",
           "needsOwner": false,
           "costHours": 0.3,
           "delta": 1,
-          "state": "proposed",
-          "basis": "D12 (tick-07): Apps grid shows system Settings and Awai Settings with the same label"
+          "state": "done",
+          "basis": "D12 (tick-07): Apps grid shows system Settings and Awai Settings with the same label; after (tick-08): tiles read 'Settings' (system) and 'Appearance' (Awai), seen in the recorded frame"
         },
         {
           "actionId": "hide-self-in-all-apps",
-          "label": "Leave Awai Home out of its own All apps list",
+          "label": "Leave Awai Home out of the host app list in home mode (All apps and the launch allowlist); the Home grid already filtered it in engine.ts",
           "step": "exploit",
           "needsOwner": false,
           "costHours": 0.3,
           "delta": 1,
-          "state": "proposed",
-          "basis": "D13 (tick-07): All apps lists 'Awai Home' (the launcher itself)"
+          "state": "done",
+          "basis": "D13 (tick-07): All apps lists 'Awai Home' (the launcher itself); after (tick-08): All apps starts Calendar, Camera, Clock… without Awai Home"
         }
       ],
       "history": [
@@ -1116,11 +1116,16 @@
           "at": "2026-12-08T14:20:00Z",
           "measured": 2,
           "note": "tick-07 (Home interactions): D9 loading flash on navigation (2 -> 0) and D11 empty tile icons fixed; D12 duplicate Settings label and D13 Home listed in All apps open; D10 Store toast recorded as AVD-environment (Store not installed)"
+        },
+        {
+          "at": "2026-12-08T14:35:00Z",
+          "measured": 0,
+          "note": "tick-08: D12 (Appearance label) and D13 (Home not in its own All apps) fixed; loadingShown 0, page errors 0. D10 stays AVD-environment (avd-with-store proposed)"
         }
       ],
-      "measured": 2,
-      "measuredAt": "2026-12-08T14:20:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-07"
+      "measured": 0,
+      "measuredAt": "2026-12-08T14:35:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-08"
     },
     {
       "blockerId": "b-media-inference-rails",
