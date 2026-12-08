@@ -60,3 +60,10 @@ test("All apps closes on Escape and returns focus to the control that opened it 
   assert.match(client, /e\.key!=='Escape'.*route!=='apps'/);
   assert.match(client, /e\.target\.type==='search'&&e\.target\.value\)return/);
 });
+
+test("the PC layout stacks into one column below 720px (D16)", () => {
+  const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /@media \(max-width:719px\) \{ \.ah-root\.ah-pc \{ display:flex; \} \}/);
+  // the base .ah-root is the phone flex column whose children keep their content size
+  assert.match(css, /\.ah-root > \* \{ flex-shrink:0; \}/);
+});

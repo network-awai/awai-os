@@ -16,6 +16,11 @@
     grid-template-areas:"header header" "agents agenda" "agents apps" "actions apps"; align-content:start; column-gap:1.5rem; }
   .ah-pc .ah-header { grid-area:header; } .ah-pc .ah-agents { grid-area:agents; } .ah-pc .ah-agenda { grid-area:agenda; }
   .ah-pc .ah-apps { grid-area:apps; } .ah-pc .ah-actions { grid-area:actions; }
+  /* D16: a PC display turned to portrait (1280x800 at 213 dpi -> 602 CSS px wide) kept two columns: the Apps grid got two
+     tiles per row and half the screen stayed empty under the agent card. Below 720px the PC layout stacks like the phone one.
+     It goes back to the phone flex column (DOM order is header, agents, agenda, apps, actions): a one-column grid in the
+     fixed-height scroller sized the agenda row to its 48px minimum and its text ran into Apps. */
+  @media (max-width:719px) { .ah-root.ah-pc { display:flex; } }
   .ah-header { display:flex; flex-direction:column; gap:.25rem; }
   .ah-date { font-size:.875rem; font-weight:500; color:var(--muted); }
   .ah-clock { font-size:min(4.5rem,20vw); font-weight:300; letter-spacing:-.02em; line-height:1.2; font-variant-numeric:tabular-nums; margin:0; }
