@@ -284,8 +284,8 @@ def main():
     ap.add_argument('--agent-trace-sha256', help='Expected SHA-256 from the source app build receipt')
     ap.add_argument('--bundle-registry-assoc', action='store_true', help='Bundle the pinned release-signed Registry Assoc APK')
     ap.add_argument('--unsigned-home', action='store_true', help='Build a non-debuggable Home APK for a separate APK signing service')
-    ap.add_argument('--setup-engine', choices=['react', 'legacy'], default='react',
-                    help='Explicit Home setup implementation: react (agent-home bundle) or legacy (setup.js)')
+    ap.add_argument('--setup-engine', choices=['react', 'legacy'], default='legacy',
+                    help='Explicit Home setup implementation: legacy (setup.js, default until AWAI-4358 VM acceptance) or react (agent-home bundle)')
     ap.add_argument('--unsigned-store-update', type=pathlib.Path,
                     help='prepare an unsigned Store update using the trusted assets from this signed base Store APK')
     ap.add_argument('--store-base-sha256')
