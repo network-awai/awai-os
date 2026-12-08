@@ -32,8 +32,15 @@
       "label": "Define the maturity ontology with @osdk/maker next to the existing fleet/decision/ownership/disk ontologies; reuse SyachiBot/SyachiSession and itonami-p0 OsdkMaturityAssessment shapes",
       "costHours": 4,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "no Murakumo inference ontology exists (survey 2026-12-08)"
+      "state": "done",
+      "basis": "no Murakumo inference ontology exists (survey 2026-12-08)",
+      "attempts": [
+        {
+          "at": "2026-12-08T05:00Z",
+          "result": "done",
+          "note": "#767 maturity-ontology.mts (10 object types)"
+        }
+      ]
     },
     {
       "actionId": "ont-load",
@@ -42,8 +49,15 @@
       "label": "Loaders: adb probes (build, AVB, packages, launch), apps probes, hourly bot ledger, Murakumo pool ledger, flow snapshot, blockers/routes; missing = unknown",
       "costHours": 4,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "sources measured in ticks 1-26"
+      "state": "done",
+      "basis": "sources measured in ticks 1-26",
+      "attempts": [
+        {
+          "at": "2026-12-08T05:15Z",
+          "result": "done",
+          "note": "#767 probe-unit/objects, #768 --gateway; bot ledger loader reads stale data (b-bot-ledger-stale)"
+        }
+      ]
     },
     {
       "actionId": "owner-3770",
@@ -66,10 +80,17 @@
       "from": "decided",
       "to": "home-shell",
       "label": "Agent home v1 as a React + @osdk/react bundle in the network.awai.home WebView host, and put AwaiHome into the RC line (it is absent on 125)",
-      "costHours": 12,
+      "costHours": 5,
       "needsOwner": false,
       "state": "proposed",
-      "basis": "measured 2026-12-08 05:00Z (maturity.mts probe-unit): network.awai.home is not installed on 609cbf/125 and HOME resolves to Launcher3 QuickStep; the host exists in source (HostActivity, HOME priority 0, virtio-common-awai-apps.patch) but the RC line never staged it: +2 h to build, sign and stage the APK"
+      "basis": "12 h planned; #769 landed the bundle and host wiring (~7 h). Remaining ~5 h: product makefile line for AwaiHome, setup->Home on VM, Figma comparison",
+      "attempts": [
+        {
+          "at": "2026-12-08T05:47Z",
+          "result": "partial",
+          "note": "#769 merged: React + @osdk/react agent home in the Home APK, emulator render checked. Left: AwaiHome into the RC product line, real setup->Home path, Figma (AWAI-3773) comparison"
+        }
+      ]
     },
     {
       "actionId": "home-tauri",
@@ -88,8 +109,15 @@
       "label": "OsdkProvider + fetch shim over on-device data; remote reads via the client-runtime broker with consent",
       "costHours": 6,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "app-environment contract: no app-origin API, per-operation consent"
+      "state": "done",
+      "basis": "app-environment contract: no app-origin API, per-operation consent",
+      "attempts": [
+        {
+          "at": "2026-12-08T05:47Z",
+          "result": "done",
+          "note": "#769 OsdkProvider + in-process Foundry v2 engine over AwaiHost.snapshot(); no remote reads in v1, so no broker call yet"
+        }
+      ]
     },
     {
       "actionId": "wizard-restyle",
@@ -199,15 +227,14 @@
     }
   ],
   "computed": {
-    "at": "2026-12-08T05:00Z",
-    "hoursToDeadline": 94,
-    "H1 WebView home": "44.3 h work left, 3 owner steps, weight 47.3",
-    "H2 Tauri syachi home": "62.3 h work left, 3 owner steps, weight 65.3",
-    "D defer home": "26.3 h work left, 3 owner steps, weight 29.3",
-    "H1 before freeze": "34 h of feature work must land by the freeze (2026-12-11 03:00Z)",
-    "best": "H1: reuse the network.awai.home WebView host (HOME priority, signing, image slot already in place) for a React + @osdk/react agent home; H2 adds ~20 h for a new Android backend and misses nothing H1 needs for 12/12. D is the fallback if AWAI-3770 items 6/7 are not decided by 2026-12-09 03:00Z.",
+    "at": "2026-12-08T05:50Z",
+    "hoursToDeadline": 93.2,
+    "hoursToFreeze": 69.2,
+    "H1 WebView home": "23.3 h work left (was 44.3 at 05:00Z; #767/#768/#769 landed), 3 owner steps, weight 26.3",
+    "H1 before freeze": "17.8 h of feature work (home-webview 5, wizard 8, svc 3, rc-stage 1.5, rc-sign 0.3) must land by the freeze; 69.2 h of wall time left",
+    "best": "H1, unchanged. Constraint moves from the agent home to the setup wizard (AWAI-4358) once AwaiHome is in the RC line.",
+    "capacity": "codex bots unavailable until about 2026-12-10 (b-codex-quota); this session carries the drum",
     "ownerGates": [
-      "AWAI-3770 items 6/7 by 2026-12-09 03:00Z",
       "feed offer + manifest after VM acceptance",
       "ship decision",
       "customer feed steps"

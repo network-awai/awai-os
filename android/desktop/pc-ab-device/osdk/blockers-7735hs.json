@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T02:45:00Z",
+  "recordedAt": "2026-12-08T05:49:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -495,10 +495,67 @@
           "basis": "no launchd job or live process found on this Mac 2026-12-08"
         }
       ],
+      "history": [
+        {
+          "at": "2026-12-08T05:12:00Z",
+          "measured": 178,
+          "note": "tick 27"
+        }
+      ],
+      "measured": 216,
+      "measuredAt": "2026-12-08T05:49:00Z",
+      "measureSource": "ledger file mtime and last cycleId itonami-qwen4-2026-12-08T02-13-37-582Z; gateway /health ok, tunnel up, queue 0"
+    },
+    {
+      "blockerId": "b-codex-quota",
+      "issueKey": "AWAI-4355",
+      "blocks": [
+        "codex bots in Syachi/Orca (Awai OS, Design, Hinshitsu and 104 others) taking AWAI-4357/4358/4349 work"
+      ],
+      "statement": "Codex returned a usage-limit error to the Syachi Awai OS bot handoff on 2026-12-08 (retry from 2026-12-10 ~04:3x per the error text; minute and time zone not readable). 107 of 114 Orca bots run on codex, so bot capacity for the 12/12 release is near zero until then.",
+      "metric": "hours until codex bots can take work again",
+      "unit": "h",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "claude-session",
+          "label": "Run the drum work (AWAI-4357 first) in this Claude Code session instead of the codex bots",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 0,
+          "delta": 0,
+          "state": "done",
+          "basis": "owner chose this on 2026-12-08; #769 merged"
+        },
+        {
+          "actionId": "claude-bots",
+          "label": "Route bot work to the 7 claude-runtime bots (Roadmap and others) where their role fits",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "orca bot list 2026-12-08: 7 claude, 107 codex"
+        },
+        {
+          "actionId": "codex-credits",
+          "label": "Owner adds Codex credits or waits for the reset",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 46,
+          "state": "proposed",
+          "basis": "spending is the owner's decision"
+        }
+      ],
       "history": [],
-      "measured": 178,
-      "measuredAt": "2026-12-08T05:12:00Z",
-      "measureSource": "maturity.mts objects --bot-ledger: cycle 2026-12-08T02:13:37.582Z"
+      "measured": 46,
+      "measuredAt": "2026-12-08T05:49:00Z",
+      "measureSource": "Syachi send error on the Awai OS bot Home Chat 2026-12-08 ~05:36Z: usage limit, retry at Dec 10th 2026 4:3x (assumed UTC; 46 h if UTC, 37 h if JST)"
     }
   ]
 }
