@@ -217,13 +217,18 @@
       "label": "Delegated signer (daily limit 12)",
       "costHours": 0.3,
       "needsOwner": false,
-      "state": "partial",
+      "state": "done",
       "basis": "",
       "attempts": [
         {
           "at": "2026-12-08T08:18Z",
           "result": "blocked",
           "note": "product vbmeta 1796450126 signed (#26, 45cd48a9, rollback 5). Payload signature refused by the 24 h window (b-signing-window); OTA run stopped; resume after 14:29Z."
+        },
+        {
+          "at": "2026-12-08T14:47Z",
+          "result": "done",
+          "note": "generate-ota-126.sh re-run (ota-run-144250). Delegated signer #27/#28 ota-payload, #29 ota-whole-file. Awai-Meiji-7735HS-1796450126-full.zip 1318894338 B sha256 ebcfb0311e44d14f53a5afb9299772ae2a361adc0ea5ab81a18d05576400b65b on gad. Verified: whole-file PKCS#7 (openssl smime) OK, payload delta_generator 1/1 signatures, metadata post-build 1796450126 user/release-keys AB."
         }
       ]
     },
