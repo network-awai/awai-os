@@ -330,7 +330,7 @@
           "costHours": 3,
           "delta": 6,
           "state": "in-progress",
-          "basis": "probe 2026-12-08T00:40:45Z: these 6 miss only hasRuntimeUiTests; browser is the only M4 app; cost is an estimate (1 h per app), not measured; pilot AWAI-4362 (kumade) started 12:12Z; measured 0.5 h/app incl. review on kumade, so 6 apps ~3 h; AWAI-4365 itonami PR cloud-itonami/app-itonami-cloud-itonami-app#488 reviewed 13:45Z (build ok, test:browser 6/6, pnpm test pass), waiting on windows-launch-smoke because it changes that job's install npm->pnpm"
+          "basis": "probe 2026-12-08T00:40:45Z: these 6 miss only hasRuntimeUiTests; browser is the only M4 app; cost is an estimate (1 h per app), not measured; pilot AWAI-4362 (kumade) started 12:12Z; measured 0.5 h/app incl. review on kumade, so 6 apps ~3 h; AWAI-4365 itonami PR cloud-itonami/app-itonami-cloud-itonami-app#488 reviewed 13:45Z (build ok, test:browser 6/6, pnpm test pass), waiting on windows-launch-smoke because it changes that job's install npm->pnpm; 15:12Z: mottai#12 (1aa8a362, merged 14:53Z by the shared account before review; post-merge main verified: build ok, test:browser 4/4, CI green), kaisha#24 (190bcd4a, reviewed + merged 15:11Z, 4/4); kaikei AWAI-4370 dispatched"
         },
         {
           "actionId": "fill-projection-audit",
@@ -403,11 +403,18 @@
           "from": 4,
           "to": 3,
           "reason": "AWAI-4367 Kokyaku runtime UI test merged; remaining mottai (PR 12 in review), kaisha, kaikei"
+        },
+        {
+          "at": "2026-12-08T15:15:00Z",
+          "field": "measured",
+          "from": 3,
+          "to": 1,
+          "reason": "mottai and kaisha runtime UI tests merged"
         }
       ],
-      "measured": 3,
-      "measuredAt": "2026-12-08T14:48:00Z",
-      "measureSource": "cloud-itonami/app-itonami-kokyaku#19 merged 08ed2ff9 14:44:46Z (re-probe pending)"
+      "measured": 1,
+      "measuredAt": "2026-12-08T15:15:00Z",
+      "measureSource": "kanji osdk-signal-probe 2026-12-08T15:11:58Z (M2=4 M4=7, mean 90.9%); missing: kaikei"
     },
     {
       "blockerId": "b-comet-video-609cbf",
@@ -1269,11 +1276,18 @@
           "from": null,
           "to": "b-media-inference-rails",
           "reason": "user asked to debug local LLM, image and video inference for Murakumo, Itonami, Gaka and Dougaka with OSDK"
+        },
+        {
+          "at": "2026-12-08T15:15:00Z",
+          "field": "measured",
+          "from": 3,
+          "to": 3,
+          "reason": "unchanged; mishima /ready now answers 503 instead of 200 ok:false"
         }
       ],
       "measured": 3,
-      "measuredAt": "2026-12-08T13:34:34.647Z",
-      "measureSource": "http-probes failing: itonami-mishima, hokusai-image-gateway, gaka-macos-image-helper"
+      "measuredAt": "2026-12-08T15:15:00Z",
+      "measureSource": "15:12Z: mishima /ready HTTP 503 ok:false; gateway.murakumo.cloud 502; Gaka macOS helper absent"
     },
     {
       "blockerId": "b-syachi-ui-defects",
