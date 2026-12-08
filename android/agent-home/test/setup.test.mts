@@ -438,3 +438,108 @@ test("client.js selects React setup by explicit flag without silent fallback to 
   assert.match(clientSrc, /AwaiAgentHome\?\.mountSetup/);
   assert.match(clientSrc, /throw new Error\(['"]React setup selected/);
 });
+
+/** Extracts the inner HTML of the first `<div class="...targetClass...">` using balanced div depth. */
+function extractDivInnerHtml(html: string, targetClass: string): string {
+  const openRe = new RegExp(`<div\\b[^>]*class="[^"]*\\b${targetClass}\\b[^"]*"[^>]*>`);
+  const match = openRe.exec(html);
+  assert.ok(match, `expected <div class="${targetClass}"> in rendered HTML`);
+  const start = match.index + match[0].length;
+  const tagRe = /<\/?div\b[^>]*>/g;
+  tagRe.lastIndex = start;
+  let depth = 1;
+  for (;;) {
+    const t = tagRe.exec(html);
+    assert.ok(t, `unclosed <div class="${targetClass}">`);
+    if (t[0].startsWith("</div")) {
+      depth -= 1;
+      if (depth === 0) return html.slice(start, t.index);
+    } else {
+      depth += 1;
+    }
+  }
+}
+
+test("layout regression (AWAI-4358 u2): action row and primary step CTAs sit outside the scrolling body on every step", () => {
+  const checkSteps = (isPC: boolean, order: readonly string[]) => {
+    const { host } = createMockHost({ isPC, locale: "ja-JP", secure: true });
+    const controller = createSetupController({
+      host,
+      identity: createMockIdentity(),
+      notify: () => {},
+      requestRender: () => {},
+    });
+    const copy = getSetupCopy("ja", isPC);
+
+    for (const expectedStep of order) {
+      const html = renderToStaticMarkup(createElement(AgentSetup, { controller }));
+      const bodyHtml = extractDivInnerHtml(html, "ah-setup-body");
+      const footerHtml = extractDivInnerHtml(html, "ah-setup-footer");
+      const backdropHtml = extractDivInnerHtml(html, "ah-setup-backdrop");
+
+      // Wallpaper sits inside the fixed full-viewport backdrop.
+      assert.match(backdropHtml, /class="ah-setup-bg"/, `${expectedStep}: wallpaper must sit in .ah-setup-backdrop`);
+
+      // The scrolling body never contains the footer or the primary/secondary action row.
+      assert.doesNotMatch(bodyHtml, /ah-setup-actions/, `${expectedStep}: action row must be outside .ah-setup-body`);
+      assert.doesNotMatch(bodyHtml, /ah-setup-footer/, `${expectedStep}: footer must be outside .ah-setup-body`);
+      assert.match(footerHtml, /class="ah-setup-actions"/, `${expectedStep}: action row must live in .ah-setup-footer`);
+
+      if (expectedStep === "agent-access") {
+        // Long consent text scrolls in .ah-setup-body; "オンにする" and "今はしない" stay pinned in .ah-setup-footer.
+        assert.match(bodyHtml, /class="ah-setup-consent"/, "agent-access consent card should live in .ah-setup-body");
+        assert.ok(
+          bodyHtml.includes(copy.agentAccessBody.replaceAll(">", "&gt;")),
+          "agent-access body text should live in .ah-setup-body",
+        );
+        assert.doesNotMatch(bodyHtml, /<button\b/, "agent-access Turn on button must be outside .ah-setup-body");
+        assert.match(
+          footerHtml,
+          new RegExp(`<button\\b[^>]*>${copy.agentAccessTurnOn}</button>`),
+          "agent-access Turn on button must live in .ah-setup-footer",
+        );
+        assert.ok(footerHtml.includes(copy.agentAccessNotNow), "agent-access Not now button must live in .ah-setup-footer");
+        controller.declineAgentAccess();
+      } else {
+        if (expectedStep === "account") {
+          assert.ok(footerHtml.includes(copy.continueOnDevice), "account primary CTA must live in .ah-setup-footer");
+          assert.ok(footerHtml.includes(copy.btnSetUpLater), "account defer action must live in .ah-setup-footer");
+        }
+        controller.next();
+      }
+    }
+  };
+
+  checkSteps(false, MOBILE_STEP_ORDER);
+  checkSteps(true, PC_STEP_ORDER);
+
+  // Unlocked done step keeps the lock gate ("画面ロックを設定") in the pinned footer outside .ah-setup-body.
+  const unlocked = createMockHost({ isPC: false, stage: 7, account: "deferred", secure: false });
+  const unlockedCtrl = createSetupController({
+    host: unlocked.host,
+    identity: createMockIdentity(),
+    notify: () => {},
+    requestRender: () => {},
+  });
+  const unlockedHtml = renderToStaticMarkup(createElement(AgentSetup, { controller: unlockedCtrl }));
+  const unlockedBody = extractDivInnerHtml(unlockedHtml, "ah-setup-body");
+  const unlockedFooter = extractDivInnerHtml(unlockedHtml, "ah-setup-footer");
+  assert.doesNotMatch(unlockedBody, /ah-setup-lock-gate/);
+  assert.match(unlockedFooter, /class="ah-setup-lock-gate"/);
+  assert.ok(unlockedFooter.includes(getSetupCopy("ja", false).setScreenLockBtn));
+});
+
+test("layout regression (AWAI-4358 u2): CSS enforces viewport-locked scroll containment, full-bleed backdrop, and reduced motion", () => {
+  const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8");
+  // Viewport-locked setup container prevents page scroll and document scrollbar strip.
+  assert.match(css, /\.ah-setup\s*\{[^}]*inline-size:100%[^}]*block-size:100dvh[^}]*overflow:hidden/s);
+  // Fixed full-viewport backdrop and uncovered-strip-proof wallpaper sizing (scales past 1254px natural width).
+  assert.match(css, /\.ah-setup-backdrop\s*\{[^}]*position:fixed;[^}]*inset:0;[^}]*inline-size:100%;[^}]*block-size:100%/s);
+  assert.match(css, /\.ah-setup-bg\s*\{[^}]*inline-size:100%;[^}]*block-size:100%;[^}]*max-inline-size:none;[^}]*object-fit:cover/s);
+  // Internal scroll region vs non-shrinking action footer.
+  assert.match(css, /\.ah-setup-body\s*\{[^}]*min-block-size:0;[^}]*overflow-y:auto/s);
+  assert.match(css, /\.ah-setup-footer\s*\{[^}]*flex:0 0 auto/s);
+  // Motion preference respected.
+  assert.match(css, /@media \(prefers-reduced-motion:no-preference\)/);
+  assert.match(css, /\.ah-setup\[data-motion-reduced="true"\][^{]*\{[^}]*transition:none/s);
+});
