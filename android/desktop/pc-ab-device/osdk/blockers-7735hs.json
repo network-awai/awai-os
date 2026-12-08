@@ -1306,11 +1306,64 @@
           "at": "2026-12-09T05:00:00Z",
           "measured": 0,
           "note": "tick-20 fix build: hover and pressed feedback on 5 of 5 control kinds"
+        },
+        {
+          "at": "2026-12-08T20:12:00Z",
+          "measured": 0,
+          "note": "tick-21: long press on tile, clock and agenda: no selection, no stray launch; new defects 0 (no long-press actions: feature gap, not counted)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T05:00:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-20"
+      "measuredAt": "2026-12-08T20:12:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-21"
+    },
+    {
+      "blockerId": "b-home-ui-discovery",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "home-shell"
+      ],
+      "statement": "b-home-ui-defects ends every tick at 0 because each defect is fixed in the tick that finds it, so it cannot say whether Home still hides defects. This measures how many new defects each probe tick still finds; while it stays high, Home UI remains a constraint worth probing.",
+      "metric": "new Home UI defects found per probe tick over the last 5 ticks",
+      "unit": "defects/tick",
+      "comparator": "<=",
+      "threshold": 0.2,
+      "probe": {
+        "kind": "manual",
+        "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop (unconfirmed observations and feature gaps not counted)"
+      },
+      "measured": 0.6,
+      "measuredAt": "2026-12-08T20:12:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop tick-17..21 READMEs: 0, 1 (D17), 1 (D18), 1 (D19), 0 = 3/5",
+      "actions": [
+        {
+          "actionId": "new-probe-angle",
+          "label": "Each tick probes an angle not yet covered (input method, display, locale, timing, lifecycle)",
+          "step": "workspaces/claude/awai-home-ui-loop: new probe script per angle (kbd.sh, apps.sh, hover.mts, ...)",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "done",
+          "basis": "ticks 9-21 found D14-D19 this way"
+        },
+        {
+          "actionId": "probe-untested-angles",
+          "label": "Probe angles not yet covered: rotation while open, process death and restore, low-memory WebView reload, RTL locale",
+          "step": "one tick per angle in workspaces/claude/awai-home-ui-loop",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": -0.4,
+          "state": "proposed",
+          "basis": "0 new defects in a tick lowers the 5-tick rate by 0.2; ending at <=0.2 needs 2 clean ticks after the last find"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-08T20:12:00Z",
+          "measured": 0.6,
+          "note": "Defined. b-home-ui-defects returns to 0 at the end of every tick, so it cannot show whether Home still hides defects. Ticks 9-21 found D14-D19 (6 in 13 ticks, 0.46/tick); the last 5 found 3."
+        }
+      ]
     },
     {
       "blockerId": "b-home-avd-lock",
