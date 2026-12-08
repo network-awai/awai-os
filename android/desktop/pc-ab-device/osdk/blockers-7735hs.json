@@ -113,11 +113,18 @@
           "from": null,
           "to": "+ overlay-incremental-services",
           "reason": "route-7735hs-wired-adb R: the Ethernet patch needs only services.jar; 125's services.jar comes from tree e0b6e768 (sha256 match)"
+        },
+        {
+          "at": "2026-12-08T13:36:00Z",
+          "field": "measured",
+          "from": 56,
+          "to": 46.7,
+          "reason": "re-measured by blockers.mts measure during AWAI-4366 (ssh gad df /); gad now also runs Cuttlefish"
         }
       ],
-      "measured": 56,
-      "measuredAt": "2026-12-08T04:20Z",
-      "measureSource": "ssh gad df -BG / : 56G avail"
+      "measured": 46.7,
+      "measuredAt": "2026-12-08T13:34:34.647Z",
+      "measureSource": "ssh gad df /"
     },
     {
       "blockerId": "b-adb-609cbf",
@@ -266,7 +273,7 @@
       ],
       "history": [],
       "measured": 1,
-      "measuredAt": "2026-12-07T16:32:37.440Z",
+      "measuredAt": "2026-12-08T13:34:34.647Z",
       "measureSource": "gh pr view kotoba-lang/kotoba#1403"
     },
     {
@@ -976,6 +983,140 @@
       "measured": 1,
       "measuredAt": "2026-12-08T13:12:00Z",
       "measureSource": "workspaces/claude/awai-home-ui-loop/tick-03"
+    },
+    {
+      "blockerId": "b-media-inference-rails",
+      "issueKey": "AWAI-4366",
+      "blocks": [
+        "Itonami text (default model mishima)",
+        "Gaka / Itonami image (Hokusai)",
+        "Dougaka video",
+        "Gaka macOS local image"
+      ],
+      "statement": "Inference paths used by Murakumo, Itonami, Gaka and Dougaka that fail a read-only readiness check. Murakumo qwen4 passes; mishima has 0 capacity, gateway.murakumo.cloud (Hokusai, ComfyUI on gad) returns 502, and the Gaka macOS helper is not installed. Dougaka video generation needs an owner-held access token, so only its catalog is probed.",
+      "metric": "failing inference readiness checks",
+      "unit": "checks",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "http-probes",
+        "checks": [
+          {
+            "id": "murakumo-qwen4-local",
+            "url": "http://127.0.0.1:18236/ready",
+            "expect": "2xx"
+          },
+          {
+            "id": "murakumo-qwen4-public",
+            "url": "https://api.murakumo.cloud/ready?model=qwen4-35b-a3b",
+            "expect": "json-ok"
+          },
+          {
+            "id": "itonami-mishima",
+            "url": "https://api.murakumo.cloud/ready?model=mishima",
+            "expect": "json-ok"
+          },
+          {
+            "id": "hokusai-image-gateway",
+            "url": "https://gateway.murakumo.cloud/",
+            "expect": "not-5xx"
+          },
+          {
+            "id": "dougaka-generation-catalog",
+            "url": "https://generation.murakumo.cloud/api/v1/generation/catalog",
+            "expect": "2xx"
+          },
+          {
+            "id": "gaka-macos-image-helper",
+            "path": "~/Library/Application Support/network.awai.murakumo/bin/murakumo-image",
+            "expect": "exists"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "actionId": "mishima-ready-truth",
+          "label": "Make /v1/models report mishima is_ready from the same capacity /ready uses, and fail fast (503) instead of hanging 45-90 s when capacity is 0",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "13:31Z /ready?model=mishima capacity configured 0 while /v1/models said is_ready true; chat timed out at 45 s and 90 s"
+        },
+        {
+          "actionId": "mishima-capacity",
+          "label": "Bring back at least one mishima slot on the Mac mini fleet (mishima-mlx-server :18082); fleet.edn LAN IPs look stale",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 1,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "10 nodes declare mishima in fleet.edn; none reachable on 22/18082 from 21mbp; 3 offline in Tailscale (asher, naphtali, simeon)"
+        },
+        {
+          "actionId": "itonami-default-qwen4",
+          "label": "Point the Itonami app default model at qwen4-35b-a3b (ready 5/5) until mishima has capacity; same murakumo rail",
+          "step": "subordinate",
+          "needsOwner": true,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "profiles/itonami.edn:28-40 default mishima; product model choice is the owner's"
+        },
+        {
+          "actionId": "gad-comfy-or-move",
+          "label": "Decide where the Hokusai / ComfyUI image plane runs: re-enable comfyui on gad (now running Cuttlefish) or move the comfyui-gad tunnel to another node",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 1,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "gad: comfyui, comfyui-h3, comfyui-034, comfy-openai-bridge, murakumo-generation, murakumo-ring all disabled; tunnel comfyui-gad -> localhost:8189 has no listener"
+        },
+        {
+          "actionId": "gad-web-origin-ip",
+          "label": "murakumo-web-origin on gad binds fixed 192.168.1.16:8095; gad is now 192.168.1.36 (EADDRNOTAVAIL crash loop). Bind 0.0.0.0 or reserve the DHCP lease",
+          "step": "exploit",
+          "needsOwner": true,
+          "costHours": 0.3,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "journalctl 13:32Z listen EADDRNOTAVAIL 192.168.1.16:8095"
+        },
+        {
+          "actionId": "gaka-helper-install",
+          "label": "Install the Gaka macOS murakumo-image helper and image model on 21mbp, or redefine the check to the platform Gaka ships on (Android awai-inference-client)",
+          "step": "redefine",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "src-tauri/src/macos.rs:41-56 expects <data_dir>/network.awai.murakumo/bin/murakumo-image; absent"
+        },
+        {
+          "actionId": "dougaka-token",
+          "label": "Owner pipes a Murakumo generation token (1Password, never shown) so one Dougaka video job can be measured end to end",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.2,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "POST /api/v1/generation without a token -> 401 valid murakumo access token required"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-08T13:35:00Z",
+          "field": "created",
+          "from": null,
+          "to": "b-media-inference-rails",
+          "reason": "user asked to debug local LLM, image and video inference for Murakumo, Itonami, Gaka and Dougaka with OSDK"
+        }
+      ],
+      "measured": 3,
+      "measuredAt": "2026-12-08T13:34:34.647Z",
+      "measureSource": "http-probes failing: itonami-mishima, hokusai-image-gateway, gaka-macos-image-helper"
     }
   ]
 }

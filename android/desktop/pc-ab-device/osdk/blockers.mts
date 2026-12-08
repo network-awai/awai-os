@@ -9,12 +9,23 @@
 //   node blockers.mts measure --in blockers-7735hs.json --out blockers-7735hs.json   # runs the probes
 //   node blockers.mts report  --in blockers-7735hs.json
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
 
 export type Comparator = ">=" | "<=" | "==";
 export type Step = "exploit" | "subordinate" | "redefine" | "elevate" | "wait";
-export interface Probe { kind: "ssh-df-avail-gib" | "tcp-open" | "gh-pr-merged" | "manual"; host?: string; path?: string; port?: number; portTo?: number; repo?: string; pr?: number }
+/** One read-only check of an http-probes probe (AWAI-4366): a GET, or a local path that must exist. */
+export interface Check { id: string; url?: string; path?: string; expect: "2xx" | "not-5xx" | "json-ok" | "exists" }
+export interface Probe { kind: "ssh-df-avail-gib" | "tcp-open" | "gh-pr-merged" | "http-probes" | "manual"; host?: string; path?: string; port?: number; portTo?: number; repo?: string; pr?: number; checks?: Check[] }
+
+/** Whether one check passed, from its HTTP status (0 = no response) and body. Pure, so it is unit-tested. */
+export function checkPasses(expect: Check["expect"], status: number, body: string): boolean {
+  if (expect === "2xx") return status >= 200 && status < 300;
+  if (expect === "not-5xx") return status > 0 && status < 500;
+  if (expect === "json-ok") { try { return status === 200 && JSON.parse(body).ok === true; } catch { return false; } }
+  return false;
+}
 export interface Action {
   actionId: string; label: string; step: Step; needsOwner: boolean; costHours: number;
   /** Expected change of the metric (same unit), or 0 when the action redefines the blocker instead. */
@@ -77,6 +88,21 @@ export function measure(p: Probe): { value: number; source: string } | undefined
     if (p.kind === "ssh-df-avail-gib") return { value: +(Number(sh("ssh", [p.host!, `df -B1 --output=avail ${p.path} | tail -1`])) / 2 ** 30).toFixed(1), source: `ssh ${p.host} df ${p.path}` };
     if (p.kind === "tcp-open") { const ports = p.portTo ? `${p.port}-${p.portTo}` : String(p.port); const src = `nc -z ${p.host} ${ports}`;
       try { sh("nc", ["-z", "-G", "2", "-w", "1", p.host!, ports]); return { value: 1, source: src }; } catch { return { value: 0, source: src }; } }
+    if (p.kind === "http-probes") {
+      const failing: string[] = [];
+      for (const c of p.checks ?? []) {
+        let ok: boolean;
+        if (c.expect === "exists") ok = existsSync(c.path!.replace(/^~(?=\/)/, homedir()));
+        else {
+          let out = "";
+          try { out = execFileSync("curl", ["-s", "-m", "20", "-w", "\n%{http_code}", c.url!], { encoding: "utf8", timeout: 30_000 }); } catch (e) { out = String((e as { stdout?: string }).stdout ?? "") || "\n0"; }
+          const cut = out.lastIndexOf("\n");
+          ok = checkPasses(c.expect, Number(out.slice(cut + 1)) || 0, out.slice(0, cut));
+        }
+        if (!ok) failing.push(c.id);
+      }
+      return { value: failing.length, source: `http-probes failing: ${failing.join(", ") || "none"}` };
+    }
     if (p.kind === "gh-pr-merged") return { value: sh("gh", ["pr", "view", String(p.pr), "-R", p.repo!, "--json", "state", "--jq", ".state"]) === "MERGED" ? 1 : 0, source: `gh pr view ${p.repo}#${p.pr}` };
   } catch { return undefined; }
   return undefined;
