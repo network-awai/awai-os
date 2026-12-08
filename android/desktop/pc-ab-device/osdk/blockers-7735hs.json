@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T08:05:00Z",
+  "recordedAt": "2026-12-08T08:25:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -702,6 +702,63 @@
       "measured": 0,
       "measuredAt": "2026-12-08T08:03:00Z",
       "measureSource": "owner chat decision 2026-12-08: run alongside the VM"
+    },
+    {
+      "blockerId": "b-signing-window",
+      "issueKey": "AWAI-4357",
+      "blocks": [
+        "RC 126 OTA: 2 payload signatures + 1 whole-file signature (ota-release)"
+      ],
+      "statement": "The delegated signer allows 12 signatures per rolling 24 h. On 2026-12-08 08:18Z the window held 12 (#14-#25: RC 124/125 OTA on 12-07, RC 126 APKs and product vbmeta on 12-08), so payload signature #1 for 1796450126 was refused. Slots free at 14:26, 14:26, 14:27, 14:29Z.",
+      "metric": "signatures the RC 126 OTA still needs minus free slots in the 24 h window",
+      "unit": "signature",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "wait-window",
+          "label": "Re-run generate-ota-126.sh + relay after 14:29Z (4 slots free; 3 needed)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0,
+          "delta": 3,
+          "state": "proposed",
+          "basis": "ledger times #15-#18 + 24 h"
+        },
+        {
+          "actionId": "owner-raise-limit",
+          "label": "Owner raises the delegated daily limit",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 3,
+          "state": "proposed",
+          "basis": "limit is an owner protection; not needed before freeze 12/11"
+        },
+        {
+          "actionId": "budget-per-rc",
+          "label": "Redefine: plan signatures per RC (APKs 2-3 + vbmeta 1 + payload 2 + whole-file 1 = 6-7), so at most one RC per 24 h unless APK signing moves earlier",
+          "step": "redefine",
+          "needsOwner": false,
+          "costHours": 0,
+          "delta": 0,
+          "state": "done",
+          "basis": "RC 126 used 3 before the OTA"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-08T08:18:00Z",
+          "measured": 3,
+          "note": "REFUSED: 12 signatures in the last 24 hours"
+        }
+      ],
+      "measured": 3,
+      "measuredAt": "2026-12-08T08:18:00Z",
+      "measureSource": "delegated-sign.py refusal + ledger.jsonl times"
     }
   ]
 }
