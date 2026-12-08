@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T00:40:30Z",
+  "recordedAt": "2026-12-08T01:08:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -128,7 +128,7 @@
           "costHours": 1,
           "delta": 1,
           "state": "proposed",
-          "basis": "RC built and signed 2026-12-08 (delegated ledger #20-#23): Awai-Meiji-7735HS-1796450125-full.zip sha256 8cdd4973..., payload and whole-file signatures verified. Delivery is the remaining gap: without adb the only path is the Updater feed (ota.awai.network pilot), and publishing there is an owner decision. Agent access turns on wireless debugging, which AOSP allows on Wi-Fi only (b/373819573); 609cbf is on Ethernet, so this closes the gap only once the unit has joined Wi-Fi."
+          "basis": "RC 1796450125 is now offered on the pilot feed (pilot-feed-125 done). Remaining on the unit (owner, by hand): finish setup, join Wi-Fi, install the offer from the Updater, reboot, then turn on Agent access. Wireless debugging works only on Wi-Fi (b/373819573)."
         },
         {
           "actionId": "owner-wireless-debug",
@@ -157,8 +157,8 @@
           "needsOwner": true,
           "costHours": 1.5,
           "delta": 0,
-          "state": "proposed",
-          "basis": "The feed key is device + installed build, so an offer reaches every unit on that build, not 609cbf alone. Live feed 2026-12-07: 117->123, 121->122, 122->123; 123 and 124 have no offer. Precedent #685 (owner approved each offer). Inputs on gad: target-files 117 and 123 in awai-4307-pilot-feed-123/staging; signed OTA 125 (sha256 8cdd4973...). Still to make: the signed target-files zip for 125 (~2.6 GiB, gad 59 GiB free vs 55 floor) and the Ed25519 release manifest. Owner steps: approve the offer, the manifest signature, and the public release-asset upload. publish-index.py checks public byte ranges, so it runs after upload."
+          "state": "done",
+          "basis": "The feed key is device + installed build, so an offer reaches every unit on that build, not 609cbf alone. Live feed 2026-12-07: 117->123, 121->122, 122->123; 123 and 124 have no offer. Precedent #685 (owner approved each offer). Inputs on gad: target-files 117 and 123 in awai-4307-pilot-feed-123/staging; signed OTA 125 (sha256 8cdd4973...). Still to make: the signed target-files zip for 125 (~2.6 GiB, gad 59 GiB free vs 55 floor) and the Ed25519 release manifest. Owner steps: approve the offer, the manifest signature, and the public release-asset upload. publish-index.py checks public byte ranges, so it runs after upload.; done 2026-12-08 (owner chose this route): release awai-meiji-7735hs-1796450125-os-ota (prerelease, asset sha256 8cdd4973...), manifest signed via owner 1Password approval, publish-index.py exit 0 for 117 and 123, awai-os #741 fcb9dd98, Worker version 95bdadf0; live feed: 117 -> 125, 123 -> 125"
         }
       ],
       "history": [
@@ -175,6 +175,13 @@
           "from": "pilot-feed-125: 609cbf only",
           "to": "pilot-feed-125: offers 117/123 -> 125",
           "reason": "the feed is keyed by device+installed build; a per-unit offer is not possible"
+        },
+        {
+          "at": "2026-12-08T01:08:00Z",
+          "field": "actions",
+          "from": "pilot-feed-125 proposed",
+          "to": "pilot-feed-125 done",
+          "reason": "owner decision 2026-12-08: pilot feed 117/123 -> 125; offers live"
         }
       ],
       "measured": 0,
