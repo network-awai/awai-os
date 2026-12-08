@@ -612,8 +612,8 @@
           "needsOwner": true,
           "costHours": 0.3,
           "delta": 3,
-          "state": "in-progress",
-          "basis": "agent-access-apk precedent (owner decision 2026-12-08); owner chose this 2026-12-08; agent side done in #780; owner copies 3 items into the delegated vault"
+          "state": "done",
+          "basis": "agent-access-apk precedent (owner decision 2026-12-08); owner chose this 2026-12-08; agent side done in #780; owner copies 3 items into the delegated vault; done 2026-12-08 (#780, #782). Home has its own key c1bb6041 (Store key not delegated)"
         },
         {
           "actionId": "owner-signs",
@@ -641,11 +641,15 @@
           "at": "2026-12-08T07:35:00Z",
           "measured": 3,
           "note": "owner chose delegation 2026-12-08"
+        },
+        {
+          "at": "2026-12-08T07:38:00Z",
+          "measured": 3
         }
       ],
-      "measured": 3,
-      "measuredAt": "2026-12-08T07:38:00Z",
-      "measureSource": "#780 merged 877c8184: platform-apk, releasekey-apk, home-store-apk in delegated-sign.py KEYS (package-limited, pinned to RC 125 certs); vault items not yet copied by the owner"
+      "measured": 0,
+      "measuredAt": "2026-12-08T07:58:00Z",
+      "measureSource": "owner-approved op copy of 6 items (Home/platform/releasekey keystore+password) into the delegated vault; #782 merged e2daa640; service-account load_private_key+check_key OK for platform-apk, releasekey-apk, home-apk"
     }
   ]
 }
