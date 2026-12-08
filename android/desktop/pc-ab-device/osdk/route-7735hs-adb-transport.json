@@ -95,7 +95,7 @@
       "actionId": "H-host-join",
       "from": "h-ap-up",
       "to": "h-host-joined",
-      "label": "Join the agent host to the unit's AP: gad has no Wi-Fi radio (only eno1), so a USB Wi-Fi adapter or the Mac; the owner enters the PSK",
+      "label": "Join the agent host to the unit's AP: gad has a Wi-Fi radio (wlp195s0; recorded as absent until 2026-12-08); the owner enters the PSK",
       "costHours": 0.5,
       "needsOwner": true,
       "state": "proposed",
@@ -181,6 +181,6 @@
     "A": "2.32 h, 2 owner steps (per unit 2.32)",
     "H": "19.05 h, 5 owner steps (later units 6.05)",
     "E": "9.60 h, 3 owner steps (later units 2.60)",
-    "best": "A now (the owner is on the インターネット page); E for the fleet (cheapest per later unit, patch already merged); H is dominated: the agent host has no Wi-Fi radio and every AP join needs the owner to enter a PSK"
+    "best": "A now (the owner is on the インターネット page); E for the fleet (cheapest per later unit, patch already merged); H is dominated: the agent host has a Wi-Fi radio (wlp195s0; recorded as absent until 2026-12-08) and every AP join needs the owner to enter a PSK"
   }
 }

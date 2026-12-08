@@ -2,13 +2,13 @@
   "routeId": "route-7735hs-wired-adb",
   "issueKey": "AWAI-4349",
   "ownerPenaltyHours": 1,
-  "current": "eth-only-125",
+  "current": "wired-adb",
   "goal": "wired-adb",
   "states": {
     "wifi-adb-125": "609cbf on RC 125, on Wi-Fi NSD1K-B6A0-a (always-allowed for wireless debugging), Agent access shows adb connect 192.168.1.35:34291, not yet paired; Ethernet unplugged (2026-12-08)",
     "wifi-paired": "agent host paired over Wi-Fi",
     "eth-replugged-wifi-up": "owner replugged Ethernet and Wi-Fi stayed associated (unknown whether Android keeps it)",
-    "t-tcpip": "legacy adbd TCP 5555 listening on all interfaces until reboot (owner security decision)",
+    "t-tcpip": "legacy adbd TCP 5555 listening on all interfaces until reboot (owner security decision); reached 04:31Z",
     "r-tree": "the source tree and product that built RC 125 identified, with the #727 patch applied",
     "r-services": "services.jar built with frameworks-base-adb-ethernet.patch",
     "r-staged": "RC 126 staged from 125 target files with the patched services.jar (stale odex dropped)",
@@ -45,8 +45,14 @@
       "label": "Owner unplugs Ethernet; Wi-Fi rejoins (always-allowed network); Agent access Turn on by keys; the Mac key is already paired",
       "costHours": 0.1,
       "needsOwner": true,
-      "state": "proposed",
-      "basis": "measured 2026-12-08: the paired key survives; Wi-Fi rejoin is automatic for a saved network"
+      "state": "done",
+      "basis": "measured 2026-12-08: the paired key survives; Wi-Fi rejoin is automatic for a saved network",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:38Z",
+          "result": "owner unplugged Ethernet; Wi-Fi rejoined; Mac adb reconnected over mDNS without a new Turn on"
+        }
+      ]
     },
     {
       "actionId": "W-replug",
@@ -91,8 +97,14 @@
       "label": "Over the Wi-Fi adb: adb tcpip 5555 (key-authorised plain TCP, lost on reboot)",
       "costHours": 0.05,
       "needsOwner": true,
-      "state": "proposed",
-      "basis": "adb policy is the owner's security decision; not taken without it"
+      "state": "done",
+      "basis": "adb policy is the owner's security decision; not taken without it",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:38Z",
+          "result": "owner chose T in chat 2026-12-08; adb tcpip 5555 from the Mac; Mac key accepted on 5555; gad key (fingerprint 77:80:B1:CD:A5:25:78:A5:58:8F:E0:D9:51:97:85:B7, matched to gad ~/.android/adbkey.pub) allowed with always-allow"
+        }
+      ]
     },
     {
       "actionId": "T-connect",
@@ -101,8 +113,14 @@
       "label": "Owner replugs Ethernet; adb connect 10.10.10.98:5555 from gad",
       "costHours": 0.05,
       "needsOwner": true,
-      "state": "proposed",
-      "basis": "until the next reboot only"
+      "state": "done",
+      "basis": "until the next reboot only",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:38Z",
+          "result": "owner replugged Ethernet 04:35Z; gad adb connect 10.10.10.98:5555 -> device, build 1796450125; only eth0 up; stable 04:36-04:38Z after the Wi-Fi linger window"
+        }
+      ]
     },
     {
       "actionId": "R-tree",
@@ -214,14 +232,15 @@
   "notes": [
     "Owner request 2026-12-08: make the agent adb channel work over Ethernet in future.",
     "W and T are cheap probes on 125 but still depend on Wi-Fi (W) or last only until reboot (T). R is the durable fix and also goes into the provisioned image (route-7735hs-agent-adb family P), so later units are wired from first boot.",
-    "Before a unit goes to a customer: Agent access > Turn off and forget agents."
+    "Before a unit goes to a customer: Agent access > Turn off and forget agents.",
+    "gad has a Wi-Fi radio (wlp195s0); since 2026-12-08 it is on NSD1K-B8A0-a at 192.168.1.36 with route metric 1000 (eno1 stays default), a second path to units on Wi-Fi."
   ],
   "computed": {
-    "at": "2026-12-08T04:20Z",
+    "at": "2026-12-08T04:38Z",
     "W": "failed: Android keeps Wi-Fi only for the linger window after Ethernet returns; the TLS service then stops",
-    "T": "0.2 h, 3 owner steps, weight 3.2; until reboot; owner's adb-policy decision",
+    "T": "done 2026-12-08 04:35Z: gad -> 10.10.10.98:5555 over Ethernet; lost on reboot",
     "R": "5.1 h left after R-tree, 3 owner steps",
     "R-later-unit": "0.3 h, 2 owner steps once RC 126 is in the provisioned image",
-    "best": "R is the only path that keeps adb over Ethernet with Wi-Fi gone; T is the stopgap until reboot"
+    "best": "T holds the wired channel until the next reboot; R stays the durable fix (RC 126) and the fleet default"
   }
 }
