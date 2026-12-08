@@ -986,13 +986,13 @@
         },
         {
           "actionId": "splash-to-webview-handoff",
-          "label": "Remove the white gap between the Android splash and the WebView's first paint (window background / splash exit timed to the first WebView frame)",
+          "label": "Keep the Android splash until the WebView commits visible content (pre-draw hold released by onPageCommitVisible, bounded at 2 s and logged)",
           "step": "exploit",
           "needsOwner": false,
           "costHours": 1,
           "delta": 1,
-          "state": "proposed",
-          "basis": "D8 (tick-05): white gap after the system splash, 121-137 ms before, 6-83 ms after the D7 change (3 runs); Android side, not the page"
+          "state": "done",
+          "basis": "D8 (tick-05/06): white gap after the system splash 121-137 ms (tick-05 before), 6-83 ms after D7, 29 ms (tick-06 before). After: no white-blank run in 3/3 runs; logcat 'splash released at first page commit after 222/265/285 ms', no timeout. Splash fades straight into the startup screen"
         }
       ],
       "history": [
@@ -1025,11 +1025,16 @@
           "at": "2026-12-08T13:55:00Z",
           "measured": 1,
           "note": "tick-05: D6 (white frame startup->setup) and D7 (half-decoded startup mark) found and fixed; D8 (white gap after Android splash, 6-83 ms) open"
+        },
+        {
+          "at": "2026-12-08T14:05:00Z",
+          "measured": 0,
+          "note": "tick-06: D8 fixed (splash held until the first WebView commit; white gap 0 in 3/3 runs, hold 222-285 ms, no timeout)"
         }
       ],
-      "measured": 1,
-      "measuredAt": "2026-12-08T13:55:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-05"
+      "measured": 0,
+      "measuredAt": "2026-12-08T14:05:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-06"
     },
     {
       "blockerId": "b-media-inference-rails",
