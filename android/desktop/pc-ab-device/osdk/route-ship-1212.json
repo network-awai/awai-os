@@ -256,7 +256,7 @@
       "label": "Owner approves feed offer + manifest (1Password)",
       "costHours": 0.3,
       "needsOwner": true,
-      "state": "partial",
+      "state": "done",
       "basis": "owner approval boundary",
       "attempts": [
         {
@@ -268,6 +268,11 @@
           "at": "2026-12-08T15:00Z",
           "result": "partial",
           "note": "Release manifest for RC 1796450126 made (manifest.mts make-ota at ffecabb1, sha256 a24f1067) and Ed25519-signed with the owner's 1Password approval (release-2026-12; sig sha256 20d56d1e). verify-ota and the Swift signer both verify. Still to do: public release-asset upload of the OTA zip + manifest + sig and the feed offer (publish-index.py after upload)."
+        },
+        {
+          "at": "2026-12-08T15:31Z",
+          "result": "done",
+          "note": "RC 1796450126 published: prerelease awai-meiji-7735hs-1796450126-os-ota (ebcfb031…, 1318894338 B; public range 206). Feed offer network-awai/awai-os#821 (merge e2c3581f) for Generic_x86_64 1796450117/1796450123/1796450125; publish-index.py verified manifest sig, OTA cert pin, target-files pins and public ranges. awai-ota-feed deployed (version 239a8926); public builds.json for all three returns 1796450126."
         }
       ]
     },
@@ -319,9 +324,9 @@
     }
   ],
   "computed": {
-    "at": "2026-12-08T07:12Z",
-    "hoursToDeadline": 91.8,
-    "hoursToFreeze": 67.8,
+    "at": "2026-12-08T15:35Z",
+    "hoursToDeadline": 83.4,
+    "hoursToFreeze": 59.4,
     "H1 WebView home": "20.3 h work left (was 23.3 at tick 28; #773 took 3 h off wizard-restyle), 3 owner steps",
     "H1 before freeze": "14.8 h of feature work (home-webview 5, wizard 5, svc 3, rc-stage 1.5, rc-sign 0.3) by the freeze; 68.8 h of wall time left",
     "best": "H1, unchanged. Constraint moves from the agent home to the setup wizard (AWAI-4358) once AwaiHome is in the RC line.",
@@ -330,6 +335,7 @@
       "feed offer + manifest after VM acceptance",
       "ship decision",
       "customer feed steps"
-    ]
+    ],
+    "latest": "owner-offer done (#821, feed live for 117/123/125). route.mts plan: cost 11.2 h, 2 owner steps left (owner-ship, ship). Constraint moves to unit-ota on 609cbf (HOME check, b-vm-ui-unreachable)."
   }
 }
