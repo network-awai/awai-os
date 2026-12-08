@@ -1274,6 +1274,89 @@
       "measured": 3,
       "measuredAt": "2026-12-08T13:34:34.647Z",
       "measureSource": "http-probes failing: itonami-mishima, hokusai-image-gateway, gaka-macos-image-helper"
+    },
+    {
+      "blockerId": "b-syachi-ui-defects",
+      "issueKey": "JUN-1651",
+      "blocks": [
+        "syachi-desktop"
+      ],
+      "statement": "UI defects seen when driving the Syachi web frontend (vite, in-memory OSDK) in a browser at the desktop sizes (1280x840 default, 720 minimum) and 360x640; never the Tauri dev build (shares the installed app's data dir and keychain item).",
+      "metric": "open UI defects in the last driven session",
+      "unit": "defects",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "manual",
+        "how": "workspaces/claude/syachi-ui-loop: built-in browser viewport emulation, status bar overflow and off-screen controls by JS, pane widths, console errors"
+      },
+      "actions": [
+        {
+          "actionId": "statusbar-fit",
+          "label": "Status bar keeps every control on screen down to the 720px minimum width (informational segments shrink with ellipsis; controls never shrink)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "done",
+          "basis": "S1 (tick-01): at 1280 the bar was 1459 px wide in browser mode, human/日本語/Dark off screen (overflow 179 px). After: overflow 0 at 1280/1024/720. cloud-itonami/app-itonami-syachi#95; merged 30fa555d 2026-12-08T15:05:43Z"
+        },
+        {
+          "actionId": "sidebar-card-fit",
+          "label": "Sidebar cards use minmax(0, 1fr) tracks so a long session title ellipsizes and the row's time stays inside the sidebar",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.3,
+          "delta": 1,
+          "state": "done",
+          "basis": "S3 (tick-01): session row times right edge 343-403 px vs sidebar 320 px (3/3 hidden), card list overflow 91/31 px. After: 0/3 hidden (right 305), overflow 0. cloud-itonami/app-itonami-syachi#95; merged 30fa555d 2026-12-08T15:05:43Z"
+        },
+        {
+          "actionId": "android-compact-layout",
+          "label": "Phone-width Android windows (<600px) start with both sidebars closed so the main view is visible",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": 1,
+          "state": "done",
+          "basis": "S2 (tick-01): at 360x640 app-bar 40 + left 280 + center 0 + right 220 = 540 px; the center has 0 px and the right column is off screen. Desktop minWidth is 720, so this is the Android compact path (runtime.tsx compactAndroid only narrows left to 240 and closes right: center 80 px at 360). Measured: with both sidebars closed 0 elements overflow outside the status bar (which already scrolls). Fix: initialPaneLayout() closes the left sidebar too below 600px; merged cloud-itonami/app-itonami-syachi#96 e3740bd9 2026-12-08T14:56:31Z. Unit tests only; no Android device run."
+        },
+        {
+          "actionId": "page-body-fit",
+          "label": "Page body grid columns use minmax(0, 1fr) so a wide table scrolls inside its box instead of widening every card",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.3,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "S4 (tick-02, 720x840 both sidebars open, center ends x=500): Automations card 3750 px wide, Tasks table right edge 1646. With the fix injected: Automations 480, Tasks 596. cloud-itonami/app-itonami-syachi#97"
+        },
+        {
+          "actionId": "narrow-desktop-center",
+          "label": "Decide how a 720-1000px desktop window keeps a usable center pane (auto-close the right sidebar, or a minimum center width)",
+          "step": "elevate",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "S4b (tick-02): at 720 with both sidebars open (rail 48 + left 280 + right 280) the center pane is 180 px, narrower than the Tasks filter column (240 px min). Behaviour change for desktop; needs a design choice before code."
+        }
+      ],
+      "measured": 2,
+      "measuredAt": "2026-12-08T15:05:00Z",
+      "measureSource": "workspaces/claude/syachi-ui-loop/tick-02",
+      "history": [
+        {
+          "at": "2026-12-08T14:45:00Z",
+          "measured": 3,
+          "note": "tick-01: S1 status bar overflow and S3 sidebar card overflow (both fixed in PR 95, pending merge), S2 360-wide layout open; console errors 0 across 6 views"
+        },
+        {
+          "at": "2026-12-08T15:10:00Z",
+          "measured": 2,
+          "note": "tick-02: S1+S3 merged (#95), S2 merged (#96). New: S4 page body grid overflow at 720 (PR 97 open), S4b center pane 180 px at 720 with both sidebars open. Views at 720: Agent dashboard, Session history, Usage stats, SSH hosts clean; console errors 0"
+        }
+      ]
     }
   ]
 }
