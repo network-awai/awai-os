@@ -1,0 +1,440 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+import { transformSync } from "esbuild";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  MOBILE_STEP_ORDER,
+  PC_STEP_ORDER,
+  createSetupController,
+  getSetupCopy,
+  type SetupBridge,
+  type SetupIdentityAdapter,
+  type SetupSnapshot,
+} from "../src/setup-state.ts";
+
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.endsWith(".tsx")) {
+      const source = fs.readFileSync(fileURLToPath(url), "utf8");
+      const { code } = transformSync(source, {
+        loader: "tsx",
+        format: "esm",
+        jsx: "automatic",
+        sourcefile: url,
+      });
+      return { format: "module", shortCircuit: true, source: code };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const { AgentSetup } = await import("../src/AgentSetup.tsx");
+
+interface MockPlatformOptions {
+  isPC: boolean;
+  locale?: string;
+  secure?: boolean;
+  stage?: number;
+  complete?: boolean;
+  account?: string;
+  hasEthernet?: boolean;
+  hasWifi?: boolean;
+  hasTethering?: boolean;
+  exposeAgentAccess?: boolean;
+}
+
+/** In-memory mirror of SetupPlatform.java transitions plus full call log. */
+function createMockHost(opts: MockPlatformOptions) {
+  const isPC = opts.isPC;
+  const state: SetupSnapshot = {
+    stage: opts.stage ?? 0,
+    complete: opts.complete ?? false,
+    connected: true,
+    validated: true,
+    captive: false,
+    secure: opts.secure ?? true,
+    account: opts.account ?? "unlinked",
+    locale: opts.locale ?? "ja-JP",
+    timeZone: (opts.locale ?? "ja-JP").startsWith("en") ? "America/Los_Angeles" : "Asia/Tokyo",
+    isPC,
+    hasEthernet: opts.hasEthernet ?? isPC,
+    hasWifi: opts.hasWifi ?? true,
+    hasTethering: opts.hasTethering ?? true,
+    identityEnrollment: true,
+    osProvisioning: false,
+    profileTransferUnavailable: true,
+  };
+
+  const retired = (st: number) => !isPC && (st === 1 || st === 2 || st === 3 || st === 6);
+  const forward = (st: number) => {
+    let cur = st;
+    while (retired(cur)) cur += 1;
+    return cur;
+  };
+  const backward = (st: number) => {
+    let cur = st;
+    while (cur > 0 && retired(cur)) cur -= 1;
+    return cur;
+  };
+
+  const calls: Array<{ method: string; args: unknown[] }> = [];
+
+  const transition = (action: string, expected: number, pcMode: boolean): boolean => {
+    if (expected !== state.stage) return false;
+    if (action === "relink" && state.account === "linked") {
+      if (state.complete) {
+        state.account = "deferred";
+        return true;
+      }
+      state.stage = 4;
+      state.complete = false;
+      state.account = "unlinked";
+      return true;
+    }
+    if (!pcMode && action === "link-after-setup" && state.stage === 7 && state.complete && state.account === "deferred") {
+      state.account = "linked";
+      return true;
+    }
+    if (state.complete) return false;
+    if (action === "back" && state.stage > 0) {
+      state.stage = pcMode ? Math.max(0, state.stage - 1) : backward(state.stage - 1);
+      return true;
+    }
+    if (action === "defer" && state.stage === 4) {
+      state.account = "deferred";
+      state.stage = 5;
+      return true;
+    }
+    if (action === "linked" && state.stage === 4) {
+      state.account = "linked";
+      state.stage = 5;
+      return true;
+    }
+    if (action === "next" && state.stage >= 0 && state.stage < 7 && state.stage !== 4) {
+      state.stage = pcMode ? state.stage + 1 : forward(state.stage + 1);
+      return true;
+    }
+    if (
+      action === "finish" &&
+      state.stage === 7 &&
+      state.secure &&
+      (state.account === "deferred" || state.account === "linked")
+    ) {
+      state.complete = true;
+      return true;
+    }
+    return false;
+  };
+
+  const host: SetupBridge = {
+    setupSnapshot: () => JSON.stringify(state),
+    pcSetupSnapshot: () => JSON.stringify(state),
+    setupTransition: (action, expected) => {
+      calls.push({ method: "setupTransition", args: [action, expected] });
+      return transition(action, expected, false);
+    },
+    pcSetupTransition: (action, expected) => {
+      calls.push({ method: "pcSetupTransition", args: [action, expected] });
+      return transition(action, expected, true);
+    },
+    setupSettings: (kind) => {
+      calls.push({ method: "setupSettings", args: [kind] });
+    },
+    setAwaiWallpaper: (target) => {
+      calls.push({ method: "setAwaiWallpaper", args: [target] });
+    },
+    openScreensaverSettings: () => {
+      calls.push({ method: "openScreensaverSettings", args: [] });
+    },
+  };
+  if (opts.exposeAgentAccess !== false) {
+    host.openAgentAccess = () => {
+      calls.push({ method: "openAgentAccess", args: [] });
+      return true;
+    };
+  }
+
+  return { host, state, calls };
+}
+
+function createMockIdentity(account: unknown = null, status = "ready"): SetupIdentityAdapter {
+  return {
+    state: { status },
+    account,
+    begin() {},
+    continueHere() {},
+    cancel() {},
+  };
+}
+
+test("mobile setup walks every step in order, declines Agent access cleanly, and reverses via back()", () => {
+  const { host, calls } = createMockHost({ isPC: false, secure: true });
+  const notifications: string[] = [];
+  const controller = createSetupController({
+    host,
+    identity: createMockIdentity(),
+    notify: (m) => notifications.push(m),
+    requestRender: () => {},
+  });
+
+  const visited: string[] = [];
+  const stepOf = () => {
+    const view = controller.evaluateView();
+    assert.equal(view.show, true);
+    assert.equal(view.kind, "wizard");
+    return view.step;
+  };
+
+  visited.push(stepOf()); // welcome
+  assert.equal(controller.next(), true);
+  visited.push(stepOf()); // account
+  assert.equal(controller.next(), true);
+  visited.push(stepOf()); // privacy
+  assert.equal(controller.next(), true);
+  visited.push(stepOf()); // agent-access
+
+  // Decline Agent access: advances to done and calls nothing that opens a port.
+  assert.equal(controller.declineAgentAccess(), true);
+  visited.push(stepOf()); // done
+  assert.deepEqual(visited, [...MOBILE_STEP_ORDER]);
+  assert.equal(controller.ui.agentAccessDecision, "declined");
+  assert.equal(
+    calls.filter((c) => c.method === "openAgentAccess" || c.method === "setupSettings").length,
+    0,
+  );
+
+  // Back walks symmetrically through agent-access -> privacy -> account -> welcome.
+  const backVisited: string[] = [];
+  for (let i = 0; i < 4; i += 1) {
+    assert.equal(controller.back(), true);
+    backVisited.push(stepOf());
+  }
+  assert.deepEqual(backVisited, ["agent-access", "privacy", "account", "welcome"]);
+
+  // Walk forward again and finish.
+  assert.equal(controller.next(), true); // -> account
+  assert.equal(controller.next(), true); // -> privacy
+  assert.equal(controller.next(), true); // -> agent-access
+  assert.equal(controller.declineAgentAccess(), true); // -> done
+  assert.equal(controller.next(), true); // -> finish
+  assert.deepEqual(controller.evaluateView(), { show: false });
+  assert.equal(notifications.length, 0);
+});
+
+test("PC setup walks all 9 steps (0..6 + agent-access + done) in exact order", () => {
+  const { host, calls } = createMockHost({ isPC: true, secure: true, locale: "en-US" });
+  const controller = createSetupController({
+    host,
+    identity: createMockIdentity(),
+    notify: () => {},
+    requestRender: () => {},
+  });
+
+  const visited: string[] = [];
+  for (;;) {
+    const view = controller.evaluateView();
+    if (!view.show) break;
+    assert.equal(view.kind, "wizard");
+    visited.push(view.step);
+    if (view.step === "agent-access") {
+      assert.equal(controller.declineAgentAccess(), true);
+    } else {
+      assert.equal(controller.next(), true);
+    }
+  }
+
+  assert.deepEqual(visited, [...PC_STEP_ORDER]);
+  assert.ok(calls.every((c) => c.method === "pcSetupTransition"));
+  assert.equal(
+    calls.some((c) => c.method === "openAgentAccess"),
+    false,
+  );
+});
+
+test("Agent access consent: declining opens no port, explicit opt-in calls openAgentAccess once, missing bridge reports unavailable", () => {
+  const declined = createMockHost({ isPC: true, stage: 6, account: "deferred" });
+  const c1 = createSetupController({
+    host: declined.host,
+    notify: () => {},
+    requestRender: () => {},
+  });
+  c1.next(); // enter agent-access
+  const v1 = c1.evaluateView();
+  assert.equal(v1.show && v1.kind === "wizard" && v1.step, "agent-access");
+  c1.declineAgentAccess();
+  assert.equal(c1.ui.agentAccessDecision, "declined");
+  assert.equal(
+    declined.calls.some((c) => c.method === "openAgentAccess" || c.method === "setupSettings"),
+    false,
+  );
+
+  // Explicit opt-in with host bridge present:
+  const optedIn = createMockHost({ isPC: true, stage: 6, account: "deferred", exposeAgentAccess: true });
+  const c2 = createSetupController({
+    host: optedIn.host,
+    notify: () => {},
+    requestRender: () => {},
+  });
+  c2.next(); // enter agent-access
+  assert.equal(optedIn.calls.filter((c) => c.method === "openAgentAccess").length, 0);
+  c2.requestAgentAccess();
+  assert.equal(c2.ui.agentAccessDecision, "requested");
+  assert.equal(optedIn.calls.filter((c) => c.method === "openAgentAccess").length, 1);
+
+  // Explicit opt-in when host omits openAgentAccess: reports unavailable honestly.
+  const noBridge = createMockHost({ isPC: true, stage: 6, account: "deferred", exposeAgentAccess: false });
+  const c3 = createSetupController({
+    host: noBridge.host,
+    notify: () => {},
+    requestRender: () => {},
+  });
+  c3.next();
+  c3.requestAgentAccess();
+  assert.equal(c3.ui.agentAccessDecision, "unavailable");
+});
+
+test("done step refuses completion when screen lock is not set and renders lock guidance", () => {
+  const { host } = createMockHost({ isPC: false, stage: 7, account: "deferred", secure: false });
+  const notices: string[] = [];
+  const controller = createSetupController({
+    host,
+    identity: createMockIdentity(),
+    notify: (m) => notices.push(m),
+    requestRender: () => {},
+  });
+
+  assert.equal(controller.next(), false);
+  assert.equal(notices.length, 1);
+  assert.equal(controller.evaluateView().show, true);
+
+  const html = renderToStaticMarkup(createElement(AgentSetup, { controller }));
+  assert.match(html, /disabled=""/);
+  assert.match(html, /aria-describedby="setup-lock-note"/);
+  assert.match(html, /PIN・パターン・パスワード/);
+});
+
+test("account link-after-setup works only when deferred and requires verified identity", () => {
+  const { host, calls } = createMockHost({ isPC: false, stage: 7, complete: true, account: "deferred" });
+  const id = createMockIdentity({ did: "did:awai:test" }, "linked");
+  const controller = createSetupController({
+    host,
+    identity: id,
+    notify: () => {},
+    requestRender: () => {},
+  });
+
+  assert.equal(controller.canLinkAccount(), true);
+  assert.equal(controller.evaluateView().show, false);
+
+  controller.openAccountLink();
+  const v = controller.evaluateView();
+  assert.equal(v.show && v.kind === "wizard" && v.step, "account");
+  assert.equal(controller.confirmLinkedAccount(), true);
+  assert.deepEqual(calls.at(-1), { method: "setupTransition", args: ["link-after-setup", 7] });
+  assert.equal(controller.canLinkAccount(), false);
+});
+
+test("settings, wallpaper, and screensaver bridge methods preserve exact SetupPlatform / HostActivity calls", () => {
+  const { host, calls } = createMockHost({ isPC: true });
+  const controller = createSetupController({
+    host,
+    notify: () => {},
+    requestRender: () => {},
+  });
+
+  controller.openSettings("language");
+  controller.openSettings("accessibility");
+  controller.openSettings("ethernet");
+  controller.openSettings("wifi");
+  controller.openSettings("tether");
+  controller.openSettings("datetime");
+  controller.openSettings("lock");
+  controller.applyWallpaper();
+  controller.openScreensaver();
+
+  assert.deepEqual(calls, [
+    { method: "setupSettings", args: ["language"] },
+    { method: "setupSettings", args: ["accessibility"] },
+    { method: "setupSettings", args: ["ethernet"] },
+    { method: "setupSettings", args: ["wifi"] },
+    { method: "setupSettings", args: ["tether"] },
+    { method: "setupSettings", args: ["datetime"] },
+    { method: "setupSettings", args: ["lock"] },
+    { method: "setAwaiWallpaper", args: ["both"] },
+    { method: "openScreensaverSettings", args: [] },
+  ]);
+});
+
+test("AgentSetup renders every PC step in both ja and en without error and includes AWAI-4341 consent copy", () => {
+  for (const locale of ["ja-JP", "en-US"]) {
+    const { host } = createMockHost({ isPC: true, locale, secure: true });
+    const controller = createSetupController({
+      host,
+      identity: createMockIdentity(),
+      notify: () => {},
+      requestRender: () => {},
+    });
+    const copy = getSetupCopy(locale.startsWith("en") ? "en" : "ja", true);
+
+    for (const expectedStep of PC_STEP_ORDER) {
+      const view = controller.evaluateView();
+      assert.equal(view.show && view.kind === "wizard" && view.step, expectedStep);
+      const html = renderToStaticMarkup(createElement(AgentSetup, { controller }));
+      assert.ok(html.includes(`data-stage="${expectedStep}"`), `missing data-stage=${expectedStep}`);
+      if (expectedStep === "agent-access") {
+        assert.ok(html.includes(copy.agentAccessTurnOn));
+        assert.ok(html.includes(copy.agentAccessNotNow));
+        assert.ok(html.includes(copy.agentAccessStatusOff));
+        controller.declineAgentAccess();
+      } else {
+        controller.next();
+      }
+    }
+  }
+});
+
+test("Awai setup never writes user_setup_complete or device_provisioned (runtime + source check)", () => {
+  // 1. Runtime check: no recorded bridge call mentions provisioning flags.
+  const { host, calls } = createMockHost({ isPC: true, secure: true });
+  const controller = createSetupController({
+    host,
+    notify: () => {},
+    requestRender: () => {},
+  });
+  while (controller.evaluateView().show) {
+    const v = controller.evaluateView();
+    if (v.show && v.kind === "wizard" && v.step === "agent-access") {
+      controller.declineAgentAccess();
+    } else {
+      controller.next();
+    }
+  }
+  const serializedCalls = JSON.stringify(calls);
+  assert.doesNotMatch(serializedCalls, /user_setup_complete|device_provisioned|DEVICE_PROVISIONED/i);
+
+  // 2. Source check: no executable write/assignment/API call targets provisioning flags.
+  const files = ["../src/setup-state.ts", "../src/AgentSetup.tsx", "../src/entry.tsx"];
+  for (const rel of files) {
+    const src = fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+    const nonComment = src
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("//") && !line.trim().startsWith("*"))
+      .join("\n");
+    assert.doesNotMatch(
+      nonComment,
+      /user_setup_complete|device_provisioned|DEVICE_PROVISIONED|Settings\.(Global|Secure)/,
+      `${rel} must never reference or write provisioning flags in code`,
+    );
+  }
+});
+
+test("client.js selects React setup by explicit flag without silent fallback to legacy setup.js", () => {
+  const clientSrc = fs.readFileSync(new URL("../../client/client.js", import.meta.url), "utf8");
+  assert.match(clientSrc, /dataset\.setupEngine/);
+  assert.match(clientSrc, /AwaiAgentHome\?\.mountSetup/);
+  assert.match(clientSrc, /throw new Error\(['"]React setup selected/);
+});

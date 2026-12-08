@@ -7,7 +7,7 @@
   "scripts": {
     "compile": "maker -i home-ontology.mts -o home-ontology.json",
     "build": "node build.mts",
-    "test": "node --test test/engine.test.mts"
+    "test": "node --test test/engine.test.mts test/setup.test.mts"
   },
   "dependencies": {
     "@osdk/api": "2.96.0",
