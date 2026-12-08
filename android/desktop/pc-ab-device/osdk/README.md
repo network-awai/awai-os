@@ -211,3 +211,11 @@ It enforces a WIP limit equal to throughput × the target lead time.
 node flow.mts snapshot --team "Awai Network" --drum AWAI-4349 --target-lead-days 3 --out flow-snapshot-awai.json
 node flow.mts admit --in flow-snapshot-awai.json --issue AWAI-1234 [--feeds-drum]
 ```
+
+## Shipping OS profile (AWAI-4349)
+
+`ship-os.mts` decides which build is fit to ship. `ship-os-7735hs.json` lists the criteria, each with its probe and basis, and one measurement per criterion for every candidate build: pass, fail or unknown, each with its source. A candidate ships only when every required criterion is measured pass, and unknown never counts as pass. The profile also records platform constraints every candidate has to live with. One example is the firmware boot order the TPM policy was sealed under.
+
+```bash
+node ship-os.mts assess --in ship-os-7735hs.json   # add --json for machine-readable output
+```

@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T02:17:50Z",
+  "recordedAt": "2026-12-08T02:45:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -375,7 +375,7 @@
       "blocks": [
         "609cbf boots without a PXE detour; owner request 2026-12-08"
       ],
-      "statement": "609cbf's firmware tries PXE before NVMe at every boot (firmware DHCPDISCOVERs are logged as 'ignored' by the fleet dnsmasq).",
+      "statement": "609cbf's firmware tries PXE before NVMe at every boot. The GBL TPM policy was sealed under that order: NVMe-first was tried on 2026-12-08 and GBL refused its slot storage, so the order was restored. Dropping the PXE detour needs a TPM NV re-commission under the new order.",
       "metric": "firmware PXE DHCPDISCOVERs from 0c:47:a9:60:9c:bf at the latest boot",
       "unit": "discovers",
       "comparator": "<=",
@@ -383,28 +383,28 @@
       "probe": "gad: grep the fleet dnsmasq.log for the MAC; count ignored DISCOVERs between the last two Android leases",
       "actions": [
         {
-          "actionId": "ctrl-alt-del-del-f7",
+          "actionId": "bios-nvme-first",
           "kind": "exploit",
-          "label": "kvm-pilot: Ctrl+Alt+Del, then Delete/F7 during POST; set Boot Option #1 = NVMe (route-609cbf-bios.json)",
+          "label": "Set NVMe first in the BIOS through the Comet",
           "needsOwner": false,
-          "state": "blocked",
-          "basis": "1Password approval for op run timed out twice (02:15:10, 02:17:15); nothing sent"
+          "state": "failed",
+          "basis": "GBL AWAI_EFI_REFUSED=SLOT_STORAGE at 02:33Z; reverted 02:39Z"
         },
         {
-          "actionId": "owner-1password-approve",
-          "kind": "subordinate",
-          "label": "Owner approves the 1Password prompt for op run (comet.env)",
-          "needsOwner": true,
-          "state": "proposed",
-          "basis": "op run needs a fresh approval once the session expires"
-        },
-        {
-          "actionId": "owner-power-button",
+          "actionId": "tpm-recommission-nvme-first",
           "kind": "elevate",
-          "label": "Owner presses the power button; agent sends Delete through the Comet",
+          "label": "Re-commission the TPM NV indexes under the NVMe-first order (VM first, then unit), as in task vm-tpm-recommission",
           "needsOwner": true,
           "state": "proposed",
-          "basis": "route-609cbf-bios.json edge owner-power-button"
+          "basis": "fact tpm-pcr4-7; owner approval for unit deployment"
+        },
+        {
+          "actionId": "accept-pxe-first",
+          "kind": "redefine",
+          "label": "Accept PXE-first as the shipping boot order (fleet recovery uses PXE) and close this blocker",
+          "needsOwner": true,
+          "state": "proposed",
+          "basis": "fact fleet-uses-pxe; constraint boot-order-sealed"
         }
       ],
       "history": [
@@ -414,11 +414,18 @@
           "from": null,
           "to": "b-bios-pxe-first-609cbf",
           "reason": "owner request: NVMe before PXE; reboot via Power key x2 and long press failed (route-609cbf-bios.json, PR #747 fe6269cc)"
+        },
+        {
+          "at": "2026-12-08T02:45:00Z",
+          "field": "statement",
+          "from": "609cbf's firmware tries PXE before NVMe at every boot (firmware DHCPDISCOVERs are logged as 'ignored' by the fleet dnsmasq).",
+          "to": "redefined",
+          "reason": "NVMe-first made GBL refuse SLOT_STORAGE and panic (TPM NV bound to PCR4); order restored. Removing the PXE detour needs a TPM re-commission under the new order (owner gate), so the blocker is now that re-commission, not the BIOS setting."
         }
       ],
       "measured": 1,
-      "measuredAt": "2026-12-08T02:17:50Z",
-      "measureSource": "gad dnsmasq.log: DHCPDISCOVER ignored at 02:04:40 before the 02:06:32 Android lease"
+      "measuredAt": "2026-12-08T02:45:00Z",
+      "measureSource": "gad dnsmasq.log: ignored PXE DISCOVERs at 02:39:19-02:39:46 after the restore"
     }
   ]
 }
