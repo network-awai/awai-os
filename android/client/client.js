@@ -184,11 +184,14 @@ function syncMotion(){
 document.addEventListener('visibilitychange',syncMotion);
 window.awaiVisibility=hidden=>{hostHidden=hidden;syncMotion();};
 const isPC = ()=> !!(native && native.isPC);
+// AWAI-4358: keep one host element per React root. A new element on every render made React unmount and remount,
+// so images and icons reloaded and flashed on each setup step and Home refresh.
+let homeHost=null;
 function home() {
   // Agent home v1 (AWAI-4357): React + @osdk/react over the on-device Home ontology (android/agent-home).
   // The Home APK loads agent-home.js before this script; the classic view below stays for the other runtimes.
   if(mode==='home'&&window.AwaiAgentHome){
-    const ht=homeCopy(uiLocale());const p=el('div','agent-home');root.append(p);
+    const ht=homeCopy(uiLocale());if(!homeHost)homeHost=el('div','agent-home');const p=homeHost;root.append(p);
     window.AwaiAgentHome.mount(p,native,{launch,launchCategory,openStore:()=>host?host.openStore():navigate('discover'),openAgenda:openYotei,
       openSettings:()=>host?host.openAppearance():notify(ht.androidSettingsNote),openAllApps:()=>navigate('apps'),
       chooseHome:host&&!native.isDefaultHome?()=>host.chooseHome():undefined,linkAccount:setup.canLinkAccount()?()=>setup.openAccountLink():undefined});
@@ -299,15 +302,17 @@ function createReactSetup() {
     notify,
     requestRender: () => render(),
   });
+  let container = null;
   return {
     render() {
       const view = controller.evaluateView();
       if (!view.show) {
         window.AwaiAgentHome.unmountSetup();
+        container = null;
         return false;
       }
       window.AwaiAgentHome.unmount();
-      const container = el('div', 'agent-setup');
+      if (!container) container = el('div', 'agent-setup');
       root.append(container);
       window.AwaiAgentHome.mountSetup(container, {
         controller,
