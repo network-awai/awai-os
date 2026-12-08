@@ -342,7 +342,11 @@ const setup = mode !== 'home' || setupEngine === 'legacy'
 // AWAI-4358 (D9): leaving Home for another route keeps Home's React root (homeHost is only detached), so coming back
 // shows the loaded Home instead of its loading state. Setup still unmounts.
 function render(){refresh();if(window.AwaiAgentHome&&route!=='home'){window.AwaiAgentHome.unmountSetup?.();}const t=copy();document.documentElement.lang=t.lang;syncMotion();root.replaceChildren();if(native.temporaryStorage){const notice=el('p','session-notice',t.temporaryStorageNotice);notice.setAttribute('role','status');root.append(notice);}if(mode==='home'&&setup.render())return;if(mode==='store'&&!domain.validCatalog(JSON.stringify(catalog),Math.floor(Date.now()/1000))){const p=page(t.invalidCatalogTitle);p.append(el('p','',t.invalidCatalogBody));return;}({home,apps:drawer,discover,detail,review,library,updates:()=>library(true),yotei,torihiki:()=>renderTorihiki({root,page,el,button,notify,client:torihikiClient,state:torihikiState})}[route]||discover)();}
-window.awaiRefresh=()=>{try{render();if(native.message)notify(native.message);}catch{notify(copy().refreshError);}};
+// AWAI-4358 D17: the host refreshes on every resume (HostActivity.onResume). render() takes Home's kept tree out of the page
+// and puts it back, which blurs the focused control, so a keyboard user came back from a system dialog or another app with
+// focus on <body>. Keep focus on the same control when it is still in the page.
+window.awaiRefresh=()=>{const focused=document.activeElement;try{render();if(native.message)notify(native.message);}catch{notify(copy().refreshError);}
+  if(focused&&focused!==document.body&&focused.isConnected&&document.activeElement!==focused)focused.focus({preventScroll:true});};
 window.awaiGoHome=()=>navigate('home');
 window.awaiBack=()=>{if(mode==='home'&&setup.back())return true;const dialog=document.querySelector('dialog[open]');if(dialog){dialog.close();return true;}if(mode==='torihiki'&&torihikiState.view){torihikiState.view=null;render();return true;}if(route==='home'||(mode==='store'&&route==='discover')||(mode==='yotei'&&route==='yotei')||(mode==='torihiki'&&route==='torihiki'))return false;navigate(mode==='home'?'home':mode==='yotei'?'yotei':mode==='torihiki'?'torihiki':'discover');return true;};
 async function bootstrap(){
