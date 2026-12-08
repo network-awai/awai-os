@@ -67,3 +67,11 @@ test("the PC layout stacks into one column below 720px (D16)", () => {
   // the base .ah-root is the phone flex column whose children keep their content size
   assert.match(css, /\.ah-root > \* \{ flex-shrink:0; \}/);
 });
+
+test("a host refresh keeps focus on the same control (D17)", () => {
+  const client = fs.readFileSync(new URL("../../client/client.js", import.meta.url), "utf8");
+  const i = client.indexOf("window.awaiRefresh=");
+  const body = client.slice(i, client.indexOf("};", i) + 2);
+  assert.match(body, /const focused=document\.activeElement;try\{render\(\)/);
+  assert.match(body, /focused\.isConnected&&document\.activeElement!==focused\)focused\.focus\(\{preventScroll:true\}\)/);
+});

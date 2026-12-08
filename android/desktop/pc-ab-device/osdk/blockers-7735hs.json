@@ -1139,6 +1139,16 @@
           "delta": -1,
           "state": "done",
           "basis": "tick-16: portrait 800x1280 (602 CSS px) kept two columns (Apps 2 per row, half the screen empty). A first one-column grid attempt collapsed the agenda row to 48px; flex column fixed it. Fix build: portrait flex, Apps 6 per row, no clipped section; landscape 962 px still grid"
+        },
+        {
+          "actionId": "refresh-keeps-focus",
+          "label": "Host refresh on resume keeps focus on the same control",
+          "step": "android/client/client.js window.awaiRefresh restores the focused element after render(); test/home-nav.test.mts",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -1,
+          "state": "done",
+          "basis": "tick-18: after the default-home dialog, the Store or an app and Back, focus was on <body> (render() re-inserts Home and blurs it). Fix build: focus back on Make Awai Home the default home / Get Itonami / Calendar with keyboard (ring), on Camera without a ring after a tap. Default home role unchanged (launcher3)"
         }
       ],
       "history": [
@@ -1246,11 +1256,21 @@
           "at": "2026-12-09T04:10:00Z",
           "measured": 0,
           "note": "tick-17: portrait All apps keyboard (Escape, focus return) and portrait dark mode fine; one first-Enter miss right after rotation+night-mode change did not reproduce in 4 tries (unconfirmed, not counted); new defects 0"
+        },
+        {
+          "at": "2026-12-09T04:20:00Z",
+          "measured": 1,
+          "note": "tick-18: D17 returning from another activity left keyboard focus on <body>"
+        },
+        {
+          "at": "2026-12-09T04:35:00Z",
+          "measured": 0,
+          "note": "tick-18 fix build: focus kept across resume for keyboard and touch"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T04:10:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-17"
+      "measuredAt": "2026-12-09T04:35:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-18"
     },
     {
       "blockerId": "b-home-avd-lock",
