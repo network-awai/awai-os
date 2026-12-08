@@ -504,10 +504,14 @@
         {
           "at": "2026-12-08T05:49:00Z",
           "measured": 216
+        },
+        {
+          "at": "2026-12-08T06:12:00Z",
+          "measured": 239
         }
       ],
-      "measured": 239,
-      "measuredAt": "2026-12-08T06:12:00Z",
+      "measured": 271,
+      "measuredAt": "2026-12-08T06:45:00Z",
       "measureSource": "last cycleId itonami-qwen4-2026-12-08T02-13-37-582Z in kanji hourly-dapp-inference-ledger (owned by another session; not run here)"
     },
     {
