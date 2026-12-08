@@ -51,3 +51,20 @@ test("route-609cbf.json: valid, reachable, and every failed edge records an atte
   else assert.equal(p.path.at(-1)!.to, r.goal);
   for (const x of r.edges.filter(x => x.state === "failed")) assert.ok(x.attempts?.length, `${x.actionId} has no attempt`);
 });
+
+test("route-7735hs-fresh-install.json: the Comet route and the USB route each reach the welcome screen", () => {
+  const r: Route = JSON.parse(readFileSync(new URL("./route-7735hs-fresh-install.json", import.meta.url), "utf8"));
+  const only = (keep: (id: string) => boolean): Route => ({ ...r, edges: r.edges.filter(x => keep(x.actionId)) });
+  const comet = plan(only(id => !id.startsWith("usb-")));
+  const usb = plan(only(id => !id.startsWith("comet-") && !id.startsWith("pxe-")));
+  for (const p of [comet, usb]) { assert.equal(p.reachable, true); assert.equal(p.path.at(-1)!.to, r.goal); }
+  // The Comet route needs a person once (cabling and the power button); the USB route needs one at every step but the last.
+  assert.equal(comet.ownerSteps, 1);
+  assert.equal(usb.ownerSteps, usb.path.length - 1);
+  // Every step of the Comet route was run on a unit; the planner prefers it.
+  for (const x of comet.path) assert.ok(x.attempts?.length, `${x.actionId} has no unit run`);
+  assert.deepEqual(plan(r).path.map(x => x.actionId), comet.path.map(x => x.actionId));
+  // The offline USB installer does not exist yet, so the USB route still fetches the image over the LAN.
+  assert.ok(usb.path.some(x => x.actionId === "usb-install-rc-over-lan"));
+  for (const x of r.edges.filter(x => x.state === "failed")) assert.ok(x.attempts?.length, `${x.actionId} has no attempt`);
+});
