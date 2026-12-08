@@ -1,6 +1,6 @@
 {
   "schema": "awai.blockers.v0",
-  "recordedAt": "2026-12-08T09:00:00Z",
+  "recordedAt": "2026-12-08T09:16:00Z",
   "blockers": [
     {
       "blockerId": "b-gad-disk-4349",
@@ -802,8 +802,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0,
-          "state": "proposed",
-          "basis": "AVD Awai_Home_AWAI4357; earlier run rejected the component-override"
+          "state": "done",
+          "basis": "AVD Awai_Home_AWAI4357; earlier run rejected the component-override; done 2026-12-08 09:15Z: role fallback -> network.awai.home, recents = Quickstep RecentsActivity, HOME key -> AwaiHome, 0 crashes (emulator API 35, AOSP Launcher3 with the same manifest edit)"
         }
       ],
       "history": [
@@ -811,6 +811,11 @@
           "at": "2026-12-08T08:58:00Z",
           "measured": 0,
           "note": "126 and 125 VM: AVB green, restart loop, no UI"
+        },
+        {
+          "at": "2026-12-08T09:15:00Z",
+          "measured": 0,
+          "note": "mechanism verified on the emulator; the RC 126 image itself still unobserved (unit check after OTA)"
         }
       ],
       "measured": 0,
