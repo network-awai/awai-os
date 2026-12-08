@@ -19,3 +19,13 @@ test("the startup mark is the small WebP, preloaded and decoded before paint", (
   assert.match(html, /<link rel="preload" as="image" href="assets\/awai-startup-mark-320\.webp"/);
   assert.ok(fs.statSync(new URL("../../client/assets/awai-startup-mark-320.webp", import.meta.url)).size < 16 * 1024);
 });
+
+test("the host keeps the splash until the WebView commits visible content, with a bounded, logged hold (D8)", () => {
+  const host = fs.readFileSync(new URL("../../shared/src/network/awai/platform/HostActivity.java", import.meta.url), "utf8");
+  assert.match(host, /static final long SPLASH_HOLD_MAX_MS = 2000;/);
+  assert.match(host, /addOnPreDrawListener\(/);
+  assert.match(host, /if \(!pageVisible && held < SPLASH_HOLD_MAX_MS\) return false;/);
+  assert.match(host, /removeOnPreDrawListener\(this\)/);
+  assert.match(host, /onPageCommitVisible\(WebView view,String url\) \{ pageVisible=true; \}/);
+  assert.match(host, /splash hold timed out after /);
+});

@@ -45,6 +45,11 @@ public abstract class HostActivity extends Activity {
     private final Set<String> onlineUrls=new HashSet<>();
     private JSONArray cachedApps;
     private boolean ready;
+    // AWAI-4358 (D8): keep the system splash until the WebView has committed visible content. Without this the splash
+    // left at the activity's first frame and the empty window background showed for 120-140 ms before the page painted.
+    // The hold is bounded so a page that never commits cannot keep the splash up; a timeout is logged, not hidden.
+    static final long SPLASH_HOLD_MAX_MS = 2000;
+    private volatile boolean pageVisible;
     protected volatile boolean installing;
     protected abstract String mode();
     @Override public void onCreate(Bundle saved) {
@@ -65,6 +70,17 @@ public abstract class HostActivity extends Activity {
             view.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom)); return insets;
         });
         setContentView(frame);
+        final View content = findViewById(android.R.id.content);
+        final long holdStart = SystemClock.uptimeMillis();
+        content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                long held = SystemClock.uptimeMillis() - holdStart;
+                if (!pageVisible && held < SPLASH_HOLD_MAX_MS) return false;
+                content.getViewTreeObserver().removeOnPreDrawListener(this);
+                android.util.Log.i("AwaiHost", (pageVisible ? "splash released at first page commit after " : "splash hold timed out after ") + held + " ms");
+                return true;
+            }
+        });
         try { assets = new HashSet<>(Arrays.asList(new String(Integrity.read(getAssets().open("assets.list"),65536),StandardCharsets.UTF_8).split("\n"))); }
         catch (Exception e) { fail(Strings.get(this, "awai_assets_unreadable")); return; }
         if("store".equals(mode())){
@@ -113,6 +129,7 @@ public abstract class HostActivity extends Activity {
                     return new WebResourceResponse(mime,"UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),getAssets().open(file));
                 } catch (IOException e) { return denied(); }
             }
+            @Override public void onPageCommitVisible(WebView view,String url) { pageVisible=true; }
             @Override public void onPageFinished(WebView view,String url) { ready=true; }
         });
         if("store".equals(mode()))AutoUpdater.sync(this);
