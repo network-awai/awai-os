@@ -56,6 +56,19 @@ Start should open Language with 日本語 first. Selecting it should continue se
 in Japanese. Confirm that another language and the Accessibility button still
 work through the upstream flow.
 
+`setupwizard-awai-desktop-welcome.patch` (applied by `apply-setupwizard-welcome.sh`)
+applies a shared `Theme.AwaiSetup` theme (soft blue gradient background, Awai
+primary blue `#2154A4` / dark `#B5CFFF`, rounded white/dark cards, pill footer
+buttons, and matching dialogs) across all non-managed-profile, non-TV
+LineageSetupWizard pages: Welcome (phone and `w600dp` layouts), Language,
+Date & time (including timezone/date/time pickers), Missing SIM, Restore intro,
+Location services, Update recovery, LineageOS features, Theme, Navigation,
+Device info, Finish (Awai mark and reveal tint), and the `setup_loading_page`
+transition screen used by Network, Biometric, Screen lock, and Device-specific
+steps (whose actual UI is hosted by Settings or other external packages outside
+SetupWizard). Provisioning, page order, diagnostics default (`false`), and the
+managed-profile and TV flows are unchanged.
+
 Use the Mainline Generic Welcome patch for this target. The earlier
 `scripts/operator/same-build` kit supplies its own SetupWizard patch for that
 build path. Both include the diagnostics opt-in default.
