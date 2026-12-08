@@ -977,7 +977,7 @@
       "threshold": 0,
       "probe": {
         "kind": "manual",
-        "how": "workspaces/claude/awai-home-ui-loop/flow.sh OUT pc APK: screenrecord, scene-cut frames, page errors, setupRemounts counter; home.sh OUT pc: Home interactions (All apps -> back, agenda -> back, scroll), counts Home loading-state appearances; phone mode runs flow.sh first (mobile setup is separate from PC setup); cdp forwards to webview_devtools_remote_<pidof network.awai.home> (the first socket can be the Store)"
+        "how": "workspaces/claude/awai-home-ui-loop/flow.sh OUT pc APK: screenrecord, scene-cut frames, page errors, setupRemounts counter; home.sh OUT pc: Home interactions (All apps -> back, agenda -> back, scroll), counts Home loading-state appearances; phone mode runs flow.sh first (mobile setup is separate from PC setup); cdp forwards to webview_devtools_remote_<pidof network.awai.home> (the first socket can be the Store); adb is pinned to -s ${ANDROID_SERIAL:-emulator-5554} (tick-12: a second device made the cleanup fail); kbd.sh OUT N: Tab walk with focused element, focus ring, :focus-visible and screencap per press"
       },
       "actions": [
         {
@@ -1186,11 +1186,21 @@
           "at": "2026-12-09T02:45:00Z",
           "measured": 0,
           "note": "tick-11 fix build: Store listed once; errors 0, loadingShown 0"
+        },
+        {
+          "at": "2026-12-09T02:50:00Z",
+          "measured": 0,
+          "note": "tick-12: font_scale 1.3 pc fits, new defects 0. A second adb device joined mid-run; the test PIN clear failed and the AVD keeps an unknown test PIN (owner decision pending on how to remove it)"
+        },
+        {
+          "at": "2026-12-09T03:06:00Z",
+          "measured": 0,
+          "note": "tick-13: keyboard walk, 22 stops in reading order, all with a visible focus ring and in view; new defects 0"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T02:45:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-11"
+      "measuredAt": "2026-12-09T03:06:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-13"
     },
     {
       "blockerId": "b-media-inference-rails",
