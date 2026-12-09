@@ -243,6 +243,17 @@ class HomeDefault(unittest.TestCase):
         for key in ("yoteiAdd", "yoteiEmpty", "yoteiSave", "yoteiSaveFailed"):
             self.assertEqual(js.count(key + ":"), 2, key)
 
+    def test_torihiki_text_follows_ui_language(self):
+        # AWAI-4358 D44: Torihiki showed Japanese in an English UI. Every Japanese literal is now the first
+        # argument of L(ja, en), which picks by <html lang> (set by client.js).
+        import re
+        js = (BUILD_PY.parent / "client/torihiki.js").read_text()
+        self.assertIn("const L = (ja, en) =>", js)
+        code = re.sub(r"//[^\n]*", "", js)
+        rest = re.sub(r"L\((?:'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`),", "L(", code)
+        self.assertEqual(re.findall(r"[\u3040-\u30ff\u4e00-\u9fff]+", rest), [])
+        self.assertNotIn("const REASON_TEXT = {", js)  # built per call, not frozen at import
+
     def test_client_pages_give_mouse_hover_feedback(self):
         # AWAI-4358 D42: All apps tiles, back and filled buttons had no :hover style for a mouse on a PC.
         css = (BUILD_PY.parent / "client/client.css").read_text()
