@@ -243,6 +243,13 @@ class HomeDefault(unittest.TestCase):
         for key in ("yoteiAdd", "yoteiEmpty", "yoteiSave", "yoteiSaveFailed"):
             self.assertEqual(js.count(key + ":"), 2, key)
 
+    def test_event_form_buttons_keep_focus_on_tap(self):
+        # AWAI-4358 D46: the first tap on Save was lost when the name had a space (the blur scrolled the dialog first).
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        body = js[js.index("function eventForm("):]
+        body = body[:body.index("\n")]
+        self.assertIn("f.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});", body)
+
     def test_torihiki_text_follows_ui_language(self):
         # AWAI-4358 D44: Torihiki showed Japanese in an English UI. Every Japanese literal is now the first
         # argument of L(ja, en), which picks by <html lang> (set by client.js).
