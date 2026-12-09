@@ -1582,11 +1582,16 @@
           "at": "2026-12-09T08:20:32Z",
           "measured": 0,
           "note": "tick-48: D39 found and fixed in this PR; open defects 0 after merge"
+        },
+        {
+          "at": "2026-12-09T08:46:18Z",
+          "measured": 0,
+          "note": "tick-49: regression suite on main 9a84ffb: 16 PASS + D35 FAIL caused by an ANR dialog taking the Enter key (host load); D35 rerun PASS; 0 regressions"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T08:20:32Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-48"
+      "measuredAt": "2026-12-09T08:46:18Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-49 (suite 17/17 on main 9a84ffb after a D35 rerun)"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1604,7 +1609,7 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.6,
-      "measuredAt": "2026-12-09T08:20:32Z",
+      "measuredAt": "2026-12-09T08:46:18Z",
       "measureSource": "new-angle ticks 43 keyboard and package changes (D37), 45 system palette change (D38), 46 notification shade (0), 47 uninstall/reinstall and low storage (0), 48 reduce motion and battery saver live (D39) = 3 defects / 5 ticks",
       "actions": [
         {
@@ -1649,13 +1654,13 @@
         },
         {
           "actionId": "angle-regression-suite",
-          "label": "Run the angle regression suite (suite.sh: D20, D22-D27, D29-D31, D33-D37) against every merged Home build, with a pass/fail line per defect",
+          "label": "Run the angle regression suite (suite.sh: D20, D22-D27, D29-D31, D33-D39) against every merged Home build, with a pass/fail line per defect",
           "step": "workspaces/claude/awai-home-ui-loop/suite.sh; each angle restores its device setting and test PIN; results in the tick README",
           "needsOwner": false,
           "costHours": 3,
           "delta": 0,
           "state": "done",
-          "basis": "Drum-buffer-rope: 10 of 11 new angles found a defect, one angle per tick, so manual probing is the constraint and a fixed defect can silently return. The suite does not lower the discovery rate directly; it stops regressions of D20-D29 and frees tick time for new angles. | done 2026-12-09 tick-36: suite.sh covers D20, D22-D27, D29, D30; first run on main 0cfd0cc 9/9 pass after fixing 4 suite faults (precondition, CDP retries, D29 check scope, counters); D26 flaky once under host load | 2026-12-09 tick-44: 15/15 pass on main 3fdec85 (after D34-D37), 24.5 min; longer than a 15-minute tick, so it runs once per merged Home build, not every tick"
+          "basis": "Drum-buffer-rope: 10 of 11 new angles found a defect, one angle per tick, so manual probing is the constraint and a fixed defect can silently return. The suite does not lower the discovery rate directly; it stops regressions of D20-D29 and frees tick time for new angles. | done 2026-12-09 tick-36: suite.sh covers D20, D22-D27, D29, D30; first run on main 0cfd0cc 9/9 pass after fixing 4 suite faults (precondition, CDP retries, D29 check scope, counters); D26 flaky once under host load | 2026-12-09 tick-44: 15/15 pass on main 3fdec85 (after D34-D37), 24.5 min; longer than a 15-minute tick, so it runs once per merged Home build, not every tick | 2026-12-09 tick-49: main 9a84ffb (after D38, D39) 16/17, D35 failed because a host-load ANR dialog took the Enter (Close app); probe now detects the dialog; D35 rerun PASS: 17/17"
         },
         {
           "actionId": "probe-app-angles",
@@ -1858,6 +1863,11 @@
           "at": "2026-12-09T08:20:32Z",
           "measured": 0.6,
           "note": "tick-48: animator scale 0 while Home was in front left the background moving (D39); fixed in this PR with an animator-scale observer and a power-save receiver; added to suite.sh. Second user not probed (would create an Android user: owner decision)"
+        },
+        {
+          "at": "2026-12-09T08:46:18Z",
+          "measured": 0.6,
+          "note": "tick-49: suite run, no new angle; value unchanged at 0.6"
         }
       ]
     },
@@ -2289,9 +2299,9 @@
           "basis": "Needs owner approval for a self-hosted runner and its security boundary."
         }
       ],
-      "measured": 0.39,
-      "measuredAt": "2026-12-09T07:50:49Z",
-      "measureSource": "runner.mts rolling 24 h to 2026-12-09T07:50:49Z: not-acquired share 0.39, 41 finished attempts",
+      "measured": 0.37,
+      "measuredAt": "2026-12-09T08:24:16Z",
+      "measureSource": "runner.mts rolling 24 h to 2026-12-09T08:24:16Z: not-acquired share 0.37, 43 finished attempts",
       "history": [
         {
           "at": "2026-12-08T15:40:00Z",
@@ -2337,6 +2347,11 @@
           "at": "2026-12-09T07:50:49Z",
           "measured": 0.39,
           "note": "re-measured with runner.mts: not-acquired share 0.39 over the last 24 h (41 finished attempts, superseded excluded); no Syachi UI run since 04:44Z"
+        },
+        {
+          "at": "2026-12-09T08:24:16Z",
+          "measured": 0.37,
+          "note": "re-measured: not-acquired share 0.37 (43 finished attempts)"
         }
       ]
     },
@@ -2910,8 +2925,8 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 18.78,
-      "measuredAt": "2026-12-09T08:02:59Z",
+      "measured": 23.7,
+      "measuredAt": "2026-12-09T08:46:18Z",
       "measureSource": "workspaces/claude/awai-home-ui-loop: uptime samples 2026-12-09 15:18 14.61, 15:36 6.65, 16:39 24.71, 16:44 17.39, 16:47 12.02, 16:50 16.69, 16:52 16.25 (JST); 6 of 7 above 8",
       "actions": [
         {
@@ -2955,6 +2970,11 @@
           "at": "2026-12-09T08:02:59Z",
           "measured": 18.78,
           "note": "tick-47 probe start loads 29.94 and 18.78; gate-input-probes done; the remaining action needs the owner (reduce-host-load)"
+        },
+        {
+          "at": "2026-12-09T08:46:18Z",
+          "measured": 23.7,
+          "note": "tick-49 suite start load 23.70; the D35 probe (start load 7.88) met an ANR dialog that took its Enter and closed Home (am_kill user request after error): host load costs false FAILs even under the per-probe gate; suite.sh now also marks runs with an ANR dialog UNRELIABLE"
         }
       ]
     }
