@@ -193,6 +193,16 @@
       "id": "609cbf-rc127-readback",
       "statement": "RC 1796450127 on 609cbf via the pilot feed (#883, prerelease awai-meiji-7735hs-1796450127-os-ota; manifest 6345f965 signed with the owner's 1Password approval): Updater offered 711f70c4 (full, 1.3 GB), applied 04:33:01-04:34:15Z (kSuccess, 'Update successfully applied'), reboot from the Updater 04:34:44Z. After boot (Wi-Fi adb from gad, mDNS 192.168.1.35:45173): incremental 1796450127 user, slot _b (from _a), green, locked, boot_completed 1, bootreason reboot,ota; marker awai-4349-rc127-marker-20261209T0431Z kept; HOME network.awai.home; system_server up, crash buffer empty; Agent access still installed and gad's key reconnected. Ethernet-only adb not exercised (owner: Wi-Fi suffices for this unit).",
       "source": "gad adb, 2026-12-09T04:31-04:36Z (AWAI-4349)"
+    },
+    {
+      "id": "agent-access-stays-609cbf",
+      "statement": "Owner decision 2026-12-09: Agent access stays on and gad stays paired on 609cbf; it is not turned off before the unit moves on (\"agent off にしなくて良い\"). This replaces the earlier reminder to turn it off.",
+      "source": "Claude Code session b1e335ef, 2026-12-09"
+    },
+    {
+      "id": "609cbf-tz-gmt",
+      "statement": "609cbf (ja locale) runs on GMT: the setup Ready step shows 'ja・GMT' and the status bar shows UTC time. The setup flow does not ask for or set a time zone.",
+      "source": "609cbf screencap 04:41Z (AWAI-4349)"
     }
   ],
   "tasks": [

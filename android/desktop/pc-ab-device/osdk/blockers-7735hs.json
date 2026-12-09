@@ -978,7 +978,7 @@
           "needsOwner": false,
           "costHours": 0.5,
           "delta": 1,
-          "state": "proposed",
+          "state": "done",
           "basis": "unit-ota already in route; owner offers the OTA",
           "attempts": [
             {
@@ -1019,10 +1019,17 @@
           "at": "2026-12-08T09:15:00Z",
           "measured": 0,
           "note": "mechanism verified on the emulator; the RC 126 image itself still unobserved (unit check after OTA)"
+        },
+        {
+          "at": "2026-12-09T04:50:00Z",
+          "field": "measured",
+          "from": 0,
+          "to": 1,
+          "reason": "609cbf RC 127 home screen observed over adb (screencap 04:41Z): lock screen, then after a swipe unlock topResumedActivity network.awai.home/.HomeActivity showing the React setup 'Ready' step. The VM still cannot reach UI; the unit check replaces it."
         }
       ],
-      "measured": 0,
-      "measuredAt": "2026-12-08T08:58:00Z",
+      "measured": 1,
+      "measuredAt": "2026-12-09T04:50:00Z",
       "measureSource": "gad VM runs run.m8UGzc (126) and run.R8NNjf (125) QMP screendumps"
     },
     {
@@ -2310,8 +2317,8 @@
       "threshold": 0,
       "comparator": "<=",
       "unit": "facts",
-      "measured": 1,
-      "measuredAt": "2026-12-09T03:22:00Z",
+      "measured": 0,
+      "measuredAt": "2026-12-09T04:50:00Z",
       "measureSource": "GL.iNet KVM HDMI frame",
       "probe": {
         "kind": "manual"
@@ -2397,6 +2404,13 @@
           "from": null,
           "to": "rc127",
           "reason": "Second OTA cycle on the unit (126 -> 127) passed the same checks; boot mark still not readable without root"
+        },
+        {
+          "at": "2026-12-09T04:50:00Z",
+          "field": "measured",
+          "from": 1,
+          "to": 0,
+          "reason": "RC 127 boot on 609cbf: vold 'Checkpoint: Marked slot as booted successfully.' at 04:35:04Z in logcat (read over Wi-Fi adb right after the reboot; the line had rotated out before for RC 126). Build, slot, HOME, data were already verified."
         }
       ],
       "actions": [
@@ -2503,8 +2517,8 @@
       "probe": {
         "kind": "manual"
       },
-      "measured": 9,
-      "measuredAt": "2026-12-09T02:55:00Z",
+      "measured": 3,
+      "measuredAt": "2026-12-09T04:50:00Z",
       "measureSource": "toc-unit-readback.json observed touches, 609cbf RC 126 cycle",
       "actions": [
         {
@@ -2586,6 +2600,13 @@
           "from": null,
           "to": "ethernet adb needs a new RC",
           "reason": "tt-screen and an RC with the Ethernet patch both need a new build; gad disk (b-gad-disk-4349) is upstream of both"
+        },
+        {
+          "at": "2026-12-09T04:50:00Z",
+          "field": "measured",
+          "from": 9,
+          "to": 3,
+          "reason": "RC 127 cycle (toc-unit-readback.json cycles): OTA approval, 1Password manifest approval, Wi-Fi remark; no KVM, no wireless-debug step, no cable"
         }
       ]
     },
