@@ -203,6 +203,11 @@
       "id": "609cbf-tz-gmt",
       "statement": "609cbf (ja locale) runs on GMT: the setup Ready step shows 'ja・GMT' and the status bar shows UTC time. The setup flow does not ask for or set a time zone.",
       "source": "609cbf screencap 04:41Z (AWAI-4349)"
+    },
+    {
+      "id": "609cbf-rc128-readback",
+      "statement": "RC 1796450128 on 609cbf via the pilot feed (#905): applied in 76 s (kSuccess), slot _b -> _a, green, locked, boot_completed, bootreason reboot,ota, vold boot mark 09:02:53Z, user-data marker kept, HOME network.awai.home v17 (versionName 0.1.16) showing the React setup Ready step. Defect: the Ready step's Agent access row reads 'オフ・接続不可' although adb_wifi_enabled=1, network.awai.agentaccess is installed and gad is connected over Wi-Fi TLS adb.",
+      "source": "gad adb 192.168.1.35:37551, 2026-12-09T08:59-09:05Z (AWAI-4357)"
     }
   ],
   "tasks": [

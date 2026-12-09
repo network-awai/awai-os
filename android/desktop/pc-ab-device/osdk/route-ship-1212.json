@@ -345,13 +345,18 @@
       "label": "RC 128 = RC 127 + current AwaiHome bundle (D32 phone wording, D33 GMT visible, D34 All apps search freeze); stage like 127, delegated sign (4 entries), OTA 127->128 on 609cbf after owner approval",
       "costHours": 3,
       "needsOwner": false,
-      "state": "partial",
+      "state": "done",
       "basis": "2026-12-09T06:10:00Z: D34 (#893) freezes Home with 124 apps on All apps search; RC 127 ships the older bundle. The OTA itself still needs the owner's yes, counted in owner-ship.",
       "attempts": [
         {
           "at": "2026-12-09T08:40:00Z",
           "result": "partial",
           "note": "RC 1796450128 built and signed: AwaiHome v17 from main 0073eb96 (D32-D35, D37; not D38 #898) signed home-apk #34 (75182ab2); target files staged from 127 (boot images unchanged, donor unchanged, QA verify ok); product vbmeta #35 (6d99df37, rollback 5); full A/B OTA payload sigs #36/#37, whole-file #38; signed OTA 5cb47622 (1318966131 B) verifies against the OTA release cert. Left: release manifest (owner 1Password), prerelease asset, feed offer 127->128 and the OTA to 609cbf (owner approval)."
+        },
+        {
+          "at": "2026-12-09T09:10:00Z",
+          "result": "done",
+          "note": "RC 1796450128 on 609cbf: manifest 7b6474d2 signed (owner 1Password), prerelease awai-meiji-7735hs-1796450128-os-ota, feed offer 127->128 (#905, Worker 16c515dc). Updater applied 09:00:49-09:02:05Z (kSuccess), reboot 09:02:31Z. After boot: 1796450128 user, slot _a, green, locked, bootreason reboot,ota, boot mark 09:02:53Z, marker kept, HOME network.awai.home versionCode 17. Found: the setup Ready step shows Agent access 'オフ・接続不可' while adb_wifi_enabled=1 and gad's key is connected."
         }
       ]
     },
@@ -405,6 +410,6 @@
       "ship decision",
       "customer feed steps"
     ],
-    "latest": "2026-12-09T06:10:00Z: added rc128-home-fixes (3 h) before owner-ship: D34 is a freeze in the shipped Home bundle"
+    "latest": "2026-12-09T09:10:00Z: rc128-home-fixes done on 609cbf; left owner-ship, ship"
   }
 }

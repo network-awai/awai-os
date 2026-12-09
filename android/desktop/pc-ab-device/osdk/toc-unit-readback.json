@@ -96,6 +96,16 @@
         ],
         "count": 3,
         "note": "no KVM login, no wireless-debugging step, no cable; down from 9 in the RC 126 cycle"
+      },
+      {
+        "cycle": "609cbf RC 128, 2026-12-09",
+        "touches": [
+          "approval (\"RC 128 を公開して 609cbf に OTA で入れて\")",
+          "1Password approval for the release manifest",
+          "1Password desktop pop-up during payload signing"
+        ],
+        "count": 3,
+        "note": "the pop-up touch was caused by the agent's signing-window miscount and the retry; without it 2"
       }
     ]
   },
