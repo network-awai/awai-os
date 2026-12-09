@@ -1429,6 +1429,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-70 fixed/after-save.png vs d53-1 (statusIn DIALOG). network-awai/awai-os#958, squash eec7998 2026-12-09T19:58:44Z (next RC)"
+        },
+        {
+          "actionId": "d54-shared-date-formatter",
+          "label": "Yotei list and Store log built a new Intl.DateTimeFormat per row; one per list (perf cleanup, not a user-visible defect)",
+          "step": "client.js yotei/store log",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "done",
+          "basis": "tick-71 yotei-perf bench: 200 new formatters 20 ms warm, 0.4-5.2 s after a cold start; shared 0-57 ms. network-awai/awai-os#960, squash 4ad1443 2026-12-09T20:27:21Z (next RC)"
         }
       ],
       "history": [
@@ -1806,11 +1816,16 @@
           "at": "2026-12-09T19:59:27Z",
           "measured": 0,
           "note": "tick-70 found D52 and D53 and fixed both (#957, #958)"
+        },
+        {
+          "at": "2026-12-09T20:27:57Z",
+          "measured": 0,
+          "note": "tick-71: no user-visible defect; D54 perf cleanup merged (#960)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T19:59:27Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-70"
+      "measuredAt": "2026-12-09T20:27:57Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-71"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1827,9 +1842,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1.4,
-      "measuredAt": "2026-12-09T19:59:27Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-70",
+      "measured": 1,
+      "measuredAt": "2026-12-09T20:27:57Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-71",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2172,6 +2187,11 @@
           "at": "2026-12-09T19:59:27Z",
           "measured": 1.4,
           "note": "tick-70 new angle (full event list) found 2 (D52, D53). Window ticks 64, 66, 67, 69, 70 = 2+1+1+1+2 = 7/5 = 1.4"
+        },
+        {
+          "at": "2026-12-09T20:27:57Z",
+          "measured": 1,
+          "note": "tick-71 angle (Yotei startup with 200 events) found 0 user-visible defects (D54 is a perf cleanup, not counted). Window ticks 66, 67, 69, 70, 71 = 1+1+1+2+0 = 5/5 = 1.0"
         }
       ]
     },
@@ -3272,8 +3292,8 @@
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
       "measured": 14,
-      "measuredAt": "2026-12-09T19:59:27Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-70: 1-minute load 6-24 during the tick",
+      "measuredAt": "2026-12-09T20:27:57Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-71: 1-minute load 9-15 during the tick",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3431,6 +3451,11 @@
           "at": "2026-12-09T19:59:27Z",
           "measured": 14,
           "note": "tick-70: one device run lost its typed input at load 24 and one seed timed out at load 20; the probe now fills the name through CDP when input text is lost, so it no longer waits for low load"
+        },
+        {
+          "at": "2026-12-09T20:27:57Z",
+          "measured": 14,
+          "note": "tick-71: Yotei cold start 0.4 s to DOMContentLoaded when uncontended vs 18-55 s at load 12-15"
         }
       ],
       "secondaryMetric": {
@@ -3515,7 +3540,7 @@
         "how": "adb -s emulator-5554 logcat -d -b events | grep am_anr | grep network.awai.home, counted over the stated probing window (the events buffer rotates: record the window and missing coverage); /data/anr/anr_* for the main-thread stack"
       },
       "measured": 4.2,
-      "measuredAt": "2026-12-09T16:42:34Z",
+      "measuredAt": "2026-12-09T20:27:57Z",
       "measureSource": "workspaces/claude/awai-home-ui-loop/tick-65: swiftshader, counted from /data/anr: 5 ANRs in 72 min of probing (15:50-16:22Z run 5 at load 11-20; 16:22-16:42Z run 0 at load 6-20) = 4.2/h; 0 in 32 min earlier at load 7-10",
       "actions": [
         {
@@ -3599,6 +3624,11 @@
           "at": "2026-12-09T19:59:27Z",
           "measured": 4.2,
           "note": "tick-70: Yotei raised isn't responding in every run with 200 events, at load 6-24 (also below the load-11 line seen for Home). Possibly the 200-row render on the main thread; not measured separately yet"
+        },
+        {
+          "at": "2026-12-09T20:27:57Z",
+          "measured": 4.2,
+          "note": "tick-71: Yotei ANR trace (0 events) shows the main thread waiting on RenderThread (HardwareRenderer.setStopped), the same emulator render path as Home. Loop-installed apps run uncompiled (dexopt run-from-apk); cmd package compile -m speed reached only verify and did not change cold start (6-29 s). Yotei cold start reached DOMContentLoaded in 0.4 s once and 18-55 s under load 12-15, so the ANRs follow host load, not the 200-row render"
         }
       ]
     }
