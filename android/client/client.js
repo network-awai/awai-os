@@ -18,14 +18,17 @@ const host = window.AwaiHost;
 const problems = clientRuntimeProblems(domain.descriptor, [], location.origin);
 if (problems.length) throw new Error('Invalid shared runtime descriptor');
 // No external operations or app-origin APIs. The original canonical broker is used unchanged.
-const broker = createClientOperationBroker({ runtime: domain.descriptor, requestedCapabilities: [],
-  approvedOperations: [], hostSupportedOperations: [], consentHost:createClientConsentHost() });
-void broker;
 let native = host ? JSON.parse(host.snapshot()) : { mode:'store', platform:'nixos', runtime:'browser', apps:[], installed:{}, agenda:[] };
+// AWAI-4358 D60: the shared consent host defaults to Japanese. Torihiki's consent dialog (the approval before it fetches
+// prices or sends an order) and this broker's dialog were created without a locale, so an English UI asked for approval in
+// Japanese. They now use the UI language, as the Store's download consent already does (online.js createOnline).
+const broker = createClientOperationBroker({ runtime: domain.descriptor, requestedCapabilities: [],
+  approvedOperations: [], hostSupportedOperations: [], consentHost:createClientConsentHost({ locale: uiLocale() }) });
+void broker;
 let mode = native.mode;
 let route = mode === 'home' ? 'home' : mode === 'yotei' ? 'yotei' : mode === 'torihiki' ? 'torihiki' : 'discover';
 let torihikiClient = null;
-if (mode === 'torihiki') { try { torihikiClient = createTorihiki(domain.descriptor); } catch { torihikiClient = null; } }
+if (mode === 'torihiki') { try { torihikiClient = createTorihiki(domain.descriptor, location.origin, createClientConsentHost({ locale: uiLocale() })); } catch { torihikiClient = null; } }
 const torihikiState = {};
 let selectedId = 'network.itonami.yotei';
 // AWAI-3502: Tauri v3 itonami apps that keep everything on the device (android/local-apps.json).
