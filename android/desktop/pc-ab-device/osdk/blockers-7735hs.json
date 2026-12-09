@@ -3214,8 +3214,18 @@
           "needsOwner": false,
           "costHours": 2,
           "delta": 1,
-          "state": "in-progress",
-          "basis": "gad 57 GiB after reclaiming RC 126/127 (evidence archived to awai-4357-evidence-rc126-127, OTAs are GitHub assets); previous from-scratch build 13409 steps, 18 GiB out uncompressed"
+          "state": "done",
+          "basis": "gad 57 GiB after reclaiming RC 126/127 (evidence archived to awai-4357-evidence-rc126-127, OTAs are GitHub assets); previous from-scratch build 13409 steps, 18 GiB out uncompressed; 2026-12-09T11:30:44Z: built 11238/11238, APK d3101ec1 (versionCode 5, AwaiSetup resources, no native libs); accepted on the arm64 Lineage AVD"
+        },
+        {
+          "actionId": "rc130",
+          "label": "Sign with platform-apk (delegated for org.lineageos.setupwizard), stage RC 130 with Home v19 (suite 20/20 on b78401b4), drop the stale oat, OTA to 609cbf",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "signing window: 3 slots after 14:47Z (apk x2 + vbmeta), OTA signatures after ~2026-12-10T08:39Z"
         }
       ]
     }
