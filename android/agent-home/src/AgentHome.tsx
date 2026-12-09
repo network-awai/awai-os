@@ -112,6 +112,9 @@ function Section({ title, children, className = "" }: { title: string; children:
   );
 }
 
+// AWAI-4358 D22: same rule as setupLang and client.js: Japanese for ja, English for every other locale.
+export function homeLang(locale: string): "ja" | "en" { return String(locale).toLowerCase().startsWith("ja") ? "ja" : "en"; }
+
 export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActions; lang?: Lang; pcHint?: boolean }) {
   const device = useOsdkObjects(HomeDevice);
   const agents = useOsdkObjects(HomeAgent);
@@ -122,7 +125,7 @@ export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActi
   const d = device.data?.[0] as Record<string, string> | undefined;
   // Before HomeDevice loads, use the page language (client.js sets <html lang>) instead of assuming Japanese,
   // so the loading state matches the UI locale (AWAI-4358: "読み込み中…" showed under en-US).
-  const lang: Lang = forced ?? (String(d?.locale ?? pageLocale()).toLowerCase().startsWith("en") ? "en" : "ja");
+  const lang: Lang = forced ?? homeLang(d?.locale ?? pageLocale());
   const t = COPY[lang];
   const error = device.error ?? agents.error ?? apps.error ?? events.error;
   if (error) return <div className="ah-root" role="alert"><p className="ah-error">{t.failed}</p></div>;
