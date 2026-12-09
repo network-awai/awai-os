@@ -270,6 +270,13 @@ class HomeDefault(unittest.TestCase):
         body = body[:body.index("\n")]
         self.assertIn("document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();", body)
 
+    def test_confirmation_dialogs_space_their_buttons(self):
+        # AWAI-4358 D56: confirmation buttons touched (no gap in the dialog); Yotei's delete did not name the event.
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("dialog[open]:not(.kotoba-client-consent) { display:flex; flex-direction:column; gap:1rem; }", css)
+        self.assertIn("d.append(el('h2','',yt.yoteiDeleteConfirm),el('p','muted',event.title),", js)
+
     def test_event_form_buttons_keep_focus_on_tap(self):
         # AWAI-4358 D46: the first tap on Save was lost when the name had a space (the blur scrolled the dialog first).
         js = (BUILD_PY.parent / "client/client.js").read_text()
