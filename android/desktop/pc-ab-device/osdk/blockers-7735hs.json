@@ -90,6 +90,16 @@
           "delta": 0,
           "state": "proposed",
           "basis": "measured 2026-12-08: 125's services.jar equals that tree's Soong intermediate; the threshold for this build is set from the measured delta of the first run, not from the 60 GiB full-build estimate"
+        },
+        {
+          "actionId": "drop-rc117-raw-keep-zst",
+          "label": "Delete workspaces/claude/awai-4316-rc-factory/out/Awai-7735HS-1796450117-Factory-RC.raw (29 GiB); keep its .zst and both .sha256 (the raw is rebuilt exactly by zstd -d)",
+          "step": "exploit",
+          "needsOwner": true,
+          "costHours": 0.05,
+          "delta": 29,
+          "state": "proposed",
+          "basis": "2026-12-09T03:30Z: .zst sha256 OK; zstd -dc .zst | sha256sum = 912fcca0…de221 = the .raw.sha256; not referenced by pxe-hosts.json, /etc/dnsmasq*, /srv; no process holds it (lsof). RC 117 is superseded by RC 125/126. Deleting is permanent, so the owner confirms."
         }
       ],
       "history": [
@@ -127,10 +137,24 @@
           "from": 46.7,
           "to": 39,
           "reason": "df on gad 16:19Z: 39 GiB free. RC 126 publication added staging/target-files-1796450126.zip (signed target-files, pinned b116cc22 in the feed offer); 117/123/125 are hardlinks. Kept as publication evidence until 126 ships."
+        },
+        {
+          "at": "2026-12-09T03:34:00Z",
+          "field": "measured",
+          "from": 39,
+          "to": 39,
+          "reason": "df -BG / on gad 03:28Z: 39G avail of 914G"
+        },
+        {
+          "at": "2026-12-09T03:34:00Z",
+          "field": "note",
+          "from": null,
+          "to": "inventory",
+          "reason": "Other large workspaces are held: codex/awai-3064-mainline-real-build 175G (a running qemu VM and nbd clients use it), claude/awai-3612-v2-transition (a watcher runs), awai-4258-arm64-avd 46G and awai-4316-uefi-enroll 49G (evidence, no compressed copy). Only the RC 117 raw has a verified lossless copy."
         }
       ],
       "measured": 39,
-      "measuredAt": "2026-12-08T16:30:00Z",
+      "measuredAt": "2026-12-09T03:34:00Z",
       "measureSource": "ssh gad df -BG / 2026-12-08T16:19Z"
     },
     {
