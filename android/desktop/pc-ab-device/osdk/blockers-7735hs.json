@@ -1333,12 +1333,12 @@
         {
           "actionId": "d44-torihiki-ui-language",
           "label": "Torihiki follows the UI language: 15 Japanese strings in the English UI (Torihiki · 市場 #1, devnet・デモ専用, 単一シーケンサー, 担保の裏付けなし, マーク価格, 未取得, ...)",
-          "step": "exploit",
+          "step": "221 Japanese literals (186 unique) in torihiki.js -> L(ja, en) by <html lang>; REASON_TEXT built per call",
           "needsOwner": false,
-          "costHours": 2,
+          "costHours": 1.5,
           "delta": 1,
-          "state": "proposed",
-          "basis": "tick-61 run3 itonami-a11y.sh en-US japanese n:15"
+          "state": "done",
+          "basis": "tick-61 run3 itonami-a11y.sh en-US japanese n:15. Fixed: network-awai/awai-os#937, squash c6e95ca 2026-12-09T12:37:14Z. tick-62 run1 en-US 0 Japanese; run3 Trade/Chart/Account tabs (real taps) 0 Japanese in visible text"
         }
       ],
       "history": [
@@ -1666,11 +1666,16 @@
           "at": "2026-12-09T12:21:49Z",
           "measured": 1,
           "note": "tick-61 Itonami apps per UI language: D43 Yotei Japanese-only in English (fixed #935), D44 Torihiki 15 Japanese strings in English (open)"
+        },
+        {
+          "at": "2026-12-09T12:38:16Z",
+          "measured": 0,
+          "note": "D44 fixed (#937). Torihiki en-US 0 Japanese strings on all three tabs; ja unchanged"
         }
       ],
-      "measured": 1,
-      "measuredAt": "2026-12-09T12:21:49Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-61"
+      "measured": 0,
+      "measuredAt": "2026-12-09T12:38:16Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-62"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1688,8 +1693,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.4,
-      "measuredAt": "2026-12-09T12:21:49Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-61",
+      "measuredAt": "2026-12-09T12:38:16Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-62",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1992,6 +1997,11 @@
           "at": "2026-12-09T12:21:49Z",
           "measured": 0.4,
           "note": "tick-61 new angle (Itonami apps per UI language) found 2 (D43, D44). Window ticks 57, 58, 59, 60, 61 = 0+0+0+0+2 = 0.4, above 0.2 again: the language angle had only been run on Home itself"
+        },
+        {
+          "at": "2026-12-09T12:38:16Z",
+          "measured": 0.4,
+          "note": "tick-62 was a fix tick (D44), not a new-angle tick: discovery not re-measured, stays 0.4 until the next new-angle ticks"
         }
       ]
     },
@@ -3211,6 +3221,11 @@
           "at": "2026-12-09T12:21:49Z",
           "measured": 8.06,
           "note": "tick-61 during the peer's second AVD (emulator-5580): load 39, Awai Home ANR dialog in front, the Yotei Add event probe could not run (dismissed with Wait). Not re-measured; one more voided probe"
+        },
+        {
+          "at": "2026-12-09T12:38:16Z",
+          "measured": 8.06,
+          "note": "tick-61/62 ANR analysis: Home main thread waiting on the render thread (HardwareRenderer.nSyncAndDrawFrame / nSetStopped), 43.8 s runnable vs 7.4 s running, guest CPU pressure avg10 59-71%: starvation, not Home code. tick-62 run2 voided by a spike to 40 with one AVD (Zoom and coreaudiod top host CPU); rerun passed"
         }
       ],
       "secondaryMetric": {
