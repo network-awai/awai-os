@@ -2181,12 +2181,12 @@
     {
       "blockerId": "b-unit-126-home-blank",
       "statement": "609cbf on RC 126: build, slot, boot mark and HOME package not yet read back (adb off); screen shows AwaiHome first-run as HOME",
-      "metric": "unverified post-OTA facts on 609cbf (build, slot, boot mark, HOME package)",
+      "metric": "unverified post-OTA facts on 609cbf (boot-success mark only; build, slot, HOME verified)",
       "threshold": 0,
       "comparator": "<=",
       "unit": "facts",
-      "measured": 3,
-      "measuredAt": "2026-12-09T02:36:00Z",
+      "measured": 1,
+      "measuredAt": "2026-12-09T03:22:00Z",
       "measureSource": "GL.iNet KVM HDMI frame",
       "probe": {
         "kind": "manual"
@@ -2251,6 +2251,20 @@
           "from": null,
           "to": "agent access tried",
           "reason": "Owner chose Agent access (03:00:45Z). Settings > System > エージェントのアクセス opened; オンにする showed 'adb pair 10.10.10.98:<port> <code>'; gad paired at 03:02Z ('Successfully paired'). But no adb connect endpoint: no _adb-tls-connect mDNS service, nmap 1024-65535 finds no open port, Settings > Wireless debugging still says 'IP アドレスとポート: 利用不可 (Wi-Fi が切断されています)', and toggling wireless debugging off/on shows the toast 'Wi-Fi ネットワークに接続してください'. Cause: RC 125/126 services.jar predates frameworks-base-adb-ethernet.patch (#727; route-609cbf basis), so AdbDebuggingManager finds no Wi-Fi and never starts the TLS port. Pairing works without the patch."
+        },
+        {
+          "at": "2026-12-09T03:22:00Z",
+          "field": "measured",
+          "from": 3,
+          "to": 1,
+          "reason": "adb over Wi-Fi from gad (192.168.1.35, paired by Agent access): ro.build.version.incremental=1796450126 (user, release-keys), ro.boot.slot_suffix=_a (was _b before the OTA), verifiedbootstate=green, vbmeta.device_state=locked, sys.boot_completed=1, ro.boot.bootreason=reboot,ota; HOME resolves to network.awai.home/.HomeActivity; marker /sdcard/Download/awai-4357-marker.txt kept (user data survived the OTA). Boot-success mark: not readable on a user build without root (no update_engine_client, boot logs rotated); indirect evidence only."
+        },
+        {
+          "at": "2026-12-09T03:22:00Z",
+          "field": "metric",
+          "from": "unverified post-OTA facts on 609cbf (build, slot, boot mark, HOME package)",
+          "to": "unverified post-OTA facts on 609cbf (boot-success mark only; build, slot, HOME verified)",
+          "reason": "boot mark needs root or an on-device status screen (tt-screen)"
         }
       ],
       "actions": [
@@ -2261,7 +2275,7 @@
           "needsOwner": false,
           "costHours": 0.5,
           "delta": 1,
-          "state": "proposed",
+          "state": "done",
           "basis": "cause unknown: may be Home still loading, a launcher/WebView failure, or a SystemUI failure",
           "attempts": [
             {
@@ -2328,8 +2342,18 @@
           "needsOwner": true,
           "costHours": 0.1,
           "delta": 3,
-          "state": "proposed",
+          "state": "done",
           "basis": "Owner chose Agent access (03:00:45Z). Settings > System > エージェントのアクセス opened; オンにする showed 'adb pair 10.10.10.98:<port> <code>'; gad paired at 03:02Z ('Successfully paired'). But no adb connect endpoint: no _adb-tls-connect mDNS service, nmap 1024-65535 finds no open port, Settings > Wireless debugging still says 'IP アドレスとポート: 利用不可 (Wi-Fi が切断されています)', and toggling wireless debugging off/on shows the toast 'Wi-Fi ネットワークに接続してください'. Cause: RC 125/126 services.jar predates frameworks-base-adb-ethernet.patch (#727; route-609cbf basis), so AdbDebuggingManager finds no Wi-Fi and never starts the TLS port. Pairing works without the patch."
+        },
+        {
+          "actionId": "boot-mark-on-status-screen",
+          "label": "Show the slot's boot-success mark on the AwaiHome 端末の状態 screen (tt-screen), readable by the KVM or a privileged app",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 3,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "user build: no root, no update_engine_client"
         }
       ]
     },
@@ -2430,6 +2454,56 @@
           "from": null,
           "to": "ethernet adb needs a new RC",
           "reason": "tt-screen and an RC with the Ethernet patch both need a new build; gad disk (b-gad-disk-4349) is upstream of both"
+        }
+      ]
+    },
+    {
+      "blockerId": "b-eth-wifi-coexist",
+      "issueKey": "AWAI-4357",
+      "blocks": [
+        "unit-ota",
+        "b-owner-touches-unit-readback"
+      ],
+      "statement": "Wired LAN and Wi-Fi do not stay up together on 609cbf, so adb (Wi-Fi) and DHCP/OTA (wired) need a cable pulled by a person",
+      "metric": "network paths up at the same time on 609cbf (wired eth0 with 10.10.10.98, Wi-Fi with adb TLS)",
+      "unit": "paths",
+      "comparator": ">=",
+      "threshold": 2,
+      "probe": {
+        "kind": "manual"
+      },
+      "measured": 1,
+      "measuredAt": "2026-12-09T03:22:00Z",
+      "measureSource": "ip link / dumpsys connectivity over adb, 03:20Z",
+      "actions": [
+        {
+          "actionId": "wifi-always-requested",
+          "label": "After the cable is back: settings put global wifi_always_requested 1 over adb, then check both paths (q-eth-wifi-coexist)",
+          "step": "exploit",
+          "needsOwner": true,
+          "costHours": 0.3,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "needs the owner's choice (unit-debug rule) and the cable plugged back"
+        },
+        {
+          "actionId": "eth-adb-rc",
+          "label": "RC with frameworks-base-adb-ethernet.patch (AWAI-4349)",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 6,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "gated by b-gad-disk-4349 and an OTA approval"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-09T03:22:00Z",
+          "field": "created",
+          "from": null,
+          "to": 1,
+          "reason": "Wired and Wi-Fi did not coexist on 609cbf: with eth0 validated (10.10.10.98, default network), Wi-Fi refused to connect three times at 03:18:25-28Z ('CMD_START_CONNECT but no requests and not connected, bailing': no network request needs Wi-Fi while Ethernet satisfies them). eth0 lost carrier at 03:18:32Z (NO-CARRIER; most likely the cable was pulled), and Wi-Fi connected at 03:18:34Z. settings global wifi_always_requested=0. Owner: \"以前も 有線lab と wifi が両立しないというケースで対応したはずでは. osdk で記録制御\". The OSDK held no earlier record of it (only q-eth-ipv4, DHCP on Ethernet); recorded now."
         }
       ]
     }

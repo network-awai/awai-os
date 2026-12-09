@@ -168,6 +168,21 @@
       "id": "agent-access-ui-defects-rc126",
       "statement": "Agent access UI on RC 126: (1) the body text is clipped at the left edge; (2) after pairing it shows no 'adb connect' line (README says it does); (3) the activity opens full screen over Settings.",
       "source": "KVM frames 2026-12-09T03:01-03:03Z"
+    },
+    {
+      "id": "609cbf-rc126-readback",
+      "statement": "adb over Wi-Fi from gad (192.168.1.35, paired by Agent access): ro.build.version.incremental=1796450126 (user, release-keys), ro.boot.slot_suffix=_a (was _b before the OTA), verifiedbootstate=green, vbmeta.device_state=locked, sys.boot_completed=1, ro.boot.bootreason=reboot,ota; HOME resolves to network.awai.home/.HomeActivity; marker /sdcard/Download/awai-4357-marker.txt kept (user data survived the OTA). Boot-success mark: not readable on a user build without root (no update_engine_client, boot logs rotated); indirect evidence only.",
+      "source": "gad adb -s 192.168.1.35:42331, 2026-12-09T03:19-03:21Z (AWAI-4357)"
+    },
+    {
+      "id": "eth-wifi-no-coexist",
+      "statement": "Wired and Wi-Fi did not coexist on 609cbf: with eth0 validated (10.10.10.98, default network), Wi-Fi refused to connect three times at 03:18:25-28Z ('CMD_START_CONNECT but no requests and not connected, bailing': no network request needs Wi-Fi while Ethernet satisfies them). eth0 lost carrier at 03:18:32Z (NO-CARRIER; most likely the cable was pulled), and Wi-Fi connected at 03:18:34Z. settings global wifi_always_requested=0.",
+      "source": "609cbf logcat (EthernetTracker, IpClient/eth0, WifiClientModeImpl) and ip link, 2026-12-09T03:18-03:20Z (AWAI-4357)"
+    },
+    {
+      "id": "awaihome-default-button-while-default",
+      "statement": "AwaiHome is the resolved default HOME on RC 126 (resolve-activity), yet its home screen offers 'Awai Home を既定のホームにする': the button is shown when it is not needed (UI defect).",
+      "source": "609cbf resolve-activity 03:19Z vs KVM frame 02:29Z"
     }
   ],
   "tasks": [
@@ -1680,6 +1695,58 @@
           "label": "Read build from Settings > デバイス情報 through the KVM only",
           "taskIds": [],
           "breaksRequirement": "slot and boot-success mark are not shown in Settings",
+          "failureProbability": 0.0,
+          "reworkHours": 0
+        }
+      ],
+      "choice": {
+        "optionId": "adbt2-owner-wifi",
+        "decidedBy": "Kawasaki Jun (owner)",
+        "decidedAt": "2026-12-09T03:18:34Z",
+        "source": "Claude Code session b1e335ef, 2026-12-09: \"Wi-Fi に接続した\""
+      },
+      "outcome": {
+        "at": "2026-12-09T03:22:00Z",
+        "note": "adb connected over Wi-Fi at once (Agent access on, gad paired). Wired and Wi-Fi did not coexist on 609cbf: with eth0 validated (10.10.10.98, default network), Wi-Fi refused to connect three times at 03:18:25-28Z ('CMD_START_CONNECT but no requests and not connected, bailing': no network request needs Wi-Fi while Ethernet satisfies them). eth0 lost carrier at 03:18:32Z (NO-CARRIER; most likely the cable was pulled), and Wi-Fi connected at 03:18:34Z. settings global wifi_always_requested=0."
+      }
+    },
+    {
+      "questionId": "q-eth-wifi-coexist",
+      "issueKey": "AWAI-4357",
+      "kind": "unit-debug",
+      "unit": "609cbf",
+      "question": "Wired LAN (DHCP, OTA from gad) and Wi-Fi (adb on RC 126) do not stay up together on 609cbf. How do we keep both, so nobody pulls a cable for each readback?",
+      "method": "toc-cpm",
+      "boundaries": [
+        "no-account-linking",
+        "no-owner-credential-entry",
+        "evidence-before-state-change",
+        "stop-at-new-security-prompt"
+      ],
+      "options": [
+        {
+          "optionId": "coexist-wifi-always-requested",
+          "label": "Set settings global wifi_always_requested=1 over adb: ConnectivityService keeps a background request for Wi-Fi, so Wi-Fi stays connected while Ethernet is the default network. Reversible with =0.",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.25,
+          "reworkHours": 0.3,
+          "note": "A device setting, not a security grant; Wi-Fi is already joined by the owner. Unverified on this build until measured."
+        },
+        {
+          "optionId": "coexist-eth-adb-rc",
+          "label": "Ship an RC whose services.jar has frameworks-base-adb-ethernet.patch: adb then works on Ethernet alone, Wi-Fi is not needed",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.3,
+          "reworkHours": 6,
+          "note": "Needs gad disk (b-gad-disk-4349) and an owner OTA approval; also fixes Agent access on Ethernet-only customer units."
+        },
+        {
+          "optionId": "coexist-manual-cable",
+          "label": "Keep pulling the cable when adb is needed (today)",
+          "taskIds": [],
+          "breaksRequirement": "every readback needs the owner at the unit (counted owner touch); OTA over wired LAN is lost meanwhile",
           "failureProbability": 0.0,
           "reworkHours": 0
         }

@@ -77,10 +77,11 @@
       },
       {
         "touchId": "t-wifi-join",
-        "what": "Join 609cbf to Wi-Fi so wireless debugging gets an address (pending)",
+        "what": "Join 609cbf to Wi-Fi so wireless debugging gets an address (pending); the cable lost carrier at the same time (03:18:32Z)",
         "rootCauses": [
+          "rc-no-onscreen-status",
           "rc-no-transport",
-          "rc-no-onscreen-status"
+          "rc-single-network"
         ],
         "source": "q-609cbf-adb-transport, 2026-12-09T02:36Z"
       }
@@ -114,6 +115,10 @@
     {
       "id": "ude-kvm-login",
       "statement": "The owner has to log in to the KVM before the agent can see or operate the unit"
+    },
+    {
+      "id": "ude-eth-wifi",
+      "statement": "Wired LAN and Wi-Fi do not stay up together; Wi-Fi connected only after the cable lost carrier"
     }
   ],
   "crt": {
@@ -141,6 +146,10 @@
       {
         "id": "rc-kvm-session",
         "statement": "The KVM session lives only in the owner's browser; its lifetime is unmeasured and the agent has no sanctioned way to sign in"
+      },
+      {
+        "id": "rc-single-network",
+        "statement": "Android keeps only networks that some request needs; with Ethernet validated no request needs Wi-Fi, so Wi-Fi never connects, and RC 126 adb works only on Wi-Fi"
       }
     ],
     "links": [
@@ -190,6 +199,14 @@
       },
       {
         "from": "rc-kvm-session",
+        "to": "ude-owner-touches"
+      },
+      {
+        "from": "rc-single-network",
+        "to": "ude-eth-wifi"
+      },
+      {
+        "from": "rc-single-network",
         "to": "ude-owner-touches"
       }
     ]
@@ -285,6 +302,16 @@
         "tt": [
           "tt-kvm-session"
         ]
+      },
+      {
+        "id": "inj-coexist",
+        "statement": "Keep both paths: wifi_always_requested=1 now, the Ethernet adb patch in the next RC",
+        "addresses": [
+          "rc-single-network"
+        ],
+        "tt": [
+          "tt-coexist"
+        ]
       }
     ],
     "desiredEffects": [
@@ -362,6 +389,12 @@
         "injection": "inj-kvm-session",
         "statement": "The 1Password autofill returned transport_error twice on 2026-12-09",
         "trim": "When autofill fails, the owner logs in and the touch is counted; the agent never types the KVM password"
+      },
+      {
+        "id": "nbr-coexist-wifi",
+        "injection": "inj-coexist",
+        "statement": "A unit kept on Wi-Fi as well as wired LAN keeps a second network open to the paired adb key",
+        "trim": "Only on lab units under unit-debug-609cbf-v1; Agent access 'オフにしてエージェントを削除' before a unit leaves the owner"
       }
     ]
   },
@@ -401,6 +434,11 @@
         "id": "obs-kvm-session",
         "statement": "KVM session lifetime unknown; autofill not working yet",
         "io": "io-kvm-session"
+      },
+      {
+        "id": "obs-coexist",
+        "statement": "Wi-Fi is not requested while Ethernet is validated",
+        "io": "io-coexist"
       }
     ],
     "intermediateObjectives": [
@@ -431,6 +469,10 @@
       {
         "id": "io-kvm-session",
         "statement": "KVM session lifetime measured and a sign-in path that needs no typed password"
+      },
+      {
+        "id": "io-coexist",
+        "statement": "Both wired and Wi-Fi up on 609cbf, measured by b-eth-wifi-coexist"
       }
     ]
   },
@@ -506,6 +548,14 @@
       "io": "io-in-next-rc",
       "action": "After each OTA: run playbook readback-status, record the facts to b-unit-126-home-blank, record the run in the ledger",
       "effect": "Readback with 1 owner touch per cycle",
+      "state": "proposed"
+    },
+    {
+      "id": "tt-coexist",
+      "actor": "agent",
+      "io": "io-coexist",
+      "action": "With the owner's choice on q-eth-wifi-coexist: set wifi_always_requested=1 over adb, measure both paths, record",
+      "effect": "No cable pull per readback",
       "state": "proposed"
     }
   ]

@@ -173,6 +173,8 @@ test("standing policy: only an approved, unexpired policy covering kind, unit an
 
 test("recordChoice writes the owner's words, refuses a PIN-like quote, a second choice and an uncovered policy use", () => {
   const d = JSON.parse(readFileSync(new URL("./decisions-7735hs.json", import.meta.url), "utf8")) as Decisions;
+  // Independent of the live decision state: this test works on an undecided copy of the question.
+  d.questions = d.questions.map((q) => q.questionId === "q-609cbf-adb-transport-2" ? { ...q, choice: undefined, outcome: undefined } as typeof q : q);
   const a = { questionId: "q-609cbf-adb-transport-2", optionId: "adbt2-owner-wifi", by: "Kawasaki Jun (owner)", quote: "Wi-Fi に入れた", at: "2026-12-09T03:10:00Z" };
   const next = recordChoice(d, a);
   assert.equal(next.questions.find((q) => q.questionId === a.questionId)!.choice!.optionId, "adbt2-owner-wifi");
