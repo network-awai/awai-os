@@ -103,6 +103,8 @@
   form { display:flex; flex-direction:column; gap:1rem; }
   .field { display:flex; flex-direction:column; gap:.5rem; }
   .field input,.field select { font-size:1rem; padding:.75rem 1rem; border:1px solid var(--muted); border-radius:16px; min-block-size:52px; min-inline-size:0; background:var(--surface); }
+  /* AWAI-4358 D57: Chromium keeps datetime-local at its own width (240 px); at a 200% font the time was cut off. */
+  .field input[type="datetime-local"] { inline-size:100%; }
   .empty { padding:1.5rem 0; }
   @media (prefers-color-scheme:dark) { .static-icon { filter:invert(1); } }
   @media (min-width:50em) { .page { padding:2rem; } .app-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } .home .app-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
