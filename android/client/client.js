@@ -140,6 +140,7 @@ function homeCopy(lang) {
       yoteiSave: 'Save',
       yoteiCancel: 'Cancel',
       yoteiCheckInput: 'Check the event name and date.',
+      yoteiLimit: 'Yotei keeps up to 200 events. Delete past events to add this one.',
       yoteiSaved: 'Event saved.',
       yoteiSaveFailed: 'Could not save. Your earlier events are kept.',
       noEvents: 'No upcoming events',
@@ -190,6 +191,7 @@ function homeCopy(lang) {
     yoteiSave: '保存',
     yoteiCancel: 'キャンセル',
     yoteiCheckInput: '予定の名前と日時を確認してください。',
+    yoteiLimit: '予定は 200 件まで保存できます。過ぎた予定を削除すると、この予定を追加できます。',
     yoteiSaved: '予定を保存しました。',
     yoteiSaveFailed: '保存できませんでした。元の予定は保持しています。',
     noEvents: 'まだ予定はありません',
@@ -334,7 +336,7 @@ function yotei(){const yt=homeCopy(uiLocale());const p=page('Yotei',mode==='yote
 // AWAI-4358 D46: with the on-screen keyboard up, a tap on Save or Cancel first moved focus off the name field; committing the
 // keyboard's composing text then scrolled the dialog by about 84px before the click, so the click hit the form and the first
 // tap did nothing (any name with a space). Keeping focus in the field until the click lands makes the first tap work.
-function eventForm(){const yt=homeCopy(uiLocale());const d=document.createElement('dialog'),f=el('form');f.method='dialog';const heading=el('h2','',yt.yoteiAdd);f.append(heading);const title=el('input');title.id='event-title';title.name='title';title.required=true;title.maxLength=160;const tf=el('div','field'),tl=el('label','',yt.yoteiName);tl.htmlFor=title.id;tf.append(tl,title);const date=el('input');date.type='datetime-local';date.id='event-date';date.name='date';date.required=true;date.value=new Date(Date.now()+3600000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);const df=el('div','field'),dl=el('label','',yt.yoteiWhen);dl.htmlFor=date.id;df.append(dl,date);const submit=el('button','button',yt.yoteiSave);submit.type='submit';f.append(tf,df,submit,button(yt.yoteiCancel,()=>{d.close();d.remove();},'button tonal'));f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;const entry={id:crypto.randomUUID(),title:title.value.trim(),at:new Date(date.value).getTime()};const result=JSON.parse(domain.saveEvent(JSON.stringify(readLocal('itonami.yotei.events.v1',[])),JSON.stringify(entry)));if(result.error){notify(yt.yoteiCheckInput);return;}try{saveEvents(result.events);d.close();d.remove();render();notify(yt.yoteiSaved);}catch{notify(yt.yoteiSaveFailed);}});f.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});d.append(f);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();title.focus();}
+function eventForm(){const yt=homeCopy(uiLocale());const d=document.createElement('dialog'),f=el('form');f.method='dialog';const heading=el('h2','',yt.yoteiAdd);f.append(heading);const title=el('input');title.id='event-title';title.name='title';title.required=true;title.maxLength=160;const tf=el('div','field'),tl=el('label','',yt.yoteiName);tl.htmlFor=title.id;tf.append(tl,title);const date=el('input');date.type='datetime-local';date.id='event-date';date.name='date';date.required=true;date.value=new Date(Date.now()+3600000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);const df=el('div','field'),dl=el('label','',yt.yoteiWhen);dl.htmlFor=date.id;df.append(dl,date);const submit=el('button','button',yt.yoteiSave);submit.type='submit';f.append(tf,df,submit,button(yt.yoteiCancel,()=>{d.close();d.remove();},'button tonal'));f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;const entry={id:crypto.randomUUID(),title:title.value.trim(),at:new Date(date.value).getTime()};const result=JSON.parse(domain.saveEvent(JSON.stringify(readLocal('itonami.yotei.events.v1',[])),JSON.stringify(entry)));if(result.error){notify(result.error==='event-limit'?yt.yoteiLimit:yt.yoteiCheckInput);return;}try{saveEvents(result.events);d.close();d.remove();render();notify(yt.yoteiSaved);}catch{notify(yt.yoteiSaveFailed);}});f.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});d.append(f);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();title.focus();}
 // AWAI-4358: choose React setup vs legacy setup.js via an explicit flag (no silent fallback).
 // build.py sets data-setup-engine: "react" by default, "legacy" with --setup-engine legacy.
 // A Home page without the flag uses the build default (react); a missing React bundle throws instead of falling back.

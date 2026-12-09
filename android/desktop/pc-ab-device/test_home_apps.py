@@ -243,6 +243,13 @@ class HomeDefault(unittest.TestCase):
         for key in ("yoteiAdd", "yoteiEmpty", "yoteiSave", "yoteiSaveFailed"):
             self.assertEqual(js.count(key + ":"), 2, key)
 
+    def test_event_limit_has_its_own_message(self):
+        # AWAI-4358 D52: with 200 saved events (the domain limit, past events included) a valid new event got
+        # "Check the event name and date." The limit now has its own message in both languages.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertEqual(js.count("yoteiLimit: '"), 2)
+        self.assertIn("notify(result.error==='event-limit'?yt.yoteiLimit:yt.yoteiCheckInput)", js)
+
     def test_event_form_buttons_keep_focus_on_tap(self):
         # AWAI-4358 D46: the first tap on Save was lost when the name had a space (the blur scrolled the dialog first).
         js = (BUILD_PY.parent / "client/client.js").read_text()
