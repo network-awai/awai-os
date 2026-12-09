@@ -213,6 +213,12 @@
       "id": "standing-delegation-rc-disk",
       "statement": "Owner decision 2026-12-09: the owner should not be the rate-limiting step for pilot RCs on 609cbf or for gad disk reclaim. Standing delegations rc-pilot-ota-609cbf and gad-disk-reclaim (delegation.json, delegate.mts) let the agent decide when every measured guard holds; a failed or unknown guard goes back to the owner. The ship decision, other units/channels, keys, rollback index, boot chain, wipes and other sessions' files stay with the owner. The release manifest key is not delegated, so its 1Password prompt remains one owner touch per RC.",
       "source": "owner in chat: \"RC 129 を作って 609cbf に入れて という判断はなぜ私が必要なの? 私が律速段階にならないように、osdk agent で判断できるようにして. gad の disk resource 制御も同様に. TOC理論に基づいて\""
+    },
+    {
+      "factId": "609cbf-rc129-readback",
+      "at": "2026-12-09T10:31:00Z",
+      "text": "RC 1796450129 (AwaiHome v18, main cd66fe3: D38, D40, D41) installed on 609cbf by the agent alone under rc-pilot-ota-609cbf (15 guards held) and signer-limit (limit 17, ledger #39-#43). Updater full OTA 65b10178 applied 10:29:25Z; reboot to slot _b; build 1796450129; Checkpoint marked slot booted 10:30:11Z; marker kept; Home versionCode 18; HomeActivity focused; setup Ready card shows Agent access = オン (D41 fixed on the unit). Owner touches this cycle: 0 (the 1Password manifest prompt did not stop).",
+      "evidence": "gad awai-4349-rc-129/home-129.png; release awai-meiji-7735hs-1796450129-os-ota; offer PR #919; feed version eac3c756"
     }
   ],
   "tasks": [

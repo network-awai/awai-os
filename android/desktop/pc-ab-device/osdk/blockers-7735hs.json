@@ -2900,6 +2900,11 @@
           "from": 9,
           "to": 3,
           "reason": "RC 127 cycle (toc-unit-readback.json cycles): OTA approval, 1Password manifest approval, Wi-Fi remark; no KVM, no wireless-debug step, no cable"
+        },
+        {
+          "at": "2026-12-09T10:31:00Z",
+          "value": 0,
+          "note": "RC 129 under standing delegation"
         }
       ]
     },

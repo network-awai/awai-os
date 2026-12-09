@@ -590,6 +590,10 @@
     }
   ],
   "notes": [
-    "2026-12-09T09:40:00Z: approvals for pilot RC/OTA on 609cbf are delegated (rc-pilot-ota-609cbf); the irreducible owner touch per cycle is the release manifest 1Password prompt until that key is delegated or a pilot manifest key exists (owner decision)."
+    "2026-12-09T09:40:00Z: approvals for pilot RC/OTA on 609cbf are delegated (rc-pilot-ota-609cbf); the irreducible owner touch per cycle is the release manifest 1Password prompt until that key is delegated or a pilot manifest key exists (owner decision).",
+    {
+      "at": "2026-12-09T10:31:00Z",
+      "text": "owner-touch cycles: RC127 = 3, RC128 = 3, RC129 = 0 (standing delegations #912/#914). Cycle time RC129: signing start 10:02Z -> readback 10:31Z = 29 min."
+    }
   ]
 }
