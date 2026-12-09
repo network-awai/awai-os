@@ -2588,8 +2588,18 @@
           "needsOwner": true,
           "costHours": 6,
           "delta": 1,
+          "state": "done",
+          "basis": "gated by b-gad-disk-4349 and an OTA approval; built 2026-12-09 as RC 1796450127 (rc127-ota-built)"
+        },
+        {
+          "actionId": "ota-rc127-609cbf",
+          "label": "OTA RC 127 (Ethernet adb) to 609cbf; then adb over Ethernet with Wi-Fi off",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.5,
+          "delta": 1,
           "state": "proposed",
-          "basis": "gated by b-gad-disk-4349 and an OTA approval"
+          "basis": "rc127-ota-built; OTA needs the owner"
         }
       ],
       "history": [

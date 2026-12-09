@@ -240,7 +240,7 @@
         "id": "nbr-proof-wrong",
         "injection": "inj-proof-classes",
         "statement": "A wrong proof deletes real evidence",
-        "trim": "The proof is re-run right before deletion (sha256 of the decompressed copy, lsof), not taken from the record"
+        "trim": "The proof is re-run right before deletion (sha256 of the decompressed copy, lsof), not taken from the record; observed 2026-12-09: a qcow2 backing reference was missed, so the proof now also lists backing files (disk-gad.json proofChecks)"
       },
       {
         "id": "nbr-policy-wide",
