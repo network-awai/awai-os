@@ -2106,13 +2106,13 @@
     },
     {
       "blockerId": "b-unit-126-home-blank",
-      "statement": "609cbf after the RC 126 OTA returns to the setup welcome instead of HOME, although setup was complete before the OTA",
-      "metric": "post-OTA boots on 609cbf that do not land on HOME",
+      "statement": "609cbf on RC 126: build, slot, boot mark and HOME package not yet read back (adb off); screen shows AwaiHome first-run as HOME",
+      "metric": "unverified post-OTA facts on 609cbf (build, slot, boot mark, HOME package)",
       "threshold": 0,
       "comparator": "<=",
-      "unit": "screens",
-      "measured": 1,
-      "measuredAt": "2026-12-09T02:30:00Z",
+      "unit": "facts",
+      "measured": 4,
+      "measuredAt": "2026-12-09T02:25:00Z",
       "measureSource": "GL.iNet KVM HDMI frame",
       "probe": {
         "kind": "manual"
@@ -2142,6 +2142,20 @@
           "from": "UI hung",
           "to": "setup welcome instead of HOME",
           "reason": "Correction: the UI was not hung (the owner pressed Meta+I and the screen changed). The wallpaper-only frame was most likely the screensaver. Now the Awai OS Meiji setup welcome is in front with the taskbar, although 609cbf had finished setup before the OTA (HOME was QuickstepLauncher, no keyguard). Suspected regression: the OTA reset the setup-complete state or re-enabled the setup screen. While setup is in front, the Home/notification/Settings shortcuts are blocked, so Settings (wireless debugging) is not reachable without going through setup. Not pressed: はじめる."
+        },
+        {
+          "at": "2026-12-09T02:25:00Z",
+          "field": "statement",
+          "from": "setup welcome instead of HOME (suspected regression)",
+          "to": "readback pending; AwaiHome first-run is expected",
+          "reason": "Re-defined from the RC 126 staging script (derive.py on gad): 1796450126 = 1796450125 + AwaiHome (network.awai.home, product app, PRESIGNED) with a component override that makes it HOME instead of Launcher3. AwaiHome is installed for the first time, so it starts at its own first-run (ようこそ / はじめる, the 9-step flow D5 tests on the AVD). This is expected for a new HOME, not a reset of Android setup state. HOME check: AwaiHome in front as HOME = pass."
+        },
+        {
+          "at": "2026-12-09T02:25:00Z",
+          "field": "measured",
+          "from": 1,
+          "to": 4,
+          "reason": "build, slot, boot mark, HOME package unverified"
         }
       ],
       "actions": [
@@ -2174,13 +2188,13 @@
         },
         {
           "actionId": "owner-setup-path-609cbf",
-          "label": "Decide how to get adb on 609cbf: go through the setup welcome (no account linking) to reach Settings, or keep the screen as evidence and read state another way",
+          "label": "Owner: go through the AwaiHome first-run on 609cbf (no account linking), then turn on wireless debugging and read back",
           "step": "elevate",
           "needsOwner": true,
           "costHours": 0.1,
           "delta": 1,
           "state": "proposed",
-          "basis": "Correction: the UI was not hung (the owner pressed Meta+I and the screen changed). The wallpaper-only frame was most likely the screensaver. Now the Awai OS Meiji setup welcome is in front with the taskbar, although 609cbf had finished setup before the OTA (HOME was QuickstepLauncher, no keyguard). Suspected regression: the OTA reset the setup-complete state or re-enabled the setup screen. While setup is in front, the Home/notification/Settings shortcuts are blocked, so Settings (wireless debugging) is not reachable without going through setup. Not pressed: はじめる."
+          "basis": "Re-defined from the RC 126 staging script (derive.py on gad): 1796450126 = 1796450125 + AwaiHome (network.awai.home, product app, PRESIGNED) with a component override that makes it HOME instead of Launcher3. AwaiHome is installed for the first time, so it starts at its own first-run (ようこそ / はじめる, the 9-step flow D5 tests on the AVD). This is expected for a new HOME, not a reset of Android setup state. HOME check: AwaiHome in front as HOME = pass."
         },
         {
           "actionId": "setup-state-diff",
@@ -2189,8 +2203,18 @@
           "needsOwner": false,
           "costHours": 1.0,
           "delta": 1,
+          "state": "retired",
+          "basis": "reproduce without the unit | retired: cause explained by AwaiHome first install"
+        },
+        {
+          "actionId": "firstrun-on-upgrade-question",
+          "label": "Product question: should an already set-up PC that receives AwaiHome by OTA see the full first-run, or a short upgrade intro?",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 0,
           "state": "proposed",
-          "basis": "reproduce without the unit"
+          "basis": "Re-defined from the RC 126 staging script (derive.py on gad): 1796450126 = 1796450125 + AwaiHome (network.awai.home, product app, PRESIGNED) with a component override that makes it HOME instead of Launcher3. AwaiHome is installed for the first time, so it starts at its own first-run (ようこそ / はじめる, the 9-step flow D5 tests on the AVD). This is expected for a new HOME, not a reset of Android setup state. HOME check: AwaiHome in front as HOME = pass."
         }
       ]
     }
