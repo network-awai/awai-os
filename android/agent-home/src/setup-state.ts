@@ -197,8 +197,10 @@ export function stepOrder(isPC: boolean): readonly SetupStepId[] {
   return isPC ? PC_STEP_ORDER : MOBILE_STEP_ORDER;
 }
 
+// AWAI-4358 D22: Japanese only for a Japanese locale; any other locale (ar, fr, ...) gets English, like the host's
+// default resources (android/*/res/values) and client.js resolveStoreLocale. A missing locale still means Japanese.
 export function setupLang(locale: string | undefined): SetupLang {
-  return String(locale ?? "ja").toLowerCase().startsWith("en") ? "en" : "ja";
+  return String(locale ?? "ja").toLowerCase().startsWith("ja") ? "ja" : "en";
 }
 
 export function parseSnapshotJson(raw: string | null | undefined): SetupSnapshot | null {

@@ -103,3 +103,17 @@ test("Home controls show hover and pressed feedback (D19)", () => {
   assert.match(css, /\.ah-root \.ah-primary:hover \{ filter:brightness\(1\.1\); \}/);
   assert.match(css, /\.ah-root :is\(\.ah-card, \.ah-app, \.ah-dock-item, \.ah-button\):not\(:disabled\):active \{ filter:brightness\(\.9\); \}/);
 });
+
+test("a locale Awai has no copy for gets English, as the host does (D22)", async () => {
+  const { setupLang } = await import("../src/setup-state.ts");
+  assert.equal(setupLang("ar"), "en");
+  assert.equal(setupLang("fr-FR"), "en");
+  assert.equal(setupLang("en-US"), "en");
+  assert.equal(setupLang("ja-JP"), "ja");
+  assert.equal(setupLang(undefined), "ja");
+  const home = fs.readFileSync(new URL("../src/AgentHome.tsx", import.meta.url), "utf8");
+  assert.match(home, /export function homeLang\(locale: string\): "ja" \| "en" \{ return String\(locale\)\.toLowerCase\(\)\.startsWith\("ja"\) \? "ja" : "en"; \}/);
+  assert.match(home, /const lang: Lang = forced \?\? homeLang\(d\?\.locale \?\? pageLocale\(\)\);/);
+  const ux = fs.readFileSync(new URL("../../client/store-ux.js", import.meta.url), "utf8");
+  assert.match(ux, /startsWith\('ja'\) \? 'ja' : 'en'/);
+});

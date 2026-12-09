@@ -1179,6 +1179,16 @@
           "delta": -1,
           "state": "done",
           "basis": "tick-22 fixed/steps.log: rotation keeps All apps, \"set\" and focus"
+        },
+        {
+          "actionId": "d22-english-fallback",
+          "label": "Home and setup fall back to English for locales without Awai copy, like the host",
+          "step": "AgentHome.tsx homeLang, setup-state.ts setupLang: ja only for ja",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -1,
+          "state": "done",
+          "basis": "tick-25 ar-fixed.log: English throughout; ja-fixed.log: Japanese throughout"
         }
       ],
       "history": [
@@ -1341,11 +1351,21 @@
           "at": "2026-12-09T00:53:36Z",
           "measured": 0,
           "note": "tick-24 fresh AVD, Home main 680b0b7: setup 9 steps -> Home, Home flow, page errors 0; new defects 0"
+        },
+        {
+          "at": "2026-12-09T00:58:40Z",
+          "measured": 1,
+          "note": "tick-25 main build: D22, with per-app locale ar Home text was Japanese while <html lang> was en and All apps English (Home/setup fell back to Japanese, host and client.js to English)"
+        },
+        {
+          "at": "2026-12-09T00:58:40Z",
+          "measured": 0,
+          "note": "tick-25 fix build: ar -> English throughout, ja -> Japanese throughout; D22 1 -> 0"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T00:53:36Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-24"
+      "measuredAt": "2026-12-09T00:58:40Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-25"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1363,8 +1383,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop (unconfirmed observations and feature gaps not counted)"
       },
       "measured": 0.6,
-      "measuredAt": "2026-12-09T00:53:36Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop tick-19..22,24 READMEs (tick-23 tested other apps, not counted): 1 (D18), 1 (D19), 0, 1 (D20), 0 = 3/5",
+      "measuredAt": "2026-12-09T00:58:40Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop Home ticks 20,21,22,24,25: 1 (D19), 0, 1 (D20), 0, 1 (D22) = 3/5",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1402,6 +1422,11 @@
           "at": "2026-12-09T00:53:36Z",
           "measured": 0.6,
           "note": "tick-24 fresh-AVD regression run found 0 Home defects; tick-23 (Store/Yotei/Torihiki) is not a Home tick"
+        },
+        {
+          "at": "2026-12-09T00:58:40Z",
+          "measured": 0.6,
+          "note": "tick-25 (RTL locale, second of probe-untested-angles) found D22. Untested angle left: WebView reload under memory pressure"
         }
       ]
     },
