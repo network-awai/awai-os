@@ -33,7 +33,7 @@ export function zone(d: Disk, availGiB = d.measured.availGiB): { zone: Zone; con
 export function projectionFactor(d: Disk): number {
   const done = d.jobs.filter(j => j.measuredGiB !== undefined && j.projectedGiB > 0);
   if (!done.length) return 1;
-  return Math.max(...done.map(j => (j.measuredGiB as number) / j.projectedGiB));
+  return Math.round(Math.max(...done.map(j => (j.measuredGiB as number) / j.projectedGiB)) * 100) / 100;
 }
 
 /** Admission: the job's projection, scaled by the worst observed factor, must leave the floor intact. */

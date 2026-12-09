@@ -10,35 +10,111 @@
     "target": 0,
     "baselineCycle": "RC 127 Ethernet services build, 2026-12-08..09",
     "observed": [
-      { "touchId": "t-confirm-rc117-delete", "what": "Confirm deleting the RC 117 raw (29 GiB) with its .zst kept", "rootCauses": ["rc-no-lifecycle", "rc-no-standing-reclaim"], "source": "\"消してよい\"" },
-      { "touchId": "t-start-build", "what": "Approve starting the build (asked because admission was not computed)", "rootCauses": ["rc-no-buffer"], "source": "\"Start the build\"" },
-      { "touchId": "t-ask-toc", "what": "Ask for free space to be managed by TOC", "rootCauses": ["rc-no-buffer"], "source": "\"空き容量も TOC に基づいて管理\"" }
+      {
+        "touchId": "t-confirm-rc117-delete",
+        "what": "Confirm deleting the RC 117 raw (29 GiB) with its .zst kept",
+        "rootCauses": [
+          "rc-no-lifecycle",
+          "rc-no-standing-reclaim"
+        ],
+        "source": "\"消してよい\""
+      },
+      {
+        "touchId": "t-start-build",
+        "what": "Approve starting the build (asked because admission was not computed)",
+        "rootCauses": [
+          "rc-no-buffer"
+        ],
+        "source": "\"Start the build\""
+      },
+      {
+        "touchId": "t-ask-toc",
+        "what": "Ask for free space to be managed by TOC",
+        "rootCauses": [
+          "rc-no-buffer"
+        ],
+        "source": "\"空き容量も TOC に基づいて管理\""
+      }
     ]
   },
   "ude": [
-    { "id": "ude-refused", "statement": "A needed build is refused for space (AWAI-4348: 60 GiB projected, 55.7 free)" },
-    { "id": "ude-hunt", "statement": "Each build starts with a manual hunt through 460 GiB of workspaces for something deletable" },
-    { "id": "ude-estimate", "statement": "Admission uses rough estimates (60 GiB full build, 15 GiB repack) that are never checked against what the build really wrote" },
-    { "id": "ude-raw-kept", "statement": "Large uncompressed images stay next to their verified compressed copies after the work is done" },
-    { "id": "ude-overlay-copyup", "statement": "An incremental build over a shared tree copies up GBs of regenerated ninja files and failed once on a directory rename (EXDEV)" }
+    {
+      "id": "ude-refused",
+      "statement": "A needed build is refused for space (AWAI-4348: 60 GiB projected, 55.7 free)"
+    },
+    {
+      "id": "ude-hunt",
+      "statement": "Each build starts with a manual hunt through 460 GiB of workspaces for something deletable"
+    },
+    {
+      "id": "ude-estimate",
+      "statement": "Admission uses rough estimates (60 GiB full build, 15 GiB repack) that are never checked against what the build really wrote"
+    },
+    {
+      "id": "ude-raw-kept",
+      "statement": "Large uncompressed images stay next to their verified compressed copies after the work is done"
+    },
+    {
+      "id": "ude-overlay-copyup",
+      "statement": "An incremental build over a shared tree copies up GBs of regenerated ninja files and failed once on a directory rename (EXDEV)"
+    }
   ],
   "crt": {
     "rootCauses": [
-      { "id": "rc-no-buffer", "statement": "Free space is a single pass/fail threshold, not a buffer with zones, so it is only looked at when a build is refused" },
-      { "id": "rc-no-lifecycle", "statement": "Workspaces have no release step that drops what is regenerable or kept elsewhere once the issue is Done" },
-      { "id": "rc-no-measured-delta", "statement": "No build records the bytes it actually wrote, so projections cannot be calibrated" },
-      { "id": "rc-shared-out", "statement": "Builds reuse one big out/ through an overlay, so Soong and Kati regeneration writes whole files into the upper layer" },
-      { "id": "rc-no-standing-reclaim", "statement": "Every deletion is a separate owner decision, even for a verified-lossless copy" }
+      {
+        "id": "rc-no-buffer",
+        "statement": "Free space is a single pass/fail threshold, not a buffer with zones, so it is only looked at when a build is refused"
+      },
+      {
+        "id": "rc-no-lifecycle",
+        "statement": "Workspaces have no release step that drops what is regenerable or kept elsewhere once the issue is Done"
+      },
+      {
+        "id": "rc-no-measured-delta",
+        "statement": "No build records the bytes it actually wrote, so projections cannot be calibrated"
+      },
+      {
+        "id": "rc-shared-out",
+        "statement": "Builds reuse one big out/ through an overlay, so Soong and Kati regeneration writes whole files into the upper layer"
+      },
+      {
+        "id": "rc-no-standing-reclaim",
+        "statement": "Every deletion is a separate owner decision, even for a verified-lossless copy"
+      }
     ],
     "links": [
-      { "from": "rc-no-buffer", "to": "ude-refused" },
-      { "from": "rc-no-buffer", "to": "ude-hunt" },
-      { "from": "rc-no-lifecycle", "to": "ude-hunt" },
-      { "from": "rc-no-lifecycle", "to": "ude-raw-kept" },
-      { "from": "rc-no-measured-delta", "to": "ude-estimate" },
-      { "from": "rc-no-measured-delta", "to": "ude-refused" },
-      { "from": "rc-shared-out", "to": "ude-overlay-copyup" },
-      { "from": "rc-no-standing-reclaim", "to": "ude-hunt" }
+      {
+        "from": "rc-no-buffer",
+        "to": "ude-refused"
+      },
+      {
+        "from": "rc-no-buffer",
+        "to": "ude-hunt"
+      },
+      {
+        "from": "rc-no-lifecycle",
+        "to": "ude-hunt"
+      },
+      {
+        "from": "rc-no-lifecycle",
+        "to": "ude-raw-kept"
+      },
+      {
+        "from": "rc-no-measured-delta",
+        "to": "ude-estimate"
+      },
+      {
+        "from": "rc-no-measured-delta",
+        "to": "ude-refused"
+      },
+      {
+        "from": "rc-shared-out",
+        "to": "ude-overlay-copyup"
+      },
+      {
+        "from": "rc-no-standing-reclaim",
+        "to": "ude-hunt"
+      }
     ]
   },
   "cloud": {
@@ -48,54 +124,245 @@
     "wantD": "Never delete anything without a per-item owner decision",
     "wantDPrime": "Delete whatever is large and old when a build needs space",
     "assumptions": [
-      { "id": "as-bd", "arrow": "B-D", "statement": "Only a per-item decision protects evidence", "valid": false, "injection": "inj-proof-classes" },
-      { "id": "as-cdp", "arrow": "C-D'", "statement": "Space appears only by deleting old large things at build time", "valid": false, "injection": "inj-buffer" },
-      { "id": "as-age", "arrow": "D'", "statement": "Old means unused", "valid": false, "injection": "inj-proof-classes" }
+      {
+        "id": "as-bd",
+        "arrow": "B-D",
+        "statement": "Only a per-item decision protects evidence",
+        "valid": false,
+        "injection": "inj-proof-classes"
+      },
+      {
+        "id": "as-cdp",
+        "arrow": "C-D'",
+        "statement": "Space appears only by deleting old large things at build time",
+        "valid": false,
+        "injection": "inj-buffer"
+      },
+      {
+        "id": "as-age",
+        "arrow": "D'",
+        "statement": "Old means unused",
+        "valid": false,
+        "injection": "inj-proof-classes"
+      }
     ]
   },
   "frt": {
     "injections": [
-      { "id": "inj-buffer", "statement": "Manage free space as a buffer above the 40 GiB floor (30 GiB, green/yellow/red thirds); act on yellow, not on refusal", "addresses": ["rc-no-buffer"], "tt": ["tt-disk-mts", "tt-measure-tick"] },
-      { "id": "inj-measured-delta", "statement": "Every build records its measured delta (avail.log); admission scales projections by the worst measured/projected factor", "addresses": ["rc-no-measured-delta"], "tt": ["tt-disk-mts", "tt-record-delta"] },
-      { "id": "inj-proof-classes", "statement": "Reclaim candidates carry a proof class (lossless-copy, regenerable, none); only proven, unheld ones are ever offered", "addresses": ["rc-no-lifecycle"], "tt": ["tt-disk-mts", "tt-release-step"] },
-      { "id": "inj-standing-reclaim", "statement": "A standing owner policy for one class only: delete a raw image whose compressed copy decompresses to its recorded sha256, in this agent's own Done workspaces", "addresses": ["rc-no-standing-reclaim"], "tt": ["tt-reclaim-policy-draft", "tt-reclaim-policy-approve"] },
-      { "id": "inj-own-out", "statement": "Small builds use a pruned overlay (fresh out/soong ninja on a compressed btrfs) or a measured budget; the overlay is mounted with redirect_dir=on", "addresses": ["rc-shared-out"], "tt": ["tt-redirect-dir", "tt-record-delta"] }
+      {
+        "id": "inj-buffer",
+        "statement": "Manage free space as a buffer above the 40 GiB floor (30 GiB, green/yellow/red thirds); act on yellow, not on refusal",
+        "addresses": [
+          "rc-no-buffer"
+        ],
+        "tt": [
+          "tt-disk-mts",
+          "tt-measure-tick"
+        ]
+      },
+      {
+        "id": "inj-measured-delta",
+        "statement": "Every build records its measured delta (avail.log); admission scales projections by the worst measured/projected factor",
+        "addresses": [
+          "rc-no-measured-delta"
+        ],
+        "tt": [
+          "tt-disk-mts",
+          "tt-record-delta"
+        ]
+      },
+      {
+        "id": "inj-proof-classes",
+        "statement": "Reclaim candidates carry a proof class (lossless-copy, regenerable, none); only proven, unheld ones are ever offered",
+        "addresses": [
+          "rc-no-lifecycle"
+        ],
+        "tt": [
+          "tt-disk-mts",
+          "tt-release-step"
+        ]
+      },
+      {
+        "id": "inj-standing-reclaim",
+        "statement": "A standing owner policy for one class only: delete a raw image whose compressed copy decompresses to its recorded sha256, in this agent's own Done workspaces",
+        "addresses": [
+          "rc-no-standing-reclaim"
+        ],
+        "tt": [
+          "tt-reclaim-policy-draft",
+          "tt-reclaim-policy-approve"
+        ]
+      },
+      {
+        "id": "inj-own-out",
+        "statement": "Small builds use a pruned overlay (fresh out/soong ninja on a compressed btrfs) or a measured budget; the overlay is mounted with redirect_dir=on",
+        "addresses": [
+          "rc-shared-out"
+        ],
+        "tt": [
+          "tt-redirect-dir",
+          "tt-record-delta"
+        ]
+      }
     ],
     "desiredEffects": [
-      { "id": "de-no-refusal", "statement": "A build is admitted from data, and the buffer is refilled before it is needed", "from": ["inj-buffer", "inj-measured-delta"] },
-      { "id": "de-no-hunt", "statement": "Candidates are already listed with proof when the buffer turns yellow", "from": ["inj-proof-classes", "inj-standing-reclaim"] }
+      {
+        "id": "de-no-refusal",
+        "statement": "A build is admitted from data, and the buffer is refilled before it is needed",
+        "from": [
+          "inj-buffer",
+          "inj-measured-delta"
+        ]
+      },
+      {
+        "id": "de-no-hunt",
+        "statement": "Candidates are already listed with proof when the buffer turns yellow",
+        "from": [
+          "inj-proof-classes",
+          "inj-standing-reclaim"
+        ]
+      }
     ],
     "nbr": [
-      { "id": "nbr-buffer-idle", "injection": "inj-buffer", "statement": "30 GiB kept free is idle capacity", "trim": "Idle space is the point of a buffer; resize it from the measured deltas, not by feel" },
-      { "id": "nbr-delta-noise", "injection": "inj-measured-delta", "statement": "Other agents write at the same time, so the delta overstates one build", "trim": "Use the worst factor (conservative) and note concurrent jobs in the basis" },
-      { "id": "nbr-proof-wrong", "injection": "inj-proof-classes", "statement": "A wrong proof deletes real evidence", "trim": "The proof is re-run right before deletion (sha256 of the decompressed copy, lsof), not taken from the record" },
-      { "id": "nbr-policy-wide", "injection": "inj-standing-reclaim", "statement": "A standing policy could be stretched to other files", "trim": "One class, own Done workspaces only, expiry date; anything else stays a per-item owner decision" },
-      { "id": "nbr-own-out-cost", "injection": "inj-own-out", "statement": "A fresh out/ rebuilds host tools (16k actions) and costs hours", "trim": "Measure the run; keep the overlay when its measured delta fits the buffer" }
+      {
+        "id": "nbr-buffer-idle",
+        "injection": "inj-buffer",
+        "statement": "30 GiB kept free is idle capacity",
+        "trim": "Idle space is the point of a buffer; resize it from the measured deltas, not by feel"
+      },
+      {
+        "id": "nbr-delta-noise",
+        "injection": "inj-measured-delta",
+        "statement": "Other agents write at the same time, so the delta overstates one build",
+        "trim": "Use the worst factor (conservative) and note concurrent jobs in the basis"
+      },
+      {
+        "id": "nbr-proof-wrong",
+        "injection": "inj-proof-classes",
+        "statement": "A wrong proof deletes real evidence",
+        "trim": "The proof is re-run right before deletion (sha256 of the decompressed copy, lsof), not taken from the record"
+      },
+      {
+        "id": "nbr-policy-wide",
+        "injection": "inj-standing-reclaim",
+        "statement": "A standing policy could be stretched to other files",
+        "trim": "One class, own Done workspaces only, expiry date; anything else stays a per-item owner decision"
+      },
+      {
+        "id": "nbr-own-out-cost",
+        "injection": "inj-own-out",
+        "statement": "A fresh out/ rebuilds host tools (16k actions) and costs hours",
+        "trim": "Measure the run; keep the overlay when its measured delta fits the buffer"
+      }
     ]
   },
   "prt": {
     "obstacles": [
-      { "id": "obs-no-tool", "statement": "No calculator for zones, admission and reclaim order", "io": "io-tool" },
-      { "id": "obs-no-delta", "statement": "Builds do not log free space over time", "io": "io-delta" },
-      { "id": "obs-no-release", "statement": "No release step at Done", "io": "io-release" },
-      { "id": "obs-policy", "statement": "Owner has not approved a reclaim class", "io": "io-policy" },
-      { "id": "obs-exdev", "statement": "Overlay rejects directory renames from the lower layer", "io": "io-overlay" }
+      {
+        "id": "obs-no-tool",
+        "statement": "No calculator for zones, admission and reclaim order",
+        "io": "io-tool"
+      },
+      {
+        "id": "obs-no-delta",
+        "statement": "Builds do not log free space over time",
+        "io": "io-delta"
+      },
+      {
+        "id": "obs-no-release",
+        "statement": "No release step at Done",
+        "io": "io-release"
+      },
+      {
+        "id": "obs-policy",
+        "statement": "Owner has not approved a reclaim class",
+        "io": "io-policy"
+      },
+      {
+        "id": "obs-exdev",
+        "statement": "Overlay rejects directory renames from the lower layer",
+        "io": "io-overlay"
+      }
     ],
     "intermediateObjectives": [
-      { "id": "io-tool", "statement": "disk.mts computes zone, admission and reclaim plan from disk-gad.json" },
-      { "id": "io-delta", "statement": "Each build's measured delta is in disk-gad.json" },
-      { "id": "io-release", "statement": "Done workspaces leave only evidence with SHA256SUMS" },
-      { "id": "io-policy", "statement": "An approved, unexpired reclaim policy covers lossless raw images" },
-      { "id": "io-overlay", "statement": "Overlay builds run without EXDEV" }
+      {
+        "id": "io-tool",
+        "statement": "disk.mts computes zone, admission and reclaim plan from disk-gad.json"
+      },
+      {
+        "id": "io-delta",
+        "statement": "Each build's measured delta is in disk-gad.json"
+      },
+      {
+        "id": "io-release",
+        "statement": "Done workspaces leave only evidence with SHA256SUMS"
+      },
+      {
+        "id": "io-policy",
+        "statement": "An approved, unexpired reclaim policy covers lossless raw images"
+      },
+      {
+        "id": "io-overlay",
+        "statement": "Overlay builds run without EXDEV"
+      }
     ]
   },
   "tt": [
-    { "id": "tt-disk-mts", "actor": "agent", "io": "io-tool", "action": "Write disk.mts (zone, admit, projectionFactor, reclaimPlan, validate) and disk-gad.json", "effect": "Zone and next action are computed, not guessed", "state": "done" },
-    { "id": "tt-measure-tick", "actor": "agent", "io": "io-tool", "action": "Re-measure gad free space on each maturity tick and append to history", "effect": "Yellow is seen before a refusal", "state": "proposed" },
-    { "id": "tt-record-delta", "actor": "agent", "io": "io-delta", "action": "Set measuredGiB of eth-services-build from avail.log and the upper size when it ends", "effect": "The next projection is calibrated", "state": "proposed" },
-    { "id": "tt-release-step", "actor": "agent", "io": "io-release", "action": "At each Done, move evidence out with SHA256SUMS and list the rest as reclaim candidates with proof", "effect": "No manual hunt", "state": "proposed" },
-    { "id": "tt-reclaim-policy-draft", "actor": "agent", "io": "io-policy", "action": "Draft the lossless-raw reclaim policy (one class, own Done workspaces, expiry)", "effect": "Owner decides once", "state": "proposed" },
-    { "id": "tt-reclaim-policy-approve", "actor": "owner", "io": "io-policy", "action": "Approve or refuse the reclaim policy", "effect": "Per-item confirmations stop for that class", "state": "proposed" },
-    { "id": "tt-redirect-dir", "actor": "agent", "io": "io-overlay", "action": "Mount build overlays with redirect_dir=on", "effect": "No EXDEV", "state": "done" }
+    {
+      "id": "tt-disk-mts",
+      "actor": "agent",
+      "io": "io-tool",
+      "action": "Write disk.mts (zone, admit, projectionFactor, reclaimPlan, validate) and disk-gad.json",
+      "effect": "Zone and next action are computed, not guessed",
+      "state": "done"
+    },
+    {
+      "id": "tt-measure-tick",
+      "actor": "agent",
+      "io": "io-tool",
+      "action": "Re-measure gad free space on each maturity tick and append to history",
+      "effect": "Yellow is seen before a refusal",
+      "state": "proposed"
+    },
+    {
+      "id": "tt-record-delta",
+      "actor": "agent",
+      "io": "io-delta",
+      "action": "Set measuredGiB of eth-services-build from avail.log and the upper size when it ends",
+      "effect": "The next projection is calibrated",
+      "state": "done"
+    },
+    {
+      "id": "tt-release-step",
+      "actor": "agent",
+      "io": "io-release",
+      "action": "At each Done, move evidence out with SHA256SUMS and list the rest as reclaim candidates with proof",
+      "effect": "No manual hunt",
+      "state": "proposed"
+    },
+    {
+      "id": "tt-reclaim-policy-draft",
+      "actor": "agent",
+      "io": "io-policy",
+      "action": "Draft the lossless-raw reclaim policy (one class, own Done workspaces, expiry)",
+      "effect": "Owner decides once",
+      "state": "proposed"
+    },
+    {
+      "id": "tt-reclaim-policy-approve",
+      "actor": "owner",
+      "io": "io-policy",
+      "action": "Approve or refuse the reclaim policy",
+      "effect": "Per-item confirmations stop for that class",
+      "state": "proposed"
+    },
+    {
+      "id": "tt-redirect-dir",
+      "actor": "agent",
+      "io": "io-overlay",
+      "action": "Mount build overlays with redirect_dir=on",
+      "effect": "No EXDEV",
+      "state": "done"
+    }
   ]
 }
