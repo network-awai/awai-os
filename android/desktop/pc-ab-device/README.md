@@ -404,7 +404,7 @@ shared policy in `.cljc`; the live system has no Clojure runtime and nothing her
 
 ## KVM check (2026-11-19)
 
-`kvm/shared-disk-test.sh` on a 64 GiB image with three stand-in partitions (ESP 512 MiB, ext4 24 GiB,
+[`kvm/shared-disk-test.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/shared-disk-test.sh) (removed in AWAI-4384; linked at the last commit that has it) on a 64 GiB image with three stand-in partitions (ESP 512 MiB, ext4 24 GiB,
 8 GiB of random data for LUKS). Their sizes are placeholders: the Desktop's real sizes are not known yet.
 
 - Install: partitions 4 to 14 added, `existingUnchanged: true`
@@ -413,7 +413,7 @@ shared policy in `.cljc`; the live system has no Clojure runtime and nothing her
   `boot_a=(hd0,gpt12) boot_b=(hd0,gpt13) vendor_boot_a=(hd0,gpt10) vendor_boot_b=(hd0,gpt11)`, and
   Android reached `sys.boot_completed=1` on slot `_a`, build `awai-byname-v2`.
 - After a clean shutdown the three stand-in partitions had the same sha256 as before the install.
-- `kvm/nvme-kvm.sh` is the earlier check: the stock layout plus a `userdata` partition on one NVMe disk.
+- [`kvm/nvme-kvm.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/nvme-kvm.sh) is the earlier check: the stock layout plus a `userdata` partition on one NVMe disk.
 
 ## Updater feed in the release build (AWAI-3064)
 
@@ -531,7 +531,7 @@ eligible cached offers. Keep the signed ZIP for diagnosis and recovery.
 
 ## OTA on the shared disk (2026-11-19)
 
-`kvm/shared-ota.sh` and `kvm/shared-ota2.sh`, results in
+[`kvm/shared-ota.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/shared-ota.sh) and [`kvm/shared-ota2.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/shared-ota2.sh) (removed in AWAI-4384; linked at the last commit that has it), results in
 [evidence/shared-disk-ota-kvm-20261119.json](evidence/shared-disk-ota-kvm-20261119.json). After every
 run the VM was shut down and the three stand-in partitions compared: unchanged each time.
 
@@ -664,8 +664,10 @@ Checks:
 python3 android/desktop/pc-ab-device/boot-default.py image "$INSTALL_IMAGE"   # ESP grub.cfg + persist grubenv, read only
 python3 android/desktop/pc-ab-device/boot-default.py cfg grub.cfg
 python3 -m unittest discover -s android/desktop/pc-ab-device -p 'test_*.py'
-android/desktop/pc-ab-device/kvm/boot-default-vm.sh "$INSTALL_IMAGE" virtio|amd|amd-saved|amd-stock out/ [patch]
 ```
+
+The VM readback used `kvm/boot-default-vm.sh "$INSTALL_IMAGE" virtio|amd|amd-saved|amd-stock out/ [patch]`,
+removed in AWAI-4384: [`boot-default-vm.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/boot-default-vm.sh).
 
 `image` fails on the current release candidate (`cd22c762…`) until it is rebuilt with the patch. VM
 readback on 2026-11-22 (TCG): [evidence/boot-default-vm-20261122](evidence/boot-default-vm-20261122/README.md).
