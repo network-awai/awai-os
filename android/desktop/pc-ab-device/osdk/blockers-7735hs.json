@@ -1336,11 +1336,16 @@
           "at": "2026-12-09T00:45:18Z",
           "measured": 0,
           "note": "tick-23: D21 outside Home (Store, Yotei, Torihiki reloaded on rotation) fixed with the same configChanges; Home stays 0. Not counted in b-home-ui-discovery (Home only)"
+        },
+        {
+          "at": "2026-12-09T00:53:36Z",
+          "measured": 0,
+          "note": "tick-24 fresh AVD, Home main 680b0b7: setup 9 steps -> Home, Home flow, page errors 0; new defects 0"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T00:45:18Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-23"
+      "measuredAt": "2026-12-09T00:53:36Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-24"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1357,9 +1362,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop (unconfirmed observations and feature gaps not counted)"
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-08T20:27:55Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop tick-18..22 READMEs: 1 (D17), 1 (D18), 1 (D19), 0, 1 (D20) = 4/5",
+      "measured": 0.6,
+      "measuredAt": "2026-12-09T00:53:36Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop tick-19..22,24 READMEs (tick-23 tested other apps, not counted): 1 (D18), 1 (D19), 0, 1 (D20), 0 = 3/5",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1392,6 +1397,11 @@
           "at": "2026-12-08T20:27:55Z",
           "measured": 0.8,
           "note": "tick-22 (rotation, process death; first of probe-untested-angles) found D20. Untested angles left: WebView reload under memory pressure, RTL locale"
+        },
+        {
+          "at": "2026-12-09T00:53:36Z",
+          "measured": 0.6,
+          "note": "tick-24 fresh-AVD regression run found 0 Home defects; tick-23 (Store/Yotei/Torihiki) is not a Home tick"
         }
       ]
     },
@@ -1411,9 +1421,9 @@
         "kind": "adb",
         "how": "adb -s emulator-5554 shell dumpsys lock_settings | grep CredentialType (NONE = 0) and whether workspaces/claude/awai-home-ui-loop/.pin-recovery holds the PIN"
       },
-      "measured": 1,
-      "measuredAt": "2026-12-08T18:15:00Z",
-      "measureSource": "dumpsys lock_settings: CredentialType PIN; no .pin-recovery (tick-12 predates it)",
+      "measured": 0,
+      "measuredAt": "2026-12-09T00:53:36Z",
+      "measureSource": "adb -s emulator-5554 shell dumpsys lock_settings: CredentialType NONE after wipe, flow.sh and home.sh (workspaces/claude/awai-home-ui-loop/tick-24)",
       "actions": [
         {
           "actionId": "pin-recovery-file",
@@ -1432,8 +1442,8 @@
           "needsOwner": true,
           "costHours": 0.25,
           "delta": -1,
-          "state": "proposed",
-          "basis": "Smallest change that returns the AVD to no credential; changes the AVD, so it waits for the owner"
+          "state": "refused",
+          "basis": "Smallest change that returns the AVD to no credential; changes the AVD, so it waits for the owner | not used: wipe-avd-data cleared the credential instead (2026-12-09)"
         },
         {
           "actionId": "wipe-avd-data",
@@ -1442,8 +1452,8 @@
           "needsOwner": true,
           "costHours": 0.5,
           "delta": -1,
-          "state": "proposed",
-          "basis": "Certain but loses installed apps; fallback if the lighter wipe fails"
+          "state": "done",
+          "basis": "Certain but loses installed apps; fallback if the lighter wipe fails | done 2026-12-09: owner approved (\"3 件とも進めて\", relayed by the parent session); emulator -wipe-data -no-snapshot-load; tick-24"
         }
       ],
       "history": [
@@ -1456,6 +1466,11 @@
           "at": "2026-12-08T18:15:00Z",
           "measured": 1,
           "note": "Defined as a blocker: it stops home.sh/flow.sh probes for b-home-ui-defects"
+        },
+        {
+          "at": "2026-12-09T00:53:36Z",
+          "measured": 0,
+          "note": "tick-24: AVD Awai_Home_AWAI4357 recreated with -wipe-data (owner approval 2026-12-09). CredentialType NONE; flow.sh and home.sh each set and cleared their own test PIN; no .pin-recovery"
         }
       ]
     },
