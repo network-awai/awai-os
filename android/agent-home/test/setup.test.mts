@@ -32,7 +32,7 @@ registerHooks({
   },
 });
 
-const { AgentSetup } = await import("../src/AgentSetup.tsx");
+const { AgentSetup, isShortForText } = await import("../src/AgentSetup.tsx");
 
 interface MockPlatformOptions {
   isPC: boolean;
@@ -539,7 +539,18 @@ test("layout regression (AWAI-4358 u2): CSS enforces viewport-locked scroll cont
   // Internal scroll region vs non-shrinking action footer.
   assert.match(css, /\.ah-setup-body\s*\{[^}]*min-block-size:0;[^}]*overflow-y:auto/s);
   assert.match(css, /\.ah-setup-footer\s*\{[^}]*flex:0 0 auto/s);
+  // AWAI-4358 D27: a window short for its text scrolls the whole panel and does not squeeze the body.
+  assert.match(css, /\.ah-setup\[data-short-for-text="true"\] \.ah-setup-panel\s*\{[^}]*overflow-y:auto/);
+  assert.match(css, /\.ah-setup\[data-short-for-text="true"\] \.ah-setup-body\s*\{[^}]*flex-shrink:0/);
   // Motion preference respected.
   assert.match(css, /@media \(prefers-reduced-motion:no-preference\)/);
   assert.match(css, /\.ah-setup\[data-motion-reduced="true"\][^{]*\{[^}]*transition:none/s);
+});
+
+test("isShortForText: large text on a short window lets the setup panel scroll (AWAI-4358 D27)", () => {
+  assert.equal(isShortForText(521, 16), false); // 1280x800 tablet, font scale 1.0: 32.6 rem tall
+  assert.equal(isShortForText(521, 20.8), true); // font scale 1.3: 25 rem
+  assert.equal(isShortForText(521, 32), true); // font scale 2.0: 16.3 rem
+  assert.equal(isShortForText(800, 16), false); // phone portrait
+  assert.equal(isShortForText(521, 0), false);
 });
