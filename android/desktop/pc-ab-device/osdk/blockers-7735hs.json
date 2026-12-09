@@ -1409,6 +1409,26 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-69 before160 297 px -> fixed 167 px (2 lines, ellipsis). network-awai/awai-os#955, squash dcaf4de 2026-12-09T19:23:27Z (next RC)"
+        },
+        {
+          "actionId": "d52-yotei-limit-message",
+          "label": "Yotei with 200 events (limit, past included) answered a valid new event with \"Check the event name and date.\"; event-limit now has its own message (en, ja)",
+          "step": "client.js yoteiLimit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-70 before vs d53-1. network-awai/awai-os#957, squash 8adefbc 2026-12-09T19:48:32Z (next RC)"
+        },
+        {
+          "actionId": "d53-status-inside-dialog",
+          "label": "#status was drawn behind an open modal dialog and sat in inert content; notify() moves it into the open dialog",
+          "step": "client.js notify",
+          "needsOwner": false,
+          "costHours": 0.75,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-70 fixed/after-save.png vs d53-1 (statusIn DIALOG). network-awai/awai-os#958, squash eec7998 2026-12-09T19:58:44Z (next RC)"
         }
       ],
       "history": [
@@ -1781,11 +1801,16 @@
           "at": "2026-12-09T19:24:08Z",
           "measured": 0,
           "note": "tick-69 found D51 and fixed it (#955)"
+        },
+        {
+          "at": "2026-12-09T19:59:27Z",
+          "measured": 0,
+          "note": "tick-70 found D52 and D53 and fixed both (#957, #958)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T19:24:08Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-69"
+      "measuredAt": "2026-12-09T19:59:27Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-70"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1802,9 +1827,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1.2,
-      "measuredAt": "2026-12-09T19:24:08Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-69",
+      "measured": 1.4,
+      "measuredAt": "2026-12-09T19:59:27Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-70",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2142,6 +2167,11 @@
           "at": "2026-12-09T19:24:08Z",
           "measured": 1.2,
           "note": "tick-69 new angle (very long event titles) found 1 (D51). Window ticks 63, 64, 66, 67, 69 = 1+2+1+1+1 = 6/5 = 1.2"
+        },
+        {
+          "at": "2026-12-09T19:59:27Z",
+          "measured": 1.4,
+          "note": "tick-70 new angle (full event list) found 2 (D52, D53). Window ticks 64, 66, 67, 69, 70 = 2+1+1+1+2 = 7/5 = 1.4"
         }
       ]
     },
@@ -3241,9 +3271,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 10,
-      "measuredAt": "2026-12-09T19:24:08Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-69: 1-minute load 8-14 during the tick",
+      "measured": 14,
+      "measuredAt": "2026-12-09T19:59:27Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-70: 1-minute load 6-24 during the tick",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3396,6 +3426,11 @@
           "at": "2026-12-09T19:24:08Z",
           "measured": 10,
           "note": "tick-69: load 8-14; tap-free probes (CDP + Yotei save path) ran without waiting and without ANR-related failures"
+        },
+        {
+          "at": "2026-12-09T19:59:27Z",
+          "measured": 14,
+          "note": "tick-70: one device run lost its typed input at load 24 and one seed timed out at load 20; the probe now fills the name through CDP when input text is lost, so it no longer waits for low load"
         }
       ],
       "secondaryMetric": {
@@ -3559,6 +3594,11 @@
           "at": "2026-12-09T18:48:07Z",
           "measured": 4.2,
           "note": "tick-67: Yotei also raises ANRs at startup under load 15-21; an invisible ANR window held focus and swallowed every tap of yotei-clean.sh (4 failed cleanups) until anrfix was added to it"
+        },
+        {
+          "at": "2026-12-09T19:59:27Z",
+          "measured": 4.2,
+          "note": "tick-70: Yotei raised isn't responding in every run with 200 events, at load 6-24 (also below the load-11 line seen for Home). Possibly the 200-row render on the main thread; not measured separately yet"
         }
       ]
     }
