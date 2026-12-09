@@ -1547,8 +1547,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-09T05:13:48Z",
-      "measureSource": "new-angle ticks 34 mouse wheel (0), 35 small window (D30), 37 Yotei/Torihiki (D31), 38 Torihiki sub-views and Yotei form (0), 39 phone setup and ja/GMT datetime (D32, D33) = 4 defects / 5 ticks",
+      "measuredAt": "2026-12-09T05:19:10Z",
+      "measureSource": "new-angle ticks 35 small window (D30), 37 Yotei/Torihiki (D31), 38 Torihiki sub-views (0), 39 phone setup and ja/GMT (D32, D33), 40 phone Home and All apps (0) = 4 defects / 5 ticks",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1746,6 +1746,11 @@
           "at": "2026-12-09T05:13:48Z",
           "measured": 0.8,
           "note": "tick-39 (probe-phone-setup + route edge wizard-restyle): D32 phone setup copy said \"this PC\"; D33 the datetime step showed the zone id instead of the clock (GMT default on ja hard to see). Both fixed in this PR; suite.sh gains D33."
+        },
+        {
+          "at": "2026-12-09T05:19:10Z",
+          "measured": 0.8,
+          "note": "tick-40: phone Home, dock and All apps at 412x843 after the phone setup, 0 defects (content behind the floating dock is reachable by scrolling .ah-root)"
         }
       ]
     },
