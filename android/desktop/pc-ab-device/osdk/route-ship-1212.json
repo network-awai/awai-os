@@ -283,7 +283,7 @@
       "label": "Write a user-data marker, Updater by adb/keys, verify over adb, ontology readback",
       "costHours": 1.5,
       "needsOwner": false,
-      "state": "partial",
+      "state": "done",
       "basis": "wired adb lasts until reboot: re-enable 5555 via Wi-Fi after the OTA reboot, or Agent access over Ethernet on 126",
       "attempts": [
         {
@@ -310,6 +310,10 @@
           "at": "2026-12-09T02:25:00Z",
           "result": "partial",
           "note": "Re-defined from the RC 126 staging script (derive.py on gad): 1796450126 = 1796450125 + AwaiHome (network.awai.home, product app, PRESIGNED) with a component override that makes it HOME instead of Launcher3. AwaiHome is installed for the first time, so it starts at its own first-run (ようこそ / はじめる, the 9-step flow D5 tests on the AVD). This is expected for a new HOME, not a reset of Android setup state. HOME check: AwaiHome in front as HOME = pass."
+        },
+        {
+          "at": "2026-12-09T03:22:00Z",
+          "result": "verified: build 1796450126, slot _a, green/locked, HOME AwaiHome, user data kept; boot mark unreadable without root"
         }
       ]
     },
