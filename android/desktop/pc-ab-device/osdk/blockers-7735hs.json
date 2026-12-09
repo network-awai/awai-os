@@ -1399,6 +1399,16 @@
           "delta": 1,
           "state": "done",
           "basis": "code reading; torihiki.test 12 pass; device D43/D44 PASS with the build. Fetch time itself not shown without a consented fetch. network-awai/awai-os#953, squash 27b553a 2026-12-09T18:55:26Z (next RC)"
+        },
+        {
+          "actionId": "d51-agenda-title-clamp",
+          "label": "Home Next event card showed the whole title (Yotei maxLength 160): 7 lines, 297 px, Apps row pushed under the dock; clamped to 2 lines like .ah-app-label",
+          "step": "agent-home.css .ah-agenda-title",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-69 before160 297 px -> fixed 167 px (2 lines, ellipsis). network-awai/awai-os#955, squash dcaf4de 2026-12-09T19:23:27Z (next RC)"
         }
       ],
       "history": [
@@ -1766,11 +1776,16 @@
           "at": "2026-12-09T18:55:54Z",
           "measured": 0,
           "note": "tick-68 found D50 by code reading (follow-up of D49) and fixed it (#953)"
+        },
+        {
+          "at": "2026-12-09T19:24:08Z",
+          "measured": 0,
+          "note": "tick-69 found D51 and fixed it (#955)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T18:55:54Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-68"
+      "measuredAt": "2026-12-09T19:24:08Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-69"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1787,9 +1802,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1.4,
-      "measuredAt": "2026-12-09T18:48:07Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-67",
+      "measured": 1.2,
+      "measuredAt": "2026-12-09T19:24:08Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-69",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2122,6 +2137,11 @@
           "at": "2026-12-09T18:48:07Z",
           "measured": 1.4,
           "note": "tick-67 new angle (24-hour setting across the Itonami client) found 1 (D49). Window ticks 61, 63, 64, 66, 67 = 2+1+2+1+1 = 7/5 = 1.4"
+        },
+        {
+          "at": "2026-12-09T19:24:08Z",
+          "measured": 1.2,
+          "note": "tick-69 new angle (very long event titles) found 1 (D51). Window ticks 63, 64, 66, 67, 69 = 1+2+1+1+1 = 6/5 = 1.2"
         }
       ]
     },
@@ -3221,9 +3241,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 19,
-      "measuredAt": "2026-12-09T18:48:07Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-67: 1-minute load 15-49 from 17:10Z to 18:45Z; the queued D49 device check waited 55 min (17:10-18:05Z) for load < 8 and the load rose to 21 again within 5 min",
+      "measured": 10,
+      "measuredAt": "2026-12-09T19:24:08Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-69: 1-minute load 8-14 during the tick",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3371,6 +3391,11 @@
           "at": "2026-12-09T18:48:07Z",
           "measured": 19,
           "note": "tick-67: the loop spent 55 of about 100 min waiting for load < 8; tap-driven probes failed at load 15-21, so the check moved to a tap-free probe"
+        },
+        {
+          "at": "2026-12-09T19:24:08Z",
+          "measured": 10,
+          "note": "tick-69: load 8-14; tap-free probes (CDP + Yotei save path) ran without waiting and without ANR-related failures"
         }
       ],
       "secondaryMetric": {
