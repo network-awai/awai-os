@@ -1503,11 +1503,16 @@
           "at": "2026-12-09T03:53:00Z",
           "measured": 0,
           "note": "tick-35 (split screen / small window): D30 found, a window under 600 dp turned the finished PC into a phone and showed Setup step 1 of 5; fixed in this PR. Open defects 0 after merge."
+        },
+        {
+          "at": "2026-12-09T04:21:45Z",
+          "measured": 0,
+          "note": "tick-36 regression suite on main 0cfd0cc: D20, D22-D27, D29, D30 all pass; no regression"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T03:53:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-35"
+      "measuredAt": "2026-12-09T04:21:45Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-36 suite.sh"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1525,7 +1530,7 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-09T03:53:00Z",
+      "measuredAt": "2026-12-09T04:21:45Z",
       "measureSource": "new-angle ticks 31 font scale 200% (D27), 32 dark mode (D28), 33 keyboard-only Setup (D29), 34 mouse wheel (0), 35 small window (D30) = 4/5",
       "actions": [
         {
@@ -1575,8 +1580,18 @@
           "needsOwner": false,
           "costHours": 3,
           "delta": 0,
+          "state": "done",
+          "basis": "Drum-buffer-rope: 10 of 11 new angles found a defect, one angle per tick, so manual probing is the constraint and a fixed defect can silently return. The suite does not lower the discovery rate directly; it stops regressions of D20-D29 and frees tick time for new angles. | done 2026-12-09 tick-36: suite.sh covers D20, D22-D27, D29, D30; first run on main 0cfd0cc 9/9 pass after fixing 4 suite faults (precondition, CDP retries, D29 check scope, counters); D26 flaky once under host load"
+        },
+        {
+          "actionId": "probe-app-angles",
+          "label": "Probe angles outside Home itself: Store, Yotei and Torihiki pages (install them on the AVD), the setup wizard on the phone flow, and right click with a real mouse on the 7735HS PC",
+          "step": "one tick per angle in workspaces/claude/awai-home-ui-loop; add each fixed defect to suite.sh",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": -0.4,
           "state": "proposed",
-          "basis": "Drum-buffer-rope: 10 of 11 new angles found a defect, one angle per tick, so manual probing is the constraint and a fixed defect can silently return. The suite does not lower the discovery rate directly; it stops regressions of D20-D29 and frees tick time for new angles."
+          "basis": "Home-only angles are exhausted (11 probed, 10 found defects); the rate falls only through clean new-angle ticks, and the suite now guards the fixed ones"
         }
       ],
       "history": [
@@ -1659,6 +1674,11 @@
           "at": "2026-12-09T03:53:00Z",
           "measured": 0.8,
           "note": "tick-35 (split screen stood in by wm size, last of probe-input-angles): D30. probe-input-angles done except right click (unknown, needs a real mouse)."
+        },
+        {
+          "at": "2026-12-09T04:21:45Z",
+          "measured": 0.8,
+          "note": "angle-regression-suite done (tick-36): 9/9 fixed defects stay fixed on main 0cfd0cc. Next action probe-app-angles."
         }
       ]
     },
