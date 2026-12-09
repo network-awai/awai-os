@@ -89,7 +89,10 @@ function storeAppIcon(app, feature=false) {
   return image;
 }
 function button(label, action, cls='button') { const n=el('button',cls,label); n.type='button'; n.addEventListener('click',e=>{if(e.isTrusted)action(e);}); return n; }
-function notify(text,persistent=false) { status.textContent=text; clearTimeout(statusTimer); if(!persistent)statusTimer=setTimeout(()=>status.textContent='',6000); }
+// AWAI-4358 D53: a modal dialog (showModal) sits in the top layer and makes the rest of the page inert, so #status in the
+// body was drawn behind the open form and could not be announced. The message goes inside the open dialog, and back to
+// the body when none is open.
+function notify(text,persistent=false) { const at=document.querySelector('dialog[open]')||document.body; if(status.parentNode!==at)at.append(status); status.textContent=text; clearTimeout(statusTimer); if(!persistent)statusTimer=setTimeout(()=>status.textContent='',6000); }
 function readLocal(key,fallback) { try { const v=localStorage.getItem(key); return v?JSON.parse(v):fallback; } catch { notify(copy().readLocalError); return fallback; } }
 function writeLocal(key,data) { localStorage.setItem(key,JSON.stringify(data)); }
 function refresh() { if(host){native=JSON.parse(host.snapshot()); catalog=JSON.parse(host.catalog());} }

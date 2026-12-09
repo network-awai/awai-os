@@ -250,6 +250,11 @@ class HomeDefault(unittest.TestCase):
         self.assertEqual(js.count("yoteiLimit: '"), 2)
         self.assertIn("notify(result.error==='event-limit'?yt.yoteiLimit:yt.yoteiCheckInput)", js)
 
+    def test_status_message_shows_inside_an_open_dialog(self):
+        # AWAI-4358 D53: #status was drawn behind the modal event form and was inert while it was open.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("const at=document.querySelector('dialog[open]')||document.body; if(status.parentNode!==at)at.append(status);", js)
+
     def test_event_form_buttons_keep_focus_on_tap(self):
         # AWAI-4358 D46: the first tap on Save was lost when the name had a space (the blur scrolled the dialog first).
         js = (BUILD_PY.parent / "client/client.js").read_text()
