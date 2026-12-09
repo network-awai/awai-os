@@ -1560,7 +1560,13 @@
           "failureProbability": 0.0,
           "reworkHours": 0
         }
-      ]
+      ],
+      "choice": {
+        "optionId": "lock-test-pin-cleared",
+        "decidedBy": "Kawasaki Jun (owner)",
+        "decidedAt": "2026-12-09T02:50:00Z",
+        "source": "Claude Code session b1e335ef, 2026-12-09: \"テスト用 PIN で進めて\""
+      }
     }
   ],
   "rules": [
