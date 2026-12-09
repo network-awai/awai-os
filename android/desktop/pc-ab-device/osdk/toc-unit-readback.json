@@ -85,6 +85,18 @@
         ],
         "source": "q-609cbf-adb-transport, 2026-12-09T02:36Z"
       }
+    ],
+    "cycles": [
+      {
+        "cycle": "609cbf RC 127, 2026-12-09",
+        "touches": [
+          "OTA approval (\"OTA を入れて\")",
+          "1Password approval for the release manifest signature",
+          "pointing out Wi-Fi suffices"
+        ],
+        "count": 3,
+        "note": "no KVM login, no wireless-debugging step, no cable; down from 9 in the RC 126 cycle"
+      }
     ]
   },
   "ude": [
@@ -305,12 +317,12 @@
       },
       {
         "id": "inj-coexist",
-        "statement": "Keep both paths: wifi_always_requested=1 now, the Ethernet adb patch in the next RC",
+        "statement": "One path is enough: gad and the unit share the Wi-Fi, so adb (TLS) and the OTA feed both run over Wi-Fi; Ethernet adb (RC 127) stays for Ethernet-only units",
         "addresses": [
           "rc-single-network"
         ],
         "tt": [
-          "tt-coexist"
+          "tt-wifi-only"
         ]
       }
     ],
@@ -472,7 +484,7 @@
       },
       {
         "id": "io-coexist",
-        "statement": "Both wired and Wi-Fi up on 609cbf, measured by b-eth-wifi-coexist"
+        "statement": "609cbf has the one path it needs for adb and OTA (Wi-Fi), measured by b-eth-wifi-coexist"
       }
     ]
   },
@@ -554,9 +566,17 @@
       "id": "tt-coexist",
       "actor": "agent",
       "io": "io-coexist",
-      "action": "With the owner's choice on q-eth-wifi-coexist: set wifi_always_requested=1 over adb, measure both paths, record",
+      "action": "With the owner's choice on q-eth-wifi-coexist: set wifi_always_requested=1 over adb, measure both paths, record (refused 2026-12-09: Wi-Fi alone serves this unit, owner)",
       "effect": "No cable pull per readback",
-      "state": "proposed"
+      "state": "refused"
+    },
+    {
+      "id": "tt-wifi-only",
+      "actor": "agent",
+      "io": "io-coexist",
+      "action": "Run adb and OTA over Wi-Fi from gad (wlp195s0) and reconnect through mDNS after each reboot",
+      "effect": "No cable and no coexistence setting per readback",
+      "state": "done"
     }
   ]
 }
