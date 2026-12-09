@@ -295,6 +295,11 @@
           "at": "2026-12-09T02:00:00Z",
           "result": "partial",
           "note": "KVM frame ~02:00Z (owner logged in to glkvm.local): wallpaper and gesture bar only; no status bar, no clock, no HOME content, ~75 min after the RC 126 reboot. A click on empty wallpaper changed nothing (input forwarding unconfirmed). adb still unreachable. Evidence: workspaces/claude/awai-4357-unit-ota/2026-12-09 (PNG + SHA256SUMS)."
+        },
+        {
+          "at": "2026-12-09T02:22:00Z",
+          "result": "failed-readback",
+          "note": "Owner approved wireless debugging. KVM HID connected; the Android pointer appears and moves, so input reaches the unit and the display is live. No response to Escape, Meta (Home), Meta+N, Meta+I, swipe-up or long-press; no status bar (SystemUI not drawing). Settings unreachable, so wireless debugging could not be turned on. nmap -p- shows no open TCP port; no adb mdns. Unit is reachable only by ping. Rollback note: if boot was never marked successful, a power cycle may fall back to slot _b (1796450125)."
         }
       ]
     },
@@ -336,7 +341,7 @@
     }
   ],
   "computed": {
-    "at": "2026-12-09T02:00:00Z",
+    "at": "2026-12-09T02:22:00Z",
     "hoursToDeadline": 83.4,
     "hoursToFreeze": 59.4,
     "H1 WebView home": "20.3 h work left (was 23.3 at tick 28; #773 took 3 h off wizard-restyle), 3 owner steps",
@@ -348,6 +353,6 @@
       "ship decision",
       "customer feed steps"
     ],
-    "latest": "unit-ota partial: RC 126 applied on 609cbf; post-reboot screen shows wallpaper only (no status bar, no HOME). Build unverified."
+    "latest": "RC 126 on 609cbf: UI hung after OTA reboot (SystemUI/launcher not responding). Release-blocking until the cause is known."
   }
 }
