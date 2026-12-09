@@ -3141,9 +3141,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 8.06,
-      "measuredAt": "2026-12-09T11:13:46Z",
-      "measureSource": "sysctl vm.loadavg, 6 samples x 20 s",
+      "measured": 60.02,
+      "measuredAt": "2026-12-09T15:10:52Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-64: sysctl vm.loadavg 60.02 41.28 25.21 at 15:10Z (node and java builds of other sessions, XprotectService, WindowServer on top); 13.9-16.5 during the full2 suite run 14:36-15:04Z",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3204,6 +3204,16 @@
           "delta": 0,
           "state": "done",
           "basis": "Awai OS session message 2026-12-09 about 11:10Z (Awai_SetupWizard_AWAI4358); acknowledged"
+        },
+        {
+          "actionId": "suite-waits-for-low-load",
+          "label": "Release-gate suite runs start only when the 1-minute load is under 8 (wait up to 2 h), and D45/D46 join the input-timing checks reported UNRELIABLE above load 8",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 0.25,
+          "delta": 0,
+          "state": "done",
+          "basis": "tick-64 full2: D45 Save tap became a long press and D46 typed 1 of 11 characters at load 13.9-16.5; both passed at load 5-9"
         }
       ],
       "history": [
@@ -3271,6 +3281,11 @@
           "at": "2026-12-09T13:52:37Z",
           "measured": 8.06,
           "note": "tick-63 host load 4-10 with one AVD; Home focus ANRs split out as b-home-focus-anr"
+        },
+        {
+          "at": "2026-12-09T15:10:52Z",
+          "measured": 60.02,
+          "note": "Throughput cost measured: the full suite on Home c6657d71 (14:36-15:04Z) failed D45/D46 from input timing at load 13.9-16.5, so RC 130 shipped Home b78401b4 and c6657d71 (D45, D46, D43/D44 language fixes) moved to RC 131. Host load is the binding constraint on the release gate; the owner-step actions reduce-host-load / move-loop-to-gad are the elevate options"
         }
       ],
       "secondaryMetric": {
