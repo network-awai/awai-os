@@ -183,6 +183,11 @@
       "id": "awaihome-default-button-while-default",
       "statement": "AwaiHome is the resolved default HOME on RC 126 (resolve-activity), yet its home screen offers 'Awai Home を既定のホームにする': the button is shown when it is not needed (UI defect).",
       "source": "609cbf resolve-activity 03:19Z vs KVM frame 02:29Z"
+    },
+    {
+      "id": "rc127-ota-built",
+      "statement": "RC 1796450127 = 126 plus services.jar with frameworks-base-adb-ethernet.patch (0e87ef9e…, dex string awai-ethernet:), its odex/vdex/art (boot image equal to 126, 42/42 files) and regenerated fsv_meta. Staged with boot/vendor_boot and donor unchanged; product vbmeta 4fdef721… (delegated signer #30); full OTA 711f70c4c81a558c01200f8dcc202b48851f1f8a3d98db3cd6cb92ac1515869f.zip, 1318891884 bytes, payload signatures #31-#32, whole-file #33, verify-wholefile OK, post-build …/1796450127:user/release-keys. VM (OVMF Secure Boot, swtpm): AVB green, locked, slot _a; then the same traced/flags_health_check loop the RC 126 VM showed (the VM reaches no boot_completed for either RC). BuildManifest.apk kept from 126.",
+      "source": "gad workspaces/claude/awai-4349-rc-127, 2026-12-09T03:56-04:16Z (AWAI-4349)"
     }
   ],
   "tasks": [

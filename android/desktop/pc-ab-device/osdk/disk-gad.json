@@ -5,9 +5,9 @@
   "floorGiB": 40,
   "bufferGiB": 30,
   "measured": {
-    "at": "2026-12-09T04:00:00Z",
-    "availGiB": 66.5,
-    "source": "ssh gad df -B1 / = 71455215616"
+    "at": "2026-12-09T04:20:00Z",
+    "availGiB": 57,
+    "source": "ssh gad df -BG /"
   },
   "jobs": [
     {
@@ -18,6 +18,15 @@
       "state": "done",
       "basis": "estimate; run 1 (EXDEV on rename) wrote 9.3 GiB of upper in 3 min (kati/ninja regeneration copied up); run 2 at 4% of 16032 actions with 10.4 GiB upper. The watcher stops the container at the 40 GiB floor. measuredGiB is set from avail.log when the job ends. Measured: avail 66.5 -> 46.1 GiB at the lowest point (avail.log 03:28:43 -> 03:51:05, both runs, other agents' writes included), upper 16.9 GiB at the end; 19m27s for 14651 steps. Factor 20.4/15 = 1.36.",
       "measuredGiB": 20.4
+    },
+    {
+      "jobId": "rc127-stage-vm-ota",
+      "issueKey": "AWAI-4349",
+      "label": "stage tf-1796450127, base117.qcow2 + rc127.qcow2, full OTA",
+      "projectedGiB": 15,
+      "measuredGiB": 9.5,
+      "state": "done",
+      "basis": "df 66.5 -> 57 GiB at 04:16Z (tf hard links, OTA zips 2 x 1.3 GiB, unsigned.zip, VM disks 2 GiB)"
     }
   ],
   "reclaim": [
@@ -32,7 +41,7 @@
       "heldBy": [],
       "needsOwner": true,
       "state": "done",
-      "basis": "owner: \"消してよい\"; 39 -> 67 GiB (#877)"
+      "basis": "owner: \"消してよい\"; 39 -> 67 GiB (#877) Miss found 2026-12-09T04:00Z: the RC 125/126 VM disks (awai-4357-rc-126/vm/rc12[56].qcow2) used this raw as their qcow2 backing file; the pre-delete check covered pxe-hosts, dnsmasq, /srv and lsof, not backing files. No data lost (the .zst rebuilds it); fixed for RC 127 by base117.qcow2 streamed from the .zst (super region left unallocated, head and tail sha256 equal to the raw, 149 MiB). The old qcow2 files need the raw or a rebase onto base117.qcow2 to open again."
     },
     {
       "id": "eth-services-upper",
@@ -148,6 +157,17 @@
       "at": "2026-12-09T04:00:00Z",
       "availGiB": 66.5,
       "note": "eth-services upper released after artifacts were copied with SHA256SUMS (green)"
+    },
+    {
+      "at": "2026-12-09T04:20:00Z",
+      "availGiB": 57,
+      "note": "RC 127 staged, VM disk and OTA built (yellow)"
     }
+  ],
+  "proofChecks": [
+    "sha256 of the kept copy (decompressed) equals the recorded sha256, re-run right before deletion",
+    "no process holds the file (lsof)",
+    "no reference in pxe-hosts.json, /etc/dnsmasq*, /srv",
+    "no qcow2/vmdk backing file in any workspace names it (qemu-img info --backing-chain over *.qcow2), added 2026-12-09 after the rc117-raw miss"
   ]
 }
