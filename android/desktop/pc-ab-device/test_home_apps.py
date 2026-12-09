@@ -282,6 +282,14 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_yotei_focus_survives_save_and_delete(self):
+        # AWAI-4358 D59: Save and Delete re-render Yotei; focus went to <body> because the opener was replaced.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("add.id='yotei-add'", js)
+        self.assertIn("render();refocus(i);", js)
+        self.assertIn("render();refocus();notify(yt.yoteiSaved);", js)
+        self.assertIn("function refocus(i){", js)
+
     def test_torihiki_tabs_mark_the_current_page(self):
         # AWAI-4358 D58: Torihiki's tabs were toggle buttons (aria-pressed); they are navigation like the Store's nav.
         tk = (BUILD_PY.parent / "client/torihiki.js").read_text()
