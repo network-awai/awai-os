@@ -187,6 +187,21 @@ class HomeDefault(unittest.TestCase):
         host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
         self.assertRegex(host, r"onConfigurationChanged\(Configuration c\)[^\n]*awaiRefresh")
 
+    def test_lost_renderer_rebuilds_the_activity_instead_of_killing_the_app(self):
+        # AWAI-4358 D23 (tick-26): with no onRenderProcessGone, a renderer killed for memory took
+        # the Home process down and the system fell back to Launcher3.
+        root = BUILD_PY.parent
+        host = (root / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        body = host.split("public boolean onRenderProcessGone(", 1)[1].split("\n            }\n", 1)[0]
+        self.assertIn("web=null", body)
+        self.assertIn("view.destroy()", body)
+        self.assertIn("recreate()", body)
+        self.assertIn("return true;", body)
+        self.assertIn('"awai_renderer_failed"', body)
+        self.assertIn("()->{ if(web==null)return;", host)
+        for res in ("values", "values-ja"):
+            self.assertIn('name="awai_renderer_failed"', (root / f"shared/res/{res}/shared_strings.xml").read_text(), res)
+
     def test_launcher3_home_filter_is_minus_one(self):
         patch = LAUNCHER3.read_text()
         touched = sorted(l[6:] for l in patch.splitlines() if l.startswith("+++ b/"))

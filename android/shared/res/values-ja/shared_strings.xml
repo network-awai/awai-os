@@ -47,4 +47,5 @@
     <string name="store_notif_updated_body">自動更新で新しい版を入れました。</string>
     <string name="store_msg_install_complete">Android の追加処理が完了しました。ライブラリから開けます。</string>
     <string name="store_msg_install_incomplete">追加は完了していません。内容を確認してやり直してください。</string>
+    <string name="awai_renderer_failed">画面が何度も止まりました。端末を再起動してから、もう一度開いてください。</string>
 </resources>
