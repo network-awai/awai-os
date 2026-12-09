@@ -67,6 +67,9 @@ public final class SetupPlatform {
 
     private SetupPlatform() {}
 
+    /** AWAI-4358 D41: Agent access is on when Wireless debugging is on (network.awai.agentaccess sets adb_wifi_enabled).
+     *  The setup snapshots never carried it, so the Ready step said "Off" while an agent was connected (609cbf). */
+    static boolean agentAccessEnabled(Context c){ return android.provider.Settings.Global.getInt(c.getContentResolver(),"adb_wifi_enabled",0)==1; }
     public static JSONObject snapshot(Context c) throws Exception {
         SharedPreferences p=c.getSharedPreferences("android-setup-v1",0);
         ConnectivityManager cm=c.getSystemService(ConnectivityManager.class);
@@ -86,7 +89,7 @@ public final class SetupPlatform {
         o.put("account",p.getString("account","unlinked"));
         o.put("locale",c.getResources().getConfiguration().getLocales().get(0).toLanguageTag());
         o.put("timeZone",java.util.TimeZone.getDefault().getID());
-        o.put("identityEnrollment",true);o.put("osProvisioning",false);
+        o.put("identityEnrollment",true);o.put("agentAccessEnabled",agentAccessEnabled(c));o.put("osProvisioning",false);
         return o;
     }
 
@@ -118,7 +121,7 @@ public final class SetupPlatform {
         o.put("hasWifi",c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI));
         o.put("hasTethering",c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
         // Honesty gates for the PC wizard:
-        o.put("identityEnrollment",true);
+        o.put("identityEnrollment",true);o.put("agentAccessEnabled",agentAccessEnabled(c));
         o.put("osProvisioning",false); // never set DEVICE_PROVISIONED / user_setup_complete
         o.put("profileTransferUnavailable",true);
         String transferNote=network.awai.platform.Strings.get(c,"home_setup_profile_transfer_note");

@@ -47,6 +47,7 @@ interface MockPlatformOptions {
   hasWifi?: boolean;
   hasTethering?: boolean;
   exposeAgentAccess?: boolean;
+  agentAccessEnabled?: boolean;
 }
 
 /** In-memory mirror of SetupPlatform.java transitions plus full call log. */
@@ -69,6 +70,7 @@ function createMockHost(opts: MockPlatformOptions) {
     identityEnrollment: true,
     osProvisioning: false,
     profileTransferUnavailable: true,
+    ...(opts.agentAccessEnabled === undefined ? {} : { agentAccessEnabled: opts.agentAccessEnabled }),
   };
 
   const retired = (st: number) => !isPC && (st === 1 || st === 2 || st === 3 || st === 6);
@@ -396,6 +398,29 @@ test("AgentSetup renders every PC step in both ja and en without error and inclu
         controller.next();
       }
     }
+  }
+});
+
+test("Ready step reports Agent access from the host snapshot (AWAI-4358 D41)", () => {
+  // 609cbf: Wireless debugging was on and an agent connected, but the Ready row said "オフ · 接続不可" because the
+  // snapshot never carried agentAccessEnabled. SetupPlatform now reports it (adb_wifi_enabled == 1).
+  for (const [enabled, locale] of [[true, "ja-JP"], [false, "ja-JP"], [true, "en-US"]] as const) {
+    const { host } = createMockHost({ isPC: true, locale, secure: true, agentAccessEnabled: enabled });
+    const controller = createSetupController({ host, identity: createMockIdentity(), notify: () => {}, requestRender: () => {} });
+    const copy = getSetupCopy(locale.startsWith("en") ? "en" : "ja", true);
+    let ready = "";
+    for (let i = 0; i < 20 && controller.evaluateView().show; i++) {
+      const v = controller.evaluateView();
+      const html = renderToStaticMarkup(createElement(AgentSetup, { controller }));
+      if (v.show && v.kind === "wizard" && v.step === PC_STEP_ORDER[PC_STEP_ORDER.length - 1]) { ready = html; break; }
+      if (v.show && v.kind === "wizard" && v.step === "agent-access") {
+        assert.ok(html.includes(enabled ? copy.agentAccessStatusOn : copy.agentAccessStatusOff), `agent-access status ${locale} ${enabled}`);
+        if (enabled) controller.next(); else controller.declineAgentAccess();
+      } else controller.next();
+    }
+    assert.ok(ready, `reached the Ready step (${locale}, ${enabled})`);
+    assert.ok(ready.includes(enabled ? copy.agentAccessSummaryOn : copy.agentAccessSummaryOff), `Ready summary ${locale} ${enabled}`);
+    if (enabled) assert.ok(!ready.includes(copy.agentAccessSummaryOff));
   }
 });
 
