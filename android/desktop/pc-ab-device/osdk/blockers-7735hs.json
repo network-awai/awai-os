@@ -1369,6 +1369,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-64 yotei-longpress.sh: before sel Cancel / user-select text, after sel empty / none. network-awai/awai-os#945, squash f231f69 2026-12-09T15:37:23Z"
+        },
+        {
+          "actionId": "d48-event-time-24h",
+          "label": "Home Next event card ignored the 24-hour setting (12/10, 01:55 AM beside the clock 01:53) and padded 12-hour times; formatEventTime uses the same is24Hour rule as formatClock",
+          "step": "engine.ts formatEventTime; AgentHome.tsx card",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-66 run2-24h/home-en-US.png; fixed-24h 12/10, 01:57; fixed-12h-b 12/10, 2:03 AM. network-awai/awai-os#949, squash ed34ba1 2026-12-09T17:04:41Z (next RC)"
         }
       ],
       "history": [
@@ -1721,11 +1731,16 @@
           "at": "2026-12-09T16:42:34Z",
           "measured": 0,
           "note": "main a0f4fe11 (with D47): one full suite run 25/25 at 16:22-16:42Z (RC 130 candidate)"
+        },
+        {
+          "at": "2026-12-09T17:05:31Z",
+          "measured": 0,
+          "note": "tick-66 found D48 and fixed it in the same tick (#949); card tap -> Yotei -> Back and the card after the event time passed both work"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T15:38:02Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-64 (full3 24/24, d47-after)"
+      "measuredAt": "2026-12-09T17:05:31Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-66"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1742,9 +1757,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1,
-      "measuredAt": "2026-12-09T15:38:02Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-64",
+      "measured": 1.2,
+      "measuredAt": "2026-12-09T17:05:31Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-66",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2067,6 +2082,11 @@
           "at": "2026-12-09T15:38:02Z",
           "measured": 0.8,
           "note": "tick-64 found a second defect (D47), so tick-64 counts 2: window ticks 59, 60, 61, 63, 64 = 0+0+2+1+2 = 5/5 = 1.0"
+        },
+        {
+          "at": "2026-12-09T17:05:31Z",
+          "measured": 1.2,
+          "note": "tick-66 new angle (the card over time and under the 24-hour setting) found 1 (D48). Window ticks 60, 61, 63, 64, 66 = 0+2+1+2+1 = 6/5 = 1.2 (tick-65 was a release-gate tick, not a new angle)"
         }
       ]
     },
