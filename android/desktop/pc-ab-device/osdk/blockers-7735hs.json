@@ -1449,6 +1449,16 @@
           "delta": 0,
           "state": "done",
           "basis": "tick-72 before2 dialogs 2 -> fixed dialogs 1; delete through the confirmation still works. network-awai/awai-os#962, squash 565ed2d 2026-12-09T20:40:29Z (next RC)"
+        },
+        {
+          "actionId": "d56-confirm-dialog-layout",
+          "label": "Confirmation dialogs (Yotei delete, Torihiki key delete and sign) had touching buttons; Yotei delete did not name the event. Open dialogs get a 1rem flex gap (consent dialog excluded); Yotei names the event",
+          "step": "client.css dialog[open], client.js",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-73 dark/confirm.png (touching) -> fixed2 gap 16 px with the name. network-awai/awai-os#964, squash 4767bf8 2026-12-09T20:50:05Z (next RC)"
         }
       ],
       "history": [
@@ -1836,11 +1846,16 @@
           "at": "2026-12-09T20:41:00Z",
           "measured": 0,
           "note": "tick-72: no user-visible defect; D55 cleanup merged (#962)"
+        },
+        {
+          "at": "2026-12-09T20:50:39Z",
+          "measured": 0,
+          "note": "tick-73 found D56 and fixed it (#964)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T20:41:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-72"
+      "measuredAt": "2026-12-09T20:50:39Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-73"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1858,8 +1873,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-09T20:41:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-72",
+      "measuredAt": "2026-12-09T20:50:39Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-73",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2212,6 +2227,11 @@
           "at": "2026-12-09T20:41:00Z",
           "measured": 0.8,
           "note": "tick-72 new angle (Android BACK with Yotei dialogs open) found 0 user-visible defects (D55 cleanup not counted). Window ticks 67, 69, 70, 71, 72 = 1+1+2+0+0 = 4/5 = 0.8"
+        },
+        {
+          "at": "2026-12-09T20:50:39Z",
+          "measured": 0.8,
+          "note": "tick-73 new angle (Yotei in dark theme) found 1 (D56). Window ticks 69, 70, 71, 72, 73 = 1+2+0+0+1 = 4/5 = 0.8"
         }
       ]
     },
