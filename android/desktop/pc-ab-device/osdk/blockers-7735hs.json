@@ -1479,6 +1479,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-75 dark vs fixed: one tab current per view, no aria-pressed, contrast 0 low. TalkBack output not verified (no accessibility service on the AVD). network-awai/awai-os#968, squash 75b2d42 2026-12-09T21:09:25Z (next RC)"
+        },
+        {
+          "actionId": "d59-yotei-focus-after-render",
+          "label": "Yotei keyboard focus fell to <body> after Save and Delete (render() replaced the opener); refocus() now moves it to Add event or the next delete button",
+          "step": "client.js yotei/eventForm",
+          "needsOwner": false,
+          "costHours": 0.75,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-76 kbd vs fixed (yotei-hwkbd.sh, keyevents only). network-awai/awai-os#971, squash 78ead21 2026-12-09T21:33:29Z (next RC)"
         }
       ],
       "history": [
@@ -1881,11 +1891,16 @@
           "at": "2026-12-09T21:09:54Z",
           "measured": 0,
           "note": "tick-75 found D58 and fixed it (#968)"
+        },
+        {
+          "at": "2026-12-09T21:34:00Z",
+          "measured": 0,
+          "note": "tick-76 found D59 and fixed it (#971)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T21:09:54Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-75"
+      "measuredAt": "2026-12-09T21:34:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-76"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2295,9 +2310,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.6,
-      "measuredAt": "2026-12-09T21:11:38Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop tick READMEs 60-75",
+      "measured": 0.8,
+      "measuredAt": "2026-12-09T21:34:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-76",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2306,8 +2321,8 @@
           "needsOwner": false,
           "costHours": 3,
           "delta": -0.4,
-          "state": "proposed",
-          "basis": "ticks 73-75 each found 1 defect from an angle that Home had already passed (dark theme, font scale), so Home angles transfer"
+          "state": "in-progress",
+          "basis": "ticks 73-75 each found 1 defect from an angle that Home had already passed (dark theme, font scale), so Home angles transfer. tick-76 hardware keyboard: 1 defect (D59). Remaining: RTL, phone width, offline, rotation, Japanese at 200%"
         },
         {
           "actionId": "probe-torihiki-with-key",
@@ -2325,6 +2340,11 @@
           "at": "2026-12-09T21:11:38Z",
           "measured": 0.6,
           "note": "Defined from tick READMEs: last 5 Itonami-angle ticks 71-75 = 0+0+1 (D56)+1 (D57)+1 (D58) = 3/5 = 0.6. Earlier Itonami defects: tick-61 D43/D44, tick-64 D46, tick-67 D49, tick-70 D52/D53."
+        },
+        {
+          "at": "2026-12-09T21:34:00Z",
+          "measured": 0.8,
+          "note": "tick-76 (hardware keyboard only, first probe-itonami-angles run) found D59. Window ticks 72-76 = 0+1+1+1+1 = 4/5 = 0.8"
         }
       ]
     },
