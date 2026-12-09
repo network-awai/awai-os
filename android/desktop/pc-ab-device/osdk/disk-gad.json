@@ -5,8 +5,8 @@
   "floorGiB": 40,
   "bufferGiB": 30,
   "measured": {
-    "at": "2026-12-09T04:20:00Z",
-    "availGiB": 57,
+    "at": "2026-12-09T08:40:00Z",
+    "availGiB": 46,
     "source": "ssh gad df -BG /"
   },
   "jobs": [
@@ -27,6 +27,13 @@
       "measuredGiB": 9.5,
       "state": "done",
       "basis": "df 66.5 -> 57 GiB at 04:16Z (tf hard links, OTA zips 2 x 1.3 GiB, unsigned.zip, VM disks 2 GiB)"
+    },
+    {
+      "jobId": "rc128-stage-ota",
+      "state": "done",
+      "projectedGiB": 7,
+      "measuredGiB": 11,
+      "basis": "52 -> 46 GiB for stage (1.8) and two OTA runs (failed 6.3 left, done one); disk admit said 9.5 needed; the failed run ota-run-072209 holds no unique blocks (all hardlinks into tf-1796450128), so deleting it frees about 0; growth is the done run's payload work plus unsigned/signed zips (2 x 1.3 GiB)"
     }
   ],
   "reclaim": [
