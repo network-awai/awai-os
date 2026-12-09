@@ -98,7 +98,7 @@
           "needsOwner": true,
           "costHours": 0.05,
           "delta": 29,
-          "state": "proposed",
+          "state": "done",
           "basis": "2026-12-09T03:30Z: .zst sha256 OK; zstd -dc .zst | sha256sum = 912fcca0…de221 = the .raw.sha256; not referenced by pxe-hosts.json, /etc/dnsmasq*, /srv; no process holds it (lsof). RC 117 is superseded by RC 125/126. Deleting is permanent, so the owner confirms."
         }
       ],
@@ -151,10 +151,17 @@
           "from": null,
           "to": "inventory",
           "reason": "Other large workspaces are held: codex/awai-3064-mainline-real-build 175G (a running qemu VM and nbd clients use it), claude/awai-3612-v2-transition (a watcher runs), awai-4258-arm64-avd 46G and awai-4316-uefi-enroll 49G (evidence, no compressed copy). Only the RC 117 raw has a verified lossless copy."
+        },
+        {
+          "at": "2026-12-09T03:40:00Z",
+          "field": "measured",
+          "from": 39,
+          "to": 67,
+          "reason": "owner: \"消してよい\"; re-checked .zst sha256 OK and no holder, deleted the RC 117 raw (29 GiB); .zst and both .sha256 kept; df: 67G avail"
         }
       ],
-      "measured": 39,
-      "measuredAt": "2026-12-09T03:34:00Z",
+      "measured": 67,
+      "measuredAt": "2026-12-09T03:40:00Z",
       "measureSource": "ssh gad df -BG / 2026-12-08T16:19Z"
     },
     {
