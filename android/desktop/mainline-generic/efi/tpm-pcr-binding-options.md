@@ -97,7 +97,7 @@ Until one of them is approved, keep both units on the shipped GBL and on the boo
 
 ## Reproduction
 
-`android/desktop/pc-ab-device/vm-gbl-bootorder.sh` boots the RC factory image under OVMF with Secure Boot enforced
+The `vm-boot-test` operation of `android/desktop/pc-ab-device/osdk/fleet-ops.mts` (until AWAI-4373 the script `vm-gbl-bootorder.sh`) boots the RC factory image under OVMF with Secure Boot enforced
 and a fresh swtpm, once per word of a sequence. `pxe pxe disk pxe` commissions behind a PXE attempt (as the 7735HS
 does) and then boots the NVMe first.
 
@@ -116,7 +116,7 @@ Boot 4 of the first AWAI-4329 run is the fourth kernel boot of that disk: the VM
 successful, so the A/B tries are probably used up, which the shipped GBL also shows as its third kernel boot
 (row 1, boot 4 was green, one boot earlier). It is not caused by the PCR change, but it shows that any `app_main`
 error now returns to firmware. The second start of the same image in one boot refuses `PROTOCOL_PUBLISH`, so the
-firmware's retry ends at its boot menu instead of looping. Host checks: `check-host.sh` on gad and
+firmware's retry ends at its boot menu instead of looping. Host checks: `check-host.sh` (now `check_host.py`) on gad and
 `check-tpm-nv-policy.py` against swtpm (macOS, Homebrew swtpm) both pass.
 
 In the AWAI-4327 rows the refusal ends in the GBL app's panic (`efi/app/main.rs`), which resets the machine, so
