@@ -232,6 +232,12 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('action(page,str("home_appearance_back"),Kind.TEXT,', page)
         self.assertEqual(page.count(",Kind.TONAL,"), 4)
 
+    def test_setup_snapshots_report_agent_access(self):
+        # AWAI-4358 D41: the Ready step showed Agent access "Off" on 609cbf while Wireless debugging was on.
+        src = (BUILD_PY.parent / "home/src/network/awai/home/SetupPlatform.java").read_text()
+        self.assertIn('Settings.Global.getInt(c.getContentResolver(),"adb_wifi_enabled",0)==1', src)
+        self.assertEqual(src.count('o.put("agentAccessEnabled",agentAccessEnabled(c));'), 2)
+
     def test_bold_text_reaches_the_page(self):
         # AWAI-4358 D40 (tick-50): Android "Bold text" left every Home weight unchanged (h1 500 before and after).
         host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()

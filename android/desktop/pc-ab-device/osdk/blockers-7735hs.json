@@ -1592,11 +1592,16 @@
           "at": "2026-12-09T09:01:24Z",
           "measured": 0,
           "note": "tick-50: D40 found and fixed in this PR; open defects 0 after merge; open observation: page after a relaunch under load 27 came back as the setup gate"
+        },
+        {
+          "at": "2026-12-09T09:08:17Z",
+          "measured": 0,
+          "note": "D41 reported by the Awai OS session from 609cbf RC 1796450128 (decision 609cbf-rc128-readback): Ready step said Agent access Off while Wireless debugging was on. The setup snapshots never carried agentAccessEnabled; fixed in this PR (adb_wifi_enabled == 1). Device readback after the next OTA stays with the Awai OS session"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T09:01:24Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-50"
+      "measuredAt": "2026-12-09T09:08:17Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-50 (D41)"
     },
     {
       "blockerId": "b-home-ui-discovery",
