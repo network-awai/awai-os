@@ -184,6 +184,11 @@
           "at": "2026-12-09T05:13:48Z",
           "result": "partial",
           "note": "emulator, tick-39 (this PR): (1) phone width PASS after fix: AVD 1080x2400 read-only, all 5 phone setup steps fit 412x843 in en and ja; D32 fixed (phone copy said \"this PC\"). (3) ja on GMT: on main the GMT default showed only as the bare word GMT (steps 2, 4, 9) and the datetime row never showed the clock; D33 fixed: 日時 shows the local time (12月9日(水) 4:57 at 13:57 JST) and the zone shows GMT · UTC+00:00. (2) patched LineageOS SetupWizard: NOT TESTED, needs the lineage_sdk_awai_arm64 emulator image (x86_64 Linux build), none on this Mac. Left: item 2; agent-access consent body still says このコンピュータ on phones (verbatim strings.xml, AWAI-4341)."
+        },
+        {
+          "at": "2026-12-09T10:50:00Z",
+          "result": "blocked",
+          "note": "measured: RC 129 LineageSetupWizard.apk (Dec 4 build, 14.0 MB) carries only the older welcome patch (AwaiDesktopWelcomeTheme); #795 Theme.AwaiSetup is absent (0 'AwaiSetup' strings). No x86_64 Lineage tree with build output on gad; the only SetupWizard source is the arm64 AVD session's (awai-4258, out.btrfs 110 GiB, other session's files: not touched). Delegated signer already allows org.lineageos.setupwizard. Blocker b-setupwizard-build."
         }
       ]
     },

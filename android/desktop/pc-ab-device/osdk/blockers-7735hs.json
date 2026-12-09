@@ -3092,6 +3092,43 @@
         "window": "2026-12-09 (3 runs on cd66fe3: 2 voided, 1 clean)",
         "measuredAt": "2026-12-09T10:02:30Z"
       }
+    },
+    {
+      "blockerId": "b-setupwizard-build",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "route edge wizard-restyle: patched LineageSetupWizard (#795 Theme.AwaiSetup) in an RC"
+      ],
+      "statement": "The RC line ships LineageSetupWizard from the Dec 4 build with only the welcome-page patch. Building the #795 restyle needs a Lineage source tree with build output; none exists on gad for x86_64, and the arm64 AVD tree belongs to another session. A full x86_64 sync/build does not fit the disk buffer (46 GiB free, floor 40).",
+      "metric": "RCs on the ship line carrying the #795 SetupWizard restyle",
+      "unit": "RC",
+      "comparator": ">=",
+      "threshold": 1,
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "ask-arm64-tree",
+          "label": "Ask the owner of the awai-4258 arm64 tree to build LineageSetupWizard (Java-only APK, arch-independent) with the #795 patch; agent signs it (org.lineageos.setupwizard is delegated), stages RC 130, accepts in VM on a fresh image",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 3,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "APK has no native code to check before use; provisioning acceptance only on VM/emulator (unit wipe is never delegated)"
+        },
+        {
+          "actionId": "defer-after-ship",
+          "label": "Owner decides: ship 12/12 with React setup + current welcome-only SetupWizard, restyle in the first post-ship RC",
+          "step": "redefine",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "React setup (9 steps) is accepted on 609cbf and emulator; LineageOS pages are functional, only unstyled"
+        }
+      ]
     }
   ]
 }
