@@ -5,7 +5,7 @@
 // client.js passes in (launch an app, open the store); the component itself never reaches the network.
 import { useEffect, useState, type ReactNode } from "react";
 import { useOsdkObjects } from "@osdk/react";
-import { STORE_PACKAGE, formatClock, msToNextMinute } from "./engine.ts";
+import { STORE_PACKAGE, formatClock, formatEventTime, msToNextMinute } from "./engine.ts";
 import { HomeAgendaEvent, HomeAgent, HomeApp, HomeDevice } from "./ontology.ts";
 
 export interface HomeActions {
@@ -179,7 +179,7 @@ export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActi
           <>
             <span className="ah-agenda-title">{nextEvent.title}</span>
             <time className="ah-small" dateTime={new Date(nextEvent.at).toISOString()}>
-              {new Intl.DateTimeFormat(t.locale, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(nextEvent.at))}
+              {formatEventTime(new Date(nextEvent.at), t.locale, d.is24Hour)}
             </time>
           </>
         ) : <span>{t.noEvents}</span>}
