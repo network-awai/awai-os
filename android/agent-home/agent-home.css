@@ -178,6 +178,11 @@
     .ah-setup-consent { padding:1rem; gap:.75rem; border-radius:20px; }
     .ah-setup-qr { inline-size:min(224px,100%); }
   }
+  /* AWAI-4358 D27: with large text (font scale 200%), the pinned footer filled the panel and left the scrolling body
+     about 40 px. When the window is short for its text (AgentSetup sets data-short-for-text), the whole panel scrolls
+     instead and the body keeps its full height. */
+  .ah-setup[data-short-for-text="true"] .ah-setup-panel { overflow-y:auto; overscroll-behavior:contain; }
+  .ah-setup[data-short-for-text="true"] .ah-setup-body { flex-shrink:0; overflow-y:visible; }
   @media (prefers-reduced-motion:no-preference) {
     .ah-agent, .ah-card, .ah-app, .ah-setup-row { transition:background-color .15s ease-out; }
   }

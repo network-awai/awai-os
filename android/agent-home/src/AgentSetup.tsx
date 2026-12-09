@@ -4,7 +4,7 @@
 // step (AWAI-4341) using the shared agent-home tokens and styles.
 // Never writes user_setup_complete or device_provisioned.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getSetupCopy,
   networkSummary,
@@ -103,6 +103,26 @@ export interface AgentSetupProps {
   revision?: number;
 }
 
+/** AWAI-4358 D27: true when the window is under 28 root ems tall. WebView text zoom (font scale) enlarges rem in layout,
+ * but media and container queries still measure the unzoomed rem, so CSS alone cannot tell that large text left too
+ * little height for the setup panel. */
+export function isShortForText(innerHeight: number, rootFontPx: number): boolean {
+  return rootFontPx > 0 && innerHeight / rootFontPx < 28;
+}
+
+function useShortForText(): boolean {
+  const read = () => typeof window === "undefined" ? false
+    : isShortForText(window.innerHeight, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+  const [short, setShort] = useState(read);
+  useEffect(() => {
+    const update = () => setShort(read());
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return short;
+}
+
 export function AgentSetup({
   controller,
   identity = null,
@@ -113,6 +133,7 @@ export function AgentSetup({
   void revision;
   const view = controller.evaluateView();
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const shortForText = useShortForText();
   const qrToggleRef = useRef<HTMLButtonElement | null>(null);
   const currentStep: SetupStepId | null = view.show && view.kind === "wizard" ? view.step : null;
   const currentLang = view.show && view.kind === "wizard" ? view.lang : null;
@@ -600,6 +621,7 @@ export function AgentSetup({
       data-stage={step}
       data-pc={String(isPC)}
       data-motion-reduced={String(motionReduced)}
+      data-short-for-text={String(shortForText)}
     >
       {/* AWAI-4358: display-size WebP copies of the shared wallpaper (1.5 MB PNG) and logo (1.0 MB PNG); the originals
           stay for the native and boot-animation users. The large PNGs painted late on the first setup frame. */}
