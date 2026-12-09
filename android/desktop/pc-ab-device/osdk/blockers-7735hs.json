@@ -2083,8 +2083,8 @@
           "needsOwner": true,
           "costHours": 0.2,
           "delta": 1,
-          "state": "proposed",
-          "basis": "adb security setting change needs owner approval"
+          "state": "done",
+          "basis": "adb security setting change needs owner approval; approved 2026-12-09T02:22:00Z, but the hung UI blocked it"
         }
       ],
       "history": [
@@ -2106,13 +2106,13 @@
     },
     {
       "blockerId": "b-unit-126-home-blank",
-      "statement": "609cbf after the RC 126 OTA shows no HOME: wallpaper and gesture bar only, no status bar or clock",
+      "statement": "609cbf after the RC 126 OTA: UI hung (wallpaper and gesture bar only, no status bar, no response to keys or gestures; only the pointer moves)",
       "metric": "post-OTA screens on 609cbf without HOME content",
       "threshold": 0,
       "comparator": "<=",
       "unit": "screens",
       "measured": 1,
-      "measuredAt": "2026-12-09T02:00:00Z",
+      "measuredAt": "2026-12-09T02:22:00Z",
       "measureSource": "GL.iNet KVM HDMI frame",
       "probe": {
         "kind": "manual"
@@ -2128,6 +2128,13 @@
           "from": null,
           "to": 1,
           "reason": "KVM frame ~02:00Z (owner logged in to glkvm.local): wallpaper and gesture bar only; no status bar, no clock, no HOME content, ~75 min after the RC 126 reboot. A click on empty wallpaper changed nothing (input forwarding unconfirmed). adb still unreachable. Evidence: workspaces/claude/awai-4357-unit-ota/2026-12-09 (PNG + SHA256SUMS)."
+        },
+        {
+          "at": "2026-12-09T02:22:00Z",
+          "field": "statement",
+          "from": "no HOME",
+          "to": "UI hung",
+          "reason": "Owner approved wireless debugging. KVM HID connected; the Android pointer appears and moves, so input reaches the unit and the display is live. No response to Escape, Meta (Home), Meta+N, Meta+I, swipe-up or long-press; no status bar (SystemUI not drawing). Settings unreachable, so wireless debugging could not be turned on. nmap -p- shows no open TCP port; no adb mdns. Unit is reachable only by ping. Rollback note: if boot was never marked successful, a power cycle may fall back to slot _b (1796450125)."
         }
       ],
       "actions": [
@@ -2139,7 +2146,24 @@
           "costHours": 0.5,
           "delta": 1,
           "state": "proposed",
-          "basis": "cause unknown: may be Home still loading, a launcher/WebView failure, or a SystemUI failure"
+          "basis": "cause unknown: may be Home still loading, a launcher/WebView failure, or a SystemUI failure",
+          "attempts": [
+            {
+              "at": "2026-12-09T02:22:00Z",
+              "result": "blocked",
+              "note": "no adb: Settings unreachable from the hung UI"
+            }
+          ]
+        },
+        {
+          "actionId": "owner-power-cycle-609cbf",
+          "label": "Power-cycle 609cbf (no ATX wiring yet). Observe whether it boots RC 126 again or rolls back to slot _b; then turn on wireless debugging if the UI responds",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.2,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "Owner approved wireless debugging. KVM HID connected; the Android pointer appears and moves, so input reaches the unit and the display is live. No response to Escape, Meta (Home), Meta+N, Meta+I, swipe-up or long-press; no status bar (SystemUI not drawing). Settings unreachable, so wireless debugging could not be turned on. nmap -p- shows no open TCP port; no adb mdns. Unit is reachable only by ping. Rollback note: if boot was never marked successful, a power cycle may fall back to slot _b (1796450125)."
         }
       ]
     }
