@@ -16,7 +16,7 @@
 //
 // Pure functions; nothing is written anywhere. --objects prints the objects in the shape of the
 // awai-7735hs-decisions ontology (record-decision-question / record-decision-option / record-plan-task).
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 export type Task = {
   taskId: string; questionId: string; issueKey: string; title: string; gate: string;
@@ -55,15 +55,80 @@ export type Question = {
   kind?: string;
   /** The limits the chosen path keeps (for example "no-account-linking"). */
   boundaries?: string[];
+  /** The fleet unit the question is about (for example "609cbf"), for standing policies. */
+  unit?: string;
 };
-export type Decisions = { schema: string; recordedAt: string; issueKey: string; goal: string; facts: unknown[]; tasks: Task[]; questions: Question[]; rules?: Rule[] };
+/**
+ * A standing policy (AWAI-4357 TT, toc-unit-readback.json inj-standing-policy): the owner approves it once, and
+ * from then on a choice recorded as decidedBy "policy:<policyId>" meets a rule's requireOwnerChoice, but only when
+ * the policy is approved, not revoked, not expired at the choice time, covers the question's kind and unit, and
+ * allowlists the chosen option. A draft policy never counts. The agent writes drafts; only the owner approves.
+ */
+export type StandingPolicy = {
+  policyId: string; appliesTo: string; units: string[]; allowedOptions: string[]; forbidden: string[];
+  status: "draft" | "approved" | "revoked"; expiresAt: string; statement: string;
+  approvedBy?: string; approvedAt?: string; source?: string;
+  uses?: { questionId: string; optionId: string; at: string }[];
+};
+export type Decisions = { schema: string; recordedAt: string; issueKey: string; goal: string; facts: unknown[]; tasks: Task[]; questions: Question[]; rules?: Rule[]; standingPolicies?: StandingPolicy[] };
+
+/** Why a policy does not cover this choice, or "" when it does. */
+export function policyGap(p: StandingPolicy | undefined, q: Question, optionId: string, at: string): string {
+  if (!p) return "no such policy";
+  if (p.status !== "approved") return `policy ${p.policyId} is ${p.status}`;
+  if (!p.approvedBy || !/owner/i.test(p.approvedBy)) return `policy ${p.policyId} has no owner approval`;
+  if (Date.parse(at) >= Date.parse(p.expiresAt)) return `policy ${p.policyId} expired ${p.expiresAt}`;
+  if (p.approvedAt && Date.parse(at) < Date.parse(p.approvedAt)) return `choice is older than policy ${p.policyId}`;
+  if (q.kind !== p.appliesTo) return `policy ${p.policyId} does not cover kind ${q.kind}`;
+  if (!q.unit || !p.units.includes(q.unit)) return `policy ${p.policyId} does not cover unit ${q.unit ?? "(none)"}`;
+  if (!p.allowedOptions.includes(optionId)) return `policy ${p.policyId} does not allow ${optionId}`;
+  return "";
+}
+
+/** Whether a recorded choice counts as the owner's: the owner chose, or an approved standing policy covers it. */
+export function ownerChoiceGap(q: Question, policies: StandingPolicy[] = []): string {
+  if (!q.choice) return "needs the owner's choice";
+  if (/owner/i.test(q.choice.decidedBy)) return "";
+  const m = /^policy:(.+)$/.exec(q.choice.decidedBy);
+  if (!m) return "needs the owner's choice";
+  const gap = policyGap(policies.find((p) => p.policyId === m[1]), q, q.choice.optionId, q.choice.decidedAt);
+  return gap ? `needs the owner's choice (${gap})` : "";
+}
+
+/** A quote must not carry a secret: a run of 4 to 8 digits on its own reads like a PIN or code (nbr-record-leak). */
+export function quoteLeak(quote: string): string {
+  if (/(?<![\d:./-])\d{4,8}(?![\d:./-])/.test(quote)) return "the quote holds a 4-8 digit number (PIN or code?); record the decision words only";
+  if (/password|パスワード|psk|passcode|暗証/i.test(quote) && /[:=：]\s*\S/.test(quote)) return "the quote looks like it holds a credential";
+  return "";
+}
+
+/** Record a choice in the decisions (AWAI-4357 tt-auto-record). Throws instead of writing anything doubtful. */
+export function recordChoice(d: Decisions, a: { questionId: string; optionId: string; by: string; quote: string; at: string }): Decisions {
+  const q = d.questions.find((x) => x.questionId === a.questionId);
+  if (!q) throw new Error(`no question ${a.questionId}`);
+  if (!q.options.some((o) => o.optionId === a.optionId)) throw new Error(`${a.optionId} is not an option of ${a.questionId}`);
+  if (q.choice) throw new Error(`${a.questionId} already has a choice (${q.choice.optionId}); add a new question to change it`);
+  const leak = quoteLeak(a.quote);
+  if (leak) throw new Error(leak);
+  const choice: Choice = { optionId: a.optionId, decidedBy: a.by, decidedAt: a.at, source: a.quote };
+  const policies = (d.standingPolicies ?? []).map((p) => ({ ...p }));
+  const m = /^policy:(.+)$/.exec(a.by);
+  if (m) {
+    const p = policies.find((x) => x.policyId === m[1]);
+    const gap = policyGap(p, q, a.optionId, a.at);
+    if (gap) throw new Error(gap);
+    p!.uses = [...(p!.uses ?? []), { questionId: a.questionId, optionId: a.optionId, at: a.at }];
+  } else if (!/owner/i.test(a.by)) throw new Error(`decidedBy must name the owner or a policy:<id>, got ${a.by}`);
+  return { ...d, standingPolicies: d.standingPolicies ? policies : undefined, questions: d.questions.map((x) => x === q ? { ...q, choice } : x) };
+}
 
 /** Which rules a question breaks, as "ruleId: what is missing". Empty when it complies or no rule applies. */
-export function ruleViolations(rules: Rule[] = [], q: Question): string[] {
+export function ruleViolations(rules: Rule[] = [], q: Question, policies: StandingPolicy[] = []): string[] {
   const out: string[] = [];
   for (const r of rules) {
     if (!q.kind || r.appliesTo !== q.kind) continue;
-    if (r.requireOwnerChoice && !(q.choice && /owner/i.test(q.choice.decidedBy))) out.push(`${r.ruleId}: needs the owner's choice`);
+    const gap = r.requireOwnerChoice ? ownerChoiceGap(q, policies) : "";
+    if (gap) out.push(`${r.ruleId}: ${gap}`);
     const have = new Set(q.boundaries ?? []);
     const missing = r.requiredBoundaries.filter((b) => !have.has(b));
     if (missing.length) out.push(`${r.ruleId}: boundaries missing ${missing.join(", ")}`);
@@ -160,7 +225,7 @@ export function decide(d: Decisions): Result[] {
     ranking.forEach((s, i) => { s.rank = i + 1; });
     const [best, next] = ranking;
     if (!best?.feasible) throw new Error(`${q.questionId}: no feasible option`);
-    const violations = ruleViolations(d.rules, q);
+    const violations = ruleViolations(d.rules, q, d.standingPolicies);
     const status = violations.length ? "rule-blocked" : q.choice ? "decided" : measurementsNeeded.length ? "awaiting-measurement" : "open";
     const result: Result = { questionId: q.questionId, issueKey: q.issueKey, question: q.question, method: q.method, ranking, recommendedOptionId: best.optionId, rationale: "", status, measurementsNeeded, choice: q.choice, ruleViolations: violations };
     if (q.method === "break-even") {
@@ -210,7 +275,25 @@ export function toOsdkObjects(d: Decisions, results: Result[], computedAt = d.re
   };
 }
 
+function arg(argv: string[], name: string): string {
+  const i = argv.indexOf(name);
+  if (i < 0 || !argv[i + 1]) throw new Error(`missing ${name}`);
+  return argv[i + 1];
+}
+
 function main(argv: string[]) {
+  if (argv[0] === "record") {
+    // node decide.mts record FILE --question Q --option O --by "Name (owner)"|policy:ID --quote "the decision words" [--at ISO]
+    const file = argv[1];
+    const d = JSON.parse(readFileSync(file, "utf8")) as Decisions;
+    const i = argv.indexOf("--at");
+    const next = recordChoice(d, { questionId: arg(argv, "--question"), optionId: arg(argv, "--option"), by: arg(argv, "--by"), quote: arg(argv, "--quote"), at: i >= 0 ? argv[i + 1] : new Date().toISOString().replace(/\.\d+Z$/, "Z") });
+    decide(next);
+    writeFileSync(file, JSON.stringify(next, null, 2) + "\n");
+    const q = next.questions.find((x) => x.questionId === arg(argv, "--question"))!;
+    console.log(`recorded ${q.questionId} = ${q.choice!.optionId} (${q.choice!.decidedBy}, ${q.choice!.decidedAt})`);
+    return;
+  }
   const file = argv.find((a) => !a.startsWith("--")) ?? new URL("decisions-7735hs.json", import.meta.url).pathname;
   const d = JSON.parse(readFileSync(file, "utf8")) as Decisions;
   const results = decide(d);

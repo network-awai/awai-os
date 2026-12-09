@@ -2304,7 +2304,7 @@
           "needsOwner": false,
           "costHours": 2,
           "delta": 1,
-          "state": "proposed",
+          "state": "done",
           "basis": "removes t-ui-correction"
         },
         {
@@ -2314,7 +2314,7 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 2,
-          "state": "proposed",
+          "state": "done",
           "basis": "removes t-record-1, t-record-2"
         },
         {
@@ -2355,6 +2355,13 @@
           "from": null,
           "to": 9,
           "reason": "owner: これを毎回私がしなくていいように osdk で action, 画面操作、工程を設計 (TOC thinking process)"
+        },
+        {
+          "at": "2026-12-09T03:05:00Z",
+          "field": "note",
+          "from": null,
+          "to": "actions done",
+          "reason": "toc-playbooks (#865), toc-auto-record and the policy rule + draft (this PR); measured stays 9 until the next cycle is counted"
         }
       ]
     }
