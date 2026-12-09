@@ -158,6 +158,16 @@
       "id": "609cbf-awaihome-default-home-button",
       "statement": "After the first-run, AwaiHome shows 'Awai Home を既定のホームにする', so it may not be the default HOME despite the component override in RC 126.",
       "source": "KVM frame 2026-12-09T02:29Z (AWAI-4357)"
+    },
+    {
+      "id": "rc126-agent-access-pairs-but-no-ethernet-tls",
+      "statement": "On RC 126 (609cbf, Ethernet only) Agent access pairs gad but adb has no connect port: the services.jar lacks frameworks-base-adb-ethernet.patch, so the TLS port starts only on Wi-Fi.",
+      "source": "KVM frames + gad adb/nmap, 2026-12-09T03:02-03:05Z (AWAI-4357)"
+    },
+    {
+      "id": "agent-access-ui-defects-rc126",
+      "statement": "Agent access UI on RC 126: (1) the body text is clipped at the left edge; (2) after pairing it shows no 'adb connect' line (README says it does); (3) the activity opens full screen over Settings.",
+      "source": "KVM frames 2026-12-09T03:01-03:03Z"
     }
   ],
   "tasks": [
@@ -1568,7 +1578,7 @@
           "label": "Stop at the last step; read nothing back",
           "taskIds": [],
           "breaksRequirement": "leaves build, slot and boot mark unverified for the 12/12 ship",
-          "failureProbability": 0.0,
+          "failureProbability": 0,
           "reworkHours": 0
         }
       ],
@@ -1609,7 +1619,7 @@
           "optionId": "adbt-agent-access",
           "label": "Turn on Awai 'エージェントのアクセス' (Settings > System) for agent control over the same network, including Ethernet",
           "taskIds": [],
-          "breaksRequirement": "",
+          "breaksRequirement": "RC 126 services.jar lacks the Ethernet patch: pairs, but no adb connect port on Ethernet (measured 2026-12-09T03:05Z)",
           "failureProbability": 0.3,
           "reworkHours": 1,
           "note": "A new security grant: needs its own owner approval. Matches route-7735hs-agent-adb."
@@ -1619,11 +1629,61 @@
           "label": "Read what the screen shows through the KVM only (Settings > About / System update)",
           "taskIds": [],
           "breaksRequirement": "slot and boot-success mark are not shown in Settings",
-          "failureProbability": 0.0,
+          "failureProbability": 0,
           "reworkHours": 0
         }
       ],
-      "unit": "609cbf"
+      "unit": "609cbf",
+      "choice": {
+        "optionId": "adbt-agent-access",
+        "decidedBy": "Kawasaki Jun (owner)",
+        "decidedAt": "2026-12-09T03:00:45Z",
+        "source": "エージェントアクセスで"
+      },
+      "outcome": {
+        "at": "2026-12-09T03:06:00Z",
+        "note": "Owner chose Agent access (03:00:45Z). Settings > System > エージェントのアクセス opened; オンにする showed 'adb pair 10.10.10.98:<port> <code>'; gad paired at 03:02Z ('Successfully paired'). But no adb connect endpoint: no _adb-tls-connect mDNS service, nmap 1024-65535 finds no open port, Settings > Wireless debugging still says 'IP アドレスとポート: 利用不可 (Wi-Fi が切断されています)', and toggling wireless debugging off/on shows the toast 'Wi-Fi ネットワークに接続してください'. Cause: RC 125/126 services.jar predates frameworks-base-adb-ethernet.patch (#727; route-609cbf basis), so AdbDebuggingManager finds no Wi-Fi and never starts the TLS port. Pairing works without the patch."
+      }
+    },
+    {
+      "questionId": "q-609cbf-adb-transport-2",
+      "issueKey": "AWAI-4357",
+      "kind": "unit-debug",
+      "unit": "609cbf",
+      "question": "Agent access pairs but cannot connect on Ethernet with RC 126. How does 609cbf get an adb connection now?",
+      "method": "toc-cpm",
+      "boundaries": [
+        "no-account-linking",
+        "no-owner-credential-entry",
+        "evidence-before-state-change",
+        "stop-at-new-security-prompt"
+      ],
+      "options": [
+        {
+          "optionId": "adbt2-owner-wifi",
+          "label": "The owner joins 609cbf to Wi-Fi once; Agent access is already on and gad is paired, so adb connects at once",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.1,
+          "reworkHours": 0.2
+        },
+        {
+          "optionId": "adbt2-rc-with-patch",
+          "label": "Build a signed RC whose services.jar has the Ethernet patch, then OTA (needs gad disk: b-gad-disk-4349, 39 of 55 GiB, and an owner OTA approval)",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.3,
+          "reworkHours": 6
+        },
+        {
+          "optionId": "adbt2-kvm-only",
+          "label": "Read build from Settings > デバイス情報 through the KVM only",
+          "taskIds": [],
+          "breaksRequirement": "slot and boot-success mark are not shown in Settings",
+          "failureProbability": 0.0,
+          "reworkHours": 0
+        }
+      ]
     }
   ],
   "rules": [
