@@ -1439,6 +1439,16 @@
           "delta": 0,
           "state": "done",
           "basis": "tick-71 yotei-perf bench: 200 new formatters 20 ms warm, 0.4-5.2 s after a cold start; shared 0-57 ms. network-awai/awai-os#960, squash 4ad1443 2026-12-09T20:27:21Z (next RC)"
+        },
+        {
+          "actionId": "d55-confirm-removes-on-close",
+          "label": "BACK closed Yotei delete confirmation but left the <dialog> in the page; removes itself on close (cleanup, not user-visible)",
+          "step": "client.js yotei confirm",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "done",
+          "basis": "tick-72 before2 dialogs 2 -> fixed dialogs 1; delete through the confirmation still works. network-awai/awai-os#962, squash 565ed2d 2026-12-09T20:40:29Z (next RC)"
         }
       ],
       "history": [
@@ -1821,11 +1831,16 @@
           "at": "2026-12-09T20:27:57Z",
           "measured": 0,
           "note": "tick-71: no user-visible defect; D54 perf cleanup merged (#960)"
+        },
+        {
+          "at": "2026-12-09T20:41:00Z",
+          "measured": 0,
+          "note": "tick-72: no user-visible defect; D55 cleanup merged (#962)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T20:27:57Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-71"
+      "measuredAt": "2026-12-09T20:41:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-72"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1842,9 +1857,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1,
-      "measuredAt": "2026-12-09T20:27:57Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-71",
+      "measured": 0.8,
+      "measuredAt": "2026-12-09T20:41:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-72",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2192,6 +2207,11 @@
           "at": "2026-12-09T20:27:57Z",
           "measured": 1,
           "note": "tick-71 angle (Yotei startup with 200 events) found 0 user-visible defects (D54 is a perf cleanup, not counted). Window ticks 66, 67, 69, 70, 71 = 1+1+1+2+0 = 5/5 = 1.0"
+        },
+        {
+          "at": "2026-12-09T20:41:00Z",
+          "measured": 0.8,
+          "note": "tick-72 new angle (Android BACK with Yotei dialogs open) found 0 user-visible defects (D55 cleanup not counted). Window ticks 67, 69, 70, 71, 72 = 1+1+2+0+0 = 4/5 = 0.8"
         }
       ]
     },
@@ -3291,9 +3311,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 14,
-      "measuredAt": "2026-12-09T20:27:57Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-71: 1-minute load 9-15 during the tick",
+      "measured": 15,
+      "measuredAt": "2026-12-09T20:41:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-72: 1-minute load 8-27 during the tick",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3456,6 +3476,11 @@
           "at": "2026-12-09T20:27:57Z",
           "measured": 14,
           "note": "tick-71: Yotei cold start 0.4 s to DOMContentLoaded when uncontended vs 18-55 s at load 12-15"
+        },
+        {
+          "at": "2026-12-09T20:41:00Z",
+          "measured": 15,
+          "note": "tick-72: load 8-27; one seed got no CDP answer (retry added); tap probes still completed"
         }
       ],
       "secondaryMetric": {
