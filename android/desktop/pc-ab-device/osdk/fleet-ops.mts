@@ -31,8 +31,15 @@
 //   approve-wipe       param diskGuid (and decision): adds the approval only when the fleet server's own probe of
 //                      the unit read exactly that disk GUID
 //   sync-install-steps copies the unit's fleet-server events as FleetInstallStep rows
-//   vm-boot-test       params raw, cert, sequence, label: vm-gbl-bootorder.sh on the host, one BootObservation per boot
-// Signing is not an operation. sign-efi.py signs under the owner's 1Password approval; record-signing records it.
+//   vm-boot-test       params raw, [cert], sequence (disk|pxe|swap), [label], [secs], [swapArtifact]; optional --artifact
+//                      (vm-only signed): copies raw, puts the artifact on the copy's ESP, boots it under OVMF + swtpm
+//                      once per word ("swap" puts swapArtifact there instead), removes the copy; one BootObservation per boot
+//   gbl-build          --artifact NEW, params efiRev (awai-os commit), [profile, profileSha256]: sends the efi tree of
+//                      efiRev, stages it into the pinned GBL (stage_pinned_gbl.py), runs check_host.py and the bazel
+//                      product build as user gad, stores the EFI by SHA-256 and records the EfiArtifact
+//   vm-sign            --artifact SOURCE, param as=NEW: signs SOURCE with the VM-only db key into NEW (signerKey vm-only)
+// Host programs are Python run as transient systemd units; none of them runs a shell (owner instruction 2026-12-09).
+// Product signing is not an operation. sign-efi.py signs under the owner's 1Password approval; record-signing records it.
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -43,7 +50,9 @@ import { applyActionChecked, describeRoute, osdkRoute, summarizeOutcome } from "
 export const ONTOLOGY = "awai-7735hs-fleet";
 
 // The same values as ontology.mts, which only @osdk/maker can load; fleet-ops.test.mts checks that they agree.
-export const FLEET_OPERATION_KINDS = ["arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check"] as const;
+export const FLEET_OPERATION_KINDS = ["arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check", "gbl-build", "vm-sign"] as const;
+/** Kinds that do not act on one fleet unit. */
+const UNITLESS_KINDS = new Set(["vm-boot-test", "gbl-build", "vm-sign"]);
 export const FLEET_OPERATION_EDGES: Record<string, string[]> = {
   planned: ["admitted", "refused"],
   admitted: ["running", "refused"],
@@ -64,7 +73,8 @@ const RE = {
   guid: /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/,
   ipv4: /^(\d{1,3}\.){3}\d{1,3}$/,
   hostPath: /^\/home\/gad\/github\/workspaces\/[A-Za-z0-9._/-]+$/,
-  sequence: /^(disk|pxe)( (disk|pxe)){0,7}$/,
+  sequence: /^(disk|pxe|swap)( (disk|pxe|swap)){0,7}$/,
+  rev: /^[0-9a-f]{40}$/,
   label: /^[a-z0-9-]{1,32}$/,
   text: /^[^\n\r]{0,500}$/,
 };
@@ -296,24 +306,194 @@ for line in open(os.path.join(a["live"], "state", "events.jsonl")):
 print(json.dumps({"ok": True, "events": out}))
 `;
 
-/** Run vm-gbl-bootorder.sh (sent on stdin) in a transient unit and return its output. */
-export const VM_PROGRAM = String.raw`
-import json, os, re, subprocess, sys
+/** Where the GBL pipeline keeps its runs and its EFI files (named by SHA-256) on the factory host. */
+export const OPS_ROOT = "/home/gad/github/workspaces/claude/awai-fleet-ops";
+export const EFI_STORE = `${OPS_ROOT}/efi`;
+/** The VM-only Secure Boot db certificate (OVMF only; never enrolled on a unit). */
+export const VM_DB_CERT = "/home/gad/github/workspaces/claude/awai-4327-gbl/vmfix/vmdb.pem";
+
+/**
+ * Runs a step program as a transient systemd unit on the factory host, so a long build or VM run survives the ssh
+ * session: writes the program and its input into the operation's workdir, runs `python3 -I step.py input.json
+ * result.json` (as root, or as gad with HOME and PATH set) and prints result.json. No shell is involved.
+ */
+export const HOSTED_PROGRAM = String.raw`
+import json, os, pwd, re, subprocess, sys
 a = json.load(sys.stdin)
-for k in ("raw", "cert", "workdir"):
-    assert re.fullmatch(r"/home/gad/github/workspaces/[A-Za-z0-9._/-]+", a[k]) and ".." not in a[k]
-assert re.fullmatch(r"(disk|pxe)( (disk|pxe)){0,7}", a["sequence"]) and re.fullmatch(r"[a-z0-9-]{1,32}", a["label"])
-assert re.fullmatch(r"[a-z0-9-]{1,64}", a["unit"])
-os.makedirs(a["workdir"], exist_ok=True)
-script = os.path.join(a["workdir"], "vm-gbl-bootorder.sh")
-open(script, "w").write(a["script"])
-log = os.path.join(a["workdir"], a["label"] + ".log")
-cmd = ["systemd-run", "--unit=" + a["unit"], "--collect", "--wait", "--quiet", "--property=WorkingDirectory=" + a["workdir"],
-       "--setenv=SECS=" + str(int(a["secs"])), "bash", "-c", 'bash "$0" "$1" "$2" "$3" "$4" > "$5" 2>&1',
-       script, a["raw"], a["cert"], a["label"], a["sequence"], log]
-rc = subprocess.run(cmd).returncode
-print(json.dumps({"ok": rc == 0, "rc": rc, "log": log, "output": open(log).read() if os.path.exists(log) else ""}))
+w = a["workdir"]
+assert re.fullmatch(r"/home/gad/github/workspaces/claude/awai-fleet-ops/op-[0-9-]+-[0-9a-f]{8}", w)
+assert re.fullmatch(r"awai-fleet-op-[0-9a-f]{12}", a["unit"]) and a["user"] in ("root", "gad")
+store = "/home/gad/github/workspaces/claude/awai-fleet-ops/efi"
+os.makedirs(w, exist_ok=True); os.makedirs(store, exist_ok=True)
+step, given, result = os.path.join(w, "step.py"), os.path.join(w, "input.json"), os.path.join(w, "result.json")
+open(step, "w").write(a["program"])
+json.dump(dict(a["input"], workdir=w, store=store), open(given, "w"))
+if os.path.exists(result): os.remove(result)
+cmd = ["systemd-run", "--unit=" + a["unit"], "--collect", "--wait", "--quiet", "--property=WorkingDirectory=" + w]
+if a["user"] == "gad":
+    user = pwd.getpwnam("gad")
+    for top in (w, store):
+        os.chown(top, user.pw_uid, user.pw_gid)
+    for root, dirs, files in os.walk(w):
+        for name in dirs + files: os.lchown(os.path.join(root, name), user.pw_uid, user.pw_gid)
+    cmd += ["--uid=gad", "--gid=gad", "--setenv=HOME=/home/gad", "--setenv=PATH=/home/gad/.cargo/bin:/usr/local/bin:/usr/bin:/bin"]
+done = subprocess.run(cmd + ["/usr/bin/python3", "-I", step, given, result], capture_output=True, text=True)
+out = json.load(open(result)) if os.path.exists(result) else {"ok": False, "error": "the step wrote no result", "stderr": done.stderr[-2000:]}
+out["unitRc"] = done.returncode
+print(json.dumps(out))
 `;
+
+/** gbl-build step (as gad): unpack the efi tree, clone and stage the pinned GBL, host checks, bazel product build. */
+export const GBL_BUILD_STEP = String.raw`
+import base64, hashlib, io, json, os, shutil, subprocess, sys, tarfile
+a = json.load(open(sys.argv[1])); result = sys.argv[2]
+w, store = a["workdir"], a["store"]
+PIN = "f0b55183f5bff06ebe0d7b6877ef35c4d35c91a5"
+AGENT = "/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output"
+LAB = AGENT + "/awai-3612-gbl-commission.MLJHfpBE/pinned-gbl"
+SRC = AGENT + "/awai-3612-gbl-native.weqSMvcy/source"
+OUTPUT_BASE = "/home/gad/github/workspaces/claude/awai-4327-gbl/bazel-out-base"
+RUSTC = "/home/gad/.cargo/bin/rustc"
+steps = []
+def finish(out):
+    out["steps"] = steps; json.dump(out, open(result, "w")); sys.exit(0)
+def run(name, argv, cwd=None, timeout=3600):
+    p = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    steps.append({"step": name, "rc": p.returncode, "tail": (p.stdout + p.stderr)[-2000:]})
+    if p.returncode: finish({"ok": False, "error": name + " failed"})
+    return p.stdout
+tree = base64.b64decode(a["tree"])
+if hashlib.sha256(tree).hexdigest() != a["treeSha256"]: finish({"ok": False, "error": "tree digest mismatch"})
+src = os.path.join(w, "src"); shutil.rmtree(src, ignore_errors=True)
+with tarfile.open(fileobj=io.BytesIO(tree)) as archive: archive.extractall(src, filter="data")
+efi = os.path.join(src, "android", "desktop", "mainline-generic", "efi")
+if not os.path.exists(os.path.join(efi, "stage_pinned_gbl.py")): finish({"ok": False, "error": "efiRev predates stage_pinned_gbl.py (AWAI-4373)"})
+gbl = os.path.join(w, "gbl"); shutil.rmtree(gbl, ignore_errors=True)
+run("clone", ["git", "clone", "-q", "--shared", "--no-checkout", LAB, gbl])
+run("checkout", ["git", "-C", gbl, "-c", "advice.detachedHead=false", "checkout", "-q", "--detach", PIN])
+profile = [a["profile"], a["profileSha256"]] if a.get("profile") else []
+backend = json.loads(run("stage", [sys.executable, "-I", os.path.join(efi, "stage_pinned_gbl.py"), gbl, *profile, "--json"]).strip().splitlines()[-1])
+run("host-check", [sys.executable, "-I", os.path.join(efi, "check_host.py"), gbl, RUSTC, os.path.join(w, "host-out"), "--json"])
+# tools/bazel in the GBL source is a wrapper that runs bazel.py with the bundled interpreter; call them directly.
+run("bazel", [SRC + "/prebuilts/build-tools/linux_musl-x86/bin/py3-cmd", SRC + "/bootable/libbootloader/gbl/bazel.py",
+              "--output_base=" + OUTPUT_BASE, "build", "--jobs=8", "--lockfile_mode=off", "--symlink_prefix=" + w + "/bazel-",
+              "--override_module=gbl=" + gbl + "/gbl", "@gbl//efi:x86_64_prod"], cwd=SRC, timeout=4 * 3600)
+data = open(os.path.join(w, "bazel-bin", "external", "gbl+", "efi", "gbl_x86_64_prod.efi"), "rb").read()
+digest = hashlib.sha256(data).hexdigest()
+target = os.path.join(store, digest + ".efi")
+open(target + ".tmp", "wb").write(data); os.replace(target + ".tmp", target)
+finish({"ok": True, "unsignedSha256": digest, "unsignedBytes": len(data), "backendMode": backend["mode"], "backendSha256": backend["backendSha256"], "path": target})
+`;
+
+/** vm-sign step (as root): sign a stored EFI with the VM-only db key, verify it and store the result. */
+export const VM_SIGN_STEP = String.raw`
+import hashlib, json, os, subprocess, sys
+a = json.load(open(sys.argv[1])); result = sys.argv[2]
+KEY, CERT = "/home/gad/github/workspaces/claude/awai-4327-gbl/vmfix/vmdb.key", "/home/gad/github/workspaces/claude/awai-4327-gbl/vmfix/vmdb.crt"
+def finish(out): json.dump(out, open(result, "w")); sys.exit(0)
+source = os.path.join(a["store"], a["unsignedSha256"] + ".efi")
+if not os.path.exists(source) or hashlib.sha256(open(source, "rb").read()).hexdigest() != a["unsignedSha256"]:
+    finish({"ok": False, "error": "the unsigned EFI is not in the store"})
+signed = os.path.join(a["workdir"], "signed.efi")
+for argv in (["sbsign", "--key", KEY, "--cert", CERT, "--output", signed, source], ["sbverify", "--cert", CERT, signed]):
+    p = subprocess.run(argv, capture_output=True, text=True)
+    if p.returncode: finish({"ok": False, "error": argv[0] + " failed", "tail": (p.stdout + p.stderr)[-2000:]})
+data = open(signed, "rb").read(); digest = hashlib.sha256(data).hexdigest()
+target = os.path.join(a["store"], digest + ".efi")
+open(target + ".tmp", "wb").write(data); os.replace(target + ".tmp", target)
+finish({"ok": True, "signedSha256": digest, "signedBytes": len(data)})
+`;
+
+/**
+ * vm-boot-test step (as root): OVMF with Secure Boot enforced (VM-only PK/KEK and the given db certificate), a fresh
+ * swtpm, and a sparse copy of the raw image, booted once per word of the sequence (AWAI-4327):
+ *   disk  the NVMe is the only boot option
+ *   pxe   a virtio-net PXE option comes first on a restricted network with no boot file, as the 7735HS's shipped order
+ *   swap  no boot: the swap EFI replaces EFI/BOOT/BOOTX64.EFI and AWAI-NVME-V4.EFI on the copy's ESP
+ * Prints "== N-kind", the GBL/AVB/kernel lines and GBL_STARTS per boot; the copy is always removed.
+ */
+export const VM_STEP = String.raw`
+import hashlib, json, os, re, subprocess, sys
+a = json.load(open(sys.argv[1])); result = sys.argv[2]
+AGENT = "/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output"
+TOOLS = AGENT + "/awai-3612-gbl-normal-backend.owgjkj2A/swtpm-deps/tools"
+ENROLL = AGENT + "/awai-3612-boot-console.fcHG9kae/same-profile-vm/tooling/tool"
+env = dict(os.environ, PATH=TOOLS + "/usr/bin:" + os.environ.get("PATH", "/usr/bin:/bin"),
+           LD_LIBRARY_PATH=TOOLS + "/usr/lib/x86_64-linux-gnu:" + TOOLS + "/usr/lib/x86_64-linux-gnu/swtpm",
+           PYTHONPATH=ENROLL + "/usr/lib/python3/dist-packages")
+MARKERS = re.compile(r"AWAI_EFI_|AVB verification|Booting kernel|Fatal|REFUSED|panicked|Resetting|Access Denied|PXE|BdsDxe: failed")
+os.chdir(a["workdir"])
+lines = []
+def run(argv):
+    return subprocess.run(argv, env=env, check=True, capture_output=True, text=True).stdout
+def place(digest):
+    data = open(os.path.join(a["store"], digest + ".efi"), "rb").read()
+    assert hashlib.sha256(data).hexdigest() == digest, "store file digest"
+    loop = run(["losetup", "-P", "--show", "-f", "disk.raw"]).strip()
+    os.makedirs("esp", exist_ok=True)
+    try:
+        run(["mount", loop + "p1", "esp"])
+        try:
+            for name in ("BOOTX64.EFI", "AWAI-NVME-V4.EFI"):
+                target = os.path.join("esp", "EFI", "BOOT", name)
+                assert os.path.exists(target), "the image has no " + name
+                open(target, "wb").write(data)
+            os.sync()
+            placed = [hashlib.sha256(open(os.path.join("esp", "EFI", "BOOT", n), "rb").read()).hexdigest() for n in ("BOOTX64.EFI", "AWAI-NVME-V4.EFI")]
+        finally:
+            run(["umount", "esp"])
+    finally:
+        run(["losetup", "-d", loop])
+    assert placed == [digest, digest], "ESP readback"
+    lines.append("ESP_EFI_SHA256=" + digest)
+ok, error = True, None
+try:
+    run(["openssl", "req", "-new", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes", "-days", "2", "-subj", "/CN=vm-only-pk/", "-keyout", "k.key", "-out", "k.crt"])
+    owner = "1cb716c7-5bd2-4c57-893e-90c1432038ec"
+    run([ENROLL + "/usr/bin/virt-fw-vars", "--input", "/usr/share/OVMF/OVMF_VARS_4M.fd", "--output", "vars.fd",
+         "--set-pk", owner, "k.crt", "--add-kek", owner, "k.crt", "--add-db", owner, a["cert"], "--secure-boot"])
+    run(["cp", "--sparse=always", a["raw"], "disk.raw"])
+    if a.get("efi"): place(a["efi"])
+    os.makedirs("tpm", exist_ok=True)
+    for n, kind in enumerate(a["sequence"].split(), 1):
+        name = "%d-%s" % (n, kind)
+        if kind == "swap":
+            lines.append("== " + name); place(a["swapEfi"]); continue
+        net = [] if kind == "disk" else ["-netdev", "user,id=n0,restrict=on", "-device", "virtio-net-pci,netdev=n0,bootindex=0"]
+        run(["swtpm", "socket", "--tpm2", "--tpmstate", "dir=tpm", "--ctrl", "type=unixio,path=tpm.sock", "--pid", "file=tpm.pid", "--daemon"])
+        serial = "serial-" + name + ".log"
+        qemu = ["qemu-system-x86_64", "-nodefaults", "-machine", "q35,accel=kvm,smm=on", "-cpu", "host", "-smp", "4", "-m", "6144",
+                "-global", "driver=cfi.pflash01,property=secure,value=on",
+                "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
+                "-drive", "if=pflash,format=raw,unit=1,file=vars.fd",
+                "-smbios", "type=1,uuid=E17C4588-8669-66FC-1CAF-0C47A9609CBF",
+                "-drive", "if=none,id=disk,format=raw,file=disk.raw",
+                "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1",
+                "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf", *net,
+                "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd", "-device", "virtio-vga",
+                "-chardev", "socket,id=ctpm,path=tpm.sock", "-tpmdev", "emulator,id=tpm0,chardev=ctpm", "-device", "tpm-tis,tpmdev=tpm0",
+                "-display", "none", "-no-reboot", "-serial", "file:" + serial]
+        with open("qemu-" + name + ".log", "w") as log:
+            try: subprocess.run(qemu, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=int(a["secs"]))
+            except subprocess.TimeoutExpired: pass
+        subprocess.run(["swtpm_ioctl", "--unix", "tpm.sock", "-s"], env=env, capture_output=True)
+        text = open(serial, "rb").read().decode("utf-8", "replace").replace("\r", "") if os.path.exists(serial) else ""
+        lines.append("== " + name)
+        lines.extend(line[:150] for line in text.split("\n") if MARKERS.search(line))
+        lines.append("GBL_STARTS=%d" % text.count("Generic Bootloader (GBL)"))
+except (subprocess.CalledProcessError, AssertionError, OSError) as failure:
+    ok, error = False, (str(failure) + " " + str(getattr(failure, "stderr", "") or ""))[-2000:]
+finally:
+    if os.path.exists("disk.raw"): os.remove("disk.raw")
+log = os.path.join(a["workdir"], a["label"] + ".log")
+open(log, "w").write("\n".join(lines) + "\n")
+json.dump({"ok": ok, "error": error, "output": "\n".join(lines), "log": log}, open(result, "w"))
+`;
+
+/** Program, input, user and unit name for one hosted step of an operation. */
+export function hostedInput(operationId: string, program: string, user: "root" | "gad", input: Record<string, unknown>) {
+  return { program, user, input, workdir: `${OPS_ROOT}/${operationId}`, unit: `awai-fleet-op-${sha256(operationId).slice(0, 12)}` };
+}
 
 /** Find a unit on the factory LAN by its wired MAC and list what answers: ping sweep, ARP, all TCP ports, adb mDNS. Read-only. */
 export const NET_PROGRAM = String.raw`
@@ -359,11 +539,11 @@ export function escalationRefusal(unit: Record<string, unknown>, tried: string, 
 
 export type ParsedBoot = { bootIndex: number; bootKind: string; lines: string[] };
 
-/** Split vm-gbl-bootorder.sh output ("== N-kind" headers) into boots. */
+/** Split the VM step's output ("== N-kind" headers) into boots; a swap step is a header without a boot. */
 export function splitVmBoots(output: string): ParsedBoot[] {
   const boots: ParsedBoot[] = [];
   for (const line of output.split("\n")) {
-    const header = /^== (\d+)-(disk|pxe)$/.exec(line.trim());
+    const header = /^== (\d+)-(disk|pxe|swap)$/.exec(line.trim());
     if (header) boots.push({ bootIndex: Number(header[1]), bootKind: header[2], lines: [] });
     else if (boots.length) boots[boots.length - 1].lines.push(line);
   }
@@ -379,10 +559,13 @@ export function parseBoot(lines: string[]) {
   const kernelHandoff = /Booting kernel @/.test(text);
   const tpmCommissioned = /AWAI_EFI_TPM2_NV=COMMISSIONED/.test(text);
   const providersRegistered = /AWAI_EFI_BOOT_PROVIDERS=REGISTERED/.test(text);
+  const returnedToFirmware = /AWAI_EFI_RETURN_TO_FIRMWARE/.test(text);
+  const starts = pick(/GBL_STARTS=(\d+)/);
   const summary = refusal ? `refused ${refusal}` : kernelHandoff ? `kernel handoff, AVB ${avbColor || "unknown"}` : "no GBL outcome";
   return {
     summary: tpmCommissioned ? `commissioned; ${summary}` : summary,
-    refusal, avbColor, kernelHandoff, tpmCommissioned, providersRegistered,
+    refusal, avbColor, kernelHandoff, tpmCommissioned, providersRegistered, returnedToFirmware,
+    ...(starts !== undefined ? { gblStarts: Number(starts) } : {}),
     pcr4Sha256: pick(/AWAI_EFI_TPM2_PCR4_SHA256=([0-9a-f]{64})/),
     pcr7Sha256: pick(/AWAI_EFI_TPM2_PCR7_SHA256=([0-9a-f]{64})/),
     pcr13Sha256: pick(/AWAI_EFI_TPM2_PCR13_SHA256=([0-9a-f]{64})/),
@@ -391,7 +574,27 @@ export function parseBoot(lines: string[]) {
 
 // --------------------------------------------------------------------------------------------- operations
 
-export type RunContext = { writer: Writer; runner: HostRunner; gate?: Gate; dryRun?: boolean; vmScript?: string };
+export type RunContext = { writer: Writer; runner: HostRunner; gate?: Gate; dryRun?: boolean; efiTree?: (rev: string) => Buffer };
+
+/** The efi tree of an awai-os commit, as a tar of android/desktop/mainline-generic/efi (git archive, no shell). */
+export function gitEfiTree(rev: string): Buffer {
+  const top = execFileSync("git", ["-C", HERE, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+  return execFileSync("git", ["-C", top, "archive", "--format=tar", need(rev, RE.rev, "efiRev"), "--", "android/desktop/mainline-generic/efi"],
+    { maxBuffer: 256 * 1024 * 1024 });
+}
+
+function artifactOf(writer: Writer, artifactId: string) {
+  const artifact = writer.journal.objects().get("EfiArtifact")?.get(artifactId);
+  if (!artifact) throw new FleetError("NOT_FOUND", `EfiArtifact ${artifactId} is not recorded`);
+  return artifact;
+}
+
+/** The signed SHA-256 of a VM-only signed artifact; anything else may not boot in the VM test. */
+function vmSigned(writer: Writer, artifactId: string): string {
+  const artifact = artifactOf(writer, need(artifactId, RE.id, "artifact"));
+  if (artifact.signerKey !== "vm-only") throw new FleetError("NOT_VM_SIGNED", `${artifactId} is signed with ${artifact.signerKey}, not vm-only`);
+  return need(String(artifact.signedSha256 ?? ""), RE.sha256, `${artifactId} signedSha256`);
+}
 export type Gate = { admit: (target: string, verify: string, onFailure: string, authority: string) => { admissionId: string; leaseId?: string };
   receipt: (admissionId: string, outcome: "verified" | "failed", readback: string, leaseId?: string) => string | undefined };
 
@@ -460,26 +663,65 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       return { ok: true, summary: `${events.length} events, ${added} new`, evidence: JSON.stringify(events) };
     }
     case "vm-boot-test": {
-      const raw = need(params.raw, RE.hostPath, "param raw"), cert = need(params.cert, RE.hostPath, "param cert");
+      const raw = need(params.raw, RE.hostPath, "param raw"), cert = need(params.cert ?? VM_DB_CERT, RE.hostPath, "param cert");
       const sequence = need(params.sequence ?? "pxe disk", RE.sequence, "param sequence"), label = need(params.label ?? "fleetops", RE.label, "param label");
-      const script = ctx.vmScript ?? readFileSync(path.join(HERE, "..", "vm-gbl-bootorder.sh"), "utf8");
-      const runId = `${String(op.operationId)}`;
-      const result = ctx.runner(VM_PROGRAM, { raw, cert, sequence, label, script, secs: Number(params.secs ?? 420),
-        workdir: `/home/gad/github/workspaces/claude/awai-fleet-ops/${runId}`, unit: `awai-fleet-op-${sha256(runId).slice(0, 12)}` }, 4 * 3600_000);
+      const efi = op.artifactId ? vmSigned(ctx.writer, String(op.artifactId)) : undefined;
+      const swapEfi = sequence.split(" ").includes("swap") ? vmSigned(ctx.writer, need(params.swapArtifact, RE.id, "param swapArtifact")) : undefined;
+      if (swapEfi && !efi) throw new FleetError("INVALID_ARGUMENT", "a swap needs --artifact for the first boots");
+      const runId = String(op.operationId);
+      const result = ctx.runner(HOSTED_PROGRAM, hostedInput(runId, VM_STEP, "root",
+        { raw, cert, sequence, label, efi, swapEfi, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")) }), 6 * 3600_000);
       const output = String(result.output ?? "");
       const boots = splitVmBoots(output);
       const kinds = sequence.split(" ");
-      for (const boot of boots) {
+      for (const boot of boots.filter((b) => b.bootKind !== "swap")) {
         const parsed = parseBoot(boot.lines);
+        const swapped = boots.some((b) => b.bootKind === "swap" && b.bootIndex < boot.bootIndex);
         await act(ctx.writer, "record-boot-observation", {
           observationId: `${runId}.boot${boot.bootIndex}`, subject: "vm", vmRun: runId, bootIndex: boot.bootIndex,
-          bootPath: boot.bootKind === "pxe" ? "pxe-ipv4,pxe-ipv6,disk" : "disk", gblArtifactId: op.artifactId, imageId: op.imageId,
-          source: "vm-serial", evidenceRef: String(result.log ?? ""), evidenceSha256: sha256(boot.lines.join("\n")),
+          bootPath: boot.bootKind === "pxe" ? "pxe-ipv4,pxe-ipv6,disk" : "disk", gblArtifactId: swapped ? params.swapArtifact : op.artifactId,
+          imageId: op.imageId, source: "vm-serial", evidenceRef: String(result.log ?? ""), evidenceSha256: sha256(boot.lines.join("\n")),
           observedAt: new Date().toISOString(), operationId: op.operationId, issueKey: op.issueKey, ...parsed,
         });
       }
       const complete = boots.length === kinds.length;
-      return { ok: Boolean(result.ok) && complete, summary: boots.map((b) => `${b.bootIndex}-${b.bootKind}: ${parseBoot(b.lines).summary}`).join("; ") || "no boots", evidence: output };
+      const summary = boots.filter((b) => b.bootKind !== "swap").map((b) => `${b.bootIndex}-${b.bootKind}: ${parseBoot(b.lines).summary}`).join("; ");
+      return { ok: Boolean(result.ok) && complete, summary: (result.error ? `${result.error}; ` : "") + (summary || "no boots"), evidence: output };
+    }
+    case "gbl-build": {
+      const artifactId = need(String(op.artifactId ?? ""), RE.id, "--artifact (the new EfiArtifact)");
+      if (ctx.writer.journal.objects().get("EfiArtifact")?.has(artifactId)) throw new FleetError("ALREADY_EXISTS", `EfiArtifact ${artifactId}`);
+      const efiRev = need(params.efiRev, RE.rev, "param efiRev");
+      const profile = opt(params.profile, RE.hostPath, "param profile");
+      const profileSha256 = profile ? need(params.profileSha256, RE.sha256, "param profileSha256") : undefined;
+      const tree = (ctx.efiTree ?? gitEfiTree)(efiRev);
+      const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), GBL_BUILD_STEP, "gad",
+        { tree: tree.toString("base64"), treeSha256: sha256(tree), profile, profileSha256 }), 6 * 3600_000);
+      if (!result.ok) return { ok: false, summary: `build failed: ${result.error}`, evidence: JSON.stringify(result) };
+      const unsignedSha256 = need(String(result.unsignedSha256), RE.sha256, "the build's SHA-256");
+      await act(ctx.writer, "record-efi-artifact", {
+        artifactId, displayName: `GBL ${profile ? "product" : "reference"} build of awai-os ${efiRev.slice(0, 12)}`, kind: "gbl",
+        unsignedSha256, unsignedBytes: Number(result.unsignedBytes), signerKey: "none", buildRunId: String(op.operationId),
+        sourceRef: `network-awai/awai-os@${efiRev}:android/desktop/mainline-generic/efi; gbl f0b55183; backend ${result.backendMode} ${result.backendSha256}`,
+        issueKey: op.issueKey,
+      });
+      return { ok: true, summary: `${artifactId}: unsigned ${unsignedSha256}, backend ${result.backendMode} ${String(result.backendSha256).slice(0, 12)}`, evidence: JSON.stringify(result) };
+    }
+    case "vm-sign": {
+      const source = artifactOf(ctx.writer, need(String(op.artifactId ?? ""), RE.id, "--artifact (the unsigned EfiArtifact)"));
+      const target = need(params.as, RE.id, "param as (the new vm-only EfiArtifact)");
+      if (ctx.writer.journal.objects().get("EfiArtifact")?.has(target)) throw new FleetError("ALREADY_EXISTS", `EfiArtifact ${target}`);
+      const unsignedSha256 = need(String(source.unsignedSha256 ?? ""), RE.sha256, "the source's unsignedSha256");
+      const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), VM_SIGN_STEP, "root", { unsignedSha256 }), 600_000);
+      if (!result.ok) return { ok: false, summary: `vm signing failed: ${result.error}`, evidence: JSON.stringify(result) };
+      const signedSha256 = need(String(result.signedSha256), RE.sha256, "the signed SHA-256");
+      await act(ctx.writer, "record-efi-artifact", {
+        artifactId: target, displayName: `${source.displayName} (VM-only signed)`, kind: String(source.kind ?? "gbl"), unsignedSha256,
+        unsignedBytes: source.unsignedBytes, signerKey: "none", sourceRef: `${op.artifactId} signed with the VM-only db key`,
+        buildRunId: String(op.operationId), issueKey: op.issueKey,
+      });
+      await act(ctx.writer, "record-efi-signing", { artifactId: target, signedSha256, signerKey: "vm-only", approvalRef: String(op.approvalRef ?? ""), signedAt: new Date().toISOString() });
+      return { ok: true, summary: `${target}: vm-only signed ${signedSha256}`, evidence: JSON.stringify(result) };
     }
     case "network-check": {
       const unit = unitOf(ctx.writer, unitId!);
@@ -516,7 +758,7 @@ export async function runOperation(ctx: RunContext, operationId: string, approva
   await transition(ctx.writer, operationId, "running");
   let result: { summary: string; evidence: string; ok: boolean };
   try {
-    result = await execute(ctx, { ...op, operationId });
+    result = await execute(ctx, { ...op, operationId, approvalRef });
   } catch (error) {
     result = { ok: false, summary: (error as Error).message.slice(0, 300), evidence: (error as Error).message };
   }
@@ -590,7 +832,7 @@ export async function main(argv: string[], deps: { writer?: Writer; runner?: Hos
       });
     case "plan": {
       const kind = need(flags.kind, new RegExp(`^(${FLEET_OPERATION_KINDS.join("|")})$`), "--kind");
-      if (kind !== "vm-boot-test") need(flags.unit, RE.id, "--unit");
+      if (!UNITLESS_KINDS.has(kind)) need(flags.unit, RE.id, "--unit");
       const operationId = `op-${now.slice(0, 10)}-${randomUUID().slice(0, 8)}`;
       await act(writer, "plan-fleet-operation", {
         operationId, kind, unitId: opt(flags.unit, RE.id, "--unit"), artifactId: opt(flags.artifact, RE.id, "--artifact"),

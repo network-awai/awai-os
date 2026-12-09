@@ -18,7 +18,7 @@ ONTOLOGY_OSDK_MODE=off pnpm test
 
 - It asks the bot-execution gate for an admission (`--gate PATH/gate.mts` or `AWAI_FLEET_GATE`). The actor is the worker `fleet-ops`, the authority basis is the `--approval` reference, and the target is the local journal, because the gate judges local folders.
 - It moves the operation to `admitted` with the gate admission and the approval reference, then to `running`.
-- It runs a fixed Python program on the factory host over ssh (`AWAI_FLEET_HOST`, default `gad`), with arguments validated on both sides.
+- It runs a fixed Python program on the factory host over ssh (`AWAI_FLEET_HOST`, default `gad`), with arguments validated on both sides. No shell script is involved.
 - It finishes in `done` or `failed`, with the SHA-256 of the evidence and the gate receipt.
 - A gate refusal moves the operation to `refused` before anything touches the host.
 
@@ -28,7 +28,21 @@ ONTOLOGY_OSDK_MODE=off pnpm test
 | `disarm-pxe` | the same line becomes `<mac>,ignore` |
 | `approve-wipe` | adds a wipe approval only when the fleet server's own probe of the unit read exactly the given disk GUID |
 | `sync-install-steps` | read only: copies the unit's fleet-server events as `FleetInstallStep` rows, once each |
-| `vm-boot-test` | runs `../vm-gbl-bootorder.sh` in a transient systemd unit and records one `BootObservation` per boot |
+| `vm-boot-test` | copies the raw image, puts the VM-signed `--artifact` on the copy's ESP, boots it under OVMF (Secure Boot, VM-only PK/KEK) and a fresh swtpm once per word of `sequence` (`disk`, `pxe`, or `swap`, which places `swapArtifact` instead), removes the copy, and records one `BootObservation` per boot, including `returnedToFirmware` and `gblStarts` |
+| `gbl-build` | as user gad: unpacks the `android/desktop/mainline-generic/efi` tree of `efiRev` (sent by `git archive`), stages it into the pinned GBL with `stage_pinned_gbl.py` (with `profile` and `profileSha256` for a product backend), runs `check_host.py` and the bazel product build, stores the EFI under its SHA-256 and records the `EfiArtifact` |
+| `vm-sign` | signs the `--artifact` EFI with the VM-only db key (`sbsign`, `sbverify`) into the new artifact `as`, recorded with signer key `vm-only` |
+
+None of these runs a shell (owner instruction 2026-12-09, AWAI-4373). `gbl-build`, `vm-sign` and `vm-boot-test` run as transient systemd units on the factory host (`HOSTED_PROGRAM`), so a long build or VM run survives the ssh session; the operation's workdir is `/home/gad/github/workspaces/claude/awai-fleet-ops/<operationId>` and EFI files live in `…/awai-fleet-ops/efi/<sha256>.efi`. A test checks that every host program is valid Python and starts no shell.
+
+The GBL pipeline of AWAI-4329, as operations:
+
+```bash
+node fleet-ops.mts plan --kind gbl-build --artifact gbl-v4p-<rev> --issue AWAI-4373 --param efiRev=<awai-os commit> \
+  --param profile=<host path of v4-profile.c> --param profileSha256=<sha256>
+node fleet-ops.mts plan --kind vm-sign --artifact gbl-v4p-<rev> --param as=gbl-v4p-<rev>-vm
+node fleet-ops.mts plan --kind vm-boot-test --artifact gbl-v4p-<rev>-vm --param raw=<host path of the RC raw> --param sequence="pxe disk pxe disk"
+node fleet-ops.mts run --operation <id> --approval <reference> --gate <bot-execution-ontology>/gate.mts   # for each
+```
 
 ## Local OSDK server
 
@@ -47,7 +61,7 @@ The token is `YATAVERSE_OSDK_TOKEN`, or one generated into `<dir>/token` (mode 0
 
 ## Signing stays outside
 
-Signing is not an operation. `sign-efi.py` signs under the owner's 1Password approval, as before. `record-signing` then records the signed hash, the key and an approval reference. It refuses `op://` paths, so vault paths never enter the ledger.
+Product signing is not an operation (`vm-sign` uses only the VM-only db key, for OVMF). `sign-efi.py` signs under the owner's 1Password approval, as before. `record-signing` then records the signed hash, the key and an approval reference. It refuses `op://` paths, so vault paths never enter the ledger.
 
 ## Why actions record and do not trigger
 
