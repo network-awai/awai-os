@@ -1602,8 +1602,38 @@
           "needsOwner": false,
           "costHours": 2,
           "delta": -0.4,
+          "state": "done",
+          "basis": "Home-only angles are exhausted (11 probed, 10 found defects); the rate falls only through clean new-angle ticks, and the suite now guards the fixed ones | tick-37 Yotei clean, Torihiki D31; left: Store (needs a catalog key listed in --key-list), phone setup flow, right click on the 7735HS PC | tick-38 Torihiki sub-views and Yotei form clean | split 2026-12-09: Yotei and Torihiki done (ticks 37-38); the three remaining angles need different means and become their own actions"
+        },
+        {
+          "actionId": "probe-phone-setup",
+          "label": "Probe the phone setup flow (5 steps) and phone Home on a phone-sized emulator",
+          "step": "boot the existing phone AVD AppQA_Drive_AWAI3314_API35 (1080x2400, API 35) with -read-only so the AWAI-3314 AVD is not changed; install Home from main; run kbdsetup/fontscale/appangle-style probes; add fixed defects to suite.sh",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": -0.2,
           "state": "proposed",
-          "basis": "Home-only angles are exhausted (11 probed, 10 found defects); the rate falls only through clean new-angle ticks, and the suite now guards the fixed ones | tick-37 Yotei clean, Torihiki D31; left: Store (needs a catalog key listed in --key-list), phone setup flow, right click on the 7735HS PC | tick-38 Torihiki sub-views and Yotei form clean"
+          "basis": "the PC AVD never shows the phone flow (isPc sticks to PC after D30); 73 GB free, a read-only instance writes only a temporary overlay"
+        },
+        {
+          "actionId": "probe-store-angles",
+          "label": "Probe Store under the same angles",
+          "step": "needs a Store build: build.py stops at \"the catalog key is not listed for the catalog role in --key-list\"; the owner lists a catalog key or names the QA build path (--qa-itonami-only)",
+          "needsOwner": true,
+          "costHours": 1,
+          "delta": -0.2,
+          "state": "blocked",
+          "basis": "tick-37 build log; the catalog key check is not bypassed"
+        },
+        {
+          "actionId": "probe-right-click",
+          "label": "Right click and mouse context menus with a real mouse",
+          "step": "on the 7735HS PC, after b-adb-609cbf clears",
+          "needsOwner": true,
+          "costHours": 1,
+          "delta": -0.2,
+          "state": "blocked",
+          "basis": "the emulator delivers console mouse events as touch and adb input mouse has no secondary button (tick-34)"
         }
       ],
       "history": [
@@ -1701,6 +1731,11 @@
           "at": "2026-12-09T04:42:19Z",
           "measured": 0.6,
           "note": "tick-38 (probe-app-angles): Torihiki chart/account/order ticket and Yotei add form at font scale 200% and 640x800, 0 defects"
+        },
+        {
+          "at": "2026-12-09T04:44:11Z",
+          "measured": 0.6,
+          "note": "redefined: probe-app-angles split into probe-phone-setup (no owner step, next), probe-store-angles (owner: catalog key) and probe-right-click (blocked by b-adb-609cbf)"
         }
       ]
     },
@@ -2042,7 +2077,7 @@
         }
       ],
       "measured": 2,
-      "measuredAt": "2026-12-08T16:36:00Z",
+      "measuredAt": "2026-12-09T04:44:11Z",
       "measureSource": "workspaces/claude/syachi-ui-loop/tick-08",
       "history": [
         {
@@ -2069,6 +2104,11 @@
           "at": "2026-12-08T16:42:00Z",
           "measured": 2,
           "note": "S4 merged (#97), S10 merged (#99). Open: S4b (center 180px at 720, design choice) and S11 (library checkbox name, owner choice). Main a2e1dc2 verified at 1280: no overflow, console errors 0."
+        },
+        {
+          "at": "2026-12-09T04:44:11Z",
+          "measured": 2,
+          "note": "re-measured: S4b and S11 still open, both wait on the owner decision already asked (no new evidence, not re-asked)"
         }
       ]
     },
@@ -2121,7 +2161,7 @@
         }
       ],
       "measured": 0.41,
-      "measuredAt": "2026-12-09T03:20:17Z",
+      "measuredAt": "2026-12-09T04:44:11Z",
       "measureSource": "rolling 24 h 2026-12-07T18:12Z..2026-12-08T18:12Z: 16 not-acquired, 22 success, 1 failure, 7 superseded (no Syachi runs since 16:42Z)",
       "history": [
         {
@@ -2158,6 +2198,11 @@
           "at": "2026-12-09T03:20:17Z",
           "measured": 0.41,
           "note": "re-measured: no Syachi run since 2026-12-08T16:40Z; value becomes unknown after 2026-12-09T16:40Z if no run finishes"
+        },
+        {
+          "at": "2026-12-09T04:44:11Z",
+          "measured": 0.41,
+          "note": "re-measured: share 0.41 (16 not-acquired of 39 finished in 24 h), unchanged; no Syachi run since 2026-12-08T16:40Z, becomes unknown after 2026-12-09T16:40Z"
         }
       ]
     },
