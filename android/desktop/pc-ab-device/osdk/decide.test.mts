@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { criticalPath, decide, pertMean, toOsdkObjects, type Decisions, type Task } from "./decide.mts";
+import { criticalPath, decide, pertMean, ruleViolations, toOsdkObjects, type Decisions, type Task } from "./decide.mts";
 
 const data = (): Decisions => JSON.parse(readFileSync(new URL("./decisions-7735hs.json", import.meta.url), "utf8"));
 const task = (taskId: string, likely: number, dependsOn: string[] = [], gate = "none"): Task => ({
@@ -133,4 +133,24 @@ test("every recorded question keeps all of its options, rejected ones included",
   assert.equal(objects.DecisionOption.length, d.questions.reduce((n, q) => n + q.options.length, 0));
   for (const q of d.questions) assert.ok(q.options.length >= 2, `${q.questionId} records the alternatives`);
   assert.ok(objects.DecisionOption.some((o) => !o.feasible), "infeasible options are kept for comparison");
+});
+
+test("a unit-debug decision is rule-blocked until the owner chooses and every required boundary is listed (AWAI-4357)", () => {
+  const rule = { ruleId: "unit-debug-owner-gate", appliesTo: "unit-debug", statement: "", requireOwnerChoice: true,
+    requiredBoundaries: ["no-account-linking", "evidence-before-state-change"], source: "" };
+  const base = { questionId: "q", issueKey: "AWAI-4357", question: "", method: "toc-cpm", kind: "unit-debug", options: [] };
+  assert.deepEqual(ruleViolations([rule], { ...base, boundaries: ["no-account-linking"] }),
+    ["unit-debug-owner-gate: needs the owner's choice", "unit-debug-owner-gate: boundaries missing evidence-before-state-change"]);
+  const agentChoice = { optionId: "a", decidedBy: "agent", decidedAt: "", source: "" };
+  assert.deepEqual(ruleViolations([rule], { ...base, boundaries: rule.requiredBoundaries, choice: agentChoice }), ["unit-debug-owner-gate: needs the owner's choice"]);
+  const ownerChoice = { ...agentChoice, decidedBy: "Kawasaki Jun (owner)" };
+  assert.deepEqual(ruleViolations([rule], { ...base, boundaries: rule.requiredBoundaries, choice: ownerChoice }), []);
+  assert.deepEqual(ruleViolations([rule], { ...base, kind: "ship", choice: undefined }), [], "other kinds are not covered");
+});
+
+test("the 609cbf debug decisions in the data keep the rule (AWAI-4357)", () => {
+  const r = Object.fromEntries(decide(data()).map((x) => [x.questionId, x]));
+  assert.equal(r["q-609cbf-firstrun-path"].status, "decided");
+  assert.equal(r["q-609cbf-firstrun-path"].choice!.optionId, "firstrun-walk");
+  assert.equal(r["q-609cbf-firstrun-lock"].status, "rule-blocked", "waits for the owner");
 });

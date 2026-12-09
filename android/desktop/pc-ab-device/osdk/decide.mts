@@ -34,6 +34,16 @@ export type Option = {
 };
 export type Forecast = { low: number; likely: number; high: number; basis: string; confidence: string };
 export type Choice = { optionId: string; decidedBy: string; decidedAt: string; source: string };
+/**
+ * A rule the decisions must keep (AWAI-4357). A question whose kind matches appliesTo is "rule-blocked" until
+ * it complies: when requireOwnerChoice, the owner must have chosen (decidedBy names the owner); every
+ * requiredBoundaries entry must be listed in the question's boundaries. Rules live in the data, so the agent and
+ * the owner change them by a reviewed PR to the decisions file, not by memory.
+ */
+export type Rule = {
+  ruleId: string; appliesTo: string; statement: string; requireOwnerChoice: boolean;
+  requiredBoundaries: string[]; source: string;
+};
 export type Question = {
   questionId: string; issueKey: string; question: string; method: string; options: Option[];
   unitsForecast?: Forecast; usesForecast?: Forecast;
@@ -41,8 +51,25 @@ export type Question = {
   measurementsNeeded?: string[];
   /** The owner's choice, when one was given. */
   choice?: Choice;
+  /** What kind of decision this is, for the rules (for example "unit-debug": a debug step that changes a fleet unit's state). */
+  kind?: string;
+  /** The limits the chosen path keeps (for example "no-account-linking"). */
+  boundaries?: string[];
 };
-export type Decisions = { schema: string; recordedAt: string; issueKey: string; goal: string; facts: unknown[]; tasks: Task[]; questions: Question[] };
+export type Decisions = { schema: string; recordedAt: string; issueKey: string; goal: string; facts: unknown[]; tasks: Task[]; questions: Question[]; rules?: Rule[] };
+
+/** Which rules a question breaks, as "ruleId: what is missing". Empty when it complies or no rule applies. */
+export function ruleViolations(rules: Rule[] = [], q: Question): string[] {
+  const out: string[] = [];
+  for (const r of rules) {
+    if (!q.kind || r.appliesTo !== q.kind) continue;
+    if (r.requireOwnerChoice && !(q.choice && /owner/i.test(q.choice.decidedBy))) out.push(`${r.ruleId}: needs the owner's choice`);
+    const have = new Set(q.boundaries ?? []);
+    const missing = r.requiredBoundaries.filter((b) => !have.has(b));
+    if (missing.length) out.push(`${r.ruleId}: boundaries missing ${missing.join(", ")}`);
+  }
+  return out;
+}
 
 export type Score = {
   optionId: string; label: string; feasible: boolean; breaksRequirement: string;
@@ -52,7 +79,8 @@ export type Score = {
 };
 export type Result = {
   questionId: string; issueKey: string; question: string; method: string; ranking: Score[]; recommendedOptionId: string; rationale: string;
-  breakEvenUses?: number; status: "open" | "decided" | "awaiting-measurement"; measurementsNeeded: string[]; choice?: Choice;
+  breakEvenUses?: number; status: "open" | "decided" | "awaiting-measurement" | "rule-blocked"; measurementsNeeded: string[]; choice?: Choice;
+  ruleViolations: string[];
 };
 
 const round = (x: number) => Math.round(x * 100) / 100;
@@ -132,8 +160,9 @@ export function decide(d: Decisions): Result[] {
     ranking.forEach((s, i) => { s.rank = i + 1; });
     const [best, next] = ranking;
     if (!best?.feasible) throw new Error(`${q.questionId}: no feasible option`);
-    const status = q.choice ? "decided" : measurementsNeeded.length ? "awaiting-measurement" : "open";
-    const result: Result = { questionId: q.questionId, issueKey: q.issueKey, question: q.question, method: q.method, ranking, recommendedOptionId: best.optionId, rationale: "", status, measurementsNeeded, choice: q.choice };
+    const violations = ruleViolations(d.rules, q);
+    const status = violations.length ? "rule-blocked" : q.choice ? "decided" : measurementsNeeded.length ? "awaiting-measurement" : "open";
+    const result: Result = { questionId: q.questionId, issueKey: q.issueKey, question: q.question, method: q.method, ranking, recommendedOptionId: best.optionId, rationale: "", status, measurementsNeeded, choice: q.choice, ruleViolations: violations };
     if (q.method === "break-even") {
       const [a, b] = q.options;
       const perUseGap = Math.abs((a.perUseHours ?? 0) - (b.perUseHours ?? 0));
@@ -153,6 +182,7 @@ export function decide(d: Decisions): Result[] {
       result.rationale = `${why}. Critical path: ${best.criticalPath.join(" > ")} (${best.criticalPathHours} h, sd ${best.leadTimeSdHours} h).`;
     }
     if (q.choice && q.choice.optionId !== best.optionId) result.rationale += ` The owner chose ${q.choice.optionId}, not the recommendation.`;
+    if (violations.length) result.rationale += ` Rule-blocked: ${violations.join("; ")}.`;
     return result;
   });
 }
@@ -189,6 +219,7 @@ function main(argv: string[]) {
   for (const r of results) {
     const chose = r.choice ? `\n  owner chose: ${r.choice.optionId} (${r.choice.decidedBy}, ${r.choice.decidedAt}, ${r.choice.source})` : "";
     console.log(`\n${r.issueKey} ${r.question} [${r.status}]\n  recommended: ${r.recommendedOptionId}${chose}\n  ${r.rationale}`);
+    for (const v of r.ruleViolations) console.log(`  rule: ${v}`);
     for (const s of r.ranking) {
       const cost = s.costAt ? `cost ${s.costAt.low}/${s.costAt.likely}/${s.costAt.high} h (low/likely/high uses)` : `owner ${s.ownerApprovals}, lead ${s.expectedLeadTimeHours} h, cost ${s.expectedCostHours} h`;
       console.log(`  ${s.rank}. ${s.optionId}${s.feasible ? "" : " [infeasible]"}: ${cost}`);
