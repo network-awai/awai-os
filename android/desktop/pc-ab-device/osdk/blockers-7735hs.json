@@ -1672,12 +1672,12 @@
         },
         {
           "actionId": "probe-system-angles",
-          "label": "Probe angles where Android system UI meets Home: wallpaper and Material You color change, notification shade and quick settings over Home, app install from outside (adb/MDM) while All apps is open, low storage, a second user",
-          "step": "one tick per angle in workspaces/claude/awai-home-ui-loop; each probe restores its setting",
+          "label": "Probe angles where Android system UI meets Home: wallpaper and Material You color change, notification shade and quick settings over Home, app install from outside (adb/MDM) while All apps is open, low storage, a second user (tick-45 palette and tick-46 shade done; remaining: install from outside while All apps is open, low storage, a second user)",
+          "step": "exploit",
           "needsOwner": false,
           "costHours": 2.5,
           "delta": -0.4,
-          "state": "doing",
+          "state": "proposed",
           "basis": "tick-43: the package-change angle found D37; the last 5 new-angle ticks found 7 defects (1.4 per tick), so new angles still pay. Ending at <=0.2 needs clean new-angle ticks; this list is the next buffer of untested angles. | tick-45 palette change: D38 (relaunch dropped the open page) | tick-46 shade, quick settings, notification: 0 defects (ANR reproduced in a no-shade control under host GPU stalls; environment)"
         }
       ],
@@ -2252,9 +2252,9 @@
           "basis": "Needs owner approval for a self-hosted runner and its security boundary."
         }
       ],
-      "measured": 0.41,
-      "measuredAt": "2026-12-09T04:44:11Z",
-      "measureSource": "rolling 24 h 2026-12-07T18:12Z..2026-12-08T18:12Z: 16 not-acquired, 22 success, 1 failure, 7 superseded (no Syachi runs since 16:42Z)",
+      "measured": 0.39,
+      "measuredAt": "2026-12-09T07:50:49Z",
+      "measureSource": "runner.mts rolling 24 h to 2026-12-09T07:50:49Z: not-acquired share 0.39, 41 finished attempts",
       "history": [
         {
           "at": "2026-12-08T15:40:00Z",
@@ -2295,6 +2295,11 @@
           "at": "2026-12-09T04:44:11Z",
           "measured": 0.41,
           "note": "re-measured: share 0.41 (16 not-acquired of 39 finished in 24 h), unchanged; no Syachi run since 2026-12-08T16:40Z, becomes unknown after 2026-12-09T16:40Z"
+        },
+        {
+          "at": "2026-12-09T07:50:49Z",
+          "measured": 0.39,
+          "note": "re-measured with runner.mts: not-acquired share 0.39 over the last 24 h (41 finished attempts, superseded excluded); no Syachi UI run since 04:44Z"
         }
       ]
     },
@@ -2850,6 +2855,64 @@
           "from": 1,
           "to": 0,
           "reason": "Wi-Fi up with adb TLS (mDNS 192.168.1.35:45173) after the RC 127 reboot"
+        }
+      ]
+    },
+    {
+      "blockerId": "b-home-host-load",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "home-shell"
+      ],
+      "statement": "The Mac that runs the loop AVD is overloaded (Zoom, screen recording/replayd, media analysis and indexing next to qemu). The emulator then stalls on the GPU (gfxinfo 99th percentile GPU frame 4950 ms), Home gets input ANRs and loses typed letters, and input-timing evidence (typing, Enter, focus) cannot separate Home defects from the host. tick-42 and tick-46 each needed control runs to tell them apart.",
+      "metric": "host 1-minute load average while the Home loop probes run",
+      "unit": "load",
+      "comparator": "<=",
+      "threshold": 8,
+      "probe": {
+        "kind": "host",
+        "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
+      },
+      "measured": 16.25,
+      "measuredAt": "2026-12-09T07:50:41Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop: uptime samples 2026-12-09 15:18 14.61, 15:36 6.65, 16:39 24.71, 16:44 17.39, 16:47 12.02, 16:50 16.69, 16:52 16.25 (JST); 6 of 7 above 8",
+      "actions": [
+        {
+          "actionId": "record-load-with-input-probes",
+          "label": "Input-timing probes and the regression suite print the host load at start, so a result can be read against it",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.25,
+          "delta": 0,
+          "state": "done",
+          "basis": "Does not lower the load; makes each input result checkable against it (tick-46 had to add a control run) | where: workspaces/claude/awai-home-ui-loop typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh, suite.sh"
+        },
+        {
+          "actionId": "gate-input-probes",
+          "label": "Mark input-timing checks (D34, D35 typing) UNRELIABLE instead of PASS/FAIL when the load is above 8, and rerun them when it drops",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "Exploit the constraint: stops false FAIL/ANR readings; the load itself stays | where: suite.sh check() reads host-load"
+        },
+        {
+          "actionId": "reduce-host-load",
+          "label": "Owner: during loop runs stop the host load not needed for the loop (Zoom, screen recording via replayd, media analysis/indexing), or move the loop AVD to a less loaded Mac",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.25,
+          "delta": -9,
+          "state": "proposed",
+          "basis": "Elevate the constraint: 15:36 sample at 6.65 had no input ANR; the 12-25 samples had them | where: owner decision; agents do not stop other processes"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-09T07:50:41Z",
+          "measured": 16.25,
+          "note": "defined after tick-42 and tick-46: input ANRs in runs with and without the probed action, both under load 12-25"
         }
       ]
     }
