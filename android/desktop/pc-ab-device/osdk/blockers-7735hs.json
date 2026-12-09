@@ -2240,8 +2240,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 1,
-          "state": "proposed",
-          "basis": "S4b (tick-02): at 720 with both sidebars open (rail 48 + left 280 + right 280) the center pane is 180 px, narrower than the Tasks filter column (240 px min). Behaviour change for desktop; needs a design choice before code."
+          "state": "done",
+          "basis": "S4b (tick-02): at 720 with both sidebars open (rail 48 + left 280 + right 280) the center pane is 180 px, narrower than the Tasks filter column (240 px min). Behaviour change for desktop; needs a design choice before code.. Done with the default the Android compact path already used: desktop windows under 1000px start with the right sidebar closed and the left at 240px (center 440px at 720; 1280 unchanged). cloud-itonami/app-itonami-syachi#105; merged 8a1d345d 2026-12-09T11:46:37Z (Web and Rust passed first attempt)"
         },
         {
           "actionId": "badge-contrast",
@@ -2304,9 +2304,9 @@
           "basis": "S11 (tick-08): Tasks FilterList has 9 focusable role=checkbox (tabindex 0) with no accessible name; the row button has the name and aria-pressed. ListogramInput.js passes no aria-label to Checkbox (which forwards ...rest). Not fixable through Syachi props; no pnpm patchedDependencies. Options: local pnpm patch, or an upstream report to palantir/osdk-ts (outward-facing, needs approval)."
         }
       ],
-      "measured": 2,
-      "measuredAt": "2026-12-09T04:44:11Z",
-      "measureSource": "workspaces/claude/syachi-ui-loop/tick-08",
+      "measured": 1,
+      "measuredAt": "2026-12-09T11:47:06Z",
+      "measureSource": "workspaces/claude/syachi-ui-loop/tick-10",
       "history": [
         {
           "at": "2026-12-08T14:45:00Z",
@@ -2337,6 +2337,11 @@
           "at": "2026-12-09T04:44:11Z",
           "measured": 2,
           "note": "re-measured: S4b and S11 still open, both wait on the owner decision already asked (no new evidence, not re-asked)"
+        },
+        {
+          "at": "2026-12-09T11:47:06Z",
+          "measured": 1,
+          "note": "S4b fixed and merged (#105, 8a1d345d). Open: S11 (library checkbox name in @osdk/react-components, owner choice)"
         }
       ]
     },
