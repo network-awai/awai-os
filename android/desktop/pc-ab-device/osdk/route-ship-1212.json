@@ -305,6 +305,11 @@
           "at": "2026-12-09T02:30:00Z",
           "result": "partial",
           "note": "Correction: the UI was not hung (the owner pressed Meta+I and the screen changed). The wallpaper-only frame was most likely the screensaver. Now the Awai OS Meiji setup welcome is in front with the taskbar, although 609cbf had finished setup before the OTA (HOME was QuickstepLauncher, no keyguard). Suspected regression: the OTA reset the setup-complete state or re-enabled the setup screen. While setup is in front, the Home/notification/Settings shortcuts are blocked, so Settings (wireless debugging) is not reachable without going through setup. Not pressed: はじめる."
+        },
+        {
+          "at": "2026-12-09T02:25:00Z",
+          "result": "partial",
+          "note": "Re-defined from the RC 126 staging script (derive.py on gad): 1796450126 = 1796450125 + AwaiHome (network.awai.home, product app, PRESIGNED) with a component override that makes it HOME instead of Launcher3. AwaiHome is installed for the first time, so it starts at its own first-run (ようこそ / はじめる, the 9-step flow D5 tests on the AVD). This is expected for a new HOME, not a reset of Android setup state. HOME check: AwaiHome in front as HOME = pass."
         }
       ]
     },
@@ -346,7 +351,7 @@
     }
   ],
   "computed": {
-    "at": "2026-12-09T02:30:00Z",
+    "at": "2026-12-09T02:25:00Z",
     "hoursToDeadline": 83.4,
     "hoursToFreeze": 59.4,
     "H1 WebView home": "20.3 h work left (was 23.3 at tick 28; #773 took 3 h off wizard-restyle), 3 owner steps",
@@ -358,6 +363,6 @@
       "ship decision",
       "customer feed steps"
     ],
-    "latest": "RC 126 on 609cbf: boots and responds, but returns to the setup welcome after OTA (suspected setup-state regression). Build still unverified."
+    "latest": "RC 126 on 609cbf boots, responds, and shows AwaiHome first-run as HOME (expected). Build/slot/boot mark readback pending adb."
   }
 }
