@@ -1206,6 +1206,16 @@
           "delta": -1,
           "state": "done",
           "basis": "tick-26 fixed.log: same pid, Home back after 113 ms; fixed-4crashes.log: message on the 4th loss"
+        },
+        {
+          "actionId": "d24-clock-format-and-tz",
+          "label": "Clock follows is24HourFormat; host forwards time zone/time changes so the clock redraws at once",
+          "step": "HostActivity snapshot is24Hour + time receiver; engine formatClock; AgentHome useNow awai:time; ontology is24Hour",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": -1,
+          "state": "done",
+          "basis": "tick-27 fixed.log: 5:22 Tuesday December 8 four seconds after the zone change; fixed-24h.log: 17:23 with 24-hour"
         }
       ],
       "history": [
@@ -1388,11 +1398,21 @@
           "at": "2026-12-09T01:09:32Z",
           "measured": 0,
           "note": "tick-26 fix build: Home survives a renderer loss in the same process; D23 1 -> 0"
+        },
+        {
+          "at": "2026-12-09T01:24:25Z",
+          "measured": 1,
+          "note": "tick-27 main build: D24, clock/date stayed on the old time zone until the next minute; clock ignored the Android 12/24-hour setting (status bar 5:20, Home 17:20)"
+        },
+        {
+          "at": "2026-12-09T01:24:25Z",
+          "measured": 0,
+          "note": "tick-27 fix build: zone change redraws at once; 12/24-hour follows Android; D24 1 -> 0"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T01:09:32Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-26"
+      "measuredAt": "2026-12-09T01:24:25Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-27"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1409,9 +1429,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop (unconfirmed observations and feature gaps not counted)"
       },
-      "measured": 0.6,
-      "measuredAt": "2026-12-09T01:09:32Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop Home ticks 21,22,24,25,26: 0, 1 (D20), 0, 1 (D22), 1 (D23) = 3/5",
+      "measured": 0.8,
+      "measuredAt": "2026-12-09T01:24:25Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop Home ticks 22,24,25,26,27: 1 (D20), 0, 1 (D22), 1 (D23), 1 (D24) = 4/5",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1469,6 +1489,11 @@
           "at": "2026-12-09T01:09:32Z",
           "measured": 0.6,
           "note": "tick-26 (renderer loss, last of probe-untested-angles) found D23. All four listed angles now probed; next angles need defining"
+        },
+        {
+          "at": "2026-12-09T01:24:25Z",
+          "measured": 0.8,
+          "note": "tick-27 (time zone and 12/24 h, first of probe-next-angles) found D24"
         }
       ]
     },

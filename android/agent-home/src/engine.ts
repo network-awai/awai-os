@@ -38,11 +38,12 @@ export interface HostSnapshot {
   hasWifi?: boolean;
   storageKind?: string;
   motionReduced?: boolean;
+  is24Hour?: boolean;
 }
 
 /** The HostSnapshot fields Home reads; anything else in AwaiHost.snapshot() (for example a one-off `message`) is ignored. */
 export const HOME_SNAPSHOT_FIELDS = [
-  "platform", "locale", "apps", "agenda", "isPC", "isDefaultHome", "hasEthernet", "hasWifi", "storageKind", "motionReduced",
+  "platform", "locale", "apps", "agenda", "isPC", "isDefaultHome", "hasEthernet", "hasWifi", "storageKind", "motionReduced", "is24Hour",
 ] as const satisfies readonly (keyof HostSnapshot)[];
 
 /**
@@ -83,6 +84,7 @@ export function rowsFromSnapshot(s: HostSnapshot): Rows {
       hasWifi: tri(s.hasWifi),
       storageKind: s.storageKind ?? "unknown",
       motionReduced: tri(s.motionReduced),
+      is24Hour: tri(s.is24Hour),
     }],
     HomeAgendaEvent: (Array.isArray(s.agenda) ? s.agenda : [])
       .map((e, i) => ({ eventId: String(e.id ?? i), title: String(e.title ?? ""), at: new Date(e.at).toISOString() }))
@@ -236,4 +238,14 @@ export class HomeEngine {
     if (result.status >= 400) console.warn("awai-home engine", request.method, request.url, text, result.status);
     return new Response(JSON.stringify(result.body), { status: result.status, headers: { "Content-Type": "application/json" } });
   };
+}
+
+/**
+ * AWAI-4358 D24: Home's clock follows the Android 12/24-hour setting, like the status bar. 12-hour time drops the
+ * day period ("5:20", not "5:20 PM"), as the status bar does. Unknown (before the host snapshot) keeps 24-hour time.
+ */
+export function formatClock(d: Date, locale: string, is24Hour: string | boolean | undefined): string {
+  if (is24Hour !== false && is24Hour !== "false") return new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d)
+    .filter((p) => p.type !== "dayPeriod").map((p) => p.value).join("").trim();
 }

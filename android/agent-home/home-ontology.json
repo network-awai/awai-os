@@ -741,6 +741,36 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "is24Hour": {
+              "apiName": "is24Hour",
+              "displayMetadata": {
+                "displayName": "AgentId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "deviceId",
@@ -796,6 +826,10 @@
                   "motionReduced": {
                     "type": "column",
                     "column": "motionReduced"
+                  },
+                  "is24Hour": {
+                    "type": "column",
+                    "column": "is24Hour"
                   }
                 }
               }

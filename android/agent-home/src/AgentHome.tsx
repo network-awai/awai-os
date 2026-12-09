@@ -5,7 +5,7 @@
 // client.js passes in (launch an app, open the store); the component itself never reaches the network.
 import { useEffect, useState, type ReactNode } from "react";
 import { useOsdkObjects } from "@osdk/react";
-import { STORE_PACKAGE, msToNextMinute } from "./engine.ts";
+import { STORE_PACKAGE, formatClock, msToNextMinute } from "./engine.ts";
 import { HomeAgendaEvent, HomeAgent, HomeApp, HomeDevice } from "./ontology.ts";
 
 export interface HomeActions {
@@ -53,11 +53,11 @@ function pageLocale(): string {
 
 type Copy = (typeof COPY)[Lang];
 
-function Clock({ t, now }: { t: Copy; now: Date }) {
+function Clock({ t, now, is24Hour }: { t: Copy; now: Date; is24Hour?: string }) {
   return (
     <>
       <p className="ah-date">{new Intl.DateTimeFormat(t.locale, { month: "long", day: "numeric", weekday: "long" }).format(now)}</p>
-      <h1 className="ah-clock" tabIndex={-1}>{new Intl.DateTimeFormat(t.locale, { hour: "2-digit", minute: "2-digit", hour12: false }).format(now)}</h1>
+      <h1 className="ah-clock" tabIndex={-1}>{formatClock(now, t.locale, is24Hour)}</h1>
     </>
   );
 }
@@ -97,8 +97,11 @@ function useNow(): Date {
   useEffect(() => {
     let id: ReturnType<typeof setTimeout>;
     const schedule = () => { id = setTimeout(() => { setNow(new Date()); schedule(); }, msToNextMinute(new Date())); };
+    // D24: the host sends "awai:time" on a time zone or clock change; redraw now and re-align to the minute.
+    const changed = () => { clearTimeout(id); setNow(new Date()); schedule(); };
     schedule();
-    return () => clearTimeout(id);
+    window.addEventListener("awai:time", changed);
+    return () => { clearTimeout(id); window.removeEventListener("awai:time", changed); };
   }, []);
   return now;
 }
@@ -142,7 +145,7 @@ export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActi
   return (
     <div className={`ah-root${isPC ? " ah-pc" : ""}`} data-pc={String(isPC)}>
       <header className="ah-header">
-        <Clock t={t} now={now} />
+        <Clock t={t} now={now} is24Hour={d.is24Hour} />
         {d.storageKind === "temporary" && <p className="ah-chip ah-warn" role="status">{t.temporary}</p>}
       </header>
 

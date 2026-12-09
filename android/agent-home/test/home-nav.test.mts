@@ -117,3 +117,22 @@ test("a locale Awai has no copy for gets English, as the host does (D22)", async
   const ux = fs.readFileSync(new URL("../../client/store-ux.js", import.meta.url), "utf8");
   assert.match(ux, /startsWith\('ja'\) \? 'ja' : 'en'/);
 });
+
+test("the clock follows the Android 12/24-hour setting and redraws on a time change (D24)", async () => {
+  const { formatClock, HOME_SNAPSHOT_FIELDS, rowsFromSnapshot } = await import("../src/engine.ts");
+  const at = new Date(2026, 11, 8, 17, 20);
+  assert.equal(formatClock(at, "en-US", "true"), "17:20");
+  assert.equal(formatClock(at, "en-US", "false"), "5:20");
+  assert.equal(formatClock(at, "ja-JP", "false"), "5:20");
+  assert.equal(formatClock(at, "en-US", "unknown"), "17:20");
+  assert.equal(formatClock(at, "en-US", undefined), "17:20");
+  assert.ok((HOME_SNAPSHOT_FIELDS as readonly string[]).includes("is24Hour"));
+  assert.equal(rowsFromSnapshot({ is24Hour: false }).HomeDevice[0].is24Hour, "false");
+  const home = fs.readFileSync(new URL("../src/AgentHome.tsx", import.meta.url), "utf8");
+  assert.match(home, /formatClock\(now, t\.locale, is24Hour\)/);
+  assert.match(home, /window\.addEventListener\("awai:time", changed\)/);
+  const host = fs.readFileSync(new URL("../../shared/src/network/awai/platform/HostActivity.java", import.meta.url), "utf8");
+  assert.match(host, /o\.put\("is24Hour",android\.text\.format\.DateFormat\.is24HourFormat\(HostActivity\.this\)\)/);
+  assert.match(host, /Intent\.ACTION_TIMEZONE_CHANGED\);tf\.addAction\(Intent\.ACTION_TIME_CHANGED\)/);
+  assert.match(host, /new Event\('awai:time'\)/);
+});
