@@ -2390,6 +2390,13 @@
           "from": "unverified post-OTA facts on 609cbf (build, slot, boot mark, HOME package)",
           "to": "unverified post-OTA facts on 609cbf (boot-success mark only; build, slot, HOME verified)",
           "reason": "boot mark needs root or an on-device status screen (tt-screen)"
+        },
+        {
+          "at": "2026-12-09T04:40:00Z",
+          "field": "note",
+          "from": null,
+          "to": "rc127",
+          "reason": "Second OTA cycle on the unit (126 -> 127) passed the same checks; boot mark still not readable without root"
         }
       ],
       "actions": [
@@ -2590,15 +2597,15 @@
         "b-owner-touches-unit-readback"
       ],
       "statement": "Wired LAN and Wi-Fi do not stay up together on 609cbf, so adb (Wi-Fi) and DHCP/OTA (wired) need a cable pulled by a person",
-      "metric": "network paths up at the same time on 609cbf (wired eth0 with 10.10.10.98, Wi-Fi with adb TLS)",
+      "metric": "network paths 609cbf needs for adb and OTA that are not up",
       "unit": "paths",
-      "comparator": ">=",
-      "threshold": 2,
+      "comparator": "<=",
+      "threshold": 0,
       "probe": {
         "kind": "manual"
       },
-      "measured": 1,
-      "measuredAt": "2026-12-09T03:22:00Z",
+      "measured": 0,
+      "measuredAt": "2026-12-09T04:40:00Z",
       "measureSource": "ip link / dumpsys connectivity over adb, 03:20Z",
       "actions": [
         {
@@ -2608,8 +2615,8 @@
           "needsOwner": true,
           "costHours": 0.3,
           "delta": 1,
-          "state": "proposed",
-          "basis": "needs the owner's choice (unit-debug rule) and the cable plugged back"
+          "state": "refused",
+          "basis": "needs the owner's choice (unit-debug rule) and the cable plugged back; not needed after the redefinition"
         },
         {
           "actionId": "eth-adb-rc",
@@ -2628,8 +2635,8 @@
           "needsOwner": true,
           "costHours": 0.5,
           "delta": 1,
-          "state": "proposed",
-          "basis": "rc127-ota-built; OTA needs the owner"
+          "state": "done",
+          "basis": "rc127-ota-built; OTA needs the owner; done 04:34Z (609cbf-rc127-readback)"
         }
       ],
       "history": [
@@ -2639,6 +2646,20 @@
           "from": null,
           "to": 1,
           "reason": "Wired and Wi-Fi did not coexist on 609cbf: with eth0 validated (10.10.10.98, default network), Wi-Fi refused to connect three times at 03:18:25-28Z ('CMD_START_CONNECT but no requests and not connected, bailing': no network request needs Wi-Fi while Ethernet satisfies them). eth0 lost carrier at 03:18:32Z (NO-CARRIER; most likely the cable was pulled), and Wi-Fi connected at 03:18:34Z. settings global wifi_always_requested=0. Owner: \"以前も 有線lab と wifi が両立しないというケースで対応したはずでは. osdk で記録制御\". The OSDK held no earlier record of it (only q-eth-ipv4, DHCP on Ethernet); recorded now."
+        },
+        {
+          "at": "2026-12-09T04:40:00Z",
+          "field": "metric",
+          "from": "network paths up at the same time on 609cbf (wired eth0 with 10.10.10.98, Wi-Fi with adb TLS)",
+          "to": "network paths 609cbf needs for adb and OTA that are not up",
+          "reason": "owner: gad is on the same Wi-Fi (wlp195s0 192.168.1.36) and the feed is on the internet, so Wi-Fi alone serves adb and OTA; RC 127 OTA and readback done over Wi-Fi only. Ethernet adb (RC 127) remains for Ethernet-only units."
+        },
+        {
+          "at": "2026-12-09T04:40:00Z",
+          "field": "measured",
+          "from": 1,
+          "to": 0,
+          "reason": "Wi-Fi up with adb TLS (mDNS 192.168.1.35:45173) after the RC 127 reboot"
         }
       ]
     }
