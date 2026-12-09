@@ -69,6 +69,8 @@ export const device = defineObject({
     /** persistent | temporary | unknown */
     storageKind: string,
     motionReduced: string,
+    /** Android 24-hour time setting (DateFormat.is24HourFormat): true | false | unknown (AWAI-4358 D24) */
+    is24Hour: string,
   },
 });
 

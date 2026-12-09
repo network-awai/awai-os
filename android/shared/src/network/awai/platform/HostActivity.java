@@ -153,8 +153,13 @@ public abstract class HostActivity extends Activity {
     private static long rendererGoneSince; private static int rendererGoneCount;
     private static WebResourceResponse denied() { return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",Collections.emptyMap(),new ByteArrayInputStream(new byte[0])); }
     private void fail(String message) { new AlertDialog.Builder(this).setTitle("Awai").setMessage(message).setPositiveButton(Strings.get(this, "awai_close"),(d,w)->finish()).show(); }
-    @Override protected void onPause() { if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
+    // AWAI-4358 D24: a time zone, clock or 12/24-hour change left Home's clock on the old value until the next minute.
+    private final BroadcastReceiver timeChanged = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh(); window.dispatchEvent(new Event('awai:time'))",null); }
+    };
+    private boolean timeChangedRegistered;
+    @Override protected void onPause() { if(timeChangedRegistered){unregisterReceiver(timeChanged);timeChangedRegistered=false;} if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); IntentFilter tf=new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);tf.addAction(Intent.ACTION_TIME_CHANGED);registerReceiver(timeChanged,tf,Context.RECEIVER_NOT_EXPORTED);timeChangedRegistered=true;if(ready&&web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('awai:time'))",null); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent);setIntent(intent);if(ready&&"home".equals(mode()))web.evaluateJavascript("window.awaiGoHome && window.awaiGoHome()",null); }
     /** Host apps declare configChanges (AWAI-4358 D20/D21): keep the page and re-render so the layout and data follow the new size. */
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
@@ -297,6 +302,7 @@ public abstract class HostActivity extends Activity {
             o.put("storageKind", storage);
             o.put("temporaryStorage", "temporary".equals(storage));
             o.put("motionReduced",Settings.Global.getFloat(getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f || getSystemService(PowerManager.class).isPowerSaveMode());
+            o.put("is24Hour",android.text.format.DateFormat.is24HourFormat(HostActivity.this)); // AWAI-4358 D24
             o.put("installed",installed);RoleManager roles=getSystemService(RoleManager.class);o.put("isDefaultHome",roles!=null&&roles.isRoleHeld(RoleManager.ROLE_HOME));
             JSONArray agenda=new JSONArray();if("home".equals(mode())){try(Cursor c=getContentResolver().query(Uri.parse("content://network.itonami.yotei.agenda/events"),null,null,null,null)){if(c!=null&&c.moveToFirst())agenda=new JSONArray(c.getString(0));}catch(Exception absent){}}
             o.put("agenda",agenda);o.put("catalogOnline","store".equals(mode())&&Catalog.hasOnline(HostActivity.this));String msg=getSharedPreferences("host",0).getString("message","");o.put("message",msg);getSharedPreferences("host",0).edit().remove("message").apply();return o.toString();
