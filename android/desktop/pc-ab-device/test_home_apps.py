@@ -232,6 +232,13 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('action(page,str("home_appearance_back"),Kind.TEXT,', page)
         self.assertEqual(page.count(",Kind.TONAL,"), 4)
 
+    def test_reduced_motion_follows_live_changes(self):
+        # AWAI-4358 D39 (tick-48): battery saver / animator scale 0 while Home was in front kept the background moving.
+        host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        self.assertIn("registerReceiver(powerSaveChanged,new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)", host)
+        self.assertIn("Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,animatorScaleChanged", host)
+        self.assertIn("unregisterReceiver(powerSaveChanged);getContentResolver().unregisterContentObserver(animatorScaleChanged);", host)
+
     def test_page_view_survives_activity_relaunch(self):
         # AWAI-4358 D38 (tick-45): a system palette change relaunched Home and dropped All apps and its query.
         host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()

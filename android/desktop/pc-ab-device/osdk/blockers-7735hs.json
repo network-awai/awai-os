@@ -1560,11 +1560,16 @@
           "at": "2026-12-09T08:02:59Z",
           "measured": 0,
           "note": "tick-47: 0 new defects"
+        },
+        {
+          "at": "2026-12-09T08:20:32Z",
+          "measured": 0,
+          "note": "tick-48: D39 found and fixed in this PR; open defects 0 after merge"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T08:02:59Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-47"
+      "measuredAt": "2026-12-09T08:20:32Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-48"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1581,9 +1586,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-09T08:02:59Z",
-      "measureSource": "new-angle ticks 42 launch from search and long press (D35, D36), 43 keyboard and package changes (D37), 45 system palette change (D38), 46 notification shade (0), 47 uninstall/reinstall and low storage (0) = 4 defects / 5 ticks",
+      "measured": 0.6,
+      "measuredAt": "2026-12-09T08:20:32Z",
+      "measureSource": "new-angle ticks 43 keyboard and package changes (D37), 45 system palette change (D38), 46 notification shade (0), 47 uninstall/reinstall and low storage (0), 48 reduce motion and battery saver live (D39) = 3 defects / 5 ticks",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1677,13 +1682,13 @@
         },
         {
           "actionId": "probe-system-angles",
-          "label": "Probe angles where Android system UI meets Home: wallpaper and Material You color change, notification shade and quick settings over Home, app install from outside (adb/MDM) while All apps is open, low storage, a second user (tick-45 palette and tick-46 shade done; remaining: a second user)",
+          "label": "Probe angles where Android system UI meets Home: wallpaper and Material You color change, notification shade and quick settings over Home, app install from outside (adb/MDM) while All apps is open, low storage, a second user (tick-45 palette and tick-46 shade done; remaining: a second user, which needs an Android user created on the AVD: owner decision)",
           "step": "exploit",
           "needsOwner": false,
           "costHours": 2.5,
           "delta": -0.4,
           "state": "proposed",
-          "basis": "tick-43: the package-change angle found D37; the last 5 new-angle ticks found 7 defects (1.4 per tick), so new angles still pay. Ending at <=0.2 needs clean new-angle ticks; this list is the next buffer of untested angles. | tick-45 palette change: D38 (relaunch dropped the open page) | tick-46 shade, quick settings, notification: 0 defects (ANR reproduced in a no-shade control under host GPU stalls; environment) | tick-47 uninstall/reinstall while All apps is open and low storage: 0 defects"
+          "basis": "tick-43: the package-change angle found D37; the last 5 new-angle ticks found 7 defects (1.4 per tick), so new angles still pay. Ending at <=0.2 needs clean new-angle ticks; this list is the next buffer of untested angles. | tick-45 palette change: D38 (relaunch dropped the open page) | tick-46 shade, quick settings, notification: 0 defects (ANR reproduced in a no-shade control under host GPU stalls; environment) | tick-47 uninstall/reinstall while All apps is open and low storage: 0 defects | tick-48 reduce motion and battery saver while Home is in front: D39"
         }
       ],
       "history": [
@@ -1831,6 +1836,11 @@
           "at": "2026-12-09T08:02:59Z",
           "measured": 0.8,
           "note": "tick-47: uninstall and reinstall of a fixture app with All apps open updates live (124-123-124); low storage (force-low) Home and All apps work; 0 defects"
+        },
+        {
+          "at": "2026-12-09T08:20:32Z",
+          "measured": 0.6,
+          "note": "tick-48: animator scale 0 while Home was in front left the background moving (D39); fixed in this PR with an animator-scale observer and a power-save receiver; added to suite.sh. Second user not probed (would create an Android user: owner decision)"
         }
       ]
     },
