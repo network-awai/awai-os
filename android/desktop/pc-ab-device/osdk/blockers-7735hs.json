@@ -100,6 +100,16 @@
           "delta": 29,
           "state": "done",
           "basis": "2026-12-09T03:30Z: .zst sha256 OK; zstd -dc .zst | sha256sum = 912fcca0…de221 = the .raw.sha256; not referenced by pxe-hosts.json, /etc/dnsmasq*, /srv; no process holds it (lsof). RC 117 is superseded by RC 125/126. Deleting is permanent, so the owner confirms."
+        },
+        {
+          "actionId": "disk-buffer-toc",
+          "label": "Manage free space as a TOC buffer: disk.mts zones (floor 40 + buffer 30 GiB), measured-delta admission, proof-class reclaim order; thinking process toc-gad-disk.json",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "done",
+          "basis": "owner: \"空き容量も TOC に基づいて管理\"; zone now yellow (56.2 GiB)"
         }
       ],
       "history": [
@@ -158,10 +168,17 @@
           "from": 39,
           "to": 67,
           "reason": "owner: \"消してよい\"; re-checked .zst sha256 OK and no holder, deleted the RC 117 raw (29 GiB); .zst and both .sha256 kept; df: 67G avail"
+        },
+        {
+          "at": "2026-12-09T03:50:00Z",
+          "field": "measured",
+          "from": 67,
+          "to": 56.2,
+          "reason": "eth-services-build run 2 is writing its overlay upper (10.4 GiB so far)"
         }
       ],
-      "measured": 67,
-      "measuredAt": "2026-12-09T03:40:00Z",
+      "measured": 56.2,
+      "measuredAt": "2026-12-09T03:50:00Z",
       "measureSource": "ssh gad df -BG / 2026-12-08T16:19Z"
     },
     {

@@ -1,0 +1,36 @@
+{
+  "schema": "awai.osdk.disk-buffer.v1",
+  "host": "gad /",
+  "issueKey": "AWAI-4349",
+  "floorGiB": 40,
+  "bufferGiB": 30,
+  "measured": { "at": "2026-12-09T03:45:00Z", "availGiB": 56.2, "source": "ssh gad df -B1 / = 60293124096" },
+  "jobs": [
+    { "jobId": "eth-services-build", "issueKey": "AWAI-4349", "label": "m services with frameworks-base-adb-ethernet.patch in an overlay over awai-desktop-e0b6e768/src (workspaces/claude/awai-4349-eth-services)", "projectedGiB": 15, "state": "running",
+      "basis": "estimate; run 1 (EXDEV on rename) wrote 9.3 GiB of upper in 3 min (kati/ninja regeneration copied up); run 2 at 4% of 16032 actions with 10.4 GiB upper. The watcher stops the container at the 40 GiB floor. measuredGiB is set from avail.log when the job ends." }
+  ],
+  "reclaim": [
+    { "id": "rc117-raw", "path": "workspaces/claude/awai-4316-rc-factory/out/Awai-7735HS-1796450117-Factory-RC.raw", "sizeGiB": 29,
+      "proof": { "kind": "lossless-copy", "detail": ".zst sha256 OK and zstd -dc | sha256sum = .raw.sha256 (912fcca0…de221), 2026-12-09T03:30Z" },
+      "heldBy": [], "needsOwner": true, "state": "done", "basis": "owner: \"消してよい\"; 39 -> 67 GiB (#877)" },
+    { "id": "eth-services-upper", "path": "workspaces/claude/awai-4349-eth-services/upper", "sizeGiB": 10.4,
+      "proof": { "kind": "regenerable", "detail": "overlay upper of this build only; rebuilt by build.sh from the patch and the unchanged lower tree" },
+      "heldBy": ["eth-services-build (running)"], "needsOwner": true, "state": "held", "basis": "release once services.jar, odex, vdex, art are copied out with sha256" },
+    { "id": "docker-unused-volumes", "path": "docker volumes (28, none active)", "sizeGiB": 8.8,
+      "proof": { "kind": "none", "detail": "" }, "heldBy": [], "needsOwner": true, "state": "held", "basis": "owners unknown; content not inspected" },
+    { "id": "docker-unused-images", "path": "docker images (4 unused)", "sizeGiB": 4.8,
+      "proof": { "kind": "none", "detail": "" }, "heldBy": [], "needsOwner": true, "state": "held", "basis": "builds run with --network none; re-pull not proven" },
+    { "id": "codex-3064-mainline", "path": "workspaces/codex/awai-3064-mainline-real-build", "sizeGiB": 175,
+      "proof": { "kind": "none", "detail": "" }, "heldBy": ["qemu-system-x86_64 (factory V4 VM)", "qemu-nbd /dev/nbd15"], "needsOwner": true, "state": "held", "basis": "another agent's running work" },
+    { "id": "awai-4258-arm64-avd", "path": "workspaces/claude/awai-4258-arm64-avd", "sizeGiB": 46,
+      "proof": { "kind": "none", "detail": "" }, "heldBy": ["overlay and btrfs mounts"], "needsOwner": true, "state": "held", "basis": "mounted; evidence without a compressed copy" },
+    { "id": "awai-4316-uefi-enroll", "path": "workspaces/claude/awai-4316-uefi-enroll", "sizeGiB": 49,
+      "proof": { "kind": "none", "detail": "" }, "heldBy": [], "needsOwner": true, "state": "held", "basis": "VM evidence (609d34 chain); no compressed copy" }
+  ],
+  "history": [
+    { "at": "2026-12-08T00:40:00Z", "availGiB": 55.7, "note": "AWAI-4348 admission refused a full build (60 GiB projected)" },
+    { "at": "2026-12-09T03:28:00Z", "availGiB": 39, "note": "b-gad-disk-4349 measured" },
+    { "at": "2026-12-09T03:40:00Z", "availGiB": 67, "note": "RC 117 raw deleted (owner)" },
+    { "at": "2026-12-09T03:45:00Z", "availGiB": 56.2, "note": "eth-services-build run 2 in progress" }
+  ]
+}
