@@ -106,5 +106,23 @@
       "type": "UNOFFICIAL",
       "version": "24.0"
     }
+  ],
+  "Generic_x86_64/1796450127": [
+    {
+      "datetime": 1796450128,
+      "files": [
+        {
+          "filename": "5cb47622f45cab1bb13f5fb23725900d7d84167ba9267ac2aa314f65c6d58abb.zip",
+          "os_patch_level": "2026-11-01",
+          "os_sdk_level": 37,
+          "ota_property_files": "payload_metadata.bin:4707:60258,payload.bin:4707:1318957151,payload_properties.txt:1318961916:155,apex_info.pb:2086:1894,care_map.pb:4027:633,metadata:69:711,metadata.pb:848:1190                        ",
+          "sha256": "5cb47622f45cab1bb13f5fb23725900d7d84167ba9267ac2aa314f65c6d58abb",
+          "size": 1318966131,
+          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450128-os-ota/5cb47622f45cab1bb13f5fb23725900d7d84167ba9267ac2aa314f65c6d58abb.zip"
+        }
+      ],
+      "type": "UNOFFICIAL",
+      "version": "24.0"
+    }
   ]
 }
