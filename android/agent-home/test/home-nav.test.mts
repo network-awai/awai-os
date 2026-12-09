@@ -148,3 +148,13 @@ test("Next event card shows the title and the time on separate lines", () => {
   assert.match(css, /\.ah-agenda-title \{[^}]*overflow-wrap:anywhere/);
   assert.match(css, /\.ah-root \.ah-agenda \{ min-block-size:auto; \}/);
 });
+
+test("Next event time follows the 24-hour setting like the clock (AWAI-4358 D48)", async () => {
+  const { formatEventTime } = await import("../src/engine.ts");
+  const at = new Date(2026, 11, 10, 1, 55);
+  assert.equal(formatEventTime(at, "en-US", "true"), "12/10, 01:55");
+  assert.equal(formatEventTime(at, "en-US", "false"), "12/10, 1:55 AM");
+  assert.doesNotMatch(formatEventTime(at, "ja-JP", "true"), /午前|午後/);
+  const home = fs.readFileSync(new URL("../src/AgentHome.tsx", import.meta.url), "utf8");
+  assert.match(home, /formatEventTime\(new Date\(nextEvent\.at\), t\.locale, d\.is24Hour\)/);
+});

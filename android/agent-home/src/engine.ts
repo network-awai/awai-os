@@ -249,3 +249,11 @@ export function formatClock(d: Date, locale: string, is24Hour: string | boolean 
   return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d)
     .filter((p) => p.type !== "dayPeriod").map((p) => p.value).join("").trim();
 }
+// AWAI-4358 D48: the Next event card used hour "2-digit" with the locale's default cycle, so it read "01:55 AM" while the
+// clock beside it followed Android's 24-hour setting ("01:53"). The card now uses the same setting as formatClock.
+export function formatEventTime(d: Date, locale: string, is24Hour: string | boolean | undefined): string {
+  const h24 = is24Hour !== false && is24Hour !== "false";
+  return new Intl.DateTimeFormat(locale, h24
+    ? { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }
+    : { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(d);
+}
