@@ -88,8 +88,8 @@
           "needsOwner": false,
           "costHours": 2,
           "delta": 0,
-          "state": "proposed",
-          "basis": "measured 2026-12-08: 125's services.jar equals that tree's Soong intermediate; the threshold for this build is set from the measured delta of the first run, not from the 60 GiB full-build estimate"
+          "state": "done",
+          "basis": "measured 2026-12-08: 125's services.jar equals that tree's Soong intermediate; the threshold for this build is set from the measured delta of the first run, not from the 60 GiB full-build estimate; done 2026-12-09: m services in overlay (redirect_dir=on), 19m27s, measured 20.4 GiB. services.jar 0e87ef9e… carries the patch (dex string awai-ethernet:); the boot image it compiled against equals RC 126 byte for byte (42/42 files); fsv_meta regenerated with a method that reproduces RC 126's fsv_meta exactly. Artifacts: gad workspaces/claude/awai-4349-eth-services/artifacts with SHA256SUMS. Not rebuilt: BuildManifest.apk (release-key signed; no runtime reader found in frameworks/base, system/security, init, art/odrefresh)."
         },
         {
           "actionId": "drop-rc117-raw-keep-zst",
@@ -175,10 +175,17 @@
           "from": 67,
           "to": 56.2,
           "reason": "eth-services-build run 2 is writing its overlay upper (10.4 GiB so far)"
+        },
+        {
+          "at": "2026-12-09T04:00:00Z",
+          "field": "measured",
+          "from": 56.2,
+          "to": 66.5,
+          "reason": "eth-services-build done (measured 20.4 GiB vs 15 projected); its upper released"
         }
       ],
-      "measured": 56.2,
-      "measuredAt": "2026-12-09T03:50:00Z",
+      "measured": 66.5,
+      "measuredAt": "2026-12-09T04:00:00Z",
       "measureSource": "ssh gad df -BG / 2026-12-08T16:19Z"
     },
     {
