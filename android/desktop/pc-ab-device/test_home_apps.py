@@ -232,6 +232,15 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('action(page,str("home_appearance_back"),Kind.TEXT,', page)
         self.assertEqual(page.count(",Kind.TONAL,"), 4)
 
+    def test_drawer_search_filters_without_rebuilding_tiles(self):
+        # AWAI-4358 D34 (tick-41): rebuilding ~120 tiles and icons per keystroke stalled the UI thread (input ANR).
+        src = (BUILD_PY.parent / "client/client.js").read_text()
+        body = src.split("function drawer(){", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("const tiles=native.apps.map(", body)
+        fill = body.split("function fill(){", 1)[1]
+        self.assertNotIn("replaceChildren", fill)
+        self.assertNotIn("appButton(", fill)
+
     def test_pc_setup_does_not_depend_on_window_size(self):
         # AWAI-4358 D30 (tick-35): a split-screen window under 600 dp turned a finished PC into a phone and showed Setup.
         src = (BUILD_PY.parent / "home/src/network/awai/home/SetupPlatform.java").read_text()
