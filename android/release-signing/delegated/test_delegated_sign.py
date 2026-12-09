@@ -86,6 +86,31 @@ class RulesTest(unittest.TestCase):
         recent = [entry(digest=f"{n:064x}") for n in range(signer.DAILY_LIMIT)]
         self.refused("last 24 hours", request(), recent, NOW, False)
 
+    def test_an_osdk_limit_raises_the_window_up_to_the_ceiling_only_while_valid(self):
+        with TemporaryDirectory() as d:
+            state = Path(d)
+            self.assertEqual(signer.effective_limit(state, NOW), signer.DAILY_LIMIT)
+            def write(**f):
+                (state / "limit.json").write_text(json.dumps({"policy": "signer-limit", "limit": 17,
+                    "expires": (NOW + timedelta(hours=6)).isoformat(), **f}))
+            write()
+            self.assertEqual(signer.effective_limit(state, NOW), 17)
+            write(limit=99)
+            self.assertEqual(signer.effective_limit(state, NOW), signer.HARD_CEILING)
+            write(limit=3)
+            self.assertEqual(signer.effective_limit(state, NOW), signer.DAILY_LIMIT)
+            write(expires=(NOW - timedelta(minutes=1)).isoformat())
+            self.assertEqual(signer.effective_limit(state, NOW), signer.DAILY_LIMIT)
+            write(expires=(NOW + timedelta(hours=48)).isoformat())
+            self.assertEqual(signer.effective_limit(state, NOW), signer.DAILY_LIMIT)
+            write(policy="other")
+            self.assertEqual(signer.effective_limit(state, NOW), signer.DAILY_LIMIT)
+            (state / "limit.json").write_text("{")
+            self.assertEqual(signer.effective_limit(state, NOW), signer.DAILY_LIMIT)
+        recent = [entry(digest=f"{n:064x}") for n in range(signer.DAILY_LIMIT)]
+        signer.decide(request(), recent, NOW, False, 17)
+        self.refused("17 signatures", request(), recent + [entry(digest=f"{n:064x}") for n in range(20, 25)], NOW, False, 17)
+
     def test_a_digest_is_signed_once(self):
         self.refused("already signed", request(digest="22" * 32, build=1796450119), [entry()], NOW, False)
 

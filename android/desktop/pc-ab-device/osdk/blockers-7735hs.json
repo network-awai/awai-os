@@ -920,7 +920,7 @@
           "costHours": 0.1,
           "delta": 3,
           "state": "refused",
-          "basis": "limit is an owner protection; not needed before freeze 12/11; closed 2026-12-09: blocker already cleared, not asked"
+          "basis": "limit is an owner protection; not needed before freeze 12/11; closed 2026-12-09: blocker already cleared, not asked; replaced 2026-12-09 by the OSDK signer-limit policy (owner: \"署名の上限を上げるのも osdk で判断して\")"
         },
         {
           "actionId": "budget-per-rc",
@@ -941,6 +941,16 @@
           "delta": 1,
           "state": "proposed",
           "basis": "RC 128 needed 5 signatures with 7 slots left by calendar day but 2 by the window"
+        },
+        {
+          "actionId": "osdk-signer-limit",
+          "label": "OSDK signer-limit policy decides a raise (<= 24, one RC run, expires <= 24 h) through limit.json",
+          "step": "elevate",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "done",
+          "basis": "delegated-sign.py effective_limit + delegate.mts grant-limit"
         }
       ],
       "history": [
