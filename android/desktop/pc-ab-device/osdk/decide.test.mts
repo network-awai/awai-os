@@ -173,17 +173,19 @@ test("standing policy: only an approved, unexpired policy covering kind, unit an
 
 test("recordChoice writes the owner's words, refuses a PIN-like quote, a second choice and an uncovered policy use", () => {
   const d = JSON.parse(readFileSync(new URL("./decisions-7735hs.json", import.meta.url), "utf8")) as Decisions;
-  const a = { questionId: "q-609cbf-adb-transport", optionId: "adbt-owner-wifi", by: "Kawasaki Jun (owner)", quote: "Wi-Fi に入れた", at: "2026-12-09T03:10:00Z" };
+  const a = { questionId: "q-609cbf-adb-transport-2", optionId: "adbt2-owner-wifi", by: "Kawasaki Jun (owner)", quote: "Wi-Fi に入れた", at: "2026-12-09T03:10:00Z" };
   const next = recordChoice(d, a);
-  assert.equal(next.questions.find((q) => q.questionId === a.questionId)!.choice!.optionId, "adbt-owner-wifi");
+  assert.equal(next.questions.find((q) => q.questionId === a.questionId)!.choice!.optionId, "adbt2-owner-wifi");
   assert.equal(d.questions.find((q) => q.questionId === a.questionId)!.choice, undefined, "input is not mutated");
   assert.throws(() => recordChoice(next, a), /already has a choice/);
   assert.throws(() => recordChoice(d, { ...a, quote: "PIN は 370619 で" }), /4-8 digit/);
   assert.throws(() => recordChoice(d, { ...a, by: "agent" }), /must name the owner/);
-  const viaPolicy = recordChoice(d, { ...a, optionId: "adbt-kvm-only", by: "policy:unit-debug-609cbf-v1" });
-  assert.equal(viaPolicy.standingPolicies![0].uses!.at(-1)!.optionId, "adbt-kvm-only");
-  assert.throws(() => recordChoice(d, { ...a, optionId: "adbt-agent-access", by: "policy:unit-debug-609cbf-v1" }), /does not allow/);
-  const drafted = { ...d, standingPolicies: [{ ...d.standingPolicies![0], status: "draft" as const }] };
-  assert.throws(() => recordChoice(drafted, { ...a, optionId: "adbt-kvm-only", by: "policy:unit-debug-609cbf-v1" }), /is draft/);
+  const pol = { ...d, standingPolicies: [{ ...d.standingPolicies![0], allowedOptions: [...d.standingPolicies![0].allowedOptions, "adbt2-kvm-only"] }] };
+  const viaPolicy = recordChoice(pol, { ...a, optionId: "adbt2-kvm-only", by: "policy:unit-debug-609cbf-v1" });
+  assert.equal(viaPolicy.standingPolicies![0].uses!.at(-1)!.optionId, "adbt2-kvm-only");
+  assert.throws(() => recordChoice(pol, { ...a, optionId: "adbt2-rc-with-patch", by: "policy:unit-debug-609cbf-v1" }), /does not allow/);
+  assert.throws(() => recordChoice(d, { ...a, optionId: "adbt2-kvm-only", by: "policy:unit-debug-609cbf-v1" }), /does not allow/);
+  const drafted = { ...pol, standingPolicies: [{ ...pol.standingPolicies[0], status: "draft" as const }] };
+  assert.throws(() => recordChoice(drafted, { ...a, optionId: "adbt2-kvm-only", by: "policy:unit-debug-609cbf-v1" }), /is draft/);
   assert.equal(quoteLeak("build 1796450126, 2026-12-09T02:50:00Z"), "");
 });

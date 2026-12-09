@@ -2224,6 +2224,13 @@
           "from": 4,
           "to": 3,
           "reason": "HOME observed as AwaiHome on screen; build, slot, boot mark still unverified (default-home flag also open)"
+        },
+        {
+          "at": "2026-12-09T03:06:00Z",
+          "field": "note",
+          "from": null,
+          "to": "agent access tried",
+          "reason": "Owner chose Agent access (03:00:45Z). Settings > System > エージェントのアクセス opened; オンにする showed 'adb pair 10.10.10.98:<port> <code>'; gad paired at 03:02Z ('Successfully paired'). But no adb connect endpoint: no _adb-tls-connect mDNS service, nmap 1024-65535 finds no open port, Settings > Wireless debugging still says 'IP アドレスとポート: 利用不可 (Wi-Fi が切断されています)', and toggling wireless debugging off/on shows the toast 'Wi-Fi ネットワークに接続してください'. Cause: RC 125/126 services.jar predates frameworks-base-adb-ethernet.patch (#727; route-609cbf basis), so AdbDebuggingManager finds no Wi-Fi and never starts the TLS port. Pairing works without the patch."
         }
       ],
       "actions": [
@@ -2291,8 +2298,18 @@
           "needsOwner": true,
           "costHours": 0.2,
           "delta": 3,
-          "state": "proposed",
+          "state": "done",
           "basis": "First-run finished with a random test PIN (owner choice); AwaiHome home screen appeared (clock, agent Manimani, apps, button 'Awai Home を既定のホームにする'). Developer options: USB debugging and wireless debugging are ON, gad is paired, but wireless debugging shows 'IP アドレスとポート: 利用不可 (Wi-Fi が切断されています)': the unit is on Ethernet only, so adb has no transport. Test PIN removed at 02:35Z (screen lock back to スワイプ); the PIN file is deleted."
+        },
+        {
+          "actionId": "owner-wifi-609cbf",
+          "label": "Owner joins 609cbf to Wi-Fi once (Agent access on, gad paired): see q-609cbf-adb-transport-2",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 3,
+          "state": "proposed",
+          "basis": "Owner chose Agent access (03:00:45Z). Settings > System > エージェントのアクセス opened; オンにする showed 'adb pair 10.10.10.98:<port> <code>'; gad paired at 03:02Z ('Successfully paired'). But no adb connect endpoint: no _adb-tls-connect mDNS service, nmap 1024-65535 finds no open port, Settings > Wireless debugging still says 'IP アドレスとポート: 利用不可 (Wi-Fi が切断されています)', and toggling wireless debugging off/on shows the toast 'Wi-Fi ネットワークに接続してください'. Cause: RC 125/126 services.jar predates frameworks-base-adb-ethernet.patch (#727; route-609cbf basis), so AdbDebuggingManager finds no Wi-Fi and never starts the TLS port. Pairing works without the patch."
         }
       ]
     },
@@ -2386,6 +2403,13 @@
           "from": null,
           "to": "policy approved",
           "reason": "owner approved unit-debug-609cbf-v1 (\"unit-debug-609cbf-v1 を承認する\"); measured stays 9 until the next cycle is counted"
+        },
+        {
+          "at": "2026-12-09T03:06:00Z",
+          "field": "note",
+          "from": null,
+          "to": "ethernet adb needs a new RC",
+          "reason": "tt-screen and an RC with the Ethernet patch both need a new build; gad disk (b-gad-disk-4349) is upstream of both"
         }
       ]
     }
