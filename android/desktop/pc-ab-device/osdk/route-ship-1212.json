@@ -367,8 +367,8 @@
       "label": "RC 129 = RC 128 + AwaiHome v18 (D38 config-change state, D40 bold text, D41 Agent access row), under delegation rc-pilot-ota-609cbf",
       "costHours": 3,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "2026-12-09T09:40:00Z: delegate.mts check rc-pilot-ota-609cbf refused on signing-window (12/12 in the rolling window; slots free at 14:43:40, 14:43:56, 14:46:52Z, then 2026-12-10T03:58:12 and 04:12:31Z) and on suite-rev (D5 suite on cd66fe3 still running). Plan: APK + product vbmeta after 14:47Z, OTA payload pair and whole-file after 2026-12-10T04:12Z; done before the 12/12 03:00Z deadline. Owner alternative: raise the signer limit (not delegated)."
+      "state": "done",
+      "basis": "2026-12-09T09:40:00Z: delegate.mts check rc-pilot-ota-609cbf refused on signing-window (12/12 in the rolling window; slots free at 14:43:40, 14:43:56, 14:46:52Z, then 2026-12-10T03:58:12 and 04:12:31Z) and on suite-rev (D5 suite on cd66fe3 still running). Plan: APK + product vbmeta after 14:47Z, OTA payload pair and whole-file after 2026-12-10T04:12Z; done before the 12/12 03:00Z deadline. Owner alternative: raise the signer limit (not delegated).; 2026-12-09T10:31:00Z: done under delegation, 0 owner touches (see fact 609cbf-rc129-readback)"
     },
     {
       "actionId": "owner-ship",
