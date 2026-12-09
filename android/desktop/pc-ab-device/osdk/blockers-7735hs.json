@@ -1389,6 +1389,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-67 listtime-fixed3: 24-hour Dec 10, 2026, 14:03; 12-hour 2:03 PM. network-awai/awai-os#951, squash 9b13e94 2026-12-09T18:47:21Z (next RC)"
+        },
+        {
+          "actionId": "d50-torihiki-time",
+          "label": "Torihiki fetch time was always Intl ja-JP (Japanese order in English UI, 24-hour setting ignored); client.js passes a formatter with the UI locale and hourOpts",
+          "step": "torihiki.js timeFormat",
+          "needsOwner": false,
+          "costHours": 0.75,
+          "delta": 1,
+          "state": "done",
+          "basis": "code reading; torihiki.test 12 pass; device D43/D44 PASS with the build. Fetch time itself not shown without a consented fetch. network-awai/awai-os#953, squash 27b553a 2026-12-09T18:55:26Z (next RC)"
         }
       ],
       "history": [
@@ -1751,11 +1761,16 @@
           "at": "2026-12-09T18:48:07Z",
           "measured": 0,
           "note": "tick-67 found D49 and fixed it (#951)"
+        },
+        {
+          "at": "2026-12-09T18:55:54Z",
+          "measured": 0,
+          "note": "tick-68 found D50 by code reading (follow-up of D49) and fixed it (#953)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T18:48:07Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-67"
+      "measuredAt": "2026-12-09T18:55:54Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-68"
     },
     {
       "blockerId": "b-home-ui-discovery",
