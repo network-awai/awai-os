@@ -177,8 +177,13 @@ class HomeDefault(unittest.TestCase):
         kept = set(m.group(1).split("|"))
         self.assertTrue({"orientation", "screenSize", "screenLayout", "smallestScreenSize", "keyboard", "keyboardHidden"} <= kept)
         self.assertFalse({"uiMode", "fontScale", "locale", "density"} & kept)
-        store = module.manifest("network.awai.store", "network.awai.store.StoreActivity", 1, "store")
-        self.assertNotIn("android:configChanges", store)
+        # D21: Store, Yotei and Torihiki are HostActivity apps too and keep their page the same way.
+        for kind, pkg, act in (("store", "network.awai.store", "network.awai.store.StoreActivity"),
+                               ("yotei", "network.itonami.yotei", "network.itonami.yotei.YoteiActivity"),
+                               ("torihiki", "network.itonami.torihiki", "network.itonami.torihiki.TorihikiActivity")):
+            other = re.search(r'android:configChanges="([^"]*)"', module.manifest(pkg, act, 1, kind))
+            self.assertIsNotNone(other, kind)
+            self.assertEqual(set(other.group(1).split("|")), kept, kind)
         host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
         self.assertRegex(host, r"onConfigurationChanged\(Configuration c\)[^\n]*awaiRefresh")
 

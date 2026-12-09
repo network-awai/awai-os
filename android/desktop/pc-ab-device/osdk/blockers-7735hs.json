@@ -1331,11 +1331,16 @@
           "at": "2026-12-08T20:27:55Z",
           "measured": 0,
           "note": "tick-22 fix build: rotation keeps All apps, search text and focus; D20 1 -> 0"
+        },
+        {
+          "at": "2026-12-09T00:45:18Z",
+          "measured": 0,
+          "note": "tick-23: D21 outside Home (Store, Yotei, Torihiki reloaded on rotation) fixed with the same configChanges; Home stays 0. Not counted in b-home-ui-discovery (Home only)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-08T20:27:55Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-22"
+      "measuredAt": "2026-12-09T00:45:18Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-23"
     },
     {
       "blockerId": "b-home-ui-discovery",
