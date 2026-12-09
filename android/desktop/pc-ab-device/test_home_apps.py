@@ -250,6 +250,11 @@ class HomeDefault(unittest.TestCase):
         body = body[:body.index("\n")]
         self.assertIn("f.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});", body)
 
+    def test_client_buttons_are_not_text_selectable(self):
+        # AWAI-4358 D47: a long press on a .button (Yotei Save) selected its label and showed Copy/Share.
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        self.assertIn("  .button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }", css)
+
     def test_torihiki_text_follows_ui_language(self):
         # AWAI-4358 D44: Torihiki showed Japanese in an English UI. Every Japanese literal is now the first
         # argument of L(ja, en), which picks by <html lang> (set by client.js).
