@@ -152,5 +152,6 @@ test("the 609cbf debug decisions in the data keep the rule (AWAI-4357)", () => {
   const r = Object.fromEntries(decide(data()).map((x) => [x.questionId, x]));
   assert.equal(r["q-609cbf-firstrun-path"].status, "decided");
   assert.equal(r["q-609cbf-firstrun-path"].choice!.optionId, "firstrun-walk");
-  assert.equal(r["q-609cbf-firstrun-lock"].status, "rule-blocked", "waits for the owner");
+  assert.equal(r["q-609cbf-firstrun-lock"].status, "decided");
+  assert.equal(r["q-609cbf-firstrun-lock"].choice!.optionId, "lock-test-pin-cleared");
 });
