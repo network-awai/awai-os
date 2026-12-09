@@ -441,7 +441,7 @@
       "io": "io-playbooks",
       "action": "Write toc + kvm-playbooks + compiler (AWAI-4381)",
       "effect": "The next settings path is replayed, not improvised",
-      "state": "in-progress"
+      "state": "done"
     },
     {
       "id": "tt-kvm-session",
@@ -457,7 +457,7 @@
       "io": "io-record-command",
       "action": "Add `decide.mts record --question Q --option O --quote ...` and use it on every owner choice",
       "effect": "Decisions are recorded without being asked",
-      "state": "proposed"
+      "state": "done"
     },
     {
       "id": "tt-rule-policy",
@@ -465,7 +465,7 @@
       "io": "io-rule-honours-policy",
       "action": "Add standingPolicies to decisions and let ruleViolations accept an allowlisted, unexpired policy",
       "effect": "Per-step questions stop needing the owner once a policy exists",
-      "state": "proposed"
+      "state": "done"
     },
     {
       "id": "tt-policy-draft",
@@ -473,7 +473,7 @@
       "io": "io-policy-approved",
       "action": "Draft unit-debug policy v1 for 609cbf (allowlist, boundaries, expiry) for the owner to read",
       "effect": "The owner has one bounded thing to approve",
-      "state": "proposed"
+      "state": "done"
     },
     {
       "id": "tt-policy-approve",

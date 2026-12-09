@@ -1530,7 +1530,8 @@
         "decidedBy": "Kawasaki Jun (owner)",
         "decidedAt": "2026-12-09T02:27:00Z",
         "source": "Claude Code session b1e335ef, 2026-12-09: \"初期設定を進める\""
-      }
+      },
+      "unit": "609cbf"
     },
     {
       "questionId": "q-609cbf-firstrun-lock",
@@ -1580,7 +1581,8 @@
       "outcome": {
         "at": "2026-12-09T02:36:00Z",
         "note": "First-run finished with a random test PIN (owner choice); AwaiHome home screen appeared (clock, agent Manimani, apps, button 'Awai Home を既定のホームにする'). Developer options: USB debugging and wireless debugging are ON, gad is paired, but wireless debugging shows 'IP アドレスとポート: 利用不可 (Wi-Fi が切断されています)': the unit is on Ethernet only, so adb has no transport. Test PIN removed at 02:35Z (screen lock back to スワイプ); the PIN file is deleted."
-      }
+      },
+      "unit": "609cbf"
     },
     {
       "questionId": "q-609cbf-adb-transport",
@@ -1620,7 +1622,8 @@
           "failureProbability": 0.0,
           "reworkHours": 0
         }
-      ]
+      ],
+      "unit": "609cbf"
     }
   ],
   "rules": [
@@ -1636,6 +1639,32 @@
         "stop-at-new-security-prompt"
       ],
       "source": "Owner, Claude Code session b1e335ef, 2026-12-09: \"この意思決定を debug の際の osdk での意思決定として記録して, ルールも osdk で制御\" (AWAI-4357)"
+    }
+  ],
+  "standingPolicies": [
+    {
+      "policyId": "unit-debug-609cbf-v1",
+      "appliesTo": "unit-debug",
+      "units": [
+        "609cbf"
+      ],
+      "status": "draft",
+      "expiresAt": "2026-12-31T15:00:00Z",
+      "statement": "While verifying OTAs on 609cbf, the agent may choose these unit-debug options without asking each time, keeping the unit-debug-owner-gate boundaries. Every use is recorded in uses. Anything not listed still needs the owner.",
+      "allowedOptions": [
+        "firstrun-walk",
+        "lock-test-pin-cleared",
+        "adbt-kvm-only"
+      ],
+      "forbidden": [
+        "Account linking (アカウントを連携) or any sign-in to an account",
+        "Typing a password, PIN, PSK or code the owner chose; only random test PINs the agent generates and clears in the same session",
+        "A new security grant: turning on Agent access, adb security policy, TPM, OEM unlock, or answering a new security prompt",
+        "OTA, flashing, disk, partition or factory reset",
+        "Joining a network that needs a password"
+      ],
+      "source": "Drafted by the agent (AWAI-4357 tt-policy-draft, toc-unit-readback.json). Not approved: needs the owner's approval to take effect.",
+      "uses": []
     }
   ]
 }

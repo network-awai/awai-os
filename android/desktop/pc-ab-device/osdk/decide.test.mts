@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { criticalPath, decide, pertMean, ruleViolations, toOsdkObjects, type Decisions, type Task } from "./decide.mts";
+import { criticalPath, decide, pertMean, ruleViolations, toOsdkObjects, type Decisions, type Task, ownerChoiceGap, recordChoice, quoteLeak } from "./decide.mts";
 
 const data = (): Decisions => JSON.parse(readFileSync(new URL("./decisions-7735hs.json", import.meta.url), "utf8"));
 const task = (taskId: string, likely: number, dependsOn: string[] = [], gate = "none"): Task => ({
@@ -154,4 +154,32 @@ test("the 609cbf debug decisions in the data keep the rule (AWAI-4357)", () => {
   assert.equal(r["q-609cbf-firstrun-path"].choice!.optionId, "firstrun-walk");
   assert.equal(r["q-609cbf-firstrun-lock"].status, "decided");
   assert.equal(r["q-609cbf-firstrun-lock"].choice!.optionId, "lock-test-pin-cleared");
+});
+
+test("standing policy: only an approved, unexpired policy covering kind, unit and option counts as the owner's choice", () => {
+  const d = JSON.parse(readFileSync(new URL("./decisions-7735hs.json", import.meta.url), "utf8")) as Decisions;
+  const base = d.questions.find((q) => q.questionId === "q-609cbf-adb-transport")!;
+  const q = { ...base, choice: { optionId: "adbt-kvm-only", decidedBy: "policy:unit-debug-609cbf-v1", decidedAt: "2026-12-10T00:00:00Z", source: "x" } };
+  const draft = d.standingPolicies!;
+  assert.match(ownerChoiceGap(q, draft), /is draft/);
+  const ok = [{ ...draft[0], status: "approved" as const, approvedBy: "Kawasaki Jun (owner)", approvedAt: "2026-12-09T12:00:00Z" }];
+  assert.equal(ownerChoiceGap(q, ok), "");
+  assert.deepEqual(ruleViolations(d.rules, q, ok), []);
+  assert.match(ownerChoiceGap({ ...q, choice: { ...q.choice, optionId: "adbt-agent-access" } }, ok), /does not allow adbt-agent-access/);
+  assert.match(ownerChoiceGap({ ...q, choice: { ...q.choice, decidedAt: "2027-01-01T00:00:00Z" } }, ok), /expired/);
+  assert.match(ownerChoiceGap({ ...q, unit: "7735hs" }, ok), /does not cover unit 7735hs/);
+  assert.match(ownerChoiceGap(q, [{ ...ok[0], approvedBy: "agent" }]), /no owner approval/);
+});
+
+test("recordChoice writes the owner's words, refuses a PIN-like quote, a second choice and an uncovered policy use", () => {
+  const d = JSON.parse(readFileSync(new URL("./decisions-7735hs.json", import.meta.url), "utf8")) as Decisions;
+  const a = { questionId: "q-609cbf-adb-transport", optionId: "adbt-owner-wifi", by: "Kawasaki Jun (owner)", quote: "Wi-Fi に入れた", at: "2026-12-09T03:10:00Z" };
+  const next = recordChoice(d, a);
+  assert.equal(next.questions.find((q) => q.questionId === a.questionId)!.choice!.optionId, "adbt-owner-wifi");
+  assert.equal(d.questions.find((q) => q.questionId === a.questionId)!.choice, undefined, "input is not mutated");
+  assert.throws(() => recordChoice(next, a), /already has a choice/);
+  assert.throws(() => recordChoice(d, { ...a, quote: "PIN は 370619 で" }), /4-8 digit/);
+  assert.throws(() => recordChoice(d, { ...a, by: "agent" }), /must name the owner/);
+  assert.throws(() => recordChoice(d, { ...a, optionId: "adbt-kvm-only", by: "policy:unit-debug-609cbf-v1" }), /is draft/);
+  assert.equal(quoteLeak("build 1796450126, 2026-12-09T02:50:00Z"), "");
 });
