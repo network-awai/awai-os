@@ -1418,11 +1418,16 @@
           "at": "2026-12-09T02:22:59Z",
           "measured": 0,
           "note": "tick-29 (122 launchable apps): D25 found, snapshot carried 122 base64 icons (631 KB, Home loaded in ~60 s under host load); fixed in this PR with icon URLs served by HostActivity (18.9 KB, loaded 6 s). Open defects 0 after merge."
+        },
+        {
+          "at": "2026-12-09T02:37:36Z",
+          "measured": 0,
+          "note": "tick-30 (accessibility angle): D26 found, the All apps search input was 32 px inside a 56 px field and icon taps did not focus it; fixed in this PR. Open defects 0 after merge."
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T02:22:59Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-29"
+      "measuredAt": "2026-12-09T02:37:36Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-30"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1440,8 +1445,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-09T02:22:59Z",
-      "measureSource": "new-angle ticks 25 RTL (D22), 26 renderer loss (D23), 27 time zone and 12/24 h (D24), 28 airplane mode (0), 29 122 apps (D25) = 4/5",
+      "measuredAt": "2026-12-09T02:37:36Z",
+      "measureSource": "new-angle ticks 26 renderer loss (D23), 27 time zone and 12/24 h (D24), 28 airplane mode (0), 29 122 apps (D25), 30 accessibility (D26) = 4/5",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1470,8 +1475,18 @@
           "needsOwner": false,
           "costHours": 2,
           "delta": -0.4,
+          "state": "done",
+          "basis": "each angle in probe-untested-angles except process death found a defect; the rate falls only through clean ticks | done: tick-27 time zone and 12/24 h (D24), tick-28 airplane mode (0), tick-29 122 apps (D25), tick-30 accessibility (D26)"
+        },
+        {
+          "actionId": "probe-input-angles",
+          "label": "Probe input and display angles: hardware keyboard only, mouse wheel and right click, font scale 200%, dark mode, split screen or small window",
+          "step": "one tick per angle in workspaces/claude/awai-home-ui-loop",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": -0.4,
           "state": "proposed",
-          "basis": "each angle in probe-untested-angles except process death found a defect; the rate falls only through clean ticks"
+          "basis": "4 of the last 5 new-angle ticks found a defect, so new angles still find defects; the rate falls only through clean ticks"
         }
       ],
       "history": [
@@ -1519,6 +1534,11 @@
           "at": "2026-12-09T02:22:59Z",
           "measured": 0.8,
           "note": "tick-29 (100+ apps, third of probe-next-angles): D25. Remaining new angle: TalkBack."
+        },
+        {
+          "at": "2026-12-09T02:37:36Z",
+          "measured": 0.8,
+          "note": "tick-30 (TalkBack angle, probed via the accessibility tree, contrast, target size and taps): D26. probe-next-angles is now done; the rate stays 0.8, so new angles are still needed."
         }
       ]
     },
@@ -2232,7 +2252,7 @@
           "label": "Compare setup-complete state (Settings.Secure user_setup_complete, device_provisioned, Awai setup flag) before/after OTA in an emulator OTA from 125 to 126",
           "step": "exploit",
           "needsOwner": false,
-          "costHours": 1.0,
+          "costHours": 1,
           "delta": 1,
           "state": "retired",
           "basis": "reproduce without the unit | retired: cause explained by AwaiHome first install"
