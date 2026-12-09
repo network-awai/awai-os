@@ -1489,6 +1489,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-76 kbd vs fixed (yotei-hwkbd.sh, keyevents only). network-awai/awai-os#971, squash 78ead21 2026-12-09T21:33:29Z (next RC)"
+        },
+        {
+          "actionId": "d60-consent-locale",
+          "label": "Torihiki consent dialogs (approval before fetch or order) were Japanese in an English UI: consent hosts created without a locale; now { locale: uiLocale() } like the Store",
+          "step": "client.js",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-77 consent-lang.sh en-US before lang=ja, after lang=en; ja-JP unchanged; ar English. Vendored runtime unchanged. network-awai/awai-os#973, squash 3b92662 2026-12-09T22:01:01Z (next RC)"
         }
       ],
       "history": [
@@ -1896,11 +1906,16 @@
           "at": "2026-12-09T21:34:00Z",
           "measured": 0,
           "note": "tick-76 found D59 and fixed it (#971)"
+        },
+        {
+          "at": "2026-12-09T22:03:07Z",
+          "measured": 0,
+          "note": "tick-77 found D60 and fixed it (#973)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T21:34:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-76"
+      "measuredAt": "2026-12-09T22:03:07Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-77"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2310,9 +2325,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-09T21:34:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-76",
+      "measured": 1,
+      "measuredAt": "2026-12-09T22:03:07Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-77",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2322,7 +2337,7 @@
           "costHours": 3,
           "delta": -0.4,
           "state": "in-progress",
-          "basis": "ticks 73-75 each found 1 defect from an angle that Home had already passed (dark theme, font scale), so Home angles transfer. tick-76 hardware keyboard: 1 defect (D59). Remaining: RTL, phone width, offline, rotation, Japanese at 200%"
+          "basis": "ticks 73-75 each found 1 defect from an angle that Home had already passed (dark theme, font scale), so Home angles transfer. tick-76 hardware keyboard: 1 defect (D59). Remaining: RTL, phone width, offline, rotation, Japanese at 200%. tick-77 RTL: 1 defect (D60); Yotei delete confirmation under ar not covered (ANR at load 15). Remaining: phone width, offline, rotation, Japanese at 200%"
         },
         {
           "actionId": "probe-torihiki-with-key",
@@ -2345,6 +2360,11 @@
           "at": "2026-12-09T21:34:00Z",
           "measured": 0.8,
           "note": "tick-76 (hardware keyboard only, first probe-itonami-angles run) found D59. Window ticks 72-76 = 0+1+1+1+1 = 4/5 = 0.8"
+        },
+        {
+          "at": "2026-12-09T22:03:07Z",
+          "measured": 1,
+          "note": "tick-77 (RTL app locale) found D60 (Torihiki consent dialogs in Japanese in an English UI). Window ticks 73-77 = 1+1+1+1+1 = 5/5 = 1.0"
         }
       ]
     },
