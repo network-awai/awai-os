@@ -3380,7 +3380,7 @@
       "blocks": [
         "home-shell"
       ],
-      "statement": "Awai Home raises an ANR (Input dispatching timed out, waited ~5000 ms for FocusEvent(hasFocus=true)) when it comes to the front on the loop AVD: on launch, or when another app is force-stopped and Home is underneath. The ANR window then takes input focus and swallows the next taps, so cross-app probes lose taps (tick-63: two probe events were left behind and three long-title runs could not press Save). The main thread was waiting on the render thread or already idle when dumped; schedstat shows more time runnable than running. Cause (tick-64 atrace): with the host GPU (OpenGL ES translated to Metal), WebView's RenderThread spends seconds per resume in glGetError round trips to the busy host (7-12.6 ms each, doFrame up to 4.1 s). With -gpu swiftshader_indirect the longest doFrame is 0.24 s. The stall is the emulator's host-GPU path, not Home's own work.",
+      "statement": "Awai Home raises an ANR (Input dispatching timed out, waited ~5000 ms for FocusEvent(hasFocus=true)) when it comes to the front on the loop AVD: on launch, or when another app is force-stopped and Home is underneath. The ANR window then takes input focus and swallows the next taps, so cross-app probes lose taps (tick-63: two probe events were left behind and three long-title runs could not press Save). The main thread was waiting on the render thread or already idle when dumped; schedstat shows more time runnable than running. Cause (tick-64 atrace): with the host GPU (OpenGL ES translated to Metal), WebView's RenderThread spends seconds per resume in glGetError round trips to the busy host (7-12.6 ms each, doFrame up to 4.1 s). With -gpu swiftshader_indirect the longest doFrame is 0.24 s. The stall is the emulator's host-GPU path, not Home's own work. Redefined in tick-65: the software renderer removes the host-GPU stall, but at host load above about 11 the emulator CPU is starved as well and the ANRs come back. The binding cause above load 10 is b-home-host-load.",
       "metric": "Awai Home ANRs per hour of loop probing on emulator-5554",
       "unit": "ANR/h",
       "comparator": "<=",
@@ -3389,9 +3389,9 @@
         "kind": "adb",
         "how": "adb -s emulator-5554 logcat -d -b events | grep am_anr | grep network.awai.home, counted over the stated probing window (the events buffer rotates: record the window and missing coverage); /data/anr/anr_* for the main-thread stack"
       },
-      "measured": 0,
-      "measuredAt": "2026-12-09T14:12:09Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-64: 0 Home ANRs from 22:58 to 23:11 device time (13 min of probing) with -gpu swiftshader_indirect at host load 7-9.6. Coverage is short; keep counting in later ticks before treating the blocker as solved",
+      "measured": 3.5,
+      "measuredAt": "2026-12-09T16:10:44Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-64, tick-65: with -gpu swiftshader_indirect, 3 Home ANRs in 52 min of probing = 3.5/h. By host load: 0 in 32 min at 1-minute load 7-10 (13 min on 2026-12-09 22:58-23:11 device time, plus the full3 suite 15:17-15:36Z); 3 in 20 min at load 11-20 (a0f4fe11 suite 15:50-16:10Z: 15:59:25, 16:02:24, 16:05:42Z; D26 failed on the dialog)",
       "actions": [
         {
           "actionId": "close-anr-before-tap",
@@ -3432,6 +3432,16 @@
           "delta": 4,
           "state": "done",
           "basis": "tick-64: 0 ANR in 13 min at the same host load (was 4.0/h); launch flag only, AVD config unchanged"
+        },
+        {
+          "actionId": "probes-report-anr",
+          "label": "Every probe prints anr-dialog: 1 when an ANR window is up at its end, so the suite reports UNRELIABLE instead of FAIL; searchtap.sh did not, so D26 counted as a product FAIL",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "tick-65 d26/after-tap.png shows the ANR dialog; the D26 log has no anr-dialog line"
         }
       ],
       "history": [
@@ -3444,6 +3454,11 @@
           "at": "2026-12-09T14:12:09Z",
           "measured": 0,
           "note": "redefined: cause is the emulator host-GPU path (atrace). Switched the loop AVD to swiftshader_indirect; 0 in 13 min (short coverage)"
+        },
+        {
+          "at": "2026-12-09T16:10:44Z",
+          "measured": 3.5,
+          "note": "reopened: 3 ANRs at load 11-20 on swiftshader (0 at load 7-10). The tick-64 value 0 had only 13 min of coverage at moderate load. The blocker now depends on b-home-host-load"
         }
       ]
     }
