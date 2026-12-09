@@ -1433,11 +1433,16 @@
           "at": "2026-12-09T03:05:18Z",
           "measured": 0,
           "note": "tick-32 (dark mode): D28 found, the native Appearance screen used default grey widgets in light and dark; fixed in this PR with the Awai palette. Open defects 0 after merge."
+        },
+        {
+          "at": "2026-12-09T03:18:20Z",
+          "measured": 0,
+          "note": "tick-33 (Setup by keyboard only): D29 found, focus fell to body when the account step opened its detail view; fixed in this PR. Open defects 0 after merge."
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T03:05:18Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-32"
+      "measuredAt": "2026-12-09T03:18:20Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-33"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1454,9 +1459,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-09T03:05:18Z",
-      "measureSource": "new-angle ticks 28 airplane mode (0), 29 122 apps (D25), 30 accessibility (D26), 31 font scale 200% (D27), 32 dark mode (D28) = 4/5",
+      "measured": 1,
+      "measuredAt": "2026-12-09T03:18:20Z",
+      "measureSource": "new-angle ticks 29 122 apps (D25), 30 accessibility (D26), 31 font scale 200% (D27), 32 dark mode (D28), 33 Setup by keyboard (D29) = 5/5",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1559,6 +1564,11 @@
           "at": "2026-12-09T03:05:18Z",
           "measured": 0.8,
           "note": "tick-32 (dark mode, second of probe-input-angles): D28"
+        },
+        {
+          "at": "2026-12-09T03:18:20Z",
+          "measured": 1,
+          "note": "tick-33 (keyboard-only Setup, third of probe-input-angles): D29. Every one of the last 5 new angles found a defect."
         }
       ]
     },

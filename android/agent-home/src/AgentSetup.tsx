@@ -144,11 +144,14 @@ export function AgentSetup({
     }
   }, [currentLang]);
 
+  // AWAI-4358 D29: a step's detail view (for example "Continue on this device" on the account step) removes the button
+  // that had focus, so focus fell to <body>. Move it to the heading when the detail view opens or closes as well.
+  const detailOpen = Boolean(currentStep && controller.ui.detail);
   useEffect(() => {
     if (currentStep) {
       headingRef.current?.focus();
     }
-  }, [currentStep]);
+  }, [currentStep, detailOpen]);
 
   if (!view.show) return null;
 
