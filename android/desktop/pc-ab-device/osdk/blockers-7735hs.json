@@ -1462,11 +1462,16 @@
           "at": "2026-12-09T03:18:20Z",
           "measured": 0,
           "note": "tick-33 (Setup by keyboard only): D29 found, focus fell to body when the account step opened its detail view; fixed in this PR. Open defects 0 after merge."
+        },
+        {
+          "at": "2026-12-09T03:25:43Z",
+          "measured": 0,
+          "note": "tick-34 mouse wheel: Home root scrolls 0 -> 291 -> 0 px; no new defect. Right click unknown: the AVD cannot produce a secondary button (adb input has none; emulator console mouse events arrive as touch and drop button 2)."
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T03:18:20Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-33"
+      "measuredAt": "2026-12-09T03:25:43Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-34"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1483,9 +1488,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1,
-      "measuredAt": "2026-12-09T03:20:05Z",
-      "measureSource": "new-angle ticks 29 122 apps (D25), 30 accessibility (D26), 31 font scale 200% (D27), 32 dark mode (D28), 33 Setup by keyboard (D29) = 5/5",
+      "measured": 0.8,
+      "measuredAt": "2026-12-09T03:25:43Z",
+      "measureSource": "new-angle ticks 30 accessibility (D26), 31 font scale 200% (D27), 32 dark mode (D28), 33 keyboard-only Setup (D29), 34 mouse wheel (0) = 4/5",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1525,7 +1530,7 @@
           "costHours": 2,
           "delta": -0.4,
           "state": "proposed",
-          "basis": "4 of the last 5 new-angle ticks found a defect, so new angles still find defects; the rate falls only through clean ticks | done so far: tick-31 font scale 200% (D27), tick-32 dark mode (D28), tick-33 keyboard-only Setup (D29); left: mouse wheel and right click, split screen"
+          "basis": "4 of the last 5 new-angle ticks found a defect, so new angles still find defects; the rate falls only through clean ticks | done so far: tick-31 font scale 200% (D27), tick-32 dark mode (D28), tick-33 keyboard-only Setup (D29); left: mouse wheel and right click, split screen | tick-34 mouse wheel (0); right click unknown on the AVD (needs a real mouse); left: split screen"
         },
         {
           "actionId": "angle-regression-suite",
@@ -1608,6 +1613,11 @@
           "at": "2026-12-09T03:20:05Z",
           "measured": 1,
           "note": "Redefined actions: probe-input-angles continues (2 angles left); added angle-regression-suite so the 10 probed angles are re-checked on every Home build instead of once."
+        },
+        {
+          "at": "2026-12-09T03:25:43Z",
+          "measured": 0.8,
+          "note": "tick-34 (mouse wheel): 0 new defects. Right click not measurable on the AVD; left as unknown, to be probed with a real mouse on the 7735HS PC."
         }
       ]
     },
