@@ -1636,11 +1636,16 @@
           "at": "2026-12-09T10:39:20Z",
           "measured": 0,
           "note": "D42 found and fixed in the same PR (tick-55)"
+        },
+        {
+          "at": "2026-12-09T11:03:08Z",
+          "measured": 0,
+          "note": "tick-56 suite 20/20 on b78401b (D20-D42) in one clean run; RC 130 / Home v19 verdict green, sent to the Awai OS session"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T10:39:20Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-51"
+      "measuredAt": "2026-12-09T11:03:08Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-56"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -3121,6 +3126,11 @@
           "at": "2026-12-09T10:43:55Z",
           "measured": 19.77,
           "note": "redefined action deltas as numbers of load removed (the ranker compares delta with the gap): reduce-host-load -9 -> 9 (sign was inverted), wake-and-restore-guard text -> 0, move-loop-to-gad text -> 19. move-loop-to-gad now closes the gap and ranks first"
+        },
+        {
+          "at": "2026-12-09T11:03:08Z",
+          "measured": 19.77,
+          "note": "tick-56 suite ran clean at start load 16.7 (dropped to about 6); voided runs today stay at 2"
         }
       ],
       "secondaryMetric": {
@@ -3128,8 +3138,8 @@
         "unit": "runs/day",
         "threshold": 0,
         "measured": 2,
-        "window": "2026-12-09 (3 runs on cd66fe3: 2 voided, 1 clean)",
-        "measuredAt": "2026-12-09T10:02:30Z"
+        "window": "2026-12-09 (5 suite runs: 2 voided, 3 clean: cd66fe3 rerun2, b78401b, and tick-49 earlier)",
+        "measuredAt": "2026-12-09T11:03:08Z"
       }
     },
     {
