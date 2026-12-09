@@ -1550,11 +1550,16 @@
           "at": "2026-12-09T07:26:06Z",
           "measured": 0,
           "note": "tick-45: D38 found and fixed in this PR; open defects 0 after merge (keyboard focus after the relaunch is not restored, recorded as an observation)"
+        },
+        {
+          "at": "2026-12-09T07:48:36Z",
+          "measured": 0,
+          "note": "tick-46: 0 new defects"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T07:26:06Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-45"
+      "measuredAt": "2026-12-09T07:48:36Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-46"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1572,8 +1577,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 1,
-      "measuredAt": "2026-12-09T07:26:06Z",
-      "measureSource": "new-angle ticks 40 phone Home (0), 41 typing in search (D34), 42 launch from search and long press (D35, D36), 43 keyboard and package changes (D37), 45 system palette change (D38) = 5 defects / 5 ticks (tick-44 was a suite run, not a new angle)",
+      "measuredAt": "2026-12-09T07:48:36Z",
+      "measureSource": "new-angle ticks 41 typing in search (D34), 42 launch from search and long press (D35, D36), 43 keyboard and package changes (D37), 45 system palette change (D38), 46 notification shade and quick settings (0) = 5 defects / 5 ticks",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1673,7 +1678,7 @@
           "costHours": 2.5,
           "delta": -0.4,
           "state": "doing",
-          "basis": "tick-43: the package-change angle found D37; the last 5 new-angle ticks found 7 defects (1.4 per tick), so new angles still pay. Ending at <=0.2 needs clean new-angle ticks; this list is the next buffer of untested angles. | tick-45 palette change: D38 (relaunch dropped the open page)"
+          "basis": "tick-43: the package-change angle found D37; the last 5 new-angle ticks found 7 defects (1.4 per tick), so new angles still pay. Ending at <=0.2 needs clean new-angle ticks; this list is the next buffer of untested angles. | tick-45 palette change: D38 (relaunch dropped the open page) | tick-46 shade, quick settings, notification: 0 defects (ANR reproduced in a no-shade control under host GPU stalls; environment)"
         }
       ],
       "history": [
@@ -1811,6 +1816,11 @@
           "at": "2026-12-09T07:26:06Z",
           "measured": 1,
           "note": "tick-45: system palette change relaunches Home (assets-path config, not declarable); D38 page lost All apps and query; fixed in this PR by saving route and query across the relaunch; added to suite.sh. Window now ticks 40-45 without the suite-only tick-44"
+        },
+        {
+          "at": "2026-12-09T07:48:36Z",
+          "measured": 1,
+          "note": "tick-46: notification shade, quick settings and a posted notification over All apps: page, query and focus kept, 0 defects. One input ANR per run also in a no-shade control (host load 12-25, 99th pct GPU frame 4950 ms), not counted"
         }
       ]
     },
