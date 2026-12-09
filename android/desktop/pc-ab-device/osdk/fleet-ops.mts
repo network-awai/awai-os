@@ -38,6 +38,8 @@
 //                      efiRev, stages it into the pinned GBL (stage_pinned_gbl.py), runs check_host.py and the bazel
 //                      product build as user gad, stores the EFI by SHA-256 and records the EfiArtifact
 //   vm-sign            --artifact SOURCE, param as=NEW: signs SOURCE with the VM-only db key into NEW (signerKey vm-only)
+//   vm-uefi-keys-test  param scenario=enroll (uki, [signed]) or append (dbUki, dbxUki, v2, v1): OVMF boots of UEFI key
+//                      enrollment/append UKIs from a USB stick, each with an expected verdict (runs, refused, starts)
 // Host programs are Python run as transient systemd units; none of them runs a shell (owner instruction 2026-12-09).
 // Product signing is not an operation. sign-efi.py signs under the owner's 1Password approval; record-signing records it.
 import { execFileSync } from "node:child_process";
@@ -50,9 +52,9 @@ import { applyActionChecked, describeRoute, osdkRoute, summarizeOutcome } from "
 export const ONTOLOGY = "awai-7735hs-fleet";
 
 // The same values as ontology.mts, which only @osdk/maker can load; fleet-ops.test.mts checks that they agree.
-export const FLEET_OPERATION_KINDS = ["arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check", "gbl-build", "vm-sign"] as const;
+export const FLEET_OPERATION_KINDS = ["arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check", "gbl-build", "vm-sign", "vm-uefi-keys-test"] as const;
 /** Kinds that do not act on one fleet unit. */
-const UNITLESS_KINDS = new Set(["vm-boot-test", "gbl-build", "vm-sign"]);
+const UNITLESS_KINDS = new Set(["vm-boot-test", "gbl-build", "vm-sign", "vm-uefi-keys-test"]);
 export const FLEET_OPERATION_EDGES: Record<string, string[]> = {
   planned: ["admitted", "refused"],
   admitted: ["running", "refused"],
@@ -490,6 +492,109 @@ open(log, "w").write("\n".join(lines) + "\n")
 json.dump({"ok": ok, "error": error, "output": "\n".join(lines), "log": log}, open(result, "w"))
 `;
 
+/**
+ * vm-uefi-keys-test step (as root): OVMF with Secure Boot, a USB stick (vvfat) holding one EFI per boot, no disk.
+ * The variable store is either empty (Setup Mode) or the product PK/KEK/db v1 certificates plus a VM-only db key
+ * (User Mode), which also signs the EFIs listed in "sign". Each boot ends with a verdict:
+ *   runs     the EFI started and printed "AWAI_UEFI done"
+ *   refused  the firmware refused it (Access Denied / Security Violation)
+ *   starts   the firmware started it
+ *   none     nothing of the above
+ * Replaces uefi-keys/vm-enroll.sh and vm-append.sh (AWAI-4375).
+ */
+export const VM_UEFI_STEP = String.raw`
+import hashlib, json, os, re, shutil, subprocess, sys
+a = json.load(open(sys.argv[1])); result = sys.argv[2]
+AGENT = "/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output"
+ENROLL = AGENT + "/awai-3612-boot-console.fcHG9kae/same-profile-vm/tooling/tool"
+env = dict(os.environ, PYTHONPATH=ENROLL + "/usr/lib/python3/dist-packages")
+MARKERS = re.compile(r"AWAI_UEFI|EFIVAR|AWAI_TPM_INVENTORY|Access Denied|Security Violation|Generic Bootloader|BdsDxe: (failed|starting)|STOPPED|panicked")
+os.chdir(a["workdir"])
+lines, boots = [], []
+def run(argv):
+    return subprocess.run(argv, env=env, check=True, capture_output=True, text=True).stdout
+def digest(p): return hashlib.sha256(open(p, "rb").read()).hexdigest()
+def verdict(text):
+    if "AWAI_UEFI done" in text: return "runs"
+    if "Access Denied" in text or "Security Violation" in text: return "refused"
+    if "BdsDxe: starting" in text: return "starts"
+    return "none"
+ok, error = True, None
+try:
+    efis = {}
+    for name, path in a["efis"].items():
+        efis[name] = path
+        lines.append("INPUT %s %s %s" % (name, digest(path), path))
+    if a["vars"] == "empty":
+        shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd", "vars.fd")
+    else:
+        run(["openssl", "req", "-new", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes", "-days", "2", "-subj", "/CN=vm-only-uefi-keys/", "-keyout", "k.key", "-out", "k.crt"])
+        for name, pem in a["certs"].items(): open(name + ".pem", "w").write(pem)
+        o = "be14fb36-7fbf-4c56-8b75-98bc1e7a0001"
+        run([ENROLL + "/usr/bin/virt-fw-vars", "--input", "/usr/share/OVMF/OVMF_VARS_4M.fd", "--output", "vars.fd",
+             "--set-pk", o, "PK.pem", "--add-kek", o, "KEK.pem", "--add-db", o, "db.pem", "--add-db", o, "k.crt", "--secure-boot"])
+        for name in a.get("sign", []):
+            out = os.path.join(a["workdir"], name + "-vm.efi")
+            run(["sbsign", "--key", "k.key", "--cert", "k.crt", "--output", out, efis[name]])
+            efis[name] = out
+    for boot in a["boots"]:
+        shutil.rmtree("esp", ignore_errors=True); os.makedirs("esp/EFI/BOOT")
+        shutil.copyfile(efis[boot["efi"]], "esp/EFI/BOOT/BOOTX64.EFI")
+        serial = "serial-%s.log" % boot["name"]
+        qemu = ["qemu-system-x86_64", "-nodefaults", "-machine", "q35,smm=on,accel=kvm", "-cpu", "host", "-smp", "2", "-m", "2048",
+                "-global", "driver=cfi.pflash01,property=secure,value=on",
+                "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
+                "-drive", "if=pflash,format=raw,unit=1,file=vars.fd",
+                "-drive", "if=none,id=usb,format=raw,file=fat:rw:esp", "-device", "qemu-xhci", "-device", "usb-storage,drive=usb,bootindex=1",
+                "-netdev", "user,id=lan,restrict=on", "-device", "virtio-net-pci,netdev=lan",
+                "-display", "none", "-no-reboot", "-serial", "file:" + serial]
+        with open("qemu-%s.log" % boot["name"], "w") as log:
+            try: rc = subprocess.run(qemu, stdout=log, stderr=subprocess.STDOUT, timeout=int(boot["secs"])).returncode
+            except subprocess.TimeoutExpired: rc = "timeout"
+        text = open(serial, "rb").read().decode("utf-8", "replace").replace("\r", "") if os.path.exists(serial) else ""
+        got = verdict(text)
+        boots.append({"name": boot["name"], "efi": boot["efi"], "expect": boot["expect"], "verdict": got, "qemu": rc})
+        lines.append("== %s: %s (expect %s, qemu %s)" % (boot["name"], got, boot["expect"], rc))
+        lines.extend(line[:160] for line in text.split("\n") if MARKERS.search(line))
+    if a["vars"] != "empty":
+        lines.extend(l for l in run([ENROLL + "/usr/bin/virt-fw-vars", "--input", "vars.fd", "--print"]).split("\n") if re.search(r"^ *(db|dbx)\b|CN=", l, re.I))
+except (subprocess.CalledProcessError, OSError, KeyError) as failure:
+    ok, error = False, (str(failure) + " " + str(getattr(failure, "stderr", "") or ""))[-2000:]
+log = os.path.join(a["workdir"], "uefi-keys.log")
+open(log, "w").write("\n".join(lines) + "\n")
+json.dump({"ok": ok, "error": error, "boots": boots, "output": "\n".join(lines), "log": log}, open(result, "w"))
+`;
+
+/** The boots of each vm-uefi-keys-test scenario, with the verdict each one must give. */
+export const UEFI_SCENARIOS = {
+  enroll: {
+    vars: "empty", efis: ["uki"], optional: ["signed"], sign: [],
+    boots: [
+      { name: "1-enroll", efi: "uki", secs: 120, expect: "runs" },
+      { name: "2-unsigned-after", efi: "uki", secs: 40, expect: "refused" },
+      { name: "3-signed-after", efi: "signed", secs: 40, expect: "starts" },
+    ],
+  },
+  append: {
+    vars: "product-v1", efis: ["dbUki", "dbxUki", "v2", "v1"], optional: [], sign: ["dbUki", "dbxUki"],
+    boots: [
+      { name: "1-v2-before", efi: "v2", secs: 25, expect: "refused" },
+      { name: "2-db-append", efi: "dbUki", secs: 120, expect: "runs" },
+      { name: "3-v2-after-db", efi: "v2", secs: 25, expect: "starts" },
+      { name: "4-v1-after-db", efi: "v1", secs: 25, expect: "starts" },
+      { name: "5-dbx-append", efi: "dbxUki", secs: 120, expect: "runs" },
+      { name: "6-v1-after-dbx", efi: "v1", secs: 25, expect: "refused" },
+      { name: "7-v2-after-dbx", efi: "v2", secs: 25, expect: "starts" },
+    ],
+  },
+} as const;
+
+/** The product PK/KEK/db v1 certificates (public) the append scenario enrolls, read from uefi-keys/certs. */
+export function productV1Certs(): Record<string, string> {
+  const dir = path.join(HERE, "..", "uefi-keys", "certs");
+  return { PK: readFileSync(path.join(dir, "7735hs-PK-v1.pem"), "utf8"), KEK: readFileSync(path.join(dir, "7735hs-KEK-v1.pem"), "utf8"), db: readFileSync(path.join(dir, "7735hs-db-v1.pem"), "utf8") };
+}
+
 /** Program, input, user and unit name for one hosted step of an operation. */
 export function hostedInput(operationId: string, program: string, user: "root" | "gad", input: Record<string, unknown>) {
   return { program, user, input, workdir: `${OPS_ROOT}/${operationId}`, unit: `awai-fleet-op-${sha256(operationId).slice(0, 12)}` };
@@ -722,6 +827,24 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       });
       await act(ctx.writer, "record-efi-signing", { artifactId: target, signedSha256, signerKey: "vm-only", approvalRef: String(op.approvalRef ?? ""), signedAt: new Date().toISOString() });
       return { ok: true, summary: `${target}: vm-only signed ${signedSha256}`, evidence: JSON.stringify(result) };
+    }
+    case "vm-uefi-keys-test": {
+      const name = need(params.scenario, /^(enroll|append)$/, "param scenario (enroll or append)") as keyof typeof UEFI_SCENARIOS;
+      const scenario = UEFI_SCENARIOS[name];
+      const efis: Record<string, string> = {};
+      for (const key of scenario.efis) efis[key] = need(params[key], RE.hostPath, `param ${key}`);
+      for (const key of scenario.optional) if (params[key] !== undefined) efis[key] = need(params[key], RE.hostPath, `param ${key}`);
+      const boots = scenario.boots.filter((b) => b.efi in efis);
+      const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), VM_UEFI_STEP, "root", {
+        vars: scenario.vars, efis, sign: scenario.sign, boots, ...(scenario.vars === "empty" ? {} : { certs: productV1Certs() }),
+      }), 3600_000);
+      const seen = (result.boots ?? []) as { name: string; expect: string; verdict: string }[];
+      const wrong = seen.filter((b) => b.verdict !== b.expect);
+      const summary = seen.map((b) => `${b.name}: ${b.verdict}${b.verdict === b.expect ? "" : ` (expected ${b.expect})`}`).join("; ");
+      return {
+        ok: Boolean(result.ok) && seen.length === boots.length && wrong.length === 0,
+        summary: `${name}: ${result.error ? `${result.error}; ` : ""}${summary || "no boots"}`, evidence: String(result.output ?? JSON.stringify(result)),
+      };
     }
     case "network-check": {
       const unit = unitOf(ctx.writer, unitId!);

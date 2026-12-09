@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   EVENTS_PROGRAM, FLEET_GATED_STATES, FLEET_OPERATION_EDGES, FLEET_OPERATION_KINDS, FleetError, Journal, PXE_PROGRAM, HOSTED_PROGRAM, VM_STEP,
-  GBL_BUILD_STEP, VM_SIGN_STEP, WIPE_PROGRAM,
+  GBL_BUILD_STEP, VM_SIGN_STEP, VM_UEFI_STEP, WIPE_PROGRAM,
   NET_PROGRAM, escalationRefusal, main, shellQuote, osdkParams, parseBoot, splitVmBoots, transition, type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
 
@@ -263,7 +263,7 @@ test("host programs reach the remote shell unchanged (ssh joins its arguments in
   }
 });
 
-const HOST_PROGRAMS = { PXE_PROGRAM, WIPE_PROGRAM, EVENTS_PROGRAM, HOSTED_PROGRAM, NET_PROGRAM, VM_STEP, GBL_BUILD_STEP, VM_SIGN_STEP };
+const HOST_PROGRAMS = { PXE_PROGRAM, WIPE_PROGRAM, EVENTS_PROGRAM, HOSTED_PROGRAM, NET_PROGRAM, VM_STEP, GBL_BUILD_STEP, VM_SIGN_STEP, VM_UEFI_STEP };
 
 test("host programs are valid Python and never start a shell (AWAI-4373)", async () => {
   const { execFileSync } = await import("node:child_process");
@@ -340,4 +340,40 @@ test("vm-sign makes a vm-only artifact; vm-boot-test places it, swaps, and refus
   const unsignedVm = String(await main(["plan", "--kind", "vm-boot-test", "--artifact", "gbl-v4p", "--param", raw], { writer: w }));
   const refused = await main(["run", "--operation", unsignedVm, "--approval", "vm"], { writer: w, runner: () => assert.fail("must not run"), gate: gate([]) }) as { state: string; summary: string };
   assert.deepEqual([refused.state, /NOT_VM_SIGNED/.test(refused.summary)], ["failed", true]);
+});
+
+test("vm-uefi-keys-test runs each scenario's boots and fails on a wrong verdict (AWAI-4375)", async () => {
+  const w = writer();
+  const dir = "/home/gad/github/workspaces/claude/awai-4316-uefi-enroll";
+  const enroll = String(await main(["plan", "--kind", "vm-uefi-keys-test", "--issue", "AWAI-4375", "--param", "scenario=enroll",
+    "--param", `uki=${dir}/enroll-test-serial.efi`], { writer: w }));
+  const sent: Record<string, unknown>[] = [];
+  const answer = (verdicts: string[]): HostRunner => (program, input) => {
+    assert.equal(program, HOSTED_PROGRAM);
+    assert.equal(input.program, VM_UEFI_STEP);
+    assert.equal(input.user, "root");
+    const given = input.input as { boots: { name: string; expect: string }[] };
+    sent.push(given);
+    return { ok: true, output: "x", boots: given.boots.map((b, i) => ({ name: b.name, expect: b.expect, verdict: verdicts[i] })) };
+  };
+  // Without "signed" the third boot is left out; the enroll scenario starts from an empty store and sends no certificates.
+  const ran = await main(["run", "--operation", enroll, "--approval", "vm only"], { writer: w, runner: answer(["runs", "refused"]), gate: gate([]) }) as { state: string; summary: string };
+  assert.equal(ran.state, "done", ran.summary);
+  assert.deepEqual((sent[0].boots as { name: string }[]).map((b) => b.name), ["1-enroll", "2-unsigned-after"]);
+  assert.deepEqual([sent[0].vars, sent[0].certs], ["empty", undefined]);
+
+  const append = String(await main(["plan", "--kind", "vm-uefi-keys-test", "--param", "scenario=append", "--param", `dbUki=${dir}/a.efi`,
+    "--param", `dbxUki=${dir}/b.efi`, "--param", `v2=${dir}/v2.efi`, "--param", `v1=${dir}/v1.efi`], { writer: w }));
+  const wrong = ["refused", "runs", "starts", "starts", "runs", "starts", "starts"];
+  const failed = await main(["run", "--operation", append, "--approval", "vm only"], { writer: w, runner: answer(wrong), gate: gate([]) }) as { state: string; summary: string };
+  assert.equal(failed.state, "failed");
+  assert.match(failed.summary, /6-v1-after-dbx: starts \(expected refused\)/);
+  const certs = sent[1].certs as Record<string, string>;
+  assert.deepEqual(Object.keys(certs).sort(), ["KEK", "PK", "db"]);
+  for (const pem of Object.values(certs)) assert.match(pem, /^-----BEGIN CERTIFICATE-----/);
+  assert.deepEqual(sent[1].sign, ["dbUki", "dbxUki"]);
+
+  const missing = String(await main(["plan", "--kind", "vm-uefi-keys-test", "--param", "scenario=append", "--param", `dbUki=${dir}/a.efi`], { writer: w }));
+  const refused = await main(["run", "--operation", missing, "--approval", "x"], { writer: w, runner: () => assert.fail("must not run"), gate: gate([]) }) as { summary: string };
+  assert.match(refused.summary, /dbxUki/);
 });

@@ -23,7 +23,8 @@ const boolean = { type: "boolean" } as const;
 
 /**
  * Operations fleet-ops.mts can run. Product signing is not one of them (vm-sign uses only the VM-only db key).
- * gbl-build, vm-sign and vm-boot-test replace the GBL pipeline's shell scripts (AWAI-4373).
+ * gbl-build, vm-sign and vm-boot-test replace the GBL pipeline's shell scripts (AWAI-4373); vm-uefi-keys-test replaces
+ * uefi-keys/vm-enroll.sh and vm-append.sh (AWAI-4375).
  */
 export const FLEET_OPERATION_KINDS = [
   "arm-pxe-install",
@@ -34,6 +35,7 @@ export const FLEET_OPERATION_KINDS = [
   "network-check",
   "gbl-build",
   "vm-sign",
+  "vm-uefi-keys-test",
 ] as const;
 
 /** Allowed state changes of a FleetOperation. done and refused are terminal; failed may be planned again. */

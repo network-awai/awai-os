@@ -8280,7 +8280,8 @@
                                 "vm-boot-test",
                                 "network-check",
                                 "gbl-build",
-                                "vm-sign"
+                                "vm-sign",
+                                "vm-uefi-keys-test"
                               ]
                             }
                           }
