@@ -333,6 +333,18 @@ export function candleChart(candles, { width = 360, height = 160, volume = false
   return s;
 }
 
+/** AWAI-4358 D31: Android text zoom (font scale) grows the bars' text but not the rem offsets of the fixed bars, so at
+ * 200% the buy/sell bar slid under the tab bar and the page's last control stayed under both. Stack the bars and pad the
+ * page from their measured heights instead. */
+export function fitDock(root, p) {
+  const nav = root.querySelector('.tk-tabs'), act = root.querySelector('.tk-actions'); if (!nav) return;
+  const fit = () => {
+    const n = nav.offsetHeight; if (act) act.style.insetBlockEnd = `${n}px`;
+    p.style.paddingBlockEnd = `${n + (act ? act.offsetHeight : 0) + 16}px`;
+  };
+  fit(); if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fit); ro.observe(nav); if (act) ro.observe(act); }
+}
+
 export function renderTorihiki({ root, page, el, button, notify, client, state, keyStore }) {
   const p = page(state.view === 'ticket' ? '注文' : 'BTC-PERP', state.view === 'ticket' ? () => { state.view = null; draw(); } : undefined);
   p.classList.add('tk-page');
@@ -404,6 +416,7 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
   if (state.view === 'ticket') return ticket();
   ({ trade, chart, account }[state.tab] || trade)();
   tabs();
+  fitDock(root, p);
 
   function trade() {
     if (!state.market) {
