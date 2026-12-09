@@ -1379,6 +1379,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-66 run2-24h/home-en-US.png; fixed-24h 12/10, 01:57; fixed-12h-b 12/10, 2:03 AM. network-awai/awai-os#949, squash ed34ba1 2026-12-09T17:04:41Z (next RC)"
+        },
+        {
+          "actionId": "d49-client-24h",
+          "label": "Itonami client times ignored Android 24-hour (Yotei list 2:03 PM under 24-hour; Store log; fallback clock always 24-hour); is24h()/hourOpts() use native.is24Hour with the formatClock rule",
+          "step": "client.js hourOpts",
+          "needsOwner": false,
+          "costHours": 1.5,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-67 listtime-fixed3: 24-hour Dec 10, 2026, 14:03; 12-hour 2:03 PM. network-awai/awai-os#951, squash 9b13e94 2026-12-09T18:47:21Z (next RC)"
         }
       ],
       "history": [
@@ -1736,11 +1746,16 @@
           "at": "2026-12-09T17:05:31Z",
           "measured": 0,
           "note": "tick-66 found D48 and fixed it in the same tick (#949); card tap -> Yotei -> Back and the card after the event time passed both work"
+        },
+        {
+          "at": "2026-12-09T18:48:07Z",
+          "measured": 0,
+          "note": "tick-67 found D49 and fixed it (#951)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T17:05:31Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-66"
+      "measuredAt": "2026-12-09T18:48:07Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-67"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1757,9 +1772,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1.2,
-      "measuredAt": "2026-12-09T17:05:31Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-66",
+      "measured": 1.4,
+      "measuredAt": "2026-12-09T18:48:07Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-67",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2087,6 +2102,11 @@
           "at": "2026-12-09T17:05:31Z",
           "measured": 1.2,
           "note": "tick-66 new angle (the card over time and under the 24-hour setting) found 1 (D48). Window ticks 60, 61, 63, 64, 66 = 0+2+1+2+1 = 6/5 = 1.2 (tick-65 was a release-gate tick, not a new angle)"
+        },
+        {
+          "at": "2026-12-09T18:48:07Z",
+          "measured": 1.4,
+          "note": "tick-67 new angle (24-hour setting across the Itonami client) found 1 (D49). Window ticks 61, 63, 64, 66, 67 = 2+1+2+1+1 = 7/5 = 1.4"
         }
       ]
     },
@@ -3186,9 +3206,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 60.02,
-      "measuredAt": "2026-12-09T15:10:52Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-64: sysctl vm.loadavg 60.02 41.28 25.21 at 15:10Z (node and java builds of other sessions, XprotectService, WindowServer on top); 13.9-16.5 during the full2 suite run 14:36-15:04Z",
+      "measured": 19,
+      "measuredAt": "2026-12-09T18:48:07Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-67: 1-minute load 15-49 from 17:10Z to 18:45Z; the queued D49 device check waited 55 min (17:10-18:05Z) for load < 8 and the load rose to 21 again within 5 min",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3331,6 +3351,11 @@
           "at": "2026-12-09T15:10:52Z",
           "measured": 60.02,
           "note": "Throughput cost measured: the full suite on Home c6657d71 (14:36-15:04Z) failed D45/D46 from input timing at load 13.9-16.5, so RC 130 shipped Home b78401b4 and c6657d71 (D45, D46, D43/D44 language fixes) moved to RC 131. Host load is the binding constraint on the release gate; the owner-step actions reduce-host-load / move-loop-to-gad are the elevate options"
+        },
+        {
+          "at": "2026-12-09T18:48:07Z",
+          "measured": 19,
+          "note": "tick-67: the loop spent 55 of about 100 min waiting for load < 8; tap-driven probes failed at load 15-21, so the check moved to a tap-free probe"
         }
       ],
       "secondaryMetric": {
@@ -3489,6 +3514,11 @@
           "at": "2026-12-09T16:42:34Z",
           "measured": 4.2,
           "note": "recounted from /data/anr (logcat undercounted: 3 vs 5). probes-report-anr done. a0f4fe11 then passed 25/25 in one run"
+        },
+        {
+          "at": "2026-12-09T18:48:07Z",
+          "measured": 4.2,
+          "note": "tick-67: Yotei also raises ANRs at startup under load 15-21; an invisible ANR window held focus and swallowed every tap of yotei-clean.sh (4 failed cleanups) until anrfix was added to it"
         }
       ]
     }
