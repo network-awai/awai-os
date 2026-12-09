@@ -6,9 +6,14 @@ Boot Services registrar, whole-disk GPT reader and EFI protocol tables
 on top of GBL's `5faf20c56ea31105be0e40dbc0c860d0e20e5ed2`.
 
 ```sh
-bash stage-pinned-gbl.sh "$GBL_CHECKOUT"
-bash check-host.sh "$GBL_CHECKOUT" "$RUSTC" "$TASK_OUTPUT"
+python3 -I stage_pinned_gbl.py "$GBL_CHECKOUT"
+python3 -I check_host.py "$GBL_CHECKOUT" "$RUSTC" "$TASK_OUTPUT"
 ```
+
+On the factory host these steps, the product build and the VM boot test run as
+`gbl-build`, `vm-sign` and `vm-boot-test` operations of the `awai-7735hs-fleet`
+ontology (`android/desktop/pc-ab-device/osdk/fleet-ops.mts`, AWAI-4373), under
+the bot-execution gate and with every result recorded as an OSDK action.
 
 Staging refuses local changes, including files outside the adapter patch. Use
 a fresh checkout for retries so a complete link starts from the same source.
@@ -16,7 +21,7 @@ a fresh checkout for retries so a complete link starts from the same source.
 The reference stage supplies `linked-backend-none.c` as the linked profile.
 It denies registration before it can publish either EFI protocol. To stage an
 approved product backend, provide its C source and independently pinned hash
-as the two additional arguments to `stage-pinned-gbl.sh`. Record the emitted
+as the two additional arguments to `stage_pinned_gbl.py`. Record the emitted
 backend mode and SHA-256 with the EFI build. Hash matching verifies the selected
 source, while product qualification verifies the backend's behavior.
 
@@ -34,7 +39,7 @@ python3 render-product-profile.py --qualification "$QUALIFICATION" \
     --qualification-sha256 "$QUALIFICATION_SHA256" \
     --nv-plan "$NV_PLAN" --vbmeta-info "$VERIFIED_VBMETA_INFO" \
     --factory-seed "$FACTORY_BOOT_STATE_SEED" --output "$PRODUCT_PROFILE_C"
-bash stage-pinned-gbl.sh "$GBL_CHECKOUT" "$PRODUCT_PROFILE_C" "$PRODUCT_PROFILE_SHA256"
+python3 -I stage_pinned_gbl.py "$GBL_CHECKOUT" "$PRODUCT_PROFILE_C" "$PRODUCT_PROFILE_SHA256"
 ```
 
 Record the generated C digest before staging. Use the collision-checked TPM
