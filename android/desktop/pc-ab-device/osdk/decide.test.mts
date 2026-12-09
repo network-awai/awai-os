@@ -160,7 +160,7 @@ test("standing policy: only an approved, unexpired policy covering kind, unit an
   const d = JSON.parse(readFileSync(new URL("./decisions-7735hs.json", import.meta.url), "utf8")) as Decisions;
   const base = d.questions.find((q) => q.questionId === "q-609cbf-adb-transport")!;
   const q = { ...base, choice: { optionId: "adbt-kvm-only", decidedBy: "policy:unit-debug-609cbf-v1", decidedAt: "2026-12-10T00:00:00Z", source: "x" } };
-  const draft = d.standingPolicies!;
+  const draft = [{ ...d.standingPolicies![0], status: "draft" as const }];
   assert.match(ownerChoiceGap(q, draft), /is draft/);
   const ok = [{ ...draft[0], status: "approved" as const, approvedBy: "Kawasaki Jun (owner)", approvedAt: "2026-12-09T12:00:00Z" }];
   assert.equal(ownerChoiceGap(q, ok), "");
@@ -180,6 +180,10 @@ test("recordChoice writes the owner's words, refuses a PIN-like quote, a second 
   assert.throws(() => recordChoice(next, a), /already has a choice/);
   assert.throws(() => recordChoice(d, { ...a, quote: "PIN は 370619 で" }), /4-8 digit/);
   assert.throws(() => recordChoice(d, { ...a, by: "agent" }), /must name the owner/);
-  assert.throws(() => recordChoice(d, { ...a, optionId: "adbt-kvm-only", by: "policy:unit-debug-609cbf-v1" }), /is draft/);
+  const viaPolicy = recordChoice(d, { ...a, optionId: "adbt-kvm-only", by: "policy:unit-debug-609cbf-v1" });
+  assert.equal(viaPolicy.standingPolicies![0].uses!.at(-1)!.optionId, "adbt-kvm-only");
+  assert.throws(() => recordChoice(d, { ...a, optionId: "adbt-agent-access", by: "policy:unit-debug-609cbf-v1" }), /does not allow/);
+  const drafted = { ...d, standingPolicies: [{ ...d.standingPolicies![0], status: "draft" as const }] };
+  assert.throws(() => recordChoice(drafted, { ...a, optionId: "adbt-kvm-only", by: "policy:unit-debug-609cbf-v1" }), /is draft/);
   assert.equal(quoteLeak("build 1796450126, 2026-12-09T02:50:00Z"), "");
 });

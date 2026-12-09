@@ -2361,7 +2361,7 @@
           "needsOwner": true,
           "costHours": 1.5,
           "delta": 3,
-          "state": "proposed",
+          "state": "done",
           "basis": "removes t-wireless-debug, t-firstrun-choice, t-pin-choice; one owner touch, not per cycle"
         }
       ],
@@ -2379,6 +2379,13 @@
           "from": null,
           "to": "actions done",
           "reason": "toc-playbooks (#865), toc-auto-record and the policy rule + draft (this PR); measured stays 9 until the next cycle is counted"
+        },
+        {
+          "at": "2026-12-09T02:57:41Z",
+          "field": "note",
+          "from": null,
+          "to": "policy approved",
+          "reason": "owner approved unit-debug-609cbf-v1 (\"unit-debug-609cbf-v1 を承認する\"); measured stays 9 until the next cycle is counted"
         }
       ]
     }

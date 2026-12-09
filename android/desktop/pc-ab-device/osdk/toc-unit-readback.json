@@ -481,7 +481,7 @@
       "io": "io-policy-approved",
       "action": "Approve or edit unit-debug policy v1 (one touch, then standing until expiry)",
       "effect": "First-run, test PIN and settings navigation no longer need a per-step choice",
-      "state": "proposed"
+      "state": "done"
     },
     {
       "id": "tt-screen",

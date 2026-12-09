@@ -27,7 +27,7 @@ test("owner touches: 9 in the RC 126 cycle, 1 (the OTA approval) once every TT s
   assert.equal(r.baseline, 9);
   assert.equal(r.projected, 1);
   assert.equal(r.projectedTouches[0].touchId, "t-ota-approval");
-  assert.deepEqual(r.oneTimeOwnerSteps.map(s => s.id), ["tt-policy-approve"]);
+  assert.deepEqual(toc().tt.filter(s => s.actor === "owner" && !s.irreducible).map(s => s.id), ["tt-policy-approve"]);
 });
 
 test("a touch stays until every TT step of its injection is done", () => {
