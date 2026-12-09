@@ -2073,8 +2073,18 @@
           "needsOwner": true,
           "costHours": 0.1,
           "delta": 1,
+          "state": "done",
+          "basis": "unit-ota applied (kSuccess) and rebooted 00:45Z; adb gone after reboot; owner logged in to glkvm.local 2026-12-09T02:00:00Z"
+        },
+        {
+          "actionId": "owner-unit-adb-reenable",
+          "label": "Approve turning on wireless debugging (or Agent access) on 609cbf through the KVM, so build/slot/HOME can be read back",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.2,
+          "delta": 1,
           "state": "proposed",
-          "basis": "unit-ota applied (kSuccess) and rebooted 00:45Z; adb gone after reboot"
+          "basis": "adb security setting change needs owner approval"
         }
       ],
       "history": [
@@ -2091,6 +2101,45 @@
           "from": 16,
           "to": 13,
           "reason": "owner approved unit-ota, AVD recreation and Orca restart (\"3 件とも進めて\")"
+        }
+      ]
+    },
+    {
+      "blockerId": "b-unit-126-home-blank",
+      "statement": "609cbf after the RC 126 OTA shows no HOME: wallpaper and gesture bar only, no status bar or clock",
+      "metric": "post-OTA screens on 609cbf without HOME content",
+      "threshold": 0,
+      "comparator": "<=",
+      "unit": "screens",
+      "measured": 1,
+      "measuredAt": "2026-12-09T02:00:00Z",
+      "measureSource": "GL.iNet KVM HDMI frame",
+      "probe": {
+        "kind": "manual"
+      },
+      "blocks": [
+        "unit-ota",
+        "ship"
+      ],
+      "history": [
+        {
+          "at": "2026-12-09T02:00:00Z",
+          "field": "measured",
+          "from": null,
+          "to": 1,
+          "reason": "KVM frame ~02:00Z (owner logged in to glkvm.local): wallpaper and gesture bar only; no status bar, no clock, no HOME content, ~75 min after the RC 126 reboot. A click on empty wallpaper changed nothing (input forwarding unconfirmed). adb still unreachable. Evidence: workspaces/claude/awai-4357-unit-ota/2026-12-09 (PNG + SHA256SUMS)."
+        }
+      ],
+      "actions": [
+        {
+          "actionId": "unit-126-readback",
+          "label": "Read build, slot, boot mark, marker file, HOME resolve-activity and logcat (WebView / launcher crash) once adb is back",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "cause unknown: may be Home still loading, a launcher/WebView failure, or a SystemUI failure"
         }
       ]
     }
