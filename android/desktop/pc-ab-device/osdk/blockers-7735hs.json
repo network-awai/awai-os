@@ -2001,8 +2001,8 @@
       "threshold": 0,
       "comparator": "<=",
       "unit": "signals",
-      "measured": 3,
-      "measuredAt": "2026-12-09T01:20:21Z",
+      "measured": 0,
+      "measuredAt": "2026-12-09T02:52:00Z",
       "measureSource": "kanji osdk-signal-probe 2026-12-08T15:49:52Z: hasSemanticProjection missing torihiki, kokyaku, kaikei; hasDryRunApprovalAudit missing torihiki, itonami-lib",
       "probe": {
         "kind": "manual"
@@ -2015,7 +2015,7 @@
           "needsOwner": false,
           "costHours": 8,
           "delta": 5,
-          "state": "proposed",
+          "state": "done",
           "basis": "moved here from b-apps-runtime-ui-tests, whose metric is now 0",
           "attempts": [
             {
@@ -2050,6 +2050,13 @@
           "from": 5,
           "to": 3,
           "reason": "kokyaku#20 (60c2c5a7) and kaikei#29 (6cb2e316) merged: both probe M4. Remaining: torihiki projection+audit, itonami-lib audit. Probe mean 92.4% -> 95.5% (M2=2, M4=9)."
+        },
+        {
+          "at": "2026-12-09T02:52:00Z",
+          "field": "measured",
+          "from": 3,
+          "to": 0,
+          "reason": "probe osdk-signals-2026-12-09T02-49-50Z: 11/11 tracks M4 (mean 100%). torihiki#40 (ecffc9bc) and itonami-lib#15 (e6620ea0) merged 02:44Z; post-merge review: tests 20/20 and 118/118 pass on the merge commits, approval fail-closed, single-use receipt, frozen audit copies"
         }
       ],
       "statement": "Itonami apps still lack a semantic projection (torihiki, kokyaku, kaikei) or a dry-run/approval/audit path (torihiki, itonami-lib): the M4 -> M5 maturity gap",
