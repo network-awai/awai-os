@@ -143,6 +143,11 @@
       "id": "gad-build-disk-refused",
       "statement": "The AWAI-4341 framework/app build (estimated 60 GiB) was refused by the disk admission gate: 55.7 GiB free against a 40 GiB floor, shortfall 44.3 GiB, 0 GiB collectable.",
       "source": "disk-control.mts admit, 2026-12-08 (AWAI-4348)"
+    },
+    {
+      "id": "rc126-awaihome-first-run",
+      "statement": "RC 1796450126 = 1796450125 + AwaiHome (network.awai.home) as HOME over Launcher3. On 609cbf after the OTA, AwaiHome starts at its own first-run; its last step keeps 'Awai をひらく' disabled until a PIN, pattern or password screen lock exists.",
+      "source": "derive.py on gad + KVM frames 2026-12-09 (AWAI-4357)"
     }
   ],
   "tasks": [
@@ -1477,6 +1482,100 @@
         "decidedAt": "2026-12-07T14:52:00Z",
         "source": "Claude Code session b1e335ef, 2026-12-07: \"Play Services と同等のものを設計しておいて\" -> AWAI-4337"
       }
+    },
+    {
+      "questionId": "q-609cbf-firstrun-path",
+      "issueKey": "AWAI-4357",
+      "kind": "unit-debug",
+      "question": "609cbf shows the AwaiHome first-run after the RC 126 OTA, which blocks Settings: go through it to reach wireless debugging, or keep the screen and reproduce on the emulator?",
+      "method": "toc-cpm",
+      "boundaries": [
+        "no-account-linking",
+        "no-owner-credential-entry",
+        "evidence-before-state-change",
+        "stop-at-new-security-prompt"
+      ],
+      "options": [
+        {
+          "optionId": "firstrun-walk",
+          "label": "Go through the first-run with the keyboard over the KVM, no account linking, defaults kept",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.2,
+          "reworkHours": 0.5,
+          "note": "Evidence (welcome screenshot, README, SHA256SUMS) recorded before the first step."
+        },
+        {
+          "optionId": "firstrun-keep-repro",
+          "label": "Keep the screen; reproduce the 125 -> 126 OTA on the emulator",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.3,
+          "reworkHours": 3,
+          "note": "No readback of the unit itself."
+        }
+      ],
+      "choice": {
+        "optionId": "firstrun-walk",
+        "decidedBy": "Kawasaki Jun (owner)",
+        "decidedAt": "2026-12-09T02:27:00Z",
+        "source": "Claude Code session b1e335ef, 2026-12-09: \"初期設定を進める\""
+      }
+    },
+    {
+      "questionId": "q-609cbf-firstrun-lock",
+      "issueKey": "AWAI-4357",
+      "kind": "unit-debug",
+      "question": "The AwaiHome first-run on 609cbf cannot finish without a screen lock. 609cbf had no lock before the OTA. How to finish?",
+      "method": "toc-cpm",
+      "boundaries": [
+        "no-account-linking",
+        "no-owner-credential-entry",
+        "evidence-before-state-change",
+        "stop-at-new-security-prompt"
+      ],
+      "options": [
+        {
+          "optionId": "lock-test-pin-cleared",
+          "label": "Agent sets a random test PIN, finishes, reads back over adb, then clears the lock",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.15,
+          "reworkHours": 0.5,
+          "note": "Same practice as the D5 emulator runs; the PIN is not the owner's."
+        },
+        {
+          "optionId": "lock-owner-sets",
+          "label": "The owner sets the lock on the unit",
+          "taskIds": [],
+          "breaksRequirement": "",
+          "failureProbability": 0.05,
+          "reworkHours": 0.2
+        },
+        {
+          "optionId": "lock-stop",
+          "label": "Stop at the last step; read nothing back",
+          "taskIds": [],
+          "breaksRequirement": "leaves build, slot and boot mark unverified for the 12/12 ship",
+          "failureProbability": 0.0,
+          "reworkHours": 0
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "ruleId": "unit-debug-owner-gate",
+      "appliesTo": "unit-debug",
+      "statement": "A debug step that changes a fleet unit's state (going through first-run, changing developer or security settings, power, reinstall) needs the owner's choice and must keep these limits: no account linking, no credential or PIN chosen by the owner typed by the agent, evidence recorded before the state changes, and stop at any further security prompt.",
+      "requireOwnerChoice": true,
+      "requiredBoundaries": [
+        "no-account-linking",
+        "no-owner-credential-entry",
+        "evidence-before-state-change",
+        "stop-at-new-security-prompt"
+      ],
+      "source": "Owner, Claude Code session b1e335ef, 2026-12-09: \"この意思決定を debug の際の osdk での意思決定として記録して, ルールも osdk で制御\" (AWAI-4357)"
     }
   ]
 }
