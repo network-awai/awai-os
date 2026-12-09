@@ -1716,6 +1716,11 @@
           "at": "2026-12-09T15:38:02Z",
           "measured": 0,
           "note": "tick-64 found D47 (seen in the full2 D45 failure screenshot) and fixed it (#945). Full suite on Home c6657d71: 24/24 in one run at 15:17-15:36Z (RC 131 candidate)"
+        },
+        {
+          "at": "2026-12-09T16:42:34Z",
+          "measured": 0,
+          "note": "main a0f4fe11 (with D47): one full suite run 25/25 at 16:22-16:42Z (RC 130 candidate)"
         }
       ],
       "measured": 0,
@@ -3389,9 +3394,9 @@
         "kind": "adb",
         "how": "adb -s emulator-5554 logcat -d -b events | grep am_anr | grep network.awai.home, counted over the stated probing window (the events buffer rotates: record the window and missing coverage); /data/anr/anr_* for the main-thread stack"
       },
-      "measured": 3.5,
-      "measuredAt": "2026-12-09T16:10:44Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-64, tick-65: with -gpu swiftshader_indirect, 3 Home ANRs in 52 min of probing = 3.5/h. By host load: 0 in 32 min at 1-minute load 7-10 (13 min on 2026-12-09 22:58-23:11 device time, plus the full3 suite 15:17-15:36Z); 3 in 20 min at load 11-20 (a0f4fe11 suite 15:50-16:10Z: 15:59:25, 16:02:24, 16:05:42Z; D26 failed on the dialog)",
+      "measured": 4.2,
+      "measuredAt": "2026-12-09T16:42:34Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-65: swiftshader, counted from /data/anr: 5 ANRs in 72 min of probing (15:50-16:22Z run 5 at load 11-20; 16:22-16:42Z run 0 at load 6-20) = 4.2/h; 0 in 32 min earlier at load 7-10",
       "actions": [
         {
           "actionId": "close-anr-before-tap",
@@ -3435,13 +3440,13 @@
         },
         {
           "actionId": "probes-report-anr",
-          "label": "Every probe prints anr-dialog: 1 when an ANR window is up at its end, so the suite reports UNRELIABLE instead of FAIL; searchtap.sh did not, so D26 counted as a product FAIL",
+          "label": "suite.sh reads /data/anr/anr_* (not *_pre) written while each probe runs and marks the log anr-dialog: 1, so a failing check is reported UNRELIABLE, never PASS (probes clear logcat, so am_anr counts were incomplete)",
           "step": "exploit",
           "needsOwner": false,
           "costHours": 0.5,
           "delta": 0,
-          "state": "proposed",
-          "basis": "tick-65 d26/after-tap.png shows the ANR dialog; the D26 log has no anr-dialog line"
+          "state": "done",
+          "basis": "tick-65: the 15:50Z run had 5 Home ANRs in /data/anr while logcat showed 3; the 16:22Z run on a0f4fe11 passed 25/25 with no anr files"
         }
       ],
       "history": [
@@ -3459,6 +3464,11 @@
           "at": "2026-12-09T16:10:44Z",
           "measured": 3.5,
           "note": "reopened: 3 ANRs at load 11-20 on swiftshader (0 at load 7-10). The tick-64 value 0 had only 13 min of coverage at moderate load. The blocker now depends on b-home-host-load"
+        },
+        {
+          "at": "2026-12-09T16:42:34Z",
+          "measured": 4.2,
+          "note": "recounted from /data/anr (logcat undercounted: 3 vs 5). probes-report-anr done. a0f4fe11 then passed 25/25 in one run"
         }
       ]
     }
