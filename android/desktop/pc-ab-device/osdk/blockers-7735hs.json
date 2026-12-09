@@ -924,7 +924,14 @@
           "costHours": 0.5,
           "delta": 1,
           "state": "proposed",
-          "basis": "unit-ota already in route; owner offers the OTA"
+          "basis": "unit-ota already in route; owner offers the OTA",
+          "attempts": [
+            {
+              "at": "2026-12-09T00:55:00Z",
+              "result": "blocked",
+              "note": "RC 126 applied and rebooted on 609cbf; HOME not observable: adb did not come back and the KVM web UI needs the owner's login."
+            }
+          ]
         },
         {
           "actionId": "vm-loop-diagnose",
@@ -1910,6 +1917,11 @@
               "at": "2026-12-08T16:30:00Z",
               "result": "blocked",
               "note": "AWAI-4371 (kokyaku) and AWAI-4372 (kaikei) semantic-projection specs written; Syachi worktree create returned agent_session_operation_unknown 2-3 times with no worktree created, and --retry-launch returned agent_session_operation_conflict. No worker running. Resume: re-dispatch when Orca launches succeed."
+            },
+            {
+              "at": "2026-12-09T00:55:00Z",
+              "result": "dispatched",
+              "note": "Root cause of the launch failures: short repo selector id:31b50e72 no longer resolves (worktree create without --agent returned repo_not_found; with --agent the error surfaced as agent_session_operation_unknown). Full repo ids work. AWAI-4371 (kokyaku) and AWAI-4372 (kaikei) Antigravity workers running since 00:40Z. Orca was restarted first (owner approved); the restart alone did not fix it."
             }
           ]
         }
@@ -1936,8 +1948,8 @@
       "threshold": 3,
       "comparator": "<=",
       "unit": "decisions",
-      "measured": 16,
-      "measuredAt": "2026-12-08T19:20:00Z",
+      "measured": 13,
+      "measuredAt": "2026-12-09T00:55:00Z",
       "measureSource": "blockers.mts status 19:19Z: 15 proposed needsOwner actions across 8 open blockers (gad-disk 3, bios-pxe 2, home-avd-lock 2, media-inference 5, syachi-ui 1, macos-runner 2) + unit-ota approval on 609cbf (owner approval for unit deployment). Orca restart and the api.murakumo.cloud source repo were also asked in chat but have no blocker action yet.",
       "blocks": [
         "ship-1212",
@@ -1964,8 +1976,18 @@
           "needsOwner": true,
           "costHours": 0.2,
           "delta": 3,
-          "state": "proposed",
+          "state": "done",
           "basis": "these three unblock the ship route and both agent loops"
+        },
+        {
+          "actionId": "owner-unit-readback-access",
+          "label": "Give the agent a view of 609cbf after the RC 126 reboot: open 1Password (transport_error) so the KVM login can be autofilled, or sign in to glkvm.local, or turn on Agent access / wireless debugging on the unit",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "unit-ota applied (kSuccess) and rebooted 00:45Z; adb gone after reboot"
         }
       ],
       "history": [
@@ -1975,6 +1997,13 @@
           "from": null,
           "to": 16,
           "reason": "redefinition: ledger ticks 49-55 show no agent-side movement; the constraint moved to owner decisions"
+        },
+        {
+          "at": "2026-12-09T00:55:00Z",
+          "field": "measured",
+          "from": 16,
+          "to": 13,
+          "reason": "owner approved unit-ota, AVD recreation and Orca restart (\"3 件とも進めて\")"
         }
       ]
     }

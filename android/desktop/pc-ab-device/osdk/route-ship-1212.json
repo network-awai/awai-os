@@ -283,8 +283,15 @@
       "label": "Write a user-data marker, Updater by adb/keys, verify over adb, ontology readback",
       "costHours": 1.5,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "wired adb lasts until reboot: re-enable 5555 via Wi-Fi after the OTA reboot, or Agent access over Ethernet on 126"
+      "state": "partial",
+      "basis": "wired adb lasts until reboot: re-enable 5555 via Wi-Fi after the OTA reboot, or Agent access over Ethernet on 126",
+      "attempts": [
+        {
+          "at": "2026-12-09T00:55:00Z",
+          "result": "partial",
+          "note": "Owner approved 2026-12-09 (\"3 件とも進めて\"). 609cbf on 1796450125 slot _b, AVB green; user-data marker /sdcard/Download/awai-4357-marker.txt written. Updater (feed path, ota.awai.network) offered ebcfb031 (1.3 GB full); Install pressed 00:43Z, update_engine streamed from the public release asset, FilesystemVerifier + Postinstall kSuccess, 'Update successfully applied, waiting to reboot' 00:45:11Z; reboot via the Updater button 00:45:47Z. Unit answers ping 00:48Z, but adb did not return (service.adb.tcp.port=5555 is not persistent; no open port 5555/37000-44000, no mdns). Not yet verified: build 1796450126, slot change, boot-success mark, marker persistence, HOME. GL.iNet KVM web UI needs the owner's login (1Password transport_error)."
+        }
+      ]
     },
     {
       "actionId": "owner-ship",
@@ -324,7 +331,7 @@
     }
   ],
   "computed": {
-    "at": "2026-12-08T15:35Z",
+    "at": "2026-12-09T00:55:00Z",
     "hoursToDeadline": 83.4,
     "hoursToFreeze": 59.4,
     "H1 WebView home": "20.3 h work left (was 23.3 at tick 28; #773 took 3 h off wizard-restyle), 3 owner steps",
@@ -336,6 +343,6 @@
       "ship decision",
       "customer feed steps"
     ],
-    "latest": "owner-offer done (#821, feed live for 117/123/125). route.mts plan: cost 11.2 h, 2 owner steps left (owner-ship, ship). Constraint moves to unit-ota on 609cbf (HOME check, b-vm-ui-unreachable)."
+    "latest": "unit-ota partial: RC 126 applied on 609cbf through the public feed (kSuccess) and rebooted; post-reboot readback blocked (adb gone, KVM login)."
   }
 }
