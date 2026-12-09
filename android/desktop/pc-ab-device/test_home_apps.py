@@ -282,6 +282,14 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_torihiki_tabs_mark_the_current_page(self):
+        # AWAI-4358 D58: Torihiki's tabs were toggle buttons (aria-pressed); they are navigation like the Store's nav.
+        tk = (BUILD_PY.parent / "client/torihiki.js").read_text()
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        self.assertIn("if (state.tab === k) b.setAttribute('aria-current', 'page');", tk)
+        self.assertNotIn("tk-tab[aria-pressed", css)
+        self.assertIn(".tk-tab[aria-current=page] { color:", css)
+
     def test_event_form_buttons_keep_focus_on_tap(self):
         # AWAI-4358 D46: the first tap on Save was lost when the name had a space (the blur scrolled the dialog first).
         js = (BUILD_PY.parent / "client/client.js").read_text()
