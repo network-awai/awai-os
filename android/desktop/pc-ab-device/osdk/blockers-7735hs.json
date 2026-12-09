@@ -2354,8 +2354,8 @@
           "basis": "Needs owner approval for a self-hosted runner and its security boundary."
         }
       ],
-      "measured": 0.37,
-      "measuredAt": "2026-12-09T10:16:43Z",
+      "measured": 0.36,
+      "measuredAt": "2026-12-09T10:43:35Z",
       "measureSource": "runner.mts rolling 24 h to 2026-12-09T08:24:16Z: not-acquired share 0.37, 43 finished attempts",
       "history": [
         {
@@ -2412,6 +2412,11 @@
           "at": "2026-12-09T10:16:43Z",
           "measured": 0.37,
           "note": "re-measured 24 h window: share 0.37 of 43 finished attempts, unchanged; runner-label-fallback still waits for the owner"
+        },
+        {
+          "at": "2026-12-09T10:43:35Z",
+          "measured": 0.36,
+          "note": "24 h window: 0.36 of 45 finished attempts (was 0.37 of 43)"
         }
       ]
     },
@@ -3007,9 +3012,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 16.49,
-      "measuredAt": "2026-12-09T10:16:43Z",
-      "measureSource": "sysctl vm.loadavg, 10 samples x 30 s, 10:11-10:16Z",
+      "measured": 19.77,
+      "measuredAt": "2026-12-09T10:43:35Z",
+      "measureSource": "sysctl vm.loadavg, 6 samples x 20 s",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3037,7 +3042,7 @@
           "step": "elevate",
           "needsOwner": true,
           "costHours": 0.25,
-          "delta": -9,
+          "delta": 9,
           "state": "proposed",
           "basis": "Elevate the constraint: 15:36 sample at 6.65 had no input ANR; the 12-25 samples had them | where: owner decision; agents do not stop other processes"
         },
@@ -3047,7 +3052,7 @@
           "step": "exploit",
           "needsOwner": false,
           "costHours": 0.2,
-          "delta": "voided runs are recognised at once instead of after manual diagnosis",
+          "delta": 0,
           "state": "done",
           "basis": "tick-52"
         },
@@ -3057,9 +3062,9 @@
           "step": "elevate",
           "needsOwner": true,
           "costHours": 3,
-          "delta": "suite runs voided by host load per day 2 -> 0 expected; Mac load no longer gates RC verdicts",
+          "delta": 19,
           "state": "proposed",
-          "basis": "proposal from the Awai OS session 2026-12-09 ~10:00Z (gad /dev/kvm present, 85 GB RAM free). Disk: b-gad-disk-4349 now reads 66.5 GiB free against its 55 GiB threshold (40 GiB storage floor); an AVD with system image and userdata needs roughly 8-12 GiB, which would put gad near or under 55 and reopen that blocker, so the placement needs the owner or a reclaim first. Not the RC workspaces, not 609cbf"
+          "basis": "proposal from the Awai OS session 2026-12-09 ~10:00Z (gad /dev/kvm present, 85 GB RAM free). Disk: b-gad-disk-4349 now reads 66.5 GiB free against its 55 GiB threshold (40 GiB storage floor); an AVD with system image and userdata needs roughly 8-12 GiB, which would put gad near or under 55 and reopen that blocker, so the placement needs the owner or a reclaim first. Not the RC workspaces, not 609cbf. delta 19: the loop's host load would be gad's (0.8 at 10:00Z) instead of the Mac's (19.77 now)"
         }
       ],
       "history": [
@@ -3092,6 +3097,16 @@
           "at": "2026-12-09T10:16:43Z",
           "measured": 16.49,
           "note": "maturity tick: mean 1-min load 16.49 over 10 samples (min 10.08), no loop probe running. Top CPU at the end: tailscaled 59%, WindowServer 41%, XProtect 29%, node 27%, ssh 18%; mediaanalysisd not in the top this time, so the load source shifts. Still above 8 with the loop idle: the Mac is not a dependable place for RC suite verdicts. Actions unchanged: reduce-host-load and move-loop-to-gad both need the owner"
+        },
+        {
+          "at": "2026-12-09T10:43:35Z",
+          "measured": 19.77,
+          "note": "maturity tick: mean 19.77 (12.07-30.53), loop idle. Top CPU: three vitest workers (another session's tests, 93-94% each), WindowServer 50%. The load source has rotated across samples today (mediaanalysisd, tailscaled, XProtect, vitest): no single process to stop, so reduce-host-load can only lower it for a while. move-loop-to-gad is the action that removes the dependency; ranked by delta it should come first"
+        },
+        {
+          "at": "2026-12-09T10:43:55Z",
+          "measured": 19.77,
+          "note": "redefined action deltas as numbers of load removed (the ranker compares delta with the gap): reduce-host-load -9 -> 9 (sign was inverted), wake-and-restore-guard text -> 0, move-loop-to-gad text -> 19. move-loop-to-gad now closes the gap and ranks first"
         }
       ],
       "secondaryMetric": {
