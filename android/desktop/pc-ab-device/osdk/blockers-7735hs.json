@@ -1597,11 +1597,16 @@
           "at": "2026-12-09T09:08:17Z",
           "measured": 0,
           "note": "D41 reported by the Awai OS session from 609cbf RC 1796450128 (decision 609cbf-rc128-readback): Ready step said Agent access Off while Wireless debugging was on. The setup snapshots never carried agentAccessEnabled; fixed in this PR (adb_wifi_enabled == 1). Device readback after the next OTA stays with the Awai OS session"
+        },
+        {
+          "at": "2026-12-09T09:12:23Z",
+          "measured": 0,
+          "note": "tick-51: tick-50 observation (page after a relaunch showed Awai) re-checked at load 6.9 with a fixed poll: 6/6 relaunches back to All apps with the query in 3-8 s; it was the loading screen read under load 27. Not a defect"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T09:08:17Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-50 (D41)"
+      "measuredAt": "2026-12-09T09:12:23Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-51"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2940,8 +2945,8 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 23.7,
-      "measuredAt": "2026-12-09T08:46:18Z",
+      "measured": 6.89,
+      "measuredAt": "2026-12-09T09:12:23Z",
       "measureSource": "workspaces/claude/awai-home-ui-loop: uptime samples 2026-12-09 15:18 14.61, 15:36 6.65, 16:39 24.71, 16:44 17.39, 16:47 12.02, 16:50 16.69, 16:52 16.25 (JST); 6 of 7 above 8",
       "actions": [
         {
@@ -2990,6 +2995,11 @@
           "at": "2026-12-09T08:46:18Z",
           "measured": 23.7,
           "note": "tick-49 suite start load 23.70; the D35 probe (start load 7.88) met an ANR dialog that took its Enter and closed Home (am_kill user request after error): host load costs false FAILs even under the per-probe gate; suite.sh now also marks runs with an ANR dialog UNRELIABLE"
+        },
+        {
+          "at": "2026-12-09T09:12:23Z",
+          "measured": 6.89,
+          "note": "tick-51 probe start 6.89 (first sample under 8 since 15:36 JST); the relaunch probe at this load gave clean readings"
         }
       ]
     }
