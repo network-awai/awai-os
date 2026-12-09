@@ -250,11 +250,12 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     if kind == 'store':
         query_packages = (*query_packages, 'network.awai.installer')
     listed=''.join(f'<package android:name="{p}"/>' for p in query_packages if p not in known)
-    # AWAI-4358 D20: rotating, resizing or plugging a keyboard into the PC recreated Home's activity, which reloaded
-    # its page and dropped All apps, the search text and keyboard focus. Home keeps its WebView instead; the page's
-    # layout follows the viewport and HostActivity.onConfigurationChanged re-renders. uiMode, fontScale and locale
-    # still recreate the activity because the host reads them in onCreate.
-    keep = ' android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"' if kind == 'home' else ''
+    # AWAI-4358 D20/D21: rotating, resizing or plugging a keyboard in recreated the activity, which reloaded the page
+    # and dropped the route, search text, focus, an open form and Store's activity-held state (an install or a catalog
+    # confirmation in progress). Every HostActivity app keeps its WebView instead; the page's layout follows the
+    # viewport and HostActivity.onConfigurationChanged re-renders. uiMode, fontScale and locale still recreate the
+    # activity because the host reads them in onCreate.
+    keep = ' android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"'
     return f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="{version}" android:versionName="0.1.{version-1}">
       <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37"/>{perms}
       <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
