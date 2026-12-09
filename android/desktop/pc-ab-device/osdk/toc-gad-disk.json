@@ -352,9 +352,9 @@
       "id": "tt-reclaim-policy-approve",
       "actor": "owner",
       "io": "io-policy",
-      "action": "Approve or refuse the reclaim policy",
+      "action": "Approve or refuse the reclaim policy (done 2026-12-09: standing delegation gad-disk-reclaim, delegation.json)",
       "effect": "Per-item confirmations stop for that class",
-      "state": "proposed"
+      "state": "done"
     },
     {
       "id": "tt-redirect-dir",
