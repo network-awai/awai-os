@@ -255,6 +255,13 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn("  .button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }", css)
 
+    def test_client_times_follow_24_hour_setting(self):
+        # AWAI-4358 D49: Yotei's list and the Store log showed 2:03 AM under Android's 24-hour setting.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("function hourOpts(){return is24h()?{hourCycle:'h23'}:{hour12:true};}", js)
+        self.assertNotIn("hour12:false", js)
+        self.assertIn("{dateStyle:'medium',timeStyle:'short',...hourOpts()}", js)
+
     def test_torihiki_text_follows_ui_language(self):
         # AWAI-4358 D44: Torihiki showed Japanese in an English UI. Every Japanese literal is now the first
         # argument of L(ja, en), which picks by <html lang> (set by client.js).
