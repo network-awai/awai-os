@@ -147,6 +147,8 @@ test("Next event card shows the title and the time on separate lines", () => {
   const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8");
   assert.match(css, /\.ah-agenda-title \{[^}]*overflow-wrap:anywhere/);
   assert.match(css, /\.ah-root \.ah-agenda \{ min-block-size:auto; \}/);
+  // D51: a 160-character title is clamped to two lines on the glance card.
+  assert.match(css, /\.ah-agenda-title \{[^}]*-webkit-line-clamp:2; -webkit-box-orient:vertical; \}/);
 });
 
 test("Next event time follows the 24-hour setting like the clock (AWAI-4358 D48)", async () => {
