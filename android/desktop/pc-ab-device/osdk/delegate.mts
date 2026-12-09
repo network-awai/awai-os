@@ -8,7 +8,8 @@
 // named. The agent never widens a policy; only the owner edits delegation.json.
 //
 //   node delegate.mts check POLICY_ID FACTS.json [--in delegation.json]
-import { readFileSync } from "node:fs";
+//   node delegate.mts grant-limit FACTS.json --state SIGNER_STATE_DIR --limit N --hours H --basis TEXT
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
 export type Guard =
   | { id: string; text: string; fact: string; op: "true" }
@@ -62,6 +63,21 @@ function main(argv: string[]) {
   const i = argv.indexOf("--in");
   const d: Delegation = JSON.parse(readFileSync(i >= 0 ? argv[i + 1] : new URL("./delegation.json", import.meta.url), "utf8"));
   if (argv[0] === "validate") { const e = validate(d); console.log(e.length ? e.join("\n") : "ok"); process.exitCode = e.length ? 1 : 0; return; }
+  if (argv[0] === "grant-limit") {
+    const arg = (k: string) => { const j = argv.indexOf(k); return j >= 0 ? argv[j + 1] : undefined; };
+    const state = arg("--state"), limit = Number(arg("--limit")), hours = Number(arg("--hours") ?? 12), basis = arg("--basis");
+    if (!state || !existsSync(state) || !Number.isInteger(limit) || !(hours > 0 && hours <= 24) || !basis) {
+      console.error("usage: delegate.mts grant-limit FACTS.json --state DIR --limit N --hours H<=24 --basis TEXT"); process.exitCode = 2; return; }
+    const p = d.policies.find(x => x.policyId === "signer-limit")!;
+    const facts = { ...JSON.parse(readFileSync(argv[1], "utf8")), requestedLimit: limit };
+    const v = evaluate(p, facts);
+    for (const f of v.failed) console.log(`  failed ${f.id}: ${f.text} (got ${JSON.stringify(f.got)})`);
+    if (!v.allowed) { console.log(`signer-limit: refused -> ${p.onFail}`); process.exitCode = 1; return; }
+    const expires = new Date(Date.now() + hours * 3600e3).toISOString();
+    writeFileSync(`${state}/limit.json`, JSON.stringify({ policy: "signer-limit", limit, expires, basis, decidedAt: new Date().toISOString() }) + "\n");
+    console.log(`signer-limit: allowed, limit ${limit} until ${expires}`);
+    return;
+  }
   if (argv[0] !== "check" || !argv[1] || !argv[2]) { console.error("usage: delegate.mts check POLICY FACTS.json | validate"); process.exitCode = 2; return; }
   const p = d.policies.find(x => x.policyId === argv[1]);
   if (!p) { console.error(`no policy ${argv[1]}`); process.exitCode = 2; return; }

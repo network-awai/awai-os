@@ -39,6 +39,10 @@ KEYCHAIN_SERVICE = "awai-release-signing"
 KEYCHAIN_ACCOUNT = "op-service-account"
 DEFAULT_VAULT = "Awai Release Signing (delegated)"
 DAILY_LIMIT = 12  # one new build needs four: the vbmeta, two payload digests and the whole file
+# The OSDK signer-limit policy (osdk/delegation.json, owner decision 2026-12-09) may raise the rolling
+# 24 h limit by writing limit.json into the state directory. It is clamped to this ceiling, which only
+# the owner changes, and falls back to DAILY_LIMIT when missing, expired or malformed.
+HARD_CEILING = 24
 
 KEYS = {
     "ota-release": {
@@ -137,7 +141,19 @@ def append_ledger(state, entries, fields):
 
 # --- rules ------------------------------------------------------------------------------------
 
-def decide(request, entries, now, stopped):
+def effective_limit(state, now):
+    """DAILY_LIMIT, or the OSDK-decided limit in state/limit.json while it is valid (never above HARD_CEILING)."""
+    try:
+        decided = json.loads((Path(state) / "limit.json").read_text())
+        limit, expires = int(decided["limit"]), datetime.fromisoformat(decided["expires"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return DAILY_LIMIT
+    if decided.get("policy") != "signer-limit" or expires <= now or expires > now + timedelta(hours=24):
+        return DAILY_LIMIT
+    return max(DAILY_LIMIT, min(limit, HARD_CEILING))
+
+
+def decide(request, entries, now, stopped, limit=DAILY_LIMIT):
     """Raises Refused when the request is outside what the owner delegated."""
     if stopped:
         raise Refused("Signing is stopped (STOP file in the state directory).")
@@ -162,8 +178,8 @@ def decide(request, entries, now, stopped):
         raise Refused(f"Build {build} is older than build {newest}, which was already signed.")
     day_ago = now - timedelta(hours=24)
     recent = [entry for entry in entries if datetime.fromisoformat(entry["time"]) > day_ago]
-    if len(recent) >= DAILY_LIMIT:
-        raise Refused(f"{DAILY_LIMIT} signatures were made in the last 24 hours. Wait, or ask the owner.")
+    if len(recent) >= limit:
+        raise Refused(f"{limit} signatures were made in the last 24 hours. Wait, or let the OSDK signer-limit policy decide.")
     if any(entry["key"] == key and entry["kind"] == request["kind"] and entry["digest"] == request["digest"]
            for entry in entries):
         raise Refused("This digest was already signed. Reuse the earlier signature.")
@@ -321,7 +337,7 @@ def sign(args, now=None, key_loader=load_private_key):
     now = now or datetime.now(timezone.utc)
     entries = read_ledger(state)
     request = {"key": args.key, "kind": args.kind, "build": args.build, "issue": args.issue, "digest": digest.hex()}
-    decide(request, entries, now, (state / "STOP").exists())
+    decide(request, entries, now, (state / "STOP").exists(), effective_limit(state, now))
     digest_path = state / "pending.digest"
     digest_path.write_bytes(digest)
     try:
@@ -349,7 +365,7 @@ def sign_apk_command(args, state, out, now, key_loader):
         if version_code != args.build:
             raise Refused(f"--build {args.build} differs from the APK versionCode {version_code}.")
         request["package"] = package
-    decide(request, entries, now, (state / "STOP").exists())
+    decide(request, entries, now, (state / "STOP").exists(), effective_limit(state, now))
     pending = state / "pending.apk"
     pending.unlink(missing_ok=True)
     try:
@@ -383,6 +399,7 @@ def check(args):
     recent = sum(datetime.fromisoformat(entry["time"]) > day_ago for entry in entries)
     print(json.dumps({
         "ledgerEntries": len(entries), "ledgerChain": "ok", "signedInLast24h": recent, "dailyLimit": DAILY_LIMIT,
+        "effectiveLimit": effective_limit(state, datetime.now(timezone.utc)), "hardCeiling": HARD_CEILING,
         "stopped": (state / "STOP").exists(), "tokenInKeychain": token_present(),
         "delegatedKeys": {name: list(spec["kinds"]) for name, spec in KEYS.items()},
         "notDelegated": list(NOT_DELEGATED),
