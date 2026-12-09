@@ -263,6 +263,13 @@ class HomeDefault(unittest.TestCase):
             body = loop[:loop.find("list.append(li)")] if "list.append(li)" in loop else loop[:loop.find("ul.append(")+400]
             self.assertNotIn("new Intl.DateTimeFormat", body)
 
+    def test_delete_confirmation_removes_itself_on_close(self):
+        # AWAI-4358 D55: BACK closed the delete confirmation but left the <dialog> in the page.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        body = js[js.index("function yotei("):]
+        body = body[:body.index("\n")]
+        self.assertIn("document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();", body)
+
     def test_event_form_buttons_keep_focus_on_tap(self):
         # AWAI-4358 D46: the first tap on Save was lost when the name had a space (the blur scrolled the dialog first).
         js = (BUILD_PY.parent / "client/client.js").read_text()
