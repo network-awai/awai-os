@@ -1894,17 +1894,17 @@
         "home-shell"
       ],
       "statement": "b-home-ui-defects ends every tick at 0 because each defect is fixed in the tick that finds it, so it cannot say whether Home still hides defects. This measures how many new defects each probe tick still finds; while it stays high, Home UI remains a constraint worth probing.",
-      "metric": "new Home UI defects found per new-angle probe tick over the last 5 new-angle ticks",
+      "metric": "new Home UI defects (Awai Home: agent-home and its cards) found per new-angle probe tick over the last 5 new-angle ticks that probe Home",
       "unit": "defects/tick",
       "comparator": "<=",
       "threshold": 0.2,
       "probe": {
         "kind": "manual",
-        "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
+        "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 0.6,
-      "measuredAt": "2026-12-09T21:09:54Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-75",
+      "measuredAt": "2026-12-09T21:11:38Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop tick READMEs 60-75",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2272,6 +2272,59 @@
           "at": "2026-12-09T21:09:54Z",
           "measured": 0.6,
           "note": "tick-75 new angle (Torihiki in dark theme) found 1 (D58). Window ticks 71, 72, 73, 74, 75 = 0+0+1+1+1 = 3/5 = 0.6"
+        },
+        {
+          "at": "2026-12-09T21:11:38Z",
+          "measured": 0.6,
+          "note": "Metric fixed (scope): ticks 70-75 counted Yotei/Torihiki/client defects here although the probe already excluded ticks on other apps, so the number moved without saying anything about Home. Recounted Home only over the last 5 Home-angle ticks 60, 63, 64, 66, 69 = 0+1 (D45)+0+1 (D48)+1 (D51) = 3/5 = 0.6. Itonami app defects move to b-itonami-ui-discovery."
+        }
+      ]
+    },
+    {
+      "blockerId": "b-itonami-ui-discovery",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "itonami-apps-M5"
+      ],
+      "statement": "Split from b-home-ui-discovery (tick-75): the loop found most recent defects in Yotei, Torihiki and the shared Itonami client (client.js/client.css), not in Home. Each is fixed in the tick that finds it, so this measures how many new defects each probe tick on those apps still finds; while it stays high, the Itonami apps remain a constraint worth probing.",
+      "metric": "new Itonami app UI defects (Yotei, Torihiki, Store, shared client) found per new-angle probe tick over the last 5 new-angle ticks that probe those apps",
+      "unit": "defects/tick",
+      "comparator": "<=",
+      "threshold": 0.2,
+      "probe": {
+        "kind": "manual",
+        "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
+      },
+      "measured": 0.6,
+      "measuredAt": "2026-12-09T21:11:38Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop tick READMEs 60-75",
+      "actions": [
+        {
+          "actionId": "probe-itonami-angles",
+          "label": "Probe Yotei and Torihiki under angles already run on Home: hardware keyboard only (Tab/Enter/Escape), RTL system locale, phone width, offline, rotation, Japanese UI at 200% font",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 3,
+          "delta": -0.4,
+          "state": "proposed",
+          "basis": "ticks 73-75 each found 1 defect from an angle that Home had already passed (dark theme, font scale), so Home angles transfer"
+        },
+        {
+          "actionId": "probe-torihiki-with-key",
+          "label": "Torihiki views that need a device key (Account with a key, key-delete and sign confirmations)",
+          "step": "needs a decision on creating a devnet key on the loop AVD; the loop does not press Create key",
+          "needsOwner": true,
+          "costHours": 1,
+          "delta": -0.2,
+          "state": "blocked",
+          "basis": "tick-73 and tick-75 could not open these views"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-09T21:11:38Z",
+          "measured": 0.6,
+          "note": "Defined from tick READMEs: last 5 Itonami-angle ticks 71-75 = 0+0+1 (D56)+1 (D57)+1 (D58) = 3/5 = 0.6. Earlier Itonami defects: tick-61 D43/D44, tick-64 D46, tick-67 D49, tick-70 D52/D53."
         }
       ]
     },
