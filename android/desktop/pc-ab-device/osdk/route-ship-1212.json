@@ -22,7 +22,8 @@
     "offered": "owner approved the pilot-feed offer and the release manifest",
     "unit-ok": "609cbf updated 125 -> 126 by the Updater; user-data marker kept; home/wizard/apps/agent access verified over adb; ontology shows the unit at 126",
     "ship-ok": "owner ship decision with the measured evidence",
-    "shipped-1212": "RC 126 shipped by 2026-12-12 12:00 JST (goal)"
+    "shipped-1212": "RC 126 shipped by 2026-12-12 12:00 JST (goal)",
+    "final-rc-ok": "Ship candidate carries the Home fixes found after RC 127 (D32-D34), verified on 609cbf"
   },
   "edges": [
     {
@@ -338,8 +339,18 @@
       ]
     },
     {
-      "actionId": "owner-ship",
+      "actionId": "rc128-home-fixes",
       "from": "unit-ok",
+      "to": "final-rc-ok",
+      "label": "RC 128 = RC 127 + current AwaiHome bundle (D32 phone wording, D33 GMT visible, D34 All apps search freeze); stage like 127, delegated sign (4 entries), OTA 127->128 on 609cbf after owner approval",
+      "costHours": 3,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "2026-12-09T06:10:00Z: D34 (#893) freezes Home with 124 apps on All apps search; RC 127 ships the older bundle. The OTA itself still needs the owner's yes, counted in owner-ship."
+    },
+    {
+      "actionId": "owner-ship",
+      "from": "final-rc-ok",
       "to": "ship-ok",
       "label": "Owner ship decision",
       "costHours": 0.5,
@@ -387,6 +398,6 @@
       "ship decision",
       "customer feed steps"
     ],
-    "latest": "2026-12-09T04:50Z: home-webview and vm-accept done (unit acceptance on RC 127); left wizard-restyle (agent), owner-ship, ship."
+    "latest": "2026-12-09T06:10:00Z: added rc128-home-fixes (3 h) before owner-ship: D34 is a freeze in the shipped Home bundle"
   }
 }
