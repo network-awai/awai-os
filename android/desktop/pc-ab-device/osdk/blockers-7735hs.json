@@ -1555,11 +1555,16 @@
           "at": "2026-12-09T07:48:36Z",
           "measured": 0,
           "note": "tick-46: 0 new defects"
+        },
+        {
+          "at": "2026-12-09T08:02:59Z",
+          "measured": 0,
+          "note": "tick-47: 0 new defects"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T07:48:36Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-46"
+      "measuredAt": "2026-12-09T08:02:59Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-47"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1576,9 +1581,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1,
-      "measuredAt": "2026-12-09T07:48:36Z",
-      "measureSource": "new-angle ticks 41 typing in search (D34), 42 launch from search and long press (D35, D36), 43 keyboard and package changes (D37), 45 system palette change (D38), 46 notification shade and quick settings (0) = 5 defects / 5 ticks",
+      "measured": 0.8,
+      "measuredAt": "2026-12-09T08:02:59Z",
+      "measureSource": "new-angle ticks 42 launch from search and long press (D35, D36), 43 keyboard and package changes (D37), 45 system palette change (D38), 46 notification shade (0), 47 uninstall/reinstall and low storage (0) = 4 defects / 5 ticks",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1672,13 +1677,13 @@
         },
         {
           "actionId": "probe-system-angles",
-          "label": "Probe angles where Android system UI meets Home: wallpaper and Material You color change, notification shade and quick settings over Home, app install from outside (adb/MDM) while All apps is open, low storage, a second user (tick-45 palette and tick-46 shade done; remaining: install from outside while All apps is open, low storage, a second user)",
+          "label": "Probe angles where Android system UI meets Home: wallpaper and Material You color change, notification shade and quick settings over Home, app install from outside (adb/MDM) while All apps is open, low storage, a second user (tick-45 palette and tick-46 shade done; remaining: a second user)",
           "step": "exploit",
           "needsOwner": false,
           "costHours": 2.5,
           "delta": -0.4,
           "state": "proposed",
-          "basis": "tick-43: the package-change angle found D37; the last 5 new-angle ticks found 7 defects (1.4 per tick), so new angles still pay. Ending at <=0.2 needs clean new-angle ticks; this list is the next buffer of untested angles. | tick-45 palette change: D38 (relaunch dropped the open page) | tick-46 shade, quick settings, notification: 0 defects (ANR reproduced in a no-shade control under host GPU stalls; environment)"
+          "basis": "tick-43: the package-change angle found D37; the last 5 new-angle ticks found 7 defects (1.4 per tick), so new angles still pay. Ending at <=0.2 needs clean new-angle ticks; this list is the next buffer of untested angles. | tick-45 palette change: D38 (relaunch dropped the open page) | tick-46 shade, quick settings, notification: 0 defects (ANR reproduced in a no-shade control under host GPU stalls; environment) | tick-47 uninstall/reinstall while All apps is open and low storage: 0 defects"
         }
       ],
       "history": [
@@ -1821,6 +1826,11 @@
           "at": "2026-12-09T07:48:36Z",
           "measured": 1,
           "note": "tick-46: notification shade, quick settings and a posted notification over All apps: page, query and focus kept, 0 defects. One input ANR per run also in a no-shade control (host load 12-25, 99th pct GPU frame 4950 ms), not counted"
+        },
+        {
+          "at": "2026-12-09T08:02:59Z",
+          "measured": 0.8,
+          "note": "tick-47: uninstall and reinstall of a fixture app with All apps open updates live (124-123-124); low storage (force-low) Home and All apps work; 0 defects"
         }
       ]
     },
@@ -2873,8 +2883,8 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 16.25,
-      "measuredAt": "2026-12-09T07:50:41Z",
+      "measured": 18.78,
+      "measuredAt": "2026-12-09T08:02:59Z",
       "measureSource": "workspaces/claude/awai-home-ui-loop: uptime samples 2026-12-09 15:18 14.61, 15:36 6.65, 16:39 24.71, 16:44 17.39, 16:47 12.02, 16:50 16.69, 16:52 16.25 (JST); 6 of 7 above 8",
       "actions": [
         {
@@ -2894,8 +2904,8 @@
           "needsOwner": false,
           "costHours": 0.5,
           "delta": 0,
-          "state": "proposed",
-          "basis": "Exploit the constraint: stops false FAIL/ANR readings; the load itself stays | where: suite.sh check() reads host-load"
+          "state": "done",
+          "basis": "Exploit the constraint: stops false FAIL/ANR readings; the load itself stays | where: suite.sh check() reads host-load | done tick-47: suite.sh check() prints UNRELIABLE for D34/D35 failures above load 8; verified with synthetic logs"
         },
         {
           "actionId": "reduce-host-load",
@@ -2913,6 +2923,11 @@
           "at": "2026-12-09T07:50:41Z",
           "measured": 16.25,
           "note": "defined after tick-42 and tick-46: input ANRs in runs with and without the probed action, both under load 12-25"
+        },
+        {
+          "at": "2026-12-09T08:02:59Z",
+          "measured": 18.78,
+          "note": "tick-47 probe start loads 29.94 and 18.78; gate-input-probes done; the remaining action needs the owner (reduce-host-load)"
         }
       ]
     }
