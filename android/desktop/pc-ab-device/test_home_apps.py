@@ -232,6 +232,17 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('action(page,str("home_appearance_back"),Kind.TEXT,', page)
         self.assertEqual(page.count(",Kind.TONAL,"), 4)
 
+    def test_yotei_follows_ui_language(self):
+        # AWAI-4358 D43: Yotei's screen and event form were Japanese-only (English UI showed 予定を追加 etc.).
+        import re
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        for fn in ("function yotei(", "function eventForm("):
+            body = js[js.index(fn):js.index("\n", js.index(fn))]
+            self.assertIsNone(re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", body), fn)
+            self.assertIn("homeCopy(uiLocale())", body)
+        for key in ("yoteiAdd", "yoteiEmpty", "yoteiSave", "yoteiSaveFailed"):
+            self.assertEqual(js.count(key + ":"), 2, key)
+
     def test_client_pages_give_mouse_hover_feedback(self):
         # AWAI-4358 D42: All apps tiles, back and filled buttons had no :hover style for a mouse on a PC.
         css = (BUILD_PY.parent / "client/client.css").read_text()

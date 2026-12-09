@@ -127,6 +127,21 @@ function homeCopy(lang) {
       apps: 'Apps',
       nextEvent: 'Next event',
       scheduleTitle: 'Keep your schedule close.',
+      // AWAI-4358 D43: Yotei's own screen and event form follow the UI language.
+      yoteiAdd: 'Add event',
+      yoteiDelete: 'Delete event',
+      yoteiDeleteConfirm: 'Delete this event?',
+      yoteiDeleteYes: 'Delete',
+      yoteiKeep: 'Keep',
+      yoteiEmpty: 'No events yet. Events you add are saved on this device.',
+      yoteiNoSync: 'This version does not send notifications or sync with other services.',
+      yoteiName: 'Event name',
+      yoteiWhen: 'Date and time',
+      yoteiSave: 'Save',
+      yoteiCancel: 'Cancel',
+      yoteiCheckInput: 'Check the event name and date.',
+      yoteiSaved: 'Event saved.',
+      yoteiSaveFailed: 'Could not save. Your earlier events are kept.',
       noEvents: 'No upcoming events',
       addYoteiHint: 'Add Yotei from Store',
       atYourPace: 'At your own pace.',
@@ -163,6 +178,20 @@ function homeCopy(lang) {
     apps: 'アプリ',
     nextEvent: '次の予定',
     scheduleTitle: '予定を、手元に。',
+    yoteiAdd: '予定を追加',
+    yoteiDelete: '予定を削除',
+    yoteiDeleteConfirm: 'この予定を削除しますか？',
+    yoteiDeleteYes: '削除',
+    yoteiKeep: '残す',
+    yoteiEmpty: 'まだ予定はありません。追加した予定はこの端末に保存されます。',
+    yoteiNoSync: '通知の配信・外部同期は、この版では行いません。',
+    yoteiName: '予定の名前',
+    yoteiWhen: '日時',
+    yoteiSave: '保存',
+    yoteiCancel: 'キャンセル',
+    yoteiCheckInput: '予定の名前と日時を確認してください。',
+    yoteiSaved: '予定を保存しました。',
+    yoteiSaveFailed: '保存できませんでした。元の予定は保持しています。',
     noEvents: 'まだ予定はありません',
     addYoteiHint: 'Yotei を Store から追加できます',
     atYourPace: 'あとで、自分のペースで。',
@@ -297,8 +326,8 @@ const permissionCache=new Map();
 function permissionNote(app){if(native.platform!=='android')return '';const t=copy();if(!host||!host.permissionChanges)return t.permFallbackAndroid;const key=app.id+'@'+app.versionCode+'@'+installedVersion(app);if(!permissionCache.has(key)){let ch={};try{ch=JSON.parse(host.permissionChanges(app.id));}catch{ch={};}permissionCache.set(key,ch);}const ch=permissionCache.get(key);if(!ch.known||ch.versionCode!==app.versionCode||!Array.isArray(ch.added))return t.permPending;return ch.added.length?t.permAddedPrefix(ch.added.map(p=>t.permissionLabels[p]?t.permFormat(t.permissionLabels[p],p):p).join(t.listSeparator)):t.permNoneAdded;}
 function library(updates=false){const lang=uiLocale(),t=copy(),p=page(updates?t.updatesTitle:t.libraryTitle);const apps=storeApps();if(updates){autoUpdateCard(p);const pending=apps.filter(a=>appState(a)==='update');p.append(el('p','muted',pendingUpdateLine(pending.length,lang)));for(const app of pending){p.append(appRow(app,t.updateAvailableDesc(app.versionName),()=>choose(app)),el('p','',presentation(app).updateNote));const perms=permissionNote(app);if(perms)p.append(el('p','muted',perms));p.append(button(t.reviewUpdateButton,()=>choose(app,'review')));}}else{const added=apps.filter(a=>['installed','update'].includes(appState(a)));for(const app of added){p.append(appRow(app,t.installedDesc(installedVersion(app)),()=>choose(app)),button(t.openAppButton(app.name),()=>openApp(app)));if(presentation(app).libraryNote)p.append(el('p','muted',presentation(app).libraryNote));}if(!added.length)p.append(el('p','empty muted',t.libraryEmpty),button(t.browseAppsButton,()=>navigate('discover')));}nav(p,updates?'updates':'library');}
 function saveEvents(events){writeLocal('itonami.yotei.events.v1',events);if(host&&mode==='yotei')host.persistEvents(JSON.stringify(events));}
-function yotei(){const p=page('Yotei',mode==='yotei'?null:()=>navigate('library'));p.append(el('p','muted','予定を、手元に。'),button('予定を追加',()=>eventForm()));const events=readLocal('itonami.yotei.events.v1',[]);const list=el('ul','events');for(const event of events){const li=el('li','event');li.append(el('p','label primary-text',new Intl.DateTimeFormat(homeCopy(uiLocale()).intlLocale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(event.at))),el('h2','',event.title),button('予定を削除',()=>{const d=document.createElement('dialog');d.append(el('h2','','この予定を削除しますか？'),button('削除',()=>{saveEvents(events.filter(x=>x.id!==event.id));d.close();d.remove();render();},'button danger'),button('残す',()=>{d.close();d.remove();},'button tonal'));document.body.append(d);d.showModal();},'button text'));list.append(li);}if(!events.length)p.append(el('p','empty muted','まだ予定はありません。追加した予定はこの端末に保存されます。'));p.append(list,el('p','caption muted','通知の配信・外部同期は、この版では行いません。'));}
-function eventForm(){const d=document.createElement('dialog'),f=el('form');f.method='dialog';const heading=el('h2','','予定を追加');f.append(heading);const title=el('input');title.id='event-title';title.name='title';title.required=true;title.maxLength=160;const tf=el('div','field'),tl=el('label','','予定の名前');tl.htmlFor=title.id;tf.append(tl,title);const date=el('input');date.type='datetime-local';date.id='event-date';date.name='date';date.required=true;date.value=new Date(Date.now()+3600000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);const df=el('div','field'),dl=el('label','','日時');dl.htmlFor=date.id;df.append(dl,date);const submit=el('button','button','保存');submit.type='submit';f.append(tf,df,submit,button('キャンセル',()=>{d.close();d.remove();},'button tonal'));f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;const entry={id:crypto.randomUUID(),title:title.value.trim(),at:new Date(date.value).getTime()};const result=JSON.parse(domain.saveEvent(JSON.stringify(readLocal('itonami.yotei.events.v1',[])),JSON.stringify(entry)));if(result.error){notify('予定の名前と日時を確認してください。');return;}try{saveEvents(result.events);d.close();d.remove();render();notify('予定を保存しました。');}catch{notify('保存できませんでした。元の予定は保持しています。');}});d.append(f);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();title.focus();}
+function yotei(){const yt=homeCopy(uiLocale());const p=page('Yotei',mode==='yotei'?null:()=>navigate('library'));p.append(el('p','muted',yt.scheduleTitle),button(yt.yoteiAdd,()=>eventForm()));const events=readLocal('itonami.yotei.events.v1',[]);const list=el('ul','events');for(const event of events){const li=el('li','event');li.append(el('p','label primary-text',new Intl.DateTimeFormat(homeCopy(uiLocale()).intlLocale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(event.at))),el('h2','',event.title),button(yt.yoteiDelete,()=>{const d=document.createElement('dialog');d.append(el('h2','',yt.yoteiDeleteConfirm),button(yt.yoteiDeleteYes,()=>{saveEvents(events.filter(x=>x.id!==event.id));d.close();d.remove();render();},'button danger'),button(yt.yoteiKeep,()=>{d.close();d.remove();},'button tonal'));document.body.append(d);d.showModal();},'button text'));list.append(li);}if(!events.length)p.append(el('p','empty muted',yt.yoteiEmpty));p.append(list,el('p','caption muted',yt.yoteiNoSync));}
+function eventForm(){const yt=homeCopy(uiLocale());const d=document.createElement('dialog'),f=el('form');f.method='dialog';const heading=el('h2','',yt.yoteiAdd);f.append(heading);const title=el('input');title.id='event-title';title.name='title';title.required=true;title.maxLength=160;const tf=el('div','field'),tl=el('label','',yt.yoteiName);tl.htmlFor=title.id;tf.append(tl,title);const date=el('input');date.type='datetime-local';date.id='event-date';date.name='date';date.required=true;date.value=new Date(Date.now()+3600000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);const df=el('div','field'),dl=el('label','',yt.yoteiWhen);dl.htmlFor=date.id;df.append(dl,date);const submit=el('button','button',yt.yoteiSave);submit.type='submit';f.append(tf,df,submit,button(yt.yoteiCancel,()=>{d.close();d.remove();},'button tonal'));f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;const entry={id:crypto.randomUUID(),title:title.value.trim(),at:new Date(date.value).getTime()};const result=JSON.parse(domain.saveEvent(JSON.stringify(readLocal('itonami.yotei.events.v1',[])),JSON.stringify(entry)));if(result.error){notify(yt.yoteiCheckInput);return;}try{saveEvents(result.events);d.close();d.remove();render();notify(yt.yoteiSaved);}catch{notify(yt.yoteiSaveFailed);}});d.append(f);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();title.focus();}
 // AWAI-4358: choose React setup vs legacy setup.js via an explicit flag (no silent fallback).
 // build.py sets data-setup-engine: "react" by default, "legacy" with --setup-engine legacy.
 // A Home page without the flag uses the build default (react); a missing React bundle throws instead of falling back.
