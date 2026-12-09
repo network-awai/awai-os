@@ -232,6 +232,15 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('action(page,str("home_appearance_back"),Kind.TEXT,', page)
         self.assertEqual(page.count(",Kind.TONAL,"), 4)
 
+    def test_app_list_follows_package_changes_while_resumed(self):
+        # AWAI-4358 D37 (tick-43): disabling an app while All apps was open kept its tile (124 before and after).
+        host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        self.assertIn("pf.addAction(Intent.ACTION_PACKAGE_REMOVED);pf.addAction(Intent.ACTION_PACKAGE_CHANGED);", host)
+        self.assertIn('pf.addDataScheme("package");registerReceiver(packagesChanged,pf,', host)
+        self.assertIn("unregisterReceiver(packagesChanged);", host)
+        receiver = host.split("packagesChanged = new BroadcastReceiver()", 1)[1].split("};", 1)[0]
+        self.assertIn("cachedApps=null;", receiver)
+
     def test_launcher_buttons_are_not_selectable_text(self):
         # AWAI-4358 D36 (tick-42): a long press on the All apps dock button selected "apps".
         ah = (BUILD_PY.parent / "agent-home/agent-home.css").read_text()
