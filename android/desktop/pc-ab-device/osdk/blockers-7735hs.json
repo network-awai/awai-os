@@ -1931,8 +1931,8 @@
       "threshold": 0,
       "comparator": "<=",
       "unit": "signals",
-      "measured": 5,
-      "measuredAt": "2026-12-08T15:55:00Z",
+      "measured": 3,
+      "measuredAt": "2026-12-09T01:20:21Z",
       "measureSource": "kanji osdk-signal-probe 2026-12-08T15:49:52Z: hasSemanticProjection missing torihiki, kokyaku, kaikei; hasDryRunApprovalAudit missing torihiki, itonami-lib",
       "probe": {
         "kind": "manual"
@@ -1957,6 +1957,11 @@
               "at": "2026-12-09T00:55:00Z",
               "result": "dispatched",
               "note": "Root cause of the launch failures: short repo selector id:31b50e72 no longer resolves (worktree create without --agent returned repo_not_found; with --agent the error surfaced as agent_session_operation_unknown). Full repo ids work. AWAI-4371 (kokyaku) and AWAI-4372 (kaikei) Antigravity workers running since 00:40Z. Orca was restarted first (owner approved); the restart alone did not fix it."
+            },
+            {
+              "at": "2026-12-09T01:20:21Z",
+              "result": "partial",
+              "note": "AWAI-4371/4372 done via Orca Antigravity workers; reviewed (ontology.json-derived, disclosure text unchanged, descriptor/consent untouched, node --test 4/4 and 5/5, osdk-check green). Next: torihiki, itonami-lib."
             }
           ]
         }
@@ -1968,6 +1973,13 @@
           "from": null,
           "to": 5,
           "reason": "redefinition: after runtime UI tests reached 0 the next missing app signals are projection and audit (the M4->M5 gap)"
+        },
+        {
+          "at": "2026-12-09T01:20:21Z",
+          "field": "measured",
+          "from": 5,
+          "to": 3,
+          "reason": "kokyaku#20 (60c2c5a7) and kaikei#29 (6cb2e316) merged: both probe M4. Remaining: torihiki projection+audit, itonami-lib audit. Probe mean 92.4% -> 95.5% (M2=2, M4=9)."
         }
       ],
       "statement": "Itonami apps still lack a semantic projection (torihiki, kokyaku, kaikei) or a dry-run/approval/audit path (torihiki, itonami-lib): the M4 -> M5 maturity gap",
