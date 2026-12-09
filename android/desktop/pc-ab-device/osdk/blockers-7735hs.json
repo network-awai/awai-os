@@ -1638,9 +1638,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.6,
-      "measuredAt": "2026-12-09T09:01:24Z",
-      "measureSource": "new-angle ticks 45 system palette change (D38), 46 notification shade (0), 47 uninstall/reinstall and low storage (0), 48 reduce motion live (D39), 50 display density and bold text (D40) = 3 defects / 5 ticks",
+      "measured": 0.4,
+      "measuredAt": "2026-12-09T10:09:05Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-53",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1903,6 +1903,11 @@
           "at": "2026-12-09T09:01:24Z",
           "measured": 0.6,
           "note": "tick-50: density change relaunch keeps the page (D38 restore); Android Bold text did not reach the WebView page (D40), fixed in this PR; added to suite.sh"
+        },
+        {
+          "at": "2026-12-09T10:09:05Z",
+          "measured": 0.4,
+          "note": "tick-53: background process death (am kill while Settings in front) restores All apps and query in a new process; HOME intent with Home in front and from Settings goes to the home page; 0 defects. The AVD HOME role is Launcher3 (not changed), so the HOME intent was sent to Awai Home directly. Window ticks 46, 47, 48, 50, 53: 2 defects / 5 = 0.4"
         }
       ]
     },
