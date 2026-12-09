@@ -136,3 +136,15 @@ test("the clock follows the Android 12/24-hour setting and redraws on a time cha
   assert.match(host, /Intent\.ACTION_TIMEZONE_CHANGED\);tf\.addAction\(Intent\.ACTION_TIME_CHANGED\)/);
   assert.match(host, /new Event\('awai:time'\)/);
 });
+
+// AWAI-4358 D45: the Next event card ran the time and the title together ("12/9, 11:18 PM Title"); the title now
+// has its own line and the time is a <time> below it.
+test("Next event card shows the title and the time on separate lines", () => {
+  const src = fs.readFileSync(new URL("../src/AgentHome.tsx", import.meta.url), "utf8");
+  assert.match(src, /<span className="ah-agenda-title">\{nextEvent\.title\}<\/span>/);
+  assert.match(src, /<time className="ah-small" dateTime=/);
+  assert.doesNotMatch(src, /\.format\(new Date\(nextEvent\.at\)\)\}\s+\$\{nextEvent\.title\}/);
+  const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8");
+  assert.match(css, /\.ah-agenda-title \{[^}]*overflow-wrap:anywhere/);
+  assert.match(css, /\.ah-root \.ah-agenda \{ min-block-size:auto; \}/);
+});
