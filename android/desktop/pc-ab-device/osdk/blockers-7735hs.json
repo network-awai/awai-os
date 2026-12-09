@@ -559,27 +559,34 @@
       "actions": [
         {
           "actionId": "bios-nvme-first",
-          "kind": "exploit",
           "label": "Set NVMe first in the BIOS through the Comet",
           "needsOwner": false,
-          "state": "failed",
-          "basis": "GBL AWAI_EFI_REFUSED=SLOT_STORAGE at 02:33Z; reverted 02:39Z"
+          "state": "refused",
+          "basis": "GBL AWAI_EFI_REFUSED=SLOT_STORAGE at 02:33Z; reverted 02:39Z; failed (GBL refused SLOT_STORAGE), recorded as refused",
+          "step": "exploit",
+          "costHours": 0.5,
+          "delta": 1
         },
         {
           "actionId": "tpm-recommission-nvme-first",
-          "kind": "elevate",
           "label": "Re-commission the TPM NV indexes under the NVMe-first order (VM first, then unit), as in task vm-tpm-recommission",
           "needsOwner": true,
           "state": "proposed",
-          "basis": "fact tpm-pcr4-7; owner approval for unit deployment"
+          "basis": "fact tpm-pcr4-7; owner approval for unit deployment",
+          "step": "elevate",
+          "costHours": 3,
+          "delta": 1
         },
         {
           "actionId": "accept-pxe-first",
-          "kind": "redefine",
           "label": "Accept PXE-first as the shipping boot order (fleet recovery uses PXE) and close this blocker",
           "needsOwner": true,
           "state": "proposed",
-          "basis": "fact fleet-uses-pxe; constraint boot-order-sealed"
+          "basis": "fact fleet-uses-pxe; constraint boot-order-sealed",
+          "step": "redefine",
+          "costHours": 0.1,
+          "delta": 0,
+          "newThreshold": 1
         }
       ],
       "history": [
@@ -596,6 +603,13 @@
           "from": "609cbf's firmware tries PXE before NVMe at every boot (firmware DHCPDISCOVERs are logged as 'ignored' by the fleet dnsmasq).",
           "to": "redefined",
           "reason": "NVMe-first made GBL refuse SLOT_STORAGE and panic (TPM NV bound to PCR4); order restored. Removing the PXE detour needs a TPM re-commission under the new order (owner gate), so the blocker is now that re-commission, not the BIOS setting."
+        },
+        {
+          "at": "2026-12-09T10:50:00Z",
+          "field": "actions",
+          "from": "kind/no delta/no costHours",
+          "to": "step, numeric delta and costHours",
+          "reason": "closes() compares a.delta >= gap; text/missing delta could not rank (reported by the D5 session)"
         }
       ],
       "measured": 1,
