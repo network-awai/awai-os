@@ -52,9 +52,9 @@ import { applyActionChecked, describeRoute, osdkRoute, summarizeOutcome } from "
 export const ONTOLOGY = "awai-7735hs-fleet";
 
 // The same values as ontology.mts, which only @osdk/maker can load; fleet-ops.test.mts checks that they agree.
-export const FLEET_OPERATION_KINDS = ["arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check", "gbl-build", "vm-sign", "vm-uefi-keys-test"] as const;
+export const FLEET_OPERATION_KINDS = ["arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check", "gbl-build", "vm-sign", "vm-uefi-keys-test", "vm-live-iso-check", "vm-misc-recovery-test", "vm-installer-test"] as const;
 /** Kinds that do not act on one fleet unit. */
-const UNITLESS_KINDS = new Set(["vm-boot-test", "gbl-build", "vm-sign", "vm-uefi-keys-test"]);
+const UNITLESS_KINDS = new Set(["vm-boot-test", "gbl-build", "vm-sign", "vm-uefi-keys-test", "vm-live-iso-check", "vm-misc-recovery-test", "vm-installer-test"]);
 export const FLEET_OPERATION_EDGES: Record<string, string[]> = {
   planned: ["admitted", "refused"],
   admitted: ["running", "refused"],
@@ -595,6 +595,364 @@ export function productV1Certs(): Record<string, string> {
   return { PK: readFileSync(path.join(dir, "7735hs-PK-v1.pem"), "utf8"), KEK: readFileSync(path.join(dir, "7735hs-KEK-v1.pem"), "utf8"), db: readFileSync(path.join(dir, "7735hs-db-v1.pem"), "utf8") };
 }
 
+/** Processes a step started itself: stop each by its pid file, only if that pid still runs the expected binary. */
+const STOP_OWN = String.raw`
+def stop_own(pidfile, binary):
+    try: pid = int(open(pidfile).read().split()[0])
+    except (OSError, ValueError, IndexError): return "no pid file"
+    try: cmdline = open("/proc/%d/cmdline" % pid, "rb").read().split(b"\0")[0].decode()
+    except OSError: return "gone"
+    if os.path.basename(cmdline) != binary: return "pid %d is %s, not ours" % (pid, cmdline)
+    os.kill(pid, signal.SIGTERM)
+    for _ in range(50):
+        if not os.path.exists("/proc/%d" % pid): return "stopped"
+        time.sleep(0.2)
+    os.kill(pid, signal.SIGKILL); return "killed"
+`;
+
+/**
+ * vm-live-iso-check step (as root, AWAI-3540): boot the Live ISO the way the Desktop netboots it (kernel + netboot initrd + the ISO
+ * over read-only NBD awai2992 at 10.77.0.1:10829) under KVM, lift trade-in mode over the serial console (VM only), check over adb and
+ * take a screenshot. Refuses to start while a port it needs is in use; stops only the qemu and qemu-nbd it started (pid files).
+ */
+export const VM_LIVE_ISO_STEP = String.raw`
+import json, os, re, signal, socket, struct, subprocess, sys, time, zlib
+a = json.load(open(sys.argv[1])); result = sys.argv[2]
+os.chdir(a["workdir"]); w = a["workdir"]
+env = dict(os.environ, HOME="/root")
+NBD, ADB_PORT, VNC = 10829, 5557, 5902
+ADB = "127.0.0.1:%d" % ADB_PORT
+steps = []
+def log(text): steps.append("%s %s" % (time.strftime("%H:%M:%S", time.gmtime()), text))
+` + STOP_OWN + String.raw`
+def busy(port):
+    s = socket.socket(); s.settimeout(1)
+    try: return s.connect_ex(("127.0.0.1", port)) == 0
+    finally: s.close()
+def con(cmd, to=30):
+    s = socket.socket(socket.AF_UNIX); s.connect(os.path.join(w, "serial.sock")); s.settimeout(1)
+    def rd(t):
+        o, e = b"", time.time() + t
+        while time.time() < e:
+            try:
+                d = s.recv(65536)
+                if not d: break
+                o += d
+            except socket.timeout: pass
+        return o
+    rd(1); m = "__AWAI_%d__" % int(time.time() * 1000)
+    s.sendall(("stty -echo; " + cmd + "; echo " + m + "\n").encode())
+    o, e = b"", time.time() + to
+    while time.time() < e and o.decode("utf8", "replace").count(m) < 2: o += rd(1)
+    s.close()
+    t = re.sub(r"\x1b\[[0-9;=?]*[A-Za-z]", "", o.decode("utf8", "replace")).replace("\r", "")
+    return t.split("echo " + m)[-1].split(m)[0].strip()
+def adb(*args, timeout=30):
+    try: return subprocess.run(["adb", "-s", ADB] + list(args), env=env, capture_output=True, timeout=timeout).stdout
+    except subprocess.TimeoutExpired: return b""
+def has_content(png):
+    try:
+        b = open(png, "rb").read(); idat, i = b"", 8
+        while i < len(b):
+            n = struct.unpack(">I", b[i:i + 4])[0]
+            if b[i + 4:i + 8] == b"IDAT": idat += b[i + 8:i + 8 + n]
+            i += 12 + n
+        return sum(1 for x in zlib.decompress(idat)[::97] if x not in (0, 255)) > 50
+    except Exception: return None
+d, gpu = a["dir"], a["gpu"]
+out = {"schema": "awai.bm-boot-check.v1", "gpu": gpu, "dir": d}
+ok, error = False, None
+try:
+    for name in ("kernel", "initrd", "live.iso", "cmdline.txt"):
+        if not os.path.isfile(os.path.join(d, name)): raise RuntimeError("missing %s in %s" % (name, d))
+    used = [p for p in (NBD, ADB_PORT, VNC) if busy(p)]
+    if used: raise RuntimeError("port(s) %s already in use; not touching another run" % used)
+    start = time.time()
+    subprocess.run(["qemu-nbd", "--read-only", "--persistent", "--shared=8", "--export-name", "awai2992", "--format=raw", "--bind=127.0.0.1",
+                    "--port=%d" % NBD, "--fork", "--pid-file=" + os.path.join(w, "nbd.pid"), os.path.join(d, "live.iso")], check=True, capture_output=True)
+    disp = ["-device", "virtio-vga-gl", "-display", "egl-headless,rendernode=/dev/dri/renderD128"] if gpu == "virgl" else ["-device", "virtio-vga", "-display", "none"]
+    subprocess.run(["qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "8", "-m", "8192",
+        "-kernel", os.path.join(d, "kernel"), "-initrd", os.path.join(d, "initrd"), "-append", open(os.path.join(d, "cmdline.txt")).read().strip(),
+        "-netdev", "user,id=n0,net=10.77.0.0/24,host=10.77.0.1,dhcpstart=10.77.0.2,hostfwd=tcp:127.0.0.1:%d-10.77.0.2:5555" % ADB_PORT,
+        "-device", "e1000,netdev=n0"] + disp + ["-vnc", "127.0.0.1:%d" % (VNC - 5900),
+        "-chardev", "socket,id=s0,path=%s/serial.sock,server=on,wait=off,logfile=%s/serial.log" % (w, w), "-serial", "chardev:s0",
+        "-qmp", "unix:%s/qmp.sock,server,nowait" % w, "-daemonize", "-pidfile", os.path.join(w, "qemu.pid")], check=True, capture_output=True)
+    log("qemu started (%s)" % gpu)
+    while time.time() - start < int(a["secs"]):
+        if os.path.exists("serial.log") and b"sys.boot_completed=1" in open("serial.log", "rb").read(): break
+        time.sleep(5)
+    out["bootSecondsUpperBound"] = int(time.time() - start)
+    log("boot_completed seen after %ds (or the time limit)" % out["bootSecondsUpperBound"])
+    time.sleep(10)
+    key = "/root/.android/adbkey.pub"
+    if not os.path.exists(key): subprocess.run(["adb", "start-server"], env=env, capture_output=True, timeout=60)
+    pub = open(key).read().strip()
+    # VM only: finish setup and authorise this host's adb key (a device shows the setup wizard and a confirmation dialog instead).
+    ns = "nsenter -t $(pidof system_server) -m -- cmd settings put "
+    log(con(ns + "global device_provisioned 1; " + ns + "secure user_setup_complete 1; mkdir -p /data/misc/adb; echo '" + pub +
+            "' > /data/misc/adb/adb_keys; chown system:shell /data/misc/adb/adb_keys; chmod 640 /data/misc/adb/adb_keys; restorecon /data/misc/adb/adb_keys; setprop ctl.restart adbd", 40))
+    time.sleep(8)
+    subprocess.run(["adb", "disconnect", ADB], env=env, capture_output=True, timeout=15)
+    subprocess.run(["adb", "connect", ADB], env=env, capture_output=True, timeout=15)
+    out["adbShell"] = adb("shell", "id").decode("utf8", "replace").strip()
+    props = {k: adb("shell", "getprop", p).decode("utf8", "replace").strip() for k, p in (("boot_completed", "sys.boot_completed"),
+             ("fingerprint", "ro.build.fingerprint"), ("surfaceflinger", "init.svc.surfaceflinger"), ("egl", "ro.hardware.egl"), ("gralloc", "ro.hardware.gralloc"))}
+    props["kernel"] = adb("shell", "uname", "-r").decode("utf8", "replace").strip()
+    props["selinux"] = adb("shell", "getenforce").decode("utf8", "replace").strip()
+    out["props"] = props
+    png = adb("exec-out", "screencap", "-p", timeout=60)
+    open("screen.png", "wb").write(png)
+    out["screenPngBytes"] = len(png); out["screenHasContent"] = has_content("screen.png")
+    ok = props["boot_completed"] == "1" and "uid=2000" in out["adbShell"]
+    if not ok: error = "boot_completed=%r adb=%r" % (props["boot_completed"], out["adbShell"][:80])
+except (subprocess.CalledProcessError, OSError, RuntimeError, KeyError) as failure:
+    error = (str(failure) + " " + str(getattr(failure, "stderr", "") or ""))[-2000:]
+finally:
+    subprocess.run(["adb", "disconnect", ADB], env=env, capture_output=True, timeout=15)
+    out["stopped"] = {"qemu": stop_own(os.path.join(w, "qemu.pid"), "qemu-system-x86_64"), "qemu-nbd": stop_own(os.path.join(w, "nbd.pid"), "qemu-nbd")}
+out.update(ok=ok, error=error, steps=steps, log=os.path.join(w, "serial.log"))
+json.dump(out, open(os.path.join(w, "bm-boot-check.json"), "w"), indent=2)
+out["output"] = "\n".join(steps)
+json.dump(out, open(result, "w"))
+`;
+
+/**
+ * vm-misc-recovery-test step (as root, AWAI-4308): build a product VM disk (the factory set as Recovery v12 writes it, grown to the
+ * device size), then a normal boot, BCB "boot-recovery" (GBL must refuse), the misc-only Recovery from a USB stick (firmware without
+ * Secure Boot, as on the device) and a normal boot again. Every disk write goes to disk.raw in the workdir, removed at the end.
+ */
+export const VM_MISC_RECOVERY_STEP = String.raw`
+import hashlib, json, os, re, shutil, signal, subprocess, sys, time
+a = json.load(open(sys.argv[1])); result = sys.argv[2]
+os.chdir(a["workdir"]); w = a["workdir"]
+AGENT = "/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output"
+TOOLS = AGENT + "/awai-3612-gbl-normal-backend.owgjkj2A/swtpm-deps/tools"
+env = dict(os.environ, PATH=TOOLS + "/usr/bin:" + os.environ.get("PATH", "/usr/bin:/bin"),
+           LD_LIBRARY_PATH=TOOLS + "/usr/lib/x86_64-linux-gnu:" + TOOLS + "/usr/lib/x86_64-linux-gnu/swtpm")
+` + STOP_OWN + String.raw`
+SECTOR, MISC, METADATA, USERDATA, BOOTSTATE = 512, 25430016, 25563136, 26877952, 60432384
+VENDOR_BOOT, BOOT, VBMETA, SUPER = (25825280, 26087424), (26349568, 26611712), (26873856, 26875904), 264192
+DEVICE_BYTES = 256060514304
+MARKERS = re.compile(r"Boot mode from BCB|AVB verification|Booting kernel|Fatal error|unwrap|Resetting|MISC RECOVERY|Misc recovery|BCB before|MISC_CLEARED|RECOVERY DONE|MISMATCH|FAILED|STOPPED|Restarting system")
+lines = []
+def put(src, sector, stream=None):
+    f = open("disk.raw", "r+b"); f.seek(sector * SECTOR)
+    s = stream if stream is not None else open(src, "rb")
+    while True:
+        chunk = s.read(1 << 20)
+        if not chunk: break
+        if chunk.count(0) == len(chunk): f.seek(len(chunk), 1)
+        else: f.write(chunk)
+    f.close()
+def unzst(src, sector):
+    p = subprocess.Popen(["zstd", "-dc", src], stdout=subprocess.PIPE)
+    put(None, sector, p.stdout); p.wait()
+    if p.returncode: raise RuntimeError("zstd failed on " + src)
+def bcb():
+    f = open("disk.raw", "rb"); f.seek(MISC * SECTOR); return f.read(16).replace(b"\0", b"").decode("latin-1")
+def userdata():
+    h = hashlib.sha256(); f = open("disk.raw", "rb"); f.seek(USERDATA * SECTOR); left = 16 << 30
+    while left:
+        chunk = f.read(min(8 << 20, left))
+        if not chunk: break
+        h.update(chunk); left -= len(chunk)
+    return h.hexdigest()[:16]
+def serial_of(name):
+    p = "serial-%s.log" % name
+    return open(p, "rb").read().decode("utf-8", "replace").replace("\r", "") if os.path.exists(p) else ""
+def boot(name, secs):
+    subprocess.run(["swtpm", "socket", "--tpm2", "--tpmstate", "dir=tpm", "--ctrl", "type=unixio,path=tpm.sock", "--pid", "file=tpm.pid", "--daemon"], env=env, check=True)
+    qemu = ["qemu-system-x86_64", "-nodefaults", "-machine", "q35,accel=kvm,smm=on", "-cpu", "host", "-smp", "4", "-m", "6144",
+            "-global", "driver=cfi.pflash01,property=secure,value=on",
+            "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd", "-drive", "if=pflash,format=raw,unit=1,file=vars.fd",
+            "-drive", "if=none,id=disk,format=raw,file=disk.raw", "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1",
+            "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d611d54",
+            "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd",
+            "-device", "virtio-vga", "-chardev", "socket,id=ctpm,path=tpm.sock", "-tpmdev", "emulator,id=tpm0,chardev=ctpm", "-device", "tpm-tis,tpmdev=tpm0",
+            "-display", "none", "-no-reboot", "-serial", "file:serial-%s.log" % name]
+    rc = qrun(qemu, name, secs)
+    subprocess.run(["swtpm_ioctl", "--unix", "tpm.sock", "-s"], env=env, capture_output=True); time.sleep(1)
+    stop_own("tpm.pid", "swtpm")
+    return verdict(name, rc)
+def qrun(qemu, name, secs):
+    with open("qemu-%s.log" % name, "w") as log:
+        try: return subprocess.run(qemu, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=secs).returncode
+        except subprocess.TimeoutExpired: return "timeout"
+def verdict(name, rc):
+    t = serial_of(name)
+    mode = re.search(r"Boot mode from BCB: (\w+)", t)
+    v = {"name": name, "qemu": rc, "bcbMode": mode.group(1) if mode else None, "avbGreen": "Color: green" in t,
+         "kernel": "Booting kernel" in t, "securityViolation": "SecurityViolation" in t,
+         "miscCleared": "MISC_CLEARED_VERIFIED" in t, "recoveryDone": "AWAI MISC RECOVERY DONE" in t, "restarted": "reboot: Restarting system" in t, "stopped": "STOPPED" in t or "MISMATCH" in t}
+    lines.append("== %s: qemu %s" % (name, rc)); lines.extend(l[:160] for l in t.split("\n") if MARKERS.search(l))
+    return v
+def recovery():
+    shutil.rmtree("esp", ignore_errors=True); os.makedirs("esp/EFI/BOOT")
+    shutil.copyfile(a["miscRecoveryEfi"], "esp/EFI/BOOT/BOOTX64.EFI"); shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd", "rvars.fd")
+    qemu = ["qemu-system-x86_64", "-nodefaults", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "4", "-m", "4096",
+            "-uuid", "e17c4588-8669-66fc-1caf-0c47a9609d20",
+            "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd", "-drive", "if=pflash,format=raw,unit=1,file=rvars.fd",
+            "-drive", "if=none,id=disk,format=raw,file=disk.raw", "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6",
+            "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d611d54",
+            "-drive", "if=none,id=media,format=raw,file=fat:rw:esp", "-device", "usb-ehci", "-device", "usb-storage,drive=media,bootindex=1",
+            "-display", "none", "-no-reboot", "-serial", "file:serial-misc-recovery.log"]
+    return verdict("misc-recovery", qrun(qemu, "misc-recovery", 120))
+ok, error, checks = False, None, {}
+try:
+    st = os.statvfs(w); free = st.f_bavail * st.f_frsize
+    if free < int(a["minFreeGb"]) << 30: raise RuntimeError("only %d GiB free in %s, need %s" % (free >> 30, w, a["minFreeGb"]))
+    m = a["migrate"]
+    for p in [m + "/disk.qcow2", m + "/vars.fd", m + "/tpm/tpm2-00.permall"] + [a[k] for k in ("superRaw", "vendorBoot", "bootImg", "vbmeta", "metadataZst", "userdataZst", "bootstateSeed", "miscRecoveryEfi")]:
+        if not os.path.isfile(p): raise RuntimeError("missing " + p)
+        lines.append("INPUT %s" % p)
+    os.makedirs("tpm", exist_ok=True); shutil.copyfile(m + "/tpm/tpm2-00.permall", "tpm/tpm2-00.permall"); shutil.copyfile(m + "/vars.fd", "vars.fd")
+    subprocess.run(["qemu-img", "convert", "-O", "raw", m + "/disk.qcow2", "disk.raw"], check=True, capture_output=True)
+    put(a["superRaw"], SUPER)
+    for s in VENDOR_BOOT: put(a["vendorBoot"], s)
+    for s in BOOT: put(a["bootImg"], s)
+    for s in VBMETA: put(a["vbmeta"], s)
+    f = open("disk.raw", "r+b"); f.seek(MISC * SECTOR); f.write(bytes(1 << 20)); f.close()
+    unzst(a["metadataZst"], METADATA); unzst(a["userdataZst"], USERDATA)
+    put(a["bootstateSeed"], BOOTSTATE)
+    os.truncate("disk.raw", DEVICE_BYTES)
+    subprocess.run(["sgdisk", "-e", "disk.raw"], check=True, capture_output=True)
+    first = boot("1-normal", 90)
+    f = open("disk.raw", "r+b"); f.seek(MISC * SECTOR); f.write(b"boot-recovery"); f.seek(MISC * SECTOR + 64); f.write(b"recovery\n--wipe_data\n"); f.close()
+    bcb_written = bcb()
+    second = boot("2-recovery", 45)
+    before = userdata()
+    misc = recovery()
+    bcb_after, after = bcb(), userdata()
+    third = boot("3-after-misc-recovery", 90)
+    normal = lambda v: v["bcbMode"] == "Normal" and v["avbGreen"] and v["kernel"]
+    checks = {"1-normal": normal(first), "bcbWritten": bcb_written == "boot-recovery",
+              "2-recovery-refused": second["bcbMode"] == "Recovery" and second["securityViolation"] and not second["kernel"],
+              # The Recovery prints its own lines to the screen; the serial port has the kernel, so a clean restart (qemu exits 0 under
+              # -no-reboot) is the sign it finished; a stopped Recovery never restarts and hits the time limit.
+              "misc-recovery": misc["qemu"] == 0 and misc["restarted"] and not misc["stopped"],
+              "bcbEmptyAfter": bcb_after == "", "userdataKept": before == after, "3-normal": normal(third)}
+    lines.append("CHECKS " + json.dumps(checks)); lines.append("userdata %s -> %s; BCB after [%s]" % (before, after, bcb_after))
+    ok = all(checks.values())
+    if not ok: error = "failed: " + ", ".join(k for k, v in checks.items() if not v)
+except (subprocess.CalledProcessError, OSError, RuntimeError, KeyError) as failure:
+    error = (str(failure) + " " + str(getattr(failure, "stderr", "") or ""))[-2000:]
+finally:
+    stop_own("tpm.pid", "swtpm")
+    if os.path.exists("disk.raw"): os.remove("disk.raw")
+log = os.path.join(w, "misc-recovery.log")
+open(log, "w").write("\n".join(lines) + "\n")
+json.dump({"ok": ok, "error": error, "checks": checks, "output": "\n".join(lines), "log": log}, open(result, "w"))
+`;
+
+/**
+ * vm-installer-test step (as root): the USB installer in a UEFI VM under KVM with one blank 128 GiB NVMe (the install target) and a
+ * non-empty 8 GiB NVMe that must be refused and stay unchanged; no real disk is attached. With overlay, the installer ISO is first
+ * rebuilt with the overlay from the given installer tree (xorriso). The actions are qmp.py tokens from that tree; cmp.py then checks
+ * the written data partitions against the image in the ISO.
+ */
+export const VM_INSTALLER_STEP = String.raw`
+import base64, hashlib, importlib.util, io, json, os, shutil, signal, subprocess, sys, tarfile, time, types
+a = json.load(open(sys.argv[1])); result = sys.argv[2]
+os.chdir(a["workdir"]); w = a["workdir"]
+` + STOP_OWN + String.raw`
+def digest(p):
+    h = hashlib.sha256(); f = open(p, "rb")
+    while True:
+        c = f.read(8 << 20)
+        if not c: return h.hexdigest()
+        h.update(c)
+def run(argv, **kw): return subprocess.run(argv, check=True, capture_output=True, text=True, **kw).stdout
+lines, out = [], {}
+ok, error, qemu = False, None, None
+try:
+    tree = base64.b64decode(a["tree"])
+    if hashlib.sha256(tree).hexdigest() != a["treeSha256"]: raise RuntimeError("installer tree digest mismatch")
+    shutil.rmtree("tree", ignore_errors=True)
+    tarfile.open(fileobj=io.BytesIO(tree)).extractall("tree", filter="data")
+    inst = os.path.join(w, "tree/android/desktop/pc-ab-device/installer"); harness = os.path.join(inst, "tests/vm")
+    iso = a["iso"]; lines.append("INPUT iso %s %s" % (digest(iso), iso))
+    if a["overlay"]:
+        if not shutil.which("xorriso"): raise RuntimeError("overlay needs xorriso on the host")
+        pin = lambda name: run(["bsdtar", "-xOf", iso, "awai/" + name])[:64]
+        spec = importlib.util.spec_from_file_location("bo", os.path.join(inst, "build-overlay.py")); bo = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, inst); spec.loader.exec_module(bo)
+        shutil.rmtree("ov", ignore_errors=True); os.makedirs("ov")
+        bo.build_overlay(types.SimpleNamespace(archive_sha256=pin("archive.sha256"), image_sha256=pin("install-image.sha256")), "ov")
+        cmd = ["xorriso", "-indev", iso, "-outdev", "new.iso", "-boot_image", "any", "replay", "-overwrite", "on",
+               "-rm", "/awai/install", "/awai/awai-pc-install.py", "/awai/archive.sha256", "/awai/install-image.sha256", "/sysrescue.d/700-awai-installer.yaml", "--",
+               "-map", "ov/awai", "/awai", "-map", "ov/sysrescue.d/700-awai-installer.yaml", "/sysrescue.d/700-awai-installer.yaml"]
+        for target, _ in bo.BOOT_FILES: cmd += ["-map", "ov/" + target, "/" + target]
+        run(cmd + ["-commit"])
+        iso = os.path.join(w, "new.iso"); lines.append("OVERLAY %s" % digest(iso))
+    for name in ("blank.qcow2", "used.raw", "vars.fd", "qmp.sock", "serial.log"):
+        if os.path.exists(name): os.remove(name)
+    run(["qemu-img", "create", "-q", "-f", "qcow2", "blank.qcow2", "128G"])
+    run(["qemu-img", "create", "-q", "-f", "raw", "used.raw", "8G"])
+    run(["sgdisk", "-n", "1:2048:+1G", "-t", "1:8300", "-c", "1:keepme", "used.raw"])
+    used_before = digest("used.raw"); shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd", "vars.fd")
+    W, H = int(a["width"]), int(a["height"])
+    qemu = subprocess.Popen(["qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "4", "-m", "8192",
+        "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd", "-drive", "if=pflash,format=raw,file=vars.fd",
+        "-device", "qemu-xhci", "-drive", "id=usb0,if=none,format=raw,readonly=on,file=" + iso, "-device", "usb-storage,drive=usb0,bootindex=0,removable=on",
+        "-drive", "id=n0,if=none,format=qcow2,file=blank.qcow2,detect-zeroes=unmap,discard=unmap", "-device", "nvme,drive=n0,serial=AWAIBLANK01",
+        "-drive", "id=n1,if=none,format=raw,file=used.raw", "-device", "nvme,drive=n1,serial=AWAIUSED01",
+        "-vga", "none", "-device", "%s,edid=on,xres=%d,yres=%d" % (a["vga"], W, H), "-display", "none", "-nic", "none",
+        "-device", "usb-kbd", "-device", "usb-tablet", "-rtc", "base=utc",
+        "-qmp", "unix:qmp.sock,server=on,wait=off", "-serial", "file:serial.log"], stdout=open("qemu.log", "w"), stderr=subprocess.STDOUT)
+    for _ in range(100):
+        if os.path.exists("qmp.sock"): break
+        time.sleep(0.2)
+    drive = subprocess.run([sys.executable, "-I", os.path.join(harness, "qmp.py")] + a["actions"] + ["quit"], cwd=w, capture_output=True, text=True,
+                           env=dict(os.environ, VM_W=str(W), VM_H=str(H)), timeout=int(a["secs"]))
+    lines.append("QMP rc %d" % drive.returncode); lines.extend(drive.stdout.strip().split("\n")[-40:])
+    try: qemu.wait(timeout=60)
+    except subprocess.TimeoutExpired: qemu.terminate(); qemu.wait(timeout=30)
+    shots = sorted(t[5:] for t in a["actions"] if t.startswith("shot:"))
+    out["screenshots"] = {s: digest(s) if os.path.exists(s) else None for s in shots}
+    out["usedUnchanged"] = digest("used.raw") == used_before
+    checks = {"qmp": drive.returncode == 0, "usedUnchanged": out["usedUnchanged"], "screenshots": all(out["screenshots"].values())}
+    if a["compare"]:
+        run(["qemu-img", "convert", "-O", "raw", "blank.qcow2", "blank.raw"])
+        cmp = subprocess.run([sys.executable, "-I", os.path.join(harness, "cmp.py"), "blank.raw", iso], capture_output=True, text=True)
+        os.remove("blank.raw")
+        lines.extend(cmp.stdout.strip().split("\n")); last = (cmp.stdout.strip().split("\n") or [""])[-1].split()
+        checks["compare"] = cmp.returncode == 0 and len(last) == 4 and last[0] == "OK" and last[1] == last[3] and last[1] != "0"
+    out["checks"] = checks; lines.append("CHECKS " + json.dumps(checks))
+    ok = all(checks.values())
+    if not ok: error = "failed: " + ", ".join(k for k, v in checks.items() if not v)
+except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, RuntimeError, KeyError, tarfile.TarError) as failure:
+    error = (str(failure) + " " + str(getattr(failure, "stderr", "") or ""))[-2000:]
+finally:
+    if qemu is not None and qemu.poll() is None: qemu.kill(); qemu.wait()
+log = os.path.join(w, "installer-vm.log")
+open(log, "w").write("\n".join(lines) + "\n")
+out.update(ok=ok, error=error, output="\n".join(lines), log=log)
+json.dump(out, open(result, "w"))
+`;
+
+/** The 2026-12-06 AWAI-4308 inputs on gad, as vm-repro.sh named them (bootImg: the build's own; tf-1796450123 is gone). */
+export const MISC_RECOVERY_DEFAULTS: Record<string, string> = {
+  migrate: "/home/gad/github/workspaces/claude/awai-3612-v2-transition.1F6zGgHW/vm/run.FeuKhMyi/migrate",
+  superRaw: "/home/gad/github/workspaces/claude/awai-3612-rc-seinfo.ExafMG/factory/super.raw",
+  vendorBoot: "/home/gad/github/workspaces/claude/awai-3612-rc-seinfo.ExafMG/factory/work/IMAGES/vendor_boot.img",
+  bootImg: "/home/gad/github/workspaces/claude/awai-3612-rc-seinfo.ExafMG/factory/work/IMAGES/boot.img",
+  vbmeta: "/home/gad/github/workspaces/claude/awai-3612-rc-seinfo.ExafMG/product-vbmeta-1796450117.img",
+  metadataZst: "/home/gad/github/workspaces/claude/awai-3612-v2-transition.1F6zGgHW/recovery/assets-1796450117/metadata-factory.raw.zst",
+  userdataZst: "/home/gad/github/workspaces/claude/awai-3612-v2-transition.1F6zGgHW/recovery/assets-1796450117/userdata-factory.raw.zst",
+  bootstateSeed: "/home/gad/github/workspaces/claude/awai-3612-v2-transition.1F6zGgHW/recovery/ram-v12/bootstate.seed",
+  miscRecoveryEfi: "/home/gad/github/workspaces/claude/awai-4308-recovery-bcb/misc-recovery/VM-ONLY-misc-recovery-v1-unsigned.efi",
+};
+
+/** One qmp.py token: shot:NAME.png, key:a+b, type:TEXT, move:X,Y, click:X,Y, wait:SECONDS or status. */
+export const QMP_TOKEN = /^(shot:[a-z0-9_-]{1,40}\.png|key:[a-z0-9_]+(\+[a-z0-9_]+)*|type:[ -~]{1,200}|(move|click):\d{1,4},\d{1,4}|wait:\d{1,4}(\.\d+)?|status)$/;
+
+/** The installer directory of an awai-os commit, as a tar (git archive, no shell). */
+export function gitInstallerTree(rev: string): Buffer {
+  const top = execFileSync("git", ["-C", HERE, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+  return execFileSync("git", ["-C", top, "archive", "--format=tar", need(rev, RE.rev, "installerRev"), "--", "android/desktop/pc-ab-device/installer"],
+    { maxBuffer: 256 * 1024 * 1024 });
+}
+
 /** Program, input, user and unit name for one hosted step of an operation. */
 export function hostedInput(operationId: string, program: string, user: "root" | "gad", input: Record<string, unknown>) {
   return { program, user, input, workdir: `${OPS_ROOT}/${operationId}`, unit: `awai-fleet-op-${sha256(operationId).slice(0, 12)}` };
@@ -679,7 +1037,7 @@ export function parseBoot(lines: string[]) {
 
 // --------------------------------------------------------------------------------------------- operations
 
-export type RunContext = { writer: Writer; runner: HostRunner; gate?: Gate; dryRun?: boolean; efiTree?: (rev: string) => Buffer };
+export type RunContext = { writer: Writer; runner: HostRunner; gate?: Gate; dryRun?: boolean; efiTree?: (rev: string) => Buffer; installerTree?: (rev: string) => Buffer };
 
 /** The efi tree of an awai-os commit, as a tar of android/desktop/mainline-generic/efi (git archive, no shell). */
 export function gitEfiTree(rev: string): Buffer {
@@ -845,6 +1203,41 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
         ok: Boolean(result.ok) && seen.length === boots.length && wrong.length === 0,
         summary: `${name}: ${result.error ? `${result.error}; ` : ""}${summary || "no boots"}`, evidence: String(result.output ?? JSON.stringify(result)),
       };
+    }
+    case "vm-live-iso-check": {
+      const dir = need(params.dir, RE.hostPath, "param dir (holds kernel, initrd, live.iso, cmdline.txt)");
+      const gpu = need(params.gpu ?? "std", /^(std|virgl)$/, "param gpu (std or virgl)");
+      const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), VM_LIVE_ISO_STEP, "root",
+        { dir, gpu, secs: Number(need(params.secs ?? "900", /^\d{2,4}$/, "param secs")) }), 2 * 3600_000);
+      const props = (result.props ?? {}) as Record<string, string>;
+      return { ok: Boolean(result.ok), summary: result.ok ? `${gpu}: boot_completed in ≤${result.bootSecondsUpperBound}s, ${props.fingerprint ?? "?"}, screen ${result.screenHasContent ? "drawn" : "blank"}`
+        : `${gpu}: ${result.error}`, evidence: JSON.stringify(result) };
+    }
+    case "vm-misc-recovery-test": {
+      const input: Record<string, unknown> = {};
+      for (const [key, fallback] of Object.entries(MISC_RECOVERY_DEFAULTS)) input[key] = need(params[key] ?? fallback, RE.hostPath, `param ${key}`);
+      input.minFreeGb = Number(need(params.minFreeGb ?? "20", /^\d{1,3}$/, "param minFreeGb"));
+      const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), VM_MISC_RECOVERY_STEP, "root", input), 3600_000);
+      const checks = (result.checks ?? {}) as Record<string, boolean>;
+      const summary = Object.entries(checks).map(([k, v]) => `${k} ${v ? "ok" : "FAILED"}`).join(", ");
+      return { ok: Boolean(result.ok), summary: (result.error ? `${result.error}; ` : "") + (summary || "no checks"), evidence: String(result.output ?? JSON.stringify(result)) };
+    }
+    case "vm-installer-test": {
+      const iso = need(params.iso, RE.hostPath, "param iso (the installer ISO on the host)");
+      const installerRev = need(params.installerRev, RE.rev, "param installerRev (awai-os commit of the installer and its VM harness)");
+      const [width, height] = need(params.size ?? "1280x720", /^\d{3,4}x\d{3,4}$/, "param size (WIDTHxHEIGHT)").split("x").map(Number);
+      const vga = need(params.vga ?? (width % 8 ? "virtio-vga" : "VGA"), /^(VGA|virtio-vga)$/, "param vga");
+      const actions = need(params.actions ?? "wait:60 shot:boot.png", /^[^\n\r]{1,4000}$/, "param actions").split(" ");
+      for (const token of actions) if (!QMP_TOKEN.test(token)) throw new FleetError("INVALID_ARGUMENT", `param actions: ${token} is not a qmp.py token`);
+      const tree = (ctx.installerTree ?? gitInstallerTree)(installerRev);
+      const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), VM_INSTALLER_STEP, "root", {
+        tree: tree.toString("base64"), treeSha256: sha256(tree), iso, width, height, vga, actions,
+        overlay: need(params.overlay ?? "no", /^(yes|no)$/, "param overlay") === "yes", compare: need(params.compare ?? "no", /^(yes|no)$/, "param compare") === "yes",
+        secs: Number(need(params.secs ?? "1800", /^\d{2,5}$/, "param secs")),
+      }), 4 * 3600_000);
+      const checks = (result.checks ?? {}) as Record<string, boolean>;
+      const summary = `${width}x${height}: ` + Object.entries(checks).map(([k, v]) => `${k} ${v ? "ok" : "FAILED"}`).join(", ");
+      return { ok: Boolean(result.ok), summary: (result.error ? `${result.error}; ` : "") + summary, evidence: String(result.output ?? JSON.stringify(result)) };
     }
     case "network-check": {
       const unit = unitOf(ctx.writer, unitId!);

@@ -379,7 +379,11 @@ by the bundled face, `keyboard-walkthrough.txt` is the Tab/Enter sequence).
 ### VM run (real SystemRescue 13.03, QEMU/TCG on another host, UEFI, one blank and one used virtual NVMe, keyboard + USB tablet)
 
 The revised screens (Figma rev2) from the shipped overlay; screenshots in `installer/screenshots/vm/`, harness in `installer/tests/vm/`
-(`mkiso.sh`, `runvm.sh WIDTH HEIGHT` with `-device usb-tablet`, `qmp.py` for keys, absolute pointer moves/clicks and screendumps, `cmp.py`).
+(then `mkiso.sh` and `runvm.sh WIDTH HEIGHT` with `-device usb-tablet`, `qmp.py` for keys, absolute pointer moves/clicks and screendumps, `cmp.py`).
+The two shell scripts are replaced by the fleet-ops operation `vm-installer-test` (AWAI-4376, [`osdk/README.md`](osdk/README.md)), which runs the same
+VM on gad under KVM and drives it with `qmp.py` tokens; the last shell versions: [`mkiso.sh`](https://github.com/network-awai/awai-os/blob/fc97bdfd6f66742e50da46fb2dd5fba557308c46/android/desktop/pc-ab-device/installer/tests/vm/mkiso.sh),
+[`runvm.sh`](https://github.com/network-awai/awai-os/blob/fc97bdfd6f66742e50da46fb2dd5fba557308c46/android/desktop/pc-ab-device/installer/tests/vm/runvm.sh). First run on gad (`op-2026-12-09-abc0c99b`, ISO `16b6941782f2…`, 1280x720): the
+installer reached its disk prompt listing both NVMe disks; the used NVMe was unchanged. No install was run.
 Passed on a real X server with no window manager:
 - 1024x768, 1920x1080 and 1080x1920 (portrait, stepper bar) boot straight to the screen, content inside the safe area, nothing cut off;
   the pointer is visible, hover and click work through the tablet (a click selects a card and moves the focus to 内容を確認).

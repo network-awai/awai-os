@@ -14,7 +14,7 @@ It needs no network and no image server, so it is small enough for a KVM's virtu
 | `autorun.sh` | Runs `clear-misc.sh`, shows the last lines, restarts 10 seconds after success. On failure it stops and writes nothing more. |
 | `build.sh` | Builds the UKI from the Recovery v12 kernel and initrd tree (only `.initrd` is replaced) and packs it into a UEFI El Torito ISO. Signs nothing. |
 | `rebuild-uki.py` | Replaces the last PE section (`.initrd`) of an unsigned UKI. Same tool as for Recovery v12. |
-| `vm-repro.sh` | The VM check on gad. |
+| fleet-ops `vm-misc-recovery-test` | The VM check on gad ([`../../osdk`](../../osdk/README.md); it replaces [`vm-repro.sh`](https://github.com/network-awai/awai-os/blob/fc97bdfd6f66742e50da46fb2dd5fba557308c46/android/desktop/pc-ab-device/lab/misc-recovery/vm-repro.sh), AWAI-4376). |
 
 ## What was checked (2026-12-06, VM on gad)
 
@@ -24,6 +24,10 @@ It needs no network and no image server, so it is small enough for a KVM's virtu
 | `boot-recovery` written to the BCB | GBL panics with `SecurityViolation` and restarts; the BCB stays |
 | Misc-only Recovery (VM-only build) | done in 14 s and restarted by itself; BCB empty; `userdata` SHA-256 the same before and after |
 | Product boot | BCB Normal, AVB green, kernel started |
+
+Checked again on 2026-12-09 with fleet-ops `vm-misc-recovery-test` (`op-2026-12-09-4110ace1`, AWAI-4376), with the build's own
+`boot.img` (the `tf-1796450123` copy is gone): all seven checks passed, `userdata` `4aa123e90644b95a` before and after. The
+Recovery prints its lines to the screen; on the serial port the sign that it finished is the kernel's clean restart.
 
 The product build stops on the QEMU NVMe id (`NVME_EUI_MISMATCH`, `AWAI RECOVERY STOPPED`) and
 writes nothing. The VM-only build differs only in that allow-list line. Booted as a CD from the ISO,
