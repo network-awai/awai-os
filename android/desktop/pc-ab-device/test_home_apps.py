@@ -214,6 +214,14 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('path.matches("/awai/app-icon/[A-Za-z0-9_.]{1,255}/[0-9a-f]{1,8}")', host)
         self.assertIn("pm.getLaunchIntentForPackage(id);if(launch==null)return null;", host)
 
+    def test_search_field_taps_focus_the_input(self):
+        # AWAI-4358 D26 (tick-30): the input was 32 px tall inside a 56 px field; taps on the icon or edges missed it.
+        client = BUILD_PY.parent / "client"
+        js = (client / "client.js").read_text()
+        css = (client / "client.css").read_text()
+        self.assertIn("box.addEventListener('click',e=>{if(e.target!==input)input.focus();});", js)
+        self.assertIn("align-self:stretch; margin-block:-.75rem;", css)
+
     def test_launcher3_home_filter_is_minus_one(self):
         patch = LAUNCHER3.read_text()
         touched = sorted(l[6:] for l in patch.splitlines() if l.startswith("+++ b/"))
