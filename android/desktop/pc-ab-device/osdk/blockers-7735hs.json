@@ -1534,9 +1534,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-09T04:34:03Z",
-      "measureSource": "new-angle ticks 32 dark mode (D28), 33 keyboard-only Setup (D29), 34 mouse wheel (0), 35 small window (D30), 37 Yotei/Torihiki font 200%, dark, 640 px (D31) = 4/5",
+      "measured": 0.6,
+      "measuredAt": "2026-12-09T04:42:19Z",
+      "measureSource": "new-angle ticks 33 keyboard-only Setup (D29), 34 mouse wheel (0), 35 small window (D30), 37 Yotei/Torihiki main views (D31), 38 Torihiki sub-views and Yotei form with keyboard (0) = 3/5",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1596,7 +1596,7 @@
           "costHours": 2,
           "delta": -0.4,
           "state": "proposed",
-          "basis": "Home-only angles are exhausted (11 probed, 10 found defects); the rate falls only through clean new-angle ticks, and the suite now guards the fixed ones | tick-37 Yotei clean, Torihiki D31; left: Store (needs a catalog key listed in --key-list), phone setup flow, right click on the 7735HS PC"
+          "basis": "Home-only angles are exhausted (11 probed, 10 found defects); the rate falls only through clean new-angle ticks, and the suite now guards the fixed ones | tick-37 Yotei clean, Torihiki D31; left: Store (needs a catalog key listed in --key-list), phone setup flow, right click on the 7735HS PC | tick-38 Torihiki sub-views and Yotei form clean"
         }
       ],
       "history": [
@@ -1689,6 +1689,11 @@
           "at": "2026-12-09T04:34:03Z",
           "measured": 0.8,
           "note": "tick-37 (probe-app-angles, Yotei and Torihiki): D31 Torihiki fixed bars overlapped and hid the last button at font scale 200%; fixed in this PR and added to suite.sh. Yotei clean. Store not probed (build stops at the catalog key check)."
+        },
+        {
+          "at": "2026-12-09T04:42:19Z",
+          "measured": 0.6,
+          "note": "tick-38 (probe-app-angles): Torihiki chart/account/order ticket and Yotei add form at font scale 200% and 640x800, 0 defects"
         }
       ]
     },
