@@ -1459,6 +1459,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-73 dark/confirm.png (touching) -> fixed2 gap 16 px with the name. network-awai/awai-os#964, squash 4767bf8 2026-12-09T20:50:05Z (next RC)"
+        },
+        {
+          "actionId": "d57-date-field-width",
+          "label": "Yotei date field kept Chromium datetime-local width; at a 200% font the time was cut off; now full width",
+          "step": "client.css .field datetime-local",
+          "needsOwner": false,
+          "costHours": 0.75,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-74 font200b form.png -> fixed: 400 px = field, full value visible. network-awai/awai-os#966, squash 01a72a1 2026-12-09T21:01:02Z (next RC)"
         }
       ],
       "history": [
@@ -1851,11 +1861,16 @@
           "at": "2026-12-09T20:50:39Z",
           "measured": 0,
           "note": "tick-73 found D56 and fixed it (#964)"
+        },
+        {
+          "at": "2026-12-09T21:01:37Z",
+          "measured": 0,
+          "note": "tick-74 found D57 and fixed it (#966)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T20:50:39Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-73"
+      "measuredAt": "2026-12-09T21:01:37Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-74"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1873,8 +1888,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-09T20:50:39Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-73",
+      "measuredAt": "2026-12-09T21:01:37Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-74",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2232,6 +2247,11 @@
           "at": "2026-12-09T20:50:39Z",
           "measured": 0.8,
           "note": "tick-73 new angle (Yotei in dark theme) found 1 (D56). Window ticks 69, 70, 71, 72, 73 = 1+2+0+0+1 = 4/5 = 0.8"
+        },
+        {
+          "at": "2026-12-09T21:01:37Z",
+          "measured": 0.8,
+          "note": "tick-74 new angle (Yotei dialogs at a 200% font) found 1 (D57). Window ticks 70, 71, 72, 73, 74 = 2+0+0+1+1 = 4/5 = 0.8"
         }
       ]
     },
