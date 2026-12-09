@@ -3334,8 +3334,8 @@
           "needsOwner": false,
           "costHours": 2,
           "delta": 1,
-          "state": "proposed",
-          "basis": "signing window: 3 slots after 14:47Z (apk x2 + vbmeta), OTA signatures after ~2026-12-10T08:39Z"
+          "state": "in-progress",
+          "basis": "signing window: 3 slots after 14:47Z (apk x2 + vbmeta), OTA signatures after ~2026-12-10T08:39Z; 2026-12-09T15:06:17Z: 3 of 6 signatures done (#44-#46), staged; OTA signatures from 2026-12-10T08:35Z"
         }
       ]
     },
