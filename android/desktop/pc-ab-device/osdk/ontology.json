@@ -3253,6 +3253,58 @@
                 "active": {}
               }
             },
+            "returnedToFirmware": {
+              "apiName": "returnedToFirmware",
+              "displayMetadata": {
+                "displayName": "TpmCommissioned",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "gblStarts": {
+              "apiName": "gblStarts",
+              "displayMetadata": {
+                "displayName": "LastTransitionSeq",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "pcr4Sha256": {
               "apiName": "pcr4Sha256",
               "displayMetadata": {
@@ -3593,6 +3645,14 @@
                   "kernelHandoff": {
                     "type": "column",
                     "column": "kernelHandoff"
+                  },
+                  "returnedToFirmware": {
+                    "type": "column",
+                    "column": "returnedToFirmware"
+                  },
+                  "gblStarts": {
+                    "type": "column",
+                    "column": "gblStarts"
                   },
                   "pcr4Sha256": {
                     "type": "column",
@@ -8218,7 +8278,9 @@
                                 "approve-wipe",
                                 "sync-install-steps",
                                 "vm-boot-test",
-                                "network-check"
+                                "network-check",
+                                "gbl-build",
+                                "vm-sign"
                               ]
                             }
                           }
@@ -10379,6 +10441,14 @@
                         "type": "parameterId",
                         "parameterId": "kernelHandoff"
                       },
+                      "returnedToFirmware": {
+                        "type": "parameterId",
+                        "parameterId": "returnedToFirmware"
+                      },
+                      "gblStarts": {
+                        "type": "parameterId",
+                        "parameterId": "gblStarts"
+                      },
                       "pcr4Sha256": {
                         "type": "parameterId",
                         "parameterId": "pcr4Sha256"
@@ -10847,6 +10917,62 @@
                   },
                   "conditionalOverrides": []
                 },
+                "returnedToFirmware": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "checkbox",
+                        "checkbox": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "boolean",
+                        "boolean": {
+                          "type": "boolean",
+                          "boolean": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "gblStarts": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
                 "pcr4Sha256": {
                   "defaultValidation": {
                     "display": {
@@ -11147,6 +11273,8 @@
               "refusal",
               "avbColor",
               "kernelHandoff",
+              "returnedToFirmware",
+              "gblStarts",
               "pcr4Sha256",
               "pcr7Sha256",
               "pcr13Sha256",
@@ -11323,6 +11451,30 @@
                 },
                 "displayMetadata": {
                   "displayName": "TpmCommissioned",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "returnedToFirmware": {
+                "id": "returnedToFirmware",
+                "type": {
+                  "type": "boolean",
+                  "boolean": {}
+                },
+                "displayMetadata": {
+                  "displayName": "TpmCommissioned",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "gblStarts": {
+                "id": "gblStarts",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "LastTransitionSeq",
                   "description": "",
                   "typeClasses": []
                 }

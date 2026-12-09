@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  EVENTS_PROGRAM, FLEET_GATED_STATES, FLEET_OPERATION_EDGES, FLEET_OPERATION_KINDS, FleetError, Journal, PXE_PROGRAM, VM_PROGRAM, WIPE_PROGRAM,
+  EVENTS_PROGRAM, FLEET_GATED_STATES, FLEET_OPERATION_EDGES, FLEET_OPERATION_KINDS, FleetError, Journal, PXE_PROGRAM, HOSTED_PROGRAM, VM_STEP,
+  GBL_BUILD_STEP, VM_SIGN_STEP, WIPE_PROGRAM,
   NET_PROGRAM, escalationRefusal, main, shellQuote, osdkParams, parseBoot, splitVmBoots, transition, type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
 
@@ -161,11 +162,13 @@ test("vm-boot-test records one observation per boot and checks paths", async () 
   const params = ["--param", "raw=/home/gad/github/workspaces/claude/x/awai.raw", "--param", "cert=/home/gad/github/workspaces/claude/x/vmdb.pem", "--param", "sequence=pxe disk"];
   const operationId = String(await main(["plan", "--kind", "vm-boot-test", "--issue", "AWAI-4327", ...params], { writer: w }));
   const runner: HostRunner = (program, input) => {
-    assert.equal(program, VM_PROGRAM);
-    assert.equal(input.script, "#!/bin/sh\n");
+    assert.equal(program, HOSTED_PROGRAM);
+    assert.equal(input.program, VM_STEP);
+    assert.equal(input.user, "root");
+    assert.equal((input.input as { efi?: string }).efi, undefined);
     return { ok: true, output: SERIAL, log: "/home/gad/github/workspaces/claude/awai-fleet-ops/x.log" };
   };
-  const ctxRun = await import("./fleet-ops.mts").then((m) => m.runOperation({ writer: w, runner, gate: gate([]), vmScript: "#!/bin/sh\n" }, operationId, "vm only"));
+  const ctxRun = await import("./fleet-ops.mts").then((m) => m.runOperation({ writer: w, runner, gate: gate([]) }, operationId, "vm only"));
   assert.equal(ctxRun.state, "done");
   const observations = [...(w.journal.objects().get("BootObservation")?.values() ?? [])];
   assert.deepEqual(observations.map((o) => [o.bootIndex, o.subject, o.refusal]), [[1, "vm", "TPM_POLICY_MISMATCH"], [2, "vm", ""]]);
@@ -254,8 +257,87 @@ test("escalation refuses a stale check and a unit that answers on adb", () => {
 
 test("host programs reach the remote shell unchanged (ssh joins its arguments into one command)", async () => {
   const { execFileSync } = await import("node:child_process");
-  for (const program of [PXE_PROGRAM, WIPE_PROGRAM, EVENTS_PROGRAM, VM_PROGRAM, NET_PROGRAM, "a'b\"c $HOME `x` \\d"]) {
+  for (const program of [PXE_PROGRAM, WIPE_PROGRAM, EVENTS_PROGRAM, HOSTED_PROGRAM, NET_PROGRAM, "a'b\"c $HOME `x` \\d"]) {
     const echoed = execFileSync("sh", ["-c", ["printf", "%s", program].map(shellQuote).join(" ")], { encoding: "utf8" });
     assert.equal(echoed, program);
   }
+});
+
+const HOST_PROGRAMS = { PXE_PROGRAM, WIPE_PROGRAM, EVENTS_PROGRAM, HOSTED_PROGRAM, NET_PROGRAM, VM_STEP, GBL_BUILD_STEP, VM_SIGN_STEP };
+
+test("host programs are valid Python and never start a shell (AWAI-4373)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  for (const [name, program] of Object.entries(HOST_PROGRAMS)) {
+    execFileSync("python3", ["-I", "-c", "import ast, sys; ast.parse(sys.stdin.read())"], { input: program });
+    for (const shell of [/["'](ba)?sh["']/, /\/bin\/(ba)?sh\b/, /shell\s*=\s*True/, /os\.(system|popen)\b/, /\.sh["']/])
+      assert.doesNotMatch(program, shell, `${name} must not run a shell`);
+  }
+});
+
+const FAKE_TREE = Buffer.from("efi tree");
+const SHA = (c: string) => c.repeat(64);
+
+test("gbl-build sends the efi tree, runs as gad and records the unsigned artifact", async () => {
+  const w = writer();
+  const rev = "5".repeat(40);
+  const operationId = String(await main(["plan", "--kind", "gbl-build", "--artifact", "gbl-v4p", "--issue", "AWAI-4373", "--param", `efiRev=${rev}`,
+    "--param", "profile=/home/gad/github/workspaces/claude/x/v4-profile.c", "--param", `profileSha256=${SHA("a")}`], { writer: w }));
+  const runner: HostRunner = (program, input) => {
+    assert.equal(program, HOSTED_PROGRAM);
+    assert.equal(input.program, GBL_BUILD_STEP);
+    assert.equal(input.user, "gad");
+    assert.match(String(input.workdir), new RegExp(`/awai-fleet-ops/${operationId}$`));
+    const given = input.input as Record<string, string>;
+    assert.equal(Buffer.from(given.tree, "base64").toString(), "efi tree");
+    assert.equal(given.profileSha256, SHA("a"));
+    return { ok: true, unsignedSha256: SHA("b"), unsignedBytes: 1110000, backendMode: "product", backendSha256: SHA("a") };
+  };
+  const ran = await (await import("./fleet-ops.mts")).runOperation({ writer: w, runner, gate: gate([]), efiTree: (r) => (assert.equal(r, rev), FAKE_TREE) }, operationId, "owner 2026-12-09");
+  assert.equal(ran.state, "done");
+  const artifact = w.journal.objects().get("EfiArtifact")?.get("gbl-v4p");
+  assert.deepEqual([artifact?.unsignedSha256, artifact?.signerKey, artifact?.buildRunId], [SHA("b"), "none", operationId]);
+  assert.match(String(artifact?.sourceRef), new RegExp(`awai-os@${rev}.*backend product`));
+  // A second build to the same artifact is refused before it reaches the host.
+  const again = String(await main(["plan", "--kind", "gbl-build", "--artifact", "gbl-v4p", "--param", `efiRev=${rev}`], { writer: w }));
+  const refused = await (await import("./fleet-ops.mts")).runOperation({ writer: w, runner: () => assert.fail("must not run"), gate: gate([]), efiTree: () => FAKE_TREE }, again, "x");
+  assert.equal(refused.state, "failed");
+  // A profile without its digest never builds.
+  const bad = String(await main(["plan", "--kind", "gbl-build", "--artifact", "gbl-x", "--param", `efiRev=${rev}`, "--param", "profile=/home/gad/github/workspaces/p.c"], { writer: w }));
+  assert.match((await main(["run", "--operation", bad, "--approval", "x"], { writer: w, runner: () => assert.fail("must not run"), gate: gate([]) }) as { summary: string }).summary, /profileSha256/);
+});
+
+test("vm-sign makes a vm-only artifact; vm-boot-test places it, swaps, and refuses a product-signed one", async () => {
+  const w = writer();
+  await main(["record-artifact", "--artifact", "gbl-v4p", "--name", "GBL", "--kind", "gbl", "--unsigned-sha256", SHA("b"), "--unsigned-bytes", "10"], { writer: w });
+  await main(["record-artifact", "--artifact", "gbl-e2", "--name", "GBL epoch 2", "--kind", "gbl", "--unsigned-sha256", SHA("e")], { writer: w });
+  for (const [source, target, signed] of [["gbl-v4p", "gbl-v4p-vm", "c"], ["gbl-e2", "gbl-e2-vm", "f"]]) {
+    const op = String(await main(["plan", "--kind", "vm-sign", "--artifact", source, "--param", `as=${target}`], { writer: w }));
+    const runner: HostRunner = (program, input) => {
+      assert.equal(input.program, VM_SIGN_STEP);
+      assert.equal(input.user, "root");
+      return { ok: true, signedSha256: SHA(signed) };
+    };
+    assert.equal((await main(["run", "--operation", op, "--approval", "vm-only key, AWAI-4373"], { writer: w, runner, gate: gate([]) }) as { state: string }).state, "done");
+  }
+  const vm = w.journal.objects().get("EfiArtifact")?.get("gbl-v4p-vm");
+  assert.deepEqual([vm?.signerKey, vm?.signedSha256, vm?.unsignedSha256, vm?.approvalRef], ["vm-only", SHA("c"), SHA("b"), "vm-only key, AWAI-4373"]);
+
+  const raw = "raw=/home/gad/github/workspaces/claude/x/awai.raw";
+  const op = String(await main(["plan", "--kind", "vm-boot-test", "--artifact", "gbl-v4p-vm", "--param", raw, "--param", "sequence=pxe disk swap disk",
+    "--param", "swapArtifact=gbl-e2-vm"], { writer: w }));
+  const output = `${SERIAL}== 3-swap\n== 4-disk\nAWAI_EFI_REFUSED=TPM_POLICY_MISMATCH\nAWAI_EFI_RETURN_TO_FIRMWARE\nGBL_STARTS=2\n`;
+  const runner: HostRunner = (_program, input) => {
+    const given = input.input as Record<string, unknown>;
+    assert.deepEqual([given.efi, given.swapEfi, given.cert], [SHA("c"), SHA("f"), "/home/gad/github/workspaces/claude/awai-4327-gbl/vmfix/vmdb.pem"]);
+    return { ok: true, output, log: "l" };
+  };
+  assert.equal((await main(["run", "--operation", op, "--approval", "vm"], { writer: w, runner, gate: gate([]) }) as { state: string }).state, "done");
+  const fourth = w.journal.objects().get("BootObservation")?.get(`${op}.boot4`);
+  assert.deepEqual([fourth?.gblArtifactId, fourth?.refusal, fourth?.returnedToFirmware, fourth?.gblStarts], ["gbl-e2-vm", "TPM_POLICY_MISMATCH", true, 2]);
+  assert.equal(w.journal.objects().get("BootObservation")?.get(`${op}.boot1`)?.gblArtifactId, "gbl-v4p-vm");
+  assert.equal(w.journal.objects().get("BootObservation")?.has(`${op}.boot3`), false);
+
+  const unsignedVm = String(await main(["plan", "--kind", "vm-boot-test", "--artifact", "gbl-v4p", "--param", raw], { writer: w }));
+  const refused = await main(["run", "--operation", unsignedVm, "--approval", "vm"], { writer: w, runner: () => assert.fail("must not run"), gate: gate([]) }) as { state: string; summary: string };
+  assert.deepEqual([refused.state, /NOT_VM_SIGNED/.test(refused.summary)], ["failed", true]);
 });

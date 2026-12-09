@@ -21,7 +21,10 @@ const integer = { type: "integer" } as const;
 const double = { type: "double" } as const;
 const boolean = { type: "boolean" } as const;
 
-/** Operations fleet-ops.mts can run. Signing is not one of them. */
+/**
+ * Operations fleet-ops.mts can run. Product signing is not one of them (vm-sign uses only the VM-only db key).
+ * gbl-build, vm-sign and vm-boot-test replace the GBL pipeline's shell scripts (AWAI-4373).
+ */
 export const FLEET_OPERATION_KINDS = [
   "arm-pxe-install",
   "disarm-pxe",
@@ -29,6 +32,8 @@ export const FLEET_OPERATION_KINDS = [
   "sync-install-steps",
   "vm-boot-test",
   "network-check",
+  "gbl-build",
+  "vm-sign",
 ] as const;
 
 /** Allowed state changes of a FleetOperation. done and refused are terminal; failed may be planned again. */
@@ -217,6 +222,10 @@ export const bootObservation = defineObject({
     refusal: string,
     avbColor: string,
     kernelHandoff: boolean,
+    /** The GBL printed AWAI_EFI_RETURN_TO_FIRMWARE: it refused and handed the boot back to firmware (AWAI-4329). */
+    returnedToFirmware: boolean,
+    /** How often the GBL started in this boot; more than one means firmware started it again. */
+    gblStarts: integer,
     pcr4Sha256: string,
     pcr7Sha256: string,
     pcr13Sha256: string,
