@@ -245,7 +245,7 @@ function home() {
 }
 // AWAI-4358 D34: typing in the search rebuilt every app button and re-requested every icon (no-store) per keystroke;
 // with ~120 apps the draw stalled the UI thread past 5 s (input ANR, keystrokes lost). Build the tiles once, filter by hiding.
-function drawer(){const ht=homeCopy(uiLocale());const p=page(ht.allAppsTitle,()=>navigate('home'));let grid;const input=search(p,ht.searchAppsPlaceholder,q=>{query=q;fill();});grid=el('div','app-grid');p.append(grid);const tiles=native.apps.map(a=>({id:a.id,key:a.label.toLocaleLowerCase(),node:appButton(a.label,'apps',()=>launch(a.id),a.icon)}));
+function drawer(){const ht=homeCopy(uiLocale());const p=page(ht.allAppsTitle,()=>navigate('home'));let grid;const input=search(p,ht.searchAppsPlaceholder,q=>{query=q;keepView();fill();});grid=el('div','app-grid');p.append(grid);const tiles=native.apps.map(a=>({id:a.id,key:a.label.toLocaleLowerCase(),node:appButton(a.label,'apps',()=>launch(a.id),a.icon)}));
 // AWAI-4358 D35: Enter in the search (enterKeyHint search) did nothing; it opens the first match, as launchers do.
 // Android keyboards send the action Enter with isComposing true (keyCode 13); a CJK conversion Enter is keyCode 229.
 input.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.keyCode===229||!e.isTrusted||!query)return;const t=tiles.find(t=>t.node.style.display!=='none');if(t){e.preventDefault();launch(t.id);}});const none=el('p','muted',ht.noMatchingApps);grid.append(...tiles.map(t=>t.node),none);function fill(){const q=query.toLocaleLowerCase();let shown=0;for(const t of tiles){const on=t.key.includes(q);t.node.style.display=on?'':'none';if(on)shown++;}none.style.display=shown?'none':'';}fill();}
@@ -346,7 +346,11 @@ const setup = mode !== 'home' || setupEngine === 'legacy'
     : (() => { throw new Error(`Unsupported setup engine: ${setupEngine}`); })();
 // AWAI-4358 (D9): leaving Home for another route keeps Home's React root (homeHost is only detached), so coming back
 // shows the loaded Home instead of its loading state. Setup still unmounts.
-function render(){refresh();if(window.AwaiAgentHome&&route!=='home'){window.AwaiAgentHome.unmountSetup?.();}const t=copy();document.documentElement.lang=t.lang;syncMotion();root.replaceChildren();if(native.temporaryStorage){const notice=el('p','session-notice',t.temporaryStorageNotice);notice.setAttribute('role','status');root.append(notice);}if(mode==='home'&&setup.render())return;if(mode==='store'&&!domain.validCatalog(JSON.stringify(catalog),Math.floor(Date.now()/1000))){const p=page(t.invalidCatalogTitle);p.append(el('p','',t.invalidCatalogBody));return;}({home,apps:drawer,discover,detail,review,library,updates:()=>library(true),yotei,torihiki:()=>renderTorihiki({root,page,el,button,notify,client:torihikiClient,state:torihikiState})}[route]||discover)();}
+function render(){refresh();if(window.AwaiAgentHome&&route!=='home'){window.AwaiAgentHome.unmountSetup?.();}const t=copy();document.documentElement.lang=t.lang;syncMotion();root.replaceChildren();if(native.temporaryStorage){const notice=el('p','session-notice',t.temporaryStorageNotice);notice.setAttribute('role','status');root.append(notice);}if(mode==='home'&&setup.render())return;if(mode==='store'&&!domain.validCatalog(JSON.stringify(catalog),Math.floor(Date.now()/1000))){const p=page(t.invalidCatalogTitle);p.append(el('p','',t.invalidCatalogBody));return;}({home,apps:drawer,discover,detail,review,library,updates:()=>library(true),yotei,torihiki:()=>renderTorihiki({root,page,el,button,notify,client:torihikiClient,state:torihikiState})}[route]||discover)();keepView();}
+// AWAI-4358 D38: report the page's route and query to the host so they survive an activity relaunch (palette change).
+function keepView(){try{host?.keepView?.(route,query);}catch{}}
+const RESTORABLE_ROUTES=new Set(['home','apps','discover','library','updates','yotei','torihiki']);
+function restoreView(){try{const v=JSON.parse(host?.takeRestoredView?.()||'null');if(v&&RESTORABLE_ROUTES.has(v.route)){route=v.route;query=typeof v.query==='string'?v.query:'';return true;}}catch{}return false;}
 // AWAI-4358 D17: the host refreshes on every resume (HostActivity.onResume). render() takes Home's kept tree out of the page
 // and puts it back, which blurs the focused control, so a keyboard user came back from a system dialog or another app with
 // focus on <body>. Keep focus on the same control when it is still in the page.
@@ -366,6 +370,8 @@ async function bootstrap(){
       if(stored)onlineEnvelope=envelope;
     }catch{catalog={};}
   }
+  const restored=restoreView();
   render();
+  if(restored&&query){const s=root.querySelector('input[type=search]');if(s){s.focus({preventScroll:true});s.setSelectionRange(query.length,query.length);}}
 }
 bootstrap();setInterval(()=>{if(route==='home'){const c=root.querySelector('.clock');if(c)c.textContent=new Intl.DateTimeFormat(homeCopy(uiLocale()).intlLocale,{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());}},15000);
