@@ -1639,8 +1639,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.4,
-      "measuredAt": "2026-12-09T10:09:05Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-53",
+      "measuredAt": "2026-12-09T10:22:07Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-54",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1908,6 +1908,11 @@
           "at": "2026-12-09T10:09:05Z",
           "measured": 0.4,
           "note": "tick-53: background process death (am kill while Settings in front) restores All apps and query in a new process; HOME intent with Home in front and from Settings goes to the home page; 0 defects. The AVD HOME role is Launcher3 (not changed), so the HOME intent was sent to Awai Home directly. Window ticks 46, 47, 48, 50, 53: 2 defects / 5 = 0.4"
+        },
+        {
+          "at": "2026-12-09T10:22:07Z",
+          "measured": 0.4,
+          "note": "tick-54: accessibility angle. Accessible names on Home (22) and All apps (126): 0 unnamed; text contrast WCAG AA: 0 below; back button works. uiautomator shows the search EditText without a name because Chromium passes the label as hint text (tool limit, not counted). Ready step returning after the lock is removed is by design (complete = saved && isDeviceSecure). 0 defects; window ticks 47, 48, 50, 53, 54: 2/5 = 0.4"
         }
       ]
     },
