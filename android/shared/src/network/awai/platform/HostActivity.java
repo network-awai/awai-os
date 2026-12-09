@@ -120,6 +120,11 @@ public abstract class HostActivity extends Activity {
                     &&"relay.awai.network".equals(u.getHost())&&(u.getPort()==-1||u.getPort()==443)
                     &&u.getUserInfo()==null&&u.getEncodedQuery()==null&&u.getEncodedFragment()==null
                     &&path!=null&&path.matches("/[0-9a-f]{32}/json"))return null;
+                if("home".equals(mode())&&"GET".equals(req.getMethod())&&"https".equals(u.getScheme())&&"appassets.androidplatform.net".equals(u.getHost())
+                    &&u.getPort()==-1&&u.getEncodedQuery()==null&&u.getEncodedFragment()==null&&path!=null&&path.matches("/awai/app-icon/[A-Za-z0-9_.]{1,255}/[0-9a-f]{1,8}")){
+                    String[] part=path.split("/");byte[] png=appIcon(part[3],part[4]);
+                    return png==null?denied():new WebResourceResponse("image/png",null,200,"OK",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(png));
+                }
                 if (!"GET".equals(req.getMethod()) || !"https".equals(u.getScheme()) || !"appassets.androidplatform.net".equals(u.getHost())
                         || u.getPort()!=-1 || u.getEncodedQuery()!=null || u.getEncodedFragment()!=null || path==null || !path.startsWith("/awai/")) return denied();
                 String file = path.substring(6);
@@ -170,19 +175,34 @@ public abstract class HostActivity extends Activity {
     }
     private Catalog trustedCatalog() throws Exception { return new Catalog(this); }
     protected final void message(String msg) { getSharedPreferences("host",0).edit().putString("message",msg).apply();runOnUiThread(()->{if(ready)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null);}); }
+    // AWAI-4358 D25: with 122 apps, every snapshot() carried 122 base64 PNG icons (630 KB): 0.8-1.8 s per call even
+    // when cached, about 8 s to start Home and 3.7 s to open All apps. The snapshot now carries an icon URL; the page
+    // loads it from shouldInterceptRequest (appIcon), which renders each icon once per installed version.
     private JSONArray launchable() throws Exception {
         if(cachedApps!=null)return cachedApps;
         Intent query=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> found=getPackageManager().queryIntentActivities(query,0);
-        found.sort((a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));
+        PackageManager pm=getPackageManager();
+        List<ResolveInfo> found=pm.queryIntentActivities(query,0);
+        Map<ResolveInfo,String> labels=new HashMap<>();for(ResolveInfo r:found)labels.put(r,r.loadLabel(pm).toString());
+        found.sort((a,b)->labels.get(a).compareToIgnoreCase(labels.get(b)));
         JSONArray out=new JSONArray();Set<String> seen=new HashSet<>();
         // AWAI-4358 (D13): Home does not list (or launch) itself; its own screens open through their own bridge calls.
         for(ResolveInfo r:found){String id=r.activityInfo.packageName;if("home".equals(mode())&&getPackageName().equals(id))continue;if(!seen.add(id))continue;
-            JSONObject item=new JSONObject();item.put("id",id);item.put("label",r.loadLabel(getPackageManager()).toString());
-            Drawable drawable=r.loadIcon(getPackageManager());Bitmap image=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);
-            drawable.setBounds(0,0,64,64);drawable.draw(new Canvas(image));ByteArrayOutputStream bytes=new ByteArrayOutputStream();image.compress(Bitmap.CompressFormat.PNG,100,bytes);image.recycle();
-            item.put("icon","data:image/png;base64,"+android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP));out.put(item);
+            JSONObject item=new JSONObject();item.put("id",id);item.put("label",labels.get(r));
+            item.put("icon",ORIGIN+"/awai/app-icon/"+id+"/"+Integer.toHexString(String.valueOf(r.activityInfo.applicationInfo.sourceDir).hashCode()));out.put(item);
         }cachedApps=out;return out;
+    }
+    private static final java.util.concurrent.ConcurrentHashMap<String,byte[]> iconCache=new java.util.concurrent.ConcurrentHashMap<>();
+    /** PNG of a launchable app's icon for /awai/app-icon/{package}/{version}; null when the package has no launcher entry. */
+    private byte[] appIcon(String id,String version){
+        String key=id+"/"+version;byte[] cached=iconCache.get(key);if(cached!=null)return cached;
+        try{PackageManager pm=getPackageManager();Intent launch=pm.getLaunchIntentForPackage(id);if(launch==null)return null;
+            ResolveInfo r=pm.resolveActivity(launch,0);if(r==null)return null;
+            if(!version.equals(Integer.toHexString(String.valueOf(r.activityInfo.applicationInfo.sourceDir).hashCode())))return null;
+            Drawable drawable=r.loadIcon(pm);Bitmap image=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
+            drawable.setBounds(0,0,96,96);drawable.draw(new Canvas(image));ByteArrayOutputStream bytes=new ByteArrayOutputStream();image.compress(Bitmap.CompressFormat.PNG,100,bytes);image.recycle();
+            byte[] png=bytes.toByteArray();iconCache.put(key,png);return png;
+        }catch(Exception unavailable){return null;}
     }
     private void launchPackage(String id) {
         try { boolean allowed=false;JSONArray list=launchable();for(int i=0;i<list.length();i++)if(id.equals(list.getJSONObject(i).getString("id")))allowed=true;

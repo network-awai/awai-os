@@ -202,6 +202,18 @@ class HomeDefault(unittest.TestCase):
         for res in ("values", "values-ja"):
             self.assertIn('name="awai_renderer_failed"', (root / f"shared/res/{res}/shared_strings.xml").read_text(), res)
 
+    def test_snapshot_carries_icon_urls_not_icon_bytes(self):
+        # AWAI-4358 D25 (tick-29): 122 base64 PNG icons made every snapshot() 630 KB (0.8-1.8 s a call).
+        host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        body = host.split("private JSONArray launchable()", 1)[1].split("cachedApps=out;return out;", 1)[0]
+        self.assertNotIn("Base64", body)
+        self.assertIn('item.put("icon",ORIGIN+"/awai/app-icon/"+id+"/"', body)
+        self.assertIn("labels.get(a).compareToIgnoreCase(labels.get(b))", body)
+        # The icon route is Home-only, GET-only, strict in shape and serves launchable packages only.
+        self.assertIn('"home".equals(mode())&&"GET".equals(req.getMethod())', host)
+        self.assertIn('path.matches("/awai/app-icon/[A-Za-z0-9_.]{1,255}/[0-9a-f]{1,8}")', host)
+        self.assertIn("pm.getLaunchIntentForPackage(id);if(launch==null)return null;", host)
+
     def test_launcher3_home_filter_is_minus_one(self):
         patch = LAUNCHER3.read_text()
         touched = sorted(l[6:] for l in patch.splitlines() if l.startswith("+++ b/"))

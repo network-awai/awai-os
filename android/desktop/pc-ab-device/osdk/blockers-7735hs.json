@@ -1413,11 +1413,16 @@
           "at": "2026-12-09T01:37:53Z",
           "measured": 0,
           "note": "tick-28 airplane mode: setup 9 steps -> Home and the Home flow, offline shown as Not connected, page errors 0; new defects 0"
+        },
+        {
+          "at": "2026-12-09T02:22:59Z",
+          "measured": 0,
+          "note": "tick-29 (122 launchable apps): D25 found, snapshot carried 122 base64 icons (631 KB, Home loaded in ~60 s under host load); fixed in this PR with icon URLs served by HostActivity (18.9 KB, loaded 6 s). Open defects 0 after merge."
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T01:37:53Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-28"
+      "measuredAt": "2026-12-09T02:22:59Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-29"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1435,8 +1440,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-09T01:41:28Z",
-      "measureSource": "new-angle ticks 22 rotation (D20), 25 RTL (D22), 26 renderer loss (D23), 27 time zone and 12/24 h (D24), 28 airplane mode (0) = 4/5; tick-24 (regression on the recreated AVD) excluded",
+      "measuredAt": "2026-12-09T02:22:59Z",
+      "measureSource": "new-angle ticks 25 RTL (D22), 26 renderer loss (D23), 27 time zone and 12/24 h (D24), 28 airplane mode (0), 29 122 apps (D25) = 4/5",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1509,6 +1514,11 @@
           "at": "2026-12-09T01:41:28Z",
           "measured": 0.8,
           "note": "Redefined: the old count mixed regression re-runs (tick-24) with new-angle probes. A regression run finds no new defect by design, so it lowered the rate without saying anything about hidden defects (0.6 under the old rule, 0.8 under the new). Counting only new-angle ticks measures what the blocker is for: whether a fresh angle still finds defects."
+        },
+        {
+          "at": "2026-12-09T02:22:59Z",
+          "measured": 0.8,
+          "note": "tick-29 (100+ apps, third of probe-next-angles): D25. Remaining new angle: TalkBack."
         }
       ]
     },
