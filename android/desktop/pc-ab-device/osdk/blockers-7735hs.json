@@ -58,8 +58,8 @@
           "needsOwner": true,
           "costHours": 0.5,
           "delta": 56,
-          "state": "proposed",
-          "basis": "measured 2026-12-08: awai-desktop-1796108160-upper-work-128g.ext4 has 56 GiB free inside, last written 2026-12-01; the image belongs to another task, so the owner decides"
+          "state": "refused",
+          "basis": "measured 2026-12-08: awai-desktop-1796108160-upper-work-128g.ext4 has 56 GiB free inside, last written 2026-12-01; the image belongs to another task, so the owner decides; closed 2026-12-09: blocker already cleared, not asked"
         },
         {
           "actionId": "release-after-window",
@@ -68,8 +68,8 @@
           "needsOwner": true,
           "costHours": 0.5,
           "delta": 4,
-          "state": "proposed",
-          "basis": "AWAI-4350 ownership graph; most of their bytes are hard links to kept files"
+          "state": "refused",
+          "basis": "AWAI-4350 ownership graph; most of their bytes are hard links to kept files; closed 2026-12-09: blocker already cleared, not asked"
         },
         {
           "actionId": "remote-cache",
@@ -78,8 +78,8 @@
           "needsOwner": true,
           "costHours": 24,
           "delta": 0,
-          "state": "proposed",
-          "basis": "moves compile time, not out/ bytes, for Soong; needs a cache host"
+          "state": "refused",
+          "basis": "moves compile time, not out/ bytes, for Soong; needs a cache host; closed 2026-12-09: blocker already cleared, not asked"
         },
         {
           "actionId": "overlay-incremental-services",
@@ -213,8 +213,8 @@
           "needsOwner": true,
           "costHours": 1,
           "delta": 1,
-          "state": "proposed",
-          "basis": "RC 1796450125 is now offered on the pilot feed (pilot-feed-125 done). Remaining on the unit (owner, by hand): finish setup, join Wi-Fi, install the offer from the Updater, reboot, then turn on Agent access. Wireless debugging works only on Wi-Fi (b/373819573)."
+          "state": "refused",
+          "basis": "RC 1796450125 is now offered on the pilot feed (pilot-feed-125 done). Remaining on the unit (owner, by hand): finish setup, join Wi-Fi, install the offer from the Updater, reboot, then turn on Agent access. Wireless debugging works only on Wi-Fi (b/373819573).; closed 2026-12-09: blocker already cleared, not asked"
         },
         {
           "actionId": "owner-wireless-debug",
@@ -223,8 +223,8 @@
           "needsOwner": true,
           "costHours": 0.2,
           "delta": 1,
-          "state": "proposed",
-          "basis": "AOSP needs Wi-Fi for wireless debugging (b/373819573)"
+          "state": "refused",
+          "basis": "AOSP needs Wi-Fi for wireless debugging (b/373819573); closed 2026-12-09: blocker already cleared, not asked"
         },
         {
           "actionId": "usb-cable",
@@ -233,8 +233,8 @@
           "needsOwner": true,
           "costHours": 0.3,
           "delta": 1,
-          "state": "proposed",
-          "basis": "decisions-7735hs task usb-cable"
+          "state": "refused",
+          "basis": "decisions-7735hs task usb-cable; closed 2026-12-09: blocker already cleared, not asked"
         },
         {
           "actionId": "pilot-feed-125",
@@ -363,8 +363,8 @@
           "needsOwner": true,
           "costHours": 0.3,
           "delta": 0,
-          "state": "proposed",
-          "basis": "agents must not weaken their own safety hooks; the owner edits the rule"
+          "state": "refused",
+          "basis": "agents must not weaken their own safety hooks; the owner edits the rule; closed 2026-12-09: blocker already cleared, not asked"
         }
       ],
       "history": []
@@ -517,8 +517,8 @@
           "needsOwner": true,
           "costHours": 0.1,
           "delta": 1,
-          "state": "proposed",
-          "basis": "the owner saw video in the web UI shortly before; the unit is on the network"
+          "state": "refused",
+          "basis": "the owner saw video in the web UI shortly before; the unit is on the network; closed 2026-12-09: blocker already cleared, not asked"
         },
         {
           "actionId": "atx-wire",
@@ -527,8 +527,8 @@
           "needsOwner": true,
           "costHours": 0.5,
           "delta": 0,
-          "state": "proposed",
-          "basis": "kvm-pilot preflight CRITICAL: no out-of-band reset path"
+          "state": "refused",
+          "basis": "kvm-pilot preflight CRITICAL: no out-of-band reset path; closed 2026-12-09: blocker already cleared, not asked"
         }
       ],
       "history": [
@@ -919,8 +919,8 @@
           "needsOwner": true,
           "costHours": 0.1,
           "delta": 3,
-          "state": "proposed",
-          "basis": "limit is an owner protection; not needed before freeze 12/11"
+          "state": "refused",
+          "basis": "limit is an owner protection; not needed before freeze 12/11; closed 2026-12-09: blocker already cleared, not asked"
         },
         {
           "actionId": "budget-per-rc",
@@ -1943,10 +1943,17 @@
           "from": 3,
           "to": 3,
           "reason": "unchanged; mishima /ready now answers 503 instead of 200 ok:false"
+        },
+        {
+          "at": "2026-12-09T05:00:00Z",
+          "field": "measured",
+          "from": 3,
+          "to": 3,
+          "reason": "probes 04:49Z: qwen4 local 200, public ok; mishima 503 ok:false; gateway.murakumo.cloud 502; dougaka catalog 200; gaka helper not installed. murakumo-web-origin on gad still activating/auto-restart (bind 192.168.1.16, gad is 192.168.1.36)."
         }
       ],
       "measured": 3,
-      "measuredAt": "2026-12-08T15:15:00Z",
+      "measuredAt": "2026-12-09T05:00:00Z",
       "measureSource": "15:12Z: mishima /ready HTTP 503 ok:false; gateway.murakumo.cloud 502; Gaka macOS helper absent"
     },
     {
@@ -2284,8 +2291,8 @@
       "threshold": 3,
       "comparator": "<=",
       "unit": "decisions",
-      "measured": 13,
-      "measuredAt": "2026-12-09T00:55:00Z",
+      "measured": 14,
+      "measuredAt": "2026-12-09T05:00:00Z",
       "measureSource": "blockers.mts status 19:19Z: 15 proposed needsOwner actions across 8 open blockers (gad-disk 3, bios-pxe 2, home-avd-lock 2, media-inference 5, syachi-ui 1, macos-runner 2) + unit-ota approval on 609cbf (owner approval for unit deployment). Orca restart and the api.murakumo.cloud source repo were also asked in chat but have no blocker action yet.",
       "blocks": [
         "ship-1212",
@@ -2334,6 +2341,26 @@
           "delta": 1,
           "state": "done",
           "basis": "adb security setting change needs owner approval; approved 2026-12-09T02:22:00Z, but the hung UI blocked it"
+        },
+        {
+          "actionId": "close-stale-owner-actions",
+          "label": "Close needsOwner proposals on blockers that are already cleared, so the queue counts only live decisions",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 0.2,
+          "delta": 10,
+          "state": "done",
+          "basis": "10 closed 2026-12-09T05:00:00Z"
+        },
+        {
+          "actionId": "owner-batch-2",
+          "label": "Put the live queue to the owner as one ranked list, ship route first",
+          "step": "exploit",
+          "needsOwner": true,
+          "costHours": 0.2,
+          "delta": 11,
+          "state": "proposed",
+          "basis": "rank: owner-ship/ship (route), then inference rails (5), syachi runner (2), syachi UI (1), PXE-first (2), q-dev-flavor, q-proximity"
         }
       ],
       "history": [
@@ -2357,6 +2384,13 @@
           "from": null,
           "to": "3 decided, 1 new",
           "reason": "owner decided firstrun-walk, lock-test-pin-cleared; new q-609cbf-adb-transport"
+        },
+        {
+          "at": "2026-12-09T05:00:00Z",
+          "field": "measured",
+          "from": 13,
+          "to": 14,
+          "reason": "recount: 10 owner actions on open blockers [('b-bios-pxe-first-609cbf', 'tpm-recommission-nvme-first'), ('b-bios-pxe-first-609cbf', 'accept-pxe-first'), ('b-media-inference-rails', 'mishima-capacity'), ('b-media-inference-rails', 'itonami-default-qwen4'), ('b-media-inference-rails', 'gad-comfy-or-move'), ('b-media-inference-rails', 'gad-web-origin-ip'), ('b-media-inference-rails', 'dougaka-token'), ('b-syachi-ui-defects', 'filterlist-checkbox-name'), ('b-syachi-macos-runner', 'runner-label-fallback'), ('b-syachi-macos-runner', 'self-hosted-mac')] + undecided ['q-pxe-first', 'q-dev-flavor', 'q-proximity'] (q-pxe-first counted once with its blocker) + route owner-ship, ship; closed 10 stale owner actions on cleared blockers: ['b-gad-disk-4349/sda-stranded', 'b-gad-disk-4349/release-after-window', 'b-gad-disk-4349/remote-cache', 'b-adb-609cbf/setup-agent-rc', 'b-adb-609cbf/owner-wireless-debug', 'b-adb-609cbf/usb-cable', 'b-policy-hook-sparsebundle/owner-scope-rule', 'b-comet-video-609cbf/owner-hdmi-check', 'b-comet-video-609cbf/atx-wire', 'b-signing-window/owner-raise-limit']"
         }
       ]
     },
