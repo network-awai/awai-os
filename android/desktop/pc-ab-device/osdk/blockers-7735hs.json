@@ -1525,11 +1525,16 @@
           "at": "2026-12-09T05:13:48Z",
           "measured": 0,
           "note": "tick-39: D32 and D33 found and fixed in this PR; suite (D27 D29 D30 D33) passes on the fix build; open defects 0 after merge"
+        },
+        {
+          "at": "2026-12-09T05:52:00Z",
+          "measured": 0,
+          "note": "tick-41: D34 found and fixed in this PR; open defects 0 after merge"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T05:13:48Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-39"
+      "measuredAt": "2026-12-09T05:52:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-41"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1546,9 +1551,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-09T05:19:10Z",
-      "measureSource": "new-angle ticks 35 small window (D30), 37 Yotei/Torihiki (D31), 38 Torihiki sub-views (0), 39 phone setup and ja/GMT (D32, D33), 40 phone Home and All apps (0) = 4 defects / 5 ticks",
+      "measured": 1,
+      "measuredAt": "2026-12-09T05:52:00Z",
+      "measureSource": "new-angle ticks 37 Yotei/Torihiki (D31), 38 Torihiki sub-views (0), 39 phone setup and ja/GMT (D32, D33), 40 phone Home (0), 41 leave/return, memory trim, typing in All apps search (D34) = 5 defects / 5 ticks",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1751,6 +1756,11 @@
           "at": "2026-12-09T05:19:10Z",
           "measured": 0.8,
           "note": "tick-40: phone Home, dock and All apps at 412x843 after the phone setup, 0 defects (content behind the floating dock is reachable by scrolling .ah-root)"
+        },
+        {
+          "at": "2026-12-09T05:52:00Z",
+          "measured": 1,
+          "note": "tick-41: D34 typing in All apps search with 124 apps rebuilt every tile and icon per keystroke: 55 s for 8 letters, 7 letters lost, 6 input ANRs, Home later killed in the background; fixed in this PR (5.5-7.5 s, 0 ANR), added to suite.sh"
         }
       ]
     },

@@ -243,7 +243,9 @@ function home() {
   const sb=button('',()=>navigate('apps'),'search-box home-search');sb.append(icon('search'),el('span','muted',ht.searchDevice));bottom.append(sb);p.append(bottom);
   let sy; p.addEventListener('touchstart',e=>sy=e.changedTouches[0].clientY,{passive:true});p.addEventListener('touchend',e=>{if(sy-e.changedTouches[0].clientY>90&&!e.target.closest('button'))navigate('apps');},{passive:true});
 }
-function drawer(){const ht=homeCopy(uiLocale());const p=page(ht.allAppsTitle,()=>navigate('home'));let grid;search(p,ht.searchAppsPlaceholder,q=>{query=q;fill();});grid=el('div','app-grid');p.append(grid);function fill(){grid.replaceChildren();for(const a of native.apps.filter(a=>a.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()))){grid.append(appButton(a.label,'apps',()=>launch(a.id),a.icon));}if(!grid.children.length)grid.append(el('p','muted',ht.noMatchingApps));}fill();}
+// AWAI-4358 D34: typing in the search rebuilt every app button and re-requested every icon (no-store) per keystroke;
+// with ~120 apps the draw stalled the UI thread past 5 s (input ANR, keystrokes lost). Build the tiles once, filter by hiding.
+function drawer(){const ht=homeCopy(uiLocale());const p=page(ht.allAppsTitle,()=>navigate('home'));let grid;search(p,ht.searchAppsPlaceholder,q=>{query=q;fill();});grid=el('div','app-grid');p.append(grid);const tiles=native.apps.map(a=>({key:a.label.toLocaleLowerCase(),node:appButton(a.label,'apps',()=>launch(a.id),a.icon)}));const none=el('p','muted',ht.noMatchingApps);grid.append(...tiles.map(t=>t.node),none);function fill(){const q=query.toLocaleLowerCase();let shown=0;for(const t of tiles){const on=t.key.includes(q);t.node.style.display=on?'':'none';if(on)shown++;}none.style.display=shown?'none':'';}fill();}
 function onlineDelivery(app){return !(host && app.bundledDelivery) && (onlineEnvelope || native.catalogOnline);}
 function storeApps(){return Array.isArray(catalog?.apps)?catalog.apps:[];}
 function currentApp(){const apps=storeApps();return apps.find(a=>a.id===selectedId)||apps[0];}
