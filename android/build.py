@@ -476,7 +476,7 @@ def main():
     resources=out/'res'
     for mode,parent in [('light','android:style/Theme.Material.Light.NoActionBar'),('dark','android:style/Theme.Material.NoActionBar')]:
         folder=resources/('values'if mode=='light'else'values-night');folder.mkdir(parents=True,exist_ok=True)
-        (folder/'styles.xml').write_text(f'<resources><style name="AwaiTheme" parent="{parent}"><item name="android:fontFamily">sans</item><item name="android:windowActionModeOverlay">true</item><item name="android:colorAccent">{common["palette"][mode]["primary"]}</item></style><color name="awai_background">{common["palette"][mode]["background"]}</color></resources>')
+        (folder/'styles.xml').write_text(f'<resources><style name="AwaiTheme" parent="{parent}"><item name="android:fontFamily">sans</item><item name="android:windowActionModeOverlay">true</item><item name="android:colorAccent">{common["palette"][mode]["primary"]}</item></style><color name="awai_background">{common["palette"][mode]["background"]}</color>'+''.join(f'<color name="awai_{name}">{common["palette"][mode][key]}</color>' for name,key in (('surface','surface'),('text','text'),('muted','muted'),('primary','primary'),('on_primary','onPrimary'),('container','container')))+'</resources>')
     drawable=resources/'drawable-nodpi';drawable.mkdir(parents=True,exist_ok=True)
     shutil.copyfile(ROOT/'otehon/branding/awai-desktop-logo.png',drawable/'awai_mark.png')
     for icon in ('yotei_crest.png', 'yotei_crest_round.png'):
