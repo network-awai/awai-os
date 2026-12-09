@@ -554,3 +554,9 @@ test("isShortForText: large text on a short window lets the setup panel scroll (
   assert.equal(isShortForText(800, 16), false); // phone portrait
   assert.equal(isShortForText(521, 0), false);
 });
+
+test("AgentSetup moves focus to the heading when a step's detail view opens (AWAI-4358 D29)", () => {
+  const src = fs.readFileSync(new URL("../src/AgentSetup.tsx", import.meta.url), "utf8");
+  assert.match(src, /const detailOpen = Boolean\(currentStep && controller\.ui\.detail\);/);
+  assert.match(src, /headingRef\.current\?\.focus\(\);\s*\}\s*\}, \[currentStep, detailOpen\]\);/);
+});
