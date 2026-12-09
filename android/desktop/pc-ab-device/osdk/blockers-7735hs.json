@@ -2325,9 +2325,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1,
-      "measuredAt": "2026-12-09T22:03:07Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-77",
+      "measured": 0.8,
+      "measuredAt": "2026-12-09T23:28:59Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-78",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2337,7 +2337,7 @@
           "costHours": 3,
           "delta": -0.4,
           "state": "in-progress",
-          "basis": "ticks 73-75 each found 1 defect from an angle that Home had already passed (dark theme, font scale), so Home angles transfer. tick-76 hardware keyboard: 1 defect (D59). Remaining: RTL, phone width, offline, rotation, Japanese at 200%. tick-77 RTL: 1 defect (D60); Yotei delete confirmation under ar not covered (ANR at load 15). Remaining: phone width, offline, rotation, Japanese at 200%"
+          "basis": "ticks 73-75 each found 1 defect from an angle that Home had already passed (dark theme, font scale), so Home angles transfer. tick-76 hardware keyboard: 1 defect (D59). Remaining: RTL, phone width, offline, rotation, Japanese at 200%. tick-77 RTL: 1 defect (D60); Yotei delete confirmation under ar not covered (ANR at load 15). Remaining: phone width, offline, rotation, Japanese at 200%. tick-78 phone width: 0 defects (Yotei list and form, Torihiki 3 tabs clean). Remaining: offline, rotation, Japanese at 200%"
         },
         {
           "actionId": "probe-torihiki-with-key",
@@ -2365,6 +2365,11 @@
           "at": "2026-12-09T22:03:07Z",
           "measured": 1,
           "note": "tick-77 (RTL app locale) found D60 (Torihiki consent dialogs in Japanese in an English UI). Window ticks 73-77 = 1+1+1+1+1 = 5/5 = 1.0"
+        },
+        {
+          "at": "2026-12-09T23:28:59Z",
+          "measured": 0.8,
+          "note": "tick-78 (phone width, 361 CSS px) found no defect; Yotei delete confirmation not covered (launcher ANR). Window ticks 74-78 = 1+1+1+1+0 = 4/5 = 0.8"
         }
       ]
     },
@@ -3464,9 +3469,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 15,
-      "measuredAt": "2026-12-09T20:41:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-72: 1-minute load 8-27 during the tick",
+      "measured": 15.6,
+      "measuredAt": "2026-12-09T23:28:59Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-78",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3634,6 +3639,11 @@
           "at": "2026-12-09T20:41:00Z",
           "measured": 15,
           "note": "tick-72: load 8-27; one seed got no CDP answer (retry added); tap probes still completed"
+        },
+        {
+          "at": "2026-12-09T23:28:59Z",
+          "measured": 15.6,
+          "note": "tick-78: load 15.6 at the first phone-width run (peak 19.2), 8.2 at the second. After wm size the AVD stock launcher (Quickstep) raised isn't-responding 6 times in one run and swallowed taps; the shared anrfix (fixed 1280x800 coordinates) missed the dialog, so the first run lost every tap. Probe-side fix: tap the dialog's Wait from a uiautomator dump. The Yotei delete confirmation at phone width stayed uncovered."
         }
       ],
       "secondaryMetric": {
