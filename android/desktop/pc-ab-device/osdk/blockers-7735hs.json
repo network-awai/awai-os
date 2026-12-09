@@ -1535,11 +1535,16 @@
           "at": "2026-12-09T06:35:17Z",
           "measured": 0,
           "note": "tick-42: D35 and D36 found and fixed in this PR; open defects 0 after merge"
+        },
+        {
+          "at": "2026-12-09T06:44:46Z",
+          "measured": 0,
+          "note": "tick-43: D37 found and fixed in this PR; open defects 0 after merge"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T06:35:17Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-42"
+      "measuredAt": "2026-12-09T06:44:46Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-43"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1556,9 +1561,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1.2,
-      "measuredAt": "2026-12-09T06:35:17Z",
-      "measureSource": "new-angle ticks 38 Torihiki sub-views (0), 39 phone setup and ja/GMT (D32, D33), 40 phone Home (0), 41 leave/return and typing in search (D34), 42 launch from search and long press (D35, D36) = 6 defects / 5 ticks",
+      "measured": 1.4,
+      "measuredAt": "2026-12-09T06:44:46Z",
+      "measureSource": "new-angle ticks 39 phone setup and ja/GMT (D32, D33), 40 phone Home (0), 41 typing in search (D34), 42 launch from search and long press (D35, D36), 43 hardware keyboard (0) and package changes while Home is in front (D37) = 7 defects / 5 ticks",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1771,6 +1776,11 @@
           "at": "2026-12-09T06:35:17Z",
           "measured": 1.2,
           "note": "tick-42: D35 Enter in All apps search did nothing (Android keyboards send it with isComposing true); D36 long press on dock buttons selected the label text. Both fixed in this PR, added to suite.sh. Several ANRs this tick traced to host GPU stalls (99th pct GPU frame 4950 ms), not counted."
+        },
+        {
+          "at": "2026-12-09T06:44:46Z",
+          "measured": 1.4,
+          "note": "tick-43: keyboard Tab/Enter/Escape walk 0 defects; D37 app list ignored package changes while Home was in front (disabled app kept its tile). Fixed in this PR, added to suite.sh"
         }
       ]
     },
