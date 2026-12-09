@@ -255,6 +255,14 @@ class HomeDefault(unittest.TestCase):
         js = (BUILD_PY.parent / "client/client.js").read_text()
         self.assertIn("const at=document.querySelector('dialog[open]')||document.body; if(status.parentNode!==at)at.append(status);", js)
 
+    def test_lists_share_one_date_formatter(self):
+        # AWAI-4358 D54: a new Intl.DateTimeFormat per row cost 2-5 s for 200 Yotei events in the emulator's WebView.
+        import re
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        for loop in re.findall(r"for\(const (?:event|e) of [^)]*\)\{[^\n]*", js):
+            body = loop[:loop.find("list.append(li)")] if "list.append(li)" in loop else loop[:loop.find("ul.append(")+400]
+            self.assertNotIn("new Intl.DateTimeFormat", body)
+
     def test_event_form_buttons_keep_focus_on_tap(self):
         # AWAI-4358 D46: the first tap on Save was lost when the name had a space (the blur scrolled the dialog first).
         js = (BUILD_PY.parent / "client/client.js").read_text()
