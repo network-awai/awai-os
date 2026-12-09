@@ -2106,13 +2106,13 @@
     },
     {
       "blockerId": "b-unit-126-home-blank",
-      "statement": "609cbf after the RC 126 OTA: UI hung (wallpaper and gesture bar only, no status bar, no response to keys or gestures; only the pointer moves)",
-      "metric": "post-OTA screens on 609cbf without HOME content",
+      "statement": "609cbf after the RC 126 OTA returns to the setup welcome instead of HOME, although setup was complete before the OTA",
+      "metric": "post-OTA boots on 609cbf that do not land on HOME",
       "threshold": 0,
       "comparator": "<=",
       "unit": "screens",
       "measured": 1,
-      "measuredAt": "2026-12-09T02:22:00Z",
+      "measuredAt": "2026-12-09T02:30:00Z",
       "measureSource": "GL.iNet KVM HDMI frame",
       "probe": {
         "kind": "manual"
@@ -2135,6 +2135,13 @@
           "from": "no HOME",
           "to": "UI hung",
           "reason": "Owner approved wireless debugging. KVM HID connected; the Android pointer appears and moves, so input reaches the unit and the display is live. No response to Escape, Meta (Home), Meta+N, Meta+I, swipe-up or long-press; no status bar (SystemUI not drawing). Settings unreachable, so wireless debugging could not be turned on. nmap -p- shows no open TCP port; no adb mdns. Unit is reachable only by ping. Rollback note: if boot was never marked successful, a power cycle may fall back to slot _b (1796450125)."
+        },
+        {
+          "at": "2026-12-09T02:30:00Z",
+          "field": "statement",
+          "from": "UI hung",
+          "to": "setup welcome instead of HOME",
+          "reason": "Correction: the UI was not hung (the owner pressed Meta+I and the screen changed). The wallpaper-only frame was most likely the screensaver. Now the Awai OS Meiji setup welcome is in front with the taskbar, although 609cbf had finished setup before the OTA (HOME was QuickstepLauncher, no keyguard). Suspected regression: the OTA reset the setup-complete state or re-enabled the setup screen. While setup is in front, the Home/notification/Settings shortcuts are blocked, so Settings (wireless debugging) is not reachable without going through setup. Not pressed: はじめる."
         }
       ],
       "actions": [
@@ -2162,8 +2169,28 @@
           "needsOwner": true,
           "costHours": 0.2,
           "delta": 1,
+          "state": "retired",
+          "basis": "Owner approved wireless debugging. KVM HID connected; the Android pointer appears and moves, so input reaches the unit and the display is live. No response to Escape, Meta (Home), Meta+N, Meta+I, swipe-up or long-press; no status bar (SystemUI not drawing). Settings unreachable, so wireless debugging could not be turned on. nmap -p- shows no open TCP port; no adb mdns. Unit is reachable only by ping. Rollback note: if boot was never marked successful, a power cycle may fall back to slot _b (1796450125). | retired: UI not hung"
+        },
+        {
+          "actionId": "owner-setup-path-609cbf",
+          "label": "Decide how to get adb on 609cbf: go through the setup welcome (no account linking) to reach Settings, or keep the screen as evidence and read state another way",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 1,
           "state": "proposed",
-          "basis": "Owner approved wireless debugging. KVM HID connected; the Android pointer appears and moves, so input reaches the unit and the display is live. No response to Escape, Meta (Home), Meta+N, Meta+I, swipe-up or long-press; no status bar (SystemUI not drawing). Settings unreachable, so wireless debugging could not be turned on. nmap -p- shows no open TCP port; no adb mdns. Unit is reachable only by ping. Rollback note: if boot was never marked successful, a power cycle may fall back to slot _b (1796450125)."
+          "basis": "Correction: the UI was not hung (the owner pressed Meta+I and the screen changed). The wallpaper-only frame was most likely the screensaver. Now the Awai OS Meiji setup welcome is in front with the taskbar, although 609cbf had finished setup before the OTA (HOME was QuickstepLauncher, no keyguard). Suspected regression: the OTA reset the setup-complete state or re-enabled the setup screen. While setup is in front, the Home/notification/Settings shortcuts are blocked, so Settings (wireless debugging) is not reachable without going through setup. Not pressed: はじめる."
+        },
+        {
+          "actionId": "setup-state-diff",
+          "label": "Compare setup-complete state (Settings.Secure user_setup_complete, device_provisioned, Awai setup flag) before/after OTA in an emulator OTA from 125 to 126",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1.0,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "reproduce without the unit"
         }
       ]
     }
