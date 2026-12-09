@@ -1428,11 +1428,16 @@
           "at": "2026-12-09T02:54:20Z",
           "measured": 0,
           "note": "tick-31 (font scale 200%): D27 found, Setup step 9 body squeezed to 39 px by the pinned footer; fixed in this PR (panel scrolls when the window is under 28 root ems). Open defects 0 after merge."
+        },
+        {
+          "at": "2026-12-09T03:05:18Z",
+          "measured": 0,
+          "note": "tick-32 (dark mode): D28 found, the native Appearance screen used default grey widgets in light and dark; fixed in this PR with the Awai palette. Open defects 0 after merge."
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T02:54:20Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-31"
+      "measuredAt": "2026-12-09T03:05:18Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-32"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1450,8 +1455,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-09T02:54:20Z",
-      "measureSource": "new-angle ticks 27 time zone and 12/24 h (D24), 28 airplane mode (0), 29 122 apps (D25), 30 accessibility (D26), 31 font scale 200% (D27) = 4/5",
+      "measuredAt": "2026-12-09T03:05:18Z",
+      "measureSource": "new-angle ticks 28 airplane mode (0), 29 122 apps (D25), 30 accessibility (D26), 31 font scale 200% (D27), 32 dark mode (D28) = 4/5",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1549,6 +1554,11 @@
           "at": "2026-12-09T02:54:20Z",
           "measured": 0.8,
           "note": "tick-31 (font scale 200%, first of probe-input-angles): D27"
+        },
+        {
+          "at": "2026-12-09T03:05:18Z",
+          "measured": 0.8,
+          "note": "tick-32 (dark mode, second of probe-input-angles): D28"
         }
       ]
     },

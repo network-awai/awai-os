@@ -222,6 +222,16 @@ class HomeDefault(unittest.TestCase):
         self.assertIn("box.addEventListener('click',e=>{if(e.target!==input)input.focus();});", js)
         self.assertIn("align-self:stretch; margin-block:-.75rem;", css)
 
+    def test_appearance_uses_awai_palette(self):
+        # AWAI-4358 D28 (tick-32): Appearance used default grey Material buttons and grey headings in light and dark.
+        build = BUILD_PY.read_text()
+        self.assertIn("('on_primary','onPrimary'),('container','container')", build)
+        page = (BUILD_PY.parent / "home/src/network/awai/home/AppearanceActivity.java").read_text()
+        self.assertIn('getIdentifier("awai_"+name,"color",getPackageName())', page)
+        self.assertIn('action(page,str("home_appearance_apply_wallpaper"),Kind.PRIMARY,', page)
+        self.assertIn('action(page,str("home_appearance_back"),Kind.TEXT,', page)
+        self.assertEqual(page.count(",Kind.TONAL,"), 4)
+
     def test_launcher3_home_filter_is_minus_one(self):
         patch = LAUNCHER3.read_text()
         touched = sorted(l[6:] for l in patch.splitlines() if l.startswith("+++ b/"))
