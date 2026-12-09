@@ -11,6 +11,8 @@ import {
   PC_STEP_ORDER,
   createSetupController,
   getSetupCopy,
+  dateTimeSummary,
+  timeZoneSummary,
   type SetupBridge,
   type SetupIdentityAdapter,
   type SetupSnapshot,
@@ -559,4 +561,25 @@ test("AgentSetup moves focus to the heading when a step's detail view opens (AWA
   const src = fs.readFileSync(new URL("../src/AgentSetup.tsx", import.meta.url), "utf8");
   assert.match(src, /const detailOpen = Boolean\(currentStep && controller\.ui\.detail\);/);
   assert.match(src, /headingRef\.current\?\.focus\(\);\s*\}\s*\}, \[currentStep, detailOpen\]\);/);
+});
+
+test("D32: phone setup copy names the device, not a PC (AWAI-4358)", () => {
+  for (const lang of ["en", "ja"] as const) {
+    const phone = getSetupCopy(lang, false), pc = getSetupCopy(lang, true);
+    for (const t of [phone.titles.account, phone.titles.lock, phone.subtitles["agent-access"]]) {
+      assert.doesNotMatch(t, /PC|computer|コンピュータ/, `${lang}: ${t}`);
+    }
+    assert.match(pc.titles.account, /PC/);
+    assert.match(pc.titles.lock, /PC/);
+  }
+});
+
+test("D33: datetime step shows the clock and the zone offset, not the zone id twice (AWAI-4358)", () => {
+  const at = new Date("2026-12-09T04:54:00Z");
+  assert.equal(timeZoneSummary("GMT", at), "GMT · UTC+00:00");
+  assert.equal(timeZoneSummary("Asia/Tokyo", at), "Asia/Tokyo · UTC+09:00");
+  const ja = dateTimeSummary("GMT", "ja-JP", at);
+  assert.match(ja, /12月9日/); assert.match(ja, /4:54/);
+  assert.match(dateTimeSummary("Asia/Tokyo", "ja-JP", at), /13:54/);
+  assert.equal(dateTimeSummary("Not/AZone", "ja-JP", at), "Not/AZone");
 });

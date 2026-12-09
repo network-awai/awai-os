@@ -12,6 +12,8 @@ import {
   type SetupController,
   type SetupIdentityAdapter,
   type SetupStepId,
+  dateTimeSummary,
+  timeZoneSummary,
 } from "./setup-state.ts";
 
 const STATIC_ICONS: Record<string, string> = {
@@ -330,14 +332,14 @@ export function AgentSetup({
             {
               key: "datetime",
               title: copy.rowDateTime,
-              summary: s.timeZone,
+              summary: dateTimeSummary(s.timeZone, s.locale),
               onClick: () => controller.openSettings("datetime"),
               icon: "calendar",
             },
             {
               key: "timezone",
               title: copy.rowTimeZone,
-              summary: s.timeZone,
+              summary: timeZoneSummary(s.timeZone),
               onClick: () => controller.openSettings("datetime"),
               icon: "language",
             },

@@ -197,6 +197,30 @@ export function stepOrder(isPC: boolean): readonly SetupStepId[] {
   return isPC ? PC_STEP_ORDER : MOBILE_STEP_ORDER;
 }
 
+// AWAI-4358 D33: the datetime step showed the zone id in both rows ("日時 GMT", "タイムゾーン GMT"), so the clock it
+// asks the person to check was never shown and a GMT default on a Japanese PC was easy to miss. Show the local date and
+// time in the device zone, and the zone with its UTC offset.
+export function dateTimeSummary(timeZone: string, locale: string, now: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      timeZone, month: "short", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit",
+    }).format(now);
+  } catch {
+    return timeZone;
+  }
+}
+
+export function timeZoneSummary(timeZone: string, now: Date = new Date()): string {
+  try {
+    const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" })
+      .formatToParts(now).find((p) => p.type === "timeZoneName")?.value ?? "GMT";
+    const offset = name === "GMT" ? "+00:00" : name.replace(/^GMT/, "");
+    return `${timeZone} · UTC${offset}`;
+  } catch {
+    return timeZone;
+  }
+}
+
 // AWAI-4358 D22: Japanese only for a Japanese locale; any other locale (ar, fr, ...) gets English, like the host's
 // default resources (android/*/res/values) and client.js resolveStoreLocale. A missing locale still means Japanese.
 export function setupLang(locale: string | undefined): SetupLang {
@@ -303,9 +327,9 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
         language: "Choose your language",
         network: "Connect to a network",
         datetime: "Check date and time",
-        account: "Bring your Awai\nto this PC.",
+        account: isPC ? "Bring your Awai\nto this PC." : "Bring your Awai\nto this device.",
         privacy: "Your data,\nyour choice.",
-        lock: "Protect this PC",
+        lock: isPC ? "Protect this PC" : "Protect this device",
         "agent-access": "Agent access",
         done: "You’re ready.",
       },
@@ -317,7 +341,9 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
         account: "Link your Awai account or set it up later.",
         privacy: "Permissions are requested when needed.",
         lock: "Set an Android screen lock.",
-        "agent-access": "Let an AI agent operate this computer over the network",
+        "agent-access": isPC
+          ? "Let an AI agent operate this computer over the network"
+          : "Let an AI agent operate this device over the network",
         done: "Start your Awai.",
       },
       networkValidated: "Connected · Internet available",
@@ -407,9 +433,9 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
       language: "言語を選択",
       network: "ネットワークに接続",
       datetime: "日時を確認",
-      account: "いつもの Awai を、\nこの PC に。",
+      account: isPC ? "いつもの Awai を、\nこの PC に。" : "いつもの Awai を、\nこの端末に。",
       privacy: "あなたが決める、\nデータの使い方。",
-      lock: "この PC を保護",
+      lock: isPC ? "この PC を保護" : "この端末を保護",
       "agent-access": "エージェントのアクセス",
       done: "準備ができました。",
     },
@@ -421,7 +447,9 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
       account: "いつものアカウントを連携するか、あとで設定できます。",
       privacy: "必要な権限は、機能を使うときに確認します。",
       lock: "画面ロックを設定して、安全にはじめましょう。",
-      "agent-access": "同じネットワークの AI エージェントにこのコンピュータを操作させる",
+      "agent-access": isPC
+        ? "同じネットワークの AI エージェントにこのコンピュータを操作させる"
+        : "同じネットワークの AI エージェントにこの端末を操作させる",
       done: "あなたの Awai を、はじめましょう。",
     },
     networkValidated: "接続済み · インターネット利用可能",

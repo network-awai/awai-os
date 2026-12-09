@@ -1520,11 +1520,16 @@
           "at": "2026-12-09T04:34:03Z",
           "measured": 0,
           "note": "tick-37: D31 (Torihiki, font scale 200%) found and fixed in this PR; open defects 0 after merge"
+        },
+        {
+          "at": "2026-12-09T05:13:48Z",
+          "measured": 0,
+          "note": "tick-39: D32 and D33 found and fixed in this PR; suite (D27 D29 D30 D33) passes on the fix build; open defects 0 after merge"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T04:34:03Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-37"
+      "measuredAt": "2026-12-09T05:13:48Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-39"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1541,9 +1546,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.6,
-      "measuredAt": "2026-12-09T04:42:19Z",
-      "measureSource": "new-angle ticks 33 keyboard-only Setup (D29), 34 mouse wheel (0), 35 small window (D30), 37 Yotei/Torihiki main views (D31), 38 Torihiki sub-views and Yotei form with keyboard (0) = 3/5",
+      "measured": 0.8,
+      "measuredAt": "2026-12-09T05:13:48Z",
+      "measureSource": "new-angle ticks 34 mouse wheel (0), 35 small window (D30), 37 Yotei/Torihiki (D31), 38 Torihiki sub-views and Yotei form (0), 39 phone setup and ja/GMT datetime (D32, D33) = 4 defects / 5 ticks",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1612,8 +1617,8 @@
           "needsOwner": false,
           "costHours": 2,
           "delta": -0.2,
-          "state": "proposed",
-          "basis": "the PC AVD never shows the phone flow (isPc sticks to PC after D30); 73 GB free, a read-only instance writes only a temporary overlay"
+          "state": "done",
+          "basis": "the PC AVD never shows the phone flow (isPc sticks to PC after D30); 73 GB free, a read-only instance writes only a temporary overlay | done tick-39: 5 phone steps fit 412x843 in en and ja; D32 fixed"
         },
         {
           "actionId": "probe-store-angles",
@@ -1736,6 +1741,11 @@
           "at": "2026-12-09T04:44:11Z",
           "measured": 0.6,
           "note": "redefined: probe-app-angles split into probe-phone-setup (no owner step, next), probe-store-angles (owner: catalog key) and probe-right-click (blocked by b-adb-609cbf)"
+        },
+        {
+          "at": "2026-12-09T05:13:48Z",
+          "measured": 0.8,
+          "note": "tick-39 (probe-phone-setup + route edge wizard-restyle): D32 phone setup copy said \"this PC\"; D33 the datetime step showed the zone id instead of the clock (GMT default on ja hard to see). Both fixed in this PR; suite.sh gains D33."
         }
       ]
     },
