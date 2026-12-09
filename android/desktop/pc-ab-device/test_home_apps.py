@@ -232,6 +232,17 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('action(page,str("home_appearance_back"),Kind.TEXT,', page)
         self.assertEqual(page.count(",Kind.TONAL,"), 4)
 
+    def test_page_view_survives_activity_relaunch(self):
+        # AWAI-4358 D38 (tick-45): a system palette change relaunched Home and dropped All apps and its query.
+        host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        client = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn('out.putString("awai.route",keptRoute)', host)
+        self.assertIn('saved.getString("awai.route")', host)
+        self.assertIn("public String takeRestoredView(){String v=restoredView;restoredView=null;return v;}", host)
+        self.assertIn("[route]||discover)();keepView();}", client)
+        self.assertIn("q=>{query=q;keepView();fill();}", client)
+        self.assertIn("const restored=restoreView();", client)
+
     def test_app_list_follows_package_changes_while_resumed(self):
         # AWAI-4358 D37 (tick-43): disabling an app while All apps was open kept its tile (124 before and after).
         host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
