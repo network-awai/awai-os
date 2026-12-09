@@ -39,10 +39,15 @@ public final class SetupPlatform {
         try{
             if(c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_PC)) return true;
             if(c.getPackageManager().hasSystemFeature("android.hardware.type.pc")) return true;
-            // Heuristic fallback: large display + no touchscreen
+            // AWAI-4358 D30: a device that started or finished the PC setup stays a PC. The size check used the window,
+            // so a split-screen or small window (< 600 dp) turned a finished PC into a phone and showed Setup again.
+            SharedPreferences pcSetup=c.getSharedPreferences("pc-setup-v1",0);
+            if(pcSetup.getBoolean("complete",false)||pcSetup.getInt("stage",0)>0) return true;
+            // Heuristic fallback: large display + no touchscreen. Measure the display (largest window), not this window.
             final int touchscreen = c.getResources().getConfiguration().touchscreen;
-            final android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
-            final float smallestDp = Math.min(dm.widthPixels, dm.heightPixels) / dm.density;
+            final android.graphics.Rect display = c.getSystemService(android.view.WindowManager.class).getMaximumWindowMetrics().getBounds();
+            final float density = c.getResources().getDisplayMetrics().density;
+            final float smallestDp = Math.min(display.width(), display.height()) / density;
             return touchscreen == android.content.res.Configuration.TOUCHSCREEN_NOTOUCH
                 || smallestDp > 600f;
         }catch(Exception e){ return false; }

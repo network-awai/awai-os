@@ -232,6 +232,14 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('action(page,str("home_appearance_back"),Kind.TEXT,', page)
         self.assertEqual(page.count(",Kind.TONAL,"), 4)
 
+    def test_pc_setup_does_not_depend_on_window_size(self):
+        # AWAI-4358 D30 (tick-35): a split-screen window under 600 dp turned a finished PC into a phone and showed Setup.
+        src = (BUILD_PY.parent / "home/src/network/awai/home/SetupPlatform.java").read_text()
+        body = src.split("static boolean isPc(Context c){", 1)[1].split("static boolean hasEthernet", 1)[0]
+        self.assertIn('if(pcSetup.getBoolean("complete",false)||pcSetup.getInt("stage",0)>0) return true;', body)
+        self.assertIn("getMaximumWindowMetrics().getBounds()", body)
+        self.assertNotIn("dm.widthPixels", body)
+
     def test_launcher3_home_filter_is_minus_one(self):
         patch = LAUNCHER3.read_text()
         touched = sorted(l[6:] for l in patch.splitlines() if l.startswith("+++ b/"))
