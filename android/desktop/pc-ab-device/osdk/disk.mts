@@ -58,7 +58,10 @@ export function reclaimPlan(d: Disk, extraGiB = 0): { picks: Reclaim[]; gainGiB:
 export function validate(d: Disk): string[] {
   const e: string[] = [];
   for (const r of d.reclaim) if (r.state === "candidate" && r.proof.kind !== "none" && !r.proof.detail.trim()) e.push(`reclaim ${r.id} claims ${r.proof.kind} without detail`);
-  for (const r of d.reclaim) if (r.state === "done" && !r.needsOwner && r.proof.kind !== "regenerable") e.push(`reclaim ${r.id} done without the owner and without regenerable proof`);
+  // Without the owner: regenerable proof, or a lossless copy deleted under the standing delegation
+  // gad-disk-reclaim (delegation.json), whose basis must record the delegate.mts verdict.
+  const delegated = (r: Disk["reclaim"][number]) => r.proof.kind === "lossless-copy" && r.proof.detail.trim() !== "" && /gad-disk-reclaim allowed/.test(r.basis ?? "");
+  for (const r of d.reclaim) if (r.state === "done" && !r.needsOwner && r.proof.kind !== "regenerable" && !delegated(r)) e.push(`reclaim ${r.id} done without the owner and without regenerable proof or a delegated lossless copy`);
   for (const j of d.jobs) if (j.state === "done" && j.measuredGiB === undefined) e.push(`job ${j.jobId} done without a measured delta`);
   if (d.floorGiB <= 0 || d.bufferGiB <= 0) e.push("floor and buffer must be positive");
   return e;

@@ -50,6 +50,15 @@ test("validate refuses a claimed proof without detail and a done job without a m
   assert.deepEqual(validate(disk()), []);
 });
 
+test("a lossless copy deleted without the owner needs the gad-disk-reclaim verdict in its basis", () => {
+  const d = disk();
+  const r = { id: "lc", path: "", sizeGiB: 1, proof: { kind: "lossless-copy" as const, detail: "GitHub release asset" }, heldBy: [], needsOwner: false, state: "done" as const, basis: "deleted" };
+  d.reclaim.push(r);
+  assert.deepEqual(validate(d), ["reclaim lc done without the owner and without regenerable proof or a delegated lossless copy"]);
+  r.basis = "delegate.mts check gad-disk-reclaim allowed (9 guards)";
+  assert.deepEqual(validate(d), []);
+});
+
 test("the gad disk thinking process has no broken links and needs no owner touch per build once the TT is done", () => {
   assert.deepEqual(check(toc()), []);
   const r = touchReport(toc());
