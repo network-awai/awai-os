@@ -2258,6 +2258,85 @@
           "basis": "First-run finished with a random test PIN (owner choice); AwaiHome home screen appeared (clock, agent Manimani, apps, button 'Awai Home を既定のホームにする'). Developer options: USB debugging and wireless debugging are ON, gad is paired, but wireless debugging shows 'IP アドレスとポート: 利用不可 (Wi-Fi が切断されています)': the unit is on Ethernet only, so adb has no transport. Test PIN removed at 02:35Z (screen lock back to スワイプ); the PIN file is deleted."
         }
       ]
+    },
+    {
+      "blockerId": "b-owner-touches-unit-readback",
+      "issueKey": "AWAI-4381",
+      "blocks": [
+        "unit-ota"
+      ],
+      "statement": "A post-OTA readback on a real unit needs the owner many times; the owner is the constraint of the unit-verification flow",
+      "metric": "owner actions per post-OTA readback cycle (toc-unit-readback.json ownerTouches)",
+      "unit": "touches",
+      "comparator": "<=",
+      "threshold": 1,
+      "probe": {
+        "kind": "manual"
+      },
+      "measured": 9,
+      "measuredAt": "2026-12-09T02:55:00Z",
+      "measureSource": "toc-unit-readback.json observed touches, 609cbf RC 126 cycle",
+      "actions": [
+        {
+          "actionId": "toc-playbooks",
+          "label": "KVM playbooks with checkpoints (tt-playbooks)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "removes t-ui-correction"
+        },
+        {
+          "actionId": "toc-auto-record",
+          "label": "decide.mts record on every owner choice (tt-auto-record)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 2,
+          "state": "proposed",
+          "basis": "removes t-record-1, t-record-2"
+        },
+        {
+          "actionId": "toc-kvm-session",
+          "label": "Measure KVM session lifetime; password-manager sign-in (tt-kvm-session)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "removes t-kvm-login when the session outlives a cycle or autofill works"
+        },
+        {
+          "actionId": "toc-status-screen",
+          "label": "AwaiHome 端末の状態 screen, shipped in the next release RC (tt-screen, tt-rc)",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 4,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "removes t-wifi-join; the RC approval is already needed for the release"
+        },
+        {
+          "actionId": "toc-standing-policy",
+          "label": "Standing unit-debug policy v1: agent drafts, owner approves once (tt-rule-policy, tt-policy-draft, tt-policy-approve)",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 1.5,
+          "delta": 3,
+          "state": "proposed",
+          "basis": "removes t-wireless-debug, t-firstrun-choice, t-pin-choice; one owner touch, not per cycle"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-09T02:55:00Z",
+          "field": "created",
+          "from": null,
+          "to": 9,
+          "reason": "owner: これを毎回私がしなくていいように osdk で action, 画面操作、工程を設計 (TOC thinking process)"
+        }
+      ]
     }
   ]
 }

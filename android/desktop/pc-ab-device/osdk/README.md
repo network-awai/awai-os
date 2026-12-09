@@ -234,3 +234,9 @@ node flow.mts admit --in flow-snapshot-awai.json --issue AWAI-1234 [--feeds-drum
 ```bash
 node ship-os.mts assess --in ship-os-7735hs.json   # add --json for machine-readable output
 ```
+
+## TOC thinking process and KVM playbooks (AWAI-4381)
+
+- `toc-unit-readback.json`: the post-OTA unit readback as a TOC thinking process (UDE, CRT, Evaporating Cloud, FRT with NBR and trims, PRT, TT). `node toc.mts check` fails on any broken link; `node toc.mts report` prints owner touches per cycle (baseline, now, after the TT) and the one-time owner steps.
+- `kvm-playbooks.json`: screen operations on the unit through the GL.iNet KVM, cut at checkpoints. `node kvm.mts compile --playbook ID` emits the PiKVM API calls per segment. Secret steps hold a name only. Run them only in the owner's logged-in KVM tab.
+- Blocker `b-owner-touches-unit-readback` (blockers-7735hs.json) tracks the same metric.
