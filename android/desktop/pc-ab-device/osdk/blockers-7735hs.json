@@ -1460,7 +1460,7 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 1,
-      "measuredAt": "2026-12-09T03:18:20Z",
+      "measuredAt": "2026-12-09T03:20:05Z",
       "measureSource": "new-angle ticks 29 122 apps (D25), 30 accessibility (D26), 31 font scale 200% (D27), 32 dark mode (D28), 33 Setup by keyboard (D29) = 5/5",
       "actions": [
         {
@@ -1501,7 +1501,17 @@
           "costHours": 2,
           "delta": -0.4,
           "state": "proposed",
-          "basis": "4 of the last 5 new-angle ticks found a defect, so new angles still find defects; the rate falls only through clean ticks"
+          "basis": "4 of the last 5 new-angle ticks found a defect, so new angles still find defects; the rate falls only through clean ticks | done so far: tick-31 font scale 200% (D27), tick-32 dark mode (D28), tick-33 keyboard-only Setup (D29); left: mouse wheel and right click, split screen"
+        },
+        {
+          "actionId": "angle-regression-suite",
+          "label": "Turn the angle probes of ticks 22-33 (rotation, RTL, renderer loss, time zone and 12/24 h, airplane mode, 100+ apps, accessibility tree and contrast, font scale 200%, dark mode, keyboard-only Setup) into one script run against every Home build, with a pass/fail line per angle",
+          "step": "workspaces/claude/awai-home-ui-loop/suite.sh; each angle restores its device setting and test PIN; results in the tick README",
+          "needsOwner": false,
+          "costHours": 3,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "Drum-buffer-rope: 10 of 11 new angles found a defect, one angle per tick, so manual probing is the constraint and a fixed defect can silently return. The suite does not lower the discovery rate directly; it stops regressions of D20-D29 and frees tick time for new angles."
         }
       ],
       "history": [
@@ -1569,6 +1579,11 @@
           "at": "2026-12-09T03:18:20Z",
           "measured": 1,
           "note": "tick-33 (keyboard-only Setup, third of probe-input-angles): D29. Every one of the last 5 new angles found a defect."
+        },
+        {
+          "at": "2026-12-09T03:20:05Z",
+          "measured": 1,
+          "note": "Redefined actions: probe-input-angles continues (2 angles left); added angle-regression-suite so the 10 probed angles are re-checked on every Home build instead of once."
         }
       ]
     },
@@ -1989,7 +2004,7 @@
         }
       ],
       "measured": 0.41,
-      "measuredAt": "2026-12-08T18:15:00Z",
+      "measuredAt": "2026-12-09T03:20:17Z",
       "measureSource": "rolling 24 h 2026-12-07T18:12Z..2026-12-08T18:12Z: 16 not-acquired, 22 success, 1 failure, 7 superseded (no Syachi runs since 16:42Z)",
       "history": [
         {
@@ -2021,6 +2036,11 @@
           "at": "2026-12-08T18:15:00Z",
           "measured": 0.41,
           "note": "First value under the rolling 24 h definition. The drop from 0.70 is the wider window (12 successes before 14:00Z), not a recovery: the not-acquired count is unchanged at 16"
+        },
+        {
+          "at": "2026-12-09T03:20:17Z",
+          "measured": 0.41,
+          "note": "re-measured: no Syachi run since 2026-12-08T16:40Z; value becomes unknown after 2026-12-09T16:40Z if no run finishes"
         }
       ]
     },
