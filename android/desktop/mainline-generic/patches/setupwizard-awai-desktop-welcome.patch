@@ -638,10 +638,10 @@ index 00000000..31fc682c
 +</resources>
 diff --git a/app/src/main/res/values/awai_setup.xml b/app/src/main/res/values/awai_setup.xml
 new file mode 100644
-index 00000000..91bd483c
+index 00000000..5c49af87
 --- /dev/null
 +++ b/app/src/main/res/values/awai_setup.xml
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,243 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- SPDX-License-Identifier: Apache-2.0 -->
 +<resources xmlns:tools="http://schemas.android.com/tools">
@@ -788,6 +788,7 @@ index 00000000..91bd483c
 +        <item name="sudItemTitleStyle">@style/AwaiSetup.ItemTitle</item>
 +        <item name="sudItemSummaryStyle">@style/AwaiSetup.ItemSummary</item>
 +        <item name="sudSectionItemTitleStyle">@style/AwaiSetup.SectionHeader</item>
++        <item name="sudSectionItemContainerStyle">@style/AwaiSetup.SectionItemContainer</item>
 +        <item name="textAppearanceListItem">@style/TextAppearance.AwaiSetup.ItemTitle</item>
 +        <item name="textAppearanceListItemSmall">@style/TextAppearance.AwaiSetup.ItemSummary</item>
 +
@@ -844,6 +845,12 @@ index 00000000..91bd483c
 +        <item name="android:fontFamily">sans-serif</item>
 +        <item name="fontFamily">sans-serif</item>
 +        <item name="android:textColor">@color/awai_setup_on_surface_variant</item>
++    </style>
++
++    <!-- A non-null background keeps RecyclerItemAdapter from filling the empty section header
++         with android:colorBackground, which showed as a band over the gradient. -->
++    <style name="AwaiSetup.SectionItemContainer" parent="SudGlifExpressiveItemContainer.SectionItem">
++        <item name="android:background">@android:color/transparent</item>
 +    </style>
 +
 +    <style name="AwaiSetup.SectionHeader" parent="SudExpressiveItemTitle.SectionHeader">
