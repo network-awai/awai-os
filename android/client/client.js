@@ -245,7 +245,10 @@ function home() {
 }
 // AWAI-4358 D34: typing in the search rebuilt every app button and re-requested every icon (no-store) per keystroke;
 // with ~120 apps the draw stalled the UI thread past 5 s (input ANR, keystrokes lost). Build the tiles once, filter by hiding.
-function drawer(){const ht=homeCopy(uiLocale());const p=page(ht.allAppsTitle,()=>navigate('home'));let grid;search(p,ht.searchAppsPlaceholder,q=>{query=q;fill();});grid=el('div','app-grid');p.append(grid);const tiles=native.apps.map(a=>({key:a.label.toLocaleLowerCase(),node:appButton(a.label,'apps',()=>launch(a.id),a.icon)}));const none=el('p','muted',ht.noMatchingApps);grid.append(...tiles.map(t=>t.node),none);function fill(){const q=query.toLocaleLowerCase();let shown=0;for(const t of tiles){const on=t.key.includes(q);t.node.style.display=on?'':'none';if(on)shown++;}none.style.display=shown?'none':'';}fill();}
+function drawer(){const ht=homeCopy(uiLocale());const p=page(ht.allAppsTitle,()=>navigate('home'));let grid;const input=search(p,ht.searchAppsPlaceholder,q=>{query=q;fill();});grid=el('div','app-grid');p.append(grid);const tiles=native.apps.map(a=>({id:a.id,key:a.label.toLocaleLowerCase(),node:appButton(a.label,'apps',()=>launch(a.id),a.icon)}));
+// AWAI-4358 D35: Enter in the search (enterKeyHint search) did nothing; it opens the first match, as launchers do.
+// Android keyboards send the action Enter with isComposing true (keyCode 13); a CJK conversion Enter is keyCode 229.
+input.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.keyCode===229||!e.isTrusted||!query)return;const t=tiles.find(t=>t.node.style.display!=='none');if(t){e.preventDefault();launch(t.id);}});const none=el('p','muted',ht.noMatchingApps);grid.append(...tiles.map(t=>t.node),none);function fill(){const q=query.toLocaleLowerCase();let shown=0;for(const t of tiles){const on=t.key.includes(q);t.node.style.display=on?'':'none';if(on)shown++;}none.style.display=shown?'none':'';}fill();}
 function onlineDelivery(app){return !(host && app.bundledDelivery) && (onlineEnvelope || native.catalogOnline);}
 function storeApps(){return Array.isArray(catalog?.apps)?catalog.apps:[];}
 function currentApp(){const apps=storeApps();return apps.find(a=>a.id===selectedId)||apps[0];}

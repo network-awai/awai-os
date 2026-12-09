@@ -60,6 +60,8 @@
   .ah-dock { position:fixed; inset-inline:0; inset-block-end:0; margin-inline:auto; inline-size:min(100% - 1.5rem,40rem);
     margin-block-end:.75rem; padding:.5rem; border-radius:999px; background:var(--surface);
     display:grid; grid-template-columns:repeat(4,1fr); gap:.25rem; box-shadow:0 2px 16px rgb(0 0 0 / .12); }
+  /* AWAI-4358 D36: a long press on a dock or launcher button selected its label (Copy / Share / Web search). */
+  .ah-dock, .ah-root button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   .ah-dock-item { min-block-size:48px; border-radius:999px; border:0; background:transparent; color:var(--text); font-size:.8125rem; cursor:pointer; }
   .ah-dock-item:hover, .ah-app:hover { background:var(--container); }
   /* D19: with a mouse, the agenda card and the Home buttons gave no hover feedback, and no control showed it was pressed.

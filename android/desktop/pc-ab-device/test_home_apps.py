@@ -232,6 +232,20 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('action(page,str("home_appearance_back"),Kind.TEXT,', page)
         self.assertEqual(page.count(",Kind.TONAL,"), 4)
 
+    def test_launcher_buttons_are_not_selectable_text(self):
+        # AWAI-4358 D36 (tick-42): a long press on the All apps dock button selected "apps".
+        ah = (BUILD_PY.parent / "agent-home/agent-home.css").read_text()
+        cc = (BUILD_PY.parent / "client/client.css").read_text()
+        self.assertIn(".ah-dock, .ah-root button { -webkit-user-select:none; user-select:none;", ah)
+        self.assertIn(".app-button { -webkit-user-select:none; user-select:none;", cc)
+
+    def test_drawer_search_enter_opens_first_match(self):
+        # AWAI-4358 D35 (tick-42): Enter in the All apps search did nothing.
+        src = (BUILD_PY.parent / "client/client.js").read_text()
+        body = src.split("function drawer(){", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("e.key!=='Enter'||e.keyCode===229||!e.isTrusted||!query", body)
+        self.assertIn("launch(t.id)", body)
+
     def test_drawer_search_filters_without_rebuilding_tiles(self):
         # AWAI-4358 D34 (tick-41): rebuilding ~120 tiles and icons per keystroke stalled the UI thread (input ANR).
         src = (BUILD_PY.parent / "client/client.js").read_text()
