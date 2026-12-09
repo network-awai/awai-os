@@ -1359,6 +1359,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-64 savedbg-* event logs; fixed-mid, fixed-onespace, fixed-long save on the first tap. network-awai/awai-os#941, squash f82f226 2026-12-09T14:10:17Z"
+        },
+        {
+          "actionId": "d47-button-no-select",
+          "label": "Itonami client: a long press on a .button selected its label and opened the Copy/Share bar; .button now has user-select:none like .app-button",
+          "step": "client.css .button user-select:none",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-64 yotei-longpress.sh: before sel Cancel / user-select text, after sel empty / none. network-awai/awai-os#945, squash f231f69 2026-12-09T15:37:23Z"
         }
       ],
       "history": [
@@ -1701,11 +1711,16 @@
           "at": "2026-12-09T14:12:09Z",
           "measured": 0,
           "note": "tick-64 found D46 and fixed it in the same tick (#941); long-title Next event card (D45) verified: h = scrollHeight = 167"
+        },
+        {
+          "at": "2026-12-09T15:38:02Z",
+          "measured": 0,
+          "note": "tick-64 found D47 (seen in the full2 D45 failure screenshot) and fixed it (#945). Full suite on Home c6657d71: 24/24 in one run at 15:17-15:36Z (RC 131 candidate)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T14:12:09Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-64"
+      "measuredAt": "2026-12-09T15:38:02Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-64 (full3 24/24, d47-after)"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1722,8 +1737,8 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-09T14:12:09Z",
+      "measured": 1,
+      "measuredAt": "2026-12-09T15:38:02Z",
       "measureSource": "workspaces/claude/awai-home-ui-loop/tick-64",
       "actions": [
         {
@@ -2042,6 +2057,11 @@
           "at": "2026-12-09T14:12:09Z",
           "measured": 0.8,
           "note": "tick-64 new angle (on-screen keyboard + names with spaces) found 1 (D46). Window ticks 59, 60, 61, 63, 64 = 0+0+2+1+1 = 4/5 = 0.8"
+        },
+        {
+          "at": "2026-12-09T15:38:02Z",
+          "measured": 0.8,
+          "note": "tick-64 found a second defect (D47), so tick-64 counts 2: window ticks 59, 60, 61, 63, 64 = 0+0+2+1+2 = 5/5 = 1.0"
         }
       ]
     },
