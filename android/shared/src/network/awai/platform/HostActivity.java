@@ -131,11 +131,26 @@ public abstract class HostActivity extends Activity {
             }
             @Override public void onPageCommitVisible(WebView view,String url) { pageVisible=true; }
             @Override public void onPageFinished(WebView view,String url) { ready=true; }
+            // AWAI-4358 D23: without this, a renderer killed for memory (or crashed) took the whole app process down;
+            // Home vanished and the system fell back to another launcher. Drop the dead WebView and rebuild the
+            // activity; after 3 losses within a minute show a message instead of rebuilding again.
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                android.util.Log.w("AwaiHost","renderer gone (crashed="+detail.didCrash()+")");
+                ready=false;
+                if(view==web){ ViewGroup parent=(ViewGroup)view.getParent(); if(parent!=null)parent.removeView(view); web=null; }
+                view.destroy();
+                long now=SystemClock.uptimeMillis();
+                if(now-rendererGoneSince>60_000){ rendererGoneSince=now; rendererGoneCount=0; }
+                if(++rendererGoneCount>3){ fail(Strings.get(HostActivity.this, "awai_renderer_failed")); return true; }
+                if(!isFinishing()&&!isDestroyed())recreate();
+                return true;
+            }
         });
         if("store".equals(mode()))AutoUpdater.sync(this);
         web.loadUrl(ORIGIN+"/awai/index.html");
-        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,()->web.evaluateJavascript("window.awaiBack ? window.awaiBack() : false",result->{ if (!"true".equals(result) && !"home".equals(mode())) finish(); }));
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,()->{ if(web==null)return; web.evaluateJavascript("window.awaiBack ? window.awaiBack() : false",result->{ if (!"true".equals(result) && !"home".equals(mode())) finish(); }); });
     }
+    private static long rendererGoneSince; private static int rendererGoneCount;
     private static WebResourceResponse denied() { return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",Collections.emptyMap(),new ByteArrayInputStream(new byte[0])); }
     private void fail(String message) { new AlertDialog.Builder(this).setTitle("Awai").setMessage(message).setPositiveButton(Strings.get(this, "awai_close"),(d,w)->finish()).show(); }
     @Override protected void onPause() { if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }

@@ -47,4 +47,5 @@
     <string name="store_notif_updated_body">Installed a newer version via automatic updates.</string>
     <string name="store_msg_install_complete">Android install completed. You can open the app from Library.</string>
     <string name="store_msg_install_incomplete">Install did not finish. Review the details and try again.</string>
+    <string name="awai_renderer_failed">The screen stopped several times. Restart the device, then open it again.</string>
 </resources>

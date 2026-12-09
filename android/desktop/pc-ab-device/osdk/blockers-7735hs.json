@@ -1196,6 +1196,16 @@
           "delta": -1,
           "state": "done",
           "basis": "tick-25 ar-fixed.log: English throughout; ja-fixed.log: Japanese throughout"
+        },
+        {
+          "actionId": "d23-renderer-gone",
+          "label": "HostActivity handles onRenderProcessGone: drop the WebView and recreate; message after 3 losses in a minute",
+          "step": "HostActivity.onRenderProcessGone, awai_renderer_failed (en/ja)",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": -1,
+          "state": "done",
+          "basis": "tick-26 fixed.log: same pid, Home back after 113 ms; fixed-4crashes.log: message on the 4th loss"
         }
       ],
       "history": [
@@ -1368,11 +1378,21 @@
           "at": "2026-12-09T00:58:40Z",
           "measured": 0,
           "note": "tick-25 fix build: ar -> English throughout, ja -> Japanese throughout; D22 1 -> 0"
+        },
+        {
+          "at": "2026-12-09T01:09:32Z",
+          "measured": 1,
+          "note": "tick-26 main build: D23, a lost WebView renderer (CDP Page.crash, as a memory kill ends) killed the Home process; the screen fell to Launcher3"
+        },
+        {
+          "at": "2026-12-09T01:09:32Z",
+          "measured": 0,
+          "note": "tick-26 fix build: Home survives a renderer loss in the same process; D23 1 -> 0"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T00:58:40Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-25"
+      "measuredAt": "2026-12-09T01:09:32Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-26"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1390,8 +1410,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop (unconfirmed observations and feature gaps not counted)"
       },
       "measured": 0.6,
-      "measuredAt": "2026-12-09T00:58:40Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop Home ticks 20,21,22,24,25: 1 (D19), 0, 1 (D20), 0, 1 (D22) = 3/5",
+      "measuredAt": "2026-12-09T01:09:32Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop Home ticks 21,22,24,25,26: 0, 1 (D20), 0, 1 (D22), 1 (D23) = 3/5",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1410,8 +1430,18 @@
           "needsOwner": false,
           "costHours": 2,
           "delta": -0.4,
+          "state": "done",
+          "basis": "0 new defects in a tick lowers the 5-tick rate by 0.2; ending at <=0.2 needs 2 clean ticks after the last find | done: tick-22 rotation (D20), tick-25 RTL (D22), tick-26 renderer loss (D23); process death no defect"
+        },
+        {
+          "actionId": "probe-next-angles",
+          "label": "Probe further angles: offline/airplane mode, time zone and 12/24 h change, many apps (100+) in All apps, TalkBack",
+          "step": "one tick per angle in workspaces/claude/awai-home-ui-loop",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": -0.4,
           "state": "proposed",
-          "basis": "0 new defects in a tick lowers the 5-tick rate by 0.2; ending at <=0.2 needs 2 clean ticks after the last find"
+          "basis": "each angle in probe-untested-angles except process death found a defect; the rate falls only through clean ticks"
         }
       ],
       "history": [
@@ -1434,6 +1464,11 @@
           "at": "2026-12-09T00:58:40Z",
           "measured": 0.6,
           "note": "tick-25 (RTL locale, second of probe-untested-angles) found D22. Untested angle left: WebView reload under memory pressure"
+        },
+        {
+          "at": "2026-12-09T01:09:32Z",
+          "measured": 0.6,
+          "note": "tick-26 (renderer loss, last of probe-untested-angles) found D23. All four listed angles now probed; next angles need defining"
         }
       ]
     },
