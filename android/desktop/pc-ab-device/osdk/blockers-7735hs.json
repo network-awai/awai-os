@@ -1339,6 +1339,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-61 run3 itonami-a11y.sh en-US japanese n:15. Fixed: network-awai/awai-os#937, squash c6e95ca 2026-12-09T12:37:14Z. tick-62 run1 en-US 0 Japanese; run3 Trade/Chart/Account tabs (real taps) 0 Japanese in visible text"
+        },
+        {
+          "actionId": "d45-next-event-card",
+          "label": "Home Next event card: title on its own line with the time below (ran together as \"12/9, 11:18 PM Title\"); agenda card min-block-size:auto so the PC grid row is not shorter than its content (118.8px row, 121px content)",
+          "step": "AgentHome.tsx title span + <time>; agent-home.css .ah-root .ah-agenda { min-block-size:auto }",
+          "needsOwner": false,
+          "costHours": 1.5,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-63 run4 home-en-US.png; run9 live CDP: 48px 119, min-content 95, auto 141 = content; run13 fits=true. network-awai/awai-os#939, squash 6046260 2026-12-09T13:49:33Z"
         }
       ],
       "history": [
@@ -1671,11 +1681,16 @@
           "at": "2026-12-09T12:38:16Z",
           "measured": 0,
           "note": "D44 fixed (#937). Torihiki en-US 0 Japanese strings on all three tabs; ja unchanged"
+        },
+        {
+          "at": "2026-12-09T13:52:37Z",
+          "measured": 0,
+          "note": "tick-63 found D45 and fixed it in the same tick (#939); 0 open"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T12:38:16Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-62"
+      "measuredAt": "2026-12-09T13:52:37Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-63"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1692,9 +1707,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.4,
-      "measuredAt": "2026-12-09T12:38:16Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-62",
+      "measured": 0.6,
+      "measuredAt": "2026-12-09T13:52:37Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-63",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2002,6 +2017,11 @@
           "at": "2026-12-09T12:38:16Z",
           "measured": 0.4,
           "note": "tick-62 was a fix tick (D44), not a new-angle tick: discovery not re-measured, stays 0.4 until the next new-angle ticks"
+        },
+        {
+          "at": "2026-12-09T13:52:37Z",
+          "measured": 0.6,
+          "note": "tick-63 new angle (Yotei event lifecycle into Home's Next event card) found 1 (D45). Window ticks 58, 59, 60, 61, 63 = 0+0+0+2+1 = 3/5 = 0.6. The cross-app angles (Itonami apps feeding Home) are finding defects that single-app angles missed"
         }
       ]
     },
@@ -3226,6 +3246,11 @@
           "at": "2026-12-09T12:38:16Z",
           "measured": 8.06,
           "note": "tick-61/62 ANR analysis: Home main thread waiting on the render thread (HardwareRenderer.nSyncAndDrawFrame / nSetStopped), 43.8 s runnable vs 7.4 s running, guest CPU pressure avg10 59-71%: starvation, not Home code. tick-62 run2 voided by a spike to 40 with one AVD (Zoom and coreaudiod top host CPU); rerun passed"
+        },
+        {
+          "at": "2026-12-09T13:52:37Z",
+          "measured": 8.06,
+          "note": "tick-63 host load 4-10 with one AVD; Home focus ANRs split out as b-home-focus-anr"
         }
       ],
       "secondaryMetric": {
@@ -3291,6 +3316,64 @@
           "delta": 1,
           "state": "proposed",
           "basis": "signing window: 3 slots after 14:47Z (apk x2 + vbmeta), OTA signatures after ~2026-12-10T08:39Z"
+        }
+      ]
+    },
+    {
+      "blockerId": "b-home-focus-anr",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "home-shell"
+      ],
+      "statement": "Awai Home raises an ANR (Input dispatching timed out, waited ~5000 ms for FocusEvent(hasFocus=true)) when it comes to the front on the loop AVD: on launch, or when another app is force-stopped and Home is underneath. The ANR window then takes input focus and swallows the next taps, so cross-app probes lose taps (tick-63: two probe events were left behind and three long-title runs could not press Save). The main thread was waiting on the render thread or already idle when dumped; schedstat shows more time runnable than running. Not yet separated: host CPU starvation of the emulator vs work Home does on resume.",
+      "metric": "Awai Home ANRs per hour of loop probing on emulator-5554",
+      "unit": "ANR/h",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "adb",
+        "how": "adb -s emulator-5554 logcat -d -b events | grep am_anr | grep network.awai.home, counted over the stated probing window (the events buffer rotates: record the window and missing coverage); /data/anr/anr_* for the main-thread stack"
+      },
+      "measured": 4,
+      "measuredAt": "2026-12-09T13:52:37Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-63: 7 ANRs at device times 21:06, 21:11, 22:27, 22:29, 22:38, 22:38, 22:43 over 105 min of probing (21:06-22:51). 21:06 and 21:11 were during the peer's second AVD. Coverage: the events buffer had rotated by 22:51; earlier entries come from tick-61/63 logs",
+      "actions": [
+        {
+          "actionId": "close-anr-before-tap",
+          "label": "Probes close an ANR window before each tap (Wait if the process is alive, Close app if dead) and verify typed text and the end state, so a lost tap cannot leave data behind",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "done",
+          "basis": "yotei-lifecycle.sh anrfix + delete retry; run13 ended with 0 events after three ANR windows"
+        },
+        {
+          "actionId": "trace-home-resume",
+          "label": "Separate starvation from Home's own resume work: record a Perfetto trace of one Home resume on the AVD (main thread and RenderThread slices, CPU wait), at low host load and at high load",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": 2,
+          "state": "proposed",
+          "basis": "traces so far are snapshots taken after the 5 s timeout"
+        },
+        {
+          "actionId": "home-anr-at-low-load",
+          "label": "Run the same Home focus count on a host without other load (gad, see b-home-host-load move-loop-to-gad)",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 1,
+          "delta": 4,
+          "state": "proposed",
+          "basis": "guest was 357% idle at the sample while host Zoom/coreaudiod/WindowServer were on top"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-09T13:52:37Z",
+          "measured": 4,
+          "note": "defined in tick-63 from 7 Home focus ANRs in 105 min of probing"
         }
       ]
     }
