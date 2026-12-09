@@ -1319,6 +1319,26 @@
           "delta": -1,
           "state": "done",
           "basis": "tick-27 fixed.log: 5:22 Tuesday December 8 four seconds after the zone change; fixed-24h.log: 17:23 with 24-hour"
+        },
+        {
+          "actionId": "d43-yotei-ui-language",
+          "label": "Yotei screen and Add event form follow the UI language (were Japanese-only)",
+          "step": "strings into homeCopy en/ja; yotei() and eventForm() read them",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-61 run1 yotei-en-US.png Japanese in English UI; run3 en-US 0 Japanese strings. network-awai/awai-os#935, squash 2f3f960 2026-12-09T12:21:02Z"
+        },
+        {
+          "actionId": "d44-torihiki-ui-language",
+          "label": "Torihiki follows the UI language: 15 Japanese strings in the English UI (Torihiki · 市場 #1, devnet・デモ専用, 単一シーケンサー, 担保の裏付けなし, マーク価格, 未取得, ...)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "tick-61 run3 itonami-a11y.sh en-US japanese n:15"
         }
       ],
       "history": [
@@ -1641,11 +1661,16 @@
           "at": "2026-12-09T11:03:08Z",
           "measured": 0,
           "note": "tick-56 suite 20/20 on b78401b (D20-D42) in one clean run; RC 130 / Home v19 verdict green, sent to the Awai OS session"
+        },
+        {
+          "at": "2026-12-09T12:21:49Z",
+          "measured": 1,
+          "note": "tick-61 Itonami apps per UI language: D43 Yotei Japanese-only in English (fixed #935), D44 Torihiki 15 Japanese strings in English (open)"
         }
       ],
-      "measured": 0,
-      "measuredAt": "2026-12-09T11:03:08Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-56"
+      "measured": 1,
+      "measuredAt": "2026-12-09T12:21:49Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-61"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1662,9 +1687,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.2,
-      "measuredAt": "2026-12-09T11:50:55Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-60",
+      "measured": 0.4,
+      "measuredAt": "2026-12-09T12:21:49Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-61",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1962,6 +1987,11 @@
           "at": "2026-12-09T11:50:55Z",
           "measured": 0.2,
           "note": "tick-60: dark theme contrast. Night mode: Home 33 and All apps 126 text nodes, 0 below WCAG AA (light theme was also 0 in tick-54). 0 defects; window ticks 55, 57, 58, 59, 60: 1/5 = 0.2"
+        },
+        {
+          "at": "2026-12-09T12:21:49Z",
+          "measured": 0.4,
+          "note": "tick-61 new angle (Itonami apps per UI language) found 2 (D43, D44). Window ticks 57, 58, 59, 60, 61 = 0+0+0+0+2 = 0.4, above 0.2 again: the language angle had only been run on Home itself"
         }
       ]
     },
@@ -3176,6 +3206,11 @@
           "at": "2026-12-09T11:13:46Z",
           "measured": 8.06,
           "note": "maturity tick: mean 8.06 (5.67-12.50) with two emulators up (the loop AVD idle, and the Awai OS session's Awai_SetupWizard_AWAI4358 starting, 30-45 min). Top CPU: launchd, Chrome, cloudd. The peer AVD is a second loop-independent load source on the same Mac; both sessions now announce emulator windows and the loop holds load-sensitive suite runs meanwhile (exploit, no owner step)"
+        },
+        {
+          "at": "2026-12-09T12:21:49Z",
+          "measured": 8.06,
+          "note": "tick-61 during the peer's second AVD (emulator-5580): load 39, Awai Home ANR dialog in front, the Yotei Add event probe could not run (dismissed with Wait). Not re-measured; one more voided probe"
         }
       ],
       "secondaryMetric": {
