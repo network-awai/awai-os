@@ -2378,8 +2378,8 @@
           "basis": "Needs owner approval for a self-hosted runner and its security boundary."
         }
       ],
-      "measured": 0.36,
-      "measuredAt": "2026-12-09T10:43:35Z",
+      "measured": 0.35,
+      "measuredAt": "2026-12-09T11:13:46Z",
       "measureSource": "runner.mts rolling 24 h to 2026-12-09T08:24:16Z: not-acquired share 0.37, 43 finished attempts",
       "history": [
         {
@@ -2441,6 +2441,11 @@
           "at": "2026-12-09T10:43:35Z",
           "measured": 0.36,
           "note": "24 h window: 0.36 of 45 finished attempts (was 0.37 of 43)"
+        },
+        {
+          "at": "2026-12-09T11:13:46Z",
+          "measured": 0.35,
+          "note": "24 h window: 0.35 of 49 finished attempts (was 0.36 of 45)"
         }
       ]
     },
@@ -3036,8 +3041,8 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 19.77,
-      "measuredAt": "2026-12-09T10:43:35Z",
+      "measured": 8.06,
+      "measuredAt": "2026-12-09T11:13:46Z",
       "measureSource": "sysctl vm.loadavg, 6 samples x 20 s",
       "actions": [
         {
@@ -3089,6 +3094,16 @@
           "delta": 19,
           "state": "proposed",
           "basis": "proposal from the Awai OS session 2026-12-09 ~10:00Z (gad /dev/kvm present, 85 GB RAM free). Disk: b-gad-disk-4349 now reads 66.5 GiB free against its 55 GiB threshold (40 GiB storage floor); an AVD with system image and userdata needs roughly 8-12 GiB, which would put gad near or under 55 and reopen that blocker, so the placement needs the owner or a reclaim first. Not the RC workspaces, not 609cbf. delta 19: the loop's host load would be gad's (0.8 at 10:00Z) instead of the Mac's (19.77 now)"
+        },
+        {
+          "actionId": "announce-emulator-windows",
+          "label": "sessions that boot a second emulator on the Mac announce it; the loop holds suite and input-timing probes until it is shut down",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0,
+          "delta": 0,
+          "state": "done",
+          "basis": "Awai OS session message 2026-12-09 about 11:10Z (Awai_SetupWizard_AWAI4358); acknowledged"
         }
       ],
       "history": [
@@ -3136,6 +3151,11 @@
           "at": "2026-12-09T11:03:08Z",
           "measured": 19.77,
           "note": "tick-56 suite ran clean at start load 16.7 (dropped to about 6); voided runs today stay at 2"
+        },
+        {
+          "at": "2026-12-09T11:13:46Z",
+          "measured": 8.06,
+          "note": "maturity tick: mean 8.06 (5.67-12.50) with two emulators up (the loop AVD idle, and the Awai OS session's Awai_SetupWizard_AWAI4358 starting, 30-45 min). Top CPU: launchd, Chrome, cloudd. The peer AVD is a second loop-independent load source on the same Mac; both sessions now announce emulator windows and the loop holds load-sensitive suite runs meanwhile (exploit, no owner step)"
         }
       ],
       "secondaryMetric": {
