@@ -347,7 +347,7 @@ export function fitDock(root, p) {
   fit(); if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fit); ro.observe(nav); if (act) ro.observe(act); }
 }
 
-export function renderTorihiki({ root, page, el, button, notify, client, state, keyStore }) {
+export function renderTorihiki({ root, page, el, button, notify, client, state, keyStore, timeFormat }) {
   const p = page(state.view === 'ticket' ? L('注文', 'Order') : 'BTC-PERP', state.view === 'ticket' ? () => { state.view = null; draw(); } : undefined);
   p.classList.add('tk-page');
   const titleBar = p.querySelector('.app-bar'); titleBar.append(el('span', 'caption muted tk-sub', state.view === 'ticket' ? 'BTC-PERP · devnet' : L('Torihiki · 市場 #1', 'Torihiki · Market #1')));
@@ -356,7 +356,9 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
   const viewKey = `${state.tab}/${state.view}`; if (state.viewKey !== undefined && state.viewKey !== viewKey) queueMicrotask(() => window.scrollTo(0, 0)); state.viewKey = viewKey;
   state.tab ??= 'trade'; state.list ??= 'book'; state.span ??= '10'; state.side ??= 0; state.flags ??= 0; state.qty ??= 1; state.candles ??= {};
   const fmt = (n) => new Intl.NumberFormat('ja-JP').format(n);
-  const time = (d) => new Intl.DateTimeFormat('ja-JP', { timeStyle: 'medium' }).format(d);
+  // AWAI-4358 D50: the fetch time was always formatted as ja-JP (24-hour, Japanese order) even in an English UI and under
+  // Android's 12-hour setting. client.js passes a formatter with the UI locale and native.is24Hour.
+  const time = timeFormat ?? ((d) => new Intl.DateTimeFormat(document.documentElement.lang || 'ja-JP', { timeStyle: 'medium' }).format(d));
   const chip = (text, tone = 'neutral') => el('span', `tk-chip ${tone}`, text);
   const stat = (label, value) => { const d = el('div', 'tk-stat'); d.append(el('span', 'caption muted', label), el('strong', '', value)); return d; };
   const banner = (n) => { const b = el('section', `tk-banner ${n.tone}`); b.setAttribute('role', n.tone === 'error' ? 'alert' : 'status'); b.append(el('strong', '', n.title), el('p', '', n.body)); if (n.retry) b.append(button(L('再試行', 'Retry'), n.retry, 'button tonal tk-retry')); return b; };
@@ -365,7 +367,7 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
   if (!client) { main.append(banner({ tone: 'error', title: L('通信の宣言を確認できません', 'Network declaration could not be confirmed'), body: L('この端末では取得も発注もできません。何も送信していません。', 'This device can neither get data nor place orders. Nothing was sent.') })); return; }
   if (state.key === undefined) { state.key = null; loadKey(keyStore).then((k) => { state.key = k; draw(); }).catch(() => { state.key = null; }); }
 
-  function draw() { root.replaceChildren(); renderTorihiki({ root, page, el, button, notify, client, state, keyStore }); }
+  function draw() { root.replaceChildren(); renderTorihiki({ root, page, el, button, notify, client, state, keyStore, timeFormat }); }
   function noticeFor(e, retry) {
     return denied(e) ? { tone: 'info', title: L('拒否しました', 'Declined'), body: state.at ? L(`何も送信していません。表示中の値は ${time(state.at)} の取得のままです。`, `Nothing was sent. The values shown are still from ${time(state.at)}.`) : L('何も送信していません。必要なときにもう一度取得できます。', 'Nothing was sent. You can get the data again when you need it.') }
       : { tone: 'error', title: L('取得できませんでした', 'Could not get the data'), body: L(`${e.message} 値は推測しません。`, `${e.message} Values are not guessed.`), retry };

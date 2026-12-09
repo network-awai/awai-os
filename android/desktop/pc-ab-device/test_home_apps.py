@@ -262,6 +262,14 @@ class HomeDefault(unittest.TestCase):
         self.assertNotIn("hour12:false", js)
         self.assertIn("{dateStyle:'medium',timeStyle:'short',...hourOpts()}", js)
 
+    def test_torihiki_time_follows_locale_and_24_hour(self):
+        # AWAI-4358 D50: Torihiki's fetch time was always Intl 'ja-JP'.
+        tk = (BUILD_PY.parent / "client/torihiki.js").read_text()
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertNotIn("Intl.DateTimeFormat('ja-JP'", tk)
+        self.assertIn("keyStore, timeFormat }); }", tk)
+        self.assertIn("timeFormat:(d)=>new Intl.DateTimeFormat(homeCopy(uiLocale()).intlLocale,{timeStyle:'medium',...hourOpts()})", js)
+
     def test_torihiki_text_follows_ui_language(self):
         # AWAI-4358 D44: Torihiki showed Japanese in an English UI. Every Japanese literal is now the first
         # argument of L(ja, en), which picks by <html lang> (set by client.js).
