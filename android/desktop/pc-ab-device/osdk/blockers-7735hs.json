@@ -2777,7 +2777,7 @@
       "threshold": 0.1,
       "probe": {
         "kind": "gh",
-        "how": "gh api actions/runs?created=>=NOW-24h, attempts/N/jobs Rust job; check-run annotation 'The job was not acquired by Runner of type hosted' = not-acquired; cancelled without it = superseded; share = not-acquired / (not-acquired + success + failure)"
+        "how": "gh api actions/runs?created=>=NOW-24h, attempts/N/jobs Rust job; check-run annotation 'The job was not acquired by Runner of type hosted' = not-acquired; cancelled without it = superseded; share = not-acquired / (not-acquired + success + failure). Script: workspaces/claude/syachi-ci/runner-share.mts [REPO] [HOURS] (read-only gh GETs; added 2026-12-10)"
       },
       "actions": [
         {
@@ -2798,7 +2798,7 @@
           "costHours": 0.5,
           "delta": 5,
           "state": "proposed",
-          "basis": "Workflow ci.yml runs-on macos-26 (timeout 45). Whether Tauri v3 / Xcode needs macos-26 is unknown; repository decision."
+          "basis": "Workflow ci.yml runs-on macos-26 (timeout 45). Whether Tauri v3 / Xcode needs macos-26 is unknown; repository decision.. 2026-12-10: share 0.57 (24 h), 0.83 (6 h); main 12 commits without a Rust result: escalated again"
         },
         {
           "actionId": "self-hosted-mac",
@@ -2808,12 +2808,12 @@
           "costHours": 2,
           "delta": 5,
           "state": "proposed",
-          "basis": "Needs owner approval for a self-hosted runner and its security boundary."
+          "basis": "Needs owner approval for a self-hosted runner and its security boundary.. 2026-12-10: share 0.57 (24 h), 0.83 (6 h); main 12 commits without a Rust result: escalated again"
         }
       ],
-      "measured": 0.35,
-      "measuredAt": "2026-12-09T11:13:46Z",
-      "measureSource": "runner.mts rolling 24 h to 2026-12-09T08:24:16Z: not-acquired share 0.37, 43 finished attempts",
+      "measured": 0.57,
+      "measuredAt": "2026-12-09T23:43:58Z",
+      "measureSource": "workspaces/claude/syachi-ci/runner-share.mts (runner-share-20261210.log)",
       "history": [
         {
           "at": "2026-12-08T15:40:00Z",
@@ -2879,6 +2879,11 @@
           "at": "2026-12-09T11:13:46Z",
           "measured": 0.35,
           "note": "24 h window: 0.35 of 49 finished attempts (was 0.36 of 45)"
+        },
+        {
+          "at": "2026-12-09T23:43:58Z",
+          "measured": 0.57,
+          "note": "24 h window: 0.57 of 42 finished attempts (24 not acquired, 18 success, 14 superseded); last 6 h 0.83 (5 of 6). Worse than 0.35 of 49 at 2026-12-09T11:13Z. The Rust job was cancelled on all 12 latest main commits (16:52Z-19:15Z) while Web (tsc, vitest) passed, so main has had no Rust result since at least 16:52Z and every main failure is this job alone. The remaining actions both need the owner: runner-label-fallback (cheapest, ci.yml:39 runs-on macos-26) and self-hosted-mac."
         }
       ]
     },
