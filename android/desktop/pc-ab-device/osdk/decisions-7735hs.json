@@ -1648,7 +1648,7 @@
       "units": [
         "609cbf"
       ],
-      "status": "draft",
+      "status": "approved",
       "expiresAt": "2026-12-31T15:00:00Z",
       "statement": "While verifying OTAs on 609cbf, the agent may choose these unit-debug options without asking each time, keeping the unit-debug-owner-gate boundaries. Every use is recorded in uses. Anything not listed still needs the owner.",
       "allowedOptions": [
@@ -1663,8 +1663,10 @@
         "OTA, flashing, disk, partition or factory reset",
         "Joining a network that needs a password"
       ],
-      "source": "Drafted by the agent (AWAI-4357 tt-policy-draft, toc-unit-readback.json). Not approved: needs the owner's approval to take effect.",
-      "uses": []
+      "source": "Drafted by the agent (AWAI-4357 tt-policy-draft). Approved by the owner, Claude Code session b1e335ef, 2026-12-09: \"unit-debug-609cbf-v1 を承認する\"",
+      "uses": [],
+      "approvedBy": "Kawasaki Jun (owner)",
+      "approvedAt": "2026-12-09T02:57:41Z"
     }
   ]
 }
