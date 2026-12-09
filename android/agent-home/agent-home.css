@@ -67,6 +67,11 @@
   /* D19: with a mouse, the agenda card and the Home buttons gave no hover feedback, and no control showed it was pressed.
      Plain :hover like the dock and app tiles above (tick-18: no hover stays after a tap and Back). */
   .ah-root .ah-agenda:hover, .ah-root .ah-tonal:hover { background:var(--container); }
+  .ah-agenda-title { font-size:1.125rem; overflow-wrap:anywhere; }
+  /* D45: .ah-card's min-block-size:48px replaces the grid item's content-based minimum, so the PC grid sized the agenda row
+     below its content (118.8px row, 121px content) and the last line ran into the card's bottom padding. auto restores
+     the content-based minimum (tested live: 48px 119, min-content 95, auto 141 = content). */
+  .ah-root .ah-agenda { min-block-size:auto; }
   .ah-root .ah-primary:hover { filter:brightness(1.1); }
   .ah-root :is(.ah-card, .ah-app, .ah-dock-item, .ah-button):not(:disabled):active { filter:brightness(.9); }
   .ah-error { color:var(--error); }

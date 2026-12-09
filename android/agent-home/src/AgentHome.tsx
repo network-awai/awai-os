@@ -174,7 +174,15 @@ export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActi
 
       <button type="button" className="ah-card ah-agenda" onClick={actions.openAgenda}>
         <span className="ah-small ah-accent">{t.today}</span>
-        <span>{nextEvent ? `${new Intl.DateTimeFormat(t.locale, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(nextEvent.at))}  ${nextEvent.title}` : t.noEvents}</span>
+        {/* AWAI-4358 D45: title and time on their own lines (they ran together as "12/9, 11:18 PM Title"). */}
+        {nextEvent ? (
+          <>
+            <span className="ah-agenda-title">{nextEvent.title}</span>
+            <time className="ah-small" dateTime={new Date(nextEvent.at).toISOString()}>
+              {new Intl.DateTimeFormat(t.locale, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(nextEvent.at))}
+            </time>
+          </>
+        ) : <span>{t.noEvents}</span>}
         <span className="ah-small ah-muted">{t.agendaHint}</span>
       </button>
 
