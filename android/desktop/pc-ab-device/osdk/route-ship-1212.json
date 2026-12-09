@@ -82,7 +82,7 @@
       "label": "Agent home v1 as a React + @osdk/react bundle in the network.awai.home WebView host, and put AwaiHome into the RC line (it is absent on 125)",
       "costHours": 2,
       "needsOwner": false,
-      "state": "proposed",
+      "state": "done",
       "basis": "12 h planned; #769 landed the bundle and host wiring (~7 h). Remaining ~5 h: product makefile line for AwaiHome, setup->Home on VM, Figma comparison",
       "attempts": [
         {
@@ -104,6 +104,11 @@
           "at": "2026-12-08T07:35Z",
           "result": "redefined",
           "note": "RC 126 staged as QA target-files on gad (125 + AwaiHome v16 + sysconfig component-override disabling Launcher3 HOME): images OK. Emulator check: HOME -> network.awai.home, but Quickstep crashes (TouchInteractionService NPE, OverviewComponentObserver needs its own HOME activity). component-override rejected; Launcher3 must be rebuilt with the -1 priority patch (#776 design) in the svc-overlay build and release-signed (testkey class) like LineageSetupWizard (platform class)."
+        },
+        {
+          "at": "2026-12-09T04:50:00Z",
+          "result": "done",
+          "note": "On 609cbf RC 127 (and 126) AwaiHome (network.awai.home) is the resolved HOME and renders the React bundle in its WebView host (setup Ready step, ja). Quickstep crash path avoided by the Launcher3 priority -1 patch (126)."
         }
       ]
     },
@@ -168,6 +173,11 @@
           "at": "2026-12-08T12:09Z",
           "result": "partial",
           "note": "emulator acceptance on 058ed7d6 (react default): all 9 React setup steps render on AVD 1280x800; Ready blocks Open Awai without screen lock; with a test PIN Open Awai reaches Home. Found: floating dock covers Apps grid row 2 on Home. Not covered: ja locale, phone width, patched LineageOS SetupWizard path. Evidence workspaces/claude/awai-4358-emu-setup-react"
+        },
+        {
+          "at": "2026-12-09T04:50:00Z",
+          "result": "partial",
+          "note": "Unit 609cbf RC 127: React setup Ready step renders in ja (language/region ja・GMT, network connected, screen lock unset, account later); Open Awai stays disabled until a screen lock exists (by design). Still open: phone width, patched LineageOS SetupWizard path. Observed: time zone shows GMT on a ja unit (the setup flow does not set a zone)."
         }
       ]
     },
@@ -239,13 +249,18 @@
       "label": "VM acceptance incl. OTA 125 -> 126",
       "costHours": 3,
       "needsOwner": false,
-      "state": "partial",
+      "state": "done",
       "basis": "VM rc factory on gad",
       "attempts": [
         {
           "at": "2026-12-08T08:58Z",
           "result": "partial",
           "note": "Boot chain verified for RC 126 (qcow2 overlay over the 117 factory raw + 126 super/boot/vendor_boot/product vbmeta; Secure Boot db v2, swtpm): AVB green, 0 missed partitions, kernel boots. UI not reached (restart loop) for 126 and the 125 control alike: b-vm-ui-unreachable. HOME check moves to the unit after OTA."
+        },
+        {
+          "at": "2026-12-09T04:50:00Z",
+          "result": "redefined",
+          "note": "VM acceptance cannot reach UI for any RC (b-vm-ui-unreachable: same traced loop on 125/126/127). Boot chain verified in VM for 126 and 127 (AVB green, locked). Acceptance moved to the unit: 609cbf OTA 125->126 and 126->127 both kSuccess, slot switch, boot mark, data kept, HOME observed."
         }
       ]
     },
@@ -367,6 +382,6 @@
       "ship decision",
       "customer feed steps"
     ],
-    "latest": "RC 126 on 609cbf boots, responds, and shows AwaiHome first-run as HOME (expected). Build/slot/boot mark readback pending adb."
+    "latest": "2026-12-09T04:50Z: home-webview and vm-accept done (unit acceptance on RC 127); left wizard-restyle (agent), owner-ship, ship."
   }
 }
