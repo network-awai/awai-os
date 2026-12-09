@@ -232,6 +232,13 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('action(page,str("home_appearance_back"),Kind.TEXT,', page)
         self.assertEqual(page.count(",Kind.TONAL,"), 4)
 
+    def test_client_pages_give_mouse_hover_feedback(self):
+        # AWAI-4358 D42: All apps tiles, back and filled buttons had no :hover style for a mouse on a PC.
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        block = css[css.index("@media (any-pointer:fine)"):]
+        for sel in (".app-button:hover .icon-box", ".app-bar .back:hover", ".button:hover"):
+            self.assertIn(sel, block)
+
     def test_setup_snapshots_report_agent_access(self):
         # AWAI-4358 D41: the Ready step showed Agent access "Off" on 609cbf while Wireless debugging was on.
         src = (BUILD_PY.parent / "home/src/network/awai/home/SetupPlatform.java").read_text()

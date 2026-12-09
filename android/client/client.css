@@ -132,6 +132,14 @@
     .home > .button { grid-column:1 / -1; grid-row:6; }
   }
 @media (prefers-reduced-motion:no-preference) { button { transition:background-color .12s ease; } }
+/* AWAI-4358 D42: with a mouse, the client pages (All apps tiles, back, filled buttons) gave no hover feedback; Home's
+   own tiles do (agent-home.css .ah-app:hover, unconditional). Limited to devices with a fine pointer (mouse); the PC AVD
+   reports pointer:coarse and any-hover:none but any-pointer:fine, so (hover:hover) would never match there. */
+@media (any-pointer:fine) {
+  .app-button:hover .icon-box { background:color-mix(in srgb, var(--primary) 14%, var(--container)); }
+  .app-bar .back:hover { background:var(--container); }
+  .button:hover:not(:disabled) { filter:brightness(1.1); }
+}
   /* AWAI-4072 PC desktop: permanent topbar so desktop is never blank. */
   .pc-desktop .pc-topbar { display:flex; gap:.5rem; flex-wrap:wrap; background:var(--surface); border-radius:999px; padding:.5rem; inline-size:100%; }
   .pc-desktop .pc-topbar-btn { flex:1 1 auto; min-block-size:48px; border-radius:999px; background:var(--container); color:var(--primary); font-size:.875rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
