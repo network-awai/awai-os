@@ -282,6 +282,13 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_consent_dialogs_follow_the_ui_language(self):
+        # AWAI-4358 D60: Torihiki's consent host and the client broker's were created without a locale (shared default ja).
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertNotIn("createClientConsentHost()", js)
+        self.assertIn("createTorihiki(domain.descriptor, location.origin, createClientConsentHost({ locale: uiLocale() }))", js)
+        self.assertLess(js.index("let native = host ?"), js.index("const broker = createClientOperationBroker("))
+
     def test_yotei_focus_survives_save_and_delete(self):
         # AWAI-4358 D59: Save and Delete re-render Yotei; focus went to <body> because the opener was replaced.
         js = (BUILD_PY.parent / "client/client.js").read_text()
