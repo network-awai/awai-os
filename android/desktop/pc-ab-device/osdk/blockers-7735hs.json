@@ -931,6 +931,16 @@
           "delta": 0,
           "state": "done",
           "basis": "RC 126 used 3 before the OTA"
+        },
+        {
+          "actionId": "window-forecast",
+          "label": "Before an RC run, count signatures in the rolling 24 h window and the free times of the oldest entries; start the run only if all its signatures fit",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.2,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "RC 128 needed 5 signatures with 7 slots left by calendar day but 2 by the window"
         }
       ],
       "history": [
@@ -950,6 +960,13 @@
           "from": 3,
           "to": 0,
           "reason": "window freed; 3 RC 126 OTA signatures made"
+        },
+        {
+          "at": "2026-12-09T08:40:00Z",
+          "field": "note",
+          "from": null,
+          "to": "refusal",
+          "reason": "07:22Z: payload signing refused, 12 signatures in the last 24 h. The agent counted the limit per calendar day; it is a rolling 24 h window. Waited for 08:13Z, then 1Password service-account reads timed out (desktop pop-up) until the owner handled it at about 08:33Z. Delay about 70 min, one OTA generation redone (6.3 GiB failed run left on gad)."
         }
       ],
       "measured": 0,

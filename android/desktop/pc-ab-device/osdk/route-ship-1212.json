@@ -345,8 +345,15 @@
       "label": "RC 128 = RC 127 + current AwaiHome bundle (D32 phone wording, D33 GMT visible, D34 All apps search freeze); stage like 127, delegated sign (4 entries), OTA 127->128 on 609cbf after owner approval",
       "costHours": 3,
       "needsOwner": false,
-      "state": "proposed",
-      "basis": "2026-12-09T06:10:00Z: D34 (#893) freezes Home with 124 apps on All apps search; RC 127 ships the older bundle. The OTA itself still needs the owner's yes, counted in owner-ship."
+      "state": "partial",
+      "basis": "2026-12-09T06:10:00Z: D34 (#893) freezes Home with 124 apps on All apps search; RC 127 ships the older bundle. The OTA itself still needs the owner's yes, counted in owner-ship.",
+      "attempts": [
+        {
+          "at": "2026-12-09T08:40:00Z",
+          "result": "partial",
+          "note": "RC 1796450128 built and signed: AwaiHome v17 from main 0073eb96 (D32-D35, D37; not D38 #898) signed home-apk #34 (75182ab2); target files staged from 127 (boot images unchanged, donor unchanged, QA verify ok); product vbmeta #35 (6d99df37, rollback 5); full A/B OTA payload sigs #36/#37, whole-file #38; signed OTA 5cb47622 (1318966131 B) verifies against the OTA release cert. Left: release manifest (owner 1Password), prerelease asset, feed offer 127->128 and the OTA to 609cbf (owner approval)."
+        }
+      ]
     },
     {
       "actionId": "owner-ship",
