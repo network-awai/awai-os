@@ -290,6 +290,11 @@
           "at": "2026-12-09T00:55:00Z",
           "result": "partial",
           "note": "Owner approved 2026-12-09 (\"3 件とも進めて\"). 609cbf on 1796450125 slot _b, AVB green; user-data marker /sdcard/Download/awai-4357-marker.txt written. Updater (feed path, ota.awai.network) offered ebcfb031 (1.3 GB full); Install pressed 00:43Z, update_engine streamed from the public release asset, FilesystemVerifier + Postinstall kSuccess, 'Update successfully applied, waiting to reboot' 00:45:11Z; reboot via the Updater button 00:45:47Z. Unit answers ping 00:48Z, but adb did not return (service.adb.tcp.port=5555 is not persistent; no open port 5555/37000-44000, no mdns). Not yet verified: build 1796450126, slot change, boot-success mark, marker persistence, HOME. GL.iNet KVM web UI needs the owner's login (1Password transport_error)."
+        },
+        {
+          "at": "2026-12-09T02:00:00Z",
+          "result": "partial",
+          "note": "KVM frame ~02:00Z (owner logged in to glkvm.local): wallpaper and gesture bar only; no status bar, no clock, no HOME content, ~75 min after the RC 126 reboot. A click on empty wallpaper changed nothing (input forwarding unconfirmed). adb still unreachable. Evidence: workspaces/claude/awai-4357-unit-ota/2026-12-09 (PNG + SHA256SUMS)."
         }
       ]
     },
@@ -331,7 +336,7 @@
     }
   ],
   "computed": {
-    "at": "2026-12-09T00:55:00Z",
+    "at": "2026-12-09T02:00:00Z",
     "hoursToDeadline": 83.4,
     "hoursToFreeze": 59.4,
     "H1 WebView home": "20.3 h work left (was 23.3 at tick 28; #773 took 3 h off wizard-restyle), 3 owner steps",
@@ -343,6 +348,6 @@
       "ship decision",
       "customer feed steps"
     ],
-    "latest": "unit-ota partial: RC 126 applied on 609cbf through the public feed (kSuccess) and rebooted; post-reboot readback blocked (adb gone, KVM login)."
+    "latest": "unit-ota partial: RC 126 applied on 609cbf; post-reboot screen shows wallpaper only (no status bar, no HOME). Build unverified."
   }
 }
