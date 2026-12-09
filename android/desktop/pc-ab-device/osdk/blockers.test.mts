@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkPasses, closes, evaluate, gap, redefine, type Blocker } from "./blockers.mts";
+import { checkPasses, closes, evaluate, gap, numericErrors, redefine, type Blocker } from "./blockers.mts";
+import { readFileSync } from "node:fs";
 
 const disk: Blocker = {
   blockerId: "b", issueKey: "X-1", blocks: [], statement: "", metric: "free", unit: "GiB", comparator: ">=", threshold: 100,
@@ -54,4 +55,10 @@ test("http-probes checks: status and body decide pass/fail (AWAI-4366)", () => {
   assert.equal(checkPasses("json-ok", 200, '{"ok":true}'), true);
   assert.equal(checkPasses("json-ok", 200, '{"ok":false,"requested-model":"mishima"}'), false);
   assert.equal(checkPasses("json-ok", 200, "error code: 502"), false);
+});
+
+test("every action in blockers-7735hs.json has a numeric delta and costHours, so the ranker can use it", () => {
+  const doc = JSON.parse(readFileSync(new URL("./blockers-7735hs.json", import.meta.url), "utf8"));
+  assert.deepEqual(numericErrors(doc.blockers), []);
+  assert.deepEqual(numericErrors([{ ...disk, actions: [{ ...disk.actions[0], delta: "1" as unknown as number }] }]), ["b/owner-big: delta is not a number"]);
 });

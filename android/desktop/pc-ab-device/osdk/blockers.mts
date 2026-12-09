@@ -52,6 +52,16 @@ export function gap(b: Pick<Blocker, "comparator" | "threshold" | "measured">): 
 }
 
 /** Whether an action alone closes the gap: by moving the metric, or by lowering the threshold to the measured value. */
+/** Actions the ranker cannot use: delta or costHours that is not a finite number. */
+export function numericErrors(bs: Blocker[]): string[] {
+  const e: string[] = [];
+  for (const b of bs) for (const a of b.actions ?? []) {
+    if (typeof a.delta !== "number" || !Number.isFinite(a.delta)) e.push(`${b.blockerId}/${a.actionId}: delta is not a number`);
+    if (typeof a.costHours !== "number" || !Number.isFinite(a.costHours)) e.push(`${b.blockerId}/${a.actionId}: costHours is not a number`);
+  }
+  return e;
+}
+
 export function closes(b: Blocker, a: Action): boolean {
   const g = gap(b);
   if (a.newThreshold !== undefined) return gap({ ...b, threshold: a.newThreshold }) === 0;
