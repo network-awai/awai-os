@@ -544,7 +544,9 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
   }
   function tabs() {
     const nav = el('nav', 'tk-tabs'); nav.setAttribute('aria-label', 'Torihiki');
-    for (const [k, l] of [['trade', L('取引', 'Trade')], ['chart', L('チャート', 'Chart')], ['account', L('口座', 'Account')]]) { const b = button('', () => { state.tab = k; state.view = null; draw(); }, 'tk-tab'); b.setAttribute('aria-pressed', String(state.tab === k)); const pill = el('span', 'tk-pill'); pill.append(icon(k)); b.append(pill, el('span', '', l)); nav.append(b); }
+    // AWAI-4358 D58: the tabs are navigation, marked like the Store's nav (aria-current=page on the selected one). With
+    // aria-pressed TalkBack read each tab as a toggle button ("Chart, toggle button, not pressed").
+    for (const [k, l] of [['trade', L('取引', 'Trade')], ['chart', L('チャート', 'Chart')], ['account', L('口座', 'Account')]]) { const b = button('', () => { state.tab = k; state.view = null; draw(); }, 'tk-tab'); if (state.tab === k) b.setAttribute('aria-current', 'page'); const pill = el('span', 'tk-pill'); pill.append(icon(k)); b.append(pill, el('span', '', l)); nav.append(b); }
     root.append(nav);
   }
   /** Signing needs this session's devnet /head and the account's next nonce; each read is its own consent. */
