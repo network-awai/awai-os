@@ -588,5 +588,8 @@
       "effect": "No cable and no coexistence setting per readback",
       "state": "done"
     }
+  ],
+  "notes": [
+    "2026-12-09T09:40:00Z: approvals for pilot RC/OTA on 609cbf are delegated (rc-pilot-ota-609cbf); the irreducible owner touch per cycle is the release manifest 1Password prompt until that key is delegated or a pilot manifest key exists (owner decision)."
   ]
 }

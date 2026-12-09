@@ -2523,6 +2523,16 @@
           "delta": 11,
           "state": "proposed",
           "basis": "rank: owner-ship/ship (route), then inference rails (5), syachi runner (2), syachi UI (1), PXE-first (2), q-dev-flavor, q-proximity"
+        },
+        {
+          "actionId": "standing-delegation",
+          "label": "Replace per-run owner approvals for pilot RCs on 609cbf and gad disk reclaim with guarded standing delegations (delegation.json)",
+          "step": "elevate",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 2,
+          "state": "done",
+          "basis": "owner asked for it 2026-12-09T09:40:00Z; removes 'RC 129 start' and per-file disk approvals from the queue"
         }
       ],
       "history": [
@@ -2553,6 +2563,13 @@
           "from": 13,
           "to": 14,
           "reason": "recount: 10 owner actions on open blockers [('b-bios-pxe-first-609cbf', 'tpm-recommission-nvme-first'), ('b-bios-pxe-first-609cbf', 'accept-pxe-first'), ('b-media-inference-rails', 'mishima-capacity'), ('b-media-inference-rails', 'itonami-default-qwen4'), ('b-media-inference-rails', 'gad-comfy-or-move'), ('b-media-inference-rails', 'gad-web-origin-ip'), ('b-media-inference-rails', 'dougaka-token'), ('b-syachi-ui-defects', 'filterlist-checkbox-name'), ('b-syachi-macos-runner', 'runner-label-fallback'), ('b-syachi-macos-runner', 'self-hosted-mac')] + undecided ['q-pxe-first', 'q-dev-flavor', 'q-proximity'] (q-pxe-first counted once with its blocker) + route owner-ship, ship; closed 10 stale owner actions on cleared blockers: ['b-gad-disk-4349/sda-stranded', 'b-gad-disk-4349/release-after-window', 'b-gad-disk-4349/remote-cache', 'b-adb-609cbf/setup-agent-rc', 'b-adb-609cbf/owner-wireless-debug', 'b-adb-609cbf/usb-cable', 'b-policy-hook-sparsebundle/owner-scope-rule', 'b-comet-video-609cbf/owner-hdmi-check', 'b-comet-video-609cbf/atx-wire', 'b-signing-window/owner-raise-limit']"
+        },
+        {
+          "at": "2026-12-09T09:40:00Z",
+          "field": "note",
+          "from": null,
+          "to": "delegation",
+          "reason": "RC/OTA on 609cbf and disk reclaim on gad leave the owner queue while their guards hold"
         }
       ]
     },

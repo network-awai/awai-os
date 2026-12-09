@@ -208,6 +208,11 @@
       "id": "609cbf-rc128-readback",
       "statement": "RC 1796450128 on 609cbf via the pilot feed (#905): applied in 76 s (kSuccess), slot _b -> _a, green, locked, boot_completed, bootreason reboot,ota, vold boot mark 09:02:53Z, user-data marker kept, HOME network.awai.home v17 (versionName 0.1.16) showing the React setup Ready step. Defect: the Ready step's Agent access row reads 'オフ・接続不可' although adb_wifi_enabled=1, network.awai.agentaccess is installed and gad is connected over Wi-Fi TLS adb.",
       "source": "gad adb 192.168.1.35:37551, 2026-12-09T08:59-09:05Z (AWAI-4357)"
+    },
+    {
+      "id": "standing-delegation-rc-disk",
+      "statement": "Owner decision 2026-12-09: the owner should not be the rate-limiting step for pilot RCs on 609cbf or for gad disk reclaim. Standing delegations rc-pilot-ota-609cbf and gad-disk-reclaim (delegation.json, delegate.mts) let the agent decide when every measured guard holds; a failed or unknown guard goes back to the owner. The ship decision, other units/channels, keys, rollback index, boot chain, wipes and other sessions' files stay with the owner. The release manifest key is not delegated, so its 1Password prompt remains one owner touch per RC.",
+      "source": "owner in chat: \"RC 129 を作って 609cbf に入れて という判断はなぜ私が必要なの? 私が律速段階にならないように、osdk agent で判断できるようにして. gad の disk resource 制御も同様に. TOC理論に基づいて\""
     }
   ],
   "tasks": [
