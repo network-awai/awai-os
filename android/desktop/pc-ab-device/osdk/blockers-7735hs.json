@@ -2111,6 +2111,13 @@
           "from": 16,
           "to": 13,
           "reason": "owner approved unit-ota, AVD recreation and Orca restart (\"3 件とも進めて\")"
+        },
+        {
+          "at": "2026-12-09T02:36:00Z",
+          "field": "note",
+          "from": null,
+          "to": "3 decided, 1 new",
+          "reason": "owner decided firstrun-walk, lock-test-pin-cleared; new q-609cbf-adb-transport"
         }
       ]
     },
@@ -2121,8 +2128,8 @@
       "threshold": 0,
       "comparator": "<=",
       "unit": "facts",
-      "measured": 4,
-      "measuredAt": "2026-12-09T02:25:00Z",
+      "measured": 3,
+      "measuredAt": "2026-12-09T02:36:00Z",
       "measureSource": "GL.iNet KVM HDMI frame",
       "probe": {
         "kind": "manual"
@@ -2166,6 +2173,20 @@
           "from": 1,
           "to": 4,
           "reason": "build, slot, boot mark, HOME package unverified"
+        },
+        {
+          "at": "2026-12-09T02:36:00Z",
+          "field": "note",
+          "from": null,
+          "to": "HOME observed",
+          "reason": "First-run finished with a random test PIN (owner choice); AwaiHome home screen appeared (clock, agent Manimani, apps, button 'Awai Home を既定のホームにする'). Developer options: USB debugging and wireless debugging are ON, gad is paired, but wireless debugging shows 'IP アドレスとポート: 利用不可 (Wi-Fi が切断されています)': the unit is on Ethernet only, so adb has no transport. Test PIN removed at 02:35Z (screen lock back to スワイプ); the PIN file is deleted."
+        },
+        {
+          "at": "2026-12-09T02:36:00Z",
+          "field": "measured",
+          "from": 4,
+          "to": 3,
+          "reason": "HOME observed as AwaiHome on screen; build, slot, boot mark still unverified (default-home flag also open)"
         }
       ],
       "actions": [
@@ -2203,7 +2224,7 @@
           "needsOwner": true,
           "costHours": 0.1,
           "delta": 1,
-          "state": "proposed",
+          "state": "done",
           "basis": "Re-defined from the RC 126 staging script (derive.py on gad): 1796450126 = 1796450125 + AwaiHome (network.awai.home, product app, PRESIGNED) with a component override that makes it HOME instead of Launcher3. AwaiHome is installed for the first time, so it starts at its own first-run (ようこそ / はじめる, the 9-step flow D5 tests on the AVD). This is expected for a new HOME, not a reset of Android setup state. HOME check: AwaiHome in front as HOME = pass."
         },
         {
@@ -2225,6 +2246,16 @@
           "delta": 0,
           "state": "proposed",
           "basis": "Re-defined from the RC 126 staging script (derive.py on gad): 1796450126 = 1796450125 + AwaiHome (network.awai.home, product app, PRESIGNED) with a component override that makes it HOME instead of Launcher3. AwaiHome is installed for the first time, so it starts at its own first-run (ようこそ / はじめる, the 9-step flow D5 tests on the AVD). This is expected for a new HOME, not a reset of Android setup state. HOME check: AwaiHome in front as HOME = pass."
+        },
+        {
+          "actionId": "owner-adb-transport-609cbf",
+          "label": "Owner: choose the adb transport for 609cbf (Wi-Fi join by the owner, or Agent access), see q-609cbf-adb-transport",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.2,
+          "delta": 3,
+          "state": "proposed",
+          "basis": "First-run finished with a random test PIN (owner choice); AwaiHome home screen appeared (clock, agent Manimani, apps, button 'Awai Home を既定のホームにする'). Developer options: USB debugging and wireless debugging are ON, gad is paired, but wireless debugging shows 'IP アドレスとポート: 利用不可 (Wi-Fi が切断されています)': the unit is on Ethernet only, so adb has no transport. Test PIN removed at 02:35Z (screen lock back to スワイプ); the PIN file is deleted."
         }
       ]
     }
