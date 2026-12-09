@@ -1469,6 +1469,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-74 font200b form.png -> fixed: 400 px = field, full value visible. network-awai/awai-os#966, squash 01a72a1 2026-12-09T21:01:02Z (next RC)"
+        },
+        {
+          "actionId": "d58-torihiki-tabs-current",
+          "label": "Torihiki tabs were toggle buttons (aria-pressed on all three); now aria-current=page on the selected tab like the Store nav",
+          "step": "torihiki.js tabs, client.css",
+          "needsOwner": false,
+          "costHours": 0.75,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-75 dark vs fixed: one tab current per view, no aria-pressed, contrast 0 low. TalkBack output not verified (no accessibility service on the AVD). network-awai/awai-os#968, squash 75b2d42 2026-12-09T21:09:25Z (next RC)"
         }
       ],
       "history": [
@@ -1866,11 +1876,16 @@
           "at": "2026-12-09T21:01:37Z",
           "measured": 0,
           "note": "tick-74 found D57 and fixed it (#966)"
+        },
+        {
+          "at": "2026-12-09T21:09:54Z",
+          "measured": 0,
+          "note": "tick-75 found D58 and fixed it (#968)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T21:01:37Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-74"
+      "measuredAt": "2026-12-09T21:09:54Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-75"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1887,9 +1902,9 @@
         "kind": "manual",
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-09T21:01:37Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-74",
+      "measured": 0.6,
+      "measuredAt": "2026-12-09T21:09:54Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-75",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2252,6 +2267,11 @@
           "at": "2026-12-09T21:01:37Z",
           "measured": 0.8,
           "note": "tick-74 new angle (Yotei dialogs at a 200% font) found 1 (D57). Window ticks 70, 71, 72, 73, 74 = 2+0+0+1+1 = 4/5 = 0.8"
+        },
+        {
+          "at": "2026-12-09T21:09:54Z",
+          "measured": 0.6,
+          "note": "tick-75 new angle (Torihiki in dark theme) found 1 (D58). Window ticks 71, 72, 73, 74, 75 = 0+0+1+1+1 = 3/5 = 0.6"
         }
       ]
     },
