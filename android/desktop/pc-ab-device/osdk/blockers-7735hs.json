@@ -1540,11 +1540,16 @@
           "at": "2026-12-09T06:44:46Z",
           "measured": 0,
           "note": "tick-43: D37 found and fixed in this PR; open defects 0 after merge"
+        },
+        {
+          "at": "2026-12-09T07:12:29Z",
+          "measured": 0,
+          "note": "tick-44: regression suite 15/15 pass on main 3fdec85; 0 regressions of D20-D37"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T06:44:46Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-43"
+      "measuredAt": "2026-12-09T07:12:29Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-44 (suite 15/15 on main 3fdec85)"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1562,7 +1567,7 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 1.4,
-      "measuredAt": "2026-12-09T06:44:46Z",
+      "measuredAt": "2026-12-09T07:12:29Z",
       "measureSource": "new-angle ticks 39 phone setup and ja/GMT (D32, D33), 40 phone Home (0), 41 typing in search (D34), 42 launch from search and long press (D35, D36), 43 hardware keyboard (0) and package changes while Home is in front (D37) = 7 defects / 5 ticks",
       "actions": [
         {
@@ -1607,13 +1612,13 @@
         },
         {
           "actionId": "angle-regression-suite",
-          "label": "Turn the angle probes of ticks 22-33 (rotation, RTL, renderer loss, time zone and 12/24 h, airplane mode, 100+ apps, accessibility tree and contrast, font scale 200%, dark mode, keyboard-only Setup) into one script run against every Home build, with a pass/fail line per angle",
+          "label": "Run the angle regression suite (suite.sh: D20, D22-D27, D29-D31, D33-D37) against every merged Home build, with a pass/fail line per defect",
           "step": "workspaces/claude/awai-home-ui-loop/suite.sh; each angle restores its device setting and test PIN; results in the tick README",
           "needsOwner": false,
           "costHours": 3,
           "delta": 0,
           "state": "done",
-          "basis": "Drum-buffer-rope: 10 of 11 new angles found a defect, one angle per tick, so manual probing is the constraint and a fixed defect can silently return. The suite does not lower the discovery rate directly; it stops regressions of D20-D29 and frees tick time for new angles. | done 2026-12-09 tick-36: suite.sh covers D20, D22-D27, D29, D30; first run on main 0cfd0cc 9/9 pass after fixing 4 suite faults (precondition, CDP retries, D29 check scope, counters); D26 flaky once under host load"
+          "basis": "Drum-buffer-rope: 10 of 11 new angles found a defect, one angle per tick, so manual probing is the constraint and a fixed defect can silently return. The suite does not lower the discovery rate directly; it stops regressions of D20-D29 and frees tick time for new angles. | done 2026-12-09 tick-36: suite.sh covers D20, D22-D27, D29, D30; first run on main 0cfd0cc 9/9 pass after fixing 4 suite faults (precondition, CDP retries, D29 check scope, counters); D26 flaky once under host load | 2026-12-09 tick-44: 15/15 pass on main 3fdec85 (after D34-D37), 24.5 min; longer than a 15-minute tick, so it runs once per merged Home build, not every tick"
         },
         {
           "actionId": "probe-app-angles",
@@ -1654,6 +1659,16 @@
           "delta": -0.2,
           "state": "blocked",
           "basis": "the emulator delivers console mouse events as touch and adb input mouse has no secondary button (tick-34)"
+        },
+        {
+          "actionId": "probe-system-angles",
+          "label": "Probe angles where Android system UI meets Home: wallpaper and Material You color change, notification shade and quick settings over Home, app install from outside (adb/MDM) while All apps is open, low storage, a second user",
+          "step": "one tick per angle in workspaces/claude/awai-home-ui-loop; each probe restores its setting",
+          "needsOwner": false,
+          "costHours": 2.5,
+          "delta": -0.4,
+          "state": "todo",
+          "basis": "tick-43: the package-change angle found D37; the last 5 new-angle ticks found 7 defects (1.4 per tick), so new angles still pay. Ending at <=0.2 needs clean new-angle ticks; this list is the next buffer of untested angles."
         }
       ],
       "history": [
@@ -1781,6 +1796,11 @@
           "at": "2026-12-09T06:44:46Z",
           "measured": 1.4,
           "note": "tick-43: keyboard Tab/Enter/Escape walk 0 defects; D37 app list ignored package changes while Home was in front (disabled app kept its tile). Fixed in this PR, added to suite.sh"
+        },
+        {
+          "at": "2026-12-09T07:12:29Z",
+          "measured": 1.4,
+          "note": "tick-44: no new angle (suite run); value unchanged at 1.4. All earlier discovery actions done or owner-blocked; added probe-system-angles as the next action"
         }
       ]
     },
