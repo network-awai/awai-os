@@ -3099,7 +3099,7 @@
       "blocks": [
         "route edge wizard-restyle: patched LineageSetupWizard (#795 Theme.AwaiSetup) in an RC"
       ],
-      "statement": "The RC line ships LineageSetupWizard from the Dec 4 build with only the welcome-page patch. Building the #795 restyle needs a Lineage source tree with build output; none exists on gad for x86_64, and the arm64 AVD tree belongs to another session. A full x86_64 sync/build does not fit the disk buffer (46 GiB free, floor 40).",
+      "statement": "The RC line ships LineageSetupWizard from the Dec 4 build with only the welcome-page patch. Building the #795 restyle needs a Lineage source tree with build output; none exists on gad for x86_64, and the arm64 AVD tree belongs to another session. A full x86_64 sync/build does not fit the disk buffer (46 GiB free, floor 40). Redefined 10:40Z: an x86_64 tree exists after all (/home/gad/awai-desktop-e0b6e768/src, out virtio_x86_64; the codex awai-4244 recipe built the Dec 4 APK from it with a clean pinned SetupWizard 1d158e23 bound over the dirty lower tree).",
       "metric": "RCs on the ship line carrying the #795 SetupWizard restyle",
       "unit": "RC",
       "comparator": ">=",
@@ -3115,8 +3115,8 @@
           "needsOwner": false,
           "costHours": 3,
           "delta": 1,
-          "state": "proposed",
-          "basis": "APK has no native code to check before use; provisioning acceptance only on VM/emulator (unit wipe is never delegated)"
+          "state": "refused",
+          "basis": "APK has no native code to check before use; provisioning acceptance only on VM/emulator (unit wipe is never delegated); not needed: x86_64 tree found"
         },
         {
           "actionId": "defer-after-ship",
@@ -3125,8 +3125,18 @@
           "needsOwner": true,
           "costHours": 0.1,
           "delta": 1,
-          "state": "proposed",
-          "basis": "React setup (9 steps) is accepted on 609cbf and emulator; LineageOS pages are functional, only unstyled"
+          "state": "refused",
+          "basis": "React setup (9 steps) is accepted on 609cbf and emulator; LineageOS pages are functional, only unstyled; owner 2026-12-09: \"12/12 に入れる\""
+        },
+        {
+          "actionId": "build-x86-wizard",
+          "label": "Build LineageSetupWizard with the current patch (#795) from the pinned e0b6e768 tree, read-only lower + overlay, out on a zstd btrfs loop in awai-4358-setupwizard-build; floor guard 42 GiB",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": 1,
+          "state": "in-progress",
+          "basis": "gad 57 GiB after reclaiming RC 126/127 (evidence archived to awai-4357-evidence-rc126-127, OTAs are GitHub assets); previous from-scratch build 13409 steps, 18 GiB out uncompressed"
         }
       ]
     }
