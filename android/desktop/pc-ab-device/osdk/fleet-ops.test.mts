@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   EVENTS_PROGRAM, FLEET_GATED_STATES, FLEET_OPERATION_EDGES, FLEET_OPERATION_KINDS, FleetError, Journal, PXE_PROGRAM, HOSTED_PROGRAM, VM_STEP,
-  GBL_BUILD_STEP, VM_SIGN_STEP, VM_UEFI_STEP, WIPE_PROGRAM,
+  GBL_BUILD_STEP, VM_SIGN_STEP, VM_UEFI_STEP, WIPE_PROGRAM, VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_INSTALLER_STEP, MISC_RECOVERY_DEFAULTS,
   NET_PROGRAM, escalationRefusal, main, shellQuote, osdkParams, parseBoot, splitVmBoots, transition, type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
 
@@ -263,7 +263,7 @@ test("host programs reach the remote shell unchanged (ssh joins its arguments in
   }
 });
 
-const HOST_PROGRAMS = { PXE_PROGRAM, WIPE_PROGRAM, EVENTS_PROGRAM, HOSTED_PROGRAM, NET_PROGRAM, VM_STEP, GBL_BUILD_STEP, VM_SIGN_STEP, VM_UEFI_STEP };
+const HOST_PROGRAMS = { PXE_PROGRAM, WIPE_PROGRAM, EVENTS_PROGRAM, HOSTED_PROGRAM, NET_PROGRAM, VM_STEP, GBL_BUILD_STEP, VM_SIGN_STEP, VM_UEFI_STEP, VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_INSTALLER_STEP };
 
 test("host programs are valid Python and never start a shell (AWAI-4373)", async () => {
   const { execFileSync } = await import("node:child_process");
@@ -376,4 +376,60 @@ test("vm-uefi-keys-test runs each scenario's boots and fails on a wrong verdict 
   const missing = String(await main(["plan", "--kind", "vm-uefi-keys-test", "--param", "scenario=append", "--param", `dbUki=${dir}/a.efi`], { writer: w }));
   const refused = await main(["run", "--operation", missing, "--approval", "x"], { writer: w, runner: () => assert.fail("must not run"), gate: gate([]) }) as { summary: string };
   assert.match(refused.summary, /dbxUki/);
+});
+
+test("VM checks of AWAI-4376 send validated input to their hosted step and judge its result", async () => {
+  const w = writer();
+  const seen: Record<string, unknown>[] = [];
+  const hosted = (step: string, answer: Record<string, unknown>): HostRunner => (program, input) => {
+    assert.equal(program, HOSTED_PROGRAM);
+    assert.equal(input.program, step);
+    assert.equal(input.user, "root");
+    seen.push(input.input as Record<string, unknown>);
+    return answer;
+  };
+  const run = async (args: string[], runner: HostRunner, installerTree?: (rev: string) => Buffer) => {
+    const op = String(await main(["plan", ...args], { writer: w }));
+    const { runOperation } = await import("./fleet-ops.mts");
+    return runOperation({ writer: w, runner, gate: gate([]), installerTree }, op, "vm only, AWAI-4376");
+  };
+  const dir = "dir=/home/gad/github/workspaces/claude/live";
+
+  // Live ISO: adb uid and boot_completed decide; a bad gpu never reaches the host.
+  const live = await run(["--kind", "vm-live-iso-check", "--param", dir], hosted(VM_LIVE_ISO_STEP,
+    { ok: true, bootSecondsUpperBound: 40, props: { fingerprint: "Generic/x" }, screenHasContent: true }));
+  assert.equal(live.state, "done", live.summary);
+  assert.deepEqual([seen[0].gpu, seen[0].secs], ["std", 900]);
+  assert.equal((await run(["--kind", "vm-live-iso-check", "--param", dir, "--param", "gpu=pkill"], () => assert.fail("must not run"))).state, "failed");
+  const busy = await run(["--kind", "vm-live-iso-check", "--param", dir], hosted(VM_LIVE_ISO_STEP, { ok: false, error: "port(s) [10829] already in use" }));
+  assert.deepEqual([busy.state, /10829/.test(busy.summary)], ["failed", true]);
+
+  // Misc-only Recovery: the 2026-12-06 inputs by default, any of them overridable; one failed check fails the run.
+  const misc = await run(["--kind", "vm-misc-recovery-test", "--param", "bootImg=/home/gad/github/workspaces/claude/tf/boot.img"],
+    hosted(VM_MISC_RECOVERY_STEP, { ok: true, checks: { "1-normal": true, "2-recovery-refused": true, userdataKept: true } }));
+  assert.equal(misc.state, "done", misc.summary);
+  const sent = seen[seen.length - 1];
+  assert.equal(sent.bootImg, "/home/gad/github/workspaces/claude/tf/boot.img");
+  assert.equal(sent.migrate, MISC_RECOVERY_DEFAULTS.migrate);
+  assert.equal(sent.minFreeGb, 20);
+  const kept = await run(["--kind", "vm-misc-recovery-test"], hosted(VM_MISC_RECOVERY_STEP, { ok: false, error: "failed: userdataKept", checks: { userdataKept: false } }));
+  assert.deepEqual([kept.state, /userdataKept FAILED/.test(kept.summary)], ["failed", true]);
+  assert.equal((await run(["--kind", "vm-misc-recovery-test", "--param", "vbmeta=/etc/passwd"], () => assert.fail("must not run"))).state, "failed");
+
+  // Installer: the tree of the given commit travels with its digest; actions must be qmp.py tokens; 1366 wide picks virtio-vga.
+  const rev = "c".repeat(40), tree = Buffer.from("installer tree");
+  const iso = "iso=/home/gad/github/workspaces/claude/x/installer.iso";
+  const installer = await run(["--kind", "vm-installer-test", "--param", iso, "--param", `installerRev=${rev}`, "--param", "size=1366x768",
+    "--param", "actions=wait:90 shot:a.png key:ret click:640,360 type:yes", "--param", "compare=yes"],
+    hosted(VM_INSTALLER_STEP, { ok: true, checks: { qmp: true, usedUnchanged: true, compare: true } }), (r) => (assert.equal(r, rev), tree));
+  assert.equal(installer.state, "done", installer.summary);
+  const given = seen[seen.length - 1];
+  assert.deepEqual([given.vga, given.width, given.height, given.compare, given.overlay], ["virtio-vga", 1366, 768, true, false]);
+  assert.deepEqual(given.actions, ["wait:90", "shot:a.png", "key:ret", "click:640,360", "type:yes"]);
+  assert.equal(Buffer.from(String(given.tree), "base64").toString(), "installer tree");
+  for (const bad of ["shot:../x.png", "key:ret;reboot", "quit"]) {
+    const refused = await run(["--kind", "vm-installer-test", "--param", iso, "--param", `installerRev=${rev}`, "--param", `actions=${bad}`],
+      () => assert.fail("must not run"), () => tree);
+    assert.equal(refused.state, "failed", bad);
+  }
 });

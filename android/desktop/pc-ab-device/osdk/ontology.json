@@ -8281,7 +8281,10 @@
                                 "network-check",
                                 "gbl-build",
                                 "vm-sign",
-                                "vm-uefi-keys-test"
+                                "vm-uefi-keys-test",
+                                "vm-live-iso-check",
+                                "vm-misc-recovery-test",
+                                "vm-installer-test"
                               ]
                             }
                           }
