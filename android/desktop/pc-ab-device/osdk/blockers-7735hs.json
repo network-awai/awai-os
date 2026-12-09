@@ -1663,8 +1663,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.2,
-      "measuredAt": "2026-12-09T11:37:47Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-59",
+      "measuredAt": "2026-12-09T11:50:55Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-60",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1957,6 +1957,11 @@
           "at": "2026-12-09T11:37:47Z",
           "measured": 0.2,
           "note": "tick-59: smoothness angle (video + gfxinfo). Opening All apps 235 ms, no long tasks; Home frames p50 32-34 ms / p90 48 ms against Torihiki (WebView) p50 32 / p90 36 and Settings (native) 17 / 17 under the same wheel scroll: the WebView baseline on this emulator, not counted. 0 defects; window ticks 54, 55, 57, 58, 59: 1/5 = 0.2"
+        },
+        {
+          "at": "2026-12-09T11:50:55Z",
+          "measured": 0.2,
+          "note": "tick-60: dark theme contrast. Night mode: Home 33 and All apps 126 text nodes, 0 below WCAG AA (light theme was also 0 in tick-54). 0 defects; window ticks 55, 57, 58, 59, 60: 1/5 = 0.2"
         }
       ]
     },
