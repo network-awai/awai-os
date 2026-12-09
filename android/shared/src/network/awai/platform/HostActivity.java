@@ -342,6 +342,8 @@ public abstract class HostActivity extends Activity {
             String storage = storageKind();
             o.put("storageKind", storage);
             o.put("temporaryStorage", "temporary".equals(storage));
+            // AWAI-4358 D40: Android "Bold text" (Configuration.fontWeightAdjustment, +300) did not reach the page.
+            {int fwa=getResources().getConfiguration().fontWeightAdjustment;o.put("fontWeightAdjustment",fwa==Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED?0:fwa);}
             o.put("motionReduced",Settings.Global.getFloat(getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f || getSystemService(PowerManager.class).isPowerSaveMode());
             o.put("is24Hour",android.text.format.DateFormat.is24HourFormat(HostActivity.this)); // AWAI-4358 D24
             o.put("installed",installed);RoleManager roles=getSystemService(RoleManager.class);o.put("isDefaultHome",roles!=null&&roles.isRoleHeld(RoleManager.ROLE_HOME));

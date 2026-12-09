@@ -232,6 +232,17 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('action(page,str("home_appearance_back"),Kind.TEXT,', page)
         self.assertEqual(page.count(",Kind.TONAL,"), 4)
 
+    def test_bold_text_reaches_the_page(self):
+        # AWAI-4358 D40 (tick-50): Android "Bold text" left every Home weight unchanged (h1 500 before and after).
+        host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        client = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn('o.put("fontWeightAdjustment",fwa==Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED?0:fwa)', host)
+        self.assertIn("setProperty('--awai-font-weight-adjust'", client)
+        for name in ("client/client.css", "agent-home/agent-home.css"):
+            css = (BUILD_PY.parent / name).read_text()
+            self.assertNotRegex(css, r"font-weight:\s*[0-9]{3}\s*[;}]")
+            self.assertIn("var(--awai-font-weight-adjust,0)", css)
+
     def test_reduced_motion_follows_live_changes(self):
         # AWAI-4358 D39 (tick-48): battery saver / animator scale 0 while Home was in front kept the background moving.
         host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()

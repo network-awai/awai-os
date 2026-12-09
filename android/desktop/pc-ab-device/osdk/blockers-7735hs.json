@@ -1587,11 +1587,16 @@
           "at": "2026-12-09T08:46:18Z",
           "measured": 0,
           "note": "tick-49: regression suite on main 9a84ffb: 16 PASS + D35 FAIL caused by an ANR dialog taking the Enter key (host load); D35 rerun PASS; 0 regressions"
+        },
+        {
+          "at": "2026-12-09T09:01:24Z",
+          "measured": 0,
+          "note": "tick-50: D40 found and fixed in this PR; open defects 0 after merge; open observation: page after a relaunch under load 27 came back as the setup gate"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-09T08:46:18Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-49 (suite 17/17 on main 9a84ffb after a D35 rerun)"
+      "measuredAt": "2026-12-09T09:01:24Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-50"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1609,8 +1614,8 @@
         "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.6,
-      "measuredAt": "2026-12-09T08:46:18Z",
-      "measureSource": "new-angle ticks 43 keyboard and package changes (D37), 45 system palette change (D38), 46 notification shade (0), 47 uninstall/reinstall and low storage (0), 48 reduce motion and battery saver live (D39) = 3 defects / 5 ticks",
+      "measuredAt": "2026-12-09T09:01:24Z",
+      "measureSource": "new-angle ticks 45 system palette change (D38), 46 notification shade (0), 47 uninstall/reinstall and low storage (0), 48 reduce motion live (D39), 50 display density and bold text (D40) = 3 defects / 5 ticks",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1868,6 +1873,11 @@
           "at": "2026-12-09T08:46:18Z",
           "measured": 0.6,
           "note": "tick-49: suite run, no new angle; value unchanged at 0.6"
+        },
+        {
+          "at": "2026-12-09T09:01:24Z",
+          "measured": 0.6,
+          "note": "tick-50: density change relaunch keeps the page (D38 restore); Android Bold text did not reach the WebView page (D40), fixed in this PR; added to suite.sh"
         }
       ]
     },
