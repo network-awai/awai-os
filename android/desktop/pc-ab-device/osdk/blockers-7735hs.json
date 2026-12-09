@@ -1426,17 +1426,17 @@
         "home-shell"
       ],
       "statement": "b-home-ui-defects ends every tick at 0 because each defect is fixed in the tick that finds it, so it cannot say whether Home still hides defects. This measures how many new defects each probe tick still finds; while it stays high, Home UI remains a constraint worth probing.",
-      "metric": "new Home UI defects found per probe tick over the last 5 ticks",
+      "metric": "new Home UI defects found per new-angle probe tick over the last 5 new-angle ticks",
       "unit": "defects/tick",
       "comparator": "<=",
       "threshold": 0.2,
       "probe": {
         "kind": "manual",
-        "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop (unconfirmed observations and feature gaps not counted)"
+        "how": "count defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an angle not probed before; regression re-runs (same flow on a new build or AVD) and ticks on other apps are not counted. Unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.6,
-      "measuredAt": "2026-12-09T01:37:53Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop Home ticks 24,25,26,27,28: 0, 1 (D22), 1 (D23), 1 (D24), 0 = 3/5",
+      "measured": 0.8,
+      "measuredAt": "2026-12-09T01:41:28Z",
+      "measureSource": "new-angle ticks 22 rotation (D20), 25 RTL (D22), 26 renderer loss (D23), 27 time zone and 12/24 h (D24), 28 airplane mode (0) = 4/5; tick-24 (regression on the recreated AVD) excluded",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -1504,6 +1504,11 @@
           "at": "2026-12-09T01:37:53Z",
           "measured": 0.6,
           "note": "tick-28 (airplane mode, second of probe-next-angles): 0 new defects"
+        },
+        {
+          "at": "2026-12-09T01:41:28Z",
+          "measured": 0.8,
+          "note": "Redefined: the old count mixed regression re-runs (tick-24) with new-angle probes. A regression run finds no new defect by design, so it lowered the rate without saying anything about hidden defects (0.6 under the old rule, 0.8 under the new). Counting only new-angle ticks measures what the blocker is for: whether a fresh angle still finds defects."
         }
       ]
     },
