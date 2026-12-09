@@ -2340,7 +2340,7 @@
         }
       ],
       "measured": 0.37,
-      "measuredAt": "2026-12-09T08:24:16Z",
+      "measuredAt": "2026-12-09T10:16:43Z",
       "measureSource": "runner.mts rolling 24 h to 2026-12-09T08:24:16Z: not-acquired share 0.37, 43 finished attempts",
       "history": [
         {
@@ -2392,6 +2392,11 @@
           "at": "2026-12-09T08:24:16Z",
           "measured": 0.37,
           "note": "re-measured: not-acquired share 0.37 (43 finished attempts)"
+        },
+        {
+          "at": "2026-12-09T10:16:43Z",
+          "measured": 0.37,
+          "note": "re-measured 24 h window: share 0.37 of 43 finished attempts, unchanged; runner-label-fallback still waits for the owner"
         }
       ]
     },
@@ -2982,9 +2987,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 29.05,
-      "measuredAt": "2026-12-09T10:02:30Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-52",
+      "measured": 16.49,
+      "measuredAt": "2026-12-09T10:16:43Z",
+      "measureSource": "sysctl vm.loadavg, 10 samples x 30 s, 10:11-10:16Z",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3062,6 +3067,11 @@
           "at": "2026-12-09T10:02:30Z",
           "measured": 29.05,
           "note": "tick-52 suite on cd66fe3 (RC 129 gate) started at load 29; under 25-39 the setup restore stopped at Step 2 and the loop AVD process died (first AVD crash attributed to host load). After restart the display stayed asleep (second voided run). Clean rerun at 5.9: 19/19. Redefined: secondary metric suite runs voided per day = 2 today"
+        },
+        {
+          "at": "2026-12-09T10:16:43Z",
+          "measured": 16.49,
+          "note": "maturity tick: mean 1-min load 16.49 over 10 samples (min 10.08), no loop probe running. Top CPU at the end: tailscaled 59%, WindowServer 41%, XProtect 29%, node 27%, ssh 18%; mediaanalysisd not in the top this time, so the load source shifts. Still above 8 with the loop idle: the Mac is not a dependable place for RC suite verdicts. Actions unchanged: reduce-host-load and move-loop-to-gad both need the owner"
         }
       ],
       "secondaryMetric": {
