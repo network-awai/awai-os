@@ -103,6 +103,14 @@ steps (whose actual UI is hosted by Settings or other external packages outside
 SetupWizard). Provisioning, page order, diagnostics default (`false`), and the
 managed-profile and TV flows are unchanged.
 
+`setupwizard-close-factory-reset.patch` (same script) refuses a factory reset, because it stops this PC from
+starting (AWAI-4308). Setup Wizard runs as the system user, so on every start it sets `DISALLOW_FACTORY_RESET`,
+on PCs already past setup too. Settings then says a reset is not available, and Android refuses ordinary reset
+requests. It does not cover a reset that Android starts by itself (RescueParty, storage or encryption failure),
+a restart to Recovery from the power menu or adb, or a forced request from system code. Android keeps the
+restriction, so a build that can erase its data must set it to `false`.
+`stage-setupwizard.sh` puts the signed APK into an RC's target files.
+
 Use the Mainline Generic Welcome patch for this target. The earlier
 `scripts/operator/same-build` kit supplies its own SetupWizard patch for that
 build path. Both include the diagnostics opt-in default.

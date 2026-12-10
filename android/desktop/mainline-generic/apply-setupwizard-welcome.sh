@@ -4,7 +4,7 @@ set -eu
 src=${1:?usage: apply-setupwizard-welcome.sh LINEAGE_SOURCE_ROOT}
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 wizard="$src/packages/apps/SetupWizard"
-patch="$here/patches/setupwizard-awai-desktop-welcome.patch"
+patches="setupwizard-awai-desktop-welcome setupwizard-close-factory-reset"
 mark="$here/../../client/assets/awai-startup-mark.png"
 drawables="$wizard/app/src/main/res/drawable-nodpi"
 destination="$drawables/awai_desktop_welcome_mark.png"
@@ -23,16 +23,19 @@ if [ -L "$drawables" ] || [ -L "$destination" ] ||
     exit 1
 fi
 
-if git -C "$wizard" apply --reverse --check "$patch" 2>/dev/null; then
-    applied=true
-else
-    git -C "$wizard" apply --check "$patch"
-    applied=false
-fi
+# Check every patch before one changes the sources. They touch different files.
+missing=
+for name in $patches; do
+    patch="$here/patches/$name.patch"
+    if ! git -C "$wizard" apply --reverse --check "$patch" 2>/dev/null; then
+        git -C "$wizard" apply --check "$patch"
+        missing="$missing $name"
+    fi
+done
 
 if [ ! -f "$destination" ]; then
     install -m 0644 "$mark" "$destination"
 fi
-if [ "$applied" = false ]; then
-    git -C "$wizard" apply "$patch"
-fi
+for name in $missing; do
+    git -C "$wizard" apply "$here/patches/$name.patch"
+done

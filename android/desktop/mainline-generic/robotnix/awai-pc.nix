@@ -52,7 +52,10 @@ in
       ];
       # ../apply-setupwizard-welcome.sh
       "packages/apps/SetupWizard" = {
-        patches = [ (patches + "/setupwizard-awai-desktop-welcome.patch") ];
+        patches = [
+          (patches + "/setupwizard-awai-desktop-welcome.patch")
+          (patches + "/setupwizard-close-factory-reset.patch")
+        ];
         postPatch = ''
           install -m 0644 ${../../../client/assets/awai-startup-mark.png} \
             app/src/main/res/drawable-nodpi/awai_desktop_welcome_mark.png
