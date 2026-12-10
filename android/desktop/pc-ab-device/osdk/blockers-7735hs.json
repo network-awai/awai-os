@@ -1539,6 +1539,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-86 ticket.sh before/after with screen recording; the disabled submit needs a key and was covered by the unit test only. network-awai/awai-os#990, squash 039b2bb 2026-12-10T01:40:01Z (next RC)"
+        },
+        {
+          "actionId": "d66-delete-opens-on-keep",
+          "label": "Yotei and Torihiki delete confirmations focused the destructive button first (one more Enter deleted); Keep now has autofocus",
+          "step": "client.js, torihiki.js",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-87 yfocus.sh before/after; Torihiki key dialog unit test only. network-awai/awai-os#994, squash 0357947 2026-12-10T01:53:36Z (next RC)"
         }
       ],
       "history": [
@@ -1971,11 +1981,16 @@
           "at": "2026-12-10T01:40:42Z",
           "measured": 0,
           "note": "tick-86 found D64 and fixed it (#990)"
+        },
+        {
+          "at": "2026-12-10T01:54:29Z",
+          "measured": 0,
+          "note": "tick-87 found D66 and fixed it (#994)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T01:40:42Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-86"
+      "measuredAt": "2026-12-10T01:54:29Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-87"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -1993,8 +2008,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 0.6,
-      "measuredAt": "2026-12-10T01:01:14Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-83",
+      "measuredAt": "2026-12-10T01:54:29Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-87",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2377,6 +2392,11 @@
           "at": "2026-12-10T01:01:14Z",
           "measured": 0.6,
           "note": "tick-83 new Home angle (emulated display cutout, tall and corner, both rotations; Home, All apps, Yotei) found 0: the host pads systemBars|displayCutout. Window Home ticks 64, 66, 69, 82, 83 = 0+1+1+1+0 = 3/5 = 0.6"
+        },
+        {
+          "at": "2026-12-10T01:54:29Z",
+          "measured": 0.6,
+          "note": "tick-87 new Home angle (keyboard focus across All apps, Back, Escape, Appearance) found 0. Window Home ticks 66, 69, 82, 83, 87 = 1+1+1+0+0 = 3/5 = 0.6"
         }
       ]
     },
@@ -2396,8 +2416,8 @@
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.6,
-      "measuredAt": "2026-12-10T01:40:42Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-86",
+      "measuredAt": "2026-12-10T01:54:29Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-87",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2480,6 +2500,11 @@
           "at": "2026-12-10T01:40:42Z",
           "measured": 0.6,
           "note": "tick-86 new Itonami angle (Torihiki order-ticket inputs with real typing: 0, -5, 1.5) found D64. Window Itonami ticks 80, 81, 84, 85, 86 = 1+1+0+0+1 = 3/5 = 0.6"
+        },
+        {
+          "at": "2026-12-10T01:54:29Z",
+          "measured": 0.6,
+          "note": "tick-87 new Itonami angle (keyboard focus in Yotei dialogs) found D66. Window Itonami ticks 81, 84, 85, 86, 87 = 1+0+0+1+1 = 3/5 = 0.6"
         }
       ]
     },
@@ -3967,17 +3992,17 @@
         "itonami-apps-M5"
       ],
       "statement": "Itonami app controls that re-render the page drop a keyboard user to <body>: after each activation the user has to Tab from the top again, and a screen reader loses its place. D59 (Yotei Save/Delete), D63 (Home search after a relaunch) and D64 (Torihiki ticket fields) were single cases of this class; the measure is the share of controls, not the count of defects.",
-      "metric": "share of Torihiki interactive controls (tabs, span, Buy/Sell, side and order-type segments, chips) whose activation with a real Enter key leaves document.activeElement on <body>",
+      "metric": "share of interactive controls in Torihiki, Yotei and Home whose activation with a real Enter (or Escape) key leaves document.activeElement on <body>",
       "unit": "ratio",
       "comparator": "<=",
       "threshold": 0,
       "probe": {
         "kind": "adb+cdp",
-        "how": "workspaces/claude/awai-home-ui-loop/tkfocus.sh OUT: focus each control through DevTools, adb KEYCODE_ENTER, read activeElement; prints controls=N focus-lost=M. No key, no fetch (no network). Rows that print an error are probe misses and are not counted."
+        "how": "workspaces/claude/awai-home-ui-loop/tkfocus.sh OUT: focus each control through DevTools, adb KEYCODE_ENTER, read activeElement; prints controls=N focus-lost=M. No key, no fetch (no network). Rows that print an error are probe misses and are not counted. Yotei: yfocus.sh OUT (adds one event and deletes it). Home: pinhome.sh hfocus.sh OUT."
       },
       "measured": 0,
-      "measuredAt": "2026-12-10T01:45:05Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/measure-20261210 (tkfocus-main.log, tkfocus-fixed.log)",
+      "measuredAt": "2026-12-10T01:54:29Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-87",
       "actions": [
         {
           "actionId": "d65-draw-keeps-focus",
@@ -3996,8 +4021,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0,
-          "state": "proposed",
-          "basis": "D59 and D63 fixed single sites in client.js; no share measured there yet (unknown, not 0)"
+          "state": "done",
+          "basis": "tick-87: Yotei 0 of 6 (yfocus.log), Home 0 of 5 (hfocus.log). Together with Torihiki 0 of 7: 0 of 18."
         }
       ],
       "history": [
@@ -4010,6 +4035,11 @@
           "at": "2026-12-10T01:45:05Z",
           "measured": 0,
           "note": "D65 (#992): 0 of 7 (tkfocus-fixed.log); Buy moves focus to the Order heading. Yotei and Home not measured yet."
+        },
+        {
+          "at": "2026-12-10T01:54:29Z",
+          "measured": 0,
+          "note": "tick-87 extended to Yotei (0/6) and Home (0/5): 0 of 18 across the three. The Yotei probe found a different defect on the way (D66: the delete confirmation opened on Delete), recorded under b-home-ui-defects."
         }
       ]
     }
