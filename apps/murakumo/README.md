@@ -20,9 +20,34 @@ npm test --prefix apps/murakumo
 npm run tauri --prefix apps/murakumo -- android build --apk --target aarch64 --debug
 ```
 
-Shared `.cljc` admission is actually compiled to CLJS. The Java/Kotlin and C++ adapters independently enforce request, context/output, model digest, memory-residency and concurrency limits. One model, four CPU threads, context2048, prompt8192 UTF-8 bytes, output256 tokens, CPU abort callback/deadline90s. Model loading itself is bounded by the admitted639,446,688-byte artifact, not claimed to obey the generation deadline. Cancel produces no completed output. Release frees the model; process death requires a new explicit load.
+Shared `.cljc` admission is actually compiled to CLJS. The Java/Kotlin and C++ adapters independently enforce request, context/output, model digest, memory-residency and concurrency limits. One model, four CPU threads, context2048, prompt8192 UTF-8 bytes, output256 tokens, CPU abort callback/deadline90s. Model loading itself is bounded by the admitted639,446,688-byte artifact, not claimed to obey the generation deadline. Cancel produces no completed output. Release frees the model. A new confirmed Itonami text request can reload the admitted default after process death.
 
 The app has **no INTERNET permission** (PHI rule): Android refuses its sockets, so a prompt or an output cannot leave this uid even if code changes. Model downloads and the pinned device-usage reads moved to **Murakumo Net** (`network.awai.murakumo.net`, [`apps/murakumo-net`](../murakumo-net/README.md)), which hands each downloaded file over through `InferenceStatusProvider` "admit". It has no listening HTTP server, no remote inference or app-origin BFF. The static frontend talks only to its scoped Tauri native command. The host engine stays on the user's device. Android lifecycle/ordinary app memory behavior is not a foreground-resident-service guarantee.
+
+## Default local inference on Awai Desktop
+
+The 7735HS product supports staging Murakumo when the signed APK is in its
+standard-app lock. For the existing Itonami package, the first user-confirmed text request
+loads the pinned default model when the file has already been admitted. A
+manually loaded model takes precedence. Without the pinned local file, the
+request reports `model-not-loaded`. Boot and Home navigation do not preload
+a model, and Murakumo opens no socket. This takes the load-on-first-request
+behavior from [Ollama](https://docs.ollama.com/faq) and uses Android's existing
+authenticated Activity and provider contract.
+
+Awai Launcher owns HOME, navigation and the desktop surface. A Manimani
+voice Activity can run in the Itonami APK, with Android keeping input and
+activity ownership there. A later separate Manimani APK needs its own
+qualified identity and authorization to use the inference bridge. For
+embedding, use Android's
+[trusted cross-application activity embedding](https://developer.android.com/develop/ui/views/layout/activity-embedding#cross-app)
+only if the Manimani Activity opts in to the exact host certificate and it
+works in the selected WindowManager mode. Otherwise open the Activity as a
+standard Android task while keeping the Launcher navigation. Manimani owns
+the foreground microphone permission and starts recording after a user
+action. The end-to-end voice UI, STT/TTS, model admission and the 7735HS
+physical Home and background transitions are tracked in
+[AWAI-4249](https://linear.app/kotobalabs/issue/AWAI-4249).
 
 ## App-to-app contract
 

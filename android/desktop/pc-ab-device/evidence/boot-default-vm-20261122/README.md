@@ -5,7 +5,7 @@ SHA-256 `cd22c7624f0058b0972c6d49b0b8d51aedc2e4c919486ed48bbf404d9c16d396` (deco
 installer overlay and re-hashed). Its ESP `grub.cfg` (SHA-256 `7bedc0a6…a8155e`) is byte-identical to the
 one captured from the 0712 install, and its persist `grubenv` holds `grub_android_default=0`.
 
-Each case ran `kvm/boot-default-vm.sh` on a clone of that image. The patch case appends the lines that
+Each case ran [`kvm/boot-default-vm.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/boot-default-vm.sh) on a clone of that image. The patch case appends the lines that
 `patches/virtio-x86-64-awai-radeon-default.patch` adds (SHA-256 `30d235e7…bb9cb7`). The device part of the
 result is identical to the patched `device/virt/virtio_x86_64` `bootmgr/grub/grub-boot.cfg`
 (lineage-24.0 `0e8571a` plus both Radeon patches, distribution name substituted). Host: Apple Silicon Mac,

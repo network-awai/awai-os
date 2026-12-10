@@ -17,7 +17,7 @@ const broker = { invoke: async (_selector, { input, init }) => {
 } };
 // prepareCompute posts {provider}; the fetch broker above adds the origin header.
 const brokerP = { invoke: async (sel, req) => {
-  if (sel.operation === "prepare-compute") {
+  if (sel.operation === "compute.prepare") {
     req = { ...req, init: { ...req.init, body: JSON.stringify({ provider }) } };
   }
   return broker.invoke(sel, req);

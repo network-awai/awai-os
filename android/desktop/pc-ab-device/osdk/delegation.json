@@ -1,0 +1,287 @@
+{
+  "schema": "awai.osdk.delegation.v1",
+  "policies": [
+    {
+      "policyId": "rc-pilot-ota-609cbf",
+      "status": "active",
+      "grantedBy": "owner, 2026-12-09: \"RC 129 を作って 609cbf に入れて という判断はなぜ私が必要なの? 私が律速段階にならないように、osdk agent で判断できるようにして\"",
+      "grantedAt": "2026-12-09T09:40:00Z",
+      "scope": "Derive the next pilot RC from the last RC on 609cbf, sign it through the delegated signer, publish it as a prerelease, offer it on the pilot feed to the build 609cbf runs, install it on 609cbf with the Updater and read it back.",
+      "allows": [
+        "build an app APK from origin/main and sign it with its delegated key",
+        "stage target files from the previous RC and run add_img_to_target_files",
+        "delegated signatures: apk, product vbmeta, OTA payload, OTA whole-file",
+        "request the release manifest signature (the owner's 1Password prompt still appears; the key is not delegated)",
+        "publish a GitHub prerelease asset",
+        "open, merge and deploy the pilot feed offer for 609cbf's current build",
+        "install through the Updater on 609cbf, reboot, and read back over adb"
+      ],
+      "neverAllows": [
+        "any channel other than pilot, or a customer/stable offer",
+        "the ship decision",
+        "any unit other than 609cbf",
+        "a rollback index change, a new signing key, a raised signer limit",
+        "boot chain, UEFI, TPM, bootloader or AVB key changes",
+        "factory reset, wipe or data removal on the unit",
+        "an adb security policy change on the unit"
+      ],
+      "guards": [
+        {
+          "id": "unit",
+          "text": "the target unit is 609cbf",
+          "fact": "unit",
+          "op": "in",
+          "values": [
+            "609cbf"
+          ]
+        },
+        {
+          "id": "channel",
+          "text": "the offer goes to the pilot channel only",
+          "fact": "channel",
+          "op": "in",
+          "values": [
+            "pilot"
+          ]
+        },
+        {
+          "id": "scope",
+          "text": "the change against the previous RC is a product/system app APK only",
+          "fact": "changeScope",
+          "op": "in",
+          "values": [
+            "app-apk"
+          ]
+        },
+        {
+          "id": "source-main",
+          "text": "every changed artifact is built from a commit on origin/main",
+          "fact": "sourceOnMain",
+          "op": "true"
+        },
+        {
+          "id": "suite-rev",
+          "text": "the Home regression suite ran on the source revision (or a later main that contains it)",
+          "fact": "suiteCoversSource",
+          "op": "true"
+        },
+        {
+          "id": "suite-green",
+          "text": "that suite run has no failing check",
+          "fact": "suiteFailures",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "id": "boot-unchanged",
+          "text": "boot and vendor_boot images are byte-identical to the previous RC",
+          "fact": "bootImagesUnchanged",
+          "op": "true"
+        },
+        {
+          "id": "rollback",
+          "text": "the vbmeta rollback index equals the previous RC's",
+          "fact": "rollbackIndexUnchanged",
+          "op": "true"
+        },
+        {
+          "id": "qa-verify",
+          "text": "staged images verify (avbtool, chained partitions)",
+          "fact": "stagedImagesVerify",
+          "op": "true"
+        },
+        {
+          "id": "prev-readback",
+          "text": "the previous RC's readback on 609cbf was complete and green (build, slot, AVB green, locked, boot mark, marker, HOME)",
+          "fact": "previousReadbackGreen",
+          "op": "true"
+        },
+        {
+          "id": "fallback-slot",
+          "text": "the unit's other slot holds the previous good RC (A/B fallback)",
+          "fact": "fallbackSlotGood",
+          "op": "true"
+        },
+        {
+          "id": "signing-window",
+          "text": "all signatures the run needs fit the rolling 24 h window of the delegated signer",
+          "fact": "signaturesFitWindow",
+          "op": "true"
+        },
+        {
+          "id": "disk",
+          "text": "disk.mts admits the run on gad (floor kept with the projection factor)",
+          "fact": "diskAdmitted",
+          "op": "true"
+        },
+        {
+          "id": "rate",
+          "text": "at most 2 pilot RCs already in the last 24 h (this one makes 3)",
+          "fact": "pilotRcsLast24h",
+          "op": "<=",
+          "value": 2
+        },
+        {
+          "id": "no-stop",
+          "text": "no open stop fact on the unit (failed readback, boot loop, new security prompt)",
+          "fact": "openStopFacts",
+          "op": "<=",
+          "value": 0
+        }
+      ],
+      "onFail": "stop before the first side effect; report the failed guards in chat and ask one question",
+      "review": "after each RC: record the readback; a failed readback suspends this policy until the owner reactivates it"
+    },
+    {
+      "policyId": "gad-disk-reclaim",
+      "status": "active",
+      "grantedBy": "owner, 2026-12-09: \"gad の disk resource 制御も同様に. TOC理論に基づいて\"",
+      "grantedAt": "2026-12-09T09:40:00Z",
+      "scope": "Delete files on gad that the agent's own RC tasks produced, when the buffer has left green or a job is not admitted, largest proven candidate first.",
+      "allows": [
+        "delete a named file or directory produced by this agent's own RC workspaces (awai-4349-rc-*, awai-4357-rc-*, awai-4349-eth-services)",
+        "delete regenerable intermediates and copies whose lossless original is verified"
+      ],
+      "neverAllows": [
+        "files of other sessions or agents (fleet-ops, arm64 AVD, installer, codex workspaces)",
+        "the source tree, caches, .gitlibs, the shared ccache",
+        "the signed OTA zip or target files of an RC that is the latest, or that a live feed offer or the unit's fallback slot depends on",
+        "evidence not archived elsewhere",
+        "a deletion by a variable or wildcard path"
+      ],
+      "guards": [
+        {
+          "id": "owned",
+          "text": "the path is under one of this agent's RC workspaces",
+          "fact": "ownedByAgentRcTask",
+          "op": "true"
+        },
+        {
+          "id": "proof",
+          "text": "the content is regenerable or a verified lossless copy exists",
+          "fact": "proofKind",
+          "op": "in",
+          "values": [
+            "regenerable",
+            "lossless-copy"
+          ]
+        },
+        {
+          "id": "proof-fresh",
+          "text": "the proof was checked within 30 minutes",
+          "fact": "proofAgeMin",
+          "op": "<=",
+          "value": 30
+        },
+        {
+          "id": "no-holder",
+          "text": "no process holds it (lsof)",
+          "fact": "holders",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "id": "links",
+          "text": "deleting it frees blocks: no hardlink outside the deleted set that keeps a needed file",
+          "fact": "neededLinksOutside",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "id": "backing",
+          "text": "no qcow2/vmdk backing chain names it",
+          "fact": "backingRefs",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "id": "pxe",
+          "text": "no reference in pxe-hosts.json, /etc/dnsmasq*, /srv",
+          "fact": "pxeRefs",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "id": "live",
+          "text": "it is not the latest RC's signed OTA or target files, nor a source of a live feed offer, nor the fallback slot's RC",
+          "fact": "liveReleaseArtifact",
+          "op": "false"
+        },
+        {
+          "id": "need",
+          "text": "the buffer is not green, or a job is waiting on admission",
+          "fact": "reclaimNeeded",
+          "op": "true"
+        }
+      ],
+      "onFail": "keep the file; list it with its failed guards in disk-gad.json and in chat",
+      "review": "a deletion that later proves wrong (a missed reference) suspends this policy until the owner reactivates it"
+    },
+    {
+      "policyId": "signer-limit",
+      "status": "active",
+      "grantedBy": "owner, 2026-12-09: \"署名の上限を上げるのも osdk で判断して\"",
+      "grantedAt": "2026-12-09T10:00:00Z",
+      "scope": "Raise the delegated signer's rolling 24 h limit for one RC run that rc-pilot-ota-609cbf allows except for the signing window, by writing limit.json into the signer state directory (expires within 24 h).",
+      "allows": [
+        "write limit.json (policy signer-limit, limit, expires <= 24 h, basis) into the signer state directory"
+      ],
+      "neverAllows": [
+        "a limit above HARD_CEILING in delegated-sign.py (24; only the owner changes it)",
+        "new keys or kinds",
+        "signing outside an allowed RC run",
+        "removing the STOP file or editing the ledger"
+      ],
+      "guards": [
+        {
+          "id": "ceiling",
+          "text": "the requested limit is at most 24",
+          "fact": "requestedLimit",
+          "op": "<=",
+          "value": 24
+        },
+        {
+          "id": "rc-run",
+          "text": "the signatures serve an RC run rc-pilot-ota-609cbf allows apart from the signing-window guard",
+          "fact": "rcAllowedExceptWindow",
+          "op": "true"
+        },
+        {
+          "id": "slack",
+          "text": "the limit covers only this run: in-window signatures + this run's signatures + at most 1",
+          "fact": "limitSlack",
+          "op": "<=",
+          "value": 1
+        },
+        {
+          "id": "ledger",
+          "text": "the ledger hash chain verifies",
+          "fact": "ledgerChainOk",
+          "op": "true"
+        },
+        {
+          "id": "explained",
+          "text": "every signature in the window belongs to a recorded RC run (route attempt or fact)",
+          "fact": "unexplainedSignatures",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "id": "stop",
+          "text": "no STOP file in the signer state directory",
+          "fact": "stopFile",
+          "op": "false"
+        },
+        {
+          "id": "rate",
+          "text": "no more than one raise in the last 24 h",
+          "fact": "raisesLast24h",
+          "op": "<=",
+          "value": 0
+        }
+      ],
+      "onFail": "keep the default limit; report the failed guards and the free times of the window in chat",
+      "review": "each raise is recorded in blockers b-signing-window history with its RC run; an unexplained signature suspends this policy"
+    }
+  ]
+}

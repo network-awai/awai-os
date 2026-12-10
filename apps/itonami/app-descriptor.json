@@ -1,0 +1,654 @@
+{
+  "schema": "kotoba.app.client-runtime.v1",
+  "target": "browser",
+  "profile": "trusted-page-v1",
+  "entry": "index.html",
+  "local-state": {
+    "adapter": "localstorage",
+    "schema": "awai.account",
+    "version": 1
+  },
+  "workers": [],
+  "operations": [
+    {
+      "capability": "itonami-bot-chat",
+      "service": "itonami-muse-conversation",
+      "operation": "message.send",
+      "consent": "each-operation",
+      "data-categories": [
+        "bot-profile",
+        "conversation-message",
+        "agent-conversation-history"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/bot-chat/turn",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "itonami-bot-chat",
+      "service": "itonami-muse-conversation",
+      "operation": "history.read",
+      "consent": "each-operation",
+      "data-categories": [
+        "bot-identity",
+        "agent-conversation-history"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/bot-chat/history",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "itonami-bot-chat",
+      "service": "itonami-muse-conversation",
+      "operation": "session.list",
+      "consent": "each-operation",
+      "data-categories": [
+        "bot-identity",
+        "agent-session-metadata"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/bot-chat/sessions",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "itonami-bot-chat",
+      "service": "itonami-muse-conversation",
+      "operation": "session.create",
+      "consent": "each-operation",
+      "data-categories": [
+        "bot-identity",
+        "session-title"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/bot-chat/sessions",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "itonami-bot-chat",
+      "service": "itonami-muse-conversation",
+      "operation": "bot.list",
+      "consent": "each-operation",
+      "data-categories": [
+        "bot-directory-metadata"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/bot-chat/bots",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "itonami-bot-chat",
+      "service": "itonami-muse-conversation",
+      "operation": "image.record",
+      "consent": "each-operation",
+      "data-categories": [
+        "bot-identity",
+        "conversation-message",
+        "generated-image-metadata"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/bot-chat/media",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "itonami-bot-voice",
+      "service": "itonami-muse-conversation",
+      "operation": "voice.converse",
+      "consent": "each-operation",
+      "data-categories": [
+        "bot-session-identifiers",
+        "conversation-text",
+        "model-usage-metadata",
+        "bounded-live-conversation"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "browser-action": "open-bot-voice-session-v1"
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "itonami-mail-aliases",
+      "service": "itonami-agent-mail",
+      "operation": "alias.list",
+      "consent": "each-operation",
+      "data-categories": [
+        "agent-identity",
+        "private-mail-aliases"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/mail/aliases/list",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "itonami-mail-aliases",
+      "service": "itonami-agent-mail",
+      "operation": "alias.issue",
+      "consent": "each-operation",
+      "data-categories": [
+        "agent-identity",
+        "mail-purpose",
+        "mail-counterparty"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/mail/aliases/issue",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "itonami-mail-aliases",
+      "service": "itonami-agent-mail",
+      "operation": "alias.stop",
+      "consent": "each-operation",
+      "data-categories": [
+        "agent-identity",
+        "private-mail-aliases"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/mail/aliases/stop",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "itonami-mail-aliases",
+      "service": "itonami-agent-identity",
+      "operation": "identity.status",
+      "consent": "each-operation",
+      "data-categories": [
+        "agent-identity",
+        "identity-custody-metadata"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/mail/identity/status",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "itonami-mail-aliases",
+      "service": "itonami-agent-identity",
+      "operation": "identity.recover",
+      "consent": "each-operation",
+      "data-categories": [
+        "agent-identity",
+        "identity-custody-metadata"
+      ],
+      "endpoint": {
+        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/mail/identity/recover",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "pinned device 21mbp",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "会話内容",
+          "送信文",
+          "別名",
+          "identity 状態"
+        ],
+        "special-care": false,
+        "purpose": "自分の端末で bot とやり取り／別名管理",
+        "frequency": "one-time",
+        "withdrawal": "端末側の記録削除と Tailscale 切断で撤回",
+        "note": "所在国 未確認（暫定: 日本）",
+        "confirmCondition": "operator location の確認"
+      }
+    },
+    {
+      "capability": "awai-egov",
+      "service": "e-gov-law-api",
+      "operation": "statute.read",
+      "consent": "each-operation",
+      "data-categories": [
+        "statute-identifier"
+      ],
+      "endpoint": {
+        "origin": "https://laws.e-gov.go.jp",
+        "routes": [
+          {
+            "method": "GET",
+            "path-prefix": "/api/2/law_data/",
+            "query-params": [
+              "law_full_text_format",
+              "elm"
+            ],
+            "query-values": {
+              "law_full_text_format": "json"
+            }
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "デジタル庁（e-Gov 法令検索）",
+        "country": "JP",
+        "countryStatus": "confirmed",
+        "data": [
+          "法令 id",
+          "条番号"
+        ],
+        "special-care": false,
+        "purpose": "条文取得と表示",
+        "frequency": "one-time",
+        "withdrawal": "leaving no local residue"
+      }
+    },
+    {
+      "capability": "awai-link",
+      "service": "awai-relay",
+      "operation": "link.approval.await",
+      "consent": "each-operation",
+      "data-categories": [
+        "link-topic"
+      ],
+      "endpoint": {
+        "origin": "https://relay.awai.network",
+        "routes": [
+          {
+            "method": "GET",
+            "path": "/v1/:topic/json",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "Awai Network LLC",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "承認要求の内容",
+          "端末記録"
+        ],
+        "special-care": false,
+        "purpose": "端末承認の受け渡し",
+        "frequency": "one-time",
+        "withdrawal": "relay 側で要求を破棄／端末で拒否",
+        "note": "登記国 未確認（暫定: 日本）",
+        "confirmCondition": "登記国の確認（法務・税務）"
+      }
+    },
+    {
+      "capability": "awai-handover",
+      "service": "awai-relay",
+      "operation": "handover.approval.await",
+      "consent": "each-operation",
+      "data-categories": [
+        "handover-topic"
+      ],
+      "endpoint": {
+        "origin": "https://relay.awai.network",
+        "routes": [
+          {
+            "method": "GET",
+            "path": "/v1/:topic/json",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "Awai Network LLC",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "承認要求の内容",
+          "端末記録"
+        ],
+        "special-care": false,
+        "purpose": "端末承認の受け渡し",
+        "frequency": "one-time",
+        "withdrawal": "relay 側で要求を破棄／端末で拒否",
+        "note": "登記国 未確認（暫定: 日本）",
+        "confirmCondition": "登記国の確認（法務・税務）"
+      }
+    },
+    {
+      "capability": "awai-handover",
+      "service": "awai-relay",
+      "operation": "handover.envelope.deliver",
+      "consent": "each-operation",
+      "data-categories": [
+        "encrypted-profile-envelope"
+      ],
+      "endpoint": {
+        "origin": "https://relay.awai.network",
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/v1/:topic",
+            "query-params": []
+          }
+        ]
+      },
+      "disclosure": {
+        "recipient": "Awai Network LLC",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "承認要求の内容",
+          "端末記録"
+        ],
+        "special-care": false,
+        "purpose": "端末承認の受け渡し",
+        "frequency": "one-time",
+        "withdrawal": "relay 側で要求を破棄／端末で拒否",
+        "note": "登記国 未確認（暫定: 日本）",
+        "confirmCondition": "登記国の確認（法務・税務）"
+      }
+    },
+    {
+      "capability": "awai-trust",
+      "service": "human-passport-onchain",
+      "operation": "score.read",
+      "consent": "each-operation",
+      "data-categories": [
+        "wallet-address"
+      ],
+      "endpoint": {
+        "origin": "https://mainnet.optimism.io",
+        "method": "POST",
+        "path": "/"
+      },
+      "disclosure": {
+        "recipient": "未確定（OP Labs PBC または Optimism Foundation）",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "読み取るアドレス",
+          "スコア"
+        ],
+        "special-care": false,
+        "purpose": "残高とスコアの読み取り",
+        "frequency": "one-time",
+        "withdrawal": "読み取りを止める (no local residue)",
+        "note": "operator 未確定（OP Labs PBC または Optimism Foundation）; country 未確定（US または Cayman）; origin: https://mainnet.optimism.io",
+        "confirmCondition": "OP Labs PBC / Optimism Foundation への確認"
+      }
+    },
+    {
+      "capability": "awai-wallet",
+      "service": "optimism-public-rpc",
+      "operation": "balance.read",
+      "consent": "each-operation",
+      "data-categories": [
+        "wallet-address"
+      ],
+      "endpoint": {
+        "origin": "https://mainnet.optimism.io",
+        "method": "POST",
+        "path": "/"
+      },
+      "disclosure": {
+        "recipient": "未確定（OP Labs PBC または Optimism Foundation）",
+        "country": null,
+        "countryStatus": "pending",
+        "data": [
+          "読み取るアドレス",
+          "スコア"
+        ],
+        "special-care": false,
+        "purpose": "残高とスコアの読み取り",
+        "frequency": "one-time",
+        "withdrawal": "読み取りを止める (no local residue)",
+        "note": "operator 未確定（OP Labs PBC または Optimism Foundation）; country 未確定（US または Cayman）; origin: https://mainnet.optimism.io",
+        "confirmCondition": "OP Labs PBC / Optimism Foundation への確認"
+      }
+    }
+  ]
+}

@@ -6,17 +6,19 @@
   ["../bot-chat.js" :refer [CHAT_ORIGIN CHAT_MODEL chatRequest sendChat readChat agentSessions recordChatImage]]
   ["../voice-channel.js" :refer [openVoiceChannel]]
   ["../local-speech.js" :refer [speechAvailable speechStatus beginSpeech listenSpeech speakSpeech stopSpeech]]
-  ["../android-inference.js" :refer [localInference androidInferenceAvailable]]))
-(defn image-card [image scope prompt initial]
- (let [[result set-result] (useState initial) [status set-status] (useState nil)]
+  ["../android-inference.js" :refer [localInference brokerInference androidInferenceAvailable]]
+  ["../broker-inference.js" :refer [invalidateBrokerStatus]]
+  ["../local-conversation-store.js" :refer [localConversationStore]]))
+(defn image-card [image scope prompt initial & [locale]]
+ (let [tr #(ui/t locale %) [result set-result] (useState initial) [status set-status] (useState nil)]
   [:figure {:data-conversation-image (:imageId image)}
    (if result [:img {:src (.-dataUrl result) :alt prompt :width 512 :height 512 :style {:max-width "100%" :height "auto"}}]
     [:button.secondary {:type "button" :on-click #(-> (.readImage localInference (:imageId image) (clj->js scope) (:sha256 image))
-      (.then set-result) (.catch (fn [_] (set-status "この端末に一致する画像を確認できません。"))))} "端末内の画像を表示"])
+      (.then set-result) (.catch (fn [_] (set-status :localImageMissing))))} (tr :localImageShow)])
    (when result [:button.secondary {:type "button" :on-click #(-> (.saveImage localInference (:imageId image))
-    (.then (fn [_] (set-status "画像の保存と読み戻しを確認しました。")))
-    (.catch (fn [_] (set-status "保存は未確認です。キャンセルした場合は保存されません。"))))} "画像を保存"])
-   (when status [:figcaption {:role "status"} status])]))
+    (.then (fn [_] (set-status :localImageSaved)))
+    (.catch (fn [_] (set-status :localImageSaveUnverified))))} (tr :localImageSave)])
+   (when status [:figcaption {:role "status"} (tr status)])]))
 
 
 (defn voice-panel [bot session-id ensure-session set-busy set-messages set-store locale blocked]
@@ -90,8 +92,9 @@
    (when (seq heard-text) [:p {:data-voice-transcript true :role "status"} heard-text])
    (when remaining-text [:p (tr :voiceRemainingText)])]))
 
-(defn- local-voice [scope busy set-busy set-text reply]
- (let [active (useRef nil)
+(defn- local-voice [scope busy set-busy set-text reply locale]
+ (let [tr #(ui/t locale %)
+       active (useRef nil)
        [action set-action] (useState nil)
        [status set-status] (useState nil)
        stop (fn []
@@ -117,10 +120,10 @@
                          (when (and (= :running @turn) (= kind "listen"))
                           (if-let [heard (not-empty (.trim (.-text result)))]
                            (set-text (fn [draft] (if (seq draft) (str draft "\n" heard) heard)))
-                           (set-status "音声を認識できませんでした。")))))
+                           (set-status :localVoiceNotRecognized)))))
                 (.catch (fn [_]
                           (when-not (= :cancelled @turn)
-                           (set-status "端末内の音声機能を使えませんでした。マイクの許可と音声モデルを確認してください。"))))
+                           (set-status :localVoiceUnavailable))))
                 (.finally (fn [] (set! (.-current active) nil) (set-action nil) (set-busy false)))))))]
   (useEffect
    (fn []
@@ -133,14 +136,14 @@
      (fn [] (.removeEventListener js/document "visibilitychange" hide) (stop)))) #js [])
   [:div.agent-session-toolbar
    (if action
-    [:button.secondary {:type "button" :on-click stop} "停止"]
+    [:button.secondary {:type "button" :on-click stop} (tr :localVoiceStop)]
     [:<>
      [:button.secondary {:type "button" :disabled (or busy (not (speechAvailable))) :on-click #(run "listen")}
-      "マイクで入力"]
+      (tr :localVoiceListen)]
      (when (seq reply)
       [:button.secondary {:type "button" :disabled (or busy (not (speechAvailable))) :on-click #(run "speak")}
-       (if (> (count reply) 512) "応答の冒頭を読み上げる" "応答を読み上げる")])])
-   (when status [:p {:role "status"} status])]))
+       (if (> (count reply) 512) (tr :localVoiceSpeakStart) (tr :localVoiceSpeak))])])
+   (when status [:p {:role "status"} (tr status)])]))
 
 (defn- message-copy [text locale]
  (let [[status set-status] (useState nil)
@@ -188,9 +191,25 @@
     (ui/t locale :chatGakaOpen)]
    (when failed? [:p {:role "status"} (ui/t locale :chatGakaUnavailable)])]))
 
-(defn panel [bot & [locale draft-id local?]]
+(defn- persistable-local-messages [rows]
+ (mapv (fn [m]
+        (cond-> {:id (:id m) :role (:role m) :text (or (:text m) "")}
+         (= "local-image" (:kind m)) (assoc :kind "local-image")
+         (seq (:parentId m)) (assoc :parentId (:parentId m))
+         (seq (:model m)) (assoc :model (:model m))
+         (and (= "local-image" (:kind m)) (map? (:image m)))
+         (assoc :image (select-keys (:image m) [:imageId :sha256]))))
+       rows))
+
+(defn panel [bot & [locale draft-id local? local-subject]]
  (let [tr (fn [key & [parameters]] (ui/t locale key parameters))
        [messages set-messages] (useState []) [text set-text] (useState "") [busy set-busy] (useState false)
+       latest-messages (useRef []) latest-text (useRef "")
+       persisted-rev (useRef 0) local-hydrated (useRef false) local-dirty (useRef false)
+       clear-epoch (useRef 0) draft-timer (useRef nil) write-queue (useRef (js/Promise.resolve nil))
+       [local-save-state set-local-save-state] (useState "idle")
+       [local-rev set-local-rev] (useState 0)
+       [confirm-clear set-confirm-clear] (useState false)
        history-node (useRef nil) history-anchor (useRef nil) follow-history (useRef true)
        search-input (useRef nil) search-toggle (useRef nil) search-row (useRef nil)
        composition (useRef false) shortcut-armed (useRef false) submit-lock (useRef false)
@@ -306,9 +325,162 @@
          (.catch (fn [_] (set-screen-state :screenUnavailable)))
          (.finally #(set-busy false))))
        scope #js {:botId (:id bot) :sessionId session-id}
+       session-id-ref (useRef session-id)
+       _ (set! (.-current session-id-ref) session-id)
        [local-status set-local-status] (useState nil)
        [readiness set-readiness] (useState nil)
+       [broker-status set-broker-status] (useState nil)
+       cancel-draft-timer (fn []
+                           (when-let [timer (.-current draft-timer)]
+                            (js/clearTimeout timer)
+                            (set! (.-current draft-timer) nil)))
+       commit-local! (fn [next-messages next-text deleted? next-session-id expected-epoch]
+                      (if-not (and local? (seq local-subject))
+                       (js/Promise.resolve nil)
+                       (let [next-promise
+                             (-> (.-current write-queue)
+                                 (.catch (fn [_] nil))
+                                 (.then
+                                  (fn [_]
+                                   (if (and (not deleted?) (not= expected-epoch (.-current clear-epoch)))
+                                    nil
+                                    (do
+                                     (set-local-save-state "saving")
+                                     (-> (.commit localConversationStore
+                                          #js {:subject local-subject
+                                               :conversationId (:id bot)
+                                               :expectedRev (.-current persisted-rev)
+                                               :sessionId (or next-session-id (.-current session-id-ref))
+                                               :messages (clj->js (if deleted? [] (persistable-local-messages next-messages)))
+                                               :draft (if deleted? "" next-text)
+                                               :deleted (boolean deleted?)})
+                                         (.then (fn [saved]
+                                                 (set! (.-current persisted-rev) (.-rev saved))
+                                                 (set-local-rev (.-rev saved))
+                                                 (set-local-save-state "saved")
+                                                 (set-local-status (fn [cur]
+                                                                    (if (or (= cur :localSaveFailed) (= cur :localSaveConflict))
+                                                                     nil cur)))
+                                                 saved))
+                                         (.catch (fn [err]
+                                                  (if (= "conflict" (.-code err))
+                                                   (do (set-local-save-state "conflict")
+                                                       (set-local-status :localSaveConflict))
+                                                   (do (set-local-save-state "error")
+                                                       (set-local-status :localSaveFailed)))
+                                                  nil))))))))]
+                        (set! (.-current write-queue) next-promise)
+                        next-promise)))
+       schedule-draft-save (fn []
+                            (when (and local? (seq local-subject) (.-current local-hydrated))
+                             (cancel-draft-timer)
+                             (let [epoch (.-current clear-epoch)]
+                              (set! (.-current draft-timer)
+                               (js/setTimeout
+                                (fn []
+                                 (set! (.-current draft-timer) nil)
+                                 (commit-local! (.-current latest-messages) (.-current latest-text) false nil epoch))
+                                150)))))
+       flush-draft-save (fn []
+                         (when (and local? (seq local-subject) (.-current local-hydrated) (.-current draft-timer))
+                          (cancel-draft-timer)
+                          (commit-local! (.-current latest-messages) (.-current latest-text) false nil (.-current clear-epoch))))
+       update-text (fn [next-or-fn]
+                    (if (fn? next-or-fn)
+                     (set-text (fn [prev]
+                                (let [next-val (next-or-fn prev)]
+                                 (set! (.-current latest-text) next-val)
+                                 (when local?
+                                  (set! (.-current local-dirty) true)
+                                  (schedule-draft-save))
+                                 next-val)))
+                     (do
+                      (set! (.-current latest-text) next-or-fn)
+                      (set-text next-or-fn)
+                      (when local?
+                       (set! (.-current local-dirty) true)
+                       (schedule-draft-save)))))
+       reload-local (fn []
+                     (when (and local? (seq local-subject))
+                      (cancel-draft-timer)
+                      (-> (.load localConversationStore local-subject (:id bot))
+                          (.then (fn [rec]
+                                  (let [rows (js->clj (.-messages rec) :keywordize-keys true)]
+                                   (set! (.-current persisted-rev) (.-rev rec))
+                                   (set-local-rev (.-rev rec))
+                                   (set! (.-current latest-messages) rows)
+                                   (set-messages rows)
+                                   (when (seq (.-sessionId rec))
+                                    (set! (.-current session-id-ref) (.-sessionId rec))
+                                    (set-session-id (.-sessionId rec)))
+                                   (when (empty? (.-current latest-text))
+                                    (set! (.-current latest-text) (.-draft rec))
+                                    (set-text (.-draft rec)))
+                                   (set-local-save-state (if (.-found rec) "saved" "idle"))
+                                   (set-local-status nil))))
+                          (.catch (fn [_]
+                                   (set-local-save-state "error")
+                                   (set-local-status :localSaveFailed))))))
+       clear-local (fn []
+                    (when (and local? (seq local-subject) (not busy))
+                     (cancel-draft-timer)
+                     (let [next-epoch (inc (.-current clear-epoch))
+                           next-session (.randomUUID js/crypto)]
+                      (set! (.-current clear-epoch) next-epoch)
+                      (-> (commit-local! [] "" true next-session next-epoch)
+                          (.then (fn [saved]
+                                  (when saved
+                                   (set! (.-current latest-messages) [])
+                                   (set! (.-current latest-text) "")
+                                   (set! (.-current local-dirty) false)
+                                   (set! (.-current session-id-ref) next-session)
+                                   (set-messages [])
+                                   (set-text "")
+                                   (set-session-id next-session)
+                                   (set-last-reply nil)
+                                   (set-confirm-clear false)
+                                   (set-local-status :localConversationCleared))))))))
+       _ (useEffect
+          (fn []
+           (if-not (and local? (seq local-subject))
+            js/undefined
+            (let [alive (volatile! true)]
+             (cancel-draft-timer)
+             (-> (.load localConversationStore local-subject (:id bot))
+                 (.then (fn [rec]
+                         (when @alive
+                          (let [rows (js->clj (.-messages rec) :keywordize-keys true)]
+                           (set! (.-current persisted-rev) (.-rev rec))
+                           (set! (.-current local-hydrated) true)
+                           (set-local-rev (.-rev rec))
+                           (set! (.-current latest-messages) rows)
+                           (set-messages rows)
+                           (when (seq (.-sessionId rec))
+                            (set! (.-current session-id-ref) (.-sessionId rec))
+                            (set-session-id (.-sessionId rec)))
+                           (when-not (.-current local-dirty)
+                            (set! (.-current latest-text) (.-draft rec))
+                            (set-text (.-draft rec)))
+                           (set-local-save-state (if (.-found rec) "saved" "idle"))))))
+                 (.catch (fn [_]
+                          (when @alive
+                           (set! (.-current local-hydrated) true)
+                           (set-local-save-state "error")
+                           (set-local-status :localSaveFailed)))))
+             (let [on-hide #(when (= "hidden" (.-visibilityState js/document)) (flush-draft-save))
+                   on-pagehide #(flush-draft-save)]
+              (.addEventListener js/document "visibilitychange" on-hide)
+              (.addEventListener js/window "pagehide" on-pagehide)
+              (fn []
+               (vreset! alive false)
+               (cancel-draft-timer)
+               (.removeEventListener js/document "visibilitychange" on-hide)
+               (.removeEventListener js/window "pagehide" on-pagehide))))))
+          #js [local? local-subject (:id bot)])
        refresh-local (fn []
+                      (-> (.status brokerInference)
+                          (.then (fn [st] (set-broker-status st)))
+                          (.catch (fn [_] (set-broker-status (invalidateBrokerStatus "broker-unavailable")))))
                       (-> (.info localInference)
                        (.then (fn [info]
                                 (set-readiness (when (and (= "awai.inference.client.v1" (.-schema info))
@@ -318,34 +490,78 @@
        _ (useEffect
           (fn []
            (if-not local? js/undefined
-            (let [visible #(when (= "visible" (.-visibilityState js/document)) (refresh-local))]
+            (let [visible #(when (= "visible" (.-visibilityState js/document)) (refresh-local))
+                  on-disconnect #(set-broker-status (invalidateBrokerStatus "broker-disconnected"))]
              (refresh-local)
              (.addEventListener js/window "focus" refresh-local)
+             (.addEventListener js/window "awai-broker-resume" refresh-local)
+             (.addEventListener js/window "awai-broker-disconnected" on-disconnect)
              (.addEventListener js/document "visibilitychange" visible)
              (fn []
               (.removeEventListener js/window "focus" refresh-local)
+              (.removeEventListener js/window "awai-broker-resume" refresh-local)
+              (.removeEventListener js/window "awai-broker-disconnected" on-disconnect)
               (.removeEventListener js/document "visibilitychange" visible))))) #js [local?])
-       ready? (and (some-> readiness .-installed)
-                   (if (= mode "image") (some-> readiness .-status .-image .-imported)
-                    (some-> readiness .-status .-loaded)))
+       broker-ready? (and (= mode "text")
+                          (true? (some-> broker-status .-ready))
+                          (boolean (seq (some-> broker-status .-model))))
+       murakumo-ready? (and (some-> readiness .-installed)
+                            (if (= mode "image") (some-> readiness .-status .-image .-imported)
+                             (some-> readiness .-status .-loaded)))
+       ready? (or broker-ready? murakumo-ready?)
        local-submit (fn []
+                      (cancel-draft-timer)
                       (set-local-status nil)
-                      (-> (.generate localInference #js {:prompt (if (= mode "image") text (local-prompt messages text))
-                                                          :modality (if (= mode "image") "image" "text")
-                                                          :conversation scope})
-                       (.then (fn [result]
-                                (let [id (.-requestId result)
-                                      reply (str id ":reply")]
-                                 (set! (.-current follow-history) true)
-                                 (set-messages (conj messages {:id id :role "user" :text text}
-                                                 (if (= mode "image")
-                                                  {:id reply :role "assistant" :kind "local-image" :parentId id
-                                                   :image {:imageId (.-imageId result) :sha256 (.-sha256 result)}
-                                                   :local-result result}
-                                                  {:id reply :role "assistant" :text (.-text result)})))
-                                 (set-last-reply reply)
-                                 (set-text ""))))
-                       (.catch (fn [_] (set-local-status "生成を完了できませんでした。Murakumo の許可とモデルを確認してください。")))))
+                      (let [value text
+                            prior (.-current latest-messages)
+                            epoch (.-current clear-epoch)]
+                       (if broker-ready?
+                        (-> (.generate brokerInference #js {:prompt (local-prompt prior value) :maxTokens 128})
+                            (.then (fn [result]
+                                    (let [id (.-requestId result)
+                                          reply (str id ":reply")
+                                          next-rows (conj prior
+                                                     {:id id :role "user" :text value}
+                                                     {:id reply :role "assistant" :text (.-text result) :model (.-model result)})]
+                                     (set! (.-current follow-history) true)
+                                     (set! (.-current latest-messages) next-rows)
+                                     (set! (.-current latest-text) "")
+                                     (set! (.-current local-dirty) false)
+                                     (set-messages next-rows)
+                                     (set-last-reply reply)
+                                     (set-text "")
+                                     (commit-local! next-rows "" false nil epoch))))
+                            (.catch (fn [err]
+                                     (let [code (or (some-> err .-code) (some-> err .-message) "")]
+                                      (cond
+                                       (or (= code "inference-denied") (= code "broker-consent-required"))
+                                       (set-local-status :chatDenied)
+                                       (or (= code "broker-unavailable") (= code "broker-session-expired") (= code "runtime-unavailable"))
+                                       (do (set-broker-status (invalidateBrokerStatus code))
+                                           (refresh-local)
+                                           (set-local-status :localBrokerUnavailable))
+                                       :else (set-local-status :localGenerateFailed))))))
+                        (-> (.generate localInference #js {:prompt (if (= mode "image") value (local-prompt prior value))
+                                                            :modality (if (= mode "image") "image" "text")
+                                                            :conversation scope})
+                         (.then (fn [result]
+                                  (let [id (.-requestId result)
+                                        reply (str id ":reply")
+                                        next-rows (conj prior {:id id :role "user" :text value}
+                                                    (if (= mode "image")
+                                                     {:id reply :role "assistant" :kind "local-image" :parentId id
+                                                      :image {:imageId (.-imageId result) :sha256 (.-sha256 result)}
+                                                      :local-result result}
+                                                     {:id reply :role "assistant" :text (.-text result)}))]
+                                   (set! (.-current follow-history) true)
+                                   (set! (.-current latest-messages) next-rows)
+                                   (set! (.-current latest-text) "")
+                                   (set! (.-current local-dirty) false)
+                                   (set-messages next-rows)
+                                   (set-last-reply reply)
+                                   (set-text "")
+                                   (commit-local! next-rows "" false nil epoch))))
+                         (.catch (fn [_] (set-local-status :localGenerateFailed)))))))
        finish-submit (fn [] (set! (.-current submit-lock) false) (set-busy false))
        send (fn [event] (.preventDefault event)
         (when-not (or busy pending (.-current composition) (.-current submit-lock)
@@ -378,7 +594,9 @@
           (.catch failure) (.finally finish-submit)))))))]
   [:section.bot-conversation {:aria-label (tr :conversation)
                              :data-agent-session (when-not local? session-id)
-                             :data-local-conversation (when local? true)}
+                             :data-local-conversation (when local? true)
+                             :data-local-save-state (when local? local-save-state)
+                             :data-local-rev (when local? local-rev)}
    [:header.bot-conversation-header
     [:strong (:name bot)]
     (when store [:span.bot-chat-saved {:title "Itonami Agent · AwaiFS · Kotobase"} (tr :chatSaved)])]
@@ -395,14 +613,31 @@
    (when (contains? #{"peer" "circle-work"} (:kind session-info)) [:article.agent-peer-cycle [:strong (tr :peerDialogue)] [:h4 (:goal session-info)] [:span (if (= "circle-work" (:kind session-info)) (tr :proposalCount {:count (:completedTurns session-info)}) (tr :peerProgress {:done (:completedTurns session-info) :total (:maxTurns session-info)}))]])
    (if local?
     [:div
-     [:p.muted {:role "status"}
-      (cond ready? "Murakumo · この端末のみ"
-            (some-> readiness .-installed) "Murakumo で対応するモデルを準備してください。"
-            :else "この端末で使える Murakumo を確認できません。")]
-     (when (and (some-> readiness .-installed) (not ready?))
-      [:button.secondary {:type "button" :disabled busy :on-click
-                          #(-> (.open localInference) (.catch (fn [_] (set-local-status "Murakumo を開けませんでした。"))))}
-       "Murakumo を開く"])]
+     [:p.muted {:role "status"
+                :data-local-inference-status (cond broker-ready? "broker-ready"
+                                                   murakumo-ready? "murakumo-ready"
+                                                   :else "unavailable")}
+      (cond broker-ready? (tr :localBrokerReady {:model (.-model broker-status)})
+            murakumo-ready? (tr :localMurakumoReady)
+            (some-> readiness .-installed) (tr :localMurakumoPrepare)
+            :else (tr :localBrokerUnavailable))]
+     [:div.agent-session-toolbar
+      (when (and (some-> readiness .-installed) (not ready?))
+       [:button.secondary {:type "button" :disabled busy :on-click
+                           #(-> (.open localInference) (.catch (fn [_] (set-local-status :localMurakumoOpenFailed))))}
+        (tr :localMurakumoOpen)])
+      (when (= local-save-state "conflict")
+       [:button.secondary {:type "button" :disabled busy :on-click reload-local}
+        (tr :localConversationReload)])
+      (when (or (seq messages) (seq text))
+       (if confirm-clear
+        [:<>
+         [:button.secondary {:type "button" :disabled busy :data-local-clear-confirm true :on-click clear-local}
+          (tr :localConversationClearConfirm)]
+         [:button.secondary {:type "button" :disabled busy :on-click #(set-confirm-clear false)}
+          (tr :mailCancel)]]
+        [:button.secondary {:type "button" :disabled busy :data-local-clear true :on-click #(set-confirm-clear true)}
+         (tr :localConversationClear)]))]]
     [:details.chat-connection [:summary (tr :chatDetails)]
      [:div.chat-connection-body
       [:p (tr :chatModelInfo {:model CHAT_MODEL})] [:p CHAT_ORIGIN]
@@ -436,7 +671,7 @@
            (tr :chatFindNone)))]]])])
    (when cursor [:button.secondary {:type "button" :disabled busy :on-click #(history session-id cursor)} (tr :chatEarlier)])
    (if (empty? messages)
-    [:p.chat-empty (if local? "この端末の新しい会話です。" (tr (if (or (not created) store) :chatEmptyDraft :chatEmpty)))]
+    [:p.chat-empty (if local? (tr :localConversationEmpty) (tr (if (or (not created) store) :chatEmptyDraft :chatEmpty)))]
     [:ol.bot-conversation-history {:aria-label (tr :chatTranscript) :ref history-node :tab-index 0 :on-scroll track-history
                                     :style (when (some #(= "local-image" (:kind %)) messages) {:max-height "56dvh"})}
      (for [m messages :let [received? (and (= "user" (:role m)) (or (:peer m) (:work m)))]]
@@ -450,21 +685,21 @@
         (when (seq (:text m))
          [:<> [:p.chat-message-text (:text m)] [:f> message-copy (:text m) locale]]))
        (when (:gaka-handoff m) [:f> gaka-card locale])
-       (when (:localOnly m) [:p {:role "status"} "端末内のみ・Agent の会話には未記録です。履歴の再取得では表示されません。"])
+       (when (:localOnly m) [:p {:role "status"} (tr :localOnlyNotice)])
        (when (= "local-image" (:kind m)) [:f> image-card (:image m) {:botId (:id bot) :sessionId session-id}
-        (or (:text (first (filter #(= (:id %) (:parentId m)) messages))) "会話で生成した画像") (:local-result m)])])])
+        (or (:text (first (filter #(= (:id %) (:parentId m)) messages))) (tr :localImageAlt)) (:local-result m) locale])])])
    (when-not at-latest
     [:button.secondary.chat-latest {:type "button" :on-click jump-latest} (tr :chatLatest)])
    (when busy [:p.chat-waiting {:role "status"} (tr :chatBusy)])
    (when pending [:article {:data-image-record-pending true}
-    [:p {:role "status"} "画像は端末内に生成済みです。会話への記録は未確認です。"]
-    [:f> image-card (js->clj (.-image (:request pending)) :keywordize-keys true) {:botId (:id bot) :sessionId session-id} (:prompt pending) (:result pending)]
-    [:button.secondary {:type "button" :disabled busy :on-click #(do (set-busy true) (-> (record-image pending) (.catch failure) (.finally (fn [] (set-busy false)))))} "この画像を会話に記録"]
+    [:p {:role "status"} (tr :localImageRecordPending)]
+    [:f> image-card (js->clj (.-image (:request pending)) :keywordize-keys true) {:botId (:id bot) :sessionId session-id} (:prompt pending) (:result pending) locale]
+    [:button.secondary {:type "button" :disabled busy :on-click #(do (set-busy true) (-> (record-image pending) (.catch failure) (.finally (fn [] (set-busy false)))))} (tr :localImageRecord)]
     [:button.secondary {:type "button" :disabled busy :on-click
      #(do (set-messages (conj messages {:id (.-requestId (:request pending)) :role "user" :text (:prompt pending) :localOnly true}
           {:id (str (.-requestId (:request pending)) ":local") :role "assistant" :text "" :kind "local-image" :localOnly true
            :parentId (.-requestId (:request pending)) :image (js->clj (.-image (:request pending)) :keywordize-keys true) :local-result (:result pending)}))
-          (set-pending nil) (set-text ""))} "会話に記録せず続ける"]])
+          (set-pending nil) (set-text ""))} (tr :localImageContinueLocal)]])
    (when-let [[action label] (when (and (not local?) (not busy) (nil? pending)
                                        (= "assistant" (:role (last messages)))
                                        (not (contains? #{"peer" "circle-work"} (:kind session-info))))
@@ -473,7 +708,7 @@
      (tr :screenBotProposal {:action (tr label)})])
    (when screen-state [:p {:role "status"} (tr screen-state)])
    (when message [:p.problem {:role "status"} (tr message)])
-   (when local-status [:p {:role "status"} local-status])
+   (when local-status [:p {:role "status"} (tr local-status)])
    (when-not (contains? #{"peer" "circle-work"} (:kind session-info))
     [:form.chat-composer {:on-submit send}
      [:div.agent-session-toolbar {:role "group" :aria-label (tr :conversation)}
@@ -489,8 +724,10 @@
       [:label.soshiki-field [:span.sr-only label]
        [:textarea {:placeholder label :value text :max-length 8192 :rows 2
                    :read-only (or busy (some? pending))
-                   :on-change #(set-text (.. % -target -value))
-                   :on-blur #(do (set! (.-current composition) false) (set! (.-current shortcut-armed) false))
+                   :on-change #(update-text (.. % -target -value))
+                   :on-blur #(do (set! (.-current composition) false)
+                                 (set! (.-current shortcut-armed) false)
+                                 (flush-draft-save))
                    :on-composition-start #(do (set! (.-current composition) true) (set! (.-current shortcut-armed) false))
                    :on-composition-end #(set! (.-current composition) false)
                    :on-key-down (fn [event]
@@ -506,8 +743,9 @@
                                   (set! (.-current shortcut-armed) false)
                                   (when (and submit? (not (composing? event))) (send event)))))}]])
      (when (and local? (= mode "voice"))
-      [:f> local-voice scope busy set-busy set-text
-       (some->> messages (filter #(and (= "assistant" (:role %)) (seq (:text %)))) last :text)])
+      [:f> local-voice scope busy set-busy update-text
+       (some->> messages (filter #(and (= "assistant" (:role %)) (seq (:text %)))) last :text)
+       locale])
      [:div.chat-composer-actions
       [:button.primary {:type "submit" :disabled (or busy (some? pending) (and local? (not ready?)) (empty? (.trim text)))}
        (tr (if (= mode "image") :chatImageSend :chatSend))]]])

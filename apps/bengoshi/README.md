@@ -47,14 +47,14 @@
 ```sh
 cd apps/bengoshi
 npm run build            # Produces self-contained static Web bundle in dist/ with pinned release.json
-npm test                 # Runs node --test test/*.test.mjs && node scripts/check-public.mjs
+npm test                 # Runs node --test test/*.test.mts && node scripts/check-public.mts
 cd src-tauri && cargo check   # Verifies Tauri v3 host compilation & Android 16 KB build script
 ```
 
 ## Paths for Downstream Teams
 
 - **Static Web bundle (`https://bengoshi.itonami.app`)**: `apps/bengoshi/dist/`
-- **Public safety gate script**: `apps/bengoshi/scripts/check-public.mjs`
+- **Public safety gate script**: `apps/bengoshi/scripts/check-public.mts`
 - **Tauri v3 native host & Android 16 KB project**: `apps/bengoshi/src-tauri/`
 - **Runtime descriptor (`operations: []`)**: `apps/bengoshi/app-descriptor.json`
 - **Agent Plugin (POC / Draft)**: `apps/bengoshi/agent-plugin/`

@@ -5,7 +5,7 @@
     "bengoshi": {
       "command": "node",
       "args": [
-        "../scripts/mcp-server.mjs"
+        "../scripts/mcp-server.mts"
       ],
       "transport": "stdio",
       "env": {

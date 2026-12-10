@@ -81,6 +81,21 @@ test('connection badge follows OS readback, names Wi-Fi and distinguishes local-
   const usb = networkSummary({devices:[{route:'iphone-usb',connected:true},{route:'ethernet',connected:false}],connectivity:'full'});
   assert.equal(usb.state,'online');assert.ok(usb.text.includes('iPhone USB'));assert.ok(!usb.text.includes('有線'));
   assert.equal(networkSummary({error:'unreachable',devices:[{connected:true}]}).state,'unknown');
+  const enUnknown = networkSummary(null, 'en-US');
+  assert.equal(enUnknown.state, 'unknown');
+  assert.equal(enUnknown.text, 'Connection status unavailable');
+  assert.ok(!/[\u3040-\u30ff\u4e00-\u9fff]/.test(enUnknown.text));
+  const enOffline = networkSummary({devices:[]}, 'en');
+  assert.equal(enOffline.state, 'offline');
+  assert.equal(enOffline.text, 'Not connected');
+  const enOnline = networkSummary({devices:[{route:'ethernet',connected:true},{route:'usb-tether',connected:true}],connectivity:'full'}, 'en-US');
+  assert.equal(enOnline.state, 'online');
+  assert.equal(enOnline.text, 'Ethernet + USB tethering / Internet connected');
+  const enPortal = networkSummary({devices:[{route:'wifi',ssid:'corp',connected:true}],connectivity:'portal'}, 'en');
+  assert.equal(enPortal.state, 'local');
+  assert.equal(enPortal.text, 'Wi-Fi · corp / Sign-in required');
+  const jaUnknown = networkSummary(null, 'ja-JP');
+  assert.equal(jaUnknown.text, '接続状態を確認できません');
 });
 
 

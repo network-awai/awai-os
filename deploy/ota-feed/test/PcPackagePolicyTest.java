@@ -16,6 +16,13 @@ public class PcPackagePolicyTest {
     }
 
     public static void main(String[] args) throws Exception {
+        expect(PcPackagePolicy.supportsAutomaticMaintenance(true, "Generic_x86_64"), true, "Generic A/B");
+        expect(PcPackagePolicy.supportsAutomaticMaintenance(true, "virtio_x86_64"), true, "VirtIO A/B");
+        expect(PcPackagePolicy.supportsAutomaticMaintenance(false, "Generic_x86_64"), false, "single-slot Generic");
+        expect(PcPackagePolicy.supportsAutomaticMaintenance(false, "virtio_x86_64"), false, "single-slot VirtIO");
+        expect(PcPackagePolicy.supportsAutomaticMaintenance(true, "other"), false, "other platform");
+        expect(PcPackagePolicy.supportsAutomaticMaintenance(true, null), false, "missing device");
+
         String repo = "/network-awai/awai-os/";
         String assetPath = repo + "releases/download/pilot-1/" + SHA256 + ".zip";
         String release = "https://github.com" + assetPath;

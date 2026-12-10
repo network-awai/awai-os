@@ -1,0 +1,28 @@
+# One topic service per instance: awai-topic@relay (port 8790) or awai-topic@mailbox (port 8791).
+# Install the repository at /opt/awai-os at a merged main commit and Node.js 26 or later. Not installed
+# anywhere yet: the node is chosen by the owner (AWAI-4280).
+[Unit]
+Description=Awai topic service (%i): ciphertext store-and-forward, loopback only
+After=network.target
+
+[Service]
+DynamicUser=yes
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/awai-os/deploy/topic-node/%i.env
+ExecStart=/usr/bin/env node /opt/awai-os/deploy/topic-node/run-%i.mts
+Restart=on-failure
+# Nothing is logged: topics, bodies and addresses never reach a journal.
+StandardOutput=null
+StandardError=null
+# The service needs loopback only; the Tunnel connector makes the outbound connection.
+IPAddressDeny=any
+IPAddressAllow=localhost
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target
