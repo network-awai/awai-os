@@ -5653,6 +5653,63 @@
           "note": "build.rs and the page capability list awai_host_account on main (eff506cf). Not yet built or tried on a device."
         }
       ]
+    },
+    {
+      "blockerId": "b-erase-all-data",
+      "issueKey": "AWAI-4308",
+      "statement": "A unit stops starting after Settings > Erase all data. Android leaves boot-recovery in misc, the product GBL refuses a recovery boot, and nothing on the unit clears the request. Any other request for Recovery would do the same.",
+      "metric": "release builds on which Erase all data leaves the unit unable to start",
+      "threshold": 0,
+      "comparator": "<=",
+      "unit": "builds",
+      "measured": 1,
+      "measuredAt": "2026-12-10T15:55:00Z",
+      "measureSource": "AWAI-4308: seen on 609cbf with 1796450122 and in the VM on 2026-12-06 and 2026-12-09. RC 131 reuses the same GBL and boot images, so it is inferred there, not tried.",
+      "blocks": [
+        "ship-1212"
+      ],
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "close-reset-entry",
+          "label": "Close the factory reset entry in Settings in the next RC, and check on the VM that no boot-recovery is written",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 3,
+          "delta": -1,
+          "state": "proposed",
+          "basis": "AWAI-4308 option 3. It needs a platform signature and a new RC; RC 131 does not have it. It does not cover requests made by Android itself."
+        },
+        {
+          "actionId": "ship-with-known-erase",
+          "label": "Decide whether RC 131 ships with this known, or the 12/12 version changes to one with the entry closed",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "The owner chose RC 131. Recovery needs a technician: the misc-only Recovery has passed in the VM only."
+        },
+        {
+          "actionId": "wipe-in-recovery",
+          "label": "Let the unit really erase its data on request",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 24,
+          "delta": -1,
+          "state": "proposed",
+          "basis": "AWAI-4308 option 2. It changes the EFI, so it is not for 12/12."
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T15:55:00Z",
+          "measured": 1,
+          "note": "Defined. The issue was open since 2026-12-06 and held the factory-reset-safe ship gate, but neither this file nor route-ship-1212.json listed it."
+        }
+      ]
     }
   ]
 }
