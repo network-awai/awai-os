@@ -527,6 +527,7 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
       const d = document.createElement('dialog');
       d.append(el('h2', '', L('この端末の鍵を削除しますか？', 'Delete this device\'s key?')), el('p', 'muted', L(`口座 ${k.account} には、この鍵なしでは二度と署名できません（devnet のみ）。取り消せません。`, `Without this key, account ${k.account} can never be signed for again (devnet only). This cannot be undone.`)),
         button(L('削除', 'Delete'), async () => { d.close(); await deleteKey(keyStore); state.key = null; state.account = null; notify(L('鍵を削除しました。', 'Key deleted.')); draw(); }, 'button danger'), button(L('残す', 'Keep'), () => d.close(), 'button tonal'));
+      d.lastChild.autofocus = true; // AWAI-4358 D66: the dialog opens on Keep, not on the irreversible Delete.
       d.addEventListener('close', () => d.remove(), { once: true }); document.body.append(d); d.showModal();
     }, 'button text'));
   }
