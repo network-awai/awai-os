@@ -143,7 +143,7 @@
     .home > .home-bottom .home-search { min-block-size:48px; padding:.5rem 1.25rem; }
     .home > .button { grid-column:1 / -1; grid-row:6; }
   }
-@media (prefers-reduced-motion:no-preference) { button { transition:background-color .12s ease; } }
+@media (prefers-reduced-motion:no-preference) { button:where(:hover) { transition:background-color .12s ease; } /* D82: not on a dark-mode switch */ }
 /* AWAI-4358 D42: with a mouse, the client pages (All apps tiles, back, filled buttons) gave no hover feedback; Home's
    own tiles do (agent-home.css .ah-app:hover, unconditional). Limited to devices with a fine pointer (mouse); the PC AVD
    reports pointer:coarse and any-hover:none but any-pointer:fine, so (hover:hover) would never match there. */

@@ -484,6 +484,14 @@ class HomeDefault(unittest.TestCase):
         self.assertIn("if(!i||i.isConnected||!i.complete||!i.naturalWidth){", js)
         self.assertIn("if(realIcon){box.append(appIcon(realIcon));}", js)
 
+    def test_background_fade_is_hover_only(self):
+        # AWAI-4358 D82: the hover fade also ran on a dark-mode switch and left the cards unreadable meanwhile.
+        for f in ("agent-home/agent-home.css", "client/client.css"):
+            css = (BUILD_PY.parent / f).read_text()
+            for line in css.splitlines():
+                if "transition:background-color" in line:
+                    self.assertIn(":where(:hover)", line, f)
+
     def test_torihiki_first_redraw_keeps_the_scroll(self):
         # AWAI-4358 D79: the view key must be read after the tab default, or the first redraw scrolls to the top.
         js = (BUILD_PY.parent / "client/torihiki.js").read_text()

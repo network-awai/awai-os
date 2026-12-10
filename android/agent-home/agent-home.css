@@ -197,7 +197,9 @@
   .ah-setup[data-short-for-text="true"] .ah-setup-panel { overflow-y:auto; overscroll-behavior:contain; }
   .ah-setup[data-short-for-text="true"] .ah-setup-body { flex-shrink:0; overflow-y:visible; }
   @media (prefers-reduced-motion:no-preference) {
-    .ah-agent, .ah-card, .ah-app, .ah-setup-row { transition:background-color .15s ease-out; }
+    /* AWAI-4358 D82: only under the mouse. Applied always, it also faded the cards on a dark-mode switch while their text
+       changed at once, so light text showed on white cards. :where keeps the specificity for the reduced-motion rules. */
+    :is(.ah-agent, .ah-card, .ah-app, .ah-setup-row):where(:hover) { transition:background-color .15s ease-out; }
   }
   .ah-setup[data-motion-reduced="true"],
   .ah-setup[data-motion-reduced="true"] * { transition:none; animation:none; }
