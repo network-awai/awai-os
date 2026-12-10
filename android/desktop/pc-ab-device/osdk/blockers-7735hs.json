@@ -5389,6 +5389,26 @@
           "delta": -4,
           "state": "proposed",
           "basis": "workspaces/claude/awai-rc132-sign/sign-home.log: op item get timed out. RC 132 carries D81, D82, D85 and D86."
+        },
+        {
+          "actionId": "suite-94d19217",
+          "label": "A full suite with no failing check, for the Home after v21",
+          "step": "workspaces/claude/awai-home-ui-loop/tick-128/README.md",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "one run: 73 PASS, 1 FAIL (a check fault, since fixed)"
+        },
+        {
+          "actionId": "upgrade-1061-check",
+          "label": "Emulator check that the device key and sign-in survive an upgrade from Home v20/v21 (#1061)",
+          "step": "tick-129",
+          "needsOwner": false,
+          "costHours": 1.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "asked for by the Awai OS session before the next Home candidate"
         }
       ],
       "history": [
@@ -5481,11 +5501,16 @@
           "at": "2026-12-10T20:56:42Z",
           "measured": 15,
           "note": "D94 (Home double click) added. RC 132 does not carry it."
+        },
+        {
+          "at": "2026-12-10T22:31:20Z",
+          "measured": 15,
+          "note": "Unchanged. A Home v22 candidate (94d19217) was built unsigned and its suite gave 73 of 74, but RC 132 stays on v21: the delegation's guard wants a run with no failing check, and v22 also carries #1061 (device key and sign-in store), #540/#542 and #553."
         }
       ],
       "measured": 15,
-      "measuredAt": "2026-12-10T20:56:42Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-126"
+      "measuredAt": "2026-12-10T22:31:20Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-128"
     },
     {
       "blockerId": "b-suite-stale-checks",
@@ -5500,8 +5525,8 @@
       "threshold": 0,
       "probe": "suite.sh result.txt FAIL lines reclassified by rerun with readiness waits (tick-105 method: before/after logs)",
       "measured": 0,
-      "measuredAt": "2026-12-10T20:01:45Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-122",
+      "measuredAt": "2026-12-10T22:31:20Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-128",
       "actions": [
         {
           "actionId": "readiness-waits-105",
@@ -5582,6 +5607,16 @@
           "delta": -2,
           "state": "done",
           "basis": "D90 false FAIL reproduced with the page's event log: keys went to BUTTON:Back"
+        },
+        {
+          "actionId": "d68-check",
+          "label": "D68 waits for the form to settle before Save",
+          "step": "workspaces/claude/awai-home-ui-loop/yorder.sh",
+          "needsOwner": false,
+          "costHours": 0.4,
+          "delta": -1,
+          "state": "done",
+          "basis": "unchanged check: 0 of 5 on the suite's Yotei, 2 of 2 on Yotei from before D91"
         }
       ],
       "history": [
@@ -5619,6 +5654,11 @@
           "at": "2026-12-10T20:01:45Z",
           "measured": 0,
           "note": "tick-122: the full suite on 870ca47d gave 68 PASS, 2 FAIL (D85, D90), both from the checks: D85 counted the minute turning over as a page state; D90 typed into a field that only a script had focused, so Android moved focus to Back and the typed space pressed it. Both fixed; D85, D89 and D90 then passed together three times."
+        },
+        {
+          "at": "2026-12-10T22:31:20Z",
+          "measured": 0,
+          "note": "tick-128: the full suite on 94d19217 gave 73 PASS, 1 FAIL (D68), from the check: it pressed Save about 0.41 s after the form opened, and D91 ignores presses in a dialog's first 0.5 s. Fixed; 3 of 3 on the same Yotei APK."
         }
       ]
     },
