@@ -2151,11 +2151,16 @@
           "at": "2026-12-10T05:44:23Z",
           "measured": 0,
           "note": "tick-101 found D77 and fixed it (#1030)"
+        },
+        {
+          "at": "2026-12-10T05:56:27Z",
+          "measured": 0,
+          "note": "tick-102: no new defect"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T05:44:23Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-101"
+      "measuredAt": "2026-12-10T05:56:27Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-102"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2172,9 +2177,9 @@
         "kind": "manual",
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
-      "measured": 1,
-      "measuredAt": "2026-12-10T05:44:23Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-101",
+      "measured": 0.8,
+      "measuredAt": "2026-12-10T05:56:27Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-102",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2692,6 +2697,11 @@
           "at": "2026-12-10T05:45:45Z",
           "measured": 1,
           "note": "Redefined the work, not the metric: the remaining Home risk is now enumerated as b-home-lifecycle-coverage (0.55). Discovery stays the outcome check; probes are taken in coverage order (archive, icon, install session, launcher component, locale)."
+        },
+        {
+          "at": "2026-12-10T05:56:27Z",
+          "measured": 0.8,
+          "note": "tick-102 Home probe (3 lifecycle states) found no defect. Window Home probe ticks 98-102 = 1+1+1+1+0 = 4/5 = 0.8, down from 1.0."
         }
       ]
     },
@@ -4238,6 +4248,11 @@
           "at": "2026-12-10T05:44:23Z",
           "measured": 8.17,
           "note": "tick-101 (host GPU AVD): during the tick median 5.46, after emu kill 3.50."
+        },
+        {
+          "at": "2026-12-10T05:56:27Z",
+          "measured": 8.17,
+          "note": "tick-102 (host GPU AVD, plus one full APK build during the tick): median 12.59 during, 7.76 after emu kill. The build, not the AVD alone, likely drove the peak; test builds could be made before the AVD starts."
         }
       ],
       "secondaryMetric": {
@@ -4869,9 +4884,9 @@
         "kind": "manual",
         "how": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md: one row per state with the probe and its result; a state counts as probed when a tick README records a before/after run of it. Not-applicable rows (with the rule or hardware reason) are excluded from the denominator."
       },
-      "measured": 0.55,
-      "measuredAt": "2026-12-10T05:45:45Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md",
+      "measured": 0.7,
+      "measuredAt": "2026-12-10T05:56:27Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-102",
       "actions": [
         {
           "actionId": "probe-archive",
@@ -4880,8 +4895,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0.09090909090909091,
-          "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md"
+          "state": "done",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md | done tick-102: unreachable (pm archive: No installer found; no Awai installer supports unarchiving) -> state moved to not applicable"
         },
         {
           "actionId": "probe-icon-change",
@@ -4890,8 +4905,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0.09090909090909091,
-          "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md"
+          "state": "done",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md | done tick-102: icon URL and pixels change, focus kept, ok"
         },
         {
           "actionId": "probe-install-session",
@@ -4905,13 +4920,13 @@
         },
         {
           "actionId": "probe-launcher-component",
-          "label": "State 11: pm disable the launcher activity only; tile disappears, focus moves",
+          "label": "State 11: a test build of Yotei that disables its own launcher activity (the shell may not on this user build); tile disappears, focus moves",
           "step": "exploit",
           "needsOwner": false,
-          "costHours": 0.5,
+          "costHours": 1.5,
           "delta": 0.09090909090909091,
           "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md"
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md | tick-102: pm disable COMPONENT refused for the shell (SecurityException)"
         },
         {
           "actionId": "probe-locale-resort",
@@ -4929,6 +4944,11 @@
           "at": "2026-12-10T05:45:45Z",
           "measured": 0.55,
           "note": "defined: 11 applicable states, 6 probed (install, remove, relabel, grid membership, suspend, disable). Not applicable: work profile (needs a second Android user, standing rule), external storage (AVD)."
+        },
+        {
+          "at": "2026-12-10T05:56:27Z",
+          "measured": 0.7,
+          "note": "tick-102: icon change probed (ok); archive unreachable on Awai OS (moved to not applicable); launcher-component needs a self-disabling test build. Applicable 10, probed 7 = 0.70 (from 0.55). Open: locale re-sort, install session, self-disabled launcher activity."
         }
       ]
     }
