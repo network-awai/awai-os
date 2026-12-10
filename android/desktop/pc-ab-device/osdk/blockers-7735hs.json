@@ -1619,6 +1619,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-97 flash.sh and screen recording before/after. network-awai/awai-os#1019, squash d84384a 2026-12-10T04:40:08Z (next RC)"
+        },
+        {
+          "actionId": "d74-focus-removed-app",
+          "label": "Uninstalling the app whose All apps tile had focus dropped focus to <body>; refocusKey() falls back to the neighbouring control (nearKey)",
+          "step": "client.js",
+          "needsOwner": false,
+          "costHours": 0.75,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-98 appevents.sh before/after. network-awai/awai-os#1023, squash 7eb6d48 2026-12-10T04:57:50Z (next RC)"
         }
       ],
       "history": [
@@ -2091,11 +2101,16 @@
           "at": "2026-12-10T04:43:17Z",
           "measured": 0,
           "note": "tick-97 found D73 and fixed it (#1019)"
+        },
+        {
+          "at": "2026-12-10T05:01:00Z",
+          "measured": 0,
+          "note": "tick-98 found D74 and fixed it (#1023)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T04:43:17Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-97"
+      "measuredAt": "2026-12-10T05:01:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-98"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2113,8 +2128,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 0.6,
-      "measuredAt": "2026-12-10T04:45:33Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-97",
+      "measuredAt": "2026-12-10T05:01:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-98",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2233,8 +2248,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0,
-          "state": "proposed",
-          "basis": "D72 and D73 both came from one app-change path; tick-96 and 97 only used disable/enable/replace of Torihiki"
+          "state": "done",
+          "basis": "D72 and D73 both came from one app-change path; tick-96 and 97 only used disable/enable/replace of Torihiki | done tick-98: uninstall/install of Yotei on main Home and All apps; found D74; app relabel not probed (needs a rebuilt APK)"
         },
         {
           "actionId": "redefine-count-follow-ups",
@@ -2552,6 +2567,11 @@
           "at": "2026-12-10T04:45:33Z",
           "measured": 0.6,
           "note": "Redefined. Was: new Home UI defects (Awai Home: agent-home and its cards) found per new-angle probe tick over the last 5 new-angle ticks that probe Home. Now counts follow-up ticks too, because tick-97 (follow-up of tick-96) found D73 and the old window ignored it. Window Home probe ticks 82, 83, 87, 96, 97 = 1+0+0+1+1 = 3/5 = 0.6 (same value; the last 2 ticks both found a defect, so the trend is up, not down). Still the binding constraint."
+        },
+        {
+          "at": "2026-12-10T05:01:00Z",
+          "measured": 0.6,
+          "note": "tick-98 Home probe found D74. Window Home probe ticks 83, 87, 96, 97, 98 = 0+0+1+1+1 = 3/5 = 0.6. Three Home ticks in a row found a defect, all on focus or rendering after app changes."
         }
       ]
     },
@@ -4078,6 +4098,11 @@
           "at": "2026-12-10T04:45:33Z",
           "measured": 8.17,
           "note": "Idle baseline with the AVD off (6 samples, 04:50Z): median 5.57 (5.09-5.99); top CPU mds_stores 56%. During ticks with the host-GPU AVD: 8.17 (tick-95 full tick), 12.68 (tick-97 end), one unattributed spike (tick-96). The loop adds about 2.6 at the tick median; the target 8 is met when idle and missed during ticks. Value kept at 8.17."
+        },
+        {
+          "at": "2026-12-10T05:01:00Z",
+          "measured": 8.17,
+          "note": "tick-98 (host GPU AVD): during the tick median 8.16 (6.6-10.5), after emu kill 8.06. Measured value kept at 8.17."
         }
       ],
       "secondaryMetric": {
