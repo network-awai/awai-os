@@ -66,7 +66,11 @@ def unique_fields(pairs):
     return result
 
 
-def approved_policy(path, expected_digest, device, inventory):
+# The PCRs the EFI binds: by default, and with bindGblEpoch in the product profile (AWAI-4329).
+PCR_POLICIES = {"4+7": (4, 7), "7+13": (7, 13)}
+
+
+def approved_policy(path, expected_digest, device, inventory, pcr_policy="4+7"):
     if not re.fullmatch(r"[0-9a-f]{64}", expected_digest):
         raise ValueError("expected the approved PCR profile SHA-256")
     raw = path.read_bytes()
@@ -85,9 +89,12 @@ def approved_policy(path, expected_digest, device, inventory):
                 or not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)):
             raise ValueError("expected canonical PCR indexes and lowercase SHA-256 values")
         pcrs[int(index)] = bytes.fromhex(value)
-    if not {4, 7} <= pcrs.keys():
-        raise ValueError("approved PCR profile must include boot manager PCR 4 and Secure Boot policy PCR 7")
-    return rollback_policy(pcrs)
+    selected = PCR_POLICIES[pcr_policy]
+    if not set(selected) <= pcrs.keys():
+        raise ValueError(f"approved PCR profile must include PCR {selected[0]} and PCR {selected[1]}"
+                         f" for the {pcr_policy} policy")
+    # The EFI binds only these two, so another recorded PCR stays out of the policy.
+    return rollback_policy({index: pcrs[index] for index in selected})
 
 
 def main():
@@ -100,6 +107,8 @@ def main():
                         help="dedicated NV handle for the 33-byte managed-verity record")
     parser.add_argument("--approved-pcr-profile", type=Path)
     parser.add_argument("--approved-pcr-profile-sha256")
+    parser.add_argument("--pcr-policy", choices=sorted(PCR_POLICIES), default="4+7",
+                        help="PCRs of the rollback policy; 7+13 only for a profile with bindGblEpoch")
     args = parser.parse_args()
     try:
         if not args.device.strip():
@@ -125,7 +134,7 @@ def main():
         policy = None
         if args.approved_pcr_profile:
             policy = approved_policy(args.approved_pcr_profile, args.approved_pcr_profile_sha256,
-                                     args.device, console)
+                                     args.device, console, args.pcr_policy)
             initial_root = root_rollback_value(info)
     except (OSError, ValueError) as error:
         parser.exit(1, f"TPM NV preflight rejected: {error}\n")

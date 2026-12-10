@@ -100,6 +100,9 @@ def read():
     assert struct.unpack_from(">IH", response) == (10, 8)
     return struct.unpack_from(">Q", response, 6)[0]
 
+# PCR 13 after the GBL's single policy-epoch extend: SHA-256(zeros || SHA-256("AWAI-GBL-TPM-POLICY-EPOCH:1")).
+GBL_EPOCH_PCR = hashlib.sha256(bytes(32) + hashlib.sha256(b"AWAI-GBL-TPM-POLICY-EPOCH:1").digest()).digest()
+
 U8 = ctypes.c_uint8
 SUBMIT = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.POINTER(U8),
                          ctypes.c_size_t, ctypes.POINTER(U8), ctypes.c_size_t)
@@ -118,12 +121,12 @@ class Rollback(ctypes.Structure):
 
 class BootPcrs(ctypes.Structure):
     _fields_ = [("update_counter", ctypes.c_uint32), ("boot_manager", U8 * 32),
-                ("secure_boot", U8 * 32)]
+                ("secure_boot", U8 * 32), ("gbl_epoch", U8 * 32)]
 
 
 class EnrolledPolicy(ctypes.Structure):
     _fields_ = [("root_index", ctypes.c_uint32), ("verity_index", ctypes.c_uint32),
-                ("minimum_root_value", ctypes.c_uint64), ("define_factory_indexes", ctypes.c_bool),
+                ("minimum_root_value", ctypes.c_uint64), ("define_factory_indexes", ctypes.c_bool), ("bind_gbl_epoch", ctypes.c_bool),
                 ("root", Location), ("verity", Location)]
 
 
@@ -167,6 +170,8 @@ def build_adapter(source_dir):
     library.awai_tpm_get_random.restype = ctypes.c_bool
     library.awai_tpm_read_boot_pcrs.argtypes = [ctypes.POINTER(Rollback), ctypes.POINTER(BootPcrs)]
     library.awai_tpm_read_boot_pcrs.restype = ctypes.c_bool
+    library.awai_tpm_measure_gbl_epoch.argtypes = [ctypes.POINTER(Rollback)]
+    library.awai_tpm_measure_gbl_epoch.restype = ctypes.c_bool
     library.awai_tpm_nv_attach_enrolled_policy.argtypes = [
         ctypes.POINTER(Rollback), ctypes.POINTER(EnrolledPolicy)]
     library.awai_tpm_nv_attach_enrolled_policy.restype = ctypes.c_bool
@@ -183,27 +188,40 @@ def boot_pcr_readback(adapter):
     context = Rollback(None, adapter_transport)
     result = BootPcrs()
     assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
-    assert bytes(result.boot_manager) == bytes(result.secure_boot) == bytes(32)
+    assert bytes(result.boot_manager) == bytes(result.secure_boot) == bytes(result.gbl_epoch) == bytes(32)
 
-    # Read a real TPM response but replace the reported selection in the fixture.
-    @SUBMIT
-    def wrong_selection(_, command, size, response, capacity):
-        reply = bytearray(submit(ctypes.string_at(command, size)))
-        assert len(reply) == 96 and capacity >= len(reply)
-        reply[21] &= ~0x10
-        ctypes.memmove(response, bytes(reply), len(reply))
-        return True
+    # Read real TPM responses but replace the reported selection of one snapshot in the fixture: PCR 4 and 7
+    # or PCR 7 and 13.
+    for selected, clear in (((0x90, 0), (21, 0x10)), ((0x80, 0x20), (22, 0x20))):
+        @SUBMIT
+        def wrong_selection(_, command, size, response, capacity):
+            packet = ctypes.string_at(command, size)
+            reply = bytearray(submit(packet))
+            if struct.unpack_from(">I", packet, 6)[0] == 0x17e and tuple(packet[17:19]) == selected:
+                assert len(reply) == 96 and capacity >= len(reply)
+                reply[clear[0]] &= ~clear[1]
+            ctypes.memmove(response, bytes(reply), len(reply))
+            return True
 
-    malformed = Rollback(None, wrong_selection)
-    before = bytes(result)
-    assert not adapter.awai_tpm_read_boot_pcrs(ctypes.byref(malformed), ctypes.byref(result))
-    assert bytes(result) == before
+        malformed = Rollback(None, wrong_selection)
+        before = bytes(result)
+        assert not adapter.awai_tpm_read_boot_pcrs(ctypes.byref(malformed), ctypes.byref(result))
+        assert not adapter.awai_tpm_measure_gbl_epoch(ctypes.byref(malformed))
+        assert bytes(result) == before
+    assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
+    assert bytes(result.gbl_epoch) == bytes(32)  # A failed read never extends PCR 13.
 
     measurement = bytes(range(32))
     call(0x182, u32(4) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + measurement, tag=SESSIONS)
     assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
     assert bytes(result.boot_manager) == hashlib.sha256(bytes(32) + measurement).digest()
-    assert bytes(result.secure_boot) == bytes(32)
+    assert bytes(result.secure_boot) == bytes(result.gbl_epoch) == bytes(32)
+
+    # The GBL measures its policy epoch into PCR 13 once; a second start in the same boot accepts it.
+    for _ in range(2):
+        assert adapter.awai_tpm_measure_gbl_epoch(ctypes.byref(context))
+        assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
+        assert bytes(result.gbl_epoch) == GBL_EPOCH_PCR
 
 def proven(adapter):
     digest = hashlib.sha256(bytes(96)).digest()
@@ -339,7 +357,12 @@ def define_index(index, size, policy_digest):
     call(0x12a, u32(TPM_RH_OWNER) + session(TPM_RS_PW) + b2(b"") + b2(public), tag=SESSIONS)
 
 
-def enrolled_boot_policy(adapter):
+def extend(pcr, digest):
+    call(0x182, u32(pcr) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + digest, tag=SESSIONS)
+
+
+def enrolled_boot_policy(adapter, epoch):
+    base = INDEX + (0x40 if epoch else 0)
     commands = []
 
     @SUBMIT
@@ -350,9 +373,13 @@ def enrolled_boot_policy(adapter):
     boot_pcrs = BootPcrs()
     context = Rollback(None, traced_transport)
     assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(boot_pcrs))
-    plan = rollback_policy({4: bytes(boot_pcrs.boot_manager), 7: bytes(boot_pcrs.secure_boot)})
-    root_index, verity_index = INDEX + 4, INDEX + 5
-    profile = EnrolledPolicy(root_index, verity_index, 5)
+    assert bytes(boot_pcrs.gbl_epoch) == GBL_EPOCH_PCR
+    plan = rollback_policy(
+        {7: bytes(boot_pcrs.secure_boot), 13: bytes(boot_pcrs.gbl_epoch)} if epoch
+        else {4: bytes(boot_pcrs.boot_manager), 7: bytes(boot_pcrs.secure_boot)})
+    assert plan["pcrSelection"] == ("802000" if epoch else "900000")
+    root_index, verity_index = base + 4, base + 5
+    profile = EnrolledPolicy(root_index, verity_index, 5, False, epoch)
     attach = adapter.awai_tpm_nv_attach_enrolled_policy
     assert not attach(ctypes.byref(context), ctypes.byref(profile))
     assert not context.locations and profile.root.nv_index == 0
@@ -377,16 +404,59 @@ def enrolled_boot_policy(adapter):
     observed = ctypes.c_uint64()
     assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(observed)) and observed.value == 5
     assert not set(commands) & {0x122, 0x12a, 0x137, 0x138}
-    commission_enrolled_policy(adapter, bytes.fromhex(plan["policyDigest"]))
-    define_factory_indexes(adapter)
-    call(0x182, u32(7) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + b"p" * 32, tag=SESSIONS)
-    other_boot = Rollback(None, traced_transport)
-    assert not attach(ctypes.byref(other_boot), ctypes.byref(profile))
-    assert not other_boot.locations and bytes(profile.root) == bytes(root)
+    # Indexes of one policy do not attach under the other.
+    other_policy = EnrolledPolicy(root_index, verity_index, 5, False, not epoch)
+    assert not attach(ctypes.byref(Rollback(None, adapter_transport)), ctypes.byref(other_policy))
+    commission_enrolled_policy(adapter, bytes.fromhex(plan["policyDigest"]), epoch, base)
+    define_factory_indexes(adapter, epoch, base)
+    return profile
 
 
-def commission_enrolled_policy(adapter, policy_digest):
-    root, verity = INDEX + 6, INDEX + 7
+def secure_boot_change(adapter, profiles):
+    """Both policies bind PCR 7."""
+    extend(7, b"p" * 32)
+    for profile in profiles:
+        other_boot = Rollback(None, adapter_transport)
+        root = bytes(profile.root)
+        assert not adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(other_boot), ctypes.byref(profile))
+        assert not other_boot.locations and bytes(profile.root) == root
+
+
+def boot_order_change(adapter, default, profile):
+    """A firmware boot attempt before this one (PCR 4) closes the default policy, not the 7+13 one (AWAI-4327)."""
+    extend(4, b"x" * 32)
+    assert not adapter.awai_tpm_nv_attach_enrolled_policy(
+        ctypes.byref(Rollback(None, adapter_transport)), ctypes.byref(default))
+    assert adapter.awai_tpm_measure_gbl_epoch(ctypes.byref(Rollback(None, adapter_transport)))
+    context = Rollback(None, adapter_transport)
+    assert adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(context), ctypes.byref(profile))
+    observed = ctypes.c_uint64()
+    assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(observed)) and observed.value == 5
+    assert adapter.awai_tpm_nv_advance(ctypes.byref(context), 0, 5, 6)
+
+
+def unmeasured_or_foreign_epoch(adapter, default, profile):
+    """Without this EFI's own epoch in PCR 13 the 7+13 indexes stay closed and nothing is defined."""
+    context = Rollback(None, adapter_transport)
+    assert not adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(context), ctypes.byref(profile))
+    fresh = EnrolledPolicy(INDEX + 30, INDEX + 31, 5, True, True)
+    assert not adapter.awai_tpm_nv_commission_enrolled_policy(ctypes.byref(context), ctypes.byref(fresh))
+    rc, _ = call(0x169, u32(INDEX + 30), succeeds=False)
+    assert rc == 0x18b
+    # Another EFI (or another epoch) extended PCR 13 first: refuse, and leave the indexes closed.
+    extend(13, b"o" * 32)
+    assert not adapter.awai_tpm_measure_gbl_epoch(ctypes.byref(context))
+    assert not adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(context), ctypes.byref(profile))
+    result = BootPcrs()
+    assert adapter.awai_tpm_read_boot_pcrs(ctypes.byref(context), ctypes.byref(result))
+    assert bytes(result.gbl_epoch) == hashlib.sha256(bytes(32) + b"o" * 32).digest()
+    # The default policy ignores PCR 13: the same PCR 4 and 7 as at commissioning still attach.
+    extend(4, bytes(range(32)))
+    assert adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(context), ctypes.byref(default))
+
+
+def commission_enrolled_policy(adapter, policy_digest, epoch, base):
+    root, verity = base + 6, base + 7
     reject_verity_write = True
     attempted = []
 
@@ -402,7 +472,7 @@ def commission_enrolled_policy(adapter, policy_digest):
         return adapter_transport(context, command, size, response, capacity)
 
     context = Rollback(None, interrupt_second_write)
-    profile = EnrolledPolicy(root, verity, 5)
+    profile = EnrolledPolicy(root, verity, 5, False, epoch)
     commission = adapter.awai_tpm_nv_commission_enrolled_policy
     attach = adapter.awai_tpm_nv_attach_enrolled_policy
     define_index(root, 8, policy_digest)
@@ -414,7 +484,7 @@ def commission_enrolled_policy(adapter, policy_digest):
     assert not attach(ctypes.byref(context), ctypes.byref(profile))
 
     reject_verity_write = False
-    different_floor = EnrolledPolicy(root, verity, 6)
+    different_floor = EnrolledPolicy(root, verity, 6, False, epoch)
     assert not commission(ctypes.byref(context), ctypes.byref(different_floor))
     assert attempted == [root, verity]  # Never raise or lower an initialized root here.
     assert commission(ctypes.byref(context), ctypes.byref(profile))
@@ -428,12 +498,12 @@ def commission_enrolled_policy(adapter, policy_digest):
     assert attempted == [root, verity, verity]
 
 
-def define_factory_indexes(adapter):
+def define_factory_indexes(adapter, epoch, base):
     attach = adapter.awai_tpm_nv_attach_enrolled_policy
     commission = adapter.awai_tpm_nv_commission_enrolled_policy
-    root, verity = INDEX + 8, INDEX + 9
+    root, verity = base + 8, base + 9
     context = Rollback(None, adapter_transport)
-    profile = EnrolledPolicy(root, verity, 5, True)
+    profile = EnrolledPolicy(root, verity, 5, True, epoch)
     assert not attach(ctypes.byref(context), ctypes.byref(profile))
     for index in (root, verity):
         rc, _ = call(0x169, u32(index), succeeds=False)
@@ -444,18 +514,20 @@ def define_factory_indexes(adapter):
     assert adapter.awai_tpm_nv_read(ctypes.byref(context), 0, ctypes.byref(actual))
     assert actual.value == 5
 
-    root, verity = INDEX + 10, INDEX + 11
+    root, verity = base + 10, base + 11
     define_index(verity, 33, bytes(32))
     context = Rollback(None, adapter_transport)
-    collision = EnrolledPolicy(root, verity, 5, True)
+    collision = EnrolledPolicy(root, verity, 5, True, epoch)
     assert not commission(ctypes.byref(context), ctypes.byref(collision))
     rc, _ = call(0x169, u32(root), succeeds=False)
     assert rc == 0x18b  # Do not create the first index when the second is occupied.
 
 
-def migrate_enrolled_policy(adapter):
-    predecessor = EnrolledPolicy(INDEX + 20, INDEX + 21, 5, True)
-    successor = EnrolledPolicy(INDEX + 22, INDEX + 23, 5)
+def migrate_enrolled_policy(adapter, epoch):
+    """From the default policy (a commissioned unit) to the successor's default or 7+13 policy."""
+    base = INDEX + (0x40 if epoch else 0)
+    predecessor = EnrolledPolicy(base + 20, base + 21, 5, True)
+    successor = EnrolledPolicy(base + 22, base + 23, 5, False, epoch)
     old = Rollback(None, adapter_transport)
     assert adapter.awai_tpm_nv_commission_enrolled_policy(ctypes.byref(old), ctypes.byref(predecessor))
     assert adapter.awai_tpm_nv_advance(ctypes.byref(old), 0, 5, 9)
@@ -464,10 +536,9 @@ def migrate_enrolled_policy(adapter):
     source = MigrationSource(predecessor.root_index, predecessor.verity_index,
                              predecessor.root.policy_digest)
 
-    # Booting the successor changes PCR4. The old indices remain readable,
-    # but writes under their existing policy must fail from this boot.
-    call(0x182, u32(4) + session(TPM_RS_PW) + u32(1) + struct.pack(">H", SHA256) + b"m" * 32,
-         tag=SESSIONS)
+    # Booting the successor (signed under a new db, the predecessor in dbx) changes PCR 7. The old indices
+    # remain readable, but writes under their existing policy must fail from this boot.
+    extend(7, b"m" * 32)
     current = Rollback(None, adapter_transport)
     assert not adapter.awai_tpm_nv_attach_enrolled_policy(ctypes.byref(current), ctypes.byref(predecessor))
     assert not adapter.awai_tpm_nv_advance(ctypes.byref(old), 0, 9, 10)
@@ -572,8 +643,14 @@ with emulator():
     assert adapter.awai_tpm_nv_write_verity(ctypes.byref(context), None, 0)
     assert adapter.awai_tpm_nv_read_verity(ctypes.byref(context), None, ctypes.byref(size)) and size.value == 0
     boot_pcr_readback(adapter)
-    enrolled_boot_policy(adapter)
-    migrate_enrolled_policy(adapter)
+    default, enrolled = (enrolled_boot_policy(adapter, epoch) for epoch in (False, True))
+    secure_boot_change(adapter, (default, enrolled))
+    for epoch in (False, True):
+        migrate_enrolled_policy(adapter, epoch)
+with emulator():
+    unmeasured_or_foreign_epoch(adapter, default, enrolled)
+with emulator():
+    boot_order_change(adapter, default, enrolled)
 report["readBackAfterRestart"] = report["readBack"]
 report["lockClearedAfterRestart"] = True
 report["newBootWriteVerified"] = True
@@ -582,4 +659,8 @@ report["livePcrEnrolledPolicyVerifiedWithoutNvWrites"] = True
 report["enrolledCommissioningCompletesInterruptedWriteAtExactFloor"] = True
 report["managedVerityPersistedAndClearedAfterRestart"] = True
 report["protectedMigrationPreservesFloorAndVerityAfterInterruptedWrite"] = True
+report["gblEpochPcr13MeasuredOnceAndRequired"] = True
+report["foreignPcr13RefusedWithoutNvWrites"] = True
+report["defaultPolicyIsPcr4And7"] = True
+report["bootOrderChangeKeepsOptInPolicy"] = True
 print(json.dumps(report))

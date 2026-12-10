@@ -106,6 +106,46 @@ static void check_secure_mode(EfiSystemTable *system) {
 #endif
 }
 
+static EfiStatus variable_status;
+static unsigned variable_writes;
+
+static EfiStatus read_commission_record(const EfiChar16 *name, const EfiGuid *guid, uint32_t *attributes,
+                                        size_t *size, void *out) {
+    assert(name[0] == 'A' && guid->data1 == 0x41574149 && attributes == NULL && *size == 1);
+    if (!variable_status)
+        *(uint8_t *)out = 1;
+    return variable_status;
+}
+
+static EfiStatus write_commission_record(const EfiChar16 *name, const EfiGuid *guid, uint32_t attributes,
+                                         size_t size, const void *data) {
+    /* Nonvolatile and boot services only: never visible to the operating system. */
+    assert(name[0] == 'A' && guid->data1 == 0x41574149 && attributes == 0x3);
+    assert(size == 1 && *(const uint8_t *)data == 1);
+    ++variable_writes;
+    return EFI_STATUS_SUCCESS;
+}
+
+static void check_commission_record(void) {
+    EfiRuntimeService runtime = {
+        .hdr.signature = 0x56524553544e5552ull, .get_variable = read_commission_record,
+        .set_variable = write_commission_record,
+    };
+    const EfiSystemTable system = {.header.signature = 0x5453595320494249ull, .runtime_services = &runtime};
+#if defined(__x86_64__) && !defined(_WIN32)
+    assert(!awai_efi_never_commissioned(&system) && !awai_efi_record_commissioned(&system));
+#else
+    variable_status = EFI_STATUS_NOT_FOUND;
+    assert(awai_efi_never_commissioned(&system));
+    assert(awai_efi_record_commissioned(&system) && variable_writes == 1);
+    variable_status = EFI_STATUS_SUCCESS;
+    assert(!awai_efi_never_commissioned(&system));
+    assert(awai_efi_record_commissioned(&system) && variable_writes == 1);
+    variable_status = EFI_STATUS_DEVICE_ERROR; /* An unreadable record must not allow commissioning. */
+    assert(!awai_efi_never_commissioned(&system));
+#endif
+}
+
 struct boot_policy_fixture {
     GblEfiAvbDeviceStatus device_status;
     EfiStatus verification_status;
@@ -373,7 +413,12 @@ int main(void)
     memcpy(snapshot.env, factory_environment, sizeof(snapshot.env));
     snapshot.generation = 2;
     assert(!awai_factory_snapshot_matches(&snapshot, factory_environment));
+    assert(awai_efi_factory_commission_refusal(false, false) == AWAI_EFI_SLOT_STORAGE);
+    assert(awai_efi_factory_commission_refusal(false, true) == AWAI_EFI_SLOT_STORAGE);
+    assert(awai_efi_factory_commission_refusal(true, false) == AWAI_EFI_TPM_POLICY_MISMATCH);
+    assert(awai_efi_factory_commission_refusal(true, true) == AWAI_EFI_REGISTERED);
     check_locked_boot();
+    check_commission_record();
     puts("Unprovisioned reference checkout publishes no EFI protocol handle");
     return EXIT_SUCCESS;
 }

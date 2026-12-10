@@ -100,4 +100,47 @@ static inline bool awai_efi_predecessors_revoked(const EfiSystemTable *system,
 #endif
 }
 
+/* A nonvolatile, boot-services-only variable that records that this unit's TPM rollback indexes were set up.
+ * The operating system can neither read nor delete it. Without it, deleting the indexes (empty owner
+ * authorization) and restoring the factory boot state would let the EFI commission again at its compiled floor. */
+static const EfiGuid awai_commission_guid = {
+    0x41574149, 0x5c1f, 0x4d52, {0x9b, 0x0e, 0x73, 0x35, 0x48, 0x53, 0x00, 0x01},
+};
+static const EfiChar16 awai_commission_name[] = u"AwaiTpmCommissioned";
+
+static inline EfiStatus awai_efi_commission_status(const EfiSystemTable *system) {
+    uint8_t value = 0;
+    size_t size = sizeof(value);
+#if defined(__x86_64__) && !defined(_WIN32)
+    (void)system;
+    (void)value;
+    (void)size;
+    return EFI_STATUS_UNSUPPORTED;
+#else
+    if (!system || !system->runtime_services || !system->runtime_services->get_variable)
+        return EFI_STATUS_UNSUPPORTED;
+    return system->runtime_services->get_variable(awai_commission_name, &awai_commission_guid, NULL, &size, &value);
+#endif
+}
+
+/* Only a definite "not found" counts. An unreadable record does not allow commissioning. */
+static inline bool awai_efi_never_commissioned(const EfiSystemTable *system) {
+    return awai_efi_commission_status(system) == EFI_STATUS_NOT_FOUND;
+}
+
+static inline bool awai_efi_record_commissioned(const EfiSystemTable *system) {
+    const EfiStatus status = awai_efi_commission_status(system);
+    if (status == EFI_STATUS_SUCCESS)
+        return true;
+#if defined(__x86_64__) && !defined(_WIN32)
+    return false;
+#else
+    uint8_t value = 1;
+    return status == EFI_STATUS_NOT_FOUND && system->runtime_services->set_variable
+        && system->runtime_services->set_variable(awai_commission_name, &awai_commission_guid,
+                                                  0x3 /* NON_VOLATILE | BOOTSERVICE_ACCESS */,
+                                                  sizeof(value), &value) == EFI_STATUS_SUCCESS;
+#endif
+}
+
 #endif

@@ -12,13 +12,31 @@
 #define POLICY_PCR 0x17f
 #define POLICY_COMMAND_CODE 0x16c
 #define POLICY_OR 0x171
-#define BOOT_PCR_MASK 0x90
+#define BOOT_PCR_MASK 0x90 /* PCR 4 and 7: the default policy. */
+/* Opt-in (bind_gbl_epoch, AWAI-4329): PCR 7 (Secure Boot policy) and PCR 13, which only this EFI extends, once
+ * per boot, with the policy epoch below. PCR 4 also records the firmware's earlier boot attempts, so under the
+ * default policy a boot-order change locks the indexes (AWAI-4327). */
+#define EPOCH_PCR_SELECT0 0x80 /* PCR 7. */
+#define EPOCH_PCR_SELECT1 0x20 /* PCR 13. */
+#define GBL_EPOCH_PCR 13
 #define NV_INITIAL_ATTRIBUTES 0x02045008u /* NoDA, AuthRead, WriteSTClear, WriteAll, PolicyWrite. */
 #define NV_WRITE_LOCKED (1u << 11)
 #define NV_WRITTEN (1u << 29)
 #define NV_WRITE 0x137
 #define NV_WRITE_LOCK 0x138
 #define VERITY_NV_SIZE 33u
+#define PCR_EXTEND 0x182
+
+/* SHA-256("AWAI-GBL-TPM-POLICY-EPOCH:1"). */
+static const uint8_t gbl_epoch_digest[32] = {
+    0xcc, 0x1c, 0x6d, 0xae, 0xc5, 0x90, 0x50, 0xf0, 0xe3, 0x5e, 0xd8, 0x60, 0xb8, 0x44, 0x83, 0x93,
+    0x53, 0x3f, 0xde, 0x01, 0x76, 0x32, 0xb7, 0x5d, 0xdf, 0xac, 0x7f, 0xa7, 0x1e, 0xa5, 0x5a, 0xee,
+};
+/* PCR 13 after exactly that one extend from reset: SHA-256(32 zero bytes || gbl_epoch_digest). */
+static const uint8_t gbl_epoch_pcr[32] = {
+    0xf2, 0xe7, 0x4c, 0x40, 0x08, 0xf8, 0xd2, 0xa5, 0xa1, 0xef, 0xc8, 0x6a, 0x78, 0xfb, 0x27, 0x87,
+    0x43, 0x62, 0x11, 0xfc, 0xdc, 0xe5, 0x1b, 0xae, 0x6c, 0x2b, 0x0c, 0x53, 0x76, 0x5e, 0xab, 0x15,
+};
 
 static uint16_t get16(const uint8_t *p) {
     return (uint16_t)((uint16_t)p[0] << 8 | p[1]);
@@ -116,23 +134,55 @@ bool awai_tpm_get_random(const struct awai_tpm_nv_rollback *ctx, uint8_t *out, s
     return true;
 }
 
-bool awai_tpm_read_boot_pcrs(const struct awai_tpm_nv_rollback *ctx, struct awai_tpm_boot_pcrs *out) {
-    const uint8_t bank_selection[] = {0, 0, 0, 1, 0, SHA256, 3, BOOT_PCR_MASK, 0, 0};
+static bool read_pcr_pair(const struct awai_tpm_nv_rollback *ctx, uint8_t select0, uint8_t select1,
+                          uint32_t *counter, uint8_t first[32], uint8_t second[32]) {
+    const uint8_t bank_selection[] = {0, 0, 0, 1, 0, SHA256, 3, select0, select1, 0};
     uint8_t command[20], response[128];
-    if (!ctx || !ctx->submit || !out)
-        return false;
     for (size_t i = 0; i < sizeof(bank_selection); ++i)
         command[10 + i] = bank_selection[i];
     if (!execute(ctx, NO_SESSIONS, 0x17e, command, sizeof(command), response)
         || get32(response + 2) != 96 || !equal(response + 14, bank_selection, sizeof(bank_selection))
         || get32(response + 24) != 2 || get16(response + 28) != 32 || get16(response + 62) != 32)
         return false;
-    out->update_counter = get32(response + 10);
-    for (size_t i = 0; i < 32; ++i) {
-        out->boot_manager[i] = response[30 + i];
-        out->secure_boot[i] = response[64 + i];
-    }
+    *counter = get32(response + 10);
+    memcpy(first, response + 30, 32);
+    memcpy(second, response + 64, 32);
     return true;
+}
+
+bool awai_tpm_read_boot_pcrs(const struct awai_tpm_nv_rollback *ctx, struct awai_tpm_boot_pcrs *out) {
+    struct awai_tpm_boot_pcrs pcrs;
+    uint8_t secure_boot_again[32];
+    uint32_t counter;
+    if (!ctx || !ctx->submit || !out
+        || !read_pcr_pair(ctx, BOOT_PCR_MASK, 0, &pcrs.update_counter, pcrs.boot_manager, pcrs.secure_boot)
+        || !read_pcr_pair(ctx, EPOCH_PCR_SELECT0, EPOCH_PCR_SELECT1, &counter, secure_boot_again, pcrs.gbl_epoch)
+        || !equal(secure_boot_again, pcrs.secure_boot, 32))
+        return false;
+    *out = pcrs;
+    return true;
+}
+
+bool awai_tpm_measure_gbl_epoch(const struct awai_tpm_nv_rollback *ctx) {
+    static const uint8_t reset_value[32] = {0};
+    struct awai_tpm_boot_pcrs pcrs;
+    if (!awai_tpm_read_boot_pcrs(ctx, &pcrs))
+        return false;
+    /* Another start of this EFI in the same boot finds its own measurement; anything else is refused. */
+    if (equal(pcrs.gbl_epoch, gbl_epoch_pcr, 32))
+        return true;
+    if (!equal(pcrs.gbl_epoch, reset_value, 32))
+        return false;
+    uint8_t command[65] = {0}, response[128];
+    put32(command + 10, GBL_EPOCH_PCR);
+    put32(command + 14, 9);
+    put32(command + 18, PASSWORD_SESSION);
+    put32(command + 27, 1);
+    put16(command + 31, SHA256);
+    memcpy(command + 33, gbl_epoch_digest, 32);
+    return execute(ctx, SESSIONS, PCR_EXTEND, command, sizeof(command), response)
+        && get32(response + 2) == 19 && get32(response + 10) == 0
+        && awai_tpm_read_boot_pcrs(ctx, &pcrs) && equal(pcrs.gbl_epoch, gbl_epoch_pcr, 32);
 }
 
 static bool hash_policy_bytes(const struct awai_tpm_nv_rollback *ctx,
@@ -154,18 +204,19 @@ static bool hash_policy_bytes(const struct awai_tpm_nv_rollback *ctx,
 }
 
 static bool derive_boot_policy(struct awai_tpm_nv_rollback *ctx,
-                               struct awai_tpm_nv_location *entry) {
-    struct awai_tpm_boot_pcrs pcrs;
+                               struct awai_tpm_nv_location *entry, bool bind_gbl_epoch) {
+    const uint8_t select0 = bind_gbl_epoch ? EPOCH_PCR_SELECT0 : BOOT_PCR_MASK;
+    const uint8_t select1 = bind_gbl_epoch ? EPOCH_PCR_SELECT1 : 0;
+    uint32_t counter;
     uint8_t selected[64], pcr[78] = {0}, branch[40], alternatives[100] = {0};
 
-    if (!awai_tpm_read_boot_pcrs(ctx, &pcrs))
+    if (!read_pcr_pair(ctx, select0, select1, &counter, selected, selected + 32)
+        || (bind_gbl_epoch && !equal(selected + 32, gbl_epoch_pcr, 32)))
         return false;
-    memcpy(selected, pcrs.boot_manager, 32);
-    memcpy(selected + 32, pcrs.secure_boot, 32);
     if (!hash_policy_bytes(ctx, selected, sizeof(selected), ctx->pcr_digest))
         return false;
-    ctx->pcr_select[0] = BOOT_PCR_MASK;
-    ctx->pcr_select[1] = 0;
+    ctx->pcr_select[0] = select0;
+    ctx->pcr_select[1] = select1;
     ctx->pcr_select[2] = 0;
 
     put32(pcr + 32, POLICY_PCR);
@@ -465,7 +516,7 @@ static bool attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
 
     struct awai_tpm_nv_rollback candidate = *ctx;
     struct awai_tpm_nv_location root = {.nv_index = profile->root_index};
-    if (!derive_boot_policy(&candidate, &root))
+    if (!derive_boot_policy(&candidate, &root, profile->bind_gbl_epoch))
         return false;
     struct awai_tpm_nv_location verity = root;
     verity.nv_index = profile->verity_index;
@@ -539,7 +590,7 @@ bool awai_tpm_nv_migrate_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
 
     struct awai_tpm_nv_rollback candidate = *ctx;
     struct awai_tpm_nv_location root = {.nv_index = profile->root_index};
-    if (!derive_boot_policy(&candidate, &root))
+    if (!derive_boot_policy(&candidate, &root, profile->bind_gbl_epoch))
         return false;
     struct awai_tpm_nv_location verity = root;
     verity.nv_index = profile->verity_index;
