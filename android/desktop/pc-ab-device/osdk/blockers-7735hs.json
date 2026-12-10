@@ -1579,6 +1579,16 @@
           "delta": 1,
           "state": "done",
           "basis": "network-awai/awai-os#1002 (next RC); D63 2 of 3 runs passed, 1 unexplained route loss after a reinstall"
+        },
+        {
+          "actionId": "d70-touch-targets",
+          "label": "11 of 28 Torihiki controls under 48dp; raised to 48px",
+          "step": "client.css",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "done",
+          "basis": "network-awai/awai-os#1004 (next RC)"
         }
       ],
       "history": [
@@ -2031,11 +2041,16 @@
           "at": "2026-12-10T03:04:01Z",
           "measured": 0,
           "note": "tick-90 found D69 and fixed it (#1002)"
+        },
+        {
+          "at": "2026-12-10T03:23:52Z",
+          "measured": 0,
+          "note": "tick-91 found D70 and fixed it (#1004)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T03:04:01Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-90"
+      "measuredAt": "2026-12-10T03:23:52Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-91"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2461,8 +2476,8 @@
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
       "measured": 1,
-      "measuredAt": "2026-12-10T03:04:01Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-90",
+      "measuredAt": "2026-12-10T03:23:52Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-91",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2565,6 +2580,11 @@
           "at": "2026-12-10T03:04:01Z",
           "measured": 1,
           "note": "tick-90 new Itonami angle (rotation with input open) found D69. Window Itonami ticks 86-90 = 1+1+1+1+1 = 5/5 = 1.0"
+        },
+        {
+          "at": "2026-12-10T03:23:52Z",
+          "measured": 1,
+          "note": "tick-91 new Itonami angle (touch target size) found D70. Window Itonami ticks 87-91 = 5/5 = 1.0. Read together with b-itonami-angle-coverage (0.63): discovery is expected to stay high until the listed angles are covered."
         }
       ]
     },
@@ -4168,6 +4188,157 @@
           "at": "2026-12-10T02:23:24Z",
           "measured": 0,
           "note": "main ca6be63 with D67: 0 of 5 (backall.log)."
+        }
+      ]
+    },
+    {
+      "blockerId": "b-itonami-touch-target",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "itonami-apps-M5"
+      ],
+      "statement": "Itonami controls smaller than Android minimum touch target (48dp; CSS px in the WebView) are hard to hit and fail Android core app quality.",
+      "metric": "share of visible interactive elements narrower or shorter than 47.5 CSS px on each Itonami screen reachable without a key or fetch",
+      "unit": "ratio",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "adb+cdp",
+        "how": "workspaces/claude/awai-home-ui-loop/targets.sh OUT [torihiki] with targets.js: real taps into Torihiki Trade, Chart, Account, ticket and Yotei form, list, delete confirmation; bounding rectangles. Aborts if the app is not in front. Yotei adds one event and deletes it."
+      },
+      "measured": 0,
+      "measuredAt": "2026-12-10T03:23:52Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-91",
+      "actions": [
+        {
+          "actionId": "d70-touch-targets-48",
+          "label": ".tk-seg, .tk-pick and Buy/Sell at least 48px",
+          "step": "client.css",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -0.39,
+          "state": "done",
+          "basis": "network-awai/awai-os#1004, squash b008579 2026-12-10T03:21:08Z (next RC)"
+        },
+        {
+          "actionId": "touch-target-yotei-confirm",
+          "label": "Measure the Yotei delete confirmation (the run under load did not open it)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.25,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "unknown, not 0"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T03:23:52Z",
+          "measured": 0.39,
+          "note": "Defined. main 0357947+: Torihiki 11 of 28 under 48dp (span and order-type 40px, Buy/Sell 44px, quantity chips 40px tall and 31-38px wide)."
+        },
+        {
+          "at": "2026-12-10T03:23:52Z",
+          "measured": 0,
+          "note": "D70 build: Torihiki 0 of 28; Yotei list 0 of 5 and form 0 of 5 (CSS for these unchanged by D70). Yotei delete confirmation not measured (unknown)."
+        }
+      ]
+    },
+    {
+      "blockerId": "b-itonami-angle-coverage",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "itonami-apps-M5"
+      ],
+      "statement": "b-itonami-ui-discovery (new defects per new-angle tick) cannot fall in a meaningful way while the set of angles is open-ended: every tick picks a new angle, and new angles keep finding defects (1.0 at tick-90). The angle set is fixed here from Android core app quality areas that apply to WebView apps, so discovery is judged against a finite list and exhaustion means every angle has been probed at least once with no open defect.",
+      "metric": "share of the listed Itonami UI angles probed on the device at least once (a probe that ran, with evidence), Yotei and Torihiki together",
+      "unit": "ratio",
+      "comparator": ">=",
+      "threshold": 1,
+      "probe": {
+        "kind": "ledger",
+        "how": "count the angles below that have a tick with evidence in workspaces/claude/awai-home-ui-loop/. Covered: dark-theme (tick-80/81, D61); font-scale (tick-81/82, D62/D63); locale (tick-81/82, D62/D63); rotation (tick-90, D69); display-cutout (tick-83); process-death (cfg-state.sh KIND=death); system-back (tick-88, D67); keyboard-focus (tick-87, D65/D66); input-validation (tick-86, D64); date-time-picker (tick-85); list-content (long text, mixed dates) (tick-63, tick-89, D68); touch-target-size (tick-91, D70). Open: screen-reader names and roles (TalkBack); text and control colour contrast; network error and denied-consent states; Yotei reminders/notifications; multi-window and resizable window; startup time and jank; data limits (200 events). Covered means one probe ran, not that the angle is exhaustively tested."
+      },
+      "measured": 0.63,
+      "measuredAt": "2026-12-10T03:23:52Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-*/README.md",
+      "actions": [
+        {
+          "actionId": "angle-1",
+          "label": "Probe angle: screen-reader names and roles (TalkBack)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0.053,
+          "state": "proposed",
+          "basis": "not probed yet"
+        },
+        {
+          "actionId": "angle-2",
+          "label": "Probe angle: text and control colour contrast",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0.053,
+          "state": "proposed",
+          "basis": "not probed yet"
+        },
+        {
+          "actionId": "angle-3",
+          "label": "Probe angle: network error and denied-consent states",
+          "step": "exploit",
+          "needsOwner": true,
+          "costHours": 1,
+          "delta": 0.053,
+          "state": "proposed",
+          "basis": "Torihiki fetch is not pressed by rule; the denied-consent path may be probed without sending (owner to confirm)"
+        },
+        {
+          "actionId": "angle-4",
+          "label": "Probe angle: Yotei reminders/notifications",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0.053,
+          "state": "proposed",
+          "basis": "not probed yet"
+        },
+        {
+          "actionId": "angle-5",
+          "label": "Probe angle: multi-window and resizable window",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0.053,
+          "state": "proposed",
+          "basis": "not probed yet"
+        },
+        {
+          "actionId": "angle-6",
+          "label": "Probe angle: startup time and jank",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0.053,
+          "state": "proposed",
+          "basis": "not probed yet"
+        },
+        {
+          "actionId": "angle-7",
+          "label": "Probe angle: data limits (200 events)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0.053,
+          "state": "proposed",
+          "basis": "not probed yet"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T03:23:52Z",
+          "measured": 0.63,
+          "note": "Defined: 12 of 19 angles probed."
         }
       ]
     }
