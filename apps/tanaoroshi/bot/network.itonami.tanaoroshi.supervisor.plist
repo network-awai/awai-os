@@ -4,7 +4,7 @@
 <key>Label</key><string>network.itonami.tanaoroshi.supervisor</string>
 <key>ProgramArguments</key><array><string>/bin/sh</string><string>-c</string><string>cd "$HOME/Library/Application Support/network.itonami.tanaoroshi/app/apps/tanaoroshi" &amp;&amp; PATH=/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin &amp;&amp; export PATH &amp;&amp; node supervisor/supervisor.mts collect --apply; node supervisor/supervisor.mts measure</string></array>
 <key>StartInterval</key><integer>1800</integer>
-<key>LowPriorityIO</key><true/><key>Nice</key><integer>10</integer>
+<key>Nice</key><integer>10</integer>
 <key>StandardOutPath</key><string>/tmp/network.itonami.tanaoroshi.supervisor.log</string>
 <key>StandardErrorPath</key><string>/tmp/network.itonami.tanaoroshi.supervisor.log</string>
 </dict></plist>
