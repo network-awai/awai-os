@@ -175,8 +175,10 @@ To derive the firmware policy inputs from qualified measurements, add
 `--approved-pcr-profile PATH --approved-pcr-profile-sha256 SHA256` to the same
 command. The approved JSON profile contains `device`, `bank` (`sha256`) and
 `pcrs` (PCR numbers mapped to lowercase hex digests). It includes the device's
-Secure Boot policy PCR 7 and the GBL policy-epoch PCR 13 measured before Android
-handoff. The policy uses only PCRs 7 and 13; a PCR 4 entry is ignored.
+boot-manager PCR 4 and Secure Boot policy PCR 7 measured before Android handoff.
+The policy uses only those two. For a product profile that sets `bindGblEpoch`,
+add `--pcr-policy 7+13`: the policy then uses PCR 7 and the GBL policy-epoch
+PCR 13, and both must be in the approved profile.
 The accompanying inventory must report `AWAI_EFI_SECURE_BOOT=ON`.
 
 Keep the emitted PCR selection, composite PCR digest, initial NV attributes,
@@ -194,8 +196,8 @@ from the associated verified vbmeta images.
 
 The linked backend can attach to the enrolled product policy at normal
 boot. It supplies the pinned AVB location 0 and managed-verity NV handles
-and the minimum accepted root rollback value. The EFI computes the PCR 7/13
-policy from this boot and checks it against both pre-existing TPM public
+and the minimum accepted root rollback value. The EFI computes the PCR 4/7
+policy (PCR 7/13 with `bindGblEpoch`) from this boot and checks it against both pre-existing TPM public
 areas. It verifies both measured writer commands and the rollback floor
 before enabling the provider. This avoids embedding PCR values in the EFI
 they measure. The attachment never creates or initializes NV indexes and
@@ -226,18 +228,52 @@ empty managed-verity value. An exact replay can complete a partial definition
 or write. An already initialized pair takes the normal read-only attachment
 path.
 
-The policy binds PCR 7 and PCR 13. Before it reads the policy PCRs, the EFI extends PCR 13 once with
-SHA-256(`AWAI-GBL-TPM-POLICY-EPOCH:1`) and refuses with `AWAI_EFI_REFUSED=GBL_MEASUREMENT` if PCR 13 then holds
-anything else. PCR 4, which also records the firmware's earlier boot attempts (for example PXE before the NVMe),
-is reported for diagnostics only, so a boot-order or boot-device change no longer closes the indexes. A refusal
-returns to firmware (`AWAI_EFI_RETURN_TO_FIRMWARE`), which tries its next boot option instead of restarting the
+The default policy binds PCR 4 and PCR 7, as in the shipped GBL; PCR 13 is never extended. PCR 4 holds
+the digest of this EFI image, so a commissioned unit needs the migration below for any other EFI build. It also records the firmware's earlier boot attempts (for example PXE before the NVMe), so a
+boot-order or boot-device change closes the indexes under this policy.
+
+A qualification may set `bindGblEpoch` to bind PCR 7 and PCR 13 instead. Before it reads the policy PCRs, that EFI
+extends PCR 13 once with SHA-256(`AWAI-GBL-TPM-POLICY-EPOCH:1`) and refuses with
+`AWAI_EFI_REFUSED=GBL_MEASUREMENT` if PCR 13 then holds anything else. A boot-order change then no longer closes the
+indexes. Indexes of one policy do not attach under the other: do not set `bindGblEpoch` for a unit that is already
+commissioned under PCR 4/7 without the migration below.
+
+Under either policy a refusal returns to firmware (`AWAI_EFI_RETURN_TO_FIRMWARE`), which tries its next boot option instead of restarting the
 same image. See [tpm-pcr-binding-options.md](tpm-pcr-binding-options.md) (AWAI-4327, AWAI-4329).
+
+### A unit is commissioned once
+
+The EFI sets up the TPM indexes by itself only on a unit that firmware does not record as commissioned. The record is
+the UEFI variable `AwaiTpmCommissioned` (nonvolatile, boot services only, so Android and any other operating system can
+neither read nor delete it). The EFI writes it after commissioning, and when it attaches on a unit that has no record yet
+(for example after the migration below). With the record present, or not readable, a unit whose indexes do not
+attach refuses with `AWAI_EFI_REFUSED=ALREADY_COMMISSIONED`. Otherwise, deleting the indexes (the TPM owner
+authorization is empty) and restoring the factory boot state would let the EFI commission again at its compiled floor.
+
+Limits: a firmware NVRAM reset, or another EFI signed for the unit, can remove the record. If the record cannot be
+written, the EFI prints `AWAI_EFI_TPM2_COMMISSION_RECORD=FAILED` and still boots. A TPM clear or a mainboard TPM
+replacement on a commissioned unit now needs a service build: a reviewed qualification with `allowRecommission`. Do not
+ship such a build: it removes this protection from any unit it starts.
+
+### A unit that does not start because of a recovery request
+
+GBL refuses a recovery boot on this product (`SecurityViolation`). Android writes `boot-recovery` to `misc`, for
+example for "Erase all data", and nothing on the unit clears it, so a left-over request stops every later start, also
+one left there before an EFI update. This was seen in the VM check with the earlier GBL, which restarted in a loop;
+with this source the EFI returns to firmware instead (not yet tested).
+
+To recover, clear `misc` and nothing else with the
+[misc-only Recovery](../../pc-ab-device/lab/misc-recovery/README.md), which keeps user data. Its ISO is bound to one
+unit and unsigned, so it starts only with Secure Boot disabled; turning Secure Boot off and on again is an owner decision
+and must be back to the commissioned state before Android starts, because PCR 7 is in the TPM policy. The full Recovery
+also zeroes `misc`, but erases user data.
 
 ## Measured EFI replacement
 
 An already-enrolled PC rejects a direct EFI replacement when the measured
-PCR 7/13 policy changes (a new Secure Boot db, or a new policy epoch). A unit
-commissioned under the earlier PCR 4/7 policy also needs this path. A device-bound migration profile pins the predecessor
+policy changes: under the default PCR 4/7 policy with any other EFI image, with
+`bindGblEpoch` only with a new Secure Boot db or a new policy epoch. A unit
+commissioned under PCR 4/7 also needs this path to change to PCR 7/13. A device-bound migration profile pins the predecessor
 index pair and its preflighted NV policy digest. It also pins the Authenticode
 SHA-256 hashes of every predecessor capable of booting with that older state.
 
@@ -250,7 +286,7 @@ inventory cannot qualify a production transition.
 
 With firmware revocation in force, the successor reads both pinned TPM
 indices, copies the exact rollback floor and managed-verity state to separate
-indices tied to its current PCR 7/13, and verifies attachment. The old
+indices tied to its current policy PCRs, and verifies attachment. The old
 definitions and values are retained. A partial write may replay the same
 inputs. An existing successor value is never lowered or replaced on retry.
 Qualify the authenticated `dbx` append, boot selection after a power loss,
@@ -289,7 +325,9 @@ across a clear startup, which restores authorized writes for the new boot.
 
 The fixture uses PCRs 4, 7 and 16 and an isolated NV index for reproducibility.
 It compares the offline policy inputs with the real TPM trial-session results.
-The enrolled-policy cases use the product selection, PCRs 7 and 13. They check
+The enrolled-policy cases run for both product selections. They check that the
+default (PCRs 4 and 7) ignores PCR 13 and closes on a PCR 4 change, that indexes
+of one selection do not attach under the other, and for PCRs 7 and 13
 that the PCR 13 epoch is measured once and accepted again in the same boot,
 that a foreign PCR 13 value or a missing measurement keeps the indexes closed
 and defines nothing, and that a changed PCR 4 still attaches and advances.

@@ -172,7 +172,7 @@ index 4239ec1..10acf7b 100644
  }
 
  /// Builds the selected-disk identity from the verified GPT and the whole-media handle.
-@@ -86,40 +131,113 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
+@@ -86,40 +131,114 @@ fn bind_registrar(entry: &EfiEntry) -> Result<Registrar> {
      }
  }
 
@@ -308,6 +308,7 @@ index 4239ec1..10acf7b 100644
 +            9 => "PROTOCOL_PUBLISH",
 +            10 => "TPM_POLICY_MISMATCH",
 +            11 => "GBL_MEASUREMENT",
++            12 => "ALREADY_COMMISSIONED",
 +            _ => "UNRECOGNIZED_STATUS",
 +        };
 +        efi_println!(entry, "AWAI_EFI_REFUSED={reason}");

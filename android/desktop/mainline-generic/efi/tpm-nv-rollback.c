@@ -12,11 +12,12 @@
 #define POLICY_PCR 0x17f
 #define POLICY_COMMAND_CODE 0x16c
 #define POLICY_OR 0x171
-/* The rollback policy covers PCR 7 (Secure Boot policy) and PCR 13, which only this EFI extends, once per
- * boot, with the policy epoch below (AWAI-4329). PCR 4 is read for diagnostics only: firmware also records its
- * earlier boot attempts there, so a boot-order change would otherwise lock the indexes (AWAI-4327). */
-#define POLICY_PCR_SELECT0 0x80 /* PCR 7. */
-#define POLICY_PCR_SELECT1 0x20 /* PCR 13. */
+#define BOOT_PCR_MASK 0x90 /* PCR 4 and 7: the default policy. */
+/* Opt-in (bind_gbl_epoch, AWAI-4329): PCR 7 (Secure Boot policy) and PCR 13, which only this EFI extends, once
+ * per boot, with the policy epoch below. PCR 4 also records the firmware's earlier boot attempts, so under the
+ * default policy a boot-order change locks the indexes (AWAI-4327). */
+#define EPOCH_PCR_SELECT0 0x80 /* PCR 7. */
+#define EPOCH_PCR_SELECT1 0x20 /* PCR 13. */
 #define GBL_EPOCH_PCR 13
 #define NV_INITIAL_ATTRIBUTES 0x02045008u /* NoDA, AuthRead, WriteSTClear, WriteAll, PolicyWrite. */
 #define NV_WRITE_LOCKED (1u << 11)
@@ -153,11 +154,9 @@ bool awai_tpm_read_boot_pcrs(const struct awai_tpm_nv_rollback *ctx, struct awai
     struct awai_tpm_boot_pcrs pcrs;
     uint8_t secure_boot_again[32];
     uint32_t counter;
-    /* PCR 7 and 13 in one snapshot for the policy; PCR 4 and 7 in a second one for diagnostics. */
     if (!ctx || !ctx->submit || !out
-        || !read_pcr_pair(ctx, POLICY_PCR_SELECT0, POLICY_PCR_SELECT1, &pcrs.update_counter,
-                          pcrs.secure_boot, pcrs.gbl_epoch)
-        || !read_pcr_pair(ctx, 0x90, 0, &counter, pcrs.boot_manager, secure_boot_again)
+        || !read_pcr_pair(ctx, BOOT_PCR_MASK, 0, &pcrs.update_counter, pcrs.boot_manager, pcrs.secure_boot)
+        || !read_pcr_pair(ctx, EPOCH_PCR_SELECT0, EPOCH_PCR_SELECT1, &counter, secure_boot_again, pcrs.gbl_epoch)
         || !equal(secure_boot_again, pcrs.secure_boot, 32))
         return false;
     *out = pcrs;
@@ -205,18 +204,19 @@ static bool hash_policy_bytes(const struct awai_tpm_nv_rollback *ctx,
 }
 
 static bool derive_boot_policy(struct awai_tpm_nv_rollback *ctx,
-                               struct awai_tpm_nv_location *entry) {
-    struct awai_tpm_boot_pcrs pcrs;
+                               struct awai_tpm_nv_location *entry, bool bind_gbl_epoch) {
+    const uint8_t select0 = bind_gbl_epoch ? EPOCH_PCR_SELECT0 : BOOT_PCR_MASK;
+    const uint8_t select1 = bind_gbl_epoch ? EPOCH_PCR_SELECT1 : 0;
+    uint32_t counter;
     uint8_t selected[64], pcr[78] = {0}, branch[40], alternatives[100] = {0};
 
-    if (!awai_tpm_read_boot_pcrs(ctx, &pcrs) || !equal(pcrs.gbl_epoch, gbl_epoch_pcr, 32))
+    if (!read_pcr_pair(ctx, select0, select1, &counter, selected, selected + 32)
+        || (bind_gbl_epoch && !equal(selected + 32, gbl_epoch_pcr, 32)))
         return false;
-    memcpy(selected, pcrs.secure_boot, 32);
-    memcpy(selected + 32, pcrs.gbl_epoch, 32);
     if (!hash_policy_bytes(ctx, selected, sizeof(selected), ctx->pcr_digest))
         return false;
-    ctx->pcr_select[0] = POLICY_PCR_SELECT0;
-    ctx->pcr_select[1] = POLICY_PCR_SELECT1;
+    ctx->pcr_select[0] = select0;
+    ctx->pcr_select[1] = select1;
     ctx->pcr_select[2] = 0;
 
     put32(pcr + 32, POLICY_PCR);
@@ -516,7 +516,7 @@ static bool attach_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
 
     struct awai_tpm_nv_rollback candidate = *ctx;
     struct awai_tpm_nv_location root = {.nv_index = profile->root_index};
-    if (!derive_boot_policy(&candidate, &root))
+    if (!derive_boot_policy(&candidate, &root, profile->bind_gbl_epoch))
         return false;
     struct awai_tpm_nv_location verity = root;
     verity.nv_index = profile->verity_index;
@@ -590,7 +590,7 @@ bool awai_tpm_nv_migrate_enrolled_policy(struct awai_tpm_nv_rollback *ctx,
 
     struct awai_tpm_nv_rollback candidate = *ctx;
     struct awai_tpm_nv_location root = {.nv_index = profile->root_index};
-    if (!derive_boot_policy(&candidate, &root))
+    if (!derive_boot_policy(&candidate, &root, profile->bind_gbl_epoch))
         return false;
     struct awai_tpm_nv_location verity = root;
     verity.nv_index = profile->verity_index;

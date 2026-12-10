@@ -106,6 +106,7 @@ bool awai_efi_prepare_normal_backend(struct awai_efi_normal_backend *backend,
         .enrolled_policy = &backend->enrolled,
         .factory_environment = backend->factory_environment,
         .migration = backend->migration,
+        .allow_recommission = backend->allow_recommission,
         .boot_state_storage = &backend->boot_state,
         .legacy_writers_fenced = legacy_writers_fenced,
         .durable_ordering_proven = durable_ordering_proven,
@@ -173,7 +174,8 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
         return AWAI_EFI_PROVIDER_POLICY;
     if (!awai_tpm_nv_bind_tcg2(registrar, request.rollback))
         return AWAI_EFI_TPM_TRANSPORT;
-    if (!awai_tpm_measure_gbl_epoch(request.rollback)) {
+    if (request.enrolled_policy && request.enrolled_policy->bind_gbl_epoch
+        && !awai_tpm_measure_gbl_epoch(request.rollback)) {
         report_boot_pcrs(system_table, request.rollback, linked_pcr_source);
         return AWAI_EFI_GBL_MEASUREMENT;
     }
@@ -205,11 +207,19 @@ uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
             report_boot_pcrs(system_table, request.rollback, linked_pcr_source);
         if (refusal != AWAI_EFI_REGISTERED)
             return refusal;
+        if (!request.allow_recommission && !awai_efi_never_commissioned(system_table)) {
+            report_boot_pcrs(system_table, request.rollback, linked_pcr_source);
+            return AWAI_EFI_ALREADY_COMMISSIONED;
+        }
         if (!commission_enrolled_policy(system_table, request.rollback, request.enrolled_policy)) {
             report_boot_pcrs(system_table, request.rollback, linked_pcr_source);
             return AWAI_EFI_PROVIDER_POLICY;
         }
     }
+    if (request.enrolled_policy && !awai_efi_record_commissioned(system_table)
+        && system_table->con_out && system_table->con_out->output_string)
+        system_table->con_out->output_string(system_table->con_out,
+                                             u"AWAI_EFI_TPM2_COMMISSION_RECORD=FAILED\r\n");
     const struct awai_gpt_entry persist_entry = {
         .disk = selected->media, .partition = persist, .name = "persist", .linux_data = true,
     };

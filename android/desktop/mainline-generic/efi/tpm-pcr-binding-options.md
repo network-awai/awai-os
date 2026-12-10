@@ -1,8 +1,9 @@
 # TPM rollback policy and the firmware boot path (AWAI-4327, AWAI-4329)
 
-The owner chose option C on 2026-12-07; it is implemented in AWAI-4329 (see "Option C as implemented" below).
-The first sections describe the PCR 4 + 7 binding that the shipped GBL (`fa58f262…`) and the units commissioned
-by it still use.
+The default is PCR 4 + 7 (option A), as in the shipped GBL (`fa58f262…`) and the units commissioned by it. Option C,
+which the owner chose on 2026-12-07 (AWAI-4329), is implemented as an opt-in: a product qualification with
+`"bindGblEpoch": true`, planned with `check-nv-index-plan.py --pcr-policy 7+13`. See "Option C as implemented" below;
+it applies only to such a build.
 
 ## What happened with PCR 4 + 7
 
@@ -37,7 +38,7 @@ refuses with `TPM_POLICY_MISMATCH` recovers by restoring the boot path it was co
 
 | Option | What changes | Survives boot-order / PXE / firmware changes | What it gives up |
 |---|---|---|---|
-| A. Keep PCR 4 + 7 (today) | nothing | no | field support needs the exact boot path; a BIOS update needs the migration path |
+| A. Keep PCR 4 + 7 (the default) | nothing | no | field support needs the exact boot path; a BIOS update needs the migration path |
 | B. PCR 7 only | `BOOT_PCR_MASK` 0x80; existing units migrate | boot order and PXE yes; Secure Boot db/dbx changes still break it (intended) | the policy no longer names the GBL: any EFI that boots under the same Secure Boot state (product db, current dbx) satisfies it and can write the rollback indexes. That is every EFI signed with a product db key and not revoked, including our own diagnostic or recovery EFIs |
 | C. PCR 7 + a GBL self-measurement in a PCR the firmware does not touch (e.g. 12–15) | the GBL extends its own hash (or version) before attaching; policy on 7 + that PCR | yes | a design and a migration; the GBL must measure before any other code can extend that PCR |
 | D. PolicyAuthorize with a product policy key | NV policy = `PolicyAuthorize(product key)`; each GBL release carries a signed approved policy (PCR 7 + its own measurement) | yes, and GBL updates no longer need the NV migration path | a new signing key and process; larger TPM code |
@@ -48,7 +49,9 @@ smallest change but trusts every EFI signed by the product db with the rollback 
 All options other than A need a migration for units already commissioned under PCR 4 + 7 (the existing
 "Measured EFI replacement" path in `README.md` covers that shape).
 
-## Option C as implemented (AWAI-4329)
+## Option C as implemented (AWAI-4329, opt-in)
+
+All but the return to firmware apply only with `bindGblEpoch`.
 
 - Before it reads the policy PCRs, the linked backend extends PCR 13 once with
   SHA-256(`AWAI-GBL-TPM-POLICY-EPOCH:1`) = `cc1c6dae…a55aee` (`awai_tpm_measure_gbl_epoch` in `tpm-nv-rollback.c`).
@@ -76,7 +79,9 @@ or revoking any such EFI in dbx, which changes PCR 7.
 
 ## Units commissioned under PCR 4 + 7 (#2, 7735hs-609cbf)
 
-A unit commissioned by the shipped GBL has its rollback indexes bound to PCR 4 + 7. The new GBL computes a PCR 7 + 13
+A unit commissioned by the shipped GBL has its rollback indexes bound to PCR 4 + 7. A default build uses the same
+selection, but PCR 4 includes the digest of the EFI image, so a different GBL build still needs the migration path.
+A `bindGblEpoch` GBL ("the new GBL" below) computes a PCR 7 + 13
 policy, so it cannot attach to them; on the factory path the boot-state partition is past factory state, so it
 refuses with `TPM_POLICY_MISMATCH` and now returns to firmware. **Do not install the new GBL on these units without
 one of the paths below**; it would not boot them (it no longer loops, but it also does not boot Android).
@@ -91,7 +96,8 @@ one of the paths below**; it would not boot them (it no longer loops, but it als
    and the dbx append.
 2. Re-commissioning for lab units whose rollback state need not be kept: owner approval to clear or undefine the
    two NV indexes (owner hierarchy) and reset the boot-state partition to factory state, then the factory path of the
-   new GBL commissions under PCR 7 + 13. This discards the rollback floor, so it is not a field path.
+   new GBL commissions under PCR 7 + 13. That build also needs `allowRecommission` if the unit has already started a
+   GBL that records commissioning (README, "A unit is commissioned once"). This discards the rollback floor, so it is not a field path.
 
 Until one of them is approved, keep both units on the shipped GBL and on the boot order they were commissioned with.
 
@@ -109,7 +115,7 @@ Results on gad, 2026-12-07 (OVMF with Secure Boot enforced, fresh swtpm, the RC 
 | shipped `fa58f262…` (db v2) | `pxe pxe disk pxe` | 1 commissioned, green; 2 green; **3 `AWAI_EFI_REFUSED=SLOT_STORAGE`, panic**; 4 green again |
 | this source without the change, VM-signed | `pxe disk` | 1 commissioned, green; **2 `SLOT_STORAGE`, panic** |
 | AWAI-4327 change, VM-signed | `pxe disk` | 1 commissioned, green; **2 PCR 4/7 report, `AWAI_EFI_REFUSED=TPM_POLICY_MISMATCH`, panic** |
-| AWAI-4329 (PCR 7 + 13, return to firmware), VM-signed `a2974db9…` | `pxe disk pxe disk` | 1 commissioned, green; **2 green; 3 green** (boot order changed twice); 4 the first start stops in Android slot selection without a marker (no `AWAI_EFI_REFUSED`), returns to firmware; firmware starts the image once more, which finds PCR 13 already at the epoch value and refuses `PROTOCOL_PUBLISH`, then firmware shows its boot menu. No reset loop |
+| AWAI-4329 (PCR 7 + 13 unconditional, return to firmware), VM-signed `a2974db9…` | `pxe disk pxe disk` | 1 commissioned, green; **2 green; 3 green** (boot order changed twice); 4 the first start stops in Android slot selection without a marker (no `AWAI_EFI_REFUSED`), returns to firmware; firmware starts the image once more, which finds PCR 13 already at the epoch value and refuses `PROTOCOL_PUBLISH`, then firmware shows its boot menu. No reset loop |
 | AWAI-4329, then the ESP replaced by the same source with epoch 2, VM-signed `ec45f750…` | `pxe disk swap disk pxe` | 1 commissioned, green; 2 green; 4 PCR 4/7/13 report, **`TPM_POLICY_MISMATCH`, `AWAI_EFI_RETURN_TO_FIRMWARE`**, one more start by firmware with the same refusal, boot menu; 5 the same. Nothing written |
 
 Boot 4 of the first AWAI-4329 run is the fourth kernel boot of that disk: the VM never lets Android mark a slot

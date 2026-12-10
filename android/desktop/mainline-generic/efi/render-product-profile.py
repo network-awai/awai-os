@@ -95,6 +95,12 @@ def render(qualification, plan, vbmeta, seed):
     define_factory_indexes = qualification.get("defineFactoryIndexes", False)
     if type(define_factory_indexes) is not bool:
         raise ValueError("defineFactoryIndexes must be a reviewed boolean")
+    # Off by default, and then absent from the profile, so it stays identical to the reviewed default.
+    for field in ("bindGblEpoch", "allowRecommission"):
+        if type(qualification.get(field, False)) is not bool:
+            raise ValueError(f"{field} must be a reviewed boolean")
+    epoch = ", .bind_gbl_epoch = true" if qualification.get("bindGblEpoch") else ""
+    recommission = "    .allow_recommission = true,\n" if qualification.get("allowRecommission") else ""
     define_c = "true" if define_factory_indexes else "false"
     env = factory_environment(seed)
     rows = "\n".join(f"    {byte_literals(env[i:i+16])}," for i in range(0, len(env), 16))
@@ -112,8 +118,8 @@ static const char factory_environment[AWAI_GRUBENV_SIZE] = {{
 
 static struct awai_efi_normal_backend backend = {{
     .factory_environment = &factory_environment,
-    .enrolled = {{ .root_index = {root}u, .verity_index = {verity}u, .minimum_root_value = {floor}ull, .define_factory_indexes = {define_c} }},
-}};
+    .enrolled = {{ .root_index = {root}u, .verity_index = {verity}u, .minimum_root_value = {floor}ull, .define_factory_indexes = {define_c}{epoch} }},
+{recommission}}};
 
 static bool partition_matches(const struct awai_efi_partition_identity *actual,
                               const struct awai_efi_partition_identity *qualified) {{

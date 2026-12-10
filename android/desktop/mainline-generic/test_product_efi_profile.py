@@ -44,6 +44,23 @@ class ProductEfiProfileTest(unittest.TestCase):
         self.assertIn(".root_index = 0x01500020u, .verity_index = 0x01500021u, .minimum_root_value = 5ull", emitted)
         self.assertIn("factory_environment[AWAI_GRUBENV_SIZE] = {\n    0x23, 0x20, 0x47", emitted)
 
+    def test_gbl_epoch_policy_and_recommissioning_are_opt_in(self):
+        default = render(self.qualification, self.plan, self.info, sample_seed())
+        self.assertNotIn("bind_gbl_epoch", default)
+        self.assertNotIn("allow_recommission", default)
+        off = {**self.qualification, "bindGblEpoch": False, "allowRecommission": False}
+        self.assertEqual(render(off, self.plan, self.info, sample_seed()), default)
+        epoch = render({**self.qualification, "bindGblEpoch": True}, self.plan, self.info, sample_seed())
+        self.assertIn(".define_factory_indexes = false, .bind_gbl_epoch = true }", epoch)
+        self.assertNotIn("allow_recommission", epoch)
+        service = render({**self.qualification, "allowRecommission": True}, self.plan, self.info, sample_seed())
+        self.assertIn("    .allow_recommission = true,\n};", service)
+        self.assertNotIn("bind_gbl_epoch", service)
+        for field in ("bindGblEpoch", "allowRecommission"):
+            for value in ("true", 1, None):
+                with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                    render({**self.qualification, field: value}, self.plan, self.info, sample_seed())
+
     def test_factory_profile_rejects_drift_between_storage_and_tpm_inputs(self):
         for name, value in (("device", "other"), ("writerFencingEvidenceSha256", ""), ("logicalSectorBytes", 4096)):
             with self.subTest(name=name), self.assertRaises(ValueError):
