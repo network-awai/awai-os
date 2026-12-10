@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Use the platform's bootstrap Bionic and APEX selection policy. The pinned
+# Generic binary retains its existing label on the vendor partition.
+allow init_dev_config vendor_hardware_detect_exec:file entrypoint;
+allow init_dev_config gpu_device:dir r_dir_perms;
+allow init_dev_config gpu_device:chr_file { getattr ioctl map open read write };
+allow init_dev_config kmsg_device:chr_file { getattr write };
+
+set_prop(init_dev_config, graphics_config_prop)
+set_prop(init_dev_config, surfaceflinger_prop)
+set_prop(init_dev_config, vendor_gralloc_prop)
+set_prop(init_dev_config, vendor_hwc_drm_prop)
+set_prop(init_dev_config, vendor_mesa_prop)
+set_prop(init_dev_config, vendor_minigbm_prop)
+
+vendor_public_prop(vendor_awai_device_config_prop)
+set_prop(init_dev_config, vendor_awai_device_config_prop)

@@ -97,6 +97,13 @@ pass `-o --key_mapping "awai-ota-release=$OTA_KEY_BASENAME"` to
 used to generate the Android OTA. Record the prepared digest and verify
 the signed system trust archive against the approved OTA certificate.
 
+For a protected (v3) Generic NVMe A/B archive, add `--require-protected-pc`.
+Preparation then checks the two packaged fstab copies, the raw `/misc` entry,
+the OTA block labels and the hardware detector, and refuses archives that
+contain the isolated QA ADB service. Other archives are prepared without these
+checks. `prepare-target-files.py --inspect-protected-pc TARGET_FILES` inspects
+the layout without writing a prepared archive.
+
 ## Reuse verified ramdisk compression
 
 For the legacy LZ4 ramdisk invocation, an isolated releasetools profile may use

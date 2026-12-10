@@ -11,14 +11,19 @@ import tempfile
 
 
 HERE = Path(__file__).resolve().parent
+PROTECTED = HERE / "protected-v3"
 GENERIC = "3d402dc58aa2086a960abd076204836259387a79"
 VENDOR = "a3baa61e40ab74294ca0063b81155f259c855e6b"
 ZSTD = "1bfdf8aef6bdec0e817c1f75aeaf382db22de668"
+# Only --protected-boot changes these projects.
+SEPOLICY = "d61fd80832f558d52de026097d30d695634e8b0f"
+SYSTEM_CORE = "65d661b1a536701e8b118be4e9728d7b5ca727c9"
 PRODUCT = "lineage_Generic_x86_64_awai_ab"
 DEVICE = "device/mainline/generic"
 STANDARD_APPS_PRODUCT = f"{DEVICE}/awai-standard-apps/product.mk"
 UPDATE_INSTALLER_PRODUCT = f"{DEVICE}/awai-update-installer/product.mk"
 INIT = "services/generic_init/first_stage_init.cpp"
+DYNAMIC_MOUNT = "services/generic_init/dynamic_mount_handler.cpp"
 
 
 def git(repo, *args):
@@ -29,22 +34,31 @@ def original(repo, revision, path):
     return git(repo, "show", f"{revision}:{path}")
 
 
-def patched_source(source, path, before, patch):
+def patched_sources(source, originals, patch):
     with tempfile.TemporaryDirectory(prefix=".awai-patch-", dir=source) as temp:
         root = Path(temp)
         # Prevent git apply from interpreting paths relative to an enclosing checkout.
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-        target = root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(before)
+        for path, before in originals.items():
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(before)
         subprocess.run(
-            ["git", "apply", "--no-index", str(HERE / patch)],
+            ["git", "apply", "--no-index", str(patch)],
             cwd=root, check=True,
         )
-        staged = target.read_bytes()
-        if staged == before:
-            raise ValueError(f"{patch} did not change the pinned source")
-        return staged
+        for path, before in originals.items():
+            staged = (root / path).read_bytes()
+            if staged == before:
+                raise ValueError(f"{patch.name} did not change the pinned source: {path}")
+            yield path, before, staged
+
+
+def candidate_file(name, protected_boot):
+    """Return the protected v3 file if this is a protected build and it has one."""
+    if protected_boot and (PROTECTED / name).is_file():
+        return PROTECTED / name
+    return HERE / name
 
 
 def gpu_genfs_contexts(pci_path, nodes):
@@ -56,11 +70,16 @@ def gpu_genfs_contexts(pci_path, nodes):
     return "".join(f"genfscon sysfs {path} u:object_r:{label}:s0\n" for path, label in entries).encode()
 
 
-def changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None):
+def changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False):
     device = source / DEVICE
     vendor = source / "vendor/mainline"
     zstd = source / "external/zstd"
-    for repo, expected in [(device, GENERIC), (vendor, VENDOR), (zstd, ZSTD)]:
+    pins = [(device, GENERIC), (vendor, VENDOR), (zstd, ZSTD)]
+    if protected_boot:
+        sepolicy = source / "system/sepolicy"
+        core = source / "system/core"
+        pins += [(sepolicy, SEPOLICY), (core, SYSTEM_CORE)]
+    for repo, expected in pins:
         if git(repo, "rev-parse", "HEAD").decode().strip() != expected:
             raise ValueError(f"{repo}: expected pinned revision {expected}")
         # A symlink to another repository could write outside the candidate.
@@ -143,7 +162,7 @@ PRODUCT_DEVICE := Generic_x86_64
     for name in ["boot-image-board.mk", "boot-image-product.mk", "fstab.generic_awai_ab",
                  "init.awai_ab_persist.rc", "sepolicy/awai_ab_persist.te", "sepolicy/file_contexts",
                  "sepolicy/service_contexts"]:
-        yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
+        yield device / "awai-ab" / name, None, candidate_file(name, protected_boot).read_bytes()
 
     policy = device / "awai-ab" / "sepolicy"
     gpu_identity = (HERE / "sepolicy/awai_gpu_identity.te").read_bytes() if gpu_labels is not None else None
@@ -155,17 +174,38 @@ PRODUCT_DEVICE := Generic_x86_64
             yield device / "awai-ab" / name, None, (HERE / name).read_bytes()
 
     init = original(vendor, VENDOR, INIT)
-    yield vendor / INIT, init, patched_source(source, INIT, init, "generic-init-first-stage.patch")
+    init_sources = {INIT: init}
+    if protected_boot:
+        init_sources[DYNAMIC_MOUNT] = original(vendor, VENDOR, DYNAMIC_MOUNT)
+    init_patch = candidate_file("generic-init-first-stage.patch", protected_boot)
+    for path, before, staged in patched_sources(source, init_sources, init_patch):
+        yield vendor / path, before, staged
     for name in ["first_stage_awai_ab.h", "first_stage_awai_ab_persist.h"]:
-        yield vendor / "services/generic_init" / name, None, (HERE / name).read_bytes()
+        yield vendor / "services/generic_init" / name, None, candidate_file(name, protected_boot).read_bytes()
     bp = original(zstd, ZSTD, "Android.bp")
-    yield zstd / "Android.bp", bp, patched_source(source, "Android.bp", bp, "zstd-vendor-visibility.patch")
+    for path, before, staged in patched_sources(source, {"Android.bp": bp}, HERE / "zstd-vendor-visibility.patch"):
+        yield zstd / path, before, staged
+
+    if not protected_boot:
+        return
+    for name in ["init_dev_config_override.rc", "sepolicy/awai_hardware_detect.te",
+                 "sepolicy/property_contexts"]:
+        yield device / "awai-ab" / name, None, (PROTECTED / name).read_bytes()
+    for repo, revision, paths, patch in [
+        (device, GENERIC, ["services/hardware_detect/hardware_detect.cpp",
+                           "services/get_display_ppi/get_display_ppi.cpp"], "handle-display-probe-errors.patch"),
+        (sepolicy, SEPOLICY, ["private/property_contexts"], "early-graphics-property-contexts.patch"),
+        (core, SYSTEM_CORE, ["rootdir/init.rc"], "wait-for-graphics-coldboot.patch"),
+    ]:
+        originals = {path: original(repo, revision, path) for path in paths}
+        for path, before, staged in patched_sources(source, originals, PROTECTED / patch):
+            yield repo / path, before, staged
 
 
-def select_changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None):
+def select_changes(source, config, action, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False):
     selected = []
     for path, original_bytes, staged_bytes in changes(source, config, action, ota_layout, standard_apps,
-                                                     update_installer, gpu_labels, pc_firmware):
+                                                     update_installer, gpu_labels, pc_firmware, protected_boot):
         # Refuse symlinks, directories and local content even if unrelated paths are dirty.
         if path.resolve() != path or (path.exists() and not path.is_file()):
             raise ValueError(f"refusing unexpected filesystem entry: {path}")
@@ -178,8 +218,9 @@ def select_changes(source, config, action, ota_layout, standard_apps=False, upda
     return selected
 
 
-def apply(action, source, config, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None):
-    selected = select_changes(source, config, action, ota_layout, standard_apps, update_installer, gpu_labels, pc_firmware)
+def apply(action, source, config, ota_layout, standard_apps=False, update_installer=False, gpu_labels=None, pc_firmware=None, protected_boot=False):
+    selected = select_changes(source, config, action, ota_layout, standard_apps, update_installer, gpu_labels, pc_firmware,
+                              protected_boot)
     if action == "check":
         if selected:
             raise ValueError("candidate staging is incomplete")
@@ -213,13 +254,15 @@ def main():
                         help="observed card or render node name; defaults to card0 and renderD128")
     parser.add_argument("--pc-firmware", type=Path,
                         help="linux-firmware checkout containing the pinned Radeon and Realtek inputs")
+    parser.add_argument("--protected-boot", action="store_true",
+                        help="stage the v3 EFI handoff; the product EFI and awai_boot_state are then required")
     args = parser.parse_args()
     if args.gpu_drm_node and not args.gpu_pci_path:
         parser.error("--gpu-drm-node requires --gpu-pci-path")
     try:
         gpu_labels = gpu_genfs_contexts(args.gpu_pci_path, args.gpu_drm_node) if args.gpu_pci_path else None
         apply(args.action, args.source.resolve(), args.config.resolve(), args.ota_layout, args.standard_apps,
-              args.update_installer, gpu_labels, args.pc_firmware)
+              args.update_installer, gpu_labels, args.pc_firmware, args.protected_boot)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 

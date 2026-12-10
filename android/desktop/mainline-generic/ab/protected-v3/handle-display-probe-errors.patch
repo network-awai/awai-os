@@ -1,0 +1,114 @@
+diff --git a/services/hardware_detect/hardware_detect.cpp b/services/hardware_detect/hardware_detect.cpp
+--- a/services/hardware_detect/hardware_detect.cpp
++++ b/services/hardware_detect/hardware_detect.cpp
+@@ -9,12 +9,14 @@
+ #include <unistd.h>
+
+ #include <charconv>
++#include <chrono>
+ #include <cstdint>
+ #include <filesystem>
+ #include <list>
+ #include <set>
+ #include <string>
+ #include <string_view>
++#include <thread>
+ #include <tuple>
+ #include <unordered_map>
+
+@@ -711,16 +713,28 @@
+ std::pair<std::optional<DrmDevice>, std::optional<DrmDevice>> GetDrmCardRenderDevicePair(void) {
+     std::vector<fs::directory_entry> all_entries;
+     constexpr char kDriDir[] = "/dev/dri";
+-    if (!std::filesystem::is_directory(kDriDir)) {
+-        LOG(ERROR) << kDriDir << " does not exist";
+-        return {};
+-    }
+-    for (const auto& entry : fs::directory_iterator(kDriDir)) {
+-        if (!entry.is_other()) continue;
+-        std::string name = entry.path().filename();
+-        if (StartsWith(name, "card") || StartsWith(name, "renderD")) {
+-            all_entries.push_back(entry);
+-        }
++    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
++    while (true) {
++        bool has_primary = false;
++        std::error_code scan_error;
++        all_entries.clear();
++        for (fs::directory_iterator entry(kDriDir, scan_error), end;
++             !scan_error && entry != end; entry.increment(scan_error)) {
++            std::error_code status_error;
++            if (!entry->is_character_file(status_error)) continue;
++            std::string name = entry->path().filename();
++            const bool is_primary = StartsWith(name, "card");
++            if (is_primary || StartsWith(name, "renderD")) {
++                all_entries.push_back(*entry);
++                has_primary = has_primary || is_primary;
++            }
++        }
++        if (has_primary) break;
++        if (std::chrono::steady_clock::now() >= deadline) {
++            LOG(ERROR) << "No primary DRM node appeared in " << kDriDir;
++            return {};
++        }
++        std::this_thread::sleep_for(std::chrono::milliseconds(25));
+     }
+     const bool reverse = GetBoolProperty(kBootEnumDrmInReverseProp, false);
+     std::sort(all_entries.begin(), all_entries.end(),
+@@ -751,8 +765,10 @@
+         LOG(INFO) << "DRM device " << dev.path << " is " << dev.name;
+         drmFreeVersion(version);
+
+-        if (drmGetDevice(dev.fd, &dev.drm_device)) {
+-            LOG(ERROR) << "Failed to get DRM device information for " << dev.path;
++        const int device_result = drmGetDevice(dev.fd, &dev.drm_device);
++        if (device_result != 0) {
++            LOG(ERROR) << "Failed to get DRM device information for " << dev.path
++                       << ": " << device_result;
+             close(dev.fd);
+             continue;
+         }
+diff --git a/services/get_display_ppi/get_display_ppi.cpp b/services/get_display_ppi/get_display_ppi.cpp
+--- a/services/get_display_ppi/get_display_ppi.cpp
++++ b/services/get_display_ppi/get_display_ppi.cpp
+@@ -83,12 +83,15 @@
+         LOG(INFO) << __FUNCTION__ << "(): Filter " << hwc_device;
+     }
+
+-    for (const auto& entry : fs::directory_iterator(drm))
++    std::error_code scan_error;
++    for (fs::directory_iterator entry(drm, scan_error), end;
++         !scan_error && entry != end; entry.increment(scan_error))
+     {
+-        if (!entry.is_directory())
++        std::error_code status_error;
++        if (!entry->is_directory(status_error))
+             continue;
+
+-        std::string name = entry.path().filename();
++        std::string name = entry->path().filename();
+         if (!hwc_device.empty()) {
+             if (!StartsWith(name, hwc_device)) {
+                 LOG(INFO) << __FUNCTION__ << "(): Skipping " << name;
+@@ -96,11 +99,8 @@
+             }
+         }
+
+-        fs::path status = entry.path() / "status";
+-        fs::path edid   = entry.path() / "edid";
+-
+-        if (!fs::exists(status) || !fs::exists(edid))
+-            continue;
++        fs::path status = entry->path() / "status";
++        fs::path edid   = entry->path() / "edid";
+
+         std::ifstream sf(status);
+         std::string state;
+@@ -117,5 +117,7 @@
+             return true;
+     }
+
++    if (scan_error)
++        LOG(WARNING) << "Unable to enumerate " << drm << ": " << scan_error.message();
+     return false;
+ }
