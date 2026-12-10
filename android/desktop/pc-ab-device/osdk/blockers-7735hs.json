@@ -1693,6 +1693,16 @@
           "delta": 2,
           "state": "done",
           "basis": "page states per load, 5 loads each on emulator-5554: 4 before, 2 after; suite check D85"
+        },
+        {
+          "actionId": "setup-more-cue",
+          "label": "Setup shows a More button, or a fade, when a step goes on below; a new step starts at the top",
+          "step": "network-awai/awai-os#1093",
+          "needsOwner": false,
+          "costHours": 0.8,
+          "delta": 1,
+          "state": "done",
+          "basis": "suite check D89: FAIL on main db0e7253, PASS on the fix, emulator-5554"
         }
       ],
       "history": [
@@ -2220,11 +2230,16 @@
           "at": "2026-12-10T14:33:17Z",
           "measured": 0,
           "note": "tick-114: D85 (loading screen showed the 24-hour clock under a 12-hour setting) and D86 (Home painted half-loaded, with its action buttons in the agents place) found in recordings of a cold start, both fixed in #1078. 0 open."
+        },
+        {
+          "at": "2026-12-10T18:21:51Z",
+          "measured": 0,
+          "note": "tick-119: PC setup (#553) walked step by step. D89 (a scrolling step hid its buttons with no sign of it) found and fixed in #1093; order, Back and completion to Home are right. Restarting on step 8 resumes on step 7, one press back: left as is. 0 open."
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T14:33:17Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-114"
+      "measuredAt": "2026-12-10T18:21:51Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-119"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2242,8 +2257,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 1,
-      "measuredAt": "2026-12-10T14:33:17Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-114",
+      "measuredAt": "2026-12-10T18:21:51Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-119",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2791,6 +2806,11 @@
           "at": "2026-12-10T14:33:17Z",
           "measured": 1,
           "note": "tick-114 Home probe (recordings of open All apps, search, launch and return, cold start) found D85 and D86. Window Home probe ticks 103, 104, 110, 111, 114 = 1+0+1+1+2 = 5/5 = 1.0."
+        },
+        {
+          "at": "2026-12-10T18:21:51Z",
+          "measured": 1,
+          "note": "tick-119 Home probe (PC setup order, resume, small window, large text) found D89. Window Home probe ticks 104, 110, 111, 114, 119 = 0+1+1+2+1 = 5/5 = 1.0."
         }
       ]
     },
@@ -5311,11 +5331,16 @@
           "at": "2026-12-10T17:45:51Z",
           "measured": 9,
           "note": "Unchanged. The Home UI suite guard for the next pilot RC is met on 1fba79ea (tick-118, 68 of 68)."
+        },
+        {
+          "at": "2026-12-10T18:21:51Z",
+          "measured": 10,
+          "note": "D89 (#1093) added. RC 132 is cut from 1fba79ea, so D89 waits for the RC after it."
         }
       ],
-      "measured": 9,
-      "measuredAt": "2026-12-10T17:45:51Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-118"
+      "measured": 10,
+      "measuredAt": "2026-12-10T18:21:51Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-119"
     },
     {
       "blockerId": "b-suite-stale-checks",
