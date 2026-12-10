@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- Local preview of the agent home and React setup wizard with a sample host snapshot (not shipped in the APK). -->
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Awai agent home preview</title>
+<style>@layer tokens { :root { color-scheme:light dark; --background:#ffffff;--surface:#f5f6f8;--text:#182332;--muted:#485c74;--primary:#1e50a2;--onPrimary:#ffffff;--container:#e1eaff;--error:#bc002d; }
+@media (prefers-color-scheme:dark){:root{--background:#14110f;--surface:#272422;--text:#ffffff;--muted:#b8b8b7;--primary:#b5cfff;--onPrimary:#182332;--container:#26354e;--error:#ffd1cb;}} }
+@layer base { body{margin:0;background:var(--background);color:var(--text);font-family:"Noto Sans JP",system-ui,sans-serif;} }</style>
+<link rel="stylesheet" href="../agent-home.css">
+</head><body><main id="app"></main>
+<script type="module">
+import "../dist/agent-home.js";
+const params = new URLSearchParams(location.search);
+const pc = params.get("pc") === "1";
+const lang = params.get("lang") === "en" ? "en" : "ja";
+const locale = lang === "en" ? "en-US" : "ja-JP";
+const appEl = document.getElementById("app");
+
+if (params.get("setup") === "1") {
+  document.title = "Awai setup preview";
+  const stageParam = params.get("stage") || "welcome";
+  const stageMap = { welcome: 0, language: 1, network: 2, datetime: 3, account: 4, "account-detail": 4, privacy: 5, lock: 6, "agent-access": pc ? 6 : 5, done: 7, "done-unlocked": 7 };
+  const initialStage = Number.isInteger(Number(stageParam)) && stageParam !== ""
+    ? Number(stageParam)
+    : (stageMap[stageParam] ?? 0);
+  const secure = stageParam === "done-unlocked" ? false : params.get("secure") !== "0";
+  const retired = (st) => !pc && (st === 1 || st === 2 || st === 3 || st === 6);
+  const forward = (st) => { while (retired(st)) st += 1; return st; };
+  const backward = (st) => { while (st > 0 && retired(st)) st -= 1; return st; };
+
+  const state = {
+    stage: initialStage,
+    complete: false,
+    connected: true,
+    validated: true,
+    captive: false,
+    secure,
+    account: initialStage >= 5 ? "deferred" : "unlinked",
+    locale,
+    timeZone: lang === "en" ? "America/Los_Angeles" : "Asia/Tokyo",
+    isPC: pc,
+    hasEthernet: pc,
+    hasWifi: true,
+    hasTethering: true,
+    identityEnrollment: true,
+    osProvisioning: false,
+    profileTransferUnavailable: true,
+  };
+
+  const transition = (action, expected) => {
+    if (expected !== state.stage || state.complete) return false;
+    if (action === "back" && state.stage > 0) state.stage = backward(state.stage - 1);
+    else if (action === "defer" && state.stage === 4) { state.account = "deferred"; state.stage = 5; }
+    else if (action === "linked" && state.stage === 4) { state.account = "linked"; state.stage = 5; }
+    else if (action === "next" && state.stage >= 0 && state.stage < 7 && state.stage !== 4) state.stage = forward(state.stage + 1);
+    else if (action === "finish" && state.stage === 7 && state.secure && (state.account === "deferred" || state.account === "linked")) state.complete = true;
+    else return false;
+    return true;
+  };
+
+  const calls = [];
+  const host = {
+    setupSnapshot: () => JSON.stringify(state),
+    pcSetupSnapshot: () => JSON.stringify(state),
+    setupTransition: (action, expected) => { calls.push(["setupTransition", action, expected]); return transition(action, expected); },
+    pcSetupTransition: (action, expected) => { calls.push(["pcSetupTransition", action, expected]); return transition(action, expected); },
+    setupSettings: (kind) => { calls.push(["setupSettings", kind]); console.log("host: setupSettings", kind); },
+    setAwaiWallpaper: (target) => { calls.push(["setAwaiWallpaper", target]); console.log("host: setAwaiWallpaper", target); },
+    openScreensaverSettings: () => { calls.push(["openScreensaverSettings"]); console.log("host: openScreensaverSettings"); },
+    openAgentAccess: () => { calls.push(["openAgentAccess"]); console.log("host: openAgentAccess"); return true; },
+  };
+  window.__previewCalls = calls;
+  window.__previewState = state;
+
+  const identity = {
+    state: { status: "ready" },
+    account: null,
+    begin() { this.state = { status: "waiting", code: "482-913", qr: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' fill='white'/><rect x='3' y='3' width='6' height='6' fill='black'/><rect x='15' y='3' width='6' height='6' fill='black'/><rect x='3' y='15' width='6' height='6' fill='black'/><rect x='11' y='11' width='4' height='4' fill='black'/></svg>" }; renderSetup(); },
+    continueHere() { console.log("identity: continueHere"); },
+    cancel() { this.state = { status: "ready" }; },
+  };
+
+  const uiState = {
+    detail: stageParam === "account-detail",
+    accountLink: false,
+    useQr: false,
+    agentAccessStep: stageParam === "agent-access",
+    agentAccessDecision: "pending",
+  };
+
+  const controller = window.AwaiAgentHome.createSetupController({
+    host,
+    identity,
+    notify: (msg) => console.log("notify:", msg),
+    requestRender: () => renderSetup(),
+    uiState,
+  });
+
+  function renderSetup() {
+    if (!controller.evaluateView().show) {
+      window.AwaiAgentHome.unmountSetup();
+      appEl.innerHTML = "<section class=\"ah-setup-message\"><p>Setup complete — Home would mount here.</p></section>";
+      return;
+    }
+    window.AwaiAgentHome.mountSetup(appEl, {
+      controller,
+      identity,
+      motionReduced: false,
+      assetBase: "../../client/assets/",
+    });
+  }
+  renderSetup();
+} else {
+  const snapshot = { platform:"android", locale, isPC: pc, isDefaultHome:false, storageKind:"persistent",
+    apps:[{id:"network.itonami.app",label:"Itonami"},{id:"org.lineageos.jelly",label:"ブラウザ"},{id:"org.lineageos.etar",label:"カレンダー"},
+          {id:"com.android.camera2",label:"カメラ"},{id:"org.lineageos.aperture",label:"Aperture"},{id:"com.android.contacts",label:"連絡先"},
+          {id:"app.aozora",label:"Aozora"},{id:"network.itonami.yotei",label:"Yotei"}],
+    agenda:[{id:"e1",title:"Awai OS 出荷",at:"2026-12-12T03:00:00Z"}] };
+  if (params.get("noagent") === "1") snapshot.apps = snapshot.apps.filter(a => a.id !== "network.itonami.app");
+  const log = (m) => () => console.log("host:", m);
+  window.AwaiAgentHome.mount(appEl, snapshot, {
+    launch:(id)=>console.log("host: launch", id), launchCategory:(c)=>console.log("host: category", c),
+    openStore:log("openStore"), openAgenda:log("openAgenda"), openSettings:log("openSettings"), openAllApps:log("openAllApps"),
+    chooseHome:log("chooseHome") });
+}
+</script></body></html>

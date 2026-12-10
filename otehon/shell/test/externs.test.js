@@ -28,6 +28,8 @@ const CONTRACT_KEYS = [
   // The guest's kotoba.client.operation.v1 message {protocol, id, selector, payload}
   // is a structured clone; the runtime reads data.selector by name.
   "protocol", "id", "selector", "payload",
+  // createClientConsentHost reads CLIENT_CONSENT_TEXT[locale] by string key.
+  "ja", "en",
 ];
 
 function cljsProps(src) {
@@ -78,11 +80,12 @@ test("externs cover every plain-JS boundary property", async () => {
   const have = await declared();
   const missing = new Set();
   const jsFiles = [
-    "src/runtime.js", "src/trust.js", "src/soshiki.js", "src/media.js",
+    "src/runtime.js", "src/operation-aliases.js", "src/trust.js", "src/soshiki.js", "src/media.js",
     "src/net.js", "src/display.js", "src/sound.js", "src/status.js",
     "src/soshiki-runtime.js", "src/soshiki-fleet.js", "src/fleet-projection.js", "src/fleet-circles.js", "src/bot-cycle.js", "src/fleet-organizations.js", "src/fleet-responsibilities.js", "src/ui-copy.js", "src/fleet-activity.js", "src/bot-chat.js", "src/agent-directory.js", "src/agent-ui-state.js",
     "src/voice-channel.js", "src/voice-channel-contract.js", "src/local-speech.js",
-    "src/saifu-host.js", "src/egov-host.js", "src/voice-input.js", "src/csp.js", "src/awai-support.js",
+    "src/saifu-host.js", "src/egov-host.js", "src/voice-input.js", "src/csp.js", "src/awai-support.js", "src/awai-compute.js",
+    "src/local-conversation-store.js", "src/broker-inference.js",
     "src/identity/link.js", "src/identity/device.js", "src/identity/wallet.js", "src/identity/host-account.js",
   ];
   for (const rel of jsFiles) {

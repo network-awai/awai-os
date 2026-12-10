@@ -40,7 +40,37 @@ one() { # <project path> <patch> <marker text that the patch adds>
   echo "$1: applied"
 }
 one device/virt/virtio-common virtio-common-awai-pc.patch 'AWAI-3586: label partitions by GPT name'
+one device/virt/virtio-common virtio-common-rtw89-8851be.patch 'AWAI-4092: RTL8851BE load order'
 one device/virt/virtio-common virtio-common-aw-mesa-sphal.patch 'AWAI-3686: label the Mesa Gallium and RADV DRM dependencies'
+one device/virt/virtio-common virtio-common-aw-mesa-drm-labels.patch 'AWAI-3600: label current Mesa DRM dependencies'
+one device/virt/virtio-common virtio-common-awai-pc-gpu-sysfs.patch 'AWAI-4090 Awai PC, Ryzen 5 6600H iGPU'
+one device/virt/virtio-common virtio-common-awai-apps.patch 'AWAI-4094: preinstall Awai Home and Awai Store'
+
+# Lower the built-in Launcher3 HOME priority and keep its taskbar functional with Awai Home.
+launcher3="$src/packages/apps/Launcher3"
+[ -d "$launcher3" ] || { echo "no $launcher3" >&2; exit 1; }
+for name in launcher3-home-priority-fallback.patch launcher3-taskbar-single-app-without-recents.patch; do
+  patch="$here/patches/$name"
+  if git -C "$launcher3" apply --reverse --check "$patch" 2>/dev/null; then
+    echo "packages/apps/Launcher3 $name: already applied"
+  else
+    git -C "$launcher3" apply --check "$patch"
+    git -C "$launcher3" apply "$patch"
+    echo "packages/apps/Launcher3 $name: applied"
+  fi
+done
+
+# Link the expressive Internet setup footer into PC keyboard navigation.
+settings="$src/packages/apps/Settings"
+settings_patch="$here/patches/settings-internet-skip-keyboard.patch"
+if git -C "$settings" apply --reverse --check "$settings_patch" 2>/dev/null; then
+  echo "packages/apps/Settings: Internet setup keyboard link already applied"
+else
+  git -C "$settings" apply --check "$settings_patch"
+  git -C "$settings" apply "$settings_patch"
+  echo "packages/apps/Settings: Internet setup keyboard link applied"
+fi
+
 one device/virt/virt-common virt-common-awai-pc.patch 'awai_find_part'
 one device/virt/virt-common virt-common-awai-boot-name.patch 'AWAI-3747: use the release name'
 
@@ -66,7 +96,7 @@ fi
 
 # The vendor patches apply only in the source checkout prepared for Awai PC.
 vendor="$src/vendor/lineage"
-for name in vendor-lineage-no-ota-downgrade.patch vendor-lineage-kernel-output-prefix.patch; do
+for name in vendor-lineage-no-ota-downgrade.patch vendor-lineage-kernel-output-prefix.patch vendor-lineage-stats-default-off.patch; do
   patch="$here/patches/$name"
   if git -C "$vendor" apply --reverse --check "$patch" 2>/dev/null; then
     echo "vendor/lineage $name: already applied"

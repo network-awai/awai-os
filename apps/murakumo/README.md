@@ -20,9 +20,34 @@ npm test --prefix apps/murakumo
 npm run tauri --prefix apps/murakumo -- android build --apk --target aarch64 --debug
 ```
 
-Shared `.cljc` admission is actually compiled to CLJS. The Java/Kotlin and C++ adapters independently enforce request, context/output, model digest, memory-residency and concurrency limits. One model, four CPU threads, context2048, prompt8192 UTF-8 bytes, output256 tokens, CPU abort callback/deadline90s. Model loading itself is bounded by the admitted639,446,688-byte artifact, not claimed to obey the generation deadline. Cancel produces no completed output. Release frees the model; process death requires a new explicit load.
+Shared `.cljc` admission is actually compiled to CLJS. The Java/Kotlin and C++ adapters independently enforce request, context/output, model digest, memory-residency and concurrency limits. One model, four CPU threads, context2048, prompt8192 UTF-8 bytes, output256 tokens, CPU abort callback/deadline90s. Model loading itself is bounded by the admitted639,446,688-byte artifact, not claimed to obey the generation deadline. Cancel produces no completed output. Release frees the model. A new confirmed Itonami text request can reload the admitted default after process death.
 
-The app holds the INTERNET permission only for the consented model download and the pinned device-usage reads below (the native inference path has no network code; see "PHI path"). It has no listening HTTP server, no remote inference or app-origin BFF. The static frontend talks only to its scoped Tauri native command. The host engine stays on the user's device. Android lifecycle/ordinary app memory behavior is not a foreground-resident-service guarantee.
+The app has **no INTERNET permission** (PHI rule): Android refuses its sockets, so a prompt or an output cannot leave this uid even if code changes. Model downloads and the pinned device-usage reads moved to **Murakumo Net** (`network.awai.murakumo.net`, [`apps/murakumo-net`](../murakumo-net/README.md)), which hands each downloaded file over through `InferenceStatusProvider` "admit". It has no listening HTTP server, no remote inference or app-origin BFF. The static frontend talks only to its scoped Tauri native command. The host engine stays on the user's device. Android lifecycle/ordinary app memory behavior is not a foreground-resident-service guarantee.
+
+## Default local inference on Awai Desktop
+
+The 7735HS product supports staging Murakumo when the signed APK is in its
+standard-app lock. For the existing Itonami package, the first user-confirmed text request
+loads the pinned default model when the file has already been admitted. A
+manually loaded model takes precedence. Without the pinned local file, the
+request reports `model-not-loaded`. Boot and Home navigation do not preload
+a model, and Murakumo opens no socket. This takes the load-on-first-request
+behavior from [Ollama](https://docs.ollama.com/faq) and uses Android's existing
+authenticated Activity and provider contract.
+
+Awai Launcher owns HOME, navigation and the desktop surface. A Manimani
+voice Activity can run in the Itonami APK, with Android keeping input and
+activity ownership there. A later separate Manimani APK needs its own
+qualified identity and authorization to use the inference bridge. For
+embedding, use Android's
+[trusted cross-application activity embedding](https://developer.android.com/develop/ui/views/layout/activity-embedding#cross-app)
+only if the Manimani Activity opts in to the exact host certificate and it
+works in the selected WindowManager mode. Otherwise open the Activity as a
+standard Android task while keeping the Launcher navigation. Manimani owns
+the foreground microphone permission and starts recording after a user
+action. The end-to-end voice UI, STT/TTS, model admission and the 7735HS
+physical Home and background transitions are tracked in
+[AWAI-4249](https://linear.app/kotobalabs/issue/AWAI-4249).
 
 ## App-to-app contract
 
@@ -31,6 +56,57 @@ The app holds the INTERNET permission only for the consented model download and 
 Development signer is the existing Android debug identity. Production signer/allowlist rotation, independent permission-adversary APK tests, store delivery, model acquisition UX, full phone/desktop lifecycle, image/video engines and Awai FS output sync remain separate qualification work. The SDK's presence is not acceptance of every consumer app. Home enrollment, Itonami authentication and local inference are distinct; no owner identity is fabricated/copied to expose this view.
 
 6600H is reserved by the independent AWAI-2992 persistence chat. This task stops all physical ADB/install/settings/reboot operations until that work releases the device. VM tests use only `emulator-5570`.
+
+### Image cancellation and Android measurements
+
+Murakumo verifies all three pinned image files before every generation. The SHA-256 loop checks for
+cancellation before and after each read of up to 1 MiB. A blocked read still has to return. The worker
+closes the stream on cancellation, and the next request verifies from the start.
+
+At the pinned stable-diffusion.cpp revision, `sd_ctx_create` resolves options and synchronously runs
+engine initialization, including model loader, backend and runner setup, before publishing a context.
+This call has no supported interruption API. A cancellation accepted during it waits for the call to
+return, skips generation, frees any returned context on the worker and then returns
+`inference-cancelled` to the caller. The busy slot covers the wait and cleanup. Once generation starts,
+the context can receive the engine's cooperative cancel signal. If measurements show initialization
+exceeds the issue's latency target, meeting that target requires a separately qualified upstream
+initialization cancel API or an isolated worker whose exit and resource release can be confirmed.
+[Pinned context implementation](https://github.com/leejet/stable-diffusion.cpp/blob/532d2c15c430a785a712b2d94281f04e733008a4/src/api/api.cpp#L93-L136)
+
+`ImageHashTest` exercises the hash and stream cleanup on the JVM. To run the JNI wrapper fixture, use
+`SD_SOURCE` pointing to the source archive verified against `image-pins.json`, and `JAVA_HOME` pointing
+to the host JDK.
+
+```sh
+clang++ -std=c++17 -pthread -I "$SD_SOURCE/include" -I "$JAVA_HOME/include" \
+  -I "$JAVA_HOME/include/$(uname -s | tr '[:upper:]' '[:lower:]')" \
+  apps/murakumo/native/image/image.cpp apps/murakumo/test/image-cancel-native.cpp \
+  -o /tmp/murakumo-image-cancel-test
+/tmp/murakumo-image-cancel-test
+```
+
+For [issue #519](https://github.com/network-awai/awai-os/issues/519), item 297 owns the Android run.
+Use a dedicated target, a Murakumo APK with `libawai_diffusion.so` rebuilt from the reviewed commit,
+the pinned model files, and a signature-matched allowlisted test caller. Use synthetic prompts and
+record the device, Android version, Vulkan backend, model revisions and observed cache conditions
+with each result.
+
+| Phase to confirm in the trace | Cancellation routes to run |
+| --- | --- |
+| Text decoding | Murakumo button, Android Back, caller SDK |
+| Image SHA-256 while reading the 3.34 GB encoder file on a cold run | Murakumo button, Android Back, caller SDK |
+| Cold image `sd_ctx_create` after the hashes finish | Murakumo button, Android Back, caller SDK |
+| Image generation after context publication | Murakumo button, Android Back, caller SDK |
+
+Use a local debug trace with monotonic timestamps for the cancel action, provider acceptance, hash
+read or native create boundaries, worker stop after cleanup, and caller Promise rejection. For the
+SDK route, attach the rejection handler to `startGeneration().result` and schedule `cancel(requestId)`
+on the same client after confirmation so it can execute while Murakumo is in front. Use only
+phase markers and timings in the trace. Record action-to-worker-stop and action-to-Promise-reject
+elapsed times, the rejection code, and whether the next generation of the same modality starts
+immediately after rejection and succeeds. Confirm the cancelled run returns no output. Rerun
+attempts that land outside the intended phase. For any run exceeding the issue's latency target,
+record the phase it was waiting on. All Android timing and next-generation cases are pending.
 
 ## PHI path (karute)
 
@@ -61,6 +137,10 @@ negative control. Synthetic data only.
   nor in the documented `UNPINNED` set (the Rust app library, the image engine) fails. Gradle packages these libraries
   unchanged, so an APK carries the pinned bytes. The image engine (`libawai_diffusion.so`) is not
   pinned yet.
+- **No INTERNET:** this app's merged manifest requests no `android.permission.INTERNET`.
+  `scripts/check-release.py --no-internet APK` (any build type; the operator lane `ci/android/run.mjs` runs it),
+  `--merged-manifest XML` (Gradle's merged manifest), `--apk` (release) and `--source` check it. The negative
+  controls use committed fixture APKs (`test/fixtures/manifest/`), so Tatara runs them without an SDK.
 - **Release only:** a debug build turns on WebView devtools (CDP) and copies `console.*` to logcat. Only
   a release build may go to a medical caller. `scripts/check-release.py --source` checks the release
   configuration (not debuggable, no `devtools` feature, the reviewed Tauri/wry versions, no
@@ -121,6 +201,8 @@ The app now lists the pinned catalog with each model's fit on this device, from 
 
 ## Model download (stage 4b, AWAI-3307)
 
+> Since the INTERNET split, downloads run in Murakumo Net (`apps/murakumo-net`), not in this app. The flow below is unchanged there, except that the finished file is handed to `network.awai.murakumo` ("admit") instead of being renamed in place. `test/live-download-4b.mjs` still drives the old single app and must be moved to the two-app flow before it is run again.
+
 Each catalog model can be downloaded from Hugging Face. The canonical client-runtime broker carries the download, with its `host-stream` artifact delivery ([kotoba-lang/kotoba#1356](https://github.com/kotoba-lang/kotoba/pull/1356)).
 
 - **Declaration:** `client/download-contract.js` declares one operation per catalog model:
@@ -144,6 +226,8 @@ Each catalog model can be downloaded from Hugging Face. The canonical client-run
 `test/live-download-4b.mjs` runs the real APK on an emulator this run owns. It taps the canonical consent dialog with UI Automator and walks through four steps: Deny, Stop partway, a full download, then load and generate. It relaunches after the upstream wry startup timeout and presses "Wait" on system ANR dialogs, and it records each case. Evidence: [`docs/evidence/murakumo-download-4b-20261118.json`](../../docs/evidence/murakumo-download-4b-20261118.json), 15/15, with [the phone screen](../../docs/evidence/murakumo-download-4b-20261118-phone.png). Qwen3 0.6B (609.8 MiB) took 168 s on a loaded host.
 
 ## All devices (stage 5, AWAI-3377)
+
+> Since the INTERNET split, the pinned-device reads run in Murakumo Net; this app shows only this device. `test/live-devices-5.mjs` must be moved to Murakumo Net before it is run again.
 
 The All devices section lists this device and every owner-pinned device in `devices.json` (id, kind, HTTPS origin, raw Ed25519 public key). The build validates the file and ships it as a module. Each pinned device adds one usage read to the client descriptor, and its origin to the CSP.
 

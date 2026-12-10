@@ -138,6 +138,9 @@ Object.prototype.parse;
 Object.prototype.passport;
 Object.prototype.paused;
 Object.prototype.people;
+// The pinned consent runtime indexes its translation table by locale at runtime.
+Object.prototype.ja;
+Object.prototype.en;
 Object.prototype.port;
 Object.prototype.powered;
 Object.prototype.preventDefault;
@@ -797,6 +800,7 @@ Object.prototype.complete;
 
 // Existing Android/WebCrypto boundaries must retain their names in advanced builds.
 Object.prototype.generate;
+Object.prototype.startGeneration;
 Object.prototype.info;
 Object.prototype.isTrusted;
 Object.prototype.exitCode;
@@ -815,6 +819,10 @@ Object.prototype.modelSet;
 Object.prototype.dataUrl;
 Object.prototype.readbackVerified;
 Object.prototype.uri;
+
+// Caller-side inference cancel (#519): the request id that may match, and the fixed not-running answer.
+Object.prototype.cancel;
+Object.prototype.cancelled;
 
 Object.prototype.readImage;
 Object.prototype.conversation;
@@ -920,6 +928,40 @@ Object.prototype.support;
 Object.prototype.wording;
 Object.prototype.RECIPIENT;
 
+// Awai compute panel (AWAI-3115): desk origin, offer, order and work receipt fields.
+Object.prototype.computeOperations;
+Object.prototype.computeDeskOrigin;
+Object.prototype.computeProviderDid;
+Object.prototype.offerText;
+Object.prototype.offer;
+Object.prototype.orderId;
+Object.prototype.provider;
+Object.prototype.OFFER_KIND;
+Object.prototype.WORK_RECEIPT_KIND;
+Object.prototype.compute;
+Object.prototype.consumer;
+Object.prototype.work;
+Object.prototype.cljc;
+Object.prototype.fundingPayload;
+Object.prototype["funding-signature"];
+Object.prototype["funding-payload"];
+Object.prototype.engineCalls;
+Object.prototype.measured;
+Object.prototype.output;
+// Finding-9 disclosure keys (AWAI-3115 compute, AWAI-3883): read by name by the
+// canonical client runtime's string-key checks in advanced builds.
+Object.prototype.country;
+Object.prototype.frequency;
+Object.prototype.withdrawal;
+Object.prototype["special-care"];
+Object.prototype.disclosure;
+Object.prototype.note;
+Object.prototype.countryStatus;
+Object.prototype.confirmCondition;
+Object.prototype.CHAT_DISCLOSURE;
+Object.prototype.RELAY_DISCLOSURE;
+Object.prototype.OPTIMISM_DISCLOSURE;
+
 // awai.link.v1 purposes (AWAI-2898 Drive, AWAI-3478 Itonami Bot launch): the
 // WebAuthn clientData flag and the launch fields are read by name from parsed JSON.
 Object.prototype.crossOrigin;
@@ -949,3 +991,60 @@ Object.prototype.issued;
 Object.prototype.host;
 Object.prototype.fromBase64Url;
 Object.prototype.toBase64Url;
+
+// AWAI-3884: finding-9 disclosure keys and the disclosure constants beside them
+// (runtime.js, voice-channel-contract.js, awai-support.js, egov-host.js): the
+// canonical runtime reads disclosure fields by name, so Closure must not rename them.
+Object.prototype.country;
+Object.prototype.frequency;
+Object.prototype.withdrawal;
+Object.prototype.SUPPORT_DISCLOSURE;
+Object.prototype.RELAY_DISCLOSURE;
+Object.prototype.OPTIMISM_DISCLOSURE;
+Object.prototype.chatDisclosure;
+
+// IndexedDB transaction handlers used by src/identity/device.js (#549).
+Object.prototype.onabort;
+Object.prototype.oncomplete;
+
+// AWAI-4309 §2: runtime descriptor workers field and canonical noun.verb operation exports/names.
+Object.prototype.workers;
+Object.prototype.CANONICAL_OPERATION_RE;
+Object.prototype.LEGACY_OPERATION_ALIASES;
+Object.prototype.LEGACY_OPERATION_SUNSET;
+Object.prototype.normalizeOperationSelector;
+Object.prototype.awai;
+Object.prototype.await;
+Object.prototype.converse;
+Object.prototype.deliver;
+Object.prototype.envelope;
+Object.prototype.list;
+Object.prototype.prepare;
+Object.prototype.receipt;
+Object.prototype.record;
+Object.prototype.recover;
+Object.prototype.verb;
+
+// AWAI-4309 §4 (G6) / AWAI-4153 & §1: local-conversation IndexedDB persistence & direct Broker bind.
+Object.prototype.actualRev;
+Object.prototype.clearConversation;
+Object.prototype.committedRecord;
+Object.prototype.contains;
+Object.prototype.conversationId;
+Object.prototype.deleted;
+Object.prototype.draft;
+Object.prototype.expectedRev;
+Object.prototype.field;
+Object.prototype.found;
+Object.prototype.indexedDB;
+Object.prototype.inference;
+Object.prototype.invalidateStatus;
+Object.prototype.keyPath;
+Object.prototype.latest;
+Object.prototype.load;
+Object.prototype.nextSessionId;
+Object.prototype.normalized;
+Object.prototype.objectStoreNames;
+Object.prototype.rev;
+Object.prototype.subject;
+Object.prototype.updatedAt;

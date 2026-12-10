@@ -124,6 +124,8 @@ public final class StoreInstrumentation extends Instrumentation {
         if(catalog.json().contains("\"network.itonami.deai\"")){byte[] deai=catalog.verifiedApk(c,"network.itonami.deai");check(deai.length>10*1024*1024,"deai APK bytes and package/signer/version");}
         if(catalog.json().contains("\"network.itonami.hiring\"")){byte[] hiring=catalog.verifiedApk(c,"network.itonami.hiring");check(hiring.length>10*1024*1024,"hiring APK bytes and package/signer/version");}
         if(catalog.json().contains("\"network.itonami.kumade\"")){byte[] kumade=catalog.verifiedApk(c,"network.itonami.kumade");check(kumade.length>10*1024*1024,"kumade APK bytes and package/signer/version");}
+        if(catalog.json().contains("\"network.itonami.paymentdrafts\"")){byte[] pay=catalog.verifiedApk(c,"network.itonami.paymentdrafts");check(pay.length>10*1024*1024,"payment drafts APK bytes and package/signer/version");}
+        if(catalog.json().contains("\"network.itonami.securitiesdrafts\"")){byte[] sec=catalog.verifiedApk(c,"network.itonami.securitiesdrafts");check(sec.length>10*1024*1024,"securities drafts APK bytes and package/signer/version");}
         for (String local : Catalog.LOCAL_APPS) {
             String id = "network.itonami." + local;
             check(("packages/" + local + ".apk").equals(Catalog.assetFor(id))
@@ -138,6 +140,11 @@ public final class StoreInstrumentation extends Instrumentation {
         refuses(()->Catalog.assetFor("network.itonami.not.listed"),"unlisted network.itonami id with two segments refuses");
         check("packages/aozora.apk".equals(Catalog.assetFor("app.aozora")),"Aozora fixed bundled asset");
         check("online-aozora.apk".equals(Catalog.onlineFileFor("app.aozora")),"Aozora fixed online file");
+        check(Catalog.maxApkBytes("network.itonami.app") == 64 * 1024 * 1024, "legacy Itonami APK budget");
+        check(Catalog.maxFdroidApkBytes("network.itonami.app") == 96 * 1024 * 1024, "F-Droid Itonami APK budget");
+        check(Catalog.maxFdroidApkBytes("network.awai.store") == Catalog.maxApkBytes("network.awai.store"),
+                "F-Droid Store APK budget");
+        refuses(() -> Catalog.maxFdroidApkBytes("app.aozora"), "non-product app cannot use the F-Droid APK budget");
         check(Catalog.maxApkBytes("app.aozora")==64*1024*1024,"Aozora size limit");
         if (catalog.json().contains("\"app.aozora\"")) {
             check(catalog.verifiedApk(c,"app.aozora").length > 0,"Aozora APK bytes and package/signer/version");

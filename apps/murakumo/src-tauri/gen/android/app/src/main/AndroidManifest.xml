@@ -1,9 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <permission android:name="network.awai.permission.LOCAL_INFERENCE" android:protectionLevel="signature" />
-    <!-- AWAI-3307: model downloads only, through the canonical broker's per-operation consent and
-         the CSP connect-src derived from client/download-contract.js. No remote inference. -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Independent-signer mutual-authentication Binder IPC for the in-VM Vulkan inference broker
+         (AWAI-4309 v0.4; compatible with optional knownSigner defense-in-depth).
+         Zero INTERNET permission: prompts/outputs remain strictly on-device / in-VM. -->
+    <uses-permission android:name="network.awai.permission.INFERENCE_BROKER" />
+    <!-- PHI rule: no INTERNET permission. Prompts (karute's medical text) and outputs cannot leave this
+         uid; Android refuses its sockets. Model downloads and device-usage reads live in Murakumo Net
+         (network.awai.murakumo.net), which hands model files over through InferenceStatusProvider.
+         apps/murakumo/scripts/check-release.py checks the built APK's merged manifest. -->
+    <queries>
+        <package android:name="network.awai.murakumo.net" />
+        <package android:name="network.awai.inference.broker" />
+        <intent>
+            <action android:name="network.awai.inference.broker.ACTION_BIND" />
+        </intent>
+        <intent>
+            <action android:name="network.awai.inference.broker.ACTION_REQUEST_CONSENT" />
+        </intent>
+    </queries>
 
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -11,6 +26,7 @@
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:theme="@style/Theme.murakumo_app"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
@@ -29,7 +45,7 @@
         </activity>
 
         <provider android:name=".InferenceStatusProvider" android:authorities="network.awai.murakumo.engine" android:exported="true" android:permission="network.awai.permission.LOCAL_INFERENCE"/>
-        <activity android:name=".InferenceRequestActivity" android:exported="true" android:permission="network.awai.permission.LOCAL_INFERENCE" android:theme="@android:style/Theme.Material.Dialog.Alert"/>
+        <activity android:name=".InferenceRequestActivity" android:exported="true" android:permission="network.awai.permission.LOCAL_INFERENCE" android:theme="@android:style/Theme.Material.Dialog.Alert" android:enableOnBackInvokedCallback="true"/>
         <provider
           android:name="androidx.core.content.FileProvider"
           android:authorities="${applicationId}.fileprovider"

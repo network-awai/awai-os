@@ -34,6 +34,10 @@ An app is listed with a download link only when all of these hold. Any failure s
   has the `itonami.store.bundled.v1` schema, and has not expired.
 - Each APK pin equals the catalog's SHA-256 for that app, and no pin names an unlisted app.
 - Each APK present in this repository has the catalog's size and SHA-256.
+- Every listed app carries a non-blank publisher from the signed catalog (AWAI-3882). A
+  missing or blank publisher aborts the build (`publisher`) instead of rendering a blank
+  配布元; the detail view shows each app's publisher as 配布元 and `site-manifest.json`
+  carries the same value per app.
 
 ## What the page is
 
@@ -43,9 +47,89 @@ An app is listed with a download link only when all of these hold. Any failure s
 - `logo.png` is the Figma component `Awai / Site logo 02 master` exported at 128 px.
 - The page sends nothing until the person follows a link. Each download link names its host and
   shows the SHA-256 and signer next to it. There is no request-time handler, per-user state or proxy.
-- It says that this is a development build. The catalog and most APKs are signed with the Android
-  debug identity; there is no production publisher key, rotation or revocation yet (AWAI-2982, AWAI-3732).
+- The default build displays the development channel. The production build uses separate signed inputs.
+  It checks each APK's approved signer and verifies that its package ID, version code and version name
+  match the catalog before showing a release download. The page and its manifest report the APK's
+  minimum Android API level and the native ABIs reported by `aapt2`.
 - It does not offer the Store APK itself, an iOS build or a desktop build. None is published.
+- It shows each app's publisher from the signed catalog as 配布元 and writes the same value
+  into `site-manifest.json`. Production catalogs carry `Awai Network LLC`, defined once in
+  `store/catalog-source/series-apps.json` (see `store/README.md`); signed development catalogs
+  keep the publisher they were signed with. The page never invents a publisher string.
+
+## Build a production candidate
+
+Use a clean checkout containing the release catalog and APKs named by the signed pointer.
+Use the owner-approved public root and the owner-approved APK certificate fingerprints from the
+release records. Keep the approvals file separate from the signed feed so neither the display
+mode nor its trust anchors come from the feed being checked. This build uses public material only.
+
+```sh
+node store/site/build.mjs --out <new-output-directory> \
+  --release-dir <signed-input-directory> \
+  --release-approvals <approved-public-pins.json> \
+  --build-tools <Android-SDK-build-tools-version-directory>
+```
+
+The inputs directory contains `store-root.der`, `keys-envelope.json` and `pointer-envelope.json`.
+The approvals JSON contains the pinned public root SHA-256 and a map from each package ID to its
+approved APK signing certificate SHA-256:
+
+```json
+{
+  "schema": "awai.store-site.approvals.v1",
+  "rootSha256": "<64 lowercase hex characters>",
+  "apkSigners": {
+    "network.itonami.app": "<64 lowercase hex characters>"
+  }
+}
+```
+
+The production build applies the Android Store’s online pin rules and checks each signed Android
+artifact’s asset path against the Android catalog. The signed catalog and APK downloads must use the
+declared commit and release paths under
+`store/distribution/rel-YYYYMMDD-rNNN/`. The build checks that every approved app has a signed
+catalog entry, a pin and a local APK with matching size and digest. Android build tools verify the
+APK signature, package, version code and non-debuggable manifest. The checked-in development root
+and development APK identity are refused in this mode. A failed check prevents output generation.
+The production manifest sets `development: false` and includes each APK’s version, bytes, hash and
+verified signer. Build output does not upload or change the public site. The production publishing and device acceptance steps remain in the release procedure.
+
+## Read back production distribution
+
+Use the local `site-manifest.json` from the verified production build as the
+expected manifest. Once the pinned commit is served and before changing the
+Store site, verify the downloads:
+
+```sh
+node store/site/verify-publication.mjs <production-output-directory> --downloads-only
+```
+
+After publication, check the public site and its downloads together:
+
+```sh
+node store/site/verify-publication.mjs <production-output-directory>
+```
+
+The command checks every immutable APK URL for the expected size and SHA-256.
+After publication it also compares the public manifest and static assets to
+the local output by decoded length, SHA-256 and media type for both identity and
+gzip requests. It checks the same encoding pair for `/` and `/index.html` with
+four Accept variants (omitted, wildcard, HTML and browser navigation).
+It also sends Chrome's navigation Accept and compression headers to both HTML
+URLs. Use Node.js 22.15 or newer for streaming gzip, deflate, Brotli and zstd
+decoding before hashing. The verifier reports a Cloudflare analytics tag if it
+appears in the HTML. Every Store file must send `Cache-Control: no-transform`.
+If a Store URL negotiates compression, its compressed and identity responses
+and their 304 responses must send `Vary: Accept-Encoding`.
+Identity-only requests must receive identity. After each successful Store
+GET, the verifier rechecks the same representation with `Cache-Control: no-cache`.
+It uses `If-None-Match` when the first response includes a valid ETag. A 304
+must match that validator and preserve the cache policy. A 200 must match the
+same fixed bytes again. Each recheck appears in the JSON receipt. The command fails
+if any URL returns a redirect, unexpected
+content or a non-200 status. Run it with the manifest from the build, before
+copying any response from the public site into the local output directory.
 
 ## Publishing
 

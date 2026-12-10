@@ -3,11 +3,9 @@
 import argparse
 from collections import Counter
 import hashlib
-import io
 from pathlib import Path
 import re
 import subprocess
-import tarfile
 import tempfile
 from zipfile import BadZipFile, ZipFile
 
@@ -15,34 +13,56 @@ REVISION = "a2dcb924f0897368b0b4f305cbf9808cdda90ce0"
 OVERLAY = Path("vendor/awai/pc-firmware")
 MAINLINE_REALTEK = Path("external/linux-firmware-mainline/firmware/r8168")
 DEVICE = Path("device/virt/virtio_x86_64")
-DEVICE_REVISION = "50dc14712023705ccf477af49a27ef9109b54d19"
+DEVICE_REVISION = "0e8571a0d7fce749856e9dea72e99a8a83f8f9b4"
 PRODUCT = DEVICE / "lineage_virtio_x86_64.mk"
 PATCHES = Path(__file__).resolve().parent / "patches"
 # The Radeon entry, then the factory default that selects it on an AMD GPU without a virtio GPU.
 RADEON_PATCHES = (PATCHES / "virtio-x86-64-awai-radeon.patch", PATCHES / "virtio-x86-64-awai-radeon-default.patch")
 PRODUCT_MARKER = "PRODUCT_NAME := lineage_virtio_x86_64\n"
 INCLUDE = f"$(call inherit-product, {OVERLAY}/firmware.mk)\n"
-NOTICES = ("LICENSES/LICENSE.amdgpu", "LICENSES/LICENSE.r8169", "WHENCE")
-FIRMWARE = re.compile(r"(amdgpu/(yellow_carp_[a-z0-9_]+|vcn_3_1_2)\.bin|rtl_nic/rtl8168[a-z0-9-]+\.fw)")
+NOTICES = ("LICENSES/LICENSE.amdgpu", "LICENSES/LICENSE.r8169", "LICENSES/LICENCE.rtlwifi_firmware.txt", "WHENCE")
+# AWAI-4092: rtw89/rtw8851b_fw.bin only. At kernel/virt/virtio 604b22fb,
+# RTW8851B_FW_FORMAT_MAX is 0, so the driver never requests rtw8851b_fw-1.bin.
+FIRMWARE = re.compile(r"(amdgpu/(yellow_carp_[a-z0-9_]+|vcn_3_1_2)\.bin|rtl_nic/rtl8168[a-z0-9-]+\.fw|rtw89/rtw8851b_fw\.bin)")
+
+
+# The Generic Mainline kernel uses the versioned Rembrandt PSP and Realtek
+# firmware names also exposed by modinfo for the product vendor_dlkm modules.
+GENERIC_FIRMWARE = (
+    "amdgpu/psp_13_0_8_asd.bin",
+    "amdgpu/psp_13_0_8_ta.bin",
+    "amdgpu/psp_13_0_8_toc.bin",
+    "rtw89/rtw8851b_fw-1.bin",
+)
 
 
 def git(repository, *args):
     return subprocess.check_output(["git", "-C", str(repository), *args])
 
 
-def pinned_files(repository):
-    paths = git(repository, "ls-tree", "-r", "--name-only", REVISION, "amdgpu", "rtl_nic")
-    binaries = [path for path in paths.decode().splitlines() if FIRMWARE.fullmatch(path)]
-    if len(binaries) != 26:
+def pinned_files(repository, *, generic=False):
+    entries = {}
+    paths = git(repository, "ls-tree", "-r", REVISION, "amdgpu", "rtl_nic", "rtw89", *NOTICES)
+    for entry in paths.decode().splitlines():
+        metadata, path = entry.split("\t", 1)
+        entries[path] = metadata.split()
+    binaries = [path for path in entries if FIRMWARE.fullmatch(path)]
+    if len(binaries) != 27:
         raise ValueError("unexpected firmware selection in the pinned tree")
-    archive = git(repository, "archive", REVISION, *binaries, *NOTICES)
-    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as source:
-        return {path: source.extractfile(path).read() for path in (*binaries, *NOTICES)}
+    if generic:
+        binaries.extend(GENERIC_FIRMWARE)
+    files = {}
+    for path in (*binaries, *NOTICES):
+        mode, kind, oid = entries.get(path, ("", "", ""))
+        if mode != "100644" or kind != "blob":
+            raise ValueError(f"expected a pinned regular firmware input: {path}")
+        files[path] = git(repository, "cat-file", "blob", oid)
+    return files
 
 
 def installed_files(files):
     return {
-        str(Path("firmware") / path) if FIRMWARE.fullmatch(path)
+        str(Path("firmware") / path) if FIRMWARE.fullmatch(path) or path in GENERIC_FIRMWARE
         else str(Path("etc/awai-pc-firmware") / Path(path).name): data
         for path, data in files.items()
     } | {"etc/awai-pc-firmware/revision.txt": (REVISION + "\n").encode()}
@@ -107,8 +127,8 @@ def prepare(source, firmware):
             stage.replace(product)
 
 
-def verify(target_files, firmware):
-    files = installed_files(pinned_files(firmware))
+def verify(target_files, firmware, *, generic=False):
+    files = installed_files(pinned_files(firmware, generic=generic))
     with ZipFile(target_files) as package:
         names = Counter(package.namelist())
         for path, expected in files.items():
@@ -130,12 +150,13 @@ def main():
     inspect = commands.add_parser("verify")
     inspect.add_argument("target_files", type=Path)
     inspect.add_argument("firmware", type=Path)
+    inspect.add_argument("--generic", action="store_true", help="also verify the Generic Mainline firmware names")
     options = parser.parse_args()
     try:
         if options.command == "prepare":
             prepare(options.source, options.firmware)
         else:
-            verify(options.target_files, options.firmware)
+            verify(options.target_files, options.firmware, generic=options.generic)
     except (BadZipFile, OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 

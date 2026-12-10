@@ -10,25 +10,66 @@ const SERVICE = "awai-support-devnet-desk";
 export const APPROVAL_KIND = "awai.support.approval/1";
 export const RECIPIENT = "Awai Network LLC";
 
+// AWAI-3883: finding-9 disclosure (Legal decision via Organizer, 2026-11-23, group F;
+// country nullable validator 2026-11-23; merge with main AWAI-3884 2026-11-23 — main's
+// US-entity disclosure is superseded by the Legal pending values below). Recipient is
+// limited to the entity that operates the endpoint processing logic AND decides the
+// purpose of data use (データの利用目的を決める主体); recipient is the RECIPIENT constant
+// above. Country is UNCONFIRMED: no code is written (country null, countryStatus pending);
+// the user-visible note carries the provisional wording and confirmCondition what would
+// confirm it. Frequency is validator 'one-time' for each-operation consent (all precedents).
+const SUPPORT_DISCLOSURE = {
+  recipient: RECIPIENT,
+  country: null, // unconfirmed: no code; see note + confirmCondition
+  countryStatus: "pending",
+  "special-care": false,
+  frequency: "one-time",
+  note: "登記国 未確認（暫定: 日本）",
+  confirmCondition: "登記国の確認（法務・税務）",
+};
 const operation = (name, categories, route) => ({
   capability: CAPABILITY, service: SERVICE, operation: name, consent: "each-operation",
   "data-categories": categories, endpoint: { origin: null, routes: [route] },
+  disclosure: { ...SUPPORT_DISCLOSURE,
+    data: ["支援の金額", "宛先", "受領書"],
+    purpose: "支援の準備・送信・受領確認",
+    withdrawal: "送信前の取消し" },
 });
 const TEMPLATES = [
-  operation("prepare-support", ["support-amount"], { method: "POST", path: "/v1/support/cards", "query-params": [] }),
-  operation("send-support", ["support-card", "support-approval-signature", "approval-public-key"],
-    { method: "POST", path: "/v1/support/funds", "query-params": [] }),
-  operation("read-support-receipt", ["support-transfer-id"],
-    { method: "GET", path: "/v1/support/receipts/:transfer", "query-params": [] }),
+  operation("support.prepare", ["support-amount"], { method: "POST", path: "/v1/support/cards", "query-params": [] },
+    "prepare a devnet support card", "cancel before the card is prepared"),
+  operation("support.send", ["support-card", "support-approval-signature", "approval-public-key"],
+    { method: "POST", path: "/v1/support/funds", "query-params": [] },
+    "send the approved devnet support card", "do not approve; a sent card cannot be recalled"),
+  operation("support.receipt.read", ["support-transfer-id"],
+    { method: "GET", path: "/v1/support/receipts/:transfer", "query-params": [] },
+    "read a devnet support receipt", "cancel the request before it is sent"),
 ];
 
-const ORIGIN = /^https:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/;
+const ORIGIN = /^https:\/\/([a-z0-9.-]+)(?::([0-9]{1,5}))?$/;
+const LAN_HOST = /(?:^|[.])(?:localhost|local|home[.]arpa|internal)$/;
+
+function isLanHost(host) {
+  const name = host.replace(/[.]$/, "");
+  if (LAN_HOST.test(name)) return true;
+  if (/^\d{1,3}(?:[.]\d{1,3}){3}$/.test(name)) {
+    const [a, b] = name.split(".").map(Number);
+    return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 169 && b === 254)
+      || (a === 100 && b >= 64 && b <= 127);
+  }
+  return false;
+}
 
 // The desk origin is fixed at build time (AWAI_SUPPORT_DESK_ORIGIN). No origin, no operations.
 export function supportOperations(deskOrigin) {
   if (!deskOrigin) return [];
-  if (!ORIGIN.test(deskOrigin)) throw new Error("invalid-support-desk-origin");
-  return TEMPLATES.map((t) => ({ ...t, endpoint: { ...t.endpoint, origin: deskOrigin } }));
+  const match = ORIGIN.exec(deskOrigin);
+  if (!match || (match[2] && (Number(match[2]) < 1 || Number(match[2]) > 65535))) {
+    throw new Error("invalid-support-desk-origin");
+  }
+  const extra = isLanHost(match[1]) ? { scope: "lan" } : {};
+  return TEMPLATES.map((t) => ({ ...t, ...extra, endpoint: { ...t.endpoint, origin: deskOrigin } }));
 }
 
 const selector = (name) => ({ capability: CAPABILITY, service: SERVICE, operation: name });
@@ -100,7 +141,7 @@ export async function approvalKey() {
 
 export async function prepareSupport(broker, deskOrigin, amount) {
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("invalid-support-amount");
-  const r = await broker.invoke(selector("prepare-support"),
+  const r = await broker.invoke(selector("support.prepare"),
     { input: `${deskOrigin}/v1/support/cards`, init: json({ amount }) });
   const v = await r.json();
   if (!r.ok || typeof v["card-text"] !== "string") throw new Error("support-card-unavailable");
@@ -114,7 +155,7 @@ export async function sendSupport(broker, deskOrigin, cardText, approval) {
   const card = parseCard(cardText);
   let r;
   try {
-    r = await broker.invoke(selector("send-support"), {
+    r = await broker.invoke(selector("support.send"), {
       input: `${deskOrigin}/v1/support/funds`,
       init: json({ "transfer-id": card.transferId, "card-text": cardText, approval }),
     });
@@ -132,7 +173,7 @@ export async function sendSupport(broker, deskOrigin, cardText, approval) {
 
 export async function readReceipt(broker, deskOrigin, transferId) {
   if (!/^support-[0-9a-f]{24}$/.test(transferId)) throw new Error("invalid-support-transfer");
-  const r = await broker.invoke(selector("read-support-receipt"),
+  const r = await broker.invoke(selector("support.receipt.read"),
     { input: `${deskOrigin}/v1/support/receipts/${transferId}`, init: { method: "GET" } });
   const v = await r.json();
   if (!r.ok) throw new Error("support-receipt-unavailable");

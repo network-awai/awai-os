@@ -6,15 +6,41 @@ target architecture and the remaining release gates.
 
 ## Current status
 
-There is **no Awai OS system image yet**. No Awai-built AOSP image, signed ROM,
-OTA channel or installer exists. Today, Awai OS runs as the Awai apps (Home,
-Store, Yotei, Itonami, Murakumo) and system overlays on top of a base system:
+There is **no Awai OS release image yet**: no signed ROM with release keys,
+no `Awai OS` entry in Settings, and the **persistent install is not yet
+shown to boot**. (AWAI-3060, 2026-11-19, records the source build reaching
+Android and adbd on the Desktop over netboot; that was a netboot / RAM Live
+run, not a persistent install.) What exists today is narrower:
+
+**Exists (evidence, KVM/VM only):**
+- The USB/PXE installer for the PC (installer UI and PXE install profile in
+  `desktop/pxe-install/` and the USB PC installer, including the screen
+  front end from PR #501).
+- A/B OTA behaviour evidence in KVM for the Awai PC A/B device
+  (`desktop/pc-ab-device/`, AWAI-3586/3638: PR #312, #330), built with test keys.
+  The upstream A/B reference check is in `desktop/ota-reference-check/`.
+
+**Does not exist:**
+- A release image.
+- A signed OTA with release keys (all OTA/target-files evidence so far is
+  test-key signed).
+- A persistent install shown to boot (the AWAI-3060 netboot run does not
+  count as one).
+- `Awai OS` in Settings.
+
+Today, Awai OS runs as the Awai apps (Home, Store, Yotei, Itonami, Murakumo)
+and system overlays on top of a base system:
 - a pinned Google SDK emulator image
 - a pinned, unofficial PC Live image
 - the test phone's existing community ROM
 
-The source-pinned, signed Awai AOSP build is tracked in
-[AWAI-2992](https://linear.app/kotobalabs/issue/AWAI-2992).
+The [LineageOS build-base ADR](../docs/adr/20261129-lineageos-build-base.md)
+defines the source-built Awai OS Meiji route. Track the Desktop build and
+signing in [AWAI-3061](https://linear.app/kotobalabs/issue/AWAI-3061), the
+product-target KVM build and OTA in [AWAI-4089](https://linear.app/kotobalabs/issue/AWAI-4089),
+and the shared phone/PC evaluation in [AWAI-3850](https://linear.app/kotobalabs/issue/AWAI-3850).
+[AWAI-2992](https://linear.app/kotobalabs/issue/AWAI-2992) records the earlier
+6600H coexistence check.
 
 The only GitHub release, now titled "[Deprecated] Awai OS 0.6.0 — NixOS x86_64
 preview (archived)", is the old NixOS USB image ([archive](../archive/nixos/README.md)).

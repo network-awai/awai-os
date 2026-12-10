@@ -13,6 +13,8 @@ To run Awai OS on an emulator, a PC or a phone, start with [BOOT.md](BOOT.md).
 - `network.itonami.deai`: Deai (AWAI-3373/3374), the Tauri v3 meeting-preparation app built from network-awai/app-deai `awai/`. Listed in the bundled Store catalog only when `build.py --deai-apk <apk>` is given; the build refuses an APK whose package is not `network.itonami.deai`, whose single signer is not the development identity, or that requests `android.permission.INTERNET`, and lists the APK's own versionCode/versionName. Byte budget 40 MiB. The app keeps a profile draft and a ranking of candidates the user typed in on the device, declares no external operation, and offers no contact between users.
 - `network.itonami.hiring`: Hiring (AWAI-3175/3176), the Tauri v3 app for the user's own job search and own company's hiring (network-awai-apex ADR 0043 S1) built from network-awai/app-itonami-hiring. Listed in the bundled Store catalog only when `build.py --hiring-apk <apk>` is given; the build refuses an APK whose package is not `network.itonami.hiring`, whose single signer is not the development identity, or that requests `android.permission.INTERNET`, and lists the APK's own versionCode/versionName. Byte budget 40 MiB. The app reviews the drafts of the `awai-job-seeker-ops` / `awai-hiring-ops` itonami agents on the device (body SHA-256 check, approve or send back with a reason, own application steps), declares no external operation, and never applies, posts or sends.
 - `network.itonami.kumade`: Kumade (AWAI-3165/3166/3167), the Tauri v3 public-web capture and on-device search app (network-awai-apex ADR 0043) built from network-awai/app-itonami-kumade. Listed in the bundled Store catalog only when `build.py --kumade-apk <apk>` is given; the build refuses an APK whose package is not `network.itonami.kumade`, whose single signer is not the development identity, or whose permissions are not exactly `INTERNET` (plus AndroidX's own non-exported receiver permission), and lists the APK's own versionCode/versionName. Byte budget 40 MiB. INTERNET serves only the app's declared Common Crawl reads (`index.commoncrawl.org`, `data.commoncrawl.org`), each with each-operation consent; its index and search stay on the device. Arbitrary URL fetch and crawl are disabled while the capture service is stopped (AWAI-367/430).
+- `network.itonami.paymentdrafts`: Payment Drafts (AWAI-3157/3159), the Tauri v3 ISO 20022 pain.001.001.09 payment-instruction draft app built from `apps/payment-drafts` in this repository. Listed in the bundled Store catalog only when `build.py --payment-drafts-apk <apk>` is given (or via `--local-apps-dir` as a local app); the build refuses an APK whose package is not `network.itonami.paymentdrafts`, whose single signer is not the development identity, that requests `android.permission.INTERNET` or any permission besides AndroidX's own non-exported receiver permission, or that exceeds 40 MiB, and lists the APK's own versionCode/versionName. Byte budget 40 MiB. The app drafts the holder's own transfer on the device, declares no external operation, and never sends, signs or pays.
+- `network.itonami.securitiesdrafts`: Securities Drafts (AWAI-3158/3159), the Tauri v3 ISO 20022 sese.023.001.09 settlement-draft and semt.002.001.10 holdings-check app built from `apps/securities-drafts` in this repository. Listed in the bundled Store catalog only when `build.py --securities-drafts-apk <apk>` is given (or via `--local-apps-dir` as a local app); the build refuses an APK whose package is not `network.itonami.securitiesdrafts`, whose single signer is not the development identity, that requests `android.permission.INTERNET` or any permission besides AndroidX's own non-exported receiver permission, or that exceeds 40 MiB, and lists the APK's own versionCode/versionName. Byte budget 40 MiB. The app drafts the holder's own settlement instruction and reconciles holdings on the device, declares no external operation, and never sends, orders or moves assets.
 - AWAI-3502 local itonami apps: 28 Tauri v3 apps (network-awai/app-itonami-*), each `network.itonami.<suffix>`, listed only when `build.py --local-apps-dir <dir>` holds `<suffix>.apk` for a suffix in `android/local-apps.json`. The build refuses an unlisted APK, a package other than `network.itonami.<suffix>`, a signer other than the development identity, any permission besides AndroidX's non-exported receiver permission (so no INTERNET), or more than 40 MiB. `Catalog.java` admits the same suffixes (`LOCAL_APPS`, asset `packages/<suffix>.apk`, 40 MiB) and `tests/local-apps.test.mjs` checks that the table, the host allowlist and the Store presentation agree. Emulator evidence: `docs/evidence/itonami-local-apps-store-awai3502-20261118/`.
 - Home has INTERNET permission for the fixed Awai account-link relay route. Store has INTERNET only in its explicit online build; Yotei remains offline. No ROM, SystemUI, Keyguard or existing launcher is replaced/uninstalled.
 - Browser UI/state/domain use local JavaScript and compiled shared `.cljc`; Java contains platform operations and an independent installer trust boundary. Browser consent never grants host install authority.
@@ -53,7 +55,51 @@ Release boundary: no production key or production rotation/revocation operation 
 
 Build outputs, signed APKs, public fingerprint/digests and tool logs stay in `.agent-output/android`. The existing debug key stays in Android's credential directory and is never copied to source or reports. `build.py` never connects to or installs on a device.
 
+### Store scheduler QA (AWAI-3668)
+
+Build the test APK against the exact online QA Store classes, using `--target-classes` when the online build uses a separate class directory. The aligned output can be signed by the same approved QA identity as the target Store.
+
+```sh
+python3 android/build-tests.py --target-classes /path/to/store-classes-online \
+  --out /path/to/qa-output --unsigned
+```
+
+Install the matched QA Store and signed test APK on an approved disposable guest with its network disconnected. Verify the SDK version on that serial, then run the test with the matching API argument.
+
+```sh
+adb -s "$SERIAL" shell am instrument -w -e disposable true -e api 33 \
+  network.awai.tests/.StoreSchedulerInstrumentation
+```
+
+The test requires a debuggable online Store with no standing approval or pending job. It verifies that approval schedules job 3668 with the expected network constraint, changing the approval changes the constraint, and revocation removes the job. It restores the prior approval on exit. Capture the result and the target APK digest together. The test covers scheduler registration and revocation. Use the closed-feed QA to measure connection cancellation and PackageInstaller outcomes.
+
+For the AWAI-3653 closed-feed Store, build against its exact `classes-online` directory:
+
+```sh
+python3 android/build-tests.py --target-package network.awai.store.qa \
+  --target-classes "$QA_STORE_OUTPUT/store-v$QA_VERSION/classes-online" \
+  --out "$QA_TEST_OUTPUT" --unsigned
+```
+
+Sign the aligned test APK with the approved QA Store APK identity. Its separate instrumentation package is `network.awai.tests.store.qa`. Use `network.awai.tests.store.qa/network.awai.tests.StoreSchedulerInstrumentation` as the component in the disconnected-guest command above.
+
 The build generates tokens/CSS/resources from one shared palette, compiles shared domain functions once for both browser clients, and packages original Figma assets. Raw SVG dimensions are retained:24px controls,28px Store header source and64px featured calendar source. API-supplied installed app icons remain dynamic. Design-time Aozora/Murakumo/Itonami placeholders are not advertised as installable without actual release artifacts.
+
+For a Store code update that carries forward the existing catalog, build from
+the exact previous signed Store APK and the pins in its release record:
+
+```sh
+python3 android/build.py --version "$STORE_VERSION" --out "$STORE_BUILD_DIR" \
+  --unsigned-store-update "$SIGNED_STORE_BASE" \
+  --store-base-sha256 "$STORE_BASE_SHA256" \
+  --store-base-signer-sha256 "$STORE_SIGNER_SHA256"
+```
+
+This produces one aligned, non-debuggable Store APK and a digest receipt.
+The version must be higher than the base APK's version. The build preserves
+the base catalog, bundled APKs, and trust material byte for byte. Sign the
+result with the same Store APK identity in the local signing environment and
+verify the signer before distributing it.
 
 The launcher remains an ordinary app. Before default-HOME selection, record the previous component/role. Use Android's role selection UI to opt in; keep the existing launcher installed as rollback. Never assume adb selects the right phone: all device commands require an explicit serial.
 
@@ -88,7 +134,7 @@ install makes no GitHub request.
 
 ## Android setup and account linking
 
-Home follows the existing Figma Android setup composition. Android Settings owns the actual language, networking and screen lock; Awai never receives the PIN. The account step uses the existing `awai.link.v1` phone/wallet/Passkey protocol through `https://relay.awai.network/<32-hex-topic>/json`. Each attempt requires the canonical broker’s direct user consent before its GET; native filtering and CSP independently restrict the route. No approval or private key is imported from a fixture.
+Home follows the existing Figma Android setup composition. Android Settings owns the actual language, networking and screen lock; Awai never receives the PIN. The account step uses the existing `awai.link.v1` phone/wallet/Passkey protocol through `https://relay.awai.network/v1/<32-hex-topic>/json`. Each attempt requires the canonical broker’s direct user consent before its GET; native filtering and CSP independently restrict the route. No approval or private key is imported from a fixture.
 
 A saved signed link is reverified for expiry, device binding and the non-exportable device key’s possession before it can restore an authenticated account. The native setup preference is only a flow marker, not an identity credential. Invalid or missing proof returns to account linking while retaining saved evidence. Explicit account deferral remains available. Home’s WebView and Itonami’s WebView have separate stores: shared sign-in, encrypted profile transfer and sync are not implemented by this change.
 

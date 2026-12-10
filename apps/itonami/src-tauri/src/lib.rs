@@ -13,6 +13,8 @@ fn awai_setup_state(app:tauri::AppHandle, action:String)->Result<serde_json::Val
 #[cfg(target_os="android")]
 struct AndroidInferenceClient(tauri::plugin::PluginHandle<tauri::DynRuntime>);
 #[cfg(target_os="android")]
+struct AndroidInferenceBroker(tauri::plugin::PluginHandle<tauri::DynRuntime>);
+#[cfg(target_os="android")]
 struct AndroidAgentTransport(tauri::plugin::PluginHandle<tauri::DynRuntime>);
 #[cfg(target_os="android")]
 struct AndroidSpeech(tauri::plugin::PluginHandle<tauri::DynRuntime>);
@@ -77,9 +79,48 @@ async fn awai_agent_transport(app:tauri::AppHandle)->Result<serde_json::Value,St
  #[cfg(not(target_os="android"))]{let _=app;Ok(serde_json::json!({"schema":"awai.agent-transport-status.v1","mode":"direct","ready":true}))}
 }
 #[tauri::command]
+async fn awai_inference_broker(app:tauri::AppHandle,request:serde_json::Value)->Result<serde_json::Value,String>{
+ if serde_json::to_vec(&request).map_err(|_|"invalid-request")?.len()>32768{return Err("invalid-request".into());}
+ #[cfg(target_os="android")]{
+  use tauri::{Manager, plugin::mobile::PluginInvokeError};
+  return app.state::<AndroidInferenceBroker>().0.run_mobile_plugin_async("operation",request).await.map_err(|error| {
+   match error {
+    PluginInvokeError::InvokeRejected(response) => match response.message.as_deref() {
+     Some(code @ (
+      "inference-denied"
+      | "broker-consent-required"
+      | "broker-unavailable"
+      | "broker-session-expired"
+      | "runtime-unavailable"
+      | "caller-denied"
+      | "model-not-allowed"
+      | "invalid-request"
+      | "busy"
+      | "empty-result"
+      | "inference-failed"
+     )) => code.into(),
+     _ => "broker-unavailable".into(),
+    },
+    _ => "broker-unavailable".into(),
+   }
+  });
+ }
+ #[cfg(not(target_os="android"))]{let _=app;Err("broker-unavailable".into())}
+}
+#[tauri::command]
 async fn awai_local_inference(app:tauri::AppHandle,request:serde_json::Value)->Result<serde_json::Value,String>{
  if serde_json::to_vec(&request).map_err(|_|"invalid-request")?.len()>32768{return Err("request-limit".into());}
- #[cfg(target_os="android")]{use tauri::Manager;return app.state::<AndroidInferenceClient>().0.run_mobile_plugin_async("operation",request).await.map_err(|_|"local-inference-denied-or-unavailable".into());}
+ #[cfg(target_os="android")]{
+  use tauri::{Manager, plugin::mobile::PluginInvokeError};
+  let generate = request.get("action").and_then(serde_json::Value::as_str) == Some("generate");
+  return app.state::<AndroidInferenceClient>().0.run_mobile_plugin_async("operation",request).await.map_err(|error| {
+   match error {
+    PluginInvokeError::InvokeRejected(response)
+     if generate && response.message.as_deref() == Some("inference-cancelled") => "inference-cancelled".into(),
+    _ => "local-inference-denied-or-unavailable".into(),
+   }
+  });
+ }
  #[cfg(not(target_os="android"))]{let _=app;Err("android-only".into())}
 }
 #[tauri::command]
@@ -121,6 +162,8 @@ pub fn run() {
         .runtime(tauri_runtime_wry::Wry::default())
         .plugin(tauri::plugin::Builder::<tauri::DynRuntime,()>::new("awai-inference-client").setup(|_app,_api|{
  #[cfg(target_os="android")]{use tauri::Manager;let h=_api.register_android_plugin("network.awai.inference","InferenceClientPlugin")?;_app.manage(AndroidInferenceClient(h));}Ok(())}).build())
+        .plugin(tauri::plugin::Builder::<tauri::DynRuntime,()>::new("awai-inference-broker").setup(|_app,_api|{
+ #[cfg(target_os="android")]{use tauri::Manager;let h=_api.register_android_plugin("network.itonami.app","InferenceBrokerPlugin")?;_app.manage(AndroidInferenceBroker(h));}Ok(())}).build())
         .plugin(tauri::plugin::Builder::<tauri::DynRuntime,()>::new("awai-agent-transport").setup(|_app,_api|{
  #[cfg(target_os="android")]{use tauri::Manager;let h=_api.register_android_plugin("network.itonami.app","AgentTransportPlugin")?;_app.manage(AndroidAgentTransport(h));}Ok(())}).build())
         .plugin(tauri::plugin::Builder::<tauri::DynRuntime,()>::new("awai-speech").setup(|_app,_api|{
@@ -151,7 +194,7 @@ pub fn run() {
                 Ok(())
             })
             .build())
-        .invoke_handler(tauri::generate_handler![awai_host_info,awai_host_account,awai_local_inference,awai_setup_state,awai_agent_transport,awai_local_speech,awai_screen_tools])
+        .invoke_handler(tauri::generate_handler![awai_host_info,awai_host_account,awai_local_inference,awai_inference_broker,awai_setup_state,awai_agent_transport,awai_local_speech,awai_screen_tools])
         .run(tauri::generate_context!())
         .expect("Itonami initialization failed");
 }

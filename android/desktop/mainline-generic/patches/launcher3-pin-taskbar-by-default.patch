@@ -1,0 +1,12 @@
+diff --git a/src/com/android/launcher3/LauncherPrefs.kt b/src/com/android/launcher3/LauncherPrefs.kt
+--- a/src/com/android/launcher3/LauncherPrefs.kt
++++ b/src/com/android/launcher3/LauncherPrefs.kt
+@@ -278,7 +278,7 @@ class LauncherPrefs
+             backedUpItem(DeviceGridState.KEY_HOTSEAT_COUNT, -1, EncryptionType.ENCRYPTED)
+         @JvmField
+         val TASKBAR_PINNING =
+-            backedUpItem(TASKBAR_PINNING_KEY, false, EncryptionType.DEVICE_PROTECTED)
++            backedUpItem(TASKBAR_PINNING_KEY, true, EncryptionType.DEVICE_PROTECTED)
+         @JvmField
+         val TASKBAR_PINNING_IN_DESKTOP_MODE =
+             backedUpItem(TASKBAR_PINNING_DESKTOP_MODE_KEY, true, EncryptionType.DEVICE_PROTECTED)
