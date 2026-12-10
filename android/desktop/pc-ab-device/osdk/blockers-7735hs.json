@@ -2809,9 +2809,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.4,
-      "measuredAt": "2026-12-10T12:04:29Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-112",
+      "measured": 0.8,
+      "measuredAt": "2026-12-10T14:38:35Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-115",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2978,6 +2978,11 @@
           "at": "2026-12-10T12:04:29Z",
           "measured": 0.4,
           "note": "tick-112 new Itonami angle (recordings of cold start, dark-mode switch, rotation and return) found D84. Window Itonami ticks 94, 95, 108, 109, 112 = 0+0+1+0+1 = 2/5 = 0.4"
+        },
+        {
+          "at": "2026-12-10T14:38:35Z",
+          "measured": 0.8,
+          "note": "tick-115 (denied and network-error states) found D87 and D88. Window Itonami ticks 95, 108, 109, 112, 115 = 0+1+0+1+2 = 4/5 = 0.8"
         }
       ]
     },
@@ -4825,8 +4830,8 @@
         "how": "count the angles below that have a tick with evidence in workspaces/claude/awai-home-ui-loop/. Covered: dark-theme (tick-80/81, D61); font-scale (tick-81/82, D62/D63); locale (tick-81/82, D62/D63); rotation (tick-90, D69); display-cutout (tick-83); process-death (cfg-state.sh KIND=death); system-back (tick-88, D67); keyboard-focus (tick-87, D65/D66); input-validation (tick-86, D64); date-time-picker (tick-85); list-content (long text, mixed dates) (tick-63, tick-89, D68); touch-target-size (tick-91, D70). Open: screen-reader names and roles (TalkBack); text and control colour contrast; network error and denied-consent states; Yotei reminders/notifications; multi-window and resizable window; startup time and jank; data limits (200 events). Covered means one probe ran, not that the angle is exhaustively tested."
       },
       "measured": 0.95,
-      "measuredAt": "2026-12-10T10:54:19Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-109",
+      "measuredAt": "2026-12-10T14:38:35Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-115",
       "actions": [
         {
           "actionId": "angle-1",
@@ -4856,7 +4861,7 @@
           "costHours": 1,
           "delta": 0.053,
           "state": "proposed",
-          "basis": "Torihiki fetch is not pressed by rule; the denied-consent path may be probed without sending (owner to confirm)"
+          "basis": "Torihiki fetch is not pressed by rule; the denied-consent path may be probed without sending (owner to confirm) | 2026-12-10T14:38:35Z: done without pressing: code review and preset-state screens (tick-115). Left: press fetch on emulator-5554 and decline, and the same with the network off."
         },
         {
           "actionId": "angle-4",
@@ -4939,6 +4944,11 @@
           "at": "2026-12-10T10:54:19Z",
           "measured": 0.95,
           "note": "tick-109: angle-7 (data limits) probed. 18 of 19 = all angles reachable without the owner. Only angle-3 (network error, denied consent) is left; it waits on the owner."
+        },
+        {
+          "at": "2026-12-10T14:38:35Z",
+          "measured": 0.95,
+          "note": "tick-115: angle-3 partly probed, so still 18 of 19. Yotei makes no network requests and has no consent screen. Torihiki error and declined messages were checked in code and drawn from preset states on emulator-5554 (D87, D88 found and fixed in #1081). Not reached: the live consent dialog and a real network failure, which need Torihiki fetch pressed; the owner has not lifted that rule directly (a relayed decision is not counted as the owner)."
         }
       ]
     },
@@ -5281,11 +5291,16 @@
           "at": "2026-12-10T14:33:17Z",
           "measured": 7,
           "note": "D85 and D86 (#1078, Home) added to D79-D82 and D84. Over the threshold of 5; four of the seven (D81, D82, D85, D86) are in Home, which the RC ships. #1078 has no D number in its title, so the git probe undercounts it. The suite result for main 6e203053 does not cover #1078."
+        },
+        {
+          "at": "2026-12-10T14:38:35Z",
+          "measured": 9,
+          "note": "D87 and D88 (#1081, Torihiki) added. The RC ships Home only, so the fixes it would deliver stay at four (D81, D82, D85, D86)."
         }
       ],
-      "measured": 7,
-      "measuredAt": "2026-12-10T14:33:17Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-114"
+      "measured": 9,
+      "measuredAt": "2026-12-10T14:38:35Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-115"
     },
     {
       "blockerId": "b-suite-stale-checks",
