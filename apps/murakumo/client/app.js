@@ -18,7 +18,7 @@ import pinnedDevices from './devices.js';
 bind_native(document.documentElement,{tonal:'.tonal,.secondary',text:'#files button'});
 const CONTEXT=2048;const NET=ROLE==='net';
 const M={
- ja:{allDevices:'全端末',allDevicesLead:'各端末が署名して送った報告',readReports:'報告を読む',
+ ja:{tryText:'テキスト推論を試す',unfitModels:'この端末に収まらないモデル',loadBeforeGenerate:'生成するには、モデルを取り込んで読み込んでください。',allDevices:'全端末',allDevicesLead:'各端末が署名して送った報告',readReports:'報告を読む',
   dev:{android:'Android',mac:'Mac',recommended:'推奨 {model}',fresh:'報告 {age}',stale:'{age} の報告のあと、新しい報告がありません',none:'まだ報告を読んでいません',invalid:'報告の内容が正しくないため表示しません',
    unverified:'署名を確認できないため表示しません（{reason}）',unreachable:'報告が届きませんでした',denied:'読みませんでした。何も送っていません。',reading:'{device} の報告を読んでいます…',read:'報告を読みました',noDevices:'登録した端末はありません',
    unrecognized:'カタログにないモデル',engineNone:'読み込み中のモデルなし',engineLoading:'モデルを読み込み中',cpu:'CPU',appCpu:'このアプリの CPU'},
@@ -31,7 +31,7 @@ const M={
   state:{idle:'待機中',busy:'生成中',loading:'読み込み中',unknown:'状態は Murakumo で確認'},ram:'RAM',appCpu:'このアプリの CPU',cpuUnknown:'端末全体の CPU は読めません',gpu:'GPU',gpuNone:'不明 · エンジンは CPU',disk:'ディスク',free:'{free} 空き / {total}',unknown:'不明',
   ready:'準備完了',loadingModel:'モデルを読み込んでいます…',importing:'ファイルを選んでください',releasing:'解放しています…',generating:'生成しています…',generated:'生成しました',checkInput:'入力内容を確認してください。',
   err:{busy:'別の処理が終わってから、もう一度お試しください。','model-import-rejected':'ファイルがこのモデルの SHA-256 と一致しないため、取り込みませんでした。','model-digest-mismatch':'ファイルが SHA-256 と一致しないため、読み込みませんでした。','release-required':'読み込み中のモデルは、解放してから取り込み直してください。',cancelled:'取り込みをやめました。','native-operation-rejected':'処理を完了できませんでした。',other:'処理を完了できませんでした。もう一度お試しください。'}},
- en:{allDevices:'All devices',allDevicesLead:'Reports each device signed',readReports:'Read reports',
+ en:{tryText:'Try text inference',unfitModels:'Models that do not fit this device',loadBeforeGenerate:'Import and load a model to generate text.',allDevices:'All devices',allDevicesLead:'Reports each device signed',readReports:'Read reports',
   dev:{android:'Android',mac:'Mac',recommended:'Recommended {model}',fresh:'Reported {age}',stale:'No newer report since {age}',none:'No report read yet',invalid:'The report is not valid, so nothing is shown',
    unverified:'The signature could not be checked, so nothing is shown ({reason})',unreachable:'The report did not arrive',denied:'Not read. Nothing was sent.',reading:'Reading {device}…',read:'Reports read',noDevices:'No devices are pinned',
    unrecognized:'Model not in the catalog',engineNone:'No model loaded',engineLoading:'Loading a model',cpu:'CPU',appCpu:'This app’s CPU'},
@@ -90,6 +90,7 @@ function meter(label,value,fraction){const box=document.createElement('div');box
 
 function renderModels(){
  const list=$('model-list');list.replaceChildren();
+ const unfitList=$('unfit-model-list');unfitList.replaceChildren();
  const ram=usage?.ram?.total??null;
  const rec=manager.recommend(catalog,'android',ram,CONTEXT);
  const fits=Object.fromEntries(rec.fits);
@@ -98,7 +99,8 @@ function renderModels(){
  else if(!rec.recommended)$('recommendation').textContent=L.noRecommendation;
  else $('recommendation').textContent=t(L.recommendLine,{model:byId[rec.recommended].label,estimate:gib(manager.estimateBytes(byId[rec.recommended],CONTEXT)),budget:gib(rec.budget)});
  const imported=Object.fromEntries((status?.models??[]).map(m=>[m.id,m.imported]));
- for(const m of catalog){
+ const ordered=rec.recommended?[byId[rec.recommended],...catalog.filter(m=>m.id!==rec.recommended)]:catalog;
+ for(const m of ordered){
   const li=document.createElement('li');li.className='model-row';li.dataset.model=m.id;
   const info=document.createElement('div');info.className='info';
   const name=document.createElement('p');name.className='name';name.textContent=m.id===rec.recommended?`${m.label}　${L.recommended}`:m.label;
@@ -117,8 +119,10 @@ function renderModels(){
   li.append(info,badge,action);
   if(!NET&&!imported[m.id]&&fit!=='no-fit')li.append(button(L.act.import,{disabled:!!download,onClick:()=>run({action:'import',model:m.id},L.importing)}));
   if(download?.id===m.id){const stop=document.createElement('button');stop.type='button';stop.className='tonal';stop.textContent=L.act.stop;stop.addEventListener('click',e=>{if(e.isTrusted)download?.controller.abort();});li.append(meter(t(L.dl.progress,{model:m.label}),`${gib(download.written)} / ${gib(download.total)}`,download.written/download.total),stop);}
-  list.append(li);
+  const destination=!NET&&fit==='no-fit'&&status?.loadedModel!==m.id?unfitList:list;
+  destination.append(li);
  }
+ $('unfit-models').hidden=!unfitList.childElementCount;
 }
 
 function renderDevice(){
@@ -172,13 +176,20 @@ async function refresh(){
  try{[status,usage]=await Promise.all([invoke({action:'status'}),invoke({action:'usage'})]);
   const problems=manager.usageProblems(usage);if(problems.length)usage=null;}
  catch{status=null;usage=null;}
- renderModels();renderDevice();renderDevices();
+ renderModels();renderDevice();renderDevices();updateGenerationReadiness();
 }
-function setBusy(value){busy=value;$('generate').disabled=value;$('cancel').hidden=!value;renderModels();renderDevice();}
+function updateGenerationReadiness(){
+ const ready=!!status?.loadedModel;
+ $('generate').disabled=busy||!ready;
+ const guidance=ready?'':L.loadBeforeGenerate;
+ const line=$('generation-readiness');
+ if(line.textContent!==guidance)line.textContent=guidance;
+}
+function setBusy(value){busy=value;updateGenerationReadiness();$('cancel').hidden=!value;renderModels();renderDevice();}
 async function run(request,progress){setBusy(true);$('generation-status').textContent=progress;try{await invoke(request);$('generation-status').textContent=L.ready;}catch(e){$('generation-status').textContent=message(e);}finally{busy=false;await refresh();setBusy(false);}}
 $('release').addEventListener('click',e=>{if(e.isTrusted&&!busy)run({action:'release'},L.releasing);});
 $('cancel').addEventListener('click',e=>{if(e.isTrusted)invoke({action:'cancel'}).catch(()=>{});});
-$('generate-form').addEventListener('submit',async e=>{e.preventDefault();if(!e.isTrusted||busy)return;const prompt=$('prompt').value;if(requestAdmission('text',prompt,128)!=='accepted'){$('generation-status').textContent=L.checkInput;$('prompt').focus();return;}setBusy(true);$('generation-status').textContent=L.generating;try{const result=await invoke({action:'generate',modality:'text',prompt,maxTokens:128});$('result').textContent=result.text;window.awaiLastGeneration={engine:result.engine,outputTokens:result.outputTokens};$('generation-status').textContent=L.generated;}catch(e){$('generation-status').textContent=message(e);}finally{busy=false;await refresh();setBusy(false);}});
+$('generate-form').addEventListener('submit',async e=>{e.preventDefault();if(!e.isTrusted||busy||!status?.loadedModel)return;const prompt=$('prompt').value;if(requestAdmission('text',prompt,128)!=='accepted'){$('generation-status').textContent=L.checkInput;$('prompt').focus();return;}setBusy(true);$('generation-status').textContent=L.generating;try{const result=await invoke({action:'generate',modality:'text',prompt,maxTokens:128});$('result').textContent=result.text;window.awaiLastGeneration={engine:result.engine,outputTokens:result.outputTokens};$('generation-status').textContent=L.generated;}catch(e){$('generation-status').textContent=message(e);}finally{busy=false;await refresh();setBusy(false);}});
 // Sections belong to one app or the other (data-role in index.html).
 for(const el of document.querySelectorAll('[data-role]'))if(el.dataset.role!==ROLE)el.remove();
 if(NET){document.title='Murakumo Net';document.querySelector('header h1').textContent='Murakumo Net';document.querySelector('header p').textContent=L.netContext;}

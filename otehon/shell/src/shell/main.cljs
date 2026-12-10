@@ -143,9 +143,9 @@
 (defn service [service-name up]
   [:li {:class (if up "service up" "service down")}
    [:span service-name]
-   [:span (if up "Running" "Not reachable")]])
+   [:span (if up "接続済み" "未接続")]])
 
-(defn sidebar [context on-select threads now zenoh matter account score]
+(defn sidebar [context on-select threads now account score]
   [:nav.sidebar {:aria-label "Contexts"}
    [:div.brand
     [:img.brand-logo {:src "assets/awai-logo.png" :alt "" :width 40 :height 40}]
@@ -174,9 +174,6 @@
     [:span.title (short-did (.-accountDid account))]
     [:span.count {:data-score score} (str "Trust " score)]]
    [:footer
-    [:ul.services
-     [service "Zenoh" zenoh]
-     [service "Matter" matter]]
     [:a {:href "./dougaka/index.html"} "Dougaka Studio"]
     [:time (.toLocaleTimeString now #js [] #js {:hour "2-digit" :minute "2-digit"})]]])
 
@@ -403,7 +400,7 @@
                  [:f> account-view account score proofs check-passport passport-state
                   check-balance balance-state on-sign-out]
                  (= context MANIMANI)
-                 [:f> conversation-entry]
+                 [:f> conversation-entry on-local]
                  (= context "wifi") [:f> wifi-panel]
                  (= context "bluetooth") [:f> bluetooth-panel]
                  (= context "sound") [:f> sound-panel]
@@ -434,7 +431,7 @@
           [:option {:value ACCOUNT} "Account / 認証の保存"]]]
         (when on-local
          [:button.secondary {:type "button" :on-click on-local} "端末内の会話"])]
-       [:f> sidebar context set-context threads now zenoh matter account score]
+       [:f> sidebar context set-context threads now account score]
        body
        (when panel [:f> dapp-panel panel score open-account])
        [:div.awai-docks
@@ -482,10 +479,8 @@
      #js [enabled?])
     [(when enabled? account) (and enabled? checking)]))
 
-(defn app []
-  (let [zenoh (use-service zenoh-up)
-        matter (use-service matter-up)
-        broker (useMemo (fn [] (createBroker "index.html" (osOperations relay-origin support-desk-origin compute-desk-origin))) #js [])
+(defn app [zenoh matter]
+  (let [broker (useMemo (fn [] (createBroker "index.html" (osOperations relay-origin support-desk-origin compute-desk-origin))) #js [])
         [did set-did] (useState nil)
         [app-account set-account] (useState nil)
         [route set-route] (useState nil)
@@ -563,15 +558,22 @@
          (when android? (go-local)))
         (when android? go-local)]))]))
 
-(defn network-indicator []
+(defn network-indicator [zenoh matter]
   (let [status (useNetStatus)
         summary (networkSummary status)]
-    [:div.network-indicator {:role "status" :data-network-state (.-state summary)}
-     [:span.network-light {:aria-hidden "true"}]
-     [:span (.-text summary)]]))
+    [:details.network-details
+     [:summary.network-indicator {:data-network-state (.-state summary)}
+      [:span.network-light {:aria-hidden "true"}]
+      [:span.network-label {:role "status"} (.-text summary)]
+      [:span {:aria-hidden "true"} "▾"]]
+     [:ul.services.network-services
+      [service "Zenoh" zenoh]
+      [service "Matter" matter]]]))
 
 (defn theme-app []
-  (let [[theme set-theme] (useState readTheme)]
+  (let [[theme set-theme] (useState readTheme)
+        zenoh (use-service zenoh-up)
+        matter (use-service matter-up)]
     (useEffect
      (fn []
        (set! (.. js/document -documentElement -dataset -theme) theme)
@@ -579,7 +581,7 @@
      #js [theme])
     [:<>
      [:div.system-status
-      [:f> network-indicator]
+      [:f> network-indicator zenoh matter]
       [:fieldset.theme-switcher {:aria-label "テーマ"}
       [:legend "テーマ"]
       (map (fn [theme-name]
@@ -588,7 +590,7 @@
                         :on-click #(set-theme theme-name)}
               theme-name])
            THEMES)]]
-     [:f> app]]))
+     [:f> app zenoh matter]]))
 
 (defn init []
   (let [root (rdom/create-root (.getElementById js/document "root"))]

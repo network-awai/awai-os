@@ -320,7 +320,15 @@
                          :max-width "min(65vw, 36rem)" :padding "6px 12px" :border-radius "12px"
                          :border "1px solid var(--border-strong)" :background "var(--surface)"
                          :color "var(--fg)" :font-size "12px"}]
-   [".network-indicator > span:last-child" {:overflow "hidden" :text-overflow "ellipsis" :white-space "nowrap"}]
+   [:.network-details {:position "relative"}]
+   [".network-details summary" {:cursor "pointer"}]
+   [:.network-label {:overflow "hidden" :text-overflow "ellipsis" :white-space "nowrap"}]
+   [:.network-services {:position "absolute" :inset-inline-end 0 :inset-block-start "100%"
+                        :min-inline-size "12rem" :max-inline-size "calc(100vw - 28px)"
+                        :margin "6px 0 0" :padding "12px" :list-style "none"
+                        :border "1px solid var(--border-strong)" :border-radius "12px"
+                        :background "var(--surface)" :color "var(--fg)" :font-size "12px"}]
+   [".network-services .service" {:display "flex" :justify-content "space-between" :gap "12px"}]
    [:.network-light {:width "8px" :height "8px" :border-radius "50%" :flex "none" :background "var(--muted)"}]
    [".network-indicator[data-network-state=online] .network-light" {:background "var(--success-text)"}]
    [".network-indicator[data-network-state=offline] .network-light" {:background "var(--error)"}]
