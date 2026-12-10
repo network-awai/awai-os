@@ -358,7 +358,7 @@ class HomeDefault(unittest.TestCase):
         # AWAI-4358 D68: past events looked the same as upcoming ones.
         js = (BUILD_PY.parent / "client/client.js").read_text()
         css = (BUILD_PY.parent / "client/client.css").read_text()
-        self.assertIn("const past=event.at<Date.now();const li=el('li',past?'event past':'event');", js)
+        self.assertIn("const past=event.at<Date.now();li.className=past?'event past':'event';", js)
         self.assertIn("yoteiPast: 'Past',", js)
         self.assertIn("yoteiPast: '終了',", js)
         self.assertIn(".event.past h2 { color:var(--muted); }", css)
@@ -470,6 +470,13 @@ class HomeDefault(unittest.TestCase):
         rest = re.sub(r"L\((?:'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`),", "L(", code)
         self.assertEqual(re.findall(r"[\u3040-\u30ff\u4e00-\u9fff]+", rest), [])
         self.assertNotIn("const REASON_TEXT = {", js)  # built per call, not frozen at import
+
+    def test_yotei_marks_an_event_past_when_its_time_arrives(self):
+        # AWAI-4358 D80: the list showed it as upcoming until the next refresh.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("clearTimeout(pastTimer);markPast(list,events,marks);}", js)
+        self.assertIn("for(const mark of marks)mark();markPast(list,events,marks);", js)
+        self.assertIn("const past=event.at<Date.now();li.className=past?'event past':'event';", js)
 
     def test_torihiki_first_redraw_keeps_the_scroll(self):
         # AWAI-4358 D79: the view key must be read after the tab default, or the first redraw scrolls to the top.
