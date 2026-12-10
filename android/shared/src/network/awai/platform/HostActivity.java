@@ -58,6 +58,10 @@ public abstract class HostActivity extends Activity {
     // The hold is bounded so a page that never commits cannot keep the splash up; a timeout is logged, not hidden.
     static final long SPLASH_HOLD_MAX_MS = 2000;
     private volatile boolean pageVisible;
+    // AWAI-4358 D84: Yotei and Torihiki start on an empty page (no Awai OS startup mark, see build.py). Their own splash
+    // stays on top of the page, which draws underneath, until the loaded page is ready to be drawn. Bounded like the hold.
+    private boolean pageDrawn; private android.window.SplashScreenView splashView;
+    private void dropSplash() { if(splashView!=null){splashView.remove();splashView=null;} }
     private FrameLayout frame;
     private int nightMode;
     /** AWAI-4358 D78: the locales the cached app labels were loaded in; a language change drops them. */
@@ -66,6 +70,7 @@ public abstract class HostActivity extends Activity {
     protected abstract String mode();
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if("yotei".equals(mode())||"torihiki".equals(mode()))getSplashScreen().setOnExitAnimationListener(v->{splashView=v;if(pageDrawn)dropSplash();else v.postDelayed(this::dropSplash,SPLASH_HOLD_MAX_MS);});
         shownLocales=getResources().getConfiguration().getLocales();
         // AWAI-4358 D62: carry the saved view forward until the page reports again, so a second relaunch that comes before
         // the relaunched page has loaded (font size changed and back) still saves it.
@@ -152,7 +157,10 @@ public abstract class HostActivity extends Activity {
                 } catch (IOException e) { return denied(); }
             }
             @Override public void onPageCommitVisible(WebView view,String url) { pageVisible=true; }
-            @Override public void onPageFinished(WebView view,String url) { ready=true; }
+            @Override public void onPageFinished(WebView view,String url) {
+                ready=true;
+                view.postVisualStateCallback(0,new WebView.VisualStateCallback() { @Override public void onComplete(long id) { pageDrawn=true; dropSplash(); } });
+            }
             // AWAI-4358 D23: without this, a renderer killed for memory (or crashed) took the whole app process down;
             // Home vanished and the system fell back to another launcher. Drop the dead WebView and rebuild the
             // activity; after 3 losses within a minute show a message instead of rebuilding again.
