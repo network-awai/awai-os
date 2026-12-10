@@ -51,6 +51,40 @@ After the change, verify on the device that `/proc/PID/fd/1` and `2` of such an
 app do not point at `/dev/dri`, and that the app draws. As of 2026-12-06 this
 device check is still to be done; it needs a new image.
 
+## Itonami Launcher pilot
+
+[AWAI-4244](https://linear.app/kotobalabs/issue/AWAI-4244) tracks the
+[editable launcher design](https://www.figma.com/design/umqCqP5KSjLWh9fhCI1HaN?node-id=940-1012).
+The navigation uses the agent-first sidebar and separate workspace pattern in
+[Orca's renderer](https://github.com/stablyai/orca/tree/5dc5548b4570b276f231d81fbb51f8f7a066e40d/src/renderer/src/components/bots).
+
+To opt into this pilot, run `./apply-itonami-launcher.sh "$LINEAGE_SRC"`
+from this directory before building `Launcher3QuickStep`. The script
+expects the same pinned Generic device and Launcher3 sources as the taskbar
+default patch. It applies the Quickstep UI and label while preserving the
+package ID and Home role routing. The script also applies
+`setupwizard-itonami-taskbar-navigation.patch`: on Generic x86_64, setup then
+offers only three-button navigation. Without the script, setup keeps the
+upstream choice. The Robotnix configuration does not apply either patch.
+
+With desktop windowing and the pinned preference enabled, the rail appears
+on the primary Generic x86_64 display after setup and unlock. Manimani opens
+Itonami when installed, otherwise Awai Home when available. The app list
+uses Android's current-profile LauncherApps catalog. The launch path asks
+Android for freeform bounds to the right of the rail. WindowManager retains
+final placement, including behavior for fullscreen-only apps and existing
+tasks. While the left rail is visible, Quickstep hides the duplicate app
+shortcuts on the bottom bar. Android's system navigation and Recents remain
+available.
+
+Physical acceptance on 7735HS includes setup and keyguard hiding the rail,
+Manimani/Settings/Store launch, switching between two apps with a mouse,
+the actual task bounds, Home and Recents, and rotation or display
+reconnection. Test an app that doesn't support freeform and the existing
+taskbar opt-out. Record the NVMe build ID before qualifying an OTA.
+
+## Setup Wizard
+
 On a fresh desktop setup, verify the Awai OS mark and message on Welcome.
 Start should open Language with 日本語 first. Selecting it should continue setup
 in Japanese. Confirm that another language and the Accessibility button still
