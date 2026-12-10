@@ -68,3 +68,14 @@ test("filter object sets apply supported clauses and refuse others", () => {
   const unsupported = engine.handle("POST", url, { objectSet: { type: "filter", objectSet: base, where: { type: "containsAnyTerm", field: "label", value: "x" } } });
   assert.equal(unsupported.status, 400);
 });
+
+test("AWAI-4358 D77: a paused (suspended) app is marked; the host's flag maps to true/false/unknown", () => {
+  const rows = rowsFromSnapshot({ apps: [
+    { id: "network.itonami.yotei", label: "Yotei", paused: true },
+    { id: "org.lineageos.jelly", label: "Browser", paused: false },
+    { id: "network.itonami.app", label: "Itonami" },
+  ] });
+  assert.deepEqual(rows.HomeApp.map((a) => [a.appId, a.paused]), [
+    ["network.itonami.yotei", "true"], ["org.lineageos.jelly", "false"], ["network.itonami.app", "unknown"],
+  ]);
+});
