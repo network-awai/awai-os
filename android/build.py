@@ -256,8 +256,11 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     # viewport and HostActivity.onConfigurationChanged re-renders. AWAI-4358 D61: a system dark-theme switch (uiMode)
     # recreated the activity too, so Torihiki went back to Trade and Yotei lost an open form with its draft;
     # onConfigurationChanged now re-applies the system bars and the frame background that onCreate reads from uiMode.
-    # fontScale and locale still recreate the activity because the host reads them in onCreate.
-    keep = ' android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"'
+    # AWAI-4358 D78: a system language change recreated the activity too, so a keyboard user came back from Settings
+    # to All apps with focus on <body> (and Yotei would lose an open form). The page takes its locale from each
+    # snapshot, so locale and layoutDirection are handled now; onConfigurationChanged drops the cached app labels.
+    # fontScale still recreates the activity because the host reads it in onCreate.
+    keep = ' android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection"'
     return f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="{version}" android:versionName="0.1.{version-1}">
       <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37"/>{perms}
       <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>

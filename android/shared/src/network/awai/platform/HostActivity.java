@@ -60,10 +60,13 @@ public abstract class HostActivity extends Activity {
     private volatile boolean pageVisible;
     private FrameLayout frame;
     private int nightMode;
+    /** AWAI-4358 D78: the locales the cached app labels were loaded in; a language change drops them. */
+    private android.os.LocaleList shownLocales;
     protected volatile boolean installing;
     protected abstract String mode();
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        shownLocales=getResources().getConfiguration().getLocales();
         // AWAI-4358 D62: carry the saved view forward until the page reports again, so a second relaunch that comes before
         // the relaunched page has loaded (font size changed and back) still saves it.
         if(saved!=null&&saved.getString("awai.route")!=null){keptRoute=saved.getString("awai.route");keptQuery=saved.getString("awai.query","");keptState=saved.getString("awai.state");}
@@ -195,7 +198,7 @@ public abstract class HostActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent);setIntent(intent);if(ready&&"home".equals(mode()))web.evaluateJavascript("window.awaiGoHome && window.awaiGoHome()",null); }
     /** Host apps declare configChanges (AWAI-4358 D20/D21): keep the page and re-render so the layout and data follow the new size. */
     // AWAI-4358 D61: uiMode is handled too, so a dark-theme switch keeps the page; re-apply what onCreate read from it.
-    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); int night=c.uiMode&Configuration.UI_MODE_NIGHT_MASK; if(night!=nightMode){nightMode=night;SystemBars.applyForUiMode(this,c);if(frame!=null)frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));} if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
+    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); if(!c.getLocales().equals(shownLocales)){shownLocales=c.getLocales();cachedApps=null;} int night=c.uiMode&Configuration.UI_MODE_NIGHT_MASK; if(night!=nightMode){nightMode=night;SystemBars.applyForUiMode(this,c);if(frame!=null)frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));} if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     @Override public void onTrimMemory(int level) { super.onTrimMemory(level); if(level>=TRIM_MEMORY_UI_HIDDEN)cachedApps=null; }
     @Override protected void onDestroy() { if(web!=null){web.removeJavascriptInterface("AwaiHost");web.destroy();}super.onDestroy(); }
     private String storageKind(){
