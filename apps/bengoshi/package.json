@@ -8,7 +8,7 @@
     "generate:sdk": "maker -i ontology.mts && node scripts/generate-sdk.mts",
     "build": "pnpm generate:sdk && node scripts/build.mts --ontology",
     "check:public": "node scripts/check-public.mts",
-    "test": "node --test test/*.test.mts && node scripts/check-public.mts",
+    "test": "pnpm generate:sdk && node --test test/*.test.mts test/osdk/*.test.mts && node scripts/check-public.mts",
     "mcp": "node scripts/mcp-server.mts",
     "tauri": "tauri",
     "build:desktop": "pnpm build --target tauri && tauri build --no-bundle",

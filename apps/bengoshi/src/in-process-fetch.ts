@@ -31,11 +31,14 @@ function reject(status: number, name: string) {
   return response({ errorCode, errorName: name, parameters: {} }, status);
 }
 
+// Full metadata: the properties are under objectType.
+const propertiesOf = (type: ObjectType) => definition.objectTypes[type].objectType.properties;
+
 function isObjectType(type: string): type is ObjectType { return Object.hasOwn(primaryKeys, type); }
 
 function wire(type: ObjectType, row: Row, select: readonly string[] = []) {
   const key = row[primaryKeys[type]];
-  const properties = Object.keys(definition.objectTypes[type].properties);
+  const properties = Object.keys(propertiesOf(type));
   if (select.some(field => !properties.includes(field))) throw new Error('selection');
   const values = Object.fromEntries(properties.filter(field => !select.length || select.includes(field)).map(field => [field, row[field]]));
   return { ...values, __apiName: type, __primaryKey: key,
@@ -52,7 +55,7 @@ function filter(where: unknown, type: ObjectType, depth = 0): (row: Row) => bool
   }
   const { field, value } = where;
   if (!exact(where, ['type', 'field', 'value']) || typeof field !== 'string' ||
-      !Object.hasOwn(definition.objectTypes[type].properties, field) || typeof value !== 'string' || value.length > 256) throw new Error('filter');
+      !Object.hasOwn(propertiesOf(type), field) || typeof value !== 'string' || value.length > 256) throw new Error('filter');
   if (where.type === 'eq') return row => row[field] === value;
   if (where.type === 'contains') return row => {
     const item = row[field];
@@ -112,6 +115,15 @@ export function createInProcessFetch({ binding, token, rows, apply }: {
       if (request.headers.get('authorization') !== `Bearer ${token}`) return reject(401, 'LocalAuthorizationRequired');
       if (request.signal.aborted) return reject(400, 'Aborted');
 
+      // The client loads the generated metadata of what it queries or applies.
+      if (request.method === 'GET' && collection === 'objectTypes' && name && isObjectType(name) &&
+          key === 'fullMetadata' && linkSegment === undefined && url.search === '?preview=true') {
+        return response(definition.objectTypes[name]);
+      }
+      if (request.method === 'GET' && collection === 'actionTypes' && name && Object.hasOwn(definition.actionMetadata, name) &&
+          key === undefined && !url.search) {
+        return response(definition.actionMetadata[name as ActionName]);
+      }
       if (request.method === 'GET' && collection === 'objects' && name && isObjectType(name) && key &&
           exact(Object.fromEntries(url.searchParams), ['select', 'excludeRid', 'pageSize'])) {
         const row = rows(name).find(item => item[primaryKeys[name]] === decodeURIComponent(key));
@@ -136,7 +148,7 @@ export function createInProcessFetch({ binding, token, rows, apply }: {
       if (actionApply) {
         const action = name as ActionName;
         const block = definition.actionTypes[action];
-        const criteria = block.actionType.actionTypeLevelValidation.rules;
+        const criteria = block.actionType.actionTypeLogic.validation.actionTypeLevelValidation.rules;
         const accepted = Object.values(criteria).map(rule => condition(rule.condition)).every(Boolean);
         const invalid = () => response({ validation: { result: 'INVALID', submissionCriteria: [], parameters: {} } });
         if (!accepted || !apply || !exact(body, ['parameters', 'options']) || !record(body.parameters)) return invalid();
@@ -146,7 +158,12 @@ export function createInProcessFetch({ binding, token, rows, apply }: {
         await apply(action, body.parameters);
         return response({ validation: { result: 'VALID', submissionCriteria: [], parameters: {} } });
       }
-      if (!exact(body, ['objectSet', 'where', 'select', 'pageSize', 'pageToken', 'orderBy', 'excludeRid']) ||
+      // The pinned @osdk/client always sends the last three fields; only their inert values are accepted.
+      if (!exact(body, ['objectSet', 'where', 'select', 'pageSize', 'pageToken', 'orderBy', 'excludeRid',
+        'selectV2', 'loadPropertySecurities', 'snapshot']) ||
+          (body.selectV2 !== undefined && (!Array.isArray(body.selectV2) || body.selectV2.length !== 0)) ||
+          (body.loadPropertySecurities !== undefined && body.loadPropertySecurities !== false) ||
+          (body.snapshot !== undefined && body.snapshot !== false) ||
           body.pageToken !== undefined || (body.select !== undefined && (!Array.isArray(body.select) ||
           !body.select.every(field => typeof field === 'string')))) return reject(400, 'InvalidRequest');
       const set = objectLoad ? readSet(body.objectSet) : { type: name as ObjectType, where: body.where };
