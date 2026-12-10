@@ -212,3 +212,63 @@ index 0000000..2853201
 +        <item name="colorOutline">#64748B</item>
 +    </style>
 +</resources>
+diff --git a/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt b/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
+--- a/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
+@@ -93,6 +93,7 @@
+         swipeHintText = findViewById(R.id.swipe_hint_text)
+         background = findViewById(R.id.background)
+         brandLogo = findViewById(R.id.brand_logo)
++        brandLogo.setImageResource(R.drawable.awai_desktop_welcome_mark)
+
+         rootView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
+diff --git a/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt b/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt
+--- a/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/backup/RestoreIntroActivity.kt
+@@ -18,7 +18,7 @@
+
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+-        setDescriptionText(getString(R.string.intro_restore_subtitle, getString(R.string.os_name)))
++        setDescriptionText(getString(R.string.awai_restore_subtitle))
+         setNextText(R.string.intro_restore_button)
+     }
+
+diff --git a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
+--- a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
+@@ -53,9 +53,9 @@
+
+     override val layoutResId = R.layout.setup_lineage_settings
+
+-    override val titleResId = R.string.setup_services
++    override val titleResId = R.string.awai_device_features
+
+-    override val iconResId = R.drawable.logo
++    override val iconResId = R.drawable.awai_desktop_welcome_mark
+
+     override val itemEntriesResId = R.xml.lineage_settings_items
+
+diff --git a/app/src/main/res/values/awai_desktop_setup_flow.xml b/app/src/main/res/values/awai_desktop_setup_flow.xml
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/res/values/awai_desktop_setup_flow.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="awai_restore_subtitle">Restore a Seedvault backup from a compatible device.</string>
++    <string name="awai_device_features">Device features</string>
++</resources>
+diff --git a/app/src/main/res/values-ja/awai_desktop_setup_flow.xml b/app/src/main/res/values-ja/awai_desktop_setup_flow.xml
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/res/values-ja/awai_desktop_setup_flow.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="awai_restore_subtitle">対応する端末の Seedvault バックアップを復元できます。</string>
++    <string name="awai_device_features">デバイスの機能</string>
++</resources>

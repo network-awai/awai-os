@@ -57,7 +57,7 @@ index ba7d96c..00cef96 100644
      @Override
      public void onDestroy() {
 +        if (mItonamiTaskbar != null) {
-+            mItonamiTaskbar.remove();
++            mItonamiTaskbar.destroy();
 +        }
          super.onDestroy();
          onViewDestroyed();

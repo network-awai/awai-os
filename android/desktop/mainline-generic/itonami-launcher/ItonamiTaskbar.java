@@ -3,11 +3,13 @@
  */
 package com.android.launcher3.taskbar;
 
+import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
+import static android.app.WindowConfiguration.ACTIVITY_TYPE_RECENTS;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
 import static android.view.WindowManager.LayoutParams.TYPE_NAVIGATION_BAR_PANEL;
-
+import static com.android.launcher3.util.Executors.getTaskbarUiThread;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_BOUNCER_SHOWING;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_NOTIFICATION_PANEL_VISIBLE;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_QUICK_SETTINGS_EXPANDED;
@@ -15,7 +17,9 @@ import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_S
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_STATUS_BAR_KEYGUARD_SHOWING;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_STATUS_BAR_KEYGUARD_SHOWING_OCCLUDED;
 
+import android.app.ActivityManager.RunningTaskInfo;
 import android.app.ActivityOptions;
+import android.app.ActivityTaskManager;
 import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
@@ -43,6 +47,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.android.launcher3.R;
+import com.android.systemui.shared.system.TaskStackChangeListener;
+import com.android.systemui.shared.system.TaskStackChangeListeners;
 import com.android.wm.shell.shared.desktopmode.DesktopModeStatus;
 
 import java.text.Collator;
@@ -71,7 +77,15 @@ final class ItonamiTaskbar {
     private final Context mPanelContext;
     private final LauncherApps mApps;
     private final WindowManager mWindows;
+    private final TaskStackChangeListener mForegroundListener = new TaskStackChangeListener() {
+        @Override
+        public void onTaskStackChanged() {
+            getTaskbarUiThread().execute(ItonamiTaskbar.this::refreshForeground);
+        }
+    };
     private ScrollView mRail;
+    private boolean mListening;
+    private boolean mForegroundAllowsRail;
     private boolean mSetupVisible;
     private boolean mUserUnlocked;
     private boolean mShowAll;
@@ -91,6 +105,42 @@ final class ItonamiTaskbar {
     void init(boolean userUnlocked) {
         mUserUnlocked = userUnlocked;
         mSetupVisible = false;
+        if (!mListening) {
+            mListening = true;
+            TaskStackChangeListeners.getInstance().registerTaskStackListener(mForegroundListener);
+        }
+        refreshForeground();
+    }
+
+    void destroy() {
+        mListening = false;
+        TaskStackChangeListeners.getInstance().unregisterTaskStackListener(mForegroundListener);
+        remove();
+    }
+
+    private void refreshForeground() {
+        if (!mListening) {
+            return;
+        }
+        List<RunningTaskInfo> tasks = ActivityTaskManager.getInstance()
+                .getTasks(1, false, false, mTaskbar.getDisplayId());
+        mForegroundAllowsRail = !tasks.isEmpty() && permitsRail(tasks.getFirst());
+        update(mSysuiFlags);
+    }
+
+    private boolean permitsRail(RunningTaskInfo task) {
+        int activityType = task.getActivityType();
+        if (activityType == ACTIVITY_TYPE_HOME || activityType == ACTIVITY_TYPE_RECENTS) {
+            return true;
+        }
+        if (task.getWindowingMode() != WINDOWING_MODE_FREEFORM) {
+            return false;
+        }
+        WindowMetrics display = mWindows.getMaximumWindowMetrics();
+        int leftInset = display.getWindowInsets().getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()).left;
+        int railRight = display.getBounds().left + leftInset + dp(RAIL_WIDTH_DP);
+        return task.configuration.windowConfiguration.getBounds().left >= railRight;
     }
 
     void setSetupVisible(boolean visible) {
@@ -119,7 +169,7 @@ final class ItonamiTaskbar {
     private boolean canShow() {
         KeyguardManager keyguard = mPanelContext.getSystemService(KeyguardManager.class);
         Configuration config = mPanelContext.getResources().getConfiguration();
-        return mUserUnlocked && mTaskbar.isUserSetupComplete() && !mSetupVisible
+        return mForegroundAllowsRail && mUserUnlocked && mTaskbar.isUserSetupComplete() && !mSetupVisible
                 && mTaskbar.isTaskbarEnabled() && !mTaskbar.isInKidsMode()
                 && mTaskbar.getTaskbarFeatureEvaluator().isPinned()
                 && (mSysuiFlags & BLOCKED_STATES) == 0 && !keyguard.isKeyguardLocked()
@@ -132,7 +182,7 @@ final class ItonamiTaskbar {
         rail.setBackgroundColor(BACKGROUND);
         rail.setFillViewport(true);
         WindowManager.LayoutParams params = mTaskbar.createDefaultWindowLayoutParams(
-                TYPE_NAVIGATION_BAR_PANEL, "Itonami Launcher taskbar");
+                TYPE_NAVIGATION_BAR_PANEL, "Awai Launcher taskbar");
         params.width = dp(RAIL_WIDTH_DP);
         params.height = MATCH_PARENT;
         params.gravity = Gravity.LEFT | Gravity.TOP;
