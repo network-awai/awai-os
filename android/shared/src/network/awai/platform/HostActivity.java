@@ -455,10 +455,13 @@ public abstract class HostActivity extends Activity {
             }catch(Exception e){return "{}";}
         }
         @JavascriptInterface public void requestAutoUpdate(boolean unmeteredOnly){if(!"store".equals(mode()))return;runOnUiThread(()->confirmAutoUpdate(unmeteredOnly));}
-        @JavascriptInterface public void revokeAutoUpdate(){if(!"store".equals(mode()))return;saveApproval(UpdateApprovalRecord.revoke(loadApproval()));AutoUpdater.sync(HostActivity.this);message(Strings.get(HostActivity.this, "store_autoupdate_revoked"));}
+        @JavascriptInterface public void revokeAutoUpdate(){if(!"store".equals(mode()))return;
+            if(!changeAutoUpdateApproval(UpdateApprovalRecord::revoke))return;
+            AutoUpdater.sync(HostActivity.this);message(Strings.get(HostActivity.this, "store_autoupdate_revoked"));}
         @JavascriptInterface public void excludeFromAutoUpdate(String id){if(!"store".equals(mode()))return;
             try{Catalog.assetFor(id);}catch(SecurityException unknown){return;}
-            saveApproval(UpdateApprovalRecord.exclude(loadApproval(),id));message(Strings.get(HostActivity.this, "store_autoupdate_excluded"));}
+            if(changeAutoUpdateApproval(a->UpdateApprovalRecord.exclude(a,id)))
+                message(Strings.get(HostActivity.this, "store_autoupdate_excluded"));}
         @JavascriptInterface public void requestAutoUpdateFor(String id){if(!"store".equals(mode()))return;runOnUiThread(()->confirmAutoUpdateFor(id));}
         @JavascriptInterface public String productRepository(String id) {
             return "store".equals(mode()) ? productRepositoryUrl(id) : "";
@@ -479,8 +482,12 @@ public abstract class HostActivity extends Activity {
         File file = catalog.verifiedApkFile(this, id);
         if (!file.delete()) file.deleteOnExit();
     }
-    private UpdatePolicy.Approval loadApproval(){return UpdateApprovalRecord.decode(getSharedPreferences("auto-update",0).getString("approval",null));}
-    private void saveApproval(UpdatePolicy.Approval a){getSharedPreferences("auto-update",0).edit().putString("approval",UpdateApprovalRecord.encode(a)).commit();}
+    private UpdatePolicy.Approval loadApproval(){return AutoUpdater.approval(this);}
+    private boolean changeAutoUpdateApproval(java.util.function.UnaryOperator<UpdatePolicy.Approval> change){
+        if(AutoUpdater.changeApproval(this,change))return true;
+        message("自動更新の設定を保存できませんでした。");
+        return false;
+    }
     /** Native, outside page control. Allow is armed after 600 ms, as in the consent dialog. */
     private void confirmNative(String title,String body,String allow,Runnable onAllow){
         AlertDialog d=new AlertDialog.Builder(this).setTitle(title).setMessage(body)
@@ -494,7 +501,7 @@ public abstract class HostActivity extends Activity {
         String network=Strings.get(this, unmeteredOnly ? "store_autoupdate_net_unmetered" : "store_autoupdate_net_any");
         String body=Strings.get(this, "store_autoupdate_confirm_body", network, until);
         confirmNative(Strings.get(this, "store_autoupdate_confirm_title"),body,Strings.get(this, "store_autoupdate_confirm_allow"),()->{
-            saveApproval(UpdateApprovalRecord.grant(System.currentTimeMillis()/1000,unmeteredOnly,loadApproval().excludedApps));
+            if(!changeAutoUpdateApproval(a->UpdateApprovalRecord.grant(System.currentTimeMillis()/1000,unmeteredOnly,a.excludedApps)))return;
             AutoUpdater.sync(this);
             if(checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},11);
@@ -508,7 +515,8 @@ public abstract class HostActivity extends Activity {
         confirmNative(Strings.get(this, "store_autoupdate_include_title", name),
             Strings.get(this, "store_autoupdate_include_body", name),
             Strings.get(this, "store_autoupdate_include_allow"),()->{
-            saveApproval(UpdateApprovalRecord.include(loadApproval(),id));message(Strings.get(this, "store_autoupdate_included"));
+            if(changeAutoUpdateApproval(current->UpdateApprovalRecord.include(current,id)))
+                message(Strings.get(this, "store_autoupdate_included"));
         });
     }
     private void confirmInstall(String id){

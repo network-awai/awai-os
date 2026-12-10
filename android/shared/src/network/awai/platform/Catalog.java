@@ -33,9 +33,13 @@ public final class Catalog {
     public final boolean online;
     private final boolean bundledAssoc;
     public Catalog(Context context) throws Exception {
+        this(context, false);
+    }
+
+    Catalog(Context context, boolean readOnly) throws Exception {
         byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), 131072);
         byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
-        KeyList keys = StoreTrust.load(context);
+        KeyList keys = readOnly ? StoreTrust.inspect(context) : StoreTrust.load(context);
         JSONObject bundled=verifyMetadata(bytes,sig,keys,System.currentTimeMillis()/1000);
         android.content.SharedPreferences saved=context.getSharedPreferences("online",0);
         JSONObject admitted=null;
@@ -52,7 +56,7 @@ public final class Catalog {
                 // before AWAI-3775) is dropped, not trusted. The revision floor is kept, so the bundled catalog
                 // must still be at least as new as anything admitted before.
                 if(!"catalog-signature".equals(e.getMessage()))throw e;
-                saved.edit().remove("raw").remove("raw64").remove("signature").commit();
+                if (!readOnly) saved.edit().remove("raw").remove("raw64").remove("signature").commit();
             }
         }
         online=admitted!=null;
@@ -93,15 +97,20 @@ public final class Catalog {
      * the signature covers every byte. Older Stores wrote "raw" as text; it is still read, and dropped if it no
      * longer verifies.
      */
-    public static synchronized boolean saveOnline(Context context, String raw, String signature, long revision) {
+    public static boolean saveOnline(Context context, String raw, String signature, long revision) {
+        return saveOnline(context, raw, signature, revision, () -> {});
+    }
+    static synchronized boolean saveOnline(Context context, String raw, String signature, long revision, Runnable beforeWrite) {
         android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
         long highest = saved.getLong("highest", 0);
         byte[] bytes = raw.getBytes(StandardCharsets.UTF_8);
         if (revision < highest || (revision == highest && hasOnline(context) && !Arrays.equals(bytes, savedRaw(saved))))
             return false;
-        return saved.edit().remove("raw")
+        android.content.SharedPreferences.Editor edit = saved.edit().remove("raw")
                 .putString("raw64", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
-                .putString("signature", signature).putLong("highest", revision).commit();
+                .putString("signature", signature).putLong("highest", revision);
+        beforeWrite.run();
+        return edit.commit();
     }
 
     /** Admit the authenticated six-app catalog fetched from the product repository. */
