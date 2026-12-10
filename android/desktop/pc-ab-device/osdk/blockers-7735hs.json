@@ -5041,8 +5041,8 @@
           "needsOwner": true,
           "costHours": 3,
           "delta": -37,
-          "state": "proposed",
-          "basis": "37 fixes, D42-D78, none on any device yet"
+          "state": "decided",
+          "basis": "37 fixes, D42-D78, none on any device yet | decided 2026-12-10T06:40:43Z: the owner chose to ship D42-D78 in pilot RC 1796450131 (relayed by the Awai OS session; Home v20 from main 69a18fdd, unsigned sha256 0ef99924...). The release-gate suite on emulator-5554 runs the same content (v19 build, identical except versionCode/versionName). Measured value stays 37 until the OTA is published."
         },
         {
           "actionId": "device-readback-ui-fixes",
@@ -5053,6 +5053,16 @@
           "delta": 0,
           "state": "proposed",
           "basis": "the loop verifies on emulator-5554 only; the unit is not touched by this loop"
+        },
+        {
+          "actionId": "suite-green-69a18fdd",
+          "label": "Release-gate Home regression suite on main 69a18fdd (v19 content = v20 except version) before the signing window",
+          "step": "workspaces/claude/awai-home-ui-loop/tick-105/main-69a18fdd/result.txt",
+          "needsOwner": false,
+          "costHours": 0.75,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "requested by the Awai OS session for the delegation suite-rev/suite-green guard; running"
         }
       ],
       "history": [
@@ -5060,6 +5070,11 @@
           "at": "2026-12-10T06:19:54Z",
           "measured": 37,
           "note": "defined: 37 AWAI-4358 D-fix commits (D42-D78) after c35b5f38, the commit of the latest published OTA 1796450129. Discovery and coverage measure the emulator; this measures what reaches a device."
+        },
+        {
+          "at": "2026-12-10T06:40:43Z",
+          "measured": 37,
+          "note": "Owner decision relayed: RC 1796450131 carries D42-D78. Unchanged at 37 until the OTA is published; expected 0 after it."
         }
       ],
       "measured": 37,
