@@ -186,7 +186,7 @@ table.book th:first-child, table.book td:first-child { text-align: start; }
   .tk-chip.warning { background:var(--status-warning-container); color:var(--status-warning); }
   .tk-chip.up { background:var(--market-up-container); color:var(--market-up); }
   .tk-chip.down { background:var(--market-down-container); color:var(--market-down); }
-  .tk-pick { min-block-size:40px; padding:.375rem .75rem; }
+  .tk-pick { min-block-size:48px; min-inline-size:48px; padding:.375rem .75rem; }
   .tk-banner { border-radius:16px; padding:.75rem 1rem; display:flex; flex-direction:column; gap:.25rem; background:var(--status-info-container); }
   .tk-banner strong { color:var(--primary); }
   .tk-banner.warning { background:var(--status-warning-container); } .tk-banner.warning strong { color:var(--status-warning); }
@@ -199,11 +199,13 @@ table.book th:first-child, table.book td:first-child { text-align: start; }
   .tk-stats { display:flex; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
   .tk-stat { display:flex; flex-direction:column; min-inline-size:0; }
   .tk-stat strong { font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  /* AWAI-4358 D70: segments, Buy/Sell and quantity chips were 40-44px tall (chips 31px wide); Android's minimum touch
+     target is 48dp (CSS px in the WebView). */
   .tk-segs { display:flex; gap:.25rem; flex-wrap:wrap; }
-  .tk-seg { border-radius:999px; padding:.375rem .875rem; min-block-size:40px; font-size:.8125rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); color:var(--muted); }
+  .tk-seg { border-radius:999px; padding:.375rem .875rem; min-block-size:48px; min-inline-size:48px; font-size:.8125rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); color:var(--muted); }
   .tk-seg[aria-pressed=true] { background:var(--container); color:var(--text); font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); }
   .tk-side { background:var(--container); border-radius:999px; padding:4px; flex-wrap:nowrap; }
-  .tk-side .tk-seg { flex:1; font-size:.9375rem; font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); min-block-size:44px; }
+  .tk-side .tk-seg { flex:1; font-size:.9375rem; font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); min-block-size:48px; }
   .tk-side.buy .tk-seg[aria-pressed=true] { background:var(--market-up); color:var(--background); }
   .tk-side.sell .tk-seg[aria-pressed=true] { background:var(--market-down); color:var(--background); }
   .tk-chart-wrap { display:flex; flex-direction:column; gap:.5rem; }

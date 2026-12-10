@@ -284,6 +284,14 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_torihiki_touch_targets_are_48dp(self):
+        # AWAI-4358 D70: 12 Torihiki controls were under 48dp (40-44px tall, chips 31px wide).
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        self.assertIn(".tk-pick { min-block-size:48px; min-inline-size:48px;", css)
+        self.assertIn("min-block-size:48px; min-inline-size:48px; font-size:.8125rem;", css)
+        self.assertNotIn("min-block-size:40px", css)
+        self.assertNotIn("min-block-size:44px", css)
+
     def test_yotei_marks_past_events(self):
         # AWAI-4358 D68: past events looked the same as upcoming ones.
         js = (BUILD_PY.parent / "client/client.js").read_text()
