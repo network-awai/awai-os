@@ -245,3 +245,11 @@ node ship-os.mts assess --in ship-os-7735hs.json   # add --json for machine-read
 - Blocker `b-owner-touches-unit-readback` (blockers-7735hs.json) tracks the same metric.
 - Recording an owner choice: `node decide.mts record decisions-7735hs.json --question Q --option O --by "Name (owner)" --quote "the decision words"`. A quote holding a PIN-like number is refused.
 - Standing policies (`standingPolicies` in decisions-7735hs.json): a choice recorded `--by policy:<id>` meets `unit-debug-owner-gate` only when the policy is approved by the owner, unexpired, and covers the kind, unit and option. `unit-debug-609cbf-v1` is a draft until the owner approves it.
+
+## What waits for the owner
+
+`decision-tree.mts` routes every question in `decision-queue.json`: to the agent, to a measurement, to nothing, or to the owner.
+A question that ends at the owner says what happens without an answer, which is never the thing being asked for, so other work
+goes on. Run `node decision-tree.mts check` when a blocker gains a `needsOwner` action (the test fails until the queue has it),
+`ask` for the few dated questions worth an interruption, and `list` for all of them. It grants nothing: delegated work still
+goes through `delegate.mts`, and a missing fact sends the question to the owner.

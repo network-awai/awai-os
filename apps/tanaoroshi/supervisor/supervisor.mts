@@ -4,12 +4,14 @@
 //   node supervisor/supervisor.mts measure            measure, decide, write latest.json and one history line
 //   node supervisor/supervisor.mts collect [--apply]  list, or remove, the worktrees that may go; every check runs again first
 //   node supervisor/supervisor.mts tick               what the launch agent runs: both, from one look at the worktrees
+//   node supervisor/supervisor.mts activity           what the Mac's CPU, memory, disk, network and energy go to, then keep its CPU free (every 2 minutes)
+//   node supervisor/supervisor.mts cpu [--release]    the second half alone: CPU-drawn headless Chrome goes to the low-power cores
 //
 // It never commits, pushes, merges or deletes anything else. Those are the worker's steps (skill worktree-finish).
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
-import { cpus, homedir, loadavg, platform } from "node:os";
+import { cpus, homedir, platform } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as control from "../src/control.js";
@@ -124,8 +126,72 @@ async function disks(before: Record<string, string>) {
     .map((d) => ({ ...d, before: before[d.id] ?? null })), gadWorktrees: gd[1] ? g.slice(1).filter(Boolean).map((p) => p.replace(/\/\.git$/, "")) : null };
 }
 
-/** Looking at every worktree costs disk and CPU. A busy Mac waits, unless a disk was last seen at 30 GiB or less. */
-export const postpone = (load: number, cores: number, urgent: boolean) => !urgent && load > cores * 0.8;
+/** Looking at every worktree costs disk and CPU. A busy Mac waits, unless a disk was last seen at 30 GiB or less.
+ *  The load average cannot tell: it also counts threads that wait on the low-power cores and hold nobody up. */
+export const postpone = (idle: number, urgent: boolean) => !urgent && idle < 0.3;
+/** The share of CPU time nobody used over the next seconds. */
+async function cpuIdle(ms = 3000): Promise<number> {
+  const at = () => cpus().reduce((a, { times: t }) => ({ idle: a.idle + t.idle, all: a.all + t.user + t.nice + t.sys + t.idle + t.irq }), { idle: 0, all: 0 });
+  const a = at(); await new Promise((r) => setTimeout(r, ms)); const b = at();
+  return b.all > a.all ? (b.idle - a.idle) / (b.all - a.all) : 1;
+}
+/** A headless Chrome that draws 3D on the CPU takes every core it can get. Priority 4 is macOS's background band. */
+export const drawsOnCpu = (command: string) => /--type=gpu-process\b/.test(command) && /--headless\b/.test(command) && /swiftshader/.test(command);
+export function cpuPlan(rows: { pid: number; pri: number; cpu: number; command: string }[], release = false): number[] {
+  return rows.filter((r) => drawsOnCpu(r.command) && (release ? r.pri <= 4 : r.pri > 4 && r.cpu > 150)).map((r) => r.pid);
+}
+async function cpu(release: boolean) {
+  const rows = (await run("ps", ["-Axo", "pid=,pri=,pcpu=,command="])).out.split("\n").flatMap((l) => { const m = /^\s*(\d+)\s+(\d+)\s+([\d.]+)\s+(.*)/.exec(l); return m ? [{ pid: +m[1], pri: +m[2], cpu: +m[3], command: m[4] }] : []; });
+  const before = await cpuIdle(), moved: number[] = [];
+  for (const pid of cpuPlan(rows, release)) if ((await run("taskpolicy", [release ? "-B" : "-b", "-p", String(pid)])).ok) moved.push(pid);
+  const r = { at: new Date().toISOString(), idle: +before.toFixed(2), [release ? "released" : "background"]: moved };
+  if (moved.length) appendFileSync(join(state(), "cpu.jsonl"), JSON.stringify(r) + "\n", { mode: 0o600 });
+  return r;
+}
+
+/** Rows for the OSDK objects ActivityReading and ActivityUse: the host, and the groups that use the most of anything. */
+export function activityRows(r: any): { action: string; params: Record<string, unknown> }[] {
+  const id = `mac-${r.at}`, used = new Map<string, any>();
+  for (const list of Object.values(r.plan.users) as any[][]) for (const g of list) used.set(`${g.kind}:${g.name}`, g);
+  const some = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined));
+  return [{ action: "record-activity-reading", params: some({ activityId: id, measuredAt: r.at, host: "mac", constraint: r.plan.constraint ?? "", sustained: r.plan.sustained, cpuFree: r.cpu.free, loadAverage: r.cpu.load, cores: r.cores,
+    memoryPressure: r.memory.pressure, swapUsedBytes: r.memory.swapUsedBytes, swapInBytesPerSec: r.memory.swapInBytesPerSec, diskMsPerOperation: r.disk?.msPerOperation, diskBytesPerSec: r.disk ? r.disk.readBytesPerSec + r.disk.writeBytesPerSec : null,
+    networkBytesPerSec: r.network?.bytesPerSec, batteryPercent: r.energy.batteryPercent, onBattery: r.energy.onBattery, processes: r.processes, processesRead: r.readable, backgrounded: r.backgrounded?.length ?? 0 }) },
+    ...[...used.values()].map((g) => ({ action: "record-activity-use", params: some({ useId: `${id}:${g.kind}:${g.name}`, activityId: id, kind: g.kind, name: g.name, processes: g.processes, cores: g.cores, memoryBytes: g.memoryBytes, diskBytesPerSec: g.diskBytesPerSec,
+      networkBytesPerSec: g.networkBytesPerSec, energy: g.energy, processesWithoutDisk: g.diskUnknown }) }))];
+}
+/** The local OSDK server keeps a reading when the constraint changes, and one every half hour. Returns null when it is not time. */
+async function keep(r: any, last: any): Promise<boolean | null> {
+  if (last && last.constraint === (r.plan.constraint ?? null) && Date.parse(r.at) - Date.parse(last.at) < 30 * 60000) return null;
+  const url = process.env.TANAOROSHI_OSDK_URL ?? "http://127.0.0.1:8790", file = process.env.TANAOROSHI_OSDK_TOKEN_FILE ?? join(FOREST, "workspaces/claude/awai-fleet-ops/osdk-data/token");
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || !existsSync(file)) return false;
+  const headers = { "content-type": "application/json", authorization: `Bearer ${readFileSync(file, "utf8").trim()}` };
+  try {
+    for (const { action, params } of activityRows(r)) {
+      const a = await fetch(`${url}/api/v2/ontologies/tanaoroshi-supervisor/actions/${action}/apply`, { method: "POST", headers, body: JSON.stringify({ parameters: params }), signal: AbortSignal.timeout(5000) });
+      if (!a.ok) return false;
+    }
+    return true;
+  } catch { return false; }
+}
+async function activity() {
+  mkdirSync(state(), { recursive: true });
+  const out = await run("/usr/bin/python3", [join(import.meta.dirname, "../collector/activity.py")], 120000);
+  if (!out.ok) throw new Error("the activity reading failed");
+  const file = join(state(), "activity.json"), log = join(state(), "activity.jsonl"), prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+  const r = JSON.parse(out.out);
+  r.plan = control.host_plan(r, prev?.plan?.constraint ?? null);
+  r.backgrounded = (await cpu(false)).background;
+  const kept = await keep(r, prev?.osdk ?? null);
+  r.osdk = kept === true ? { at: r.at, constraint: r.plan.constraint ?? null } : prev?.osdk ?? null;
+  r.osdkError = kept === false;
+  delete r.groups;
+  writeFileSync(file + ".tmp", JSON.stringify(r), { mode: 0o600 }); renameSync(file + ".tmp", file);
+  const name = (k: string) => r.plan.users[k][0]?.name ?? null;
+  appendFileSync(log, JSON.stringify({ at: r.at, constraint: r.plan.constraint ?? null, sustained: r.plan.sustained, free: r.cpu.free, load: r.cpu.load, pressure: r.memory.pressure, ms: r.disk?.msPerOperation ?? null, net: r.network?.bytesPerSec ?? null, battery: r.energy.batteryPercent, top: { cpu: name("cpu"), memory: name("memory"), disk: name("disk"), network: name("network") } }) + "\n", { mode: 0o600 });
+  if (statSync(log).size > 4 << 20) { const l = readFileSync(log, "utf8").split("\n"); writeFileSync(log + ".tmp", l.slice(l.length >> 1).join("\n"), { mode: 0o600 }); renameSync(log + ".tmp", log); }
+  return r;
+}
 
 async function measure(seen?: Awaited<ReturnType<typeof worktrees>>) {
   mkdirSync(state(), { recursive: true });
@@ -196,11 +262,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const cmd = process.argv[2];
   if (cmd === "measure") { const r = await measure(); console.log(JSON.stringify({ at: r.at, levels: r.levels, constraint: r.constraint, priorities: r.priorities, admit: r.admit, perHost: r.perHost, stages: r.stages, stashes: r.stashes, mean: r.mean }, null, 1)); }
   else if (cmd === "tick") {
-    const f = join(state(), "latest.json"), last = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null, load = loadavg()[0];
-    if (postpone(load, cpus().length, last?.priorities?.includes("disk-cleanup-now") ?? false)) { console.log(`${new Date().toISOString()} postponed: load ${load.toFixed(1)}`); process.exit(0); }
+    const f = join(state(), "latest.json"), last = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null, idle = await cpuIdle();
+    if (postpone(idle, last?.priorities?.includes("disk-cleanup-now") ?? false)) { console.log(`${new Date().toISOString()} postponed: CPU ${Math.round(idle * 100)}% free`); process.exit(0); }
     const seen = await worktrees(), gone = new Set((await collect(true, seen.list)).filter((r) => r.removed).map((r) => r.path));
     const r = await measure({ ...seen, list: seen.list.filter((w) => !gone.has(w.path)) });
     console.log(JSON.stringify({ at: r.at, worktrees: r.levels.worktrees.count, disks: r.disks.map((d) => `${d.id} ${d.freeGiB}`), constraint: r.constraint, removed: [...gone] }));
-  } else if (cmd === "collect") for (const r of await collect(process.argv.includes("--apply"))) console.log(JSON.stringify(r));
-  else { console.error("usage: supervisor.mts tick | measure | collect [--apply]"); process.exit(2); }
+  } else if (cmd === "activity") { const r = await activity(); console.log(JSON.stringify({ at: r.at, constraint: r.plan.constraint ?? null, free: r.cpu.free, cpu: r.plan.users.cpu.slice(0, 2).map((g: any) => `${g.name} ${g.cores}`), background: r.backgrounded, osdk: !r.osdkError })); }
+  else if (cmd === "cpu") console.log(JSON.stringify(await cpu(process.argv.includes("--release"))));
+  else if (cmd === "collect") for (const r of await collect(process.argv.includes("--apply"))) console.log(JSON.stringify(r));
+  else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply]"); process.exit(2); }
 }

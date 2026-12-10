@@ -24,4 +24,5 @@ summary{min-block-size:48px;display:flex;align-items:center;cursor:pointer;color
 dialog{border:0;border-radius:20px;padding:24px;inline-size:min(32rem,calc(100vw - 40px));background:var(--awai-background);color:inherit}dialog::backdrop{background:#0008}dialog form{display:grid;gap:16px}textarea{inline-size:100%}
 .measures{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}.measure{display:grid;gap:4px;align-content:start}
 .gauge{position:relative;block-size:8px;border-radius:4px;background:var(--awai-container);margin-block:4px}.gauge .fill{position:absolute;inset-block:0;inset-inline-start:0;border-radius:4px;background:var(--awai-primary)}.gauge .mark{position:absolute;inset-block:-4px;inline-size:2px;background:currentColor}
+.uses{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:.875rem}.uses li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.uses span:first-child{overflow-wrap:anywhere}.uses span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(forced-colors:active){.bar>span,.key,.gauge>*{forced-color-adjust:none}}

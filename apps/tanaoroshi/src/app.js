@@ -83,7 +83,7 @@ async function go(volume, path, keep = false) {
     const w = await call('why', { volume, path });
     if (my !== seq) return;
     at = { volume, path: w.path };
-    $('disks').hidden = $('supervise').hidden = true; $('place').hidden = false; crumbs(); detail(w); await show(my, w.kind === 'フォルダー');
+    $('disks').hidden = $('supervise').hidden = $('activity').hidden = true; $('place').hidden = false; crumbs(); detail(w); await show(my, w.kind === 'フォルダー');
     if (my === seq) { say(''); if (!keep) scrollTo({ top: 0 }); }
   } catch (e) { if (my === seq) say(e.message); }
 }
@@ -127,8 +127,22 @@ function supervise(r) {
     el('p', { className: 'awai-muted awai-caption', textContent: `${day(r.at)} に測定${r.mean.readings > 1 ? `。1 週間の平均は worktree ${r.mean.worktrees} 件、Mac の空き ${r.mean.mac} GB、gad の空き ${r.mean.gad} GB` : ''}` })));
   $('supervise').hidden = false;
 }
-function home() { seq++; $('disks').hidden = false; $('supervise').hidden = !$('supervise').childElementCount; $('place').hidden = true; say(''); }
+const RESOURCES = { cpu: ['CPU', 'cores', (n) => `${num(n)} コア`], memory: ['メモリ', 'memoryBytes', size], disk: ['ディスク', 'diskBytesPerSec', (n) => `${size(n)}/秒`], network: ['ネットワーク', 'networkBytesPerSec', (n) => `${size(n)}/秒`], energy: ['エネルギー', 'energy', num] };
+const HOST = { urgent: '足りません', busy: '余裕が少ない', watch: '注意', ok: '余裕あり', unknown: '測定できず', unjudged: '上限が不明のため判定なし' };
+function activity(r) {
+  if (!r) return;
+  const p = r.plan, e = r.energy, now = { cpu: r.cpu.free === null ? '不明' : `空き ${Math.round(r.cpu.free * 100)}%`, memory: `スワップ ${r.memory.swapUsedBytes === null ? '不明' : size(r.memory.swapUsedBytes)}`,
+    disk: r.disk ? `${size(r.disk.readBytesPerSec + r.disk.writeBytesPerSec)}/秒` : '不明', network: r.network ? `${size(r.network.bytesPerSec)}/秒` : '不明', energy: e.batteryPercent === null ? 'バッテリーなし' : `バッテリー ${e.batteryPercent}%${e.onBattery ? '' : e.batteryMilliamps < 0 ? '（充電が追いつかない）' : ''}` };
+  $('activity').replaceChildren(el('article', { className: 'disk' }, el('h2', { textContent: 'Mac の動作' }),
+    el('p', { textContent: p.constraint === 'energy' ? 'いまの制約は電源です。バッテリーが減っています。' : p.constraint ? `いまの制約は${RESOURCES[p.constraint][0]}です。最も使っているのは ${p.users[p.constraint][0]?.name ?? '不明'}。` : '足りないものはありません。' }),
+    el('div', { className: 'measures' }, Object.entries(RESOURCES).map(([k, [name, field, show]]) => el('div', { className: 'measure' }, el('p', { textContent: name }), el('p', { className: 'big', textContent: now[k] }), el('p', { className: 'awai-muted awai-caption', textContent: HOST[p.levels[k]] }),
+      el('ol', { className: 'uses', ariaLabel: `${name}の使用が多い順` }, p.users[k].map((g) => el('li', {}, el('span', { textContent: g.name === 'macOS' ? 'macOS（その他）' : g.name }), el('span', { textContent: show(g[field]) }))))))),
+    el('p', { className: 'awai-muted awai-caption', textContent: `${day(r.at)} に測定。ディスクの内訳は、${r.processes} 個中 ${r.readable} 個のプロセスの分です。` })));
+  $('activity').hidden = false;
+}
+function home() { $('activity').hidden = !$('activity').childElementCount; seq++; $('disks').hidden = false; $('supervise').hidden = !$('supervise').childElementCount; $('place').hidden = true; say(''); }
 for (const m of ['list', 'gaps', 'history']) $('tab-' + m).addEventListener('click', () => { mode = m; $('q').value = ''; refresh(); });
 let timer; $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(refresh, 400); });
 try { vols = (await call('volumes', {})).volumes; disks(); say(vols.length ? '' : '台帳がまだありません。棚卸しを実行してください。'); } catch (e) { say(e.message); }
 try { supervise((await call('supervise', {})).reading); } catch (e) { say(e.message); }
+try { activity((await call('activity', {})).reading); } catch (e) { say(e.message); }

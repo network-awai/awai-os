@@ -56,6 +56,7 @@ ifeq ($(TARGET_BUILD_VARIANT),user)
     TARGET_PRODUCT_PROP := $(filter-out device/mainline/generic/configs/properties/product.prop,$(TARGET_PRODUCT_PROP))
     awai_ab_loader_settings += androidboot.insecure_adb=% androidboot.first_stage_console=%
 endif
-BOARD_KERNEL_CMDLINE := $(filter-out $(awai_ab_loader_settings),$(BOARD_KERNEL_CMDLINE))
+# The A/B product carries PC firmware in the AVB-verified vendor partition.
+BOARD_KERNEL_CMDLINE := $(filter-out $(awai_ab_loader_settings) firmware_class.path=%,$(BOARD_KERNEL_CMDLINE)) firmware_class.path=/vendor/firmware
 BOARD_BOOTCONFIG := $(filter-out $(awai_ab_loader_settings),$(BOARD_BOOTCONFIG))
 BOARD_BOOTCONFIG += androidboot.fstab_suffix=generic_awai_ab
