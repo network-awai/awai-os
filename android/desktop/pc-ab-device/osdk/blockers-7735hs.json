@@ -2687,6 +2687,11 @@
           "at": "2026-12-10T05:44:23Z",
           "measured": 1,
           "note": "tick-101 found D77 (a missing state, not a focus bug). Window Home probe ticks 97-101 = 5/5 = 1.0. The focus-restore mechanism itself held in this tick; the defects keep coming from app-lifecycle states Home did not model (removed, renamed, left grid, paused)."
+        },
+        {
+          "at": "2026-12-10T05:45:45Z",
+          "measured": 1,
+          "note": "Redefined the work, not the metric: the remaining Home risk is now enumerated as b-home-lifecycle-coverage (0.55). Discovery stays the outcome check; probes are taken in coverage order (archive, icon, install session, launcher component, locale)."
         }
       ]
     },
@@ -4846,6 +4851,84 @@
           "reason": "Owner decision 2026-12-10 (AWAI-4389): Awai app = Tauri APK; Itonami MCP app connects them to agents. Per-app plugin share is no longer the goal.",
           "measured": 0.0154,
           "note": "connected 1/65 after the Yotei pilot (0 before: no registry existed)."
+        }
+      ]
+    },
+    {
+      "blockerId": "b-home-lifecycle-coverage",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "home-shell"
+      ],
+      "statement": "Home defects D74-D77 were each an app-lifecycle state Home did not model, found one per tick. This measures how many of the lifecycle states a launcher must handle have been probed on the AVD, so the remaining risk is a known list instead of a discovery rate.",
+      "metric": "probed app-lifecycle states / applicable states in the Home state model",
+      "unit": "ratio",
+      "comparator": ">=",
+      "threshold": 1,
+      "probe": {
+        "kind": "manual",
+        "how": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md: one row per state with the probe and its result; a state counts as probed when a tick README records a before/after run of it. Not-applicable rows (with the rule or hardware reason) are excluded from the denominator."
+      },
+      "measured": 0.55,
+      "measuredAt": "2026-12-10T05:45:45Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md",
+      "actions": [
+        {
+          "actionId": "probe-archive",
+          "label": "State 10: pm archive / unarchive Yotei (API 35); tile, launch, focus",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0.09090909090909091,
+          "state": "proposed",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md"
+        },
+        {
+          "actionId": "probe-icon-change",
+          "label": "State 7: update Yotei with a test build that has another icon; Home grid and All apps icon refresh",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0.09090909090909091,
+          "state": "proposed",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md"
+        },
+        {
+          "actionId": "probe-install-session",
+          "label": "State 9: an install in progress (PackageInstaller session); does Home show it, and focus when it lands",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1.5,
+          "delta": 0.09090909090909091,
+          "state": "proposed",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md"
+        },
+        {
+          "actionId": "probe-launcher-component",
+          "label": "State 11: pm disable the launcher activity only; tile disappears, focus moves",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0.09090909090909091,
+          "state": "proposed",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md"
+        },
+        {
+          "actionId": "probe-locale-resort",
+          "label": "State 8: system locale change re-sorts and relabels; restore the locale",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0.09090909090909091,
+          "state": "proposed",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T05:45:45Z",
+          "measured": 0.55,
+          "note": "defined: 11 applicable states, 6 probed (install, remove, relabel, grid membership, suspend, disable). Not applicable: work profile (needs a second Android user, standing rule), external storage (AVD)."
         }
       ]
     }
