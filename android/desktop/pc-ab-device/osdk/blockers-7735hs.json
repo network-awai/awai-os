@@ -1559,6 +1559,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-88 tkback.sh before/after with screen recording. network-awai/awai-os#997, squash ca6be63 2026-12-10T02:09:42Z (next RC)"
+        },
+        {
+          "actionId": "d68-yotei-past-marked",
+          "label": "A past Yotei event looked like an upcoming one and was listed first; it is marked Past, muted and outlined",
+          "step": "client.js, client.css",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-89 yorder.sh before/after with screen recording. network-awai/awai-os#1000, squash e036802 2026-12-10T02:28:38Z (next RC)"
         }
       ],
       "history": [
@@ -2001,11 +2011,16 @@
           "at": "2026-12-10T02:10:18Z",
           "measured": 0,
           "note": "tick-88 found D67 and fixed it (#997)"
+        },
+        {
+          "at": "2026-12-10T02:29:13Z",
+          "measured": 0,
+          "note": "tick-89 found D68 and fixed it (#1000)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T02:10:18Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-88"
+      "measuredAt": "2026-12-10T02:29:13Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-89"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2430,9 +2445,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.6,
-      "measuredAt": "2026-12-10T02:10:18Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-88",
+      "measured": 0.8,
+      "measuredAt": "2026-12-10T02:29:13Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-89",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2525,6 +2540,11 @@
           "at": "2026-12-10T02:10:18Z",
           "measured": 0.6,
           "note": "tick-88 new Itonami angle (system Back in Yotei and Torihiki) found D67. Window Itonami ticks 84, 85, 86, 87, 88 = 0+0+1+1+1 = 3/5 = 0.6"
+        },
+        {
+          "at": "2026-12-10T02:29:13Z",
+          "measured": 0.8,
+          "note": "tick-89 new Itonami angle (Yotei list with past and future events) found D68. Window Itonami ticks 85, 86, 87, 88, 89 = 0+1+1+1+1 = 4/5 = 0.8. Four new angles in a row found a defect: the discovery buffer is not near exhaustion."
         }
       ]
     },
