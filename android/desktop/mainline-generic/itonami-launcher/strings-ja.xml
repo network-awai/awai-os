@@ -5,4 +5,5 @@
     <string name="itonami_launcher_apps">アプリ</string>
     <string name="itonami_launcher_hide_apps">アプリ一覧を閉じる</string>
     <string name="itonami_launcher_settings">設定</string>
+    <string name="itonami_launcher_recents">開いているアプリ</string>
 </resources>

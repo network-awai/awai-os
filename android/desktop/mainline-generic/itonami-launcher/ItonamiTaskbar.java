@@ -3,7 +3,12 @@
  */
 package com.android.launcher3.taskbar;
 
+import static android.app.WindowConfiguration.ACTIVITY_TYPE_ASSISTANT;
+import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
+import static android.app.WindowConfiguration.ACTIVITY_TYPE_RECENTS;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
+import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
+import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
 import static android.view.WindowManager.LayoutParams.TYPE_NAVIGATION_BAR_PANEL;
@@ -16,39 +21,45 @@ import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_S
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_STATUS_BAR_KEYGUARD_SHOWING_OCCLUDED;
 
 import android.app.ActivityOptions;
+import android.app.ActivityManager.RunningTaskInfo;
 import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Process;
-import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
 import android.widget.Button;
+import android.widget.GridLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import com.android.launcher3.R;
+import com.android.systemui.shared.system.ActivityManagerWrapper;
+import com.android.systemui.shared.system.TaskStackChangeListener;
+import com.android.systemui.shared.system.TaskStackChangeListeners;
 import com.android.wm.shell.shared.desktopmode.DesktopModeStatus;
 
-import java.text.Collator;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /** Primary display rail for the Awai Mainline Generic development build. */
 final class ItonamiTaskbar {
@@ -57,9 +68,18 @@ final class ItonamiTaskbar {
     private static final String HOME_PACKAGE = "network.awai.home";
     private static final String STORE_PACKAGE = "network.awai.store";
     private static final int RAIL_WIDTH_DP = 224;
-    private static final int BACKGROUND = 0xff0d233b;
-    private static final int BUTTON = 0xff174c86;
-    private static final int CAPTION = 0xffbecfe3;
+    private static final String SETTINGS_PACKAGE = "com.android.settings";
+    private static final int APP_TARGET_DP = 48;
+    private static final int APP_ICON_DP = 28;
+    private static final int GAP_DP = 8;
+
+    // Awai Android semantic tokens from the desktop design's Asa and Yoru modes.
+    private record RailColors(int surface, int selection, int ink, int caption, int accent,
+            int onAccent) { }
+    private static final RailColors ASA = new RailColors(
+            0xfff5f6f8, 0xffe1eaff, 0xff182332, 0xff485c74, 0xff1e50a2, Color.WHITE);
+    private static final RailColors YORU = new RailColors(
+            0xff272422, 0xff26354e, Color.WHITE, 0xffb8b8b7, 0xffb5cfff, 0xff182332);
     private static final long BLOCKED_STATES = SYSUI_STATE_BOUNCER_SHOWING
             | SYSUI_STATE_STATUS_BAR_KEYGUARD_SHOWING
             | SYSUI_STATE_STATUS_BAR_KEYGUARD_SHOWING_OCCLUDED
@@ -74,7 +94,20 @@ final class ItonamiTaskbar {
     private ScrollView mRail;
     private boolean mSetupVisible;
     private boolean mUserUnlocked;
-    private boolean mShowAll;
+    private boolean mListening;
+    private boolean mFullscreenTask;
+    private RailColors mColors;
+    private final TaskStackChangeListener mTaskListener = new TaskStackChangeListener() {
+        @Override
+        public void onTaskStackChanged() {
+            refreshForegroundTask();
+        }
+
+        @Override
+        public void onTaskMovedToFront(RunningTaskInfo taskInfo) {
+            refreshForegroundTask();
+        }
+    };
     private long mSysuiFlags;
 
     ItonamiTaskbar(TaskbarActivityContext taskbar, Context panelContext) {
@@ -91,6 +124,11 @@ final class ItonamiTaskbar {
     void init(boolean userUnlocked) {
         mUserUnlocked = userUnlocked;
         mSetupVisible = false;
+        if (!mListening) {
+            TaskStackChangeListeners.getInstance().registerTaskStackListener(mTaskListener);
+            mListening = true;
+        }
+        mFullscreenTask = hasFullscreenForegroundTask();
     }
 
     void setSetupVisible(boolean visible) {
@@ -107,11 +145,18 @@ final class ItonamiTaskbar {
         }
     }
 
-    void remove() {
+    void destroy() {
+        if (mListening) {
+            TaskStackChangeListeners.getInstance().unregisterTaskStackListener(mTaskListener);
+            mListening = false;
+        }
+        remove();
+    }
+
+    private void remove() {
         if (mRail != null) {
             mWindows.removeViewImmediate(mRail);
             mRail = null;
-            mShowAll = false;
             mTaskbar.setItonamiRailVisible(false);
         }
     }
@@ -124,15 +169,54 @@ final class ItonamiTaskbar {
                 && mTaskbar.getTaskbarFeatureEvaluator().isPinned()
                 && (mSysuiFlags & BLOCKED_STATES) == 0 && !keyguard.isKeyguardLocked()
                 && config.screenWidthDp >= 840
-                && DesktopModeStatus.canEnterDesktopMode(mPanelContext);
+                && DesktopModeStatus.canEnterDesktopMode(mPanelContext)
+                && (!mFullscreenTask || mTaskbar.isInOverview());
+    }
+
+    private void refreshForegroundTask() {
+        if (mListening) {
+            mFullscreenTask = hasFullscreenForegroundTask();
+            update(mSysuiFlags);
+        }
+    }
+
+    private boolean hasFullscreenForegroundTask() {
+        for (RunningTaskInfo task : ActivityManagerWrapper.getInstance().getRunningTasks(false)) {
+            if (task.displayId != mTaskbar.getDisplayId() || !task.isVisible
+                    || task.getWindowingMode() == WINDOWING_MODE_PINNED
+                    || task.getActivityType() == ACTIVITY_TYPE_ASSISTANT) {
+                continue;
+            }
+            return task.getActivityType() != ACTIVITY_TYPE_HOME
+                    && task.getActivityType() != ACTIVITY_TYPE_RECENTS
+                    && (task.getWindowingMode() == WINDOWING_MODE_FULLSCREEN
+                            || isFullWidthFreeform(task));
+        }
+        return false;
+    }
+
+    private boolean isFullWidthFreeform(RunningTaskInfo task) {
+        if (task.getWindowingMode() != WINDOWING_MODE_FREEFORM) {
+            return false;
+        }
+        WindowMetrics metrics = mWindows.getMaximumWindowMetrics();
+        Rect display = metrics.getBounds();
+        Insets insets = metrics.getWindowInsets().getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        Rect bounds = task.configuration.windowConfiguration.getBounds();
+        return bounds.left <= display.left + insets.left
+                && bounds.right >= display.right - insets.right;
     }
 
     private void show() {
         ScrollView rail = new ScrollView(mPanelContext);
-        rail.setBackgroundColor(BACKGROUND);
+        Configuration config = mPanelContext.getResources().getConfiguration();
+        mColors = (config.uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES ? YORU : ASA;
+        rail.setBackgroundColor(mColors.surface());
         rail.setFillViewport(true);
         WindowManager.LayoutParams params = mTaskbar.createDefaultWindowLayoutParams(
-                TYPE_NAVIGATION_BAR_PANEL, "Itonami Launcher taskbar");
+                TYPE_NAVIGATION_BAR_PANEL, "Awai Launcher taskbar");
         params.width = dp(RAIL_WIDTH_DP);
         params.height = MATCH_PARENT;
         params.gravity = Gravity.LEFT | Gravity.TOP;
@@ -159,41 +243,49 @@ final class ItonamiTaskbar {
         list.setPadding(dp(20), dp(24), dp(20), dp(20));
         mRail.removeAllViews();
         mRail.addView(list);
-        heading(list, R.string.itonami_launcher_name, 19, Color.WHITE);
-        heading(list, R.string.itonami_launcher_agents, 13, CAPTION);
-        if (!addPinnedApp(list, ITONAMI_PACKAGE, R.string.itonami_launcher_manimani)
-                && !addPinnedApp(list, HOME_PACKAGE, R.string.itonami_launcher_manimani)) {
-            heading(list, R.string.itonami_launcher_manimani_unavailable, 13, CAPTION);
+        heading(list, R.string.itonami_launcher_name, 19, mColors.ink());
+        button(list, R.string.all_apps_label, true,
+                view -> mTaskbar.getControllers().taskbarAllAppsController.toggle());
+        button(list, R.string.itonami_launcher_recents, false,
+                view -> mTaskbar.getControllers().navButtonController.onButtonClick(
+                        TaskbarNavButtonController.BUTTON_RECENTS, view));
+
+        heading(list, R.string.itonami_launcher_apps, 13, mColors.caption());
+        GridLayout pinned = new GridLayout(mPanelContext);
+        pinned.setColumnCount(3);
+        list.addView(pinned);
+        if (!addPinnedApp(pinned, ITONAMI_PACKAGE, R.string.itonami_launcher_manimani)
+                && !addPinnedApp(pinned, HOME_PACKAGE, R.string.itonami_launcher_manimani)) {
+            heading(list, R.string.itonami_launcher_manimani_unavailable, 13, mColors.caption());
         }
-        heading(list, R.string.itonami_launcher_apps, 13, CAPTION);
-        button(list, mPanelContext.getText(mShowAll ? R.string.itonami_launcher_hide_apps
-                : R.string.all_apps_label), () -> {
-                    mShowAll = !mShowAll;
-                    render();
-                });
-        addPinnedApp(list, STORE_PACKAGE, R.string.itonami_launcher_store);
-        button(list, mPanelContext.getText(R.string.itonami_launcher_settings),
-                () -> launch(new Intent(Settings.ACTION_SETTINGS)
-                        .setPackage("com.android.settings")));
-        if (mShowAll) {
-            List<LauncherActivityInfo> apps = new ArrayList<>(
-                    mApps.getActivityList(null, Process.myUserHandle()));
-            Collator collator = Collator.getInstance(Locale.getDefault());
-            apps.sort((a, b) -> collator.compare(a.getLabel().toString(), b.getLabel().toString()));
-            for (LauncherActivityInfo app : apps) {
-                button(list, app.getLabel(), () -> launch(launcherIntent(app)));
-            }
-        }
+        addPinnedApp(pinned, STORE_PACKAGE, R.string.itonami_launcher_store);
+        addPinnedApp(pinned, SETTINGS_PACKAGE, R.string.itonami_launcher_settings);
     }
 
-    private boolean addPinnedApp(LinearLayout list, String packageName, int label) {
+    private boolean addPinnedApp(GridLayout grid, String packageName, int label) {
         List<LauncherActivityInfo> entries =
                 mApps.getActivityList(packageName, Process.myUserHandle());
         if (entries.isEmpty()) {
             return false;
         }
-        Intent intent = launcherIntent(entries.getFirst());
-        button(list, mPanelContext.getText(label), () -> launch(new Intent(intent)));
+        LauncherActivityInfo activity = entries.getFirst();
+        CharSequence name = mPanelContext.getText(label);
+        ImageButton icon = new ImageButton(mPanelContext);
+        icon.setImageDrawable(activity.getBadgedIcon(
+                mPanelContext.getResources().getDisplayMetrics().densityDpi));
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int padding = dp((APP_TARGET_DP - APP_ICON_DP) / 2);
+        icon.setPadding(padding, padding, padding, padding);
+        icon.setBackground(buttonBackground(mColors.selection()));
+        icon.setContentDescription(name);
+        icon.setTooltipText(name);
+        icon.setOnClickListener(view -> launch(launcherIntent(activity)));
+        GridLayout.LayoutParams params = new GridLayout.LayoutParams();
+        params.width = dp(APP_TARGET_DP);
+        params.height = dp(APP_TARGET_DP);
+        params.setMarginEnd(dp(GAP_DP));
+        params.bottomMargin = dp(GAP_DP);
+        grid.addView(icon, params);
         return true;
     }
 
@@ -239,24 +331,28 @@ final class ItonamiTaskbar {
         list.addView(title, params);
     }
 
-    private void button(LinearLayout list, CharSequence label, Runnable click) {
+    private void button(LinearLayout list, int label, boolean primary,
+            View.OnClickListener click) {
         Button button = new Button(mPanelContext);
         button.setAllCaps(false);
         button.setText(label);
-        button.setTextColor(Color.WHITE);
+        button.setTextColor(primary ? mColors.onAccent() : mColors.ink());
         button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         button.setPadding(dp(14), dp(8), dp(14), dp(8));
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(BUTTON);
-        shape.setCornerRadius(dp(8));
-        button.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x55ffffff), shape, null));
+        button.setBackground(buttonBackground(primary ? mColors.accent() : mColors.selection()));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(8);
-        button.setMinHeight(dp(44));
-        button.setOnClickListener(view -> click.run());
+        params.bottomMargin = dp(GAP_DP);
+        button.setMinHeight(dp(APP_TARGET_DP));
+        button.setOnClickListener(click);
         list.addView(button, params);
+    }
+
+    private RippleDrawable buttonBackground(int color) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(8));
+        return new RippleDrawable(ColorStateList.valueOf(0x3d808080), shape, null);
     }
 
     private int dp(int value) {
