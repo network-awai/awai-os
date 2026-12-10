@@ -1649,6 +1649,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-100 gridmove.sh before/after, g3time.sh focus() trace. network-awai/awai-os#1028, squash a8bc602 2026-12-10T05:30:55Z (next RC)"
+        },
+        {
+          "actionId": "d77-paused-apps",
+          "label": "A paused (suspended) app looked like any other until Android refused to open it; Home now marks it grey with Paused and refreshes on PACKAGES_(UN)SUSPENDED",
+          "step": "HostActivity, ontology, AgentHome, client.js",
+          "needsOwner": false,
+          "costHours": 1.5,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-101 suspend.sh before/after. network-awai/awai-os#1030, squash 4a9fc81 2026-12-10T05:41:16Z (next RC)"
         }
       ],
       "history": [
@@ -2136,11 +2146,16 @@
           "at": "2026-12-10T05:34:08Z",
           "measured": 0,
           "note": "tick-100 found D76 (G6 of the focus-model review) and fixed it (#1028)"
+        },
+        {
+          "at": "2026-12-10T05:44:23Z",
+          "measured": 0,
+          "note": "tick-101 found D77 and fixed it (#1030)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T05:34:08Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-100"
+      "measuredAt": "2026-12-10T05:44:23Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-101"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2158,8 +2173,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 1,
-      "measuredAt": "2026-12-10T05:34:08Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-100",
+      "measuredAt": "2026-12-10T05:44:23Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-101",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2319,7 +2334,7 @@
           "costHours": 1.5,
           "delta": 0,
           "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md | tick-100: leaving the grid confirmed as D76 (fixed). Icon change, locale re-sort, suspended app still open"
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md | tick-100: leaving the grid confirmed as D76 (fixed). Icon change, locale re-sort, suspended app still open | tick-101: suspended app done (focus OK; missing paused state = D77, fixed). Icon change and locale re-sort still open"
         },
         {
           "actionId": "fix-g2-g3-focus-model",
@@ -2667,6 +2682,11 @@
           "at": "2026-12-10T05:34:08Z",
           "measured": 1,
           "note": "tick-100 found D76. Window Home probe ticks 96, 97, 98, 99, 100 = 1+1+1+1+1 = 5/5 = 1.0 (up from 0.8). The probe was predicted by the focus-model review (G6); of 3 predictions probed, 1 confirmed (G6 leaving the grid), 2 ruled out (G1 move inside the grid, G3 timing). The metric counts it like any new defect."
+        },
+        {
+          "at": "2026-12-10T05:44:23Z",
+          "measured": 1,
+          "note": "tick-101 found D77 (a missing state, not a focus bug). Window Home probe ticks 97-101 = 5/5 = 1.0. The focus-restore mechanism itself held in this tick; the defects keep coming from app-lifecycle states Home did not model (removed, renamed, left grid, paused)."
         }
       ]
     },
@@ -4208,6 +4228,11 @@
           "at": "2026-12-10T05:34:08Z",
           "measured": 8.17,
           "note": "tick-100 (host GPU AVD): during the tick median 4.59, after emu kill 4.63."
+        },
+        {
+          "at": "2026-12-10T05:44:23Z",
+          "measured": 8.17,
+          "note": "tick-101 (host GPU AVD): during the tick median 5.46, after emu kill 3.50."
         }
       ],
       "secondaryMetric": {
