@@ -492,6 +492,15 @@ class HomeDefault(unittest.TestCase):
                 if "transition:background-color" in line:
                     self.assertIn(":where(:hover)", line, f)
 
+    def test_itonami_apps_start_without_the_awai_mark(self):
+        # AWAI-4358 D84: Yotei and Torihiki flashed the Awai OS startup mark after their own splash.
+        build = BUILD_PY.read_text()
+        self.assertIn("if kind in ('yotei','torihiki'):", build)
+        self.assertIn("""'<main id="app"></main>'""", build)
+        host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        self.assertIn('if("yotei".equals(mode())||"torihiki".equals(mode()))getSplashScreen().setOnExitAnimationListener(', host)
+        self.assertIn("v.postDelayed(this::dropSplash,SPLASH_HOLD_MAX_MS)", host)
+
     def test_torihiki_first_redraw_keeps_the_scroll(self):
         # AWAI-4358 D79: the view key must be read after the tab default, or the first redraw scrolls to the top.
         js = (BUILD_PY.parent / "client/torihiki.js").read_text()

@@ -529,6 +529,13 @@ def main():
             (staged_assets/'online-data.js').write_text('window.ItonamiOnlinePins=null;\n')
             (staged_assets/'online-pins.json').write_text('null')
             (staged_assets/'index.html').write_text((ROOT/'android/client/index.html').read_text())
+        if kind in ('yotei','torihiki'):
+            # AWAI-4358 D84: these apps showed the Awai OS startup mark between their own splash and their page. Start empty;
+            # HostActivity keeps the splash on top until the page is ready.
+            html,count=re.subn(r'<main id="app">.*?</main>','<main id="app"></main>',(staged_assets/'index.html').read_text(),flags=re.S)
+            html,preload=re.subn(r'  <link rel="preload" as="image" href="assets/awai-startup-mark-320.webp"[^>]*>\n','',html)
+            if count!=1 or preload!=1:raise SystemExit(f'{kind} index.html: startup mark was not removed')
+            (staged_assets/'index.html').write_text(html)
         if kind=='torihiki':
             # Exactly the origin declared by torihiki.js; HostActivity.torihikiRead/torihikiTx narrow it to the declared routes.
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://torihiki-node.04-feasts-minded.workers.dev")
