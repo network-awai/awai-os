@@ -1,0 +1,11 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>Tanaoroshi</title></head><body class="awai-ui">
+<main id="main"><header><h1>Tanaoroshi</h1><p class="awai-muted">そのファイルが、どこから来たか。</p></header>
+<div id="status" role="status" class="awai-status"></div>
+<section id="disks" aria-label="ディスク"></section>
+<section id="place" hidden aria-labelledby="place-name">
+ <nav id="crumbs" aria-label="現在の場所"></nav>
+ <div id="detail"></div>
+ <div class="row tools"><div role="group" aria-label="表示" class="row"><button type="button" id="tab-list" aria-pressed="true">中を見る</button><button type="button" id="tab-gaps" aria-pressed="false">不明な場所</button><button type="button" id="tab-history" aria-pressed="false">前回との違い</button></div>
+ <div class="search"><label for="q">名前で探す</label><input id="q" type="search" autocomplete="off" spellcheck="false"></div></div>
+ <ul id="items"></ul><p id="more" class="awai-muted"></p>
+</section></main></body></html>

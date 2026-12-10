@@ -32,7 +32,7 @@ test("lists Yotei's operations as tools with hints and a ui:// screen", async ()
   const s = start(); await s.init();
   try {
   const { result } = await s.rpc("tools/list");
-  const names = result.tools.map((t: any) => t.name).sort();
+  const names = result.tools.map((t: any) => t.name).filter((n: string) => n.startsWith("yotei_")).sort();
   assert.deepEqual(names, ["yotei_add_event", "yotei_delete_event", "yotei_get_state", "yotei_list_events", "yotei_put_state"]);
   for (const n of ["yotei_get_state", "yotei_put_state"])
     assert.deepEqual(result.tools.find((t: any) => t.name === n)._meta.ui.visibility, ["app"]);
@@ -104,4 +104,16 @@ test("plugin manifests agree and point at the server", () => {
   assert.equal(p.$schema, "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json");
   assert.equal(c.name, p.name); assert.equal(c.version, p.version);
   assert.ok(m.mcpServers.itonami.args[0].endsWith("/server.mts"));
+});
+
+test("a second app is offered beside Yotei: Tanaoroshi's tools and screen (AWAI-4392)", async () => {
+  const s = start(); await s.init();
+  try {
+    const { result } = await s.rpc("tools/list");
+    const why = result.tools.find((t: any) => t.name === "tanaoroshi_why");
+    assert.equal(why.annotations.readOnlyHint, true);
+    assert.equal(why._meta.ui.resourceUri, "ui://network.itonami.tanaoroshi/app");
+    const r = await s.rpc("resources/read", { uri: "ui://network.itonami.tanaoroshi/app" });
+    assert.match(r.result.contents[0].text, /tanaoroshi_/);
+  } finally { s.stop(); }
 });
