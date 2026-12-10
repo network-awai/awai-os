@@ -42,6 +42,13 @@ BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_AVB_ENABLE := true
 BOARD_VENDOR_SEPOLICY_DIRS += device/mainline/generic/awai-ab/sepolicy
 
+ifeq ($(AWAI_GENERIC_AB_VENDOR_BOOT_RECOVERY),true)
+  BOARD_USES_RECOVERY_AS_BOOT :=
+  BOARD_RECOVERYIMAGE_PARTITION_SIZE :=
+  BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
+  BOARD_INCLUDE_RECOVERY_RAMDISK_IN_VENDOR_BOOT := true
+endif
+
 # First-stage init needs the NVMe disk before it can mount the A/B partitions.
 # The Generic boot module collector already includes the NVMe driver and dependencies.
 BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := $(filter-out nvme.ko,$(BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD)) nvme.ko
