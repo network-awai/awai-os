@@ -8,7 +8,7 @@ import { actionLabel, artifactBytes, categories, catalogStatus, detailActionLabe
   deliveryLabel, featuredAndRest, featuredCategory, formatSize, pendingUpdateLine,
   resolveStoreLocale, reviewCancelLabel, reviewConfirmLabel, reviewPageTitle, reviewTitle,
   rowMeta, searchText, storeCopy, storePresentation, versionTransition,
-  visibleApps } from '../client/store-ux.js';
+  searchKey, visibleApps } from '../client/store-ux.js';
 
 const presentations = {
   'a': { category: '暮らし', tagline: '予定を、手元に。' },
@@ -230,4 +230,15 @@ test('AWAI-4258: Android res/values (English default) and res/values-ja (Japanes
       assert(!JAPANESE_RE.test(v), `Default English XML ${enRel} key ${k} contains Japanese: ${v}`);
     }
   }
+});
+
+test('D90: search ignores spaces, letter width, kana script, accents and case (AWAI-4358)',()=>{
+  const finds = (name, query) => searchKey(name).includes(searchKey(query));
+  for (const [name, query] of [['Yotei', 'Yotei '], ['Yotei', 'ｙｏｔｅｉ'], ['Yotei', 'YOTEI\u3000'], ['カレンダー', 'かれん'],
+    ['カレンダー', 'ｶﾚﾝﾀﾞｰ'], ['Awai Settings', 'awaisettings'], ['Café', 'cafe'], ['設定', '設定 '], ['ITONAMI', 'itonami']]) {
+    assert.ok(finds(name, query), `${query} finds ${name}`);
+  }
+  for (const [name, query] of [['Yotei', 'yotai'], ['カメラ', 'かれん'], ['ガス', 'かす']]) assert.ok(!finds(name, query), `${query} does not find ${name}`);
+  assert.equal(searchKey('  \u3000'), '');
+  assert.equal(visibleApps(apps, { query: 'ｙｏｔｅｉ ', category: 'おすすめ' }, deps).length, 1);
 });

@@ -1703,6 +1703,16 @@
           "delta": 1,
           "state": "done",
           "basis": "suite check D89: FAIL on main db0e7253, PASS on the fix, emulator-5554"
+        },
+        {
+          "actionId": "search-as-typed",
+          "label": "Compare search text without spaces, letter width, kana script, accents and case",
+          "step": "network-awai/awai-os claude/awai-4358-appsearch",
+          "needsOwner": false,
+          "costHours": 0.6,
+          "delta": 1,
+          "state": "done",
+          "basis": "emulator-5554: 'yotei ' typed on the keyboard showed No matching apps before, Yotei after; suite check D90"
         }
       ],
       "history": [
@@ -2235,11 +2245,16 @@
           "at": "2026-12-10T18:21:51Z",
           "measured": 0,
           "note": "tick-119: PC setup (#553) walked step by step. D89 (a scrolling step hid its buttons with no sign of it) found and fixed in #1093; order, Back and completion to Home are right. Restarting on step 8 resumes on step 7, one press back: left as is. 0 open."
+        },
+        {
+          "at": "2026-12-10T18:42:31Z",
+          "measured": 0,
+          "note": "tick-121: D90 (All apps and Store search found nothing after a typed space, full-width letters, or hiragana for a katakana name) found and fixed. 0 open."
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T18:21:51Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-119"
+      "measuredAt": "2026-12-10T18:42:31Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-121"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2257,8 +2272,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 1,
-      "measuredAt": "2026-12-10T18:33:52Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-120",
+      "measuredAt": "2026-12-10T18:42:31Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-121",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2816,6 +2831,11 @@
           "at": "2026-12-10T18:33:52Z",
           "measured": 1,
           "note": "tick-120 Home probe (PC setup by keyboard at 3 window and text sizes, in airplane mode, to Settings and back, all 9 steps in Japanese) found nothing, the first clean one since tick-104. Window Home probe ticks 110, 111, 114, 119, 120 = 1+1+2+1+0 = 5/5 = 1.0."
+        },
+        {
+          "at": "2026-12-10T18:42:31Z",
+          "measured": 1,
+          "note": "tick-121 Home probe (search text as typed) found D90. Window Home probe ticks 111, 114, 119, 120, 121 = 1+2+1+0+1 = 5/5 = 1.0."
         }
       ]
     },
@@ -5351,11 +5371,16 @@
           "at": "2026-12-10T18:21:51Z",
           "measured": 10,
           "note": "D89 (#1093) added. RC 132 is cut from 1fba79ea, so D89 waits for the RC after it."
+        },
+        {
+          "at": "2026-12-10T18:42:31Z",
+          "measured": 11,
+          "note": "D90 added. RC 132 is cut from 1fba79ea, so D89 and D90 wait for the RC after it."
         }
       ],
-      "measured": 10,
-      "measuredAt": "2026-12-10T18:21:51Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-119"
+      "measured": 11,
+      "measuredAt": "2026-12-10T18:42:31Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-121"
     },
     {
       "blockerId": "b-suite-stale-checks",
