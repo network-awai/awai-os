@@ -5309,6 +5309,26 @@
           "delta": 0,
           "state": "done",
           "basis": "2026-12-10T16:53:14Z to 17:45:19Z: 68 PASS, 0 FAIL, 0 UNRELIABLE, emulator-5554, debug-signed APKs. Does not cover #553 (PC setup), the release-signed Home v21, or any device."
+        },
+        {
+          "actionId": "suite-870ca47d",
+          "label": "Full Home and Itonami UI suite on main 870ca47d, for the RC after 132",
+          "step": "workspaces/claude/awai-home-ui-loop/tick-122/README.md",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "done",
+          "basis": "2026-12-10T18:48:28Z to 19:42:36Z: 68 PASS, 2 FAIL (check faults, fixed and rerun), 0 UNRELIABLE; median free CPU 77 %; emulator-5554, debug-signed APKs"
+        },
+        {
+          "actionId": "unlock-1password-rc132",
+          "label": "Unlock 1Password so the Home signing of RC 132 can be retried before the 2026-12-11T03:00Z freeze",
+          "step": "owner; then the Awai OS session",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": -4,
+          "state": "proposed",
+          "basis": "workspaces/claude/awai-rc132-sign/sign-home.log: op item get timed out. RC 132 carries D81, D82, D85 and D86."
         }
       ],
       "history": [
@@ -5376,11 +5396,16 @@
           "at": "2026-12-10T18:42:31Z",
           "measured": 11,
           "note": "D90 added. RC 132 is cut from 1fba79ea, so D89 and D90 wait for the RC after it."
+        },
+        {
+          "at": "2026-12-10T20:01:45Z",
+          "measured": 11,
+          "note": "Unchanged. Main 870ca47d: 68 of 70 checks in one unbroken run, and the other two passed after their checks were fixed (tick-122); not 70 of 70 in one run. The binding step is RC 132's Home signing, which timed out waiting for 1Password at 2026-12-10T17:52Z with no change seen in its folder since."
         }
       ],
       "measured": 11,
-      "measuredAt": "2026-12-10T18:42:31Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-121"
+      "measuredAt": "2026-12-10T20:01:45Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-122"
     },
     {
       "blockerId": "b-suite-stale-checks",
@@ -5395,8 +5420,8 @@
       "threshold": 0,
       "probe": "suite.sh result.txt FAIL lines reclassified by rerun with readiness waits (tick-105 method: before/after logs)",
       "measured": 0,
-      "measuredAt": "2026-12-10T17:45:51Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-118",
+      "measuredAt": "2026-12-10T20:01:45Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-122",
       "actions": [
         {
           "actionId": "readiness-waits-105",
@@ -5467,6 +5492,16 @@
           "delta": -18,
           "state": "done",
           "basis": "18 false FAILs in tick-117, 0 in tick-118. A display that sleeps and wakes inside one check is not caught."
+        },
+        {
+          "actionId": "d85-d90-checks",
+          "label": "D85 ignores the minute turning over; D90 taps the field before typing",
+          "step": "workspaces/claude/awai-home-ui-loop/firstload.sh, searchtext.sh",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -2,
+          "state": "done",
+          "basis": "D90 false FAIL reproduced with the page's event log: keys went to BUTTON:Back"
         }
       ],
       "history": [
@@ -5499,6 +5534,11 @@
           "at": "2026-12-10T17:45:51Z",
           "measured": 0,
           "note": "tick-118: 68 of 68 in one unbroken run on main 1fba79ea, 0 false FAILs. Before it, tick-116 had 1 false FAIL (D69) and 1 UNRELIABLE (T84), and tick-117 had 18 false FAILs: T83 restarts SystemUI with the test PIN set, and the lock screen then turns the display off after 10 s."
+        },
+        {
+          "at": "2026-12-10T20:01:45Z",
+          "measured": 0,
+          "note": "tick-122: the full suite on 870ca47d gave 68 PASS, 2 FAIL (D85, D90), both from the checks: D85 counted the minute turning over as a page state; D90 typed into a field that only a script had focused, so Android moved focus to Back and the typed space pressed it. Both fixed; D85, D89 and D90 then passed together three times."
         }
       ]
     },
