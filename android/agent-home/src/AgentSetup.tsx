@@ -4,7 +4,7 @@
 // step (AWAI-4341) using the shared agent-home tokens and styles.
 // Never writes user_setup_complete or device_provisioned.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   getSetupCopy,
   networkSummary,
@@ -182,6 +182,14 @@ export function AgentSetup({
     if (currentStep) {
       headingRef.current?.focus();
     }
+  }, [currentStep, detailOpen]);
+
+  // AWAI-4358 D92: the second click of a double click landed on the next step's button, which had just been drawn in the
+  // same place: the account step was answered "Set up later" without being seen. A press in a view's first half second
+  // was not meant for it. The press is judged by its own time, so one that waited for a busy page is dropped as well.
+  const shownAt = useRef(-Infinity);
+  useLayoutEffect(() => {
+    shownAt.current = performance.now();
   }, [currentStep, detailOpen]);
 
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -662,6 +670,12 @@ export function AgentSetup({
     <section
       className={`ah-setup${isPC ? " ah-setup-pc" : ""}`}
       data-stage={step}
+      onClickCapture={(e) => {
+        if (e.timeStamp - shownAt.current < 500) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
       data-pc={String(isPC)}
       data-motion-reduced={String(motionReduced)}
       data-short-for-text={String(shortForText)}
