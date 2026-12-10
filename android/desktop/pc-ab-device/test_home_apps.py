@@ -809,6 +809,12 @@ class MakeBehaviour(unittest.TestCase):
 
 
 class ApplyWiring(unittest.TestCase):
+    def test_home_press_resets_page_zoom(self):
+        # AWAI-4358 D93: at 3x nothing on Home could be read, and the Home button kept the zoom.
+        java = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        self.assertIn('if("home".equals(mode()))resetZoom();', java)
+        self.assertIn("web.zoomBy(0.02f)", java)
+
     def test_apply_sh_applies_home_and_taskbar_patches(self):
         apply = (HERE / "apply.sh").read_text()
         self.assertIn("virtio-common-awai-apps.patch", apply)
