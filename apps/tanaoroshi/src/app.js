@@ -57,17 +57,17 @@ function claims(list, where) {
   return el('ul', { className: 'claims' }, list.map((c) => el('li', {}, key(c.grade), el('p', { textContent: c.origin }), el('small', { textContent: [where ? c.path : null, c.label, c.at ? day(c.at) : null, c.issue, c.evidence].filter(Boolean).join('・') }))));
 }
 function detail(w) {
-  const first = w.own[0] ?? w.above[0];
-  $('detail').replaceChildren(
-    el('h2', { id: 'place-name', textContent: w.path.split('/').pop() || w.path }),
-    el('p', {}, key(w.grade), ' ', el('strong', { textContent: w.said[0]?.origin ?? first?.origin ?? '来歴は不明です' })),
-    el('p', { className: 'awai-muted awai-caption', textContent: `${w.label}：${w.meaning}` }),
-    el('dl', {}, [['大きさ', `${size(w.bytes)}${w.kind === 'フォルダー' ? `（${num(w.files)} ファイル、うち不明 ${size(w.unknownBytes)}）` : ''}`], ['作成', day(w.created)], ['更新', day(w.modified)], ['所有者', w.owner ?? '不明']].flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])),
+  const first = w.own[0] ?? w.above[0], v = volumeOf(w.volume), root = w.path === v.root; // a disk as a whole has no origin
+  $('detail').replaceChildren(...[
+    el('h2', { id: 'place-name', textContent: root ? diskName(v) : w.path.split('/').pop() }),
+    root ? el('p', { textContent: `中身の ${percent(w.bytes ? 1 - w.unknownBytes / w.bytes : null)} は来歴がわかっています。` }) : el('p', {}, key(w.grade), ' ', el('strong', { textContent: w.said[0]?.origin ?? first?.origin ?? '来歴は不明です' })),
+    root ? null : el('p', { className: 'awai-muted awai-caption', textContent: `${w.label}：${w.meaning}` }),
+    el('dl', {}, [['大きさ', `${size(w.bytes)}${w.kind === 'フォルダー' ? `（${num(w.files)} ファイル、うち不明 ${size(w.unknownBytes)}）` : ''}`], ...(root ? [['棚卸し', day(w.scannedAt)]] : [['作成', day(w.created)], ['更新', day(w.modified)], ['所有者', w.owner ?? '不明']])].flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])),
     w.said.length ? el('ul', { className: 'claims' }, w.said.map((s) => el('li', {}, el('span'), el('p', { textContent: '書き足した来歴: ' + s.origin }), el('small', { textContent: `${s.path}・${day(s.at)}` })))) : null,
     w.own.length ? claims(w.own) : null,
     w.above.length ? el('details', { open: !w.own.length }, el('summary', { textContent: `上のフォルダーの記録（${w.above.length}）` }), claims(w.above, true)) : null,
     w.events.length ? el('ul', { className: 'claims' }, w.events.map((e) => el('li', {}, el('span'), el('p', { textContent: `${EVENTS[e.kind]}${e.was ? `（元: ${e.was}）` : ''}` }), el('small', { textContent: day(e.at) })))) : null,
-    el('div', { className: 'row' }, el('button', { type: 'button', textContent: '来歴を書き足す', on: () => note(w) })));
+    el('div', { className: 'row' }, el('button', { type: 'button', textContent: '来歴を書き足す', on: () => note(w) }))].filter(Boolean));
 }
 const EVENTS = { created: '増えた', changed: '変わった', moved: '移動した', removed: 'なくなった' };
 function item(i, bytes = i.bytes, full = false) {
