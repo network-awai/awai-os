@@ -367,7 +367,23 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
   if (!client) { main.append(banner({ tone: 'error', title: L('通信の宣言を確認できません', 'Network declaration could not be confirmed'), body: L('この端末では取得も発注もできません。何も送信していません。', 'This device can neither get data nor place orders. Nothing was sent.') })); return; }
   if (state.key === undefined) { state.key = null; loadKey(keyStore).then((k) => { state.key = k; draw(); }).catch(() => { state.key = null; }); }
 
-  function draw() { root.replaceChildren(); renderTorihiki({ root, page, el, button, notify, client, state, keyStore, timeFormat }); }
+  // AWAI-4358 D65: every control (tabs, Buy/Sell, segments, chips) calls draw(), which rebuilds the page, so a keyboard
+  // user's focus fell to <body> after each activation (7 of 7 controls measured). draw() now puts focus back on the
+  // same control in the new page (by id, else by tag, text and position); when the control is gone (a new view), on
+  // the page heading so the change is announced.
+  function draw() {
+    const a = document.activeElement, keep = a && a !== document.body && root.contains(a) ? focusKey(a) : null;
+    root.replaceChildren(); renderTorihiki({ root, page, el, button, notify, client, state, keyStore, timeFormat });
+    if (keep && document.activeElement === document.body) restoreFocus(keep);
+  }
+  function focusKey(a) { const text = (a.getAttribute('aria-label') || a.textContent || '').trim(); const same = [...root.querySelectorAll(a.tagName)].filter((x) => (x.getAttribute('aria-label') || x.textContent || '').trim() === text); return { id: a.id, tag: a.tagName, text, n: Math.max(0, same.indexOf(a)) }; }
+  function restoreFocus(k) {
+    const byId = k.id ? root.querySelector(`#${CSS.escape(k.id)}`) : null;
+    const same = byId ? [byId] : [...root.querySelectorAll(k.tag)].filter((x) => (x.getAttribute('aria-label') || x.textContent || '').trim() === k.text);
+    const t = same[Math.min(k.n, same.length - 1)];
+    if (t && !t.disabled) { t.focus({ preventScroll: true }); return; }
+    const h = root.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }
   function noticeFor(e, retry) {
     return denied(e) ? { tone: 'info', title: L('拒否しました', 'Declined'), body: state.at ? L(`何も送信していません。表示中の値は ${time(state.at)} の取得のままです。`, `Nothing was sent. The values shown are still from ${time(state.at)}.`) : L('何も送信していません。必要なときにもう一度取得できます。', 'Nothing was sent. You can get the data again when you need it.') }
       : { tone: 'error', title: L('取得できませんでした', 'Could not get the data'), body: L(`${e.message} 値は推測しません。`, `${e.message} Values are not guessed.`), retry };
