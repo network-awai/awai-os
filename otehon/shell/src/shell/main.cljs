@@ -303,7 +303,7 @@
      [:p (if (some-> status .-saved)
            "認証情報はこのブラウザーに保存済みです。同じブラウザーで http://127.0.0.1:8906/ を開くと、有効期限内は再認証なしで復元します。"
            "認証情報の保存を確認しています。")]
-     [:p "端末鍵はIndexedDB、署名済みセッションはローカルストレージに保存します。ブラウザーのデータ削除・別プロファイル・別アドレスには引き継がれません。"]
+     [:p "端末鍵と署名済みセッションはこのブラウザーに保存します。保存データを削除すると再認証が必要です。別のプロファイルやアドレスには引き継がれません。"]
      [:p {:role "status"}
       (cond
         (true? (some-> status .-persistent)) "ストレージの自動削除からの保護: 有効"
@@ -521,10 +521,13 @@
        (-> (deviceDid)
            (.catch (fn [_] (set-setup-error :deviceKeyUnavailable) nil))
            (.then (fn [value]
-                    (when value (set-account (loadSession value)))
-                    (-> (.read setupState)
-                        (.then (fn [done] (set-finished done) (set-did value) (set-did-ready true)))
-                        (.catch (fn [_] (set-setup-error :setupStateUnavailable) (set-did value) (set-did-ready true))))))) js/undefined)
+                    (-> (if value (loadSession value) (js/Promise.resolve nil))
+                        (.then set-account)
+                        (.catch (fn [_] (set-setup-error :accountStateUnavailable)))
+                        (.then (fn [_]
+                                 (-> (.read setupState)
+                                     (.then (fn [done] (set-finished done) (set-did value) (set-did-ready true)))
+                                     (.catch (fn [_] (set-setup-error :setupStateUnavailable) (set-did value) (set-did-ready true)))))))))) js/undefined)
      #js [])
     (useEffect
      (fn []
@@ -536,6 +539,7 @@
                     " dapps=" dapps))) js/undefined)
      #js [zenoh matter open did])
     [:<>
+     (when (and open setup-error) [:p.problem {:role "alert"} (ui/t locale setup-error)])
      (when (and android? host-checking (nil? route) (not open))
       [:main.chat.net-view.android-entry [:div.net-body [:p {:role "status"} (ui/t locale :checkingHostAccount)]]])
      (when android?
@@ -578,9 +582,13 @@
         (fn []
          (if host-account
            (do (set-host-paused true)
-               (try (.setItem js/localStorage host-account-paused-key "true") (catch :default _ nil)))
-           (do (clearSession) (set-proofs #js {}) (set-account nil)))
-         (when android? (go-local)))
+               (try (.setItem js/localStorage host-account-paused-key "true") (catch :default _ nil))
+               (when android? (go-local)))
+           (-> (clearSession)
+               (.then (fn [_]
+                        (set-setup-error nil) (set-proofs #js {}) (set-account nil)
+                        (when android? (go-local))))
+               (.catch (fn [_] (set-setup-error :signOutNotSaved))))))
         (when android? go-local)
         locale]))]))
 

@@ -449,10 +449,26 @@ try {
     await until(`${dappCount} === ${EXPECTED_DAPPS}`, "apps after reload");
   });
   await step("tamper_returns_to_login", async () => {
-    await evaluate(`(() => {
-      const saved = JSON.parse(localStorage.getItem('otehon.account.v1'));
-      saved.response.address = ${JSON.stringify(randomWallet().address)};
-      localStorage.setItem('otehon.account.v1', JSON.stringify(saved));
+    await evaluate(`(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const open = indexedDB.open('otehon-device', 1);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      try {
+        await new Promise((resolve, reject) => {
+          const transaction = db.transaction('keys', 'readwrite');
+          const store = transaction.objectStore('keys');
+          const read = store.get('otehon.account.v1');
+          read.onsuccess = () => {
+            const saved = read.result;
+            saved.response.address = ${JSON.stringify(randomWallet().address)};
+            store.put(saved, 'otehon.account.v1');
+          };
+          transaction.oncomplete = resolve;
+          transaction.onabort = () => reject(transaction.error);
+        });
+      } finally { db.close(); }
     })()`);
     await send("Page.reload");
     await sleep(1500);
