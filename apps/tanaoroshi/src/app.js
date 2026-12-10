@@ -132,9 +132,9 @@ const HOST = { urgent: '足りません', busy: '余裕が少ない', watch: '�
 function activity(r) {
   if (!r) return;
   const p = r.plan, e = r.energy, now = { cpu: r.cpu.free === null ? '不明' : `空き ${Math.round(r.cpu.free * 100)}%`, memory: `スワップ ${r.memory.swapUsedBytes === null ? '不明' : size(r.memory.swapUsedBytes)}`,
-    disk: r.disk ? `${size(r.disk.readBytesPerSec + r.disk.writeBytesPerSec)}/秒` : '不明', network: r.network ? `${size(r.network.bytesPerSec)}/秒` : '不明', energy: e.batteryPercent === null ? 'バッテリーなし' : `バッテリー ${e.batteryPercent}%` };
+    disk: r.disk ? `${size(r.disk.readBytesPerSec + r.disk.writeBytesPerSec)}/秒` : '不明', network: r.network ? `${size(r.network.bytesPerSec)}/秒` : '不明', energy: e.batteryPercent === null ? 'バッテリーなし' : `バッテリー ${e.batteryPercent}%${e.onBattery ? '' : e.batteryMilliamps < 0 ? '（充電が追いつかない）' : ''}` };
   $('activity').replaceChildren(el('article', { className: 'disk' }, el('h2', { textContent: 'Mac の動作' }),
-    el('p', { textContent: p.constraint ? `いまの制約は${RESOURCES[p.constraint][0]}です。最も使っているのは ${p.users[p.constraint][0]?.name ?? '不明'}。` : '足りないものはありません。' }),
+    el('p', { textContent: p.constraint === 'energy' ? 'いまの制約は電源です。バッテリーが減っています。' : p.constraint ? `いまの制約は${RESOURCES[p.constraint][0]}です。最も使っているのは ${p.users[p.constraint][0]?.name ?? '不明'}。` : '足りないものはありません。' }),
     el('div', { className: 'measures' }, Object.entries(RESOURCES).map(([k, [name, field, show]]) => el('div', { className: 'measure' }, el('p', { textContent: name }), el('p', { className: 'big', textContent: now[k] }), el('p', { className: 'awai-muted awai-caption', textContent: HOST[p.levels[k]] }),
       el('ol', { className: 'uses', ariaLabel: `${name}の使用が多い順` }, p.users[k].map((g) => el('li', {}, el('span', { textContent: g.name === 'macOS' ? 'macOS（その他）' : g.name }), el('span', { textContent: show(g[field]) }))))))),
     el('p', { className: 'awai-muted awai-caption', textContent: `${day(r.at)} に測定。ディスクの内訳は、${r.processes} 個中 ${r.readable} 個のプロセスの分です。` })));

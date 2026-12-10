@@ -123,7 +123,9 @@ def swaps():
 def energy():
     batt, therm = sh("pmset", "-g", "batt"), sh("pmset", "-g", "therm")
     pct, speed, warn = re.search(r"(\d+)%", batt), re.search(r"CPU_Speed_Limit\s*=\s*(\d+)", therm), re.search(r"warning level[^\n]*=\s*(\d+)", therm, re.I)
-    return {"onBattery": "Battery Power" in batt, "batteryPercent": int(pct[1]) if pct else None, "hot": bool((speed and int(speed[1]) < 100) or (warn and int(warn[1]) > 0))}
+    amps = re.search(r'"InstantAmperage" = (\d+)', sh("ioreg", "-rn", "AppleSmartBattery", "-w0"))
+    flow = int(amps[1]) - (1 << 64 if int(amps[1]) >> 63 else 0) if amps else None  # mA; below 0 the battery is running down
+    return {"onBattery": "Battery Power" in batt, "batteryMilliamps": flow, "batteryPercent": int(pct[1]) if pct else None, "hot": bool((speed and int(speed[1]) < 100) or (warn and int(warn[1]) > 0))}
 
 
 def measure(seconds):

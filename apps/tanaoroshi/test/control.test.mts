@@ -66,6 +66,8 @@ test("the resource nearest its end is the constraint, and its largest user comes
   assert.equal(control.host_plan(reading({ cpu: { free: 0.16, load: 1 }, memory: { pressure: 4 } }), null).constraint, "memory");
   assert.equal(control.host_plan(reading({ disk: { msPerOperation: 25 } }), null).constraint, "disk");
   assert.equal(control.host_plan(reading({ energy: { onBattery: true, batteryPercent: 15 } }), null).constraint, "energy");
+  assert.equal(control.host_plan(reading({ energy: { onBattery: false, batteryMilliamps: -141, batteryPercent: 9 } }), null).constraint, "energy", "a charger too weak for the load");
+  assert.equal(control.host_plan(reading({ energy: { onBattery: false, batteryMilliamps: 900, batteryPercent: 9 } }), null).constraint, null);
 });
 test("a reading macOS refused is unknown, and a busy network is not called a constraint", () => {
   const p = control.host_plan(reading({ cpu: { free: null }, memory: { pressure: 0 }, disk: null, network: { bytesPerSec: 1e12 } }), null);
