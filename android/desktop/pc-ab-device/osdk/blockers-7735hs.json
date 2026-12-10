@@ -2272,8 +2272,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-10T20:48:11Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-125",
+      "measuredAt": "2026-12-10T20:56:42Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-126",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2474,6 +2474,16 @@
           "delta": 0,
           "state": "done",
           "basis": "zoom 3.05 stayed after Home before, 1.0 after; suite check D93 (fails on the old APK)"
+        },
+        {
+          "actionId": "page-settle",
+          "label": "A pointer click in a new page's first half second is ignored, so a double click cannot press the next page",
+          "step": "network-awai/awai-os claude/awai-4358-dblpage",
+          "needsOwner": false,
+          "costHours": 0.6,
+          "delta": 0,
+          "state": "done",
+          "basis": "1024x600, two clicks 0.3 s apart on All apps: Phone opened before, stays on All apps after; suite check D94 (fails on the old APK)"
         }
       ],
       "history": [
@@ -2866,6 +2876,11 @@
           "at": "2026-12-10T20:48:11Z",
           "measured": 0.8,
           "note": "tick-125 new Home angle (browser habits: page zoom, select all, drag, reload keys) found D93. Window Home probe ticks 119, 120, 121, 124, 125 = 1+0+1+1+1 = 4/5 = 0.8."
+        },
+        {
+          "at": "2026-12-10T20:56:42Z",
+          "measured": 0.8,
+          "note": "tick-126 follow-up of the double-click angle at nine window sizes found D94. Window Home probe ticks 120, 121, 124, 125, 126 = 0+1+1+1+1 = 4/5 = 0.8."
         }
       ]
     },
@@ -5461,11 +5476,16 @@
           "at": "2026-12-10T20:48:11Z",
           "measured": 14,
           "note": "D93 (Home page zoom) added. RC 132 does not carry it."
+        },
+        {
+          "at": "2026-12-10T20:56:42Z",
+          "measured": 15,
+          "note": "D94 (Home double click) added. RC 132 does not carry it."
         }
       ],
-      "measured": 14,
-      "measuredAt": "2026-12-10T20:48:11Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-125"
+      "measured": 15,
+      "measuredAt": "2026-12-10T20:56:42Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-126"
     },
     {
       "blockerId": "b-suite-stale-checks",
