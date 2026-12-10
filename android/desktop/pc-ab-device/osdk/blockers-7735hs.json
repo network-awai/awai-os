@@ -2751,8 +2751,8 @@
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.4,
-      "measuredAt": "2026-12-10T04:14:18Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-95",
+      "measuredAt": "2026-12-10T10:50:52Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-108",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2904,6 +2904,11 @@
           "at": "2026-12-10T09:46:58Z",
           "measured": 0.4,
           "note": "tick-106: D79 (Torihiki startup redraw scrolls to top; fixed #1041, not device-tested) found while classifying T79. Not a new-angle probe tick, so the window stays 0.4."
+        },
+        {
+          "at": "2026-12-10T10:50:52Z",
+          "measured": 0.4,
+          "note": "tick-108 new Itonami angle (reminders) found D80. Window Itonami ticks 92-95, 108 = 0+1+0+0+1 = 2/5 = 0.4"
         }
       ]
     },
@@ -4693,9 +4698,9 @@
         "kind": "ledger",
         "how": "count the angles below that have a tick with evidence in workspaces/claude/awai-home-ui-loop/. Covered: dark-theme (tick-80/81, D61); font-scale (tick-81/82, D62/D63); locale (tick-81/82, D62/D63); rotation (tick-90, D69); display-cutout (tick-83); process-death (cfg-state.sh KIND=death); system-back (tick-88, D67); keyboard-focus (tick-87, D65/D66); input-validation (tick-86, D64); date-time-picker (tick-85); list-content (long text, mixed dates) (tick-63, tick-89, D68); touch-target-size (tick-91, D70). Open: screen-reader names and roles (TalkBack); text and control colour contrast; network error and denied-consent states; Yotei reminders/notifications; multi-window and resizable window; startup time and jank; data limits (200 events). Covered means one probe ran, not that the angle is exhaustively tested."
       },
-      "measured": 0.84,
-      "measuredAt": "2026-12-10T04:14:18Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-95",
+      "measured": 0.89,
+      "measuredAt": "2026-12-10T10:50:52Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-108",
       "actions": [
         {
           "actionId": "angle-1",
@@ -4734,8 +4739,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0.053,
-          "state": "proposed",
-          "basis": "not probed yet"
+          "state": "done",
+          "basis": "workspaces/claude/awai-home-ui-loop/tick-108: Yotei sends no reminders by design (0 notifications, 0 alarms, no permission; the screen says so). Found D80 (an event whose time arrives stays upcoming until a refresh), fixed #1044"
         },
         {
           "actionId": "angle-5",
@@ -4798,6 +4803,11 @@
           "at": "2026-12-10T04:15:56Z",
           "measured": 0.84,
           "note": "Review: 16 of 19. angle-3 (network error, denied consent) waits on the owner because consent dialog buttons are not pressed by the loop; 16 of the 18 angles reachable without the owner are done."
+        },
+        {
+          "at": "2026-12-10T10:50:52Z",
+          "measured": 0.89,
+          "note": "tick-108: angle-4 (reminders) probed. 17 of 19. Left: angle-7 (data limits), and angle-3, which waits on the owner."
         }
       ]
     },
