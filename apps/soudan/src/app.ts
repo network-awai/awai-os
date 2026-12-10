@@ -13,8 +13,7 @@ import {
 } from './operations.ts';
 import {createShareHandler, createWebParityHandler, detectExecutionRoute} from './send.ts';
 import {DEFAULT_INFERENCE_CONFIG, OFFICIAL_ROUTE_KEYS} from './inference.ts';
-import {createSoudanSdkStore} from './sdk-store.ts';
-import {createSessionHost} from './storage.ts';
+import {createDeviceStore} from './device-store.ts';
 import {createFormSession} from './form-session.ts';
 
 bind_native(document.documentElement, {tonal: '.tonal', text: '.link'});
@@ -93,7 +92,6 @@ const broker = createClientOperationBroker({
 });
 
 document.documentElement.lang = locale;
-const host = createSessionHost();
 const $ = id => document.getElementById(id);
 const say = text => { $('status').textContent = text; };
 function el(tag, text, cls) {
@@ -105,34 +103,16 @@ function el(tag, text, cls) {
 const PARAMS = {'summary.tooLong': {max: LIMITS.summary}, 'timeline.event': {max: LIMITS.event}};
 const problemText = key => t(key, PARAMS[key] ?? {});
 
-let revision = 0;
 let pendingDeletePreview = null;
 let lastDryRunText = '';
 
-const store = createSoudanSdkStore({
+const {host, store, load: loadSaved} = createDeviceStore({
+  win: window,
   locale,
   broker,
   inferenceConfig: DEFAULT_INFERENCE_CONFIG,
   route: execRoute,
   surface: execSurface,
-  onPersist: async nextState => {
-    try {
-      const saved = await host.write({expectedRevision: revision, data: nextState});
-      revision = saved.revision;
-      return {ok: true};
-    } catch (e) {
-      if (e?.code === 'state-conflict') {
-        try {
-          const latest = await host.read();
-          revision = latest.revision;
-          return {ok: false, conflict: true, code: 'state-conflict', reloadedState: latest.data};
-        } catch {
-          return {ok: false, conflict: true, code: 'state-conflict'};
-        }
-      }
-      return {ok: false, conflict: false, code: e?.code ?? 'storage-unavailable'};
-    }
-  },
 });
 
 // Live form session (P1 #1, P1 #2, P2 #5): preserves live edits across Save and evidence add/remove,
@@ -167,9 +147,7 @@ function updateStateBadge() {
 
 async function load() {
   try {
-    const s = await host.read();
-    revision = s.revision;
-    store.setState(s.data);
+    await loadSaved();
     session.syncFromStore();
   } catch (e) {
     say(t('saveFailed', {code: e?.code ?? 'unknown'}));
@@ -762,7 +740,6 @@ function chrome() {
   $('nav-memo').textContent = t('nav.memo');
   $('nav-audit').textContent = t('nav.audit');
   $('footer-copy').textContent = t('footer');
-  $('footer-operator').textContent = t('footer.operator');
   $('footer-foreign').textContent = t('footer.foreignLink');
 }
 
@@ -770,7 +747,7 @@ window.addEventListener('hashchange', route);
 async function start() {
   chrome();
   try { await host.initialize(); } catch { say(t('host.failed')); }
-  $('environment').textContent = t('env.session');
+  $('environment').textContent = t('env.line', {runtime: t(host.info().runtime === 'web' ? 'env.web' : 'env.tauri')});
   await load();
   route();
 }

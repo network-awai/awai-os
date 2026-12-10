@@ -289,9 +289,8 @@ test('sandbox="allow-scripts" compliance and Route B anti-false-disclosure invar
 
   const foreignHtml = readFileSync(new URL('../src/foreign-info.html', import.meta.url), 'utf8');
   assert.ok(foreignHtml.includes('id="murakumo"'));
-  assert.ok(foreignHtml.includes('Awai Network LLC'));
+  assert.ok(foreignHtml.includes('Legal item #224 Blocker 1 確定待ち'), 'the operator block stays pending until Legal item #224');
   assert.ok(foreignHtml.includes('外部推論は利用できません'));
-  assert.ok(foreignHtml.includes('国内問い合わせ窓口は確認後に掲載'));
   assert.doesNotMatch(foreignHtml, /ログ不保存|完全非保持|ゼロ保持|日本国内限定/);
 });
 

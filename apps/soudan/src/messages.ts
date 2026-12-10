@@ -4,7 +4,6 @@
 const ja = {
   'app.title': 'Soudan — 自己整理メモツール',
   'app.subtitle': '相談前のメモを端末内で整理し、公的な相談窓口を案内する無料ツール',
-  'env.session': '下書きはこのセッション中のみ保持されます。',
   'memo.review': '相談に持参する内容を確認してください。',
   'memo.download': 'テキストをダウンロード',
   'nav.label': '表示の切り替え',
@@ -203,14 +202,12 @@ const ja = {
   'audit.actor.human': '利用者',
   'audit.actor.agent': 'エージェント',
   'footer': '法的助言ではなく弁護士に代わるものではありません。完全無料・広告なし・報酬の受領は一切ありません。',
-  'footer.operator': '運営者 Awai Network LLC',
   'footer.foreignLink': 'プライバシー',
 };
 
 const en = {
   'app.title': 'Soudan — Self-organization consultation memo tool',
   'app.subtitle': 'A free tool to organize consultation notes on your device and find public consultation services.',
-  'env.session': 'Drafts are available during this session.',
   'memo.review': 'Review the notes you plan to bring to your consultation.',
   'memo.download': 'Download text',
   'nav.label': 'Views',
@@ -409,7 +406,6 @@ const en = {
   'audit.actor.human': 'Human',
   'audit.actor.agent': 'Agent',
   'footer': 'Not legal advice and not a substitute for a lawyer. Completely free, no ads, no fees taken from anyone.',
-  'footer.operator': 'Operated by Awai Network LLC',
   'footer.foreignLink': 'Privacy',
 };
 
