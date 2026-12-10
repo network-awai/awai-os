@@ -295,6 +295,7 @@ export interface SetupCopy {
   setWallpaperScreensaverBtn: string;
   btnAccessibility: string;
   btnBack: string;
+  btnMore: string;
   btnGetStarted: string;
   btnSetUpLater: string;
   btnOpenAwai: string;
@@ -400,6 +401,7 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
       setWallpaperScreensaverBtn: "Set wallpaper and screensaver",
       btnAccessibility: "Accessibility",
       btnBack: "Back",
+      btnMore: "More",
       btnGetStarted: "Get started",
       btnSetUpLater: "Set up later",
       btnOpenAwai: "Open Awai",
@@ -506,6 +508,7 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
     setWallpaperScreensaverBtn: "壁紙とスクリーンセーバーを設定",
     btnAccessibility: "ユーザー補助",
     btnBack: "戻る",
+    btnMore: "続きを見る",
     btnGetStarted: "はじめる",
     btnSetUpLater: "あとで設定",
     btnOpenAwai: "Awai をひらく",
