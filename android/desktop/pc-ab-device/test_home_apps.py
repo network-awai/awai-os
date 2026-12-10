@@ -284,6 +284,13 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_focus_moves_to_neighbor_when_focused_control_is_removed(self):
+        # AWAI-4358 D74: uninstalling the app whose All apps tile had focus dropped focus to <body>.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("function nearKey(k){", js)
+        self.assertIn("cls:a.className,pos:", js)
+        self.assertIn("[k.n]||nearKey(k);", js)
+
     def test_home_keeps_loaded_objects_across_a_new_client(self):
         # AWAI-4358 D73: an app change made a new OSDK client and Home flashed its loading layout for a frame.
         tsx = (BUILD_PY.parent / "agent-home/src/AgentHome.tsx").read_text()
