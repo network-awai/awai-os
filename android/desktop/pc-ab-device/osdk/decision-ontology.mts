@@ -295,3 +295,32 @@ export const recordDecisionFact = defineCreateObjectAction({ objectType: decisio
 export const recordScoreSnapshot = defineCreateObjectAction({ objectType: scoreSnapshot, apiName: "record-score-snapshot", displayName: "Record Score Snapshot", description: "Record an option's scores for one set of inputs.", primaryKeyOption: "userInput" });
 export const recordScoreChange = defineCreateObjectAction({ objectType: scoreChange, apiName: "record-score-change", displayName: "Record Score Change", description: "Record how an option's scores moved between two snapshots.", primaryKeyOption: "userInput" });
 export const recordScoreContribution = defineCreateObjectAction({ objectType: scoreContribution, apiName: "record-score-contribution", displayName: "Record Score Contribution", description: "Record how much one changed input moved each score, and its cause.", primaryKeyOption: "userInput" });
+
+// ---- Who a question ends at, and what happens without an answer (AWAI-4357, decision-tree.mts) ----
+export const decisionRouting = defineObject({
+  apiName: "DecisionRouting",
+  displayName: "Decision Routing",
+  pluralDisplayName: "Decision Routings",
+  description: "Where one question ended in the decision tree: at the agent, a measurement, nothing, or the owner, and what happens if the owner says nothing. It grants nothing.",
+  primaryKeyPropertyApiName: "routingId",
+  titlePropertyApiName: "question",
+  properties: {
+    routingId: string,
+    itemId: string,
+    issueKey: string,
+    question: string,
+    routedAt: timestamp,
+    /** agent | measure | closed | owner */
+    endsAt: string,
+    /** The answers on the way, joined by " > ". */
+    path: string,
+    reason: string,
+    /** open | answered | default-taken */
+    state: string,
+    withoutAnswer: string,
+    /** Whether other work stands still until the owner answers. */
+    standsStill: boolean,
+    due: timestamp,
+  },
+});
+export const recordDecisionRouting = defineCreateObjectAction({ objectType: decisionRouting, apiName: "record-decision-routing", displayName: "Record Decision Routing", description: "Record where a question ended in the decision tree.", primaryKeyOption: "userInput" });
