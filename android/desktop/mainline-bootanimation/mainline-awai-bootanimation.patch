@@ -1,0 +1,7 @@
+diff --git a/Generic_x86_64/lineage_Generic_x86_64.mk b/Generic_x86_64/lineage_Generic_x86_64.mk
+--- a/Generic_x86_64/lineage_Generic_x86_64.mk
++++ b/Generic_x86_64/lineage_Generic_x86_64.mk
+@@ -6,2 +6,3 @@
+ # Inherit from those products. Most specific first.
++$(call inherit-product, device/mainline/generic/awai-bootanimation/product.mk)
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)

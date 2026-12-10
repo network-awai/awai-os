@@ -1,0 +1,15 @@
+{
+  // RETIRING (AWAI-4280, ADR 0031 decision 1): the live Worker still runs from this file and its
+  // Durable Object until the owner approves the cutover to the node service in deploy/topic-node.
+  // Do not deploy it again; the cutover deletes the Worker and its Durable Object class.
+  // mailbox.awai.network (ADR 0051 D2), in the same account and zone as relay.awai.network.
+  "name": "network-awai-mailbox",
+  "account_id": "4da88288dc30d9ee257f319d3c33ecf0",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "routes": [{ "pattern": "mailbox.awai.network", "custom_domain": true }],
+  "durable_objects": { "bindings": [{ "name": "TOPIC", "class_name": "Topic" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Topic"] }],
+  // Topics and traffic are not logged.
+  "observability": { "enabled": false }
+}

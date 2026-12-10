@@ -1,0 +1,1 @@
+{"identifier": "murakumo-local", "description": "Bounded on-device model lifecycle and text generation. No network: this app has no INTERNET permission; model downloads are in Murakumo Net (network.awai.murakumo.net). No remote inference, filesystem or arbitrary network commands.", "windows": ["main"], "permissions": ["allow-inference-operation"]}

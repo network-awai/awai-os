@@ -1,0 +1,220 @@
+{
+  "profileId": "awai-7735hs-ship-os",
+  "issueKey": "AWAI-4349",
+  "device": "7735HS PC (pc-ab-device)",
+  "criteria": [
+    {
+      "id": "user-release-keys",
+      "label": "user build signed with release keys",
+      "required": true,
+      "probe": "target-files SYSTEM/build.prop: ro.build.type=user and ro.build.tags=release-keys",
+      "basis": "user builds close adb over TCP (fact user-no-adb-tcp); shipping builds are user"
+    },
+    {
+      "id": "avb-ab",
+      "label": "AVB on and A/B updates",
+      "required": true,
+      "probe": "target-files META/misc_info.txt: avb_enable=true and ab_update=true",
+      "basis": "OTA and rollback depend on A/B; GBL verifies AVB"
+    },
+    {
+      "id": "standard-apps",
+      "label": "standard apps in the image: Murakumo, Itonami, Gaka, Dougaka, Drive, Store",
+      "required": true,
+      "probe": "target-files SYSTEM/product/app/AwaiStandard{Murakumo,Itonami,Gaka,Dougaka,Drive,ItonamiStore}",
+      "basis": "decisions-7735hs goal; owner decision apps-bundled"
+    },
+    {
+      "id": "agent-access",
+      "label": "sanctioned agent access (AwaiAgentAccess setup step)",
+      "required": true,
+      "probe": "target-files SYSTEM/system_ext/priv-app/AwaiAgentAccess",
+      "basis": "owner: Awai OS is operated by AI agents (fact agent-operated); task setup-agent-rc"
+    },
+    {
+      "id": "product-signed-ota",
+      "label": "product-signed OTA published with an Ed25519-signed manifest",
+      "required": true,
+      "probe": "ota-feed indexes.json entry for the build and its manifest signature",
+      "basis": "customer and pilot units update only from signed manifests"
+    },
+    {
+      "id": "boots-on-fleet-unit",
+      "label": "boots on a fleet unit under the GBL and TPM policy, AVB green and locked, no AWAI_EFI_REFUSED",
+      "required": true,
+      "probe": "Comet screen or adb: GBL log and Android boot; fleet dnsmasq lease",
+      "basis": "a build that does not boot on the real firmware and TPM cannot ship"
+    },
+    {
+      "id": "ota-from-installed",
+      "label": "OTA from the installed build applied on a unit with user data kept",
+      "required": true,
+      "probe": "unit readback after the OTA: build incremental, app list, /data kept",
+      "basis": "decisions-7735hs task ota-unit2"
+    },
+    {
+      "id": "data-full-disk",
+      "label": "/data uses the whole disk in the factory layout",
+      "required": true,
+      "probe": "factory image GPT: p13 userdata size against the disk",
+      "basis": "decisions-7735hs goal; facts userdata-16g and p14-after-userdata"
+    }
+  ],
+  "candidates": [
+    {
+      "build": "1796450117",
+      "label": "RC 1796450117",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450117.zip: ro.build.type=user, ro.build.tags=release-keys"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450117.zip: avb_enable=true, ab_update=true"
+        },
+        "standard-apps": {
+          "value": "fail",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450117.zip: only AwaiStandardItonamiStore"
+        },
+        "agent-access": {
+          "value": "fail",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450117.zip: no AwaiAgentAccess"
+        },
+        "product-signed-ota": {
+          "value": "unknown",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "no published OTA for 117 checked this tick"
+        },
+        "boots-on-fleet-unit": {
+          "value": "unknown",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "no unit readback of 117 recorded"
+        },
+        "ota-from-installed": {
+          "value": "unknown",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "no unit OTA readback to this build recorded"
+        },
+        "data-full-disk": {
+          "value": "fail",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "fact userdata-16g: p13 userdata is 16 GiB on a 256 GB disk; RC OTAs do not change the partition layout"
+        }
+      }
+    },
+    {
+      "build": "1796450123",
+      "label": "RC 1796450123",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450123.zip: ro.build.type=user, ro.build.tags=release-keys"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450123.zip: avb_enable=true, ab_update=true"
+        },
+        "standard-apps": {
+          "value": "fail",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450123.zip: only AwaiStandardItonamiStore"
+        },
+        "agent-access": {
+          "value": "fail",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450123.zip: no AwaiAgentAccess"
+        },
+        "product-signed-ota": {
+          "value": "pass",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "pilot feed (AWAI-4307) publishes 123"
+        },
+        "boots-on-fleet-unit": {
+          "value": "pass",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "unit #2 runs 1796450123 (read back 2026-12-07, AWAI-4333)"
+        },
+        "ota-from-installed": {
+          "value": "unknown",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "no unit OTA readback to this build recorded"
+        },
+        "data-full-disk": {
+          "value": "fail",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "fact userdata-16g: p13 userdata is 16 GiB on a 256 GB disk; RC OTAs do not change the partition layout"
+        }
+      }
+    },
+    {
+      "build": "1796450125",
+      "label": "RC 1796450125",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450125.zip: ro.build.type=user, ro.build.tags=release-keys"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450125.zip: avb_enable=true, ab_update=true"
+        },
+        "standard-apps": {
+          "value": "pass",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450125.zip: all six AwaiStandard apps"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "gad RC staging target-files-1796450125.zip: SYSTEM/system_ext/priv-app/AwaiAgentAccess"
+        },
+        "product-signed-ota": {
+          "value": "pass",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "pilot feed offers 117->125 and 123->125 (PR #741, OTA 8cdd4973, signed manifest)"
+        },
+        "boots-on-fleet-unit": {
+          "value": "unknown",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "not installed on any unit yet: b-adb-609cbf"
+        },
+        "ota-from-installed": {
+          "value": "unknown",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "no unit OTA readback to this build recorded"
+        },
+        "data-full-disk": {
+          "value": "fail",
+          "at": "2026-12-08T02:45:00Z",
+          "source": "fact userdata-16g: p13 userdata is 16 GiB on a 256 GB disk; RC OTAs do not change the partition layout"
+        }
+      }
+    }
+  ],
+  "platformConstraints": [
+    {
+      "id": "boot-order-sealed",
+      "statement": "Keep the firmware boot order PXE IPv4, PXE IPv6, UEFI OS on units commissioned with the current GBL. NVMe first makes GBL refuse its slot storage (AWAI_EFI_REFUSED=SLOT_STORAGE) and panic before Android.",
+      "evidence": "609cbf 2026-12-08: NVMe-first saved 02:23:41Z, GBL panic main.rs:183 seen 02:33Z, order restored 02:39:19Z, Android lease 02:41:37Z"
+    },
+    {
+      "id": "tpm-pcr4-7",
+      "statement": "GBL TPM NV indexes are bound to PCR4 and PCR7; changing the boot path or the GBL binary needs a TPM re-commission.",
+      "evidence": "decisions-7735hs fact tpm-pcr4-7"
+    },
+    {
+      "id": "no-gms",
+      "statement": "Awai OS ships without Google Mobile Services.",
+      "evidence": "decisions-7735hs fact no-gms"
+    }
+  ]
+}

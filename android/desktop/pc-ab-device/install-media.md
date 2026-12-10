@@ -1,0 +1,138 @@
+# Build an installation image from signed Awai PC target-files
+
+Use the stock disk from the same Android build as the signed target-files.
+Take the archive SHA-256 from the Mac signing record and the stock disk
+SHA-256 from the build record. On the Linux build host, with the matching
+Android host tools, run:
+
+```sh
+AWAI_ANDROID_ROOT="$ANDROID_ROOT" \
+AWAI_ANDROID_HOST_OUT="$ANDROID_HOST_OUT" \
+AWAI_TARGET_FILES_SHA256="$SIGNED_TARGET_FILES_SHA256" \
+AWAI_STOCK_DISK_SHA256="$STOCK_DISK_SHA256" \
+bash android/desktop/pc-ab-device/make-tf-disk.sh \
+  "$SIGNED_TARGET_FILES" "$STOCK_DISK" "$INSTALL_IMAGE" > "$ASSEMBLY_LOG"
+```
+
+Set `ANDROID_HOST_OUT` to this build's host output directory
+(`$OUT_DIR/host/linux-x86`) or to the verified extraction of its
+`otatools.tar`. The directory contains `bin/` and `lib64/`.
+When omitted, the assembler uses `$ANDROID_ROOT/out/host/linux-x86`.
+
+The output path must be new. The tool reads back the populated bytes of both
+boot slots, both vendor boot slots, and the reconstructed super partition.
+Keep its log and the final image SHA-256 with the signing record. The stock
+disk supplies the GPT, EFI bootloader, and other unmodified regions, so its
+digest is also part of the build record.
+
+Verify the installation image against its release manifest before boot or
+installation. Pass that same image into the PC installer in plan mode on the
+target hardware. Confirm the selected disk and GPT layout before applying the
+plan. Record the image digest, machine configuration, first setup, cold boot,
+and update and recovery results in AWAI-3600.
+
+## Customer screen and installer diagnostics
+
+The USB installer presents disk selection, confirmation, progress, and
+instructions after success or failure. The graphical and text paths keep raw
+errors in the installer work directory. USB boot entries limit boot console
+messages to errors. The installation record and the latest state remain in
+`/run/awai-pc-installer`. The `diagnostics.jsonl` file contains milestones
+and refusal codes. Detailed troubleshooting files such as `x.out`,
+`text.out`, and `worker.log` stay with the operator.
+
+Choose a collection path before the restart:
+
+- **USB and serial.** Add `awai.installer.diagnostics=serial` at boot when an
+  operator-controlled UART or virtual serial collector is attached to
+  `ttyS0` at 115200 8N1. Save the receiver's output to a private file.
+- **USB offline.** On the live installer, use a maintenance console to export
+  diagnostics to a separate mounted support volume, or set
+  `AWAI_DIAGNOSTICS_DIR` to a private directory on that volume when launching
+  `start.sh` from the maintenance console. Use an empty directory per boot.
+  The normal USB boot and target SSD keep their original write policy.
+  The work directory is volatile until export.
+- **PXE.** Capture the installer event stream on the existing direct
+  maintenance link from an approved target. See the
+  [PXE operator instructions](../pxe-install/README.md). Serial can also be
+  enabled in a lab boot configuration.
+
+On the live USB installer:
+
+```sh
+installer=/run/archiso/bootmnt/awai/installer/agent.py
+python3 "$installer" targets
+python3 "$installer" review nvme1n1
+umask 077
+python3 "$installer" export > /mnt/approved-support/diagnostics.json
+```
+
+`review` reports the target checks and identifies the media pins. Image
+verification and the fresh disk checks are performed by the installer before
+it writes. Confirm the approved target on the installer itself. After boot,
+compare the collected events and install record with the release digest,
+target, and observed cold boot.
+
+### MCP and ACP operator access
+
+`python3 agent.py mcp` uses [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+on the live USB installer. On an operator host, add `--capture /absolute/path/boot.log`
+before `mcp` to interpret an existing serial or PXE capture. The tools report
+status and events, list eligible USB targets or the recorded PXE target, and
+prepare a review. Historical capture status is marked as `live: false`.
+Treat the capture as an observation and confirm the active console and the
+approved SSD identity before acting. The tool transport exposes these
+operations only.
+
+For an existing ACP v1 agent supporting MCP stdio, use the following
+`session/new` parameters with absolute paths on the machine where the agent
+runs. The ACP client handles the conversation and the operator's confirmation.
+[ACP session setup](https://agentclientprotocol.com/protocol/v1/session-setup)
+
+```json
+{
+  "cwd": "/absolute/private/installer-run",
+  "mcpServers": [
+    {
+      "name": "awai-installer",
+      "command": "/absolute/path/to/python3",
+      "args": ["/absolute/path/to/installer/agent.py", "--capture", "/absolute/private/installer-run/boot.log", "mcp"],
+      "env": []
+    }
+  ]
+}
+```
+
+For live USB inspection, start the stdio server on the live installer through
+the approved operator connection and omit `--capture`. The underlying
+connection controls access to the root-owned work directory. Keep the
+capture and install record in the private acceptance run with its image
+digest, timestamps, and SHA-256.
+
+## Check the source bytes for incremental OTA
+
+Before an incremental OTA is qualified, compare the verified installation
+image and the source target-files for the slot from which the update starts.
+Use a regular disk-image file and the independently recorded hashes. Select
+the slot explicitly and supply a matching Android host `lpunpack` plus a
+private scratch directory for logical partition extraction.
+
+```sh
+python3 android/desktop/pc-ab-device/check-ota-source.py \
+  --disk "$INSTALL_IMAGE" --disk-sha256 "$INSTALL_IMAGE_SHA256" \
+  --target-files "$SOURCE_TARGET_FILES" --target-sha256 "$SOURCE_TARGET_FILES_SHA256" \
+  --slot a --scratch "$SCRATCH" \
+  --lpunpack "$ANDROID_HOST_OUT/bin/lpunpack" --lpunpack-sha256 "$LPUNPACK_SHA256"
+```
+
+The command compares every entry in `META/ab_partitions.txt`. For a physical
+slot partition, it reads the byte count declared by the target-files image
+from the start of the partition. For a logical partition, it checks the full
+raw image from the selected super metadata slot. A physical mismatch skips
+logical extraction and blocks the source parity check. The verifier stages
+super as a sparse file and extracts one logical partition at a time. Use
+`--reserve-bytes` to leave the release filesystem's operating reserve available
+while allocating scratch. For example, use `--reserve-bytes 37580963840` on a
+release filesystem with a 35 GiB reserve. Keep the JSON beside the OTA
+qualification record. Source parity establishes
+the file input for subsequent signed incremental apply and recovery tests.

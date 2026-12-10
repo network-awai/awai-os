@@ -1,63 +1,209 @@
-# Murakumo NixOS
+# Awai OS
 
 Follow the workspace-level AGENTS.md architecture and Linear tracking rules.
 
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `android/` | Awai OS on Android AOSP: Home, Store, setup, SystemUI overlays, desktop PC work |
+| `apps/` | Existing in-tree integrations and pointers to independent app repositories |
+| `dapps/` | Otehon dapps (D1, reward loop, Saifu, Sanka, Wellbecoming) |
+| `otehon/` | Itonami shell UI shared with Android, and Otehon fleet sources: Meiji, Bot fleet, Soshiki, storage |
+| `packages/`, `store/`, `distribution/`, `deploy/` | Shared packages, signed catalog, distribution Worker, awai.link relay |
+| `ci/`, `scripts/`, `tests/` | Active checks and operator tools |
+| `docs/` | Decisions, design and dated evidence (`docs/evidence/` is a record; never rewrite it) |
+| `archive/` | Deprecated material kept for history; not built, not an install path |
+
+## Product app ownership
+
+Keep each product app in its owning repository. Its source, native host, tests,
+package identity and releases are owned there. Awai OS owns AOSP integration,
+Home, package discovery, Store catalog and distribution verification. Use
+pinned, signed artifacts for OS integrations that need an app binary. See
+[app ownership](docs/app-ownership.md) for the migration and consumer contract.
+
+## 7735HS standard APK publisher signing (owner decision 2026-12-03)
+
+[AWAI-4094](https://linear.app/kotobalabs/issue/AWAI-4094#comment-5a2cda13-24a1-4f6d-9a24-8f3beb4c028d)
+records approval to create new publisher keys for the first release of these
+five Android packages. Use the following stable key roles in the approved
+1Password release vault. Keep one custody record per role and record the
+certificate and first release version separately for each package.
+
+| Android package | Publisher key role |
+| --- | --- |
+| `network.awai.murakumo` | `Awai Android Publisher — Murakumo IPC` |
+| `network.itonami.app` | `Awai Android Publisher — Murakumo IPC` |
+| `network.awai.gaka` | `Awai Android Publisher — Murakumo IPC` |
+| `network.itonami.dougaka` | `Awai Android Publisher — Murakumo IPC` |
+| `network.awai.drive` | `Awai Android Publisher — network.awai.drive` |
+| `network.itonami.syachi` | `Awai Android Publisher — network.itonami.syachi` |
+
+The four Murakumo IPC packages currently share a signer. The
+[Murakumo Android caller check](apps/murakumo/src-tauri/gen/android/app/src/main/java/network/awai/murakumo/Models.kt)
+requires both an allowlisted package and an Android signature match.
+Verify the same signer for Murakumo Net before enabling its model handoff.
+Use a separate role for Drive. Revisit the shared role only after a
+reviewed per-package certificate policy is implemented and tested.
+
+The owner approved the Syachi role on 2026-12-05
+([AWAI-4282](https://linear.app/kotobalabs/issue/AWAI-4282)). Syachi has its own
+role, separate from Drive and the Murakumo IPC packages. The owner creates the
+key and signs the APK with the release script in the Syachi repository.
+
+Approval precedes key creation. Before signing, look up the exact role and
+check the existing release record. Do not generate a replacement just because
+a lookup failed. After key creation, record the role, public certificate
+SHA-256, package ID and first versionCode under AWAI-4094 and in the shipment
+ontology. Keep private material and 1Password item identifiers out of Git,
+Linear and Ontology. Verify the same app signer in the product APK lock,
+the signed F-Droid index and the final product image.
+
+Awai Store (`network.awai.store`) retains its current production APK signer,
+with certificate SHA-256
+`424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5`.
+Keep app publisher signing separate from the F-Droid repository certificate,
+Awai catalog and pointer keys, the OS APK/APEX signer, the 7735HS OTA signing
+certificate and the 7735HS AVB key.
+
+For later updates, use the recorded signer for the exact Android package.
+
+An APK signed by a different key cannot update an old installation without
+a supported, verified signing lineage. Treat any signer rotation or reinstall
+as a separate decision and verify data retention on the affected device.
+
+## 7735HS production F-Droid repository signing (owner decision 2026-12-03)
+
+Use the dedicated `Awai F-Droid Repository — 7735HS Production` role for the signed
+F-Droid v2 index at `https://ota.awai.network/v1/pc/standard-apps/fdroid/repo/`.
+The approved release vault holds the encrypted repository keystore, with alias
+`repository`. The vault readback verified the public certificate SHA-256
+`c20608ffac16c5aacbdb014586b1b9f406c1ff29b2739c1d1f1085ea8f087e4c`.
+Pin this certificate and exact URL in both the production Store and the OS
+privileged AIDL installer. Compare both APK configurations with the signed
+repository and the final 7735HS target-files before activating the feed.
+
+Keep this key separate from the APK publisher keys, the signed Awai catalog
+and pointer, OS APK/APEX, OTA, AVB, and UEFI signing. Keep private material,
+vault item IDs, and build secrets in the approved release custody.
+Preserve the entry for future updates. Lifecycle changes must be reviewed
+against the pins in installed clients before changing repository trust.
+See [the owner decision](https://linear.app/kotobalabs/issue/AWAI-4261#comment-ea510e8d-1d71-467b-87f4-daee5f0b9694).
+
+## Signing keys live in 1Password (owner decision 2026-12-06)
+
+Every Awai signing key is kept in the owner's 1Password: the release manifest
+key (Ed25519), OTA, AVB, UEFI, APK and APEX, F-Droid repository, catalog and
+pointer keys. Do not create or keep a signing key in macOS Keychain, in a file
+or on a build host. The first release manifest key (`release-2026-11`) existed
+only in one Mac's Keychain and could not be found on 2026-12-06
+([AWAI-4304](https://linear.app/kotobalabs/issue/AWAI-4304)); a release was
+blocked on it.
+
+- **Creation.** Owner approval comes first. Let 1Password generate the key
+  (`op item create --category "SSH Key" --ssh-generate-key Ed25519` for an
+  Ed25519 key), so no tool holds the private key at creation. Then record the
+  role, the public key or certificate SHA-256 and the date in Linear and in
+  the shipment ontology.
+- **Use.** A signing command reads the key from 1Password for that one command
+  and pipes it to the signer (`op read ... | <signer> sign <file>`). Never put a
+  private key in a file, an environment variable, a command argument or a log.
+- **Approval.** The release manifest key and the UEFI keys stay in the owner's
+  vault, so each use needs the owner's own 1Password approval. Only the keys the
+  owner copied into the delegated vault are used without a prompt, inside the
+  rules of [delegated signing](android/release-signing/delegated/README.md).
+- **Lookup failure.** Report it. Do not generate a replacement because a
+  lookup failed; a new key is a new owner decision.
+- **Exception.** The 1Password service-account token for delegated signing is
+  kept in macOS Keychain. It is a credential for reaching 1Password, not a
+  signing key, and the owner types it.
+
+`release-2026-11.pub` stays in the repository so that manifests signed in
+November 2026 can still be verified. New manifests use `release-2026-12`,
+issued in the owner's vault on 2026-12-06 (public key
+`android/release-signing/keys/release-2026-12.pub`).
+
+## Product OS direction — Android AOSP (owner decision 2026-11-17)
+
+Awai OS uses Android AOSP as its product OS for phones and desktop PCs.
+See [the accepted platform decision](docs/otehon/aosp-platform-decision-20261117.md)
+and [AWAI-3007](https://linear.app/kotobalabs/issue/AWAI-3007). It does not change
+Kotoba/Amu/AIUEOS Native qualification rules.
+
+- Present the product only as **Awai OS** (release name `Awai OS Meiji`). Upstream
+  community device trees may supply device bring-up and patches, but their
+  distribution names and logos are not product branding, UI copy or
+  architecture. Keep upstream license notices and pinned source references
+  intact. Never relabel a third-party prebuilt image as an Awai ROM: Awai
+  branding ships only in Awai's own source-built, signed release. Google Play
+  services and third-party PC images are not required architecture.
+- AOSP owns the OS lifecycle, permissions, connectivity, locale, screen lock,
+  Keystore/storage protection and update integration.
+- Phone and desktop share the Android setup state model and Figma-first UX.
+  Adapt layout, keyboard/mouse/touch and hardware capabilities. Itonami remains
+  an app: retain account authentication but omit repeated OS setup steps.
+- Itonami is the bot runtime and its bots; Manimani is its default bot. Awai Home
+  is the entry and centres on the conversation with Manimani; a swipe reaches the
+  classic home. The earlier rule to preserve the Itonami Core / Apps / System
+  composition is withdrawn (owner decision 2026-11-22, AWAI-3770): OS state and
+  settings belong to Android and Awai OS, and apps are separate APKs reached
+  through Home and Store. See
+  [the responsibilities record](docs/otehon/home-itonami-manimani-responsibilities-20261122.md);
+  its open items stay proposals until decided.
+  Keep shared domain/policy in `.cljc`/CLJS Otehon code; native Android and pinned
+  Tauri v3 adapters expose bounded platform operations. A Rust/Java adapter is
+  not a new authority, consent broker or second application shell.
+- Device PIN, Awai account, wallet, phone enrollment and encrypted profile
+  restore are distinct. Never infer signed enrollment from connectivity or a
+  completed screen; never import private keys to reproduce a design fixture.
+  AOSP alone does not establish PC hardware-backed key custody or FBE recovery.
+- Test source/build, Android VM, each actual device and persistent reboot
+  separately. Privileged SetupWizard/SystemUI, signed ROM/OTA, rollback and
+  recovery require their own evidence. An APK or RAM Live boot is not a ROM,
+  persistent install, encryption qualification or accepted device release.
+
+## Deprecated: NixOS install route and Murakumo installer
+
+The NixOS desktop boot/install route, the Murakumo NixOS installer, the native
+NixOS preview and the old Awai Node setup are deprecated (owner decision
+2026-11-17) and live in [`archive/nixos/`](archive/nixos/README.md) with their
+[former agent rules](archive/nixos/AGENTS.md). Do not offer them for new
+installs, wire active code to `archive/`, or re-add their workflows.
+
+- Cleanup of the old 6600H Nix files on devices follows the
+  [deprecation runbook](docs/otehon/nixos-route-deprecation-20261117.md): inventory,
+  encrypted preservation and dependency checks first. Preserve credentials,
+  keys, profiles and active Android images. The old Nix p2 filesystem also holds
+  Android's live image directory; never infer permission to wipe it.
+- The Otehon NixOS profiles and modules (desktop, installer, netboot, media,
+  update, backup, Bot/Meiji guest VMs, k3s, component NixOS modules and their
+  VM checks) are archived in [`archive/nixos/otehon/`](archive/nixos/otehon).
+  Their path references were rewritten and resolve, but they are not evaluated
+  or built here. Any redeploy of an existing Nix host or guest from them is a
+  deliberate maintenance action on archived code; running hosts, guests and
+  fleets are unaffected by the move, and no service shutdown or repartition
+  follows from it. `otehon/` keeps the shell, fleet and component sources and
+  their non-NixOS Nix package checks.
+- Use Android SDK/build and emulator/device checks for Android; a NixOS VM gate
+  does not qualify Android. The Otehon fleet may use `.cljc`, clj/JVM, cljs,
+  nbb and Babashka pinned with Nix (ADR 0026 D18); keep them out of Native.
+
 ## Awai Otehon UI: Figma design first (AWAI-538)
 
-For Otehon UI work, follow [the design-first contract](docs/otehon/design-first.md)
-and its [pinned baseline](docs/otehon/ui-baseline.json). Preserve the existing
-Core / Apps / System navigation, Manimani workspace and docks. Design affected
-states in Figma before changing UI code; implement within the existing shell,
-then compare rendered screens and verify on 6600H. Do not substitute the rejected
-standalone `/workspace/` candidate or treat a fixture as physical acceptance.
+For Awai OS and Otehon UI work, follow [the design-first contract](docs/otehon/design-first.md).
+Design affected states in Figma before changing UI code, then compare rendered
+screens and verify on the target Android device or emulator. The earlier
+requirement to preserve the Core / Apps / System navigation, Manimani workspace
+and docks, and to implement only within the existing shell, is withdrawn (owner
+decision 2026-11-22, AWAI-3770; see Product OS direction above). The
+[pinned baseline](docs/otehon/ui-baseline.json) records the former Otehon
+desktop composition as history; it does not constrain new screens. Do not treat
+a fixture as physical acceptance.
 This owner-selected Figma contract controls visual composition; source code and
 tests remain evidence of actual behavior, not proof that the design is accepted.
 
-The native product entry is `nixos/murakumo-nixos.nix`. Keep it separate from
-the historical `node-base.nix` setup/provider/update closure. Never add those
-Node.js tools as a native profile fallback, and do not stop existing services.
-
-- Compile the monitor and dapp cores with the digest-pinned Amu selfhost native
-  compiler in `nixos/native-sources.json`. No JVM, nbb, KBB, babashka, Node.js
-  compiler, C compiler or C loader in this build/execution route.
-- Nix and its platform build shell package artifacts; this is not a claim that
-  the general installer, compiler project linker or CDCI controller is native.
-- Static localhost nginx serves only immutable app files. Browser JavaScript
-  owns UI/local state and a Worker executes selfhost-produced Wasm. Copy the
-  exact pinned canonical `wasm-webcomponent/src/kotoba-client-runtime.js`.
-  Current external operations are empty. Changes must follow the shared
-  operation-consent contract, never a product-local broker.
-- Keep observations outside the static root. Unsigned snapshots are neither
-  admission nor execution permission. Unknown Cell/peer state stays unknown.
-- Do not describe the observer as a complete Awai Node, hata conductor,
-  distributed state system, model provider or qualified economic participant.
-- Live sessions must warn that browser state is temporary. Validate recovery
-  files and refuse to overwrite existing work. Preserve unreadable data.
-- Use the pinned NixOS VM gates before claiming boot/restart/desktop behavior.
-  Keep source, build, VM, physical hardware and published releases separate.
-
-The new gate is `nixos/tests/native-workspace.nix` (add `--arg desktop true`
-for Cage/Chromium/OCR). No old JVM/nbb workflow is added or retained as a
-fallback. Historical setup/provider/voice/update tests do not qualify this
-native profile, and this profile does not replace their release/signing gate.
-Physical GPU/firmware, networking, full Cell execution, distributed app state
-and production keys remain independent acceptance work.
-
-Installed native OS network updates are an opt-in platform administration route
-in `nixos/network-update.nix`, qualified separately by
-`nixos/tests/network-update.nix`. Nix/systemd/OpenSSH/shell here manage the OS;
-they do not replace native app/Node logic or use the historical SCI/Node updater.
-Do not enable remote access, generate keys, accept changed SSH host keys, update
-live USB sessions or claim early-kernel hardware watchdog recovery. Preserve the
-old persistent boot default until an actual one-shot trial has booted and the
-authorized operator confirms its exact ID after local health. Never make a
-production update or USB refresh a side effect of building/testing this module.
-
-Awai Otehon (`network-awai/network-awai-apex` ADR 0026) is added as a profile
-separate from the native profile. It is the Otehon edition of Itonami OS and may
-use `.cljc`, clj / JVM, cljs builds, nbb, babashka and the rest of ADR 0026 D3,
-pinned with Nix (owner decision 2026-11-07, D18). Do not put Otehon dependencies
-in the native profile. The native profile rules above stay unchanged.
+## Otehon dapp intake (AWAI-155)
 
 Screen-bearing apps (kaisha/kaikei class) are taken in as MCP Apps-style
 iframes, not as vendored code (ADR 0026 D12; owner decision 2026-11-15,
@@ -67,6 +213,32 @@ shared `each-operation` consent. No `window.openai`, no server-held business
 state, no ChatGPT approval. The Hermes `mcp_servers` route (D14) is for
 agent-invoked tools, not for apps with a screen. Implementation is still open;
 this records only the intake choice.
+
+## Terms: Itonami dapp and Awai app (owner decision 2026-11-21, JUN-1416)
+
+Both follow the Awai OS specification. An **Itonami dapp** also follows the
+Itonami Agent bot specification: it has an AI agent bot profile, has a
+decentralized wallet and a DID, and operates autonomously. An **Awai app**
+(Awai OS app) is a Tauri app without a bot; it may still expose MCP, API and
+similar interfaces. Classify by whether a bot profile exists: a Tauri app that
+gains one becomes an Itonami dapp and must then meet the wallet, DID and
+autonomy requirements. Use these names in new documents, issues and lists. Do
+not rename existing identifiers (Itonami Store, `itonami.dapp.v1`, dapp carrier,
+repository names) for this reason alone. The distinction changes no permission,
+consent, distribution or key-custody contract. Canonical text:
+`network-awai/network-awai-apex` `docs/itonami-dapp-distribution-index.md` §0.
+
+## In-app storage on Awai Android and Itonami dapps (AWAI-3386)
+
+Follow [the shared app storage contract](docs/otehon/app-storage.md). Use
+AwaiFS/WNFS for private snapshots, Kotobase for basis-bound graph queries,
+and Yataverse for verified ciphertext blocks over the applicable Awai
+Network transport. Reuse the owning SDKs and app-scoped host capabilities.
+Keep private indexing and key custody within the authorized client. Route
+external browser operations through the canonical Kotoba broker and fresh
+per-operation consent. The current bounded Drive owner-store profile and the
+WNFS migration have separate readback and release evidence.
+
 ## Meiji desktop entry (AWAI-195, owner direction 2026-11-16)
 
 Owner direction 2026-11-16, AWAI-2820: if former execution keys cannot be
@@ -86,8 +258,8 @@ QMP stop request is not evidence of a guest acknowledging clean shutdown.
   managing Meiji VMs; do not silently select v2. v3 is Alpha at implementation
   time: pin exact published crate versions and keep release qualification open.
 - Implement lifecycle policy, resource validation, persistence, inference
-  adapters in `.cljc` under `nixos/otehon/meiji/src/`; desktop views and the
-  local IPC client live in `nixos/otehon/shell/src/meiji/` so the existing Nix
+  adapters in `.cljc` under `otehon/meiji/src/`; desktop views and the
+  local IPC client live in `otehon/shell/src/meiji/` so the existing Nix
   shell source closure remains self-contained.
   Rust is the thin Tauri IPC/process adapter. The Babashka Otehon development
   controller does not establish the ADR 0031 `cljrs` AOT target as completed.
@@ -129,8 +301,9 @@ QMP stop request is not evidence of a guest acknowledging clean shutdown.
 
 ## UI design and writing
 
-Apply [the shared UI rules](docs/design/interface-principles.md) to Awai OS and
-its bundled apps. Prefer recognizable controls, hierarchy, selection feedback
+Apply [the shared UI rules](docs/design/interface-principles.md) and the
+[Awai design system](docs/design/awai-design-system.md) (tokens, components and
+shared rules, AWAI-3402) to Awai OS and its bundled apps. Prefer recognizable controls, hierarchy, selection feedback
 and concise status labels over explanatory paragraphs. Keep implementation
 notes, measurement caveats and design rationale in engineering documentation;
 show optional technical facts through named disclosure controls. If an action
@@ -139,6 +312,7 @@ needs a paragraph to explain it, simplify the interaction first.
 Keep actionable errors, stale/unknown states, destructive consequences and the
 canonical operation-consent disclosures visible when relevant. Moving a note
 out of the main view never grants capabilities or changes what a metric means.
+For every finding-9 disclosure, the recipient is limited to the entity that operates the endpoint processing logic AND decides the purpose of data use (データの利用目的を決める主体); hosting, line, CDN and transport providers that merely carry the request are processors and are never named as the recipient, and a country value stays provisional (marked as such in code) until the operator's registration country is independently confirmed, with `frequency: "one-time"` for each-operation consent as in all precedents (AWAI-3883). Under the Personal Information Protection Act (個人情報保護法), that handling is 委託 (entrustment), confirmed — the former undecided both-constructions position is abolished: 利用目的の特定・通知は第17条・第18条・第21条、安全管理措置は第23条、委託先の監督は第25条、委託は第27条第5項第1号、第三者提供の制限は第27条第1項、外国にある第三者への提供は第28条 (https://laws.e-gov.go.jp/law/415AC0000000057), and a switch to 共同利用 (第27条第5項第3号) is kept only for the case where co-decision of the purpose becomes evident.
 
 Use stable translation keys, complete messages with named placeholders, and
 locale-aware formatting. Do not assemble sentences from translated fragments,
@@ -166,6 +340,14 @@ to its goal, named participants, source hashes, owning Issue, model and turn
 bound. Preserve original cron and the original distributed occurrence claim;
 uncertain results do not authorize replay or another cycle. Keep public presence
 and progress metadata free of transcripts, private identities and session IDs.
+
+## Landing a change: squash merge (owner decision 2026-11-23)
+
+- 着地は PR 経由の **squash merge** に統一する: `gh pr merge --squash --delete-branch`。merge commit と rebase merge は使わない。
+- `main` への直接 push、`gh api .../merges`、ローカルの `git merge` で着地しない。
+- **branch は remote にも local にも残さない。** squash merge では local branch が `main` の ancestry に残らないため `git branch -d` は拒否される。`gh pr view <n> --json headRefOid` の値と `git rev-parse <branch>` が一致することを確かめてから `git branch -D` で消す。
+- 消す前に必ず `gh pr list --head <branch> --state all` を見る。open の PR がある branch、未マージの branch は消さない。
+- 終わりの状態: `git branch -a` に自分の作業 branch が 1 本も無いこと。
 
 ## Current release codename — Meiji
 
