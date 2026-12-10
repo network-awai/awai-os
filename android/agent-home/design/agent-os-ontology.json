@@ -1006,7 +1006,7 @@
       "HomePage": {
         "objectType": {
           "displayMetadata": {
-            "description": "A fixed page of Awai Home: Itonami (bot status), Manimani (conversation, default) or classic home.",
+            "description": "A page of Awai Home. Phone: Itonami, Manimani (default), classic home. PC: chat, apps.",
             "displayName": "Home Page",
             "icon": {
               "type": "blueprint",
@@ -1024,6 +1024,36 @@
           "propertyTypes": {
             "pageId": {
               "apiName": "pageId",
+              "displayMetadata": {
+                "displayName": "PageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "layout": {
+              "apiName": "layout",
               "displayMetadata": {
                 "displayName": "PageId",
                 "visibility": "NORMAL"
@@ -1251,6 +1281,10 @@
                     "type": "column",
                     "column": "pageId"
                   },
+                  "layout": {
+                    "type": "column",
+                    "column": "layout"
+                  },
                   "title": {
                     "type": "column",
                     "column": "title"
@@ -1296,7 +1330,7 @@
       "HomeView": {
         "objectType": {
           "displayMetadata": {
-            "description": "Home's own navigation state.",
+            "description": "Home's own navigation state. Crossing the breakpoint keeps the conversation and any open confirmation.",
             "displayName": "Home View",
             "icon": {
               "type": "blueprint",
@@ -1326,6 +1360,62 @@
                   "supportsEfficientLeadingWildcard": false,
                   "supportsExactMatching": true
                 }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "layout": {
+              "apiName": "layout",
+              "displayMetadata": {
+                "displayName": "PageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "widthDp": {
+              "apiName": "widthDp",
+              "displayMetadata": {
+                "displayName": "Position",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
               },
               "typeClasses": [
                 {
@@ -1420,6 +1510,14 @@
                   "viewId": {
                     "type": "column",
                     "column": "viewId"
+                  },
+                  "layout": {
+                    "type": "column",
+                    "column": "layout"
+                  },
+                  "widthDp": {
+                    "type": "column",
+                    "column": "widthDp"
                   },
                   "currentPageId": {
                     "type": "column",
@@ -3239,6 +3337,14 @@
                   "modifyObjectRule": {
                     "objectToModify": "objectToModifyParameter",
                     "propertyValues": {
+                      "layout": {
+                        "type": "parameterId",
+                        "parameterId": "layout"
+                      },
+                      "widthDp": {
+                        "type": "parameterId",
+                        "parameterId": "widthDp"
+                      },
                       "currentPageId": {
                         "type": "parameterId",
                         "parameterId": "currentPageId"
@@ -3292,6 +3398,76 @@
                       "required": {
                         "type": "required",
                         "required": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "layout": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "layout"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "widthDp": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "widthDp"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
                       }
                     }
                   },
@@ -3387,7 +3563,7 @@
                 },
                 "enableLayoutUserSwitch": false
               },
-              "description": "Swipe or tap the page indicator to bring a fixed page to the front.",
+              "description": "Compact: swipe or tap the page indicator. Expanded: choose 会話 or アプリ on the rail.",
               "displayName": "Show Page",
               "icon": {
                 "type": "blueprint",
@@ -3402,6 +3578,8 @@
             },
             "parameterOrdering": [
               "objectToModifyParameter",
+              "layout",
+              "widthDp",
               "currentPageId",
               "updatedAt"
             ],
@@ -3417,6 +3595,30 @@
                 },
                 "displayMetadata": {
                   "displayName": "Modify object",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "layout": {
+                "id": "layout",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "widthDp": {
+                "id": "widthDp",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "Position",
                   "description": "",
                   "typeClasses": []
                 }

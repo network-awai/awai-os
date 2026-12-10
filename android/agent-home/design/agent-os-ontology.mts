@@ -25,25 +25,30 @@ const timestamp = { type: "timestamp" } as const;
 // ---------------------------------------------------------------- pages (Figma: Home / ページ位置)
 
 /**
- * A fixed page of Home. Order is 営 ← Manimani (default) → classic home. The user cannot remove a fixed page,
- * and no other app can replace it (responsibilities §3.5).
- * Waits on decision 10 (how a page is drawn: Home itself, or an embedded surface from 営) for `surface`.
- * The alternative in Figma (JUN-1388 "会話 / アプリ" switch instead of pages) is undecided (agent-home-figma §次の作業 1).
+ * A page of Home. Owner decision 2026-12-10 (AWAI-3770): responsive. One Home, two layouts chosen by window width:
+ * - compact (phone, pattern A): fixed pages 営 ← Manimani (default) → classic home, moved by swiping.
+ * - expanded (PC, pattern B): a left rail with 会話 / アプリ and the conversation history beside it.
+ * The breakpoint is 840dp (start of Android's expanded window size class); that number is this design's reading of
+ * "responsive に", not part of the owner's words. The user cannot remove a page, and no other app can replace it
+ * (responsibilities §3.5). Waits on decision 10 (Home-drawn or an embedded surface from 営) for `surface`.
+ * Open: pattern B has no bot-status view, so where the expanded layout shows bot status is undecided.
  */
 export const page = defineObject({
   apiName: "HomePage",
   displayName: "Home Page",
   pluralDisplayName: "Home Pages",
-  description: "A fixed page of Awai Home: Itonami (bot status), Manimani (conversation, default) or classic home.",
+  description: "A page of Awai Home. Phone: Itonami, Manimani (default), classic home. PC: chat, apps.",
   primaryKeyPropertyApiName: "pageId",
   titlePropertyApiName: "title",
   properties: {
-    /** itonami | manimani | classic */
+    /** compact: itonami | manimani | classic. expanded: chat | apps. */
     pageId: string,
+    /** compact | expanded: the layout this page belongs to. */
+    layout: string,
     title: string,
     /** 0-based position, left to right. */
     position: integer,
-    /** true for the page Home opens on (manimani). */
+    /** true for the page Home opens on (manimani in compact, chat in expanded). */
     isDefault: string,
     /** Package that draws the page: network.awai.home or network.itonami.app. */
     providerAppId: string,
@@ -59,10 +64,18 @@ export const view = defineObject({
   apiName: "HomeView",
   displayName: "Home View",
   pluralDisplayName: "Home Views",
-  description: "Home's own navigation state.",
+  description: "Home's own navigation state. Crossing the breakpoint keeps the conversation and any open confirmation.",
   primaryKeyPropertyApiName: "viewId",
   titlePropertyApiName: "viewId",
-  properties: { viewId: string, currentPageId: string, updatedAt: timestamp },
+  properties: {
+    viewId: string,
+    /** compact | expanded, from the current window width (840dp breakpoint). */
+    layout: string,
+    /** Window width in dp the layout was chosen from. */
+    widthDp: integer,
+    currentPageId: string,
+    updatedAt: timestamp,
+  },
 });
 
 // ---------------------------------------------------------------- host requests (today's buttons)
@@ -263,7 +276,7 @@ export const showPageAction = defineModifyObjectAction({
   objectType: view,
   apiName: "show-page",
   displayName: "Show Page",
-  description: "Swipe or tap the page indicator to bring a fixed page to the front.",
+  description: "Compact: swipe or tap the page indicator. Expanded: choose 会話 or アプリ on the rail.",
 });
 
 const hostRequestAction = (apiName: string, displayName: string, description: string) =>
