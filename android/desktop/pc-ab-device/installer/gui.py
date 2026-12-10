@@ -688,20 +688,23 @@ class InstallerUI:
         cards = [self.card(c) for c in view["cards"]]
         go = self.button(T["review"], "btn", self.on_review, "review", enabled=bool(sel))
         many = sum(1 for c in view["cards"] if c["eligible"]) > 1
-        self.frame(T["pickTitle"], T["pickSubMany"] if many else T["pickSubOne"], cards + self.alert(view), [self.power_button(view), go])
+        blank = not many and not any(c["overwrite"] for c in view["cards"])
+        self.frame(T["pickTitle"], T["pickSubOne"] if blank else T["pickSubMany"], cards + self.alert(view), [self.power_button(view), go])
 
     def screen_none(self, view):
         from strings import T
         cards = [self.card(c) for c in view["cards"]]
-        box = self.note(T["noneBox"], [T["noneBody"]], err=True)
+        used = "Used" if view["overwriteEnabled"] else ""
+        box = self.note(T["noneBox" + used], [T["noneBody" + used]], err=True)
         refresh = self.button(T["refresh"], "btn", self.on_refresh, "refresh")
-        self.frame(T["noneTitle"], T["noneSub"], cards + [box] + self.alert(view), [self.power_button(view), refresh])
+        self.frame(T["noneTitle"], T["noneSub" + used], cards + [box] + self.alert(view), [self.power_button(view), refresh])
 
     def screen_review(self, view):
         from strings import T
         c = next(x for x in view["cards"] if x["name"] == view["device"])
         card = self.card(c, tag=T["target"])
-        note = self.note(T["plan"], [T["planBody1"], T["planBody2"], T["planBody3"]])
+        action = T["eraseWarning"] if c["overwrite"] else T["planBody1"]
+        note = self.note(T["plan"], [action, T["planBody2"], T["planBody3"]], err=c["overwrite"])
         cap = self.label(f"/dev/{c['name']}", "caption")  # the technical path: small, last
         go = self.button(T["go"], "btn", self.on_go, "go")
         back = self.button(T["back"], "second", self.on_back, "back")
@@ -721,13 +724,15 @@ class InstallerUI:
         self.dialog.set_size_request(self.dialog_w, -1)
         for side, v in (("start", self.sx), ("end", self.sx), ("top", self.sy), ("bottom", self.sy)):
             getattr(self.dialog, f"set_margin_{side}")(v)
-        self.dialog.pack_start(self.label(T["askTitle1"], "dialog-title"), False, False, 0)
+        overwrite = c is not None and c["overwrite"]
+        self.dialog.pack_start(self.label(T["eraseAsk"] if overwrite else T["askTitle1"], "dialog-title"), False, False, 0)
         title = self.label(T["askTitle2"], "dialog-title")
         title.set_margin_bottom(round(16 * u))
         self.dialog.pack_start(title, False, False, 0)
         if c:
-            self.dialog.pack_start(self.label(T["askFact"].format(size=self.size_text(c)), "dialog-fact"), False, False, 0)
-            if c["who"] and many:
+            fact = T["askUsedFact"] if overwrite else T["askFact"]
+            self.dialog.pack_start(self.label(fact.format(size=self.size_text(c)), "dialog-fact"), False, False, 0)
+            if c["who"] and (many or overwrite):
                 self.dialog.pack_start(self.label(c["who"], "dialog-sub"), False, False, 0)
         warn = self.label(T["askPower"], "dialog-fact")
         warn.set_margin_top(round(6 * u))
@@ -736,7 +741,7 @@ class InstallerUI:
         row.set_margin_top(round(22 * u))
         row.set_halign(Gtk.Align.START)
         cancel = self.button(T["askCancel"], "second", self.on_cancel, "askCancel")
-        go = self.button(T["askGo"], "btn", self.on_confirm, "askGo")
+        go = self.button(T["eraseGo"] if overwrite else T["askGo"], "btn", self.on_confirm, "askGo")
         row.pack_start(cancel, False, False, 0)
         row.pack_start(go, False, False, 0)
         row.set_focus_chain([cancel, go])
@@ -838,11 +843,12 @@ class InstallerUI:
         self.render(force=True)
 
     def on_reboot(self):
+        from strings import T
         if self.too_soon():
             return
-        if self.c.reboot() == "refused":
-            from strings import T
-            self.c.message = T["rebootBusy"]
+        result = self.c.reboot()
+        if result != "done":
+            self.c.message = T["rebootBusy"] if result == "refused" else T["rebootFailed"]
         self.render(force=True)
 
     def on_power(self, button):
@@ -925,6 +931,9 @@ def main(argv=None):
 
     def on_key(_w, event):
         name = Gdk.keyval_name(event.keyval)
+        if keys.reboot_shortcut(name, int(event.state)):
+            ui.on_reboot()
+            return True
         if keys.swallow(name, int(event.state)):
             return True
         ensure_toplevel_focus(win)  # focus can be lost to key mashing or a lost X focus; the first Tab must still count

@@ -76,9 +76,15 @@ def main(argv=None, host=None, read=input):
         diagnostics.emit(a.work_dir, "failed", written="none", code=error.code)
         return refuse(error.code)
     for d in disks:
-        why = "eligible" if d["eligible"] else "not selectable: " + "; ".join(core.MESSAGES[p][1] for p in d["problems"])
+        if d["eligible"]:
+            why = "eligible for overwrite" if d["overwrite"] else "eligible"
+        else:
+            why = "not selectable: " + "; ".join(core.MESSAGES[p][1] for p in d["problems"])
         say(f"  {d['path']:<16} {d['size'] / 2**30:8.1f} GiB  {d['model']:<20} {why}")
-    say("\nOnly an explicitly selected blank NVMe is eligible.")
+    if core.overwrite_enabled(a.media_dir):
+        say("\nSelect an eligible NVMe. Overwriting removes its existing partitions and data.")
+    else:
+        say("\nOnly an explicitly selected blank NVMe is eligible.")
     try:
         target = read("Whole NVMe path, or Enter to cancel: ").strip()
     except EOFError:
@@ -89,15 +95,19 @@ def main(argv=None, host=None, read=input):
     if host.dev_path(name) != target:
         return refuse("not-nvme")
     try:
-        ident = core.confirm_target(host, a.media_dir, name)
+        ident = core.confirm_target(host, a.media_dir, name, allow_overwrite=True)
     except core.Refusal as e:
         return refuse(e.code)
-    say(f"\nTarget: {target}  {ident['size']} bytes  {ident['model']}")
+    say(f"\nTarget: {target}  {ident['size']} bytes  {ident['model']}  {ident['serial'] or ident['wwn'] or ''}")
+    confirmation = f"INSTALL {name}"
+    if ident.get("overwrite"):
+        say("All existing partitions and data on this SSD will be lost.")
+        confirmation = f"ERASE {name}"
     try:
-        typed = read(f"\nTo write the Awai partitions, type INSTALL {name}: ")
+        typed = read(f"\nTo continue, type {confirmation}: ")
     except EOFError:
         return 0
-    if typed != f"INSTALL {name}":
+    if typed != confirmation:
         say("Cancelled.")
         return 0
     last = [None]

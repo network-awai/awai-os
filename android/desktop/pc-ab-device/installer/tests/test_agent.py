@@ -13,6 +13,7 @@ from contextlib import redirect_stdout
 
 import fakes
 import agent
+import core
 import diagnostics
 import text_installer
 
@@ -34,6 +35,25 @@ class AgentTest(unittest.TestCase):
             support.review("../../dev/nvme0n1")
         self.assertFalse((world.work / "request.json").exists())
         self.assertFalse((world.work / "write-started").exists())
+
+    def test_usb_targets_are_eligible_exactly_when_review_accepts_them(self):
+        for setting in (False, True):
+            for children in ([], [{}], [{"mount": "/data"}]):
+                with self.subTest(setting=setting, children=children):
+                    world = fakes.World()
+                    self.addCleanup(world.cleanup)
+                    if setting:
+                        world.allow_overwrite()
+                    world.edit_disk("nvme0n1", children=children)
+                    support = agent.Installer(world.work, world.media, host=world.host)
+                    target = next(t for t in support.targets()["targets"] if t["device"] == "nvme0n1")
+                    try:
+                        support.review("nvme0n1")
+                        accepted = True
+                    except core.Refusal:
+                        accepted = False
+                    self.assertEqual(target["eligible"], accepted)
+                    self.assertEqual(accepted, children == [])
 
     def test_usb_keeps_only_structured_details_in_export(self):
         support = self.root / "support"

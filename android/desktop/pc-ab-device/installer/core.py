@@ -33,6 +33,9 @@ DEFAULT_WORK = "/run/awai-pc-installer"
 DEFAULT_MEDIA = "/run/archiso/bootmnt/awai"
 ARCHIVE_NAME = "awai-pc-install.img.zst"
 IMAGE_NAME = "awai-pc-install.img"
+# Only blank SSDs are offered unless the media directory holds this file with exactly this line. Nothing in the
+# repository creates it: putting it on the USB is the owner's decision (AWAI-3600).
+OVERWRITE_SETTING, OVERWRITE_VALUE = "allow-overwrite", b"erase-used-disks\n"
 # AWAI-4091: None = remaining-based userdata sizing in make_plan(); the USB
 # installer must not pin the legacy 16 GiB when the whole blank disk is free.
 USERDATA_GIB = None
@@ -149,7 +152,9 @@ def boot_chain(host, media):
     if not source.startswith("/"):
         return None
     r = host.run(["lsblk", "-nr", "-s", "-o", "NAME", source])
-    names = {l.strip() for l in r.stdout.splitlines() if l.strip()} if r.returncode == 0 else set()
+    names = {line.strip() for line in r.stdout.splitlines() if line.strip()}
+    if r.returncode != 0 or not names:
+        return None
     names.add(os.path.basename(source))
     return names
 
@@ -166,7 +171,10 @@ def disk_problems(host, name, boot):
         kind = _out(host, ["lsblk", "-dn", "--raw", "-o", "TYPE,RO", path]).split()
         if kind != ["disk", "0"]:
             problems.append("read-only" if kind == ["disk", "1"] else "not-disk")
-        if len([l for l in _out(host, ["lsblk", "-nr", "-o", "TYPE", path]).splitlines() if l.strip()]) != 1:
+        types = _out(host, ["lsblk", "-nr", "-o", "TYPE", path]).split()
+        if types[:1] != ["disk"] or any(kind != "part" for kind in types[1:]):
+            problems.append("mounted")
+        elif types[1:]:
             problems.append("has-partitions")
         if _out(host, ["blockdev", "--getss", path]).strip() != str(SECTOR):
             problems.append("sector-size")
@@ -200,19 +208,43 @@ def identity(host, name):
     return {k: f[k] for k in ("name", "majmin", "size", "model", "serial", "wwn")}
 
 
+def overwrite_enabled(media):
+    """Whether this media may erase a used SSD. Off unless the setting file is readable and exact."""
+    try:
+        with open(os.path.join(media, OVERWRITE_SETTING), "rb") as f:
+            return f.read(len(OVERWRITE_VALUE) + 1) == OVERWRITE_VALUE
+    except OSError:
+        return False
+
+
 def list_disks(host, media):
     boot = boot_chain(host, media)
+    enabled = overwrite_enabled(media)
     out = []
     for d in list_block_disks(host):
         problems = disk_problems(host, d["name"], boot)
-        out.append(dict(d, path=host.dev_path(d["name"]), eligible=not problems, problems=problems))
+        overwrite = enabled and problems == ["has-partitions"]
+        if overwrite and not (d["serial"] or d["wwn"]):
+            problems = ["inspect-failed"]
+            overwrite = False
+        out.append(dict(d, path=host.dev_path(d["name"]), eligible=not problems or overwrite,
+                        problems=problems, overwrite=overwrite))
     return out
 
 
-def confirm_target(host, media, name):
-    """Step 1 -> 2: the checks plus the identity the later write is compared with."""
-    require_target(host, name, boot_chain(host, media))
-    return identity(host, name)
+def confirm_target(host, media, name, *, allow_overwrite=False):
+    """Step 1 -> 2: the checks plus the identity the later write is compared with.
+    A used SSD needs both the caller's allow_overwrite and the setting on the media; the worker repeats this check."""
+    problems = disk_problems(host, name, boot_chain(host, media))
+    overwrite = allow_overwrite and overwrite_enabled(media) and problems == ["has-partitions"]
+    if problems and not overwrite:
+        raise Refusal(problems[0])
+    confirmed = identity(host, name)
+    if overwrite:
+        if not (confirmed["serial"] or confirmed["wwn"]):
+            raise Refusal("inspect-failed")
+        confirmed["overwrite"] = True
+    return confirmed
 
 
 # --------------------------------------------------------------------------- pins, image
@@ -337,9 +369,12 @@ def load_installer(installer_py=None):
 _PLAN_MESSAGES = (("name-in-use", "plan-name-in-use"), ("not-enough-free-space", "plan-no-space"))
 
 
-def make_checked_plan(mod, path, raw):
+def make_checked_plan(mod, path, raw, *, overwrite=False):
     try:
-        plan = mod.make_plan(path, raw, USERDATA_GIB)
+        if overwrite:
+            plan = mod.make_plan(path, raw, USERDATA_GIB, overwrite=True)
+        else:
+            plan = mod.make_plan(path, raw, USERDATA_GIB)
         sparts = mod.table(raw)[0]
         expected = len(mod.LAYOUT) + len(mod.vbmeta_layout(sparts))
     except SystemExit as e:
@@ -350,6 +385,8 @@ def make_checked_plan(mod, path, raw):
         raise Refusal("plan-refused", f"{e.cmd[0]} failed")
     if plan["existing"] != []:
         raise Refusal("plan-not-empty")
+    if bool(plan.get("replaced")) != overwrite:
+        raise Refusal("plan-refused")
     if len(plan["new"]) != expected:
         raise Refusal("plan-count", f"{len(plan['new'])} != {expected}")
     return plan, expected
@@ -492,23 +529,25 @@ def _install(host, work, media, request, rep, installer_py):
     path = host.dev_path(name)
     record = _path(work, "install-record.json")
 
-    boot = boot_chain(host, media)
-    require_target(host, name, boot)
-    if identity(host, name) != confirmed:
-        raise Refusal("identity-changed")
+    overwrite = confirmed.get("overwrite") is True
+
+    def check_confirmed_target():
+        if confirm_target(host, media, name, allow_overwrite=overwrite) != confirmed:
+            raise Refusal("identity-changed")
+
+    check_confirmed_target()
 
     archive_sha, image_sha = load_pins(media)
     raw = prepare_image(host, media, work, archive_sha, image_sha, lambda f: rep.push(False, step=1, fraction=round(f, 4)))
     diagnostics.emit(work, "image-verified", imageSha256=image_sha)
     mod = load_installer(installer_py)
-    make_checked_plan(mod, path, raw)
+    prepared_plan, _ = make_checked_plan(mod, path, raw, overwrite=overwrite)
 
     # Immediately before writing: every target check again, then the identity again, then a fresh plan.
-    boot = boot_chain(host, media)
-    require_target(host, name, boot)
-    if identity(host, name) != confirmed:
+    check_confirmed_target()
+    plan, expected = make_checked_plan(mod, path, raw, overwrite=overwrite)
+    if overwrite and prepared_plan != plan:
         raise Refusal("identity-changed")
-    plan, expected = make_checked_plan(mod, path, raw)
     if os.path.lexists(record):
         raise Refusal("record-exists")
 
@@ -516,6 +555,8 @@ def _install(host, work, media, request, rep, installer_py):
 
     def progress(event, done, total):
         if event == "write-start":
+            if overwrite:
+                check_confirmed_target()
             fd = os.open(_path(work, "write-started"), os.O_WRONLY | os.O_CREAT, 0o600)
             os.fsync(fd)
             os.close(fd)
@@ -545,7 +586,8 @@ def _install(host, work, media, request, rep, installer_py):
     except (OSError, ValueError):
         raise Refusal("record-invalid", "unreadable")
     readback = rec.get("newPartitionReadback")
-    if (rec.get("sourceSha256") != image_sha or rec.get("existingUnchanged") is not True
+    if (rec.get("sourceSha256") != image_sha or rec.get("existingUnchanged") is not (not overwrite)
+            or rec.get("replaced", []) != plan.get("replaced", [])
             or not isinstance(readback, dict) or len(readback) != expected
             or not all(isinstance(v, dict) and re.fullmatch(r"[0-9a-f]{64}", str(v.get("sha256"))) for v in readback.values())):
         raise Refusal("record-invalid")

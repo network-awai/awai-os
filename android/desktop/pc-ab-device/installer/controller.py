@@ -4,6 +4,7 @@
   the true install state (core.status), and the power-off question. The GTK front end only renders `view()` and forwards
   events; every refusal still comes from core.py, so nothing here can write a disk.
 """
+import fcntl
 import json
 import os
 import secrets
@@ -47,6 +48,7 @@ class Controller:
         self.worker_cmd = worker_cmd or [sys.executable, os.path.join(HERE, "core.py"), "worker", "--work-dir", work, "--media-dir", media]
         self.mutex = threading.Lock()
         self.proc = None
+        self.reboot_requested = False
         self.disks = []
         self.selected = None
         self.ticket = None
@@ -67,7 +69,7 @@ class Controller:
         return st
 
     def busy(self):
-        return self.starting() or core.lock_held(self.work) or self.state().get("state") == "running"
+        return self.reboot_requested or self.starting() or core.lock_held(self.work) or self.state().get("state") == "running"
 
     def sync(self):
         """Adopt the true state: a running/done/failed install decides the screen; otherwise the pick/review screens stay."""
@@ -89,8 +91,8 @@ class Controller:
         eligible = [d for d in self.disks if d["eligible"]]
         if self.selected and not any(d["name"] == self.selected for d in eligible):
             self.selected = None
-        if self.selected is None and len(eligible) == 1:
-            self.selected = eligible[0]["name"]  # exactly one empty SSD: nothing to choose, so it is already chosen
+        if self.selected is None and len(eligible) == 1 and not eligible[0]["overwrite"]:
+            self.selected = eligible[0]["name"]
         self.ticket = None
         self.confirming = False
         self.screen = "pick" if eligible else "none"
@@ -115,7 +117,7 @@ class Controller:
             if core.write_started(self.work):
                 return self._refuse("record-exists")
             try:
-                ident = core.confirm_target(self.host, self.media, name)
+                ident = core.confirm_target(self.host, self.media, name, allow_overwrite=True)
             except core.Refusal as e:
                 return self._refuse(e.code)
             self.ticket = {"id": secrets.token_urlsafe(16), "device": name, "identity": ident, "asked": False}
@@ -217,10 +219,19 @@ class Controller:
         self.armed = False
 
     def reboot(self):
-        if self.busy():
-            return "refused"
-        r = self.host.run(["systemctl", "reboot"])
-        return "done" if r.returncode == 0 else "failed"
+        with self.mutex:
+            if self.reboot_requested:
+                return "done"
+            if self.confirming or self.screen == "progress" or self.busy():
+                return "refused"
+            with open(os.path.join(self.work, "lock"), "ab") as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    return "refused"
+                result = self.host.run(["systemctl", "reboot"])
+                self.reboot_requested = result.returncode == 0
+                return "done" if self.reboot_requested else "failed"
 
     # -- what a renderer needs -----------------------------------------------------------------------------------------------
     def cards(self):
@@ -229,12 +240,13 @@ class Controller:
         for d in self.disks:
             shown = ["boot-medium"] if "boot-medium" in d["problems"] else d["problems"]
             reasons = "、".join(dict.fromkeys(T["reasons"].get(p, T["reasons"]["inspect-failed"]) for p in shown))  # one line per distinct reason
-            who = identify(d) if many and d["eligible"] else ""
-            sub = f" {T['dot']} ".join(x for x in (gib(d["size"]), T["free"] if d["eligible"] else reasons, who) if x)
+            who = identify(d) if d["eligible"] and (many or d["overwrite"]) else ""
+            usage = T["used"] if d["overwrite"] else T["free"] if d["eligible"] else reasons
+            sub = f" {T['dot']} ".join(x for x in (gib(d["size"]), usage, who) if x)
             sel = self.selected == d["name"]
             out.append({"name": d["name"], "title": disk_title(d), "sub": sub, "eligible": d["eligible"], "selected": sel,
                         "tag": T["offTag"] if not d["eligible"] else (T["selTag"] if sel else T["okTag"]), "path": "/dev/" + d["name"],
-                        "model": d.get("model", ""), "size": d["size"], "who": identify(d)})
+                        "model": d.get("model", ""), "size": d["size"], "who": identify(d), "overwrite": d["overwrite"]})
         return out
 
     def disk(self, name):
@@ -246,4 +258,5 @@ class Controller:
     def view(self):
         st = self.state()
         return {"screen": self.screen, "cards": self.cards(), "selected": self.selected, "message": self.message, "armed": self.armed,
+                "overwriteEnabled": core.overwrite_enabled(self.media),
                 "state": st, "confirming": self.confirming, "rail": self.rail_index(), "device": self.ticket["device"] if self.ticket else st.get("device")}

@@ -254,6 +254,10 @@ GTK cannot start it says why in one line and continues with the text installer o
 | `installer/700-awai-installer.yaml` | SystemRescue autorun for tty1 (unchanged content: it still runs `/awai/install`). |
 | `installer/tests/` | tests, fakes, GTK offscreen driver, screenshot and mutation tools. |
 
+**Only blank SSDs are offered.** Erasing a used SSD is off unless the USB's `awai/allow-overwrite` file holds exactly the line
+`erase-used-disks`; nothing here writes that file, and whether to use it is the owner's decision (AWAI-3600). `core.py` reads it
+both when the disk is confirmed and again in the worker before the write. The read-only agent never accepts a used SSD.
+
 How it runs: `start.sh` checks `xinit` and `python3 -c 'import gi; Gtk 3'`, then loops `xinit xsession.sh -- :0 vt1`. `xsession.sh`
 turns off blanking and DPMS (`xset s off`, `s noblank`, `-dpms`) and runs `gui.py`. The window is undecorated and as large as the
 screen; with no window manager there is nothing to switch to, and `keys.py` swallows every Ctrl/Alt/Super combination, function key
