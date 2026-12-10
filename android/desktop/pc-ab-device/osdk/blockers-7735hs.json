@@ -2183,11 +2183,16 @@
           "at": "2026-12-10T06:27:59Z",
           "measured": 0,
           "note": "tick-104: no new defect; D78 and S11 checks added to suite.sh"
+        },
+        {
+          "at": "2026-12-10T11:21:51Z",
+          "measured": 0,
+          "note": "tick-110: D81 (all icons reload and blink when one app updates; 248 reloads) found and fixed in #1049 (1 reload). 0 open."
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T06:27:59Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-104"
+      "measuredAt": "2026-12-10T11:21:51Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-110"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2205,8 +2210,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 0.6,
-      "measuredAt": "2026-12-10T06:27:59Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-104",
+      "measuredAt": "2026-12-10T11:21:51Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-110",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2739,6 +2744,11 @@
           "at": "2026-12-10T06:27:59Z",
           "measured": 0.6,
           "note": "tick-104 Home probe (state 11) found no defect. Window Home probe ticks 100-104 = 1+1+0+1+0 = 3/5 = 0.6, down from 0.8."
+        },
+        {
+          "at": "2026-12-10T11:21:51Z",
+          "measured": 0.6,
+          "note": "tick-110 Home probe (state 9) found D81 in the recording, not in the DOM readings. Window Home probe ticks 101-104, 110 = 1+0+1+0+1 = 3/5 = 0.6"
         }
       ]
     },
@@ -4974,9 +4984,9 @@
         "kind": "manual",
         "how": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md: one row per state with the probe and its result; a state counts as probed when a tick README records a before/after run of it. Not-applicable rows (with the rule or hardware reason) are excluded from the denominator."
       },
-      "measured": 0.9,
-      "measuredAt": "2026-12-10T06:27:59Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-104",
+      "measured": 1,
+      "measuredAt": "2026-12-10T11:21:51Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-110",
       "actions": [
         {
           "actionId": "probe-archive",
@@ -5005,8 +5015,8 @@
           "needsOwner": false,
           "costHours": 1.5,
           "delta": 0.09090909090909091,
-          "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md"
+          "state": "done",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md | done tick-110"
         },
         {
           "actionId": "probe-launcher-component",
@@ -5049,6 +5059,11 @@
           "at": "2026-12-10T06:27:59Z",
           "measured": 0.9,
           "note": "tick-104: launcher activity disabled probed (ok). Applicable 10, probed 9 = 0.90. Open: install session (needs an installer that reports session progress)."
+        },
+        {
+          "at": "2026-12-10T11:21:51Z",
+          "measured": 1,
+          "note": "tick-110: state 9 (install session) probed as an update of an installed app: staged, abandoned and committed. 10 of 10 applicable states. Not covered: the first install of an app Home has never shown."
         }
       ]
     },
@@ -5120,11 +5135,16 @@
           "at": "2026-12-10T10:55:52Z",
           "measured": 0,
           "note": "RC 1796450131 published (pilot) with Home v20 from 69a18fdd, which contains all 37 (D42-D78). Count is taken from the Home source revision 69a18fdd, not the OTA tag commit 0d4d65c7. Caveat: this counts publication. Yotei and Torihiki APKs are not on 609cbf, so fixes inside those two apps (about 14 of 37 by title) do not reach that unit yet."
+        },
+        {
+          "at": "2026-12-10T11:21:51Z",
+          "measured": 3,
+          "note": "D fixes merged after the Home source revision 69a18fdd: D79 (#1041, Torihiki), D80 (#1044, Yotei), D81 (#1049, Home). Within the threshold of 5. Only D81 is in an app the RC ships."
         }
       ],
-      "measured": 0,
-      "measuredAt": "2026-12-10T10:55:52Z",
-      "measureSource": "git: Home content 69a18fdd in RC 1796450131 .. origin/main b362b70f"
+      "measured": 3,
+      "measuredAt": "2026-12-10T11:21:51Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-110"
     },
     {
       "blockerId": "b-suite-stale-checks",
