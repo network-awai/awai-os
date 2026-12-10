@@ -284,6 +284,12 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_torihiki_redraw_keeps_keyboard_focus(self):
+        # AWAI-4358 D65: draw() rebuilt the page and dropped focus to <body> after every control (7 of 7).
+        js = (BUILD_PY.parent / "client/torihiki.js").read_text()
+        self.assertIn("if (keep && document.activeElement === document.body) restoreFocus(keep);", js)
+        self.assertIn("const h = root.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }", js)
+
     def test_torihiki_ticket_flags_invalid_entries_before_any_request(self):
         # AWAI-4358 D64: 0, -5, 1.5 went into the order silently; buildTx refused them only after two consented reads.
         js = (BUILD_PY.parent / "client/torihiki.js").read_text()
@@ -357,7 +363,7 @@ class HomeDefault(unittest.TestCase):
         tk = (BUILD_PY.parent / "client/torihiki.js").read_text()
         js = (BUILD_PY.parent / "client/client.js").read_text()
         self.assertNotIn("Intl.DateTimeFormat('ja-JP'", tk)
-        self.assertIn("keyStore, timeFormat }); }", tk)
+        self.assertIn("renderTorihiki({ root, page, el, button, notify, client, state, keyStore, timeFormat });", tk)
         self.assertIn("timeFormat:(d)=>new Intl.DateTimeFormat(homeCopy(uiLocale()).intlLocale,{timeStyle:'medium',...hourOpts()})", js)
 
     def test_torihiki_text_follows_ui_language(self):
