@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { generateClientSdkVersionTwoPointZero } from '@osdk/generator';
 import { OntologyIrToFullMetadataConverter } from '@osdk/generator-converters.ontologyir';
@@ -12,6 +12,8 @@ const metadata = OntologyIrToFullMetadataConverter.getFullMetadataFromIr(ontolog
 metadata.ontology = { ...metadata.ontology, rid, apiName: 'bengoshi', displayName: 'Bengoshi' };
 
 const sdk = fileURLToPath(new URL('sdk/', root));
+// The generator refuses a directory that is not empty, so a second build needs a clean one.
+await rm(sdk, { recursive: true, force: true });
 await mkdir(sdk, { recursive: true });
 await generateClientSdkVersionTwoPointZero(metadata, 'bengoshi-local/1', { mkdir, readdir, writeFile }, sdk, 'module');
 

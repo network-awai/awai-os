@@ -6,7 +6,7 @@
   "description": "Bengoshi — 弁護士検索ガイド・中立ディレクトリ（準備中） (network.itonami.bengoshi)",
   "scripts": {
     "generate:sdk": "maker -i ontology.mts && node scripts/generate-sdk.mts",
-    "build": "pnpm generate:sdk && node scripts/build.mts",
+    "build": "pnpm generate:sdk && node scripts/build.mts --ontology",
     "check:public": "node scripts/check-public.mts",
     "test": "node --test test/*.test.mts && node scripts/check-public.mts",
     "mcp": "node scripts/mcp-server.mts",
