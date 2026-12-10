@@ -519,12 +519,20 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
     main.append(segs([[0, L('買い', 'Buy')], [1, L('売り', 'Sell')]], state.side, (v) => { state.side = v; }, L('売買', 'Side')));
     main.lastChild.classList.add('tk-side', state.side === 0 ? 'buy' : 'sell');
     main.append(segs([[0, L('指値', 'Limit')], [1, L('成行（すぐ約定・IOC）', 'Market (fill now, IOC)')]], state.flags, (v) => { state.flags = v; }, L('注文の種類', 'Order type')));
-    const field = (label, id, value, unit, min, max, set) => { const f = el('div', 'field tk-field'), l = el('label', '', label), box = el('div', 'tk-input'), i = el('input'); i.id = id; i.type = 'number'; i.inputMode = 'numeric'; i.step = '1'; i.min = String(min); i.max = String(max); i.value = value === undefined ? '' : String(value); i.addEventListener('change', () => { set(i.valueAsNumber); draw(); }); l.htmlFor = id; box.append(i, el('span', 'muted', unit)); f.append(l, box); return f; };
+    const field = (label, id, value, unit, min, max, set) => { const f = el('div', 'field tk-field'), l = el('label', '', label), box = el('div', 'tk-input'), i = el('input'); i.id = id; i.type = 'number'; i.inputMode = 'numeric'; i.step = '1'; i.min = String(min); i.max = String(max); i.value = value === undefined ? '' : String(value);
+      // AWAI-4358 D64: an out-of-range or fractional entry (0, -5, 1.5) went into the order silently: the field looked
+      // normal and the summary used it; only buildTx refused it, after the user had consented to two network reads.
+      // Now the entry stays as typed with a message, the value is cleared, and Sign and send is disabled. Every change
+      // re-renders the ticket, so focus goes back to this field (it fell to <body> after Enter).
+      const bad = state.bad?.[id], err = el('p', 'caption tk-error'); err.id = `${id}-error`;
+      if (bad !== undefined) { i.value = bad; i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', err.id); err.setAttribute('role', 'alert'); err.textContent = L(`${fmt(min)}〜${fmt(max)} の整数を入れてください。`, `Enter a whole number from ${fmt(min)} to ${fmt(max)}.`); } else err.hidden = true;
+      i.addEventListener('change', () => { state.bad ??= {}; if (i.value !== '' && i.checkValidity()) { delete state.bad[id]; set(i.valueAsNumber); } else { state.bad[id] = i.value; set(undefined); } draw(); const n = document.getElementById(id); n?.focus({ preventScroll: true }); });
+      l.htmlFor = id; box.append(i, el('span', 'muted', unit)); f.append(l, box, err); return f; };
     state.level ??= m?.mark;
     main.append(field(L('価格（レベル）', 'Price (level)'), 'tk-level', state.level, L('生値', 'Raw'), 1, 1048575, (v) => { state.level = v; }));
-    const quick = el('div', 'tk-chips'); for (const [l, v] of [[L('最良売り', 'Best ask'), b?.asks[0]?.level], [L('マーク', 'Mark'), m?.mark], [L('最良買い', 'Best bid'), b?.bids[0]?.level]]) if (v) quick.append(button(`${l} ${fmt(v)}`, () => { state.level = v; draw(); }, 'tk-chip neutral tk-pick')); main.append(quick);
+    const quick = el('div', 'tk-chips'); for (const [l, v] of [[L('最良売り', 'Best ask'), b?.asks[0]?.level], [L('マーク', 'Mark'), m?.mark], [L('最良買い', 'Best bid'), b?.bids[0]?.level]]) if (v) quick.append(button(`${l} ${fmt(v)}`, () => { state.level = v; if (state.bad) delete state.bad['tk-level']; draw(); }, 'tk-chip neutral tk-pick')); main.append(quick);
     main.append(field(L('数量', 'Quantity'), 'tk-qty', state.qty, L('ロット', 'Lots'), 1, 1e9, (v) => { state.qty = v; }));
-    const qq = el('div', 'tk-chips'); for (const v of [1, 2, 5, 10]) qq.append(button(String(v), () => { state.qty = v; draw(); }, 'tk-chip neutral tk-pick')); main.append(qq);
+    const qq = el('div', 'tk-chips'); for (const v of [1, 2, 5, 10]) qq.append(button(String(v), () => { state.qty = v; if (state.bad) delete state.bad['tk-qty']; draw(); }, 'tk-chip neutral tk-pick')); main.append(qq);
     const notional = Number.isSafeInteger(state.level) && Number.isSafeInteger(state.qty) ? state.level * state.qty : null;
     const sum = el('section', 'card tk-summary');
     const line = (k, v) => { const r = el('div', 'tk-line'); r.append(el('span', 'muted', k), el('strong', '', v)); sum.append(r); };
@@ -539,6 +547,7 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
       confirmSign(L('この注文を送信しますか？', 'Send this order?'), [[L('市場', 'Market'), '#1 BTC-PERP'], [L('売買', 'Side'), side], [L('価格（レベル）', 'Price (level)'), fmt(t.level)], [L('数量', 'Quantity'), fmt(t.qty)], [L('種類', 'Type'), t.flags === 1 ? L('成行（IOC）', 'Market (IOC)') : L('指値', 'Limit')], [L('口座', 'Account'), String(state.key.account)], [L('チェーン', 'Chain'), state.head.chainId]],
         () => send('submit-order', t, `${side} ${fmt(t.qty)} @ ${fmt(t.level)}`, true));
     }), `tk-big ${state.side === 0 ? 'up' : 'down'} tk-submit`);
+    if (Object.keys(state.bad ?? {}).length || !Number.isSafeInteger(state.qty) || !Number.isSafeInteger(state.level)) go.disabled = true;
     go.append(el('strong', '', L(`${side} ${state.qty ?? '—'} を署名して送る`, `Sign and send ${side} ${state.qty ?? '—'}`)), el('span', 'caption', L('送信先と内容を確認する画面が続きます', 'A screen to check the destination and contents comes next')));
     main.append(go, el('p', 'caption muted', L('devnet・デモ専用。実際の資産は動きません。署名にはこの端末の鍵を使い、秘密鍵は端末の外へ出ません。', 'devnet · demo only. No real assets move. Signing uses this device\'s key, and the private key never leaves the device.')));
   }
