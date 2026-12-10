@@ -284,6 +284,13 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_focus_survives_home_react_commit_after_render(self):
+        # AWAI-4358 D72: an app change swapped Home's React tree after render(); focus fell to <body>.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("function settleFocus(k,r){", js)
+        self.assertIn("if(k)settleFocus(k,before);}", js)
+        self.assertIn("&&last&&!last.isConnected)refocusKey(k);", js)
+
     def test_modal_dialogs_are_named_by_their_heading(self):
         # AWAI-4358 D71: Yotei's and Torihiki's modal dialogs had no accessible name.
         for f in ("client/client.js", "client/torihiki.js"):
