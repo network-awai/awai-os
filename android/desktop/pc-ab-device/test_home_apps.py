@@ -167,8 +167,8 @@ class HomeDefault(unittest.TestCase):
 
     def test_home_keeps_its_page_across_rotation_resize_and_keyboard(self):
         # AWAI-4358 D20 (tick-22): rotation recreated HomeActivity, reloading the page and
-        # dropping All apps, the search text and focus. fontScale/locale stay out: HostActivity
-        # reads them in onCreate.
+        # dropping All apps, the search text and focus. fontScale/density stay out: HostActivity
+        # reads them in onCreate. AWAI-4358 D78: locale is kept (the page takes it from each snapshot).
         spec = importlib.util.spec_from_file_location("awai_android_build", BUILD_PY)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -176,7 +176,8 @@ class HomeDefault(unittest.TestCase):
         self.assertIsNotNone(m)
         kept = set(m.group(1).split("|"))
         self.assertTrue({"orientation", "screenSize", "screenLayout", "smallestScreenSize", "keyboard", "keyboardHidden"} <= kept)
-        self.assertFalse({"fontScale", "locale", "density"} & kept)
+        self.assertFalse({"fontScale", "density"} & kept)
+        self.assertTrue({"locale", "layoutDirection"} <= kept)
         # AWAI-4358 D61: uiMode is kept (onConfigurationChanged re-applies the bars and the frame background).
         self.assertIn("uiMode", kept)
         # D21: Store, Yotei and Torihiki are HostActivity apps too and keep their page the same way.
@@ -283,6 +284,13 @@ class HomeDefault(unittest.TestCase):
         # AWAI-4358 D57: the date field kept Chromium's 240 px and cut off the time at a 200% font.
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
+
+    def test_language_change_keeps_the_page(self):
+        # AWAI-4358 D78: a system language change recreated the activity and focus fell to <body>.
+        build = BUILD_PY.read_text()
+        self.assertIn("navigation|uiMode|locale|layoutDirection", build)
+        java = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        self.assertIn("if(!c.getLocales().equals(shownLocales)){shownLocales=c.getLocales();cachedApps=null;}", java)
 
     def test_paused_apps_are_marked_before_they_are_opened(self):
         # AWAI-4358 D77: a suspended app looked like any other until Android's "App isn't available" dialog.
