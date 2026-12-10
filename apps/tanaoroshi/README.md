@@ -33,9 +33,27 @@ python3 collector/tanaoroshi_scan.py diff --old last.db --new gad-root.db
 An unknown origin stays unknown. A list of files (an inventory, a checksum sweep) is not evidence of origin. A command that touched a
 directory says nothing about its contents, unless it made a task directory.
 
+## Supervisor (AWAI-4393)
+
+Keeps worktrees (Mac and gad together) at 20 on average and 30 at most, and each internal disk above 30 GB free, 50 on average and 100 ideally.
+
+| Part | What it does |
+| --- | --- |
+| `src/tanaoroshi/control.cljc` | The rule: reads measurements, names one constraint, orders the work |
+| `supervisor/supervisor.mts` | `measure`, and `collect --apply`, which removes what the worktree collection rule allows |
+| `supervisor/ontology.mts` | The OSDK types and actions for what they record |
+| `skills/worktree-finish/` | The worker: commit, push, PR, merge |
+| `bot/` | The supervising bot's profile, and the launch agent that measures and collects every 30 minutes |
+
+`collect` removes a worktree only if it is clean, its HEAD is a merged PR's head or is in the default branch, no PR is open, nothing has used it
+for 6 hours, no process names it, and no ignored file would be lost. If only evidence is left (`.agent-output/`), that moves to
+`~/github/workspaces/worktree-evidence/` with checksums first. Paths in `supervisor/keep.txt` under `TANAOROSHI_HOME` are never removed.
+
+The profile makes Tanaoroshi an Itonami dapp, which also calls for a wallet and a DID. It has neither yet, and grants itself nothing.
+
 ## Limits
 
-- It deletes nothing. `record` adds the user's own words to `notes.jsonl`.
+- The inventory deletes nothing. `record` adds the user's own words to `notes.jsonl`.
 - The collector cannot see what happened to a file before the first scan unless some record of it remains.
 - Commands, prompts and outputs are never stored; URLs lose their credentials and query.
 - The browser page is a pilot for this machine. There is no Tauri package yet.

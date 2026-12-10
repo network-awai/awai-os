@@ -29,7 +29,8 @@ function volumes(): Map<string, Vol> {
   for (const f of files) {
     const db = new DatabaseSync(join(dir, f), { readOnly: true });
     const row = db.prepare("SELECT * FROM volume").get() as any;
-    if (!row) { db.close(); continue; } // a scan that did not finish
+    // a scan that did not finish, or a ledger an older collector made
+    if (!row || !db.prepare("SELECT 1 FROM sqlite_master WHERE name='summary'").get()) { db.close(); continue; }
     vols.set(row.id, { ...row, db });
   }
   opened = { key, vols };
@@ -102,6 +103,7 @@ const read = { readOnly: true, destructive: false, openWorld: false, screen: "ap
 const obj = (properties: object, required: string[] = []) => ({ type: "object", additionalProperties: false, required, properties });
 export const operations = [
   { ...read, name: "volumes", title: "ディスクの棚卸しを見る", input: obj({}) },
+  { ...read, name: "supervise", title: "worktree と空き容量の状態を見る", input: obj({}) },
   { ...read, name: "list", title: "フォルダーの中を見る", input: obj({ volume: text(200), path: text(4096) }, ["volume"]) },
   { ...read, name: "why", title: "来歴を調べる", input: obj({ volume: text(200), path: text(4096) }, ["volume", "path"]) },
   { ...read, name: "find", title: "名前で探す", input: obj({ volume: text(200), name: text(200) }, ["volume", "name"]) },
@@ -117,6 +119,12 @@ export function call(name: string, a: any): { text: string; structured: any } {
   if (name === "volumes") {
     const vols = [...volumes().values()].map(describe);
     return { text: vols.map((v) => `${v.id}: ${domain.size(v.coverage.bytes)}, 来歴判明 ${domain.percent(v.coverage.known)}（根拠あり ${domain.percent(v.coverage.evidenced)}）`).join("\n") || "台帳はまだありません。", structured: { volumes: vols } };
+  }
+  if (name === "supervise") {
+    const file = join(home(), "supervisor", "latest.json");
+    if (!existsSync(file)) return { text: "まだ測定していません。", structured: { reading: null } };
+    const r = JSON.parse(readFileSync(file, "utf8")), w = r.levels.worktrees;
+    return { text: [`worktree ${w.count} 件（目標 平均 ${r.limits.worktrees.mean}、最大 ${r.limits.worktrees.max}）`, ...r.disks.map((d: any) => `${d.name}: 空き ${d.freeGiB ?? "不明"} GB`), `制約: ${r.constraint ?? "なし"}`, `優先: ${r.priorities.join(" > ")}`].join("\n"), structured: { reading: r } };
   }
   const v = volume(a?.volume);
   if (name === "list") {

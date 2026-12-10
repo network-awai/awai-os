@@ -83,7 +83,7 @@ async function go(volume, path, keep = false) {
     const w = await call('why', { volume, path });
     if (my !== seq) return;
     at = { volume, path: w.path };
-    $('disks').hidden = true; $('place').hidden = false; crumbs(); detail(w); await show(my, w.kind === 'フォルダー');
+    $('disks').hidden = $('supervise').hidden = true; $('place').hidden = false; crumbs(); detail(w); await show(my, w.kind === 'フォルダー');
     if (my === seq) { say(''); if (!keep) scrollTo({ top: 0 }); }
   } catch (e) { if (my === seq) say(e.message); }
 }
@@ -108,7 +108,27 @@ function note(w) {
   d.append(el('h2', { id: 'note-title', textContent: '来歴を書き足す' }), el('p', { className: 'awai-muted awai-caption', textContent: w.path }), el('label', { htmlFor: 'origin', textContent: 'どこから来たか' }), t, err, el('div', { className: 'row' }, save, el('button', { type: 'button', textContent: 'やめる', on: () => d.close() })));
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); t.focus();
 }
-function home() { seq++; $('disks').hidden = false; $('place').hidden = true; say(''); }
+const LEVELS = { over: '上限を超過', busy: '片付けを優先', urgent: '最優先で片付け', low: '片付けを優先', watch: '理想より少ない', ok: '目標内', unknown: '測定できず' };
+const STAGES = { remove: '外せる', merge: 'マージできる', 'finish-pr': 'PR を仕上げる', 'open-pr': 'PR を出す', push: 'push する', commit: '未コミットの変更がある', held: '今は触らない' };
+const NEXT = { 'disk-cleanup-now': '空き容量を作ることを最優先にします。', 'disk-cleanup': '空き容量を作ることを優先します。', 'worktree-finish': 'worktree を終わらせること（push、PR、マージ）を優先します。', normal: '通常どおりです。' };
+/** How much of the limit is in use, with the owner's target marked. */
+function gauge(name, value, unit, max, mark, level, target) {
+  const meter = el('div', { className: 'gauge', ariaHidden: 'true' }, el('span', { className: 'fill' }), el('span', { className: 'mark' }));
+  meter.children[0].style.inlineSize = `${Math.min(100, ((value ?? 0) / max) * 100)}%`; meter.children[1].style.insetInlineStart = `${(mark / max) * 100}%`;
+  return el('div', { className: 'measure' }, el('p', { textContent: name }), el('p', { className: 'big', textContent: value === null ? '不明' : `${num(value)} ${unit}` }), meter, el('p', { className: 'awai-muted awai-caption', textContent: `${LEVELS[level]}。${target}` }));
+}
+function supervise(r) {
+  if (!r) return;
+  const w = r.levels.worktrees, l = r.limits, stages = Object.entries(r.stages).filter(([, n]) => n);
+  $('supervise').replaceChildren(el('article', { className: 'disk' }, el('h2', { textContent: '片付けの監督' }), el('p', { textContent: NEXT[r.priorities[0]] }),
+    el('div', { className: 'measures' }, gauge('worktree', w.count, '件', Math.max(w.count ?? 0, l.worktrees.max * 2), l.worktrees.max, w.level, `平均 ${l.worktrees.mean} 件、最大 ${l.worktrees.max} 件`),
+      ...r.disks.map((d, i) => gauge(d.name + ' の空き', d.freeGiB, 'GB', l.freeGiB.ideal * 1.2, l.freeGiB.mean, r.levels.disks[i].level, `理想 ${l.freeGiB.ideal} GB、最低 ${l.freeGiB.min} GB`))),
+    el('details', {}, el('summary', { textContent: 'worktree の内訳' }), el('ul', { className: 'legend' }, stages.map(([s, n]) => el('li', {}, el('span', {}), el('span', { textContent: STAGES[s] }), el('span', {}), el('span', { textContent: `${num(n)} 件` }))))),
+    el('p', { className: 'awai-muted awai-caption', textContent: `${day(r.at)} に測定${r.mean.readings > 1 ? `。1 週間の平均は worktree ${r.mean.worktrees} 件、Mac の空き ${r.mean.mac} GB、gad の空き ${r.mean.gad} GB` : ''}` })));
+  $('supervise').hidden = false;
+}
+function home() { seq++; $('disks').hidden = false; $('supervise').hidden = !$('supervise').childElementCount; $('place').hidden = true; say(''); }
 for (const m of ['list', 'gaps', 'history']) $('tab-' + m).addEventListener('click', () => { mode = m; $('q').value = ''; refresh(); });
 let timer; $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(refresh, 400); });
 try { vols = (await call('volumes', {})).volumes; disks(); say(vols.length ? '' : '台帳がまだありません。棚卸しを実行してください。'); } catch (e) { say(e.message); }
+try { supervise((await call('supervise', {})).reading); } catch (e) { say(e.message); }
