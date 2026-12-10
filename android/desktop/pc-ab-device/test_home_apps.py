@@ -284,6 +284,13 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_delete_confirmations_open_on_keep(self):
+        # AWAI-4358 D66: Yotei's and Torihiki's delete confirmations focused the destructive button first.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        tk = (BUILD_PY.parent / "client/torihiki.js").read_text()
+        self.assertIn("button(yt.yoteiKeep,()=>{d.close();d.remove();},'button tonal'));d.lastChild.autofocus=true;", js)
+        self.assertIn("d.lastChild.autofocus = true; // AWAI-4358 D66", tk)
+
     def test_torihiki_redraw_keeps_keyboard_focus(self):
         # AWAI-4358 D65: draw() rebuilt the page and dropped focus to <body> after every control (7 of 7).
         js = (BUILD_PY.parent / "client/torihiki.js").read_text()
