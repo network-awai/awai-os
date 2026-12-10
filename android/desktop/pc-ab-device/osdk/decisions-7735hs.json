@@ -224,6 +224,12 @@
       "factId": "owner-setupwizard-in-1212",
       "at": "2026-12-09T10:40:00Z",
       "text": "Owner 2026-12-09: \"12/12 に入れる\" — the #795 LineageOS SetupWizard restyle goes into the 12/12 ship line (RC 130), not after ship."
+    },
+    {
+      "factId": "609cbf-rc131-readback",
+      "at": "2026-12-10T10:55:52Z",
+      "text": "RC 1796450131 (AwaiHome v20 from main 69a18fdd with D42-D78, restyled SetupWizard) installed on 609cbf under rc-pilot-ota-609cbf (15 guards held; suite 64 PASS 0 FAIL). Full OTA 2ffd5412 applied 10:52:59Z; slot _a; verified boot green, locked; slot marked booted 10:53:46Z; marker kept; Home versionCode 20; HomeActivity on top; crash buffer empty. Screen is setup step 9: screen lock unset, so Home itself was not seen. Fallback slot _b holds RC 129. adb moved to a new port.",
+      "evidence": "gad awai-4349-rc-131/home-131b.png; release awai-meiji-7735hs-1796450131-os-ota; offer PR #1045; feed version 41507541; ledger #47-#51"
     }
   ],
   "tasks": [
