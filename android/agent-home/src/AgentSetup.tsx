@@ -125,6 +125,35 @@ function useShortForText(): boolean {
   return short;
 }
 
+// AWAI-4358 D89: on a short window or with large text the panel scrolls, and its end could fall exactly on a card's edge:
+// the buttons were out of view with no sign of it (WebView draws no scrollbar). Says which container has more below.
+function useMoreBelow(
+  panelRef: { current: HTMLElement | null },
+  bodyRef: { current: HTMLElement | null },
+  key: string,
+): "panel" | "body" | "none" {
+  const [more, setMore] = useState<"panel" | "body" | "none">("none");
+  useEffect(() => {
+    const panel = panelRef.current;
+    const body = bodyRef.current;
+    if (!panel || !body) return;
+    const left = (e: HTMLElement) =>
+      getComputedStyle(e).overflowY === "auto" && e.scrollHeight - e.clientHeight - e.scrollTop > 8;
+    const check = () => setMore(left(panel) ? "panel" : left(body) ? "body" : "none");
+    const sizes = new ResizeObserver(check);
+    for (const e of [panel, body, ...body.children]) sizes.observe(e);
+    panel.addEventListener("scroll", check, { passive: true });
+    body.addEventListener("scroll", check, { passive: true });
+    check();
+    return () => {
+      sizes.disconnect();
+      panel.removeEventListener("scroll", check);
+      body.removeEventListener("scroll", check);
+    };
+  }, [panelRef, bodyRef, key]);
+  return more;
+}
+
 export function AgentSetup({
   controller,
   identity = null,
@@ -153,6 +182,15 @@ export function AgentSetup({
     if (currentStep) {
       headingRef.current?.focus();
     }
+  }, [currentStep, detailOpen]);
+
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const more = useMoreBelow(panelRef, bodyRef, `${currentStep}/${detailOpen}/${shortForText}`);
+  // The panel element is the same in every step: without this a step opened scrolled to where the last one was left.
+  useEffect(() => {
+    panelRef.current?.scrollTo({ top: 0 });
+    bodyRef.current?.scrollTo({ top: 0 });
   }, [currentStep, detailOpen]);
 
   if (!view.show) return null;
@@ -676,11 +714,11 @@ export function AgentSetup({
           <p className="ah-setup-subtitle ah-muted">{copy.subtitles[step]}</p>
         </header>
 
-        <div className="ah-setup-panel">
+        <div className="ah-setup-panel" ref={panelRef} data-more={more}>
           <h2 className="ah-setup-panel-title">
             {step === "welcome" ? copy.welcomeHeading : copy.setupHeading}
           </h2>
-          <div className="ah-setup-body">{renderStepContent()}</div>
+          <div className="ah-setup-body" ref={bodyRef}>{renderStepContent()}</div>
           <div className="ah-setup-footer">
             {renderStepPrimaryAction()}
             <div className="ah-setup-actions">
@@ -718,6 +756,22 @@ export function AgentSetup({
               </div>
             )}
           </div>
+          {/* AWAI-4358 D89: pointer help only; keyboard and TalkBack users reach the buttons below in order. */}
+          {more === "panel" && (
+            <button
+              type="button"
+              className="ah-setup-more"
+              tabIndex={-1}
+              aria-hidden="true"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                const p = panelRef.current;
+                p?.scrollBy({ top: p.clientHeight * 0.8, behavior: motionReduced ? "auto" : "smooth" });
+              }}
+            >
+              {copy.btnMore} ↓
+            </button>
+          )}
         </div>
       </div>
 
