@@ -4079,9 +4079,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 54.92,
-      "measuredAt": "2026-12-10T13:21:30Z",
-      "measureSource": "sysctl vm.loadavg",
+      "measured": 37.48,
+      "measuredAt": "2026-12-10T13:23:50Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-113",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -4379,6 +4379,11 @@
           "at": "2026-12-10T13:21:30Z",
           "measured": 54.92,
           "note": "The release check stayed at 40 of about 64 from 13:09Z to 13:21Z. The largest user is the tamaki-cinematic Chrome, about 4 of 10 cores, which the owner asked to keep running."
+        },
+        {
+          "at": "2026-12-10T13:23:50Z",
+          "measured": 37.48,
+          "note": "tick-113 release suite on main 6e203053, 12:07-13:20Z: median of 11 one-minute load samples 37.48 (12.5 to 64.4), limit 8, not met. Mostly a headless Chrome the owner keeps running (3.8 to 4.5 cores at two samples). Cost: 43 of about 64 checks in 73 min (40 PASS, 0 FAIL, 3 UNRELIABLE), then paused in T84, whose setup taps were lost. The remaining checks run when the load is below 14."
         }
       ],
       "secondaryMetric": {
