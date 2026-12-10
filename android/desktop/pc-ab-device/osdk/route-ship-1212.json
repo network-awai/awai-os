@@ -147,7 +147,7 @@
       "label": "Restyle LineageOS SetupWizard (patch) and move Awai setup steps to React in the Home host",
       "costHours": 4,
       "needsOwner": false,
-      "state": "partial",
+      "state": "done",
       "basis": "LineageOS wizard owns provisioning flags; Awai setup.js never writes them; React setup steps + Agent access merged in #773 (Neon worker, opt-in --setup-engine react). Left: LineageOS SetupWizard patch restyle, overflow fixes (mobile scroll, desktop wallpaper strip), VM acceptance; --setup-engine default flipped to react on owner instruction 2026-12-08 (legacy stays opt-in)",
       "attempts": [
         {
@@ -199,6 +199,11 @@
           "at": "2026-12-09T15:06:17Z",
           "result": "partial",
           "note": "RC 130 staged under rc-pilot-ota-609cbf (15 guards hold): SetupWizard #795 + section-band fix (41db90d5, #934) signed platform-apk #44 b8043007; Home v19 from b78401b4 signed home-apk #45 2997897b; product vbmeta #46 7b6c2784 (rollback index 5); stage-130 BOOT_IMAGES_UNCHANGED, hashtrees verify. Home c6657d71 (D45) not taken: its full suite run had 1 fail (D45 Yotei save under load 13.9), guard suite-green is literal. Left: OTA payload x2 + whole-file signatures when the window frees (3 slots from 2026-12-10T08:35Z), publish, offer 1796450129->1796450130, install on 609cbf, readback."
+        },
+        {
+          "at": "2026-12-10T10:55:52Z",
+          "result": "done",
+          "note": "RC 130 replaced by RC 1796450131 (owner choice), which carries the same signed SetupWizard and Home v20; published and read back on 609cbf. The wizard pages were accepted on an AVD, not seen on the unit (already provisioned; a wipe is not delegated)."
         }
       ]
     },

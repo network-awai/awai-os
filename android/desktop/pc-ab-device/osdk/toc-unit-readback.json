@@ -594,6 +594,10 @@
     {
       "at": "2026-12-09T10:31:00Z",
       "text": "owner-touch cycles: RC127 = 3, RC128 = 3, RC129 = 0 (standing delegations #912/#914). Cycle time RC129: signing start 10:02Z -> readback 10:31Z = 29 min."
+    },
+    {
+      "at": "2026-12-10T10:55:52Z",
+      "text": "RC 131: signing start about 10:38Z -> readback 10:54Z = about 16 min. Whether the 1Password manifest prompt needed an owner touch was not observed (unknown)."
     }
   ]
 }

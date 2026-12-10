@@ -5,9 +5,9 @@
   "floorGiB": 40,
   "bufferGiB": 30,
   "measured": {
-    "at": "2026-12-09T10:40:00Z",
-    "availGiB": 57,
-    "source": "ssh gad df -BG /"
+    "at": "2026-12-10T10:55:52Z",
+    "availGiB": 47.6,
+    "source": "ssh gad df -B1 /home"
   },
   "jobs": [
     {
@@ -34,6 +34,15 @@
       "projectedGiB": 7,
       "measuredGiB": 11,
       "basis": "52 -> 46 GiB for stage (1.8) and two OTA runs (failed 6.3 left, done one); disk admit said 9.5 needed; the failed run ota-run-072209 holds no unique blocks (all hardlinks into tf-1796450128), so deleting it frees about 0; growth is the done run's payload work plus unsigned/signed zips (2 x 1.3 GiB)"
+    },
+    {
+      "jobId": "rc131-stage-ota",
+      "issueKey": "AWAI-4357",
+      "label": "stage tf-1796450131, full OTA, publish",
+      "state": "done",
+      "projectedGiB": 7,
+      "measuredGiB": 7.0,
+      "basis": "54.6 GiB before -> now, after deleting the placeholder OTA (other agents' writes included)"
     }
   ],
   "reclaim": [
@@ -158,6 +167,73 @@
       "needsOwner": false,
       "state": "done",
       "basis": "2026-12-09T10:40:00Z: delegate.mts check gad-disk-reclaim allowed (9 guards); backing ref only rc127.qcow2 -> base117.qcow2 inside the same dir; 46 -> 57 GiB"
+    },
+    {
+      "id": "rc131-rc130-tf",
+      "path": "workspaces/claude/awai-4349-rc-130/tf-1796450130",
+      "sizeGiB": 1.75,
+      "proof": {
+        "kind": "regenerable",
+        "detail": "RC 130 never published; stage-130.sh, donor rc-129 tf and both signed APKs kept"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-10T10:55:52Z: delegate.mts check gad-disk-reclaim allowed (9 guards); owner message \"disk 問題を解消\""
+    },
+    {
+      "id": "rc131-placeholder-129",
+      "path": "workspaces/claude/awai-4349-rc-129/ota-run-100338/placeholder-signed-ota.zip",
+      "sizeGiB": 1.23,
+      "proof": {
+        "kind": "regenerable",
+        "detail": "throwaway-key signature; same content as the signed OTA (cmp)"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-10T10:55:52Z: delegate.mts check gad-disk-reclaim allowed (9 guards); owner message \"disk 問題を解消\""
+    },
+    {
+      "id": "rc131-ota-125",
+      "path": "workspaces/claude/awai-4349-rc-125 full.zip and staging/8cdd4973….zip (one inode)",
+      "sizeGiB": 1.22,
+      "proof": {
+        "kind": "lossless-copy",
+        "detail": "sha256 8cdd4973 equals the GitHub release asset digest; no feed offer names it"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-10T10:55:52Z: delegate.mts check gad-disk-reclaim allowed (9 guards); owner message \"disk 問題を解消\""
+    },
+    {
+      "id": "rc131-placeholder-131",
+      "path": "workspaces/claude/awai-4349-rc-131/ota-run-103905/placeholder-signed-ota.zip",
+      "sizeGiB": 1.23,
+      "proof": {
+        "kind": "regenerable",
+        "detail": "throwaway-key signature; same content as the signed OTA (cmp)"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-10T10:55:52Z: delegate.mts check gad-disk-reclaim allowed (9 guards); owner message \"disk 問題を解消\""
+    },
+    {
+      "id": "old-target-files",
+      "path": "workspaces/claude/awai-4349-rc-125/staging/target-files-1796450125.zip, rc-128/staging/target-files-1796450127.zip",
+      "sizeGiB": 5.5,
+      "proof": {
+        "kind": "none",
+        "detail": ""
+      },
+      "heldBy": [
+        "feed offers name 125 and 127 as source builds"
+      ],
+      "needsOwner": true,
+      "state": "held",
+      "basis": "gad-disk-reclaim live guard fails; 127 has no other copy on gad"
     }
   ],
   "history": [
@@ -200,6 +276,11 @@
       "at": "2026-12-09T09:40:00Z",
       "availGiB": 49,
       "note": "first reclaim under the standing delegation gad-disk-reclaim (#912)"
+    },
+    {
+      "at": "2026-12-10T10:55:52Z",
+      "availGiB": 47.6,
+      "note": "after RC 131"
     }
   ],
   "proofChecks": [

@@ -182,11 +182,18 @@
           "from": 56.2,
           "to": 66.5,
           "reason": "eth-services-build done (measured 20.4 GiB vs 15 projected); its upper released"
+        },
+        {
+          "at": "2026-12-10T10:55:52Z",
+          "field": "measured",
+          "from": 66.5,
+          "to": 47.6,
+          "reason": "owner: \"disk 問題を解消\". Deleted under gad-disk-reclaim (9 guards): rc-130 tf, rc-129 and rc-131 placeholder OTAs, rc-125 OTA zip (GitHub digest match). RC 131 then used its space. Below the threshold again."
         }
       ],
-      "measured": 66.5,
-      "measuredAt": "2026-12-09T04:00:00Z",
-      "measureSource": "ssh gad df -BG / 2026-12-08T16:19Z"
+      "measured": 47.6,
+      "measuredAt": "2026-12-10T10:55:52Z",
+      "measureSource": "ssh gad df -B1 /home"
     },
     {
       "blockerId": "b-adb-609cbf",
@@ -4386,10 +4393,13 @@
           "needsOwner": false,
           "costHours": 2,
           "delta": 1,
-          "state": "in-progress",
-          "basis": "signing window: 3 slots after 14:47Z (apk x2 + vbmeta), OTA signatures after ~2026-12-10T08:39Z; 2026-12-09T15:06:17Z: 3 of 6 signatures done (#44-#46), staged; OTA signatures from 2026-12-10T08:35Z"
+          "state": "done",
+          "basis": "signing window: 3 slots after 14:47Z (apk x2 + vbmeta), OTA signatures after ~2026-12-10T08:39Z; 2026-12-09T15:06:17Z: 3 of 6 signatures done (#44-#46), staged; OTA signatures from 2026-12-10T08:35Z; 2026-12-10T10:55:52Z: RC 130 was never published, RC 131 carries the same signed SetupWizard b8043007"
         }
-      ]
+      ],
+      "measured": 1,
+      "measuredAt": "2026-12-10T10:55:52Z",
+      "measureSource": "RC 1796450131 stage.log SETUPWIZARD_REPLACED, published"
     },
     {
       "blockerId": "b-home-focus-anr",
@@ -5066,8 +5076,8 @@
           "needsOwner": true,
           "costHours": 3,
           "delta": -37,
-          "state": "decided",
-          "basis": "37 fixes, D42-D78, none on any device yet | decided 2026-12-10T06:40:43Z: the owner chose to ship D42-D78 in pilot RC 1796450131 (relayed by the Awai OS session; Home v20 from main 69a18fdd, unsigned sha256 0ef99924...). The release-gate suite on emulator-5554 runs the same content (v19 build, identical except versionCode/versionName). Measured value stays 37 until the OTA is published."
+          "state": "done",
+          "basis": "37 fixes, D42-D78, none on any device yet | decided 2026-12-10T06:40:43Z: the owner chose to ship D42-D78 in pilot RC 1796450131 (relayed by the Awai OS session; Home v20 from main 69a18fdd, unsigned sha256 0ef99924...). The release-gate suite on emulator-5554 runs the same content (v19 build, identical except versionCode/versionName). Measured value stays 37 until the OTA is published. | 2026-12-10T10:55:52Z: published as 1796450131, measured 37 -> 0"
         },
         {
           "actionId": "device-readback-ui-fixes",
@@ -5077,7 +5087,7 @@
           "costHours": 1,
           "delta": 0,
           "state": "proposed",
-          "basis": "the loop verifies on emulator-5554 only; the unit is not touched by this loop"
+          "basis": "the loop verifies on emulator-5554 only; the unit is not touched by this loop | 2026-12-10T10:55:52Z: not done. 609cbf runs Home v20 but is still on setup step 9 (no screen lock), so the Home screens cannot be opened without the owner setting one."
         },
         {
           "actionId": "suite-green-69a18fdd",
@@ -5105,11 +5115,16 @@
           "at": "2026-12-10T10:38:17Z",
           "measured": 37,
           "note": "Suite-green met on Home v20 (tick-107). Count unchanged until the OTA is published."
+        },
+        {
+          "at": "2026-12-10T10:55:52Z",
+          "measured": 0,
+          "note": "RC 1796450131 published (pilot) with Home v20 from 69a18fdd, which contains all 37 (D42-D78). Count is taken from the Home source revision 69a18fdd, not the OTA tag commit 0d4d65c7. Caveat: this counts publication. Yotei and Torihiki APKs are not on 609cbf, so fixes inside those two apps (about 14 of 37 by title) do not reach that unit yet."
         }
       ],
-      "measured": 37,
-      "measuredAt": "2026-12-10T06:19:54Z",
-      "measureSource": "git: awai-meiji-7735hs-1796450129-os-ota (c35b5f38) .. origin/main 513b232"
+      "measured": 0,
+      "measuredAt": "2026-12-10T10:55:52Z",
+      "measureSource": "git: Home content 69a18fdd in RC 1796450131 .. origin/main b362b70f"
     },
     {
       "blockerId": "b-suite-stale-checks",
