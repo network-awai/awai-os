@@ -1,21 +1,18 @@
-// Awai apps and Itonami dapps wrapped one by one in Tauri, installable through compatibility specs.
-// Design ontology (AWAI-4388). Status: PROPOSAL. Home's build does not import design/.
+// Awai apps and the Itonami MCP app: how Tauri apps reach agent hosts (AWAI-4388, AWAI-4389). Status: PROPOSAL.
+// Home's build does not import design/. Design record: docs/otehon/dapp-package-osdk-design-20261210.md.
 //
-// Owner request 2026-12-10: wrap each Awai app and Itonami dapp in Tauri, and make install work through
-// compatibility specs such as MCP Apps and agent plugins. Design record: docs/otehon/dapp-package-osdk-design-20261210.md.
+// Owner decision 2026-12-10 (AWAI-4389), which replaces the per-app plugin idea of the first version:
+// - An Awai app is one Tauri app, packed as an APK / desktop bundle and installed from Itonami Store. It does not
+//   install into agent hosts. It ships an operations module: its local operations (with read-only / destructive /
+//   open-world hints) and its screens.
+// - The Itonami MCP app connects Awai apps to agent hosts and carries the conversation between them. It is the one
+//   package installed into agents (agent-plugins.org plugin.json + mcp.json, Claude Code and Codex copies). It offers
+//   each connected Awai app's operations as MCP tools and its screens as MCP Apps ui:// resources.
+// - Bots run in the Itonami MCP app; "Itonami dapp" (bot, wallet, DID; distribution index §0) names that side.
 //
-// The idea: one Tauri package is the app. Every install format is generated from the same three sources
-// (tauri.conf.json, the kotoba.app.client-runtime.v1 descriptor, and the bot profile when the package is an
-// Itonami dapp), never hand-written, so the formats cannot drift apart:
-// - Itonami Store: the signed APK / desktop bundle in an itonami.store.bundled.v1 catalog (already implemented).
-// - MCP server: the package's own stdio binary, exposing the descriptor's declared operations as tools.
-// - MCP Apps: each tool that has a screen points at a ui:// resource served from the package's own web assets.
-// - Agent plugin: agent-plugins.org plugin.json + mcp.json (+ skills), and the Codex and Claude Code copies.
-// - MCP bundle (.mcpb) and MCP registry server.json, for hosts that install servers from those.
-//
-// Installing anywhere is an external operation under the app-environment contract: fresh, operation-specific
-// consent that names the package, the target and what the install can reach. An agent host's own tool approval
-// is not that consent, and that consent does not approve the package's later tool calls.
+// Installing anywhere, and every write through the Itonami MCP app, is an external operation under the
+// app-environment contract: fresh, operation-specific consent that names the app, the operation and what changes.
+// An agent host's own tool approval is not that consent. A host that cannot ask the user gets no writes.
 // Spec versions are pinned per target; a target whose version is not pinned is `unknown` and generates nothing.
 import { defineCreateObjectAction, defineLink, defineModifyObjectAction, defineObject } from "@osdk/maker";
 
@@ -28,7 +25,7 @@ export const dappPackage = defineObject({
   apiName: "DappPackage",
   displayName: "Dapp Package",
   pluralDisplayName: "Dapp Packages",
-  description: "An Awai app or Itonami dapp wrapped in Tauri; the source every install format is generated from.",
+  description: "A Tauri app: an Awai app (APK / desktop, from Itonami Store) or the Itonami MCP app (into agent hosts).",
   primaryKeyPropertyApiName: "packageId",
   titlePropertyApiName: "packageId",
   properties: {
@@ -36,7 +33,7 @@ export const dappPackage = defineObject({
     packageId: string,
     /** owner/repo on GitHub. */
     repo: string,
-    /** itonami-dapp | awai-app */
+    /** awai-app | itonami-mcp-app */
     kind: string,
     /** Tauri version from src-tauri/Cargo.toml, e.g. 3.0.0-alpha.6. */
     tauriVersion: string,
@@ -55,7 +52,7 @@ export const installTarget = defineObject({
   apiName: "InstallTarget",
   displayName: "Install Target",
   pluralDisplayName: "Install Targets",
-  description: "An install format: Itonami Store, MCP server, MCP Apps, agent plugin, Codex, Claude Code, MCP bundle, MCP registry.",
+  description: "An install format. Awai apps: itonami-store. The Itonami MCP app: agent-plugin, claude-plugin, codex-plugin, mcpb, mcp-registry.",
   primaryKeyPropertyApiName: "targetId",
   titlePropertyApiName: "targetId",
   properties: {
@@ -149,6 +146,51 @@ export const installRequest = defineObject({
   },
 });
 
+/** One local operation an Awai app offers through the Itonami MCP app (its operations module). */
+export const appOperation = defineObject({
+  apiName: "AwaiAppOperation",
+  displayName: "Awai App Operation",
+  pluralDisplayName: "Awai App Operations",
+  description: "A local operation of an Awai app, offered to agent hosts as an MCP tool by the Itonami MCP app.",
+  primaryKeyPropertyApiName: "operationId",
+  titlePropertyApiName: "toolName",
+  properties: {
+    /** packageId + ":" + name */
+    operationId: string,
+    packageId: string,
+    name: string,
+    /** Tool name in the Itonami MCP app: <prefix>_<name>, e.g. yotei_add_event. */
+    toolName: string,
+    /** true | false: MCP tool annotations. A write (readOnly false) asks the user first. */
+    readOnly: string,
+    destructive: string,
+    openWorld: string,
+    /** McpAppScreen.screenId the result is shown in, or empty. */
+    screenId: string,
+  },
+});
+
+/** An Awai app connected to the Itonami MCP app (packages/itonami-mcp-app/apps.json). */
+export const mcpAppConnection = defineObject({
+  apiName: "ItonamiMcpAppConnection",
+  displayName: "Itonami MCP App Connection",
+  pluralDisplayName: "Itonami MCP App Connections",
+  description: "An Awai app the Itonami MCP app loads; the blocker counts these against all Tauri apps.",
+  primaryKeyPropertyApiName: "packageId",
+  titlePropertyApiName: "packageId",
+  properties: {
+    packageId: string,
+    /** Tool name prefix, e.g. yotei. */
+    prefix: string,
+    /** Path of the operations module, e.g. apps/yotei/operations/yotei.mts. */
+    operationsModule: string,
+    /** in-process (pilot) | android-provider | desktop-ipc: how the Itonami MCP app reaches the app. */
+    bridge: string,
+    /** connected | unknown */
+    status: string,
+  },
+});
+
 // ---------------------------------------------------------------- links
 
 export const packageArtifacts = defineLink({
@@ -173,6 +215,13 @@ export const packageInstalls = defineLink({
   apiName: "packageInstalls",
   one: { object: dappPackage, metadata: { apiName: "package" } },
   toMany: { object: installRequest, metadata: { apiName: "installs" } },
+  manyForeignKeyProperty: "packageId",
+});
+
+export const packageOperations = defineLink({
+  apiName: "packageOperations",
+  one: { object: dappPackage, metadata: { apiName: "package" } },
+  toMany: { object: appOperation, metadata: { apiName: "operations" } },
   manyForeignKeyProperty: "packageId",
 });
 

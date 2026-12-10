@@ -1,0 +1,85 @@
+// Itonami MCP app over stdio (AWAI-4389): tools and ui:// screens from Yotei, consent before writes, fail closed.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+
+const root = resolve(import.meta.dirname, "..");
+function start(opts: { elicit?: "accept" | "decline" | "silent" | null } = {}) {
+  const state = join(mkdtempSync(join(tmpdir(), "itonami-mcp-")), "yotei.json");
+  const p = spawn(process.execPath, [join(root, "server.mts")], { env: { ...process.env, YOTEI_STATE: state, ITONAMI_ASK_TIMEOUT_MS: "300" }, stdio: ["pipe", "pipe", "inherit"] });
+  const waiters = new Map<number, (m: any) => void>(); const asked: any[] = [];
+  createInterface({ input: p.stdout! }).on("line", (l) => {
+    const m = JSON.parse(l);
+    if (m.method === "elicitation/create") {
+      asked.push(m.params);
+      if (opts.elicit === "silent") return;
+      const result = opts.elicit === "accept" ? { action: "accept", content: { approve: true } } : { action: "decline" };
+      p.stdin!.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, result }) + "\n"); return;
+    }
+    waiters.get(m.id)?.(m);
+  });
+  let id = 0;
+  const rpc = (method: string, params: any = {}) => new Promise<any>((res) => { const k = ++id; waiters.set(k, res); p.stdin!.write(JSON.stringify({ jsonrpc: "2.0", id: k, method, params }) + "\n"); });
+  const init = () => rpc("initialize", { protocolVersion: "2025-11-25", capabilities: opts.elicit === null ? {} : { elicitation: {} }, clientInfo: { name: "test", version: "1" } });
+  return { rpc, init, asked, state, stop: () => p.kill() };
+}
+
+test("lists Yotei's operations as tools with hints and a ui:// screen", async () => {
+  const s = start(); await s.init();
+  const { result } = await s.rpc("tools/list");
+  const names = result.tools.map((t: any) => t.name).sort();
+  assert.deepEqual(names, ["yotei_add_event", "yotei_delete_event", "yotei_list_events"]);
+  const del = result.tools.find((t: any) => t.name === "yotei_delete_event");
+  assert.equal(del.annotations.destructiveHint, true);
+  assert.equal(del._meta.ui.resourceUri, "ui://network.itonami.yotei/agenda");
+  const r = await s.rpc("resources/read", { uri: "ui://network.itonami.yotei/agenda" });
+  assert.equal(r.result.contents[0].mimeType, "text/html;profile=mcp-app");
+  assert.match(r.result.contents[0].text, /default-src 'none'/);
+  s.stop();
+});
+
+test("a write asks first; accept writes, the screen data comes back", async () => {
+  const s = start({ elicit: "accept" }); await s.init();
+  const r = await s.rpc("tools/call", { name: "yotei_add_event", arguments: { title: "打ち合わせ", at: "2026-12-11T10:00:00+09:00" } });
+  assert.equal(r.result.isError, undefined);
+  assert.equal(s.asked.length, 1);
+  assert.match(s.asked[0].message, /打ち合わせ/); assert.match(s.asked[0].message, /network\.itonami\.yotei/);
+  assert.equal(r.result.structuredContent.events[0].title, "打ち合わせ");
+  const id = r.result.structuredContent.events[0].id;
+  const d = await s.rpc("tools/call", { name: "yotei_delete_event", arguments: { id } });
+  assert.equal(d.result.structuredContent.events.length, 0);
+  assert.equal(s.asked.length, 2); assert.match(s.asked[1].message, /元に戻せません/);
+  s.stop();
+});
+
+test("decline or a host without elicitation changes nothing; reads need no question", async () => {
+  for (const elicit of ["decline", null, "silent"] as const) {
+    const s = start({ elicit }); await s.init();
+    const r = await s.rpc("tools/call", { name: "yotei_add_event", arguments: { title: "x", at: "2026-12-11T10:00:00+09:00" } });
+    assert.equal(r.result.isError, true);
+    assert.equal(existsSync(s.state), false, "no state written");
+    const l = await s.rpc("tools/call", { name: "yotei_list_events", arguments: {} });
+    assert.deepEqual(l.result.structuredContent.events, []);
+    s.stop();
+  }
+});
+
+test("bad input is rejected by Yotei's own model", async () => {
+  const s = start({ elicit: "accept" }); await s.init();
+  const r = await s.rpc("tools/call", { name: "yotei_add_event", arguments: { title: "x", at: "2026-12-11 10:00" } });
+  assert.equal(r.result.isError, true);
+  s.stop();
+});
+
+test("plugin manifests agree and point at the server", () => {
+  const p = JSON.parse(readFileSync(join(root, "plugin.json"), "utf8"));
+  const c = JSON.parse(readFileSync(join(root, ".claude-plugin/plugin.json"), "utf8"));
+  const m = JSON.parse(readFileSync(join(root, "mcp.json"), "utf8"));
+  assert.equal(p.$schema, "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json");
+  assert.equal(c.name, p.name); assert.equal(c.version, p.version);
+  assert.ok(m.mcpServers.itonami.args[0].endsWith("/server.mts"));
+});
