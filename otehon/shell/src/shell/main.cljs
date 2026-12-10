@@ -404,7 +404,7 @@
                  [:f> account-view account score proofs check-passport passport-state
                   check-balance balance-state on-sign-out]
                  (= context MANIMANI)
-                 [:f> conversation-entry]
+                 [:f> conversation-entry on-local]
                  (= context "wifi") [:f> wifi-panel]
                  (= context "bluetooth") [:f> bluetooth-panel]
                  (= context "sound") [:f> sound-panel]
