@@ -62,7 +62,10 @@ To opt into this pilot, run `./apply-itonami-launcher.sh "$LINEAGE_SRC"`
 from this directory before building `Launcher3QuickStep`. The script
 expects the same pinned Generic device and Launcher3 sources as the taskbar
 default patch. It applies the Quickstep UI and label while preserving the
-package ID and Home role routing.
+package ID and Home role routing. The script also applies
+`setupwizard-itonami-taskbar-navigation.patch`: on Generic x86_64, setup then
+offers only three-button navigation. Without the script, setup keeps the
+upstream choice. The Robotnix configuration does not apply either patch.
 
 With desktop windowing and the pinned preference enabled, the rail appears
 on the primary Generic x86_64 display after setup and unlock. Manimani opens
