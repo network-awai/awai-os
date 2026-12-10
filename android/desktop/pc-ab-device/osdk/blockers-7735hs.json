@@ -2271,9 +2271,9 @@
         "kind": "manual",
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
-      "measured": 1,
-      "measuredAt": "2026-12-10T20:39:03Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-124",
+      "measured": 0.8,
+      "measuredAt": "2026-12-10T20:48:11Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-125",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2464,6 +2464,16 @@
           "delta": 0,
           "state": "done",
           "basis": "two clicks 0.12 s and 0.3 s apart on Next of step 4: went to step 6 with the account set to deferred before, step 5 and unlinked after; one click goes to step 5 in both; suite check D92"
+        },
+        {
+          "actionId": "home-press-resets-zoom",
+          "label": "Pressing Home returns an enlarged Home page to normal size",
+          "step": "network-awai/awai-os claude/awai-4358-homezoom",
+          "needsOwner": false,
+          "costHours": 0.7,
+          "delta": 0,
+          "state": "done",
+          "basis": "zoom 3.05 stayed after Home before, 1.0 after; suite check D93 (fails on the old APK)"
         }
       ],
       "history": [
@@ -2851,6 +2861,11 @@
           "at": "2026-12-10T20:39:03Z",
           "measured": 1,
           "note": "tick-124 new Home angle (double clicks in setup and Home) found D92. Window ticks 114, 119, 120, 121, 124 = 2+1+0+1+1 = 5/5 = 1.0."
+        },
+        {
+          "at": "2026-12-10T20:48:11Z",
+          "measured": 0.8,
+          "note": "tick-125 new Home angle (browser habits: page zoom, select all, drag, reload keys) found D93. Window Home probe ticks 119, 120, 121, 124, 125 = 1+0+1+1+1 = 4/5 = 0.8."
         }
       ]
     },
@@ -5441,11 +5456,16 @@
           "at": "2026-12-10T20:39:03Z",
           "measured": 13,
           "note": "D92 (Home setup) added. RC 132 does not carry it."
+        },
+        {
+          "at": "2026-12-10T20:48:11Z",
+          "measured": 14,
+          "note": "D93 (Home page zoom) added. RC 132 does not carry it."
         }
       ],
-      "measured": 13,
-      "measuredAt": "2026-12-10T20:39:03Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-124"
+      "measured": 14,
+      "measuredAt": "2026-12-10T20:48:11Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-125"
     },
     {
       "blockerId": "b-suite-stale-checks",
