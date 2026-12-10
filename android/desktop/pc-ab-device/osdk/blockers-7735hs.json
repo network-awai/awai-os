@@ -1589,6 +1589,16 @@
           "delta": 1,
           "state": "done",
           "basis": "network-awai/awai-os#1004 (next RC)"
+        },
+        {
+          "actionId": "d71-dialog-names",
+          "label": "4 of 4 modal dialogs had no accessible name; named by their heading (aria-labelledby)",
+          "step": "client.js, torihiki.js",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-93 a11y.js before/after on Yotei; Torihiki dialogs unit test only. network-awai/awai-os#1008, squash c94d210 2026-12-10T03:39:57Z (next RC)"
         }
       ],
       "history": [
@@ -2046,11 +2056,16 @@
           "at": "2026-12-10T03:23:52Z",
           "measured": 0,
           "note": "tick-91 found D70 and fixed it (#1004)"
+        },
+        {
+          "at": "2026-12-10T03:40:35Z",
+          "measured": 0,
+          "note": "tick-93 found D71 and fixed it (#1008)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T03:23:52Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-91"
+      "measuredAt": "2026-12-10T03:40:35Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-93"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2476,8 +2491,8 @@
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-10T03:33:19Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-92",
+      "measuredAt": "2026-12-10T03:40:35Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-93",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2590,6 +2605,11 @@
           "at": "2026-12-10T03:33:19Z",
           "measured": 0.8,
           "note": "tick-92 new Itonami angle (text contrast, light and dark) found 0. Window Itonami ticks 88-92 = 1+1+1+1+0 = 4/5 = 0.8"
+        },
+        {
+          "at": "2026-12-10T03:40:35Z",
+          "measured": 0.8,
+          "note": "tick-93 new Itonami angle (screen-reader names) found D71. Window Itonami ticks 89-93 = 1+1+1+0+1 = 4/5 = 0.8"
         }
       ]
     },
@@ -4269,9 +4289,9 @@
         "kind": "ledger",
         "how": "count the angles below that have a tick with evidence in workspaces/claude/awai-home-ui-loop/. Covered: dark-theme (tick-80/81, D61); font-scale (tick-81/82, D62/D63); locale (tick-81/82, D62/D63); rotation (tick-90, D69); display-cutout (tick-83); process-death (cfg-state.sh KIND=death); system-back (tick-88, D67); keyboard-focus (tick-87, D65/D66); input-validation (tick-86, D64); date-time-picker (tick-85); list-content (long text, mixed dates) (tick-63, tick-89, D68); touch-target-size (tick-91, D70). Open: screen-reader names and roles (TalkBack); text and control colour contrast; network error and denied-consent states; Yotei reminders/notifications; multi-window and resizable window; startup time and jank; data limits (200 events). Covered means one probe ran, not that the angle is exhaustively tested."
       },
-      "measured": 0.68,
-      "measuredAt": "2026-12-10T03:33:19Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-92",
+      "measured": 0.74,
+      "measuredAt": "2026-12-10T03:40:35Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-93",
       "actions": [
         {
           "actionId": "angle-1",
@@ -4280,8 +4300,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0.053,
-          "state": "proposed",
-          "basis": "not probed yet"
+          "state": "done",
+          "basis": "tick-93: a11y.js on Torihiki 4 screens and Yotei dialogs; found D71 (4 of 4 modal dialogs unnamed), fixed #1008"
         },
         {
           "actionId": "angle-2",
@@ -4354,6 +4374,11 @@
           "at": "2026-12-10T03:33:19Z",
           "measured": 0.68,
           "note": "tick-92 probed text contrast (0 defects): 13 of 19 angles."
+        },
+        {
+          "at": "2026-12-10T03:40:35Z",
+          "measured": 0.74,
+          "note": "tick-93 probed screen-reader names (found D71): 14 of 19 angles."
         }
       ]
     }
