@@ -122,3 +122,10 @@ test("gateway health gives a fresh inference score; unreachable is 0, not unknow
   const down = gatewayObjects({ ...h, tunnel: { up: false } }, AT, "u");
   assert.equal(assess(down, AT, { unit: false, apps: false, ledger: false, gateway: true }).find(x => x.subject === "inference")!.score, "0");
 });
+
+test("inference uses the last hour when the gateway reports it, and is unknown with no requests in it", () => {
+  const base = { ok: true, tunnel: { up: true }, metrics: { requests_total: 2831, completed_ok: 1099, failed: 1688 } };
+  const score = (last_hour: object) => assess(gatewayObjects({ ...base, last_hour }, AT, "u"), AT, { unit: false, apps: false, ledger: false, gateway: true }).find(x => x.subject === "inference")!.score;
+  assert.equal(score({ ok: 72, failed: 1 }), "0.986");
+  assert.equal(score({ ok: 0, failed: 0 }), "unknown");
+});

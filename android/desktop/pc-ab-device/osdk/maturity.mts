@@ -149,6 +149,7 @@ export function ledgerObjects(l: LedgerLine): Objects {
 export interface GatewayHealth {
   ok?: boolean; version?: string; model?: string; tunnel?: { up?: boolean; reconnects?: number };
   pool?: { in_flight?: number; queued?: number; max_concurrent?: number };
+  last_hour?: { ok?: number; failed?: number; client_aborted?: number; success_rate?: number | null };
   metrics?: { requests_total?: number; completed_ok?: number; failed?: number; retries_503?: number; avg_latency_ms?: number; last_node?: string; last_error?: string | null };
 }
 
@@ -163,6 +164,7 @@ export function gatewayObjects(h: GatewayHealth | undefined, at: string, url: st
       m("gatewayReachable", true), m("gatewayOk", h.ok), m("gatewayVersion", h.version), m("model", h.model), m("tunnelUp", h.tunnel?.up),
       m("inFlight", h.pool?.in_flight), m("queued", h.pool?.queued), m("requestsTotal", x.requests_total), m("completedOk", x.completed_ok),
       m("failed", x.failed), m("retries503", x.retries_503), m("avgLatencyMs", x.avg_latency_ms), m("lastNode", x.last_node),
+      m("lastHourOk", h.last_hour?.ok), m("lastHourFailed", h.last_hour?.failed),
     ],
   };
 }
@@ -240,12 +242,16 @@ export function assess(o: Objects, at: string, sources: { unit: boolean; apps: b
   if (sources.gateway) {
     const v = (n: string) => gw.find(x => x.name === n)?.value;
     const total = Number(v("requestsTotal")), ok = Number(v("completedOk"));
+    // The last hour describes now; the totals since start keep counting an outage that is over (gateway 2.1.0, AWAI-4366).
+    const hOk = Number(v("lastHourOk")), hFailed = Number(v("lastHourFailed"));
+    const windowed = Number.isFinite(hOk) && Number.isFinite(hFailed);
+    const done = windowed ? hOk : ok, of = windowed ? hOk + hFailed : total;
     const usable = v("gatewayReachable") === "true" && v("gatewayOk") === "true" && v("tunnelUp") === "true";
     const i = out.findIndex(x => x.subject === "inference");
     const row = { assessmentId: `inference:${at}`, subject: "inference",
-      score: v("gatewayReachable") !== "true" ? "0" : !usable ? "0" : Number.isFinite(total) && total > 0 && Number.isFinite(ok) ? ratio(ok, total) : "unknown",
-      summary: `gateway ${v("gatewayReachable") === "true" ? `ok=${v("gatewayOk")} tunnel=${v("tunnelUp")} ${v("model")} ${v("gatewayVersion")}; ${ok}/${total} completed, failed ${v("failed")}, 503 retries ${v("retries503")}, avg ${v("avgLatencyMs")} ms, in flight ${v("inFlight")}, queued ${v("queued")}, last node ${v("lastNode")}` : "unreachable"}`,
-      basis: "local Murakumo gateway /health read directly: 0 if unreachable, not ok or tunnel down; else completed_ok / requests_total since gateway start. Per-node readiness still comes from the bot ledger", measuredAt: at };
+      score: v("gatewayReachable") !== "true" ? "0" : !usable ? "0" : Number.isFinite(of) && of > 0 && Number.isFinite(done) ? ratio(done, of) : "unknown",
+      summary: `gateway ${v("gatewayReachable") === "true" ? `ok=${v("gatewayOk")} tunnel=${v("tunnelUp")} ${v("model")} ${v("gatewayVersion")}; ${windowed ? `last hour ${hOk} ok, ${hFailed} failed; ` : ""}${ok}/${total} completed since start, failed ${v("failed")}, 503 retries ${v("retries503")}, avg ${v("avgLatencyMs")} ms, in flight ${v("inFlight")}, queued ${v("queued")}, last node ${v("lastNode")}` : "unreachable"}`,
+      basis: "local Murakumo gateway /health read directly: 0 if unreachable, not ok or tunnel down; else ok / (ok + failed) over the last hour when the gateway reports it, or completed_ok / requests_total since start (unknown with no requests). Requests the client dropped are not failures. Per-node readiness still comes from the bot ledger", measuredAt: at };
     if (i >= 0) out[i] = row; else out.push(row);
   }
   return out;

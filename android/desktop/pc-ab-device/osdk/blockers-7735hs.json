@@ -3155,11 +3155,18 @@
           "from": 3,
           "to": 3,
           "reason": "probes 04:49Z: qwen4 local 200, public ok; mishima 503 ok:false; gateway.murakumo.cloud 502; dougaka catalog 200; gaka helper not installed. murakumo-web-origin on gad still activating/auto-restart (bind 192.168.1.16, gad is 192.168.1.36)."
+        },
+        {
+          "at": "2026-12-10T11:36:00Z",
+          "field": "measured",
+          "from": 3,
+          "to": 3,
+          "reason": "unchanged: mishima /ready 503, gateway.murakumo.cloud 502, Gaka macOS helper absent; qwen4 local and public ready"
         }
       ],
       "measured": 3,
-      "measuredAt": "2026-12-09T05:00:00Z",
-      "measureSource": "15:12Z: mishima /ready HTTP 503 ok:false; gateway.murakumo.cloud 502; Gaka macOS helper absent"
+      "measuredAt": "2026-12-10T11:36:00Z",
+      "measureSource": "11:36Z: mishima /ready 503; gateway.murakumo.cloud 502; Gaka macOS helper absent"
     },
     {
       "blockerId": "b-syachi-ui-defects",
@@ -5260,6 +5267,79 @@
           "note": "tick-107 fresh full v20 run from a cold start, first results only: 64 PASS, 0 FAIL, 0 UNRELIABLE (63 distinct checks; D62 reports twice), load 15-26. D49, D68, T92Y and T79 use corrected checks."
         }
       ]
+    },
+    {
+      "blockerId": "b-inference-stability",
+      "issueKey": "AWAI-4366",
+      "blocks": [
+        "Murakumo qwen4 text inference for bots and apps"
+      ],
+      "statement": "Qwen4 requests longer than 180 s were cut mid-stream by the dan router (reproduced at 180.08 s), after the Mac mini had done the work. Clients started again, so 1,801 /v1/responses calls produced about 70 results while the 8 slots stayed full, and the rest timed out after 180 s in the queue (1,688 failures). The gateway did not count the cut streams.",
+      "metric": "qwen4 gateway failures / (ok + failed) over the last hour",
+      "unit": "ratio",
+      "comparator": "<=",
+      "threshold": 0.02,
+      "probe": {
+        "kind": "manual",
+        "how": "GET http://127.0.0.1:18236/health .last_hour"
+      },
+      "actions": [
+        {
+          "actionId": "router-idle-limit",
+          "label": "dan router: cut on 90 s of stream silence (900 s ceiling, 290 s for non-stream) instead of 180 s in total",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -0.6,
+          "state": "done",
+          "basis": "requests of 203 s and 230 s complete; 6 unit tests; rollback mac-mini-router.mjs.bak-20261210-awai4366 on dan"
+        },
+        {
+          "actionId": "gateway-long-lane",
+          "label": "21mbp gateway 2.1.0: at most 6 of 8 slots for prompts over 80 KB, last-hour outcomes in /health, cut streams counted, timestamps in the log",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "done",
+          "basis": "10 long + 24 short calls at once: 34/34 ok, short max 5.0 s; rollback http-mcp.mts.bak-20261210-awai4366"
+        },
+        {
+          "actionId": "tunnel-fault",
+          "label": "Kill the SSH tunnel under load",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.1,
+          "delta": 0,
+          "state": "done",
+          "basis": "up again in 2 s; only the one stream in flight was lost (1 of 39)"
+        },
+        {
+          "actionId": "codex-demand",
+          "label": "If many Codex agents use the pool again, cap them below 8 concurrent long sessions",
+          "step": "redefine",
+          "needsOwner": true,
+          "costHours": 0.2,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "prefill is about 430 tokens/s per node, so a 50K prompt costs about 2 min of a slot; demand above 8 slots still queues"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T11:36:28Z",
+          "measured": 0.596,
+          "note": "baseline: 1688 failed / 2831 requests since the 12-09 05:07Z start (total, not last hour)"
+        },
+        {
+          "at": "2026-12-10T11:51:15Z",
+          "measured": 0.002,
+          "note": "after the fix: 546 ok, 1 failed (deliberate tunnel kill). 15 min soak 458/458."
+        }
+      ],
+      "measured": 0.002,
+      "measuredAt": "2026-12-10T11:51:15Z",
+      "measureSource": "gateway /health last_hour: 546 ok, 1 failed (the failure is the deliberate tunnel kill)"
     }
   ]
 }
