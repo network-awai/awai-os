@@ -89,11 +89,39 @@ local block storage for the next Android signing and verification run.
 Use the same pinned inputs and verify the resulting signatures, payload
 contents, and signing-key custody before switching.
 
-Use macOS arm64 as the next candidate for EFI Authenticode signing. A
-fixture signed with `osslsigncode` passed independent `sbverify` and
-booted under OVMF with Secure Boot enabled. Validate the exact
-product-signed EFI independently before switching product signing from
-the existing `sbsign` route. This route covers PE/COFF EFI files.
+### Sign EFI on macOS without Lima
+
+Build the unsigned x86_64 PE/COFF EFI on GAD when the build requires Linux
+cross-binutils. Record its SHA-256 on the build host and pass that digest to
+the Mac. Transfer the unsigned binary and public evidence only at this stage.
+
+The Mac uses native arm64 [osslsigncode](https://github.com/mtrojnar/osslsigncode/releases/tag/2.16),
+OpenSSL and Python 3. Use the approved tool build and read the signer certificate
+fingerprint from the release key record. The script accepts a PEM key path from
+the authorized local signing session. Keep the key in the session's existing
+protected storage. The script verifies the input hash, the certificate fingerprint,
+and the embedded signature before creating the signed output.
+
+```sh
+OSSLSIGNCODE="$NATIVE_OSSLSIGNCODE" bash android/release-signing/sign-efi-native.sh \
+  "$UNSIGNED_EFI" "$UNSIGNED_EFI_SHA256" "$DB_CERT" "$DB_CERT_DER_SHA256" \
+  "$SESSION_EFI_KEY" "$SIGNED_EFI"
+```
+
+Verify the exact signed output with `sbverify --cert "$DB_CERT" "$SIGNED_EFI"`
+on GAD. Send only the signed EFI and public certificate for that check.
+Record both artifact digests and qualify Secure Boot on the target with the
+approved `db` certificate before adopting the route for product signing.
+Earlier EFI fixtures passed independent `sbverify` and OVMF Secure Boot.
+
+### Move Android OTA generation off Lima
+
+Use GAD's native Linux x86_64 tools and local block storage for keyless
+preparation and payload generation. Qualify the signing and verification steps
+on an approved native x86_64 signer with protected key storage before migrating
+the complete APK/APEX/AVB and OTA signing route. Check an end-to-end run against
+the existing signer with pinned inputs, including OS OTA trust, the payload
+signature and the outer ZIP signature. EFI signing is a separate operation.
 
 For wired OTA payload generation, verify that the command actually submits
 a request to GAD. AOSP resolves host tools beside the real executable
