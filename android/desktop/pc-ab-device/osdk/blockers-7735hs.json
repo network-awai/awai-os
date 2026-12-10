@@ -3959,6 +3959,59 @@
           "note": "events buffer 00:23:12Z-01:17:02Z (54 min; earlier rotated away = unknown), Home probed in ticks 82-83 inside it: 0 Home ANRs. Load 4-13 in that window. Not a general zero: one short window. Yotei 1 and Torihiki 2 ANRs (FocusEvent 5 s) in the same window, all during tick-81 font-size relaunches at load 23-40; those are Itonami apps and are not counted here."
         }
       ]
+    },
+    {
+      "blockerId": "b-itonami-focus-loss",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "itonami-apps-M5"
+      ],
+      "statement": "Itonami app controls that re-render the page drop a keyboard user to <body>: after each activation the user has to Tab from the top again, and a screen reader loses its place. D59 (Yotei Save/Delete), D63 (Home search after a relaunch) and D64 (Torihiki ticket fields) were single cases of this class; the measure is the share of controls, not the count of defects.",
+      "metric": "share of Torihiki interactive controls (tabs, span, Buy/Sell, side and order-type segments, chips) whose activation with a real Enter key leaves document.activeElement on <body>",
+      "unit": "ratio",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "adb+cdp",
+        "how": "workspaces/claude/awai-home-ui-loop/tkfocus.sh OUT: focus each control through DevTools, adb KEYCODE_ENTER, read activeElement; prints controls=N focus-lost=M. No key, no fetch (no network). Rows that print an error are probe misses and are not counted."
+      },
+      "measured": 0,
+      "measuredAt": "2026-12-10T01:45:05Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/measure-20261210 (tkfocus-main.log, tkfocus-fixed.log)",
+      "actions": [
+        {
+          "actionId": "d65-draw-keeps-focus",
+          "label": "draw() records the focused control and restores it (by id, else tag, text and position) after the rebuild; when the control is gone, focus goes to the page heading",
+          "step": "torihiki.js",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": -1,
+          "state": "done",
+          "basis": "network-awai/awai-os#992, squash 939553a 2026-12-10T01:44:27Z (next RC)"
+        },
+        {
+          "actionId": "focus-loss-yotei-home",
+          "label": "Measure the same class in Yotei (client.js render() on its own controls) and Home (All apps, cards) with a probe like tkfocus.sh",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "D59 and D63 fixed single sites in client.js; no share measured there yet (unknown, not 0)"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T01:45:05Z",
+          "measured": 1,
+          "note": "Defined. Baseline on main 4d3b8a28: 7 of 7 Torihiki controls lost focus (tkfocus-main.log)."
+        },
+        {
+          "at": "2026-12-10T01:45:05Z",
+          "measured": 0,
+          "note": "D65 (#992): 0 of 7 (tkfocus-fixed.log); Buy moves focus to the Order heading. Yotei and Home not measured yet."
+        }
+      ]
     }
   ]
 }
