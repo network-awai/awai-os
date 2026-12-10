@@ -2283,8 +2283,48 @@
           "needsOwner": false,
           "costHours": 2,
           "delta": 0,
+          "state": "done",
+          "basis": "D69, D72, D74, D75 are four patches on the same focus-restore path; the discovery rate rose from 0.6 to 0.8 there | done: workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md (static review; 6 gaps G1-G6, predictions until probed)"
+        },
+        {
+          "actionId": "probe-g1-moved-focus",
+          "label": "G1: focus a Home Apps grid tile, then re-sort the grid (label update); check focus after a keyed React move (predicted loss: moved node is blurred but connected, settleFocus skips it)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
           "state": "proposed",
-          "basis": "D69, D72, D74, D75 are four patches on the same focus-restore path; the discovery rate rose from 0.6 to 0.8 there"
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md"
+        },
+        {
+          "actionId": "probe-g6-grid-membership",
+          "label": "G6: an app entering or leaving the 14-tile Home grid, icon change, locale change re-sorting labels, suspended app; focus and rendering",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md"
+        },
+        {
+          "actionId": "fix-g2-g3-focus-model",
+          "label": "G2/G3: data-app on .ah-app tiles; settleFocus restores after a blur by removal even if the node came back, and waits until the next idle commit (cap 5 s) instead of a fixed 1.5 s; only after G1 confirms",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md"
+        },
+        {
+          "actionId": "refactor-g4-g5",
+          "label": "G4/G5: fold awaiRefresh restore into render(); Torihiki draw() on the shared key. Refactor, no user-visible change expected",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md"
         }
       ],
       "history": [
@@ -2602,6 +2642,11 @@
           "at": "2026-12-10T05:14:18Z",
           "measured": 0.8,
           "note": "tick-99 Home probe (label update) found D75. Window Home probe ticks 87, 96, 97, 98, 99 = 0+1+1+1+1 = 4/5 = 0.8, up from 0.6. Four Home ticks in a row found a defect, all in focus or rendering after an app change (D72-D75)."
+        },
+        {
+          "at": "2026-12-10T05:16:32Z",
+          "measured": 0.8,
+          "note": "Constraint review: Home discovery 0.8 is concentrated in one mechanism (focus restore after app changes: D69, D72, D74, D75). Redefined the work from per-path patches to one model with a probe matrix: focus-model-review done (6 gaps), next probe-g1-moved-focus and probe-g6-grid-membership, then fix-g2-g3-focus-model if confirmed. Metric unchanged."
         }
       ]
     },
