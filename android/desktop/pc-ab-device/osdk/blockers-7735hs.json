@@ -5680,7 +5680,7 @@
           "costHours": 3,
           "delta": -1,
           "state": "proposed",
-          "basis": "AWAI-4308 option 3. It needs a platform signature and a new RC; RC 131 does not have it. It does not cover requests made by Android itself."
+          "basis": "AWAI-4308 option 3. Code on main: #1090 (DISALLOW_FACTORY_RESET from Setup Wizard), unit tests only. Left: build the APK, platform signature, VM checks, a new RC; RC 131 does not have it. It does not cover requests made by Android itself."
         },
         {
           "actionId": "ship-with-known-erase",
@@ -5708,6 +5708,11 @@
           "at": "2026-12-10T15:55:00Z",
           "measured": 1,
           "note": "Defined. The issue was open since 2026-12-06 and held the factory-reset-safe ship gate, but neither this file nor route-ship-1212.json listed it."
+        },
+        {
+          "at": "2026-12-10T17:19:00Z",
+          "measured": 1,
+          "note": "Still 1. The fix is on main (#1090) but no build has it, and it has not run on a VM or a unit."
         }
       ]
     }
