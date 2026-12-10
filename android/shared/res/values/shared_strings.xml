@@ -16,7 +16,9 @@
     <string name="store_autoupdate_net_any">Any network</string>
     <string name="store_autoupdate_confirm_title">Enable automatic updates?</string>
     <string name="store_autoupdate_confirm_allow">Enable automatic updates</string>
-    <string name="store_autoupdate_confirm_body">Scope: Updates for apps installed through this Store\nSource: raw.githubusercontent.com (signed distribution files from network-awai/awai-os)\nAction: Check the signed key list and catalog (up to once a day), then download and install updates\nData sent: IP address, check time, installed apps\nRule: Only newer versions from the same signer that add no new permissions or network destinations. All other updates still ask every time.\nNetwork: %1$s\nExpires: %2$s (90 days). You can turn this off anytime under Updates in Store.\n\nThis build uses a development signing key, not a production key.</string>
+    <string name="store_autoupdate_source_public">%1$s (signed distribution files from network-awai/awai-os)</string>
+    <string name="store_autoupdate_source_qa">%1$s (signed distribution files for closed QA)</string>
+    <string name="store_autoupdate_confirm_body">Scope: Updates for apps installed through this Store\nSource: %3$s\nAction: Check the signed key list and catalog (up to once a day), then download and install updates\nData sent: IP address, check time, installed apps\nRule: Only newer versions from the same signer that add no new permissions or network destinations. All other updates still ask every time.\nNetwork: %1$s\nExpires: %2$s (90 days). You can turn this off anytime under Updates in Store.\n\nThis build uses a development signing key, not a production key.</string>
     <string name="store_autoupdate_enabled">Automatic updates enabled.</string>
     <string name="store_autoupdate_include_title">Include %1$s in automatic updates?</string>
     <string name="store_autoupdate_include_body">Include updates for %1$s in your active automatic update approval. The same rules and source apply.</string>

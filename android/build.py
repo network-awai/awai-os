@@ -13,6 +13,10 @@ def run(args, **kw):
     return subprocess.run([str(x) for x in args], check=True, text=True, **kw)
 def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 DEBUG_KEYSTORE=pathlib.Path.home()/'.android/debug.keystore'
+CLOSED_QA_PACKAGE = 'network.awai.store.qa'
+CLOSED_QA_HOST = 'awai-store-qa.invalid'
+# Public certificate fingerprint from the approved Store v16 release receipt.
+PRODUCTION_STORE_ROOT = 'a67d9d2cdadf353524d8b16c8f36d666a8d4004772d835994d1031ee2e347d6f'
 # AWAI-3775: development root and role keys, outside any repository (see store/keys/README.md).
 DEV_KEY_DIR=pathlib.Path.home()/'.android/awai-store-dev'
 DEV_CATALOG_KEYSTORE=DEV_KEY_DIR/'catalog.p12'
@@ -179,6 +183,16 @@ def store_http_libraries():
             raise SystemExit(f'online Store HTTP library missing or changed: {library.name}')
     return jars
 
+def write_closed_qa_network_config(resources, tls_ca):
+    (resources/'xml').mkdir(exist_ok=True)
+    (resources/'raw').mkdir(exist_ok=True)
+    shutil.copyfile(tls_ca, resources/'raw/closed_store_qa_ca.der')
+    (resources/'xml/closed_store_qa.xml').write_text(
+        '<network-security-config><domain-config cleartextTrafficPermitted="false">'
+        f'<domain includeSubdomains="false">{CLOSED_QA_HOST}</domain>'
+        '<trust-anchors><certificates src="@raw/closed_store_qa_ca"/></trust-anchors>'
+        '</domain-config></network-security-config>', encoding='utf-8')
+
 def store_update_assets(base, expected_sha, expected_signer, version, tools):
     if digest(base) != expected_sha:
         raise ValueError("base Store APK SHA-256 differs")
@@ -260,6 +274,11 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
         query_packages = (*query_packages, 'network.awai.installer')
     listed=''.join(f'<package android:name="{p}"/>' for p in query_packages if p not in known)
     application = ' android:name="network.awai.platform.StoreOnlineApplication"' if kind == 'store' and online else ''
+    if pkg == CLOSED_QA_PACKAGE:
+        if kind != 'store' or not online or not debuggable:
+            raise ValueError('the closed QA Store must be debuggable and online')
+        application += ' android:networkSecurityConfig="@xml/closed_store_qa"'
+        title += '（閉域 QA）'
     # AWAI-4358 D20/D21: rotating, resizing or plugging a keyboard in recreated the activity, which reloaded the page
     # and dropped the route, search text, focus, an open form and Store's activity-held state (an install or a catalog
     # confirmation in progress). Every HostActivity app keeps its WebView instead; the page's layout follows the
@@ -318,8 +337,10 @@ def main():
     ap.add_argument('--store-base-sha256')
     ap.add_argument('--store-base-signer-sha256')
     ap.add_argument('--dapp-distribution', type=pathlib.Path)
-    ap.add_argument('--store-package', choices=['network.awai.store','network.awai.store.p2p.preview'], default='network.awai.store')
+    ap.add_argument('--store-package', choices=['network.awai.store','network.awai.store.p2p.preview',CLOSED_QA_PACKAGE], default='network.awai.store')
     ap.add_argument('--store-only', action='store_true')
+    ap.add_argument('--closed-qa-tls-ca', type=pathlib.Path, help='approved DER HTTPS CA certificate for the closed QA Store')
+    ap.add_argument('--closed-qa-root-sha256', help='approved SHA-256 of the closed QA Store key-list root SPKI')
     ap.add_argument('--qa-itonami-only', action='store_true', help='offline QA Store bundling only signed Itonami v1000 or v1002')
     ap.add_argument('--qa-itonami-sha256', help='expected SHA-256 of the signed QA Itonami APK')
     # AWAI-3761: the signing identity. The defaults are the local Android debug identity, as before.
@@ -334,6 +355,35 @@ def main():
     ap.add_argument('--catalog-key-alias')
     ap.add_argument('--catalog-pass-env', help='name of the environment variable that holds the catalog keystore password')
     args=ap.parse_args()
+    closed_qa = args.store_package == CLOSED_QA_PACKAGE
+    if closed_qa:
+        if not args.store_only or args.release or args.online_pins:
+            ap.error('closed QA requires --store-only with no --release or public --online-pins')
+        if any((args.itonami_apk, args.torihiki_bot_apk, args.tabi_mikake_apk, args.deai_apk, args.hiring_apk,
+                args.kumade_apk, args.payment_drafts_apk, args.securities_drafts_apk, args.local_apps_dir,
+                args.agent_trace_apk, args.bundle_registry_assoc, args.dapp_distribution,
+                args.qa_itonami_only, args.unsigned_store_update, args.fdroid_update_config)):
+            ap.error('closed QA bundles only its Yotei fixture')
+        if not (args.key_list and args.catalog_keystore and args.keystore_pass_env
+                and args.keystore.resolve() != DEBUG_KEYSTORE.resolve()):
+            ap.error('closed QA requires explicit, dedicated APK, catalog and key-list inputs')
+        if not (args.closed_qa_tls_ca and re.fullmatch(r'[a-f0-9]{64}', args.closed_qa_root_sha256 or '')):
+            ap.error('closed QA requires --closed-qa-tls-ca and --closed-qa-root-sha256')
+        if args.out.exists() and any(args.out.iterdir()):
+            ap.error('closed QA requires an empty output directory')
+        if not args.closed_qa_tls_ca.is_file() or not 0 < args.closed_qa_tls_ca.stat().st_size <= 16384:
+            ap.error('closed QA TLS CA must be a DER certificate of at most 16384 bytes')
+        details = run(['openssl', 'x509', '-inform', 'DER', '-in', args.closed_qa_tls_ca, '-noout', '-text'],
+                      capture_output=True).stdout
+        if not re.search(r'X509v3 Basic Constraints:(?: critical)?\s+CA:TRUE\b', details):
+            ap.error('closed QA TLS certificate is not a CA')
+        tls_public_key = run(['openssl', 'x509', '-inform', 'DER', '-in', args.closed_qa_tls_ca,
+                              '-noout', '-pubkey'], capture_output=True).stdout
+        tls_spki = base64.b64decode(''.join(tls_public_key.strip().splitlines()[1:-1]), validate=True)
+        if hashlib.sha256(tls_spki).hexdigest() == args.closed_qa_root_sha256:
+            ap.error('closed QA HTTPS CA and Store root must use different keys')
+    elif args.closed_qa_tls_ca or args.closed_qa_root_sha256:
+        ap.error('closed QA trust inputs require the closed QA Store package')
     if args.qa_itonami_only:
         validate_itonami_qa_args(ap,args)
     elif args.qa_itonami_sha256 is not None:
@@ -420,6 +470,10 @@ def main():
         if args.catalog_keystore.resolve()==key.resolve() and args.catalog_key_alias==args.key_alias:
             ap.error('the catalog key must not be the APK signing key')
         key_list=json.loads(run(['python3',ROOT/'android/key-list.py','verify','--dir',args.key_list],capture_output=True).stdout)
+        if closed_qa:
+            development_root = digest(ROOT/'store/keys/store-root.der')
+            if key_list['root'] != args.closed_qa_root_sha256 or key_list['root'] in (development_root, PRODUCTION_STORE_ROOT):
+                ap.error('closed QA requires its pinned root, distinct from development and production')
         def catalog_sign(data,key_out,sig_out,**kw):
             return run([args.java/'java','-cp',out,'SignCatalog',args.catalog_keystore,data,key_out,sig_out,args.catalog_key_alias,args.catalog_pass_env],**kw)
     fdroid_config = inherited_store_assets.get('fdroid-update.json') if args.unsigned_store_update else None
@@ -520,7 +574,7 @@ def main():
             fp=apk_key_sign(probe,out/'apk-key.der',out/'probe.sig',capture_output=True).stdout.strip()
         if not re.fullmatch(r'[a-f0-9]{64}',fp):raise SystemExit('signing key could not be read')
     def build(kind,pkg,activity):
-        online_store = kind == 'store' and bool(pins_online)
+        online_store = kind == 'store' and (bool(pins_online) or closed_qa)
         stage = out / f'{kind}-v{args.version}'
         stage.mkdir(exist_ok=True)
         classes = stage / ('classes-online' if online_store else 'classes')
@@ -529,7 +583,7 @@ def main():
         for directory in (classes, dex, gen):
             directory.mkdir(exist_ok=True)
         # Explicitly rebuild only this task's generated outputs; unrelated workspace data is untouched.
-        xml=stage/'AndroidManifest.xml';xml.write_text(manifest(pkg,activity,args.version,kind,bool(pins_online),debuggable=not (unsigned_output or args.release),
+        xml=stage/'AndroidManifest.xml';xml.write_text(manifest(pkg,activity,args.version,kind,online_store,debuggable=not (unsigned_output or args.release),
                                                                 query_packages=store_query_packages(pins_online) if kind=='store' else (),
                                                                 fdroid=kind=='store' and fdroid_config is not None))
         staged_assets=stage/'assets'
@@ -586,6 +640,8 @@ def main():
         for extra_res in (ROOT/'android/shared/res', ROOT/'android'/kind/'res'):
             if extra_res.is_dir():
                 shutil.copytree(extra_res, stage_res, dirs_exist_ok=True)
+        if pkg == CLOSED_QA_PACKAGE:
+            write_closed_qa_network_config(stage_res, args.closed_qa_tls_ca)
         run([tools/'aapt2','compile','--dir',stage_res,'-o',stage/'resources.zip'])
         run([tools/'aapt2','link','-o',stage/'resources.apk','--manifest',xml,'-I',jar,'--java',gen,'-R',stage/'resources.zip','-A',staged_assets,'--auto-add-overlay'])
         if kind == 'store':
@@ -657,10 +713,11 @@ def main():
         previous_yotei=out/f'yotei-v{args.version}.apk'
         yotei=previous_yotei if args.store_only and previous_yotei.is_file() else build('yotei','network.itonami.yotei','network.itonami.yotei.YoteiActivity')
         run([tools/'apksigner','verify',yotei],stdout=subprocess.DEVNULL)
-        torihiki=build('torihiki','network.itonami.torihiki','network.itonami.torihiki.TorihikiActivity')
-        shutil.copyfile(yotei,packages/'yotei.apk');shutil.copyfile(torihiki,packages/'torihiki.apk')
-        listed=[{'id':'network.itonami.yotei','name':'Yotei','description':'予定をこの端末に保存します。外部への送信や同期、通知配信は行いません。','publisher':PUBLISHER,'versionCode':args.version,'versionName':f'0.1.{args.version-1}','artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/yotei.apk','bytes':yotei.stat().st_size,'sha256':digest(yotei),'signerSha256':fp},{'platform':'nixos','runtime':'browser','kind':'bundled-web','asset':'bundled:yotei','bytes':(assets/'client.js').stat().st_size,'sha256':digest(assets/'client.js')}]},
-                {'id':'network.itonami.torihiki','name':'Torihiki','description':'取引所 devnet の価格・板・ノード状態を表示し、端末の鍵で署名して devnet に発注できます。devnet・デモ専用で、実際の資産は扱いません。通信は毎回確認します。','publisher':PUBLISHER,'versionCode':args.version,'versionName':f'0.1.{args.version-1}','artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/torihiki.apk','bytes':torihiki.stat().st_size,'sha256':digest(torihiki),'signerSha256':fp}]}]
+        if not closed_qa:torihiki=build('torihiki','network.itonami.torihiki','network.itonami.torihiki.TorihikiActivity')
+        shutil.copyfile(yotei,packages/'yotei.apk')
+        if not closed_qa:shutil.copyfile(torihiki,packages/'torihiki.apk')
+        listed=[{'id':'network.itonami.yotei','name':'Yotei','description':'予定をこの端末に保存します。外部への送信や同期、通知配信は行いません。','publisher':PUBLISHER,'versionCode':args.version,'versionName':f'0.1.{args.version-1}','artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/yotei.apk','bytes':yotei.stat().st_size,'sha256':digest(yotei),'signerSha256':fp},{'platform':'nixos','runtime':'browser','kind':'bundled-web','asset':'bundled:yotei','bytes':(assets/'client.js').stat().st_size,'sha256':digest(assets/'client.js')}]}]
+        if not closed_qa:listed.append({'id':'network.itonami.torihiki','name':'Torihiki','description':'取引所 devnet の価格・板・ノード状態を表示し、端末の鍵で署名して devnet に発注できます。devnet・デモ専用で、実際の資産は扱いません。通信は毎回確認します。','publisher':PUBLISHER,'versionCode':args.version,'versionName':f'0.1.{args.version-1}','artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/torihiki.apk','bytes':torihiki.stat().st_size,'sha256':digest(torihiki),'signerSha256':fp}]})
     if args.itonami_apk is not None:
         staged=packages/'itonami.apk';shutil.copyfile(args.itonami_apk,staged)
         if args.qa_itonami_only and digest(staged)!=args.qa_itonami_sha256:
@@ -877,6 +934,9 @@ def main():
     signing='release-key' if args.release else 'local-android-debug-only' if key.resolve()==DEBUG_KEYSTORE.resolve() and args.key_alias=='androiddebugkey' else 'custom-key-debuggable'
     report={'schema':'awai.android.build.v1','version':args.version,'sdk':37,'buildTools':'36.1.0','signing':signing,'publicSignerSha256':fp,'trust':trust,'runtime':pins,'artifacts':{p.name:{'sha256':digest(p),'bytes':p.stat().st_size}for p in built},'storePackage':args.store_package,'sharedDomainSha256':digest(ROOT/'android/contracts/src/itonami/store/domain.cljc'),'sharedClientSha256':digest(assets/'client.js')}
     if args.release:report['debuggable']=False
+    if closed_qa:
+        report['signing'] = 'closed-qa'
+        report['closedQa'] = {'origin': 'https://' + CLOSED_QA_HOST, 'httpsCaSha256': digest(args.closed_qa_tls_ca)}
     if args.qa_itonami_only:report['profile']='qa-itonami-only'
     (out/f'build-v{args.version}.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

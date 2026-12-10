@@ -16,7 +16,9 @@
     <string name="store_autoupdate_net_any">すべての回線</string>
     <string name="store_autoupdate_confirm_title">自動更新を有効にしますか？</string>
     <string name="store_autoupdate_confirm_allow">自動更新を有効にする</string>
-    <string name="store_autoupdate_confirm_body">対象: この Store で追加したアプリの更新\n取得先: raw.githubusercontent.com（network-awai/awai-os の署名済み配布ファイル）\n操作: 署名済みの鍵の一覧とカタログの読み取り（1 日 1 回まで）と、更新ファイルの取得・インストール\n伝わる情報: IP アドレス、確認の時刻、追加済みのアプリ\n条件: 同じ配布元の署名で、より新しい版で、新しい権限や通信先を追加しない更新だけ。それ以外の更新は、これまでどおり毎回確認します。\n回線: %1$s\n期限: %2$s まで（90 日）。Store の「更新」からいつでも止められます。\n\nこの版の配布は開発用の署名鍵です。本番の鍵はまだありません。</string>
+    <string name="store_autoupdate_source_public">%1$s（network-awai/awai-os の署名済み配布ファイル）</string>
+    <string name="store_autoupdate_source_qa">%1$s（閉域 QA の署名済み配布ファイル）</string>
+    <string name="store_autoupdate_confirm_body">対象: この Store で追加したアプリの更新\n取得先: %3$s\n操作: 署名済みの鍵の一覧とカタログの読み取り（1 日 1 回まで）と、更新ファイルの取得・インストール\n伝わる情報: IP アドレス、確認の時刻、追加済みのアプリ\n条件: 同じ配布元の署名で、より新しい版で、新しい権限や通信先を追加しない更新だけ。それ以外の更新は、これまでどおり毎回確認します。\n回線: %1$s\n期限: %2$s まで（90 日）。Store の「更新」からいつでも止められます。\n\nこの版の配布は開発用の署名鍵です。本番の鍵はまだありません。</string>
     <string name="store_autoupdate_enabled">自動更新を有効にしました。</string>
     <string name="store_autoupdate_include_title">%1$s を自動更新の対象に戻しますか？</string>
     <string name="store_autoupdate_include_body">有効な自動更新の範囲に %1$s の更新を加えます。条件と取得先は自動更新の設定と同じです。</string>

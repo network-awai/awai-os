@@ -497,9 +497,11 @@ public abstract class HostActivity extends Activity {
     }
     private void confirmAutoUpdate(boolean unmeteredOnly){
         long now=System.currentTimeMillis()/1000;
+        LatestPointer.Feed feed=LatestPointer.Feed.forPackage(getPackageName());
         String until=java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG,Strings.locale(this)).format(new Date((now+UpdatePolicy.MAX_APPROVAL_SECONDS)*1000));
         String network=Strings.get(this, unmeteredOnly ? "store_autoupdate_net_unmetered" : "store_autoupdate_net_any");
-        String body=Strings.get(this, "store_autoupdate_confirm_body", network, until);
+        String body=Strings.get(this, "store_autoupdate_confirm_body", network, until,
+            Strings.get(this, feed==LatestPointer.Feed.CLOSED_QA ? "store_autoupdate_source_qa" : "store_autoupdate_source_public", feed.host));
         confirmNative(Strings.get(this, "store_autoupdate_confirm_title"),body,Strings.get(this, "store_autoupdate_confirm_allow"),()->{
             if(!changeAutoUpdateApproval(a->UpdateApprovalRecord.grant(System.currentTimeMillis()/1000,unmeteredOnly,a.excludedApps)))return;
             AutoUpdater.sync(this);
