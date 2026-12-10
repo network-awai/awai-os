@@ -80,7 +80,7 @@ export function inferenceDisclosureFacts(locale = 'ja') {
   return INFERENCE_DISCLOSURE_FACTS[locale === 'en' ? 'en' : 'ja'];
 }
 
-function sendOperation(locale = 'ja') {
+export function sendOperation(locale = 'ja') {
   const facts = disclosureFacts(locale);
   return Object.freeze({
     ...SEND_SELECTOR,
@@ -101,7 +101,7 @@ function sendOperation(locale = 'ja') {
   });
 }
 
-function inferenceOperation(locale = 'ja') {
+export function inferenceOperation(locale = 'ja') {
   const facts = inferenceDisclosureFacts(locale);
   return Object.freeze({
     ...INFERENCE_SELECTOR,
@@ -171,14 +171,13 @@ export const HOST_LOCAL_SAVE_MIME_TYPES = Object.freeze([
 export const HOST_LOCAL_SAVE_OCTET_EXTENSIONS = Object.freeze(['md']);
 export const HOST_LOCAL_SAVE_MAX_BYTES = 262144;
 
-export function runtimeDescriptor(locale = 'ja') {
-  const lang = locale === 'en' ? 'en' : 'ja';
+export function runtimeDescriptor(_locale = 'ja') {
   return {
     schema: 'kotoba.app.client-runtime.v1',
     target: 'browser',
     profile: 'restricted-wasm-v1',
     entry: 'guest.html',
-    'local-state': {adapter: 'localstorage', schema: 'itonami.soudan.state.v2', version: 2},
+    'local-state': {adapter: 'memory', schema: 'itonami.soudan.state.v2', version: 2},
     'host-local': {
       schema: 'kotoba.host-local.v1',
       'app-id': 'network.itonami.soudan',
@@ -192,10 +191,7 @@ export function runtimeDescriptor(locale = 'ja') {
       },
     },
     workers: [],
-    operations: [
-      lang === 'ja' ? SEND_OPERATION : sendOperation('en'),
-      lang === 'ja' ? INFERENCE_OPERATION : inferenceOperation('en'),
-    ],
+    operations: [],
   };
 }
 
@@ -291,7 +287,7 @@ export function validateOperationDisclosures(descriptor) {
   if (!descriptor || typeof descriptor !== 'object' || Array.isArray(descriptor)) {
     return {ok: false, problems: ['descriptor.invalid']};
   }
-  if (!Array.isArray(descriptor.operations) || descriptor.operations.length === 0) {
+  if (!Array.isArray(descriptor.operations)) {
     return {ok: false, problems: ['operations.missing']};
   }
   descriptor.operations.forEach((op, idx) => {

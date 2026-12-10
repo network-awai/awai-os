@@ -13,7 +13,7 @@
 // - Fail-closed (disabled) by default while in-house mishima & Legal item #224 blockers await approval.
 // - Proposals NEVER auto-overwrite user drafts; human must explicitly accept or discard.
 
-import {MURAKUMO_ORIGIN, MURAKUMO_PATH, MURAKUMO_PINNED_MODEL, MURAKUMO_READY_PATH} from './operations.js';
+import {MURAKUMO_ORIGIN, MURAKUMO_PATH, MURAKUMO_PINNED_MODEL, MURAKUMO_READY_PATH} from './operations.ts';
 
 export const MURAKUMO_ENDPOINT_URL = MURAKUMO_ORIGIN + MURAKUMO_PATH;
 export const MURAKUMO_READY_URL = `${MURAKUMO_ORIGIN}${MURAKUMO_READY_PATH}?model=${MURAKUMO_PINNED_MODEL}`;

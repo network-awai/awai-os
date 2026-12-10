@@ -15,8 +15,8 @@ const sha = b => createHash('sha256').update(b).digest('hex');
 // Only enforced when --release or SOUDAN_RELEASE_GATE=1 is passed so pre-launch staging stays honest.
 export const RELEASE_GATE_FILES = Object.freeze([
   'app-descriptor.json',
-  'src/operations.js',
-  'src/messages.js',
+  'src/operations.ts',
+  'src/messages.ts',
   'src/foreign-info.html',
 ]);
 
@@ -61,7 +61,7 @@ const PROHIBITED_AD_RE = [
 ];
 
 const COPY_FILES = [
-  'src/messages.js',
+  'src/messages.ts',
   'src/index.html',
   'src/embed.html',
   'src/foreign-info.html',
@@ -89,17 +89,17 @@ const FALSE_DISCLOSURE_RE = [
 const ALL_PUBLIC_FILES = [
   ...COPY_FILES,
   'README.md',
-  'src/app.js',
-  'src/embed.js',
-  'src/model.js',
-  'src/operations.js',
-  'src/send.js',
-  'src/inference.js',
-  'src/semantic.js',
-  'src/mcp-app.js',
-  'src/storage.js',
-  'src/form-session.js',
-  'src/guest-entry.js',
+  'src/app.ts',
+  'src/embed.ts',
+  'src/model.ts',
+  'src/operations.ts',
+  'src/send.ts',
+  'src/inference.ts',
+  'src/semantic.ts',
+  'src/mcp-app.ts',
+  'src/storage.ts',
+  'src/form-session.ts',
+  'src/guest-entry.ts',
   'src/style.css',
 ];
 
@@ -110,8 +110,8 @@ for (const rel of ALL_PUBLIC_FILES) {
   }
 }
 
-// 3. No forbidden inference models/endpoints anywhere in runtime/descriptor/HTML/UI (only inference.js guard rejects them).
-for (const rel of ['app-descriptor.json', 'src/operations.js', 'src/app.js', 'src/index.html', 'src/embed.html', 'src/foreign-info.html']) {
+// 3. No forbidden inference models/endpoints anywhere in runtime/descriptor/HTML/UI (only inference.ts guard rejects them).
+for (const rel of ['app-descriptor.json', 'src/operations.ts', 'src/app.ts', 'src/index.html', 'src/embed.html', 'src/foreign-info.html']) {
   const content = await readFile(resolve(app, rel), 'utf8');
   if (/murakumo\/free|murakumo-main|qwen3\.8-27b-uncensored|openrouter\.ai|\/api\/v1\/preview\/|\/api\/v1\/free\//i.test(content)) {
     fail(`forbidden inference model/endpoint reference in ${rel}`);
@@ -121,9 +121,9 @@ for (const rel of ['app-descriptor.json', 'src/operations.js', 'src/app.js', 'sr
 // 4. Sandbox allow-scripts compliance, no jp-go-dds, no window.openai, no IDE ACP, no 7-barrier links, no Government Request Portals.
 const SRC_FILES = [
   'src/index.html', 'src/embed.html', 'src/foreign-info.html', 'src/style.css',
-  'src/app.js', 'src/embed.js', 'src/model.js', 'src/messages.js',
-  'src/operations.js', 'src/send.js', 'src/inference.js', 'src/semantic.js',
-  'src/mcp-app.js', 'src/storage.js', 'src/form-session.js', 'src/guest-entry.js',
+  'src/app.ts', 'src/embed.ts', 'src/model.ts', 'src/messages.ts',
+  'src/operations.ts', 'src/send.ts', 'src/inference.ts', 'src/semantic.ts',
+  'src/mcp-app.ts', 'src/storage.ts', 'src/form-session.ts', 'src/guest-entry.ts',
 ];
 
 for (const rel of SRC_FILES) {
@@ -146,7 +146,7 @@ for (const rel of SRC_FILES) {
 const {
   runtimeDescriptor, REQUESTED_CAPABILITIES, validateHostLocalContract,
   validateOperationDisclosures, validateHtmlSurface, validateCspPolicy,
-} = await import('../src/operations.js');
+} = await import('../src/operations.ts');
 
 for (const rel of ['src/index.html', 'src/embed.html', 'src/foreign-info.html']) {
   const content = await readFile(resolve(app, rel), 'utf8');

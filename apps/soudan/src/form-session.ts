@@ -6,7 +6,7 @@
 // - Executes Send dry-run preview strictly against the in-memory working snapshot WITHOUT
 //   calling save(), mutating storage, bumping revision, or writing an update audit entry.
 
-import {newEvidence, restoreDraft} from './model.js';
+import {newEvidence, restoreDraft} from './model.ts';
 
 export function createFormSession(store) {
   let draftId = null;

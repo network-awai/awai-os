@@ -1,3 +1,4 @@
+import {disclosedFixtureDescriptor} from "./external-operation-fixture.mts";
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,19 +6,19 @@ import {
   DEFAULT_INFERENCE_CONFIG, INFERENCE_LIMITS, MURAKUMO_ENDPOINT_URL, MURAKUMO_READY_URL,
   PINNED_INHOUSE_MODEL, buildInferenceHeaders, buildInferenceRequestBody, buildProposalFromCompletion,
   evaluateGovernorGuard, isCapacityOrRateLimitError, parseCompletionText, validateInferenceConfig,
-} from '../src/inference.js';
-import {createSemanticStore} from '../src/semantic.js';
+} from '../src/inference.ts';
+import {createSemanticStore} from '../src/semantic.ts';
 import {
   INFERENCE_OPERATION, INFERENCE_SELECTOR, REQUESTED_CAPABILITIES, SEND_OPERATION,
   SEND_SELECTOR, runtimeDescriptor,
-} from '../src/operations.js';
+} from '../src/operations.ts';
 import {
   createClientConsentHost, createClientOperationBroker,
 } from '../../../otehon/shell/vendor/kotoba-client-runtime.js';
 import {
   MCP_APP_MANIFEST, MCP_CONFORMANCE_STATUS, MCP_MIME_TYPE, MCP_RESOURCE_URI, createMcpAppBridge,
-} from '../src/mcp-app.js';
-import {translator} from '../src/messages.js';
+} from '../src/mcp-app.ts';
+import {translator} from '../src/messages.ts';
 
 const t = translator('ja');
 
@@ -281,16 +282,15 @@ test('MCP Apps bridge (AWAI-4143 draft alignment) validates origin/session, enfo
 });
 
 test('sandbox="allow-scripts" compliance and Route B anti-false-disclosure invariants hold across source files', () => {
-  const appJs = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const appJs = readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8');
   assert.ok(appJs.includes('bindForm'));
   assert.ok(appJs.includes('dataset.submit'));
   assert.doesNotMatch(appJs, /type\s*=\s*['"]submit['"]|addEventListener\(\s*['"]submit['"]|\.requestSubmit\s*\(/);
 
   const foreignHtml = readFileSync(new URL('../src/foreign-info.html', import.meta.url), 'utf8');
   assert.ok(foreignHtml.includes('id="murakumo"'));
-  assert.ok(foreignHtml.includes('Awai Network LLC'));
-  assert.ok(foreignHtml.includes('Cloudflare'));
-  assert.ok(foreignHtml.includes('Legal item #224 Blocker 1'));
+  assert.ok(foreignHtml.includes('Legal item #224 Blocker 1 確定待ち'), 'the operator block stays pending until Legal item #224');
+  assert.ok(foreignHtml.includes('外部推論は利用できません'));
   assert.doesNotMatch(foreignHtml, /ログ不保存|完全非保持|ゼロ保持|日本国内限定/);
 });
 
@@ -345,7 +345,7 @@ test('Zone B-25 Z25-08: soudan.inference.organize without fresh each-operation a
   };
 
   try {
-    const descriptor = runtimeDescriptor('ja');
+    const descriptor = disclosedFixtureDescriptor('ja');
     const consentHost = createClientConsentHost({document: doc, locale: 'ja'});
     const enabledCfg = {enabled: true, endpoint: MURAKUMO_ENDPOINT_URL, model: 'mishima', maxTokens: 1024};
 

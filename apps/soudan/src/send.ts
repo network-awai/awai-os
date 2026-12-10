@@ -5,7 +5,7 @@
 //   or clipboard copy — ALL behind the same canonical per-operation consent gate (kotoba-client-runtime.js).
 // Raw screenshot bytes never cross this boundary.
 
-import {SEND_SELECTOR} from './operations.js';
+import {SEND_SELECTOR} from './operations.ts';
 
 export const MAX_MEMO_PAYLOAD_CHARS = 65536;
 

@@ -1,5 +1,4 @@
 import {bind_native} from './awai-ui/index.js';
-import {createHost} from './host.js';
 import {
   browserClientSaveTarget, clientRuntimeProblems, clientSaveFileName,
   createClientConsentHost, createClientOperationBroker,
@@ -7,16 +6,15 @@ import {
 import {
   CATEGORIES, JURISDICTIONS, LIMITS, assembleMemo, draftDisplayTitle, draftProblems,
   parseLawyerCardPaste, recipientProblems, sha256Hex,
-} from './model.js';
-import {pickLocale, translator} from './messages.js';
+} from './model.ts';
+import {pickLocale, translator} from './messages.ts';
 import {
   INFERENCE_SELECTOR, REQUESTED_CAPABILITIES, SEND_SELECTOR, runtimeDescriptor,
-} from './operations.js';
-import {createShareHandler, createWebParityHandler, detectExecutionRoute} from './send.js';
-import {DEFAULT_INFERENCE_CONFIG, OFFICIAL_ROUTE_KEYS} from './inference.js';
-import {createSemanticStore} from './semantic.js';
-import {createStandaloneSafeHost} from './storage.js';
-import {createFormSession} from './form-session.js';
+} from './operations.ts';
+import {createShareHandler, createWebParityHandler, detectExecutionRoute} from './send.ts';
+import {DEFAULT_INFERENCE_CONFIG, OFFICIAL_ROUTE_KEYS} from './inference.ts';
+import {createDeviceStore} from './device-store.ts';
+import {createFormSession} from './form-session.ts';
 
 bind_native(document.documentElement, {tonal: '.tonal', text: '.link'});
 
@@ -94,7 +92,6 @@ const broker = createClientOperationBroker({
 });
 
 document.documentElement.lang = locale;
-const host = createStandaloneSafeHost({createHostFn: createHost, appId: 'network.itonami.soudan', win: window});
 const $ = id => document.getElementById(id);
 const say = text => { $('status').textContent = text; };
 function el(tag, text, cls) {
@@ -106,34 +103,16 @@ function el(tag, text, cls) {
 const PARAMS = {'summary.tooLong': {max: LIMITS.summary}, 'timeline.event': {max: LIMITS.event}};
 const problemText = key => t(key, PARAMS[key] ?? {});
 
-let revision = 0;
 let pendingDeletePreview = null;
 let lastDryRunText = '';
 
-const store = createSemanticStore({
+const {host, store, load: loadSaved} = createDeviceStore({
+  win: window,
   locale,
   broker,
   inferenceConfig: DEFAULT_INFERENCE_CONFIG,
   route: execRoute,
   surface: execSurface,
-  onPersist: async nextState => {
-    try {
-      const saved = await host.write({expectedRevision: revision, data: nextState});
-      revision = saved.revision;
-      return {ok: true};
-    } catch (e) {
-      if (e?.code === 'state-conflict') {
-        try {
-          const latest = await host.read();
-          revision = latest.revision;
-          return {ok: false, conflict: true, code: 'state-conflict', reloadedState: latest.data};
-        } catch {
-          return {ok: false, conflict: true, code: 'state-conflict'};
-        }
-      }
-      return {ok: false, conflict: false, code: e?.code ?? 'storage-unavailable'};
-    }
-  },
 });
 
 // Live form session (P1 #1, P1 #2, P2 #5): preserves live edits across Save and evidence add/remove,
@@ -168,9 +147,7 @@ function updateStateBadge() {
 
 async function load() {
   try {
-    const s = await host.read();
-    revision = s.revision;
-    store.setState(s.data);
+    await loadSaved();
     session.syncFromStore();
   } catch (e) {
     say(t('saveFailed', {code: e?.code ?? 'unknown'}));
@@ -309,6 +286,8 @@ function inferenceBlock() {
     el('p', `${t('inference.modeLabel')}: ${inferenceActive ? t('inference.modeSlot') : t('inference.modeOff')}`, 'chip'),
     el('p', t('inference.statusDisabled'), 'muted'),
     el('p', t('inference.disclaimer'), 'notice-banner'),
+  );
+  if (inferenceActive) sec.append(
     el('p', t('inference.anonymizeWarning'), 'warn-banner'),
     el('p', t('inference.routeBDisclosure'), 'muted hint'),
   );
@@ -318,7 +297,7 @@ function inferenceBlock() {
   const pre = el('pre', JSON.stringify({
     surface: snap.surface,
     inferenceMode: snap.inferenceMode,
-    endpoint: DEFAULT_INFERENCE_CONFIG.endpoint,
+    ...(inferenceActive ? {endpoint: DEFAULT_INFERENCE_CONFIG.endpoint} : {}),
     enabled: inferenceActive,
     activeOps: snap.activeOps,
     disabledOps: snap.disabledOps,
@@ -334,7 +313,7 @@ function inferenceBlock() {
   // Equal visual weight for decline vs consent (zero pre-checked checkboxes).
   // Offline local self-organization remains 100% functional even when remote inference is in disabledOps.
   const choices = el('div', null, 'equal-choices');
-  const declineBtn = el('button', t('inference.decline'), 'equal-choice'); declineBtn.type = 'button';
+  const declineBtn = el('button', t(inferenceActive ? 'inference.decline' : 'inference.localAction'), 'equal-choice'); declineBtn.type = 'button';
   declineBtn.addEventListener('click', async () => {
     const res = await session.organize({localOnly: true, actor: {kind: 'human'}});
     updateStateBadge();
@@ -352,7 +331,8 @@ function inferenceBlock() {
     if (res.ok && res.fallback === 'local') say(t('inference.localFallback'));
     renderInput();
   });
-  choices.append(declineBtn, acceptBtn);
+  choices.append(declineBtn);
+  if (inferenceActive) choices.append(acceptBtn);
   sec.append(choices);
 
   const guard = store.getLastGuard();
@@ -563,7 +543,7 @@ function renderMemo() {
   const title = el('h3', memo.title); title.id = 'memo-title'; doc.append(title);
   for (const s of memo.sections) doc.append(el('h4', s.heading), el('p', s.body, 'body'));
   doc.append(el('p', memo.notice, 'notice-banner'));
-  view.append(el('p', t('memo.check'), 'muted'), doc);
+  view.append(el('p', t(broker.operations.length ? 'memo.check' : 'memo.review'), 'muted'), doc);
 
   const r = el('section', null, 'card'); r.setAttribute('aria-labelledby', 'recipient-h');
   const rh = el('h3', t('recipient.heading')); rh.id = 'recipient-h';
@@ -602,7 +582,7 @@ function renderMemo() {
 
   const badgeRow = el('div', null, 'chips');
   badgeRow.append(el('span', `▸ ${t('route.label')}: ${routeLabel()}`, 'chip current'));
-  r.append(badgeRow, el('p', t('o8.notice'), 'notice-banner'));
+  if (broker.operations.length) r.append(badgeRow, el('p', t('o8.notice'), 'notice-banner'));
 
   const confirmBox = el('input'); confirmBox.type = 'checkbox'; confirmBox.id = 'confirm';
   const confirmLabel = el('label', t('confirm.label'), 'check'); confirmLabel.prepend(confirmBox);
@@ -649,6 +629,23 @@ function renderMemo() {
 
   const actions = el('div', null, 'actions');
   const saveButton = el('button', t('save'), 'tonal'); saveButton.type = 'button'; saveButton.addEventListener('click', () => save());
+  if (broker.operations.length === 0) {
+    actions.append(saveButton);
+    if (!tauriInvoke) {
+      const download = el('button', t('memo.download'), 'tonal');
+      download.type = 'button';
+      download.addEventListener('click', event => {
+        if (!event.isTrusted) return;
+        saveViaBrowser({name: 'soudan-memo.txt', type: 'text/plain', bytes: new TextEncoder().encode(memo.text)});
+      });
+      actions.append(download);
+    }
+    r.append(actions);
+    view.append(r);
+    h.focus();
+    updateStateBadge();
+    return;
+  }
   actions.append(saveButton, dryRunBtn);
 
   if (execRoute === 'android-share-sheet') {
@@ -693,22 +690,25 @@ function renderMemo() {
 }
 
 // ---- local audit log (O8 minimized) ----
-function renderAudit() {
+async function renderAudit() {
   const view = $('view'); view.replaceChildren();
   const h = el('h2', t('audit.heading')); h.tabIndex = -1; view.append(h);
   view.append(el('p', t('audit.note'), 'muted'));
-  const entries = store.getState().audit;
+  const page = await store.listAudit().catch(() => null);
+  if (!location.hash.startsWith('#/audit')) return;
+  if (!page) { say(t('host.failed')); return; }
+  const entries = page.data;
   if (!entries.length) {
     view.append(el('p', t('audit.empty'), 'muted'));
   } else {
     const ul = el('ul', null, 'results');
     for (const item of [...entries].reverse()) {
       const li = el('li');
-      const actorText = t('audit.actor.' + item.actor.kind);
+      const actorText = t('audit.actor.' + item.actorKind);
       const gate = item.gateName ? ` · gate:${item.gateName}` : '';
       li.append(
-        el('p', `${item.op} [${item.outcome}]${gate}`, 'mono'),
-        el('p', `${item.timestamp} · ${actorText} · ${item.targetKind}`, 'muted hint'),
+        el('p', `${item.operation} [${item.outcome}]${gate}`, 'mono'),
+        el('p', `${item.occurredAt} · ${actorText} · ${item.targetKind}`, 'muted hint'),
       );
       ul.append(li);
     }
