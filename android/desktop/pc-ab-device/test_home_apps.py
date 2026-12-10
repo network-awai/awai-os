@@ -321,8 +321,10 @@ class HomeDefault(unittest.TestCase):
     def test_any_render_keeps_the_search_focus(self):
         # AWAI-4358 D63: Home's own re-renders (identity, setup) replaced the search box after a relaunch and dropped focus.
         js = (BUILD_PY.parent / "client/client.js").read_text()
-        self.assertIn("s0=a instanceof HTMLInputElement&&a.type==='search'?a:null", js)
-        self.assertIn("if(s0&&!s0.isConnected&&route===before){const s=root.querySelector('input[type=search]')", js)
+        self.assertIn("k=a&&a!==document.body&&root.contains(a)?focusKey(a):null;renderView();", js)
+        self.assertIn("if(k&&!a.isConnected&&route===before)refocusKey(k);", js)
+        # AWAI-4358 D69: every replaced control, not only the search box (Torihiki's quantity on rotation).
+        self.assertIn("const t=(k.search&&root.querySelector('input[type=search]'))||(k.id&&root.querySelector(", js)
         self.assertEqual(js.count("function render(){"), 1)
 
     def test_ui_state_survives_font_and_locale_relaunch(self):
