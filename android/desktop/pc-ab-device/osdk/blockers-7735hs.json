@@ -4003,9 +4003,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 8.17,
-      "measuredAt": "2026-12-10T04:14:18Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-95/load-tick.log",
+      "measured": 5.46,
+      "measuredAt": "2026-12-10T06:19:54Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-99..tick-103 load-tick.log",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -4106,6 +4106,16 @@
           "delta": 5,
           "state": "done",
           "basis": "tick-95: swiftshader AVD about 474% CPU (Awai OS session); host GPU qemu median 63%, max 79%. screenrecord, screencap, tap, text, Esc all work on host GPU"
+        },
+        {
+          "actionId": "build-before-avd",
+          "label": "Build test APKs before starting the AVD, so builds and qemu do not overlap",
+          "step": "loop practice",
+          "needsOwner": false,
+          "costHours": 0,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "tick-102 median 12.59 with a full build during the tick vs 4.59-5.46 without"
         }
       ],
       "history": [
@@ -4278,6 +4288,11 @@
           "at": "2026-12-10T06:17:37Z",
           "measured": 8.17,
           "note": "tick-103 (host GPU AVD, Home-only build during the tick): median 4.89 during, 4.12 after emu kill."
+        },
+        {
+          "at": "2026-12-10T06:19:54Z",
+          "measured": 5.46,
+          "note": "Re-measured under the per-tick AVD rule: medians of the last 5 ticks during probes 8.22, 4.59, 5.46, 12.59, 4.89 -> median 5.46 (<= 8, met). tick-102 was confounded by a full APK build during the tick."
         }
       ],
       "secondaryMetric": {
@@ -4981,6 +4996,55 @@
           "note": "tick-103: locale change probed (D78). Applicable 10, probed 8 = 0.80. Open: install session, self-disabled launcher activity."
         }
       ]
+    },
+    {
+      "blockerId": "b-ui-fixes-undelivered",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "home-shell",
+        "itonami-apps"
+      ],
+      "statement": "AWAI-4358 UI fixes are merged into main for the next RC, but a fix only counts for the user once it is in a published OTA. The latest published pilot OTA (awai-meiji-7735hs-1796450129-os-ota, 2026-12-09T10:23Z) was cut from c35b5f38; every D fix merged after that is inventory, not delivered maturity.",
+      "metric": "AWAI-4358 D fixes merged on main after the commit of the latest published OTA",
+      "unit": "fixes",
+      "comparator": "<=",
+      "threshold": 5,
+      "probe": {
+        "kind": "git",
+        "how": "C=$(git rev-parse <latest awai-meiji-7735hs-*-os-ota tag>^{commit}); git log $C..origin/main --format=%s | rg -c \"AWAI-4358 D[0-9]+\\)\""
+      },
+      "actions": [
+        {
+          "actionId": "next-rc-carries-ui-fixes",
+          "label": "The next RC is cut from a main that contains D42-D78, and its OTA is published (publishing is an owner approval)",
+          "step": "RC builder (Awai OS session) + owner publish",
+          "needsOwner": true,
+          "costHours": 3,
+          "delta": -37,
+          "state": "proposed",
+          "basis": "37 fixes, D42-D78, none on any device yet"
+        },
+        {
+          "actionId": "device-readback-ui-fixes",
+          "label": "After the OTA, read back a sample of the fixes on the unit (Home focus, paused apps, language change) by the session that owns the unit",
+          "step": "unit readback",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "the loop verifies on emulator-5554 only; the unit is not touched by this loop"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T06:19:54Z",
+          "measured": 37,
+          "note": "defined: 37 AWAI-4358 D-fix commits (D42-D78) after c35b5f38, the commit of the latest published OTA 1796450129. Discovery and coverage measure the emulator; this measures what reaches a device."
+        }
+      ],
+      "measured": 37,
+      "measuredAt": "2026-12-10T06:19:54Z",
+      "measureSource": "git: awai-meiji-7735hs-1796450129-os-ota (c35b5f38) .. origin/main 513b232"
     }
   ]
 }
