@@ -821,6 +821,12 @@ class ApplyWiring(unittest.TestCase):
         self.assertIn("if(next!==from)pageShownAt=performance.now();", js)
         self.assertIn("e.isTrusted&&e.detail>0&&e.timeStamp-pageShownAt<500", js)
 
+    def test_pc_relink_transition_exists(self):
+        # AWAI-4358 D95: setup-state.ts asks the host to relink; without the PC case Home stayed an error line.
+        java = (BUILD_PY.parent / "home/src/network/awai/home/SetupPlatform.java").read_text()
+        pc = java[java.index("boolean pcTransition("):]
+        self.assertLess(pc.index('"relink".equals(action)'), pc.index('if(s.getBoolean("complete")) return false;'))
+
     def test_apply_sh_applies_home_and_taskbar_patches(self):
         apply = (HERE / "apply.sh").read_text()
         self.assertIn("virtio-common-awai-apps.patch", apply)

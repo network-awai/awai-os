@@ -2271,9 +2271,9 @@
         "kind": "manual",
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-10T20:56:42Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-126",
+      "measured": 1,
+      "measuredAt": "2026-12-10T22:53:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-129",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2484,6 +2484,16 @@
           "delta": 0,
           "state": "done",
           "basis": "1024x600, two clicks 0.3 s apart on All apps: Phone opened before, stays on All apps after; suite check D94 (fails on the old APK)"
+        },
+        {
+          "actionId": "pc-relink",
+          "label": "A PC whose linked account can no longer be verified opens Home with the account not linked, as the phone does",
+          "step": "network-awai/awai-os claude/awai-4358-relink",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "done",
+          "basis": "account linked and no verifiable sign-in: an error line and no Home before, Home after; suite check D95 (fails on the old APK)"
         }
       ],
       "history": [
@@ -2881,6 +2891,11 @@
           "at": "2026-12-10T20:56:42Z",
           "measured": 0.8,
           "note": "tick-126 follow-up of the double-click angle at nine window sizes found D94. Window Home probe ticks 120, 121, 124, 125, 126 = 0+1+1+1+1 = 4/5 = 0.8."
+        },
+        {
+          "at": "2026-12-10T22:53:00Z",
+          "measured": 1,
+          "note": "tick-129 new Home angle (an upgrade across #1061, and a sign-in that cannot be verified) found D95. Window Home probe ticks 121, 124, 125, 126, 129 = 1+1+1+1+1 = 5/5 = 1.0."
         }
       ]
     },
@@ -5403,12 +5418,12 @@
         {
           "actionId": "upgrade-1061-check",
           "label": "Emulator check that the device key and sign-in survive an upgrade from Home v20/v21 (#1061)",
-          "step": "tick-129",
+          "step": "workspaces/claude/awai-home-ui-loop/upgrade1061.sh",
           "needsOwner": false,
           "costHours": 1.5,
           "delta": 0,
-          "state": "proposed",
-          "basis": "asked for by the Awai OS session before the next Home candidate"
+          "state": "done",
+          "basis": "v20 to v22 and v21 to v22 (debug-signed builds of 69a18fdd, 1fba79ea, 94d19217) on emulator-5554: same key, sign-in from a throwaway test wallet accepted after upgrade and restart; controls refused. Real linking not tested."
         }
       ],
       "history": [
@@ -5506,11 +5521,16 @@
           "at": "2026-12-10T22:31:20Z",
           "measured": 15,
           "note": "Unchanged. A Home v22 candidate (94d19217) was built unsigned and its suite gave 73 of 74, but RC 132 stays on v21: the delegation's guard wants a run with no failing check, and v22 also carries #1061 (device key and sign-in store), #540/#542 and #553."
+        },
+        {
+          "at": "2026-12-10T22:53:00Z",
+          "measured": 16,
+          "note": "D95 (linked PCs locked out of Home) added. RC 131 and Home v21 have the defect. The #1061 upgrade check passed from v20 and v21: same device key, sign-in accepted."
         }
       ],
-      "measured": 15,
-      "measuredAt": "2026-12-10T22:31:20Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-128"
+      "measured": 16,
+      "measuredAt": "2026-12-10T22:53:00Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-129"
     },
     {
       "blockerId": "b-suite-stale-checks",
