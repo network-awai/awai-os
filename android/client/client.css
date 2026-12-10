@@ -235,6 +235,9 @@ table.book th:first-child, table.book td:first-child { text-align: start; }
   .tk-tab[aria-current=page] .tk-pill { background:var(--container); }
   .tk-icon { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; color:var(--text); }
   .tk-field .tk-input { display:flex; align-items:center; gap:.5rem; border:1px solid var(--border); border-radius:12px; background:var(--surface); padding:0 1rem; }
+  /* AWAI-4358 D64: an invalid ticket entry is marked on the field and explained under it. */
+  .tk-field .tk-input:has(input[aria-invalid=true]) { border-color:var(--error); box-shadow:inset 0 0 0 1px var(--error); }
+  .tk-field .tk-error { color:var(--error); margin:.375rem 0 0; }
   .tk-field .tk-input input { border:0; padding:.75rem 0; font-size:1.125rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); flex:1; background:transparent; min-inline-size:0; }
   .tk-summary { gap:.375rem; padding:1rem; border-radius:16px; }
   .tk-line { display:flex; justify-content:space-between; gap:1rem; font-size:.8125rem; } .tk-line strong { font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); text-align:end; font-variant-numeric:tabular-nums; }

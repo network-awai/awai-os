@@ -284,6 +284,13 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_torihiki_ticket_flags_invalid_entries_before_any_request(self):
+        # AWAI-4358 D64: 0, -5, 1.5 went into the order silently; buildTx refused them only after two consented reads.
+        js = (BUILD_PY.parent / "client/torihiki.js").read_text()
+        self.assertIn("if (i.value !== '' && i.checkValidity()) { delete state.bad[id]; set(i.valueAsNumber); } else { state.bad[id] = i.value; set(undefined); }", js)
+        self.assertIn("if (Object.keys(state.bad ?? {}).length || !Number.isSafeInteger(state.qty) || !Number.isSafeInteger(state.level)) go.disabled = true;", js)
+        self.assertIn("n?.focus({ preventScroll: true })", js)
+
     def test_any_render_keeps_the_search_focus(self):
         # AWAI-4358 D63: Home's own re-renders (identity, setup) replaced the search box after a relaunch and dropped focus.
         js = (BUILD_PY.parent / "client/client.js").read_text()
