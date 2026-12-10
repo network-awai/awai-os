@@ -1599,6 +1599,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-93 a11y.js before/after on Yotei; Torihiki dialogs unit test only. network-awai/awai-os#1008, squash c94d210 2026-12-10T03:39:57Z (next RC)"
+        },
+        {
+          "actionId": "d72-focus-after-app-change",
+          "label": "An app install, update or removal swapped Home's React tree after render(); focus fell to <body>. settleFocus() restores it",
+          "step": "client.js",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-96 pkgfocus.sh before/after (focusout stacks: awaiRefresh restore, then agent-home.js commit 20 ms later). network-awai/awai-os#1016, squash d8652fd 2026-12-10T04:27:21Z (next RC)"
         }
       ],
       "history": [
@@ -2061,11 +2071,16 @@
           "at": "2026-12-10T03:40:35Z",
           "measured": 0,
           "note": "tick-93 found D71 and fixed it (#1008)"
+        },
+        {
+          "at": "2026-12-10T04:30:43Z",
+          "measured": 0,
+          "note": "tick-96 found D72 and fixed it (#1016)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T03:40:35Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-93"
+      "measuredAt": "2026-12-10T04:30:43Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-96"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2083,8 +2098,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 0.6,
-      "measuredAt": "2026-12-10T01:54:29Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-87",
+      "measuredAt": "2026-12-10T04:30:43Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-96",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2183,8 +2198,18 @@
           "needsOwner": false,
           "costHours": 2.5,
           "delta": -0.4,
+          "state": "done",
+          "basis": "tick-43: the package-change angle found D37; the last 5 new-angle ticks found 7 defects (1.4 per tick), so new angles still pay. Ending at <=0.2 needs clean new-angle ticks; this list is the next buffer of untested angles. | tick-45 palette change: D38 (relaunch dropped the open page) | tick-46 shade, quick settings, notification: 0 defects (ANR reproduced in a no-shade control under host GPU stalls; environment) | tick-47 uninstall/reinstall while All apps is open and low storage: 0 defects | tick-48 reduce motion and battery saver while Home is in front: D39 | tick-82 live configuration changes over All apps: D63 (search focus lost after a font-size or language relaunch; fixed #983). The dark-theme switch keeps focus and re-themes live with D61 | tick-83 display cutout (tall, corner; portrait and landscape): 0 defects | done tick-96: shade, quick settings, app disable/enable/replace, system color overlay; found D72"
+        },
+        {
+          "actionId": "probe-home-snapshot-flash",
+          "label": "Measure the HomeLoading flash on a snapshot change (app change gives a new OSDK client); keep the old data on screen while the new client loads if it is visible",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
           "state": "proposed",
-          "basis": "tick-43: the package-change angle found D37; the last 5 new-angle ticks found 7 defects (1.4 per tick), so new angles still pay. Ending at <=0.2 needs clean new-angle ticks; this list is the next buffer of untested angles. | tick-45 palette change: D38 (relaunch dropped the open page) | tick-46 shade, quick settings, notification: 0 defects (ANR reproduced in a no-shade control under host GPU stalls; environment) | tick-47 uninstall/reinstall while All apps is open and low storage: 0 defects | tick-48 reduce motion and battery saver while Home is in front: D39 | tick-82 live configuration changes over All apps: D63 (search focus lost after a font-size or language relaunch; fixed #983). The dark-theme switch keeps focus and re-themes live with D61 | tick-83 display cutout (tall, corner; portrait and landscape): 0 defects"
+          "basis": "tick-96 trace: the tree goes through HomeLoading and back about 20 ms after awaiRefresh"
         }
       ],
       "history": [
@@ -2477,6 +2502,11 @@
           "at": "2026-12-10T04:15:56Z",
           "measured": 0.6,
           "note": "Review (theory of constraints): Home discovery 0.6 is now the furthest open metric from its target 0.2 (Itonami 0.4, host load 8.17 vs 8). No new Home angle since tick-87 (8 ticks on Itonami). Next ticks go to probe-system-angles (wallpaper/Material You, shade over Home, app install), the only Home action not blocked on the owner."
+        },
+        {
+          "at": "2026-12-10T04:30:43Z",
+          "measured": 0.6,
+          "note": "tick-96 new Home angle (Android system UI over Home) found D72. Window Home ticks 69, 82, 83, 87, 96 = 1+1+0+0+1 = 3/5 = 0.6. Still the binding constraint; remaining Home actions (Store angles, real mouse right-click) wait on the owner."
         }
       ]
     },
@@ -3974,6 +4004,11 @@
           "at": "2026-12-10T04:15:56Z",
           "measured": 8.17,
           "note": "Review: move-loop-to-gad dropped (owner chose to reduce Mac load); reduce-host-load done through the per-tick host-GPU AVD. Remaining gap 0.17 above 8 is outside the loop (Spotlight action is still the owner proposal). Re-measure over the next 3 ticks before changing the threshold."
+        },
+        {
+          "at": "2026-12-10T04:30:43Z",
+          "measured": 8.17,
+          "note": "tick-96 (host GPU AVD): 6 samples at the end of the tick median 70.28 (63.9-84.9), after emu kill 30.1, 18.9 at 04:30Z. qemu was not the cause; no single process explained it afterwards (WindowServer 52%, mds_stores 43%). Unattributed spike; measured value kept at 8.17 until a full-tick sample."
         }
       ],
       "secondaryMetric": {
