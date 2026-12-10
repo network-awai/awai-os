@@ -2472,6 +2472,11 @@
           "at": "2026-12-10T01:54:29Z",
           "measured": 0.6,
           "note": "tick-87 new Home angle (keyboard focus across All apps, Back, Escape, Appearance) found 0. Window Home ticks 66, 69, 82, 83, 87 = 1+1+1+0+0 = 3/5 = 0.6"
+        },
+        {
+          "at": "2026-12-10T04:15:56Z",
+          "measured": 0.6,
+          "note": "Review (theory of constraints): Home discovery 0.6 is now the furthest open metric from its target 0.2 (Itonami 0.4, host load 8.17 vs 8). No new Home angle since tick-87 (8 ticks on Itonami). Next ticks go to probe-system-angles (wallpaper/Material You, shade over Home, app install), the only Home action not blocked on the owner."
         }
       ]
     },
@@ -2620,6 +2625,11 @@
           "at": "2026-12-10T04:14:18Z",
           "measured": 0.4,
           "note": "tick-95 new Itonami angle (startup) found 0. Window Itonami ticks 91-95 = 1+0+1+0+0 = 2/5 = 0.4"
+        },
+        {
+          "at": "2026-12-10T04:15:56Z",
+          "measured": 0.4,
+          "note": "Review: falling (0.8 -> 0.6 -> 0.4 over ticks 93-95); no longer the binding constraint. Remaining non-owner angles: reminders (angle-4), data limits (angle-7)."
         }
       ]
     },
@@ -3765,8 +3775,8 @@
           "needsOwner": true,
           "costHours": 0.25,
           "delta": 9,
-          "state": "decided",
-          "basis": "Elevate the constraint: 15:36 sample at 6.65 had no input ANR; the 12-25 samples had them | where: owner decision; agents do not stop other processes | owner decision 2026-12-10 (relayed by the Awai OS session): reduce Mac load rather than move to gad"
+          "state": "done",
+          "basis": "Elevate the constraint: 15:36 sample at 6.65 had no input ANR; the 12-25 samples had them | where: owner decision; agents do not stop other processes | owner decision 2026-12-10 (relayed by the Awai OS session): reduce Mac load rather than move to gad | done: tick-95 per-tick host-GPU AVD (avd-per-tick-host-gpu); load during tick 8.17, after kill 6.59"
         },
         {
           "actionId": "wake-and-restore-guard",
@@ -3785,8 +3795,8 @@
           "needsOwner": true,
           "costHours": 3,
           "delta": 19,
-          "state": "proposed",
-          "basis": "proposal from the Awai OS session 2026-12-09 ~10:00Z (gad /dev/kvm present, 85 GB RAM free). Disk: b-gad-disk-4349 now reads 66.5 GiB free against its 55 GiB threshold (40 GiB storage floor); an AVD with system image and userdata needs roughly 8-12 GiB, which would put gad near or under 55 and reopen that blocker, so the placement needs the owner or a reclaim first. Not the RC workspaces, not 609cbf. delta 19: the loop's host load would be gad's (0.8 at 10:00Z) instead of the Mac's (19.77 now)"
+          "state": "dropped",
+          "basis": "proposal from the Awai OS session 2026-12-09 ~10:00Z (gad /dev/kvm present, 85 GB RAM free). Disk: b-gad-disk-4349 now reads 66.5 GiB free against its 55 GiB threshold (40 GiB storage floor); an AVD with system image and userdata needs roughly 8-12 GiB, which would put gad near or under 55 and reopen that blocker, so the placement needs the owner or a reclaim first. Not the RC workspaces, not 609cbf. delta 19: the loop's host load would be gad's (0.8 at 10:00Z) instead of the Mac's (19.77 now) | dropped 2026-12-10: owner chose \"mac の重い処理を止める\" (reduce Mac load) instead; relayed by the Awai OS session"
         },
         {
           "actionId": "announce-emulator-windows",
@@ -3959,6 +3969,11 @@
           "at": "2026-12-10T04:14:18Z",
           "measured": 8.17,
           "note": "tick-95, first tick under the per-tick host-GPU rule: median load while the tick ran 8.17 (11 samples, 7.16-9.57), after emu kill 6.59 (6 samples). Samples 30-90 s after the earlier swiftshader AVD was killed: 13.47, still decaying, not a clean idle. Down from 13.62 (ticks 88-93) and 11.3 (80-84), still just above the target 8; other host load (Spotlight) remains."
+        },
+        {
+          "at": "2026-12-10T04:15:56Z",
+          "measured": 8.17,
+          "note": "Review: move-loop-to-gad dropped (owner chose to reduce Mac load); reduce-host-load done through the per-tick host-GPU AVD. Remaining gap 0.17 above 8 is outside the loop (Spotlight action is still the owner proposal). Re-measure over the next 3 ticks before changing the threshold."
         }
       ],
       "secondaryMetric": {
@@ -4439,6 +4454,11 @@
           "at": "2026-12-10T04:14:18Z",
           "measured": 0.84,
           "note": "tick-95 probed startup time (0 defects): 16 of 19 angles."
+        },
+        {
+          "at": "2026-12-10T04:15:56Z",
+          "measured": 0.84,
+          "note": "Review: 16 of 19. angle-3 (network error, denied consent) waits on the owner because consent dialog buttons are not pressed by the loop; 16 of the 18 angles reachable without the owner are done."
         }
       ]
     },
