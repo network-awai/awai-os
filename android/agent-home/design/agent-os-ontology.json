@@ -3337,14 +3337,6 @@
                   "modifyObjectRule": {
                     "objectToModify": "objectToModifyParameter",
                     "propertyValues": {
-                      "layout": {
-                        "type": "parameterId",
-                        "parameterId": "layout"
-                      },
-                      "widthDp": {
-                        "type": "parameterId",
-                        "parameterId": "widthDp"
-                      },
                       "currentPageId": {
                         "type": "parameterId",
                         "parameterId": "currentPageId"
@@ -3398,76 +3390,6 @@
                       "required": {
                         "type": "required",
                         "required": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
-                "layout": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "textInput",
-                        "textInput": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      },
-                      "prefill": {
-                        "type": "objectParameterPropertyValue",
-                        "objectParameterPropertyValue": {
-                          "parameterId": "objectToModifyParameter",
-                          "propertyTypeId": "layout"
-                        }
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "text",
-                        "text": {
-                          "type": "text",
-                          "text": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
-                "widthDp": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "numericInput",
-                        "numericInput": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      },
-                      "prefill": {
-                        "type": "objectParameterPropertyValue",
-                        "objectParameterPropertyValue": {
-                          "parameterId": "objectToModifyParameter",
-                          "propertyTypeId": "widthDp"
-                        }
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "range",
-                        "range": {
-                          "type": "range",
-                          "range": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
                       }
                     }
                   },
@@ -3578,8 +3500,6 @@
             },
             "parameterOrdering": [
               "objectToModifyParameter",
-              "layout",
-              "widthDp",
               "currentPageId",
               "updatedAt"
             ],
@@ -3595,30 +3515,6 @@
                 },
                 "displayMetadata": {
                   "displayName": "Modify object",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "layout": {
-                "id": "layout",
-                "type": {
-                  "type": "string",
-                  "string": {}
-                },
-                "displayMetadata": {
-                  "displayName": "PageId",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "widthDp": {
-                "id": "widthDp",
-                "type": {
-                  "type": "integer",
-                  "integer": {}
-                },
-                "displayMetadata": {
-                  "displayName": "Position",
                   "description": "",
                   "typeClasses": []
                 }

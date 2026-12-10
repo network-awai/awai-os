@@ -277,6 +277,8 @@ export const showPageAction = defineModifyObjectAction({
   apiName: "show-page",
   displayName: "Show Page",
   description: "Compact: swipe or tap the page indicator. Expanded: choose 会話 or アプリ on the rail.",
+  // layout and widthDp follow the window width; the user changes only the page.
+  excludedProperties: ["layout", "widthDp"],
 });
 
 const hostRequestAction = (apiName: string, displayName: string, description: string) =>
