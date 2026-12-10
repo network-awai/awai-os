@@ -65,3 +65,21 @@ directory. The memory metrics cover the emulator process from launch through
 
 This is a development image and an emulator acceptance check. The PC UEFI,
 NVMe and production OTA checks use the Desktop build and its own test routes.
+
+### Bring an existing Orca bot directory into Itonami
+
+Run the read-only exporter on the Mac that owns the Orca homes and save the
+result in a private task folder:
+
+```sh
+umask 077
+python3 android/avd/export-orca-catalog.py --host jacob > jacob-orca-catalog.json
+```
+
+In an Itonami build from this source, open Soshiki and choose the file under
+「Bot登録を取り込む」. Soshiki creates a host circle, keeps the Orca UUID, name,
+profile and agent in the local record, and ignores execution data supplied by
+the file. Repeat imports are idempotent. A conflicting UUID leaves current
+records intact. Orca's prompts, memory, credentials, jobs and sessions stay on
+the source machine. These local records do not bind the original Orca sessions
+to the separate Itonami conversation service.

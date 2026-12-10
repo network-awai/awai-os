@@ -27,13 +27,11 @@ public final class SetupPlatform {
     static int forward(int stage){while(retired(stage))stage++;return stage;}
     static int backward(int stage){while(stage>0&&retired(stage))stage--;return stage;}
 
-    // PC: all stages 0..7 are visible in the PC wizard (keyboard/mouse, Ethernet).
-    // Indices are identical to the shared stages in itonami.store.pc-setup.
-    static boolean pcRetired(int stage){return false;}
-    // Skip only retired PC stages (none today). Advancing straight to 7 skipped the account
-    // step, left account "unlinked" and made the stage 7 finish gate unreachable.
-    static int pcForward(int stage){while(stage>0 && stage<7 && pcRetired(stage)) stage++; return stage;}
+    // PC stages 0..7 follow itonami.store.pc-setup, including the account choice.
     static int pcBackward(int stage){return Math.max(0,stage-1);}
+    private static boolean accountChoiceMade(String account){
+        return "deferred".equals(account)||"linked".equals(account);
+    }
 
     static boolean isPc(Context c){
         try{
@@ -103,15 +101,17 @@ public final class SetupPlatform {
         boolean captive = connected && n.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL);
         boolean metered = cm.isActiveNetworkMetered();
         boolean secure=c.getSystemService(KeyguardManager.class).isDeviceSecure();
-        int stage=p.getInt("stage",0);
-        // Clamp to valid range.
-        if(stage<0) stage=0; if(stage>7) stage=7;
+        String account=p.getString("account","unlinked");
+        boolean complete=p.getBoolean("complete",false)&&secure;
+        int stage=Math.max(0,Math.min(7,p.getInt("stage",0)));
+        // Earlier versions could save the final page before the account choice.
+        if(!complete&&stage>4&&!accountChoiceMade(account)) stage=4;
         JSONObject o=new JSONObject();
         o.put("stage",stage);
-        o.put("complete",p.getBoolean("complete",false)&&secure);
+        o.put("complete",complete);
         o.put("connected",connected);o.put("validated",validated);o.put("captive",captive);o.put("metered",metered);
         o.put("secure",secure);
-        o.put("account",p.getString("account","unlinked"));
+        o.put("account",account);
         // WebView UI decides language/timezone strings; platform readback is the truth.
         o.put("locale",c.getResources().getConfiguration().getLocales().get(0).toLanguageTag());
         o.put("timeZone",java.util.TimeZone.getDefault().getID());
@@ -182,12 +182,11 @@ public final class SetupPlatform {
                 // For network (2), require observed state — allow skip only via explicit offline.
                 // The web layer sets "next" only when validated/connected is observed or after
                 // Settings visit; the native readback is the gate.
-                e.putInt("stage",pcForward(stage+1));
+                e.putInt("stage",stage+1);
             } else if("finish".equals(action)){
                 if(stage!=7) return false;
                 if(!s.getBoolean("secure")) return false;
-                String acc=s.getString("account");
-                if(!("deferred".equals(acc)||"linked".equals(acc))) return false;
+                if(!accountChoiceMade(s.getString("account"))) return false;
                 e.putBoolean("complete",true);
             } else return false;
             return e.commit();

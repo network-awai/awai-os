@@ -73,10 +73,10 @@ function Dock({ t, actions }: { t: Copy; actions: HomeActions }) {
   );
 }
 
-function HomeLoading({ t, now, isPC, actions }: { t: Copy; now: Date; isPC: boolean; actions: HomeActions }) {
+function HomeLoading({ t, now, isPC, is24Hour, actions }: { t: Copy; now: Date; isPC: boolean; is24Hour?: string; actions: HomeActions }) {
   return (
     <div className={`ah-root ah-loading${isPC ? " ah-pc" : ""}`} data-pc={String(isPC)} aria-busy="true">
-      <header className="ah-header"><Clock t={t} now={now} /></header>
+      <header className="ah-header"><Clock t={t} now={now} is24Hour={is24Hour} /></header>
       <p className="ah-sr" role="status">{t.loading}</p>
       <Section title={t.agents} className="ah-agents"><div className="ah-skel ah-skel-agent" aria-hidden="true" /></Section>
       <div className="ah-skel ah-skel-agenda ah-agenda" aria-hidden="true" />
@@ -124,7 +124,7 @@ function useKept<T>(data: T | undefined): T | undefined {
   return data ?? kept.current;
 }
 
-export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActions; lang?: Lang; pcHint?: boolean }) {
+export function AgentHome({ actions, lang: forced, pcHint, is24HourHint }: { actions: HomeActions; lang?: Lang; pcHint?: boolean; is24HourHint?: string }) {
   const device = useOsdkObjects(HomeDevice);
   const agents = useOsdkObjects(HomeAgent);
   const apps = useOsdkObjects(HomeApp, { orderBy: { label: "asc" } } as never);
@@ -147,7 +147,10 @@ export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActi
   if (error) return <div className="ah-root" role="alert"><p className="ah-error">{t.failed}</p></div>;
   // AWAI-4358 (D5): while HomeDevice loads, paint the Home layout itself (date, clock, section frames, dock) instead of a
   // bare text line on a white page. The clock needs no device data; the host's isPC hint picks the same layout.
-  if (!d) return <HomeLoading t={t} now={now} isPC={Boolean(pcHint)} actions={actions} />;
+  // D85: the hint also carries the 12/24-hour setting; without it the clock showed 23:22 for a moment, then 11:22.
+  // D86: the four queries return one by one; leaving on the first one painted a Home without agents and apps.
+  const waiting = (agentsData === undefined && agents.isLoading) || (appsData === undefined && apps.isLoading) || (eventsData === undefined && events.isLoading);
+  if (!d || waiting) return <HomeLoading t={t} now={now} isPC={Boolean(pcHint)} is24Hour={is24HourHint} actions={actions} />;
 
   const isPC = d.isPC === "true";
   const nextEvent = (eventsData as Record<string, string>[] | undefined)?.find((e) => Date.parse(e.at) >= now.getTime());

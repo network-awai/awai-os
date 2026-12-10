@@ -9,7 +9,10 @@ the partition list if the product splits out additional images.
 
 The physical first-stage metadata entry uses the append planner's
 `awai_ab_metadata` GPT label. Preformat that partition during provisioning.
-The fstab has no data entry and does not enable formatting in Android init.
+The same fstab is installed in the vendor ramdisk and under `/vendor/etc`.
+Android mounts ext4 `userdata` at `/data` during late-fs with file-based
+encryption and metadata encryption. Provision both filesystems during
+installation. The fstab does not enable formatting in Android init.
 
 On Linux with the pinned build's host artifacts, verify the candidate with
 the platform's own libfstab parser:
@@ -20,7 +23,8 @@ the platform's own libfstab parser:
 
 The test supplies the boot slot and checks the parsed mount targets and flags
 for both slots. It verifies rejection of a missing slot, missing or malformed
-handoff, legacy metadata, wrong-slot mappings, and a fstab containing /data.
+handoff, legacy metadata, wrong-slot mappings, and an unexpected or unencrypted
+userdata configuration.
 
 Stage the opt-in first-stage init patch with
 `./stage-first-stage-candidate.sh "$LINEAGE_SRC"` on a separate checkout.
@@ -56,10 +60,11 @@ file. BootControl receives file read and write access through the mount
 label and cannot recreate missing state. Signed recovery, enrollment
 and power-loss protection need independent acceptance checks.
 
-A factory A/B layout on an empty disk can give the new data partitions
-the conventional GPT labels `metadata` and `userdata` and use a matching
-fstab. For the existing 7735HS disk, choose and rehearse a GPT label
-transition that preserves legacy bytes, GUIDs and explicit legacy recovery.
+The factory A/B layout uses the GPT labels `awai_ab_metadata` and `userdata`.
+Provision userdata after both boot slots. Init requires a single observed
+NVMe userdata label, on the boot namespace and after the selected boot partition.
+For an existing 7735HS disk, rehearse the GPT label transition that preserves
+legacy bytes, GUIDs and explicit legacy recovery.
 The pinned `system/apex/apexd/apex_constants.h` and
 `system/fs/fs_mgr/libfiemap/utility.cpp` retain hard-coded references to
 `/dev/block/by-name/userdata`. Changing only the A/B fstab to

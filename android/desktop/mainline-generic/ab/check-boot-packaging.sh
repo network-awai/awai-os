@@ -25,7 +25,7 @@ TARGET_COPY_OUT_VENDOR := vendor
 BOARD_BOOTIMAGE_PARTITION_SIZE := 1048576
 BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 1048576
 BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := erofs.ko ext4.ko
-BOARD_KERNEL_CMDLINE := androidboot.verifiedbootstate=orange androidboot.selinux=permissive rdinit=/system/bin/generic_init androidboot.slot_suffix=_b
+BOARD_KERNEL_CMDLINE := androidboot.verifiedbootstate=orange androidboot.selinux=permissive rdinit=/system/bin/generic_init androidboot.slot_suffix=_b firmware_class.path=/mnt/vendor/firmware/
 BOARD_BOOTCONFIG := androidboot.fstab_suffix=legacy androidboot.awai_ab_handoff=stale androidboot.boot_part_uuid=stale androidboot.awai_ab_persist_part_uuid=stale androidboot.vbmeta.digest=stale
 TARGET_PRODUCT_PROP := vendor/other/product.prop device/mainline/generic/configs/properties/product.prop
 ifeq ($(CHECK_RELEASE_ADB),true)
@@ -40,21 +40,21 @@ include $(PACKAGING)/boot-image-product.mk
 check:
 	@test '$(BOARD_BOOT_HEADER_VERSION):$(BOARD_KERNEL_PAGESIZE):$(BOARD_AVB_ENABLE)' = '4:4096:true'
 	@test '$(PRODUCT_BUILD_BOOT_IMAGE):$(PRODUCT_BUILD_VENDOR_BOOT_IMAGE):$(PRODUCT_BUILD_INIT_BOOT_IMAGE)' = 'true:true:false'
-	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init'
+	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init firmware_class.path=/vendor/firmware'
 	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.fstab_suffix=generic_awai_ab'
 	@test '$(BOARD_AVB_KEY_PATH)' = 'key.pem'
 	@test '$(BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD)' = 'erofs.ko ext4.ko nvme.ko'
-	@test '$(PRODUCT_COPY_FILES)' = 'device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab device/mainline/generic/awai-ab/init.awai_ab_persist.rc:vendor/etc/init/init.awai_ab_persist.rc'
+	@test '$(PRODUCT_COPY_FILES)' = 'device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor_ramdisk/system/etc/fstab.generic_awai_ab device/mainline/generic/awai-ab/fstab.generic_awai_ab:vendor/etc/fstab.generic_awai_ab device/mainline/generic/awai-ab/init.awai_ab_persist.rc:vendor/etc/init/init.awai_ab_persist.rc'
 	@test '$(BOARD_VENDOR_SEPOLICY_DIRS)' = 'device/mainline/generic/awai-ab/sepolicy'
 .PHONY: check-release-adb
 check-release-adb:
 	@test '$(TARGET_PRODUCT_PROP)' = 'vendor/other/product.prop'
-	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init'
+	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init firmware_class.path=/vendor/firmware'
 	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.fstab_suffix=generic_awai_ab'
 .PHONY: check-development-adb
 check-development-adb:
 	@test '$(TARGET_PRODUCT_PROP)' = 'vendor/other/product.prop device/mainline/generic/configs/properties/product.prop'
-	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init androidboot.insecure_adb=true'
+	@test '$(BOARD_KERNEL_CMDLINE)' = 'rdinit=/system/bin/generic_init androidboot.insecure_adb=true firmware_class.path=/vendor/firmware'
 	@test '$(strip $(BOARD_BOOTCONFIG))' = 'androidboot.first_stage_console=3 androidboot.fstab_suffix=generic_awai_ab'
 MAKE
 if make --no-print-directory -f fixture.mk PACKAGING="$here" check > opt-in-negative.txt 2>&1; then

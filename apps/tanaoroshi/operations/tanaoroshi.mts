@@ -104,6 +104,7 @@ const obj = (properties: object, required: string[] = []) => ({ type: "object", 
 export const operations = [
   { ...read, name: "volumes", title: "ディスクの棚卸しを見る", input: obj({}) },
   { ...read, name: "supervise", title: "worktree と空き容量の状態を見る", input: obj({}) },
+  { ...read, name: "activity", title: "Mac の CPU・メモリ・ディスク・ネットワーク・エネルギーを見る", input: obj({}) },
   { ...read, name: "list", title: "フォルダーの中を見る", input: obj({ volume: text(200), path: text(4096) }, ["volume"]) },
   { ...read, name: "why", title: "来歴を調べる", input: obj({ volume: text(200), path: text(4096) }, ["volume", "path"]) },
   { ...read, name: "find", title: "名前で探す", input: obj({ volume: text(200), name: text(200) }, ["volume", "name"]) },
@@ -125,6 +126,14 @@ export function call(name: string, a: any): { text: string; structured: any } {
     if (!existsSync(file)) return { text: "まだ測定していません。", structured: { reading: null } };
     const r = JSON.parse(readFileSync(file, "utf8")), w = r.levels.worktrees;
     return { text: [`worktree ${w.count} 件（目標 平均 ${r.limits.worktrees.mean}、最大 ${r.limits.worktrees.max}）`, ...r.disks.map((d: any) => `${d.name}: 空き ${d.freeGiB ?? "不明"} GB`), `制約: ${r.constraint ?? "なし"}`, `優先: ${r.priorities.join(" > ")}`].join("\n"), structured: { reading: r } };
+  }
+  if (name === "activity") {
+    const file = join(home(), "supervisor", "activity.json");
+    if (!existsSync(file)) return { text: "まだ測定していません。", structured: { reading: null } };
+    const r = JSON.parse(readFileSync(file, "utf8")), NAMES: Record<string, string> = { cpu: "CPU", memory: "メモリ", disk: "ディスク", energy: "エネルギー" };
+    const top = (k: string) => r.plan.users[k].slice(0, 3).map((g: any) => g.name).join("、") || "なし";
+    return { text: [`制約: ${r.plan.constraint ? NAMES[r.plan.constraint] : "なし"}（${r.at}）`, `CPU: 空き ${r.cpu.free === null ? "不明" : domain.percent(r.cpu.free)}。使用の多い順に ${top("cpu")}`,
+      `メモリ: ${top("memory")}`, `ディスク: ${top("disk")}`, `ネットワーク: ${top("network")}`].join("\n"), structured: { reading: r } };
   }
   const v = volume(a?.volume);
   if (name === "list") {
