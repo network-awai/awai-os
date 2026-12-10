@@ -4,7 +4,8 @@
 //   node supervisor/supervisor.mts measure            measure, decide, write latest.json and one history line
 //   node supervisor/supervisor.mts collect [--apply]  list, or remove, the worktrees that may go; every check runs again first
 //   node supervisor/supervisor.mts tick               what the launch agent runs: both, from one look at the worktrees
-//   node supervisor/supervisor.mts cpu [--release]    keep the Mac's CPU free: CPU-drawn headless Chrome goes to the low-power cores
+//   node supervisor/supervisor.mts activity           what the Mac's CPU, memory, disk, network and energy go to, then keep its CPU free (every 2 minutes)
+//   node supervisor/supervisor.mts cpu [--release]    the second half alone: CPU-drawn headless Chrome goes to the low-power cores
 //
 // It never commits, pushes, merges or deletes anything else. Those are the worker's steps (skill worktree-finish).
 import { execFile } from "node:child_process";
@@ -148,6 +149,50 @@ async function cpu(release: boolean) {
   return r;
 }
 
+/** Rows for the OSDK objects ActivityReading and ActivityUse: the host, and the groups that use the most of anything. */
+export function activityRows(r: any): { action: string; params: Record<string, unknown> }[] {
+  const id = `mac-${r.at}`, used = new Map<string, any>();
+  for (const list of Object.values(r.plan.users) as any[][]) for (const g of list) used.set(`${g.kind}:${g.name}`, g);
+  const some = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined));
+  return [{ action: "record-activity-reading", params: some({ activityId: id, measuredAt: r.at, host: "mac", constraint: r.plan.constraint ?? "", sustained: r.plan.sustained, cpuFree: r.cpu.free, loadAverage: r.cpu.load, cores: r.cores,
+    memoryPressure: r.memory.pressure, swapUsedBytes: r.memory.swapUsedBytes, swapInBytesPerSec: r.memory.swapInBytesPerSec, diskMsPerOperation: r.disk?.msPerOperation, diskBytesPerSec: r.disk ? r.disk.readBytesPerSec + r.disk.writeBytesPerSec : null,
+    networkBytesPerSec: r.network?.bytesPerSec, batteryPercent: r.energy.batteryPercent, onBattery: r.energy.onBattery, processes: r.processes, processesRead: r.readable, backgrounded: r.backgrounded?.length ?? 0 }) },
+    ...[...used.values()].map((g) => ({ action: "record-activity-use", params: some({ useId: `${id}:${g.kind}:${g.name}`, activityId: id, kind: g.kind, name: g.name, processes: g.processes, cores: g.cores, memoryBytes: g.memoryBytes, diskBytesPerSec: g.diskBytesPerSec,
+      networkBytesPerSec: g.networkBytesPerSec, energy: g.energy, processesWithoutDisk: g.diskUnknown }) }))];
+}
+/** The local OSDK server keeps a reading when the constraint changes, and one every half hour. Returns null when it is not time. */
+async function keep(r: any, last: any): Promise<boolean | null> {
+  if (last && last.constraint === (r.plan.constraint ?? null) && Date.parse(r.at) - Date.parse(last.at) < 30 * 60000) return null;
+  const url = process.env.TANAOROSHI_OSDK_URL ?? "http://127.0.0.1:8790", file = process.env.TANAOROSHI_OSDK_TOKEN_FILE ?? join(FOREST, "workspaces/claude/awai-fleet-ops/osdk-data/token");
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url) || !existsSync(file)) return false;
+  const headers = { "content-type": "application/json", authorization: `Bearer ${readFileSync(file, "utf8").trim()}` };
+  try {
+    for (const { action, params } of activityRows(r)) {
+      const a = await fetch(`${url}/api/v2/ontologies/tanaoroshi-supervisor/actions/${action}/apply`, { method: "POST", headers, body: JSON.stringify({ parameters: params }), signal: AbortSignal.timeout(5000) });
+      if (!a.ok) return false;
+    }
+    return true;
+  } catch { return false; }
+}
+async function activity() {
+  mkdirSync(state(), { recursive: true });
+  const out = await run("/usr/bin/python3", [join(import.meta.dirname, "../collector/activity.py")], 120000);
+  if (!out.ok) throw new Error("the activity reading failed");
+  const file = join(state(), "activity.json"), log = join(state(), "activity.jsonl"), prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+  const r = JSON.parse(out.out);
+  r.plan = control.host_plan(r, prev?.plan?.constraint ?? null);
+  r.backgrounded = (await cpu(false)).background;
+  const kept = await keep(r, prev?.osdk ?? null);
+  r.osdk = kept === true ? { at: r.at, constraint: r.plan.constraint ?? null } : prev?.osdk ?? null;
+  r.osdkError = kept === false;
+  delete r.groups;
+  writeFileSync(file + ".tmp", JSON.stringify(r), { mode: 0o600 }); renameSync(file + ".tmp", file);
+  const name = (k: string) => r.plan.users[k][0]?.name ?? null;
+  appendFileSync(log, JSON.stringify({ at: r.at, constraint: r.plan.constraint ?? null, sustained: r.plan.sustained, free: r.cpu.free, load: r.cpu.load, pressure: r.memory.pressure, ms: r.disk?.msPerOperation ?? null, net: r.network?.bytesPerSec ?? null, battery: r.energy.batteryPercent, top: { cpu: name("cpu"), memory: name("memory"), disk: name("disk"), network: name("network") } }) + "\n", { mode: 0o600 });
+  if (statSync(log).size > 4 << 20) { const l = readFileSync(log, "utf8").split("\n"); writeFileSync(log + ".tmp", l.slice(l.length >> 1).join("\n"), { mode: 0o600 }); renameSync(log + ".tmp", log); }
+  return r;
+}
+
 async function measure(seen?: Awaited<ReturnType<typeof worktrees>>) {
   mkdirSync(state(), { recursive: true });
   const latest = join(state(), "latest.json"), prev = existsSync(latest) ? JSON.parse(readFileSync(latest, "utf8")) : null;
@@ -222,7 +267,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const seen = await worktrees(), gone = new Set((await collect(true, seen.list)).filter((r) => r.removed).map((r) => r.path));
     const r = await measure({ ...seen, list: seen.list.filter((w) => !gone.has(w.path)) });
     console.log(JSON.stringify({ at: r.at, worktrees: r.levels.worktrees.count, disks: r.disks.map((d) => `${d.id} ${d.freeGiB}`), constraint: r.constraint, removed: [...gone] }));
-  } else if (cmd === "cpu") console.log(JSON.stringify(await cpu(process.argv.includes("--release"))));
+  } else if (cmd === "activity") { const r = await activity(); console.log(JSON.stringify({ at: r.at, constraint: r.plan.constraint ?? null, free: r.cpu.free, cpu: r.plan.users.cpu.slice(0, 2).map((g: any) => `${g.name} ${g.cores}`), background: r.backgrounded, osdk: !r.osdkError })); }
+  else if (cmd === "cpu") console.log(JSON.stringify(await cpu(process.argv.includes("--release"))));
   else if (cmd === "collect") for (const r of await collect(process.argv.includes("--apply"))) console.log(JSON.stringify(r));
-  else { console.error("usage: supervisor.mts tick | cpu [--release] | measure | collect [--apply]"); process.exit(2); }
+  else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply]"); process.exit(2); }
 }

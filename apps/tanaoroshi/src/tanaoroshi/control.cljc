@@ -61,3 +61,35 @@
      :held (count (filter (fn [q] (= "held" (:stage q))) (:queue reading)))
      ;; How far the count can fall if every listed item is finished, and what only the owner can move.
      :reachable (if (nil? n) nil (- n (count queue)))}))
+
+(def host-score {"urgent" 100 "busy" 60 "watch" 10})
+
+(defn host-levels
+  "How close this Mac is to the end of each resource, from one activity reading. The network has no known limit, so it is
+  shown and never called the constraint. Load average is not used: it also counts threads that hold nobody up."
+  [r]
+  (let [free (:free (:cpu r)) pressure (:pressure (:memory r)) ms (:msPerOperation (:disk r)) e (:energy r) pct (:batteryPercent e)]
+    {:cpu (cond (nil? free) "unknown" (< free 0.1) "urgent" (< free 0.3) "busy" :else "ok")
+     :memory (cond (not (pos? pressure)) "unknown" (>= pressure 4) "urgent" (>= pressure 2) "busy" :else "ok") ; macOS's own pressure level
+     :disk (cond (nil? ms) "unknown" (>= ms 50) "urgent" (>= ms 20) "busy" :else "ok") ; wait per operation
+     :energy (cond (nil? e) "unknown"
+                   (and (:onBattery e) (some? pct) (<= pct 20)) "urgent"
+                   (or (:hot e) (and (:onBattery e) (some? pct) (<= pct 40))) "busy"
+                   (and (some? pct) (<= pct 20)) "watch"
+                   :else "ok")
+     :network "unjudged"}))
+
+(def host-measure {"cpu" "cores" "memory" "memoryBytes" "disk" "diskBytesPerSec" "energy" "energy" "network" "networkBytesPerSec"})
+
+(defn host-plan
+  "The resource that limits this Mac now, if any, and what uses the most of each. before: the constraint of the previous
+  reading; only a constraint seen twice in a row is sustained."
+  [r before]
+  (let [levels (host-levels r)
+        rank (fn [k] (get host-score (get levels k) 0))
+        top (first (sort-by (fn [k] (- (rank k))) ["cpu" "memory" "disk" "energy"]))
+        constraint (if (>= (rank top) 60) top nil)
+        users (fn [k] (let [m (get host-measure k)]
+                        (vec (take 5 (sort-by (fn [g] (- (get g m))) (filter (fn [g] (pos? (get g m))) (:groups r)))))))]
+    {:levels levels :constraint constraint :sustained (and (some? constraint) (= constraint before))
+     :users {:cpu (users "cpu") :memory (users "memory") :disk (users "disk") :network (users "network") :energy (users "energy")}}))
