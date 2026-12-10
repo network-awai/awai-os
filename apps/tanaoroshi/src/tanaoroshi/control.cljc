@@ -68,13 +68,14 @@
   "How close this Mac is to the end of each resource, from one activity reading. The network has no known limit, so it is
   shown and never called the constraint. Load average is not used: it also counts threads that hold nobody up."
   [r]
-  (let [free (:free (:cpu r)) pressure (:pressure (:memory r)) ms (:msPerOperation (:disk r)) e (:energy r) pct (:batteryPercent e)]
+  (let [free (:free (:cpu r)) pressure (:pressure (:memory r)) ms (:msPerOperation (:disk r)) e (:energy r) pct (:batteryPercent e)
+        down? (or (:onBattery e) (neg? (or (:batteryMilliamps e) 0)))] ; a charger too weak for the load runs the battery down too
     {:cpu (cond (nil? free) "unknown" (< free 0.1) "urgent" (< free 0.3) "busy" :else "ok")
      :memory (cond (not (pos? pressure)) "unknown" (>= pressure 4) "urgent" (>= pressure 2) "busy" :else "ok") ; macOS's own pressure level
      :disk (cond (nil? ms) "unknown" (>= ms 50) "urgent" (>= ms 20) "busy" :else "ok") ; wait per operation
      :energy (cond (nil? e) "unknown"
-                   (and (:onBattery e) (some? pct) (<= pct 20)) "urgent"
-                   (or (:hot e) (and (:onBattery e) (some? pct) (<= pct 40))) "busy"
+                   (and down? (some? pct) (<= pct 20)) "urgent"
+                   (or (:hot e) (and down? (some? pct) (<= pct 40))) "busy"
                    (and (some? pct) (<= pct 20)) "watch"
                    :else "ok")
      :network "unjudged"}))

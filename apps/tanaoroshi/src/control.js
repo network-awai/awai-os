@@ -814,34 +814,37 @@ var host_levels = function(r) {
   const ms_3 = get(get(r, "disk"), "msPerOperation");
   const e_4 = get(r, "energy");
   const pct_5 = get(e_4, "batteryPercent");
-  return { "cpu": free_1 == null ? "unknown" : free_1 < 0.1 ? "urgent" : free_1 < 0.3 ? "busy" : "ok", "memory": !(pressure_2 > 0) ? "unknown" : pressure_2 >= 4 ? "urgent" : pressure_2 >= 2 ? "busy" : "ok", "disk": ms_3 == null ? "unknown" : ms_3 >= 50 ? "urgent" : ms_3 >= 20 ? "busy" : "ok", "energy": e_4 == null ? "unknown" : truth_((() => {
-    const and_6_7 = get(e_4, "onBattery");
-    if (truth_(and_6_7)) {
-      if (!(pct_5 == null)) {
-        return pct_5 <= 20;
-      } else {
-        return false;
-      }
+  const down_QMARK__6 = (() => {
+    const or_7_8 = get(e_4, "onBattery");
+    if (truth_(or_7_8)) {
+      return or_7_8;
     } else {
-      return and_6_7;
+      return (() => {
+        const or_9_10 = get(e_4, "batteryMilliamps");
+        if (truth_(or_9_10)) {
+          return or_9_10;
+        } else {
+          return 0;
+        }
+        ;
+      })() < 0;
     }
     ;
-  })()) ? "urgent" : truth_((() => {
-    const or_8_9 = get(e_4, "hot");
-    if (truth_(or_8_9)) {
-      return or_8_9;
+  })();
+  return { "cpu": free_1 == null ? "unknown" : free_1 < 0.1 ? "urgent" : free_1 < 0.3 ? "busy" : "ok", "memory": !(pressure_2 > 0) ? "unknown" : pressure_2 >= 4 ? "urgent" : pressure_2 >= 2 ? "busy" : "ok", "disk": ms_3 == null ? "unknown" : ms_3 >= 50 ? "urgent" : ms_3 >= 20 ? "busy" : "ok", "energy": e_4 == null ? "unknown" : truth_(truth_(down_QMARK__6) ? !(pct_5 == null) && pct_5 <= 20 : down_QMARK__6) ? "urgent" : truth_((() => {
+    const or_11_12 = get(e_4, "hot");
+    if (truth_(or_11_12)) {
+      return or_11_12;
     } else {
-      const and_10_11 = get(e_4, "onBattery");
-      if (truth_(and_10_11)) {
+      if (truth_(down_QMARK__6)) {
         if (!(pct_5 == null)) {
           return pct_5 <= 40;
         } else {
           return false;
         }
       } else {
-        return and_10_11;
+        return down_QMARK__6;
       }
-      ;
     }
     ;
   })()) ? "busy" : !(pct_5 == null) && pct_5 <= 20 ? "watch" : "ok", "network": "unjudged" };
