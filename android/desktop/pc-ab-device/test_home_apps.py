@@ -478,6 +478,12 @@ class HomeDefault(unittest.TestCase):
         self.assertIn("for(const mark of marks)mark();markPast(list,events,marks);", js)
         self.assertIn("const past=event.at<Date.now();li.className=past?'event past':'event';", js)
 
+    def test_icons_are_reused_when_the_page_is_rebuilt(self):
+        # AWAI-4358 D81: every icon blinked when one app was updated. Reuse only a loaded element that is out of the page.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("if(!i||i.isConnected||!i.complete||!i.naturalWidth){", js)
+        self.assertIn("if(realIcon){box.append(appIcon(realIcon));}", js)
+
     def test_torihiki_first_redraw_keeps_the_scroll(self):
         # AWAI-4358 D79: the view key must be read after the tab default, or the first redraw scrolls to the top.
         js = (BUILD_PY.parent / "client/torihiki.js").read_text()
