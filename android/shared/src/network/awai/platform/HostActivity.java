@@ -55,6 +55,8 @@ public abstract class HostActivity extends Activity {
     // The hold is bounded so a page that never commits cannot keep the splash up; a timeout is logged, not hidden.
     static final long SPLASH_HOLD_MAX_MS = 2000;
     private volatile boolean pageVisible;
+    private FrameLayout frame;
+    private int nightMode;
     protected volatile boolean installing;
     protected abstract String mode();
     @Override public void onCreate(Bundle saved) {
@@ -66,7 +68,7 @@ public abstract class HostActivity extends Activity {
         // is the palette background, the same color as the lib's canonical
         // light/dark backgrounds, so the lib's default matches the frame.
         SystemBars.applyForUiMode(this, getResources().getConfiguration());
-        FrameLayout frame = new FrameLayout(this); frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));
+        frame = new FrameLayout(this); nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK; frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));
         web = new WebView(this); web.setBackgroundColor(Color.TRANSPARENT);
         if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)WebView.setWebContentsDebuggingEnabled(true);
         frame.addView(web, new FrameLayout.LayoutParams(-1,-1));
@@ -186,7 +188,8 @@ public abstract class HostActivity extends Activity {
     @Override protected void onResume() { super.onResume(); IntentFilter tf=new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);tf.addAction(Intent.ACTION_TIME_CHANGED);registerReceiver(timeChanged,tf,Context.RECEIVER_NOT_EXPORTED);timeChangedRegistered=true;IntentFilter pf=new IntentFilter(Intent.ACTION_PACKAGE_ADDED);pf.addAction(Intent.ACTION_PACKAGE_REMOVED);pf.addAction(Intent.ACTION_PACKAGE_CHANGED);pf.addAction(Intent.ACTION_PACKAGE_REPLACED);pf.addDataScheme("package");registerReceiver(packagesChanged,pf,Context.RECEIVER_NOT_EXPORTED);registerReceiver(powerSaveChanged,new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),Context.RECEIVER_NOT_EXPORTED);getContentResolver().registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,animatorScaleChanged);if(ready&&web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('awai:time'))",null); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent);setIntent(intent);if(ready&&"home".equals(mode()))web.evaluateJavascript("window.awaiGoHome && window.awaiGoHome()",null); }
     /** Host apps declare configChanges (AWAI-4358 D20/D21): keep the page and re-render so the layout and data follow the new size. */
-    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
+    // AWAI-4358 D61: uiMode is handled too, so a dark-theme switch keeps the page; re-apply what onCreate read from it.
+    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); int night=c.uiMode&Configuration.UI_MODE_NIGHT_MASK; if(night!=nightMode){nightMode=night;SystemBars.applyForUiMode(this,c);if(frame!=null)frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));} if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     @Override public void onTrimMemory(int level) { super.onTrimMemory(level); if(level>=TRIM_MEMORY_UI_HIDDEN)cachedApps=null; }
     @Override protected void onDestroy() { if(web!=null){web.removeJavascriptInterface("AwaiHost");web.destroy();}super.onDestroy(); }
     private String storageKind(){

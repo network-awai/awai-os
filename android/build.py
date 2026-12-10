@@ -253,9 +253,11 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     # AWAI-4358 D20/D21: rotating, resizing or plugging a keyboard in recreated the activity, which reloaded the page
     # and dropped the route, search text, focus, an open form and Store's activity-held state (an install or a catalog
     # confirmation in progress). Every HostActivity app keeps its WebView instead; the page's layout follows the
-    # viewport and HostActivity.onConfigurationChanged re-renders. uiMode, fontScale and locale still recreate the
-    # activity because the host reads them in onCreate.
-    keep = ' android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"'
+    # viewport and HostActivity.onConfigurationChanged re-renders. AWAI-4358 D61: a system dark-theme switch (uiMode)
+    # recreated the activity too, so Torihiki went back to Trade and Yotei lost an open form with its draft;
+    # onConfigurationChanged now re-applies the system bars and the frame background that onCreate reads from uiMode.
+    # fontScale and locale still recreate the activity because the host reads them in onCreate.
+    keep = ' android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"'
     return f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="{version}" android:versionName="0.1.{version-1}">
       <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37"/>{perms}
       <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
