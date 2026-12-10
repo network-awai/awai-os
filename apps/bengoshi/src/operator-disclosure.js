@@ -6,12 +6,12 @@ export const OPERATOR_DISCLOSURE_STATUS = 'PENDING_OWNER_CONFIRMATION_LEGAL_224'
 export const OPERATOR_DISCLOSURE = Object.freeze({
   status: OPERATOR_DISCLOSURE_STATUS,
   entityName: {
-    ja: '運営主体情報：確認中（PENDING_OWNER_CONFIRMATION_LEGAL_224）',
-    en: 'Operator entity: Pending confirmation (PENDING_OWNER_CONFIRMATION_LEGAL_224)',
+    ja: '運営者 Awai Network LLC',
+    en: 'Operator · Awai Network LLC',
   },
   domesticContact: {
-    ja: '国内連絡窓口：外部弁護士確認（O10）および Legal #224 確定後に記載',
-    en: 'Domestic contact: To be published after O10 external legal review and Legal #224 confirmation',
+    ja: '国内のお問い合わせ窓口は確認中です。',
+    en: 'The domestic contact is pending verification.',
   },
   feePolicy: {
     ja: '対価区分：完全無料（利用者 ¥0 ／ 弁護士 ¥0）',

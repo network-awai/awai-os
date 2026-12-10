@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
+import { build } from 'esbuild';
 
 const app = fileURLToPath(new URL('../', import.meta.url));
 const repo = resolve(app, '../..');
@@ -67,6 +68,9 @@ for (const name of SRC_FILES) {
   }
   await writeFile(resolve(out, name), raw, 'utf8');
 }
+
+await build({ entryPoints: [resolve(app, 'src/local-ontology.ts')], outfile: resolve(out, 'local-ontology.js'),
+  bundle: true, platform: 'browser', format: 'esm', target: 'es2022', legalComments: 'eof' });
 
 await copyFile(resolve(repo, 'packages/awai-shell/host.js'), resolve(out, 'host.js'));
 
