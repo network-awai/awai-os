@@ -20,7 +20,7 @@ need_sdk=unittest.skipUnless(AAPT2 or os.environ.get('REQUIRE_ANDROID_SDK')=='1'
 class Source(unittest.TestCase):
  def copy(self):
   d=pathlib.Path(tempfile.mkdtemp());self.addCleanup(shutil.rmtree,d)
-  for rel in ['src-tauri/gen/android/app/build.gradle.kts','src-tauri/gen/android/app/src/main/AndroidManifest.xml','src-tauri/Cargo.toml','src-tauri/tauri.conf.json','src-tauri/Cargo.lock']:
+  for rel in ['app-descriptor.json','src-tauri/gen/android/app/build.gradle.kts','src-tauri/gen/android/app/src/main/AndroidManifest.xml','src-tauri/Cargo.toml','src-tauri/tauri.conf.json','src-tauri/Cargo.lock']:
    (d/rel).parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(app/rel,d/rel)
   shutil.copytree(app/'src-tauri/gen/android/app/src/main/java',d/'src-tauri/gen/android/app/src/main/java');return d
  def edit(self,d,rel,old,new):
@@ -28,16 +28,31 @@ class Source(unittest.TestCase):
  def test_tree_is_release_only(self):self.assertEqual(release.source_failures(),[])
  def test_negative_controls(self):
   cases=[('src-tauri/gen/android/app/build.gradle.kts','getByName("release") {','getByName("release") {\n            isDebuggable = true','debuggable'),
+   ('src-tauri/gen/android/app/build.gradle.kts','manifestPlaceholders["usesCleartextTraffic"] = "false"','manifestPlaceholders["usesCleartextTraffic"] = "true"','usesCleartextTraffic'),
    ('src-tauri/Cargo.toml','features = []','features = ["devtools"]','devtools'),
    ('src-tauri/tauri.conf.json','"label": "main",','"label": "main", "devtools": true,','devtools'),
    ('src-tauri/gen/android/app/src/main/AndroidManifest.xml','<application','<application android:debuggable="true"','debuggable'),
    ('src-tauri/gen/android/app/src/main/AndroidManifest.xml','android:allowBackup="false"','android:allowBackup="true"','backup'),
    ('src-tauri/gen/android/app/src/main/AndroidManifest.xml','<application','<uses-permission android:name="android.permission.INTERNET" />\n    <application','INTERNET'),
    ('src-tauri/gen/android/app/src/main/java/network/awai/murakumo/MainActivity.kt','enableEdgeToEdge();','android.webkit.WebView.setWebContentsDebuggingEnabled(true);enableEdgeToEdge();','WebView debugging'),
-   ('src-tauri/Cargo.lock','name = "wry"\nversion = "0.57.2"','name = "wry"\nversion = "0.57.3"','reviewed')]
+   ('src-tauri/Cargo.lock','name = "wry"\nversion = "0.57.2"','name = "wry"\nversion = "0.57.3"','reviewed'),
+   ('app-descriptor.json','"workers": [],','"workers": [],\n  "vm": {"id": "vm-1"},','VM metadata'),
+   ('app-descriptor.json','"operations": []','"operations": [{"operation": "x.y"}]','drifted')]
   for rel,old,new,word in cases:
    with self.subTest(rel=rel,word=word):
     d=self.copy();self.edit(d,rel,old,new);f=release.source_failures(d);self.assertTrue(any(word in x for x in f),f)
+ def test_missing_or_drifted_descriptor_fails_closed(self):
+  d=self.copy();(d/'app-descriptor.json').unlink()
+  f=release.source_failures(d);self.assertTrue(any('missing' in x for x in f),f)
+  d2=self.copy();(d2/'dist').mkdir();(d2/'dist/app-descriptor.json').write_text((d2/'app-descriptor.json').read_text())
+  (d2/'dist/descriptor.json').write_text('{"schema":"kotoba.app.client-runtime.v1","operations":[]}')
+  f2=release.source_failures(d2);self.assertTrue(any('dist/descriptor.json: drifted' in x for x in f2),f2)
+  d3=self.copy()
+  fake_repo=pathlib.Path(tempfile.mkdtemp());self.addCleanup(shutil.rmtree,fake_repo)
+  op_dst=fake_repo/'packages/awai-inference-broker/android/src/network/awai/inference/broker/InferenceOperation.java'
+  op_dst.parent.mkdir(parents=True,exist_ok=True)
+  op_dst.write_text('public enum InferenceOperation { MODELS_LIST("inference.models.list"); }')
+  f3=release.source_failures(d3,repo_root=fake_repo);self.assertTrue(any('InferenceOperation.java' in x for x in f3),f3)
 
 @need_sdk
 class Apk(unittest.TestCase):

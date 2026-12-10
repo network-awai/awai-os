@@ -158,3 +158,14 @@ test('signing follows the deployed node version: code-version 12 signs f0..f15 a
   assert.throws(()=>t.protocolFor(null));
   assert.equal(t.headView({...head,'code-version':'<b>'}).codeVersion,null);
 });
+
+test('D31: fixed bars stack on measured heights, not rem offsets (AWAI-4358)',()=>{
+  // Text zoom 200%: tab bar 92px, buy/sell bar 117px tall; rem offsets stay at 16px per rem.
+  const nav={offsetHeight:92,style:{}}, act={offsetHeight:117,style:{}}, p={style:{}};
+  const root={querySelector:(s)=>s==='.tk-tabs'?nav:s==='.tk-actions'?act:null};
+  t.fitDock(root,p);
+  assert.equal(act.style.insetBlockEnd,'92px');
+  assert.equal(p.style.paddingBlockEnd,`${92+117+16}px`);
+  const p2={style:{}}; t.fitDock({querySelector:(s)=>s==='.tk-tabs'?nav:null},p2);
+  assert.equal(p2.style.paddingBlockEnd,`${92+16}px`);
+});

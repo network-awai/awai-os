@@ -1,0 +1,887 @@
+diff --git a/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt b/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
+index 0b721aae..c0dca1ec 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/FinishActivity.kt
+@@ -334,18 +334,36 @@ class FinishActivity : BaseSetupWizardActivity() {
+         // no-op
+     }
+ 
+-    override val layoutResId = R.layout.finish_activity
++    override val layoutResId
++        get() =
++            if (shouldApplyAwaiTheme()) {
++                R.layout.awai_finish_activity
++            } else {
++                R.layout.finish_activity
++            }
+ 
+     override val installFooterBar = false
+ 
++    override fun applyAwaiTheme() {
++        if (!revealWallpaper) {
++            super.applyAwaiTheme()
++        }
++    }
++
+     override fun getTheme(): Resources.Theme {
+         val theme = super.getTheme()
+         if (!revealWallpaper) {
+             return theme
+         }
++        val overlay =
++            if (shouldApplyAwaiTheme()) {
++                R.style.AwaiEdgeToEdgeWallpaperBackground
++            } else {
++                R.style.EdgeToEdgeWallpaperBackground
++            }
+         return edgeToEdgeWallpaperBackgroundTheme
+             ?: theme
+-                .apply { applyStyle(R.style.EdgeToEdgeWallpaperBackground, true) }
++                .apply { applyStyle(overlay, true) }
+                 .also { edgeToEdgeWallpaperBackgroundTheme = it }
+     }
+ 
+diff --git a/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt b/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
+index 9b80d625..5d8b7630 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/WelcomeActivity.kt
+@@ -62,7 +62,13 @@ class WelcomeActivity : SubBaseActivity() {
+             if (SetupWizardUtils.isManagedProfile(this)) {
+                 getString(R.string.setup_managed_profile_welcome_message)
+             } else {
+-                getString(R.string.setup_welcome_message, getString(R.string.os_name))
++                val productName =
++                    if (findViewById<View>(R.id.awai_desktop_brand_logo) != null) {
++                        R.string.awai_desktop_os_name
++                    } else {
++                        R.string.os_name
++                    }
++                getString(R.string.setup_welcome_message, getString(productName))
+             }
+     }
+ 
+@@ -144,7 +150,13 @@ class WelcomeActivity : SubBaseActivity() {
+         }
+     }
+ 
+-    override val layoutResId = R.layout.welcome_activity
++    override val layoutResId
++        get() =
++            if (SetupWizardUtils.isManagedProfile(this)) {
++                R.layout.welcome_activity
++            } else {
++                R.layout.awai_welcome_activity
++            }
+ 
+     override val titleResId = -1
+ 
+diff --git a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
+index 2c716dce..a0805c79 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/base/BaseSetupWizardActivity.kt
+@@ -25,6 +25,7 @@ import com.google.android.setupcompat.template.FooterButton
+ import com.google.android.setupcompat.util.ResultCodes.RESULT_SKIP
+ import com.google.android.setupcompat.util.WizardManagerHelper
+ import com.google.android.setupdesign.GlifLayout
++import com.google.android.setupdesign.R as SudR
+ import com.google.android.setupdesign.items.RecyclerItemAdapter
+ import com.google.android.setupdesign.transition.TransitionHelper
+ import com.google.android.setupdesign.util.ThemeHelper
+@@ -48,6 +49,9 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+         if (LOGV) {
+             logActivityState("onCreate savedInstanceState=$savedInstanceState")
+         }
++        if (shouldApplyAwaiTheme()) {
++            applyAwaiTheme()
++        }
+         super.onCreate(savedInstanceState)
+         nextIntentResultLauncher =
+             registerForActivityResult(StartDecoratedActivityForResult(), this::onNextIntentResult)
+@@ -250,6 +254,14 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+         if (findViewById<View>(R.id.setup_wizard_layout) == null) {
+             return
+         }
++        if (shouldApplyAwaiTheme()) {
++            (findViewById<View>(R.id.setup_wizard_layout) as? GlifLayout)?.let { layout ->
++                layout.setBackgroundResource(R.drawable.awai_setup_background)
++                layout
++                    .findManagedViewById<View>(SudR.id.suc_intrinsic_size_layout)
++                    ?.setBackgroundResource(R.drawable.awai_setup_background)
++            }
++        }
+         if (SetupWizardUtils.hasLeanback(this)) {
+             template.setBackButtonVisible(false)
+         }
+@@ -299,6 +311,13 @@ abstract class BaseSetupWizardActivity : AppCompatActivity() {
+ 
+     protected open val showSkipButton = false
+ 
++    protected fun shouldApplyAwaiTheme(): Boolean =
++        !SetupWizardUtils.isManagedProfile(this) && !SetupWizardUtils.hasLeanback(this)
++
++    protected open fun applyAwaiTheme() {
++        setTheme(R.style.Theme_AwaiSetup)
++    }
++
+     protected open fun applyForwardTransition() {
+         TransitionHelper.applyForwardTransition(this, DEFAULT_TRANSITION, true)
+     }
+diff --git a/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt b/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt
+index 1b721970..28cb51dd 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/locale/LocaleActivity.kt
+@@ -161,15 +161,20 @@ open class LocaleActivity : BaseSetupWizardActivity() {
+         countryMode: Boolean,
+         expandable: Set<String>,
+     ) {
+-        val (suggested, remaining) = locales.partition { it.isSuggested }
++        val (japanese, otherLocales) = locales.partition {
++            !countryMode && it.locale.language == Locale.JAPANESE.language
++        }
++        val (suggested, remaining) = otherLocales.partition { it.isSuggested }
+ 
+         val root = ItemGroup()
+-        suggested.forEach { root.addChild(localeItem(it, countryMode, it.id in expandable)) }
++        (japanese + suggested).forEach {
++            root.addChild(localeItem(it, countryMode, it.id in expandable))
++        }
+ 
+         if (remaining.isNotEmpty()) {
+             val section = SectionItem()
+             remaining.forEach { section.addChild(localeItem(it, countryMode, it.id in expandable)) }
+-            if (suggested.isNotEmpty() && separatesSuggestedLocales) {
++            if ((japanese.isNotEmpty() || suggested.isNotEmpty()) && separatesSuggestedLocales) {
+                 section.setHeaderTitle("")
+             }
+             root.addChild(section)
+diff --git a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
+index 7e68e965..5f672b47 100644
+--- a/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
++++ b/app/src/main/java/org/lineageos/setupwizard/settings/LineageSettingsActivity.kt
+@@ -72,8 +72,7 @@ class LineageSettingsActivity : BaseSetupWizardActivity() {
+ 
+     private fun updateMetricsOption() {
+         val myPageBundle = SetupWizardApp.settingsBundle
+-        val metricsChecked =
+-            !myPageBundle.containsKey(KEY_SEND_METRICS) || myPageBundle.getBoolean(KEY_SEND_METRICS)
++        val metricsChecked = myPageBundle.getBoolean(KEY_SEND_METRICS, false)
+         metricsItem.isChecked = metricsChecked
+         myPageBundle.putBoolean(KEY_SEND_METRICS, metricsChecked)
+     }
+diff --git a/app/src/main/res/drawable/awai_desktop_welcome_logo_surface.xml b/app/src/main/res/drawable/awai_desktop_welcome_logo_surface.xml
+new file mode 100644
+index 00000000..fdb47240
+--- /dev/null
++++ b/app/src/main/res/drawable/awai_desktop_welcome_logo_surface.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@android:color/white" />
++    <corners android:radius="12dp" />
++</shape>
+diff --git a/app/src/main/res/drawable/awai_setup_background.xml b/app/src/main/res/drawable/awai_setup_background.xml
+new file mode 100644
+index 00000000..ff73fd02
+--- /dev/null
++++ b/app/src/main/res/drawable/awai_setup_background.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="rectangle">
++    <gradient
++        android:angle="315"
++        android:startColor="@color/awai_setup_bg_start"
++        android:centerColor="@color/awai_setup_bg_center"
++        android:endColor="@color/awai_setup_bg_end"
++        android:type="linear" />
++</shape>
+diff --git a/app/src/main/res/drawable/awai_setup_dialog_background.xml b/app/src/main/res/drawable/awai_setup_dialog_background.xml
+new file mode 100644
+index 00000000..3c314868
+--- /dev/null
++++ b/app/src/main/res/drawable/awai_setup_dialog_background.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="rectangle">
++    <solid android:color="@color/awai_setup_surface_card" />
++    <corners android:radius="@dimen/awai_setup_dialog_corner_radius" />
++</shape>
+diff --git a/app/src/main/res/drawable/awai_setup_finish_logo_surface.xml b/app/src/main/res/drawable/awai_setup_finish_logo_surface.xml
+new file mode 100644
+index 00000000..0ea3fb78
+--- /dev/null
++++ b/app/src/main/res/drawable/awai_setup_finish_logo_surface.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="rectangle">
++    <solid android:color="@android:color/white" />
++    <corners android:radius="@dimen/awai_setup_finish_logo_radius" />
++</shape>
+diff --git a/app/src/main/res/layout-w600dp/awai_welcome_activity.xml b/app/src/main/res/layout-w600dp/awai_welcome_activity.xml
+new file mode 100644
+index 00000000..d494aa8e
+--- /dev/null
++++ b/app/src/main/res/layout-w600dp/awai_welcome_activity.xml
+@@ -0,0 +1,100 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2016 The CyanogenMod Project
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<com.google.android.setupdesign.GlifLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/setup_wizard_layout"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:layout="@layout/welcome_template"
++    android:theme="@style/AwaiDesktopWelcomeTheme">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:background="@drawable/awai_setup_background"
++        android:orientation="vertical">
++
++        <Space
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="1" />
++
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:baselineAligned="false"
++            android:orientation="horizontal"
++            android:paddingStart="?attr/sudMarginStart"
++            android:paddingTop="@dimen/welcome_wide_row_padding_vertical"
++            android:paddingEnd="?attr/sudMarginEnd"
++            android:paddingBottom="@dimen/welcome_wide_row_padding_vertical">
++
++            <LinearLayout
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_gravity="bottom"
++                android:layout_weight="1"
++                android:orientation="vertical">
++
++                <ImageView
++                    android:id="@+id/awai_desktop_brand_logo"
++                    android:layout_width="@dimen/welcome_wide_logo_height"
++                    android:layout_height="@dimen/welcome_wide_logo_height"
++                    android:layout_marginBottom="8dp"
++                    android:background="@drawable/awai_desktop_welcome_logo_surface"
++                    android:clipToOutline="true"
++                    android:contentDescription="@null"
++                    android:importantForAccessibility="no"
++                    android:scaleType="fitCenter"
++                    android:src="@drawable/awai_desktop_welcome_mark" />
++
++                <TextView
++                    android:id="@+id/welcome_title"
++                    style="@style/WelcomeTitle"
++                    android:layout_width="wrap_content"
++                    android:layout_height="wrap_content"
++                    android:hyphenationFrequency="none"
++                    android:includeFontPadding="false"
++                    android:paddingBottom="0dp"
++                    android:textColor="@color/awai_setup_on_surface" />
++            </LinearLayout>
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/launch_accessibility"
++                style="@style/WelcomeIconButton"
++                android:layout_width="@dimen/welcome_footer_button_size"
++                android:layout_height="@dimen/welcome_footer_button_size"
++                android:layout_gravity="bottom"
++                android:layout_marginStart="@dimen/welcome_footer_button_spacing"
++                android:layout_marginEnd="@dimen/welcome_footer_button_spacing"
++                android:contentDescription="@string/accessibility_settings"
++                app:icon="@drawable/ic_accessibility"
++                app:iconSize="@dimen/welcome_accessibility_icon_size"
++                app:iconTint="?attr/colorOnSurface" />
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/start"
++                style="?attr/materialButtonStyle"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:layout_gravity="bottom"
++                android:insetTop="0dp"
++                android:insetBottom="0dp"
++                android:minWidth="@dimen/welcome_wide_start_button_min_width"
++                android:minHeight="@dimen/welcome_footer_button_size"
++                android:text="@string/start"
++                android:textAppearance="?attr/textAppearanceTitleLarge"
++                android:textColor="@color/awai_setup_on_primary"
++                app:backgroundTint="@color/awai_setup_primary"
++                app:icon="@drawable/ic_arrow_forward"
++                app:iconGravity="textStart"
++                app:iconPadding="@dimen/welcome_start_button_icon_padding"
++                app:iconSize="@dimen/welcome_start_button_icon_size"
++                app:iconTint="@color/awai_setup_on_primary" />
++        </LinearLayout>
++    </LinearLayout>
++</com.google.android.setupdesign.GlifLayout>
+diff --git a/app/src/main/res/layout/awai_finish_activity.xml b/app/src/main/res/layout/awai_finish_activity.xml
+new file mode 100644
+index 00000000..90deea45
+--- /dev/null
++++ b/app/src/main/res/layout/awai_finish_activity.xml
+@@ -0,0 +1,78 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2016 The CyanogenMod Project
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<android.widget.FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/root"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:clipChildren="false">
++
++    <org.lineageos.setupwizard.widget.RevealHoleView
++        android:id="@+id/background"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent" />
++
++    <LinearLayout
++        android:id="@+id/linear_layout"
++        style="@style/SudContentFrame"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:clipChildren="false"
++        android:orientation="vertical">
++
++        <FrameLayout
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="1"
++            android:clipChildren="false">
++
++            <ImageView
++                android:id="@+id/brand_logo"
++                android:layout_width="@dimen/awai_setup_finish_logo_size"
++                android:layout_height="@dimen/awai_setup_finish_logo_size"
++                android:layout_gravity="center"
++                android:background="@drawable/awai_setup_finish_logo_surface"
++                android:clipToOutline="true"
++                android:contentDescription="@null"
++                android:importantForAccessibility="no"
++                android:scaleType="fitCenter"
++                android:src="@drawable/awai_desktop_welcome_mark" />
++
++        </FrameLayout>
++
++        <LinearLayout
++            android:id="@+id/swipe_hint"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:clipChildren="false"
++            android:clipToPadding="false"
++            android:gravity="center_horizontal"
++            android:orientation="vertical"
++            android:paddingBottom="@dimen/swipe_hint_padding_bottom">
++
++            <ImageView
++                android:id="@+id/swipe_hint_icon"
++                android:layout_width="@dimen/swipe_hint_icon_size"
++                android:layout_height="wrap_content"
++                android:adjustViewBounds="true"
++                android:contentDescription="@null"
++                android:src="@drawable/ic_swipe_up"
++                android:tint="@color/awai_setup_finish_accent" />
++
++            <TextView
++                android:id="@+id/swipe_hint_text"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:layout_marginTop="@dimen/swipe_hint_text_margin_top"
++                android:text="@string/swipe_up_to_go_home"
++                android:textAppearance="?attr/textAppearanceBodyMedium"
++                android:textColor="@color/awai_setup_on_surface"
++                android:textSize="@dimen/swipe_hint_text_size" />
++        </LinearLayout>
++
++    </LinearLayout>
++
++</android.widget.FrameLayout>
+diff --git a/app/src/main/res/layout/awai_welcome_activity.xml b/app/src/main/res/layout/awai_welcome_activity.xml
+new file mode 100644
+index 00000000..218d9cae
+--- /dev/null
++++ b/app/src/main/res/layout/awai_welcome_activity.xml
+@@ -0,0 +1,106 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: 2016 The CyanogenMod Project
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<com.google.android.setupdesign.GlifLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/setup_wizard_layout"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:layout="@layout/welcome_template"
++    android:theme="@style/AwaiDesktopWelcomeTheme">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:background="@drawable/awai_setup_background"
++        android:orientation="vertical">
++
++        <ScrollView
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="1"
++            android:fillViewport="true">
++
++            <LinearLayout
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:gravity="bottom"
++                android:orientation="vertical"
++                android:paddingStart="?attr/sudMarginStart"
++                android:paddingTop="48dp"
++                android:paddingEnd="?attr/sudMarginEnd"
++                android:paddingBottom="16dp">
++
++                <ImageView
++                    android:id="@+id/awai_desktop_brand_logo"
++                    android:layout_width="@dimen/awai_setup_welcome_phone_logo_size"
++                    android:layout_height="@dimen/awai_setup_welcome_phone_logo_size"
++                    android:layout_marginBottom="16dp"
++                    android:background="@drawable/awai_desktop_welcome_logo_surface"
++                    android:clipToOutline="true"
++                    android:contentDescription="@null"
++                    android:importantForAccessibility="no"
++                    android:scaleType="fitCenter"
++                    android:src="@drawable/awai_desktop_welcome_mark" />
++
++                <TextView
++                    android:id="@+id/welcome_title"
++                    style="@style/WelcomeTitle"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:hyphenationFrequency="none"
++                    android:includeFontPadding="false"
++                    android:lineHeight="@dimen/awai_setup_welcome_phone_title_line_height"
++                    android:paddingBottom="0dp"
++                    android:textColor="@color/awai_setup_on_surface"
++                    android:textSize="@dimen/awai_setup_welcome_phone_title_size" />
++            </LinearLayout>
++        </ScrollView>
++
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:orientation="horizontal"
++            android:paddingStart="?attr/sudMarginStart"
++            android:paddingTop="?attr/sucFooterBarPaddingTop"
++            android:paddingEnd="?attr/sudMarginEnd"
++            android:paddingBottom="?attr/sucFooterBarPaddingBottom">
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/launch_accessibility"
++                style="@style/WelcomeIconButton"
++                android:layout_width="@dimen/awai_setup_welcome_phone_button_size"
++                android:layout_height="@dimen/awai_setup_welcome_phone_button_size"
++                android:layout_gravity="center_vertical"
++                android:layout_marginEnd="@dimen/welcome_footer_button_spacing"
++                android:contentDescription="@string/accessibility_settings"
++                app:cornerRadius="@dimen/awai_setup_welcome_phone_button_radius"
++                app:icon="@drawable/ic_accessibility"
++                app:iconSize="@dimen/welcome_accessibility_icon_size"
++                app:iconTint="?attr/colorOnSurface" />
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/start"
++                style="?attr/materialButtonStyle"
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_weight="1"
++                android:insetTop="0dp"
++                android:insetBottom="0dp"
++                android:minHeight="@dimen/awai_setup_welcome_phone_button_size"
++                android:text="@string/start"
++                android:textAppearance="?attr/textAppearanceTitleLarge"
++                android:textColor="@color/awai_setup_on_primary"
++                app:backgroundTint="@color/awai_setup_primary"
++                app:cornerRadius="@dimen/awai_setup_welcome_phone_button_radius"
++                app:icon="@drawable/ic_arrow_forward"
++                app:iconGravity="textStart"
++                app:iconPadding="@dimen/welcome_start_button_icon_padding"
++                app:iconSize="@dimen/welcome_start_button_icon_size"
++                app:iconTint="@color/awai_setup_on_primary" />
++        </LinearLayout>
++    </LinearLayout>
++</com.google.android.setupdesign.GlifLayout>
+diff --git a/app/src/main/res/layout/setup_items_switch.xml b/app/src/main/res/layout/setup_items_switch.xml
+index 54ff35ba..b61094dd 100644
+--- a/app/src/main/res/layout/setup_items_switch.xml
++++ b/app/src/main/res/layout/setup_items_switch.xml
+@@ -59,7 +59,6 @@
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+         android:layout_gravity="end|center_vertical"
+-        android:paddingEnd="0dp"
+-        android:theme="@style/Theme.Material3.DynamicColors.DayNight.NoActionBar" />
++        android:paddingEnd="0dp" />
+ 
+ </LinearLayout>
+diff --git a/app/src/main/res/values-night/awai_setup.xml b/app/src/main/res/values-night/awai_setup.xml
+new file mode 100644
+index 00000000..8c5e0408
+--- /dev/null
++++ b/app/src/main/res/values-night/awai_setup.xml
+@@ -0,0 +1,49 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <!-- Awai setup palette (dark) -->
++    <color name="awai_setup_bg_start">#161B26</color>
++    <color name="awai_setup_bg_center">#131823</color>
++    <color name="awai_setup_bg_end">#1C2638</color>
++    <color name="awai_setup_background">#141923</color>
++
++    <color name="awai_setup_surface">#1B2230</color>
++    <color name="awai_setup_surface_card">#222B3C</color>
++    <color name="awai_setup_surface_container">#1D2534</color>
++    <color name="awai_setup_surface_container_high">#293448</color>
++    <color name="awai_setup_surface_container_highest">#334057</color>
++
++    <color name="awai_setup_on_surface">#F3F6FB</color>
++    <color name="awai_setup_on_surface_variant">#B4C2D6</color>
++    <color name="awai_setup_text_disabled">#738299</color>
++
++    <color name="awai_setup_primary">#B5CFFF</color>
++    <color name="awai_setup_on_primary">#13233D</color>
++    <color name="awai_setup_primary_container">#26354E</color>
++    <color name="awai_setup_on_primary_container">#E1EAFF</color>
++
++    <color name="awai_setup_secondary">#9DBCEB</color>
++    <color name="awai_setup_on_secondary">#13233D</color>
++    <color name="awai_setup_secondary_container">#26354E</color>
++    <color name="awai_setup_on_secondary_container">#E1EAFF</color>
++
++    <color name="awai_setup_outline">#8A9BB0</color>
++    <color name="awai_setup_outline_variant">#3B485E</color>
++    <color name="awai_setup_error">#FFD1CB</color>
++    <color name="awai_setup_on_error">#4A1622</color>
++    <color name="awai_setup_ripple">#29B5CFFF</color>
++    <color name="awai_setup_switch_track_off">#344054</color>
++    <color name="awai_setup_switch_thumb_off">#94A3B8</color>
++    <color name="awai_setup_finish_accent">#B5CFFF</color>
++
++    <bool name="awai_setup_light_system_bars">false</bool>
++
++    <style name="AwaiSetup.DateTimePickerDialogTheme" parent="SudDateTimePickerDialogTheme">
++        <item name="colorAccent">@color/awai_setup_primary</item>
++        <item name="android:colorAccent">@color/awai_setup_primary</item>
++        <item name="colorPrimary">@color/awai_setup_primary</item>
++        <item name="android:colorPrimary">@color/awai_setup_primary</item>
++        <item name="dialogCornerRadius">@dimen/awai_setup_dialog_corner_radius</item>
++        <item name="android:windowBackground">@drawable/awai_setup_dialog_background</item>
++    </style>
++</resources>
+diff --git a/app/src/main/res/values-w600dp/awai_setup.xml b/app/src/main/res/values-w600dp/awai_setup.xml
+new file mode 100644
+index 00000000..80a11826
+--- /dev/null
++++ b/app/src/main/res/values-w600dp/awai_setup.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <dimen name="awai_setup_finish_logo_size">168dp</dimen>
++</resources>
+diff --git a/app/src/main/res/values-w600dp/dimens.xml b/app/src/main/res/values-w600dp/dimens.xml
+index b4453899..4c72b71c 100644
+--- a/app/src/main/res/values-w600dp/dimens.xml
++++ b/app/src/main/res/values-w600dp/dimens.xml
+@@ -4,5 +4,7 @@
+      SPDX-License-Identifier: Apache-2.0
+ -->
+ <resources>
+-    <dimen name="preview_max_height">300dp</dimen>
++    <dimen name="preview_margin_top">16dp</dimen>
++    <dimen name="preview_card_padding">24dp</dimen>
++    <dimen name="preview_max_height">220dp</dimen>
+ </resources>
+diff --git a/app/src/main/res/values/awai_desktop_welcome.xml b/app/src/main/res/values/awai_desktop_welcome.xml
+new file mode 100644
+index 00000000..31fc682c
+--- /dev/null
++++ b/app/src/main/res/values/awai_desktop_welcome.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<resources>
++    <string name="awai_desktop_os_name" translatable="false">Awai OS</string>
++    <color name="awai_desktop_welcome_background">#E8EEF6</color>
++    <color name="awai_desktop_welcome_ink">#13233D</color>
++    <color name="awai_desktop_welcome_accent">#2154A4</color>
++
++    <style name="AwaiDesktopWelcomeTheme" parent="">
++        <item name="colorOnSurface">@color/awai_setup_on_surface</item>
++        <item name="colorOutline">@color/awai_setup_outline</item>
++    </style>
++</resources>
+diff --git a/app/src/main/res/values/awai_setup.xml b/app/src/main/res/values/awai_setup.xml
+new file mode 100644
+index 00000000..5c49af87
+--- /dev/null
++++ b/app/src/main/res/values/awai_setup.xml
+@@ -0,0 +1,243 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<resources xmlns:tools="http://schemas.android.com/tools">
++    <!-- Awai setup palette (light). Reuses awai_desktop_welcome_* tokens. -->
++    <color name="awai_setup_bg_start">#F4F7FC</color>
++    <color name="awai_setup_bg_center">@color/awai_desktop_welcome_background</color>
++    <color name="awai_setup_bg_end">#DCE6F5</color>
++    <color name="awai_setup_background">@color/awai_desktop_welcome_background</color>
++
++    <color name="awai_setup_surface">#F7F9FC</color>
++    <color name="awai_setup_surface_card">#FFFFFF</color>
++    <color name="awai_setup_surface_container">#F0F4FA</color>
++    <color name="awai_setup_surface_container_high">#DDE6F4</color>
++    <color name="awai_setup_surface_container_highest">#D1DDF0</color>
++
++    <color name="awai_setup_on_surface">@color/awai_desktop_welcome_ink</color>
++    <color name="awai_setup_on_surface_variant">#485C74</color>
++    <color name="awai_setup_text_disabled">#8A99AD</color>
++
++    <color name="awai_setup_primary">@color/awai_desktop_welcome_accent</color>
++    <color name="awai_setup_on_primary">#FFFFFF</color>
++    <color name="awai_setup_primary_container">#E1EAFF</color>
++    <color name="awai_setup_on_primary_container">@color/awai_desktop_welcome_ink</color>
++
++    <color name="awai_setup_secondary">#355C96</color>
++    <color name="awai_setup_on_secondary">#FFFFFF</color>
++    <color name="awai_setup_secondary_container">#DCE8FA</color>
++    <color name="awai_setup_on_secondary_container">@color/awai_desktop_welcome_ink</color>
++
++    <color name="awai_setup_outline">#64748B</color>
++    <color name="awai_setup_outline_variant">#CBD5E1</color>
++    <color name="awai_setup_error">#BC002D</color>
++    <color name="awai_setup_on_error">#FFFFFF</color>
++    <color name="awai_setup_ripple">#242154A4</color>
++    <color name="awai_setup_switch_track_off">#D4DFEE</color>
++    <color name="awai_setup_switch_thumb_off">#64748B</color>
++    <color name="awai_setup_finish_accent">@color/awai_desktop_welcome_accent</color>
++
++    <bool name="awai_setup_light_system_bars">true</bool>
++
++    <!-- Awai setup geometry and type tokens -->
++    <dimen name="awai_setup_button_corner_radius">28dp</dimen>
++    <dimen name="awai_setup_button_min_height">52dp</dimen>
++    <dimen name="awai_setup_button_padding_horizontal">24dp</dimen>
++    <dimen name="awai_setup_button_text_size">15sp</dimen>
++    <dimen name="awai_setup_item_corner_radius">8dp</dimen>
++    <dimen name="awai_setup_item_gap">4dp</dimen>
++    <dimen name="awai_setup_dialog_corner_radius">28dp</dimen>
++    <dimen name="awai_setup_welcome_phone_logo_size">80dp</dimen>
++    <dimen name="awai_setup_welcome_phone_title_size">36sp</dimen>
++    <dimen name="awai_setup_welcome_phone_title_line_height">44sp</dimen>
++    <dimen name="awai_setup_welcome_phone_button_size">64dp</dimen>
++    <dimen name="awai_setup_welcome_phone_button_radius">32dp</dimen>
++    <dimen name="awai_setup_finish_logo_size">144dp</dimen>
++    <dimen name="awai_setup_finish_logo_radius">28dp</dimen>
++
++    <!-- Shared Awai theme applied to all non-managed-profile, non-TV wizard activities -->
++    <style name="Theme.AwaiSetup" parent="@style/Theme.Setup">
++        <item name="android:windowBackground">@drawable/awai_setup_background</item>
++        <item name="android:colorBackground">@color/awai_setup_background</item>
++        <item name="android:colorBackgroundCacheHint">@color/awai_setup_background</item>
++        <item name="android:windowSplashScreenBackground">@color/awai_setup_background</item>
++        <item name="sudBackgroundBaseColor">@color/awai_setup_background</item>
++        <item name="sudBackgroundPatterned">false</item>
++        <item name="sucStatusBarBackground">@color/awai_setup_bg_start</item>
++        <item name="android:navigationBarColor">@color/awai_setup_bg_end</item>
++        <item name="sucSystemNavBarBackgroundColor">@color/awai_setup_bg_end</item>
++        <item name="android:windowLightStatusBar">@bool/awai_setup_light_system_bars</item>
++        <item name="android:windowLightNavigationBar">@bool/awai_setup_light_system_bars</item>
++        <item name="sucLightStatusBar">@bool/awai_setup_light_system_bars</item>
++        <item name="sucLightSystemNavBar">@bool/awai_setup_light_system_bars</item>
++        <item name="sudFooterBackgroundColor">@color/awai_setup_surface_container_high</item>
++
++        <!-- Material 3 color roles -->
++        <item name="colorPrimary">@color/awai_setup_primary</item>
++        <item name="android:colorPrimary">@color/awai_setup_primary</item>
++        <item name="colorOnPrimary">@color/awai_setup_on_primary</item>
++        <item name="colorPrimaryContainer">@color/awai_setup_primary_container</item>
++        <item name="colorOnPrimaryContainer">@color/awai_setup_on_primary_container</item>
++        <item name="colorAccent">@color/awai_setup_primary</item>
++        <item name="android:colorAccent">@color/awai_setup_primary</item>
++        <item name="sudColorPrimary">@color/awai_setup_primary</item>
++        <item name="colorSecondary">@color/awai_setup_secondary</item>
++        <item name="colorOnSecondary">@color/awai_setup_on_secondary</item>
++        <item name="colorSecondaryContainer">@color/awai_setup_secondary_container</item>
++        <item name="colorOnSecondaryContainer">@color/awai_setup_on_secondary_container</item>
++        <item name="colorSurface">@color/awai_setup_surface</item>
++        <item name="colorSurfaceBright">@color/awai_setup_surface_card</item>
++        <item name="colorSurfaceContainerLowest">@color/awai_setup_surface_card</item>
++        <item name="colorSurfaceContainerLow">@color/awai_setup_surface</item>
++        <item name="colorSurfaceContainer">@color/awai_setup_background</item>
++        <item name="colorSurfaceContainerHigh">@color/awai_setup_surface_container_high</item>
++        <item name="colorSurfaceContainerHighest">@color/awai_setup_surface_container_highest</item>
++        <item name="colorOnSurface">@color/awai_setup_on_surface</item>
++        <item name="colorOnSurfaceVariant">@color/awai_setup_on_surface_variant</item>
++        <item name="colorOutline">@color/awai_setup_outline</item>
++        <item name="colorOutlineVariant">@color/awai_setup_outline_variant</item>
++        <item name="colorError">@color/awai_setup_error</item>
++        <item name="colorOnError">@color/awai_setup_on_error</item>
++        <item name="android:colorError">@color/awai_setup_error</item>
++        <item name="colorControlActivated">@color/awai_setup_primary</item>
++        <item name="colorControlNormal">@color/awai_setup_on_surface_variant</item>
++        <item name="colorControlHighlight">@color/awai_setup_ripple</item>
++        <item name="colorBackgroundFloating">@color/awai_setup_surface_card</item>
++        <item name="android:colorForeground">@color/awai_setup_on_surface</item>
++        <item name="android:textColorPrimary">@color/awai_setup_on_surface</item>
++        <item name="android:textColorSecondary">@color/awai_setup_on_surface_variant</item>
++        <item name="android:textColorLink">@color/awai_setup_primary</item>
++
++        <!-- Footer buttons: pill shape, Awai primary fill / outlined secondary -->
++        <item name="sucFooterBarPrimaryFooterBackground">@color/awai_setup_primary</item>
++        <item name="sucFooterBarPrimaryFooterButtonEnabledTextColor">@color/awai_setup_on_primary</item>
++        <item name="sucFooterBarPrimaryFooterButtonDisabledTextColor">@color/awai_setup_text_disabled</item>
++        <item name="sucFooterBarSecondaryFooterBackground">@android:color/transparent</item>
++        <item name="sucFooterBarSecondaryFooterButtonEnabledTextColor">@color/awai_setup_primary</item>
++        <item name="sucFooterBarSecondaryFooterButtonDisabledTextColor">@color/awai_setup_text_disabled</item>
++        <item name="sucFooterBarButtonOutlinedColor">@color/awai_setup_outline</item>
++        <item name="sucFooterBarButtonColorControlHighlightRipple">@color/awai_setup_primary</item>
++        <item name="sudButtonCornerRadius">@dimen/awai_setup_button_corner_radius</item>
++        <item name="sucFooterBarButtonCornerRadius">@dimen/awai_setup_button_corner_radius</item>
++        <item name="sucFooterBarButtonMinHeight">@dimen/awai_setup_button_min_height</item>
++        <item name="sucFooterButtonPaddingStart">@dimen/awai_setup_button_padding_horizontal</item>
++        <item name="sucFooterButtonPaddingEnd">@dimen/awai_setup_button_padding_horizontal</item>
++        <item name="sucFooterBarButtonFontFamily">sans-serif-medium</item>
++        <item name="sucFooterBarButtonTextSize">@dimen/awai_setup_button_text_size</item>
++        <item name="sudButtonAllCaps">false</item>
++        <item name="sucFooterBarButtonAllCaps">false</item>
++
++        <!-- Cards, list rows, and switches -->
++        <item name="sudItemBackgroundColor">@color/awai_setup_surface_card</item>
++        <item name="sudNonActionableItemBackgroundColor">@color/awai_setup_surface_container</item>
++        <item name="sudItemCornerRadius">@dimen/awai_setup_item_corner_radius</item>
++        <item name="sudItemDividerWidth">@dimen/awai_setup_item_gap</item>
++        <item name="sudItemIconDefaultTint">@color/awai_setup_on_surface_variant</item>
++        <item name="sudSwitchBarThumbOnColor">@color/awai_setup_on_primary</item>
++        <item name="sudSwitchBarTrackOnColor">@color/awai_setup_primary</item>
++        <item name="sudSwitchBarThumbOffColor">@color/awai_setup_switch_thumb_off</item>
++        <item name="sudSwitchBarTrackOffColor">@color/awai_setup_switch_track_off</item>
++        <item name="sudSwitchBarTrackOffOutlineColor">@color/awai_setup_outline</item>
++
++        <!-- Typography -->
++        <item name="sudGlifHeaderTitleStyle">@style/AwaiSetup.HeaderTitle</item>
++        <item name="sudGlifDescriptionStyle">@style/AwaiSetup.Description</item>
++        <item name="sudItemTitleStyle">@style/AwaiSetup.ItemTitle</item>
++        <item name="sudItemSummaryStyle">@style/AwaiSetup.ItemSummary</item>
++        <item name="sudSectionItemTitleStyle">@style/AwaiSetup.SectionHeader</item>
++        <item name="sudSectionItemContainerStyle">@style/AwaiSetup.SectionItemContainer</item>
++        <item name="textAppearanceListItem">@style/TextAppearance.AwaiSetup.ItemTitle</item>
++        <item name="textAppearanceListItemSmall">@style/TextAppearance.AwaiSetup.ItemSummary</item>
++
++        <!-- Dialogs (timezone, date/time pickers, skip confirmations) -->
++        <item name="alertDialogTheme">@style/AwaiSetup.DialogTheme</item>
++        <item name="android:alertDialogTheme">@style/AwaiSetup.DialogTheme</item>
++        <item name="materialAlertDialogTheme">@style/AwaiSetup.DialogTheme</item>
++        <item name="android:datePickerDialogTheme">@style/AwaiSetup.DateTimePickerDialogTheme</item>
++        <item name="android:timePickerDialogTheme">@style/AwaiSetup.DateTimePickerDialogTheme</item>
++    </style>
++
++    <style name="AwaiEdgeToEdgeWallpaperBackground" parent="Theme.AwaiSetup">
++        <item name="android:windowShowWallpaper">true</item>
++        <item name="android:windowBackground">@android:color/transparent</item>
++        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
++        <item name="android:statusBarColor">?attr/android:windowBackground</item>
++        <item name="android:navigationBarColor">?attr/android:windowBackground</item>
++    </style>
++
++    <style name="AwaiSetup.HeaderTitle" parent="SudGlifHeaderTitleExpressive">
++        <item name="android:fontFamily">sans-serif</item>
++        <item name="fontFamily">sans-serif</item>
++        <item name="android:textFontWeight" tools:targetApi="28">400</item>
++        <item name="android:textColor">@color/awai_setup_on_surface</item>
++        <item name="android:fontVariationSettings" tools:targetApi="28">@null</item>
++        <item name="fontVariationSettings">@null</item>
++    </style>
++
++    <style name="AwaiSetup.Description" parent="SudGlifDescriptionExpressive">
++        <item name="android:fontFamily">sans-serif</item>
++        <item name="fontFamily">sans-serif</item>
++        <item name="android:textColor">@color/awai_setup_on_surface_variant</item>
++    </style>
++
++    <style name="TextAppearance.AwaiSetup.ItemTitle" parent="TextAppearance.SudExpressiveItemTitle">
++        <item name="android:fontFamily">sans-serif-medium</item>
++        <item name="android:textColor">@color/awai_setup_on_surface</item>
++    </style>
++
++    <style name="TextAppearance.AwaiSetup.ItemSummary" parent="TextAppearance.SudExpressiveItemSummary">
++        <item name="android:fontFamily">sans-serif</item>
++        <item name="android:textColor">@color/awai_setup_on_surface_variant</item>
++    </style>
++
++    <style name="AwaiSetup.ItemTitle" parent="SudItemTitleExpressive">
++        <item name="android:fontFamily">sans-serif-medium</item>
++        <item name="fontFamily">sans-serif-medium</item>
++        <item name="android:textColor">@color/awai_setup_on_surface</item>
++        <item name="android:fontVariationSettings" tools:targetApi="28">@null</item>
++        <item name="fontVariationSettings">@null</item>
++    </style>
++
++    <style name="AwaiSetup.ItemSummary" parent="SudItemSummaryExpressive">
++        <item name="android:fontFamily">sans-serif</item>
++        <item name="fontFamily">sans-serif</item>
++        <item name="android:textColor">@color/awai_setup_on_surface_variant</item>
++    </style>
++
++    <!-- A non-null background keeps RecyclerItemAdapter from filling the empty section header
++         with android:colorBackground, which showed as a band over the gradient. -->
++    <style name="AwaiSetup.SectionItemContainer" parent="SudGlifExpressiveItemContainer.SectionItem">
++        <item name="android:background">@android:color/transparent</item>
++    </style>
++
++    <style name="AwaiSetup.SectionHeader" parent="SudExpressiveItemTitle.SectionHeader">
++        <item name="android:fontFamily">sans-serif-medium</item>
++        <item name="fontFamily">sans-serif-medium</item>
++        <item name="android:textColor">@color/awai_setup_on_surface_variant</item>
++        <item name="android:fontVariationSettings" tools:targetApi="28">@null</item>
++        <item name="fontVariationSettings">@null</item>
++    </style>
++
++    <style name="AwaiSetup.DialogTheme" parent="SudGlifExpressiveDialogTheme">
++        <item name="android:fontFamily">sans-serif</item>
++        <item name="android:background">@color/awai_setup_surface_card</item>
++        <item name="colorSurface">@color/awai_setup_surface_card</item>
++        <item name="colorSurfaceContainerHigh">@color/awai_setup_surface_card</item>
++        <item name="colorOnSurface">@color/awai_setup_on_surface</item>
++        <item name="colorOnSurfaceVariant">@color/awai_setup_on_surface_variant</item>
++        <item name="colorPrimary">@color/awai_setup_primary</item>
++        <item name="colorOnPrimary">@color/awai_setup_on_primary</item>
++        <item name="colorOutline">@color/awai_setup_outline</item>
++        <item name="android:textColorPrimary">@color/awai_setup_on_surface</item>
++        <item name="android:textColorSecondary">@color/awai_setup_on_surface_variant</item>
++        <item name="dialogCornerRadius">@dimen/awai_setup_dialog_corner_radius</item>
++    </style>
++
++    <style name="AwaiSetup.DateTimePickerDialogTheme" parent="SudDateTimePickerDialogTheme.Light">
++        <item name="colorAccent">@color/awai_setup_primary</item>
++        <item name="android:colorAccent">@color/awai_setup_primary</item>
++        <item name="colorPrimary">@color/awai_setup_primary</item>
++        <item name="android:colorPrimary">@color/awai_setup_primary</item>
++        <item name="dialogCornerRadius">@dimen/awai_setup_dialog_corner_radius</item>
++        <item name="android:windowBackground">@drawable/awai_setup_dialog_background</item>
++    </style>
++</resources>

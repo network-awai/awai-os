@@ -1,0 +1,60 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { assess, rank, validate, type ShipProfile, type Value } from "./ship-os.mts";
+
+const at = "2026-12-08T00:00:00Z";
+const profile = (vals: Record<string, Record<string, Value>>, optional: string[] = []): ShipProfile => ({
+  profileId: "p", issueKey: "X-1", device: "d", platformConstraints: [],
+  criteria: ["a", "b", "c"].map(id => ({ id, label: id, required: !optional.includes(id), probe: "", basis: "" })),
+  candidates: Object.entries(vals).map(([build, ms]) => ({
+    build, label: build,
+    measurements: Object.fromEntries(Object.entries(ms).map(([k, value]) => [k, { value, at, source: value === "unknown" ? "" : "s" }])),
+  })),
+});
+
+test("ships only when every required criterion is measured pass", () => {
+  const p = profile({ good: { a: "pass", b: "pass", c: "pass" } });
+  assert.equal(assess(p, p.candidates[0]).verdict, "ship");
+});
+
+test("unknown is never counted as pass", () => {
+  const p = profile({ k: { a: "pass", b: "unknown", c: "pass" } });
+  const a = assess(p, p.candidates[0]);
+  assert.equal(a.verdict, "unknown");
+  assert.deepEqual(a.unknown, ["b"]);
+});
+
+test("a missing measurement is unknown, and any failure means not-ship", () => {
+  const p = profile({ k: { a: "pass", c: "fail" } });
+  const a = assess(p, p.candidates[0]);
+  assert.equal(a.verdict, "not-ship");
+  assert.deepEqual(a.failed, ["c"]);
+  assert.deepEqual(a.unknown, ["b"]);
+});
+
+test("optional criteria do not block shipping", () => {
+  const p = profile({ k: { a: "pass", b: "pass", c: "fail" } }, ["c"]);
+  assert.equal(assess(p, p.candidates[0]).verdict, "ship");
+});
+
+test("rank puts the fewest failures first, then the fewest unknowns", () => {
+  const p = profile({ x: { a: "fail", b: "pass", c: "pass" }, y: { a: "pass", b: "unknown", c: "unknown" }, z: { a: "pass", b: "pass", c: "unknown" } });
+  assert.deepEqual(rank(p).map(a => a.build), ["z", "y", "x"]);
+});
+
+test("a measured value needs its source, and criteria must exist", () => {
+  const p = profile({ k: { a: "pass" } });
+  p.candidates[0].measurements.a.source = "";
+  assert.throws(() => validate(p), /needs its source/);
+  const q = profile({ k: { zz: "pass" } as Record<string, Value> });
+  assert.throws(() => validate(q), /unknown criterion zz/);
+});
+
+test("the 7735HS profile: no candidate ships yet, RC 125 is closest", () => {
+  const p: ShipProfile = JSON.parse(readFileSync(new URL("./ship-os-7735hs.json", import.meta.url), "utf8"));
+  const r = rank(p);
+  assert.equal(r.filter(a => a.verdict === "ship").length, 0);
+  assert.equal(r[0].build, "1796450125");
+  assert.deepEqual(r[0].failed, ["data-full-disk"]);
+});

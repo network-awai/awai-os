@@ -11,12 +11,79 @@ sh_test(
 )
 
 sh_test(
+    name = "efi_profile_test",
+    srcs = ["run-python-test.sh"],
+    args = ["test_gen_efi_profile.py"],
+    data = [
+        ":gen-efi-profile.py",
+        ":test_gen_efi_profile.py",
+    ] + glob(["devices/**"]),
+    size = "small",
+    tags = ["no-remote"],
+)
+
+sh_test(
+    name = "installer_autorun_test",
+    srcs = ["run-python-test.sh"],
+    args = ["test_gen_installer_autorun.py"],
+    data = [
+        ":gen-installer-autorun.py",
+        ":test_gen_installer_autorun.py",
+    ] + glob(["devices/**"]),
+    size = "small",
+    tags = ["no-remote"],
+)
+
+sh_test(
+    name = "device_json_test",
+    srcs = ["run-python-test.sh"],
+    args = ["test_gen_device_json.py"],
+    data = [
+        ":gen-device-json.py",
+        ":gen-installer-autorun.py",
+        ":probe-unit.sh",
+        ":test_gen_device_json.py",
+    ] + glob(["devices/**"]),
+    size = "small",
+    tags = ["no-remote"],
+)
+
+sh_test(
+    name = "fleet_server_test",
+    srcs = ["run-python-test.sh"],
+    args = ["test_fleet_server.py"],
+    data = [
+        ":gen-device-json.py",
+        ":gen-installer-autorun.py",
+        ":lab/fleet-server.py",
+        ":probe-unit.sh",
+        ":test_fleet_server.py",
+        ":test_gen_device_json.py",
+    ] + glob(["devices/**"]),
+    size = "small",
+    tags = ["no-remote"],
+)
+
+sh_test(
     name = "ota_feed_test",
     srcs = ["run-python-test.sh"],
     args = ["test_updater_feed.py"],
     data = [
         ":test_updater_feed.py",
         ":updater-feed.py",
+    ],
+    size = "small",
+    tags = ["no-remote"],
+)
+
+sh_test(
+    name = "ota_source_parity_test",
+    srcs = ["run-python-test.sh"],
+    args = ["test_check_ota_source.py"],
+    data = [
+        ":awai-pc-install.py",
+        ":check-ota-source.py",
+        ":test_check_ota_source.py",
     ],
     size = "small",
     tags = ["no-remote"],
@@ -121,4 +188,15 @@ test_suite(
         ":screen_installer_gui_test",
         ":screen_installer_layout_test",
     ],
+)
+
+sh_test(
+    name = "uefi_auth_test",
+    srcs = ["run-python-test.sh"],
+    args = ["test_uefi_auth.py"],
+    data = [
+        ":test_uefi_auth.py",
+    ] + glob(["uefi-keys/**"]),
+    size = "small",
+    tags = ["no-remote"],
 )

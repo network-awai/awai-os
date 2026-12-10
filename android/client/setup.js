@@ -38,10 +38,11 @@ export function createSetup({host,domain,root,button,el,icon,notify,render}) {
     closeAccountLink();
   };
   const settings=kind=>host.setupSettings(kind);
+  const setupIcons={lock:'setup-lock.svg',language:'setup-language.svg',accessibility:'setup-accessibility.svg',wallpaper:'setup-wallpaper.svg'};
   const rows=(parent,items)=>items.forEach(([title,summary,action,name='settings'])=>{
     const b=button('',action||(()=>{}),'setup-row');b.disabled=!action;
     const copy=el('span','setup-labels');copy.append(el('span','',title),el('small','muted',summary));
-    if(name==='lock'){const i=el('img','static-icon');i.src='assets/setup-lock.svg';i.width=24;i.height=24;i.alt='';b.append(i);}else b.append(icon(name));
+    if(setupIcons[name]){const i=el('img','static-icon');i.src='assets/'+setupIcons[name];i.width=24;i.height=24;i.alt='';b.append(i);}else b.append(icon(name));
     b.append(copy);parent.append(b);
   });
   function showPC(){
@@ -67,34 +68,34 @@ export function createSetup({host,domain,root,button,el,icon,notify,render}) {
     hero.append(mark,el('p','muted','Awai OS Meiji'),heading,el('p','setup-subtitle muted',subtitles[stage]));
     const panel=el('div','setup-panel');page.append(panel);panel.append(el('h2','',stage===0?tr('ようこそ','Welcome'):tr('設定','Setup')));
     const network=s.validated?tr('接続済み · インターネット利用可能','Connected · Internet available'):s.captive?tr('ネットワークのログインが必要','Network sign-in required'):s.connected?tr('接続済み · インターネット未確認','Connected · Internet not verified'):tr('未接続','Not connected');
-    const honestNote=s.profileTransferNote||'プロフィールの転送はまだ利用できません。この端末で続けるか、あとで設定してください。';
+    const honestNote=s.profileTransferNote||tr('プロフィールの転送はまだ利用できません。この端末で続けるか、あとで設定してください。','Profile transfer is not available yet. Continue on this device or set it up later.');
 
     // Welcome: language, accessibility, wallpaper/screensaver, network summary
     if(stage===0)rows(panel,[
-      [tr('言語','Language'),s.locale,()=>settings('language')],
-      [tr('ユーザー補助','Accessibility'),tr('文字・読み上げ・操作をサポート','Display, reading and input'),()=>settings('accessibility')],
-      [tr('壁紙とスクリーンセーバー','Wallpaper & screensaver'),tr('デスクトップとロック画面を Awai に','Awai on desktop and lock'),(host.setAwaiWallpaper?()=>host.setAwaiWallpaper('both'):()=>settings('wallpaper'))],
+      [tr('言語','Language'),s.locale,()=>settings('language'),'language'],
+      [tr('ユーザー補助','Accessibility'),tr('文字・読み上げ・操作をサポート','Display, reading and input'),()=>settings('accessibility'),'accessibility'],
+      [tr('壁紙とスクリーンセーバー','Wallpaper & screensaver'),tr('デスクトップとロック画面を Awai に','Awai on desktop and lock'),(host.setAwaiWallpaper?()=>host.setAwaiWallpaper('both'):()=>settings('wallpaper')),'wallpaper'],
     ]);
     // Language step (PC-visible): Settings opens native locale.
     if(stage===1)rows(panel,[
-      [tr('言語・地域','Language and region'),s.locale+' · '+s.timeZone,()=>settings('language')],
-      [tr('ユーザー補助','Accessibility'),tr('文字・読み上げ','Display and speech'),()=>settings('accessibility')],
+      [tr('言語・地域','Language and region'),s.locale+' · '+s.timeZone,()=>settings('language'),'language'],
+      [tr('ユーザー補助','Accessibility'),tr('文字・読み上げ','Display and speech'),()=>settings('accessibility'),'accessibility'],
     ]);
     // Network step: hardware-adaptive transports.
     if(stage===2){
       const transports=[];
-      if(s.hasEthernet)transports.push([tr('有線 LAN (Ethernet)','Ethernet'),tr('プラグを挿して設定で確認','Plug in and confirm in Settings'),()=>settings('ethernet')]);
-      if(s.hasWifi)transports.push([tr('Wi-Fi','Wi-Fi'),tr('近くのネットワークから選択','Choose from nearby networks'),()=>settings('wifi')]);
-      if(s.hasTethering||s.hasWifi)transports.push([tr('スマートフォンから (テザリング)','Phone tethering'),tr('必要なら設定で接続','Open Settings to connect'),()=>settings('tether')]);
-      if(!transports.length)transports.push([tr('ネットワーク','Network'),s.connected?network:tr('未接続','Not connected'),()=>settings('network')]);
+      if(s.hasEthernet)transports.push([tr('有線 LAN (Ethernet)','Ethernet'),tr('プラグを挿して設定で確認','Plug in and confirm in Settings'),()=>settings('ethernet'),'settings']);
+      if(s.hasWifi)transports.push([tr('Wi-Fi','Wi-Fi'),tr('近くのネットワークから選択','Choose from nearby networks'),()=>settings('wifi'),'wifi']);
+      if(s.hasTethering||s.hasWifi)transports.push([tr('スマートフォンから (テザリング)','Phone tethering'),tr('必要なら設定で接続','Open Settings to connect'),()=>settings('tether'),'phone']);
+      if(!transports.length)transports.push([tr('ネットワーク','Network'),s.connected?network:tr('未接続','Not connected'),()=>settings('network'),'wifi']);
       rows(panel,transports);
       const note=el('p','muted',tr('接続状態は Android が判定します。','Android validates connectivity.'));
       note.role='status';panel.append(note);
     }
     // Date-time
     if(stage===3)rows(panel,[
-      [tr('日時','Date and time'),s.timeZone,()=>settings('datetime')],
-      [tr('タイムゾーン','Time zone'),s.timeZone,()=>settings('datetime')],
+      [tr('日時','Date and time'),s.timeZone,()=>settings('datetime'),'calendar'],
+      [tr('タイムゾーン','Time zone'),s.timeZone,()=>settings('datetime'),'language'],
     ]);
     if(stage===4){
       panel.append(el('p','',honestNote));
@@ -124,7 +125,7 @@ export function createSetup({host,domain,root,button,el,icon,notify,render}) {
     if(stage===5)rows(panel,[[tr('位置情報','Location'),tr('必要なときに確認','Ask when needed')],[tr('診断データの送信','Diagnostics'),tr('送信しない','Not sent')],[tr('アカウント','Account'),identity.account?tr('署名を確認済み · データ同期は別に設定','Signature verified · configure sync separately'):tr('未連携 · あとで設定','Not linked · set up later')]]);
     if(stage===6)rows(panel,[[tr('画面ロック','Screen lock'),s.secure?tr('設定済み','Set'):tr('未設定','Not set'),()=>settings('lock'),'lock']]);
     if(stage===7){
-      rows(panel,[[tr('言語・地域','Language and region'),s.locale+' · '+s.timeZone],[tr('ネットワーク','Network'),network],[tr('画面ロック','Screen lock'),s.secure?tr('設定済み','Set'):tr('未設定','Not set')],[tr('アカウント','Account'),identity.account?tr('署名を確認済み','Signature verified'):tr('あとで設定','Set up later')]]);
+      rows(panel,[[tr('言語・地域','Language and region'),s.locale+' · '+s.timeZone,null,'language'],[tr('ネットワーク','Network'),network,null,'wifi'],[tr('画面ロック','Screen lock'),s.secure?tr('設定済み','Set'):tr('未設定','Not set'),null,'lock'],[tr('アカウント','Account'),identity.account?tr('署名を確認済み','Signature verified'):tr('あとで設定','Set up later'),null,'settings']]);
       panel.append(button(tr('壁紙とスクリーンセーバーを設定','Set wallpaper and screensaver'),()=>host.openScreensaverSettings&&host.openScreensaverSettings(),'button tonal'));
     }
     const nav=el('div','setup-actions');panel.append(nav);
@@ -168,7 +169,7 @@ export function createSetup({host,domain,root,button,el,icon,notify,render}) {
     hero.append(mark,el('p','muted','Awai OS Meiji'),heading,el('p','setup-subtitle muted',subtitles[stage]));
     const panel=el('div','setup-panel');page.append(panel);panel.append(el('h2','',stage===0?tr('ようこそ','Welcome'):tr('設定','Setup')));
     const network=s.validated?tr('接続済み · インターネット利用可能','Connected · Internet available'):s.captive?tr('ネットワークのログインが必要','Network sign-in required'):s.connected?tr('接続済み · インターネット未確認','Connected · Internet not verified'):tr('未接続','Not connected');
-    if(stage===0)rows(panel,[[tr('言語','Language'),s.locale,()=>settings('language')],[tr('ユーザー補助','Accessibility'),tr('文字・読み上げ・操作をサポート','Display, reading and input'),()=>settings('accessibility')]]);
+    if(stage===0)rows(panel,[[tr('言語','Language'),s.locale,()=>settings('language'),'language'],[tr('ユーザー補助','Accessibility'),tr('文字・読み上げ・操作をサポート','Display, reading and input'),()=>settings('accessibility'),'accessibility']]);
     if(stage===4){
       if(!detail)panel.append(button(tr('この端末で続ける','Continue on this device'),()=>{detail=true;render();},'button'));
       if(detail){
@@ -199,7 +200,7 @@ export function createSetup({host,domain,root,button,el,icon,notify,render}) {
       }
     }
     if(stage===5)rows(panel,[[tr('位置情報','Location'),tr('必要なときに確認','Ask when needed')],[tr('診断データの送信','Diagnostics'),tr('送信しない','Not sent')],[tr('アカウント','Account'),identity.account?tr('署名を確認済み · データ同期は別に設定','Signature verified · configure sync separately'):tr('未連携 · あとで設定','Not linked · set up later')]]);
-    if(stage===7)rows(panel,[[tr('言語・地域','Language and region'),s.locale+' · '+s.timeZone],[tr('ネットワーク','Network'),network],[tr('画面ロック','Screen lock'),s.secure?tr('設定済み','Set'):tr('未設定','Not set')],[tr('アカウント','Account'),identity.account?tr('署名を確認済み','Signature verified'):tr('あとで設定','Set up later')]]);
+    if(stage===7)rows(panel,[[tr('言語・地域','Language and region'),s.locale+' · '+s.timeZone,null,'language'],[tr('ネットワーク','Network'),network,null,'wifi'],[tr('画面ロック','Screen lock'),s.secure?tr('設定済み','Set'):tr('未設定','Not set'),null,'lock'],[tr('アカウント','Account'),identity.account?tr('署名を確認済み','Signature verified'):tr('あとで設定','Set up later'),null,'settings']]);
     const nav=el('div','setup-actions');panel.append(nav);
     nav.append(button(stage===0?tr('ユーザー補助','Accessibility'):tr('戻る','Back'),()=>accountLink?closeAccountLink():stage===0?settings('accessibility'):move('back'),'button text'));
     if(accountLink)return true;

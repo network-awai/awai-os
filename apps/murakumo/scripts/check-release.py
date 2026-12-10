@@ -32,13 +32,89 @@ NETWORK_PERMISSIONS={'android.permission.INTERNET'}
 DESKTOP_ABI_MACHINES={'arm64-v8a':183,'x86_64':62}
 INFERENCE_LIBRARY='libmurakumo_app_lib.so'
 MAX_STORE_APK_BYTES=64 * 1024 * 1024
+EXPECTED_MURAKUMO_DESCRIPTOR={
+ 'schema':'kotoba.app.client-runtime.v1',
+ 'target':'browser',
+ 'profile':'trusted-page-v1',
+ 'entry':'index.html',
+ 'local-state':{'adapter':'memory','schema':'awai.murakumo.view.v1','version':1},
+ 'workers':[],
+ 'operations':[],
+}
+EXPECTED_BROKER_OPS={'MODELS_LIST':'inference.models.list','GENERATE':'inference.generate'}
+EXPECTED_PLUGIN_ACTIONS={'cancel','catalog','generate','generate-via-broker','import','load','open-net','release','status','usage'}
+VM_META_KEY_RE=re.compile(r'^(?:vm|vm[-_]|broker|vulkan|ollama|accelerator|uds|binder|runtime[-_]backend)',re.I)
 
-def source_failures(base=app,inference=True)->list:
+def _strip_c_comments(text:str)->str:
+ return re.sub(r'//[^\n]*','',re.sub(r'/\*[\s\S]*?\*/','',text))
+
+def _vm_meta_keys(value,prefix=''):
+ hits=[]
+ if isinstance(value,dict):
+  for k,v in value.items():
+   p=f'{prefix}.{k}' if prefix else k
+   if VM_META_KEY_RE.match(k):hits.append(p)
+   hits.extend(_vm_meta_keys(v,p))
+ elif isinstance(value,list):
+  for i,item in enumerate(value):hits.extend(_vm_meta_keys(item,f'{prefix}[{i}]'))
+ return hits
+
+def descriptor_scope_failures(base=app,repo_root=None)->list:
+ """Fail-closed AWAI-4309 §2 check: git-tracked app-descriptor.json, dist bundle,
+ host IPC operations, and packages/awai-inference-broker operation scopes."""
+ f=[]
+ desc_path=base/'app-descriptor.json'
+ if not desc_path.is_file():
+  return ['app-descriptor.json: missing canonical git-tracked descriptor (G1 FAIL)']
+ try:desc=json.loads(desc_path.read_text(encoding='utf-8'))
+ except Exception as exc:return [f'app-descriptor.json: invalid JSON ({exc})']
+ if not isinstance(desc,dict):
+  return ['app-descriptor.json: root must be a JSON object']
+ vm_keys=_vm_meta_keys(desc)
+ if vm_keys:f.append(f'app-descriptor.json: VM metadata forbidden in closed client-runtime.v1 ({", ".join(vm_keys)})')
+ if desc!=EXPECTED_MURAKUMO_DESCRIPTOR:
+  f.append('app-descriptor.json: drifted from closed-world offline kotoba.app.client-runtime.v1 contract (operations: [])')
+ dist_dir=base/'dist'
+ if dist_dir.is_dir():
+  for name in ('app-descriptor.json','descriptor.json'):
+   p=dist_dir/name
+   if not p.is_file():f.append(f'dist/{name}: missing from shipping bundle')
+   else:
+    try:
+     if json.loads(p.read_text(encoding='utf-8'))!=desc:f.append(f'dist/{name}: drifted from apps/murakumo/app-descriptor.json')
+    except Exception as exc:f.append(f'dist/{name}: invalid JSON ({exc})')
+ plugin_path=base/'src-tauri/gen/android/app/src/main/java/network/awai/murakumo/InferencePlugin.kt'
+ if plugin_path.is_file():
+  clean=_strip_c_comments(plugin_path.read_text(encoding='utf-8'))
+  actions=set(re.findall(r'action\s*==\s*"([a-z0-9-]+)"',clean))
+  m_set=re.search(r'action\s*!in\s*setOf\s*\(([^)]+)\)',clean)
+  if m_set:actions.update(re.findall(r'"([a-z0-9-]+)"',m_set.group(1)))
+  if actions!=EXPECTED_PLUGIN_ACTIONS:
+   f.append(f'InferencePlugin.kt: host operation allowlist drift (got {sorted(actions)})')
+ root=repo_root or (base.parents[1] if len(base.parents)>1 and (base.parents[1]/'packages/awai-inference-broker').is_dir() else app.parents[1])
+ broker_op_path=root/'packages/awai-inference-broker/android/src/network/awai/inference/broker/InferenceOperation.java'
+ bridge_path=base/'src-tauri/gen/android/app/src/main/java/network/awai/murakumo/BinderBrokerBridge.kt'
+ if not broker_op_path.is_file():
+  f.append('InferenceOperation.java: missing broker operation scope contract')
+ else:
+  broker_ops=dict(re.findall(r'\b([A-Z][A-Z0-9_]*)\s*\(\s*"([^"]+)"\s*\)',_strip_c_comments(broker_op_path.read_text(encoding='utf-8'))))
+  if broker_ops!=EXPECTED_BROKER_OPS:
+   f.append(f'InferenceOperation.java: broker operation scope drift (got {broker_ops})')
+  if bridge_path.is_file():
+   bridge_clean=_strip_c_comments(bridge_path.read_text(encoding='utf-8'))
+   bridge_refs=set(re.findall(r'InferenceOperation\.([A-Z][A-Z0-9_]*)\.wireName',bridge_clean))
+   if bridge_refs!=set(broker_ops.keys()):
+    f.append(f'BinderBrokerBridge.kt: broker operation refs drift (bridge={sorted(bridge_refs)}, broker={sorted(broker_ops.keys())})')
+ return f
+
+def source_failures(base=app,inference=True,repo_root=None)->list:
  f=[]
  gradle=(base/'src-tauri/gen/android/app/build.gradle.kts').read_text()
  m=re.search(r'getByName\("release"\)\s*\{(.*?)\n        \}',gradle,re.S)
  if not m:f.append('gradle: no release buildType')
  elif re.search(r'is(?:Jni)?Debuggable\s*=\s*true|isTestOnly|debuggable\s*true',m.group(1)):f.append('gradle: release buildType is debuggable')
+ if inference and (not re.search(r'manifestPlaceholders\["usesCleartextTraffic"\]\s*=\s*"false"',gradle) or 'manifestPlaceholders["usesCleartextTraffic"] = "true"' in gradle):
+  f.append('gradle: usesCleartextTraffic is not false')
  manifest=(base/'src-tauri/gen/android/app/src/main/AndroidManifest.xml').read_text()
  if re.search(r'android:(?:debuggable|testOnly)\s*=\s*"true"',manifest):f.append('manifest: debuggable or testOnly')
  for p in (NETWORK_PERMISSIONS if inference else ()):
@@ -56,6 +132,8 @@ def source_failures(base=app,inference=True)->list:
  java=base/'src-tauri/gen/android/app/src/main/java'
  for p in java.rglob('*'):
   if p.suffix in('.kt','.java') and 'setWebContentsDebuggingEnabled' in p.read_text():f.append(f'{p.name}: enables WebView debugging')
+ if inference:
+  f+=descriptor_scope_failures(base,repo_root=repo_root)
  return f
 
 def axml_elements(data:bytes):

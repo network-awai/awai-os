@@ -30,17 +30,24 @@ public final class SetupPlatform {
     // PC: all stages 0..7 are visible in the PC wizard (keyboard/mouse, Ethernet).
     // Indices are identical to the shared stages in itonami.store.pc-setup.
     static boolean pcRetired(int stage){return false;}
-    static int pcForward(int stage){while(stage>0 && stage<7) stage++; return stage;}
+    // Skip only retired PC stages (none today). Advancing straight to 7 skipped the account
+    // step, left account "unlinked" and made the stage 7 finish gate unreachable.
+    static int pcForward(int stage){while(stage>0 && stage<7 && pcRetired(stage)) stage++; return stage;}
     static int pcBackward(int stage){return Math.max(0,stage-1);}
 
     static boolean isPc(Context c){
         try{
             if(c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_PC)) return true;
             if(c.getPackageManager().hasSystemFeature("android.hardware.type.pc")) return true;
-            // Heuristic fallback: large display + no touchscreen
+            // AWAI-4358 D30: a device that started or finished the PC setup stays a PC. The size check used the window,
+            // so a split-screen or small window (< 600 dp) turned a finished PC into a phone and showed Setup again.
+            SharedPreferences pcSetup=c.getSharedPreferences("pc-setup-v1",0);
+            if(pcSetup.getBoolean("complete",false)||pcSetup.getInt("stage",0)>0) return true;
+            // Heuristic fallback: large display + no touchscreen. Measure the display (largest window), not this window.
             final int touchscreen = c.getResources().getConfiguration().touchscreen;
-            final android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
-            final float smallestDp = Math.min(dm.widthPixels, dm.heightPixels) / dm.density;
+            final android.graphics.Rect display = c.getSystemService(android.view.WindowManager.class).getMaximumWindowMetrics().getBounds();
+            final float density = c.getResources().getDisplayMetrics().density;
+            final float smallestDp = Math.min(display.width(), display.height()) / density;
             return touchscreen == android.content.res.Configuration.TOUCHSCREEN_NOTOUCH
                 || smallestDp > 600f;
         }catch(Exception e){ return false; }
@@ -60,6 +67,9 @@ public final class SetupPlatform {
 
     private SetupPlatform() {}
 
+    /** AWAI-4358 D41: Agent access is on when Wireless debugging is on (network.awai.agentaccess sets adb_wifi_enabled).
+     *  The setup snapshots never carried it, so the Ready step said "Off" while an agent was connected (609cbf). */
+    static boolean agentAccessEnabled(Context c){ return android.provider.Settings.Global.getInt(c.getContentResolver(),"adb_wifi_enabled",0)==1; }
     public static JSONObject snapshot(Context c) throws Exception {
         SharedPreferences p=c.getSharedPreferences("android-setup-v1",0);
         ConnectivityManager cm=c.getSystemService(ConnectivityManager.class);
@@ -79,7 +89,7 @@ public final class SetupPlatform {
         o.put("account",p.getString("account","unlinked"));
         o.put("locale",c.getResources().getConfiguration().getLocales().get(0).toLanguageTag());
         o.put("timeZone",java.util.TimeZone.getDefault().getID());
-        o.put("identityEnrollment",true);o.put("osProvisioning",false);
+        o.put("identityEnrollment",true);o.put("agentAccessEnabled",agentAccessEnabled(c));o.put("osProvisioning",false);
         return o;
     }
 
@@ -111,10 +121,17 @@ public final class SetupPlatform {
         o.put("hasWifi",c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI));
         o.put("hasTethering",c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
         // Honesty gates for the PC wizard:
-        o.put("identityEnrollment",true);
+        o.put("identityEnrollment",true);o.put("agentAccessEnabled",agentAccessEnabled(c));
         o.put("osProvisioning",false); // never set DEVICE_PROVISIONED / user_setup_complete
         o.put("profileTransferUnavailable",true);
-        o.put("profileTransferNote","プロフィールの転送はまだ利用できません。この端末で続けるか、あとで設定してください。");
+        String transferNote=network.awai.platform.Strings.get(c,"home_setup_profile_transfer_note");
+        if("home_setup_profile_transfer_note".equals(transferNote)){
+            String lang=c.getResources().getConfiguration().getLocales().get(0).getLanguage();
+            transferNote="ja".equals(lang)
+                ?"プロフィールの転送はまだ利用できません。この端末で続けるか、あとで設定してください。"
+                :"Profile transfer is not available yet. Continue on this device or set it up later.";
+        }
+        o.put("profileTransferNote",transferNote);
         return o;
     }
 

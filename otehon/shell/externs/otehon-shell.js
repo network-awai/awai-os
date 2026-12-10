@@ -138,6 +138,9 @@ Object.prototype.parse;
 Object.prototype.passport;
 Object.prototype.paused;
 Object.prototype.people;
+// The pinned consent runtime indexes its translation table by locale at runtime.
+Object.prototype.ja;
+Object.prototype.en;
 Object.prototype.port;
 Object.prototype.powered;
 Object.prototype.preventDefault;
@@ -999,3 +1002,49 @@ Object.prototype.SUPPORT_DISCLOSURE;
 Object.prototype.RELAY_DISCLOSURE;
 Object.prototype.OPTIMISM_DISCLOSURE;
 Object.prototype.chatDisclosure;
+
+// IndexedDB transaction handlers used by src/identity/device.js (#549).
+Object.prototype.onabort;
+Object.prototype.oncomplete;
+
+// AWAI-4309 §2: runtime descriptor workers field and canonical noun.verb operation exports/names.
+Object.prototype.workers;
+Object.prototype.CANONICAL_OPERATION_RE;
+Object.prototype.LEGACY_OPERATION_ALIASES;
+Object.prototype.LEGACY_OPERATION_SUNSET;
+Object.prototype.normalizeOperationSelector;
+Object.prototype.awai;
+Object.prototype.await;
+Object.prototype.converse;
+Object.prototype.deliver;
+Object.prototype.envelope;
+Object.prototype.list;
+Object.prototype.prepare;
+Object.prototype.receipt;
+Object.prototype.record;
+Object.prototype.recover;
+Object.prototype.verb;
+
+// AWAI-4309 §4 (G6) / AWAI-4153 & §1: local-conversation IndexedDB persistence & direct Broker bind.
+Object.prototype.actualRev;
+Object.prototype.clearConversation;
+Object.prototype.committedRecord;
+Object.prototype.contains;
+Object.prototype.conversationId;
+Object.prototype.deleted;
+Object.prototype.draft;
+Object.prototype.expectedRev;
+Object.prototype.field;
+Object.prototype.found;
+Object.prototype.indexedDB;
+Object.prototype.inference;
+Object.prototype.invalidateStatus;
+Object.prototype.keyPath;
+Object.prototype.latest;
+Object.prototype.load;
+Object.prototype.nextSessionId;
+Object.prototype.normalized;
+Object.prototype.objectStoreNames;
+Object.prototype.rev;
+Object.prototype.subject;
+Object.prototype.updatedAt;

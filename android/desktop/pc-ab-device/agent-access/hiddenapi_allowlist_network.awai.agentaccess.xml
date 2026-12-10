@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AWAI-4349: AwaiAgentAccess calls IAdbManager and ServiceManager, which are hidden APIs. The app is not signed
+  with the platform key, so as a system app it needs this allowlist (read from system_ext/etc/sysconfig, where
+  SystemConfig grants ALLOW_HIDDENAPI_WHITELISTING).
+-->
+<config>
+    <hidden-api-whitelisted-app package="network.awai.agentaccess" />
+</config>
