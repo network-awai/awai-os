@@ -8,14 +8,15 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 const root = resolve(import.meta.dirname, "..");
-function start(opts: { elicit?: "accept" | "decline" | null } = {}) {
+function start(opts: { elicit?: "accept" | "decline" | "silent" | null } = {}) {
   const state = join(mkdtempSync(join(tmpdir(), "itonami-mcp-")), "yotei.json");
-  const p = spawn(process.execPath, [join(root, "server.mts")], { env: { ...process.env, YOTEI_STATE: state }, stdio: ["pipe", "pipe", "inherit"] });
+  const p = spawn(process.execPath, [join(root, "server.mts")], { env: { ...process.env, YOTEI_STATE: state, ITONAMI_ASK_TIMEOUT_MS: "300" }, stdio: ["pipe", "pipe", "inherit"] });
   const waiters = new Map<number, (m: any) => void>(); const asked: any[] = [];
   createInterface({ input: p.stdout! }).on("line", (l) => {
     const m = JSON.parse(l);
     if (m.method === "elicitation/create") {
       asked.push(m.params);
+      if (opts.elicit === "silent") return;
       const result = opts.elicit === "accept" ? { action: "accept", content: { approve: true } } : { action: "decline" };
       p.stdin!.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, result }) + "\n"); return;
     }
@@ -56,7 +57,7 @@ test("a write asks first; accept writes, the screen data comes back", async () =
 });
 
 test("decline or a host without elicitation changes nothing; reads need no question", async () => {
-  for (const elicit of ["decline", null] as const) {
+  for (const elicit of ["decline", null, "silent"] as const) {
     const s = start({ elicit }); await s.init();
     const r = await s.rpc("tools/call", { name: "yotei_add_event", arguments: { title: "x", at: "2026-12-11T10:00:00+09:00" } });
     assert.equal(r.result.isError, true);

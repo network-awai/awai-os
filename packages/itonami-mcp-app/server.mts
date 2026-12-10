@@ -35,7 +35,14 @@ const findTool = (name: string) => {
 let clientElicits = false, nextId = 1;
 const pending = new Map<number, (m: any) => void>();
 const send = (m: unknown) => process.stdout.write(JSON.stringify(m) + "\n");
-const ask = (method: string, params: unknown) => new Promise<any>((res) => { const id = nextId++; pending.set(id, res); send({ jsonrpc: "2.0", id: `srv-${id}`, method, params }); });
+// A question the host never answers counts as declined after ASK_TIMEOUT_MS (fail closed).
+const ASK_TIMEOUT_MS = Number(process.env.ITONAMI_ASK_TIMEOUT_MS ?? 120000);
+const ask = (method: string, params: unknown) => new Promise<any>((res) => {
+  const id = nextId++;
+  const timer = setTimeout(() => { pending.delete(id); res(null); }, ASK_TIMEOUT_MS);
+  pending.set(id, (m) => { clearTimeout(timer); res(m); });
+  send({ jsonrpc: "2.0", id: `srv-${id}`, method, params });
+});
 
 async function consent(mod: Mod, o: any, args: any): Promise<boolean> {
   if (!clientElicits) return false;
