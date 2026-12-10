@@ -4079,9 +4079,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 5.46,
-      "measuredAt": "2026-12-10T06:19:54Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-99..tick-103 load-tick.log",
+      "measured": 54.92,
+      "measuredAt": "2026-12-10T13:21:30Z",
+      "measureSource": "sysctl vm.loadavg",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -4374,6 +4374,11 @@
           "at": "2026-12-10T06:27:59Z",
           "measured": 5.46,
           "note": "tick-104 (host GPU AVD, no build): median 5.25 during, 4.99 after emu kill."
+        },
+        {
+          "at": "2026-12-10T13:21:30Z",
+          "measured": 54.92,
+          "note": "The release check stayed at 40 of about 64 from 13:09Z to 13:21Z. The largest user is the tamaki-cinematic Chrome, about 4 of 10 cores, which the owner asked to keep running."
         }
       ],
       "secondaryMetric": {
@@ -5379,8 +5384,8 @@
       "unit": "worktrees",
       "comparator": "<=",
       "threshold": 30,
-      "measured": 139,
-      "measuredAt": "2026-12-10T12:37:59Z",
+      "measured": 132,
+      "measuredAt": "2026-12-10T13:21:12Z",
       "measureSource": "apps/tanaoroshi/supervisor/supervisor.mts measure",
       "probe": {
         "kind": "tanaoroshi-supervisor",
@@ -5424,8 +5429,18 @@
           "needsOwner": true,
           "costHours": 2,
           "delta": -78,
+          "state": "refused",
+          "basis": "78 hold uncommitted or untracked files; the rule in AGENTS.md forbids removing them, so only the owner can change it. Asked in chat 2026-12-10. | Owner, 2026-12-10: no archive; commit, push, PR, and delete once merged."
+        },
+        {
+          "actionId": "delete-pushed-draft",
+          "label": "Allow a clean worktree to go when every commit is pushed and its PR is open but waiting on somebody else",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.5,
+          "delta": -25,
           "state": "proposed",
-          "basis": "78 hold uncommitted or untracked files; the rule in AGENTS.md forbids removing them, so only the owner can change it. Asked in chat 2026-12-10."
+          "basis": "AGENTS.md keeps a worktree while its PR is open. The branch on GitHub holds everything."
         }
       ],
       "history": [
@@ -5438,6 +5453,11 @@
           "at": "2026-12-10T12:37:59Z",
           "measured": 139,
           "note": "first collection"
+        },
+        {
+          "at": "2026-12-10T13:21:12Z",
+          "measured": 132,
+          "note": "10 idle worktrees collected after the owner asked for commit, push, PR, merge, delete (12:50Z). Most of the rest is pushed and waits in draft PRs for a decision, a device check or a release gate. Others made new worktrees meanwhile."
         }
       ]
     },
@@ -5476,6 +5496,44 @@
           "at": "2026-12-10T12:33:00Z",
           "measured": 0.837,
           "note": "first full inventory"
+        }
+      ]
+    },
+    {
+      "blockerId": "b-itonami-host-account",
+      "issueKey": "AWAI-4300",
+      "blocks": [
+        "itonami-apps"
+      ],
+      "statement": "Itonami on Android cannot read the Awai account. Its page calls awai_host_account, which lib.rs registers but build.rs and the page's capability do not list, so Tauri 3 refuses the call. Since PR 672 this is the only sign-in on Android.",
+      "metric": "commands Itonami registers that its page may not call",
+      "unit": "commands",
+      "comparator": "<=",
+      "threshold": 0,
+      "measured": 1,
+      "measuredAt": "2026-12-10T13:20:00Z",
+      "measureSource": "apps/itonami/src-tauri on main 2026-12-10",
+      "probe": {
+        "kind": "git",
+        "how": "compare generate_handler! in lib.rs with AppManifest::commands in build.rs and permissions in capabilities/main.json"
+      },
+      "actions": [
+        {
+          "actionId": "allow-host-account",
+          "label": "Merge PR 1070 (two lines), build and check on a device",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 1.5,
+          "delta": -1,
+          "state": "proposed",
+          "basis": "It grants the page a host command, and a new Itonami APK needs signing before the freeze of 2026-12-11T03:00Z."
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T13:20:00Z",
+          "measured": 1,
+          "note": "Found while finishing an idle worktree. Confirmed in the source of tauri 3.0.0-alpha.6 (webview/mod.rs:2148); not tried on a device."
         }
       ]
     }
