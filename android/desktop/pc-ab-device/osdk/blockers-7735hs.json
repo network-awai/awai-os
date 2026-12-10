@@ -2475,9 +2475,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1,
-      "measuredAt": "2026-12-10T03:23:52Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-91",
+      "measured": 0.8,
+      "measuredAt": "2026-12-10T03:33:19Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-92",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2585,6 +2585,11 @@
           "at": "2026-12-10T03:23:52Z",
           "measured": 1,
           "note": "tick-91 new Itonami angle (touch target size) found D70. Window Itonami ticks 87-91 = 5/5 = 1.0. Read together with b-itonami-angle-coverage (0.63): discovery is expected to stay high until the listed angles are covered."
+        },
+        {
+          "at": "2026-12-10T03:33:19Z",
+          "measured": 0.8,
+          "note": "tick-92 new Itonami angle (text contrast, light and dark) found 0. Window Itonami ticks 88-92 = 1+1+1+1+0 = 4/5 = 0.8"
         }
       ]
     },
@@ -4207,8 +4212,8 @@
         "how": "workspaces/claude/awai-home-ui-loop/targets.sh OUT [torihiki] with targets.js: real taps into Torihiki Trade, Chart, Account, ticket and Yotei form, list, delete confirmation; bounding rectangles. Aborts if the app is not in front. Yotei adds one event and deletes it."
       },
       "measured": 0,
-      "measuredAt": "2026-12-10T03:23:52Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-91",
+      "measuredAt": "2026-12-10T03:33:19Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-92",
       "actions": [
         {
           "actionId": "d70-touch-targets-48",
@@ -4227,8 +4232,8 @@
           "needsOwner": false,
           "costHours": 0.25,
           "delta": 0,
-          "state": "proposed",
-          "basis": "unknown, not 0"
+          "state": "done",
+          "basis": "tick-92 yconfirm.sh: Yotei form 0/5, list 0/2, delete confirmation 0/4 under 48dp"
         }
       ],
       "history": [
@@ -4241,6 +4246,11 @@
           "at": "2026-12-10T03:23:52Z",
           "measured": 0,
           "note": "D70 build: Torihiki 0 of 28; Yotei list 0 of 5 and form 0 of 5 (CSS for these unchanged by D70). Yotei delete confirmation not measured (unknown)."
+        },
+        {
+          "at": "2026-12-10T03:33:19Z",
+          "measured": 0,
+          "note": "Yotei delete confirmation measured: 0 of 4. All reachable screens 0."
         }
       ]
     },
@@ -4259,9 +4269,9 @@
         "kind": "ledger",
         "how": "count the angles below that have a tick with evidence in workspaces/claude/awai-home-ui-loop/. Covered: dark-theme (tick-80/81, D61); font-scale (tick-81/82, D62/D63); locale (tick-81/82, D62/D63); rotation (tick-90, D69); display-cutout (tick-83); process-death (cfg-state.sh KIND=death); system-back (tick-88, D67); keyboard-focus (tick-87, D65/D66); input-validation (tick-86, D64); date-time-picker (tick-85); list-content (long text, mixed dates) (tick-63, tick-89, D68); touch-target-size (tick-91, D70). Open: screen-reader names and roles (TalkBack); text and control colour contrast; network error and denied-consent states; Yotei reminders/notifications; multi-window and resizable window; startup time and jank; data limits (200 events). Covered means one probe ran, not that the angle is exhaustively tested."
       },
-      "measured": 0.63,
-      "measuredAt": "2026-12-10T03:23:52Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-*/README.md",
+      "measured": 0.68,
+      "measuredAt": "2026-12-10T03:33:19Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-92",
       "actions": [
         {
           "actionId": "angle-1",
@@ -4280,8 +4290,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0.053,
-          "state": "proposed",
-          "basis": "not probed yet"
+          "state": "done",
+          "basis": "tick-92: contrast.js light and dark, Torihiki 4 screens and Yotei list, form, delete confirmation, D68 past card: 0 below WCAG AA"
         },
         {
           "actionId": "angle-3",
@@ -4339,6 +4349,11 @@
           "at": "2026-12-10T03:23:52Z",
           "measured": 0.63,
           "note": "Defined: 12 of 19 angles probed."
+        },
+        {
+          "at": "2026-12-10T03:33:19Z",
+          "measured": 0.68,
+          "note": "tick-92 probed text contrast (0 defects): 13 of 19 angles."
         }
       ]
     }
