@@ -226,6 +226,8 @@ def main():
     ap.add_argument('--dapp-distribution', type=pathlib.Path)
     ap.add_argument('--store-package', choices=['network.awai.store','network.awai.store.p2p.preview'], default='network.awai.store')
     ap.add_argument('--store-only', action='store_true')
+    ap.add_argument('--qa-store-self-update', type=pathlib.Path,
+                    help='isolated Store-only build with pinned disposable fixture inputs')
     # AWAI-3761: the signing identity. The defaults are the local Android debug identity, as before.
     ap.add_argument('--keystore', type=pathlib.Path, default=DEBUG_KEYSTORE, help='JKS or PKCS12 keystore that signs the APKs and the catalog')
     ap.add_argument('--key-alias', default='androiddebugkey')
@@ -240,6 +242,34 @@ def main():
     args=ap.parse_args()
     if args.dapp_distribution and (args.online_pins or args.store_package != 'network.awai.store.p2p.preview'):
         ap.error('dapp bundle requires the isolated offline preview Store')
+    fixture = None
+    if args.qa_store_self_update:
+        extra_inputs = ('online_pins', 'product_update_channel', 'dapp_distribution',
+                        'bundle_registry_assoc', 'local_apps_dir', 'agent_trace_online',
+                        'agent_trace_sha256')
+        if (not args.store_only or args.store_package != 'network.awai.store' or not args.release
+                or args.home_only or args.unsigned_home or args.version not in (1, 2)
+                or args.catalog_revision not in (None, args.version)
+                or any(getattr(args, name, None) for name in extra_inputs)
+                or any(value for name, value in vars(args).items() if name.endswith('_apk'))):
+            ap.error('--qa-store-self-update requires the offline Store-only fixture, version 1 or 2')
+        if not all((args.key_list, args.catalog_keystore, args.catalog_key_alias,
+                    args.catalog_pass_env, args.keystore_pass_env)):
+            ap.error('--qa-store-self-update requires explicit disposable QA signing inputs')
+        if args.out.resolve() == (ROOT/'.agent-output/android').resolve() or (args.out.exists() and any(args.out.iterdir())):
+            ap.error('--qa-store-self-update requires a separate empty output directory')
+        fixture = parse_strict_pins_json(args.qa_store_self_update.read_text(encoding='utf-8'))
+        digest_fields = ('rootSha256', 'keysSha256', 'apkCertSha256', 'catalogSpkiSha256')
+        if (not isinstance(fixture, dict) or set(fixture) != {*digest_fields, 'expiresAt'}
+                or any(not isinstance(fixture[field], str) or not re.fullmatch(r'[a-f0-9]{64}', fixture[field])
+                       for field in digest_fields)
+                or type(fixture['expiresAt']) is not int or fixture['expiresAt'] <= int(time.time())):
+            ap.error('invalid QA fixture pins or expiry')
+        root_pin = digest(args.key_list/'store-root.der')
+        if (root_pin != fixture['rootSha256'] or digest(args.key_list/'keys.txt') != fixture['keysSha256']
+                or root_pin in {digest(ROOT/'store/keys/store-root.der'),
+                                'a67d9d2cdadf353524d8b16c8f36d666a8d4004772d835994d1031ee2e347d6f'}):
+            ap.error('QA fixture requires its pinned synthetic root and key list')
     if args.store_only and (args.home_only or args.unsigned_home):
         ap.error('--store-only cannot build Home')
     if args.unsigned_home:
@@ -348,9 +378,22 @@ def main():
     fp=None
     if not args.unsigned_home:
         run([args.java/'javac','-d',out,ROOT/'android/SignCatalog.java'])
-        # SignCatalog emits only a public certificate fingerprint.
-        probe=out/'probe';probe.write_bytes(b'fingerprint')
-        fp=apk_key_sign(probe,out/'apk-key.der',out/'probe.sig',capture_output=True).stdout.strip()
+        if fixture is not None:
+            def inspect_certificate(keystore, alias, pass_env):
+                result = run([args.java/'java', '-cp', out, 'SignCatalog', '--inspect',
+                              keystore, alias, pass_env], capture_output=True).stdout
+                return result.splitlines()
+            fp, apk_spki = inspect_certificate(key, args.key_alias, args.keystore_pass_env)
+            _, catalog_spki = inspect_certificate(args.catalog_keystore, args.catalog_key_alias,
+                                                  args.catalog_pass_env)
+            if (fp != fixture['apkCertSha256'] or catalog_spki != fixture['catalogSpkiSha256']
+                    or catalog_spki not in key_list['catalogKeys'] or fixture['expiresAt'] > key_list['expiresAt']
+                    or apk_spki in {key_list['root'], catalog_spki, *key_list['pointerKeys']}):
+                raise SystemExit('QA fixture signing identities, roles or expiry differ from the pins')
+        else:
+            # SignCatalog emits only a public certificate fingerprint.
+            probe=out/'probe';probe.write_bytes(b'fingerprint')
+            fp=apk_key_sign(probe,out/'apk-key.der',out/'probe.sig',capture_output=True).stdout.strip()
         if not re.fullmatch(r'[a-f0-9]{64}',fp):raise SystemExit('signing key could not be read')
     def build(kind,pkg,activity):
         stage=out/f'{kind}-v{args.version}';stage.mkdir(exist_ok=True);classes=stage/'classes';classes.mkdir(exist_ok=True);gen=stage/'gen';gen.mkdir(exist_ok=True);dex=stage/'dex';dex.mkdir(exist_ok=True)
@@ -397,6 +440,48 @@ def main():
             if 'CN=Android Debug' in certs:raise SystemExit('--release refuses the Android debug identity')
             if 'application-debuggable' in run([tools/'aapt2','dump','badging',apk],capture_output=True).stdout:raise SystemExit(f'{kind} APK is debuggable')
         return apk
+    def write_store_catalog(catalog):
+        raw=json.dumps(catalog,ensure_ascii=False,separators=(',',':'));(assets/'catalog.json').write_text(raw)
+        if key_list:
+            catalog_sign(assets/'catalog.json',out/'catalog-role-key.der',assets/'catalog.sig',stdout=subprocess.DEVNULL)
+            catalog_key_id=digest(out/'catalog-role-key.der')
+            if catalog_key_id not in key_list['catalogKeys']:raise SystemExit('the catalog key is not listed for the catalog role in --key-list')
+            for name in ('store-root.der','keys.txt','keys.sig'):shutil.copyfile(args.key_list/name,assets/name)
+            (assets/'catalog-key.der').unlink(missing_ok=True)
+            trust={'mode':'key-list','sequence':key_list['sequence'],'expiresAt':key_list['expiresAt'],'root':key_list['root'],'catalogKey':catalog_key_id,'pointerKeys':key_list['pointerKeys']}
+            b64=lambda name:base64.b64encode((assets/name).read_bytes()).decode()
+            trust_js='window.ItonamiKeyList='+json.dumps({'root':b64('store-root.der'),'raw':b64('keys.txt'),'signature':b64('keys.sig')})+';'
+        (assets/'catalog-data.js').write_text('window.ItonamiCatalogRaw='+json.dumps(raw,ensure_ascii=False)+';window.ItonamiCatalog=JSON.parse(window.ItonamiCatalogRaw);window.ItonamiCatalogSignature='+json.dumps(base64.b64encode((assets/'catalog.sig').read_bytes()).decode())+';'+trust_js+'\n')
+        return trust
+    if fixture is not None:
+        catalog = {
+            'schema': 'itonami.store.bundled.v1',
+            'revision': args.version,
+            'expiresAt': fixture['expiresAt'],
+            'apps': [{
+                'id': 'network.itonami.qastorefixture',
+                'name': 'Store QA metadata',
+                'versionCode': 1,
+                'versionName': '1',
+                'artifacts': [],
+            }],
+        }
+        trust = write_store_catalog(catalog)
+        store = build('store', args.store_package, 'network.awai.store.StoreActivity')
+        report = {
+            'schema': 'awai.android.build.v1',
+            'profile': 'qa-store-self-update',
+            'version': args.version,
+            'storePackage': args.store_package,
+            'debuggable': False,
+            'publicSignerSha256': fp,
+            'catalogSha256': digest(assets/'catalog.json'),
+            'trust': trust,
+            'artifacts': {store.name: {'sha256': digest(store), 'bytes': store.stat().st_size}},
+        }
+        (out/f'build-v{args.version}.json').write_text(json.dumps(report, indent=2)+'\n')
+        print(json.dumps(report, indent=2))
+        return
     if args.home_only:
         home=build('home','network.awai.home','network.awai.home.HomeActivity')
         report={'schema':'awai.android.home-build.v1','version':args.version,'publicSignerSha256':fp,'runtime':pins,'artifacts':{home.name:{'sha256':digest(home),'bytes':home.stat().st_size}},'identitySourceSha256':digest(ROOT/'android/client/identity-entry.js'),'identityVerifierSha256':digest(ROOT/'otehon/shell/src/identity/link.js'),'deviceSourceSha256':digest(ROOT/'otehon/shell/src/identity/device.js')}
@@ -599,17 +684,7 @@ def main():
             shutil.copyfile(source, assets / target_asset)
             listed.append({'id':profile['id'],'name':profile['name'],'description':descriptions[name],'publisher':PUBLISHER,'versionCode':a['versionCode'],'versionName':a['versionName'],'artifacts':[{k:a[k] for k in ['bytes','sha256','signerSha256']}|{'asset':target_asset,'platform':'android','runtime':'android','kind':'apk'}]})
     catalog={'schema':'itonami.store.bundled.v1','revision':revision,'expiresAt':int(time.time())+30*86400,'apps':listed}
-    raw=json.dumps(catalog,ensure_ascii=False,separators=(',',':'));(assets/'catalog.json').write_text(raw)
-    if key_list:
-        catalog_sign(assets/'catalog.json',out/'catalog-role-key.der',assets/'catalog.sig',stdout=subprocess.DEVNULL)
-        catalog_key_id=digest(out/'catalog-role-key.der')
-        if catalog_key_id not in key_list['catalogKeys']:raise SystemExit('the catalog key is not listed for the catalog role in --key-list')
-        for name in ('store-root.der','keys.txt','keys.sig'):shutil.copyfile(args.key_list/name,assets/name)
-        (assets/'catalog-key.der').unlink(missing_ok=True)
-        trust={'mode':'key-list','sequence':key_list['sequence'],'expiresAt':key_list['expiresAt'],'root':key_list['root'],'catalogKey':catalog_key_id,'pointerKeys':key_list['pointerKeys']}
-        b64=lambda name:base64.b64encode((assets/name).read_bytes()).decode()
-        trust_js='window.ItonamiKeyList='+json.dumps({'root':b64('store-root.der'),'raw':b64('keys.txt'),'signature':b64('keys.sig')})+';'
-    (assets/'catalog-data.js').write_text('window.ItonamiCatalogRaw='+json.dumps(raw,ensure_ascii=False)+';window.ItonamiCatalog=JSON.parse(window.ItonamiCatalogRaw);window.ItonamiCatalogSignature='+json.dumps(base64.b64encode((assets/'catalog.sig').read_bytes()).decode())+';'+trust_js+'\n')
+    trust = write_store_catalog(catalog)
     store=build('store',args.store_package,'network.awai.store.StoreActivity')
     built=[store]
     if not args.store_only:
