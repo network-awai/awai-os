@@ -169,3 +169,13 @@ test('D31: fixed bars stack on measured heights, not rem offsets (AWAI-4358)',()
   const p2={style:{}}; t.fitDock({querySelector:(s)=>s==='.tk-tabs'?nav:null},p2);
   assert.equal(p2.style.paddingBlockEnd,`${92+16}px`);
 });
+
+test('D87/D88: failures are explained, and a lost answer to a sent transaction is not called unsent (AWAI-4358)',async()=>{
+  const m=t;
+  assert.match(m.failureText(new TypeError('Failed to fetch')),/ノードに接続できません/);
+  assert.match(m.failureText(new SyntaxError('Unexpected token <')),/応答を確認できません/);
+  assert.equal(m.failureText(Error('ノードが 503 を返しました。')),'ノードが 503 を返しました。');
+  assert.match(m.sendFailureNotice(m.markSendFailure(new TypeError('Failed to fetch'))).body,/届いた可能性/);
+  for(const text of ['client operation was not approved','another client operation is awaiting consent'])assert.equal(m.markSendFailure(Error(text)).outcomeUnknown,undefined);
+  assert.equal(m.sendFailureNotice(Error('x')).title,'送信できませんでした');
+});
