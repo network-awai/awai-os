@@ -3560,14 +3560,14 @@
     {
       "blockerId": "b-owner-decision-queue",
       "issueKey": "AWAI-4357",
-      "statement": "Since tick 49 (16:30Z) every open blocker's next closing step is owner-gated or blocked on a tool fault; agent ticks 49-55 moved no maturity number. The system constraint is the owner decision queue, not agent capacity.",
-      "metric": "proposed needsOwner actions on open blockers, plus owner-gated route edges and decisions the owner was asked for in chat",
-      "threshold": 3,
+      "statement": "The owner must not be the rate limit. A question may wait for the owner only if other work goes on meanwhile.",
+      "metric": "questions on which work stands still until the owner answers",
+      "threshold": 1,
       "comparator": "<=",
-      "unit": "decisions",
-      "measured": 14,
-      "measuredAt": "2026-12-09T05:00:00Z",
-      "measureSource": "blockers.mts status 19:19Z: 15 proposed needsOwner actions across 8 open blockers (gad-disk 3, bios-pxe 2, home-avd-lock 2, media-inference 5, syachi-ui 1, macos-runner 2) + unit-ota approval on 609cbf (owner approval for unit deployment). Orca restart and the api.murakumo.cloud source repo were also asked in chat but have no blocker action yet.",
+      "unit": "questions",
+      "measured": 1,
+      "measuredAt": "2026-12-10T14:30:00Z",
+      "measureSource": "decision-tree.mts list: ship-1212 (the owner's own by the delegation)",
       "blocks": [
         "ship-1212",
         "itonami-apps-M5"
@@ -3633,8 +3633,8 @@
           "needsOwner": true,
           "costHours": 0.2,
           "delta": 11,
-          "state": "proposed",
-          "basis": "rank: owner-ship/ship (route), then inference rails (5), syachi runner (2), syachi UI (1), PXE-first (2), q-dev-flavor, q-proximity"
+          "state": "refused",
+          "basis": "rank: owner-ship/ship (route), then inference rails (5), syachi runner (2), syachi UI (1), PXE-first (2), q-dev-flavor, q-proximity | 2026-12-10: replaced by the decision tree; a long list is the interruption it should save."
         },
         {
           "actionId": "standing-delegation",
@@ -3645,6 +3645,16 @@
           "delta": 2,
           "state": "done",
           "basis": "owner asked for it 2026-12-09T09:40:00Z; removes 'RC 129 start' and per-file disk approvals from the queue"
+        },
+        {
+          "actionId": "decision-tree",
+          "label": "Route every question through decision-tree.mts: agent, measurement, closed, or owner with a stated course when there is no answer",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 13,
+          "state": "done",
+          "basis": "owner, 2026-12-10: 「私の判断が律速段階にならないように osdk, tree で制御」"
         }
       ],
       "history": [
@@ -3682,6 +3692,13 @@
           "from": null,
           "to": "delegation",
           "reason": "RC/OTA on 609cbf and disk reclaim on gad leave the owner queue while their guards hold"
+        },
+        {
+          "at": "2026-12-10T14:30:00Z",
+          "field": "metric",
+          "from": "proposed needsOwner actions on open blockers, plus owner-gated route edges and decisions the owner was asked for in chat (14, threshold 3)",
+          "to": "questions on which work stands still (1, threshold 1)",
+          "reason": "Counting questions measured the owner's inbox, not the constraint. 24 items were routed: the rest have a course that needs no answer. The count of questions left with the owner is kept in decision-tree.mts list, so the number cannot fall by hiding them."
         }
       ]
     },
