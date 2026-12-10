@@ -2,6 +2,7 @@
   "schema": "itonami.mcp-app.apps.v1",
   "note": "Awai apps this Itonami MCP app connects. Each entry is an operations module the Awai app ships (AWAI-4389).",
   "apps": [
-    { "appId": "network.itonami.yotei", "prefix": "yotei", "operations": "../../apps/yotei/operations/yotei.mts" }
+    { "appId": "network.itonami.yotei", "prefix": "yotei", "operations": "../../apps/yotei/operations/yotei.mts" },
+    { "appId": "network.itonami.tanaoroshi", "prefix": "tanaoroshi", "operations": "../../apps/tanaoroshi/operations/tanaoroshi.mts" }
   ]
 }

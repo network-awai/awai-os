@@ -1,0 +1,196 @@
+// Tanaoroshi's supervisor (AWAI-4392): measures worktrees and free space on this Mac and on gad, decides what comes first
+// (src/tanaoroshi/control.cljc), and removes the worktrees that the collection rule in AGENTS.md allows.
+//
+//   node supervisor/supervisor.mts measure            measure, decide, write latest.json and one history line
+//   node supervisor/supervisor.mts collect [--apply]  list, or remove, the worktrees that may go; every check runs again first
+//
+// It never commits, pushes, merges or deletes anything else. Those are the worker's steps (skill worktree-finish).
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { appendFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { homedir, platform } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import * as control from "../src/control.js";
+
+const HOME = homedir(), FOREST = join(HOME, "github");
+export const ORGS = ["network-awai", "kotoba-lang", "cloud-itonami", "com-junkawasaki"];
+/** Regenerable content a removal may take with it. Everything else keeps the worktree. */
+export const JUNK = /(^|\/)(__pycache__|\.wrangler|node_modules|\.DS_Store|\.pytest_cache)(\/|$)|\.pyc$/;
+const IDLE_HOURS = 6;
+const state = () => join(process.env.TANAOROSHI_HOME ?? join(HOME, "Library/Application Support/network.itonami.tanaoroshi"), "supervisor");
+
+type Run = { ok: boolean; out: string };
+const run = (cmd: string, args: string[], ms = 60000): Promise<Run> => new Promise((done) =>
+  execFile(cmd, args, { timeout: ms, maxBuffer: 64 << 20, encoding: "utf8" }, (e, out) => done({ ok: !e, out: String(out ?? "").trimEnd() })));
+const git = (dir: string, ...a: string[]) => run("git", ["--no-optional-locks", "-C", dir, ...a]);
+async function pool<T, R>(xs: T[], n: number, f: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = []; let i = 0;
+  await Promise.all(Array.from({ length: n }, async () => { while (i < xs.length) { const k = i++; out[k] = await f(xs[k]); } }));
+  return out;
+}
+
+export type Pr = { number: number; state: string; isDraft: boolean; headRefOid: string; mergeable: string };
+export type Worktree = { repo: string; path: string; head: string; branch: string; locked: boolean; broken: boolean; dirty: number | null; left: string[]; ignored: string[]; ancestor: boolean;
+  unpushed: number | null; idleHours: number; busy: boolean; prs: Pr[] | null; hold?: string; pr?: string | null; merged?: boolean; stage?: string };
+
+/** Why this worktree must stay whatever its Git state, or undefined. */
+export function holdReason(w: Worktree, keep: string[]): string | undefined {
+  const [org, name] = w.repo.replace(FOREST + "/", "").split("/");
+  if (!ORGS.includes(org)) return "所有していない組織のリポジトリ";
+  if (name === "hikari-baito-ludo") return "一括処理の対象外のリポジトリ";
+  if (w.path.startsWith("/Volumes/")) return "外付けディスク（Decision #511 で読み取りのみ）";
+  if (w.path.startsWith(join(HOME, "orca"))) return "Orca が管理している";
+  if (w.broken) return "Git の情報が壊れている";
+  if (w.locked) return "ロック中";
+  if (keep.some((k) => w.path === k || w.path.startsWith(k + "/"))) return "残す一覧に入っている";
+  if (w.busy) return "使用中のプロセスがある";
+  if (w.idleHours < IDLE_HOURS) return `${IDLE_HOURS} 時間以内に使われた`;
+  if (w.prs === null && w.branch) return "PR の状態を確認できない";
+}
+/** The rule: clean, and HEAD is a merged PR's head or already in the default branch. */
+export const merged = (w: Worktree) => w.ancestor || (w.prs ?? []).some((p) => p.state === "MERGED" && p.headRefOid === w.head) && !(w.prs ?? []).some((p) => p.state === "OPEN");
+/** Removal also deletes ignored files without a word, so they must be regenerable. */
+export const removable = (w: Worktree) => !w.hold && w.dirty === 0 && merged(w) && w.ignored.length === 0;
+
+/** The bot-evidence rule: nothing is left but evidence, so it moves out and the worktree goes. Untracked source is not evidence. */
+export const evidenceOnly = (w: Worktree, tracked: number) => !w.hold?.match(/^(?!Git が無視)/) && merged(w) && w.idleHours >= 24 && tracked === 0 && w.left.length > 0 &&
+  w.left.every((f) => /(^|\/)\.agent-output\//.test(f) || /(^|\/)pnpm-lock\.yaml$/.test(f) || w.ignored.includes(f));
+
+export function classify(w: Worktree, keep: string[]): Worktree {
+  const open = (w.prs ?? []).find((p) => p.state === "OPEN");
+  w.hold = holdReason(w, keep); w.merged = merged(w);
+  w.pr = open ? (!open.isDraft && open.mergeable === "MERGEABLE" ? "ready" : "open") : null;
+  if (!w.hold && w.merged && w.dirty === 0 && w.ignored.length) w.hold = "Git が無視するファイルが残っている";
+  w.stage = control.stage(w);
+  return w;
+}
+
+async function inspect(w: Worktree, cwds: string[], commands: string): Promise<Worktree> {
+  if (w.broken || !existsSync(w.path)) return { ...w, broken: true };
+  const st = await git(w.path, "status", "--porcelain", "-z", "--no-renames", "--ignored=traditional", "-uall");
+  const lines = st.out.split("\0").filter(Boolean), name = (l: string) => l.slice(3);
+  const left = (l: string) => !JUNK.test(name(l));
+  w.dirty = st.ok ? lines.filter((l) => !l.startsWith("!!")).filter((l) => !l.startsWith("??") || left(l)).length : null;
+  // What is left besides tracked files; null dirty or a changed tracked file keeps the worktree out of both lists.
+  w.left = lines.filter((l) => (l.startsWith("??") || l.startsWith("!!")) && left(l)).map(name);
+  w.ignored = lines.filter((l) => l.startsWith("!!") && left(l)).map(name);
+  const def = (await git(w.repo, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD")).out || "origin/main";
+  w.ancestor = (await git(w.path, "merge-base", "--is-ancestor", "HEAD", def)).ok;
+  const un = await git(w.path, "rev-list", "--count", "HEAD", "--not", "--remotes=origin"); w.unpushed = un.ok ? Number(un.out) : null;
+  const gitdir = (await git(w.path, "rev-parse", "--absolute-git-dir")).out;
+  const times = [w.path, join(gitdir, "index"), join(gitdir, "logs/HEAD")].map((p) => { try { return statSync(p).mtimeMs; } catch { return 0; } });
+  w.idleHours = Math.max(0, (Date.now() - Math.max(...times)) / 3.6e6);
+  let real = w.path; try { real = realpathSync(w.path); } catch {}
+  w.busy = cwds.some((c) => [w.path, real].some((p) => c === p || c.startsWith(p + "/"))) || [w.path, real].some((p) => commands.split(p).slice(1).some((rest) => !/^[\w.-]/.test(rest)));
+  if (w.branch && ORGS.includes(w.repo.replace(FOREST + "/", "").split("/")[0])) {
+    const slug = (await git(w.repo, "remote", "get-url", "origin")).out.match(/github\.com[:/]+([^/]+\/[^/]+?)(\.git)?$/)?.[1];
+    const r = slug ? await run("gh", ["pr", "list", "-R", slug, "--head", w.branch, "--state", "all", "--json", "number,state,isDraft,headRefOid,mergeable"]) : { ok: false, out: "" };
+    w.prs = r.ok ? JSON.parse(r.out) : null;
+  }
+  return w;
+}
+
+async function worktrees(only?: string): Promise<{ list: Worktree[]; stashes: number }> {
+  const repos = readdirSync(FOREST).filter((o) => !["wt", "workspaces"].includes(o)).flatMap((o) => { try { return readdirSync(join(FOREST, o)).map((r) => join(FOREST, o, r)); } catch { return []; } })
+    .filter((r) => { try { return statSync(join(r, ".git")).isDirectory(); } catch { return false; } });
+  let list: Worktree[] = [], stashes = 0;
+  await pool(repos, 6, async (repo) => {
+    const [l, s] = await Promise.all([git(repo, "worktree", "list", "--porcelain"), git(repo, "stash", "list")]);
+    stashes += s.out.split("\n").filter(Boolean).length;
+    for (const block of l.out.split("\n\n").slice(1)) {
+      const f = Object.fromEntries(block.split("\n").map((x) => [x.split(" ")[0], x.slice(x.indexOf(" ") + 1)])), path = f.worktree;
+      if (path && (!only || only === path)) list.push({ repo, path, head: f.HEAD ?? "", branch: (f.branch ?? "").replace("refs/heads/", ""), locked: "locked" in f, broken: "prunable" in f,
+        dirty: null, left: [], ignored: [], ancestor: false, unpushed: null, idleHours: 0, busy: false, prs: null });
+    }
+  });
+  await pool([...new Set(list.map((w) => w.repo))].filter((r) => ORGS.includes(r.replace(FOREST + "/", "").split("/")[0])), 6, (r) => run("git", ["-C", r, "fetch", "-q", "origin"], 120000));
+  const cwds = (await run("lsof", ["-Fn"])).out.split("\n").filter((l) => l.startsWith("n/")).map((l) => l.slice(1));
+  // A path in a running command, its environment or a launch agent is in use too. Only matched here, never stored.
+  const ps = (await run("ps", ["-Eaxww", "-o", "command="])).out, agents = (await run("sh", ["-c", "cat ~/Library/LaunchAgents/*.plist 2>/dev/null"])).out;
+  // With no list of running processes nothing can be called idle.
+  const keepFile = join(state(), "keep.txt"), keep = existsSync(keepFile) ? readFileSync(keepFile, "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")) : [];
+  list = (await pool(list, 6, (w) => inspect(w, cwds, ps + "\n" + agents))).map((w) => classify(w, cwds.length && ps ? keep : [w.path]));
+  return { list, stashes };
+}
+
+const GAD = `df -Pk / | tail -1 | awk '{print $2,$4}'; find / -xdev -name .git -type f -not -path '*/.gitlibs/*' -not -path '*/node_modules/*' -exec grep -l '/worktrees/' {} + 2>/dev/null | grep -v mithril`;
+async function disks(before: Record<string, string>) {
+  const mac = await run("df", ["-Pk", "/System/Volumes/Data"]), gad = await run("ssh", ["-n", "-o", "ConnectTimeout=10", "gad", GAD], 90000);
+  const kib = (s: string | undefined) => (s && Number.isFinite(Number(s)) ? Math.round((Number(s) / 1048576) * 10) / 10 : null);
+  const m = mac.out.split("\n").at(-1)?.split(/\s+/) ?? [], g = gad.out.split("\n"), gd = g[0]?.split(" ") ?? [];
+  return { disks: [{ id: "mac", name: "Mac の内蔵 SSD", freeGiB: kib(m[3]), sizeGiB: kib(m[1]) }, { id: "gad", name: "gad の内蔵 SSD", freeGiB: kib(gd[1]), sizeGiB: kib(gd[0]) }]
+    .map((d) => ({ ...d, before: before[d.id] ?? null })), gadWorktrees: gd[1] ? g.slice(1).filter(Boolean).map((p) => p.replace(/\/\.git$/, "")) : null };
+}
+
+async function measure() {
+  mkdirSync(state(), { recursive: true });
+  const latest = join(state(), "latest.json"), prev = existsSync(latest) ? JSON.parse(readFileSync(latest, "utf8")) : null;
+  const before = Object.fromEntries((prev?.levels?.disks ?? []).map((d: any) => [d.id, d.level]));
+  const [w, d] = await Promise.all([worktrees(), disks(before)]);
+  const count = d.gadWorktrees === null ? null : w.list.length + d.gadWorktrees.length;
+  const queue = w.list.map((x) => ({ path: x.path.replace(HOME, "~"), repo: x.repo.replace(FOREST + "/", ""), branch: x.branch, stage: x.stage, hold: x.hold ?? null, idleHours: Math.round(x.idleHours), prs: (x.prs ?? []).filter((p) => p.state === "OPEN").map((p) => p.number) }));
+  const plan = control.plan({ worktrees: count ?? w.list.length, disks: d.disks, queue });
+  const hist = join(state(), "history.jsonl"), line = { at: new Date().toISOString(), worktrees: count, mac: d.disks[0].freeGiB, gad: d.disks[1].freeGiB, constraint: plan.constraint };
+  const past = existsSync(hist) ? readFileSync(hist, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
+  const week = [...past, line].filter((x) => Date.parse(x.at) > Date.now() - 7 * 864e5), mean = (k: string) => { const v = week.map((x) => x[k]).filter((n) => typeof n === "number"); return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null; };
+  const reading = { at: line.at, limits: control.limits, ...plan, disks: d.disks, perHost: { mac: w.list.length, gad: d.gadWorktrees?.length ?? null }, stashes: w.stashes,
+    stages: Object.fromEntries(control.stages.map((s: string) => [s, queue.filter((q) => q.stage === s).length])), heldFor: queue.filter((q) => q.stage === "held"), mean: { worktrees: mean("worktrees"), mac: mean("mac"), gad: mean("gad"), readings: week.length } };
+  writeFileSync(latest + ".tmp", JSON.stringify(reading, null, 1), { mode: 0o600 }); renameSync(latest + ".tmp", latest);
+  appendFileSync(hist, JSON.stringify(line) + "\n", { mode: 0o600 });
+  return reading;
+}
+
+const sha256 = (file: string): Promise<string> => new Promise((ok, no) => { const h = createHash("sha256"); createReadStream(file).on("data", (d) => h.update(d)).on("end", () => ok(h.digest("hex"))).on("error", no); });
+function files(p: string): string[] {
+  const s = lstatSync(p);
+  return s.isDirectory() ? readdirSync(p).flatMap((n) => files(join(p, n))) : s.isFile() ? [p] : [];
+}
+/** Move what is left to workspaces, with checksums taken before and checked after. Same disk, so it is a rename. */
+async function moveEvidence(w: Worktree): Promise<string> {
+  const dest = join(FOREST, "workspaces/worktree-evidence", w.path.replace(FOREST + "/wt/", "").replace(/^\//, ""));
+  if (existsSync(dest)) throw new Error(`already there: ${dest}`);
+  const sums: string[] = [];
+  for (const rel of w.left) for (const f of files(join(w.path, rel))) sums.push(`${await sha256(f)}  ${f.slice(w.path.length + 1)}`);
+  for (const rel of w.left.map((r) => r.replace(/\/$/, ""))) { mkdirSync(dirname(join(dest, rel)), { recursive: true }); renameSync(join(w.path, rel), join(dest, rel)); }
+  // Git counts a folder that only holds empty folders as untracked. rmdir refuses anything else.
+  const prune = (d: string) => { if (lstatSync(d, { throwIfNoEntry: false })?.isDirectory()) { for (const n of readdirSync(d)) prune(join(d, n)); if (!readdirSync(d).length) rmdirSync(d); } };
+  for (const top of new Set(w.left.map((r) => r.slice(0, r.indexOf(".agent-output/") + 13)))) if (top.endsWith(".agent-output")) prune(join(w.path, top));
+  for (const l of sums) if ((await sha256(join(dest, l.slice(66)))) !== l.slice(0, 64)) throw new Error(`checksum differs: ${l.slice(66)}`);
+  writeFileSync(join(dest, "SHA256SUMS"), sums.join("\n") + "\n");
+  writeFileSync(join(dest, "README.md"), `# ${w.path.replace(HOME, "~")}\n\nFiles left in this worktree when Tanaoroshi's supervisor removed it on ${new Date().toISOString()}.\nRepository ${w.repo.replace(FOREST + "/", "")}, branch ${w.branch || "(detached)"}, HEAD ${w.head}.\n`);
+  return dest;
+}
+
+async function collect(apply: boolean) {
+  const { list } = await worktrees(), out: any[] = [];
+  const tracked = async (w: Worktree) => { const r = await git(w.path, "status", "--porcelain", "-uno"); return r.ok ? r.out.split("\n").filter(Boolean).length : -1; };
+  for (const w of list) {
+    const plain = removable(w), evidence = !plain && !w.broken && w.left.length > 0 && evidenceOnly(w, await tracked(w));
+    if (!plain && !evidence) continue;
+    if (!apply) { out.push({ path: w.path, branch: w.branch, idleHours: Math.round(w.idleHours), removed: false, evidence: evidence ? w.left.slice(0, 6) : undefined }); continue; }
+    let moved: string | undefined;
+    if (evidence) {
+      const [now] = (await worktrees(w.path)).list;
+      if (!now || now.head !== w.head || !evidenceOnly(now, await tracked(now))) { out.push({ path: w.path, removed: false, why: "状態が変わった" }); continue; }
+      try { moved = await moveEvidence(now); } catch (e: any) { out.push({ path: w.path, removed: false, why: e.message }); continue; }
+    }
+    const [again] = (await worktrees(w.path)).list; // the state may have changed since the list was made
+    if (again && moved && again.hold?.startsWith(`${IDLE_HOURS} 時間`)) again.hold = undefined; // the move itself touched it
+    if (!again || !removable(again) || again.head !== w.head) { out.push({ path: w.path, removed: false, why: again?.hold ?? "状態が変わった", evidence: moved }); continue; }
+    const r = await run("git", ["-C", w.repo, "worktree", "remove", w.path], 300000);
+    const b = r.ok && w.branch ? await run("git", ["-C", w.repo, "branch", "-D", w.branch]) : null; // allowed: HEAD equals the merged head (JUN-1596)
+    out.push({ path: w.path, branch: w.branch, head: w.head, removed: r.ok, branchRemoved: b?.ok ?? null, evidence: moved });
+    mkdirSync(state(), { recursive: true });
+    appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ at: new Date().toISOString(), ...out.at(-1) }) + "\n", { mode: 0o600 });
+  }
+  return out;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  if (platform() !== "darwin") { console.error("runs on the Mac"); process.exit(3); }
+  const cmd = process.argv[2];
+  if (cmd === "measure") { const r = await measure(); console.log(JSON.stringify({ at: r.at, levels: r.levels, constraint: r.constraint, priorities: r.priorities, admit: r.admit, perHost: r.perHost, stages: r.stages, stashes: r.stashes, mean: r.mean }, null, 1)); }
+  else if (cmd === "collect") for (const r of await collect(process.argv.includes("--apply"))) console.log(JSON.stringify(r));
+  else { console.error("usage: supervisor.mts measure | collect [--apply]"); process.exit(2); }
+}

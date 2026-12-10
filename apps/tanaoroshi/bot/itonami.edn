@@ -1,0 +1,5 @@
+{:itonami/schema "cloud.itonami.profile.v1"
+ :profile/id "tanaoroshi"
+ :runtime {:engine :itonami-agent :scheduler :itonami}
+ :capabilities []
+ :authority {:default-decision :blocked}}
