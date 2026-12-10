@@ -6,6 +6,7 @@
   ],
   "permissions": [
     "allow-awai-host-info",
+    "allow-awai-host-account",
     "allow-awai-local-inference",
     "allow-awai-inference-broker",
     "allow-awai-setup-state",
