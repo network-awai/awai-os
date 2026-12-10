@@ -5775,7 +5775,7 @@
           "costHours": 3,
           "delta": -1,
           "state": "proposed",
-          "basis": "AWAI-4308 option 3. Code on main: #1090 (DISALLOW_FACTORY_RESET from Setup Wizard), unit tests only. Left: build the APK, platform signature, VM checks, a new RC; RC 131 does not have it. It does not cover requests made by Android itself."
+          "basis": "AWAI-4308 option 3. Code on main: #1090 (DISALLOW_FACTORY_RESET from Setup Wizard), unit tests only. Built 2026-12-10T18:27Z from main db0e7253 (APK aece38d3, test key; the manifest holds the receiver in its own process). Left: platform signature, VM checks, a new RC; RC 131 does not have it. The fix only runs on Generic_x86_64, so the arm64 emulator cannot check it. It does not cover requests made by Android itself."
         },
         {
           "actionId": "ship-with-known-erase",
@@ -5808,6 +5808,11 @@
           "at": "2026-12-10T17:19:00Z",
           "measured": 1,
           "note": "Still 1. The fix is on main (#1090) but no build has it, and it has not run on a VM or a unit."
+        },
+        {
+          "at": "2026-12-10T18:49:00Z",
+          "measured": 1,
+          "note": "Still 1. The Setup Wizard APK with the fix builds, but it is signed with a test key only and has not run. The platform signature waits for the owner to unlock 1Password, as RC 132 does."
         }
       ]
     }
