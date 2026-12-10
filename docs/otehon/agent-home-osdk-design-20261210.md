@@ -80,7 +80,7 @@ Syachi の `SyachiSession` と `SyachiMessage` に当たるものは、営の on
 | 8 macOS の位置づけ | 影響なし（Home は Android の Awai OS だけ） |
 | 9 Manimani の package ID | 1 と同じ |
 | 10 固定ページの作り方 | `HomePage.surface` の値（`home-drawn` か `embedded`） |
-| Figma の未決（ページ送りか「会話 / アプリ」の切り替えか） | 切り替えを採るなら `HomePage` は 2 つになり、`show-page` は切り替えになる |
+| ~~ページ送りか「会話 / アプリ」の切り替えか~~ | **決定（2026-12-10）**: スマートフォンはページ送り、PC は切り替え。`HomePage.layout` と `HomeView.layout` で表した（§7） |
 
 ## 5. 確かめたこと
 
@@ -91,6 +91,35 @@ Syachi の `SyachiSession` と `SyachiMessage` に当たるものは、営の on
 
 ## 6. 次の作業
 
-1. owner が決定 3 と 10、ページ送りか切り替えかを決める。
+1. owner が決定 3 と 10 を決める（ページ送りか切り替えかは 2026-12-10 に決定、§7）。
 2. 決まった後、Figma に足りない画面（接続先の設定、通知、使用量）を足すか決める。
 3. ontology を Home の `home-ontology.mts` に移し、action を host の操作につなぐ実装の課題を切る（12/12 の後の RC）。
+
+## 7. 決定: スマートフォンは案 A、PC は案 B（2026-12-10）
+
+owner の決定（[AWAI-3770](https://linear.app/kotobalabs/issue/AWAI-3770)、[AWAI-4386](https://linear.app/kotobalabs/issue/AWAI-4386)）:
+「スマホ版は A がいい感じですね。PC は B で。responsive に。」
+
+判断の材料は、両案を Figma に合わせた HTML の試作で再現し、同じ 4 つの作業を録画した比較（スマートフォン 411×917、PC 1280×800）。
+証跡は `github/workspaces/claude/awai-4385-home-patterns/`（README、SHA256SUMS）。Android の Home の録画ではない。
+
+| 作業 | スマホ A | スマホ B | PC A | PC B |
+| --- | --- | --- | --- | --- |
+| Wi-Fi の変更を頼み、許可する | 3 | 3 | 3 | 3 |
+| Yotei を開いて戻る（PC は閉じる） | 3 | 3 | 2 | 3 |
+| bot の様子を見る | 2 | できない | 0 | できない |
+| さっきの会話に戻る | 1 | 1 | 0 | 1 |
+
+ontology への反映:
+
+- 1 つの Home が 2 つの並びを持つ。`HomePage.layout` が `compact`（itonami / manimani / classic）か `expanded`（chat / apps）。
+- `HomeView.layout` と `widthDp` が今の並び。切り替えの幅は 840dp（Android の window size class の expanded の始まり）。
+  840dp はこの設計の解釈で、owner の指示は「responsive に」まで。
+- 幅をまたいでも、会話と開いている確認カードは残す（会話は営が持つので、Home は枠を差し替えるだけ）。
+- `show-page` は、compact ではスワイプとページ位置、expanded では帯の「会話 / アプリ」。
+
+未決:
+
+- 案 B には bot の様子（稼働中・待機・確認待ち）を出す画面が無い。PC で bot の様子をどこに出すか。
+- PC の画面は Figma に無い。試作の配置（左の帯と会話履歴）は案で、Figma に描くかどうかは別に決める。
+- 600〜840dp（タブレット、折りたたみ）は compact 側に入る。この幅で固定ページが使いやすいかは確かめていない。

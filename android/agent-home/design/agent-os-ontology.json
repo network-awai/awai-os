@@ -1006,7 +1006,7 @@
       "HomePage": {
         "objectType": {
           "displayMetadata": {
-            "description": "A fixed page of Awai Home: Itonami (bot status), Manimani (conversation, default) or classic home.",
+            "description": "A page of Awai Home. Phone: Itonami, Manimani (default), classic home. PC: chat, apps.",
             "displayName": "Home Page",
             "icon": {
               "type": "blueprint",
@@ -1024,6 +1024,36 @@
           "propertyTypes": {
             "pageId": {
               "apiName": "pageId",
+              "displayMetadata": {
+                "displayName": "PageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "layout": {
+              "apiName": "layout",
               "displayMetadata": {
                 "displayName": "PageId",
                 "visibility": "NORMAL"
@@ -1251,6 +1281,10 @@
                     "type": "column",
                     "column": "pageId"
                   },
+                  "layout": {
+                    "type": "column",
+                    "column": "layout"
+                  },
                   "title": {
                     "type": "column",
                     "column": "title"
@@ -1296,7 +1330,7 @@
       "HomeView": {
         "objectType": {
           "displayMetadata": {
-            "description": "Home's own navigation state.",
+            "description": "Home's own navigation state. Crossing the breakpoint keeps the conversation and any open confirmation.",
             "displayName": "Home View",
             "icon": {
               "type": "blueprint",
@@ -1326,6 +1360,62 @@
                   "supportsEfficientLeadingWildcard": false,
                   "supportsExactMatching": true
                 }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "layout": {
+              "apiName": "layout",
+              "displayMetadata": {
+                "displayName": "PageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "widthDp": {
+              "apiName": "widthDp",
+              "displayMetadata": {
+                "displayName": "Position",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
               },
               "typeClasses": [
                 {
@@ -1420,6 +1510,14 @@
                   "viewId": {
                     "type": "column",
                     "column": "viewId"
+                  },
+                  "layout": {
+                    "type": "column",
+                    "column": "layout"
+                  },
+                  "widthDp": {
+                    "type": "column",
+                    "column": "widthDp"
                   },
                   "currentPageId": {
                     "type": "column",
@@ -3387,7 +3485,7 @@
                 },
                 "enableLayoutUserSwitch": false
               },
-              "description": "Swipe or tap the page indicator to bring a fixed page to the front.",
+              "description": "Compact: swipe or tap the page indicator. Expanded: choose 会話 or アプリ on the rail.",
               "displayName": "Show Page",
               "icon": {
                 "type": "blueprint",
