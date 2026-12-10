@@ -1,0 +1,12 @@
+{
+  "name": "itonami",
+  "version": "0.1.0",
+  "description": "Itonami MCP app: connects the Awai apps on this device (Yotei first) to your agent, with their screens as MCP Apps.",
+  "author": { "name": "network-awai", "url": "https://github.com/network-awai" },
+  "repository": "https://github.com/network-awai/awai-os",
+  "license": "UNLICENSED",
+  "keywords": ["awai", "itonami", "mcp", "agenda"],
+  "mcpServers": {
+    "itonami": { "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/server.mts"] }
+  }
+}

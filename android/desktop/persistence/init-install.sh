@@ -5,26 +5,60 @@ pinned_profile=1
 pinned_sectors=500118192
 stage=/awai-install-image
 write_started=false
+diagnostics_file=/awai-installer-events.jsonl
 status() {
- echo "AWAI_BOOT_STAGE $1"
- echo "<6>AWAI_BOOT_STAGE $1" > /dev/kmsg
- if [ -d /awai-status ]; then echo "$1" > /awai-status/index.html; fi
+ stamp=$("$B" date +%s 2>/dev/null) || stamp=0
+ case "$stamp" in ""|*[!0-9]*) stamp=0;; esac
+ written=none
+ if [ "$write_started" = true ]; then written=started; fi
+ entry=$(printf '{"schema":"awai.installer.event.v1","medium":"pxe","at":%s,"stage":"%s","written":"%s","code":"%s"%s}' \
+  "$stamp" "$1" "$written" "${2:-}" "${verified_pin:-}")
+ printf '%s\n' "$entry" >> "$diagnostics_file"
+ printf '<6>AWAI_INSTALL_EVENT %s\n' "$entry" > /dev/kmsg
+ printf '<6>AWAI_BOOT_STAGE %s\n' "$1" > /dev/kmsg
+ if [ "${serial_diagnostics:-false}" = true ]; then
+  "$B" timeout 1 "$B" sh -c 'printf "AWAI_INSTALL_EVENT %s\r\n" "$1" > /dev/ttyS0' awai "$entry"
+ fi
+ if [ -d /awai-status ]; then printf '%s\n' "$1" > /awai-status/index.html; fi
+}
+finish() {
+ if [ "${recovery_shell:-false}" = true ]; then
+  exec "$B" sh 3>&- 4<&-
+ fi
+ exec "$B" tail -f /dev/null 3>&- 4<&-
 }
 fail() {
+ code=$1
+ case "$code" in ""|*[!a-z0-9-]*) code=preflight-refused;; esac
+ printf '<4>Awai installer: %s\n' "$1" > /dev/kmsg 2>/dev/null
+ status failed "$code"
  if [ "$write_started" = true ]; then
-  status "PARTIALLY WRITTEN $1 (disk contents unverified)"
+  echo "Installation stopped after writing began. Leave the SSD as it is and contact support."
+ elif [ "$code" = confirm-mismatch ]; then
+  echo "Installation cancelled. Nothing was written."
  else
-  status "REFUSED $1 (disk untouched)"
+  echo "Installation stopped before writing. Nothing was written to the SSD."
  fi
- exec "$B" sh 3>&- 4<&-
+ finish
 }
 
+umask 077
+exec 2>>/awai-installer-errors.log
 "$B" mount -t proc proc /proc || fail mount-proc
 "$B" mount -t sysfs sysfs /sys || fail mount-sys
 "$B" mount -t devtmpfs devtmpfs /dev || fail mount-dev
-exec </dev/console >/dev/console 2>&1
-
+exec </dev/console >/dev/console
+"$B" dmesg -n 3
+echo "Awai OS Meiji | Network installer"
 cmdline=$("$B" cat /proc/cmdline) || fail cmdline
+case " $cmdline " in *" awai.install.recovery-shell=1 "*) recovery_shell=true;; esac
+case " $cmdline " in
+ *" awai.installer.diagnostics=serial "*)
+  if [ -c /dev/ttyS0 ] && "$B" timeout 1 "$B" stty -F /dev/ttyS0 115200 cs8 -cstopb -parenb -crtscts -ixon -ixoff -opost clocal; then
+   serial_diagnostics=true
+  fi;;
+esac
+status started
 case " $cmdline " in *" awai.install.profile=$pinned_profile "*) ;; *) fail invalid-mode;; esac
 
 # NIC allowlist location: kernel arg wins, then environment, then the
@@ -125,7 +159,7 @@ check_second_disk() {
  [ "$sectors" -ge "$image_sectors" ] || fail target-too-small
  [ "$sectors" = "$target_sectors" ] || fail unexpected-capacity
  for partition in "/sys/block/$target"/*/partition; do
-  [ ! -f "$partition" ] || fail "target is not blank; deliberately blank the second disk before retrying"
+  [ ! -f "$partition" ] || fail target-not-blank
  done
 }
 
@@ -143,7 +177,7 @@ check_blank_target() {
  blank=true
  "$B" cmp -s - "/dev/$target" < "$blank_dir/zeros" || blank=false
  wait "$zero_pid" || blank=false
- [ "$blank" = true ] || fail "target is not blank; deliberately blank the second disk before retrying"
+ [ "$blank" = true ] || fail target-not-blank
 }
 
 recheck_second_disk() {
@@ -273,18 +307,21 @@ echo /awai/firmware > /sys/module/firmware_class/parameters/path || fail firmwar
 "$B" mkdir /awai-status || fail diagnostics-directory
 status lan-diagnostics-ready
 "$B" httpd -f -p 10.77.0.2:18092 -h /awai-status &
-"$B" sh /awai/stream-boot-log.sh || fail boot-log-start
+"$B" sh /awai/stream-boot-log.sh --installer-events || fail boot-log-start
 
 status image-verify-fetch
+echo "Preparing and checking the installation image."
 "$B" wget -q -O "$image" "$image_url" || fail image-fetch
 size=$("$B" stat -c %s "$image") || fail image-size
 [ "$size" = "$img_bytes" ] || fail image-size
 "$B" mount -o remount,ro "$stage" || fail image-staging-readonly
 digest=$("$B" sha256sum "$image") || fail image-hash
 [ "${digest%% *}" = "$image_sha" ] || fail image-digest
-status image-verified
-echo "AWAI_INSTALL_IMAGE_VERIFIED $image_sha"
-echo "To write $pinned_mode target $target ($sectors sectors) from $image_url, type the full image SHA-256:"
+verified_pin=$(printf ',"imageSha256":"%s","targetDevice":"%s","targetBytes":%s' \
+ "$image_sha" "$target" "$((pinned_sectors * 512))")
+status awaiting-confirmation
+echo "Ready to install to /dev/$target ($sectors sectors). Check the target SSD and use the confirmation code supplied with this installer."
+echo "Enter the full confirmation code, or press Enter to cancel:"
 IFS= read -r confirm || fail confirm-read
 [ "$confirm" = "$image_sha" ] || fail confirm-mismatch
 
@@ -292,6 +329,7 @@ write_and_verify() {
  # Track possible damage before dd can write to the target.
  write_started=true
  status install-write
+ echo "Installing Awai OS. Leave the computer powered on."
  if [ "$pinned_mode" = second ]; then
   "$B" dd if="$image" bs=512 count="$image_sectors" conv=notrunc >&3 || fail image-write
  else
@@ -299,6 +337,7 @@ write_and_verify() {
  fi
  "$B" sync || fail sync
  status install-readback
+ echo "Checking the installed system."
  readback=/awai-install-readback
  "$B" mkdir -m 700 "$readback" || fail readback-directory
  fifo=$readback/data
@@ -316,8 +355,8 @@ write_and_verify() {
  [ "$read_ok" = true ] || fail readback
  digest=$("$B" cat "$readback/sha256") || fail readback-hash
  [ "${digest%% *}" = "$image_sha" ] || fail readback-digest
- echo AWAI_INSTALL_COMPLETE
- echo "Installed image read back OK. Reboot and boot the installed disk under firmware. Staying in shell."
+ status done
+ echo "Installation verified. Restart and choose the installed SSD in the boot menu."
 }
 
 write_second_disk() {
@@ -332,4 +371,4 @@ if [ "$pinned_mode" = second ]; then
 else
  write_and_verify
 fi
-exec "$B" sh
+finish

@@ -140,6 +140,11 @@ public final class StoreInstrumentation extends Instrumentation {
         refuses(()->Catalog.assetFor("network.itonami.not.listed"),"unlisted network.itonami id with two segments refuses");
         check("packages/aozora.apk".equals(Catalog.assetFor("app.aozora")),"Aozora fixed bundled asset");
         check("online-aozora.apk".equals(Catalog.onlineFileFor("app.aozora")),"Aozora fixed online file");
+        check(Catalog.maxApkBytes("network.itonami.app") == 64 * 1024 * 1024, "legacy Itonami APK budget");
+        check(Catalog.maxFdroidApkBytes("network.itonami.app") == 96 * 1024 * 1024, "F-Droid Itonami APK budget");
+        check(Catalog.maxFdroidApkBytes("network.awai.store") == Catalog.maxApkBytes("network.awai.store"),
+                "F-Droid Store APK budget");
+        refuses(() -> Catalog.maxFdroidApkBytes("app.aozora"), "non-product app cannot use the F-Droid APK budget");
         check(Catalog.maxApkBytes("app.aozora")==64*1024*1024,"Aozora size limit");
         if (catalog.json().contains("\"app.aozora\"")) {
             check(catalog.verifiedApk(c,"app.aozora").length > 0,"Aozora APK bytes and package/signer/version");

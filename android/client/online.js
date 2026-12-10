@@ -84,12 +84,12 @@ export function onlineRuntime(base,pins,locale='ja') {
 export function createOnline(base,pins,locale='ja') {
   const lang=resolveLocale(locale);
   const runtime=onlineRuntime(base,pins,lang);
-  if(clientRuntimeProblems(runtime,['store-download'],location.origin).length)throw Error('配信操作の宣言を確認できません。');
+  if(clientRuntimeProblems(runtime,['store-download'],location.origin).length)throw Error(lang==='en'?'Unable to verify download operation declaration.':'配信操作の宣言を確認できません。');
   const broker=createClientOperationBroker({runtime,requestedCapabilities:['store-download'],approvedOperations:runtime.operations,
     hostSupportedOperations:runtime.operations.map(o=>[o.capability,o.service,o.operation]),consentHost:createClientConsentHost({locale:lang})});
   // Eligibility is a ceiling. Every invoke still requires the canonical trusted user choice.
   return {runtime,connectSrc:clientRuntimeConnectSrc(runtime,['store-download'],[],location.origin),async download(kind){
-    const pin=pinFor(pins,kind);if(!pin)throw Error('未宣言の取得です。');
+    const pin=pinFor(pins,kind);if(!pin)throw Error(lang==='en'?'Undeclared download target.':'未宣言の取得です。');
     const result=await broker.invoke({capability:'store-download',service:'itonami-distribution',operation:operationFor(kind)},{input:pin.url,init:{method:'GET'}});
     return new Uint8Array(await result.blob.arrayBuffer());
   }};

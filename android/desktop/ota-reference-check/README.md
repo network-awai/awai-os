@@ -18,11 +18,13 @@ Build host: Vultr `vc2-16c-64gb`. KVM host: Vultr bare metal, Xeon E-2286G, QEMU
 2. `ab-ota.sh`: build v2 (same source, `BUILD_NUMBER=awai-ota-test-v2`, new `BUILD_DATETIME`), then four packages with
    `ota_from_target_files`: v2 full, v1→v2 incremental, v2 full signed with a throwaway key, and v1 full (older).
    Packages are signed with the AOSP test key, the key the unsigned v1 disk image trusts.
-3. `ota-kvm.sh`: run the v1 disk under KVM (virtio disks, OVMF). `prepare` sets `android_insecure_adb=1`
+3. [`ota-kvm.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/ota-reference-check/ota-kvm.sh): run the v1 disk under KVM (virtio disks, OVMF). `prepare` sets `android_insecure_adb=1`
    in the device's `grubenv` so adb works without the on-screen confirmation. That is for this VM only.
 4. Apply with AOSP `system/update_engine/scripts/update_device.py`. This build has no `su` and adb is
    already root, so the copy used had `su 0` removed.
-5. `ota-more.sh`, `ota-more2.sh`: incremental, interrupted update, and a new slot that cannot boot.
+5. [`ota-more.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/ota-reference-check/ota-more.sh), [`ota-more2.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/ota-reference-check/ota-more2.sh): incremental, interrupted update, and a new slot that cannot boot.
+
+Steps 3 and 5 link the scripts at the last commit that has them; they were removed in AWAI-4384.
 
 ## Results
 

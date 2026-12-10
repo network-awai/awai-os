@@ -162,7 +162,8 @@ test('provider-side text and image refusal conditions map to RESULT_CANCELED wit
  // Confirmation Activity routes both modalities through ErrorCodes.of -> finishWith (RESULT_CANCELED)
  const activity=K('InferenceRequestActivity.kt');
  assert.match(activity,/if\(imageJob\)\{\s*val image=ImageModels\.generate\(this,requestId,prompt\)/,'InferenceRequestActivity dispatches image requests to ImageModels.generate');
- assert.match(activity,/\}else\{\s*val text=Models\.generate\(prompt,tokens\)/,'InferenceRequestActivity dispatches text requests to Models.generate');
+ assert.match(activity,/\}else\{\s*if \(caller == "network\.itonami\.app"\) Models\.prepareItonamiTextRequest\(this, requestId\)\s*val text=Models\.generate\(prompt,tokens\)/,
+  'Only Itonami text requests prepare an admitted local model before generation');
  assert.match(activity,/onFailure=\{finishWith\(ErrorCodes\.of\(it,"inference-unavailable"\)\)\}/,'failed text and image jobs map through ErrorCodes.of into finishWith');
  assert.match(activity,/private fun finishWith\(code:String\)\{[^}]*check\(code in ErrorCodes\.ALL\);setResult\(RESULT_CANCELED,Intent\(\)\.putExtra\("error",code\)\)/,'finishWith always checks ErrorCodes.ALL and returns RESULT_CANCELED with the fixed error code');
  assert.equal(activity.match(/setResult\(RESULT_OK/g).length,1,'RESULT_OK is set only by finishOk');

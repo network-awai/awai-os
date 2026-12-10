@@ -8,13 +8,13 @@ import {distributeUi} from '../../packages/awai-ui/distribute.mjs';
 import { execFileSync } from "node:child_process";
 import { build } from "esbuild";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { clientRuntimeConnectSrc } from "./vendor/kotoba-client-runtime.js";
+import { clientRuntimeConnectSrc, clientRuntimeProblems } from "./vendor/kotoba-client-runtime.js";
 
 await import('./scripts/sync-vendor.mjs');
 
 // The ClojureScript build reads the broker runtime from inside src/.
 await copyFile("vendor/kotoba-client-runtime.js", "src/vendor-runtime.gen.js");
-const { osOperations, phoneOperations, runtimeDescriptor } = await import("./src/runtime.js");
+const { CANONICAL_OPERATION_RE, LEGACY_OPERATION_ALIASES, osOperations, phoneOperations, runtimeDescriptor } = await import("./src/runtime.js");
 import { scriptSrc, styleSrc, imageSrc, staticReportConnectSrc } from "./src/csp.js";
 import {voiceConnectSrc} from './src/voice-channel-contract.js';
 import { buildDougaka } from "./dougaka-bundle.mjs";
@@ -66,8 +66,18 @@ async function page({ html, outdir, operations, appOrigins, guests = null }) {
   await copyFile("vendor/kotoba-client-consent.css", `${outdir}/assets/consent.css`);
   await copyFile("assets/awai-logo.png", `${outdir}/assets/awai-logo.png`);
   const capabilities = [...new Set(operations.map((operation) => operation.capability))];
+  const descriptor = runtimeDescriptor("index.html", operations);
+  const problems = clientRuntimeProblems(descriptor, capabilities, appOrigins);
+  if (problems.length) throw new Error(`invalid runtime descriptor for ${outdir}: ${JSON.stringify(problems)}`);
+  const legacyNames = new Set(Object.keys(LEGACY_OPERATION_ALIASES).map((k) => k.split("/")[2]));
+  for (const op of descriptor.operations) {
+    if (!CANONICAL_OPERATION_RE.test(op.operation) || op.operation.includes("-") || legacyNames.has(op.operation)) {
+      throw new Error(`non-canonical operation in descriptor for ${outdir}: ${op.operation}`);
+    }
+  }
+  await writeFile(`${outdir}/app-descriptor.json`, JSON.stringify(descriptor, null, 2) + "\n");
   const connect = staticReportConnectSrc(
-    voiceConnectSrc(clientRuntimeConnectSrc(runtimeDescriptor("index.html", operations), capabilities, [], appOrigins),operations),
+    voiceConnectSrc(clientRuntimeConnectSrc(descriptor, capabilities, [], appOrigins),operations),
     cspMode, outdir === "dist",
   );
   const template = await readFile(html, "utf8");

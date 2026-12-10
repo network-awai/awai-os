@@ -45,17 +45,44 @@ public abstract class HostActivity extends Activity {
     private final Set<String> onlineUrls=new HashSet<>();
     private JSONArray cachedApps;
     private boolean ready;
-    private boolean installing;
+    // AWAI-4358 D38: a system color palette (Material You) or other assets-path change relaunches the activity; the
+    // page then started over on Home and lost an open All apps and its search. The page reports its route and query
+    // (keepView); they go through onSaveInstanceState and are handed back once after the relaunch (takeRestoredView).
+    private volatile String keptRoute, keptQuery; private String restoredView;
+    // AWAI-4358 D62: a font-size or language change still relaunches the activity; the page also keeps a small UI state
+    // (Torihiki's tab, Yotei's open form draft) that goes the same way. On-device only; bounded to 4096 characters.
+    private volatile String keptState;
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(keptRoute!=null){out.putString("awai.route",keptRoute);out.putString("awai.query",keptQuery==null?"":keptQuery);if(keptState!=null)out.putString("awai.state",keptState);} }
+    // AWAI-4358 (D8): keep the system splash until the WebView has committed visible content. Without this the splash
+    // left at the activity's first frame and the empty window background showed for 120-140 ms before the page painted.
+    // The hold is bounded so a page that never commits cannot keep the splash up; a timeout is logged, not hidden.
+    static final long SPLASH_HOLD_MAX_MS = 2000;
+    private volatile boolean pageVisible;
+    // AWAI-4358 D84: Yotei and Torihiki start on an empty page (no Awai OS startup mark, see build.py). Their own splash
+    // stays on top of the page, which draws underneath, until the loaded page is ready to be drawn. Bounded like the hold.
+    private boolean pageDrawn; private android.window.SplashScreenView splashView;
+    private void dropSplash() { if(splashView!=null){splashView.remove();splashView=null;} }
+    private FrameLayout frame;
+    private int nightMode;
+    /** AWAI-4358 D78: the locales the cached app labels were loaded in; a language change drops them. */
+    private android.os.LocaleList shownLocales;
+    protected volatile boolean installing;
     protected abstract String mode();
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if("yotei".equals(mode())||"torihiki".equals(mode()))getSplashScreen().setOnExitAnimationListener(v->{splashView=v;if(pageDrawn)dropSplash();else v.postDelayed(this::dropSplash,SPLASH_HOLD_MAX_MS);});
+        shownLocales=getResources().getConfiguration().getLocales();
+        // AWAI-4358 D62: carry the saved view forward until the page reports again, so a second relaunch that comes before
+        // the relaunched page has loaded (font size changed and back) still saves it.
+        if(saved!=null&&saved.getString("awai.route")!=null){keptRoute=saved.getString("awai.route");keptQuery=saved.getString("awai.query","");keptState=saved.getString("awai.state");}
+        if(saved!=null&&saved.getString("awai.route")!=null){try{restoredView=new JSONObject().put("route",saved.getString("awai.route")).put("query",saved.getString("awai.query","")).put("state",saved.getString("awai.state","")).toString();}catch(JSONException ignored){}}
         getWindow().setDecorFitsSystemWindows(false);
         // The bars are drawn over the decor view (edge-to-edge), following the
         // device theme through the shared library (AWAI-3443). awai_background
         // is the palette background, the same color as the lib's canonical
         // light/dark backgrounds, so the lib's default matches the frame.
         SystemBars.applyForUiMode(this, getResources().getConfiguration());
-        FrameLayout frame = new FrameLayout(this); frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));
+        frame = new FrameLayout(this); nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK; frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));
         web = new WebView(this); web.setBackgroundColor(Color.TRANSPARENT);
         if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)WebView.setWebContentsDebuggingEnabled(true);
         frame.addView(web, new FrameLayout.LayoutParams(-1,-1));
@@ -65,8 +92,19 @@ public abstract class HostActivity extends Activity {
             view.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom)); return insets;
         });
         setContentView(frame);
+        final View content = findViewById(android.R.id.content);
+        final long holdStart = SystemClock.uptimeMillis();
+        content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                long held = SystemClock.uptimeMillis() - holdStart;
+                if (!pageVisible && held < SPLASH_HOLD_MAX_MS) return false;
+                content.getViewTreeObserver().removeOnPreDrawListener(this);
+                android.util.Log.i("AwaiHost", (pageVisible ? "splash released at first page commit after " : "splash hold timed out after ") + held + " ms");
+                return true;
+            }
+        });
         try { assets = new HashSet<>(Arrays.asList(new String(Integrity.read(getAssets().open("assets.list"),65536),StandardCharsets.UTF_8).split("\n"))); }
-        catch (Exception e) { fail("画面のファイルを確認できません。"); return; }
+        catch (Exception e) { fail(Strings.get(this, "awai_assets_unreadable")); return; }
         if("store".equals(mode())){
             try(InputStream pinsStream=getAssets().open("online-pins.json")){
                 String pinsJson=new String(Integrity.read(pinsStream,OnlinePins.MAX_BYTES),StandardCharsets.UTF_8);
@@ -104,6 +142,11 @@ public abstract class HostActivity extends Activity {
                     &&"relay.awai.network".equals(u.getHost())&&(u.getPort()==-1||u.getPort()==443)
                     &&u.getUserInfo()==null&&u.getEncodedQuery()==null&&u.getEncodedFragment()==null
                     &&path!=null&&path.matches("/[0-9a-f]{32}/json"))return null;
+                if("home".equals(mode())&&"GET".equals(req.getMethod())&&"https".equals(u.getScheme())&&"appassets.androidplatform.net".equals(u.getHost())
+                    &&u.getPort()==-1&&u.getEncodedQuery()==null&&u.getEncodedFragment()==null&&path!=null&&path.matches("/awai/app-icon/[A-Za-z0-9_.]{1,255}/[0-9a-f]{1,8}")){
+                    String[] part=path.split("/");byte[] png=appIcon(part[3],part[4]);
+                    return png==null?denied():new WebResourceResponse("image/png",null,200,"OK",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(png));
+                }
                 if (!"GET".equals(req.getMethod()) || !"https".equals(u.getScheme()) || !"appassets.androidplatform.net".equals(u.getHost())
                         || u.getPort()!=-1 || u.getEncodedQuery()!=null || u.getEncodedFragment()!=null || path==null || !path.startsWith("/awai/")) return denied();
                 String file = path.substring(6);
@@ -113,41 +156,99 @@ public abstract class HostActivity extends Activity {
                     return new WebResourceResponse(mime,"UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),getAssets().open(file));
                 } catch (IOException e) { return denied(); }
             }
-            @Override public void onPageFinished(WebView view,String url) { ready=true; }
+            @Override public void onPageCommitVisible(WebView view,String url) { pageVisible=true; }
+            @Override public void onPageFinished(WebView view,String url) {
+                ready=true;
+                view.postVisualStateCallback(0,new WebView.VisualStateCallback() { @Override public void onComplete(long id) { pageDrawn=true; dropSplash(); } });
+            }
+            // AWAI-4358 D23: without this, a renderer killed for memory (or crashed) took the whole app process down;
+            // Home vanished and the system fell back to another launcher. Drop the dead WebView and rebuild the
+            // activity; after 3 losses within a minute show a message instead of rebuilding again.
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                android.util.Log.w("AwaiHost","renderer gone (crashed="+detail.didCrash()+")");
+                ready=false;
+                if(view==web){ ViewGroup parent=(ViewGroup)view.getParent(); if(parent!=null)parent.removeView(view); web=null; }
+                view.destroy();
+                long now=SystemClock.uptimeMillis();
+                if(now-rendererGoneSince>60_000){ rendererGoneSince=now; rendererGoneCount=0; }
+                if(++rendererGoneCount>3){ fail(Strings.get(HostActivity.this, "awai_renderer_failed")); return true; }
+                if(!isFinishing()&&!isDestroyed())recreate();
+                return true;
+            }
         });
         if("store".equals(mode()))AutoUpdater.sync(this);
         web.loadUrl(ORIGIN+"/awai/index.html");
-        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,()->web.evaluateJavascript("window.awaiBack ? window.awaiBack() : false",result->{ if (!"true".equals(result) && !"home".equals(mode())) finish(); }));
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,()->{ if(web==null)return; web.evaluateJavascript("window.awaiBack ? window.awaiBack() : false",result->{ if (!"true".equals(result) && !"home".equals(mode())) finish(); }); });
     }
+    private static long rendererGoneSince; private static int rendererGoneCount;
     private static WebResourceResponse denied() { return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",Collections.emptyMap(),new ByteArrayInputStream(new byte[0])); }
-    private void fail(String message) { new AlertDialog.Builder(this).setTitle("Awai").setMessage(message).setPositiveButton("閉じる",(d,w)->finish()).show(); }
-    @Override protected void onPause() { if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
+    private void fail(String message) { new AlertDialog.Builder(this).setTitle("Awai").setMessage(message).setPositiveButton(Strings.get(this, "awai_close"),(d,w)->finish()).show(); }
+    // AWAI-4358 D24: a time zone, clock or 12/24-hour change left Home's clock on the old value until the next minute.
+    private final BroadcastReceiver timeChanged = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh(); window.dispatchEvent(new Event('awai:time'))",null); }
+    };
+    private boolean timeChangedRegistered;
+    // AWAI-4358 D37: an app installed, removed, disabled or updated while Home was in front kept the old app list
+    // (cachedApps), so a removed app still had a tile that failed to open and a new app had none until Home was left.
+    // AWAI-4358 D39: battery saver or animator duration scale 0 (reduce motion), switched while Home was in front
+    // (for example from quick settings, which does not pause Home), left the background moving until Home was left.
+    private final BroadcastReceiver powerSaveChanged = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
+    };
+    private final android.database.ContentObserver animatorScaleChanged = new android.database.ContentObserver(new Handler(Looper.getMainLooper())) {
+        @Override public void onChange(boolean self) { if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
+    };
+    private final BroadcastReceiver packagesChanged = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { cachedApps=null; if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
+    };
+    @Override protected void onPause() { if(timeChangedRegistered){unregisterReceiver(timeChanged);unregisterReceiver(packagesChanged);unregisterReceiver(powerSaveChanged);getContentResolver().unregisterContentObserver(animatorScaleChanged);timeChangedRegistered=false;} if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); IntentFilter tf=new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);tf.addAction(Intent.ACTION_TIME_CHANGED);registerReceiver(timeChanged,tf,Context.RECEIVER_NOT_EXPORTED);timeChangedRegistered=true;IntentFilter pf=new IntentFilter(Intent.ACTION_PACKAGE_ADDED);pf.addAction(Intent.ACTION_PACKAGE_REMOVED);pf.addAction(Intent.ACTION_PACKAGE_CHANGED);pf.addAction(Intent.ACTION_PACKAGE_REPLACED);pf.addDataScheme("package");registerReceiver(packagesChanged,pf,Context.RECEIVER_NOT_EXPORTED);IntentFilter sf=new IntentFilter(Intent.ACTION_PACKAGES_SUSPENDED);sf.addAction(Intent.ACTION_PACKAGES_UNSUSPENDED);registerReceiver(packagesChanged,sf,Context.RECEIVER_NOT_EXPORTED);registerReceiver(powerSaveChanged,new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),Context.RECEIVER_NOT_EXPORTED);getContentResolver().registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,animatorScaleChanged);if(ready&&web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('awai:time'))",null); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent);setIntent(intent);if(ready&&"home".equals(mode()))web.evaluateJavascript("window.awaiGoHome && window.awaiGoHome()",null); }
+    /** Host apps declare configChanges (AWAI-4358 D20/D21): keep the page and re-render so the layout and data follow the new size. */
+    // AWAI-4358 D61: uiMode is handled too, so a dark-theme switch keeps the page; re-apply what onCreate read from it.
+    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); if(!c.getLocales().equals(shownLocales)){shownLocales=c.getLocales();cachedApps=null;} int night=c.uiMode&Configuration.UI_MODE_NIGHT_MASK; if(night!=nightMode){nightMode=night;SystemBars.applyForUiMode(this,c);if(frame!=null)frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));} if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     @Override public void onTrimMemory(int level) { super.onTrimMemory(level); if(level>=TRIM_MEMORY_UI_HIDDEN)cachedApps=null; }
     @Override protected void onDestroy() { if(web!=null){web.removeJavascriptInterface("AwaiHost");web.destroy();}super.onDestroy(); }
     private String storageKind(){
         try{return StorageProfile.kind(getFilesDir().getCanonicalPath(),new String(Integrity.read(new FileInputStream("/proc/self/mounts"),1048576),StandardCharsets.UTF_8));}catch(Exception unavailable){return "unknown";}
     }
     private Catalog trustedCatalog() throws Exception { return new Catalog(this); }
-    private void message(String msg) { getSharedPreferences("host",0).edit().putString("message",msg).apply();runOnUiThread(()->{if(ready)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null);}); }
+    protected final void message(String msg) { getSharedPreferences("host",0).edit().putString("message",msg).apply();runOnUiThread(()->{if(ready)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null);}); }
+    // AWAI-4358 D25: with 122 apps, every snapshot() carried 122 base64 PNG icons (630 KB): 0.8-1.8 s per call even
+    // when cached, about 8 s to start Home and 3.7 s to open All apps. The snapshot now carries an icon URL; the page
+    // loads it from shouldInterceptRequest (appIcon), which renders each icon once per installed version.
     private JSONArray launchable() throws Exception {
         if(cachedApps!=null)return cachedApps;
         Intent query=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> found=getPackageManager().queryIntentActivities(query,0);
-        found.sort((a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));
+        PackageManager pm=getPackageManager();
+        List<ResolveInfo> found=pm.queryIntentActivities(query,0);
+        Map<ResolveInfo,String> labels=new HashMap<>();for(ResolveInfo r:found)labels.put(r,r.loadLabel(pm).toString());
+        found.sort((a,b)->labels.get(a).compareToIgnoreCase(labels.get(b)));
         JSONArray out=new JSONArray();Set<String> seen=new HashSet<>();
-        for(ResolveInfo r:found){String id=r.activityInfo.packageName;if(!seen.add(id))continue;
-            JSONObject item=new JSONObject();item.put("id",id);item.put("label",r.loadLabel(getPackageManager()).toString());
-            Drawable drawable=r.loadIcon(getPackageManager());Bitmap image=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);
-            drawable.setBounds(0,0,64,64);drawable.draw(new Canvas(image));ByteArrayOutputStream bytes=new ByteArrayOutputStream();image.compress(Bitmap.CompressFormat.PNG,100,bytes);image.recycle();
-            item.put("icon","data:image/png;base64,"+android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP));out.put(item);
+        // AWAI-4358 (D13): Home does not list (or launch) itself; its own screens open through their own bridge calls.
+        for(ResolveInfo r:found){String id=r.activityInfo.packageName;if("home".equals(mode())&&getPackageName().equals(id))continue;if(!seen.add(id))continue;
+            JSONObject item=new JSONObject();item.put("id",id);item.put("label",labels.get(r));
+            item.put("icon",ORIGIN+"/awai/app-icon/"+id+"/"+Integer.toHexString(String.valueOf(r.activityInfo.applicationInfo.sourceDir).hashCode()));
+            // AWAI-4358 D77: a paused (suspended) app looked like any other until it was opened; Home marks it as launchers do.
+            item.put("paused",(r.activityInfo.applicationInfo.flags&android.content.pm.ApplicationInfo.FLAG_SUSPENDED)!=0);out.put(item);
         }cachedApps=out;return out;
+    }
+    private static final java.util.concurrent.ConcurrentHashMap<String,byte[]> iconCache=new java.util.concurrent.ConcurrentHashMap<>();
+    /** PNG of a launchable app's icon for /awai/app-icon/{package}/{version}; null when the package has no launcher entry. */
+    private byte[] appIcon(String id,String version){
+        String key=id+"/"+version;byte[] cached=iconCache.get(key);if(cached!=null)return cached;
+        try{PackageManager pm=getPackageManager();Intent launch=pm.getLaunchIntentForPackage(id);if(launch==null)return null;
+            ResolveInfo r=pm.resolveActivity(launch,0);if(r==null)return null;
+            if(!version.equals(Integer.toHexString(String.valueOf(r.activityInfo.applicationInfo.sourceDir).hashCode())))return null;
+            Drawable drawable=r.loadIcon(pm);Bitmap image=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
+            drawable.setBounds(0,0,96,96);drawable.draw(new Canvas(image));ByteArrayOutputStream bytes=new ByteArrayOutputStream();image.compress(Bitmap.CompressFormat.PNG,100,bytes);image.recycle();
+            byte[] png=bytes.toByteArray();iconCache.put(key,png);return png;
+        }catch(Exception unavailable){return null;}
     }
     private void launchPackage(String id) {
         try { boolean allowed=false;JSONArray list=launchable();for(int i=0;i<list.length();i++)if(id.equals(list.getJSONObject(i).getString("id")))allowed=true;
             if(!allowed)throw new SecurityException();Intent target=getPackageManager().getLaunchIntentForPackage(id);if(target==null)throw new SecurityException();startActivity(target);
-        }catch(Exception e){message("このアプリは起動できません。");}
+        }catch(Exception e){message(Strings.get(this, "awai_app_launch_failed"));}
     }
     private void recordInstalled(JSONObject installed, String id) throws JSONException {
         try { installed.put(id, getPackageManager().getPackageInfo(id, 0).getLongVersionCode()); }
@@ -183,7 +284,7 @@ public abstract class HostActivity extends Activity {
                     || fragment==null || !fragment.matches("[A-Za-z0-9_-]{1,4000}"))return false;
             runOnUiThread(()->{
                 try {startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}
-                catch(android.content.ActivityNotFoundException unavailable){message("アカウント連携を開けるブラウザがありません。");}
+                catch(android.content.ActivityNotFoundException unavailable){message(Strings.get(HostActivity.this, "awai_no_browser_account_link"));}
             });
             return true;
         }
@@ -206,7 +307,7 @@ public abstract class HostActivity extends Activity {
                     Intent i=new Intent(action);
                     if("ethernet".equals(kind)) i.putExtra("extra_ethernet_settings",true);
                     startActivity(i);
-                }catch(ActivityNotFoundException unavailable){message("対応する Android 設定が見つかりません。");}
+                }catch(ActivityNotFoundException unavailable){message(Strings.get(HostActivity.this, "awai_settings_not_found"));}
             });
         }
         /** PC / desktop wallpaper: Awai original applies to home + lock (AWAI-4072). */
@@ -224,8 +325,8 @@ public abstract class HostActivity extends Activity {
                             int flags=0; if(homeFlag) flags|=android.app.WallpaperManager.FLAG_SYSTEM; if(lockFlag) flags|=android.app.WallpaperManager.FLAG_LOCK;
                             wm.setStream(in,null,false,flags);
                         }
-                        result="Awai の壁紙を反映しました。";
-                    }catch(Exception e){ result="反映できませんでした。Android の壁紙設定から確認してください。"; }
+                        result=Strings.get(HostActivity.this, "awai_wallpaper_applied");
+                    }catch(Exception e){ result=Strings.get(HostActivity.this, "awai_wallpaper_failed"); }
                     final String msg=result;
                     runOnUiThread(()->message(msg));
                 },"awai-wallpaper").start();
@@ -234,10 +335,13 @@ public abstract class HostActivity extends Activity {
         /** Open screensaver / wallpaper picker (Settings-owned). */
         @JavascriptInterface public void openScreensaverSettings(){
             if(!"home".equals(mode()))return;
-            runOnUiThread(()->{ try{ startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)); }catch(Exception e){ message("スクリーンセーバー設定を開けませんでした。"); } });
+            runOnUiThread(()->{ try{ startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)); }catch(Exception e){ message(Strings.get(HostActivity.this, "awai_screensaver_open_failed")); } });
         }
+        @JavascriptInterface public void keepView(String route,String query){keptRoute=route;keptQuery=query;}
+        @JavascriptInterface public void keepState(String state){keptState=state!=null&&state.length()<=4096?state:null;}
+        @JavascriptInterface public String takeRestoredView(){String v=restoredView;restoredView=null;return v;}
         @JavascriptInterface public String snapshot(){try{
-            JSONObject o=new JSONObject();o.put("mode",mode());o.put("platform","android");o.put("runtime","android");o.put("apps","home".equals(mode())?launchable():new JSONArray());
+            JSONObject o=new JSONObject();o.put("mode",mode());o.put("platform","android");o.put("runtime","android");o.put("locale",Strings.locale(HostActivity.this).toLanguageTag());o.put("apps","home".equals(mode())?launchable():new JSONArray());
             // AWAI-4072: expose PC capability for desktop routing (keyboard/mouse, Ethernet).
             try{
                 Object pcObj = Class.forName("network.awai.home.SetupPlatform").getMethod("pcSnapshot",android.content.Context.class).invoke(null,HostActivity.this);
@@ -261,7 +365,10 @@ public abstract class HostActivity extends Activity {
             String storage = storageKind();
             o.put("storageKind", storage);
             o.put("temporaryStorage", "temporary".equals(storage));
+            // AWAI-4358 D40: Android "Bold text" (Configuration.fontWeightAdjustment, +300) did not reach the page.
+            {int fwa=getResources().getConfiguration().fontWeightAdjustment;o.put("fontWeightAdjustment",fwa==Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED?0:fwa);}
             o.put("motionReduced",Settings.Global.getFloat(getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f || getSystemService(PowerManager.class).isPowerSaveMode());
+            o.put("is24Hour",android.text.format.DateFormat.is24HourFormat(HostActivity.this)); // AWAI-4358 D24
             o.put("installed",installed);RoleManager roles=getSystemService(RoleManager.class);o.put("isDefaultHome",roles!=null&&roles.isRoleHeld(RoleManager.ROLE_HOME));
             JSONArray agenda=new JSONArray();if("home".equals(mode())){try(Cursor c=getContentResolver().query(Uri.parse("content://network.itonami.yotei.agenda/events"),null,null,null,null)){if(c!=null&&c.moveToFirst())agenda=new JSONArray(c.getString(0));}catch(Exception absent){}}
             o.put("agenda",agenda);o.put("catalogOnline","store".equals(mode())&&Catalog.hasOnline(HostActivity.this));String msg=getSharedPreferences("host",0).getString("message","");o.put("message",msg);getSharedPreferences("host",0).edit().remove("message").apply();return o.toString();
@@ -278,14 +385,15 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public void openSettings(){runOnUiThread(()->startActivity(new Intent(Settings.ACTION_SETTINGS)));}
         @JavascriptInterface public void launchCategory(String category){runOnUiThread(()->{
             Intent q="phone".equals(category)?new Intent(Intent.ACTION_DIAL):"browser".equals(category)?new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER):"camera".equals(category)?new Intent("android.media.action.STILL_IMAGE_CAMERA"):null;
-            try{if(q==null)throw new SecurityException();ResolveInfo r=getPackageManager().resolveActivity(q,PackageManager.MATCH_DEFAULT_ONLY);if(r==null)throw new SecurityException();launchPackage(r.activityInfo.packageName);}catch(Exception unavailable){message("対応するアプリが見つかりません。");}
+            try{if(q==null)throw new SecurityException();ResolveInfo r=getPackageManager().resolveActivity(q,PackageManager.MATCH_DEFAULT_ONLY);if(r==null)throw new SecurityException();launchPackage(r.activityInfo.packageName);}catch(Exception unavailable){message(Strings.get(HostActivity.this, "awai_category_app_not_found"));}
         });}
         @JavascriptInterface public void chooseHome(){if(!"home".equals(mode()))return;runOnUiThread(()->{RoleManager rm=getSystemService(RoleManager.class);if(rm!=null&&rm.isRoleAvailable(RoleManager.ROLE_HOME)&&!rm.isRoleHeld(RoleManager.ROLE_HOME))startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME),10);});}
         @JavascriptInterface public String admitOnlineCatalog(String raw,String signature){
             if(!"store".equals(mode())||onlineUrls.isEmpty()||raw==null||raw.length()>131072||signature==null||signature.length()>8192)return refusedCatalog("input");
             try{
                 KeyList key=StoreTrust.load(HostActivity.this);
-                JSONObject candidate=Catalog.verifyMetadata(raw.getBytes(StandardCharsets.UTF_8),android.util.Base64.decode(signature,android.util.Base64.DEFAULT),key,System.currentTimeMillis()/1000);
+                JSONObject candidate=Catalog.verifyOnlineMetadata(HostActivity.this, raw.getBytes(StandardCharsets.UTF_8),
+                        android.util.Base64.decode(signature,android.util.Base64.DEFAULT),key,System.currentTimeMillis()/1000);
                 // Any number of admitted apps (AWAI-3729). Transport stays limited to the pinned URLs: an app listed
                 // without a pin is shown but cannot be fetched. Offline-only previews are refused here, not later.
                 Catalog.checkOnline(candidate);
@@ -347,11 +455,17 @@ public abstract class HostActivity extends Activity {
             }catch(Exception e){return "{}";}
         }
         @JavascriptInterface public void requestAutoUpdate(boolean unmeteredOnly){if(!"store".equals(mode()))return;runOnUiThread(()->confirmAutoUpdate(unmeteredOnly));}
-        @JavascriptInterface public void revokeAutoUpdate(){if(!"store".equals(mode()))return;saveApproval(UpdateApprovalRecord.revoke(loadApproval()));AutoUpdater.sync(HostActivity.this);message("自動更新を止めました。更新はこれまでどおり毎回確認します。");}
+        @JavascriptInterface public void revokeAutoUpdate(){if(!"store".equals(mode()))return;saveApproval(UpdateApprovalRecord.revoke(loadApproval()));AutoUpdater.sync(HostActivity.this);message(Strings.get(HostActivity.this, "store_autoupdate_revoked"));}
         @JavascriptInterface public void excludeFromAutoUpdate(String id){if(!"store".equals(mode()))return;
             try{Catalog.assetFor(id);}catch(SecurityException unknown){return;}
-            saveApproval(UpdateApprovalRecord.exclude(loadApproval(),id));message("このアプリは自動更新の対象外にしました。");}
+            saveApproval(UpdateApprovalRecord.exclude(loadApproval(),id));message(Strings.get(HostActivity.this, "store_autoupdate_excluded"));}
         @JavascriptInterface public void requestAutoUpdateFor(String id){if(!"store".equals(mode()))return;runOnUiThread(()->confirmAutoUpdateFor(id));}
+        @JavascriptInterface public String productRepository(String id) {
+            return "store".equals(mode()) ? productRepositoryUrl(id) : "";
+        }
+        @JavascriptInterface public void refreshProductCatalog() {
+            if ("store".equals(mode())) runOnUiThread(() -> confirmProductCatalogRefresh());
+        }
         @JavascriptInterface public void prepareInstall(String id){if(!"store".equals(mode()))return;runOnUiThread(()->confirmInstall(id));}
         @JavascriptInterface public void persistEvents(String json){if(!"yotei".equals(mode())||json==null||json.length()>131072)return;
             try{JSONArray events=new JSONArray(json);if(events.length()>200)return;for(int i=0;i<events.length();i++){JSONObject e=events.getJSONObject(i);if(e.getString("title").length()>160||e.getString("id").length()>80||e.getLong("at")<=0)return;}
@@ -370,35 +484,31 @@ public abstract class HostActivity extends Activity {
     /** Native, outside page control. Allow is armed after 600 ms, as in the consent dialog. */
     private void confirmNative(String title,String body,String allow,Runnable onAllow){
         AlertDialog d=new AlertDialog.Builder(this).setTitle(title).setMessage(body)
-            .setPositiveButton(allow,(x,w)->onAllow.run()).setNegativeButton("今はしない",null).create();
+            .setPositiveButton(allow,(x,w)->onAllow.run()).setNegativeButton(Strings.get(this, "store_not_now"),null).create();
         d.setOnShowListener(v->{Button b=d.getButton(AlertDialog.BUTTON_POSITIVE);b.setFilterTouchesWhenObscured(true);b.setEnabled(false);b.postDelayed(()->b.setEnabled(true),600);});
         d.show();
     }
     private void confirmAutoUpdate(boolean unmeteredOnly){
         long now=System.currentTimeMillis()/1000;
-        String until=java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG,Locale.JAPAN).format(new Date((now+UpdatePolicy.MAX_APPROVAL_SECONDS)*1000));
-        String body="対象: この Store で追加したアプリの更新\n"
-            +"取得先: raw.githubusercontent.com（network-awai/awai-os の署名済み配布ファイル）\n"
-            +"操作: 署名済みの鍵の一覧とカタログの読み取り（1 日 1 回まで）と、更新ファイルの取得・インストール\n"
-            +"伝わる情報: IP アドレス、確認の時刻、追加済みのアプリ\n"
-            +"条件: 同じ配布元の署名で、より新しい版で、新しい権限や通信先を追加しない更新だけ。それ以外の更新は、これまでどおり毎回確認します。\n"
-            +"回線: "+(unmeteredOnly?"従量制でない回線（Wi-Fi など）のみ":"すべての回線")+"\n"
-            +"期限: "+until+" まで（90 日）。Store の「更新」からいつでも止められます。\n\n"
-            +"この版の配布は開発用の署名鍵です。本番の鍵はまだありません。";
-        confirmNative("自動更新を有効にしますか？",body,"自動更新を有効にする",()->{
+        String until=java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG,Strings.locale(this)).format(new Date((now+UpdatePolicy.MAX_APPROVAL_SECONDS)*1000));
+        String network=Strings.get(this, unmeteredOnly ? "store_autoupdate_net_unmetered" : "store_autoupdate_net_any");
+        String body=Strings.get(this, "store_autoupdate_confirm_body", network, until);
+        confirmNative(Strings.get(this, "store_autoupdate_confirm_title"),body,Strings.get(this, "store_autoupdate_confirm_allow"),()->{
             saveApproval(UpdateApprovalRecord.grant(System.currentTimeMillis()/1000,unmeteredOnly,loadApproval().excludedApps));
             AutoUpdater.sync(this);
             if(checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},11);
-            message("自動更新を有効にしました。");
+            message(Strings.get(this, "store_autoupdate_enabled"));
         });
     }
     private void confirmAutoUpdateFor(String id){
         String name=id;
         try{name=trustedCatalog().app(id).getString("name");}catch(Exception unknown){return;}
         UpdatePolicy.Approval a=loadApproval();if(!a.enabled||!a.excludedApps.contains(id))return;
-        confirmNative(name+" を自動更新の対象に戻しますか？","有効な自動更新の範囲に "+name+" の更新を加えます。条件と取得先は自動更新の設定と同じです。","対象に戻す",()->{
-            saveApproval(UpdateApprovalRecord.include(loadApproval(),id));message("自動更新の対象に戻しました。");
+        confirmNative(Strings.get(this, "store_autoupdate_include_title", name),
+            Strings.get(this, "store_autoupdate_include_body", name),
+            Strings.get(this, "store_autoupdate_include_allow"),()->{
+            saveApproval(UpdateApprovalRecord.include(loadApproval(),id));message(Strings.get(this, "store_autoupdate_included"));
         });
     }
     private void confirmInstall(String id){
@@ -406,31 +516,76 @@ public abstract class HostActivity extends Activity {
         try{Catalog catalog=trustedCatalog();JSONObject app=catalog.app(id),a=catalog.artifact(id);
             boolean onlineDelivery=catalog.isOnlineDelivery(id);
             if(!getPackageManager().canRequestPackageInstalls()){
-                new AlertDialog.Builder(this).setTitle("Android の追加設定").setMessage("Itonami Store からアプリを追加するには、次の Android 設定でこの Store からの追加を許可してください。その後、追加内容をもう一度確認できます。")
-                    .setPositiveButton("Android 設定を開く",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).setNegativeButton("今は追加しない",null).show();return;
+                new AlertDialog.Builder(this).setTitle(Strings.get(this, "store_install_permission_title"))
+                    .setMessage(Strings.get(this, "store_install_permission_body"))
+                    .setPositiveButton(Strings.get(this, "store_open_android_settings"),(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName()))))
+                    .setNegativeButton(Strings.get(this, "store_dont_install_now"),null).show();return;
             }
             String previous = null;
             try { previous = getPackageManager().getPackageInfo(id, 0).versionName; }
             catch (PackageManager.NameNotFoundException absent) { /* fresh install */ }
-            String operation = previous == null ? "追加" : "更新";
-            new AlertDialog.Builder(this).setTitle(app.getString("name")+" の"+operation+"を確認")
-                .setMessage("配布元: "+app.getString("publisher")+"\n版: "+(previous==null?"":previous+" → ")+app.getString("versionName")+"\n取得先: "+(onlineDelivery?"オンライン配信・検証済みキャッシュ":"この Store に同梱")+"\n外部への送信: なし"+(onlineDelivery?"（取得時に配信先へ IP 等が伝わります）":"")+("network.itonami.torihiki".equals(id)?"\nアプリ使用時: devnet ノードへ読み取り・署名した devnet 取引（送信ごとに確認）":"")+"\n\n署名と SHA-256 を確認した後、Android のインストール画面に進みます。\n\nSHA-256\n"+a.getString("sha256"))
-                .setPositiveButton("今回の"+operation+"に進む",(d,w)->install(id)).setNegativeButton("今は追加しない",null).show();
-        }catch(Exception invalid){message("配布元またはカタログを確認できません。追加を停止しました。");}
+            if (confirmProductInstall(catalog, id, previous != null)) return;
+            boolean updating = previous != null;
+            String versionText = (previous == null ? "" : previous + " → ") + app.getString("versionName");
+            String sourceText = Strings.get(this, onlineDelivery ? "store_source_online_cache" : "store_source_bundled");
+            String onlineSuffix = onlineDelivery ? Strings.get(this, "store_send_online_suffix") : "";
+            String torihikiNote = "network.itonami.torihiki".equals(id) ? Strings.get(this, "store_confirm_torihiki_note") : "";
+            String body = Strings.get(this, "store_confirm_install_body",
+                app.getString("publisher"), versionText, sourceText, onlineSuffix, torihikiNote, a.getString("sha256"));
+            new AlertDialog.Builder(this)
+                .setTitle(Strings.get(this, updating ? "store_confirm_update_title" : "store_confirm_install_title", app.getString("name")))
+                .setMessage(body)
+                .setPositiveButton(Strings.get(this, updating ? "store_confirm_update_proceed" : "store_confirm_install_proceed"),(d,w)->install(id))
+                .setNegativeButton(Strings.get(this, "store_dont_install_now"),null).show();
+        }catch(Exception invalid){message(Strings.get(this, "store_catalog_or_publisher_invalid"));}
     }
-    private void install(String id){installing=true;new Thread(()->{
-        PackageInstaller installer=getPackageManager().getPackageInstaller();int sessionId=-1;File verified=null;
-        try{verified=trustedCatalog().verifiedApkFile(this,id);PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-            params.setAppPackageName(id);params.setSize(verified.length());params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);sessionId=installer.createSession(params);
-            try(PackageInstaller.Session session=installer.openSession(sessionId)){
-                try(InputStream input=new FileInputStream(verified);OutputStream out=session.openWrite("base.apk",0,verified.length())){byte[] buffer=new byte[65536];int n;while((n=input.read(buffer))!=-1)out.write(buffer,0,n);session.fsync(out);}
-                getSharedPreferences("host",0).edit().putInt("install-session",sessionId).apply();
-                AutoInstall.rememberPending(this,sessionId,trustedCatalog().app(id),verified);
-                Intent callback=new Intent(this,InstallReceiver.class).setAction(getPackageName()+".INSTALL_RESULT").putExtra("package",id);
-                PendingIntent status=PendingIntent.getBroadcast(this,sessionId,callback,PendingIntent.FLAG_MUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-                session.commit(status.getIntentSender());
-            }message("Android の追加確認をお待ちください。");
-        }catch(Exception invalid){if(sessionId>=0)installer.abandonSession(sessionId);message("ファイルの署名または整合性を確認できません。追加を停止しました。");}
-        finally{if(verified!=null&&!verified.delete())verified.deleteOnExit();installing=false;}
-    },"awai-install").start();}
+    protected String productRepositoryUrl(String id) { return ""; }
+    protected void confirmProductCatalogRefresh() {}
+
+    protected boolean confirmProductInstall(Catalog catalog, String id, boolean installed) throws Exception {
+        return false;
+    }
+
+    protected final void commitConfirmedApk(Catalog catalog, String id, File verified) throws Exception {
+        PackageInstaller installer = getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(id);
+        params.setSize(verified.length());
+        params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+        int sessionId = installer.createSession(params);
+        try (PackageInstaller.Session session = installer.openSession(sessionId)) {
+            try (InputStream input = new FileInputStream(verified); OutputStream output = session.openWrite("base.apk", 0, verified.length())) {
+                byte[] buffer = new byte[65536];
+                for (int n; (n = input.read(buffer)) != -1;) output.write(buffer, 0, n);
+                session.fsync(output);
+            }
+            getSharedPreferences("host", 0).edit().putInt("install-session", sessionId).apply();
+            AutoInstall.rememberPending(this, sessionId, catalog.app(id), verified);
+            Intent callback = new Intent(this, InstallReceiver.class).setAction(getPackageName() + ".INSTALL_RESULT").putExtra("package", id);
+            PendingIntent status = PendingIntent.getBroadcast(this, sessionId, callback,
+                    PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            session.commit(status.getIntentSender());
+        } catch (Exception failure) {
+            installer.abandonSession(sessionId);
+            throw failure;
+        }
+        message(Strings.get(this, "store_wait_android_install"));
+    }
+
+    private void install(String id) {
+        installing = true;
+        new Thread(() -> {
+            File verified = null;
+            try {
+                Catalog catalog = trustedCatalog();
+                verified = catalog.verifiedApkFile(this, id);
+                commitConfirmedApk(catalog, id, verified);
+            } catch (Exception invalid) {
+                message(Strings.get(this, "store_file_verify_failed"));
+            } finally {
+                if (verified != null && !verified.delete()) verified.deleteOnExit();
+                installing = false;
+            }
+        }, "awai-install").start();
+    }
 }
