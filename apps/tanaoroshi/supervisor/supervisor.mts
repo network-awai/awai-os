@@ -4,12 +4,13 @@
 //   node supervisor/supervisor.mts measure            measure, decide, write latest.json and one history line
 //   node supervisor/supervisor.mts collect [--apply]  list, or remove, the worktrees that may go; every check runs again first
 //   node supervisor/supervisor.mts tick               what the launch agent runs: both, from one look at the worktrees
+//   node supervisor/supervisor.mts cpu [--release]    keep the Mac's CPU free: CPU-drawn headless Chrome goes to the low-power cores
 //
 // It never commits, pushes, merges or deletes anything else. Those are the worker's steps (skill worktree-finish).
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
-import { cpus, homedir, loadavg, platform } from "node:os";
+import { cpus, homedir, platform } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as control from "../src/control.js";
@@ -124,8 +125,28 @@ async function disks(before: Record<string, string>) {
     .map((d) => ({ ...d, before: before[d.id] ?? null })), gadWorktrees: gd[1] ? g.slice(1).filter(Boolean).map((p) => p.replace(/\/\.git$/, "")) : null };
 }
 
-/** Looking at every worktree costs disk and CPU. A busy Mac waits, unless a disk was last seen at 30 GiB or less. */
-export const postpone = (load: number, cores: number, urgent: boolean) => !urgent && load > cores * 0.8;
+/** Looking at every worktree costs disk and CPU. A busy Mac waits, unless a disk was last seen at 30 GiB or less.
+ *  The load average cannot tell: it also counts threads that wait on the low-power cores and hold nobody up. */
+export const postpone = (idle: number, urgent: boolean) => !urgent && idle < 0.3;
+/** The share of CPU time nobody used over the next seconds. */
+async function cpuIdle(ms = 3000): Promise<number> {
+  const at = () => cpus().reduce((a, { times: t }) => ({ idle: a.idle + t.idle, all: a.all + t.user + t.nice + t.sys + t.idle + t.irq }), { idle: 0, all: 0 });
+  const a = at(); await new Promise((r) => setTimeout(r, ms)); const b = at();
+  return b.all > a.all ? (b.idle - a.idle) / (b.all - a.all) : 1;
+}
+/** A headless Chrome that draws 3D on the CPU takes every core it can get. Priority 4 is macOS's background band. */
+export const drawsOnCpu = (command: string) => /--type=gpu-process\b/.test(command) && /--headless\b/.test(command) && /swiftshader/.test(command);
+export function cpuPlan(rows: { pid: number; pri: number; cpu: number; command: string }[], release = false): number[] {
+  return rows.filter((r) => drawsOnCpu(r.command) && (release ? r.pri <= 4 : r.pri > 4 && r.cpu > 150)).map((r) => r.pid);
+}
+async function cpu(release: boolean) {
+  const rows = (await run("ps", ["-Axo", "pid=,pri=,pcpu=,command="])).out.split("\n").flatMap((l) => { const m = /^\s*(\d+)\s+(\d+)\s+([\d.]+)\s+(.*)/.exec(l); return m ? [{ pid: +m[1], pri: +m[2], cpu: +m[3], command: m[4] }] : []; });
+  const before = await cpuIdle(), moved: number[] = [];
+  for (const pid of cpuPlan(rows, release)) if ((await run("taskpolicy", [release ? "-B" : "-b", "-p", String(pid)])).ok) moved.push(pid);
+  const r = { at: new Date().toISOString(), idle: +before.toFixed(2), [release ? "released" : "background"]: moved };
+  if (moved.length) appendFileSync(join(state(), "cpu.jsonl"), JSON.stringify(r) + "\n", { mode: 0o600 });
+  return r;
+}
 
 async function measure(seen?: Awaited<ReturnType<typeof worktrees>>) {
   mkdirSync(state(), { recursive: true });
@@ -196,11 +217,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const cmd = process.argv[2];
   if (cmd === "measure") { const r = await measure(); console.log(JSON.stringify({ at: r.at, levels: r.levels, constraint: r.constraint, priorities: r.priorities, admit: r.admit, perHost: r.perHost, stages: r.stages, stashes: r.stashes, mean: r.mean }, null, 1)); }
   else if (cmd === "tick") {
-    const f = join(state(), "latest.json"), last = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null, load = loadavg()[0];
-    if (postpone(load, cpus().length, last?.priorities?.includes("disk-cleanup-now") ?? false)) { console.log(`${new Date().toISOString()} postponed: load ${load.toFixed(1)}`); process.exit(0); }
+    const f = join(state(), "latest.json"), last = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null, idle = await cpuIdle();
+    if (postpone(idle, last?.priorities?.includes("disk-cleanup-now") ?? false)) { console.log(`${new Date().toISOString()} postponed: CPU ${Math.round(idle * 100)}% free`); process.exit(0); }
     const seen = await worktrees(), gone = new Set((await collect(true, seen.list)).filter((r) => r.removed).map((r) => r.path));
     const r = await measure({ ...seen, list: seen.list.filter((w) => !gone.has(w.path)) });
     console.log(JSON.stringify({ at: r.at, worktrees: r.levels.worktrees.count, disks: r.disks.map((d) => `${d.id} ${d.freeGiB}`), constraint: r.constraint, removed: [...gone] }));
-  } else if (cmd === "collect") for (const r of await collect(process.argv.includes("--apply"))) console.log(JSON.stringify(r));
-  else { console.error("usage: supervisor.mts tick | measure | collect [--apply]"); process.exit(2); }
+  } else if (cmd === "cpu") console.log(JSON.stringify(await cpu(process.argv.includes("--release"))));
+  else if (cmd === "collect") for (const r of await collect(process.argv.includes("--apply"))) console.log(JSON.stringify(r));
+  else { console.error("usage: supervisor.mts tick | cpu [--release] | measure | collect [--apply]"); process.exit(2); }
 }
