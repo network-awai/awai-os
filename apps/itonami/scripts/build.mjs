@@ -67,6 +67,9 @@ if(!input.includes('index.html') || !input.includes('assets/main.js'))throw Erro
 await rm(dest,{recursive:true,force:true});
 await mkdir(dest,{recursive:true});
 await cp(source,dest,{recursive:true});
+// App-owned offline capability contract (awai.itonami.offline-capabilities.v1),
+// shipped as a pinned static asset next to the unchanged shell bundle.
+await cp(path.join(app,'src','offline-capabilities.js'),path.join(dest,'offline-capabilities.js'));
 // Stage verified git-tracked app-descriptor.json on the shipping surface.
 await writeFile(path.join(dest, 'app-descriptor.json'), descriptorBytes);
 const original=await readFile(path.join(dest,'index.html'),'utf8');

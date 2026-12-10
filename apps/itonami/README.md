@@ -36,9 +36,9 @@ Release builds and `cleartext=false` are unchanged. See `dapps/awai-support/READ
 
 ## Runtime boundary
 
-Application ID `network.itonami.app` is independent of Home/Store/Yotei. Native
-capabilities expose read-only `awai_host_info` only: no filesystem, installer,
-shell command or arbitrary host invocation. `withGlobalTauri` is false on
+Application ID `network.itonami.app` is independent of Home/Store/Yotei. Host
+discovery uses the read-only `awai_host_info` command. The native command
+allowlist scopes local operations to the app. `withGlobalTauri` is false on
 purpose: the shared shell mounts the Meiji desktop whenever `__TAURI__` exists,
 but this app registers no `meiji_request` command, so advertising Tauri would
 mount a desktop whose every request fails. The shell degrades to the fleet view
@@ -57,6 +57,26 @@ wallet and phone-link sign-in is switched off for now (owner decision 2026-12-06
 AWAI-4300): the account comes only from the Awai OS host account, and without one
 the app stays in the on-device conversation. Other shells still start the
 existing setup/sign-in flow.
+
+## Offline capability report (AWAI-3001)
+
+`src/offline-capabilities.js` is the app-owned machine-readable contract
+`awai.itonami.offline-capabilities.v1`, packaged into `dist/` as a pinned
+static asset. `readOfflineCapabilityReport({web})` reads `awai_host_info` and,
+when the Android host supports inference handoff, requests `info` from
+`awai_local_inference`. `offlineCapabilityReport({host, web, inference})`
+classifies those responses and the shell host capabilities.
+
+`local-inference-handoff` measures text readiness at the time of the read.
+`offline-available` requires a loaded text model reported by the expected
+local Murakumo through the existing signature-checked adapter. An absent
+provider, a package that fails signature checks, and an explicitly unloaded
+text model report `unavailable`. Failed, missing or unrecognized status
+reports `unverified`. Desktop continues to report the Android handoff as
+unavailable. External operations remain `network-required` through the
+canonical Kotoba broker with per-operation consent. Boundary tests live in
+`test/` (`node --test test/offline-capabilities.test.js`). The owning shell renders the per-dapp Offline/Network
+operations display separately.
 
 ## Observed development delivery — 2026-11-16
 

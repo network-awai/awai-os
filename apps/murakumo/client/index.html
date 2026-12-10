@@ -1,7 +1,7 @@
 <!doctype html><html lang="ja"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Murakumo</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="awai-ui/awai-ui.css"><link rel="stylesheet" href="consent.css"><script type="module" src="app.js"></script><body>
-<header><h1>Murakumo</h1><p data-i18n="context">この端末で推論</p></header>
+<header><h1>Murakumo</h1><p data-i18n="context">この端末で推論</p><a href="#prompt" data-role="murakumo" data-i18n="tryText">テキスト推論を試す</a></header>
 <main class="manager">
-<section aria-labelledby="models-title" class="models"><h2 id="models-title" data-i18n="models">モデル</h2><p id="recommendation" class="lead" role="status"></p><ul id="model-list" class="model-list" aria-live="polite"></ul><p id="download-status" class="label" role="status" aria-live="polite" data-role="net"></p><p class="note" data-i18n="estimateNote">推定 = ファイル + context 2048 のメモリ + 0.3 GiB。予算は RAM の 40 %。</p></section>
+<section aria-labelledby="models-title" class="models"><h2 id="models-title" data-i18n="models">モデル</h2><p id="recommendation" class="lead" role="status"></p><ul id="model-list" class="model-list"></ul><details id="unfit-models" class="unfit-models" hidden><summary data-i18n="unfitModels">この端末に収まらないモデル</summary><ul id="unfit-model-list" class="model-list"></ul></details><p id="download-status" class="label" role="status" aria-live="polite" data-role="net"></p><p class="note" data-i18n="estimateNote">推定 = ファイル + context 2048 のメモリ + 0.3 GiB。予算は RAM の 40 %。</p></section>
 <section aria-labelledby="device-title" class="device"><h2 id="device-title" data-i18n="thisDevice">この端末</h2>
 <div class="loaded-card"><p class="label" data-i18n="loaded">読み込み中</p><p id="loaded-model" class="loaded-name"></p><p id="loaded-detail" class="label"></p></div>
 <div id="meters" class="meters"></div>
