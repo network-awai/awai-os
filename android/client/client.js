@@ -114,7 +114,12 @@ function search(parent,label,onInput) { const box=el('search','search-box'); con
 // the list re-sorts (an update renamed Yotei to "Aaa Yotei"; focus went to the app that took its old place).
 // AWAI-4358 D77: a paused (suspended) app is grey with a "Paused" line in All apps too, as launchers show it.
 function appTile(a){const n=appButton(a.label,'apps',()=>launch(a.id),a.icon);n.dataset.app=a.id;if(a.paused===true){n.classList.add('paused');n.append(el('span','app-paused',homeCopy(uiLocale()).appPaused));}return n;}
-function appButton(label,name,action,realIcon) { const b=button('',action,'app-button');const box=el('span','icon-box'); if(realIcon){const i=el('img','system-app-icon');i.src=realIcon;i.alt='';i.width=32;i.height=32;box.append(i);}else box.append(icon(name));b.append(box,el('span','app-label',label));return b; }
+// AWAI-4358 D81: every app change rebuilds the page, and new <img> elements load again (the host answers no-store), so all
+// icons blinked when one app was updated. The icon URL names the installed version, so a loaded element that the rebuild
+// took out of the page is put back instead.
+const appIcons=new Map();
+function appIcon(src){let i=appIcons.get(src);if(!i||i.isConnected||!i.complete||!i.naturalWidth){i=el('img','system-app-icon');i.src=src;i.alt='';i.width=32;i.height=32;i.decoding='sync';appIcons.set(src,i);}return i;}
+function appButton(label,name,action,realIcon) { const b=button('',action,'app-button');const box=el('span','icon-box'); if(realIcon){box.append(appIcon(realIcon));}else box.append(icon(name));b.append(box,el('span','app-label',label));return b; }
 function launch(id) { if(host){host.launch(id);return;} if(id==='network.itonami.yotei')navigate('yotei');else notify(copy().androidHostRequired); }
 function homeCopy(lang) {
   if (lang === 'en') {
