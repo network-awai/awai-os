@@ -2899,6 +2899,11 @@
         {
           "at": "2026-12-10T05:00:00Z",
           "note": "Action probe-itonami-in-mcp-apps defined: the blocker had no proposed action. Metric unchanged (0.4)."
+        },
+        {
+          "at": "2026-12-10T09:46:58Z",
+          "measured": 0.4,
+          "note": "tick-106: D79 (Torihiki startup redraw scrolls to top; fixed #1041, not device-tested) found while classifying T79. Not a new-angle probe tick, so the window stays 0.4."
         }
       ]
     },
@@ -5093,8 +5098,8 @@
       "comparator": "<=",
       "threshold": 0,
       "probe": "suite.sh result.txt FAIL lines reclassified by rerun with readiness waits (tick-105 method: before/after logs)",
-      "measured": 3,
-      "measuredAt": "2026-12-10T09:42:26Z",
+      "measured": 4,
+      "measuredAt": "2026-12-10T09:46:58Z",
       "measureSource": "workspaces/claude/awai-home-ui-loop/tick-105/main-69a18fdd-v20/result.txt",
       "actions": [
         {
@@ -5143,9 +5148,19 @@
           "step": "exploit",
           "needsOwner": false,
           "costHours": 1,
-          "delta": 0,
+          "delta": -1,
+          "state": "done",
+          "basis": "workspaces/claude/awai-home-ui-loop/tick-105/v20-t79-r*: position empty (detached nodes), scrollY 0 | done workspaces/claude/awai-home-ui-loop/tick-106: check race, fixed; exposed a minor product bug D79 (#1041, unit-tested only)"
+        },
+        {
+          "actionId": "full-suite-after-fixes",
+          "label": "Full suite from a cold boot with every fixed check, host load < 8; expected 0 false FAIL",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.8,
+          "delta": -4,
           "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/tick-105/v20-t79-r*: position empty (detached nodes), scrollY 0"
+          "basis": "no full run yet with all fixes"
         }
       ],
       "history": [
@@ -5158,6 +5173,11 @@
           "at": "2026-12-10T09:42:26Z",
           "measured": 3,
           "note": "CORRECTION and v20 full run (60 PASS, 4 FAIL). The earlier entry overstated: T79 was not shown to be check timing, so the first run had 3 established false FAILs, and the load/screenrecord causes given for D68 and T92Y were wrong. v20 run: D68, T92Y = Android touch mode swallows the first Enter after a tap (6/6 controlled); D26 = AVD stuck with a 64 px status-bar inset (v19 fails identically, cold restart fixes). T79 unresolved, intermittent 3/6, not counted."
+        },
+        {
+          "at": "2026-12-10T09:46:58Z",
+          "measured": 4,
+          "note": "tick-106: T79 classified as a check race (it measured across the Torihiki startup redraw); so all 4 FAILs of the v20 run were false. Check fixed, 6/6 pass at load 23-26. Stays 4 until a full run measures it again."
         }
       ]
     }
