@@ -568,7 +568,7 @@ class HomeDefault(unittest.TestCase):
         # AWAI-4358 D35 (tick-42): Enter in the All apps search did nothing.
         src = (BUILD_PY.parent / "client/client.js").read_text()
         body = src.split("function drawer(){", 1)[1].split("\nfunction ", 1)[0]
-        self.assertIn("e.key!=='Enter'||e.keyCode===229||!e.isTrusted||!query", body)
+        self.assertIn("e.key!=='Enter'||e.keyCode===229||!e.isTrusted||!searchKey(query)", body)
         self.assertIn("launch(t.id)", body)
 
     def test_drawer_search_filters_without_rebuilding_tiles(self):

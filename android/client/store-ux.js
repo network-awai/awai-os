@@ -42,11 +42,19 @@ export function searchText(app, presentation) {
     .toLocaleLowerCase();
 }
 
+/** AWAI-4358 D90: the form in which a search and a name are compared. People type a space after the word (Android keyboards
+ *  add one after a suggestion), full-width letters, or hiragana for a katakana name, and none of those matched. Case folding
+ *  does not follow the locale: in Turkish "I" would become "ı". */
+export function searchKey(text) {
+  return String(text).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFKC').toLowerCase()
+    .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/\s+/g, '');
+}
+
 export function visibleApps(apps, { query = '', category = FEATURED } = {}, { presentationOf, isUnavailable, locale = 'ja' }) {
-  const q = String(query).toLocaleLowerCase();
+  const q = searchKey(query);
   return apps.filter((app) => !isUnavailable(app)
     && (isFeaturedCategory(category, locale) || presentationOf(app).category === category)
-    && searchText(app, presentationOf(app)).includes(q));
+    && searchKey(searchText(app, presentationOf(app))).includes(q));
 }
 
 export function categories(apps, presentationOf, isUnavailable, locale = 'ja') {
