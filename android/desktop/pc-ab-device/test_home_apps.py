@@ -471,6 +471,11 @@ class HomeDefault(unittest.TestCase):
         self.assertEqual(re.findall(r"[\u3040-\u30ff\u4e00-\u9fff]+", rest), [])
         self.assertNotIn("const REASON_TEXT = {", js)  # built per call, not frozen at import
 
+    def test_torihiki_first_redraw_keeps_the_scroll(self):
+        # AWAI-4358 D79: the view key must be read after the tab default, or the first redraw scrolls to the top.
+        js = (BUILD_PY.parent / "client/torihiki.js").read_text()
+        self.assertLess(js.index("state.tab ??= 'trade'"), js.index("const viewKey ="))
+
     def test_client_pages_give_mouse_hover_feedback(self):
         # AWAI-4358 D42: All apps tiles, back and filled buttons had no :hover style for a mouse on a PC.
         css = (BUILD_PY.parent / "client/client.css").read_text()

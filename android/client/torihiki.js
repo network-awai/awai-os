@@ -354,9 +354,11 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
   p.classList.add('tk-page');
   const titleBar = p.querySelector('.app-bar'); titleBar.append(el('span', 'caption muted tk-sub', state.view === 'ticket' ? 'BTC-PERP · devnet' : L('Torihiki · 市場 #1', 'Torihiki · Market #1')));
   const main = el('div', 'tk-main'); p.append(main);
-  // A new tab or view starts at the top; re-renders inside the same view keep the scroll position.
-  const viewKey = `${state.tab}/${state.view}`; if (state.viewKey !== undefined && state.viewKey !== viewKey) queueMicrotask(() => window.scrollTo(0, 0)); state.viewKey = viewKey;
   state.tab ??= 'trade'; state.list ??= 'book'; state.span ??= '10'; state.side ??= 0; state.flags ??= 0; state.qty ??= 1; state.candles ??= {};
+  // A new tab or view starts at the top; re-renders inside the same view keep the scroll position.
+  // AWAI-4358 D79: after the defaults above. Before them the first key was 'undefined/undefined', so the redraw after the
+  // key lookup looked like a new view and jumped the page to the top.
+  const viewKey = `${state.tab}/${state.view}`; if (state.viewKey !== undefined && state.viewKey !== viewKey) queueMicrotask(() => window.scrollTo(0, 0)); state.viewKey = viewKey;
   const fmt = (n) => new Intl.NumberFormat('ja-JP').format(n);
   // AWAI-4358 D50: the fetch time was always formatted as ja-JP (24-hour, Japanese order) even in an English UI and under
   // Android's 12-hour setting. client.js passes a formatter with the UI locale and native.is24Hour.
