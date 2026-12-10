@@ -2891,9 +2891,9 @@
           "basis": "Needs owner approval for a self-hosted runner and its security boundary.. 2026-12-10: share 0.57 (24 h), 0.83 (6 h); main 12 commits without a Rust result: escalated again"
         }
       ],
-      "measured": 0.55,
-      "measuredAt": "2026-12-10T00:02:31Z",
-      "measureSource": "workspaces/claude/syachi-ci/runner-share.mts (runner-share-20261210-after.log)",
+      "measured": 0,
+      "measuredAt": "2026-12-10T01:17:41Z",
+      "measureSource": "workspaces/claude/syachi-ci/runner-share-20261210-since-macos15.log",
       "history": [
         {
           "at": "2026-12-08T15:40:00Z",
@@ -2969,6 +2969,11 @@
           "at": "2026-12-10T00:02:31Z",
           "measured": 0.55,
           "note": "After #125 (macos-15): 24 h window 0.55 of 44, still made of macos-26 attempts. Since the change 2 macos-15 attempts, both acquired at once (PR success, main 6706d049 started). Re-measure after 24 h for a window that is all macos-15."
+        },
+        {
+          "at": "2026-12-10T01:17:41Z",
+          "measured": 0,
+          "note": "Window since the macos-15 change (2026-12-09T23:51Z-2026-12-10T01:15Z, 1.4 h): 10 runs, 8 finished attempts all acquired, 2 superseded: 0/8. Meets the 0.1 target but the sample is small; the 24 h window becomes all macos-15 from 2026-12-10T23:50Z, re-measure then. self-hosted-mac looks unnecessary if that holds (owner decides)."
         }
       ]
     },
@@ -3564,9 +3569,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 15.6,
-      "measuredAt": "2026-12-09T23:28:59Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-78",
+      "measured": 11.3,
+      "measuredAt": "2026-12-10T01:17:41Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/measure-20261210/host-load-ticks80-84.txt",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3744,6 +3749,11 @@
           "at": "2026-12-09T23:40:32Z",
           "measured": 15.6,
           "note": "tick-79 correction to tick-78: the AVD launcher (Quickstep) isn't-responding dialog also appeared at load 2.8 right after a font_scale change, so those launcher ANRs follow configuration changes (wm size, font scale) and not only host load. The size-independent anrfix (tap Wait from a uiautomator dump) handles them in torihiki-font.sh and yotei-phone.sh."
+        },
+        {
+          "at": "2026-12-10T01:17:41Z",
+          "measured": 11.3,
+          "note": "Median of the 16 probe-start samples in ticks 80-84 (min 3.75, max 40.34; the 40 was one tick-81 run). Idle at 01:16Z: 5.4-8.3. Still above the target 8 while probes run; the owner decisions (reduce load / move to gad) stay open."
         }
       ],
       "secondaryMetric": {
@@ -3827,9 +3837,9 @@
         "kind": "adb",
         "how": "adb -s emulator-5554 logcat -d -b events | grep am_anr | grep network.awai.home, counted over the stated probing window (the events buffer rotates: record the window and missing coverage); /data/anr/anr_* for the main-thread stack"
       },
-      "measured": 4.2,
-      "measuredAt": "2026-12-09T20:27:57Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-65: swiftshader, counted from /data/anr: 5 ANRs in 72 min of probing (15:50-16:22Z run 5 at load 11-20; 16:22-16:42Z run 0 at load 6-20) = 4.2/h; 0 in 32 min earlier at load 7-10",
+      "measured": 0,
+      "measuredAt": "2026-12-10T01:17:41Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/measure-20261210/am_anr-0023-0117Z.txt",
       "actions": [
         {
           "actionId": "close-anr-before-tap",
@@ -3917,6 +3927,11 @@
           "at": "2026-12-09T20:27:57Z",
           "measured": 4.2,
           "note": "tick-71: Yotei ANR trace (0 events) shows the main thread waiting on RenderThread (HardwareRenderer.setStopped), the same emulator render path as Home. Loop-installed apps run uncompiled (dexopt run-from-apk); cmd package compile -m speed reached only verify and did not change cold start (6-29 s). Yotei cold start reached DOMContentLoaded in 0.4 s once and 18-55 s under load 12-15, so the ANRs follow host load, not the 200-row render"
+        },
+        {
+          "at": "2026-12-10T01:17:41Z",
+          "measured": 0,
+          "note": "events buffer 00:23:12Z-01:17:02Z (54 min; earlier rotated away = unknown), Home probed in ticks 82-83 inside it: 0 Home ANRs. Load 4-13 in that window. Not a general zero: one short window. Yotei 1 and Torihiki 2 ANRs (FocusEvent 5 s) in the same window, all during tick-81 font-size relaunches at load 23-40; those are Itonami apps and are not counted here."
         }
       ]
     }
