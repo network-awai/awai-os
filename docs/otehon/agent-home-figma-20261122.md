@@ -74,3 +74,5 @@ JUN-1388 の画面は、下部の「会話 / アプリ」の切り替えで行�
 1. 3 ページの並びと、「会話 / アプリ」の切り替えを置き換えるかを決める。
 2. Home の固定ページの試作（責任の整理の §3.5 の確かめること）。
 3. 決まった方式で Home を実装する。
+
+OSDK の ontology への写し（object、action、link）は [agent-home-osdk-design-20261210.md](agent-home-osdk-design-20261210.md)（AWAI-4385）。
