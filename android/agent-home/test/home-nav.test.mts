@@ -21,7 +21,10 @@ test("entry keys the OSDK client by homeSnapshotKey, and leaving Home does not u
   const entry = fs.readFileSync(new URL("../src/entry.tsx", import.meta.url), "utf8");
   assert.match(entry, /const snapshotKey = homeSnapshotKey\(snapshot\);/);
   const client = fs.readFileSync(new URL("../../client/client.js", import.meta.url), "utf8");
-  const head = client.slice(client.indexOf("function render(){"), client.indexOf("function render(){") + 200);
+  // The render body up to the point where it clears the root (a fixed 200 characters stopped short once D40 added a line).
+  const start = client.indexOf("function renderView(){");
+  const head = client.slice(start, client.indexOf("root.replaceChildren()", start));
+  assert.ok(start >= 0 && head.length > 0);
   assert.doesNotMatch(head, /AwaiAgentHome\.unmount\(\)/);
   assert.match(head, /unmountSetup\?\.\(\)/);
 });

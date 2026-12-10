@@ -284,6 +284,13 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_any_render_keeps_the_search_focus(self):
+        # AWAI-4358 D63: Home's own re-renders (identity, setup) replaced the search box after a relaunch and dropped focus.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("s0=a instanceof HTMLInputElement&&a.type==='search'?a:null", js)
+        self.assertIn("if(s0&&!s0.isConnected&&route===before){const s=root.querySelector('input[type=search]')", js)
+        self.assertEqual(js.count("function render(){"), 1)
+
     def test_ui_state_survives_font_and_locale_relaunch(self):
         # AWAI-4358 D62: fontScale/locale relaunch the activity; Torihiki's tab and Yotei's open draft go with the route.
         js = (BUILD_PY.parent / "client/client.js").read_text()
