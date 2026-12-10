@@ -284,6 +284,14 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_focus_follows_the_same_app_when_its_tile_moves(self):
+        # AWAI-4358 D75: a label update re-sorted All apps and focus went to the app that took the old place.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("n.dataset.app=a.id", js)
+        self.assertIn("node:appTile(a)", js)
+        self.assertIn("app:a.dataset?.app,", js)
+        self.assertIn("(k.app&&root.querySelector(", js)
+
     def test_focus_moves_to_neighbor_when_focused_control_is_removed(self):
         # AWAI-4358 D74: uninstalling the app whose All apps tile had focus dropped focus to <body>.
         js = (BUILD_PY.parent / "client/client.js").read_text()
@@ -361,7 +369,8 @@ class HomeDefault(unittest.TestCase):
         self.assertIn("k=a&&a!==document.body&&root.contains(a)?focusKey(a):null;renderView();", js)
         self.assertIn("if(k&&!a.isConnected&&route===before)refocusKey(k);", js)
         # AWAI-4358 D69: every replaced control, not only the search box (Torihiki's quantity on rotation).
-        self.assertIn("const t=(k.search&&root.querySelector('input[type=search]'))||(k.id&&root.querySelector(", js)
+        self.assertIn("const t=(k.search&&root.querySelector('input[type=search]'))||(k.app&&root.querySelector(", js)
+        self.assertIn("||(k.id&&root.querySelector(", js)
         self.assertEqual(js.count("function render(){"), 1)
 
     def test_ui_state_survives_font_and_locale_relaunch(self):
