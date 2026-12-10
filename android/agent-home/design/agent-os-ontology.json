@@ -1432,6 +1432,62 @@
                 "active": {}
               }
             },
+            "currentBotId": {
+              "apiName": "currentBotId",
+              "displayMetadata": {
+                "displayName": "PageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "needsYouCount": {
+              "apiName": "needsYouCount",
+              "displayMetadata": {
+                "displayName": "Position",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "currentPageId": {
               "apiName": "currentPageId",
               "displayMetadata": {
@@ -1518,6 +1574,14 @@
                   "widthDp": {
                     "type": "column",
                     "column": "widthDp"
+                  },
+                  "currentBotId": {
+                    "type": "column",
+                    "column": "currentBotId"
+                  },
+                  "needsYouCount": {
+                    "type": "column",
+                    "column": "needsYouCount"
                   },
                   "currentPageId": {
                     "type": "column",
@@ -1958,7 +2022,7 @@
       "HomeBotStatus": {
         "objectType": {
           "displayMetadata": {
-            "description": "A bot's state shown on the Itonami page (running / waiting / needs you).",
+            "description": "A bot's state: on the Itonami page (phone) and at the top of the side panel (PC).",
             "displayName": "Bot Status",
             "icon": {
               "type": "blueprint",
@@ -3521,6 +3585,239 @@
               },
               "currentPageId": {
                 "id": "currentPageId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "updatedAt": {
+                "id": "updatedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UpdatedAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              }
+            },
+            "sections": {},
+            "status": {
+              "type": "active",
+              "active": {}
+            },
+            "entities": {
+              "affectedInterfaceTypes": [],
+              "affectedObjectTypes": [
+                "HomeView"
+              ],
+              "affectedLinkTypes": [],
+              "typeGroups": []
+            }
+          }
+        }
+      },
+      "choose-bot": {
+        "actionType": {
+          "actionTypeLogic": {
+            "logic": {
+              "rules": [
+                {
+                  "type": "modifyObjectRule",
+                  "modifyObjectRule": {
+                    "objectToModify": "objectToModifyParameter",
+                    "propertyValues": {
+                      "currentBotId": {
+                        "type": "parameterId",
+                        "parameterId": "currentBotId"
+                      },
+                      "updatedAt": {
+                        "type": "parameterId",
+                        "parameterId": "updatedAt"
+                      }
+                    },
+                    "structFieldValues": {}
+                  }
+                }
+              ]
+            },
+            "validation": {
+              "actionTypeLevelValidation": {
+                "rules": {
+                  "0": {
+                    "condition": {
+                      "type": "true",
+                      "true": {}
+                    },
+                    "displayMetadata": {
+                      "failureMessage": "",
+                      "typeClasses": []
+                    }
+                  }
+                }
+              },
+              "parameterValidations": {
+                "objectToModifyParameter": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dropdown",
+                        "dropdown": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "objectQuery",
+                        "objectQuery": {
+                          "type": "objectQuery",
+                          "objectQuery": {}
+                        }
+                      },
+                      "required": {
+                        "type": "required",
+                        "required": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "currentBotId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "currentBotId"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "updatedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "updatedAt"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                }
+              },
+              "sectionValidations": {}
+            }
+          },
+          "metadata": {
+            "apiName": "choose-bot",
+            "displayMetadata": {
+              "configuration": {
+                "defaultLayout": "FORM",
+                "displayAndFormat": {
+                  "table": {
+                    "columnWidthByParameterRid": {},
+                    "enableFileImport": true,
+                    "fitHorizontally": false,
+                    "frozenColumnCount": 0,
+                    "rowHeightInLines": 1
+                  }
+                },
+                "enableLayoutUserSwitch": false
+              },
+              "description": "Choose a bot in the side panel's bot list; it becomes the conversation partner.",
+              "displayName": "Choose Bot",
+              "icon": {
+                "type": "blueprint",
+                "blueprint": {
+                  "locator": "edit",
+                  "color": "#000000"
+                }
+              },
+              "successMessage": [],
+              "typeClasses": [],
+              "applyingMessage": []
+            },
+            "parameterOrdering": [
+              "objectToModifyParameter",
+              "currentBotId",
+              "updatedAt"
+            ],
+            "formContentOrdering": [],
+            "parameters": {
+              "objectToModifyParameter": {
+                "id": "objectToModifyParameter",
+                "type": {
+                  "type": "objectReference",
+                  "objectReference": {
+                    "objectTypeId": "HomeView"
+                  }
+                },
+                "displayMetadata": {
+                  "displayName": "Modify object",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "currentBotId": {
+                "id": "currentBotId",
                 "type": {
                   "type": "string",
                   "string": {}
