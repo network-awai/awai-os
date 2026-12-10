@@ -71,3 +71,36 @@ The pinned `system/apex/apexd/apex_constants.h` and
 `awai_ab_userdata` leaves the old partition under that conventional path.
 Verify the runtime data path and encrypted-data backup and restore before
 enabling the migration path on the 7735HS.
+
+## Protected v3 boot (opt-in)
+
+`protected-v3/` holds the variant for the signed product EFI in
+[`../efi`](../efi/README.md). Nothing stages it by default. Pass
+`--protected-boot` to `stage-build-candidate.py` on stage, check and unstage.
+That also needs `system/sepolicy` and `system/core` in the checkout, at the
+revisions the script pins.
+
+The protected EFI hands off with `generic_x86_64_v3` and
+`androidboot.awai_boot_state_part_uuid`. Generic init accepts this UUID only
+on the verified normal boot path. It binds the named `awai_boot_state` partition
+on the selected boot slot's NVMe namespace and creates
+`/dev/block/awai_boot_state` before mounting the system. A duplicate UUID,
+a mismatched GPT label or a different NVMe namespace aborts the handoff.
+A protected build still accepts the v2 handoff. The default build accepts only
+v2, so its boot images do not start under the protected EFI.
+
+Also stage the matching BootControl HAL before invoking Soong. Pass the
+shared-persistence header from the pinned GBL checkout. The script checks its
+digest and the Android hardware revision.
+
+```sh
+bash protected-v3/stage-boot-state-hal.sh "$ANDROID_SOURCE/hardware/mainline/common" \
+  "$GBL_CHECKOUT/gbl/efi/awai/shared-persist.h"
+```
+
+The HAL opens the raw alias only when `ro.boot.awai_ab_handoff` is v3.
+Init labels the node separately from other block devices, and the vendor
+policy grants it only to the BootControl HAL. Multi-field HAL mutations
+run serially and share the record's compare-and-commit operation. Missing
+or unreadable shared state stops the v3 HAL rather than using the legacy
+GRUB environment.

@@ -1,0 +1,84 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#ifndef AWAI_GBL_LINKED_BACKEND_H
+#define AWAI_GBL_LINKED_BACKEND_H
+
+#include "boot-state-efi.h"
+#include "gbl-efi-provider.h"
+#include "locked-boot-policy.h"
+#include "tpm-nv-rollback.h"
+#include <uefi/system_table.h>
+
+struct awai_efi_migration {
+    struct awai_tpm_nv_migration source;
+    /* All authorized predecessor loaders must be represented here. */
+    const uint8_t (*revoked_images)[32];
+    size_t revoked_image_count;
+};
+
+/* This context is provided by one explicitly linked product backend. Its
+ * objects must remain live until the EFI image ends. The backend must use the
+ * selected whole-media handle. Linked registration owns the persist binding. */
+struct awai_efi_backend_request {
+    struct awai_efi_provider provider;
+    /* Backend-owned mutable storage referenced by the provider for the life of EFI. */
+    struct awai_avb_platform *platform;
+    struct awai_tpm_nv_rollback *rollback;
+    struct awai_efi_verified_tables *tables;
+    const struct awai_efi_policy *policy;
+    struct awai_tpm_nv_enrolled_policy *enrolled_policy;
+    const char (*factory_environment)[AWAI_GRUBENV_SIZE];
+    const struct awai_efi_migration *migration;
+    const unsigned *rollback_locations;
+    size_t rollback_location_count;
+    /* Filled only for a product-authorized provisioning operation. */
+    const struct awai_tpm_nv_initial_value *rollback_initial_values;
+    size_t rollback_initial_value_count;
+    struct awai_state_efi_storage *boot_state_storage;
+    bool (*legacy_writers_fenced)(void *context);
+    bool (*durable_ordering_proven)(void *context);
+};
+
+/* Backend-owned storage for the enrolled, locked 7735HS boot path. */
+struct awai_efi_normal_backend {
+    struct awai_avb_platform platform;
+    struct awai_efi_verified_tables tables;
+    struct awai_tpm_nv_rollback rollback;
+    struct awai_state_efi_storage boot_state;
+    struct awai_tpm_nv_enrolled_policy enrolled;
+    /* Optional exact factory GRUB environment pinned by the linked profile. */
+    const char (*factory_environment)[AWAI_GRUBENV_SIZE];
+    const struct awai_efi_migration *migration;
+};
+
+bool awai_efi_prepare_normal_backend(struct awai_efi_normal_backend *backend,
+                                     const struct awai_efi_disk_identity *selected,
+                                     bool (*legacy_writers_fenced)(void *context),
+                                     bool (*durable_ordering_proven)(void *context),
+                                     struct awai_efi_backend_request *request);
+
+bool awai_efi_get_linked_backend(const EfiSystemTable *system_table,
+                                 const struct awai_efi_disk_identity *selected,
+                                 const struct awai_efi_partition_identity *persist,
+                                 const struct awai_efi_partition_identity *boot_state,
+                                 const struct awai_efi_registrar *registrar,
+                                 struct awai_efi_backend_request *request);
+/* Values are part of the Rust FFI in efi/src/awai_provider.rs. */
+enum awai_efi_registration_reason {
+    AWAI_EFI_REGISTERED = 0,
+    AWAI_EFI_DISK_BINDING = 1,
+    AWAI_EFI_SECURE_BOOT_DISABLED = 2,
+    AWAI_EFI_SECURE_BOOT_UNPROVISIONED = 3,
+    AWAI_EFI_SECURE_BOOT_UNREADABLE = 4,
+    AWAI_EFI_PROVIDER_ABSENT = 5,
+    AWAI_EFI_PROVIDER_POLICY = 6,
+    AWAI_EFI_TPM_TRANSPORT = 7,
+    AWAI_EFI_SLOT_STORAGE = 8,
+    AWAI_EFI_PROTOCOL_PUBLISH = 9,
+};
+uint32_t awai_efi_register_linked_backend(const EfiSystemTable *system_table,
+                                      const struct awai_efi_disk_identity *selected,
+                                      const struct awai_efi_partition_identity *persist,
+                                      const struct awai_efi_partition_identity *boot_state,
+                                      struct awai_efi_registrar *registrar);
+
+#endif

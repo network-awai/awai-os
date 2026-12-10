@@ -43,6 +43,18 @@ fi
 check_input "target-files" "$target_files" "${AWAI_TARGET_FILES_SHA256:-}"
 check_input "stock disk" "$stock_disk" "${AWAI_STOCK_DISK_SHA256:-}"
 
+# With AWAI_PROTECTED_PC=1, check the protected boot inputs before assembling super and cloning the disk.
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+layout=legacy
+if [[ ${AWAI_PROTECTED_PC:-0} == 1 ]]; then
+    layout=$(python3 "$script_dir/../../release-signing/prepare-target-files.py" \
+        --inspect-protected-pc "$target_files")
+    if [[ $layout != protected-v3 ]]; then
+        echo "AWAI_PROTECTED_PC=1 requires protected A/B target-files" >&2
+        exit 1
+    fi
+fi
+
 export PATH="$host_bin:$android_root/prebuilts/jdk/jdk21/linux-x86/bin:$PATH"
 if [[ -n ${AWAI_ANDROID_HOST_OUT:-} ]]; then
     export LD_LIBRARY_PATH="$host_out/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -73,7 +85,7 @@ else:
 PYTHON
 
 cp --sparse=always -- "$stock_disk" "$candidate"
-python3 - "$candidate" "$workspace" "$target_files" <<'PY'
+python3 - "$candidate" "$workspace" "$target_files" "$script_dir" "$layout" <<'PY'
 from collections import Counter
 import hashlib
 import os
@@ -84,7 +96,8 @@ import subprocess
 import sys
 from zipfile import ZipFile
 
-disk, workspace, target_files = map(Path, sys.argv[1:])
+disk, workspace, target_files, script_dir = map(Path, sys.argv[1:5])
+v3 = sys.argv[5] == "protected-v3"
 partitions = {
     "boot_a": "IMAGES/boot.img",
     "boot_b": "IMAGES/boot.img",
@@ -99,11 +112,47 @@ sector = re.search(r"^(?:Sector size \(logical(?:/physical)?\)|Logical sector si
                    r"(\d+)(?:\s*(?:bytes\s*)?/\s*\d+)? bytes$", table, re.MULTILINE)
 if not sector or int(sector[1]) != 512:
     sys.exit("expected a stock disk image with 512-byte logical sectors")
-rows = re.findall(r"^\s*\d+\s+(\d+)\s+(\d+)\s+\S+\s+\S+\s+\S+\s+(\S+)\s*$",
+rows = re.findall(r"^\s*\d+\s+(\d+)\s+(\d+)\s+\S+\s+\S+\s+(\S+)\s+(\S+)\s*$",
                   table, re.MULTILINE)
-names = Counter(name for _, _, name in rows)
+names = Counter(name for _, _, _, name in rows)
+extents = sorted((int(start), int(end)) for start, end, _, _ in rows)
+if v3 and any(right_start <= left_end for (_, left_end), (right_start, _) in zip(extents, extents[1:])):
+    sys.exit("stock disk contains overlapping partition extents")
 root_names = ("vbmeta", "vbmeta_system", "vbmeta_vendor")
+esp = None
 with ZipFile(target_files) as archive:
+    if v3 and names["awai_boot_state"] != 1:
+        sys.exit("protected A/B factory image requires one awai_boot_state partition")
+    efi_inputs = ("AWAI_PRODUCT_EFI", "AWAI_PRODUCT_EFI_SHA256",
+                  "AWAI_PRODUCT_EFI_CERT", "AWAI_PRODUCT_EFI_CERT_SHA256")
+    seed_inputs = ("AWAI_BOOT_STATE_SEED", "AWAI_BOOT_STATE_SEED_SHA256")
+    if v3:
+        if not os.environ.get("AWAI_TARGET_FILES_SHA256") or not os.environ.get("AWAI_STOCK_DISK_SHA256"):
+            sys.exit("protected A/B factory image requires target-files and disk digests")
+        if not all(os.environ.get(name) for name in efi_inputs):
+            sys.exit("protected A/B factory image requires the signed product EFI and certificate pins")
+        properties = archive.read("SYSTEM/build.prop").decode().splitlines()
+        for key, value in (("ro.build.type", "user"), ("ro.build.tags", "release-keys")):
+            if [line for line in properties if line.startswith(key + "=")] != [f"{key}={value}"]:
+                sys.exit("protected A/B factory image requires release-key user target-files")
+        efi_extents = [(start, end) for start, end, type_code, name in rows
+                       if type_code.upper() == "EF00" and name == "EFI"]
+        if len(efi_extents) != 1 or names["EFI"] != 1:
+            sys.exit("expected one named EFI System Partition")
+        esp = efi_extents[0]
+        if not all(os.environ.get(name) for name in seed_inputs):
+            sys.exit("protected A/B factory image requires the boot-state seed and its SHA-256")
+        first, last, type_code, _ = next(row for row in rows if row[3] == "awai_boot_state")
+        if type_code.upper() != "8300" or int(first) % 2048 or int(last) - int(first) + 1 != 2048:
+            sys.exit("expected a 1 MiB aligned Linux data boot-state partition")
+        with Path(os.environ["AWAI_BOOT_STATE_SEED"]).open("rb") as source:
+            seed = source.read((1 << 20) + 1)
+        if len(seed) != (1 << 20) or hashlib.sha256(seed).hexdigest() != os.environ["AWAI_BOOT_STATE_SEED_SHA256"]:
+            sys.exit("boot-state seed size or SHA-256 differs from the factory seed record")
+        (workspace / "factory-boot-state.img").write_bytes(seed)
+        partitions["awai_boot_state"] = "factory-boot-state.img"
+    elif any(os.environ.get(name) for name in efi_inputs + seed_inputs):
+        sys.exit("product EFI and boot-state seed inputs require AWAI_PROTECTED_PC=1")
     avb_properties = [
         value for line in archive.read("META/misc_info.txt").decode().splitlines()
         for key, _, value in (line.strip().partition("="),) if key == "avb_enable"
@@ -117,6 +166,8 @@ with ZipFile(target_files) as archive:
     allowed = {f"IMAGES/{root}.img": root for root in root_names}
     if len(members) != len(set(members)) or set(members) - allowed.keys():
         sys.exit("invalid or duplicate target-files vbmeta images")
+    if v3 and not avb_enabled:
+        sys.exit("protected A/B factory image requires Android Verified Boot")
     if avb_enabled != ("IMAGES/vbmeta.img" in members) or (members and not avb_enabled):
         sys.exit("target-files avb_enable and vbmeta images do not match")
     expected_slots = {
@@ -137,9 +188,35 @@ with ZipFile(target_files) as archive:
             shutil.copyfileobj(payload, image)
         for slot in ("a", "b"):
             partitions[f"{root}_{slot}"] = member
+
+filesystems = {"awai_ab_metadata": "metadata_csum",
+               "userdata": "metadata_csum,encrypt,quota"} if v3 else {}
+partitions.update({name: f"factory-{name}.img" for name in filesystems})
 if any(names[name] != 1 for name in partitions):
     sys.exit("expected one partition for each required payload")
-ranges = {name: (int(start), int(end)) for start, end, name in rows if name in partitions}
+ranges = {name: (int(start), int(end)) for start, end, _, name in rows if name in partitions}
+disk_size = disk.stat().st_size
+
+# The verified fstab does not let Android format these volumes on first boot.
+# Build them in regular files and use the same byte-for-byte readback as the OS.
+for name, features in filesystems.items():
+    start, end = ranges[name]
+    size = (end - start + 1) * 512
+    data_types = [code.upper() for _, _, code, label in rows if label == name]
+    if (data_types != ["8300"] or start < 34 or start % 8 or size <= 0
+            or size % 4096 or (end + 1) * 512 > disk_size):
+        sys.exit(f"{name}: invalid ext4 partition type, alignment or size")
+    payload = workspace / partitions[name]
+    with payload.open("xb") as fs:
+        fs.truncate(size)
+    subprocess.run(["mke2fs", "-q", "-t", "ext4", "-F", "-b", "4096", "-I", "256", "-O", features,
+                    "-E", "nodiscard,lazy_itable_init=0,lazy_journal_init=0", payload], check=True)
+    subprocess.run(["e2fsck", "-fn", payload], stdout=sys.stderr, check=True)
+    if payload.stat().st_size != size:
+        sys.exit(f"{name}: formatter changed the payload size")
+
+if esp:
+    subprocess.run([sys.executable, script_dir / "install-product-efi.py", disk, *esp], check=True)
 
 def write_payload(image, source, expected, hole_tool):
     chunk_bytes = 4 << 20
@@ -165,7 +242,6 @@ def write_payload(image, source, expected, hole_tool):
 
 hole_tool = shutil.which("fallocate")
 with disk.open("r+b") as image:
-    disk_size = disk.stat().st_size
     for name, member in partitions.items():
         start, end = ranges[name]
         payload = workspace / member
