@@ -1529,6 +1529,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-82 homecfg.sh before/after and a render trace (box #1 focused at 622 ms, replaced at ~950 ms). Also fixed the agent-home home-nav test that failed on main since D40. network-awai/awai-os#983, squash 4218f3f 2026-12-10T00:54:47Z (next RC)"
+        },
+        {
+          "actionId": "d64-ticket-invalid-entry",
+          "label": "Torihiki ticket committed 0, -5 and 1.5 silently (only buildTx refused them, after consent to two network reads) and lost focus after Enter; invalid entries are now marked with a message, Sign and send is disabled, and focus stays",
+          "step": "torihiki.js, client.css",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-86 ticket.sh before/after with screen recording; the disabled submit needs a key and was covered by the unit test only. network-awai/awai-os#990, squash 039b2bb 2026-12-10T01:40:01Z (next RC)"
         }
       ],
       "history": [
@@ -1956,11 +1966,16 @@
           "at": "2026-12-10T00:55:46Z",
           "measured": 0,
           "note": "tick-82 found D63 and fixed it (#983)"
+        },
+        {
+          "at": "2026-12-10T01:40:42Z",
+          "measured": 0,
+          "note": "tick-86 found D64 and fixed it (#990)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T00:55:46Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-82"
+      "measuredAt": "2026-12-10T01:40:42Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-86"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2380,9 +2395,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.4,
-      "measuredAt": "2026-12-10T01:24:07Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-85",
+      "measured": 0.6,
+      "measuredAt": "2026-12-10T01:40:42Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-86",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2460,6 +2475,11 @@
           "at": "2026-12-10T01:24:07Z",
           "measured": 0.4,
           "note": "tick-85 new Itonami angle (Yotei native date/time picker: SET, CANCEL, CLEAR, Save with an empty date; English light and Japanese dark) found 0: the picker follows the app locale, 12/24-hour and dark theme, and the required date blocks Save with a localized message. Window Itonami ticks 79, 80, 81, 84, 85 = 0+1+1+0+0 = 2/5 = 0.4"
+        },
+        {
+          "at": "2026-12-10T01:40:42Z",
+          "measured": 0.6,
+          "note": "tick-86 new Itonami angle (Torihiki order-ticket inputs with real typing: 0, -5, 1.5) found D64. Window Itonami ticks 80, 81, 84, 85, 86 = 1+1+0+0+1 = 3/5 = 0.6"
         }
       ]
     },
