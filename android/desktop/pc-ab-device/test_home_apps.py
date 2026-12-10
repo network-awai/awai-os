@@ -284,6 +284,18 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_ui_state_survives_font_and_locale_relaunch(self):
+        # AWAI-4358 D62: fontScale/locale relaunch the activity; Torihiki's tab and Yotei's open draft go with the route.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        self.assertIn("public void keepState(String state){keptState=state!=null&&state.length()<=4096?state:null;}", host)
+        self.assertIn('if(keptState!=null)out.putString("awai.state",keptState);', host)
+        self.assertIn('keptRoute=saved.getString("awai.route");keptQuery=saved.getString("awai.query","");keptState=saved.getString("awai.state");', host)
+        self.assertIn("document.addEventListener(type,()=>setTimeout(keepState,0),true)", js)
+        self.assertIn("if(restored&&route==='yotei'&&restoredState?.draft){eventForm(restoredState.draft);keepState();}", js)
+        # A restored page reports its state at once, so a second relaunch keeps it too.
+        self.assertIn("function keepView(){try{host?.keepView?.(route,query);}catch{}keepState();}", js)
+
     def test_consent_dialogs_follow_the_ui_language(self):
         # AWAI-4358 D60: Torihiki's consent host and the client broker's were created without a locale (shared default ja).
         js = (BUILD_PY.parent / "client/client.js").read_text()
