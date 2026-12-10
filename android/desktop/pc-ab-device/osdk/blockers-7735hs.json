@@ -1659,6 +1659,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-101 suspend.sh before/after. network-awai/awai-os#1030, squash 4a9fc81 2026-12-10T05:41:16Z (next RC)"
+        },
+        {
+          "actionId": "d78-locale-keeps-page",
+          "label": "A system language change recreated HostActivity and focus fell to body; locale|layoutDirection join configChanges, cached labels dropped on a locale change",
+          "step": "build.py, HostActivity",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-103 locale.sh before/after (Settings driven with uiautomator; language list restored to en-US). network-awai/awai-os#1034, squash 513b232 2026-12-10T06:14:35Z (next RC)"
         }
       ],
       "history": [
@@ -2156,11 +2166,16 @@
           "at": "2026-12-10T05:56:27Z",
           "measured": 0,
           "note": "tick-102: no new defect"
+        },
+        {
+          "at": "2026-12-10T06:17:37Z",
+          "measured": 0,
+          "note": "tick-103 found D78 and fixed it (#1034)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T05:56:27Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-102"
+      "measuredAt": "2026-12-10T06:17:37Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-103"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2178,8 +2193,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-10T05:56:27Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-102",
+      "measuredAt": "2026-12-10T06:17:37Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-103",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2702,6 +2717,11 @@
           "at": "2026-12-10T05:56:27Z",
           "measured": 0.8,
           "note": "tick-102 Home probe (3 lifecycle states) found no defect. Window Home probe ticks 98-102 = 1+1+1+1+0 = 4/5 = 0.8, down from 1.0."
+        },
+        {
+          "at": "2026-12-10T06:17:37Z",
+          "measured": 0.8,
+          "note": "tick-103 found D78. Window Home probe ticks 99-103 = 1+1+1+0+1 = 4/5 = 0.8."
         }
       ]
     },
@@ -4253,6 +4273,11 @@
           "at": "2026-12-10T05:56:27Z",
           "measured": 8.17,
           "note": "tick-102 (host GPU AVD, plus one full APK build during the tick): median 12.59 during, 7.76 after emu kill. The build, not the AVD alone, likely drove the peak; test builds could be made before the AVD starts."
+        },
+        {
+          "at": "2026-12-10T06:17:37Z",
+          "measured": 8.17,
+          "note": "tick-103 (host GPU AVD, Home-only build during the tick): median 4.89 during, 4.12 after emu kill."
         }
       ],
       "secondaryMetric": {
@@ -4884,9 +4909,9 @@
         "kind": "manual",
         "how": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md: one row per state with the probe and its result; a state counts as probed when a tick README records a before/after run of it. Not-applicable rows (with the rule or hardware reason) are excluded from the denominator."
       },
-      "measured": 0.7,
-      "measuredAt": "2026-12-10T05:56:27Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-102",
+      "measured": 0.8,
+      "measuredAt": "2026-12-10T06:17:37Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-103",
       "actions": [
         {
           "actionId": "probe-archive",
@@ -4935,8 +4960,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0.09090909090909091,
-          "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md"
+          "state": "done",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md | done tick-103: D78 found and fixed"
         }
       ],
       "history": [
@@ -4949,6 +4974,11 @@
           "at": "2026-12-10T05:56:27Z",
           "measured": 0.7,
           "note": "tick-102: icon change probed (ok); archive unreachable on Awai OS (moved to not applicable); launcher-component needs a self-disabling test build. Applicable 10, probed 7 = 0.70 (from 0.55). Open: locale re-sort, install session, self-disabled launcher activity."
+        },
+        {
+          "at": "2026-12-10T06:17:37Z",
+          "measured": 0.8,
+          "note": "tick-103: locale change probed (D78). Applicable 10, probed 8 = 0.80. Open: install session, self-disabled launcher activity."
         }
       ]
     }
