@@ -167,8 +167,8 @@ class HomeDefault(unittest.TestCase):
 
     def test_home_keeps_its_page_across_rotation_resize_and_keyboard(self):
         # AWAI-4358 D20 (tick-22): rotation recreated HomeActivity, reloading the page and
-        # dropping All apps, the search text and focus. uiMode/fontScale/locale stay out:
-        # HostActivity reads them in onCreate.
+        # dropping All apps, the search text and focus. fontScale/locale stay out: HostActivity
+        # reads them in onCreate.
         spec = importlib.util.spec_from_file_location("awai_android_build", BUILD_PY)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -176,7 +176,9 @@ class HomeDefault(unittest.TestCase):
         self.assertIsNotNone(m)
         kept = set(m.group(1).split("|"))
         self.assertTrue({"orientation", "screenSize", "screenLayout", "smallestScreenSize", "keyboard", "keyboardHidden"} <= kept)
-        self.assertFalse({"uiMode", "fontScale", "locale", "density"} & kept)
+        self.assertFalse({"fontScale", "locale", "density"} & kept)
+        # AWAI-4358 D61: uiMode is kept (onConfigurationChanged re-applies the bars and the frame background).
+        self.assertIn("uiMode", kept)
         # D21: Store, Yotei and Torihiki are HostActivity apps too and keep their page the same way.
         for kind, pkg, act in (("store", "network.awai.store", "network.awai.store.StoreActivity"),
                                ("yotei", "network.itonami.yotei", "network.itonami.yotei.YoteiActivity"),
