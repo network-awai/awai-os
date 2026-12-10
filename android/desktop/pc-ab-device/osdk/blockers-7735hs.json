@@ -2490,9 +2490,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-10T03:40:35Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-93",
+      "measured": 0.6,
+      "measuredAt": "2026-12-10T03:53:48Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-94",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2610,6 +2610,11 @@
           "at": "2026-12-10T03:40:35Z",
           "measured": 0.8,
           "note": "tick-93 new Itonami angle (screen-reader names) found D71. Window Itonami ticks 89-93 = 1+1+1+0+1 = 4/5 = 0.8"
+        },
+        {
+          "at": "2026-12-10T03:53:48Z",
+          "measured": 0.6,
+          "note": "tick-94 new Itonami angle (split screen) found 0. Window Itonami ticks 90-94 = 1+1+0+1+0 = 3/5 = 0.6"
         }
       ]
     },
@@ -4314,9 +4319,9 @@
         "kind": "ledger",
         "how": "count the angles below that have a tick with evidence in workspaces/claude/awai-home-ui-loop/. Covered: dark-theme (tick-80/81, D61); font-scale (tick-81/82, D62/D63); locale (tick-81/82, D62/D63); rotation (tick-90, D69); display-cutout (tick-83); process-death (cfg-state.sh KIND=death); system-back (tick-88, D67); keyboard-focus (tick-87, D65/D66); input-validation (tick-86, D64); date-time-picker (tick-85); list-content (long text, mixed dates) (tick-63, tick-89, D68); touch-target-size (tick-91, D70). Open: screen-reader names and roles (TalkBack); text and control colour contrast; network error and denied-consent states; Yotei reminders/notifications; multi-window and resizable window; startup time and jank; data limits (200 events). Covered means one probe ran, not that the angle is exhaustively tested."
       },
-      "measured": 0.74,
-      "measuredAt": "2026-12-10T03:40:35Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-93",
+      "measured": 0.79,
+      "measuredAt": "2026-12-10T03:53:48Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-94",
       "actions": [
         {
           "actionId": "angle-1",
@@ -4365,8 +4370,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0.053,
-          "state": "proposed",
-          "basis": "not probed yet"
+          "state": "done",
+          "basis": "tick-94: split screen through Overview > Split (Torihiki + Yotei, about 478 CSS px each): overflow, fixed-bar overlap, targets, contrast all 0"
         },
         {
           "actionId": "angle-6",
@@ -4404,6 +4409,11 @@
           "at": "2026-12-10T03:40:35Z",
           "measured": 0.74,
           "note": "tick-93 probed screen-reader names (found D71): 14 of 19 angles."
+        },
+        {
+          "at": "2026-12-10T03:53:48Z",
+          "measured": 0.79,
+          "note": "tick-94 probed multi-window (0 defects): 15 of 19 angles."
         }
       ]
     },
