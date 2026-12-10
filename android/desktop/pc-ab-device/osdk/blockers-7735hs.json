@@ -4079,9 +4079,9 @@
         "kind": "host",
         "how": "node apps/tanaoroshi/supervisor/supervisor.mts cpu (idle over 3 s)"
       },
-      "measured": 0.72,
-      "measuredAt": "2026-12-10T13:32:18Z",
-      "measureSource": "apps/tanaoroshi/supervisor/supervisor.mts cpu (emulator not running)",
+      "measured": 0.63,
+      "measuredAt": "2026-12-10T14:19:11Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-113",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -4399,6 +4399,11 @@
           "at": "2026-12-10T13:32:18Z",
           "measured": 0.72,
           "note": "Redefined from the load average to the free CPU share. The load average stayed at 14 after the fix, because it also counts threads waiting on the low-power cores, so a gate of 8 could never clear. Not yet measured with the emulator running."
+        },
+        {
+          "at": "2026-12-10T14:19:11Z",
+          "measured": 0.63,
+          "note": "With emulator-5554 running and the release suite on it, 13:34-14:06Z: median free CPU 0.63 over 32 samples one minute apart (0.00 to 0.73). Met. One dip to 0 near the end; the T84 rerun at 14:11Z hit a freeze of the whole emulator, and passed at 14:18Z."
         }
       ],
       "secondaryMetric": {
@@ -5172,6 +5177,16 @@
           "delta": 0,
           "state": "done",
           "basis": "requested by the Awai OS session for the delegation suite-rev/suite-green guard; running | 2026-12-10T07:25Z: 60/64 PASS, 4 FAIL all check timing (see b-suite-stale-checks); v20 full rerun queued | 2026-12-10T09:42Z: v20 60 PASS / 4 FAIL, strict suite-green NOT met; reported to the Awai OS session as an owner question | 2026-12-10T10:33Z: workspaces/claude/awai-home-ui-loop/tick-107: v20 64 PASS, 0 FAIL, strict suite-green met; signing is the owner and Awai OS session decision"
+        },
+        {
+          "actionId": "suite-green-6e203053",
+          "label": "Home and Itonami UI suite on main 6e203053, evidence for the next RC",
+          "step": "workspaces/claude/awai-home-ui-loop/tick-113/README.md",
+          "needsOwner": false,
+          "costHours": 0.75,
+          "delta": 0,
+          "state": "done",
+          "basis": "tick-113: 67 of 67 checks on main 6e203053. Five needed a rerun (D31, D45, D46, D72, T84): Mac load or probe mistakes, no app defect found. Combined from a paused run plus reruns, not one unbroken run like tick-107; an RC build needs its own run."
         }
       ],
       "history": [
@@ -5209,11 +5224,16 @@
           "at": "2026-12-10T12:04:29Z",
           "measured": 5,
           "note": "D84 (#1055, Yotei and Torihiki) added to D79-D82, all after Home source revision 69a18fdd. At the threshold of 5: the next fix exceeds it. D81 and D82 are in an app the RC ships; D79, D80 and D84 are not."
+        },
+        {
+          "at": "2026-12-10T14:19:11Z",
+          "measured": 5,
+          "note": "Unchanged at 5 (D79-D82, D84). main 6e203053 passes the full UI suite: 67 of 67 checks, some after reruns, so the Home and Itonami UI no longer hold up the next RC."
         }
       ],
       "measured": 5,
-      "measuredAt": "2026-12-10T12:04:29Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-112"
+      "measuredAt": "2026-12-10T14:19:11Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-113"
     },
     {
       "blockerId": "b-suite-stale-checks",
@@ -5228,8 +5248,8 @@
       "threshold": 0,
       "probe": "suite.sh result.txt FAIL lines reclassified by rerun with readiness waits (tick-105 method: before/after logs)",
       "measured": 0,
-      "measuredAt": "2026-12-10T10:38:17Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-107/main-69a18fdd-v20/result.txt",
+      "measuredAt": "2026-12-10T14:19:11Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-113",
       "actions": [
         {
           "actionId": "readiness-waits-105",
@@ -5312,6 +5332,11 @@
           "at": "2026-12-10T10:38:17Z",
           "measured": 0,
           "note": "tick-107 fresh full v20 run from a cold start, first results only: 64 PASS, 0 FAIL, 0 UNRELIABLE (63 distinct checks; D62 reports twice), load 15-26. D49, D68, T92Y and T79 use corrected checks."
+        },
+        {
+          "at": "2026-12-10T14:19:11Z",
+          "measured": 0,
+          "note": "tick-113: all 67 checks ran on main 6e203053. Two probes fixed: pinhome.sh (D72 ran without Home) and cfg-state.sh (T84 assumed the kill worked); ytime.sh now verifies its cleanup after a restart."
         }
       ]
     },
