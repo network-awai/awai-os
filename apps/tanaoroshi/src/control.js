@@ -13,6 +13,127 @@ function __toFn(x) {
   }
   return x;
 }
+var has = Object.prototype.hasOwnProperty;
+function findKey(iter, tar, key) {
+  for (key of iter.keys()) {
+    if (dequal(key, tar)) return key;
+  }
+}
+function isSortedMap(m) {
+  return m != null && m[SORTED_TAG] === true && m[TYPE_TAG] === MAP_TYPE;
+}
+function isSetLike(s) {
+  return s != null && (s instanceof Set || s[TYPE_TAG] === SET_TYPE);
+}
+function isMapLike(m) {
+  return m != null && typeof m === "object" && (m.constructor === Object || m instanceof Map || m[TYPE_TAG] === MAP_TYPE);
+}
+function mapHas(m, k) {
+  return m instanceof Map || m[TYPE_TAG] === MAP_TYPE ? m.has(k) : has.call(m, k);
+}
+function mapGet(m, k) {
+  return m instanceof Map || m[TYPE_TAG] === MAP_TYPE ? m.get(k) : m[k];
+}
+function mapCount(m) {
+  return m instanceof Map || m[TYPE_TAG] === MAP_TYPE ? m.size : Object.keys(m).length;
+}
+function dequalSameCtor(foo, bar, ctor) {
+  var len;
+  if (ctor === Array) {
+    if ((len = foo.length) === bar.length) {
+      while (len-- && dequal(foo[len], bar[len])) ;
+    }
+    return len === -1;
+  }
+  len = 0;
+  for (const k in foo) {
+    if (has.call(foo, k) && ++len && !has.call(bar, k)) return false;
+    if (!(k in bar) || !dequal(foo[k], bar[k])) return false;
+  }
+  return Object.keys(bar).length === len;
+}
+function dequal(foo, bar) {
+  if (foo === bar) return true;
+  if (foo == null) return bar == null;
+  if (bar == null) return false;
+  if (typeof foo !== "object" || typeof bar !== "object") return false;
+  var ctor = foo.constructor, tmp;
+  if (ctor === bar.constructor && (ctor === Object || ctor === Array)) {
+    return dequalSameCtor(foo, bar, ctor);
+  }
+  if (typeof foo === "object" && foo[IEquiv__equiv] !== void 0) return !!foo[IEquiv__equiv](foo, bar);
+  if (typeof bar === "object" && bar[IEquiv__equiv] !== void 0) return !!bar[IEquiv__equiv](bar, foo);
+  const fooSorted = isSortedMap(foo);
+  if (fooSorted || isSortedMap(bar)) {
+    const sm = fooSorted ? foo : bar;
+    const other = sm === foo ? bar : foo;
+    if (!isMapLike(other) || mapCount(sm) !== mapCount(other)) return false;
+    for (const k of sm.keys()) {
+      if (!mapHas(other, k) || !dequal(sm.get(k), mapGet(other, k))) return false;
+    }
+    return true;
+  }
+  if (isMapLike(foo) && isMapLike(bar) && foo.constructor !== bar.constructor) {
+    if (mapCount(foo) !== mapCount(bar)) return false;
+    for (const k of foo instanceof Map ? foo.keys() : Object.keys(foo)) {
+      if (!mapHas(bar, k) || !dequal(mapGet(foo, k), mapGet(bar, k))) return false;
+    }
+    return true;
+  }
+  if (isSetLike(foo) || isSetLike(bar)) {
+    if (!isSetLike(foo) || !isSetLike(bar) || foo.size !== bar.size) return false;
+    for (let e of foo) {
+      if (e && typeof e === "object") {
+        e = findKey(bar, e);
+        if (!e) return false;
+      }
+      if (!bar.has(e)) return false;
+    }
+    return true;
+  }
+  if (foo && bar && ctor === bar.constructor) {
+    if (ctor === Date) return foo.getTime() === bar.getTime();
+    if (ctor === RegExp) return false;
+    if (ctor === Map) {
+      if (foo.size !== bar.size) {
+        return false;
+      }
+      for (const kv of foo) {
+        tmp = kv[0];
+        if (tmp && typeof tmp === "object") {
+          tmp = findKey(bar, tmp);
+          if (!tmp) return false;
+        }
+        if (!dequal(kv[1], bar.get(tmp))) {
+          return false;
+        }
+      }
+      return true;
+    }
+    if ((!ctor || typeof foo === "object") && foo[TYPE_TAG] !== LAZY_ITERABLE_TYPE) {
+      return dequalSameCtor(foo, bar, Object);
+    }
+  }
+  if (foo && bar && (Array.isArray(foo) || foo[TYPE_TAG] === LAZY_ITERABLE_TYPE) && (Array.isArray(bar) || bar[TYPE_TAG] === LAZY_ITERABLE_TYPE)) {
+    const fi = foo[Symbol.iterator]();
+    const bi = bar[Symbol.iterator]();
+    for (; ; ) {
+      const a = fi.next();
+      const b = bi.next();
+      if (a.done || b.done) return !!(a.done && b.done);
+      if (!dequal(a.value, b.value)) return false;
+    }
+  }
+  return false;
+}
+function walkArray(arr, comp) {
+  return arr.every(function(x, i) {
+    return i === 0 || comp(arr[i - 1], x);
+  });
+}
+function _EQ_(...xs) {
+  return walkArray(xs, (x, y) => dequal(x, y));
+}
 var MAP_TYPE = 1;
 var ARRAY_TYPE = 2;
 var OBJECT_TYPE = 3;
@@ -21,6 +142,7 @@ var SET_TYPE = 5;
 var LAZY_ITERABLE_TYPE = 6;
 var INSTANCE_TYPE = 7;
 var TYPE_TAG = /* @__PURE__ */ Symbol.for("squint.core/type");
+var SORTED_TAG = /* @__PURE__ */ Symbol.for("squint.core/sorted");
 // @__NO_SIDE_EFFECTS__
 function defclass(c) {
   return c;
@@ -124,6 +246,20 @@ function first(coll) {
   const [first2] = iterable(coll);
   return first2;
 }
+var REDUCED_DEREF = (self) => self.value;
+var Reduced = class {
+  value;
+  constructor(x) {
+    this.value = x;
+    this[IDeref__deref] = REDUCED_DEREF;
+  }
+};
+function reduced(x) {
+  return new Reduced(x);
+}
+function reduced_QMARK_(x) {
+  return x instanceof Reduced;
+}
 var CHUNK_SIZE = 32;
 var LazyIterable = /* @__PURE__ */ defclass(
   class LazyIterable2 {
@@ -187,6 +323,10 @@ function unchunkedSteps(iter) {
 }
 function lazy(f) {
   return new LazyIterable(unchunkedSteps(f()));
+}
+function lazyIter(coll, gen) {
+  const it = es6_iterator(iterable(coll));
+  return lazy(() => gen(it));
 }
 function chunkCells(coll) {
   if (coll instanceof LazyIterable) return coll;
@@ -312,9 +452,11 @@ function filter(pred, coll) {
 function not(expr) {
   return !truth_(expr);
 }
+var IDeref__deref = /* @__PURE__ */ Symbol.for("squint.core/-deref");
 var ISeqable__seq = /* @__PURE__ */ Symbol.for("squint.core/-seq");
 var ILookup__lookup = /* @__PURE__ */ Symbol.for("squint.core/-lookup");
 var ICounted__count = /* @__PURE__ */ Symbol.for("squint.core/-count");
+var IEquiv__equiv = /* @__PURE__ */ Symbol.for("squint.core/-equiv");
 var M3_C1 = 3432918353 | 0;
 var M3_C2 = 461845907 | 0;
 var IVector = { __sym: /* @__PURE__ */ Symbol.for("squint.core/IVector") };
@@ -387,6 +529,46 @@ var concat = /* @__PURE__ */ withApply(
   (colls) => concat1(colls)
   // lazy seqable argument
 );
+function ensure_reduced(x) {
+  if (reduced_QMARK_(x)) {
+    return x;
+  } else {
+    return reduced(x);
+  }
+}
+function take1(n) {
+  return transducer((rf) => {
+    let na = n;
+    return (r, x) => {
+      const nn = --na + 1;
+      if (nn > 0) r = rf(r, x);
+      return nn > 1 ? r : ensure_reduced(r);
+    };
+  });
+}
+function assertNumber(n) {
+  if (typeof n !== "number") {
+    throw new Error("Assert failed: (number? n)");
+  }
+  return n;
+}
+function take(n, coll) {
+  assertNumber(n);
+  if (arguments.length === 1) {
+    return take1(n);
+  }
+  return lazyIter(coll, function* (it) {
+    let i = n - 1;
+    for (const x of it) {
+      if (i-- >= 0) {
+        yield x;
+      }
+      if (i < 0) {
+        return;
+      }
+    }
+  });
+}
 function fnToComparator(f) {
   if (f === compare) {
     return f;
@@ -625,8 +807,71 @@ var plan = function(reading) {
     return "held" === get(q, "stage");
   }), get(reading, "queue"))), "reachable": n_1 == null ? null : n_1 - count(queue_17) };
 };
+var host_score = { "urgent": 100, "busy": 60, "watch": 10 };
+var host_levels = function(r) {
+  const free_1 = get(get(r, "cpu"), "free");
+  const pressure_2 = get(get(r, "memory"), "pressure");
+  const ms_3 = get(get(r, "disk"), "msPerOperation");
+  const e_4 = get(r, "energy");
+  const pct_5 = get(e_4, "batteryPercent");
+  return { "cpu": free_1 == null ? "unknown" : free_1 < 0.1 ? "urgent" : free_1 < 0.3 ? "busy" : "ok", "memory": !(pressure_2 > 0) ? "unknown" : pressure_2 >= 4 ? "urgent" : pressure_2 >= 2 ? "busy" : "ok", "disk": ms_3 == null ? "unknown" : ms_3 >= 50 ? "urgent" : ms_3 >= 20 ? "busy" : "ok", "energy": e_4 == null ? "unknown" : truth_((() => {
+    const and_6_7 = get(e_4, "onBattery");
+    if (truth_(and_6_7)) {
+      if (!(pct_5 == null)) {
+        return pct_5 <= 20;
+      } else {
+        return false;
+      }
+    } else {
+      return and_6_7;
+    }
+    ;
+  })()) ? "urgent" : truth_((() => {
+    const or_8_9 = get(e_4, "hot");
+    if (truth_(or_8_9)) {
+      return or_8_9;
+    } else {
+      const and_10_11 = get(e_4, "onBattery");
+      if (truth_(and_10_11)) {
+        if (!(pct_5 == null)) {
+          return pct_5 <= 40;
+        } else {
+          return false;
+        }
+      } else {
+        return and_10_11;
+      }
+      ;
+    }
+    ;
+  })()) ? "busy" : !(pct_5 == null) && pct_5 <= 20 ? "watch" : "ok", "network": "unjudged" };
+};
+var host_measure = { "cpu": "cores", "memory": "memoryBytes", "disk": "diskBytesPerSec", "energy": "energy", "network": "networkBytesPerSec" };
+var host_plan = function(r, before) {
+  const levels_1 = host_levels(r);
+  const rank_2 = (function(k) {
+    return get(host_score, get(levels_1, k), 0);
+  });
+  const top_3 = first(sort_by((function(k) {
+    return -rank_2(k);
+  }), ["cpu", "memory", "disk", "energy"]));
+  const constraint_4 = rank_2(top_3) >= 60 ? top_3 : null;
+  const users_5 = (function(k) {
+    const m_6 = get(host_measure, k);
+    return vec(take(5, sort_by((function(g) {
+      return -get(g, m_6);
+    }), filter((function(g) {
+      return get(g, m_6) > 0;
+    }), get(r, "groups")))));
+  });
+  return { "levels": levels_1, "constraint": constraint_4, "sustained": !(constraint_4 == null) && _EQ_(constraint_4, before), "users": { "cpu": users_5("cpu"), "memory": users_5("memory"), "disk": users_5("disk"), "network": users_5("network"), "energy": users_5("energy") } };
+};
 export {
   disk_level,
+  host_levels,
+  host_measure,
+  host_plan,
+  host_score,
   limits,
   plan,
   score,

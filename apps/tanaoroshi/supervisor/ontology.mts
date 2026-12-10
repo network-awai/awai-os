@@ -51,6 +51,44 @@ export const worktreeRemoval = defineObject({
   properties: { removalId: string, path: string, branch: string, head: string, evidencePath: string, removedAt: timestamp },
 });
 
+export const activityReading = defineObject({
+  apiName: "ActivityReading", displayName: "Activity Reading", pluralDisplayName: "Activity Readings",
+  description: "What the Mac's CPU, memory, disk, network and energy were doing over a few seconds, from the counters behind Activity Monitor, and the resource that limits it.",
+  primaryKeyPropertyApiName: "activityId", titlePropertyApiName: "activityId",
+  properties: { activityId: string, measuredAt: timestamp, host: string,
+    /** cpu | memory | disk | energy, or empty. The network has no known limit and is never the constraint. */
+    constraint: string,
+    /** The same constraint as in the reading before. */
+    sustained: boolean,
+    /** Share of CPU time nobody used, 0 to 1. Load average is kept only for comparison. */
+    cpuFree: double, loadAverage: double, cores: integer,
+    /** macOS's own level: 1 normal, 2 warning, 4 critical. */
+    memoryPressure: integer, swapUsedBytes: double, swapInBytesPerSec: double,
+    diskMsPerOperation: double, diskBytesPerSec: double, networkBytesPerSec: double, batteryPercent: integer, onBattery: boolean,
+    /** macOS lets disk figures be read only for this user's processes. */
+    processes: integer, processesRead: integer,
+    /** Processes moved to the low-power cores because of this reading. */
+    backgrounded: integer },
+});
+
+export const activityUse = defineObject({
+  apiName: "ActivityUse", displayName: "Activity Use", pluralDisplayName: "Activity Uses",
+  description: "What one task, application or macOS service used in one activity reading. Holds no command lines.",
+  primaryKeyPropertyApiName: "useId", titlePropertyApiName: "name",
+  properties: { useId: string, activityId: string,
+    /** task | app | system */
+    kind: string,
+    /** A folder under ~/github for a task, else the application's or service's name. */
+    name: string, processes: integer, cores: double, memoryBytes: double, diskBytesPerSec: double, networkBytesPerSec: double,
+    /** top's power figure. It follows CPU use and is not Activity Monitor's Energy Impact. */
+    energy: double,
+    processesWithoutDisk: integer },
+});
+
+export const activityUses = defineLink({
+  apiName: "activity-reading-uses", one: { object: activityReading, metadata: { apiName: "reading", displayName: "Reading", pluralDisplayName: "Readings", visibility: "NORMAL" } },
+  toMany: { object: activityUse, metadata: { apiName: "uses", displayName: "Uses", pluralDisplayName: "Uses", visibility: "NORMAL" } }, manyForeignKeyProperty: "activityId" } as never);
+
 const link = (apiName: string, object: any, many: string, one = supervisionReading) => defineLink({
   apiName, one: { object: one, metadata: { apiName: "reading", displayName: "Reading", pluralDisplayName: "Readings", visibility: "NORMAL" } },
   toMany: { object, metadata: { apiName: many, displayName: many, pluralDisplayName: many, visibility: "NORMAL" } }, manyForeignKeyProperty: "readingId" } as never);
@@ -62,3 +100,5 @@ export const recordReading = record(supervisionReading, "record-supervision-read
 export const recordDisk = record(diskReading, "record-disk-reading", "Record Disk Reading");
 export const recordWorktree = record(supervisedWorktree, "record-supervised-worktree", "Record Supervised Worktree");
 export const recordRemoval = record(worktreeRemoval, "record-worktree-removal", "Record Worktree Removal");
+export const recordActivity = record(activityReading, "record-activity-reading", "Record Activity Reading");
+export const recordUse = record(activityUse, "record-activity-use", "Record Activity Use");

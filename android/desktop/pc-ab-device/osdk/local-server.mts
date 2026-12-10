@@ -20,7 +20,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 type Server = { url: string; port: number; close(): Promise<void>; stores: Map<string, { all(type: string): Record<string, unknown>[] }> };
 
 /** Start the server from a Yataverse checkout. The caller owns the token and the data directory. */
-export async function startFleetServer(options: { yataverse: string; token: string; dataDir: string; port?: number }): Promise<Server> {
+export async function startFleetServer(options: { yataverse: string; token: string; dataDir: string; port?: number; also?: { id: string; ir: string }[] }): Promise<Server> {
   const root = path.resolve(options.yataverse);
   const serverFile = path.join(root, "src", "osdk", "server.mts");
   const modelFile = path.join(root, "src", "osdk", "model.mts");
@@ -34,8 +34,9 @@ export async function startFleetServer(options: { yataverse: string; token: stri
     displayName: "Awai 7735HS fleet operations",
     description: "7735HS fleet units, EFI signing ledger, factory images, gate-admitted fleet operations, install steps and boot observations (local server, AWAI-4330).",
   });
+  const also = (options.also ?? []).map(({ id, ir }) => fromMakerIr(JSON.parse(readFileSync(ir, "utf8")), { id, displayName: id, description: id }));
   mkdirSync(options.dataDir, { recursive: true });
-  return startOsdkServer({ models: [model], token: options.token, dataDir: options.dataDir, port: options.port ?? 0, seed: false, profile: "full" });
+  return startOsdkServer({ models: [model, ...also], token: options.token, dataDir: options.dataDir, port: options.port ?? 0, seed: false, profile: "full" });
 }
 
 /** YATAVERSE_OSDK_TOKEN, else <data>/token, created with mode 0600 when missing. */
@@ -62,7 +63,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(64);
   }
   const port = Number(flag("port") ?? 8790);
-  const server = await startFleetServer({ yataverse, token: tokenFor(dataDir), dataDir, port });
+  // --also ID=IR.json, repeatable: another compiled ontology to serve beside the fleet's.
+  const also = args.flatMap((a, i) => { const m = args[i - 1] === "--also" ? /^([a-z0-9-]+)=(.+)$/.exec(a) : null; return m ? [{ id: m[1], ir: path.resolve(m[2]) }] : []; });
+  const server = await startFleetServer({ yataverse, token: tokenFor(dataDir), dataDir, port, also });
   console.log(`[fleet-osdk] ${ONTOLOGY} on ${server.url} (data ${dataDir}); token: ${process.env.YATAVERSE_OSDK_TOKEN ? "YATAVERSE_OSDK_TOKEN" : path.join(dataDir, "token")}`);
   const stop = () => server.close().then(() => process.exit(0));
   process.on("SIGINT", stop);
