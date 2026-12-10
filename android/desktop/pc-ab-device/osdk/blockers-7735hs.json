@@ -199,7 +199,7 @@
         }
       ],
       "measured": 53.1,
-      "measuredAt": "2026-12-10T11:52:50Z",
+      "measuredAt": "2026-12-10T12:37:59Z",
       "measureSource": "ssh gad df -B1 /home"
     },
     {
@@ -5357,11 +5357,127 @@
           "at": "2026-12-10T11:51:15Z",
           "measured": 0.002,
           "note": "after the fix: 546 ok, 1 failed (deliberate tunnel kill). 15 min soak 458/458."
+        },
+        {
+          "at": "2026-12-10T12:44:00Z",
+          "measured": 0.002,
+          "note": "2-minute load again through the gateway: 63 of 63 complete, 0 failed, longest 54.3 s. The hourly ratio was not read, so the value stays."
         }
       ],
       "measured": 0.002,
       "measuredAt": "2026-12-10T11:51:15Z",
       "measureSource": "gateway /health last_hour: 546 ok, 1 failed (the failure is the deliberate tunnel kill)"
+    },
+    {
+      "blockerId": "b-worktree-wip",
+      "issueKey": "AWAI-4393",
+      "blocks": [
+        "bots"
+      ],
+      "statement": "Worktrees on the Mac and gad are far above the owner's limit (20 on average, 30 at most). Scans of them load the Mac that the UI loop probes run on, and unfinished work is spread over them. The collection rule in AGENTS.md lets none of the rest go as it stands.",
+      "metric": "linked worktrees on the Mac and gad together",
+      "unit": "worktrees",
+      "comparator": "<=",
+      "threshold": 30,
+      "measured": 139,
+      "measuredAt": "2026-12-10T12:37:59Z",
+      "measureSource": "apps/tanaoroshi/supervisor/supervisor.mts measure",
+      "probe": {
+        "kind": "tanaoroshi-supervisor",
+        "how": "node apps/tanaoroshi/supervisor/supervisor.mts measure"
+      },
+      "actions": [
+        {
+          "actionId": "collect-allowed",
+          "label": "Remove what the collection rule allows",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -10,
+          "state": "done",
+          "basis": "148 to 139 counting worktrees others made meanwhile, 2026-12-10; nothing more is removable"
+        },
+        {
+          "actionId": "one-look-per-round",
+          "label": "The supervisor looks at the worktrees once a round and waits while the Mac load is above 80 % of its cores",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "done",
+          "basis": "load 18 on 10 cores at 2026-12-10T12:42Z while the D5 release suite ran; each round had looked twice, 139 worktrees each"
+        },
+        {
+          "actionId": "finish-by-worker",
+          "label": "The worktree-finish task pushes, opens and merges what is left, 10 worktrees every 3 hours",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 6,
+          "delta": -14,
+          "state": "proposed",
+          "basis": "4 open PRs, 5 with no PR, 5 unpushed"
+        },
+        {
+          "actionId": "archive-idle-wip",
+          "label": "Allow a worktree unused for 48 hours to go once its changes and untracked files are archived and read back",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 2,
+          "delta": -78,
+          "state": "proposed",
+          "basis": "78 hold uncommitted or untracked files; the rule in AGENTS.md forbids removing them, so only the owner can change it. Asked in chat 2026-12-10."
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T12:12:11Z",
+          "measured": 148,
+          "note": "defined from the owner's limits of 2026-12-10"
+        },
+        {
+          "at": "2026-12-10T12:37:59Z",
+          "measured": 139,
+          "note": "first collection"
+        }
+      ]
+    },
+    {
+      "blockerId": "b-provenance-coverage",
+      "issueKey": "AWAI-4392",
+      "blocks": [
+        "itonami-apps"
+      ],
+      "statement": "Where some files on gad came from is not known. An origin with no evidence stays unknown.",
+      "metric": "share of the bytes on gad's 2 TB SSD, images opened, whose origin is known",
+      "unit": "share",
+      "comparator": ">=",
+      "threshold": 0.95,
+      "measured": 0.837,
+      "measuredAt": "2026-12-10T12:33:00Z",
+      "measureSource": "Tanaoroshi ledgers of 2026-12-10",
+      "probe": {
+        "kind": "tanaoroshi-volumes",
+        "how": "tanaoroshi_volumes; the 1 TB disk is at 0.988"
+      },
+      "actions": [
+        {
+          "actionId": "image-gaps",
+          "label": "Find evidence for the large unknown parts: awai-3600-user 64 GB, awai-565-build 57 GB, build-headroom 56 GB, gbl-linux-96g-work 27 GB",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": 0.11,
+          "state": "proposed",
+          "basis": "tree_unknown by image in the ledgers"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T12:33:00Z",
+          "measured": 0.837,
+          "note": "first full inventory"
+        }
+      ]
     }
   ]
 }

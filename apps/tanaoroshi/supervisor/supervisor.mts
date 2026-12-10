@@ -3,12 +3,13 @@
 //
 //   node supervisor/supervisor.mts measure            measure, decide, write latest.json and one history line
 //   node supervisor/supervisor.mts collect [--apply]  list, or remove, the worktrees that may go; every check runs again first
+//   node supervisor/supervisor.mts tick               what the launch agent runs: both, from one look at the worktrees
 //
 // It never commits, pushes, merges or deletes anything else. Those are the worker's steps (skill worktree-finish).
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
-import { homedir, platform } from "node:os";
+import { cpus, homedir, loadavg, platform } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as control from "../src/control.js";
@@ -123,11 +124,14 @@ async function disks(before: Record<string, string>) {
     .map((d) => ({ ...d, before: before[d.id] ?? null })), gadWorktrees: gd[1] ? g.slice(1).filter(Boolean).map((p) => p.replace(/\/\.git$/, "")) : null };
 }
 
-async function measure() {
+/** Looking at every worktree costs disk and CPU. A busy Mac waits, unless a disk was last seen at 30 GiB or less. */
+export const postpone = (load: number, cores: number, urgent: boolean) => !urgent && load > cores * 0.8;
+
+async function measure(seen?: Awaited<ReturnType<typeof worktrees>>) {
   mkdirSync(state(), { recursive: true });
   const latest = join(state(), "latest.json"), prev = existsSync(latest) ? JSON.parse(readFileSync(latest, "utf8")) : null;
   const before = Object.fromEntries((prev?.levels?.disks ?? []).map((d: any) => [d.id, d.level]));
-  const [w, d] = await Promise.all([worktrees(), disks(before)]);
+  const [w, d] = await Promise.all([seen ?? worktrees(), disks(before)]);
   const count = d.gadWorktrees === null ? null : w.list.length + d.gadWorktrees.length;
   const queue = w.list.map((x) => ({ path: x.path.replace(HOME, "~"), repo: x.repo.replace(FOREST + "/", ""), branch: x.branch, stage: x.stage, hold: x.hold ?? null, idleHours: Math.round(x.idleHours), prs: (x.prs ?? []).filter((p) => p.state === "OPEN").map((p) => p.number) }));
   const plan = control.plan({ worktrees: count ?? w.list.length, disks: d.disks, queue });
@@ -162,8 +166,8 @@ async function moveEvidence(w: Worktree): Promise<string> {
   return dest;
 }
 
-async function collect(apply: boolean) {
-  const { list } = await worktrees(), out: any[] = [];
+async function collect(apply: boolean, seen?: Worktree[]) {
+  const list = seen ?? (await worktrees()).list, out: any[] = [];
   const tracked = async (w: Worktree) => { const r = await git(w.path, "status", "--porcelain", "-uno"); return r.ok ? r.out.split("\n").filter(Boolean).length : -1; };
   for (const w of list) {
     const plain = removable(w), evidence = !plain && !w.broken && w.left.length > 0 && evidenceOnly(w, await tracked(w));
@@ -191,6 +195,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (platform() !== "darwin") { console.error("runs on the Mac"); process.exit(3); }
   const cmd = process.argv[2];
   if (cmd === "measure") { const r = await measure(); console.log(JSON.stringify({ at: r.at, levels: r.levels, constraint: r.constraint, priorities: r.priorities, admit: r.admit, perHost: r.perHost, stages: r.stages, stashes: r.stashes, mean: r.mean }, null, 1)); }
-  else if (cmd === "collect") for (const r of await collect(process.argv.includes("--apply"))) console.log(JSON.stringify(r));
-  else { console.error("usage: supervisor.mts measure | collect [--apply]"); process.exit(2); }
+  else if (cmd === "tick") {
+    const f = join(state(), "latest.json"), last = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null, load = loadavg()[0];
+    if (postpone(load, cpus().length, last?.priorities?.includes("disk-cleanup-now") ?? false)) { console.log(`${new Date().toISOString()} postponed: load ${load.toFixed(1)}`); process.exit(0); }
+    const seen = await worktrees(), gone = new Set((await collect(true, seen.list)).filter((r) => r.removed).map((r) => r.path));
+    const r = await measure({ ...seen, list: seen.list.filter((w) => !gone.has(w.path)) });
+    console.log(JSON.stringify({ at: r.at, worktrees: r.levels.worktrees.count, disks: r.disks.map((d) => `${d.id} ${d.freeGiB}`), constraint: r.constraint, removed: [...gone] }));
+  } else if (cmd === "collect") for (const r of await collect(process.argv.includes("--apply"))) console.log(JSON.stringify(r));
+  else { console.error("usage: supervisor.mts tick | measure | collect [--apply]"); process.exit(2); }
 }

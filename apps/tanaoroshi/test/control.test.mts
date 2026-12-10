@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as control from "../src/control.js";
-import { classify, evidenceOnly, removable, type Worktree } from "../supervisor/supervisor.mts";
+import { classify, evidenceOnly, postpone, removable, type Worktree } from "../supervisor/supervisor.mts";
 import { homedir } from "node:os";
 
 const disks = (mac: any, gad: any, before: any = null) => [{ id: "mac", freeGiB: mac, before }, { id: "gad", freeGiB: gad, before: null }];
@@ -43,4 +43,7 @@ test("evidence may move out; untracked source may not", () => {
   assert.equal(e({}), true);
   for (const o of [{ left: ["src/new.ts"] }, { idleHours: 5 }, { busy: true }, { ancestor: false }] as Partial<Worktree>[]) assert.equal(e(o), false, JSON.stringify(o));
   assert.equal(e({}, 1), false, "a changed tracked file");
+});
+test("a busy Mac puts the round off, but not when a disk is almost full", () => {
+  assert.deepEqual([postpone(13, 10, false), postpone(8, 10, false), postpone(13, 10, true)], [true, false, false]);
 });
