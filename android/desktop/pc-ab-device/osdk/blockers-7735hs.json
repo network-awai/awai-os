@@ -5244,6 +5244,16 @@
           "delta": -4,
           "state": "proposed",
           "basis": "7 fixes undelivered, threshold 5. The RC ships Home only, so delta is the 4 Home fixes; Yotei and Torihiki are not on 609cbf."
+        },
+        {
+          "actionId": "suite-green-1fba79ea",
+          "label": "Home and Itonami UI suite on main 1fba79ea, in one unbroken run, for the next pilot RC",
+          "step": "workspaces/claude/awai-home-ui-loop/tick-118/README.md",
+          "needsOwner": false,
+          "costHours": 3,
+          "delta": 0,
+          "state": "done",
+          "basis": "2026-12-10T16:53:14Z to 17:45:19Z: 68 PASS, 0 FAIL, 0 UNRELIABLE, emulator-5554, debug-signed APKs. Does not cover #553 (PC setup), the release-signed Home v21, or any device."
         }
       ],
       "history": [
@@ -5296,11 +5306,16 @@
           "at": "2026-12-10T14:38:35Z",
           "measured": 9,
           "note": "D87 and D88 (#1081, Torihiki) added. The RC ships Home only, so the fixes it would deliver stay at four (D81, D82, D85, D86)."
+        },
+        {
+          "at": "2026-12-10T17:45:51Z",
+          "measured": 9,
+          "note": "Unchanged. The Home UI suite guard for the next pilot RC is met on 1fba79ea (tick-118, 68 of 68)."
         }
       ],
       "measured": 9,
-      "measuredAt": "2026-12-10T14:38:35Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-115"
+      "measuredAt": "2026-12-10T17:45:51Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-118"
     },
     {
       "blockerId": "b-suite-stale-checks",
@@ -5315,8 +5330,8 @@
       "threshold": 0,
       "probe": "suite.sh result.txt FAIL lines reclassified by rerun with readiness waits (tick-105 method: before/after logs)",
       "measured": 0,
-      "measuredAt": "2026-12-10T14:19:11Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-113",
+      "measuredAt": "2026-12-10T17:45:51Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-118",
       "actions": [
         {
           "actionId": "readiness-waits-105",
@@ -5377,6 +5392,16 @@
           "delta": -4,
           "state": "done",
           "basis": "no full run yet with all fixes | done workspaces/claude/awai-home-ui-loop/tick-107: 0 FAIL, though at load 15-26, not < 8"
+        },
+        {
+          "actionId": "display-awake-before-checks",
+          "label": "Wake the emulator display and confirm the lock screen is gone before each check; a check that ends with the display off is UNRELIABLE",
+          "step": "workspaces/claude/awai-home-ui-loop/suite.sh",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -18,
+          "state": "done",
+          "basis": "18 false FAILs in tick-117, 0 in tick-118. A display that sleeps and wakes inside one check is not caught."
         }
       ],
       "history": [
@@ -5404,6 +5429,11 @@
           "at": "2026-12-10T14:19:11Z",
           "measured": 0,
           "note": "tick-113: all 67 checks ran on main 6e203053. Two probes fixed: pinhome.sh (D72 ran without Home) and cfg-state.sh (T84 assumed the kill worked); ytime.sh now verifies its cleanup after a restart."
+        },
+        {
+          "at": "2026-12-10T17:45:51Z",
+          "measured": 0,
+          "note": "tick-118: 68 of 68 in one unbroken run on main 1fba79ea, 0 false FAILs. Before it, tick-116 had 1 false FAIL (D69) and 1 UNRELIABLE (T84), and tick-117 had 18 false FAILs: T83 restarts SystemUI with the test PIN set, and the lock screen then turns the display off after 10 s."
         }
       ]
     },
