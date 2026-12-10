@@ -25,11 +25,37 @@ main.manager .generate{grid-column:1/-1}
 .meter-row span:last-child{color:var(--text);text-align:end}
 .track{block-size:8px;border-radius:999px;background:var(--base);margin-block-start:.375rem;overflow:hidden}
 .track.unknown{background:transparent;border:1.5px dashed #85817d}
+.track.active{background:linear-gradient(90deg,var(--blue),#5b8ff9);border:0}
 .fill{block-size:100%;background:var(--blue);border-radius:999px}
-@media (max-width:760px){body{padding:1.5rem}main.manager{grid-template-columns:minmax(0,1fr)}main.manager .device{grid-row:1}}
+html,body{min-block-size:100%;overflow-y:auto;scroll-padding-bottom:4rem}
+body,.awai-ui body{padding-block-end:max(3.5rem,env(safe-area-inset-bottom,0px) + 2.5rem)}
+/* 1280x800 landscape reachability (AWAI-4309): compact card rhythm & scroll clearance so every control stays reachable without clipping. */
+@media (min-width:761px) and (max-height:860px){
+ body,.awai-ui body{padding:16px 20px max(3.5rem,env(safe-area-inset-bottom,0px) + 2.5rem)}
+ header,.awai-ui header{display:flex;align-items:baseline;gap:1rem;margin-block-end:1rem}
+ header p{margin:0}
+ main.manager{grid-template-columns:minmax(0,1fr) 356px;gap:1.25rem}
+ section,.awai-ui main>section{padding:1.15rem 1.25rem}
+ h2{margin:0 0 .85rem}
+ .lead{margin:0 0 .75rem}
+ .model-list{gap:.65rem}
+ .model-row{padding:.7rem 1rem;gap:.5rem .75rem}
+ .model-row .info{flex:1 1 180px;min-width:160px}
+ .model-row button{min-width:0;min-height:44px;padding:.5rem .95rem}
+ .loaded-card{padding:.85rem 1rem;margin-block-end:.85rem}
+ .meters{gap:.7rem;margin-block-end:1rem}
+ #release{min-height:44px;width:100%}
+ textarea{min-height:96px;padding:.9rem 1rem}
+ .generate-actions{margin-block:1rem 1.25rem}
+ .capability{margin-block-start:1rem}
+}
+@media (max-width:760px){body{padding:1.5rem 1.5rem max(3.5rem,env(safe-area-inset-bottom,0px) + 2.5rem)}main.manager{grid-template-columns:minmax(0,1fr)}main.manager .device{grid-row:1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .model-row .meter{flex:1 1 100%}
 .devices{grid-column:1/-1}.devices>.label{margin:0 0 1rem}#devices-status:empty{display:none}
 .device-list{list-style:none;padding:0;margin:1.25rem 0 0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .device-card{background:var(--base);border-radius:16px;padding:1.25rem;display:grid;gap:.75rem;align-content:start}.device-card h3{margin:0;font-size:1.125rem}.device-card p{margin:0}
 .device-card .loaded-name{font-size:1rem}.device-card .warn{color:#ffb4a9}
+.result-engine{display:inline-flex;align-items:center;gap:.4rem;margin:0 0 .75rem;padding:.25rem .75rem;border-radius:999px;background:var(--awai-container,var(--tonal));color:var(--awai-onContainer,#1b2f57);font-size:.8125rem;font-weight:500}
+.result-engine[hidden]{display:none}
+#generation-status[data-state="error"]{color:var(--awai-error,#ffb4a9);font-weight:500}

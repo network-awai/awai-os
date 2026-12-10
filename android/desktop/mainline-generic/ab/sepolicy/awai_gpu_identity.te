@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# The Generic hardware detector can run as vendor_hardware_detect or init_dev_config.
+allow { vendor_hardware_detect init_dev_config } sysfs_gpu:dir { getattr open read search };
+allow { vendor_hardware_detect init_dev_config } sysfs_gpu:file { getattr open read };

@@ -106,6 +106,7 @@ public final class AutoUpdater {
 
             Catalog catalog = new Catalog(c, true);
             JSONArray apps = new JSONObject(catalog.json()).getJSONArray("apps");
+            boolean productRepository = Catalog.hasFdroidRepository(c);
             int installed = 0, refused = 0;
             for (int n = 0; n < apps.length(); n++) {
                 JSONObject app = apps.getJSONObject(n);
@@ -114,6 +115,11 @@ public final class AutoUpdater {
                 try { current = c.getPackageManager().getPackageInfo(id, 0).getLongVersionCode(); }
                 catch (PackageManager.NameNotFoundException absent) { continue; }
                 if (current >= app.getLong("versionCode")) continue;
+                if (productRepository && Catalog.isFdroidProductApp(id)) {
+                    log(c, "refused", id, "fdroid-confirmation-required");
+                    refused++;
+                    continue;
+                }
                 if (!p.apks.containsKey(id)) { log(c, "refused", id, "not-in-pointer"); refused++; continue; }
                 LatestPointer.Pin pin = p.apks.get(id);
                 if (bytesToday(prefs, now) + pin.maxBytes > AutoInstall.DAILY_BYTE_BUDGET) { log(c, "refused", id, "daily-budget"); refused++; continue; }
@@ -133,7 +139,7 @@ public final class AutoUpdater {
             synchronized (AutoUpdateRun.EFFECTS) {
                 requireApproval(c, run);
                 if (installed + refused == 0) log(c, "current", null, "no updates");
-                if (refused > 0) notify(c, run, "更新の確認が必要です", refused + " 件の更新は自動では入れられません。Store の「更新」で確認してください。");
+                if (refused > 0) notify(c, run, Strings.get(c, "store_notif_approval_title"), Strings.get(c, "store_notif_refused_body", refused));
             }
         } catch (AutoUpdateRun.Stopped stopped) {
             if (!"job-stopped".equals(stopped.getMessage())) {
@@ -154,7 +160,7 @@ public final class AutoUpdater {
     private static void admitCatalog(Context c, AutoUpdateRun run, byte[] envelope, KeyList key, long now, LatestPointer p) throws Exception {
         JSONObject e = new JSONObject(new String(envelope, StandardCharsets.UTF_8));
         String raw = e.getString("raw"), signature = e.getString("signature");
-        JSONObject candidate = Catalog.verifyMetadata(raw.getBytes(StandardCharsets.UTF_8),
+        JSONObject candidate = Catalog.verifyOnlineMetadata(c, raw.getBytes(StandardCharsets.UTF_8),
                 android.util.Base64.decode(signature, android.util.Base64.DEFAULT), key, now);
         Catalog.checkOnline(candidate);
         long revision = candidate.getLong("revision");
@@ -302,7 +308,7 @@ public final class AutoUpdater {
         if (c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL, "自動更新", NotificationManager.IMPORTANCE_LOW);
+        NotificationChannel channel = new NotificationChannel(CHANNEL, Strings.get(c, "store_notif_channel_autoupdate"), NotificationManager.IMPORTANCE_LOW);
         run.requireEffect();
         nm.createNotificationChannel(channel);
         android.content.Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());

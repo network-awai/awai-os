@@ -1,0 +1,25 @@
+{
+  "name": "awai-agent-home",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.17.1",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "compile": "maker -i home-ontology.mts -o home-ontology.json",
+    "build": "node build.mts",
+    "test": "node --test test/engine.test.mts test/setup.test.mts"
+  },
+  "dependencies": {
+    "@osdk/api": "2.96.0",
+    "@osdk/client": "2.96.0",
+    "@osdk/foundry.admin": "2.90.0",
+    "@osdk/foundry.core": "2.90.0",
+    "@osdk/react": "2.96.0",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@osdk/maker": "0.94.0",
+    "esbuild": "0.25.9"
+  }
+}

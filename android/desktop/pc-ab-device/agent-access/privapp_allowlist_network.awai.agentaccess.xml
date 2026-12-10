@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AWAI-4341: privileged permissions for Agent access. MANAGE_DEBUGGING lets it allow a network for
+     wireless debugging, start pairing and unpair; WRITE_SECURE_SETTINGS lets it switch wireless debugging. -->
+<permissions>
+    <privapp-permissions package="network.awai.agentaccess">
+        <permission name="android.permission.MANAGE_DEBUGGING"/>
+        <permission name="android.permission.WRITE_SECURE_SETTINGS"/>
+    </privapp-permissions>
+</permissions>

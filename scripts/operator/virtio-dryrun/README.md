@@ -230,7 +230,7 @@ Build environment (vs ab-build.sh / ab-ota.sh / same-build):
    Keep its readback log and the installation image hash.
 3. Qualify the verified candidate on a disposable x86_64 KVM/OVMF guest
    with one virtual NVMe disk, fresh userdata, and the shipping debug policy.
-   Use [`pc-ab-device/kvm/nvme-kvm.sh`](../../../android/desktop/pc-ab-device/kvm/nvme-kvm.sh)
+   Use [`pc-ab-device/kvm/nvme-kvm.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/nvme-kvm.sh) (removed in AWAI-4384; pinned link)
    as a QEMU reference. Its `prepare` path enables insecure ADB for
    userdebug evidence. Keep the shipping image’s debug policy intact.
    Record first setup, Home as the default after setup and reboot, Store launch,

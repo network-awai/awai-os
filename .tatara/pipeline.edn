@@ -13,5 +13,9 @@
          ;; Murakumo PHI path: lint with negative controls, release-only and Store catalog checks.
          ["node" "--test" "apps/murakumo/test/phi-path.test.mjs"]
          ["python3" "-B" "apps/murakumo/scripts/check-release.py" "--source"]
-         ["python3" "-B" "-m" "unittest" "apps/murakumo/test/release_check_test.py"]]
+         ["python3" "-B" "-m" "unittest" "apps/murakumo/test/release_check_test.py"]
+         ;; Bengoshi app: offline build, unit tests and public-output check (JUN-1596).
+         ["node" "apps/bengoshi/scripts/build.mts"]
+         ["bash" "-c" "cd apps/bengoshi && node --test test/*.test.mts"]
+         ["node" "apps/bengoshi/scripts/check-public.mts"]]
  :artifacts []}

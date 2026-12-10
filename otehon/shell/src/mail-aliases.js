@@ -6,14 +6,14 @@ export function validateAliases(v,botId){
 }
 export async function manageAliases(botId,action,values={},broker){
  if(!/^profile:[\w.-]+$/.test(botId)||!['list','issue','stop'].includes(action))throw Error('invalid-mail-request');
- const operation=aliasOperations.find(o=>o.operation===action+'-alias');broker??=createBroker('index.html',[operation]);
+ const operation=aliasOperations.find(o=>o.operation==='alias.'+action);broker??=createBroker('index.html',[operation]);
  const r=await broker.invoke({capability:operation.capability,service:operation.service,operation:operation.operation},{input:MAIL_ORIGIN+'/v1/mail/aliases/'+action,init:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...values,botId,action})}});
  if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.error==='identity-store-stale'?'identityStoreStale':e.error==='identity-recovery-required'?'identityRecoveryRequired':e.error==='mail-binding-required'?'mailBindingRequired':e.error==='mail-basis-changed'?'mailReloadRequired':'mailAliasUnavailable');}
  return validateAliases(await r.json(),botId);
 }
 export async function manageIdentity(botId,action,broker){
  if(!/^profile:[\w.-]+$/.test(botId)||!['status','recover'].includes(action))throw Error('invalid-identity-request');
- const op=identityOperations.find(o=>o.operation===action+'-identity');broker??=createBroker('index.html',[op]);
+ const op=identityOperations.find(o=>o.operation==='identity.'+action);broker??=createBroker('index.html',[op]);
  const r=await broker.invoke({capability:op.capability,service:op.service,operation:op.operation},{input:MAIL_ORIGIN+'/v1/mail/identity/'+action,init:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({botId,action})}});
  if(!r.ok)throw Error('identityRecoveryRequired');const v=await r.json();
  if(v.schema!=='itonami.identity-status.v1'||v.state!=='verified'||v.botId!==botId||typeof v.did!=='string'||typeof v.principalId!=='string'||v.store?.readback!==true)throw Error('identityRecoveryRequired');return v;

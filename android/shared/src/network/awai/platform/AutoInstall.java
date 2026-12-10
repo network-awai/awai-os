@@ -74,14 +74,14 @@ public final class AutoInstall {
             try { InstallSourceInfo source = pm.getInstallSourceInfo(id); installer = source.getInstallingPackageName(); }
             catch (Exception unknown) { /* not installed by us */ }
 
-            UpdatePolicy.Installed i = new UpdatePolicy.Installed(id, installed.getLongVersionCode(), signer(installed),
-                    c.getPackageName().equals(installer), permissions(installed),
+            UpdatePolicy.Installed i = new UpdatePolicy.Installed(id, installed.getLongVersionCode(), AndroidUpdateFacts.signer(installed),
+                    c.getPackageName().equals(installer), AndroidUpdateFacts.permissions(installed),
                     installedOperations(prefs, id, installed));
             JSONObject artifact = catalog.artifact(id);
             UpdatePolicy.Candidate k = new UpdatePolicy.Candidate(true, catalog.valueRevision(), catalogExpiresAt(catalog),
-                    candidate.packageName, candidate.getLongVersionCode(), signer(candidate), verified.length(),
+                    candidate.packageName, candidate.getLongVersionCode(), AndroidUpdateFacts.signer(candidate), verified.length(),
                     verified.length() == artifact.getLong("bytes"), // verifiedApkFile already matched size and SHA-256
-                    permissions(candidate), candidateOperations(entry, candidate));
+                    AndroidUpdateFacts.permissions(candidate), AndroidUpdateFacts.operations(entry, candidate));
             UpdatePolicy.Device d = new UpdatePolicy.Device(now, admittedRevision(c), Catalog.maxApkBytes(id),
                     bytesToday(prefs, now), DAILY_BYTE_BUDGET, unmetered(c));
             List<String> refusals = UpdatePolicy.refusals(approval, i, k, d);
@@ -260,7 +260,7 @@ public final class AutoInstall {
     static void rememberPending(Context c, int session, JSONObject entry, File apk) {
         try {
             PackageInfo p = c.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_PERMISSIONS);
-            Set<String> ops = p == null ? null : candidateOperations(entry, p);
+            Set<String> ops = p == null ? null : AndroidUpdateFacts.operations(entry, p);
             SharedPreferences.Editor e = c.getSharedPreferences(PREFS, 0).edit();
             if (ops == null) e.remove("pending-ops-" + session); else e.putString("pending-ops-" + session, encodeOps(ops));
             e.commit();
@@ -316,33 +316,8 @@ public final class AutoInstall {
 
     private static Result refused(String code) { return new Result(Collections.singletonList(code), -1); }
 
-    private static String signer(PackageInfo p) throws Exception {
-        if (p.signingInfo == null || p.signingInfo.hasMultipleSigners()) return null;
-        android.content.pm.Signature[] s = p.signingInfo.getApkContentsSigners();
-        return s.length == 1 ? Integrity.sha256(s[0].toByteArray()) : null;
-    }
-
-    private static Set<String> permissions(PackageInfo p) {
-        return p.requestedPermissions == null ? new HashSet<String>() : new HashSet<>(Arrays.asList(p.requestedPermissions));
-    }
-
-    /** No INTERNET permission: no external operation is possible. Otherwise the signed catalog must declare them. */
-    static Set<String> candidateOperations(JSONObject entry, PackageInfo apk) throws Exception {
-        if (!permissions(apk).contains(INTERNET)) return new HashSet<>();
-        JSONArray ops = entry.optJSONArray("operations");
-        if (ops == null || ops.length() > 64) return null;
-        Set<String> out = new TreeSet<>();
-        for (int n = 0; n < ops.length(); n++) {
-            Object o = ops.get(n);
-            if (!(o instanceof String) || ((String) o).isEmpty() || ((String) o).length() > 256 || !((String) o).matches("[\\x21-\\x7e]+"))
-                return null;
-            out.add((String) o);
-        }
-        return out;
-    }
-
     private static synchronized Set<String> installedOperations(SharedPreferences prefs, String id, PackageInfo installed) {
-        if (!permissions(installed).contains(INTERNET)) return new HashSet<>();
+        if (!AndroidUpdateFacts.permissions(installed).contains(INTERNET)) return new HashSet<>();
         long recordedVersion = prefs.getLong("installed-ops-version-" + id, -1);
         if (recordedVersion != -1 && recordedVersion != installed.getLongVersionCode()) return null;
         String s = prefs.getString("installed-ops-" + id, null);

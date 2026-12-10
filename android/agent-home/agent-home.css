@@ -1,0 +1,206 @@
+/* Awai agent home v1 (AWAI-4357). Uses the shared Awai tokens (tokens.css: --background, --surface,
+   --text, --muted, --primary, --onPrimary, --container, --error) so light and dark follow the OS. */
+@layer components {
+  /* The dock is fixed to the bottom of the viewport. Home scrolls inside .ah-root, which ends at the dock's top edge
+     (--ah-dock-reserve = dock item 48px + dock padding 2 x .5rem + dock margin .75rem + .5rem gap), so no app or card
+     ever rests under the dock (AWAI-4358: at 1280x800 the second Apps row sat under it). */
+  .ah-root, .ah-dock { --ah-dock-reserve:calc(48px + 1rem + .75rem + .5rem); }
+  .ah-root { box-sizing:border-box; inline-size:min(100%,52rem); margin-inline:auto; padding:1.5rem 1.25rem;
+    block-size:calc(100vh - var(--ah-dock-reserve)); block-size:calc(100dvh - var(--ah-dock-reserve));
+    overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:1.25rem; }
+  /* With a fixed block size, flex items would shrink to fit and overlap; keep each section at its content size and scroll. */
+  .ah-root > * { flex-shrink:0; }
+  /* No container on .ah-root: layout containment would make it the containing block of the fixed dock.
+     overflow does not, so the dock stays fixed to the viewport. */
+  .ah-root.ah-pc { inline-size:min(100%,72rem); display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+    grid-template-areas:"header header" "agents agenda" "agents apps" "actions apps"; align-content:start; column-gap:1.5rem; }
+  .ah-pc .ah-header { grid-area:header; } .ah-pc .ah-agents { grid-area:agents; } .ah-pc .ah-agenda { grid-area:agenda; }
+  .ah-pc .ah-apps { grid-area:apps; } .ah-pc .ah-actions { grid-area:actions; }
+  /* D16: a PC display turned to portrait (1280x800 at 213 dpi -> 602 CSS px wide) kept two columns: the Apps grid got two
+     tiles per row and half the screen stayed empty under the agent card. Below 720px the PC layout stacks like the phone one.
+     It goes back to the phone flex column (DOM order is header, agents, agenda, apps, actions): a one-column grid in the
+     fixed-height scroller sized the agenda row to its 48px minimum and its text ran into Apps. */
+  @media (max-width:719px) { .ah-root.ah-pc { display:flex; } }
+  .ah-header { display:flex; flex-direction:column; gap:.25rem; }
+  .ah-date { font-size:.875rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); color:var(--muted); }
+  .ah-clock { font-size:min(4.5rem,20vw); font-weight:min(900,calc(300 + var(--awai-font-weight-adjust,0))); letter-spacing:-.02em; line-height:1.2; font-variant-numeric:tabular-nums; margin:0; }
+  .ah-chip { align-self:flex-start; padding:.375rem .75rem; border-radius:999px; font-size:.75rem; background:var(--surface); }
+  .ah-warn { background:var(--container); }
+  .ah-section { display:flex; flex-direction:column; gap:.75rem; }
+  .ah-section-title { font-size:.8125rem; font-weight:min(900,calc(600 + var(--awai-font-weight-adjust,0))); letter-spacing:.06em; color:var(--muted); margin:0; }
+  .ah-agent-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.75rem; }
+  .ah-agent { padding:1.25rem; border-radius:28px; background:var(--surface); display:flex; flex-direction:column; gap:.75rem; }
+  .ah-agent.ah-ready { background:var(--container); }
+  .ah-agent-head { display:flex; align-items:center; gap:.875rem; }
+  .ah-avatar { inline-size:48px; block-size:48px; border-radius:50%; display:grid; place-items:center; flex:none;
+    background:var(--primary); color:var(--onPrimary); font-size:1.25rem; font-weight:min(900,calc(600 + var(--awai-font-weight-adjust,0))); }
+  .ah-agent-name { font-size:1.25rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); margin:0; }
+  .ah-state { font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
+  .ah-ready .ah-state { color:var(--primary); }
+  .ah-muted { color:var(--muted); margin:0; } .ah-small { font-size:.8125rem; } .ah-accent { color:var(--primary); font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
+  .ah-button { min-block-size:48px; border-radius:999px; padding:.75rem 1.25rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); border:0; cursor:pointer; }
+  .ah-primary { background:var(--primary); color:var(--onPrimary); align-self:flex-start; }
+  .ah-tonal { background:var(--surface); color:var(--text); }
+  .ah-card { text-align:start; padding:1.25rem; border-radius:28px; background:var(--surface); color:var(--text);
+    display:flex; flex-direction:column; gap:.375rem; border:0; cursor:pointer; min-block-size:48px; }
+  .ah-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(5.25rem,1fr)); gap:.75rem .5rem; }
+  .ah-app { display:flex; flex-direction:column; align-items:center; gap:.375rem; padding:.5rem .25rem; border-radius:20px;
+    background:transparent; border:0; color:var(--text); cursor:pointer; min-block-size:48px; }
+  .ah-app img, .ah-app-blank { inline-size:48px; block-size:48px; border-radius:14px; }
+  .ah-app-blank { display:block; background:var(--container); }
+  /* AWAI-4358 D77: a paused (suspended) app is shown in grey with a "Paused" line, as launchers do. */
+  .ah-paused img, .ah-paused .ah-app-blank { filter:grayscale(1); opacity:.6; }
+  .ah-app-paused { font-size:.6875rem; color:var(--muted); }
+  /* AWAI-4358 (D11): Store and Settings tiles had classes without styles and showed empty squares. The shared 24px
+     icons are used as masks so the glyph takes the theme's primary color in light and dark. */
+  .ah-icon-store, .ah-icon-settings { position:relative; }
+  .ah-icon-store::after, .ah-icon-settings::after { content:""; position:absolute; inset:12px; background:var(--primary); }
+  .ah-icon-store::after { mask:url("assets/android-v2-icon-store.svg") center / contain no-repeat; }
+  .ah-icon-settings::after { mask:url("assets/android-v2-icon-settings.svg") center / contain no-repeat; }
+  .ah-app-label { font-size:.75rem; text-align:center; overflow:hidden; text-overflow:ellipsis; display:-webkit-box;
+    -webkit-line-clamp:2; -webkit-box-orient:vertical; max-inline-size:100%; }
+  .ah-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+  .ah-dock { position:fixed; inset-inline:0; inset-block-end:0; margin-inline:auto; inline-size:min(100% - 1.5rem,40rem);
+    margin-block-end:.75rem; padding:.5rem; border-radius:999px; background:var(--surface);
+    display:grid; grid-template-columns:repeat(4,1fr); gap:.25rem; box-shadow:0 2px 16px rgb(0 0 0 / .12); }
+  /* AWAI-4358 D36: a long press on a dock or launcher button selected its label (Copy / Share / Web search). */
+  .ah-dock, .ah-root button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  .ah-dock-item { min-block-size:48px; border-radius:999px; border:0; background:transparent; color:var(--text); font-size:.8125rem; cursor:pointer; }
+  .ah-dock-item:hover, .ah-app:hover { background:var(--container); }
+  /* D19: with a mouse, the agenda card and the Home buttons gave no hover feedback, and no control showed it was pressed.
+     Plain :hover like the dock and app tiles above (tick-18: no hover stays after a tap and Back). */
+  .ah-root .ah-agenda:hover, .ah-root .ah-tonal:hover { background:var(--container); }
+  /* AWAI-4358 D51: Yotei allows 160-character titles; unclamped, the glance card grew to 7+ lines and pushed Apps under
+     the dock. Two lines like .ah-app-label; the full title stays in the DOM for screen readers and in Yotei. */
+  .ah-agenda-title { font-size:1.125rem; overflow-wrap:anywhere; overflow:hidden; display:-webkit-box;
+    -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  /* D45: .ah-card's min-block-size:48px replaces the grid item's content-based minimum, so the PC grid sized the agenda row
+     below its content (118.8px row, 121px content) and the last line ran into the card's bottom padding. auto restores
+     the content-based minimum (tested live: 48px 119, min-content 95, auto 141 = content). */
+  .ah-root .ah-agenda { min-block-size:auto; }
+  .ah-root .ah-primary:hover { filter:brightness(1.1); }
+  .ah-root :is(.ah-card, .ah-app, .ah-dock-item, .ah-button):not(:disabled):active { filter:brightness(.9); }
+  .ah-error { color:var(--error); }
+  /* AWAI-4358 (D5): loading state keeps the Home layout; static placeholders (no shimmer, so nothing to reduce). */
+  .ah-sr { position:absolute; inline-size:1px; block-size:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+  .ah-skel { border-radius:28px; background:var(--surface); }
+  .ah-skel-agent { block-size:12.5rem; }
+  .ah-skel-agenda { block-size:7rem; }
+  .ah-loading .ah-app-blank { inline-size:48px; block-size:48px; border-radius:14px; }
+  .ah-text { background:transparent; color:var(--primary); }
+  .ah-text:hover { background:var(--container); }
+  .ah-button:disabled { opacity:.45; cursor:not-allowed; }
+  /* Awai setup wizard in React (AWAI-4358). Viewport-locked layout so actions stay above the fold
+     at 360x640, 375x812, 1280x800, and 1920x1080, with a full-viewport backdrop wallpaper. */
+  .ah-setup, .ah-setup * { box-sizing:border-box; }
+  .ah-setup { position:relative; isolation:isolate; inline-size:100%; block-size:100vh; block-size:100dvh;
+    max-block-size:100vh; max-block-size:100dvh; display:flex; flex-direction:column; gap:.75rem;
+    padding:1rem 1rem .75rem; overflow:hidden; background:var(--background); }
+  .ah-setup-backdrop { position:fixed; inset:0; inline-size:100%; block-size:100%; overflow:hidden;
+    z-index:-1; pointer-events:none; }
+  .ah-setup-bg { position:absolute; inset:0; display:block; inline-size:100%; block-size:100%;
+    min-inline-size:100%; min-block-size:100%; max-inline-size:none; max-block-size:none;
+    object-fit:cover; object-position:center; opacity:.14; pointer-events:none; }
+  .ah-setup-shell { inline-size:min(100%,34rem); margin-inline:auto; flex:1 1 0; min-block-size:0;
+    display:flex; flex-direction:column; gap:.75rem; overflow:hidden; }
+  .ah-setup-hero { flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-start; gap:.375rem;
+    min-inline-size:0; }
+  .ah-setup-hero-top { display:flex; align-items:center; gap:.75rem; min-inline-size:0; inline-size:100%; }
+  .ah-setup-hero-meta { display:flex; flex-direction:column; align-items:flex-start; gap:.25rem; min-inline-size:0; }
+  .ah-setup-mark { flex:none; inline-size:48px; block-size:48px; object-fit:contain; mix-blend-mode:multiply;
+    filter:brightness(1.05) contrast(1.12);
+    -webkit-mask-image:radial-gradient(closest-side circle at 50% 50%,#000 79%,transparent 100%);
+    mask-image:radial-gradient(closest-side circle at 50% 50%,#000 79%,transparent 100%); }
+  .ah-setup-welcome .ah-setup-mark { inline-size:56px; block-size:56px; }
+  @media (prefers-color-scheme:dark) { .ah-setup-mark { mix-blend-mode:normal; } }
+  .ah-setup-progress { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem .625rem; }
+  .ah-setup-dots { display:flex; align-items:center; gap:.375rem; }
+  .ah-setup-dot { inline-size:8px; block-size:8px; border-radius:999px; background:var(--container); }
+  .ah-setup-dot.ah-done { background:var(--primary); opacity:.45; }
+  .ah-setup-dot.ah-active { inline-size:20px; background:var(--primary); }
+  .ah-setup-title { font-size:clamp(1.375rem,5.5vw,2rem); line-height:1.25; font-weight:min(900,calc(400 + var(--awai-font-weight-adjust,0))); letter-spacing:-.015em;
+    margin:0; white-space:pre-line; overflow-wrap:anywhere; }
+  .ah-setup-subtitle { font-size:.9375rem; line-height:1.4; overflow-wrap:anywhere; }
+  .ah-setup-panel { flex:0 1 auto; min-block-size:0; max-block-size:100%; display:flex; flex-direction:column;
+    gap:.75rem; padding:1rem; border-radius:24px; background:var(--surface); min-inline-size:0; overflow:hidden; }
+  .ah-setup-panel-title { flex:0 0 auto; font-size:1.0625rem; font-weight:min(900,calc(600 + var(--awai-font-weight-adjust,0))); margin:0; }
+  .ah-setup-body { flex:0 1 auto; min-block-size:0; overflow-y:auto; overscroll-behavior:contain;
+    display:flex; flex-direction:column; gap:.75rem; }
+  .ah-setup-body:empty { display:none; }
+  .ah-setup-footer { flex:0 0 auto; display:flex; flex-direction:column; gap:.625rem; }
+  .ah-setup-rows { display:flex; flex-direction:column; gap:.5rem; }
+  .ah-setup-row { display:flex; align-items:center; gap:.75rem; padding:.625rem .875rem; min-block-size:56px;
+    inline-size:100%; border:0; border-radius:16px; background:var(--background); color:var(--text);
+    text-align:start; cursor:pointer; min-inline-size:0; }
+  .ah-setup-row:disabled { opacity:1; color:var(--text); cursor:default; }
+  .ah-setup-row:not(:disabled):hover { background:var(--container); }
+  .ah-setup-row-icon { flex:none; inline-size:24px; block-size:24px; color:var(--primary); }
+  @media (prefers-color-scheme:dark) { img.ah-setup-row-icon { filter:brightness(0) invert(1) opacity(.85); } }
+  .ah-setup-row-copy { display:flex; flex-direction:column; gap:.125rem; min-inline-size:0; flex:1 1 auto; }
+  .ah-setup-row-title { font-size:.9375rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); line-height:1.35; overflow-wrap:anywhere; }
+  .ah-setup-stack { display:flex; flex-direction:column; gap:.75rem; min-inline-size:0; }
+  .ah-setup-copy { margin:0; font-size:.9375rem; line-height:1.55; overflow-wrap:anywhere; }
+  .ah-setup-consent { display:flex; flex-direction:column; gap:.625rem; padding:.875rem; border-radius:16px;
+    background:var(--background); }
+  .ah-setup-status-chip { background:var(--container); color:var(--text); font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); border-radius:16px; line-height:1.4; }
+  .ah-setup-panel .ah-tonal { background:var(--container); color:var(--text); }
+  .ah-setup-panel .ah-tonal:hover { filter:brightness(1.06); }
+  .ah-setup-full { inline-size:100%; align-self:stretch; text-align:center; }
+  .ah-setup-actions { display:flex; justify-content:space-between; align-items:center; gap:.75rem;
+    flex-wrap:wrap; }
+  .ah-setup-actions .ah-button { flex:0 1 auto; min-inline-size:0; }
+  .ah-setup-lock-gate { display:flex; flex-direction:column; gap:.5rem; padding-block-start:.5rem;
+    border-top:1px solid var(--container); }
+  .ah-setup-lock-note { margin:0; line-height:1.45; }
+  .ah-setup-qr-box { display:flex; flex-direction:column; align-items:center; gap:.5rem; padding:.875rem;
+    border-radius:16px; background:var(--background); }
+  .ah-setup-qr { inline-size:min(200px,100%); block-size:auto; background:#ffffff; border-radius:12px; padding:.5rem; }
+  .ah-setup-status { flex:0 0 auto; inline-size:min(100%,68rem); margin-inline:auto; padding-block-start:.125rem; }
+  .ah-setup-message { inline-size:min(100%,36rem); margin-inline:auto; padding:2rem 1.25rem; }
+  .ah-setup :focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+  @media (max-width:959px) and (max-height:700px) {
+    .ah-setup { padding:.75rem .875rem .625rem; gap:.5rem; }
+    .ah-setup-shell { gap:.5rem; }
+    .ah-setup-hero { gap:.25rem; }
+    .ah-setup-mark, .ah-setup-welcome .ah-setup-mark { inline-size:40px; block-size:40px; }
+    .ah-setup-title { font-size:clamp(1.25rem,5vw,1.5rem); line-height:1.22; }
+    .ah-setup-subtitle { font-size:.875rem; line-height:1.35; }
+    .ah-setup-panel { padding:.875rem; gap:.5rem; border-radius:20px; }
+    .ah-setup-panel-title { font-size:1rem; }
+    .ah-setup-footer { gap:.5rem; }
+    .ah-setup-row { min-block-size:52px; padding:.5rem .75rem; }
+    .ah-setup-copy { font-size:.875rem; line-height:1.5; }
+    .ah-setup-lock-gate { gap:.375rem; padding-block-start:.375rem; }
+  }
+  @media (min-width:960px) {
+    .ah-setup { padding:1.5rem 2rem 1.25rem; gap:.875rem; }
+    .ah-setup-shell { inline-size:min(100%,68rem); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
+      grid-template-rows:minmax(0,1fr); align-items:start; gap:3rem; padding-block-start:.75rem; }
+    .ah-setup-hero { gap:.625rem; max-block-size:100%; overflow-y:auto; }
+    .ah-setup-hero-top { flex-direction:column; align-items:flex-start; gap:.625rem; }
+    .ah-setup-hero-meta { gap:.5rem; }
+    .ah-setup-mark { inline-size:72px; block-size:72px; }
+    .ah-setup-welcome .ah-setup-mark { inline-size:120px; block-size:120px; }
+    .ah-setup-title { font-size:clamp(1.75rem,3vw,2.625rem); line-height:1.3; }
+    .ah-setup-subtitle { font-size:1rem; line-height:1.5; }
+    .ah-setup-panel { padding:1.5rem 1.75rem; gap:.875rem; border-radius:28px; }
+    .ah-setup-panel-title { font-size:1.125rem; }
+    .ah-setup-body { gap:.75rem; }
+    .ah-setup-footer { gap:.75rem; }
+    .ah-setup-row { padding:.625rem 1rem; min-block-size:58px; gap:.875rem; border-radius:20px; }
+    .ah-setup-consent { padding:1rem; gap:.75rem; border-radius:20px; }
+    .ah-setup-qr { inline-size:min(224px,100%); }
+  }
+  /* AWAI-4358 D27: with large text (font scale 200%), the pinned footer filled the panel and left the scrolling body
+     about 40 px. When the window is short for its text (AgentSetup sets data-short-for-text), the whole panel scrolls
+     instead and the body keeps its full height. */
+  .ah-setup[data-short-for-text="true"] .ah-setup-panel { overflow-y:auto; overscroll-behavior:contain; }
+  .ah-setup[data-short-for-text="true"] .ah-setup-body { flex-shrink:0; overflow-y:visible; }
+  @media (prefers-reduced-motion:no-preference) {
+    /* AWAI-4358 D82: only under the mouse. Applied always, it also faded the cards on a dark-mode switch while their text
+       changed at once, so light text showed on white cards. :where keeps the specificity for the reduced-motion rules. */
+    :is(.ah-agent, .ah-card, .ah-app, .ah-setup-row):where(:hover) { transition:background-color .15s ease-out; }
+  }
+  .ah-setup[data-motion-reduced="true"],
+  .ah-setup[data-motion-reduced="true"] * { transition:none; animation:none; }
+}

@@ -55,11 +55,22 @@ if ! build_super_image "$target_files" "$workspace/super.img" > "$workspace/supe
     tail -n 15 "$workspace/super.log" >&2
     exit 1
 fi
-if file -b "$workspace/super.img" | grep -q sparse; then
-    simg2img "$workspace/super.img" "$workspace/super.raw"
-else
-    mv -- "$workspace/super.img" "$workspace/super.raw"
-fi
+python3 - "$workspace/super.img" "$workspace/super.raw" <<'PYTHON'
+from pathlib import Path
+import subprocess
+import sys
+
+image, raw = map(Path, sys.argv[1:])
+with image.open("rb") as source:
+    magic = source.read(4)
+if len(magic) != 4:
+    sys.exit("build_super_image did not produce a complete image header")
+# Android sparse images start with little-endian magic 0xED26FF3A.
+if magic == bytes.fromhex("3aff26ed"):
+    subprocess.run(["simg2img", str(image), str(raw)], check=True)
+else:
+    image.rename(raw)
+PYTHON
 
 cp --sparse=always -- "$stock_disk" "$candidate"
 python3 - "$candidate" "$workspace" "$target_files" <<'PY'
@@ -130,6 +141,29 @@ if any(names[name] != 1 for name in partitions):
     sys.exit("expected one partition for each required payload")
 ranges = {name: (int(start), int(end)) for start, end, name in rows if name in partitions}
 
+def write_payload(image, source, expected, hole_tool):
+    chunk_bytes = 4 << 20
+    zeroes = bytes(chunk_bytes)
+    for chunk in iter(lambda: source.read(chunk_bytes), b""):
+        expected.update(chunk)
+        if hole_tool and chunk == zeroes[:len(chunk)]:
+            # Seeking alone would leave stale bytes from the stock image. Punching a
+            # hole clears this exact range, including its partial filesystem blocks.
+            image.flush()
+            result = subprocess.run(
+                [hole_tool, "--punch-hole", "--offset", str(image.tell()),
+                 "--length", str(len(chunk)), "--", image.name],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            if result.returncode == 0:
+                image.seek(len(chunk), os.SEEK_CUR)
+                continue
+            hole_tool = None
+        image.write(chunk)
+    return hole_tool
+
+
+hole_tool = shutil.which("fallocate")
 with disk.open("r+b") as image:
     disk_size = disk.stat().st_size
     for name, member in partitions.items():
@@ -142,9 +176,7 @@ with disk.open("r+b") as image:
         actual = hashlib.sha256()
         image.seek(start*512)
         with payload.open("rb") as source:
-            for chunk in iter(lambda: source.read(8 << 20), b""):
-                image.write(chunk)
-                expected.update(chunk)
+            hole_tool = write_payload(image, source, expected, hole_tool)
         image.flush()
         image.seek(start*512)
         remaining = size
