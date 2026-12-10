@@ -1569,6 +1569,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-89 yorder.sh before/after with screen recording. network-awai/awai-os#1000, squash e036802 2026-12-10T02:28:38Z (next RC)"
+        },
+        {
+          "actionId": "d69-rotation-focus",
+          "label": "Rotation (host awaiRefresh) dropped focus from Torihiki quantity; render() now restores any focused control",
+          "step": "client.js",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "network-awai/awai-os#1002 (next RC); D63 2 of 3 runs passed, 1 unexplained route loss after a reinstall"
         }
       ],
       "history": [
@@ -2016,11 +2026,16 @@
           "at": "2026-12-10T02:29:13Z",
           "measured": 0,
           "note": "tick-89 found D68 and fixed it (#1000)"
+        },
+        {
+          "at": "2026-12-10T03:04:01Z",
+          "measured": 0,
+          "note": "tick-90 found D69 and fixed it (#1002)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T02:29:13Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-89"
+      "measuredAt": "2026-12-10T03:04:01Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-90"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2445,9 +2460,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-10T02:29:13Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-89",
+      "measured": 1,
+      "measuredAt": "2026-12-10T03:04:01Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-90",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2545,6 +2560,11 @@
           "at": "2026-12-10T02:29:13Z",
           "measured": 0.8,
           "note": "tick-89 new Itonami angle (Yotei list with past and future events) found D68. Window Itonami ticks 85, 86, 87, 88, 89 = 0+1+1+1+1 = 4/5 = 0.8. Four new angles in a row found a defect: the discovery buffer is not near exhaustion."
+        },
+        {
+          "at": "2026-12-10T03:04:01Z",
+          "measured": 1,
+          "note": "tick-90 new Itonami angle (rotation with input open) found D69. Window Itonami ticks 86-90 = 1+1+1+1+1 = 5/5 = 1.0"
         }
       ]
     },
@@ -4031,18 +4051,18 @@
       "blocks": [
         "itonami-apps-M5"
       ],
-      "statement": "Itonami app controls that re-render the page drop a keyboard user to <body>: after each activation the user has to Tab from the top again, and a screen reader loses its place. D59 (Yotei Save/Delete), D63 (Home search after a relaunch) and D64 (Torihiki ticket fields) were single cases of this class; the measure is the share of controls, not the count of defects.",
+      "statement": "Itonami app controls that re-render the page drop a keyboard user to <body>: after each activation the user has to Tab from the top again, and a screen reader loses its place. D59 (Yotei Save/Delete), D63 (Home search after a relaunch) and D64 (Torihiki ticket fields) were single cases of this class; the measure is the share of controls, not the count of defects. Redefined at tick-90: focus is also lost when the host re-renders the page on its own (awaiRefresh on rotation, time zone, power saver, animation scale, package changes), not only when a control is activated.",
       "metric": "share of interactive controls in Torihiki, Yotei and Home whose activation with a real Enter (or Escape) key leaves document.activeElement on <body>",
       "unit": "ratio",
       "comparator": "<=",
       "threshold": 0,
       "probe": {
         "kind": "adb+cdp",
-        "how": "workspaces/claude/awai-home-ui-loop/tkfocus.sh OUT: focus each control through DevTools, adb KEYCODE_ENTER, read activeElement; prints controls=N focus-lost=M. No key, no fetch (no network). Rows that print an error are probe misses and are not counted. Yotei: yfocus.sh OUT (adds one event and deletes it). Home: pinhome.sh hfocus.sh OUT."
+        "how": "workspaces/claude/awai-home-ui-loop/tkfocus.sh OUT: focus each control through DevTools, adb KEYCODE_ENTER, read activeElement; prints controls=N focus-lost=M. No key, no fetch (no network). Rows that print an error are probe misses and are not counted. Yotei: yfocus.sh OUT (adds one event and deletes it). Home: pinhome.sh hfocus.sh OUT. Host re-render trigger: rotate.sh OUT (rotation with the Torihiki ticket and Yotei form open)."
       },
       "measured": 0,
-      "measuredAt": "2026-12-10T01:54:29Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-87",
+      "measuredAt": "2026-12-10T03:04:01Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-90",
       "actions": [
         {
           "actionId": "d65-draw-keeps-focus",
@@ -4063,6 +4083,16 @@
           "delta": 0,
           "state": "done",
           "basis": "tick-87: Yotei 0 of 6 (yfocus.log), Home 0 of 5 (hfocus.log). Together with Torihiki 0 of 7: 0 of 18."
+        },
+        {
+          "actionId": "d69-render-keeps-focus",
+          "label": "client.js render() restores any focused control after a host re-render (search by type, else id, else tag+text+position), not only the search box",
+          "step": "client.js",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "done",
+          "basis": "tick-90 rotate.sh: Torihiki tk-qty -> BODY on main, kept on the fix. network-awai/awai-os#1002, squash 07bc119 2026-12-10T03:03:16Z (next RC)"
         }
       ],
       "history": [
@@ -4080,6 +4110,11 @@
           "at": "2026-12-10T01:54:29Z",
           "measured": 0,
           "note": "tick-87 extended to Yotei (0/6) and Home (0/5): 0 of 18 across the three. The Yotei probe found a different defect on the way (D66: the delete confirmation opened on Delete), recorded under b-home-ui-defects."
+        },
+        {
+          "at": "2026-12-10T03:04:01Z",
+          "measured": 0,
+          "note": "tick-90: a new trigger (host re-render on rotation) lost focus in 1 of 2 open inputs on main (Torihiki tk-qty; Yotei kept). After D69: 0 of 2. Activation probes unchanged (Torihiki 0/7 re-measured)."
         }
       ]
     },
