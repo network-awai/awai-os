@@ -1,5 +1,8 @@
 /node_modules/
 /dist/
+/definition.ts
+/ontology.json
+/sdk/
 /src-tauri/target/
 /src-tauri/gen/schemas/
 /src-tauri/gen/android/.gradle/

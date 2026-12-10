@@ -5,15 +5,25 @@
   "type": "module",
   "description": "Bengoshi — 弁護士検索ガイド・中立ディレクトリ（準備中） (network.itonami.bengoshi)",
   "scripts": {
-    "build": "node scripts/build.mts",
+    "generate:sdk": "maker -i ontology.mts && node scripts/generate-sdk.mts",
+    "build": "pnpm generate:sdk && node scripts/build.mts --ontology",
     "check:public": "node scripts/check-public.mts",
-    "test": "node --test test/*.test.mts && node scripts/check-public.mts",
+    "test": "pnpm generate:sdk && node --test test/*.test.mts test/osdk/*.test.mts && node scripts/check-public.mts",
     "mcp": "node scripts/mcp-server.mts",
     "tauri": "tauri",
-    "build:desktop": "node scripts/build.mts --target tauri && tauri build --no-bundle",
-    "build:android": "node scripts/build.mts --target tauri && tauri android build --apk --target aarch64"
+    "build:desktop": "pnpm build --target tauri && tauri build --no-bundle",
+    "build:android": "pnpm build --target tauri && tauri android build --apk --target aarch64"
+  },
+  "packageManager": "pnpm@10.17.1",
+  "dependencies": {
+    "@osdk/client": "2.95.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "3.0.0-alpha.6"
+    "@osdk/api": "2.95.0",
+    "@osdk/generator": "2.95.0",
+    "@osdk/generator-converters.ontologyir": "2.95.0",
+    "@osdk/maker": "0.94.0",
+    "@tauri-apps/cli": "3.0.0-alpha.6",
+    "esbuild": "0.25.12"
   }
 }
