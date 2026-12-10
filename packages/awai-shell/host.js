@@ -118,13 +118,15 @@ export function createWorktreesHost({confirmEachOperation} = {}) {
 
 function bounded(value){let raw;try{raw=JSON.stringify(value);}catch{fail('invalid-data');}if(typeof raw!=='string'||new TextEncoder().encode(raw).length>limit)fail('data-too-large');return raw;}
 function envelope(raw){let v;try{v=JSON.parse(raw);}catch{fail('unreadable-state');}if(v?.schema!==API||!Number.isSafeInteger(v.revision)||v.revision<1||!Object.hasOwn(v,'data'))fail('unreadable-state');bounded(v);return v;}
-export function createHost({appId,storage=globalThis.localStorage,locks=globalThis.navigator?.locks,native=globalThis.__TAURI__?.core,worktreesMount}={}){
+export function createHost({appId,storage=globalThis.localStorage,locks=globalThis.navigator?.locks,native=globalThis.__TAURI__?.core,worktreesMount,runtime}={}){
+  // runtime 'mcp-apps': the same app UI inside an MCP Apps host, with storage and locks backed by the Itonami MCP app (AWAI-4390).
+  if(runtime!==undefined&&runtime!=='mcp-apps')fail('invalid-runtime');
   if(!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/.test(appId||''))fail('invalid-app-id');
   const key=API+':'+appId, lock='awai-state:'+appId;let agendaProjection=false,peerSnapshots=false;
   const worktrees = worktreesMounts.has(worktreesMount) ? worktreesMount : null;
   async function read(){let raw;try{raw=storage.getItem(key);}catch{fail('storage-unavailable');}return raw===null?{schema:API,revision:0,data:null}:envelope(raw);}
   return Object.freeze({
-    info:()=>Object.freeze({schema:API,appId,runtime:native?'tauri-v3':'web',capabilities:Object.freeze({localState:true,atomicWrite:!!locks?.request,agendaProjection,peerSnapshots,worktreesRead:worktrees?.supportsRead() ?? false,notifications:false,sync:false,install:false})}),
+    info:()=>Object.freeze({schema:API,appId,runtime:native?'tauri-v3':(runtime??'web'),capabilities:Object.freeze({localState:true,atomicWrite:!!locks?.request,agendaProjection,peerSnapshots,worktreesRead:worktrees?.supportsRead() ?? false,notifications:false,sync:false,install:false})}),
     read,
     async initialize(){if(native){const info=await native.invoke('awai_host_info');if(info?.schema!==API)fail('host-version-mismatch');agendaProjection=info.agendaProjection===true;peerSnapshots=info.peerHost==='awai.shell.peer.v1';}} ,
     async write({expectedRevision,data}){

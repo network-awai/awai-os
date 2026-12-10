@@ -13,6 +13,11 @@ node --test test/*.test.mts
 claude --plugin-dir packages/itonami-mcp-app   # from the awai-os checkout
 ```
 
+Screens are the Awai app's own UI (AWAI-4390): `apps/yotei/operations/screen.mts` inlines Yotei's index.html, app.js,
+styles and Awai UI into one `ui://network.itonami.yotei/app` file and swaps only the Awai Shell host's storage for the
+app-only tools `yotei_get_state` / `yotei_put_state` (each save asks the user). Needs `packages/awai-ui/dist`, like
+Yotei's own build.
+
 Pilot limits: operations run in this process against a separate state file (`$YOTEI_STATE`), not the installed app's
 data; the plugin runs from an awai-os checkout. Next: device bridge (Android provider, desktop IPC) and the consent
 card in the Awai app's own window.

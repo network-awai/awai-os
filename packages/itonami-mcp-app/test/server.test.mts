@@ -30,16 +30,38 @@ function start(opts: { elicit?: "accept" | "decline" | "silent" | null } = {}) {
 
 test("lists Yotei's operations as tools with hints and a ui:// screen", async () => {
   const s = start(); await s.init();
+  try {
   const { result } = await s.rpc("tools/list");
   const names = result.tools.map((t: any) => t.name).sort();
-  assert.deepEqual(names, ["yotei_add_event", "yotei_delete_event", "yotei_list_events"]);
+  assert.deepEqual(names, ["yotei_add_event", "yotei_delete_event", "yotei_get_state", "yotei_list_events", "yotei_put_state"]);
+  for (const n of ["yotei_get_state", "yotei_put_state"])
+    assert.deepEqual(result.tools.find((t: any) => t.name === n)._meta.ui.visibility, ["app"]);
   const del = result.tools.find((t: any) => t.name === "yotei_delete_event");
   assert.equal(del.annotations.destructiveHint, true);
-  assert.equal(del._meta.ui.resourceUri, "ui://network.itonami.yotei/agenda");
-  const r = await s.rpc("resources/read", { uri: "ui://network.itonami.yotei/agenda" });
+  assert.equal(del._meta.ui.resourceUri, "ui://network.itonami.yotei/app");
+  const r = await s.rpc("resources/read", { uri: "ui://network.itonami.yotei/app" });
   assert.equal(r.result.contents[0].mimeType, "text/html;profile=mcp-app");
-  assert.match(r.result.contents[0].text, /default-src 'none'/);
-  s.stop();
+  const html = r.result.contents[0].text;
+  assert.match(html, /default-src 'none'/);
+  assert.match(html, /予定を追加/); // Yotei's own index.html body
+  assert.match(html, /yotei_put_state/); // storage goes through the Itonami MCP app
+  } finally { s.stop(); }
+});
+
+test("Yotei's own screen saves through put_state: revision check and consent", async () => {
+  const s = start({ elicit: "accept" }); await s.init();
+  try {
+  const g = await s.rpc("tools/call", { name: "yotei_get_state", arguments: {} });
+  assert.equal(g.result.structuredContent.revision, 0); assert.equal(s.asked.length, 0);
+  const data = { schema: "itonami.yotei.state.v1", events: [{ id: "e1", title: "設計レビュー", at: Date.parse("2026-12-11T10:00:00+09:00") }] };
+  const p = await s.rpc("tools/call", { name: "yotei_put_state", arguments: { expectedRevision: 0, data } });
+  assert.equal(p.result.isError, undefined); assert.equal(p.result.structuredContent.revision, 1);
+  assert.match(s.asked[0].message, /足す: 設計レビュー/);
+  const stale = await s.rpc("tools/call", { name: "yotei_put_state", arguments: { expectedRevision: 0, data } });
+  assert.equal(stale.result.isError, true); assert.equal(stale.result.structuredContent.code, "state-conflict");
+  const l = await s.rpc("tools/call", { name: "yotei_list_events", arguments: {} });
+  assert.equal(l.result.structuredContent.events[0].title, "設計レビュー");
+  } finally { s.stop(); }
 });
 
 test("a write asks first; accept writes, the screen data comes back", async () => {
