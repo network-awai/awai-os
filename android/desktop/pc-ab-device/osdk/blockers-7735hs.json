@@ -189,10 +189,17 @@
           "from": 66.5,
           "to": 47.6,
           "reason": "owner: \"disk 問題を解消\". Deleted under gad-disk-reclaim (9 guards): rc-130 tf, rc-129 and rc-131 placeholder OTAs, rc-125 OTA zip (GitHub digest match). RC 131 then used its space. Below the threshold again."
+        },
+        {
+          "at": "2026-12-10T11:52:50Z",
+          "field": "measured",
+          "from": 47.6,
+          "to": 53.1,
+          "reason": "owner \"消してよい\": RC 125 and 127 target-files deleted"
         }
       ],
-      "measured": 47.6,
-      "measuredAt": "2026-12-10T10:55:52Z",
+      "measured": 53.1,
+      "measuredAt": "2026-12-10T11:52:50Z",
       "measureSource": "ssh gad df -B1 /home"
     },
     {
