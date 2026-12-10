@@ -4062,6 +4062,59 @@
           "note": "tick-87 extended to Yotei (0/6) and Home (0/5): 0 of 18 across the three. The Yotei probe found a different defect on the way (D66: the delete confirmation opened on Delete), recorded under b-home-ui-defects."
         }
       ]
+    },
+    {
+      "blockerId": "b-itonami-back-exit",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "itonami-apps-M5"
+      ],
+      "statement": "System Back in an Itonami app closes the whole app from a state that is not its start screen, instead of going back one step (Android navigation principle: Back returns to the start destination before exiting). D67 was one case (Torihiki Chart). Measured as a share of non-start states so new views are covered when they are added to the probe.",
+      "metric": "share of non-start in-app states (Torihiki Chart, Account, order ticket; Yotei add form, delete confirmation) where KEYCODE_BACK leaves the app",
+      "unit": "ratio",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "adb+cdp",
+        "how": "workspaces/claude/awai-home-ui-loop/backall.sh OUT: real taps into each state, KEYCODE_BACK (keyboard hidden first only when shown), top resumed activity read; prints states=N exits=M. Yotei adds one event and deletes it. No key, no fetch. Home is out of scope (the host never finishes Home)."
+      },
+      "measured": 0,
+      "measuredAt": "2026-12-10T02:23:24Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/measure-20261210/backall.log",
+      "actions": [
+        {
+          "actionId": "d67-torihiki-back-to-trade",
+          "label": "awaiBack() returns a non-Trade Torihiki tab to Trade",
+          "step": "client.js",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": -0.5,
+          "state": "done",
+          "basis": "network-awai/awai-os#997, squash ca6be63 2026-12-10T02:09:42Z (next RC)"
+        },
+        {
+          "actionId": "back-exit-new-views",
+          "label": "Add each new Itonami view or dialog (Torihiki sign confirmation and key screens need a key, so they are unknown) to backall.sh when it appears",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "states that need a key are not measured (unknown, not 0)"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T02:23:24Z",
+          "measured": 0.5,
+          "note": "Defined. Baseline before D67 (tick-88/tkback-main.log): Chart + Back exited, ticket + Back stayed: 1 of 2 measured states. Account was not measured on the old build."
+        },
+        {
+          "at": "2026-12-10T02:23:24Z",
+          "measured": 0,
+          "note": "main ca6be63 with D67: 0 of 5 (backall.log)."
+        }
+      ]
     }
   ]
 }
