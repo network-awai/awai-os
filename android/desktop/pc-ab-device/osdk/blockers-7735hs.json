@@ -1639,6 +1639,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-99 relabel.sh before/after with a test build labelled Aaa Yotei. network-awai/awai-os#1025, squash 90c5d81 2026-12-10T05:11:01Z (next RC)"
+        },
+        {
+          "actionId": "d76-focus-leaves-grid",
+          "label": "An update pushed the focused tile off the Home grid and focus fell to body; settleFocus starts from the control focused before render",
+          "step": "client.js",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-100 gridmove.sh before/after, g3time.sh focus() trace. network-awai/awai-os#1028, squash a8bc602 2026-12-10T05:30:55Z (next RC)"
         }
       ],
       "history": [
@@ -2121,11 +2131,16 @@
           "at": "2026-12-10T05:14:18Z",
           "measured": 0,
           "note": "tick-99 found D75 and fixed it (#1025)"
+        },
+        {
+          "at": "2026-12-10T05:34:08Z",
+          "measured": 0,
+          "note": "tick-100 found D76 (G6 of the focus-model review) and fixed it (#1028)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T05:14:18Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-99"
+      "measuredAt": "2026-12-10T05:34:08Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-100"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2142,9 +2157,9 @@
         "kind": "manual",
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-10T05:14:18Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-99",
+      "measured": 1,
+      "measuredAt": "2026-12-10T05:34:08Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-100",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2293,8 +2308,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0,
-          "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md"
+          "state": "done",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md | done tick-100: not confirmed (React keeps the keyed node; focus stays)"
         },
         {
           "actionId": "probe-g6-grid-membership",
@@ -2304,7 +2319,7 @@
           "costHours": 1.5,
           "delta": 0,
           "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md"
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md | tick-100: leaving the grid confirmed as D76 (fixed). Icon change, locale re-sort, suspended app still open"
         },
         {
           "actionId": "fix-g2-g3-focus-model",
@@ -2313,8 +2328,8 @@
           "needsOwner": false,
           "costHours": 1.5,
           "delta": 0,
-          "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md"
+          "state": "dropped",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md | dropped tick-100: G1 not confirmed, G3 ruled out (removal 75-220 ms after refresh); the real cause was settleFocus starting from body (D76)"
         },
         {
           "actionId": "refactor-g4-g5",
@@ -2647,6 +2662,11 @@
           "at": "2026-12-10T05:16:32Z",
           "measured": 0.8,
           "note": "Constraint review: Home discovery 0.8 is concentrated in one mechanism (focus restore after app changes: D69, D72, D74, D75). Redefined the work from per-path patches to one model with a probe matrix: focus-model-review done (6 gaps), next probe-g1-moved-focus and probe-g6-grid-membership, then fix-g2-g3-focus-model if confirmed. Metric unchanged."
+        },
+        {
+          "at": "2026-12-10T05:34:08Z",
+          "measured": 1,
+          "note": "tick-100 found D76. Window Home probe ticks 96, 97, 98, 99, 100 = 1+1+1+1+1 = 5/5 = 1.0 (up from 0.8). The probe was predicted by the focus-model review (G6); of 3 predictions probed, 1 confirmed (G6 leaving the grid), 2 ruled out (G1 move inside the grid, G3 timing). The metric counts it like any new defect."
         }
       ]
     },
@@ -4183,6 +4203,11 @@
           "at": "2026-12-10T05:14:18Z",
           "measured": 8.17,
           "note": "tick-99 (host GPU AVD): during the tick median 8.22 (7.2-8.6), after emu kill 4.28."
+        },
+        {
+          "at": "2026-12-10T05:34:08Z",
+          "measured": 8.17,
+          "note": "tick-100 (host GPU AVD): during the tick median 4.59, after emu kill 4.63."
         }
       ],
       "secondaryMetric": {
