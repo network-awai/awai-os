@@ -112,7 +112,8 @@ function page(title, back) { const p=el('section','page'); const bar=el('header'
 function search(parent,label,onInput) { const box=el('search','search-box'); const id='search-'+Math.random().toString(36).slice(2); const input=el('input');input.id=id;input.name='query';input.type='search';input.placeholder=label;input.setAttribute('aria-label',label);input.enterKeyHint='search';input.spellcheck=false;input.autocapitalize='none';input.value=query;input.addEventListener('input',()=>onInput(input.value));box.append(icon('search'),input);box.addEventListener('click',e=>{if(e.target!==input)input.focus();});parent.append(box);return input; }
 // AWAI-4358 D75: an All apps tile carries its package, so focus can follow the same app when its label changes and
 // the list re-sorts (an update renamed Yotei to "Aaa Yotei"; focus went to the app that took its old place).
-function appTile(a){const n=appButton(a.label,'apps',()=>launch(a.id),a.icon);n.dataset.app=a.id;return n;}
+// AWAI-4358 D77: a paused (suspended) app is grey with a "Paused" line in All apps too, as launchers show it.
+function appTile(a){const n=appButton(a.label,'apps',()=>launch(a.id),a.icon);n.dataset.app=a.id;if(a.paused===true){n.classList.add('paused');n.append(el('span','app-paused',homeCopy(uiLocale()).appPaused));}return n;}
 function appButton(label,name,action,realIcon) { const b=button('',action,'app-button');const box=el('span','icon-box'); if(realIcon){const i=el('img','system-app-icon');i.src=realIcon;i.alt='';i.width=32;i.height=32;box.append(i);}else box.append(icon(name));b.append(box,el('span','app-label',label));return b; }
 function launch(id) { if(host){host.launch(id);return;} if(id==='network.itonami.yotei')navigate('yotei');else notify(copy().androidHostRequired); }
 function homeCopy(lang) {
@@ -166,6 +167,7 @@ function homeCopy(lang) {
       camera: 'Camera',
       searchDevice: 'Search this device',
       allAppsTitle: 'All apps',
+      appPaused: 'Paused',
       searchAppsPlaceholder: 'Search apps',
       noMatchingApps: 'No matching apps.',
     };
@@ -218,6 +220,7 @@ function homeCopy(lang) {
     camera: 'カメラ',
     searchDevice: 'この端末を検索',
     allAppsTitle: 'すべてのアプリ',
+    appPaused: '一時停止中',
     searchAppsPlaceholder: 'アプリを検索',
     noMatchingApps: '一致するアプリはありません。',
   };

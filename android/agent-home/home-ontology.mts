@@ -48,6 +48,8 @@ export const app = defineObject({
     icon: string,
     /** agent | app */
     role: string,
+    /** "true" when Android has paused (suspended) the app: it cannot open until it is unpaused. "unknown" when the host does not say. */
+    paused: string,
   },
 });
 

@@ -48,6 +48,9 @@
     background:transparent; border:0; color:var(--text); cursor:pointer; min-block-size:48px; }
   .ah-app img, .ah-app-blank { inline-size:48px; block-size:48px; border-radius:14px; }
   .ah-app-blank { display:block; background:var(--container); }
+  /* AWAI-4358 D77: a paused (suspended) app is shown in grey with a "Paused" line, as launchers do. */
+  .ah-paused img, .ah-paused .ah-app-blank { filter:grayscale(1); opacity:.6; }
+  .ah-app-paused { font-size:.6875rem; color:var(--muted); }
   /* AWAI-4358 (D11): Store and Settings tiles had classes without styles and showed empty squares. The shared 24px
      icons are used as masks so the glyph takes the theme's primary color in light and dark. */
   .ah-icon-store, .ah-icon-settings { position:relative; }

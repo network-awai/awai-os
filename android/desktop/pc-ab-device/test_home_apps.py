@@ -284,6 +284,16 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_paused_apps_are_marked_before_they_are_opened(self):
+        # AWAI-4358 D77: a suspended app looked like any other until Android's "App isn't available" dialog.
+        java = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        self.assertIn('item.put("paused",(r.activityInfo.applicationInfo.flags&android.content.pm.ApplicationInfo.FLAG_SUSPENDED)!=0)', java)
+        self.assertIn("new IntentFilter(Intent.ACTION_PACKAGES_SUSPENDED);sf.addAction(Intent.ACTION_PACKAGES_UNSUSPENDED)", java)
+        client = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("if(a.paused===true){n.classList.add('paused');", client)
+        home = (BUILD_PY.parent / "agent-home/src/AgentHome.tsx").read_text()
+        self.assertIn('a.paused === "true" ? <span className="ah-app-paused">{t.paused}</span>', home)
+
     def test_settle_focus_starts_from_the_control_focused_before_render(self):
         # AWAI-4358 D76: render() re-attaches Home's React host, so document.activeElement is <body> when settleFocus
         # starts; the watcher must start from the control focused before the render.

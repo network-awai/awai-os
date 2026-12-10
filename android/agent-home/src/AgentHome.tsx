@@ -26,7 +26,7 @@ const COPY = {
     talk: (n: string) => `${n} と話す`, get: (p: string) => `${p} を入手`,
     activityUnknown: "最近の活動は、この端末にはまだ記録がありません。",
     today: "次の予定", noEvents: "予定はありません。", agendaHint: "予定はこの端末だけに保存されます。",
-    apps: "アプリ", allApps: "すべてのアプリ", store: "Store", settings: "外観",
+    apps: "アプリ", allApps: "すべてのアプリ", paused: "一時停止中", store: "Store", settings: "外観",
     phone: "電話", browser: "ブラウザ", camera: "カメラ", dock: "よく使う操作",
     setDefault: "Awai Home を既定のホームにする", link: "アカウントを連携",
     loading: "読み込み中…", failed: "ホームの情報を読み込めませんでした。",
@@ -37,7 +37,7 @@ const COPY = {
     talk: (n: string) => `Talk to ${n}`, get: (p: string) => `Get ${p}`,
     activityUnknown: "No recent activity has been recorded on this device yet.",
     today: "Next event", noEvents: "No events.", agendaHint: "Events stay on this device.",
-    apps: "Apps", allApps: "All apps", store: "Store", settings: "Appearance",
+    apps: "Apps", allApps: "All apps", paused: "Paused", store: "Store", settings: "Appearance",
     phone: "Phone", browser: "Browser", camera: "Camera", dock: "Quick actions",
     setDefault: "Make Awai Home the default home", link: "Link account",
     loading: "Loading…", failed: "Home could not load its information.",
@@ -202,9 +202,11 @@ export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActi
       <Section title={t.apps} className="ah-apps">
         <div className="ah-grid">
           {shown.map((a) => (
-            <button type="button" key={a.appId} className="ah-app" onClick={() => actions.launch(a.appId)}>
+            <button type="button" key={a.appId} className={`ah-app${a.paused === "true" ? " ah-paused" : ""}`} onClick={() => actions.launch(a.appId)}>
               {a.icon ? <img src={a.icon} alt="" width={48} height={48} /> : <span className="ah-app-blank" aria-hidden="true" />}
               <span className="ah-app-label">{a.label}</span>
+              {/* AWAI-4358 D77: say that Android paused the app before it is opened, as launchers do. */}
+              {a.paused === "true" ? <span className="ah-app-paused">{t.paused}</span> : null}
             </button>
           ))}
           <button type="button" className="ah-app" onClick={actions.openStore}><span className="ah-app-blank ah-icon-store" aria-hidden="true" /><span className="ah-app-label">{t.store}</span></button>

@@ -24,7 +24,7 @@ export const KNOWN_AGENTS = [
   { agentId: "manimani", displayName: "Manimani", appId: "network.itonami.app", provider: "Itonami" },
 ] as const;
 
-export interface HostApp { id: string; label: string; icon?: string }
+export interface HostApp { id: string; label: string; icon?: string; paused?: boolean }
 export interface HostEvent { id?: string; title: string; at: number | string }
 /** The subset of AwaiHost.snapshot() Home reads. */
 export interface HostSnapshot {
@@ -73,7 +73,7 @@ export function rowsFromSnapshot(s: HostSnapshot): Rows {
     HomeApp: apps
       // Home is where the list is shown; it does not list itself.
       .filter((a) => typeof a?.id === "string" && typeof a?.label === "string" && a.id !== HOME_PACKAGE)
-      .map((a) => ({ appId: a.id, label: a.label, icon: typeof a.icon === "string" ? a.icon : "", role: agentApps.has(a.id) ? "agent" : "app" })),
+      .map((a) => ({ appId: a.id, label: a.label, icon: typeof a.icon === "string" ? a.icon : "", role: agentApps.has(a.id) ? "agent" : "app", paused: tri(a.paused) })),
     HomeDevice: [{
       deviceId: "this-device",
       platform: s.platform ?? "unknown",

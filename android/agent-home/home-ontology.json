@@ -399,6 +399,36 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "paused": {
+              "apiName": "paused",
+              "displayMetadata": {
+                "displayName": "AgentId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "label",
@@ -434,6 +464,10 @@
                   "role": {
                     "type": "column",
                     "column": "role"
+                  },
+                  "paused": {
+                    "type": "column",
+                    "column": "paused"
                   }
                 }
               }
