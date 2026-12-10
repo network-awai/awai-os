@@ -12,6 +12,7 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
@@ -49,6 +50,8 @@ public abstract class HostActivity extends Activity {
     protected abstract String mode();
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        final boolean home = "home".equals(mode());
+        if (home) Log.i("AwaiBoot", "home_activity_created");
         getWindow().setDecorFitsSystemWindows(false);
         // The bars are drawn over the decor view (edge-to-edge), following the
         // device theme through the shared library (AWAI-3443). awai_background
@@ -66,7 +69,11 @@ public abstract class HostActivity extends Activity {
         });
         setContentView(frame);
         try { assets = new HashSet<>(Arrays.asList(new String(Integrity.read(getAssets().open("assets.list"),65536),StandardCharsets.UTF_8).split("\n"))); }
-        catch (Exception e) { fail("画面のファイルを確認できません。"); return; }
+        catch (Exception e) {
+            if (home) Log.w("AwaiBoot", "home_assets_index_unavailable");
+            fail("画面のファイルを確認できません。");
+            return;
+        }
         if("store".equals(mode())){
             try(InputStream pinsStream=getAssets().open("online-pins.json")){
                 String pinsJson=new String(Integrity.read(pinsStream,OnlinePins.MAX_BYTES),StandardCharsets.UTF_8);
@@ -95,6 +102,7 @@ public abstract class HostActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "AwaiHost");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
+            private boolean homeDocumentFailed;
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl(); String path=u.getEncodedPath();
@@ -113,7 +121,36 @@ public abstract class HostActivity extends Activity {
                     return new WebResourceResponse(mime,"UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),getAssets().open(file));
                 } catch (IOException e) { return denied(); }
             }
-            @Override public void onPageFinished(WebView view,String url) { ready=true; }
+            @Override public void onReceivedError(
+                    WebView view, WebResourceRequest request, WebResourceError error) {
+                if (home && request.isForMainFrame()) {
+                    homeDocumentFailed = true;
+                    Log.w("AwaiBoot", "home_document_error: " + error.getErrorCode());
+                }
+                super.onReceivedError(view, request, error);
+            }
+            @Override public void onReceivedHttpError(
+                    WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (home && request.isForMainFrame()) {
+                    homeDocumentFailed = true;
+                    Log.w("AwaiBoot", "home_document_http_error: " + response.getStatusCode());
+                }
+                super.onReceivedHttpError(view, request, response);
+            }
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (home) Log.w("AwaiBoot", "home_renderer_gone: crashed=" + detail.didCrash());
+                return super.onRenderProcessGone(view, detail);
+            }
+            @Override public void onPageFinished(WebView view, String url) {
+                ready = true;
+                if (home && !homeDocumentFailed && (ORIGIN + "/awai/index.html").equals(url)) {
+                    view.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                        @Override public void onComplete(long requestId) {
+                            Log.i("AwaiBoot", "home_visual_state_ready");
+                        }
+                    });
+                }
+            }
         });
         if("store".equals(mode()))AutoUpdater.sync(this);
         web.loadUrl(ORIGIN+"/awai/index.html");
@@ -122,7 +159,13 @@ public abstract class HostActivity extends Activity {
     private static WebResourceResponse denied() { return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",Collections.emptyMap(),new ByteArrayInputStream(new byte[0])); }
     private void fail(String message) { new AlertDialog.Builder(this).setTitle("Awai").setMessage(message).setPositiveButton("閉じる",(d,w)->finish()).show(); }
     @Override protected void onPause() { if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
+    @Override protected void onResume() {
+        super.onResume();
+        if ("home".equals(mode())) Log.i("AwaiBoot", "home_activity_resumed");
+        if (web != null) web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)", null);
+        cachedApps = null;
+        if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()", null);
+    }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent);setIntent(intent);if(ready&&"home".equals(mode()))web.evaluateJavascript("window.awaiGoHome && window.awaiGoHome()",null); }
     @Override public void onTrimMemory(int level) { super.onTrimMemory(level); if(level>=TRIM_MEMORY_UI_HIDDEN)cachedApps=null; }
     @Override protected void onDestroy() { if(web!=null){web.removeJavascriptInterface("AwaiHost");web.destroy();}super.onDestroy(); }
