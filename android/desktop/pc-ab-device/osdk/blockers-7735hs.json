@@ -2200,11 +2200,16 @@
           "at": "2026-12-10T11:33:37Z",
           "measured": 0,
           "note": "tick-111: D82 (cards lag a dark-mode switch, so light text shows on white cards) found and fixed in #1051. 0 open."
+        },
+        {
+          "at": "2026-12-10T12:04:29Z",
+          "measured": 0,
+          "note": "tick-112: D84 (Yotei and Torihiki flash the Awai OS logo after their own splash) found and fixed in #1055. D83 (Yotei icon checkerboard) withdrawn: it is the official icon design. 0 open."
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T11:33:37Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-111"
+      "measuredAt": "2026-12-10T12:04:29Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-112"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2785,8 +2790,8 @@
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.4,
-      "measuredAt": "2026-12-10T10:54:19Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-109",
+      "measuredAt": "2026-12-10T12:04:29Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-112",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2948,6 +2953,11 @@
           "at": "2026-12-10T10:54:19Z",
           "measured": 0.4,
           "note": "tick-109 new Itonami angle (data limits) found 0. Window Itonami ticks 93-95, 108, 109 = 1+0+0+1+0 = 2/5 = 0.4. No listed angle is left to probe without the owner, so lowering this needs new angles."
+        },
+        {
+          "at": "2026-12-10T12:04:29Z",
+          "measured": 0.4,
+          "note": "tick-112 new Itonami angle (recordings of cold start, dark-mode switch, rotation and return) found D84. Window Itonami ticks 94, 95, 108, 109, 112 = 0+0+1+0+1 = 2/5 = 0.4"
         }
       ]
     },
@@ -5169,11 +5179,16 @@
           "at": "2026-12-10T11:33:37Z",
           "measured": 4,
           "note": "D82 (#1051, Home) added to D79 (Torihiki), D80 (Yotei) and D81 (Home), all after Home source revision 69a18fdd. Threshold 5: one more makes it full. D81 and D82 are in an app the RC ships."
+        },
+        {
+          "at": "2026-12-10T12:04:29Z",
+          "measured": 5,
+          "note": "D84 (#1055, Yotei and Torihiki) added to D79-D82, all after Home source revision 69a18fdd. At the threshold of 5: the next fix exceeds it. D81 and D82 are in an app the RC ships; D79, D80 and D84 are not."
         }
       ],
-      "measured": 4,
-      "measuredAt": "2026-12-10T11:33:37Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-111"
+      "measured": 5,
+      "measuredAt": "2026-12-10T12:04:29Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-112"
     },
     {
       "blockerId": "b-suite-stale-checks",
