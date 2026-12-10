@@ -284,6 +284,13 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_settle_focus_starts_from_the_control_focused_before_render(self):
+        # AWAI-4358 D76: render() re-attaches Home's React host, so document.activeElement is <body> when settleFocus
+        # starts; the watcher must start from the control focused before the render.
+        client = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("function settleFocus(k,r,a){focusWatch?.();let last=a?.isConnected?a:document.activeElement;", client)
+        self.assertIn("if(k)settleFocus(k,before,a);}", client)
+
     def test_focus_follows_the_same_app_when_its_tile_moves(self):
         # AWAI-4358 D75: a label update re-sorted All apps and focus went to the app that took the old place.
         js = (BUILD_PY.parent / "client/client.js").read_text()
@@ -310,8 +317,8 @@ class HomeDefault(unittest.TestCase):
     def test_focus_survives_home_react_commit_after_render(self):
         # AWAI-4358 D72: an app change swapped Home's React tree after render(); focus fell to <body>.
         js = (BUILD_PY.parent / "client/client.js").read_text()
-        self.assertIn("function settleFocus(k,r){", js)
-        self.assertIn("if(k)settleFocus(k,before);}", js)
+        self.assertIn("function settleFocus(k,r,a){", js)
+        self.assertIn("if(k)settleFocus(k,before,a);}", js)
         self.assertIn("&&last&&!last.isConnected)refocusKey(k);", js)
 
     def test_modal_dialogs_are_named_by_their_heading(self):

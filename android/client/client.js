@@ -429,11 +429,14 @@ function refocusKey(k){const t=(k.search&&root.querySelector('input[type=search]
 // kept focused was removed and focus fell to <body>. For 1.5 s after a render on the same route, when the focused control
 // is removed and focus is on <body>, put it back on the matching control as soon as it is in the page again.
 let focusWatch=null;
-function settleFocus(k,r){focusWatch?.();let last=document.activeElement;const onIn=e=>{last=e.target;};document.addEventListener('focusin',onIn,true);
+// AWAI-4358 D76: render() detaches and re-attaches Home's React host, so focus is on <body> when settleFocus starts
+// (awaiRefresh puts it back without a focusin the watcher could see). Start from the control that had focus before the
+// render; otherwise a Home grid tile that an app update pushes out of the grid is removed later and nothing restores focus.
+function settleFocus(k,r,a){focusWatch?.();let last=a?.isConnected?a:document.activeElement;const onIn=e=>{last=e.target;};document.addEventListener('focusin',onIn,true);
   const mo=new MutationObserver(()=>{const ae=document.activeElement;if(route===r&&(!ae||ae===document.body)&&last&&!last.isConnected)refocusKey(k);});mo.observe(root,{childList:true,subtree:true});
   const t=setTimeout(()=>focusWatch?.(),1500);focusWatch=()=>{mo.disconnect();document.removeEventListener('focusin',onIn,true);clearTimeout(t);focusWatch=null;};}
 function render(){const before=route,a=document.activeElement,k=a&&a!==document.body&&root.contains(a)?focusKey(a):null;renderView();
-  if(k&&!a.isConnected&&route===before)refocusKey(k);if(k)settleFocus(k,before);}
+  if(k&&!a.isConnected&&route===before)refocusKey(k);if(k)settleFocus(k,before,a);}
 function renderView(){refresh();document.documentElement.style.setProperty('--awai-font-weight-adjust',String(Math.max(0,Math.min(500,Number(native.fontWeightAdjustment)||0))));if(window.AwaiAgentHome&&route!=='home'){window.AwaiAgentHome.unmountSetup?.();}const t=copy();document.documentElement.lang=t.lang;syncMotion();root.replaceChildren();if(native.temporaryStorage){const notice=el('p','session-notice',t.temporaryStorageNotice);notice.setAttribute('role','status');root.append(notice);}if(mode==='home'&&setup.render())return;if(mode==='store'&&!domain.validCatalog(JSON.stringify(catalog),Math.floor(Date.now()/1000))){const p=page(t.invalidCatalogTitle);p.append(el('p','',t.invalidCatalogBody));return;}({home,apps:drawer,discover,detail,review,library,updates:()=>library(true),yotei,torihiki:()=>renderTorihiki({root,page,el,button,notify,client:torihikiClient,state:torihikiState,timeFormat:(d)=>new Intl.DateTimeFormat(homeCopy(uiLocale()).intlLocale,{timeStyle:'medium',...hourOpts()}).format(d)})}[route]||discover)();keepView();}
 // AWAI-4358 D38: report the page's route and query to the host so they survive an activity relaunch (palette change).
 function keepView(){try{host?.keepView?.(route,query);}catch{}keepState();}
