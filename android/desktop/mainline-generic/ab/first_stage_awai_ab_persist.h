@@ -49,12 +49,16 @@ class AwaiAbPersistDeviceSelector {
             Remember(event, boot_label_, boot_);
         } else if (event.partition_uuid == persist_uuid_) {
             Remember(event, "persist", persist_);
+        } else if (event.partition_name == "userdata" && !AwaiAbNvmeNamespace(event).empty()) {
+            Remember(event, "userdata", userdata_);
         }
     }
 
     std::optional<Uevent> Finish() const {
-        if (invalid_ || !boot_ || !persist_ ||
+        if (invalid_ || !boot_ || !persist_ || !userdata_ ||
             AwaiAbNvmeNamespace(*boot_) != AwaiAbNvmeNamespace(*persist_) ||
+            AwaiAbNvmeNamespace(*boot_) != AwaiAbNvmeNamespace(*userdata_) ||
+            userdata_->partition_num <= boot_->partition_num ||
             boot_->path == persist_->path ||
             (boot_->major == persist_->major && boot_->minor == persist_->minor)) {
             return std::nullopt;
@@ -78,6 +82,7 @@ class AwaiAbPersistDeviceSelector {
     std::string_view persist_uuid_;
     std::optional<Uevent> boot_;
     std::optional<Uevent> persist_;
+    std::optional<Uevent> userdata_;
     bool invalid_ = false;
 };
 

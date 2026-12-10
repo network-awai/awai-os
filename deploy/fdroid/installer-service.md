@@ -88,10 +88,49 @@ admitted revision floors and installed baselines in service-private
 per-user storage. A baseline must match the current installed version,
 certificate and last update time. Keep the same authority instance for
 native approval writes and installer commits so revocation and commit use
-the same lock. The production OS must supply its trusted app pins and
-record the first baseline after an approved installation.
+the same lock. The product supplies its trusted app pins. After an ordinary Store install,
+the Store can submit its retained signed metadata with
+`recordInstalledBaseline`. Android identifies the installed APK and its
+installing package. The OS reads and hashes the exact installed base APK,
+verifies both signatures and rechecks its identity and Store ownership
+before recording the baseline. This call cannot start an install or grant
+standing approval. The Store retains signed metadata locally until the
+baseline is recorded or the catalog expires. Store self-update continues
+through Android confirmation.
 
 ## Acceptance
+
+### Mainline Generic A/B product
+
+Stage the six APKs with the standard-app lock before staging the installer.
+Use the product repository certificate fingerprint and its allowed timestamp
+window, catalog revision floor and signed Store trust assets. Only public
+certificate material and signed metadata belong in the asset directory.
+
+```sh
+python3 deploy/fdroid/stage-installer.py \
+  --source-root "$LINEAGE_SRC" --build-tools "$ANDROID_BUILD_TOOLS" \
+  --store-trust "$STORE_TRUST_ASSETS" --repository-sha256 "$FDROID_CERT_SHA256" \
+  --repository-url "$FDROID_REPO_URL" \
+  --repository-earliest-ms "$REPOSITORY_EARLIEST_MS" \
+  --repository-latest-ms "$REPOSITORY_LATEST_MS" \
+  --catalog-revision-floor "$CATALOG_REVISION_FLOOR"
+python3 android/desktop/mainline-generic/ab/stage-build-candidate.py \
+  stage "$LINEAGE_SRC" "$BOARD_CONFIG" --ota-layout --standard-apps --update-installer
+```
+
+The installer and its `INSTALL_PACKAGES` allowlist are placed on the product
+partition. The APK declares network state access and no Internet permission.
+Open **Awai アプリ更新** from the launcher to grant or revoke standing
+approval in the OS installer process. The repository URL must match the
+Store configuration and the address in the signed F-Droid index. Approval
+is off by default, stays off when the URL is missing, and expires after 90
+days. Changing the URL or certificate invalidates the stored approval.
+Updates still require a verified installation baseline. An ordinary
+PackageInstaller install from the Store establishes the first one once
+the OS has verified the installed bytes and both signed metadata sources.
+
+### Runtime checks
 
 - Run the foreground Android PackageInstaller flow from the signed repository
   using a known APK and a matching update on the same platform.

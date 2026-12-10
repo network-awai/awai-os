@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="store_app_name">itonami Store</string>
+    <string name="store_repo_config_invalid">署名付きリポジトリ設定を確認できません。</string>
+    <string name="store_catalog_refresh_title">カタログの取得を確認</string>
+    <string name="store_catalog_refresh_message">署名付きの標準アプリ一覧を取得します。配布先へ IP 等が伝わります。\n%1$s</string>
+    <string name="store_cancel">キャンセル</string>
+    <string name="store_download_and_verify">取得して確認</string>
+    <string name="store_catalog_refresh_ok">署名付き標準アプリカタログを確認しました。</string>
+    <string name="store_catalog_refresh_failed">署名付き標準アプリカタログを確認できませんでした。</string>
+    <string name="store_app_download_title">アプリの取得を確認</string>
+    <string name="store_app_download_message">%1$s · versionCode %2$d\n\n次の署名付きリポジトリからインデックスと APK を取得します。配布先へ IP 等が伝わります。\n%3$s</string>
+    <string name="store_updated">更新しました。</string>
+    <string name="store_update_refused_os">OS が更新を拒否しました。</string>
+    <string name="store_repo_install_failed">署名付きリポジトリからの追加・更新を確認できませんでした。</string>
+</resources>

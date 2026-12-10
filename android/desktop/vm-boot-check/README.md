@@ -1,6 +1,6 @@
 # KVM boot check for the source-built PC image (AWAI-3540)
 
-`bm-boot-check.sh` boots the source-built Live ISO from [AWAI-3061](https://linear.app/kotobalabs/issue/AWAI-3061)
+The fleet-ops operation `vm-live-iso-check` boots the source-built Live ISO from [AWAI-3061](https://linear.app/kotobalabs/issue/AWAI-3061)
 on a Linux host with KVM, the same way the Desktop boots it over the LAN:
 - the kernel and the netboot initrd (the built ramdisk plus the `../netboot/init.sh` overlay);
 - the ISO, served read-only over NBD as `awai2992` at `10.77.0.1:10829`.
@@ -10,15 +10,20 @@ is kept for what only real hardware can show (the Radeon 680M, DP-1 output, the 
 
 ## Use
 
-On the KVM host, as root, with `qemu-system-x86`, `qemu-utils`, `adb` and `python3` installed:
+From [`../pc-ab-device/osdk`](../pc-ab-device/osdk/README.md), against gad (root, with `qemu-system-x86`, `qemu-utils` and `adb`):
 
-```sh
-bm-boot-check.sh <dir> std
+```bash
+node fleet-ops.mts plan --kind vm-live-iso-check --issue <KEY> --param dir=<host dir> --param gpu=std
+node fleet-ops.mts run --operation <id> --approval <reference> --gate <bot-execution-ontology>/gate.mts
 ```
 
-`<dir>` holds `kernel`, `initrd`, `live.iso` and `cmdline.txt` (the netboot command line from the iPXE
-script). The script writes `<dir>/run-<UTC>-std/` with `result.json`, `screen.png`, `serial.log` and
-`steps.log`. `virgl` instead of `std` asks for host GPU rendering; it needs a `/dev/dri/renderD128` node.
+`dir` (under `/home/gad/github/workspaces/`) holds `kernel`, `initrd`, `live.iso` and `cmdline.txt` (the netboot command line
+from the iPXE script). The operation's workdir gets `bm-boot-check.json` (schema `awai.bm-boot-check.v1`), `screen.png` and
+`serial.log`. `gpu=virgl` asks for host GPU rendering; it needs a `/dev/dri/renderD128` node. It refuses to start while port
+10829, 5557 or 5902 is in use, and stops only the qemu and qemu-nbd it started (by pid file, never `pkill`).
+
+It replaces [`bm-boot-check.sh`](https://github.com/network-awai/awai-os/blob/fc97bdfd6f66742e50da46fb2dd5fba557308c46/android/desktop/vm-boot-check/bm-boot-check.sh) (AWAI-4376). It has not run yet: the Live ISO of
+2026-11-18 was on the Vultr host only, and gad has no Live ISO build.
 
 ## What it does to the guest (VM only)
 

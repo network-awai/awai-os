@@ -14,6 +14,7 @@ import threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import core  # noqa: E402
+import diagnostics  # noqa: E402
 from strings import T  # noqa: E402
 
 
@@ -173,8 +174,13 @@ class Controller:
             fd = os.open(os.path.join(self.work, "request.json"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w") as f:
                 json.dump({"device": ticket["device"], "confirmed": True, "identity": ticket["identity"]}, f)
-            self.proc = subprocess.Popen(self.worker_cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                         stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+            try:
+                log = diagnostics.append_file(os.path.join(self.work, "worker.log"))
+            except OSError:
+                log = open(os.devnull, "wb")
+            with log:
+                self.proc = subprocess.Popen(self.worker_cmd, stdin=subprocess.DEVNULL, stdout=log,
+                                             stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
             self.screen = "progress"
             return True
 

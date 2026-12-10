@@ -1,0 +1,24 @@
+diff --git a/mainline_common.mk b/mainline_common.mk
+index 9f73138..84b0caf 100644
+--- a/mainline_common.mk
++++ b/mainline_common.mk
+@@ -138,6 +138,12 @@ PRODUCT_PACKAGES += \
+ PRODUCT_PACKAGES += \
+     android.hardware.wifi.prebuilt.xml
+ 
++# AWAI-4283: keep P2P off the station interface. With P2P enabled there, the
++# supplicant makes the first interface it adds its P2P management interface and
++# registers it as a P2P object, so the first addStaInterface call fails.
++PRODUCT_COPY_FILES += \
++    $(MAINLINE_COMMON_PATH)/wifi/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant_overlay.conf
++
+ $(call soong_config_set,hostapd,platform_version,$(PLATFORM_VERSION))
+ $(call soong_config_set,wpa_supplicant,platform_version,$(PLATFORM_VERSION))
+ 
+diff --git a/wifi/wpa_supplicant_overlay.conf b/wifi/wpa_supplicant_overlay.conf
+new file mode 100644
+index 0000000..06fc042
+--- /dev/null
++++ b/wifi/wpa_supplicant_overlay.conf
+@@ -0,0 +1 @@
++p2p_disabled=1
