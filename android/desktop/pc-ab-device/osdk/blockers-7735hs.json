@@ -3715,7 +3715,7 @@
       "blocks": [
         "home-shell"
       ],
-      "statement": "The Mac that runs the loop AVD is overloaded (Zoom, screen recording/replayd, media analysis and indexing next to qemu). The emulator then stalls on the GPU (gfxinfo 99th percentile GPU frame 4950 ms), Home gets input ANRs and loses typed letters, and input-timing evidence (typing, Enter, focus) cannot separate Home defects from the host. tick-42 and tick-46 each needed control runs to tell them apart.",
+      "statement": "The Mac that runs the loop AVD is overloaded (Zoom, screen recording/replayd, media analysis and indexing next to qemu). The emulator then stalls on the GPU (gfxinfo 99th percentile GPU frame 4950 ms), Home gets input ANRs and loses typed letters, and input-timing evidence (typing, Enter, focus) cannot separate Home defects from the host. tick-42 and tick-46 each needed control runs to tell them apart. Ticks 88-93 add a probe-safety cost: under load a probe key reached another app (tick-91: com.android.quicksearchbox opened, recovered, no data left) and inputs were lost (tick-90).",
       "metric": "host 1-minute load average while the Home loop probes run",
       "unit": "load",
       "comparator": "<=",
@@ -3724,9 +3724,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 11.3,
-      "measuredAt": "2026-12-10T01:17:41Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/measure-20261210/host-load-ticks80-84.txt",
+      "measured": 13.62,
+      "measuredAt": "2026-12-10T03:43:02Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/measure-20261210/host-load-ticks88-93.txt",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3797,6 +3797,26 @@
           "delta": 0,
           "state": "done",
           "basis": "tick-64 full2: D45 Save tap became a long press and D46 typed 1 of 11 characters at load 13.9-16.5; both passed at load 5-9"
+        },
+        {
+          "actionId": "exclude-worktrees-from-spotlight",
+          "label": "Owner: exclude /Users/junkawasaki/github/wt and the loop workspace from Spotlight (System Settings > Spotlight > Search Privacy) so indexing of build output does not compete with the AVD",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.1,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "Sample at 2026-12-10T03:43:02Z: mds_stores 59% CPU and mdworker_shared 18% were the top processes while load was 13-23; qemu 14%. delta unknown until measured after the change. System settings are owner decisions."
+        },
+        {
+          "actionId": "probe-front-guard",
+          "label": "Probes abort when the target app is not in front and hide the keyboard only when it is shown, so a lost input cannot reach another app",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.25,
+          "delta": 0,
+          "state": "done",
+          "basis": "tick-91 targets.sh, yconfirm.sh: front() check and 40 s CDP timeout after the Quick Search Box incident"
         }
       ],
       "history": [
@@ -3909,6 +3929,11 @@
           "at": "2026-12-10T01:17:41Z",
           "measured": 11.3,
           "note": "Median of the 16 probe-start samples in ticks 80-84 (min 3.75, max 40.34; the 40 was one tick-81 run). Idle at 01:16Z: 5.4-8.3. Still above the target 8 while probes run; the owner decisions (reduce load / move to gad) stay open."
+        },
+        {
+          "at": "2026-12-10T03:43:02Z",
+          "measured": 13.62,
+          "note": "Median of 13 readings in ticks 88-93 (7 printed during probes, 6 samples at 10 s; coverage partial): min 5.36, max 28.75, 11 of 13 above 8. Worse than ticks 80-84 (11.3). Two load incidents (tick-90 lost input, tick-91 hang and key into Quick Search Box). Top CPU at the sample: Spotlight indexing (mds_stores 59%, mdworker_shared 18%). Owner decisions (reduce load, move to gad, Spotlight exclusion) open."
         }
       ],
       "secondaryMetric": {
