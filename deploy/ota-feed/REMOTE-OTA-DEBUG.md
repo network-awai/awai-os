@@ -40,6 +40,10 @@ publish の細かいコマンドは [README.md](README.md) の「Publish an offe
    adb shell "logcat -d | grep -m1 'Marked slot as booted successfully'"
    ```
 
+   まとめて読むには `android/desktop/pc-ab-device/collect-ota-readback.sh`（読み取りだけ）を使う。引数は adb の
+   serial、期待する build、更新前の slot、必要なら `/sdcard/Documents/awai-ota-*.txt` の目印とその SHA-256。
+   build、slot、`green`、目印のどれかが合わないと失敗で終わる。
+
    合格は、build が新しい番号、スロットが切り替わり、`green`、起動成功の行があること。
 6. **取り下げ**: [README.md](README.md) の `--withdraw`、その後 `wrangler deploy`。空の `[]` に戻ると、実機は
    ダウンロードを始めていない offer を捨てる（`updater-empty-feed-withdrawal.patch`。実機では未確認）。
