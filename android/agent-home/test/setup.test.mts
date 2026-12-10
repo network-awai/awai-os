@@ -1,0 +1,610 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+import { transformSync } from "esbuild";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  MOBILE_STEP_ORDER,
+  PC_STEP_ORDER,
+  createSetupController,
+  getSetupCopy,
+  dateTimeSummary,
+  timeZoneSummary,
+  type SetupBridge,
+  type SetupIdentityAdapter,
+  type SetupSnapshot,
+} from "../src/setup-state.ts";
+
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.endsWith(".tsx")) {
+      const source = fs.readFileSync(fileURLToPath(url), "utf8");
+      const { code } = transformSync(source, {
+        loader: "tsx",
+        format: "esm",
+        jsx: "automatic",
+        sourcefile: url,
+      });
+      return { format: "module", shortCircuit: true, source: code };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const { AgentSetup, isShortForText } = await import("../src/AgentSetup.tsx");
+
+interface MockPlatformOptions {
+  isPC: boolean;
+  locale?: string;
+  secure?: boolean;
+  stage?: number;
+  complete?: boolean;
+  account?: string;
+  hasEthernet?: boolean;
+  hasWifi?: boolean;
+  hasTethering?: boolean;
+  exposeAgentAccess?: boolean;
+  agentAccessEnabled?: boolean;
+}
+
+/** In-memory mirror of SetupPlatform.java transitions plus full call log. */
+function createMockHost(opts: MockPlatformOptions) {
+  const isPC = opts.isPC;
+  const state: SetupSnapshot = {
+    stage: opts.stage ?? 0,
+    complete: opts.complete ?? false,
+    connected: true,
+    validated: true,
+    captive: false,
+    secure: opts.secure ?? true,
+    account: opts.account ?? "unlinked",
+    locale: opts.locale ?? "ja-JP",
+    timeZone: (opts.locale ?? "ja-JP").startsWith("en") ? "America/Los_Angeles" : "Asia/Tokyo",
+    isPC,
+    hasEthernet: opts.hasEthernet ?? isPC,
+    hasWifi: opts.hasWifi ?? true,
+    hasTethering: opts.hasTethering ?? true,
+    identityEnrollment: true,
+    osProvisioning: false,
+    profileTransferUnavailable: true,
+    ...(opts.agentAccessEnabled === undefined ? {} : { agentAccessEnabled: opts.agentAccessEnabled }),
+  };
+
+  const retired = (st: number) => !isPC && (st === 1 || st === 2 || st === 3 || st === 6);
+  const forward = (st: number) => {
+    let cur = st;
+    while (retired(cur)) cur += 1;
+    return cur;
+  };
+  const backward = (st: number) => {
+    let cur = st;
+    while (cur > 0 && retired(cur)) cur -= 1;
+    return cur;
+  };
+
+  const calls: Array<{ method: string; args: unknown[] }> = [];
+
+  const transition = (action: string, expected: number, pcMode: boolean): boolean => {
+    if (expected !== state.stage) return false;
+    if (action === "relink" && state.account === "linked") {
+      if (state.complete) {
+        state.account = "deferred";
+        return true;
+      }
+      state.stage = 4;
+      state.complete = false;
+      state.account = "unlinked";
+      return true;
+    }
+    if (!pcMode && action === "link-after-setup" && state.stage === 7 && state.complete && state.account === "deferred") {
+      state.account = "linked";
+      return true;
+    }
+    if (state.complete) return false;
+    if (action === "back" && state.stage > 0) {
+      state.stage = pcMode ? Math.max(0, state.stage - 1) : backward(state.stage - 1);
+      return true;
+    }
+    if (action === "defer" && state.stage === 4) {
+      state.account = "deferred";
+      state.stage = 5;
+      return true;
+    }
+    if (action === "linked" && state.stage === 4) {
+      state.account = "linked";
+      state.stage = 5;
+      return true;
+    }
+    if (action === "next" && state.stage >= 0 && state.stage < 7 && state.stage !== 4) {
+      state.stage = pcMode ? state.stage + 1 : forward(state.stage + 1);
+      return true;
+    }
+    if (
+      action === "finish" &&
+      state.stage === 7 &&
+      state.secure &&
+      (state.account === "deferred" || state.account === "linked")
+    ) {
+      state.complete = true;
+      return true;
+    }
+    return false;
+  };
+
+  const host: SetupBridge = {
+    setupSnapshot: () => JSON.stringify(state),
+    pcSetupSnapshot: () => JSON.stringify(state),
+    setupTransition: (action, expected) => {
+      calls.push({ method: "setupTransition", args: [action, expected] });
+      return transition(action, expected, false);
+    },
+    pcSetupTransition: (action, expected) => {
+      calls.push({ method: "pcSetupTransition", args: [action, expected] });
+      return transition(action, expected, true);
+    },
+    setupSettings: (kind) => {
+      calls.push({ method: "setupSettings", args: [kind] });
+    },
+    setAwaiWallpaper: (target) => {
+      calls.push({ method: "setAwaiWallpaper", args: [target] });
+    },
+    openScreensaverSettings: () => {
+      calls.push({ method: "openScreensaverSettings", args: [] });
+    },
+  };
+  if (opts.exposeAgentAccess !== false) {
+    host.openAgentAccess = () => {
+      calls.push({ method: "openAgentAccess", args: [] });
+      return true;
+    };
+  }
+
+  return { host, state, calls };
+}
+
+function createMockIdentity(account: unknown = null, status = "ready"): SetupIdentityAdapter {
+  return {
+    state: { status },
+    account,
+    begin() {},
+    continueHere() {},
+    cancel() {},
+  };
+}
+
+test("mobile setup walks every step in order, declines Agent access cleanly, and reverses via back()", () => {
+  const { host, calls } = createMockHost({ isPC: false, secure: true });
+  const notifications: string[] = [];
+  const controller = createSetupController({
+    host,
+    identity: createMockIdentity(),
+    notify: (m) => notifications.push(m),
+    requestRender: () => {},
+  });
+
+  const visited: string[] = [];
+  const stepOf = () => {
+    const view = controller.evaluateView();
+    assert.equal(view.show, true);
+    assert.equal(view.kind, "wizard");
+    return view.step;
+  };
+
+  visited.push(stepOf()); // welcome
+  assert.equal(controller.next(), true);
+  visited.push(stepOf()); // account
+  assert.equal(controller.next(), true);
+  visited.push(stepOf()); // privacy
+  assert.equal(controller.next(), true);
+  visited.push(stepOf()); // agent-access
+
+  // Decline Agent access: advances to done and calls nothing that opens a port.
+  assert.equal(controller.declineAgentAccess(), true);
+  visited.push(stepOf()); // done
+  assert.deepEqual(visited, [...MOBILE_STEP_ORDER]);
+  assert.equal(controller.ui.agentAccessDecision, "declined");
+  assert.equal(
+    calls.filter((c) => c.method === "openAgentAccess" || c.method === "setupSettings").length,
+    0,
+  );
+
+  // Back walks symmetrically through agent-access -> privacy -> account -> welcome.
+  const backVisited: string[] = [];
+  for (let i = 0; i < 4; i += 1) {
+    assert.equal(controller.back(), true);
+    backVisited.push(stepOf());
+  }
+  assert.deepEqual(backVisited, ["agent-access", "privacy", "account", "welcome"]);
+
+  // Walk forward again and finish.
+  assert.equal(controller.next(), true); // -> account
+  assert.equal(controller.next(), true); // -> privacy
+  assert.equal(controller.next(), true); // -> agent-access
+  assert.equal(controller.declineAgentAccess(), true); // -> done
+  assert.equal(controller.next(), true); // -> finish
+  assert.deepEqual(controller.evaluateView(), { show: false });
+  assert.equal(notifications.length, 0);
+});
+
+test("PC setup walks all 9 steps (0..6 + agent-access + done) in exact order", () => {
+  const { host, calls } = createMockHost({ isPC: true, secure: true, locale: "en-US" });
+  const controller = createSetupController({
+    host,
+    identity: createMockIdentity(),
+    notify: () => {},
+    requestRender: () => {},
+  });
+
+  const visited: string[] = [];
+  for (;;) {
+    const view = controller.evaluateView();
+    if (!view.show) break;
+    assert.equal(view.kind, "wizard");
+    visited.push(view.step);
+    if (view.step === "agent-access") {
+      assert.equal(controller.declineAgentAccess(), true);
+    } else {
+      assert.equal(controller.next(), true);
+    }
+  }
+
+  assert.deepEqual(visited, [...PC_STEP_ORDER]);
+  assert.ok(calls.every((c) => c.method === "pcSetupTransition"));
+  assert.equal(
+    calls.some((c) => c.method === "openAgentAccess"),
+    false,
+  );
+});
+
+test("Agent access consent: declining opens no port, explicit opt-in calls openAgentAccess once, missing bridge reports unavailable", () => {
+  const declined = createMockHost({ isPC: true, stage: 6, account: "deferred" });
+  const c1 = createSetupController({
+    host: declined.host,
+    notify: () => {},
+    requestRender: () => {},
+  });
+  c1.next(); // enter agent-access
+  const v1 = c1.evaluateView();
+  assert.equal(v1.show && v1.kind === "wizard" && v1.step, "agent-access");
+  c1.declineAgentAccess();
+  assert.equal(c1.ui.agentAccessDecision, "declined");
+  assert.equal(
+    declined.calls.some((c) => c.method === "openAgentAccess" || c.method === "setupSettings"),
+    false,
+  );
+
+  // Explicit opt-in with host bridge present:
+  const optedIn = createMockHost({ isPC: true, stage: 6, account: "deferred", exposeAgentAccess: true });
+  const c2 = createSetupController({
+    host: optedIn.host,
+    notify: () => {},
+    requestRender: () => {},
+  });
+  c2.next(); // enter agent-access
+  assert.equal(optedIn.calls.filter((c) => c.method === "openAgentAccess").length, 0);
+  c2.requestAgentAccess();
+  assert.equal(c2.ui.agentAccessDecision, "requested");
+  assert.equal(optedIn.calls.filter((c) => c.method === "openAgentAccess").length, 1);
+
+  // Explicit opt-in when host omits openAgentAccess: reports unavailable honestly.
+  const noBridge = createMockHost({ isPC: true, stage: 6, account: "deferred", exposeAgentAccess: false });
+  const c3 = createSetupController({
+    host: noBridge.host,
+    notify: () => {},
+    requestRender: () => {},
+  });
+  c3.next();
+  c3.requestAgentAccess();
+  assert.equal(c3.ui.agentAccessDecision, "unavailable");
+});
+
+test("done step refuses completion when screen lock is not set and renders lock guidance", () => {
+  const { host } = createMockHost({ isPC: false, stage: 7, account: "deferred", secure: false });
+  const notices: string[] = [];
+  const controller = createSetupController({
+    host,
+    identity: createMockIdentity(),
+    notify: (m) => notices.push(m),
+    requestRender: () => {},
+  });
+
+  assert.equal(controller.next(), false);
+  assert.equal(notices.length, 1);
+  assert.equal(controller.evaluateView().show, true);
+
+  const html = renderToStaticMarkup(createElement(AgentSetup, { controller }));
+  assert.match(html, /disabled=""/);
+  assert.match(html, /aria-describedby="setup-lock-note"/);
+  assert.match(html, /PIN・パターン・パスワード/);
+});
+
+test("account link-after-setup works only when deferred and requires verified identity", () => {
+  const { host, calls } = createMockHost({ isPC: false, stage: 7, complete: true, account: "deferred" });
+  const id = createMockIdentity({ did: "did:awai:test" }, "linked");
+  const controller = createSetupController({
+    host,
+    identity: id,
+    notify: () => {},
+    requestRender: () => {},
+  });
+
+  assert.equal(controller.canLinkAccount(), true);
+  assert.equal(controller.evaluateView().show, false);
+
+  controller.openAccountLink();
+  const v = controller.evaluateView();
+  assert.equal(v.show && v.kind === "wizard" && v.step, "account");
+  assert.equal(controller.confirmLinkedAccount(), true);
+  assert.deepEqual(calls.at(-1), { method: "setupTransition", args: ["link-after-setup", 7] });
+  assert.equal(controller.canLinkAccount(), false);
+});
+
+test("settings, wallpaper, and screensaver bridge methods preserve exact SetupPlatform / HostActivity calls", () => {
+  const { host, calls } = createMockHost({ isPC: true });
+  const controller = createSetupController({
+    host,
+    notify: () => {},
+    requestRender: () => {},
+  });
+
+  controller.openSettings("language");
+  controller.openSettings("accessibility");
+  controller.openSettings("ethernet");
+  controller.openSettings("wifi");
+  controller.openSettings("tether");
+  controller.openSettings("datetime");
+  controller.openSettings("lock");
+  controller.applyWallpaper();
+  controller.openScreensaver();
+
+  assert.deepEqual(calls, [
+    { method: "setupSettings", args: ["language"] },
+    { method: "setupSettings", args: ["accessibility"] },
+    { method: "setupSettings", args: ["ethernet"] },
+    { method: "setupSettings", args: ["wifi"] },
+    { method: "setupSettings", args: ["tether"] },
+    { method: "setupSettings", args: ["datetime"] },
+    { method: "setupSettings", args: ["lock"] },
+    { method: "setAwaiWallpaper", args: ["both"] },
+    { method: "openScreensaverSettings", args: [] },
+  ]);
+});
+
+test("AgentSetup renders every PC step in both ja and en without error and includes AWAI-4341 consent copy", () => {
+  for (const locale of ["ja-JP", "en-US"]) {
+    const { host } = createMockHost({ isPC: true, locale, secure: true });
+    const controller = createSetupController({
+      host,
+      identity: createMockIdentity(),
+      notify: () => {},
+      requestRender: () => {},
+    });
+    const copy = getSetupCopy(locale.startsWith("en") ? "en" : "ja", true);
+
+    for (const expectedStep of PC_STEP_ORDER) {
+      const view = controller.evaluateView();
+      assert.equal(view.show && view.kind === "wizard" && view.step, expectedStep);
+      const html = renderToStaticMarkup(createElement(AgentSetup, { controller }));
+      assert.ok(html.includes(`data-stage="${expectedStep}"`), `missing data-stage=${expectedStep}`);
+      if (expectedStep === "agent-access") {
+        assert.ok(html.includes(copy.agentAccessTurnOn));
+        assert.ok(html.includes(copy.agentAccessNotNow));
+        assert.ok(html.includes(copy.agentAccessStatusOff));
+        controller.declineAgentAccess();
+      } else {
+        controller.next();
+      }
+    }
+  }
+});
+
+test("Ready step reports Agent access from the host snapshot (AWAI-4358 D41)", () => {
+  // 609cbf: Wireless debugging was on and an agent connected, but the Ready row said "オフ · 接続不可" because the
+  // snapshot never carried agentAccessEnabled. SetupPlatform now reports it (adb_wifi_enabled == 1).
+  for (const [enabled, locale] of [[true, "ja-JP"], [false, "ja-JP"], [true, "en-US"]] as const) {
+    const { host } = createMockHost({ isPC: true, locale, secure: true, agentAccessEnabled: enabled });
+    const controller = createSetupController({ host, identity: createMockIdentity(), notify: () => {}, requestRender: () => {} });
+    const copy = getSetupCopy(locale.startsWith("en") ? "en" : "ja", true);
+    let ready = "";
+    for (let i = 0; i < 20 && controller.evaluateView().show; i++) {
+      const v = controller.evaluateView();
+      const html = renderToStaticMarkup(createElement(AgentSetup, { controller }));
+      if (v.show && v.kind === "wizard" && v.step === PC_STEP_ORDER[PC_STEP_ORDER.length - 1]) { ready = html; break; }
+      if (v.show && v.kind === "wizard" && v.step === "agent-access") {
+        assert.ok(html.includes(enabled ? copy.agentAccessStatusOn : copy.agentAccessStatusOff), `agent-access status ${locale} ${enabled}`);
+        if (enabled) controller.next(); else controller.declineAgentAccess();
+      } else controller.next();
+    }
+    assert.ok(ready, `reached the Ready step (${locale}, ${enabled})`);
+    assert.ok(ready.includes(enabled ? copy.agentAccessSummaryOn : copy.agentAccessSummaryOff), `Ready summary ${locale} ${enabled}`);
+    if (enabled) assert.ok(!ready.includes(copy.agentAccessSummaryOff));
+  }
+});
+
+test("Awai setup never writes user_setup_complete or device_provisioned (runtime + source check)", () => {
+  // 1. Runtime check: no recorded bridge call mentions provisioning flags.
+  const { host, calls } = createMockHost({ isPC: true, secure: true });
+  const controller = createSetupController({
+    host,
+    notify: () => {},
+    requestRender: () => {},
+  });
+  while (controller.evaluateView().show) {
+    const v = controller.evaluateView();
+    if (v.show && v.kind === "wizard" && v.step === "agent-access") {
+      controller.declineAgentAccess();
+    } else {
+      controller.next();
+    }
+  }
+  const serializedCalls = JSON.stringify(calls);
+  assert.doesNotMatch(serializedCalls, /user_setup_complete|device_provisioned|DEVICE_PROVISIONED/i);
+
+  // 2. Source check: no executable write/assignment/API call targets provisioning flags.
+  const files = ["../src/setup-state.ts", "../src/AgentSetup.tsx", "../src/entry.tsx"];
+  for (const rel of files) {
+    const src = fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+    const nonComment = src
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("//") && !line.trim().startsWith("*"))
+      .join("\n");
+    assert.doesNotMatch(
+      nonComment,
+      /user_setup_complete|device_provisioned|DEVICE_PROVISIONED|Settings\.(Global|Secure)/,
+      `${rel} must never reference or write provisioning flags in code`,
+    );
+  }
+});
+
+test("client.js selects React setup by explicit flag without silent fallback to legacy setup.js", () => {
+  const clientSrc = fs.readFileSync(new URL("../../client/client.js", import.meta.url), "utf8");
+  assert.match(clientSrc, /dataset\.setupEngine/);
+  assert.match(clientSrc, /AwaiAgentHome\?\.mountSetup/);
+  assert.match(clientSrc, /throw new Error\(['"]React setup selected/);
+});
+
+/** Extracts the inner HTML of the first `<div class="...targetClass...">` using balanced div depth. */
+function extractDivInnerHtml(html: string, targetClass: string): string {
+  const openRe = new RegExp(`<div\\b[^>]*class="[^"]*\\b${targetClass}\\b[^"]*"[^>]*>`);
+  const match = openRe.exec(html);
+  assert.ok(match, `expected <div class="${targetClass}"> in rendered HTML`);
+  const start = match.index + match[0].length;
+  const tagRe = /<\/?div\b[^>]*>/g;
+  tagRe.lastIndex = start;
+  let depth = 1;
+  for (;;) {
+    const t = tagRe.exec(html);
+    assert.ok(t, `unclosed <div class="${targetClass}">`);
+    if (t[0].startsWith("</div")) {
+      depth -= 1;
+      if (depth === 0) return html.slice(start, t.index);
+    } else {
+      depth += 1;
+    }
+  }
+}
+
+test("layout regression (AWAI-4358 u2): action row and primary step CTAs sit outside the scrolling body on every step", () => {
+  const checkSteps = (isPC: boolean, order: readonly string[]) => {
+    const { host } = createMockHost({ isPC, locale: "ja-JP", secure: true });
+    const controller = createSetupController({
+      host,
+      identity: createMockIdentity(),
+      notify: () => {},
+      requestRender: () => {},
+    });
+    const copy = getSetupCopy("ja", isPC);
+
+    for (const expectedStep of order) {
+      const html = renderToStaticMarkup(createElement(AgentSetup, { controller }));
+      const bodyHtml = extractDivInnerHtml(html, "ah-setup-body");
+      const footerHtml = extractDivInnerHtml(html, "ah-setup-footer");
+      const backdropHtml = extractDivInnerHtml(html, "ah-setup-backdrop");
+
+      // Wallpaper sits inside the fixed full-viewport backdrop.
+      assert.match(backdropHtml, /class="ah-setup-bg"/, `${expectedStep}: wallpaper must sit in .ah-setup-backdrop`);
+
+      // The scrolling body never contains the footer or the primary/secondary action row.
+      assert.doesNotMatch(bodyHtml, /ah-setup-actions/, `${expectedStep}: action row must be outside .ah-setup-body`);
+      assert.doesNotMatch(bodyHtml, /ah-setup-footer/, `${expectedStep}: footer must be outside .ah-setup-body`);
+      assert.match(footerHtml, /class="ah-setup-actions"/, `${expectedStep}: action row must live in .ah-setup-footer`);
+
+      if (expectedStep === "agent-access") {
+        // Long consent text scrolls in .ah-setup-body; "オンにする" and "今はしない" stay pinned in .ah-setup-footer.
+        assert.match(bodyHtml, /class="ah-setup-consent"/, "agent-access consent card should live in .ah-setup-body");
+        assert.ok(
+          bodyHtml.includes(copy.agentAccessBody.replaceAll(">", "&gt;")),
+          "agent-access body text should live in .ah-setup-body",
+        );
+        assert.doesNotMatch(bodyHtml, /<button\b/, "agent-access Turn on button must be outside .ah-setup-body");
+        assert.match(
+          footerHtml,
+          new RegExp(`<button\\b[^>]*>${copy.agentAccessTurnOn}</button>`),
+          "agent-access Turn on button must live in .ah-setup-footer",
+        );
+        assert.ok(footerHtml.includes(copy.agentAccessNotNow), "agent-access Not now button must live in .ah-setup-footer");
+        controller.declineAgentAccess();
+      } else {
+        if (expectedStep === "account") {
+          assert.ok(footerHtml.includes(copy.continueOnDevice), "account primary CTA must live in .ah-setup-footer");
+          assert.ok(footerHtml.includes(copy.btnSetUpLater), "account defer action must live in .ah-setup-footer");
+        }
+        controller.next();
+      }
+    }
+  };
+
+  checkSteps(false, MOBILE_STEP_ORDER);
+  checkSteps(true, PC_STEP_ORDER);
+
+  // Unlocked done step keeps the lock gate ("画面ロックを設定") in the pinned footer outside .ah-setup-body.
+  const unlocked = createMockHost({ isPC: false, stage: 7, account: "deferred", secure: false });
+  const unlockedCtrl = createSetupController({
+    host: unlocked.host,
+    identity: createMockIdentity(),
+    notify: () => {},
+    requestRender: () => {},
+  });
+  const unlockedHtml = renderToStaticMarkup(createElement(AgentSetup, { controller: unlockedCtrl }));
+  const unlockedBody = extractDivInnerHtml(unlockedHtml, "ah-setup-body");
+  const unlockedFooter = extractDivInnerHtml(unlockedHtml, "ah-setup-footer");
+  assert.doesNotMatch(unlockedBody, /ah-setup-lock-gate/);
+  assert.match(unlockedFooter, /class="ah-setup-lock-gate"/);
+  assert.ok(unlockedFooter.includes(getSetupCopy("ja", false).setScreenLockBtn));
+});
+
+test("layout regression (AWAI-4358 u2): CSS enforces viewport-locked scroll containment, full-bleed backdrop, and reduced motion", () => {
+  const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8");
+  // Viewport-locked setup container prevents page scroll and document scrollbar strip.
+  assert.match(css, /\.ah-setup\s*\{[^}]*inline-size:100%[^}]*block-size:100dvh[^}]*overflow:hidden/s);
+  // Fixed full-viewport backdrop and uncovered-strip-proof wallpaper sizing (scales past 1254px natural width).
+  assert.match(css, /\.ah-setup-backdrop\s*\{[^}]*position:fixed;[^}]*inset:0;[^}]*inline-size:100%;[^}]*block-size:100%/s);
+  assert.match(css, /\.ah-setup-bg\s*\{[^}]*inline-size:100%;[^}]*block-size:100%;[^}]*max-inline-size:none;[^}]*object-fit:cover/s);
+  // Internal scroll region vs non-shrinking action footer.
+  assert.match(css, /\.ah-setup-body\s*\{[^}]*min-block-size:0;[^}]*overflow-y:auto/s);
+  assert.match(css, /\.ah-setup-footer\s*\{[^}]*flex:0 0 auto/s);
+  // AWAI-4358 D27: a window short for its text scrolls the whole panel and does not squeeze the body.
+  assert.match(css, /\.ah-setup\[data-short-for-text="true"\] \.ah-setup-panel\s*\{[^}]*overflow-y:auto/);
+  assert.match(css, /\.ah-setup\[data-short-for-text="true"\] \.ah-setup-body\s*\{[^}]*flex-shrink:0/);
+  // Motion preference respected.
+  assert.match(css, /@media \(prefers-reduced-motion:no-preference\)/);
+  assert.match(css, /\.ah-setup\[data-motion-reduced="true"\][^{]*\{[^}]*transition:none/s);
+});
+
+test("isShortForText: large text on a short window lets the setup panel scroll (AWAI-4358 D27)", () => {
+  assert.equal(isShortForText(521, 16), false); // 1280x800 tablet, font scale 1.0: 32.6 rem tall
+  assert.equal(isShortForText(521, 20.8), true); // font scale 1.3: 25 rem
+  assert.equal(isShortForText(521, 32), true); // font scale 2.0: 16.3 rem
+  assert.equal(isShortForText(800, 16), false); // phone portrait
+  assert.equal(isShortForText(521, 0), false);
+});
+
+test("AgentSetup moves focus to the heading when a step's detail view opens (AWAI-4358 D29)", () => {
+  const src = fs.readFileSync(new URL("../src/AgentSetup.tsx", import.meta.url), "utf8");
+  assert.match(src, /const detailOpen = Boolean\(currentStep && controller\.ui\.detail\);/);
+  assert.match(src, /headingRef\.current\?\.focus\(\);\s*\}\s*\}, \[currentStep, detailOpen\]\);/);
+});
+
+test("D32: phone setup copy names the device, not a PC (AWAI-4358)", () => {
+  for (const lang of ["en", "ja"] as const) {
+    const phone = getSetupCopy(lang, false), pc = getSetupCopy(lang, true);
+    for (const t of [phone.titles.account, phone.titles.lock, phone.subtitles["agent-access"]]) {
+      assert.doesNotMatch(t, /PC|computer|コンピュータ/, `${lang}: ${t}`);
+    }
+    assert.match(pc.titles.account, /PC/);
+    assert.match(pc.titles.lock, /PC/);
+  }
+});
+
+test("D33: datetime step shows the clock and the zone offset, not the zone id twice (AWAI-4358)", () => {
+  const at = new Date("2026-12-09T04:54:00Z");
+  assert.equal(timeZoneSummary("GMT", at), "GMT · UTC+00:00");
+  assert.equal(timeZoneSummary("Asia/Tokyo", at), "Asia/Tokyo · UTC+09:00");
+  const ja = dateTimeSummary("GMT", "ja-JP", at);
+  assert.match(ja, /12月9日/); assert.match(ja, /4:54/);
+  assert.match(dateTimeSummary("Asia/Tokyo", "ja-JP", at), /13:54/);
+  assert.equal(dateTimeSummary("Not/AZone", "ja-JP", at), "Not/AZone");
+});

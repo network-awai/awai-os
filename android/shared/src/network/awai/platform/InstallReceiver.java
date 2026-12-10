@@ -34,7 +34,7 @@ public final class InstallReceiver extends BroadcastReceiver {
             if(confirm!=null)context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }else{
             AutoInstall.finished(context,session,result==PackageInstaller.STATUS_SUCCESS,id);
-            context.getSharedPreferences("host",0).edit().remove("install-session").putString("message",result==PackageInstaller.STATUS_SUCCESS?"Android の追加処理が完了しました。ライブラリから開けます。":"追加は完了していません。内容を確認してやり直してください。").apply();
+            context.getSharedPreferences("host",0).edit().remove("install-session").putString("message", Strings.get(context, result==PackageInstaller.STATUS_SUCCESS ? "store_msg_install_complete" : "store_msg_install_incomplete")).apply();
             Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());if(launch!=null)context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
     }
@@ -58,9 +58,9 @@ public final class InstallReceiver extends BroadcastReceiver {
             try {
                 AutoUpdater.requireApproval(context, completion.run, id);
                 if (needsApproval) {
-                    AutoUpdater.notify(context, completion.run, "更新の確認が必要です", "Android が確認を求めました。Store の「更新」から確認してください。");
+                    AutoUpdater.notify(context, completion.run, Strings.get(context, "store_notif_approval_title"), Strings.get(context, "store_notif_approval_android_body"));
                     SharedPreferences.Editor edit = context.getSharedPreferences("host", 0).edit()
-                            .putString("message", "更新には確認が必要です。「更新」から確認してください。");
+                            .putString("message", Strings.get(context, "store_msg_approval_needed"));
                     completion.run.requireEffect();
                     edit.apply();
                 } else {
@@ -70,7 +70,7 @@ public final class InstallReceiver extends BroadcastReceiver {
                                 context.getPackageManager().getApplicationInfo(id, 0)));
                     } catch (PackageManager.NameNotFoundException ignored) { }
                     completion.run.check();
-                    AutoUpdater.notify(context, completion.run, name + " を更新しました", "自動更新で新しい版を入れました。");
+                    AutoUpdater.notify(context, completion.run, Strings.get(context, "store_notif_updated_title", name), Strings.get(context, "store_notif_updated_body"));
                 }
             } catch (AutoUpdateRun.Stopped | AutoUpdateRun.Excluded ignored) { }
         }

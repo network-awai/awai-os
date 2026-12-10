@@ -29,7 +29,9 @@ final class OkHttpUpdateTransport implements UpdateHttpTransport {
                 .retryOnConnectionFailure(false)
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
-                .callTimeout(60, TimeUnit.SECONDS)
+                // A pinned APK can be 64 MiB. The read timeout catches a stalled transfer and the
+                // job stop cancels the rest, so this only bounds a slow trickle.
+                .callTimeout(10, TimeUnit.MINUTES)
                 .build());
     }
 

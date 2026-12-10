@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">エージェントのアクセス</string>
+    <string name="settings_summary">同じネットワークの AI エージェントにこのコンピュータを操作させる</string>
+    <string name="title">エージェントのアクセス</string>
+    <string name="body">オンにすると、このネットワーク上の AI エージェントがこのコンピュータを完全に操作できます。アプリのインストール、ファイルの読み取り、設定の変更もできます。ペア設定した無線デバッグを使うので、エージェントはここに出るコードを入力する必要があります。他の人に渡す前にオフにしてください。あとで 設定 &gt; システム &gt; エージェントのアクセス で変更できます。</string>
+    <string name="turn_on">オンにする</string>
+    <string name="turn_off">オフにしてエージェントを削除</string>
+    <string name="not_now">今はしない</string>
+    <string name="close">閉じる</string>
+    <string name="status_on">オン。下のコードでエージェントをペア設定できます。</string>
+    <string name="status_off">オフ。どのエージェントも接続できません。</string>
+    <string name="status_paired">エージェントがペア設定されました。</string>
+    <string name="status_no_network">先に Wi-Fi か有線 LAN に接続してください。</string>
+    <string name="status_failed">エージェントのアクセスをオンにできませんでした。</string>
+    <string name="connect_line">adb connect %1$s</string>
+    <string name="pair_line">adb pair %1$s %2$s</string>
+    <string name="pair_code_only">ペア設定コード: %1$s</string>
+</resources>

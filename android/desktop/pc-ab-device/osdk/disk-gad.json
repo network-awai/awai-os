@@ -1,0 +1,295 @@
+{
+  "schema": "awai.osdk.disk-buffer.v1",
+  "host": "gad /",
+  "issueKey": "AWAI-4349",
+  "floorGiB": 40,
+  "bufferGiB": 30,
+  "measured": {
+    "at": "2026-12-10T11:52:50Z",
+    "availGiB": 53.1,
+    "source": "ssh gad df -B1 /home"
+  },
+  "jobs": [
+    {
+      "jobId": "eth-services-build",
+      "issueKey": "AWAI-4349",
+      "label": "m services with frameworks-base-adb-ethernet.patch in an overlay over awai-desktop-e0b6e768/src (workspaces/claude/awai-4349-eth-services)",
+      "projectedGiB": 15,
+      "state": "done",
+      "basis": "estimate; run 1 (EXDEV on rename) wrote 9.3 GiB of upper in 3 min (kati/ninja regeneration copied up); run 2 at 4% of 16032 actions with 10.4 GiB upper. The watcher stops the container at the 40 GiB floor. measuredGiB is set from avail.log when the job ends. Measured: avail 66.5 -> 46.1 GiB at the lowest point (avail.log 03:28:43 -> 03:51:05, both runs, other agents' writes included), upper 16.9 GiB at the end; 19m27s for 14651 steps. Factor 20.4/15 = 1.36.",
+      "measuredGiB": 20.4
+    },
+    {
+      "jobId": "rc127-stage-vm-ota",
+      "issueKey": "AWAI-4349",
+      "label": "stage tf-1796450127, base117.qcow2 + rc127.qcow2, full OTA",
+      "projectedGiB": 15,
+      "measuredGiB": 9.5,
+      "state": "done",
+      "basis": "df 66.5 -> 57 GiB at 04:16Z (tf hard links, OTA zips 2 x 1.3 GiB, unsigned.zip, VM disks 2 GiB)"
+    },
+    {
+      "jobId": "rc128-stage-ota",
+      "state": "done",
+      "projectedGiB": 7,
+      "measuredGiB": 11,
+      "basis": "52 -> 46 GiB for stage (1.8) and two OTA runs (failed 6.3 left, done one); disk admit said 9.5 needed; the failed run ota-run-072209 holds no unique blocks (all hardlinks into tf-1796450128), so deleting it frees about 0; growth is the done run's payload work plus unsigned/signed zips (2 x 1.3 GiB)"
+    },
+    {
+      "jobId": "rc131-stage-ota",
+      "issueKey": "AWAI-4357",
+      "label": "stage tf-1796450131, full OTA, publish",
+      "state": "done",
+      "projectedGiB": 7,
+      "measuredGiB": 7.0,
+      "basis": "54.6 GiB before -> now, after deleting the placeholder OTA (other agents' writes included)"
+    }
+  ],
+  "reclaim": [
+    {
+      "id": "rc117-raw",
+      "path": "workspaces/claude/awai-4316-rc-factory/out/Awai-7735HS-1796450117-Factory-RC.raw",
+      "sizeGiB": 29,
+      "proof": {
+        "kind": "lossless-copy",
+        "detail": ".zst sha256 OK and zstd -dc | sha256sum = .raw.sha256 (912fcca0…de221), 2026-12-09T03:30Z"
+      },
+      "heldBy": [],
+      "needsOwner": true,
+      "state": "done",
+      "basis": "owner: \"消してよい\"; 39 -> 67 GiB (#877) Miss found 2026-12-09T04:00Z: the RC 125/126 VM disks (awai-4357-rc-126/vm/rc12[56].qcow2) used this raw as their qcow2 backing file; the pre-delete check covered pxe-hosts, dnsmasq, /srv and lsof, not backing files. No data lost (the .zst rebuilds it); fixed for RC 127 by base117.qcow2 streamed from the .zst (super region left unallocated, head and tail sha256 equal to the raw, 149 MiB). The old qcow2 files need the raw or a rebase onto base117.qcow2 to open again."
+    },
+    {
+      "id": "eth-services-upper",
+      "path": "workspaces/claude/awai-4349-eth-services/upper",
+      "sizeGiB": 16.9,
+      "proof": {
+        "kind": "regenerable",
+        "detail": "overlay upper of this build only; rebuilt by build.sh from the patch and the unchanged lower tree"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "Own task's regenerable build output (build.sh rebuilds it from the patch and the unchanged lower); artifacts copied out with SHA256SUMS first, overlay unmounted, no holder (lsof). 49.4 -> 66.5 GiB."
+    },
+    {
+      "id": "docker-unused-volumes",
+      "path": "docker volumes (28, none active)",
+      "sizeGiB": 8.8,
+      "proof": {
+        "kind": "none",
+        "detail": ""
+      },
+      "heldBy": [],
+      "needsOwner": true,
+      "state": "held",
+      "basis": "owners unknown; content not inspected"
+    },
+    {
+      "id": "docker-unused-images",
+      "path": "docker images (4 unused)",
+      "sizeGiB": 4.8,
+      "proof": {
+        "kind": "none",
+        "detail": ""
+      },
+      "heldBy": [],
+      "needsOwner": true,
+      "state": "held",
+      "basis": "builds run with --network none; re-pull not proven"
+    },
+    {
+      "id": "codex-3064-mainline",
+      "path": "workspaces/codex/awai-3064-mainline-real-build",
+      "sizeGiB": 175,
+      "proof": {
+        "kind": "none",
+        "detail": ""
+      },
+      "heldBy": [
+        "qemu-system-x86_64 (factory V4 VM)",
+        "qemu-nbd /dev/nbd15"
+      ],
+      "needsOwner": true,
+      "state": "held",
+      "basis": "another agent's running work"
+    },
+    {
+      "id": "awai-4258-arm64-avd",
+      "path": "workspaces/claude/awai-4258-arm64-avd",
+      "sizeGiB": 46,
+      "proof": {
+        "kind": "none",
+        "detail": ""
+      },
+      "heldBy": [
+        "overlay and btrfs mounts"
+      ],
+      "needsOwner": true,
+      "state": "held",
+      "basis": "mounted; evidence without a compressed copy"
+    },
+    {
+      "id": "awai-4316-uefi-enroll",
+      "path": "workspaces/claude/awai-4316-uefi-enroll",
+      "sizeGiB": 49,
+      "proof": {
+        "kind": "none",
+        "detail": ""
+      },
+      "heldBy": [],
+      "needsOwner": true,
+      "state": "held",
+      "basis": "VM evidence (609d34 chain); no compressed copy"
+    },
+    {
+      "id": "rc126-127-ota-intermediates",
+      "path": "workspaces/claude/awai-4357-rc-126/ota-run-081750, ota-run-144250, tf-1796450126-qa; awai-4349-rc-127/ota-run-041139",
+      "sizeGiB": 5.45,
+      "proof": {
+        "kind": "regenerable",
+        "detail": "placeholder-signed OTA zips and tmp of finished OTA runs, and the QA-key variant of 126; the signed OTAs, target files and tf-1796450126/127 kept and checked present after deletion"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-09T09:40:00Z: delegate.mts check gad-disk-reclaim allowed (9 guards: owned, regenerable, proof 5 min, lsof 0, backing 0, PXE 0, not live, red zone); 43 -> 49 GiB. ota-run-072209/083407 of 128 skipped: 0 unique bytes (hardlinks into tf-1796450128)."
+    },
+    {
+      "id": "rc126-rc127-workspaces",
+      "path": "workspaces/claude/awai-4357-rc-126, awai-4349-rc-127",
+      "sizeGiB": 11,
+      "proof": {
+        "kind": "lossless-copy",
+        "detail": "OTA zips are GitHub release assets (126 ebcfb031 hash-checked, 127 711f70c4); evidence (60 files) archived with SHA256SUMS to awai-4357-evidence-rc126-127; target-files 127 kept via its link in rc-128/staging; trees regenerable"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-09T10:40:00Z: delegate.mts check gad-disk-reclaim allowed (9 guards); backing ref only rc127.qcow2 -> base117.qcow2 inside the same dir; 46 -> 57 GiB"
+    },
+    {
+      "id": "rc131-rc130-tf",
+      "path": "workspaces/claude/awai-4349-rc-130/tf-1796450130",
+      "sizeGiB": 1.75,
+      "proof": {
+        "kind": "regenerable",
+        "detail": "RC 130 never published; stage-130.sh, donor rc-129 tf and both signed APKs kept"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-10T10:55:52Z: delegate.mts check gad-disk-reclaim allowed (9 guards); owner message \"disk 問題を解消\""
+    },
+    {
+      "id": "rc131-placeholder-129",
+      "path": "workspaces/claude/awai-4349-rc-129/ota-run-100338/placeholder-signed-ota.zip",
+      "sizeGiB": 1.23,
+      "proof": {
+        "kind": "regenerable",
+        "detail": "throwaway-key signature; same content as the signed OTA (cmp)"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-10T10:55:52Z: delegate.mts check gad-disk-reclaim allowed (9 guards); owner message \"disk 問題を解消\""
+    },
+    {
+      "id": "rc131-ota-125",
+      "path": "workspaces/claude/awai-4349-rc-125 full.zip and staging/8cdd4973….zip (one inode)",
+      "sizeGiB": 1.22,
+      "proof": {
+        "kind": "lossless-copy",
+        "detail": "sha256 8cdd4973 equals the GitHub release asset digest; no feed offer names it"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-10T10:55:52Z: delegate.mts check gad-disk-reclaim allowed (9 guards); owner message \"disk 問題を解消\""
+    },
+    {
+      "id": "rc131-placeholder-131",
+      "path": "workspaces/claude/awai-4349-rc-131/ota-run-103905/placeholder-signed-ota.zip",
+      "sizeGiB": 1.23,
+      "proof": {
+        "kind": "regenerable",
+        "detail": "throwaway-key signature; same content as the signed OTA (cmp)"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-10T10:55:52Z: delegate.mts check gad-disk-reclaim allowed (9 guards); owner message \"disk 問題を解消\""
+    },
+    {
+      "id": "old-target-files",
+      "path": "workspaces/claude/awai-4349-rc-125/staging/target-files-1796450125.zip, rc-128/staging/target-files-1796450127.zip",
+      "sizeGiB": 5.5,
+      "proof": {
+        "kind": "none",
+        "detail": ""
+      },
+      "heldBy": [],
+      "needsOwner": true,
+      "state": "done",
+      "basis": "2026-12-10T11:52:50Z: owner \"消してよい\"; no holders; 47.6 -> 53.1 GiB. RC 127 had no other copy on gad. The live offers for 125 and 127 still answer 200."
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-12-08T00:40:00Z",
+      "availGiB": 55.7,
+      "note": "AWAI-4348 admission refused a full build (60 GiB projected)"
+    },
+    {
+      "at": "2026-12-09T03:28:00Z",
+      "availGiB": 39,
+      "note": "b-gad-disk-4349 measured"
+    },
+    {
+      "at": "2026-12-09T03:40:00Z",
+      "availGiB": 67,
+      "note": "RC 117 raw deleted (owner)"
+    },
+    {
+      "at": "2026-12-09T03:45:00Z",
+      "availGiB": 56.2,
+      "note": "eth-services-build run 2 in progress"
+    },
+    {
+      "at": "2026-12-09T03:51:05Z",
+      "availGiB": 46.1,
+      "note": "lowest point during eth-services-build (red, 6.1 GiB above the floor)"
+    },
+    {
+      "at": "2026-12-09T04:00:00Z",
+      "availGiB": 66.5,
+      "note": "eth-services upper released after artifacts were copied with SHA256SUMS (green)"
+    },
+    {
+      "at": "2026-12-09T04:20:00Z",
+      "availGiB": 57,
+      "note": "RC 127 staged, VM disk and OTA built (yellow)"
+    },
+    {
+      "at": "2026-12-09T09:40:00Z",
+      "availGiB": 49,
+      "note": "first reclaim under the standing delegation gad-disk-reclaim (#912)"
+    },
+    {
+      "at": "2026-12-10T10:55:52Z",
+      "availGiB": 47.6,
+      "note": "after RC 131"
+    },
+    {
+      "at": "2026-12-10T11:52:50Z",
+      "availGiB": 53.1,
+      "note": "RC 125 and 127 target-files deleted (owner)"
+    }
+  ],
+  "proofChecks": [
+    "sha256 of the kept copy (decompressed) equals the recorded sha256, re-run right before deletion",
+    "no process holds the file (lsof)",
+    "no reference in pxe-hosts.json, /etc/dnsmasq*, /srv",
+    "no qcow2/vmdk backing file in any workspace names it (qemu-img info --backing-chain over *.qcow2), added 2026-12-09 after the rc117-raw miss"
+  ]
+}
