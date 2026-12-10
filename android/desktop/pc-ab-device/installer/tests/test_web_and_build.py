@@ -31,8 +31,8 @@ DESIGN_COPY = ["PC に", "インストール", "Awai OS Meiji", "SSD を選ぶ",
                "この間は操作できません。画面はこのままにしてください。", "イメージの確認", "SSD への書き込み", "書き込んだ内容の確かめ",
                "インストールが完了しました", "書き込んだ内容の確かめも終わりました。", "✓ 確認済み", "区画を確認",
                "USB を抜いて、再起動してください", "再起動すると Awai OS が始まります。", "再起動", "入れられる SSD がありません",
-               "SSD を確認してください。", "この PC を起動した USB", "すでに使われています",
-               "NVMe SSD をつないで「もう一度さがす」を押してください", "もう一度さがす",
+               "データを守るため、空の SSD にだけ入れられます。", "この PC を起動した USB", "すでに使われています",
+               "空の SSD をつないで「もう一度さがす」を押してください", "この画面からディスクの中身は消せません。", "もう一度さがす",
                "この SSD の区画とデータがすべて消えます。", "消してインストールする",
                "インストールできませんでした", "SSD への書き込みは始まっていません。SSD は変わっていません。", "最初に戻る",
                "サポート用の番号：", "Enter：", "↑↓：選ぶ", "マウスも使えます", "Esc：", "←→：選ぶ　　Enter：決定　　Esc：やめる"]
@@ -164,12 +164,17 @@ class TextFrontEnd(unittest.TestCase):
         self.assertFalse((self.w.dev / "nvme0n1.gpt.json").exists())
 
     def test_ineligible_target_refused(self):
-        self.w.edit_disk("nvme0n1", children=[{"type": "crypt"}])
-        rc, out = self.run_text(str(self.w.dev / "nvme0n1"), "INSTALL nvme0n1")
-        self.assertEqual(rc, 1)
-        self.assertIn("mounted", out.lower())
+        self.w.edit_disk("nvme0n1", children=[{}])
+        for typed in ("INSTALL nvme0n1", "ERASE nvme0n1"):
+            rc, out = self.run_text(str(self.w.dev / "nvme0n1"), typed)
+            self.assertEqual(rc, 1)
+            self.assertIn("already has partitions", out)
+            self.assertIn("Only an explicitly selected blank NVMe is eligible", out)
+            self.assertNotIn("eligible for overwrite", out)
+        self.assertTrue(self.w.target_untouched())
 
     def test_plain_install_confirmation_does_not_authorize_overwrite(self):
+        self.w.allow_overwrite()
         self.w.edit_disk("nvme0n1", children=[{}])
         rc, out = self.run_text(str(self.w.dev / "nvme0n1"), "INSTALL nvme0n1")
         self.assertEqual(rc, 0)

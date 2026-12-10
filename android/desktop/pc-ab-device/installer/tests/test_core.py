@@ -99,6 +99,7 @@ class TargetGuards(Base):
         contents = json.dumps({"parts": [old], "guids": {}})
         gpt.write_text(contents)
         self.w.edit_disk("nvme0n1", children=[{}])
+        self.w.allow_overwrite()
         name = target.name
         media = str(self.w.media)
         ident = core.identity(self.w.host, name)
@@ -114,7 +115,32 @@ class TargetGuards(Base):
         self.assertEqual(len(record["newPartitionReadback"]), 11)
         self.assertNotIn(12, [p["number"] for p in json.loads(gpt.read_text())["parts"]])
 
+    def test_used_disk_is_never_overwritten_by_default(self):
+        target = self.w.dev / "nvme0n1"
+        gpt = target.with_suffix(".gpt.json")
+        contents = json.dumps({"parts": [{"number": 1, "start": 2048, "end": 4095, "type": "8300", "name": "data"}], "guids": {}})
+        gpt.write_text(contents)
+        self.w.edit_disk("nvme0n1", children=[{}])
+        media = str(self.w.media)
+        self.w.allow_overwrite()
+        ident = core.confirm_target(self.w.host, media, "nvme0n1", allow_overwrite=True)
+        setting = self.w.media / core.OVERWRITE_SETTING
+        # missing, or anything but the exact line, is off - also for a worker holding a confirmation made while it was on
+        for wrong in (None, b"", b"erase-used-disks", b"yes\n", core.OVERWRITE_VALUE + b"\n"):
+            with self.subTest(setting=wrong):
+                setting.unlink() if wrong is None else setting.write_bytes(wrong)
+                self.assertFalse(core.overwrite_enabled(media))
+                entry = next(d for d in core.list_disks(self.w.host, media) if d["name"] == "nvme0n1")
+                self.assertEqual((entry["eligible"], entry["overwrite"], entry["problems"]), (False, False, ["has-partitions"]))
+                with self.assertRaises(core.Refusal) as refused:
+                    core.confirm_target(self.w.host, media, "nvme0n1", allow_overwrite=True)
+                self.assertEqual(refused.exception.code, "has-partitions")
+                self.assertRefused(self.w.run({"device": "nvme0n1", "confirmed": True, "identity": ident}), "has-partitions")
+                self.assertEqual(gpt.read_text(), contents)
+                self.assertFalse((self.w.work / "write-started").exists())
+
     def test_overwrite_confirmation_cannot_allow_used_or_unidentified_disks(self):
+        self.w.allow_overwrite()
         name = "nvme0n1"
         media = str(self.w.media)
         for children, serial, wwn in (([{"mount": "/data"}], "SN", None),
@@ -130,6 +156,7 @@ class TargetGuards(Base):
 
     def test_overwrite_refuses_when_boot_media_ancestry_is_unresolved(self):
         self.w.edit_disk("nvme0n1", children=[{}])
+        self.w.allow_overwrite()
         self.w.update(boot={"source": "/dev/sda1", "chain": []})
         name = "nvme0n1"
         media = str(self.w.media)

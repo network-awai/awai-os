@@ -107,7 +107,8 @@ class Installer:
                 return {"source": "operator-capture", "live": False, "targets": []}
             return {"source": "operator-capture", "live": False,
                     "targets": [{"device": target, "size": latest.get("targetBytes")}]}
-        return {"targets": [dict(disk_summary(disk), eligible=disk["eligible"], problems=disk["problems"])
+        # review() never takes a used SSD, even where the screen installer may erase one, so do not call it eligible here.
+        return {"targets": [dict(disk_summary(disk), eligible=not disk["problems"], problems=disk["problems"])
                             for disk in core.list_disks(self.host, self.media)]}
 
     def review(self, device):

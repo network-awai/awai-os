@@ -271,13 +271,25 @@ class CardsAndSteps(Base):
         self.assertEqual(ctl.disk_title({"name": "sdb", "vendor": "", "model": ""}), "sdb")
 
     def test_no_eligible_disk_is_screen_none_with_every_reason_listed(self):
-        self.w.edit_disk("nvme0n1", children=[{"mount": "/data"}])
+        self.w.edit_disk("nvme0n1", children=[{}])
         self.c.refresh()
         self.assertEqual(self.c.screen, "none")
         self.assertEqual([c["tag"] for c in self.c.cards()], ["使えません", "使えません"])
-        self.assertIn("使用中です", self.c.cards()[0]["sub"])
+        self.assertIn("すでに使われています", self.c.cards()[0]["sub"])
+
+    def test_used_disk_cannot_be_chosen_without_the_setting(self):
+        self.w.edit_disk("nvme0n1", children=[{}])
+        self.c.refresh()
+        self.c.select("nvme0n1")
+        self.assertIsNone(self.c.selected)
+        self.c.selected = "nvme0n1"
+        self.assertFalse(self.c.review())
+        self.assertFalse(self.c.start(True))
+        self.assertFalse(self.c.view()["overwriteEnabled"])
+        self.assertTrue(self.w.target_untouched())
 
     def test_partitioned_disk_requires_explicit_selection_and_confirmation(self):
+        self.w.allow_overwrite()
         self.w.edit_disk("nvme0n1", children=[{}])
         self.c.selected = None
         self.c.refresh()

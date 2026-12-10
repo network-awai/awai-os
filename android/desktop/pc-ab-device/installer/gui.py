@@ -694,9 +694,10 @@ class InstallerUI:
     def screen_none(self, view):
         from strings import T
         cards = [self.card(c) for c in view["cards"]]
-        box = self.note(T["noneBox"], [T["noneBody"]], err=True)
+        used = "Used" if view["overwriteEnabled"] else ""
+        box = self.note(T["noneBox" + used], [T["noneBody" + used]], err=True)
         refresh = self.button(T["refresh"], "btn", self.on_refresh, "refresh")
-        self.frame(T["noneTitle"], T["noneSub"], cards + [box] + self.alert(view), [self.power_button(view), refresh])
+        self.frame(T["noneTitle"], T["noneSub" + used], cards + [box] + self.alert(view), [self.power_button(view), refresh])
 
     def screen_review(self, view):
         from strings import T

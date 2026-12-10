@@ -81,7 +81,10 @@ def main(argv=None, host=None, read=input):
         else:
             why = "not selectable: " + "; ".join(core.MESSAGES[p][1] for p in d["problems"])
         say(f"  {d['path']:<16} {d['size'] / 2**30:8.1f} GiB  {d['model']:<20} {why}")
-    say("\nSelect an eligible NVMe. Overwriting removes its existing partitions and data.")
+    if core.overwrite_enabled(a.media_dir):
+        say("\nSelect an eligible NVMe. Overwriting removes its existing partitions and data.")
+    else:
+        say("\nOnly an explicitly selected blank NVMe is eligible.")
     try:
         target = read("Whole NVMe path, or Enter to cancel: ").strip()
     except EOFError:

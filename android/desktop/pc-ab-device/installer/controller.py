@@ -258,4 +258,5 @@ class Controller:
     def view(self):
         st = self.state()
         return {"screen": self.screen, "cards": self.cards(), "selected": self.selected, "message": self.message, "armed": self.armed,
+                "overwriteEnabled": core.overwrite_enabled(self.media),
                 "state": st, "confirming": self.confirming, "rail": self.rail_index(), "device": self.ticket["device"] if self.ticket else st.get("device")}

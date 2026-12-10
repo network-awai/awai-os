@@ -33,6 +33,9 @@ DEFAULT_WORK = "/run/awai-pc-installer"
 DEFAULT_MEDIA = "/run/archiso/bootmnt/awai"
 ARCHIVE_NAME = "awai-pc-install.img.zst"
 IMAGE_NAME = "awai-pc-install.img"
+# Only blank SSDs are offered unless the media directory holds this file with exactly this line. Nothing in the
+# repository creates it: putting it on the USB is the owner's decision (AWAI-3600).
+OVERWRITE_SETTING, OVERWRITE_VALUE = "allow-overwrite", b"erase-used-disks\n"
 # AWAI-4091: None = remaining-based userdata sizing in make_plan(); the USB
 # installer must not pin the legacy 16 GiB when the whole blank disk is free.
 USERDATA_GIB = None
@@ -205,12 +208,22 @@ def identity(host, name):
     return {k: f[k] for k in ("name", "majmin", "size", "model", "serial", "wwn")}
 
 
+def overwrite_enabled(media):
+    """Whether this media may erase a used SSD. Off unless the setting file is readable and exact."""
+    try:
+        with open(os.path.join(media, OVERWRITE_SETTING), "rb") as f:
+            return f.read(len(OVERWRITE_VALUE) + 1) == OVERWRITE_VALUE
+    except OSError:
+        return False
+
+
 def list_disks(host, media):
     boot = boot_chain(host, media)
+    enabled = overwrite_enabled(media)
     out = []
     for d in list_block_disks(host):
         problems = disk_problems(host, d["name"], boot)
-        overwrite = problems == ["has-partitions"]
+        overwrite = enabled and problems == ["has-partitions"]
         if overwrite and not (d["serial"] or d["wwn"]):
             problems = ["inspect-failed"]
             overwrite = False
@@ -220,9 +233,10 @@ def list_disks(host, media):
 
 
 def confirm_target(host, media, name, *, allow_overwrite=False):
-    """Step 1 -> 2: the checks plus the identity the later write is compared with."""
+    """Step 1 -> 2: the checks plus the identity the later write is compared with.
+    A used SSD needs both the caller's allow_overwrite and the setting on the media; the worker repeats this check."""
     problems = disk_problems(host, name, boot_chain(host, media))
-    overwrite = allow_overwrite and problems == ["has-partitions"]
+    overwrite = allow_overwrite and overwrite_enabled(media) and problems == ["has-partitions"]
     if problems and not overwrite:
         raise Refusal(problems[0])
     confirmed = identity(host, name)
