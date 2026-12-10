@@ -68,8 +68,10 @@ export const view = defineObject({
 // ---------------------------------------------------------------- host requests (today's buttons)
 
 /**
- * One request Home sent to its host: the buttons Home v1 already has, as OSDK actions instead of callbacks
- * outside the ontology. Nothing here reaches the network; the host carries it out on the device.
+ * One request Home sent to its host. Home v1's buttons (AgentHome.tsx HomeActions: launch, launchCategory,
+ * openAllApps, openStore, openSettings, openAgenda, chooseHome, linkAccount) become OSDK actions instead of
+ * callbacks outside the ontology; search-device is new (Figma classic home 917:330, not in v1). Nothing here
+ * reaches the network; the host carries it out on the device.
  */
 export const hostRequest = defineObject({
   apiName: "HomeHostRequest",
@@ -80,9 +82,10 @@ export const hostRequest = defineObject({
   titlePropertyApiName: "kind",
   properties: {
     requestId: string,
-    /** launch-app | open-store | open-settings | open-agenda | choose-default-home | link-account | search-device */
+    /** launch-app | launch-category | open-all-apps | open-store | open-settings | open-agenda | choose-default-home |
+     *  link-account | search-device (new, not in v1) */
     kind: string,
-    /** appId for launch-app; query text is not stored for search-device. */
+    /** appId for launch-app; phone | browser | camera for launch-category; query text is not stored for search-device. */
     target: string,
     /** ok | failed | unknown, as the host reports it. */
     result: string,
@@ -148,7 +151,8 @@ export const agentEndpoint = defineObject({
   properties: {
     endpointId: string,
     agentId: string,
-    /** https origin only; no path, no credentials. */
+    /** Proposal of this design, not part of decision 7: an origin only (scheme, host, port), no path and no
+     *  credentials. Decision 7 says only that the user sets it. */
     origin: string,
     /** user (decision 7). account is a later option, not decided. */
     setBy: string,
@@ -272,13 +276,15 @@ const hostRequestAction = (apiName: string, displayName: string, description: st
     parameterConfiguration: { requestId: { required: true, displayName: "requestId" } },
   });
 
-export const launchAppAction = hostRequestAction("launch-app", "Launch App", "Open an installed app from the classic home or the dock.");
+export const launchAppAction = hostRequestAction("launch-app", "Launch App", "Open an installed app from the classic home.");
+export const launchCategoryAction = hostRequestAction("launch-category", "Launch Category", "Open the default phone, browser or camera app from the dock.");
+export const openAllAppsAction = hostRequestAction("open-all-apps", "Open All Apps", "Open the all-apps list.");
 export const openStoreAction = hostRequestAction("open-store", "Open Store", "Open Awai Store, for example to install an agent that is not installed.");
 export const openSettingsAction = hostRequestAction("open-settings", "Open Settings", "Open Android Settings.");
 export const openAgendaAction = hostRequestAction("open-agenda", "Open Agenda", "Open the app that provides the next event (Yotei).");
 export const chooseHomeAction = hostRequestAction("choose-default-home", "Choose Default Home", "Ask Android to make Awai Home the default home.");
 export const linkAccountAction = hostRequestAction("link-account", "Link Account", "Start the account link Home holds and proves to Itonami (HOST_ACCOUNT).");
-export const searchDeviceAction = hostRequestAction("search-device", "Search Device", "Search apps on this device from the classic home. The query stays on the device.");
+export const searchDeviceAction = hostRequestAction("search-device", "Search Device", "New (Figma 917:330, not in v1): search apps on this device from the classic home. The query stays on the device.");
 
 export const readBotStatusAction = defineCreateObjectAction({
   objectType: botStatusRead,
@@ -287,6 +293,8 @@ export const readBotStatusAction = defineCreateObjectAction({
   description: "Read the signed bot-status artifact after the user approves this one read (decision 6). Declining sends nothing.",
   primaryKeyOption: "userInput",
   parameterConfiguration: { readId: { required: true, displayName: "readId" } },
+  // The host performs the read and records its outcome; the caller cannot claim a verified result.
+  excludedProperties: ["artifactDigest", "result", "readAt"],
 });
 
 export const setAgentEndpointAction = defineCreateObjectAction({
@@ -303,4 +311,6 @@ export const answerOperationRequestAction = defineModifyObjectAction({
   apiName: "answer-operation-request",
   displayName: "Answer Operation Request",
   description: "Approve this one operation or decline it. Waits on decision 3 for which layer executes it.",
+  // Only the answer is a parameter: what was shown (operation, target, endpoint, data, scope, times) cannot change.
+  excludedProperties: ["requesterAgentId", "operation", "target", "endpoint", "dataCategories", "scope", "createdAt", "expiresAt"],
 });

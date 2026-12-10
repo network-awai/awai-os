@@ -29,14 +29,14 @@ owner の指示（2026-12-10）: Awai Home を、Codex、Itonami、Syachi のよ
 | 会話の履歴 | 無い | JUN-1388 の画面にある | LocalSessionHistory | 営が持つ。Home の ontology に入れない |
 | 通知 | 無い | 描いていない | Notifications | 対象外。Android の通知を使う（未設計） |
 | 使用量 | 無い | 描いていない | AgentUsage | 対象外（未設計） |
-| app の起動、Store、設定 | ある（OSDK の外の呼び出し） | 従来のホーム | — | `HomeHostRequest` と 7 つの action にして OSDK に入れる |
+| app の起動、Store、設定 | ある（OSDK の外の呼び出し） | 従来のホーム | — | `HomeHostRequest` と、v1 の 8 つの呼び出しに当たる action にして OSDK に入れる。端末の検索（`search-device`）は Figma にだけあり v1 に無い |
 
 まとめ: 今の Home は「agent の一覧がついた launcher」で、agent OS の入口ではない。足りないのは、対話の枠、bot の様子、
 操作の確認、接続先の 4 つ。Figma はこのうち 3 つを描いているが、OSDK には 1 つも無かった。
 
 ## 2. ontology（提案）
 
-v1 の 4 type はそのまま import して使う。足したのは object 8、action 11、link 5。
+v1 の 4 type はそのまま import して使う。足したのは object 8、action 13、link 5。
 
 | type | 持ち主 | 読む画面（Figma node） | 決定 |
 | --- | --- | --- | --- |
@@ -52,10 +52,11 @@ v1 の 4 type はそのまま import して使う。足したのは object 8、a
 | action | 対象 | 何をするか |
 | --- | --- | --- |
 | `show-page` | `HomeView` | スワイプ、ページ位置の操作 |
-| `launch-app`、`open-store`、`open-settings`、`open-agenda`、`choose-default-home`、`link-account`、`search-device` | `HomeHostRequest` | v1 のボタン。端末の中だけで済む。検索の文字は保存しない |
-| `read-bot-status` | `HomeBotStatusRead` | 署名つき成果物を、操作ごとの同意の後に 1 回読む。断れば何も送らない。読めなければ `unknown` |
-| `set-agent-endpoint` | `HomeAgentEndpoint` | 利用者が接続先を決める。決めただけでは何も送らない |
-| `answer-operation-request` | `HomeOperationRequest` | 今回の 1 回だけ許可するか、やめる。許可は次に引き継がない |
+| `launch-app`、`launch-category`、`open-all-apps`、`open-store`、`open-settings`、`open-agenda`、`choose-default-home`、`link-account` | `HomeHostRequest` | v1 のボタン（`AgentHome.tsx` の `HomeActions`）。端末の中だけで済む |
+| `search-device` | `HomeHostRequest` | 新規（Figma 917:330、v1 に無い）。検索の文字は保存しない |
+| `read-bot-status` | `HomeBotStatusRead` | 署名つき成果物を、操作ごとの同意の後に 1 回読む。断れば何も送らない。読めなければ `unknown`。結果と digest は host が書き、呼び出し側は渡せない |
+| `set-agent-endpoint` | `HomeAgentEndpoint` | 利用者が接続先を決める。決めただけでは何も送らない。origin だけ（path と認証情報を持たない）にするのはこの設計の案で、決定 7 の内容ではない |
+| `answer-operation-request` | `HomeOperationRequest` | 今回の 1 回だけ許可するか、やめる。許可は次に引き継がない。変えられるのは `status` だけで、表示した操作、対象、接続先、範囲は変えられない |
 
 link: agent → bot の様子、読んだ回 → bot の様子、agent → 接続先、agent → 操作の確認、app → 道具。
 
@@ -84,7 +85,7 @@ Syachi の `SyachiSession` と `SyachiMessage` に当たるものは、営の on
 ## 5. 確かめたこと
 
 - `pnpm exec maker -i design/agent-os-ontology.mts -o design/agent-os-ontology.json` が通る。
-  object 12（v1 の 4 を含む）、action 11、link 5。
+  object 12（v1 の 4 を含む）、action 13、link 5。
 - Home v1 の `home-ontology.json` は変わっていない。`pnpm test` は 21 件すべて通る。
 - 端末、Figma の新しい画面、実装は扱っていない。
 

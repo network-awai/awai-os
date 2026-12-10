@@ -3674,8 +3674,630 @@
                 },
                 "enableLayoutUserSwitch": false
               },
-              "description": "Open an installed app from the classic home or the dock.",
+              "description": "Open an installed app from the classic home.",
               "displayName": "Launch App",
+              "icon": {
+                "type": "blueprint",
+                "blueprint": {
+                  "locator": "edit",
+                  "color": "#000000"
+                }
+              },
+              "successMessage": [],
+              "typeClasses": [],
+              "applyingMessage": []
+            },
+            "parameterOrdering": [
+              "requestId",
+              "kind",
+              "target",
+              "result",
+              "requestedAt"
+            ],
+            "formContentOrdering": [],
+            "parameters": {
+              "requestId": {
+                "id": "requestId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "requestId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "kind": {
+                "id": "kind",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "target": {
+                "id": "target",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "result": {
+                "id": "result",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "requestedAt": {
+                "id": "requestedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UpdatedAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              }
+            },
+            "sections": {},
+            "status": {
+              "type": "active",
+              "active": {}
+            },
+            "entities": {
+              "affectedInterfaceTypes": [],
+              "affectedObjectTypes": [
+                "HomeHostRequest"
+              ],
+              "affectedLinkTypes": [],
+              "typeGroups": []
+            }
+          }
+        }
+      },
+      "launch-category": {
+        "actionType": {
+          "actionTypeLogic": {
+            "logic": {
+              "rules": [
+                {
+                  "type": "addObjectRule",
+                  "addObjectRule": {
+                    "objectTypeId": "HomeHostRequest",
+                    "propertyValues": {
+                      "requestId": {
+                        "type": "parameterId",
+                        "parameterId": "requestId"
+                      },
+                      "kind": {
+                        "type": "parameterId",
+                        "parameterId": "kind"
+                      },
+                      "target": {
+                        "type": "parameterId",
+                        "parameterId": "target"
+                      },
+                      "result": {
+                        "type": "parameterId",
+                        "parameterId": "result"
+                      },
+                      "requestedAt": {
+                        "type": "parameterId",
+                        "parameterId": "requestedAt"
+                      }
+                    },
+                    "structFieldValues": {}
+                  }
+                }
+              ]
+            },
+            "validation": {
+              "actionTypeLevelValidation": {
+                "rules": {
+                  "0": {
+                    "condition": {
+                      "type": "true",
+                      "true": {}
+                    },
+                    "displayMetadata": {
+                      "failureMessage": "",
+                      "typeClasses": []
+                    }
+                  }
+                }
+              },
+              "parameterValidations": {
+                "requestId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "required",
+                        "required": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "kind": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "target": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "result": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "requestedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                }
+              },
+              "sectionValidations": {}
+            }
+          },
+          "metadata": {
+            "apiName": "launch-category",
+            "displayMetadata": {
+              "configuration": {
+                "defaultLayout": "FORM",
+                "displayAndFormat": {
+                  "table": {
+                    "columnWidthByParameterRid": {},
+                    "enableFileImport": true,
+                    "fitHorizontally": false,
+                    "frozenColumnCount": 0,
+                    "rowHeightInLines": 1
+                  }
+                },
+                "enableLayoutUserSwitch": false
+              },
+              "description": "Open the default phone, browser or camera app from the dock.",
+              "displayName": "Launch Category",
+              "icon": {
+                "type": "blueprint",
+                "blueprint": {
+                  "locator": "edit",
+                  "color": "#000000"
+                }
+              },
+              "successMessage": [],
+              "typeClasses": [],
+              "applyingMessage": []
+            },
+            "parameterOrdering": [
+              "requestId",
+              "kind",
+              "target",
+              "result",
+              "requestedAt"
+            ],
+            "formContentOrdering": [],
+            "parameters": {
+              "requestId": {
+                "id": "requestId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "requestId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "kind": {
+                "id": "kind",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "target": {
+                "id": "target",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "result": {
+                "id": "result",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "PageId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "requestedAt": {
+                "id": "requestedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UpdatedAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              }
+            },
+            "sections": {},
+            "status": {
+              "type": "active",
+              "active": {}
+            },
+            "entities": {
+              "affectedInterfaceTypes": [],
+              "affectedObjectTypes": [
+                "HomeHostRequest"
+              ],
+              "affectedLinkTypes": [],
+              "typeGroups": []
+            }
+          }
+        }
+      },
+      "open-all-apps": {
+        "actionType": {
+          "actionTypeLogic": {
+            "logic": {
+              "rules": [
+                {
+                  "type": "addObjectRule",
+                  "addObjectRule": {
+                    "objectTypeId": "HomeHostRequest",
+                    "propertyValues": {
+                      "requestId": {
+                        "type": "parameterId",
+                        "parameterId": "requestId"
+                      },
+                      "kind": {
+                        "type": "parameterId",
+                        "parameterId": "kind"
+                      },
+                      "target": {
+                        "type": "parameterId",
+                        "parameterId": "target"
+                      },
+                      "result": {
+                        "type": "parameterId",
+                        "parameterId": "result"
+                      },
+                      "requestedAt": {
+                        "type": "parameterId",
+                        "parameterId": "requestedAt"
+                      }
+                    },
+                    "structFieldValues": {}
+                  }
+                }
+              ]
+            },
+            "validation": {
+              "actionTypeLevelValidation": {
+                "rules": {
+                  "0": {
+                    "condition": {
+                      "type": "true",
+                      "true": {}
+                    },
+                    "displayMetadata": {
+                      "failureMessage": "",
+                      "typeClasses": []
+                    }
+                  }
+                }
+              },
+              "parameterValidations": {
+                "requestId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "required",
+                        "required": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "kind": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "target": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "result": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "requestedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                }
+              },
+              "sectionValidations": {}
+            }
+          },
+          "metadata": {
+            "apiName": "open-all-apps",
+            "displayMetadata": {
+              "configuration": {
+                "defaultLayout": "FORM",
+                "displayAndFormat": {
+                  "table": {
+                    "columnWidthByParameterRid": {},
+                    "enableFileImport": true,
+                    "fitHorizontally": false,
+                    "frozenColumnCount": 0,
+                    "rowHeightInLines": 1
+                  }
+                },
+                "enableLayoutUserSwitch": false
+              },
+              "description": "Open the all-apps list.",
+              "displayName": "Open All Apps",
               "icon": {
                 "type": "blueprint",
                 "blueprint": {
@@ -5540,7 +6162,7 @@
                 },
                 "enableLayoutUserSwitch": false
               },
-              "description": "Search apps on this device from the classic home. The query stays on the device.",
+              "description": "New (Figma 917:330, not in v1): search apps on this device from the classic home. The query stays on the device.",
               "displayName": "Search Device",
               "icon": {
                 "type": "blueprint",
@@ -5652,18 +6274,6 @@
                       "readId": {
                         "type": "parameterId",
                         "parameterId": "readId"
-                      },
-                      "artifactDigest": {
-                        "type": "parameterId",
-                        "parameterId": "artifactDigest"
-                      },
-                      "result": {
-                        "type": "parameterId",
-                        "parameterId": "result"
-                      },
-                      "readAt": {
-                        "type": "parameterId",
-                        "parameterId": "readAt"
                       }
                     },
                     "structFieldValues": {}
@@ -5714,90 +6324,6 @@
                     }
                   },
                   "conditionalOverrides": []
-                },
-                "artifactDigest": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "textInput",
-                        "textInput": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "text",
-                        "text": {
-                          "type": "text",
-                          "text": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
-                "result": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "textInput",
-                        "textInput": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "text",
-                        "text": {
-                          "type": "text",
-                          "text": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
-                "readAt": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "dateTimePicker",
-                        "dateTimePicker": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "datetime",
-                        "datetime": {
-                          "type": "datetime",
-                          "datetime": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
                 }
               },
               "sectionValidations": {}
@@ -5833,10 +6359,7 @@
               "applyingMessage": []
             },
             "parameterOrdering": [
-              "readId",
-              "artifactDigest",
-              "result",
-              "readAt"
+              "readId"
             ],
             "formContentOrdering": [],
             "parameters": {
@@ -5848,42 +6371,6 @@
                 },
                 "displayMetadata": {
                   "displayName": "readId",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "artifactDigest": {
-                "id": "artifactDigest",
-                "type": {
-                  "type": "string",
-                  "string": {}
-                },
-                "displayMetadata": {
-                  "displayName": "PageId",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "result": {
-                "id": "result",
-                "type": {
-                  "type": "string",
-                  "string": {}
-                },
-                "displayMetadata": {
-                  "displayName": "PageId",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "readAt": {
-                "id": "readAt",
-                "type": {
-                  "type": "timestamp",
-                  "timestamp": {}
-                },
-                "displayMetadata": {
-                  "displayName": "UpdatedAt",
                   "description": "",
                   "typeClasses": []
                 }
@@ -6226,41 +6713,9 @@
                   "modifyObjectRule": {
                     "objectToModify": "objectToModifyParameter",
                     "propertyValues": {
-                      "requesterAgentId": {
-                        "type": "parameterId",
-                        "parameterId": "requesterAgentId"
-                      },
-                      "operation": {
-                        "type": "parameterId",
-                        "parameterId": "operation"
-                      },
-                      "target": {
-                        "type": "parameterId",
-                        "parameterId": "target"
-                      },
-                      "endpoint": {
-                        "type": "parameterId",
-                        "parameterId": "endpoint"
-                      },
-                      "dataCategories": {
-                        "type": "parameterId",
-                        "parameterId": "dataCategories"
-                      },
-                      "scope": {
-                        "type": "parameterId",
-                        "parameterId": "scope"
-                      },
                       "status": {
                         "type": "parameterId",
                         "parameterId": "status"
-                      },
-                      "createdAt": {
-                        "type": "parameterId",
-                        "parameterId": "createdAt"
-                      },
-                      "expiresAt": {
-                        "type": "parameterId",
-                        "parameterId": "expiresAt"
                       }
                     },
                     "structFieldValues": {}
@@ -6312,216 +6767,6 @@
                   },
                   "conditionalOverrides": []
                 },
-                "requesterAgentId": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "textInput",
-                        "textInput": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      },
-                      "prefill": {
-                        "type": "objectParameterPropertyValue",
-                        "objectParameterPropertyValue": {
-                          "parameterId": "objectToModifyParameter",
-                          "propertyTypeId": "requesterAgentId"
-                        }
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "text",
-                        "text": {
-                          "type": "text",
-                          "text": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
-                "operation": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "textInput",
-                        "textInput": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      },
-                      "prefill": {
-                        "type": "objectParameterPropertyValue",
-                        "objectParameterPropertyValue": {
-                          "parameterId": "objectToModifyParameter",
-                          "propertyTypeId": "operation"
-                        }
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "text",
-                        "text": {
-                          "type": "text",
-                          "text": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
-                "target": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "textInput",
-                        "textInput": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      },
-                      "prefill": {
-                        "type": "objectParameterPropertyValue",
-                        "objectParameterPropertyValue": {
-                          "parameterId": "objectToModifyParameter",
-                          "propertyTypeId": "target"
-                        }
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "text",
-                        "text": {
-                          "type": "text",
-                          "text": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
-                "endpoint": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "textInput",
-                        "textInput": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      },
-                      "prefill": {
-                        "type": "objectParameterPropertyValue",
-                        "objectParameterPropertyValue": {
-                          "parameterId": "objectToModifyParameter",
-                          "propertyTypeId": "endpoint"
-                        }
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "text",
-                        "text": {
-                          "type": "text",
-                          "text": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
-                "dataCategories": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "textInput",
-                        "textInput": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      },
-                      "prefill": {
-                        "type": "objectParameterPropertyValue",
-                        "objectParameterPropertyValue": {
-                          "parameterId": "objectToModifyParameter",
-                          "propertyTypeId": "dataCategories"
-                        }
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "text",
-                        "text": {
-                          "type": "text",
-                          "text": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
-                "scope": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "textInput",
-                        "textInput": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      },
-                      "prefill": {
-                        "type": "objectParameterPropertyValue",
-                        "objectParameterPropertyValue": {
-                          "parameterId": "objectToModifyParameter",
-                          "propertyTypeId": "scope"
-                        }
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "text",
-                        "text": {
-                          "type": "text",
-                          "text": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
                 "status": {
                   "defaultValidation": {
                     "display": {
@@ -6547,76 +6792,6 @@
                         "text": {
                           "type": "text",
                           "text": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
-                "createdAt": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "dateTimePicker",
-                        "dateTimePicker": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      },
-                      "prefill": {
-                        "type": "objectParameterPropertyValue",
-                        "objectParameterPropertyValue": {
-                          "parameterId": "objectToModifyParameter",
-                          "propertyTypeId": "createdAt"
-                        }
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "datetime",
-                        "datetime": {
-                          "type": "datetime",
-                          "datetime": {}
-                        }
-                      },
-                      "required": {
-                        "type": "notRequired",
-                        "notRequired": {}
-                      }
-                    }
-                  },
-                  "conditionalOverrides": []
-                },
-                "expiresAt": {
-                  "defaultValidation": {
-                    "display": {
-                      "renderHint": {
-                        "type": "dateTimePicker",
-                        "dateTimePicker": {}
-                      },
-                      "visibility": {
-                        "type": "editable",
-                        "editable": {}
-                      },
-                      "prefill": {
-                        "type": "objectParameterPropertyValue",
-                        "objectParameterPropertyValue": {
-                          "parameterId": "objectToModifyParameter",
-                          "propertyTypeId": "expiresAt"
-                        }
-                      }
-                    },
-                    "validation": {
-                      "allowedValues": {
-                        "type": "datetime",
-                        "datetime": {
-                          "type": "datetime",
-                          "datetime": {}
                         }
                       },
                       "required": {
@@ -6662,15 +6837,7 @@
             },
             "parameterOrdering": [
               "objectToModifyParameter",
-              "requesterAgentId",
-              "operation",
-              "target",
-              "endpoint",
-              "dataCategories",
-              "scope",
-              "status",
-              "createdAt",
-              "expiresAt"
+              "status"
             ],
             "formContentOrdering": [],
             "parameters": {
@@ -6688,78 +6855,6 @@
                   "typeClasses": []
                 }
               },
-              "requesterAgentId": {
-                "id": "requesterAgentId",
-                "type": {
-                  "type": "string",
-                  "string": {}
-                },
-                "displayMetadata": {
-                  "displayName": "PageId",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "operation": {
-                "id": "operation",
-                "type": {
-                  "type": "string",
-                  "string": {}
-                },
-                "displayMetadata": {
-                  "displayName": "PageId",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "target": {
-                "id": "target",
-                "type": {
-                  "type": "string",
-                  "string": {}
-                },
-                "displayMetadata": {
-                  "displayName": "PageId",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "endpoint": {
-                "id": "endpoint",
-                "type": {
-                  "type": "string",
-                  "string": {}
-                },
-                "displayMetadata": {
-                  "displayName": "PageId",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "dataCategories": {
-                "id": "dataCategories",
-                "type": {
-                  "type": "string",
-                  "string": {}
-                },
-                "displayMetadata": {
-                  "displayName": "PageId",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "scope": {
-                "id": "scope",
-                "type": {
-                  "type": "string",
-                  "string": {}
-                },
-                "displayMetadata": {
-                  "displayName": "PageId",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
               "status": {
                 "id": "status",
                 "type": {
@@ -6768,30 +6863,6 @@
                 },
                 "displayMetadata": {
                   "displayName": "PageId",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "createdAt": {
-                "id": "createdAt",
-                "type": {
-                  "type": "timestamp",
-                  "timestamp": {}
-                },
-                "displayMetadata": {
-                  "displayName": "UpdatedAt",
-                  "description": "",
-                  "typeClasses": []
-                }
-              },
-              "expiresAt": {
-                "id": "expiresAt",
-                "type": {
-                  "type": "timestamp",
-                  "timestamp": {}
-                },
-                "displayMetadata": {
-                  "displayName": "UpdatedAt",
                   "description": "",
                   "typeClasses": []
                 }
