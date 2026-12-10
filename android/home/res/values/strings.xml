@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_appearance_back">‹ Back to Home</string>
+    <string name="home_appearance_title">Awai Appearance</string>
+    <string name="home_appearance_tagline">In the space between everyday moments.</string>
+    <string name="home_appearance_desktop_heading">Desktop and lock screen</string>
+    <string name="home_appearance_desktop_body">Apply Awai original artwork to your desktop and lock screen. You can also choose a screensaver.</string>
+    <string name="home_appearance_apply_wallpaper">Apply Awai to desktop &amp; lock screen</string>
+    <string name="home_appearance_wallpaper_applied">Applied to desktop and lock screen.</string>
+    <string name="home_appearance_wallpaper_failed">Could not apply wallpaper. Check Android wallpaper settings.</string>
+    <string name="home_appearance_clock_heading">Clock, colors &amp; PIN</string>
+    <string name="home_appearance_clock_body">Adjust clock and colors in Android wallpaper &amp; style settings. Android manages PIN and fingerprint authentication.</string>
+    <string name="home_appearance_wallpaper_style">Adjust wallpaper, clock &amp; colors</string>
+    <string name="home_appearance_screensaver">Choose screensaver</string>
+    <string name="home_appearance_screen_lock">Screen lock settings</string>
+    <string name="home_appearance_android_settings">Open Android Settings</string>
+    <string name="home_appearance_settings_unavailable">Cannot open this settings screen on this device. Check Android Settings instead.</string>
+    <string name="home_setup_profile_transfer_note">Profile transfer is not available yet. Continue on this device or set it up later.</string>
+</resources>

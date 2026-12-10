@@ -1,9 +1,11 @@
 import { INDEXES } from "./indexes.js";
+import { VM_ARM64_BUILDS } from "./vm-arm64-builds.js";
 import { FDROID_RELEASE } from "./fdroid-release.js";
 import { FDROID_PREFIX, serveFdroid } from "./fdroid.js";
 
 const INDEX = /^\/v1\/pc\/pilot\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9._-]{1,128})\/builds\.json$/;
 const ISO_INDEX = /^\/v1\/pc\/pilot\/([A-Za-z0-9_-]{1,64})\/iso\.json$/;
+const VM_ARM64_BUILDS_PATH = "/v1/vm/arm64/builds.json";
 const JSON_HEADERS = {
   "content-type": "application/json",
   "cache-control": "no-store",
@@ -21,6 +23,9 @@ export default {
     }
     const url = new URL(request.url);
     if (url.pathname.startsWith(FDROID_PREFIX)) return serveFdroid(request, url, FDROID_RELEASE);
+    if (url.pathname === VM_ARM64_BUILDS_PATH && !url.search) {
+      return new Response(head ? null : JSON.stringify(VM_ARM64_BUILDS), { headers: JSON_HEADERS });
+    }
     const match = INDEX.exec(url.pathname);
     const iso = ISO_INDEX.exec(url.pathname);
     if ((!match && !iso) || url.search) {

@@ -7,3 +7,4 @@ system /system erofs ro logical,first_stage_mount,slotselect,avb
 vendor /vendor erofs ro logical,first_stage_mount,slotselect,avb
 system_dlkm /system_dlkm erofs ro logical,first_stage_mount,slotselect,avb
 vendor_dlkm /vendor_dlkm erofs ro logical,first_stage_mount,slotselect,avb
+/dev/block/by-name/userdata /data ext4 nodev,noatime,nosuid,discard wait,latemount,check,quota,fileencryption=aes-256-xts:aes-256-cts:v2,keydirectory=/metadata/vold/metadata_encryption,checkpoint=block

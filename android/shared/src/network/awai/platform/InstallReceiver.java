@@ -15,14 +15,14 @@ public final class InstallReceiver extends BroadcastReceiver {
                 context.getPackageManager().getPackageInstaller().abandonSession(session);
                 AutoInstall.finished(context,session,false,id);
                 AutoUpdater.log(context,"needs-approval",id,"android-asked");
-                AutoUpdater.notify(context,"更新の確認が必要です","Android が確認を求めました。Store の「更新」から確認してください。");
-                context.getSharedPreferences("host",0).edit().putString("message","更新には確認が必要です。「更新」から確認してください。").apply();
+                AutoUpdater.notify(context, Strings.get(context, "store_notif_approval_title"), Strings.get(context, "store_notif_approval_android_body"));
+                context.getSharedPreferences("host",0).edit().putString("message", Strings.get(context, "store_msg_approval_needed")).apply();
             }else{
                 boolean ok=result==PackageInstaller.STATUS_SUCCESS;
                 AutoInstall.finished(context,session,ok,id);
                 AutoUpdater.log(context,ok?"installed":"failed",id,ok?"":"status-"+result);
                 if(ok){String name=id;try{name=String.valueOf(context.getPackageManager().getApplicationLabel(context.getPackageManager().getApplicationInfo(id,0)));}catch(Exception ignored){}
-                    AutoUpdater.notify(context,name+" を更新しました","自動更新で新しい版を入れました。");}
+                    AutoUpdater.notify(context, Strings.get(context, "store_notif_updated_title", name), Strings.get(context, "store_notif_updated_body"));}
             }
             return;
         }
@@ -32,7 +32,7 @@ public final class InstallReceiver extends BroadcastReceiver {
             if(confirm!=null)context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }else{
             AutoInstall.finished(context,session,result==PackageInstaller.STATUS_SUCCESS,id);
-            context.getSharedPreferences("host",0).edit().remove("install-session").putString("message",result==PackageInstaller.STATUS_SUCCESS?"Android の追加処理が完了しました。ライブラリから開けます。":"追加は完了していません。内容を確認してやり直してください。").apply();
+            context.getSharedPreferences("host",0).edit().remove("install-session").putString("message", Strings.get(context, result==PackageInstaller.STATUS_SUCCESS ? "store_msg_install_complete" : "store_msg_install_incomplete")).apply();
             Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());if(launch!=null)context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
     }

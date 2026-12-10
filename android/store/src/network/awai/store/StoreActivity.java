@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 
 import network.awai.installer.IAwaiUpdateInstaller;
 import network.awai.platform.Catalog;
+import network.awai.platform.Strings;
 
 public final class StoreActivity extends network.awai.platform.HostActivity {
     private AlertDialog catalogConfirmation;
@@ -21,7 +22,7 @@ public final class StoreActivity extends network.awai.platform.HostActivity {
             return update == null ? "" : update.repositoryUrl();
         } catch (Exception invalid) {
             // Keep malformed product configuration out of the legacy download path.
-            return "署名付きリポジトリ設定を確認できません。";
+            return Strings.get(this, "store_repo_config_invalid");
         }
     }
 
@@ -30,16 +31,16 @@ public final class StoreActivity extends network.awai.platform.HostActivity {
         try {
             StoreFdroidUpdate update = StoreFdroidUpdate.read(this, Catalog.STORE_PACKAGE);
             if (update == null) return;
-            catalogConfirmation = new AlertDialog.Builder(this).setTitle("カタログの取得を確認")
-                    .setMessage("署名付きの標準アプリ一覧を取得します。配布先へ IP 等が伝わります。\n"
-                            + update.catalogUrl())
-                    .setNegativeButton("キャンセル", null)
-                    .setPositiveButton("取得して確認", (dialog, choice) -> refreshCatalog(update))
+            catalogConfirmation = new AlertDialog.Builder(this)
+                    .setTitle(Strings.get(this, "store_catalog_refresh_title"))
+                    .setMessage(Strings.get(this, "store_catalog_refresh_message", update.catalogUrl()))
+                    .setNegativeButton(Strings.get(this, "store_cancel"), null)
+                    .setPositiveButton(Strings.get(this, "store_download_and_verify"), (dialog, choice) -> refreshCatalog(update))
                     .create();
             catalogConfirmation.setOnDismissListener(dialog -> catalogConfirmation = null);
             catalogConfirmation.show();
         } catch (Exception invalid) {
-            message("署名付きリポジトリ設定を確認できません。");
+            message(Strings.get(this, "store_repo_config_invalid"));
         }
     }
 
@@ -49,10 +50,10 @@ public final class StoreActivity extends network.awai.platform.HostActivity {
         new Thread(() -> {
             try {
                 update.refreshCatalog(getApplicationContext());
-                message("署名付き標準アプリカタログを確認しました。");
+                message(Strings.get(this, "store_catalog_refresh_ok"));
             } catch (Exception failure) {
                 android.util.Log.w("AwaiStore", "Signed catalog refresh did not complete", failure);
-                message("署名付き標準アプリカタログを確認できませんでした。");
+                message(Strings.get(this, "store_catalog_refresh_failed"));
             } finally {
                 installing = false;
             }
@@ -65,12 +66,13 @@ public final class StoreActivity extends network.awai.platform.HostActivity {
         if (update == null) return false;
         if (!catalog.online) throw new SecurityException("online-catalog-required");
         long version = catalog.app(id).getLong("versionCode");
-        String description = catalog.app(id).getString("name") + " · versionCode " + version
-                + "\n\n次の署名付きリポジトリからインデックスと APK を取得します。配布先へ IP 等が伝わります。\n"
-                + update.disclosure(id, version);
-        new AlertDialog.Builder(this).setTitle("アプリの取得を確認").setMessage(description)
-                .setNegativeButton("キャンセル", null)
-                .setPositiveButton("取得して確認", (dialog, choice) -> installProduct(update, catalog, id, installed))
+        String description = Strings.get(this, "store_app_download_message",
+                catalog.app(id).getString("name"), version, update.disclosure(id, version));
+        new AlertDialog.Builder(this)
+                .setTitle(Strings.get(this, "store_app_download_title"))
+                .setMessage(description)
+                .setNegativeButton(Strings.get(this, "store_cancel"), null)
+                .setPositiveButton(Strings.get(this, "store_download_and_verify"), (dialog, choice) -> installProduct(update, catalog, id, installed))
                 .show();
         return true;
     }
@@ -99,11 +101,11 @@ public final class StoreActivity extends network.awai.platform.HostActivity {
                         throw failure;
                     }
                 });
-                if (result == IAwaiUpdateInstaller.UPDATED) message("更新しました。");
-                else if (result != IAwaiUpdateInstaller.REQUIRES_USER_ACTION) message("OS が更新を拒否しました。");
+                if (result == IAwaiUpdateInstaller.UPDATED) message(Strings.get(this, "store_updated"));
+                else if (result != IAwaiUpdateInstaller.REQUIRES_USER_ACTION) message(Strings.get(this, "store_update_refused_os"));
             } catch (Exception failure) {
                 android.util.Log.w("AwaiStore", "Signed repository install did not complete", failure);
-                message("署名付きリポジトリからの追加・更新を確認できませんでした。");
+                message(Strings.get(this, "store_repo_install_failed"));
             } finally {
                 installing = false;
             }

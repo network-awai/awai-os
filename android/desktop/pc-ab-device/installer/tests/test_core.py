@@ -54,6 +54,14 @@ class HappyPath(Base):
             self.assertEqual(fr, sorted(fr))
         self.assertEqual(next(i for i, e in enumerate(events) if e[2] == "started") > 0, True)
         self.assertEqual(json.loads((self.w.work / "state.json").read_text())["state"], "done")
+        journal = self.w.work / "diagnostics.jsonl"
+        self.assertEqual(journal.stat().st_mode & 0o777, 0o600)
+        capture = [json.loads(line) for line in journal.read_text().splitlines()]
+        self.assertEqual([event["stage"] for event in capture],
+                         ["checking-image", "image-verified", "preparing-write",
+                          "install-write", "install-readback", "done"])
+        self.assertEqual(capture[1]["imageSha256"], self.w.raw_sha)
+        self.assertEqual(capture[-1]["partitions"], 11)
 
     @unittest.skipIf(False, "")
     def test_current_image_with_vbmeta_expects_its_own_count(self):
