@@ -2257,8 +2257,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 1,
-      "measuredAt": "2026-12-10T18:21:51Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-119",
+      "measuredAt": "2026-12-10T18:33:52Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-120",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2811,6 +2811,11 @@
           "at": "2026-12-10T18:21:51Z",
           "measured": 1,
           "note": "tick-119 Home probe (PC setup order, resume, small window, large text) found D89. Window Home probe ticks 104, 110, 111, 114, 119 = 0+1+1+2+1 = 5/5 = 1.0."
+        },
+        {
+          "at": "2026-12-10T18:33:52Z",
+          "measured": 1,
+          "note": "tick-120 Home probe (PC setup by keyboard at 3 window and text sizes, in airplane mode, to Settings and back, all 9 steps in Japanese) found nothing, the first clean one since tick-104. Window Home probe ticks 110, 111, 114, 119, 120 = 1+1+2+1+0 = 5/5 = 1.0."
         }
       ]
     },
@@ -2872,6 +2877,16 @@
           "delta": -0.2,
           "state": "proposed",
           "basis": "New surface since AWAI-4389/4390: the MCP Apps screen is now the app's own UI, so the same app runs under a sandbox it never ran under. The first side-by-side recording (AWAI-4390, workspaces/claude/awai-4390-yotei-same-ui) found that Yotei's add dialog could not save there (form submission blocked without allow-forms), fixed in #1018. That was found outside the loop's tick READMEs, so it is not counted in this metric. Remaining under this angle: narrow host widths, host dark theme, import/export and the legacy dialog, a declined save mid-dialog, two views at once (state-conflict)."
+        },
+        {
+          "actionId": "torihiki-read-timeout",
+          "label": "Torihiki: give up on a read that never answers (the button stays on Getting...). The clock has to start at the user's approval, which only the shared client runtime's broker sees",
+          "step": "kotoba-lang/kotoba kotoba-client-runtime.js",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": 0,
+          "state": "blocked",
+          "basis": "By reading android/client/torihiki.js on main 8ef6a1a2; not reproduced, because pressing fetch is not allowed. The vendored runtime is not edited here."
         }
       ],
       "history": [
