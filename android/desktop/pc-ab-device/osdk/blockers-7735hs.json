@@ -2751,8 +2751,8 @@
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.4,
-      "measuredAt": "2026-12-10T10:50:52Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-108",
+      "measuredAt": "2026-12-10T10:54:19Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-109",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2909,6 +2909,11 @@
           "at": "2026-12-10T10:50:52Z",
           "measured": 0.4,
           "note": "tick-108 new Itonami angle (reminders) found D80. Window Itonami ticks 92-95, 108 = 0+1+0+0+1 = 2/5 = 0.4"
+        },
+        {
+          "at": "2026-12-10T10:54:19Z",
+          "measured": 0.4,
+          "note": "tick-109 new Itonami angle (data limits) found 0. Window Itonami ticks 93-95, 108, 109 = 1+0+0+1+0 = 2/5 = 0.4. No listed angle is left to probe without the owner, so lowering this needs new angles."
         }
       ]
     },
@@ -4698,9 +4703,9 @@
         "kind": "ledger",
         "how": "count the angles below that have a tick with evidence in workspaces/claude/awai-home-ui-loop/. Covered: dark-theme (tick-80/81, D61); font-scale (tick-81/82, D62/D63); locale (tick-81/82, D62/D63); rotation (tick-90, D69); display-cutout (tick-83); process-death (cfg-state.sh KIND=death); system-back (tick-88, D67); keyboard-focus (tick-87, D65/D66); input-validation (tick-86, D64); date-time-picker (tick-85); list-content (long text, mixed dates) (tick-63, tick-89, D68); touch-target-size (tick-91, D70). Open: screen-reader names and roles (TalkBack); text and control colour contrast; network error and denied-consent states; Yotei reminders/notifications; multi-window and resizable window; startup time and jank; data limits (200 events). Covered means one probe ran, not that the angle is exhaustively tested."
       },
-      "measured": 0.89,
-      "measuredAt": "2026-12-10T10:50:52Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-108",
+      "measured": 0.95,
+      "measuredAt": "2026-12-10T10:54:19Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-109",
       "actions": [
         {
           "actionId": "angle-1",
@@ -4769,8 +4774,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0.053,
-          "state": "proposed",
-          "basis": "not probed yet"
+          "state": "done",
+          "basis": "workspaces/claude/awai-home-ui-loop/tick-109: 200 events with two 160-character titles: no overflow, the 201st is refused with the limit message, delete and cold restart keep 199, Home card clamps to two lines. 0 defects"
         }
       ],
       "history": [
@@ -4808,6 +4813,11 @@
           "at": "2026-12-10T10:50:52Z",
           "measured": 0.89,
           "note": "tick-108: angle-4 (reminders) probed. 17 of 19. Left: angle-7 (data limits), and angle-3, which waits on the owner."
+        },
+        {
+          "at": "2026-12-10T10:54:19Z",
+          "measured": 0.95,
+          "note": "tick-109: angle-7 (data limits) probed. 18 of 19 = all angles reachable without the owner. Only angle-3 (network error, denied consent) is left; it waits on the owner."
         }
       ]
     },
