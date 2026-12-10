@@ -2490,9 +2490,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.6,
-      "measuredAt": "2026-12-10T03:53:48Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-94",
+      "measured": 0.4,
+      "measuredAt": "2026-12-10T04:14:18Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-95",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2615,6 +2615,11 @@
           "at": "2026-12-10T03:53:48Z",
           "measured": 0.6,
           "note": "tick-94 new Itonami angle (split screen) found 0. Window Itonami ticks 90-94 = 1+1+0+1+0 = 3/5 = 0.6"
+        },
+        {
+          "at": "2026-12-10T04:14:18Z",
+          "measured": 0.4,
+          "note": "tick-95 new Itonami angle (startup) found 0. Window Itonami ticks 91-95 = 1+0+1+0+0 = 2/5 = 0.4"
         }
       ]
     },
@@ -3729,9 +3734,9 @@
         "kind": "host",
         "how": "sysctl -n vm.loadavg (first value); probes typeprobe.sh, enterdbg.sh, shade.sh, searchlaunch.sh and suite.sh print host-load at start"
       },
-      "measured": 13.62,
-      "measuredAt": "2026-12-10T03:43:02Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/measure-20261210/host-load-ticks88-93.txt",
+      "measured": 8.17,
+      "measuredAt": "2026-12-10T04:14:18Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-95/load-tick.log",
       "actions": [
         {
           "actionId": "record-load-with-input-probes",
@@ -3760,8 +3765,8 @@
           "needsOwner": true,
           "costHours": 0.25,
           "delta": 9,
-          "state": "proposed",
-          "basis": "Elevate the constraint: 15:36 sample at 6.65 had no input ANR; the 12-25 samples had them | where: owner decision; agents do not stop other processes"
+          "state": "decided",
+          "basis": "Elevate the constraint: 15:36 sample at 6.65 had no input ANR; the 12-25 samples had them | where: owner decision; agents do not stop other processes | owner decision 2026-12-10 (relayed by the Awai OS session): reduce Mac load rather than move to gad"
         },
         {
           "actionId": "wake-and-restore-guard",
@@ -3822,6 +3827,16 @@
           "delta": 0,
           "state": "done",
           "basis": "tick-91 targets.sh, yconfirm.sh: front() check and 40 s CDP timeout after the Quick Search Box incident"
+        },
+        {
+          "actionId": "avd-per-tick-host-gpu",
+          "label": "Start the loop AVD only for a tick with -gpu host -cores 2 and stop it with adb emu kill at the end; swiftshader only as a recorded fallback",
+          "step": "elevate",
+          "needsOwner": false,
+          "costHours": 0.25,
+          "delta": 5,
+          "state": "done",
+          "basis": "tick-95: swiftshader AVD about 474% CPU (Awai OS session); host GPU qemu median 63%, max 79%. screenrecord, screencap, tap, text, Esc all work on host GPU"
         }
       ],
       "history": [
@@ -3939,6 +3954,11 @@
           "at": "2026-12-10T03:43:02Z",
           "measured": 13.62,
           "note": "Median of 13 readings in ticks 88-93 (7 printed during probes, 6 samples at 10 s; coverage partial): min 5.36, max 28.75, 11 of 13 above 8. Worse than ticks 80-84 (11.3). Two load incidents (tick-90 lost input, tick-91 hang and key into Quick Search Box). Top CPU at the sample: Spotlight indexing (mds_stores 59%, mdworker_shared 18%). Owner decisions (reduce load, move to gad, Spotlight exclusion) open."
+        },
+        {
+          "at": "2026-12-10T04:14:18Z",
+          "measured": 8.17,
+          "note": "tick-95, first tick under the per-tick host-GPU rule: median load while the tick ran 8.17 (11 samples, 7.16-9.57), after emu kill 6.59 (6 samples). Samples 30-90 s after the earlier swiftshader AVD was killed: 13.47, still decaying, not a clean idle. Down from 13.62 (ticks 88-93) and 11.3 (80-84), still just above the target 8; other host load (Spotlight) remains."
         }
       ],
       "secondaryMetric": {
@@ -4319,9 +4339,9 @@
         "kind": "ledger",
         "how": "count the angles below that have a tick with evidence in workspaces/claude/awai-home-ui-loop/. Covered: dark-theme (tick-80/81, D61); font-scale (tick-81/82, D62/D63); locale (tick-81/82, D62/D63); rotation (tick-90, D69); display-cutout (tick-83); process-death (cfg-state.sh KIND=death); system-back (tick-88, D67); keyboard-focus (tick-87, D65/D66); input-validation (tick-86, D64); date-time-picker (tick-85); list-content (long text, mixed dates) (tick-63, tick-89, D68); touch-target-size (tick-91, D70). Open: screen-reader names and roles (TalkBack); text and control colour contrast; network error and denied-consent states; Yotei reminders/notifications; multi-window and resizable window; startup time and jank; data limits (200 events). Covered means one probe ran, not that the angle is exhaustively tested."
       },
-      "measured": 0.79,
-      "measuredAt": "2026-12-10T03:53:48Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-94",
+      "measured": 0.84,
+      "measuredAt": "2026-12-10T04:14:18Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-95",
       "actions": [
         {
           "actionId": "angle-1",
@@ -4380,8 +4400,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0.053,
-          "state": "proposed",
-          "basis": "not probed yet"
+          "state": "done",
+          "basis": "tick-95 startup.sh, host GPU: Yotei cold start median 621 ms (FCP 286), Torihiki 595 ms (FCP 260), 5 runs each; 0 defects"
         },
         {
           "actionId": "angle-7",
@@ -4414,6 +4434,11 @@
           "at": "2026-12-10T03:53:48Z",
           "measured": 0.79,
           "note": "tick-94 probed multi-window (0 defects): 15 of 19 angles."
+        },
+        {
+          "at": "2026-12-10T04:14:18Z",
+          "measured": 0.84,
+          "note": "tick-95 probed startup time (0 defects): 16 of 19 angles."
         }
       ]
     },
