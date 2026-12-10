@@ -2171,11 +2171,16 @@
           "at": "2026-12-10T06:17:37Z",
           "measured": 0,
           "note": "tick-103 found D78 and fixed it (#1034)"
+        },
+        {
+          "at": "2026-12-10T06:27:59Z",
+          "measured": 0,
+          "note": "tick-104: no new defect; D78 and S11 checks added to suite.sh"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T06:17:37Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-103"
+      "measuredAt": "2026-12-10T06:27:59Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-104"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2192,9 +2197,9 @@
         "kind": "manual",
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-10T06:17:37Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-103",
+      "measured": 0.6,
+      "measuredAt": "2026-12-10T06:27:59Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-104",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2722,6 +2727,11 @@
           "at": "2026-12-10T06:17:37Z",
           "measured": 0.8,
           "note": "tick-103 found D78. Window Home probe ticks 99-103 = 1+1+1+0+1 = 4/5 = 0.8."
+        },
+        {
+          "at": "2026-12-10T06:27:59Z",
+          "measured": 0.6,
+          "note": "tick-104 Home probe (state 11) found no defect. Window Home probe ticks 100-104 = 1+1+0+1+0 = 3/5 = 0.6, down from 0.8."
         }
       ]
     },
@@ -4114,8 +4124,8 @@
           "needsOwner": false,
           "costHours": 0,
           "delta": 0,
-          "state": "proposed",
-          "basis": "tick-102 median 12.59 with a full build during the tick vs 4.59-5.46 without"
+          "state": "done",
+          "basis": "tick-102 median 12.59 with a full build during the tick vs 4.59-5.46 without | tick-104 used adb root instead of a test build, so no build ran during the tick (5.25)"
         }
       ],
       "history": [
@@ -4293,6 +4303,11 @@
           "at": "2026-12-10T06:19:54Z",
           "measured": 5.46,
           "note": "Re-measured under the per-tick AVD rule: medians of the last 5 ticks during probes 8.22, 4.59, 5.46, 12.59, 4.89 -> median 5.46 (<= 8, met). tick-102 was confounded by a full APK build during the tick."
+        },
+        {
+          "at": "2026-12-10T06:27:59Z",
+          "measured": 5.46,
+          "note": "tick-104 (host GPU AVD, no build): median 5.25 during, 4.99 after emu kill."
         }
       ],
       "secondaryMetric": {
@@ -4924,9 +4939,9 @@
         "kind": "manual",
         "how": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md: one row per state with the probe and its result; a state counts as probed when a tick README records a before/after run of it. Not-applicable rows (with the rule or hardware reason) are excluded from the denominator."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-10T06:17:37Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-103",
+      "measured": 0.9,
+      "measuredAt": "2026-12-10T06:27:59Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-104",
       "actions": [
         {
           "actionId": "probe-archive",
@@ -4965,8 +4980,8 @@
           "needsOwner": false,
           "costHours": 1.5,
           "delta": 0.09090909090909091,
-          "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md | tick-102: pm disable COMPONENT refused for the shell (SecurityException)"
+          "state": "done",
+          "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/app-lifecycle-states.md | tick-102: pm disable COMPONENT refused for the shell (SecurityException) | done tick-104: adb root on the userdebug AVD (no test build needed); tile disappears, focus moves to the next tile, returns on enable"
         },
         {
           "actionId": "probe-locale-resort",
@@ -4994,6 +5009,11 @@
           "at": "2026-12-10T06:17:37Z",
           "measured": 0.8,
           "note": "tick-103: locale change probed (D78). Applicable 10, probed 8 = 0.80. Open: install session, self-disabled launcher activity."
+        },
+        {
+          "at": "2026-12-10T06:27:59Z",
+          "measured": 0.9,
+          "note": "tick-104: launcher activity disabled probed (ok). Applicable 10, probed 9 = 0.90. Open: install session (needs an installer that reports session progress)."
         }
       ]
     },
