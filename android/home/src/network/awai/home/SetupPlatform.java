@@ -166,8 +166,14 @@ public final class SetupPlatform {
         try{
             JSONObject s=pcSnapshot(c);int stage=s.getInt("stage");
             if(expected!=stage) return false;
-            if(s.getBoolean("complete")) return false;
             SharedPreferences.Editor e=c.getSharedPreferences("pc-setup-v1",0).edit();
+            // AWAI-4358 D95: the PC lacked this case, so a linked account whose sign-in could no longer be verified (it
+            // expires) left Home as one error line for good. As on the phone: Home opens, with the account not linked.
+            if("relink".equals(action)&&"linked".equals(s.getString("account"))) {
+                if(s.getBoolean("complete"))return e.putString("account","deferred").commit();
+                return e.putInt("stage",4).putBoolean("complete",false).putString("account","unlinked").commit();
+            }
+            if(s.getBoolean("complete")) return false;
             if("back".equals(action)){
                 if(stage==0) return false;
                 e.putInt("stage",pcBackward(stage));
