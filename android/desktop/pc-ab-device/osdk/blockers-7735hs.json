@@ -4356,6 +4356,95 @@
           "note": "tick-92 probed text contrast (0 defects): 13 of 19 angles."
         }
       ]
+    },
+    {
+      "blockerId": "b-dapp-install-compat",
+      "issueKey": "AWAI-4388",
+      "blocks": [
+        "itonami-apps-M5",
+        "awai-apps-install"
+      ],
+      "statement": "Awai apps and Itonami dapps are wrapped in Tauri, but almost none can be installed by an agent host: they ship no agent plugin manifest (agent-plugins.org plugin.json with an MCP server), so MCP Apps, Codex, Claude Code and MCP bundle installs cannot reach them. Owner request 2026-12-10.",
+      "metric": "share of local Tauri apps (network-awai, cloud-itonami working trees) with an agent-plugins.org plugin.json and mcp.json",
+      "unit": "ratio",
+      "comparator": ">=",
+      "threshold": 1,
+      "probe": {
+        "kind": "manual",
+        "how": "node android/agent-home/design/dapp-compat-scan.mts --out scan.json (read-only; counts working trees, so a checkout on another branch is counted as that branch)"
+      },
+      "measured": 0.0154,
+      "measuredAt": "2026-12-10T03:41:03Z",
+      "measureSource": "dapp-compat-scan.mts: 1 of 65 Tauri apps (7 Itonami dapps, 58 Awai apps); only cloud-itonami/app-itonami-cloud-itonami-app",
+      "actions": [
+        {
+          "actionId": "dapp-package-ontology",
+          "label": "Define the package, install target, artifact, MCP App screen and install request types (dapp-package-ontology.mts)",
+          "step": "redefine",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "done",
+          "basis": "AWAI-4388 (this PR)"
+        },
+        {
+          "actionId": "generator",
+          "label": "Write one generator that emits plugin.json, mcp.json, .codex-plugin and .claude-plugin from tauri.conf.json + descriptor + bot profile, reusing app-itonami-cloud-itonami-app's packaging test",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 4,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "hand-written manifests would drift; one generator moves every app"
+        },
+        {
+          "actionId": "pilot-yotei",
+          "label": "Pilot: wrap Yotei (network.itonami.yotei) with the generator, MCP stdio server from its declared operations, one ui:// screen",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 4,
+          "delta": 0.0154,
+          "state": "proposed",
+          "basis": "Yotei is in awai-os and already tested by the UI loop (AWAI-4358)"
+        },
+        {
+          "actionId": "roll-out",
+          "label": "Run the generator over every Tauri app, one PR per repo",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 16,
+          "delta": 0.9692,
+          "state": "proposed",
+          "basis": "after the pilot"
+        },
+        {
+          "actionId": "duplicate-ids",
+          "label": "Resolve duplicate identifiers (network.itonami.browser, network.itonami.kumade, network.itonami.registry, network.itonami.torihiki.bot): an install identity change",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 1,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "renaming an app id changes what devices see as installed; owner decision"
+        },
+        {
+          "actionId": "bundle-format",
+          "label": "Decide itonami.dapp.v1 vs awai.dapp.bundle.v1 (distribution index L107)",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "two bundle formats for one package"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-10T03:41:03Z",
+          "measured": 0.0154,
+          "note": "Defined. tauriApps=65, agentPlugin=1, mcpConfig=1, codexPlugin=1, claudePlugin=0, mcpb=0, serverJson=0, mcpAppsUi=1, Tauri versions ['3.0.0-alpha.6', '=2.12.6', '=3.0.0-alpha.6']."
+        }
+      ]
     }
   ]
 }
