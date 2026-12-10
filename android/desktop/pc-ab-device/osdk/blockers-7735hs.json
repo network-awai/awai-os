@@ -2272,8 +2272,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 1,
-      "measuredAt": "2026-12-10T18:42:31Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-121",
+      "measuredAt": "2026-12-10T20:39:03Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-124",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2454,6 +2454,16 @@
           "delta": 0,
           "state": "proposed",
           "basis": "workspaces/claude/awai-home-ui-loop/measure-20261210/focus-model-review.md"
+        },
+        {
+          "actionId": "setup-settle",
+          "label": "A setup step ignores a press in its first half second, so a double click cannot answer the next step",
+          "step": "network-awai/awai-os claude/awai-4358-dblnext",
+          "needsOwner": false,
+          "costHours": 0.7,
+          "delta": 0,
+          "state": "done",
+          "basis": "two clicks 0.12 s and 0.3 s apart on Next of step 4: went to step 6 with the account set to deferred before, step 5 and unlinked after; one click goes to step 5 in both; suite check D92"
         }
       ],
       "history": [
@@ -2836,6 +2846,11 @@
           "at": "2026-12-10T18:42:31Z",
           "measured": 1,
           "note": "tick-121 Home probe (search text as typed) found D90. Window Home probe ticks 111, 114, 119, 120, 121 = 1+2+1+0+1 = 5/5 = 1.0."
+        },
+        {
+          "at": "2026-12-10T20:39:03Z",
+          "measured": 1,
+          "note": "tick-124 new Home angle (double clicks in setup and Home) found D92. Window ticks 114, 119, 120, 121, 124 = 2+1+0+1+1 = 5/5 = 1.0."
         }
       ]
     },
@@ -5421,11 +5436,16 @@
           "at": "2026-12-10T20:17:26Z",
           "measured": 12,
           "note": "D91 (Yotei, Torihiki) added. RC 132 does not carry it."
+        },
+        {
+          "at": "2026-12-10T20:39:03Z",
+          "measured": 13,
+          "note": "D92 (Home setup) added. RC 132 does not carry it."
         }
       ],
-      "measured": 12,
-      "measuredAt": "2026-12-10T20:17:26Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-123"
+      "measured": 13,
+      "measuredAt": "2026-12-10T20:39:03Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-124"
     },
     {
       "blockerId": "b-suite-stale-checks",
