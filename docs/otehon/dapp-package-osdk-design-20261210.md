@@ -110,3 +110,15 @@ owner の原文: 「awai app は apk として個別に tauri で packされた 
 `b-dapp-install-compat` の指標を「Itonami MCP app の登録（`apps.json`）が connect している Tauri アプリの割合」に変えた（history に記録）。
 計測 `dapp-compat-scan-20261210b.json`: 65 中 1（Yotei）= 0.0154。生成器（各アプリの plugin.json）の action は refused。
 次の action は端末への橋渡し、Awai app 側の同意カード、`cloud-itonami-app` への統合、全 Awai app への展開。
+
+### 画面は Awai app 本体と同じ（2026-12-10、AWAI-4390）
+
+owner: 「基本的に mcp apps と yotei app 本体の uiux を同一にしたい」。
+
+- MCP Apps に出す画面は、Awai app 本体のビルド（同じ index.html・app.js・style・Awai UI）から作る。別の画面は作らない。
+  Yotei では `apps/yotei/operations/screen.mts` が 1 ファイル（`ui://network.itonami.yotei/app`）にまとめる。
+- app.js は分岐させない。替えるのは Awai Shell host の保存先だけで、MCP Apps の中では、画面専用の tool
+  （`yotei_get_state`・`yotei_put_state`、`_meta.ui.visibility: ["app"]`）を通して Itonami MCP app に保存する。保存ごとに、足す・消す予定の名前を示して確認する。
+- 本体の直し: 保存をフォームの送信ではなくボタン（と Enter）で行う。MCP Apps の host の iframe は `allow-forms` を持たないことがあり、送信が止まるため。本体でも見た目と操作は同じ。
+- 確かめたこと: 同じ入力を本体（Web、端末の保存領域）と MCP Apps の画面に与えて並べて録画。どちらも同じ表示・同じ予定。
+  MCP 側は保存の前に確認が出て、削除を「やめる」と何も変わらない（`github/workspaces/claude/awai-4390-yotei-same-ui/`）。

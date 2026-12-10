@@ -25,7 +25,7 @@ const uri = (m: Mod, s: string) => `ui://${m.app.appId}/${s}`;
 const tools = apps.flatMap(({ prefix, mod }) => mod.operations.map((o) => ({
   name: `${prefix}_${o.name}`, title: `${mod.app.title}: ${o.title}`, inputSchema: o.input,
   annotations: { readOnlyHint: o.readOnly, destructiveHint: o.destructive, openWorldHint: o.openWorld },
-  ...(o.screen ? { _meta: { ui: { resourceUri: uri(mod, o.screen) } } } : {}),
+  ...(o.screen || o.visibility ? { _meta: { ui: { ...(o.screen ? { resourceUri: uri(mod, o.screen) } : {}), ...(o.visibility ? { visibility: o.visibility } : {}) } } } : {}),
 })));
 const findTool = (name: string) => {
   for (const { prefix, mod } of apps) for (const o of mod.operations) if (`${prefix}_${o.name}` === name) return { mod, o };
@@ -67,9 +67,9 @@ async function handle(m: any): Promise<any> {
       if (!t) throw Object.assign(new Error(`unknown tool ${m.params?.name}`), { code: -32602 });
       const args = m.params?.arguments ?? {};
       if (!t.o.readOnly && !(await consent(t.mod, t.o, args)))
-        return { isError: true, content: [{ type: "text", text: clientElicits ? "ユーザーが許可しなかったので、何も変えていません。" : "この host は確認を出せないので、書き込みはしません。" }] };
+        return { isError: true, structuredContent: { code: "consent-declined" }, content: [{ type: "text", text: clientElicits ? "ユーザーが許可しなかったので、何も変えていません。" : "この host は確認を出せないので、書き込みはしません。" }] };
       try { const r = t.mod.call(t.o.name, args); return { content: [{ type: "text", text: r.text }], structuredContent: r.structured }; }
-      catch (e: any) { return { isError: true, content: [{ type: "text", text: String(e.message) }] }; }
+      catch (e: any) { return { isError: true, content: [{ type: "text", text: String(e.message) }], ...(e.code ? { structuredContent: { code: e.code } } : {}) }; }
     }
     case "resources/list":
       return { resources: apps.flatMap(({ mod }) => mod.screens.map((s) => ({ uri: uri(mod, s.id), name: `${mod.app.appId}/${s.id}`, title: s.title, mimeType: MIME }))) };
