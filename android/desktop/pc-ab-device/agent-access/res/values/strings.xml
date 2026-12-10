@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Agent access</string>
+    <string name="settings_summary">Let an AI agent operate this computer over the network</string>
+    <string name="title">Agent access</string>
+    <string name="body">Turning this on lets an AI agent on this network control this computer completely: it can install apps, read files and change settings. It uses paired wireless debugging: the agent must enter the code shown here. Turn it off before you hand the computer to someone else. You can change this later in Settings &gt; System &gt; Agent access.</string>
+    <string name="turn_on">Turn on</string>
+    <string name="turn_off">Turn off and forget agents</string>
+    <string name="not_now">Not now</string>
+    <string name="close">Close</string>
+    <string name="status_on">On. Agents can pair with the code below.</string>
+    <string name="status_off">Off. No agent can connect.</string>
+    <string name="status_paired">An agent paired.</string>
+    <string name="status_no_network">Connect to Wi-Fi or Ethernet first.</string>
+    <string name="status_failed">Could not turn on agent access.</string>
+    <string name="connect_line">adb connect %1$s</string>
+    <string name="pair_line">adb pair %1$s %2$s</string>
+    <string name="pair_code_only">Pairing code: %1$s</string>
+</resources>

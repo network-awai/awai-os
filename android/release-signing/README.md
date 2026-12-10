@@ -8,7 +8,7 @@ come from a trusted copy of this repository, independently of the download.
 Install Node.js and place the downloaded image in the specified directory.
 
 ```sh
-node android/release-signing/manifest.mjs verify-pc \
+node android/release-signing/manifest.mts verify-pc \
   ./download/manifest.json ./download/manifest.sig \
   android/release-signing/keys/release-2026-11.pub ./download
 ```
@@ -20,7 +20,7 @@ bundle before installing it.
 For release preparation, record the qualified image and full source revision:
 
 ```sh
-node android/release-signing/manifest.mjs make-pc \
+node android/release-signing/manifest.mts make-pc \
   ./candidate/awai-os-pc.iso "$source_revision" ./candidate/manifest.json
 ```
 
@@ -46,6 +46,27 @@ Each key plan maps AOSP certificate paths without the `.x509.pem` suffix to
 release certificate roles under `apkMapping`. The verifier uses public
 certificates and emits their SHA-256 fingerprints. Archive the receipt with the
 other signing checks, then qualify the signed candidate by booting it.
+
+A signed tree can also be checked on its own, without the original certificates.
+Extract the signed target-files and compare the policies with the certificates
+that sign its APKs:
+
+```sh
+python3 android/release-signing/check-seinfo-certs.py "$signed_target_files_dir" \
+  --apk bluetooth="$bt_apex/app/Bluetooth@BUILD/Bluetooth.apk" \
+  --apk nfc="$nfc_apex/priv-app/NfcNciApex@BUILD/NfcNciApex.apk" \
+  --apk sdk_sandbox="$adservices_apex/app/SdkSandbox@BUILD/SdkSandbox.apk" \
+  --require bluetooth --require nfc --require sdk_sandbox
+```
+
+The three `--apk` paths come from `deapexer extract` of `com.android.bt`,
+`com.android.nfcservices` and `com.android.adservices`. The command exits with an
+error when a policy names another certificate for `platform`, `network_stack`,
+`media` or a role passed with `--apk`. Run it before assembling media and again
+after any repack of the signed tree. A mismatch gives the affected system apps
+seinfo `default`; their zygote children abort and the device reboots with
+`reboot,RescueParty` before Welcome. The 7735HS release 1796440390 failed this
+way on the device ([AWAI-3612](https://linear.app/kotobalabs/issue/AWAI-3612)).
 
 The `make` and `verify` commands remain available for the
 [derived development image](../desktop/derived-image/README.md).
@@ -75,6 +96,24 @@ pass `-o --key_mapping "awai-ota-release=$OTA_KEY_BASENAME"` to
 `OTA_KEY_BASENAME` is the basename of the same key and certificate pair
 used to generate the Android OTA. Record the prepared digest and verify
 the signed system trust archive against the approved OTA certificate.
+
+## Reuse verified ramdisk compression
+
+For the legacy LZ4 ramdisk invocation, an isolated releasetools profile may use
+`reuse-lz4-ramdisk.py` as its `lz4` entry point. Keep the existing pinned
+compressor executable at `AWAI_LZ4_REAL` using its absolute path. Set these
+variables from the exact release inputs:
+
+- `AWAI_LZ4_COMPRESSED` is the path to the verified compressed ramdisk.
+- `AWAI_LZ4_COMPRESSED_SHA256` is the verified digest of that raw LZ4 stream.
+- `AWAI_LZ4_CPIO_SHA256` is the digest of the decompressed CPIO. Verify it
+  independently against the expected ramdisk before enabling reuse.
+
+The launcher checks the compressed bytes and the CPIO from the current
+invocation before sending the cached bytes to releasetools. It gives the
+original input to the pinned compressor for other ramdisks and arguments.
+Keep the usual checks on the resulting signed boot image and OTA. The
+launcher only needs the ramdisk and the compressor.
 
 ## Choose the 7735HS release signing route
 

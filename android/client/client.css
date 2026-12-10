@@ -1,3 +1,5 @@
+/* AWAI-4358 D40: weights follow Android "Bold text" through --awai-font-weight-adjust (set by client.js from the host). */
+:root { font-weight:min(900,calc(400 + var(--awai-font-weight-adjust,0))); }
 @layer tokens, base, components;
 @layer base {
   * { box-sizing:border-box; }
@@ -7,8 +9,8 @@
   button:disabled { cursor:default; opacity:.5; }
   :focus-visible { outline:3px solid var(--primary); outline-offset:3px; }
   h1,h2,p { margin:0; overflow-wrap:anywhere; }
-  h1 { font-size:1.5rem; font-weight:500; }
-  h2 { font-size:1.25rem; font-weight:500; }
+  h1 { font-size:1.5rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
+  h2 { font-size:1.25rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
   img { display:block; flex:none; }
   .startup { min-block-size:100dvh; padding:2rem; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:.75rem; }
   .startup img { border-radius:32px; }
@@ -32,27 +34,33 @@
     :root[data-home-motion=true] .home-atmosphere img { animation-play-state:running; }
     :root[data-home-motion=true] .home.first-appearance > :not(.home-atmosphere) { animation:awai-arrive .36s ease-out both; }
   }
-  .date { font-size:.875rem; font-weight:500; }
-  .clock { font-size:min(4.5rem,23cqi); white-space:nowrap; font-weight:300; letter-spacing:-.02em; line-height:1.45; font-variant-numeric:tabular-nums; }
+  .date { font-size:.875rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
+  .clock { font-size:min(4.5rem,23cqi); white-space:nowrap; font-weight:min(900,calc(300 + var(--awai-font-weight-adjust,0))); letter-spacing:-.02em; line-height:1.45; font-variant-numeric:tabular-nums; }
   .card { padding:1.25rem; border-radius:28px; background:var(--surface); display:flex; flex-direction:column; gap:.5rem; }
   .card.primary { background:var(--container); padding:1.5rem; gap:1rem; }
   .muted { color:var(--muted); }
   .caption { font-size:.75rem; }
-  .label { font-size:.875rem; font-weight:500; }
+  .label { font-size:.875rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
   .primary-text { color:var(--primary); }
   .space { flex:1 1 100px; min-block-size:3rem; }
   .app-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.75rem; }
+  /* AWAI-4358 D47: .button too, so a long press on Save/Cancel does not select the label and open the Copy/Share bar. */
+  .app-button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  .button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   .app-button { min-inline-size:0; display:flex; flex-direction:column; align-items:center; gap:.5rem; min-block-size:96px; padding:.25rem 0; }
   .app-button .app-label { font-size:.75rem; overflow-wrap:anywhere; }
   .icon-box { inline-size:56px; block-size:56px; display:grid; place-items:center; border-radius:20px; background:var(--container); }
   .system-app-icon { inline-size:32px; block-size:32px; object-fit:contain; }
+  .app-button.paused .icon-box { filter:grayscale(1); opacity:.6; }
+  .app-button .app-paused { font-size:.6875rem; opacity:.75; }
   .app-crest { display:block; border-radius:25%; flex:none; }
   .dock { background:var(--surface); border-radius:28px; padding:.75rem 0; }
   .home-bottom { margin-block-start:auto; display:flex; flex-direction:column; gap:.75rem; }
   .app-bar { display:flex; align-items:center; gap:.75rem; }
   .app-bar .back { inline-size:48px; flex:none; border-radius:24px; font-size:1.5rem; }
   .search-box { display:flex; align-items:center; gap:.75rem; background:var(--surface); border-radius:28px; min-block-size:56px; padding:.75rem 1.25rem; }
-  .search-box input { border:0; background:transparent; min-inline-size:0; inline-size:100%; min-block-size:2rem; outline-offset:.25rem; }
+  /* AWAI-4358 D26: the input fills the whole height of the field, so a tap anywhere on it focuses the input. */
+  .search-box input { border:0; background:transparent; min-inline-size:0; inline-size:100%; min-block-size:2rem; align-self:stretch; margin-block:-.75rem; outline-offset:-.25rem; }
   .search-box input::placeholder { color:var(--muted); opacity:1; }
   .home-search { inline-size:100%; text-align:start; }
   .categories { display:flex; gap:.5rem; flex-wrap:wrap; }
@@ -61,7 +69,7 @@
   .feature-head { display:flex; align-items:center; gap:1rem; }
   .feature-head .copy { display:flex; flex-direction:column; gap:.25rem; min-inline-size:0; }
   .feature-head h2 { font-size:1.5rem; }
-  .button { border-radius:999px; padding:.875rem 1.5rem; min-block-size:52px; inline-size:100%; background:var(--primary); color:var(--onPrimary); font-size:.875rem; font-weight:500; }
+  .button { border-radius:999px; padding:.875rem 1.5rem; min-block-size:52px; inline-size:100%; background:var(--primary); color:var(--onPrimary); font-size:.875rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
   .button:active { filter:brightness(.9); }
   .button.tonal { background:var(--container); color:var(--primary); }
   .button.text { background:transparent; color:var(--primary); }
@@ -74,7 +82,7 @@
      Quiet by design: no badges, no progress animation, min 48px touch target. */
   .store-row { display:flex; align-items:center; gap:.75rem; }
   .store-row .app-row { flex:1; min-inline-size:0; }
-  .store-action { flex:none; border-radius:999px; padding:.75rem 1.25rem; min-block-size:48px; background:var(--container); color:var(--primary); font-size:.875rem; font-weight:500; }
+  .store-action { flex:none; border-radius:999px; padding:.75rem 1.25rem; min-block-size:48px; background:var(--container); color:var(--primary); font-size:.875rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
   .store-status { padding-block-start:.5rem; }
   .store-nav { position:fixed; inset-block-end:0; inset-inline:0; margin-inline:auto; inline-size:min(100%,48rem); padding:.5rem 1.5rem 1rem; background:var(--background); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.25rem; }
   .nav-item { display:flex; flex-direction:column; align-items:center; gap:.25rem; min-block-size:72px; font-size:.75rem; }
@@ -88,36 +96,65 @@
   .badge { font-size:.75rem; border-radius:999px; padding:.5rem .75rem; background:var(--container); color:var(--primary); align-self:flex-start; }
   .events { display:flex; flex-direction:column; gap:.75rem; padding:0; list-style:none; margin:0; }
   .event { display:flex; flex-direction:column; gap:.5rem; padding:1rem; border-radius:20px; background:var(--surface); }
+  .event.past { background:transparent; box-shadow:inset 0 0 0 1px var(--container); }
+  .event.past h2 { color:var(--muted); }
   dialog { border:0; border-radius:28px; background:var(--background); color:var(--text); inline-size:min(calc(100% - 2rem),28rem); padding:1.5rem; max-block-size:90dvh; overflow:auto; }
   dialog::backdrop { background:#0006; }
+  /* AWAI-4358 D56: confirmations (Yotei delete, Torihiki key delete and sign) put their heading and buttons straight in
+     the dialog, so the buttons touched. [open] keeps a closed dialog hidden; a form inside keeps its own gap; the shared
+     consent dialog (canonical runtime) keeps its own layout. */
+  dialog[open]:not(.kotoba-client-consent) { display:flex; flex-direction:column; gap:1rem; }
   form { display:flex; flex-direction:column; gap:1rem; }
   .field { display:flex; flex-direction:column; gap:.5rem; }
   .field input,.field select { font-size:1rem; padding:.75rem 1rem; border:1px solid var(--muted); border-radius:16px; min-block-size:52px; min-inline-size:0; background:var(--surface); }
+  /* AWAI-4358 D57: Chromium keeps datetime-local at its own width (240 px); at a 200% font the time was cut off. */
+  .field input[type="datetime-local"] { inline-size:100%; }
   .empty { padding:1.5rem 0; }
   @media (prefers-color-scheme:dark) { .static-icon { filter:invert(1); } }
   @media (min-width:50em) { .page { padding:2rem; } .app-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } .home .app-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  .home-cards { display:flex; flex-direction:column; gap:.75rem; min-inline-size:0; }
+  .home-cards > .card { min-inline-size:0; text-align:start; }
+  .home-actions { display:flex; flex-direction:column; gap:.75rem; min-inline-size:0; }
   /* AWAI-2992 / Figma 225:94: share the Android launcher, not a second shell. */
   @media (min-width:70em) {
     .page.home {
       inline-size:min(100%,80rem);
+      padding:.75rem 2rem;
       display:grid;
       grid-template-columns:repeat(2,minmax(0,1fr));
-      grid-template-rows:auto auto auto minmax(3rem,1fr) auto auto;
-      column-gap:4rem;
+      grid-template-rows:auto auto auto auto minmax(0,1fr) auto;
+      column-gap:3.5rem;
+      row-gap:.5rem;
       align-content:start;
     }
-    .home > .date { grid-column:1; grid-row:1; }
-    .home > .clock { grid-column:1; grid-row:2; }
-    .home > .card { grid-column:1; grid-row:3; min-inline-size:0; text-align:start; }
-    .home > .app-grid { grid-column:2; grid-row:1 / 4; align-self:center; }
-    .home > .space { grid-column:1 / -1; grid-row:4; }
-    .home > .home-bottom { grid-column:1 / -1; grid-row:5; inline-size:min(100%,45rem); justify-self:center; margin-block-start:0; }
+    .home > .pc-topbar { grid-column:1 / -1; grid-row:1; padding:.375rem; }
+    .home > .home-heading { grid-column:1; grid-row:2; }
+    .home > .clock { grid-column:1; grid-row:3; font-size:min(3.25rem,18cqi); line-height:1.05; }
+    .home > .home-cards { grid-column:1; grid-row:4; gap:.5rem; }
+    .home > .home-cards > .card { padding:.875rem 1.25rem; gap:.375rem; }
+    .home > .home-cards > .card.primary { padding:1rem 1.25rem; gap:.625rem; }
+    .home > .home-cards > .card.primary .button { min-block-size:48px; padding:.625rem 1.25rem; }
+    .home > .app-grid { grid-column:2; grid-row:2 / 4; align-self:end; }
+    .home > .home-actions { grid-column:2; grid-row:4; align-self:start; gap:.5rem; }
+    .home > .space { grid-column:1 / -1; grid-row:5; min-block-size:0; }
+    .home > .home-bottom, .page.home.pc-desktop > .home-bottom { grid-column:1 / -1; grid-row:6; position:static; background:transparent; inline-size:min(100%,45rem); justify-self:center; margin-block-start:0; gap:.5rem; padding:0; }
+    .home > .home-bottom .dock { padding:.5rem 0; }
+    .home > .home-bottom .app-button { min-block-size:76px; gap:.25rem; }
+    .home > .home-bottom .home-search { min-block-size:48px; padding:.5rem 1.25rem; }
     .home > .button { grid-column:1 / -1; grid-row:6; }
   }
-@media (prefers-reduced-motion:no-preference) { button { transition:background-color .12s ease; } }
+@media (prefers-reduced-motion:no-preference) { button:where(:hover) { transition:background-color .12s ease; } /* D82: not on a dark-mode switch */ }
+/* AWAI-4358 D42: with a mouse, the client pages (All apps tiles, back, filled buttons) gave no hover feedback; Home's
+   own tiles do (agent-home.css .ah-app:hover, unconditional). Limited to devices with a fine pointer (mouse); the PC AVD
+   reports pointer:coarse and any-hover:none but any-pointer:fine, so (hover:hover) would never match there. */
+@media (any-pointer:fine) {
+  .app-button:hover .icon-box { background:color-mix(in srgb, var(--primary) 14%, var(--container)); }
+  .app-bar .back:hover { background:var(--container); }
+  .button:hover:not(:disabled) { filter:brightness(1.1); }
+}
   /* AWAI-4072 PC desktop: permanent topbar so desktop is never blank. */
   .pc-desktop .pc-topbar { display:flex; gap:.5rem; flex-wrap:wrap; background:var(--surface); border-radius:999px; padding:.5rem; inline-size:100%; }
-  .pc-desktop .pc-topbar-btn { flex:1 1 auto; min-block-size:48px; border-radius:999px; background:var(--container); color:var(--primary); font-size:.875rem; font-weight:500; }
+  .pc-desktop .pc-topbar-btn { flex:1 1 auto; min-block-size:48px; border-radius:999px; background:var(--container); color:var(--primary); font-size:.875rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
   .pc-desktop .home-bottom { position:sticky; inset-block-end:0; background:color-mix(in srgb, var(--background) 88%, transparent); padding:.5rem; border-radius:28px; }
   .setup-page.pc { --focus-gap: 160px; }
   .setup-page.pc .setup-row { min-block-size:88px; }
@@ -127,7 +164,7 @@
 /* Torihiki devnet viewer (AWAI-3100) */
 .torihiki-body { display: grid; gap: 12px; }
 table.book { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-block: 8px; }
-table.book caption { text-align: start; font-weight: 600; padding-block-end: 4px; }
+table.book caption { text-align: start; font-weight:min(900,calc(600 + var(--awai-font-weight-adjust,0))); padding-block-end: 4px; }
 table.book th, table.book td { text-align: end; padding: 4px 8px; border-block-end: 1px solid var(--surface); }
 table.book th:first-child, table.book td:first-child { text-align: start; }
 
@@ -142,16 +179,16 @@ table.book th:first-child, table.book td:first-child { text-align: start; }
 @layer components {
   .tk-page { gap:0; padding:0 0 9.5rem; }
   .tk-page > .app-bar { padding:.75rem 1rem .25rem; flex-wrap:wrap; row-gap:0; }
-  .tk-page > .app-bar h1 { font-size:1.125rem; font-weight:700; }
+  .tk-page > .app-bar h1 { font-size:1.125rem; font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); }
   .tk-sub { flex-basis:100%; padding-inline-start:.125rem; }
   .tk-page > .app-bar .back ~ .tk-sub { padding-inline-start:3.75rem; }
   .tk-main { display:flex; flex-direction:column; gap:.875rem; padding:.25rem 1rem 1rem; }
   .tk-chips { display:flex; flex-wrap:wrap; gap:.5rem; }
-  .tk-chip { font-size:.75rem; font-weight:500; border-radius:999px; padding:.25rem .625rem; background:var(--container); color:var(--muted); }
+  .tk-chip { font-size:.75rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); border-radius:999px; padding:.25rem .625rem; background:var(--container); color:var(--muted); }
   .tk-chip.warning { background:var(--status-warning-container); color:var(--status-warning); }
   .tk-chip.up { background:var(--market-up-container); color:var(--market-up); }
   .tk-chip.down { background:var(--market-down-container); color:var(--market-down); }
-  .tk-pick { min-block-size:40px; padding:.375rem .75rem; }
+  .tk-pick { min-block-size:48px; min-inline-size:48px; padding:.375rem .75rem; }
   .tk-banner { border-radius:16px; padding:.75rem 1rem; display:flex; flex-direction:column; gap:.25rem; background:var(--status-info-container); }
   .tk-banner strong { color:var(--primary); }
   .tk-banner.warning { background:var(--status-warning-container); } .tk-banner.warning strong { color:var(--status-warning); }
@@ -160,15 +197,17 @@ table.book th:first-child, table.book td:first-child { text-align: start; }
   .tk-retry { margin-block-start:.5rem; }
   .tk-price { display:flex; flex-direction:column; }
   .tk-price-row { display:flex; align-items:center; gap:.625rem; flex-wrap:wrap; }
-  .tk-mark { font-size:2.125rem; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; }
+  .tk-mark { font-size:2.125rem; font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); line-height:1.2; font-variant-numeric:tabular-nums; }
   .tk-stats { display:flex; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
   .tk-stat { display:flex; flex-direction:column; min-inline-size:0; }
-  .tk-stat strong { font-weight:500; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .tk-stat strong { font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  /* AWAI-4358 D70: segments, Buy/Sell and quantity chips were 40-44px tall (chips 31px wide); Android's minimum touch
+     target is 48dp (CSS px in the WebView). */
   .tk-segs { display:flex; gap:.25rem; flex-wrap:wrap; }
-  .tk-seg { border-radius:999px; padding:.375rem .875rem; min-block-size:40px; font-size:.8125rem; font-weight:500; color:var(--muted); }
-  .tk-seg[aria-pressed=true] { background:var(--container); color:var(--text); font-weight:700; }
+  .tk-seg { border-radius:999px; padding:.375rem .875rem; min-block-size:48px; min-inline-size:48px; font-size:.8125rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); color:var(--muted); }
+  .tk-seg[aria-pressed=true] { background:var(--container); color:var(--text); font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); }
   .tk-side { background:var(--container); border-radius:999px; padding:4px; flex-wrap:nowrap; }
-  .tk-side .tk-seg { flex:1; font-size:.9375rem; font-weight:700; min-block-size:44px; }
+  .tk-side .tk-seg { flex:1; font-size:.9375rem; font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); min-block-size:48px; }
   .tk-side.buy .tk-seg[aria-pressed=true] { background:var(--market-up); color:var(--background); }
   .tk-side.sell .tk-seg[aria-pressed=true] { background:var(--market-down); color:var(--background); }
   .tk-chart-wrap { display:flex; flex-direction:column; gap:.5rem; }
@@ -176,7 +215,7 @@ table.book th:first-child, table.book td:first-child { text-align: start; }
   .tk-grid { stroke:var(--market-grid); stroke-width:1; }
   .tk-axis { fill:var(--muted); font-size:10px; font-variant-numeric:tabular-nums; }
   .tk-last { stroke:var(--primary); stroke-opacity:.5; stroke-dasharray:3 3; }
-  .tk-last-label { fill:var(--primary); font-weight:700; }
+  .tk-last-label { fill:var(--primary); font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); }
   .tk-wick { stroke-width:1; } .tk-wick.up { stroke:var(--market-up); } .tk-wick.down { stroke:var(--market-down); }
   .tk-body.up { fill:var(--market-up); } .tk-body.down { fill:var(--market-down); }
   .tk-vol.up { fill:var(--market-up-container); } .tk-vol.down { fill:var(--market-down-container); }
@@ -188,7 +227,7 @@ table.book th:first-child, table.book td:first-child { text-align: start; }
   .tk-level.bid { background:linear-gradient(to left, var(--market-up-container) var(--depth,0%), transparent var(--depth,0%)); }
   .tk-level.ask { background:linear-gradient(to left, var(--market-down-container) var(--depth,0%), transparent var(--depth,0%)); }
   .tk-level.bid .tk-px, .up { color:var(--market-up); } .tk-level.ask .tk-px, .down { color:var(--market-down); }
-  .tk-chip.up, .tk-chip.down { font-weight:500; }
+  .tk-chip.up, .tk-chip.down { font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
   .tk-empty { align-items:center; text-align:center; gap:.75rem; }
   .tk-actions { position:fixed; inset-inline:0; inset-block-end:4.75rem; margin-inline:auto; inline-size:min(100%,48rem); display:flex; gap:.75rem; padding:.625rem 1rem; background:var(--background); }
   .tk-big { flex:1; border-radius:999px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:.5rem; min-block-size:56px; color:var(--background); }
@@ -196,18 +235,21 @@ table.book th:first-child, table.book td:first-child { text-align: start; }
   .tk-big.up, .tk-big.down { color:var(--background); }
   .tk-submit { inline-size:100%; flex:none; }
   .tk-tabs { position:fixed; inset-inline:0; inset-block-end:0; margin-inline:auto; inline-size:min(100%,48rem); display:grid; grid-template-columns:repeat(3,1fr); padding:.5rem 1rem .75rem; background:var(--surface); }
-  .tk-tab { display:flex; flex-direction:column; align-items:center; gap:.25rem; font-size:.75rem; font-weight:500; color:var(--muted); min-block-size:56px; }
-  .tk-tab[aria-pressed=true] { color:var(--text); font-weight:700; }
+  .tk-tab { display:flex; flex-direction:column; align-items:center; gap:.25rem; font-size:.75rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); color:var(--muted); min-block-size:56px; }
+  .tk-tab[aria-current=page] { color:var(--text); font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); }
   .tk-pill { display:grid; place-items:center; padding:.25rem 1.25rem; border-radius:999px; }
-  .tk-tab[aria-pressed=true] .tk-pill { background:var(--container); }
+  .tk-tab[aria-current=page] .tk-pill { background:var(--container); }
   .tk-icon { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; color:var(--text); }
   .tk-field .tk-input { display:flex; align-items:center; gap:.5rem; border:1px solid var(--border); border-radius:12px; background:var(--surface); padding:0 1rem; }
-  .tk-field .tk-input input { border:0; padding:.75rem 0; font-size:1.125rem; font-weight:500; flex:1; background:transparent; min-inline-size:0; }
+  /* AWAI-4358 D64: an invalid ticket entry is marked on the field and explained under it. */
+  .tk-field .tk-input:has(input[aria-invalid=true]) { border-color:var(--error); box-shadow:inset 0 0 0 1px var(--error); }
+  .tk-field .tk-error { color:var(--error); margin:.375rem 0 0; }
+  .tk-field .tk-input input { border:0; padding:.75rem 0; font-size:1.125rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); flex:1; background:transparent; min-inline-size:0; }
   .tk-summary { gap:.375rem; padding:1rem; border-radius:16px; }
-  .tk-line { display:flex; justify-content:space-between; gap:1rem; font-size:.8125rem; } .tk-line strong { font-weight:500; text-align:end; font-variant-numeric:tabular-nums; }
-  .tk-h { font-size:1rem; font-weight:700; }
+  .tk-line { display:flex; justify-content:space-between; gap:1rem; font-size:.8125rem; } .tk-line strong { font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); text-align:end; font-variant-numeric:tabular-nums; }
+  .tk-h { font-size:1rem; font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); }
   .tk-pos { gap:.625rem; border-radius:16px; padding:.875rem 1rem; } .tk-pos-top { display:flex; align-items:center; gap:.5rem; } .tk-pos-top > :last-child { margin-inline-start:auto; }
-  .tk-key { background:var(--container); border-radius:16px; padding:.875rem 1rem; gap:.25rem; } .tk-key h2, .tk-node h2 { font-size:.9375rem; font-weight:700; }
+  .tk-key { background:var(--container); border-radius:16px; padding:.875rem 1rem; gap:.25rem; } .tk-key h2, .tk-node h2 { font-size:.9375rem; font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); }
   .tk-node { border-radius:16px; padding:.875rem 1rem; }
   .tk-pair { display:flex; gap:.75rem; } .tk-pair .button { flex:1; }
   .button.danger-fill { background:var(--market-down); color:var(--background); }

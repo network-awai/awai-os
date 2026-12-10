@@ -10,6 +10,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core  # noqa: E402
+import diagnostics  # noqa: E402
 
 
 def say(text=""):
@@ -47,11 +48,10 @@ def report(st):
         return 1
     if st.get("state") == "done":
         say(f"\nInstalled and verified all {st['partitions']} partitions.")
-        say(f"Record: {st['record']}")
         say("Remove the USB at shutdown and select the target NVMe in the UEFI boot menu.")
         return 0
     err = st.get("error", {})
-    say(f"\nAWAI INSTALLER: {core.MESSAGES.get(err.get('code'), core.MESSAGES['internal'])[1]} (step {err.get('step')}: {err.get('detail', '')})")
+    say(f"\nAWAI INSTALLER: {core.MESSAGES.get(err.get('code'), core.MESSAGES['internal'])[1]}")
     say("Nothing was written to the SSD." if st.get("written") != "started" else "Writing had started: the SSD may be partly written.")
     return 1
 
@@ -70,7 +70,11 @@ def main(argv=None, host=None, read=input):
 
     say("\nAwai OS Meiji | Offline PC installer")
     say("Pilot candidate. Release AVB is disabled.\n")
-    disks = core.list_disks(host, a.media_dir)
+    try:
+        disks = core.list_disks(host, a.media_dir)
+    except core.Refusal as error:
+        diagnostics.emit(a.work_dir, "failed", written="none", code=error.code)
+        return refuse(error.code)
     for d in disks:
         why = "eligible" if d["eligible"] else "not selectable: " + "; ".join(core.MESSAGES[p][1] for p in d["problems"])
         say(f"  {d['path']:<16} {d['size'] / 2**30:8.1f} GiB  {d['model']:<20} {why}")

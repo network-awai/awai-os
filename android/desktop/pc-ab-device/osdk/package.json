@@ -1,0 +1,32 @@
+{
+  "name": "awai-7735hs-fleet-osdk",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.17.1",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "compile": "maker -i ontology.mts -o ontology.json && maker -i decision-ontology.mts -o decision-ontology.json && maker -i disk-ontology.mts -o disk-ontology.json && maker -i ownership-ontology.mts -o ownership-ontology.json && maker -i maturity-ontology.mts -o maturity-ontology.json",
+    "test": "node --test --test-concurrency=1 fleet-ops.test.mts decide.test.mts score-explain.test.mts disk-control.test.mts ownership.test.mts blockers.test.mts flow.test.mts route.test.mts ship-os.test.mts maturity.test.mts toc.test.mts",
+    "fleet": "node fleet-ops.mts",
+    "test:e2e": "node --test --test-concurrency=1 fleet-ops.e2e.test.mts",
+    "serve": "node local-server.mts",
+    "decide": "node decide.mts",
+    "explain": "node score-explain.mts",
+    "disk": "node disk-control.mts",
+    "ownership": "node ownership.mts",
+    "blockers": "node blockers.mts",
+    "flow": "node flow.mts",
+    "toc": "node toc.mts",
+    "kvm": "node kvm.mts",
+    "route": "node route.mts",
+    "ship-os": "node ship-os.mts",
+    "maturity": "node maturity.mts"
+  },
+  "devDependencies": {
+    "@osdk/client": "2.96.0",
+    "@osdk/maker": "0.94.0",
+    "@types/node": "24.13.2"
+  }
+}

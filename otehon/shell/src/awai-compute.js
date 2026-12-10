@@ -29,10 +29,10 @@ const operation = (name, categories, route) => ({
   },
 });
 const TEMPLATES = [
-  operation("prepare-compute", ["compute-offer", "provider-identity"], { method: "POST", path: "/v1/compute/offers", "query-params": [] }),
-  operation("run-compute", ["compute-offer", "compute-order", "compute-approval-signature", "compute-funding-signature", "offer-public-key"],
+  operation("compute.prepare", ["compute-offer", "provider-identity"], { method: "POST", path: "/v1/compute/offers", "query-params": [] }),
+  operation("compute.run", ["compute-offer", "compute-order", "compute-approval-signature", "compute-funding-signature", "offer-public-key"],
     { method: "POST", path: "/v1/compute/orders", "query-params": [] }),
-  operation("read-work-receipt", ["compute-order-id"],
+  operation("compute.receipt.read", ["compute-order-id"],
     { method: "GET", path: "/v1/compute/receipts/:order", "query-params": [] }),
 ];
 
@@ -124,7 +124,7 @@ export async function prepareCompute(broker, deskOrigin, providerDid, ttlMs) {
   if (ttlMs !== undefined
       && (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || ttlMs > 86400000)) throw new Error("invalid-compute-ttl-offer-too-long");
   const body = { provider: providerDid, ...(ttlMs !== undefined ? { "ttl-ms": ttlMs } : {}) };
-  const r = await broker.invoke(selector("prepare-compute"),
+  const r = await broker.invoke(selector("compute.prepare"),
     { input: `${deskOrigin}/v1/compute/offers`, init: json(body) });
   const v = await r.json();
   if (!r.ok || typeof v["offer-text"] !== "string" || typeof v["funding-payload"] !== "string")
@@ -144,7 +144,7 @@ export async function runCompute(broker, deskOrigin, offerText, offerSignature, 
       || new TextEncoder().encode(prompt).length > 8192) throw new Error("invalid-compute-prompt");
   let r;
   try {
-    r = await broker.invoke(selector("run-compute"), {
+    r = await broker.invoke(selector("compute.run"), {
       input: `${deskOrigin}/v1/compute/orders`,
       init: json({ "order-id": offer.orderId, "offer-text": offerText,
                   offer: offerSignature, "funding-signature": fundingSignature, prompt }),
@@ -163,7 +163,7 @@ export async function runCompute(broker, deskOrigin, offerText, offerSignature, 
 
 export async function readWorkReceipt(broker, deskOrigin, orderId) {
   if (!/^compute-[0-9a-f]{24}$/.test(orderId)) throw new Error("invalid-compute-order");
-  const r = await broker.invoke(selector("read-work-receipt"),
+  const r = await broker.invoke(selector("compute.receipt.read"),
     { input: `${deskOrigin}/v1/compute/receipts/${orderId}`, init: { method: "GET" } });
   const v = await r.json();
   if (!r.ok) throw new Error("compute-receipt-unavailable");

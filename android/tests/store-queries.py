@@ -40,6 +40,11 @@ named = re.findall(r'<package android:name="([^"]+)"/>', queries)
 check('the Store manifest names each package once', len(named) == len(set(named)) and set(ids) <= set(named), str(len(named)))
 check('the Store keeps its launcher intent query', 'android.intent.category.LAUNCHER' in queries)
 check('the Store does not ask for QUERY_ALL_PACKAGES', 'QUERY_ALL_PACKAGES' not in store)
+check('the Store manifest uses dedicated launcher icons (never ic_menu_today or yotei_crest)',
+      'android:icon="@mipmap/ic_launcher"' in store
+      and 'android:roundIcon="@mipmap/ic_launcher_round"' in store
+      and 'ic_menu_today' not in store
+      and 'yotei_crest' not in store)
 home = build.manifest('network.awai.home', 'network.awai.home.HomeActivity', 1, 'home')
 check('other hosts are unchanged (no series packages)', 'network.itonami.isco2423' not in home)
 

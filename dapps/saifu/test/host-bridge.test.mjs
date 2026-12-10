@@ -22,7 +22,7 @@ test("only the parent can establish the host channel; reads use a bounded messag
   const result = win.saifuHost.readChainState(request);
   const sent = await message;
   assert.deepEqual(sent.payload, { address });
-  assert.equal(sent.selector.operation, "read-eth-balance");
+  assert.equal(sent.selector.operation, "balance.read");
   channel.port2.postMessage({ id: sent.id, ok: true, status: 200, content: '{"jsonrpc":"2.0","id":1,"result":"0x1"}' });
   assert.equal((await result).result, "0x1");
   bridge.close(); channel.port2.close();

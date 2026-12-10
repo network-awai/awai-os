@@ -1,0 +1,638 @@
+diff --git a/api/client.go b/api/client.go
+index 2eb66cb..f017fda 100644
+--- a/api/client.go
++++ b/api/client.go
+@@ -21,6 +21,7 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"io"
++	"net"
+ 	"net/http"
+ 	"net/url"
+ 	"runtime"
+@@ -72,6 +73,20 @@ func checkError(resp *http.Response, body []byte) error {
+ // If the variable is not specified, a default ollama host and port will be
+ // used.
+ func ClientFromEnvironment() (*Client, error) {
++	if sockPath, ok := envconfig.UnixSocketPath(); ok {
++		dialer := &net.Dialer{}
++		return &Client{
++			base: &url.URL{Scheme: "http", Host: "localhost"},
++			http: &http.Client{
++				Transport: &http.Transport{
++					Proxy: nil,
++					DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
++						return dialer.DialContext(ctx, "unix", sockPath)
++					},
++				},
++			},
++		}, nil
++	}
+ 	return &Client{
+ 		base: envconfig.Host(),
+ 		http: http.DefaultClient,
+diff --git a/cmd/cmd.go b/cmd/cmd.go
+index d1922b6..47f3f63 100644
+--- a/cmd/cmd.go
++++ b/cmd/cmd.go
+@@ -165,9 +165,12 @@ func getModelfileName(cmd *cobra.Command) (string, error) {
+ 	return absName, nil
+ }
+ 
+-// isLocalhost returns true if the configured Ollama host is a loopback or unspecified address.
++// isLocalhost returns true if the configured Ollama host is a loopback, unspecified, or unix socket address.
+ func isLocalhost() bool {
+ 	host := envconfig.Host()
++	if host.Scheme == "unix" {
++		return true
++	}
+ 	h, _, _ := net.SplitHostPort(host.Host)
+ 	if h == "localhost" {
+ 		return true
+@@ -2316,7 +2319,13 @@ func RunServer(_ *cobra.Command, _ []string) error {
+ 		return err
+ 	}
+ 
+-	ln, err := net.Listen("tcp", envconfig.Host().Host)
++	var ln net.Listener
++	var err error
++	if sockPath, ok := envconfig.UnixSocketPath(); ok {
++		ln, err = listenUnixSocket(sockPath)
++	} else {
++		ln, err = net.Listen("tcp", envconfig.Host().Host)
++	}
+ 	if err != nil {
+ 		return err
+ 	}
+diff --git a/cmd/listen_unix.go b/cmd/listen_unix.go
+new file mode 100644
+index 0000000..601da61
+--- /dev/null
++++ b/cmd/listen_unix.go
+@@ -0,0 +1,71 @@
++//go:build !windows
++
++package cmd
++
++import (
++	"fmt"
++	"net"
++	"os"
++	"path/filepath"
++	"strings"
++	"syscall"
++)
++
++const maxUnixSocketPathBytes = 103
++
++// listenUnixSocket binds an AF_UNIX stream socket with strict broker-private
++// permissions (0700 parent directory, 0600 socket file) and zero TCP sockets.
++func listenUnixSocket(sockPath string) (net.Listener, error) {
++	if sockPath == "" || strings.ContainsRune(sockPath, 0) {
++		return nil, fmt.Errorf("invalid unix socket path")
++	}
++	if !filepath.IsAbs(sockPath) {
++		return nil, fmt.Errorf("unix socket path must be absolute: %q", sockPath)
++	}
++	cleaned := filepath.Clean(sockPath)
++	if cleaned != sockPath || strings.Contains(cleaned, "..") {
++		return nil, fmt.Errorf("unix socket path must be normalized without traversal: %q", sockPath)
++	}
++	if len(cleaned) > maxUnixSocketPathBytes {
++		return nil, fmt.Errorf("unix socket path exceeds %d-byte sun_path limit: %q", maxUnixSocketPathBytes, cleaned)
++	}
++
++	parent := filepath.Dir(cleaned)
++	if err := os.MkdirAll(parent, 0o700); err != nil {
++		return nil, fmt.Errorf("create unix socket directory %q: %w", parent, err)
++	}
++	if err := os.Chmod(parent, 0o700); err != nil {
++		return nil, fmt.Errorf("chmod 0700 unix socket directory %q: %w", parent, err)
++	}
++
++	if fi, err := os.Lstat(cleaned); err == nil {
++		if fi.Mode()&os.ModeSocket == 0 {
++			return nil, fmt.Errorf("refusing to remove non-socket path %q (mode %s)", cleaned, fi.Mode())
++		}
++		if err := os.Remove(cleaned); err != nil {
++			return nil, fmt.Errorf("remove stale unix socket %q: %w", cleaned, err)
++		}
++	} else if !os.IsNotExist(err) {
++		return nil, fmt.Errorf("lstat unix socket %q: %w", cleaned, err)
++	}
++
++	// Enforce 0077 umask so both the primary ollama.sock and any child
++	// llama-server AF_UNIX sockets are created strictly owner-only (0600)
++	// with zero group/world exposure window.
++	syscall.Umask(0o077)
++
++	ln, err := net.Listen("unix", cleaned)
++	if err != nil {
++		return nil, err
++	}
++	if err := os.Chmod(cleaned, 0o600); err != nil {
++		_ = ln.Close()
++		return nil, fmt.Errorf("chmod 0600 unix socket %q: %w", cleaned, err)
++	}
++	fi, err := os.Lstat(cleaned)
++	if err != nil || fi.Mode()&os.ModeSocket == 0 || fi.Mode().Perm() != 0o600 {
++		_ = ln.Close()
++		return nil, fmt.Errorf("verify 0600 unix socket %q failed", cleaned)
++	}
++	return ln, nil
++}
+diff --git a/cmd/listen_unix_test.go b/cmd/listen_unix_test.go
+new file mode 100644
+index 0000000..7e90a5d
+--- /dev/null
++++ b/cmd/listen_unix_test.go
+@@ -0,0 +1,61 @@
++//go:build !windows
++
++package cmd
++
++import (
++	"os"
++	"path/filepath"
++	"testing"
++)
++
++func TestListenUnix(t *testing.T) {
++	base, err := os.MkdirTemp("", "ou-")
++	if err != nil {
++		t.Fatalf("mkdirtemp: %v", err)
++	}
++	t.Cleanup(func() { _ = os.RemoveAll(base) })
++
++	runtimeDir := filepath.Join(base, "rt")
++	sockPath := filepath.Join(runtimeDir, "ollama.sock")
++
++	ln, err := listenUnixSocket(sockPath)
++	if err != nil {
++		t.Fatalf("listenUnixSocket failed: %v", err)
++	}
++	defer ln.Close()
++
++	dirFi, err := os.Lstat(runtimeDir)
++	if err != nil {
++		t.Fatalf("lstat runtime dir: %v", err)
++	}
++	if dirFi.Mode().Perm() != 0o700 {
++		t.Fatalf("expected runtime dir mode 0700, got %o", dirFi.Mode().Perm())
++	}
++
++	sockFi, err := os.Lstat(sockPath)
++	if err != nil {
++		t.Fatalf("lstat socket: %v", err)
++	}
++	if sockFi.Mode()&os.ModeSocket == 0 {
++		t.Fatalf("expected socket mode, got %s", sockFi.Mode())
++	}
++	if sockFi.Mode().Perm() != 0o600 {
++		t.Fatalf("expected socket perm 0600, got %o", sockFi.Mode().Perm())
++	}
++
++	// Non-socket regular file must fail closed (never overwritten)
++	regularPath := filepath.Join(runtimeDir, "not-a-socket.sock")
++	if err := os.WriteFile(regularPath, []byte("keep"), 0o600); err != nil {
++		t.Fatalf("write regular file: %v", err)
++	}
++	if ln2, err := listenUnixSocket(regularPath); err == nil {
++		_ = ln2.Close()
++		t.Fatalf("expected non-socket path to be rejected")
++	}
++
++	// Relative path must fail closed
++	if ln3, err := listenUnixSocket("relative.sock"); err == nil {
++		_ = ln3.Close()
++		t.Fatalf("expected relative path to be rejected")
++	}
++}
+diff --git a/cmd/listen_windows.go b/cmd/listen_windows.go
+new file mode 100644
+index 0000000..bae0fe9
+--- /dev/null
++++ b/cmd/listen_windows.go
+@@ -0,0 +1,12 @@
++//go:build windows
++
++package cmd
++
++import (
++	"fmt"
++	"net"
++)
++
++func listenUnixSocket(sockPath string) (net.Listener, error) {
++	return nil, fmt.Errorf("unix:// OLLAMA_HOST is not supported on Windows: %q", sockPath)
++}
+diff --git a/discover/llama_server.go b/discover/llama_server.go
+index ba8ace5..d053ef5 100644
+--- a/discover/llama_server.go
++++ b/discover/llama_server.go
+@@ -15,6 +15,7 @@ import (
+ 	"strings"
+ 	"time"
+ 
++	"github.com/ollama/ollama/envconfig"
+ 	"github.com/ollama/ollama/llm"
+ 	"github.com/ollama/ollama/logutil"
+ 	"github.com/ollama/ollama/ml"
+@@ -52,17 +53,32 @@ func llamaServerDiscoverDevices(ctx context.Context, libDirs []string, extraEnvs
+ 		slog.Debug("llama-server device discovery took", "duration", time.Since(start), "libDirs", libDirs)
+ 	}()
+ 
+-	// Use a random port to avoid conflicts. The server may start listening
+-	// before it emits system_info, but we stop it as soon as we have the GPU
+-	// discovery output we need.
+-	port := 49152 + time.Now().UnixNano()%16383
+-	cmd := exec.CommandContext(ctx, llamaServer,
+-		"--port", strconv.FormatInt(port, 10),
+-		"--host", "127.0.0.1",
+-		"--no-webui",
+-		"--offline",
+-		"--verbose",
+-	)
++	var discoverArgs []string
++	var discoverSock string
++	if hostSock, ok := envconfig.UnixSocketPath(); ok {
++		discoverSock = filepath.Join(filepath.Dir(hostSock), fmt.Sprintf("discover-%d.sock", os.Getpid()))
++		_ = os.Remove(discoverSock)
++		defer func() { _ = os.Remove(discoverSock) }()
++		discoverArgs = []string{
++			"--host", discoverSock,
++			"--no-webui",
++			"--offline",
++			"--verbose",
++		}
++	} else {
++		// Use a random port to avoid conflicts. The server may start listening
++		// before it emits system_info, but we stop it as soon as we have the GPU
++		// discovery output we need.
++		port := 49152 + time.Now().UnixNano()%16383
++		discoverArgs = []string{
++			"--port", strconv.FormatInt(port, 10),
++			"--host", "127.0.0.1",
++			"--no-webui",
++			"--offline",
++			"--verbose",
++		}
++	}
++	cmd := exec.CommandContext(ctx, llamaServer, discoverArgs...)
+ 	cmd.WaitDelay = llamaServerDiscoveryWaitDelay
+ 	cmd.Env = os.Environ()
+ 
+diff --git a/envconfig/config.go b/envconfig/config.go
+index 119ffe7..53609d3 100644
+--- a/envconfig/config.go
++++ b/envconfig/config.go
+@@ -34,6 +34,15 @@ func Host() *url.URL {
+ 		defaultPort = "80"
+ 	case scheme == "https":
+ 		defaultPort = "443"
++	case scheme == "unix":
++		sockPath := strings.TrimSpace(hostport)
++		if sockPath != "" {
++			sockPath = filepath.Clean(sockPath)
++		}
++		return &url.URL{
++			Scheme: "unix",
++			Path:   sockPath,
++		}
+ 	}
+ 
+ 	hostport, path, _ := strings.Cut(hostport, "/")
+@@ -59,12 +68,25 @@ func Host() *url.URL {
+ 	}
+ }
+ 
++// UnixSocketPath returns the cleaned filesystem path when OLLAMA_HOST specifies
++// a unix:// AF_UNIX socket (for example unix:///data/user/0/network.awai.inference.broker/files/runtime/ollama.sock).
++func UnixSocketPath() (string, bool) {
++	u := Host()
++	if u.Scheme != "unix" || u.Path == "" {
++		return "", false
++	}
++	return filepath.Clean(u.Path), true
++}
++
+ // ConnectableHost returns Host() with unspecified bind addresses (0.0.0.0, ::)
+ // replaced by the corresponding loopback address (127.0.0.1, ::1).
+ // Unspecified addresses are valid for binding a server socket but not for
+ // connecting as a client, which fails on Windows.
+ func ConnectableHost() *url.URL {
+ 	u := Host()
++	if u.Scheme == "unix" {
++		return u
++	}
+ 	host, port, err := net.SplitHostPort(u.Host)
+ 	if err != nil {
+ 		return u
+diff --git a/llm/llama_binary.go b/llm/llama_binary.go
+index 2108752..ea18a0d 100644
+--- a/llm/llama_binary.go
++++ b/llm/llama_binary.go
+@@ -117,6 +117,16 @@ func llamaCppBinaryCandidates(name string, search llamaCppBinarySearch) []string
+ 		exeDir := filepath.Dir(search.executable)
+ 		addPackagedLayoutDirs(exeDir)
+ 		addLocalLayoutDirs(exeDir)
++		if goos == "android" {
++			add(exeDir)
++			if name == "llama-server" {
++				apkPath := filepath.Clean(filepath.Join(exeDir, "libllama_server.so"))
++				if !seen[apkPath] {
++					seen[apkPath] = true
++					candidates = append(candidates, apkPath)
++				}
++			}
++		}
+ 	}
+ 	if search.workingDir != "" {
+ 		addLocalLayoutDirs(search.workingDir)
+diff --git a/llm/llama_server.go b/llm/llama_server.go
+index d4a6dd6..1c17c27 100644
+--- a/llm/llama_server.go
++++ b/llm/llama_server.go
+@@ -148,6 +148,7 @@ func llamaServerRepeatLastN(repeatLastN, numCtx int) int {
+ // It communicates with llama-server over HTTP.
+ type llamaServerRunner struct {
+ 	port               int
++	socketPath         string
+ 	cmd                *exec.Cmd
+ 	done               chan struct{}
+ 	doneErr            error
+@@ -225,6 +226,30 @@ func newLlamaServerHTTPClient() *http.Client {
+ 	}
+ }
+ 
++func newLlamaServerUnixHTTPClient(socketPath string) *http.Client {
++	dialer := &net.Dialer{}
++	return &http.Client{
++		Transport: &http.Transport{
++			DisableKeepAlives:   false,
++			MaxIdleConns:        4,
++			MaxIdleConnsPerHost: 4,
++			Proxy:               nil,
++			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
++				return dialer.DialContext(ctx, "unix", socketPath)
++			},
++		},
++	}
++}
++
++var llamaServerUnixSeq atomic.Uint64
++
++func (s *llamaServerRunner) endpointURL(path string) string {
++	if s.socketPath != "" {
++		return "http://llama-server" + path
++	}
++	return fmt.Sprintf("http://127.0.0.1:%d%s", s.port, path)
++}
++
+ var defaultLlamaServerHTTPClient = newLlamaServerHTTPClient()
+ 
+ func (s *llamaServerRunner) httpClient() *http.Client {
+@@ -399,34 +424,47 @@ func FindLlamaServer() (string, error) {
+ }
+ 
+ // startLlamaServer spawns the upstream llama-server process with appropriate CLI flags.
+-func startLlamaServer(launch llamaServerLaunchConfig, out io.Writer) (cmd *exec.Cmd, port int, err error) {
++func startLlamaServer(launch llamaServerLaunchConfig, out io.Writer) (cmd *exec.Cmd, port int, socketPath string, err error) {
+ 	exe, err := FindLlamaServer()
+ 	if err != nil {
+-		return nil, 0, err
++		return nil, 0, "", err
+ 	}
+ 
+-	// Allocate a port
+-	port = 0
+-	if a, err := net.ResolveTCPAddr("tcp", "localhost:0"); err == nil {
+-		var l *net.TCPListener
+-		if l, err = net.ListenTCP("tcp", a); err == nil {
+-			port = l.Addr().(*net.TCPAddr).Port
+-			l.Close()
++	var params []string
++	if hostSock, ok := envconfig.UnixSocketPath(); ok {
++		socketPath = filepath.Join(filepath.Dir(hostSock), fmt.Sprintf("runner-%d-%d.sock", os.Getpid(), llamaServerUnixSeq.Add(1)))
++		_ = os.Remove(socketPath)
++		params = []string{
++			"--model", launch.modelPath,
++			"--host", socketPath,
++			"--no-webui",
++			"--offline",
++			"-c", strconv.Itoa(launch.opts.NumCtx * launch.numParallel),
++		}
++	} else {
++		// Allocate a port
++		port = 0
++		if a, err := net.ResolveTCPAddr("tcp", "localhost:0"); err == nil {
++			var l *net.TCPListener
++			if l, err = net.ListenTCP("tcp", a); err == nil {
++				port = l.Addr().(*net.TCPAddr).Port
++				l.Close()
++			}
++		}
++		if port == 0 {
++			slog.Debug("ResolveTCPAddr failed, using random port")
++			port = rand.Intn(65535-49152) + 49152
+ 		}
+-	}
+-	if port == 0 {
+-		slog.Debug("ResolveTCPAddr failed, using random port")
+-		port = rand.Intn(65535-49152) + 49152
+-	}
+ 
+-	// Build CLI flags — minimal set, let llama-server auto-detect the rest
+-	params := []string{
+-		"--model", launch.modelPath,
+-		"--port", strconv.Itoa(port),
+-		"--host", "127.0.0.1",
+-		"--no-webui",
+-		"--offline",
+-		"-c", strconv.Itoa(launch.opts.NumCtx * launch.numParallel),
++		// Build CLI flags — minimal set, let llama-server auto-detect the rest
++		params = []string{
++			"--model", launch.modelPath,
++			"--port", strconv.Itoa(port),
++			"--host", "127.0.0.1",
++			"--no-webui",
++			"--offline",
++			"-c", strconv.Itoa(launch.opts.NumCtx * launch.numParallel),
++		}
+ 	}
+ 	// The questions of a decision request share their prompt only while they
+ 	// run in parallel slots. Their prompts rarely repeat across requests, and
+@@ -495,15 +533,21 @@ func startLlamaServer(launch llamaServerLaunchConfig, out io.Writer) (cmd *exec.
+ 	slog.Debug("subprocess", "", filteredEnv(cmd.Env))
+ 
+ 	if err = cmd.Start(); err != nil {
+-		return nil, 0, err
++		if socketPath != "" {
++			_ = os.Remove(socketPath)
++		}
++		return nil, 0, "", err
+ 	}
+ 
+ 	if err = AddRunnerToJob(cmd.Process.Pid); err != nil {
+ 		_ = cmd.Process.Kill()
+ 		_ = cmd.Wait()
+-		return nil, 0, fmt.Errorf("assign llama-server to runner job: %w", err)
++		if socketPath != "" {
++			_ = os.Remove(socketPath)
++		}
++		return nil, 0, "", fmt.Errorf("assign llama-server to runner job: %w", err)
+ 	}
+-	return cmd, port, nil
++	return cmd, port, socketPath, nil
+ }
+ 
+ // SetupLlamaServerCommandEnv configures the environment for a llama-server
+@@ -1102,28 +1146,35 @@ func legacyEmbeddingsWereRaw(kv *gguf.Metadata) bool {
+ }
+ 
+ func (s *llamaServerRunner) startProcess() error {
+-	cmd, port, err := startLlamaServer(s.launch, s.output)
++	cmd, port, socketPath, err := startLlamaServer(s.launch, s.output)
+ 	if err != nil {
+ 		return err
+ 	}
+ 
+ 	s.cmd = cmd
+ 	s.port = port
++	s.socketPath = socketPath
++	if socketPath != "" {
++		s.client = newLlamaServerUnixHTTPClient(socketPath)
++	}
+ 	s.done = make(chan struct{})
+ 	s.doneErr = nil
+ 	s.loadStart = time.Now()
+ 	s.startLoadTracking(s.loadStart)
+ 
+ 	// Reap subprocess when it exits.
+-	go func(cmd *exec.Cmd, done chan struct{}) {
++	go func(cmd *exec.Cmd, done chan struct{}, sock string) {
+ 		err := cmd.Wait()
++		if sock != "" {
++			_ = os.Remove(sock)
++		}
+ 		s.doneErr = err
+ 		if msg := s.lastErrMsg(); err != nil && msg != "" {
+ 			slog.Error("llama-server terminated", "error", err, "exit", ExitStatusFromError(err))
+ 			s.doneErr = errors.New(msg)
+ 		}
+ 		close(done)
+-	}(s.cmd, s.done)
++	}(s.cmd, s.done, socketPath)
+ 
+ 	return nil
+ }
+@@ -1303,7 +1354,7 @@ func (s *llamaServerRunner) getServerStatus(ctx context.Context) (ServerStatus,
+ 		return ServerStatusError, fmt.Errorf("llama-server process no longer running: %s %s", ExitStatus(s.cmd.ProcessState.ExitCode()), msg)
+ 	}
+ 
+-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/health", s.port), nil)
++	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.endpointURL("/health"), nil)
+ 	if err != nil {
+ 		return ServerStatusError, fmt.Errorf("error creating health request: %v", err)
+ 	}
+@@ -1313,7 +1364,9 @@ func (s *llamaServerRunner) getServerStatus(ctx context.Context) (ServerStatus,
+ 		if errors.Is(err, context.DeadlineExceeded) {
+ 			return ServerStatusNotResponding, errors.New("server not responding")
+ 		}
+-		if strings.Contains(err.Error(), "connection refused") {
++		if strings.Contains(err.Error(), "connection refused") ||
++			errors.Is(err, os.ErrNotExist) ||
++			strings.Contains(err.Error(), "no such file or directory") {
+ 			return ServerStatusNotResponding, errors.New("connection refused")
+ 		}
+ 		return ServerStatusError, fmt.Errorf("health resp: %w", err)
+@@ -1558,7 +1611,7 @@ func (s *llamaServerRunner) schemaGrammar(ctx context.Context, schema json.RawMe
+ 	if err != nil {
+ 		return "", fmt.Errorf("failed to marshal grammar request: %v", err)
+ 	}
+-	endpoint := fmt.Sprintf("http://127.0.0.1:%d/completion", s.port)
++	endpoint := s.endpointURL("/completion")
+ 	serverReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+ 	if err != nil {
+ 		return "", fmt.Errorf("error creating grammar request: %v", err)
+@@ -1824,7 +1877,7 @@ func (s *llamaServerRunner) Completion(ctx context.Context, req CompletionReques
+ 		return fmt.Errorf("failed to marshal completion request: %v", err)
+ 	}
+ 
+-	endpoint := fmt.Sprintf("http://127.0.0.1:%d/completion", s.port)
++	endpoint := s.endpointURL("/completion")
+ 	serverReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, buffer)
+ 	if err != nil {
+ 		return fmt.Errorf("error creating completion request: %v", err)
+@@ -2049,7 +2102,7 @@ func (s *llamaServerRunner) ApplyChatTemplate(ctx context.Context, req ChatReque
+ 		return "", fmt.Errorf("failed to marshal chat template request: %v", err)
+ 	}
+ 
+-	endpoint := fmt.Sprintf("http://127.0.0.1:%d/apply-template", s.port)
++	endpoint := s.endpointURL("/apply-template")
+ 	serverReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+ 	if err != nil {
+ 		return "", fmt.Errorf("error creating chat template request: %v", err)
+@@ -2136,7 +2189,7 @@ func (s *llamaServerRunner) Chat(ctx context.Context, req ChatRequest, fn func(C
+ 		return fmt.Errorf("failed to marshal chat request: %v", err)
+ 	}
+ 
+-	endpoint := fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", s.port)
++	endpoint := s.endpointURL("/v1/chat/completions")
+ 	serverReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, buffer)
+ 	if err != nil {
+ 		return fmt.Errorf("error creating chat request: %v", err)
+@@ -2594,7 +2647,7 @@ func (s *llamaServerRunner) Embedding(ctx context.Context, input string, media [
+ 	}
+ 
+ 	// Use /v1/embeddings (OAI-compatible) to get tokens_evaluated in the response
+-	r, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/v1/embeddings", s.port), bytes.NewBuffer(data))
++	r, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpointURL("/v1/embeddings"), bytes.NewBuffer(data))
+ 	if err != nil {
+ 		return nil, 0, fmt.Errorf("error creating embed request: %w", err)
+ 	}
+@@ -2731,7 +2784,7 @@ func (s *llamaServerRunner) tokenize(ctx context.Context, content any, addSpecia
+ 		return nil, err
+ 	}
+ 
+-	r, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/tokenize", s.port), bytes.NewBuffer(data))
++	r, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpointURL("/tokenize"), bytes.NewBuffer(data))
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -2774,7 +2827,7 @@ func (s *llamaServerRunner) Detokenize(ctx context.Context, tokens []int) (strin
+ 		return "", err
+ 	}
+ 
+-	r, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/detokenize", s.port), bytes.NewBuffer(data))
++	r, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpointURL("/detokenize"), bytes.NewBuffer(data))
+ 	if err != nil {
+ 		return "", err
+ 	}
+@@ -2824,6 +2877,9 @@ func (s *llamaServerRunner) stopProcess() error {
+ 		}
+ 		slog.Debug("llama-server stopped", "pid", s.Pid())
+ 	}
++	if s.socketPath != "" {
++		_ = os.Remove(s.socketPath)
++	}
+ 	return nil
+ }
+ 
+diff --git a/server/codex_proxy.go b/server/codex_proxy.go
+index 3e6779e..1d87915 100644
+--- a/server/codex_proxy.go
++++ b/server/codex_proxy.go
+@@ -17,6 +17,12 @@ const (
+ )
+ 
+ func newCodexDesktopProxy() (http.Handler, error) {
++	if _, ok := envconfig.UnixSocketPath(); ok {
++		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
++			http.Error(w, "codex desktop proxy disabled in unix socket mode", http.StatusForbidden)
++		}), nil
++	}
++
+ 	home, err := os.UserHomeDir()
+ 	if err != nil {
+ 		slog.Warn("failed to find home directory for Codex proxy", "error", err)

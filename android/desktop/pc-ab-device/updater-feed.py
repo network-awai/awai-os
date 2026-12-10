@@ -66,21 +66,37 @@ def configure_release(checkout, url):
     apply = [*git, "apply", "--unidiff-zero"]
     generic = str(patch_dir / "updater-generic-auto-maintenance.patch")
     maintenance = str(patch_dir / "updater-pc-maintenance.patch")
+    # Applied last: it edits lines the maintenance patch adds, so once it is in, the
+    # reverse checks of the earlier patches no longer pass.
+    default_on = str(patch_dir / "updater-pc-default-on.patch")
+    current_build = str(patch_dir / "updater-current-local-build.patch")
 
-    if subprocess.run([*apply, "--reverse", "--check", generic],
-                      capture_output=True).returncode == 0:
+    has_default_on = subprocess.run([*apply, "--reverse", "--check", default_on],
+                                    capture_output=True).returncode == 0
+    has_current_build = subprocess.run([*apply, "--reverse", "--check", current_build],
+                                       capture_output=True).returncode == 0
+    if has_default_on and has_current_build:
         configure(checkout, url)
         return
 
-    pending = [generic]
-    if subprocess.run([*apply, "--reverse", "--check", maintenance],
-                      capture_output=True).returncode != 0:
-        pending = [
-            str(patch_dir / "updater-empty-feed-withdrawal.patch"),
-            str(patch_dir / "updater-serialize-ab-preparation.patch"),
-            maintenance,
-            generic,
-        ]
+    pending = []
+    if not has_default_on:
+        pending = [default_on]
+        if subprocess.run([*apply, "--reverse", "--check", generic],
+                          capture_output=True).returncode != 0:
+            pending = [generic, default_on]
+            if subprocess.run([*apply, "--reverse", "--check", maintenance],
+                              capture_output=True).returncode != 0:
+                pending = [
+                    str(patch_dir / "updater-empty-feed-withdrawal.patch"),
+                    str(patch_dir / "updater-serialize-ab-preparation.patch"),
+                    maintenance,
+                    generic,
+                    default_on,
+                ]
+    if not has_current_build:
+        pending.append(current_build)
+
     applied = []
     try:
         for patch in pending:
