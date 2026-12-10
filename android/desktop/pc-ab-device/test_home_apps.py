@@ -284,6 +284,15 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_yotei_marks_past_events(self):
+        # AWAI-4358 D68: past events looked the same as upcoming ones.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        self.assertIn("const past=event.at<Date.now();const li=el('li',past?'event past':'event');", js)
+        self.assertIn("yoteiPast: 'Past',", js)
+        self.assertIn("yoteiPast: '終了',", js)
+        self.assertIn(".event.past h2 { color:var(--muted); }", css)
+
     def test_torihiki_back_returns_to_trade_tab_first(self):
         # AWAI-4358 D67: Back on the Chart or Account tab finished the activity.
         js = (BUILD_PY.parent / "client/client.js").read_text()

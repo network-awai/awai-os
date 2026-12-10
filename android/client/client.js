@@ -139,6 +139,7 @@ function homeCopy(lang) {
       yoteiDeleteConfirm: 'Delete this event?',
       yoteiDeleteYes: 'Delete',
       yoteiKeep: 'Keep',
+      yoteiPast: 'Past',
       yoteiEmpty: 'No events yet. Events you add are saved on this device.',
       yoteiNoSync: 'This version does not send notifications or sync with other services.',
       yoteiName: 'Event name',
@@ -190,6 +191,7 @@ function homeCopy(lang) {
     yoteiDeleteConfirm: 'この予定を削除しますか？',
     yoteiDeleteYes: '削除',
     yoteiKeep: '残す',
+    yoteiPast: '終了',
     yoteiEmpty: 'まだ予定はありません。追加した予定はこの端末に保存されます。',
     yoteiNoSync: '通知の配信・外部同期は、この版では行いません。',
     yoteiName: '予定の名前',
@@ -343,7 +345,9 @@ function hourOpts(){return is24h()?{hourCycle:'h23'}:{hour12:true};}
 // (one shared formatter: 0-13 ms). The list is also rebuilt after every delete.
 // AWAI-4358 D55: the delete confirmation removes itself on close, like the event form; Android BACK (cancel) used to
 // leave a closed <dialog> in the page until Yotei restarted.
-function yotei(){const yt=homeCopy(uiLocale());const p=page('Yotei',mode==='yotei'?null:()=>navigate('library'));const add=button(yt.yoteiAdd,()=>eventForm());add.id='yotei-add';p.append(el('p','muted',yt.scheduleTitle),add);const events=readLocal('itonami.yotei.events.v1',[]);const list=el('ul','events');const at=new Intl.DateTimeFormat(yt.intlLocale,{dateStyle:'medium',timeStyle:'short',...hourOpts()});for(const [i,event] of events.entries()){const li=el('li','event');li.append(el('p','label primary-text',at.format(new Date(event.at))),el('h2','',event.title),button(yt.yoteiDelete,()=>{const d=document.createElement('dialog');d.append(el('h2','',yt.yoteiDeleteConfirm),el('p','muted',event.title),button(yt.yoteiDeleteYes,()=>{saveEvents(events.filter(x=>x.id!==event.id));d.close();d.remove();render();refocus(i);},'button danger'),button(yt.yoteiKeep,()=>{d.close();d.remove();},'button tonal'));d.lastChild.autofocus=true;document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();},'button text'));list.append(li);}if(!events.length)p.append(el('p','empty muted',yt.yoteiEmpty));p.append(list,el('p','caption muted',yt.yoteiNoSync));}
+// AWAI-4358 D68: a past event looked the same as the upcoming ones and was listed first. It is marked Past and muted,
+// as the domain already treats it (next-event skips it).
+function yotei(){const yt=homeCopy(uiLocale());const p=page('Yotei',mode==='yotei'?null:()=>navigate('library'));const add=button(yt.yoteiAdd,()=>eventForm());add.id='yotei-add';p.append(el('p','muted',yt.scheduleTitle),add);const events=readLocal('itonami.yotei.events.v1',[]);const list=el('ul','events');const at=new Intl.DateTimeFormat(yt.intlLocale,{dateStyle:'medium',timeStyle:'short',...hourOpts()});for(const [i,event] of events.entries()){const past=event.at<Date.now();const li=el('li',past?'event past':'event');li.append(el('p',past?'label muted':'label primary-text',past?`${yt.yoteiPast} · ${at.format(new Date(event.at))}`:at.format(new Date(event.at))),el('h2','',event.title),button(yt.yoteiDelete,()=>{const d=document.createElement('dialog');d.append(el('h2','',yt.yoteiDeleteConfirm),el('p','muted',event.title),button(yt.yoteiDeleteYes,()=>{saveEvents(events.filter(x=>x.id!==event.id));d.close();d.remove();render();refocus(i);},'button danger'),button(yt.yoteiKeep,()=>{d.close();d.remove();},'button tonal'));d.lastChild.autofocus=true;document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();},'button text'));list.append(li);}if(!events.length)p.append(el('p','empty muted',yt.yoteiEmpty));p.append(list,el('p','caption muted',yt.yoteiNoSync));}
 // AWAI-4358 D46: with the on-screen keyboard up, a tap on Save or Cancel first moved focus off the name field; committing the
 // keyboard's composing text then scrolled the dialog by about 84px before the click, so the click hit the form and the first
 // tap did nothing (any name with a space). Keeping focus in the field until the click lands makes the first tap work.
