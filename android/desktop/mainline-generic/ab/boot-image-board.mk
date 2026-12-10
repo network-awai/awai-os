@@ -42,6 +42,13 @@ BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_AVB_ENABLE := true
 BOARD_VENDOR_SEPOLICY_DIRS += device/mainline/generic/awai-ab/sepolicy
 
+ifeq ($(AWAI_GENERIC_AB_VENDOR_BOOT_RECOVERY),true)
+  BOARD_USES_RECOVERY_AS_BOOT :=
+  BOARD_RECOVERYIMAGE_PARTITION_SIZE :=
+  BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
+  BOARD_INCLUDE_RECOVERY_RAMDISK_IN_VENDOR_BOOT := true
+endif
+
 # First-stage init needs the NVMe disk before it can mount the A/B partitions.
 # The Generic boot module collector already includes the NVMe driver and dependencies.
 BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := $(filter-out nvme.ko,$(BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD)) nvme.ko
@@ -56,6 +63,7 @@ ifeq ($(TARGET_BUILD_VARIANT),user)
     TARGET_PRODUCT_PROP := $(filter-out device/mainline/generic/configs/properties/product.prop,$(TARGET_PRODUCT_PROP))
     awai_ab_loader_settings += androidboot.insecure_adb=% androidboot.first_stage_console=%
 endif
-BOARD_KERNEL_CMDLINE := $(filter-out $(awai_ab_loader_settings),$(BOARD_KERNEL_CMDLINE))
+# The A/B product carries PC firmware in the AVB-verified vendor partition.
+BOARD_KERNEL_CMDLINE := $(filter-out $(awai_ab_loader_settings) firmware_class.path=%,$(BOARD_KERNEL_CMDLINE)) firmware_class.path=/vendor/firmware
 BOARD_BOOTCONFIG := $(filter-out $(awai_ab_loader_settings),$(BOARD_BOOTCONFIG))
 BOARD_BOOTCONFIG += androidboot.fstab_suffix=generic_awai_ab

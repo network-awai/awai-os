@@ -47,6 +47,13 @@ when the names differ from `card0` and `renderD128`. The staged SELinux labels
 cover the GPU attributes Mesa uses for identification. Record the device evidence
 used for the input with the candidate.
 
+For a Radeon and Realtek shipment build, pass `--pc-firmware "$LINUX_FIRMWARE_SRC"`
+on stage, check, and unstage. The source must contain the Linux firmware revision
+pinned by `android/desktop/pc-ab-device/pc-firmware.py`. The Generic A/B product
+installs these inputs in the AVB-protected vendor image. Verify the staged
+target-files using `pc-firmware.py verify --generic "$TARGET_FILES" "$LINUX_FIRMWARE_SRC"`
+before signing.
+
 The script adds the separate `lineage_Generic_x86_64_awai_ab` product while
 retaining the `Generic_x86_64` Android device identity. Its BoardConfig
 only applies to that product. The pinned source still has its legacy
@@ -110,6 +117,23 @@ handoff remain required for installation and OTA. The build configuration
 does not extend the partition list to EFI, legacy data, or the newly
 planned A/B data partitions. The stock Generic product keeps its prior
 build behavior.
+
+## Android Recovery in the vendor boot slots
+
+For a 7735HS Recovery candidate, add
+`AWAI_GENERIC_AB_VENDOR_BOOT_RECOVERY := true` to the private candidate
+BoardConfig inputs. The AOSP build then produces a type `RECOVERY` vendor
+ramdisk fragment for the existing `vendor_boot_a/b` partitions. Check the
+signed `vendor_boot.img` with the build's `unpack_bootimg` and verify the
+fragment contents and partition capacity. Since the layout has no standalone
+`recovery.img`, the target-files metadata can still contain `no_recovery=true`.
+
+The product EFI must load the AVB-verified Recovery fragment for the chosen
+slot and leave it out during normal boot. Accept on the same physical 7735HS
+with Secure Boot enforced, using the product EFI from the internal NVMe.
+Record Recovery entry, subsequent normal boot via `Reboot system now`, and
+retention of a test file in userdata. Track this separately from the
+independent diagnostic EFI.
 
 ## Include signed standard apps
 

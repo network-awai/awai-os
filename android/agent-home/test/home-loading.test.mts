@@ -12,14 +12,17 @@ const css = fs.readFileSync(new URL("../agent-home.css", import.meta.url), "utf8
 const loading = src.slice(src.indexOf("function HomeLoading("), src.indexOf("function useNow("));
 
 test("the loading branch renders the Home layout, not a bare muted line", () => {
-  assert.match(src, /if \(!d\) return <HomeLoading /);
+  assert.match(src, /if \(!d \|\| waiting\) return <HomeLoading /);
+  // D86: every query must have returned; D85: the placeholder's clock follows the 12/24-hour setting.
+  for (const q of ["agents", "apps", "events"]) assert.ok(src.includes(`(${q}Data === undefined && ${q}.isLoading)`), q);
+  assert.match(entry, /is24HourHint=\{/);
   assert.doesNotMatch(src, /aria-busy="true"><p className="ah-muted">\{t\.loading\}/);
 });
 
 test("the loading layout keeps clock, dock, a status for screen readers and busy state", () => {
   assert.ok(loading.length > 0, "HomeLoading must be defined");
   assert.match(loading, /aria-busy="true"/);
-  assert.match(loading, /<Clock t=\{t\} now=\{now\} \/>/);
+  assert.match(loading, /<Clock t=\{t\} now=\{now\} is24Hour=\{is24Hour\} \/>/);
   assert.match(loading, /<Dock t=\{t\} actions=\{actions\} \/>/);
   assert.match(loading, /<p className="ah-sr" role="status">\{t\.loading\}<\/p>/);
   assert.match(loading, /ah-skel/);

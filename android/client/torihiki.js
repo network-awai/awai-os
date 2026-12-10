@@ -256,6 +256,24 @@ async function boundedJson(response) {
   return JSON.parse(await boundedText(response));
 }
 
+// AWAI-4358 D87: what a failure says. The browser's own text ("Failed to fetch", a JSON parse error) was shown as is,
+// in English on a Japanese screen too.
+const NOT_SENT = /not approved|awaiting consent/;
+export function failureText(e) {
+  const m = e?.message || '';
+  if (/awaiting consent/.test(m)) return L('別の確認画面が開いています。', 'Another confirmation is open.');
+  if (e?.name === 'TypeError' && /fetch|network/i.test(m)) return L('ノードに接続できません。ネットワーク接続を確認してください。', 'The node could not be reached. Check the network connection.');
+  if (e?.name === 'SyntaxError') return L('ノードの応答を確認できません。', 'The node response could not be confirmed.');
+  return m || L('理由は不明です。', 'The reason is unknown.');
+}
+// AWAI-4358 D88: after a POST leaves, a lost connection or an unreadable answer does not show whether the node took it.
+export function markSendFailure(e) { if (e && !NOT_SENT.test(e.message || '')) e.outcomeUnknown = true; return e; }
+export function sendFailureNotice(e) {
+  return e?.outcomeUnknown
+    ? { tone: 'error', title: L('送信の結果を確認できません', 'It is not known whether this was sent'), body: L(`${failureText(e)} ノードに届いた可能性があります。もう一度送る前に、口座を取得して確認してください。`, `${failureText(e)} The node may have received it. Get the account and check before sending again.`) }
+    : { tone: 'error', title: L('送信できませんでした', 'Could not send'), body: failureText(e) };
+}
+
 export function createTorihiki(base, appOrigin = location.origin, consentHost = createClientConsentHost()) {
   const runtime = torihikiRuntime(base);
   if (clientRuntimeProblems(runtime, [READ, TRADE], appOrigin).length) throw Error(L('Torihiki の通信宣言を確認できません。', 'Torihiki\'s network declaration could not be confirmed.'));
@@ -271,7 +289,7 @@ export function createTorihiki(base, appOrigin = location.origin, consentHost = 
       : operation === 'read-book' ? bookView(body) : operation === 'read-trades' ? tradesView(body)
       : operation.startsWith('read-candles-') ? candlesView(body) : accountView(body, account);
   }
-  /** Sign and send one transaction. `head` must be this session's /head read and name a devnet. */
+  /** Sign and send one transaction. A failure once the request may have left carries `outcomeUnknown`. `head` must be this session's /head read and name a devnet. */
   async function submit(operation, key, head, nonce, t) {
     const kind = { 'request-devnet-funds': 'deposit', 'submit-order': 'order', 'cancel-all': 'cancel-all' }[operation];
     if (!kind || capability(operation) !== TRADE || t?.tx !== kind) throw Error(L('未宣言の操作です。', 'This operation is not declared.'));
@@ -279,9 +297,11 @@ export function createTorihiki(base, appOrigin = location.origin, consentHost = 
     const protocol = protocolFor(head);
     if (!protocol.txs.includes(kind)) throw Error(L('このノードはこの取引に対応していません。何も送信していません。', 'This node does not support this transaction. Nothing was sent.'));
     const envelope = await signEnvelope(key, head.chainId, nonce, t, protocol.fields);
-    const response = await broker.invoke({ capability: TRADE, service: SERVICE, operation },
-      { input: TX_URL, init: { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(envelope) } });
-    return txView(response.status, JSON.parse(await boundedText(response)));
+    try {
+      const response = await broker.invoke({ capability: TRADE, service: SERVICE, operation },
+        { input: TX_URL, init: { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(envelope) } });
+      return txView(response.status, JSON.parse(await boundedText(response)));
+    } catch (e) { throw markSendFailure(e); }
   }
   return { runtime, read, submit };
 }
@@ -389,8 +409,8 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
     const h = root.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   }
   function noticeFor(e, retry) {
-    return denied(e) ? { tone: 'info', title: L('拒否しました', 'Declined'), body: state.at ? L(`何も送信していません。表示中の値は ${time(state.at)} の取得のままです。`, `Nothing was sent. The values shown are still from ${time(state.at)}.`) : L('何も送信していません。必要なときにもう一度取得できます。', 'Nothing was sent. You can get the data again when you need it.') }
-      : { tone: 'error', title: L('取得できませんでした', 'Could not get the data'), body: L(`${e.message} 値は推測しません。`, `${e.message} Values are not guessed.`), retry };
+    return denied(e) ? { tone: 'info', title: L('拒否しました', 'Declined'), body: state.at ? L(`拒否した取得は送信していません。表示中の値は ${time(state.at)} の取得のままです。`, `The declined request was not sent. The values shown are from ${time(state.at)}.`) : L('何も送信していません。必要なときにもう一度取得できます。', 'Nothing was sent. You can get the data again when you need it.') }
+      : { tone: 'error', title: L('取得できませんでした', 'Could not get the data'), body: L(`${failureText(e)} 値は推測しません。`, `${failureText(e)} Values are not guessed.`), retry };
   }
   /** Run reads one after another; each is its own consent. Stops at the first denial or error. */
   async function fetchAll(ops) {
@@ -588,7 +608,7 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
       if (!isDevnet(state.head.chainId)) throw Error(L(`接続先のチェーン（${state.head.chainId}）は devnet ではないため署名しません。`, `The connected chain (${state.head.chainId}) is not devnet, so nothing is signed.`));
       protocolFor(state.head);
       go();
-    } catch (e) { state.notice = denied(e) ? noticeFor(e) : { tone: 'error', title: L('送信できません', 'Cannot send'), body: e.message }; draw(); }
+    } catch (e) { state.notice = denied(e) ? noticeFor(e) : { tone: 'error', title: L('送信できません', 'Cannot send'), body: failureText(e) }; draw(); }
   }
   // The person checks what will be signed here; the broker's trusted consent then decides whether it is sent.
   function confirmSign(title, lines, go) {
@@ -605,7 +625,7 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
       state.lastTx = { operation, summary, ...r, at: new Date() }; state.notice = null;
       if (toTrade) { state.view = null; state.tab = 'trade'; }
       notify(r.ok ? L(`${summary}を送信しました（ブロック ${r.height}）`, `Sent ${summary} (block ${r.height})`) : L(`受け付けられませんでした: ${REASON_TEXT_OF()[r.reason] || r.reason || '理由不明'}`, `Not accepted: ${REASON_TEXT_OF()[r.reason] || r.reason || 'Unknown reason'}`), !r.ok);
-    } catch (e) { state.notice = denied(e) ? { tone: 'info', title: L('送信をやめました', 'Sending cancelled'), body: L('何も送信していません。署名は破棄しました。', 'Nothing was sent. The signature was discarded.') } : { tone: 'error', title: L('送信できませんでした', 'Could not send'), body: e.message }; }
+    } catch (e) { state.notice = denied(e) ? { tone: 'info', title: L('送信をやめました', 'Sending cancelled'), body: L('何も送信していません。署名は破棄しました。', 'Nothing was sent. The signature was discarded.') } : sendFailureNotice(e); }
     draw();
   }
 }

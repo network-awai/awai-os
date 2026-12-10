@@ -43,7 +43,7 @@ Keeps worktrees (Mac and gad together) at 20 on average and 30 at most, and each
 | `supervisor/supervisor.mts` | `measure`, and `collect --apply`, which removes what the worktree collection rule allows |
 | `supervisor/ontology.mts` | The OSDK types and actions for what they record |
 | `skills/worktree-finish/` | The worker: commit, push, PR, merge |
-| `bot/` | The supervising bot's profile, and the launch agent that measures and collects every 30 minutes, and waits while the Mac is busy |
+| `bot/` | The supervising bot's profile, and the launch agent that measures and collects every 30 minutes, and waits while the Mac is busy; a second agent, every 2 minutes, reads what the CPU, memory, disk, network and energy go to (`collector/activity.py`, the counters behind Activity Monitor) and moves headless Chrome that draws on the CPU to the low-power cores (undo: `supervisor.mts cpu --release`, after unloading it) |
 
 `collect` removes a worktree only if it is clean, its HEAD is a merged PR's head or is in the default branch, no PR is open, nothing has used it
 for 6 hours, no process names it, and no ignored file would be lost. If only evidence is left (`.agent-output/`), that moves to
