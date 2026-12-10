@@ -3,7 +3,7 @@
 // Everything on screen is an OSDK object loaded through useOsdkObjects from the on-device engine
 // (src/engine.ts): the agents, the apps, this device and the agenda. Buttons call host operations that
 // client.js passes in (launch an app, open the store); the component itself never reaches the network.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useOsdkObjects } from "@osdk/react";
 import { STORE_PACKAGE, formatClock, formatEventTime, msToNextMinute } from "./engine.ts";
 import { HomeAgendaEvent, HomeAgent, HomeApp, HomeDevice } from "./ontology.ts";
@@ -118,14 +118,27 @@ function Section({ title, children, className = "" }: { title: string; children:
 // AWAI-4358 D22: same rule as setupLang and client.js: Japanese for ja, English for every other locale.
 export function homeLang(locale: string): "ja" | "en" { return String(locale).toLowerCase().startsWith("ja") ? "ja" : "en"; }
 
+function useKept<T>(data: T | undefined): T | undefined {
+  const kept = useRef<T | undefined>(undefined);
+  if (data !== undefined) kept.current = data;
+  return data ?? kept.current;
+}
+
 export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActions; lang?: Lang; pcHint?: boolean }) {
   const device = useOsdkObjects(HomeDevice);
   const agents = useOsdkObjects(HomeAgent);
   const apps = useOsdkObjects(HomeApp, { orderBy: { label: "asc" } } as never);
   const events = useOsdkObjects(HomeAgendaEvent, { orderBy: { at: "asc" } } as never);
   const now = useNow();
+  // AWAI-4358 D73: an app install, update or removal gives Home a new snapshot and entry.tsx a new OSDK client, so
+  // every query starts empty again. Home then painted its loading layout for a frame (cards and icons blank, the clock
+  // in 24-hour form). Keep showing the last loaded objects until the new client's queries return.
+  const deviceData = useKept(device.data);
+  const agentsData = useKept(agents.data);
+  const appsData = useKept(apps.data);
+  const eventsData = useKept(events.data);
 
-  const d = device.data?.[0] as Record<string, string> | undefined;
+  const d = deviceData?.[0] as Record<string, string> | undefined;
   // Before HomeDevice loads, use the page language (client.js sets <html lang>) instead of assuming Japanese,
   // so the loading state matches the UI locale (AWAI-4358: "読み込み中…" showed under en-US).
   const lang: Lang = forced ?? homeLang(d?.locale ?? pageLocale());
@@ -137,9 +150,9 @@ export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActi
   if (!d) return <HomeLoading t={t} now={now} isPC={Boolean(pcHint)} actions={actions} />;
 
   const isPC = d.isPC === "true";
-  const nextEvent = (events.data as Record<string, string>[] | undefined)?.find((e) => Date.parse(e.at) >= now.getTime());
+  const nextEvent = (eventsData as Record<string, string>[] | undefined)?.find((e) => Date.parse(e.at) >= now.getTime());
   // The Store tile below opens network.awai.store; listing the installed Store too showed it twice (D14).
-  const appRows = ((apps.data ?? []) as Record<string, string>[]).filter((a) => a.role !== "agent" && a.appId !== STORE_PACKAGE);
+  const appRows = ((appsData ?? []) as Record<string, string>[]).filter((a) => a.role !== "agent" && a.appId !== STORE_PACKAGE);
   const shown = appRows.slice(0, isPC ? 12 : 8);
 
   return (
@@ -151,7 +164,7 @@ export function AgentHome({ actions, lang: forced, pcHint }: { actions: HomeActi
 
       <Section title={t.agents} className="ah-agents">
         <ul className="ah-agent-list">
-          {((agents.data ?? []) as Record<string, string>[]).map((a) => {
+          {((agentsData ?? []) as Record<string, string>[]).map((a) => {
             const ready = a.availability === "ready";
             return (
               <li key={a.agentId} className={`ah-agent${ready ? " ah-ready" : ""}`}>

@@ -284,6 +284,14 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_home_keeps_loaded_objects_across_a_new_client(self):
+        # AWAI-4358 D73: an app change made a new OSDK client and Home flashed its loading layout for a frame.
+        tsx = (BUILD_PY.parent / "agent-home/src/AgentHome.tsx").read_text()
+        self.assertIn("function useKept<T>(", tsx)
+        for q in ("device", "agents", "apps", "events"):
+            self.assertIn(f"const {q}Data = useKept({q}.data);", tsx)
+        self.assertNotIn("device.data?.[0]", tsx)
+
     def test_focus_survives_home_react_commit_after_render(self):
         # AWAI-4358 D72: an app change swapped Home's React tree after render(); focus fell to <body>.
         js = (BUILD_PY.parent / "client/client.js").read_text()
