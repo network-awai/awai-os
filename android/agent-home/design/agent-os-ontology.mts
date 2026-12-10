@@ -27,11 +27,12 @@ const timestamp = { type: "timestamp" } as const;
 /**
  * A page of Home. Owner decision 2026-12-10 (AWAI-3770): responsive. One Home, two layouts chosen by window width:
  * - compact (phone, pattern A): fixed pages 営 ← Manimani (default) → classic home, moved by swiping.
- * - expanded (PC, pattern B): a left rail with 会話 / アプリ and the conversation history beside it.
+ * - expanded (PC, pattern B): a left rail with 会話 / アプリ; beside it a side panel with the bot list and the
+ *   conversation history. Owner decision 2026-12-10 (AWAI-4387): the side panel starts with every bot and its state
+ *   (running / waiting / needs you), always visible; choosing a bot makes it the conversation partner.
  * The breakpoint is 840dp (start of Android's expanded window size class); that number is this design's reading of
  * "responsive に", not part of the owner's words. The user cannot remove a page, and no other app can replace it
  * (responsibilities §3.5). Waits on decision 10 (Home-drawn or an embedded surface from 営) for `surface`.
- * Open: pattern B has no bot-status view, so where the expanded layout shows bot status is undecided.
  */
 export const page = defineObject({
   apiName: "HomePage",
@@ -73,6 +74,10 @@ export const view = defineObject({
     layout: string,
     /** Window width in dp the layout was chosen from. */
     widthDp: integer,
+    /** HomeBotStatus.botId of the conversation partner (expanded: chosen in the side panel). */
+    currentBotId: string,
+    /** Bots in state needs-you, from the latest read; drawn as a badge on 会話 in the expanded rail. */
+    needsYouCount: integer,
     currentPageId: string,
     updatedAt: timestamp,
   },
@@ -135,7 +140,7 @@ export const botStatus = defineObject({
   apiName: "HomeBotStatus",
   displayName: "Bot Status",
   pluralDisplayName: "Bot Statuses",
-  description: "A bot's state shown on the Itonami page (running / waiting / needs you).",
+  description: "A bot's state: on the Itonami page (phone) and at the top of the side panel (PC).",
   primaryKeyPropertyApiName: "statusId",
   titlePropertyApiName: "botName",
   properties: {
@@ -278,7 +283,17 @@ export const showPageAction = defineModifyObjectAction({
   displayName: "Show Page",
   description: "Compact: swipe or tap the page indicator. Expanded: choose 会話 or アプリ on the rail.",
   // layout and widthDp follow the window width; the user changes only the page.
-  excludedProperties: ["layout", "widthDp"],
+  excludedProperties: ["layout", "widthDp", "currentBotId", "needsYouCount"],
+});
+
+/** PC side panel (AWAI-4387): choose a bot from the list to make it the conversation partner. */
+export const chooseBotAction = defineModifyObjectAction({
+  objectType: view,
+  apiName: "choose-bot",
+  displayName: "Choose Bot",
+  description: "Choose a bot in the side panel's bot list; it becomes the conversation partner.",
+  // needsYouCount comes from the bot-status read; the user changes only the partner.
+  excludedProperties: ["layout", "widthDp", "currentPageId", "needsYouCount"],
 });
 
 const hostRequestAction = (apiName: string, displayName: string, description: string) =>

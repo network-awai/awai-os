@@ -52,6 +52,7 @@ v1 の 4 type はそのまま import して使う。足したのは object 8、a
 | action | 対象 | 何をするか |
 | --- | --- | --- |
 | `show-page` | `HomeView` | スワイプ、ページ位置の操作 |
+| `choose-bot` | `HomeView` | PC の左の欄の bot を押す（会話の相手を変える、AWAI-4387） |
 | `launch-app`、`launch-category`、`open-all-apps`、`open-store`、`open-settings`、`open-agenda`、`choose-default-home`、`link-account` | `HomeHostRequest` | v1 のボタン（`AgentHome.tsx` の `HomeActions`）。端末の中だけで済む |
 | `search-device` | `HomeHostRequest` | 新規（Figma 917:330、v1 に無い）。検索の文字は保存しない |
 | `read-bot-status` | `HomeBotStatusRead` | 署名つき成果物を、操作ごとの同意の後に 1 回読む。断れば何も送らない。読めなければ `unknown`。結果と digest は host が書き、呼び出し側は渡せない |
@@ -120,6 +121,17 @@ ontology への反映:
 
 未決:
 
-- 案 B には bot の様子（稼働中・待機・確認待ち）を出す画面が無い。PC で bot の様子をどこに出すか。
 - PC の画面は Figma に無い。試作の配置（左の帯と会話履歴）は案で、Figma に描くかどうかは別に決める。
 - 600〜840dp（タブレット、折りたたみ）は compact 側に入る。この幅で固定ページが使いやすいかは確かめていない。
+
+### PC の bot の様子（決定 2026-12-10、[AWAI-4387](https://linear.app/kotobalabs/issue/AWAI-4387)）
+
+案 B には bot の様子を出す画面が無かった。owner が提案画像の案で決めた（「これで ok」）:
+
+- PC の左の欄の上に、bot の一覧と状態（稼働中・待機・確認待ち）を常に出す。見るのに操作は要らない。
+- bot を押すと、その bot が会話の相手になる（JUN-1388 の「bot を切り替え」を置き換える）。その下に会話履歴。
+- 左の帯の「会話」に、確認待ちの bot の数をしるしで出す。
+
+ontology: `HomeView.currentBotId`（会話の相手）と `needsYouCount`（しるしの数、bot の様子の読み取りから）、
+action `choose-bot`（相手だけを変える）。`show-page` と `choose-bot` は、幅で決まる値と読み取りの値を変えない。
+試作: `github/workspaces/claude/awai-4385-home-patterns/proto/responsive.html`、画像 `out-pc-bots/pc-bots.png`。
