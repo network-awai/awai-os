@@ -284,6 +284,11 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
 
+    def test_torihiki_back_returns_to_trade_tab_first(self):
+        # AWAI-4358 D67: Back on the Chart or Account tab finished the activity.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("if(mode==='torihiki'&&torihikiState.tab&&torihikiState.tab!=='trade'){torihikiState.tab='trade';render();return true;}", js)
+
     def test_delete_confirmations_open_on_keep(self):
         # AWAI-4358 D66: Yotei's and Torihiki's delete confirmations focused the destructive button first.
         js = (BUILD_PY.parent / "client/client.js").read_text()
