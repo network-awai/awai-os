@@ -202,6 +202,34 @@ def merged_manifest_failures(xml_path:pathlib.Path)->list:
  if app is None or app.get(A+'allowBackup')!='false':f.append('merged manifest: allowBackup is not false (generated images and models must stay out of backup)')
  return f
 
+def elf_problem(data, machine):
+    """Why these bytes are not a complete 64-bit shared object for the machine, or None.
+
+    The Rust library has no SHA-256 pin, so its structure has to show that it is whole: the program
+    and section header tables and all they point at must lie inside the file. The linker writes the
+    section header table last, so a file cut at any byte fails.
+    """
+    if (len(data) < 64 or data[:7] != b'\x7fELF\x02\x01\x01'
+            or struct.unpack_from('<H', data, 18)[0] != machine):
+        return 'incorrect 64-bit ELF architecture'
+    phoff, shoff = struct.unpack_from('<QQ', data, 32)
+    ehsize, phentsize, phnum, shentsize, shnum = struct.unpack_from('<HHHHH', data, 52)
+    if struct.unpack_from('<H', data, 16)[0] != 3 or (ehsize, phentsize, shentsize) != (64, 56, 64):
+        return 'not an ELF shared object'
+    if not phnum or not shnum or phoff + phnum * 56 > len(data) or shoff + shnum * 64 > len(data):
+        return 'truncated ELF (header tables)'
+    executable = False
+    for at in range(phoff, phoff + phnum * 56, 56):
+        kind, flags, offset, _, _, filesz = struct.unpack_from('<IIQQQQ', data, at)
+        if offset + filesz > len(data):
+            return 'truncated ELF (segment)'
+        executable |= kind == 1 and bool(flags & 1) and filesz > 0
+    for at in range(shoff, shoff + shnum * 64, 64):
+        kind, _, _, offset, size = struct.unpack_from('<IQQQQ', data, at + 4)
+        if kind != 8 and offset + size > len(data):  # SHT_NOBITS has no bytes in the file
+            return 'truncated ELF (section)'
+    return None if executable else 'no executable load segment'
+
 def desktop_native_failures(apk, archive, libraries):
     failures = []
     if apk.stat().st_size > MAX_STORE_APK_BYTES:
@@ -216,11 +244,9 @@ def desktop_native_failures(apk, archive, libraries):
         for name in libraries:
             if not name.startswith(f'lib/{abi}/'):
                 continue
-            with archive.open(name) as library:
-                header = library.read(20)
-            if (len(header) != 20 or header[:6] != b'\x7fELF\x02\x01'
-                    or struct.unpack_from('<H', header, 18)[0] != machine):
-                failures.append(f'{name}: incorrect 64-bit ELF architecture')
+            problem = elf_problem(archive.read(name), machine)
+            if problem:
+                failures.append(f'{name}: {problem}')
     return failures
 
 def apk_failures(apk:pathlib.Path,check_pins=True,*,expected_package=None,require_desktop=False)->list:
