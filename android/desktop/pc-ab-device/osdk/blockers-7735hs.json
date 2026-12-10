@@ -1609,6 +1609,16 @@
           "delta": 1,
           "state": "done",
           "basis": "tick-96 pkgfocus.sh before/after (focusout stacks: awaiRefresh restore, then agent-home.js commit 20 ms later). network-awai/awai-os#1016, squash d8652fd 2026-12-10T04:27:21Z (next RC)"
+        },
+        {
+          "actionId": "d73-loading-flash",
+          "label": "An app change made a new OSDK client and Home painted its loading layout for a frame (blank cards, 24-hour clock); useKept() keeps the last loaded objects",
+          "step": "agent-home AgentHome.tsx",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 1,
+          "state": "done",
+          "basis": "tick-97 flash.sh and screen recording before/after. network-awai/awai-os#1019, squash d84384a 2026-12-10T04:40:08Z (next RC)"
         }
       ],
       "history": [
@@ -2076,11 +2086,16 @@
           "at": "2026-12-10T04:30:43Z",
           "measured": 0,
           "note": "tick-96 found D72 and fixed it (#1016)"
+        },
+        {
+          "at": "2026-12-10T04:43:17Z",
+          "measured": 0,
+          "note": "tick-97 found D73 and fixed it (#1019)"
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T04:30:43Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-96"
+      "measuredAt": "2026-12-10T04:43:17Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-97"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2208,8 +2223,18 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0,
+          "state": "done",
+          "basis": "tick-96 trace: the tree goes through HomeLoading and back about 20 ms after awaiRefresh | done tick-97: visible in 2 of 6 app changes on the recording -> D73 fixed"
+        },
+        {
+          "actionId": "probe-home-app-events",
+          "label": "Probe more app events while Home shows: install of a new app, uninstall, an app update with a new label or icon, and the All apps list during them",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
           "state": "proposed",
-          "basis": "tick-96 trace: the tree goes through HomeLoading and back about 20 ms after awaiRefresh"
+          "basis": "D72 and D73 both came from one app-change path; tick-96 and 97 only used disable/enable/replace of Torihiki"
         }
       ],
       "history": [
@@ -2507,6 +2532,11 @@
           "at": "2026-12-10T04:30:43Z",
           "measured": 0.6,
           "note": "tick-96 new Home angle (Android system UI over Home) found D72. Window Home ticks 69, 82, 83, 87, 96 = 1+1+0+0+1 = 3/5 = 0.6. Still the binding constraint; remaining Home actions (Store angles, real mouse right-click) wait on the owner."
+        },
+        {
+          "at": "2026-12-10T04:43:17Z",
+          "measured": 0.6,
+          "note": "tick-97 was a follow-up on tick-96's angle (not a new angle), so the window stays Home ticks 69, 82, 83, 87, 96 = 0.6. It found D73, which shows the system-UI angle is not exhausted. Non-owner Home actions are now done; the remaining ones (Store angles, real mouse) wait on the owner."
         }
       ]
     },
@@ -4009,6 +4039,11 @@
           "at": "2026-12-10T04:30:43Z",
           "measured": 8.17,
           "note": "tick-96 (host GPU AVD): 6 samples at the end of the tick median 70.28 (63.9-84.9), after emu kill 30.1, 18.9 at 04:30Z. qemu was not the cause; no single process explained it afterwards (WindowServer 52%, mds_stores 43%). Unattributed spike; measured value kept at 8.17 until a full-tick sample."
+        },
+        {
+          "at": "2026-12-10T04:43:17Z",
+          "measured": 8.17,
+          "note": "tick-97 (host GPU AVD): 6 samples at the end of the tick median 12.68 (10.3-15.0), after emu kill 7.43. Measured value kept at 8.17 (one full-tick sample still pending)."
         }
       ],
       "secondaryMetric": {
