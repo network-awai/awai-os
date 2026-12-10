@@ -2,12 +2,13 @@
 // a statute article from the e-Gov law API. The host fixes the origin, path
 // and query, refuses anything else, and leaves consent to the shared broker
 // on every operation. Nothing here grants or remembers an approval.
+import { normalizeOperationSelector } from "./operation-aliases.js";
 export const EGOV_ORIGIN = "https://laws.e-gov.go.jp";
 
 export const egovOperation = Object.freeze({
   capability: "awai-egov",
   service: "e-gov-law-api",
-  operation: "read-statute",
+  operation: "statute.read",
   consent: "each-operation",
   "data-categories": ["statute-identifier"],
   endpoint: {
@@ -58,9 +59,10 @@ export function statuteRequest(payload) {
 export function createEgovHostBroker(broker) {
   return Object.freeze({
     async invoke(selector, payload, options) {
-      if (!hasOnlyKeys(selector, ["capability", "service", "operation"])
-          || selector.capability !== egovOperation.capability || selector.service !== egovOperation.service
-          || selector.operation !== egovOperation.operation) {
+      const normalized = normalizeOperationSelector(selector);
+      if (!hasOnlyKeys(normalized, ["capability", "service", "operation"])
+          || normalized.capability !== egovOperation.capability || normalized.service !== egovOperation.service
+          || normalized.operation !== egovOperation.operation) {
         throw new Error("egov-operation-not-supported");
       }
       return broker.invoke(

@@ -703,7 +703,9 @@
                                           error (apply-fn result)]
                                       (set-message (if error
                                                      "取り込めませんでした。形式または既存の登録との競合を確認してください。"
-                                                     "Circle・ロール・Botを登録しました。Botの実行は開始していません。")))
+                                                     (if (= "orca" (.-source result))
+                                                       "Orca の Bot を元の ID とともに登録しました。"
+                                                       "Circle・ロール・Botを登録しました。Botの実行は開始していません。"))))
                                     (catch :default _ (set-message "登録ファイルを確認してください。")))))
                          (.catch (fn [_] (set-message "ファイルを読み込めませんでした。")))))))}]]
      (when (seq message) [:p {:role "status"} message])]))

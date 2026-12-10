@@ -1,0 +1,19 @@
+android_app {
+    name: "AwaiUpdateInstaller",
+    manifest: "AndroidManifest.xml",
+    srcs: ["src/**/*.java", "aidl/**/*.aidl"],
+    aidl: { local_include_dirs: ["aidl"] },
+    asset_dirs: ["assets"],
+    sdk_version: "current",
+    min_sdk_version: "35",
+    privileged: true,
+    product_specific: true,
+    required: ["privapp-permissions-awai-installer.xml"],
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-awai-installer.xml",
+    src: "privapp-permissions-awai-installer.xml",
+    sub_dir: "permissions",
+    product_specific: true,
+}
