@@ -35,7 +35,10 @@ can use the development signer. Verify the reported package names are
 ```
 
 The script compares the source revisions, stages the target and patches in the
-dedicated checkout, and builds `emu_img_zip` as `userdebug`. The output contains
+dedicated checkout, and builds `emu_img_zip` as `userdebug`. Soong writes
+intermediates to `out_awai_vm` inside the LineageOS source checkout. Mount a
+separate Linux build volume at that path if the source filesystem lacks
+capacity. The output directory passed to `build.sh` receives
 `awai-arm64-avd.zip`, `SHA256SUMS`, the exact source manifest, and the build log.
 A subsequent clean build needs a fresh checkout or a reset of the explicitly
 staged source projects and target directory.

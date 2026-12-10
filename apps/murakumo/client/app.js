@@ -14,11 +14,12 @@ import {createClientConsentHost,createClientOperationBroker} from './runtime.js'
 import {runtimeFor,DOWNLOAD_CAPABILITY,DOWNLOAD_SERVICE,operationFor} from './download-contract.js';
 import {appRuntime,appCapabilities,devicesProblems,USAGE_CAPABILITY,USAGE_OPERATION,USAGE_PATH,usageService} from './devices-contract.js';
 import {verifyReport,readReport} from './usage-report.js';
+import {describeGpuEngine,describeLoadedSummary,describeThisDeviceCard,selectGenerationRoute,describeGenerationEngine,describeBrokerError,createBrokerStatusController} from './broker-status.js';
 import pinnedDevices from './devices.js';
 bind_native(document.documentElement,{tonal:'.tonal,.secondary',text:'#files button'});
 const CONTEXT=2048;const NET=ROLE==='net';
 const M={
- ja:{tryText:'テキスト推論を試す',unfitModels:'この端末に収まらないモデル',loadBeforeGenerate:'生成するには、モデルを取り込んで読み込んでください。',allDevices:'全端末',allDevicesLead:'各端末が署名して送った報告',readReports:'報告を読む',
+ ja:{tryText:'テキスト推論を試す',unfitModels:'この端末に収まらないモデル',allDevices:'全端末',allDevicesLead:'各端末が署名して送った報告',readReports:'報告を読む',
   dev:{android:'Android',mac:'Mac',recommended:'推奨 {model}',fresh:'報告 {age}',stale:'{age} の報告のあと、新しい報告がありません',none:'まだ報告を読んでいません',invalid:'報告の内容が正しくないため表示しません',
    unverified:'署名を確認できないため表示しません（{reason}）',unreachable:'報告が届きませんでした',denied:'読みませんでした。何も送っていません。',reading:'{device} の報告を読んでいます…',read:'報告を読みました',noDevices:'登録した端末はありません',
    unrecognized:'カタログにないモデル',engineNone:'読み込み中のモデルなし',engineLoading:'モデルを読み込み中',cpu:'CPU',appCpu:'このアプリの CPU'},
@@ -31,7 +32,7 @@ const M={
   state:{idle:'待機中',busy:'生成中',loading:'読み込み中',unknown:'状態は Murakumo で確認'},ram:'RAM',appCpu:'このアプリの CPU',cpuUnknown:'端末全体の CPU は読めません',gpu:'GPU',gpuNone:'不明 · エンジンは CPU',disk:'ディスク',free:'{free} 空き / {total}',unknown:'不明',
   ready:'準備完了',loadingModel:'モデルを読み込んでいます…',importing:'ファイルを選んでください',releasing:'解放しています…',generating:'生成しています…',generated:'生成しました',checkInput:'入力内容を確認してください。',
   err:{busy:'別の処理が終わってから、もう一度お試しください。','model-import-rejected':'ファイルがこのモデルの SHA-256 と一致しないため、取り込みませんでした。','model-digest-mismatch':'ファイルが SHA-256 と一致しないため、読み込みませんでした。','release-required':'読み込み中のモデルは、解放してから取り込み直してください。',cancelled:'取り込みをやめました。','native-operation-rejected':'処理を完了できませんでした。',other:'処理を完了できませんでした。もう一度お試しください。'}},
- en:{tryText:'Try text inference',unfitModels:'Models that do not fit this device',loadBeforeGenerate:'Import and load a model to generate text.',allDevices:'All devices',allDevicesLead:'Reports each device signed',readReports:'Read reports',
+ en:{tryText:'Try text inference',unfitModels:'Models that do not fit this device',allDevices:'All devices',allDevicesLead:'Reports each device signed',readReports:'Read reports',
   dev:{android:'Android',mac:'Mac',recommended:'Recommended {model}',fresh:'Reported {age}',stale:'No newer report since {age}',none:'No report read yet',invalid:'The report is not valid, so nothing is shown',
    unverified:'The signature could not be checked, so nothing is shown ({reason})',unreachable:'The report did not arrive',denied:'Not read. Nothing was sent.',reading:'Reading {device}…',read:'Reports read',noDevices:'No devices are pinned',
    unrecognized:'Model not in the catalog',engineNone:'No model loaded',engineLoading:'Loading a model',cpu:'CPU',appCpu:'This app’s CPU'},
@@ -56,7 +57,8 @@ for(const el of document.querySelectorAll('[data-i18n]'))el.textContent=L[el.dat
 for(const el of document.querySelectorAll('[data-i18n-placeholder]'))el.placeholder=L[el.dataset.i18nPlaceholder];
 const invoke=request=>window.__TAURI_INTERNALS__.invoke('inference_operation',{request});
 const manager=window.AwaiInferenceManager;
-const message=error=>L.err[error]||L.err.other;
+const lang=()=>L===M.ja?'ja':'en';
+const message=error=>describeBrokerError(typeof error==='string'?error:String(error??''),lang())||L.err[error]||L.err.other;
 let busy=false,catalog=[],status=null,usage=null;
 // Downloads (AWAI-3307): the canonical broker asks for consent per download, follows only the declared
 // CDN redirects, hashes the stream and closes the host sink only on an exact SHA-256 match.
@@ -86,7 +88,7 @@ async function startDownload(m){if(!broker||download)return;const controller=new
 // Each operation carries the disclosure the consent screen shows (KOTOBA-159 finding 9).
 function withDisclosures(runtime){return {...runtime,operations:runtime.operations.map(o=>({...o,disclosure:DISCLOSURES[o.capability]}))};}
 function button(label,{primary=false,disabled=false,onClick}={}){const b=document.createElement('button');b.type='button';b.textContent=label;if(!primary)b.className='tonal';b.disabled=disabled||busy;if(onClick)b.addEventListener('click',e=>{if(e.isTrusted&&!busy)onClick();});return b;}
-function meter(label,value,fraction){const box=document.createElement('div');box.className='meter';const row=document.createElement('div');row.className='meter-row';const l=document.createElement('span');l.textContent=label;const v=document.createElement('span');v.textContent=value;row.append(l,v);const track=document.createElement('div');track.className='track';if(fraction==null){track.classList.add('unknown');}else{const fill=document.createElement('div');fill.className='fill';fill.style.inlineSize=`${Math.max(0,Math.min(100,fraction*100))}%`;track.append(fill);}box.append(row,track);return box;}
+function meter(label,value,fraction,state=null){const box=document.createElement('div');box.className='meter';const row=document.createElement('div');row.className='meter-row';const l=document.createElement('span');l.textContent=label;const v=document.createElement('span');v.textContent=value;row.append(l,v);const track=document.createElement('div');track.className='track';if(state==='active'){track.classList.add('active');}else if(fraction==null){track.classList.add('unknown');}else{const fill=document.createElement('div');fill.className='fill';fill.style.inlineSize=`${Math.max(0,Math.min(100,fraction*100))}%`;track.append(fill);}box.append(row,track);return box;}
 
 function renderModels(){
  const list=$('model-list');list.replaceChildren();
@@ -126,14 +128,16 @@ function renderModels(){
 }
 
 function renderDevice(){
- const label=catalog.find(m=>m.id===usage?.loaded?.model)?.label;
- $('loaded-model').textContent=label??L.noModel;
- $('loaded-detail').textContent=usage?.loaded?t(L.loadedDetail,{context:usage.loaded.context,state:L.state[usage.loaded.state],since:timeFmt.format(new Date(usage.loaded['since-ms']))}):'';
+ const lang=L===M.ja?'ja':'en';
+ const summary=describeLoadedSummary(usage,status,catalog,lang,L,timeFmt);
+ $('loaded-model').textContent=summary.name;
+ $('loaded-detail').textContent=summary.detail;
  const r=usage?.ram,d=usage?.disk,cpu=usage?.['app-cpu-percent'];
+ const gpu=describeGpuEngine(status,lang);
  $('meters').replaceChildren(
   meter(L.ram,r?.total!=null&&r?.used!=null?`${gib(r.used)} / ${gib(r.total)}`:L.unknown,r?.total&&r?.used!=null?r.used/r.total:null),
   meter(L.appCpu,cpu!=null?`${cpu} % · ${L.cpuUnknown}`:L.unknown,cpu!=null?cpu/100:null),
-  meter(L.gpu,L.gpuNone,null),
+  meter(L.gpu,gpu.text,null,gpu.active?'active':null),
   meter(L.disk,d?.free!=null&&d?.total?t(L.free,{free:gib(d.free),total:gib(d.total)}):L.unknown,d?.total&&d?.free!=null?(d.total-d.free)/d.total:null));
  $('release').disabled=busy||!status?.loaded;
 }
@@ -147,7 +151,7 @@ async function readReports(){if(!broker)return;const button=$('read-reports');bu
   renderDevices();}
   $('devices-status').textContent=L.dev.read;}
  finally{button.disabled=false;}}
-function deviceCard(title,kind,usage,note){
+function deviceCard(title,kind,usage,note,localStatus=null){
  const li=document.createElement('li');li.className='device-card';li.dataset.device=usage?.device??title;
  const v=usage?manager.deviceView(catalog,usage,Date.now(),REPORT_MAX_AGE_MS,CONTEXT):null;const fresh=v?.state==='fresh';
  const h=document.createElement('h3');h.textContent=title;
@@ -157,39 +161,44 @@ function deviceCard(title,kind,usage,note){
  when.textContent=!v?L.dev.none:v.state==='fresh'?t(L.dev.fresh,{age:ago(v['age-ms'])}):v.state==='stale'?t(L.dev.stale,{age:ago(v['age-ms'])}):v.state==='invalid'?L.dev.invalid:L.unknown;
  li.append(h,line,when);
  if(note){const n=document.createElement('p');n.className='label warn';n.textContent=note;li.append(n);}
+ const isThisDevice=localStatus!==null;
+ const localCard=isThisDevice?describeThisDeviceCard(usage,localStatus,catalog,lang(),L,timeFmt):null;
  const box=document.createElement('div');const lab=document.createElement('p');lab.className='label';lab.textContent=L.loaded;const name=document.createElement('p');name.className='loaded-name';
  const ld=v?.loaded;const label=ld&&(catalog.find(m=>m.id===ld.model)?.label??(ld.model==='unrecognized'?L.dev.unrecognized:ld.model));
- name.textContent=!fresh?L.unknown:ld?`${label} · ${L.state[ld.state]}`:usage.engine==='loading'?L.dev.engineLoading:usage.engine==='serving'||usage.engine==='unknown'?L.unknown:L.dev.engineNone;
+ name.textContent=isThisDevice&&!ld&&localCard.gpu.active?localCard.loaded.name:!fresh?L.unknown:ld?`${label} · ${L.state[ld.state]}`:usage.engine==='loading'?L.dev.engineLoading:usage.engine==='serving'||usage.engine==='unknown'?L.unknown:L.dev.engineNone;
  box.append(lab,name);li.append(box);
  const cpu=kind==='android'?usage?.['app-cpu-percent']??null:v?.['cpu-percent']??null;
+ const gpuMeter=isThisDevice?meter(L.gpu,localCard.gpu.text,null,localCard.gpu.active?'active':null):meter(L.gpu,fresh&&v['gpu-percent']!=null?`${v['gpu-percent']} %`:L.unknown,fresh&&v['gpu-percent']!=null?v['gpu-percent']/100:null);
  li.append(meter(L.ram,fresh&&v['ram-total']!=null&&v['ram-used']!=null?`${gib(v['ram-used'])} / ${gib(v['ram-total'])}`:L.unknown,fresh&&v['ram-total']&&v['ram-used']!=null?v['ram-used']/v['ram-total']:null),
   meter(kind==='android'?L.dev.appCpu:L.dev.cpu,fresh&&cpu!=null?`${cpu} %`:L.unknown,fresh&&cpu!=null?cpu/100:null),
-  meter(L.gpu,fresh&&v['gpu-percent']!=null?`${v['gpu-percent']} %`:L.unknown,fresh&&v['gpu-percent']!=null?v['gpu-percent']/100:null),
+  gpuMeter,
   meter(L.disk,fresh&&v['disk-free']!=null?t(L.free,{free:gib(v['disk-free']),total:gib(usage.disk.total)}):L.unknown,fresh&&v['disk-free']!=null&&usage.disk.total?(usage.disk.total-v['disk-free'])/usage.disk.total:null));
  return li;}
 function renderDevices(){
- const cards=[deviceCard(L.thisDevice,'android',usage,null)];
- for(const d of devices){const r=reports.get(d.id);const note=r?.error==='unverified'?t(L.dev.unverified,{reason:r.reason}):r?.error==='unreachable'?L.dev.unreachable:r?.error==='denied'?L.dev.denied:null;cards.push(deviceCard(d.label??d.id,d.kind,r?.usage??null,note));}
+ const cards=[deviceCard(L.thisDevice,'android',usage,null,status??{})];
+ for(const d of devices){const r=reports.get(d.id);const note=r?.error==='unverified'?t(L.dev.unverified,{reason:r.reason}):r?.error==='unreachable'?L.dev.unreachable:r?.error==='denied'?L.dev.denied:null;cards.push(deviceCard(d.label??d.id,d.kind,r?.usage??null,note,null));}
  $('device-list').replaceChildren(...cards);$('read-reports').hidden=!devices.length;if(!devices.length)$('devices-status').textContent=L.dev.noDevices;}
 $('read-reports').addEventListener('click',e=>{if(e.isTrusted)readReports();});
+const statusController=createBrokerStatusController({
+ probeStatus:()=>invoke({action:'status'}),
+ onUpdate:next=>{status=next;renderModels();renderDevice();renderDevices();},
+});
 async function refresh(){
- try{[status,usage]=await Promise.all([invoke({action:'status'}),invoke({action:'usage'})]);
-  const problems=manager.usageProblems(usage);if(problems.length)usage=null;}
- catch{status=null;usage=null;}
- renderModels();renderDevice();renderDevices();updateGenerationReadiness();
+ await Promise.all([
+  statusController.verifyLive(),
+  invoke({action:'usage'}).then(u=>{const problems=manager.usageProblems(u);usage=problems.length?null:u;}).catch(()=>{usage=null;}),
+ ]);
+ renderModels();renderDevice();renderDevices();
 }
-function updateGenerationReadiness(){
- const ready=!!status?.loadedModel;
- $('generate').disabled=busy||!ready;
- const guidance=ready?'':L.loadBeforeGenerate;
- const line=$('generation-readiness');
- if(line.textContent!==guidance)line.textContent=guidance;
-}
-function setBusy(value){busy=value;updateGenerationReadiness();$('cancel').hidden=!value;renderModels();renderDevice();}
+window.addEventListener('awai-broker-disconnected',()=>{statusController.invalidateDisconnected('broker-unavailable');});
+window.addEventListener('awai-broker-resume',()=>{statusController.verifyLive();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)statusController.verifyLive();});
+window.addEventListener('focus',()=>{statusController.verifyLive();});
+function setBusy(value){busy=value;$('generate').disabled=value;$('cancel').hidden=!value;renderModels();renderDevice();}
 async function run(request,progress){setBusy(true);$('generation-status').textContent=progress;try{await invoke(request);$('generation-status').textContent=L.ready;}catch(e){$('generation-status').textContent=message(e);}finally{busy=false;await refresh();setBusy(false);}}
 $('release').addEventListener('click',e=>{if(e.isTrusted&&!busy)run({action:'release'},L.releasing);});
 $('cancel').addEventListener('click',e=>{if(e.isTrusted)invoke({action:'cancel'}).catch(()=>{});});
-$('generate-form').addEventListener('submit',async e=>{e.preventDefault();if(!e.isTrusted||busy||!status?.loadedModel)return;const prompt=$('prompt').value;if(requestAdmission('text',prompt,128)!=='accepted'){$('generation-status').textContent=L.checkInput;$('prompt').focus();return;}setBusy(true);$('generation-status').textContent=L.generating;try{const result=await invoke({action:'generate',modality:'text',prompt,maxTokens:128});$('result').textContent=result.text;window.awaiLastGeneration={engine:result.engine,outputTokens:result.outputTokens};$('generation-status').textContent=L.generated;}catch(e){$('generation-status').textContent=message(e);}finally{busy=false;await refresh();setBusy(false);}});
+$('generate-form').addEventListener('submit',async e=>{e.preventDefault();if(!e.isTrusted||busy)return;const prompt=$('prompt').value;if(requestAdmission('text',prompt,128)!=='accepted'){$('generation-status').dataset.state='error';$('generation-status').textContent=L.checkInput;$('prompt').focus();return;}setBusy(true);$('generation-status').dataset.state='';$('generation-status').textContent=L.generating;const t0=performance.now();try{const plan=selectGenerationRoute(status,lang());const req=plan.route==='local'?{action:'generate',modality:'text',prompt,maxTokens:128}:{action:'generate',route:'broker',model:plan.model,modality:'text',prompt,maxTokens:128};const result=await invoke(req);const wallMs=Math.round(performance.now()-t0);$('result').textContent=result.text;const badge=describeGenerationEngine(result,status,lang());$('result-engine').textContent=badge;$('result-engine').hidden=!badge;window.awaiLastGeneration={engine:result.engine,transport:result.transport??'in-process',model:result.model??status?.loadedModel??'',outputTokens:result.outputTokens,durationMs:result.durationMs??wallMs,wallMs};$('generation-status').dataset.state='ok';$('generation-status').textContent=L.generated;}catch(err){if(err==='broker-unavailable')statusController.invalidateDisconnected('broker-unavailable');$('result').textContent='';$('result-engine').textContent='';$('result-engine').hidden=true;$('generation-status').dataset.state='error';$('generation-status').textContent=message(err);}finally{busy=false;await refresh();setBusy(false);}});
 // Sections belong to one app or the other (data-role in index.html).
 for(const el of document.querySelectorAll('[data-role]'))if(el.dataset.role!==ROLE)el.remove();
 if(NET){document.title='Murakumo Net';document.querySelector('header h1').textContent='Murakumo Net';document.querySelector('header p').textContent=L.netContext;}

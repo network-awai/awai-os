@@ -9,6 +9,7 @@ interface IAwaiUpdateInstaller {
     const int REQUIRES_USER_ACTION = 1;
     const int REJECTED = 2;
     const int FAILED = 3;
+    const int BASELINE_RECORDED = 4;
 
     /**
      * Submit read-only files. The installer verifies both signed metadata sources and
@@ -18,4 +19,12 @@ interface IAwaiUpdateInstaller {
         in ParcelFileDescriptor signedEntry, in ParcelFileDescriptor repositoryIndex,
         in ParcelFileDescriptor awaiCatalog, in ParcelFileDescriptor awaiCatalogSignature,
         IInstallResult result);
+
+    /**
+     * Verify the current installed base APK against both signed metadata sources.
+     * Records only a baseline for subsequent updates. Never starts an install.
+     */
+    long recordInstalledBaseline(String packageName, in ParcelFileDescriptor signedEntry,
+        in ParcelFileDescriptor repositoryIndex, in ParcelFileDescriptor awaiCatalog,
+        in ParcelFileDescriptor awaiCatalogSignature, IInstallResult result);
 }

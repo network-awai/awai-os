@@ -48,7 +48,7 @@ that installation.
    ```sh
    ASSET="$STAGING_DIR/$SIGNED_OTA_SHA256.zip"
    cp "$VERIFIED_OTA_ZIP" "$ASSET"
-   node android/release-signing/manifest.mjs make-ota \
+   node android/release-signing/manifest.mts make-ota \
      "$ASSET" "$SOURCE_REVISION" "$STAGING_DIR/ota-manifest.json"
    ```
 
@@ -73,7 +73,9 @@ that installation.
 3. Generate the index with Python 3.11+, Node.js and the pinned AOSP release
    tools. The publisher checks the Awai manifest signature and requires
    Android package and payload signatures over the same OTA, using the
-   Android OTA certificate and signed target-files from the release record.
+   Android OTA certificate and both signed target-files from the release record.
+   The installed archive must match the feed's build. The target must be newer
+   and its root AVB rollback index must meet or exceed the installed archive's.
    It verifies the public byte ranges at the OTA payload metadata, payload
    tail, and properties offsets, as well as the full download, before
    writing the index.
@@ -84,14 +86,13 @@ that installation.
      --manifest "$STAGING_DIR/ota-manifest.json" --manifest-signature "$OTA_MANIFEST_SIGNATURE" \
      --ota-certificate "$ANDROID_OTA_CERT" --ota-certificate-sha256 "$ANDROID_OTA_CERT_SHA256" \
      --target-files "$SIGNED_TARGET_FILES" --target-sha256 "$SIGNED_TARGET_FILES_SHA256" \
+     --source-target-files "$INSTALLED_TARGET_FILES" --source-sha256 "$INSTALLED_TARGET_FILES_SHA256" \
      --checker "$AOSP_OTA_CHECKER" \
      --device Generic_x86_64 --incr "$INSTALLED_BUILD" \
      --release-type "$RELEASE_TYPE" --version "$RELEASE_VERSION"
    ```
 
-   For a delta, add `--source-build "$INSTALLED_BUILD"`,
-   `--source-target-files "$INSTALLED_TARGET_FILES"` and
-   `--source-sha256 "$INSTALLED_TARGET_FILES_SHA256"`. Review and commit the
+   For a delta, add `--source-build "$INSTALLED_BUILD"`. Review and commit the
    generated JSON audit and Worker index together. To withdraw the offer,
    rerun with `--withdraw --device Generic_x86_64 --incr "$INSTALLED_BUILD"` in
    place of the publication arguments.
@@ -111,7 +112,7 @@ asset URL, the base64-encoded exact manifest bytes, and the base64-encoded
 detached Ed25519 signature. Installed PCs still use `builds.json` for A/B updates.
 
 1. After release acceptance, stage the verified ISO as `<sha256>.iso` and use
-   `node android/release-signing/manifest.mjs make-iso "$ISO" "$DEVICE" "$SOURCE_REVISION" "$MANIFEST"`.
+   `node android/release-signing/manifest.mts make-iso "$ISO" "$DEVICE" "$SOURCE_REVISION" "$MANIFEST"`.
    Sign the manifest with the existing Awai release key and attach the ISO to
    the Awai OS release as a GitHub release asset under 2 GiB.
 2. Generate the index. The publisher checks the signed device, local ISO bytes,
@@ -126,11 +127,97 @@ detached Ed25519 signature. Installed PCs still use `builds.json` for A/B update
 
 3. Deploy and read back the device's `iso.json`. Before using or mounting an
    ISO, decode `manifest` to the original JSON bytes and save `signature` in
-   base64. Run `node android/release-signing/manifest.mjs verify-iso "$MANIFEST" "$SIGNATURE" "$RELEASE_PUBLIC_KEY" "$ISO_DIRECTORY"`
+   base64. Run `node android/release-signing/manifest.mts verify-iso "$MANIFEST" "$SIGNATURE" "$RELEASE_PUBLIC_KEY" "$ISO_DIRECTORY"`
    and compare the returned `device` with the intended PC target.
 
 To withdraw the ISO without changing available OS updates, pass
 `--iso --withdraw --device "$DEVICE"` to the publisher and redeploy the index.
+
+## ARM64 VM builds catalog
+
+`https://ota.awai.network/v1/vm/arm64/builds.json` serves the version-selectable
+ARM64 Awai VM system-image catalog as `application/json` with
+`Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. It supports
+`GET` and `HEAD`, rejects query strings with HTTP 404, and rejects other HTTP
+methods with HTTP 405 (`Allow: GET, HEAD`).
+
+The audit copy lives in `deploy/ota-feed/indexes/vm-arm64-builds.json` and the
+Worker bundle module is `deploy/ota-feed/src/vm-arm64-builds.js`.
+
+### Schema (`awai-vm-arm64-builds/v1`)
+
+```json
+{
+  "schema": "awai-vm-arm64-builds/v1",
+  "device": "lineage_sdk_awai_arm64",
+  "abi": "arm64-v8a",
+  "builds": []
+}
+```
+
+Each entry in `builds` is sorted by `datetime` descending (newest first) and
+contains:
+
+- `id`: unique build identifier (e.g. `awai-meiji-arm64-avd-1796540000`)
+- `version`: release version string (e.g. `24.0`)
+- `buildId`: build identifier (e.g. `1796540000`)
+- `datetime`: positive integer unix timestamp
+- `apiLevel`: string in `N` or `N.M` format (e.g. `37.0`)
+- `tagId`: must be `"awai"`
+- `channel`: `"pilot"`, `"stable"`, or `"dev"`
+- `url`: `https://...` URL pointing to a `.zip` archive (no query or fragment)
+- `sha256`: 64 lowercase hexadecimal characters
+- `size`: positive integer byte count
+- `notes`: optional non-empty string
+
+When no signed ARM64 AVD release asset has been approved for publication yet,
+`"builds"` stays `[]`.
+
+### Publish, withdraw, and validate VM builds
+
+Use `deploy/ota-feed/scripts/publish-vm-builds.py` to update both
+`indexes/vm-arm64-builds.json` and `src/vm-arm64-builds.js` deterministically.
+
+1. Add or update (idempotent upsert by `--id`) an approved build entry:
+
+   ```sh
+   python3.11 deploy/ota-feed/scripts/publish-vm-builds.py --add \
+     --id "$BUILD_ENTRY_ID" \
+     --version "$RELEASE_VERSION" \
+     --build-id "$BUILD_ID" \
+     --datetime "$BUILD_UNIX_TIMESTAMP" \
+     --api-level "$API_LEVEL" \
+     --tag-id awai \
+     --channel pilot \
+     --url "$ASSET_HTTPS_URL" \
+     --sha256 "$ASSET_SHA256" \
+     --size "$ASSET_BYTES" \
+     --notes "Optional release note"
+   ```
+
+   You can also pass `--entry path/to/entry.json` (or `--entry -` for stdin)
+   instead of individual field flags, and `--dry-run` to preview the rendered
+   catalog without writing files.
+
+2. Withdraw a published version by ID:
+
+   ```sh
+   python3.11 deploy/ota-feed/scripts/publish-vm-builds.py --withdraw --id "$BUILD_ENTRY_ID"
+   ```
+
+3. Validate schema compliance and JSON-vs-JS synchronization:
+
+   ```sh
+   python3.11 deploy/ota-feed/scripts/publish-vm-builds.py --validate
+   ```
+
+4. Deploy to production (`wrangler deploy -c deploy/ota-feed/wrangler.jsonc`)
+   **only after explicit owner approval**:
+
+   ```sh
+   wrangler deploy -c deploy/ota-feed/wrangler.jsonc
+   curl -fsS -D- "https://ota.awai.network/v1/vm/arm64/builds.json"
+   ```
 
 ## Deploy record and rollback
 
@@ -195,8 +282,9 @@ attaching, and never delete R2 objects while switching.
 ## Local tests
 
 ```sh
-node --test deploy/ota-feed/test/worker.test.js android/release-signing/manifest.test.mjs
+node --test deploy/ota-feed/test/*.test.js android/release-signing/manifest.test.mts
 PYTHONDONTWRITEBYTECODE=1 python3.11 -m unittest discover -s deploy/ota-feed/test
+python3.11 deploy/ota-feed/scripts/publish-vm-builds.py --validate
 sh deploy/ota-feed/test/test-updater-policy.sh
 node deploy/ota-feed/serve.mjs
 ```

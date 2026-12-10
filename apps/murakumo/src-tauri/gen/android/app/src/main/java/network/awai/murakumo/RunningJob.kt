@@ -27,6 +27,13 @@ internal class RunningJob {
     }
 
     @Synchronized
+    fun ensureActive(requestId: String) {
+        val job = active
+        if (job == null || job.id != requestId || job.cancelled)
+            throw CancellationException("cancelled")
+    }
+
+    @Synchronized
     fun <T> finish(requestId: String, outcome: Result<T>): Result<T> {
         val job = active ?: return outcome
         if (job.id != requestId) return outcome

@@ -17,6 +17,8 @@ DEBUG_KEYSTORE=pathlib.Path.home()/'.android/debug.keystore'
 DEV_KEY_DIR=pathlib.Path.home()/'.android/awai-store-dev'
 DEV_CATALOG_KEYSTORE=DEV_KEY_DIR/'catalog.p12'
 DEV_KEY_PASSWORD=DEV_KEY_DIR/'password'
+DEFAULT_OUTPUT=ROOT/'.agent-output/android'
+ITONAMI_PACKAGE='network.itonami.app'
 # AWAI-3729: keep build-time pin validation aligned with OnlinePins.java / HostActivity.java / online.js.
 MAX_ONLINE_PIN_APPS = 64
 MAX_ONLINE_PIN_BYTES = 32768
@@ -189,10 +191,18 @@ def store_update_assets(base, expected_sha, expected_signer, version, tools):
             raise ValueError("duplicate bundled Store APK")
         assets = {name: archive.read(f'assets/{name}') for name in (*names, *files)}
         online = archive.read('assets/online-pins.json')
+        try:
+            info = archive.getinfo('assets/fdroid-update.json')
+        except KeyError:
+            pass
+        else:
+            if info.file_size > 4096:
+                raise ValueError('base Store repository configuration exceeds the byte limit')
+            assets['fdroid-update.json'] = archive.read(info)
     return assets, online
 
 
-def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_packages=()):
+def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_packages=(), fdroid=False):
     perms = ''
     extra = ''
     home = ''
@@ -218,18 +228,39 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     if kind == 'store':
         perms = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/><uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>' + ('<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' if online else '')
         extra = '<receiver android:name="network.awai.platform.InstallReceiver" android:exported="false"/>' + ('<service android:name="network.awai.platform.AutoUpdateJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>' if online else '')
+        if fdroid and not online:
+            perms += '<uses-permission android:name="android.permission.INTERNET"/>'
     if kind == 'yotei':
         perms = '<permission android:name="network.awai.permission.READ_AGENDA" android:protectionLevel="signature"/>'
         extra = '<provider android:name="network.itonami.yotei.AgendaProvider" android:authorities="network.itonami.yotei.agenda" android:exported="true" android:readPermission="network.awai.permission.READ_AGENDA" android:writePermission="network.awai.permission.READ_AGENDA"/>'
     if kind == 'torihiki':
         perms = '<uses-permission android:name="android.permission.INTERNET"/>'
     theme='AwaiHomeTheme' if kind=='home' else 'AwaiTheme'
-    appicon = {'home': '@drawable/awai_mark', 'yotei': '@drawable/yotei_crest'}.get(
-        kind, '@android:drawable/ic_menu_today')
-    round_icon = ' android:roundIcon="@drawable/yotei_crest_round"' if kind == 'yotei' else ''
-    title={'home':'Awai Home','store':'itonami Store','yotei':'Yotei','torihiki':'Torihiki'}[kind]
+    appicon = {
+        'home': '@drawable/awai_mark',
+        'store': '@mipmap/ic_launcher',
+        'yotei': '@drawable/yotei_crest',
+    }.get(kind, '@android:drawable/ic_menu_today')
+    round_icon = {
+        'store': ' android:roundIcon="@mipmap/ic_launcher_round"',
+        'yotei': ' android:roundIcon="@drawable/yotei_crest_round"',
+    }.get(kind, '')
+    title={'home':'Awai Home','store':'@string/store_app_name','yotei':'Yotei','torihiki':'Torihiki'}[kind]
     known={'network.awai.drive','network.awai.yataverse','network.itonami.yotei','network.itonami.torihiki','network.awai.store'}
+    if kind == 'store':
+        query_packages = (*query_packages, 'network.awai.installer')
     listed=''.join(f'<package android:name="{p}"/>' for p in query_packages if p not in known)
+    # AWAI-4358 D20/D21: rotating, resizing or plugging a keyboard in recreated the activity, which reloaded the page
+    # and dropped the route, search text, focus, an open form and Store's activity-held state (an install or a catalog
+    # confirmation in progress). Every HostActivity app keeps its WebView instead; the page's layout follows the
+    # viewport and HostActivity.onConfigurationChanged re-renders. AWAI-4358 D61: a system dark-theme switch (uiMode)
+    # recreated the activity too, so Torihiki went back to Trade and Yotei lost an open form with its draft;
+    # onConfigurationChanged now re-applies the system bars and the frame background that onCreate reads from uiMode.
+    # AWAI-4358 D78: a system language change recreated the activity too, so a keyboard user came back from Settings
+    # to All apps with focus on <body> (and Yotei would lose an open form). The page takes its locale from each
+    # snapshot, so locale and layoutDirection are handled now; onConfigurationChanged drops the cached app labels.
+    # fontScale still recreates the activity because the host reads it in onCreate.
+    keep = ' android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection"'
     return f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="{version}" android:versionName="0.1.{version-1}">
       <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37"/>{perms}
       <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
@@ -237,16 +268,41 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
       <intent><action android:name="android.intent.action.DIAL"/></intent><intent><action android:name="android.media.action.STILL_IMAGE_CAMERA"/></intent>
       <package android:name="network.awai.drive"/><package android:name="network.awai.yataverse"/><package android:name="network.itonami.yotei"/><package android:name="network.itonami.torihiki"/><package android:name="network.awai.store"/>{listed}<provider android:authorities="network.itonami.yotei.agenda"/></queries>
       <application android:theme="@style/{theme}" android:label="{title}" android:icon="{appicon}"{round_icon} android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="{str(debuggable).lower()}" android:enableOnBackInvokedCallback="true">
-      <activity android:name="{activity}" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+      <activity android:name="{activity}" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"{keep}>
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>{home}</activity>{extra}</application></manifest>'''
+
+def validate_itonami_qa_args(ap, args):
+    if not (args.store_only and args.itonami_apk and args.store_package=='network.awai.store'):
+        ap.error('--qa-itonami-only requires --store-only, --itonami-apk and network.awai.store')
+    if not re.fullmatch(r'[a-f0-9]{64}',args.qa_itonami_sha256 or ''):
+        ap.error('--qa-itonami-only requires --qa-itonami-sha256 for the signed Itonami input')
+    extra_inputs=('release', 'home_only', 'unsigned_home', 'online_pins', 'dapp_distribution',
+                  'unsigned_store_update', 'store_base_sha256', 'store_base_signer_sha256', 'fdroid_update_config',
+                  'bundle_registry_assoc', 'local_apps_dir', 'torihiki_bot_apk', 'tabi_mikake_apk',
+                  'deai_apk', 'hiring_apk', 'kumade_apk', 'payment_drafts_apk', 'securities_drafts_apk',
+                  'agent_trace_apk', 'agent_trace_online', 'agent_trace_sha256')
+    if any(getattr(args, name) for name in extra_inputs):
+        ap.error('--qa-itonami-only accepts only an offline Store with the Itonami APK')
+    if not (args.keystore_pass_env and args.catalog_keystore and args.catalog_key_alias and args.catalog_pass_env and args.key_list):
+        ap.error('--qa-itonami-only requires explicit QA APK and catalog signing inputs and --key-list')
+    if (args.keystore.resolve()==DEBUG_KEYSTORE.resolve()
+            or any(path.resolve().is_relative_to(DEV_KEY_DIR.resolve()) for path in (args.keystore,args.catalog_keystore))):
+        ap.error('--qa-itonami-only requires dedicated QA signing inputs')
+    if args.out.resolve()==DEFAULT_OUTPUT.resolve() or (args.out.exists() and any(args.out.iterdir())):
+        ap.error('--qa-itonami-only requires a separate empty --out')
+
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--version',type=int,default=1);ap.add_argument('--sdk',type=pathlib.Path,default=pathlib.Path.home()/'Library/Android/sdk');ap.add_argument('--java',type=pathlib.Path,default=pathlib.Path('/opt/homebrew/opt/openjdk/bin'));ap.add_argument('--out',type=pathlib.Path,default=ROOT/'.agent-output/android');ap.add_argument('--skip-cljs',action='store_true');ap.add_argument('--online-pins',type=pathlib.Path);ap.add_argument('--catalog-revision',type=int,default=None);ap.add_argument('--itonami-apk',type=pathlib.Path,default=None);ap.add_argument('--torihiki-bot-apk',type=pathlib.Path,default=None);ap.add_argument('--tabi-mikake-apk',type=pathlib.Path,default=None);ap.add_argument('--deai-apk',type=pathlib.Path,default=None);ap.add_argument('--hiring-apk',type=pathlib.Path,default=None);ap.add_argument('--kumade-apk',type=pathlib.Path,default=None);ap.add_argument('--payment-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/payment-drafts (AWAI-3157/3159)');ap.add_argument('--securities-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/securities-drafts (AWAI-3158/3159)');ap.add_argument('--local-apps-dir',type=pathlib.Path,default=None);ap.add_argument('--home-only',action='store_true')
+    ap.add_argument('--fdroid-update-config', type=pathlib.Path,
+                    help='Public Awai Store HTTPS repository and Android installer trust pins')
     ap.add_argument('--agent-trace-apk', type=pathlib.Path, help='Development-signed APK from app-itonami-agent-trace')
     ap.add_argument('--agent-trace-online', action='store_true', help='Admit the feed-enabled agent trace APK with INTERNET')
     ap.add_argument('--agent-trace-sha256', help='Expected SHA-256 from the source app build receipt')
     ap.add_argument('--bundle-registry-assoc', action='store_true', help='Bundle the pinned release-signed Registry Assoc APK')
     ap.add_argument('--unsigned-home', action='store_true', help='Build a non-debuggable Home APK for a separate APK signing service')
+    ap.add_argument('--setup-engine', choices=['react', 'legacy'], default='react',
+                    help='Explicit Home setup implementation: react (agent-home bundle, default) or legacy (setup.js)')
     ap.add_argument('--unsigned-store-update', type=pathlib.Path,
                     help='prepare an unsigned Store update using the trusted assets from this signed base Store APK')
     ap.add_argument('--store-base-sha256')
@@ -254,6 +310,8 @@ def main():
     ap.add_argument('--dapp-distribution', type=pathlib.Path)
     ap.add_argument('--store-package', choices=['network.awai.store','network.awai.store.p2p.preview'], default='network.awai.store')
     ap.add_argument('--store-only', action='store_true')
+    ap.add_argument('--qa-itonami-only', action='store_true', help='offline QA Store bundling only signed Itonami v1000 or v1002')
+    ap.add_argument('--qa-itonami-sha256', help='expected SHA-256 of the signed QA Itonami APK')
     # AWAI-3761: the signing identity. The defaults are the local Android debug identity, as before.
     ap.add_argument('--keystore', type=pathlib.Path, default=DEBUG_KEYSTORE, help='JKS or PKCS12 keystore that signs the APKs and the catalog')
     ap.add_argument('--key-alias', default='androiddebugkey')
@@ -266,6 +324,10 @@ def main():
     ap.add_argument('--catalog-key-alias')
     ap.add_argument('--catalog-pass-env', help='name of the environment variable that holds the catalog keystore password')
     args=ap.parse_args()
+    if args.qa_itonami_only:
+        validate_itonami_qa_args(ap,args)
+    elif args.qa_itonami_sha256 is not None:
+        ap.error('--qa-itonami-sha256 requires --qa-itonami-only')
     if args.dapp_distribution and (args.online_pins or args.store_package != 'network.awai.store.p2p.preview'):
         ap.error('dapp bundle requires the isolated offline preview Store')
     if args.store_only and (args.home_only or args.unsigned_home):
@@ -350,7 +412,34 @@ def main():
         key_list=json.loads(run(['python3',ROOT/'android/key-list.py','verify','--dir',args.key_list],capture_output=True).stdout)
         def catalog_sign(data,key_out,sig_out,**kw):
             return run([args.java/'java','-cp',out,'SignCatalog',args.catalog_keystore,data,key_out,sig_out,args.catalog_key_alias,args.catalog_pass_env],**kw)
+    fdroid_config = inherited_store_assets.get('fdroid-update.json') if args.unsigned_store_update else None
+    if args.fdroid_update_config or fdroid_config is not None:
+        if args.home_only or args.store_package != 'network.awai.store':
+            ap.error('--fdroid-update-config requires a network.awai.store build')
+        try:
+            if args.fdroid_update_config:
+                fdroid_config = args.fdroid_update_config.read_bytes()
+            if len(fdroid_config) > 4096:
+                raise ValueError('file exceeds 4096 bytes')
+            value = json.loads(fdroid_config)
+            if set(value) != {'repository', 'repositorySha256', 'installerSha256',
+                              'earliestTimestampMs', 'latestTimestampMs'}:
+                raise ValueError('unexpected fields')
+            url = urllib.parse.urlsplit(value['repository'])
+            if (url.scheme != 'https' or not url.hostname or url.port is not None
+                    or url.username is not None or url.query or url.fragment
+                    or not re.fullmatch(r'(/[A-Za-z0-9_-]+)+/', url.path)):
+                raise ValueError('expected an HTTPS repository directory')
+            if not all(re.fullmatch(r'[0-9a-f]{64}', value[k]) for k in ('repositorySha256', 'installerSha256')):
+                raise ValueError('expected SHA-256 certificate pins')
+            first, last = value['earliestTimestampMs'], value['latestTimestampMs']
+            if type(first) is not int or type(last) is not int or not 0 < first <= last < 2**63:
+                raise ValueError('invalid timestamp window')
+        except (OSError, ValueError, KeyError, TypeError) as invalid:
+            ap.error(f'--fdroid-update-config: {invalid}')
     required=[jar,tools/'aapt2',tools/'d8',tools/'zipalign',args.java/'javac']
+    if not args.home_only:
+        required.extend([tools/'aidl', jar.parent/'framework.aidl'])
     if not unsigned_output:
         required.extend([tools/'apksigner',key])
     for f in required:
@@ -359,6 +448,9 @@ def main():
     if not (ROOT/'otehon/shell/node_modules/esbuild').is_dir():raise SystemExit('missing build prerequisite: run `npm ci` in otehon/shell (esbuild for the identity bundle)')
     generated=out/'generated';generated.mkdir(exist_ok=True)
     run(['node',ROOT/'android/build-identity.mjs',generated],cwd=ROOT)
+    # Agent home v1 (AWAI-4357): React + @osdk/react bundle, Home APK only. Needs `pnpm install` in android/agent-home.
+    if not (ROOT/'android/agent-home/node_modules/@osdk/react').is_dir():raise SystemExit('missing build prerequisite: run `pnpm install` in android/agent-home')
+    run(['node',ROOT/'android/agent-home/build.mts',generated],cwd=ROOT)
     if not (ROOT/'android/client/generated/domain.js').is_file():raise SystemExit('shared CLJS domain is not built')
     run(['bb','-cp','android/contracts/src','android/contracts/export.clj',out/'shared.json'],cwd=ROOT)
     common=json.loads((out/'shared.json').read_text());assets=out/'web';assets.mkdir(exist_ok=True)
@@ -389,7 +481,7 @@ def main():
     resources=out/'res'
     for mode,parent in [('light','android:style/Theme.Material.Light.NoActionBar'),('dark','android:style/Theme.Material.NoActionBar')]:
         folder=resources/('values'if mode=='light'else'values-night');folder.mkdir(parents=True,exist_ok=True)
-        (folder/'styles.xml').write_text(f'<resources><style name="AwaiTheme" parent="{parent}"><item name="android:fontFamily">sans</item><item name="android:windowActionModeOverlay">true</item><item name="android:colorAccent">{common["palette"][mode]["primary"]}</item></style><color name="awai_background">{common["palette"][mode]["background"]}</color></resources>')
+        (folder/'styles.xml').write_text(f'<resources><style name="AwaiTheme" parent="{parent}"><item name="android:fontFamily">sans</item><item name="android:windowActionModeOverlay">true</item><item name="android:colorAccent">{common["palette"][mode]["primary"]}</item></style><color name="awai_background">{common["palette"][mode]["background"]}</color>'+''.join(f'<color name="awai_{name}">{common["palette"][mode][key]}</color>' for name,key in (('surface','surface'),('text','text'),('muted','muted'),('primary','primary'),('on_primary','onPrimary'),('container','container')))+'</resources>')
     drawable=resources/'drawable-nodpi';drawable.mkdir(parents=True,exist_ok=True)
     shutil.copyfile(ROOT/'otehon/branding/awai-desktop-logo.png',drawable/'awai_mark.png')
     for icon in ('yotei_crest.png', 'yotei_crest_round.png'):
@@ -400,35 +492,93 @@ def main():
     fp=None
     if not unsigned_output:
         run([args.java/'javac','-d',out,ROOT/'android/SignCatalog.java'])
-        # SignCatalog emits only a public certificate fingerprint.
-        probe=out/'probe';probe.write_bytes(b'fingerprint')
-        fp=apk_key_sign(probe,out/'apk-key.der',out/'probe.sig',capture_output=True).stdout.strip()
+        if args.qa_itonami_only:
+            if key_list['root']==digest(ROOT/'store/keys/store-root.der'):
+                raise SystemExit('--qa-itonami-only requires a dedicated QA trust root')
+            def inspect_certificate(keystore,alias,pass_env):
+                result=run([args.java/'java','-cp',out,'SignCatalog','--inspect',keystore,alias,pass_env],
+                           capture_output=True).stdout
+                cert_sha,spki_sha=result.splitlines()
+                return cert_sha,spki_sha
+            fp,apk_spki=inspect_certificate(key,args.key_alias,args.keystore_pass_env)
+            _,catalog_spki=inspect_certificate(args.catalog_keystore,args.catalog_key_alias,args.catalog_pass_env)
+            if catalog_spki not in key_list['catalogKeys'] or catalog_spki==apk_spki:
+                raise SystemExit('--qa-itonami-only requires a separate key listed for the catalog role')
+        else:
+            # Existing build path uses a signed probe to read the certificate fingerprint.
+            probe=out/'probe';probe.write_bytes(b'fingerprint')
+            fp=apk_key_sign(probe,out/'apk-key.der',out/'probe.sig',capture_output=True).stdout.strip()
         if not re.fullmatch(r'[a-f0-9]{64}',fp):raise SystemExit('signing key could not be read')
     def build(kind,pkg,activity):
         stage=out/f'{kind}-v{args.version}';stage.mkdir(exist_ok=True);classes=stage/'classes';classes.mkdir(exist_ok=True);gen=stage/'gen';gen.mkdir(exist_ok=True);dex=stage/'dex';dex.mkdir(exist_ok=True)
         # Explicitly rebuild only this task's generated outputs; unrelated workspace data is untouched.
         xml=stage/'AndroidManifest.xml';xml.write_text(manifest(pkg,activity,args.version,kind,bool(pins_online),debuggable=not (unsigned_output or args.release),
-                                                                query_packages=store_query_packages(pins_online) if kind=='store' else ()))
+                                                                query_packages=store_query_packages(pins_online) if kind=='store' else (),
+                                                                fdroid=kind=='store' and fdroid_config is not None))
         staged_assets=stage/'assets'
         shutil.copytree(assets,staged_assets,dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('packages','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig') if kind!='store' else None)
+        if kind == 'store':
+            config_path = staged_assets/'fdroid-update.json'
+            if fdroid_config is not None:
+                config_path.write_bytes(fdroid_config)
+            else:
+                config_path.unlink(missing_ok=True)
         if kind!='store':
             (staged_assets/'catalog-data.js').write_text('window.ItonamiCatalog={apps:[]};\n')
             (staged_assets/'online-data.js').write_text('window.ItonamiOnlinePins=null;\n')
             (staged_assets/'online-pins.json').write_text('null')
             (staged_assets/'index.html').write_text((ROOT/'android/client/index.html').read_text())
+        if kind in ('yotei','torihiki'):
+            # AWAI-4358 D84: these apps showed the Awai OS startup mark between their own splash and their page. Start empty;
+            # HostActivity keeps the splash on top until the page is ready.
+            html,count=re.subn(r'<main id="app">.*?</main>','<main id="app"></main>',(staged_assets/'index.html').read_text(),flags=re.S)
+            html,preload=re.subn(r'  <link rel="preload" as="image" href="assets/awai-startup-mark-320.webp"[^>]*>\n','',html)
+            if count!=1 or preload!=1:raise SystemExit(f'{kind} index.html: startup mark was not removed')
+            (staged_assets/'index.html').write_text(html)
         if kind=='torihiki':
             # Exactly the origin declared by torihiki.js; HostActivity.torihikiRead/torihikiTx narrow it to the declared routes.
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://torihiki-node.04-feasts-minded.workers.dev")
             (staged_assets/'index.html').write_text(html)
         if kind=='home':
+            agent_home_bundle = generated/'agent-home.js'
+            if not agent_home_bundle.is_file() or agent_home_bundle.stat().st_size == 0:
+                raise SystemExit('Home build failed: missing generated agent-home.js bundle')
+            if args.setup_engine == 'react':
+                bundle_text = agent_home_bundle.read_text(encoding='utf-8')
+                if 'mountSetup' not in bundle_text or 'unmountSetup' not in bundle_text:
+                    raise SystemExit('Home build failed: agent-home.js is missing mountSetup/unmountSetup exports')
+            shutil.copyfile(agent_home_bundle,staged_assets/'agent-home.js')
+            shutil.copyfile(ROOT/'android/agent-home/agent-home.css',staged_assets/'agent-home.css')
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://relay.awai.network")
+            html=html.replace('<html lang="en">',f'<html lang="en" data-setup-engine="{args.setup_engine}">',1)
+            html=html.replace('<script type="module" src="client.js"></script>','<link rel="stylesheet" href="agent-home.css">\n  <script type="module" src="agent-home.js"></script>\n  <script type="module" src="client.js"></script>')
+            if args.setup_engine == 'react':
+                # AWAI-4358: start fetching and decoding the setup wallpaper and logo before React mounts Setup,
+                # so its first frame already has them.
+                html=html.replace('<link rel="stylesheet" href="agent-home.css">','<link rel="preload" as="image" href="assets/setup-wallpaper-bg.webp" type="image/webp">\n  <link rel="preload" as="image" href="assets/setup-logo-384.webp" type="image/webp">\n  <link rel="stylesheet" href="agent-home.css">',1)
+                if 'rel="preload" as="image" href="assets/setup-logo-384.webp"' not in html:raise SystemExit('Home index.html: setup image preload was not injected')
+            if 'agent-home.js' not in html:raise SystemExit('Home index.html: agent home script was not injected')
+            if f'data-setup-engine="{args.setup_engine}"' not in html:raise SystemExit('Home index.html: setup engine flag was not injected')
             (staged_assets/'index.html').write_text(html)
         files=sorted(str(p.relative_to(staged_assets)).replace(os.sep,'/')for p in staged_assets.rglob('*')if p.is_file()and p.name not in ['assets.list','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig']and not str(p.relative_to(staged_assets)).startswith('packages/'))
         (staged_assets/'assets.list').write_text('\n'.join(files)+'\n')
-        run([tools/'aapt2','compile','--dir',resources,'-o',stage/'resources.zip'])
+        stage_res = stage/'res'
+        if stage_res.exists(): shutil.rmtree(stage_res)
+        shutil.copytree(resources, stage_res)
+        for extra_res in (ROOT/'android/shared/res', ROOT/'android'/kind/'res'):
+            if extra_res.is_dir():
+                shutil.copytree(extra_res, stage_res, dirs_exist_ok=True)
+        run([tools/'aapt2','compile','--dir',stage_res,'-o',stage/'resources.zip'])
         run([tools/'aapt2','link','-o',stage/'resources.apk','--manifest',xml,'-I',jar,'--java',gen,'-R',stage/'resources.zip','-A',staged_assets,'--auto-add-overlay'])
+        if kind == 'store':
+            fdroid = ROOT/'deploy/fdroid'
+            aidl_root = fdroid/'aidl'
+            for aidl in sorted(aidl_root.rglob('*.aidl')):
+                run([tools/'aidl', f'-p{jar.parent/"framework.aidl"}', f'-I{aidl_root}', f'-o{gen}', aidl])
         sources=list((ROOT/'android/shared/src').rglob('*.java'))+list((ROOT/'android'/kind/'src').rglob('*.java'))+list((ROOT/'packages/awai-system-bars/android').rglob('*.java'))+list(gen.rglob('*.java'))
+        if kind == 'store':
+            sources.append(fdroid/'installer/src/network/awai/installer/FdroidUpdateProof.java')
         run([args.java/'javac','--release','8','-encoding','UTF-8','-cp',jar,'-d',classes,*sources])
         run([tools/'d8','--min-api','33','--lib',jar,'--output',dex,*classes.rglob('*.class')])
         unsigned=stage/'unsigned.apk';shutil.copyfile(stage/'resources.apk',unsigned)
@@ -442,10 +592,11 @@ def main():
         apk=out/f'{kind}-v{args.version}.apk'
         run([tools/'apksigner','sign','--ks',key,'--ks-key-alias',args.key_alias,'--ks-pass',*ks_pass,'--key-pass',*ks_pass,'--out',apk,stage/'aligned.apk'])
         run([tools/'apksigner','verify','--verbose',apk],stdout=subprocess.DEVNULL)
-        if args.release:
-            # A release build must carry exactly the given key, must not be the debug identity and must not be debuggable.
+        if args.release or args.qa_itonami_only:
             certs=run([tools/'apksigner','verify','--print-certs',apk],capture_output=True).stdout
             if re.findall(r'certificate SHA-256 digest: ([a-f0-9]{64})',certs)!=[fp]:raise SystemExit(f'{kind} APK signer is not the given key')
+        if args.release:
+            # A release build must not be the debug identity and must not be debuggable.
             if 'CN=Android Debug' in certs:raise SystemExit('--release refuses the Android debug identity')
             if 'application-debuggable' in run([tools/'aapt2','dump','badging',apk],capture_output=True).stdout:raise SystemExit(f'{kind} APK is debuggable')
         return apk
@@ -467,17 +618,22 @@ def main():
         (out / f'store-update-v{args.version}.json').write_text(json.dumps(report, indent=2)+'\n')
         print(json.dumps(report, indent=2))
         return
-    # --store-only reuses the Yotei APK of an earlier full build in the same output directory, and builds it when there is none.
-    previous_yotei=out/f'yotei-v{args.version}.apk'
-    yotei=previous_yotei if args.store_only and previous_yotei.is_file() else build('yotei','network.itonami.yotei','network.itonami.yotei.YoteiActivity')
-    run([tools/'apksigner','verify',yotei],stdout=subprocess.DEVNULL)
-    torihiki=build('torihiki','network.itonami.torihiki','network.itonami.torihiki.TorihikiActivity')
-    packages=assets/'packages';packages.mkdir(exist_ok=True);shutil.copyfile(yotei,packages/'yotei.apk');shutil.copyfile(torihiki,packages/'torihiki.apk')
+    packages=assets/'packages';packages.mkdir(exist_ok=True)
     revision=args.catalog_revision if args.catalog_revision is not None else args.version
-    listed=[{'id':'network.itonami.yotei','name':'Yotei','description':'予定をこの端末に保存します。外部への送信や同期、通知配信は行いません。','publisher':PUBLISHER,'versionCode':args.version,'versionName':f'0.1.{args.version-1}','artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/yotei.apk','bytes':yotei.stat().st_size,'sha256':digest(yotei),'signerSha256':fp},{'platform':'nixos','runtime':'browser','kind':'bundled-web','asset':'bundled:yotei','bytes':(assets/'client.js').stat().st_size,'sha256':digest(assets/'client.js')}]},
-            {'id':'network.itonami.torihiki','name':'Torihiki','description':'取引所 devnet の価格・板・ノード状態を表示し、端末の鍵で署名して devnet に発注できます。devnet・デモ専用で、実際の資産は扱いません。通信は毎回確認します。','publisher':PUBLISHER,'versionCode':args.version,'versionName':f'0.1.{args.version-1}','artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/torihiki.apk','bytes':torihiki.stat().st_size,'sha256':digest(torihiki),'signerSha256':fp}]}]
+    listed=[]
+    if not args.qa_itonami_only:
+        # --store-only reuses Yotei from an earlier full build in this output directory if available.
+        previous_yotei=out/f'yotei-v{args.version}.apk'
+        yotei=previous_yotei if args.store_only and previous_yotei.is_file() else build('yotei','network.itonami.yotei','network.itonami.yotei.YoteiActivity')
+        run([tools/'apksigner','verify',yotei],stdout=subprocess.DEVNULL)
+        torihiki=build('torihiki','network.itonami.torihiki','network.itonami.torihiki.TorihikiActivity')
+        shutil.copyfile(yotei,packages/'yotei.apk');shutil.copyfile(torihiki,packages/'torihiki.apk')
+        listed=[{'id':'network.itonami.yotei','name':'Yotei','description':'予定をこの端末に保存します。外部への送信や同期、通知配信は行いません。','publisher':PUBLISHER,'versionCode':args.version,'versionName':f'0.1.{args.version-1}','artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/yotei.apk','bytes':yotei.stat().st_size,'sha256':digest(yotei),'signerSha256':fp},{'platform':'nixos','runtime':'browser','kind':'bundled-web','asset':'bundled:yotei','bytes':(assets/'client.js').stat().st_size,'sha256':digest(assets/'client.js')}]},
+                {'id':'network.itonami.torihiki','name':'Torihiki','description':'取引所 devnet の価格・板・ノード状態を表示し、端末の鍵で署名して devnet に発注できます。devnet・デモ専用で、実際の資産は扱いません。通信は毎回確認します。','publisher':PUBLISHER,'versionCode':args.version,'versionName':f'0.1.{args.version-1}','artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/torihiki.apk','bytes':torihiki.stat().st_size,'sha256':digest(torihiki),'signerSha256':fp}]}]
     if args.itonami_apk is not None:
         staged=packages/'itonami.apk';shutil.copyfile(args.itonami_apk,staged)
+        if args.qa_itonami_only and digest(staged)!=args.qa_itonami_sha256:
+            raise SystemExit('--qa-itonami-only input APK SHA-256 mismatch')
         signer=run([tools/'apksigner','verify','--print-certs',staged],capture_output=True).stdout
         if re.findall(r'certificate SHA-256 digest: ([a-f0-9]{64})', signer) != [fp]:
             raise SystemExit('itonami APK signer does not match the development identity')
@@ -485,6 +641,10 @@ def main():
         info = re.search(r"^package: name='network\.itonami\.app' versionCode='([0-9]+)' versionName='([^']+)'",badging,re.M)
         if not info or int(info[1]) < 1:
             raise SystemExit('itonami APK package/version mismatch')
+        if args.qa_itonami_only and (int(info[1]) not in (1000,1002)
+                                    or not any(line.startswith('native-code:') and "'x86_64'" in line.split()
+                                               for line in badging.splitlines())):
+            raise SystemExit('--qa-itonami-only requires Itonami v1000 or v1002 with x86_64')
         listed.append({'id':'network.itonami.app','name':'Itonami','description':'NixOS 版 Itonami UI を一つの Tauri v3 アプリにまとめた開発版。既存 Home・Store・Yotei は保持し別アプリ ID で追加。Nix 専用サービスは未移植で機能表示しない。Android development debug 署名（本番鍵ではない）。','publisher':PUBLISHER,'versionCode':int(info[1]),'versionName':info[2],'artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/itonami.apk','bytes':staged.stat().st_size,'sha256':digest(staged),'signerSha256':fp}]})
     if args.torihiki_bot_apk is not None:
         # Tauri v3 APK built from network-awai/app-itonami-torihiki app/. The listed id, version and signer are read from
@@ -664,6 +824,9 @@ def main():
             target_asset = 'packages/itonami-preview.apk' if name == 'itonami' else a['asset']
             shutil.copyfile(source, assets / target_asset)
             listed.append({'id':profile['id'],'name':profile['name'],'description':descriptions[name],'publisher':PUBLISHER,'versionCode':a['versionCode'],'versionName':a['versionName'],'artifacts':[{k:a[k] for k in ['bytes','sha256','signerSha256']}|{'asset':target_asset,'platform':'android','runtime':'android','kind':'apk'}]})
+    if args.qa_itonami_only and ([entry['id'] for entry in listed]!=[ITONAMI_PACKAGE]
+                                or {file.name for file in packages.iterdir()}!={'itonami.apk'}):
+        raise SystemExit('--qa-itonami-only refuses additional catalog entries or bundled files')
     catalog={'schema':'itonami.store.bundled.v1','revision':revision,'expiresAt':int(time.time())+30*86400,'apps':listed}
     raw=json.dumps(catalog,ensure_ascii=False,separators=(',',':'));(assets/'catalog.json').write_text(raw)
     if key_list:
@@ -683,5 +846,6 @@ def main():
     signing='release-key' if args.release else 'local-android-debug-only' if key.resolve()==DEBUG_KEYSTORE.resolve() and args.key_alias=='androiddebugkey' else 'custom-key-debuggable'
     report={'schema':'awai.android.build.v1','version':args.version,'sdk':37,'buildTools':'36.1.0','signing':signing,'publicSignerSha256':fp,'trust':trust,'runtime':pins,'artifacts':{p.name:{'sha256':digest(p),'bytes':p.stat().st_size}for p in built},'storePackage':args.store_package,'sharedDomainSha256':digest(ROOT/'android/contracts/src/itonami/store/domain.cljc'),'sharedClientSha256':digest(assets/'client.js')}
     if args.release:report['debuggable']=False
+    if args.qa_itonami_only:report['profile']='qa-itonami-only'
     (out/f'build-v{args.version}.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

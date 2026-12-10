@@ -162,12 +162,17 @@ test('§3 branches manual and daily online verification on terminal floor highes
 
   const clientJs = readFileSync(path.join(root, 'android/client/client.js'), 'utf8');
   const onlineJs = readFileSync(path.join(root, 'android/client/online.js'), 'utf8');
+  const storeUxJs = readFileSync(path.join(root, 'android/client/store-ux.js'), 'utf8');
   const autoUpdaterJava = readFileSync(path.join(root, 'android/shared/src/network/awai/platform/AutoUpdater.java'), 'utf8');
   const latestPointerJava = readFileSync(path.join(root, 'android/shared/src/network/awai/platform/LatestPointer.java'), 'utf8');
 
   const manualPrefix = '取得を完了できません。';
   const manualReason = '有効期限またはカタログの巻き戻しを検出しました。';
-  assert(clientJs.includes(manualPrefix), 'client.js must contain the manual failure notification prefix');
+  // AWAI-4258 (#702) moved the Store copy into store-ux.js: the ja prefix lives there and client.js joins it with the
+  // error message (failureText), so the notification text the runbook cites is unchanged.
+  assert(storeUxJs.includes(`onlineFailedPrefix: '${manualPrefix}'`), 'store-ux.js must contain the ja manual failure notification prefix');
+  assert(clientJs.includes('notify(failureText(t.onlineFailedPrefix,error),true)'), 'client.js must notify the manual online failure with the prefix');
+  assert(clientJs.includes("prefix+(error?.message||'')"), 'client.js failureText must join the prefix and the refusal message');
   assert(onlineJs.includes(manualReason), 'online.js must contain the WebView rollback/expiry refusal message');
   assert(autoUpdaterJava.includes('"catalog-rollback"'), 'AutoUpdater.java must emit catalog-rollback');
   assert(latestPointerJava.includes('"pointer-rollback"'), 'LatestPointer.java must emit pointer-rollback');

@@ -1,0 +1,246 @@
+{
+  "routeId": "route-7735hs-wired-adb",
+  "issueKey": "AWAI-4349",
+  "ownerPenaltyHours": 1,
+  "current": "wired-adb",
+  "goal": "wired-adb",
+  "states": {
+    "wifi-adb-125": "609cbf on RC 125, on Wi-Fi NSD1K-B6A0-a (always-allowed for wireless debugging), Agent access shows adb connect 192.168.1.35:34291, not yet paired; Ethernet unplugged (2026-12-08)",
+    "wifi-paired": "agent host paired over Wi-Fi",
+    "eth-replugged-wifi-up": "owner replugged Ethernet and Wi-Fi stayed associated (unknown whether Android keeps it)",
+    "t-tcpip": "legacy adbd TCP 5555 listening on all interfaces until reboot (owner security decision); reached 04:31Z",
+    "r-tree": "the source tree and product that built RC 125 identified, with the #727 patch applied",
+    "r-services": "services.jar built with frameworks-base-adb-ethernet.patch",
+    "r-staged": "RC 126 staged from 125 target files with the patched services.jar (stale odex dropped)",
+    "r-signed": "RC 126 signed by the delegated signer",
+    "r-vm-ok": "VM acceptance passed: Ethernet-only consent, no-consent, revoke",
+    "r-offered": "owner approved the pilot-feed offer 125 -> 126 and the manifest",
+    "r-installed": "609cbf runs RC 126",
+    "r-consent": "owner pressed Turn on over Ethernet; awai-ethernet:<iface> recorded as trusted; pairing code shown",
+    "r-paired": "agent host paired over Ethernet",
+    "wired-adb": "adb from gad over Ethernet 10.10.10.x works, Wi-Fi not required (goal)",
+    "eth-only-125": "Ethernet replugged; Android lingered then tore down Wi-Fi (Ethernet became default), so the TLS service stopped; port 34291 refused on 10.10.10.98 (2026-12-08 04:08Z)"
+  },
+  "edges": [
+    {
+      "actionId": "W-pair",
+      "from": "wifi-adb-125",
+      "to": "wifi-paired",
+      "label": "Owner presses Turn on in Agent access and runs adb pair with the shown code (Mac 192.168.1.33)",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "done",
+      "basis": "one-time code stays with the owner",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:02Z",
+          "result": "paired from the Mac (192.168.1.33); connect 192.168.1.35:34291 works"
+        }
+      ]
+    },
+    {
+      "actionId": "X-wifi-back",
+      "from": "eth-only-125",
+      "to": "wifi-paired",
+      "label": "Owner unplugs Ethernet; Wi-Fi rejoins (always-allowed network); Agent access Turn on by keys; the Mac key is already paired",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "done",
+      "basis": "measured 2026-12-08: the paired key survives; Wi-Fi rejoin is automatic for a saved network",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:38Z",
+          "result": "owner unplugged Ethernet; Wi-Fi rejoined; Mac adb reconnected over mDNS without a new Turn on"
+        }
+      ]
+    },
+    {
+      "actionId": "W-replug",
+      "from": "wifi-paired",
+      "to": "eth-replugged-wifi-up",
+      "label": "Owner replugs Ethernet; check whether Wi-Fi stays associated",
+      "costHours": 0.05,
+      "needsOwner": true,
+      "state": "done",
+      "basis": "2026-12-08: Settings refused to switch to Wi-Fi while Ethernet was connected; whether an already-joined Wi-Fi survives a replug is unknown",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:07:13Z",
+          "result": "owner replugged; eth0 10.10.10.98 became the default network, Wi-Fi network marked lingering"
+        }
+      ]
+    },
+    {
+      "actionId": "W-eth-probe",
+      "from": "eth-replugged-wifi-up",
+      "to": "wired-adb",
+      "label": "adb connect 10.10.10.98:<TLS port> from gad: the TLS service may listen on all interfaces while Wi-Fi is up",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "probe, unmeasured; README: if Wi-Fi is lost the TLS service stops, so this still depends on Wi-Fi; measured 2026-12-08: the TLS port 34291 listens on :: (all interfaces), so the probe hinges only on Wi-Fi staying up after the replug",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:07:40Z",
+          "result": "worked during the linger window only: adb via gad tunnel to 10.10.10.98:34291 -> device, build 1796450125"
+        },
+        {
+          "at": "2026-12-08T04:08:06Z",
+          "result": "Wi-Fi torn down; both transports offline; 10.10.10.98:34291 connection refused; Ethernet ping ok"
+        }
+      ]
+    },
+    {
+      "actionId": "T-tcpip",
+      "from": "wifi-paired",
+      "to": "t-tcpip",
+      "label": "Over the Wi-Fi adb: adb tcpip 5555 (key-authorised plain TCP, lost on reboot)",
+      "costHours": 0.05,
+      "needsOwner": true,
+      "state": "done",
+      "basis": "adb policy is the owner's security decision; not taken without it",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:38Z",
+          "result": "owner chose T in chat 2026-12-08; adb tcpip 5555 from the Mac; Mac key accepted on 5555; gad key (fingerprint 77:80:B1:CD:A5:25:78:A5:58:8F:E0:D9:51:97:85:B7, matched to gad ~/.android/adbkey.pub) allowed with always-allow"
+        }
+      ]
+    },
+    {
+      "actionId": "T-connect",
+      "from": "t-tcpip",
+      "to": "wired-adb",
+      "label": "Owner replugs Ethernet; adb connect 10.10.10.98:5555 from gad",
+      "costHours": 0.05,
+      "needsOwner": true,
+      "state": "done",
+      "basis": "until the next reboot only",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:38Z",
+          "result": "owner replugged Ethernet 04:35Z; gad adb connect 10.10.10.98:5555 -> device, build 1796450125; only eth0 up; stable 04:36-04:38Z after the Wi-Fi linger window"
+        }
+      ]
+    },
+    {
+      "actionId": "R-tree",
+      "from": "eth-only-125",
+      "to": "r-tree",
+      "label": "Find the tree/product that built 125 (gad: awai-desktop-e0b6e768/src, out/ 41G is lineage_virtio_x86_64); apply-agent-access.sh --check then apply",
+      "costHours": 0.3,
+      "needsOwner": false,
+      "state": "done",
+      "basis": "tree e0b6e7689b9e passes git apply --check (README); which product built 125 is unknown; measured: ro.product.name=lineage_Generic_x86_64_awai_ab, build 1796450125 CP2A.260605.016",
+      "attempts": [
+        {
+          "at": "2026-12-08T04:20Z",
+          "result": "125 = target-files 124 + AwaiAgentAccess (stage-125.sh, no Soong). Its SYSTEM/framework/services.jar sha256 31698abf... equals gad:awai-desktop-e0b6e768/src out/soong/.intermediates/frameworks/base/services/services/android_common/aligned/services.jar, so tree e0b6e768 (frameworks/base 0a607d06) built it; services intermediates exist (2026-11-26)"
+        }
+      ]
+    },
+    {
+      "actionId": "R-services",
+      "from": "r-tree",
+      "to": "r-services",
+      "label": "Incremental m services in an own overlay (lower = e0b6e768/src, own upper/work) with the patch applied, under forest-storage run; measure the free-space delta",
+      "costHours": 2,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "do not write into e0b6e768/src itself: it is the lowerdir of another session's overlay (awai-4258-arm64-avd); intermediates exist, so the delta should be far below the 60 GiB full-build estimate (unmeasured); gad 56 GiB free, floor 40"
+    },
+    {
+      "actionId": "R-stage",
+      "from": "r-services",
+      "to": "r-staged",
+      "label": "Stage RC 126 from 125 target files: swap services.jar, drop its odex, keep AwaiAgentAccess",
+      "costHours": 1,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "README Building and staging steps 1-4"
+    },
+    {
+      "actionId": "R-sign",
+      "from": "r-staged",
+      "to": "r-signed",
+      "label": "Sign with the delegated signer (daily limit 12)",
+      "costHours": 0.3,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "product keys only via signer scripts"
+    },
+    {
+      "actionId": "R-vm",
+      "from": "r-signed",
+      "to": "r-vm-ok",
+      "label": "VM acceptance on Ethernet only: with consent, without consent (no port), revoke",
+      "costHours": 1,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "README: VM acceptance not run yet"
+    },
+    {
+      "actionId": "R-offer",
+      "from": "r-vm-ok",
+      "to": "r-offered",
+      "label": "Owner approves the pilot-feed offer and signs the release manifest (1Password)",
+      "costHours": 0.2,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "customer OTA publishing and manifest signing are owner approvals"
+    },
+    {
+      "actionId": "R-install",
+      "from": "r-offered",
+      "to": "r-installed",
+      "label": "Updater by Comet keys (Tab before Enter), reboot",
+      "costHours": 0.3,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "measured 2026-12-08 for 125"
+    },
+    {
+      "actionId": "R-consent",
+      "from": "r-installed",
+      "to": "r-consent",
+      "label": "Keys to System > Agent access (Left, 10 Down, Enter, 12 Down, Enter); owner presses Turn on",
+      "costHours": 0.15,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "key route measured 2026-12-08"
+    },
+    {
+      "actionId": "R-pair",
+      "from": "r-consent",
+      "to": "r-paired",
+      "label": "Owner runs adb pair from gad with the shown code",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "one-time code"
+    },
+    {
+      "actionId": "R-connect",
+      "from": "r-paired",
+      "to": "wired-adb",
+      "label": "adb connect 10.10.10.98:<port> from gad",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": ""
+    }
+  ],
+  "notes": [
+    "Owner request 2026-12-08: make the agent adb channel work over Ethernet in future.",
+    "W and T are cheap probes on 125 but still depend on Wi-Fi (W) or last only until reboot (T). R is the durable fix and also goes into the provisioned image (route-7735hs-agent-adb family P), so later units are wired from first boot.",
+    "Before a unit goes to a customer: Agent access > Turn off and forget agents.",
+    "gad has a Wi-Fi radio (wlp195s0); since 2026-12-08 it is on NSD1K-B8A0-a at 192.168.1.36 with route metric 1000 (eno1 stays default), a second path to units on Wi-Fi."
+  ],
+  "computed": {
+    "at": "2026-12-08T04:38Z",
+    "W": "failed: Android keeps Wi-Fi only for the linger window after Ethernet returns; the TLS service then stops",
+    "T": "done 2026-12-08 04:35Z: gad -> 10.10.10.98:5555 over Ethernet; lost on reboot",
+    "R": "5.1 h left after R-tree, 3 owner steps",
+    "R-later-unit": "0.3 h, 2 owner steps once RC 126 is in the provisioned image",
+    "best": "T holds the wired channel until the next reboot; R stays the durable fix (RC 126) and the fleet default"
+  }
+}

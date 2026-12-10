@@ -84,7 +84,7 @@ test("the shared broker accepts both descriptors", () => {
   );
 });
 
-test("a non-32hex link topic fails before deliver-approval sends anything", async () => {
+test("a non-32hex link topic fails before link.approval.deliver sends anything", async () => {
   let calls = 0;
   const broker = { invoke: async () => { calls++; return { ok: true }; } };
   for (const topic of ["fixture", "ABCDEF0123456789ABCDEF0123456789", "a".repeat(31), "a".repeat(33), "", null, 123]) {

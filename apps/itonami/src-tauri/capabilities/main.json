@@ -8,6 +8,7 @@
     "allow-awai-host-info",
     "allow-awai-host-account",
     "allow-awai-local-inference",
+    "allow-awai-inference-broker",
     "allow-awai-setup-state",
     "allow-awai-agent-transport",
     "allow-awai-local-speech",

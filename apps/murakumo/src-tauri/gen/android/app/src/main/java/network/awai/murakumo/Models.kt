@@ -57,14 +57,34 @@ internal object Models {
   for(i in 0 until cat.length()){val e=cat.getJSONObject(i);val f=file(c,e.getString("id"))
    models.put(JSONObject().put("id",e.getString("id")).put("imported",f.isFile&&f.length()==e.getLong("bytes")))}
   val label=loadedId?.let{entry(c,it).getString("label")}?:pins(c).getString("label")
-  return JSONObject().put("schema","awai.inference.local.v1").put("engine","llama.cpp").put("model",label)
+  val broker=if(forOtherApp) null else BinderBrokerBridge.probeStatus(c)
+  val engineName=if(broker!=null && broker.optBoolean("available",false)) broker.optString("backend","in-vm-ollama-vulkan") else "llama.cpp"
+  val out=JSONObject().put("schema","awai.inference.local.v1").put("engine",engineName).put("model",label)
    .put("imported",models.let{m->(0 until m.length()).any{m.getJSONObject(it).getBoolean("imported")}})
    .put("loaded",loaded).put("loadedModel",loadedId?:JSONObject.NULL).put("loading",loading?:JSONObject.NULL)
    .put("context",CONTEXT).put("busy",if(forOtherApp)JSONObject.NULL else busy.get()).put("models",models).put("downloading",JSONObject.NULL)
-   .put("modalities",JSONArray().put("text")).put("remote",false).put("image",ImageModels.status(c).apply{if(forOtherApp)put("progress",JSONObject.NULL)})}
+   .put("modalities",JSONArray().put("text")).put("remote",false).put("image",ImageModels.status(c).apply{if(forOtherApp)put("progress",JSONObject.NULL)})
+  if(broker!=null)out.put("broker",broker)
+  return out}
 
- private fun digest(f:File):String{val d=MessageDigest.getInstance("SHA-256");f.inputStream().use{val b=ByteArray(1 shl 20);while(true){val n=it.read(b);if(n<0)break;d.update(b,0,n)}};return d.digest().joinToString(""){"%02x".format(it.toInt() and 255)}}
- private fun admit(f:File,e:JSONObject){require(f.length()==e.getLong("bytes")&&digest(f)==e.getString("sha256")){"model-digest-mismatch"}}
+ private fun digest(f: File, checkActive: () -> Unit): String {
+  val digest = MessageDigest.getInstance("SHA-256")
+  f.inputStream().use { input ->
+   val buffer = ByteArray(1 shl 20)
+   while (true) {
+    checkActive()
+    val count = input.read(buffer)
+    if (count < 0) break
+    digest.update(buffer, 0, count)
+   }
+  }
+  return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+ }
+ private fun admit(f: File, entry: JSONObject, checkActive: () -> Unit = {}) {
+  require(f.length() == entry.getLong("bytes") && digest(f, checkActive) == entry.getString("sha256")) {
+   "model-digest-mismatch"
+  }
+ }
 
  fun import(c:Context,uri:Uri,id:String){val e=entry(c,id);check(loadedId!=id){"release-required"};val dest=file(c,id);val temp=File(dir(c),"$id.part");try{
   c.contentResolver.openInputStream(uri)!!.use{input->temp.outputStream().use{output->val b=ByteArray(1 shl 20);var bytes=0L;while(true){val n=input.read(b);if(n<0)break;bytes+=n;require(bytes<=e.getLong("bytes")){"model-size-limit"};output.write(b,0,n)}}}
@@ -72,10 +92,26 @@ internal object Models {
  }finally{if(temp.exists())temp.delete()}}
 
 
- fun load(c:Context,id:String){val e=entry(c,id);val f=file(c,id);loading=id;try{
+ fun load(c:Context,id:String,checkActive: () -> Unit = {}){val e=entry(c,id);val f=file(c,id);loading=id;try{
   if(loadedId!=null){Engine.release();loadedId=null}
-  admit(f,e);check(Engine.load(f.absolutePath)){"model-load-failed"};loadedId=id;loadedSinceMs=System.currentTimeMillis()
+  admit(f,e,checkActive);checkActive();check(Engine.load(f.absolutePath)){"model-load-failed"};loadedId=id;loadedSinceMs=System.currentTimeMillis()
  }finally{loading=null}}
+
+ // Called on the worker after trusted caller validation and the native per-request confirmation.
+ fun prepareItonamiTextRequest(c: Context, requestId: String) {
+  running.ensureActive(requestId)
+  if (loaded) return
+  migrate(c)
+  val defaultId = pins(c).getString("id")
+  check(file(c, defaultId).isFile) { "model-not-loaded" }
+  load(c, defaultId) { running.ensureActive(requestId) }
+  try {
+   running.ensureActive(requestId)
+  } catch (cancelled: java.util.concurrent.CancellationException) {
+   release()
+   throw cancelled
+  }
+ }
 
  fun generate(prompt:String,tokens:Int):String{require(prompt.isNotBlank()&&prompt.toByteArray(Charsets.UTF_8).size<=8192&&tokens in 1..256){"invalid-request"};check(loaded){"model-not-loaded"};val result=String(Engine.generate(prompt.toByteArray(Charsets.UTF_8),tokens),Charsets.UTF_8);check(result.isNotBlank()){"empty-result"};return result}
  fun release(){Engine.release();loadedId=null}

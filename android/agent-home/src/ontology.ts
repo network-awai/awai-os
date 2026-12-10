@@ -1,0 +1,24 @@
+// Runtime object type definitions for the Awai Home ontology (home-ontology.mts), in the shape
+// @osdk/generator emits. @osdk/client reads only these fields at runtime and loads the rest of the
+// metadata from the engine (src/engine.ts).
+import type { ObjectTypeDefinition } from "@osdk/api";
+import { HOME_ONTOLOGY_RID } from "./engine.ts";
+
+const $osdkMetadata = { extraUserAgent: "@awai/home-sdk/1" };
+
+function def(apiName: string, primaryKeyApiName: string): ObjectTypeDefinition {
+  return {
+    type: "object",
+    apiName,
+    osdkMetadata: $osdkMetadata,
+    primaryKeyApiName,
+    primaryKeyType: "string",
+    internalDoNotUseMetadata: { rid: `ri.${apiName}` },
+  } as unknown as ObjectTypeDefinition;
+}
+
+export const HomeAgent = def("HomeAgent", "agentId");
+export const HomeApp = def("HomeApp", "appId");
+export const HomeDevice = def("HomeDevice", "deviceId");
+export const HomeAgendaEvent = def("HomeAgendaEvent", "eventId");
+export { HOME_ONTOLOGY_RID };
