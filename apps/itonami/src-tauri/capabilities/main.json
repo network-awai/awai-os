@@ -1,6 +1,6 @@
 {
   "identifier": "itonami-local",
-  "description": "Host discovery, bounded setup completion marker and explicit local inference handoff; no authentication grants or arbitrary file access.",
+  "description": "Host discovery, verified Awai account proof, bounded setup completion, and explicit local inference handoff.",
   "windows": [
     "main"
   ],

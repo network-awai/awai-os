@@ -47,7 +47,7 @@
             :on-click (fn [] (when (.dispatchEvent js/window (js/Event. "awai-request-new-conversation" #js {:cancelable true})) (.dispatchEvent js/window (js/Event. "awai-new-conversation")) (on-select)))}
    [:span {:aria-hidden "true"} "+"] "Manimani · 新しい会話"])
 
-(defn conversation-entry []
+(defn conversation-entry [on-local]
  (let [[bots set-bots] (useState []) [bot set-bot] (useState nil)
        [draft set-draft] (useState #(.randomUUID js/crypto))
        [busy set-busy] (useState false) [problem set-problem] (useState nil)]
@@ -60,10 +60,18 @@
     [:f> screen/panel "ja"]
     [:button.secondary {:type "button" :disabled busy :on-click
      (fn [] (set-busy true) (set-problem nil)
-      (-> (chatBots) (.then #(set-bots (js->clj % :keywordize-keys true)))
-       (.catch #(set-problem "Bot 一覧を取得できませんでした。接続先と操作の承認を確認してください。"))
-       (.finally #(set-busy false))))} (if busy "確認中…" "Bot を選ぶ")]
-    (when problem [:p.problem {:role "status"} problem])
+      (-> (chatBots)
+          (.then (fn [result]
+                   (let [available (js->clj result :keywordize-keys true)]
+                     (set-bots available)
+                     (when (empty? available)
+                       (set-problem "利用できる Bot がありません。接続先の Bot を確認してください。")))))
+          (.catch #(set-problem "Bot 一覧を取得できませんでした。接続先と操作の承認を確認してください。"))
+          (.finally #(set-busy false))))}
+     (cond busy "確認中…" problem "Bot 一覧を再試行" :else "Bot を選ぶ")]
+    [:p {:class (when problem "problem") :role "status"} problem]
+    (when (and problem on-local)
+      [:button.secondary {:type "button" :on-click on-local} "端末内の会話を開く"])
     (when (seq bots) [:label.soshiki-field [:span "会話する Bot"]
      [:select {:value (or (:id bot) "") :on-change
       (fn [e] (when (.dispatchEvent js/window (js/Event. "awai-request-new-conversation" #js {:cancelable true})) (set-bot (first (filter #(= (:id %) (.. e -target -value)) bots))) (set-draft (.randomUUID js/crypto))))}

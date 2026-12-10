@@ -56,6 +56,11 @@ body,.awai-ui body{padding-block-end:max(3.5rem,env(safe-area-inset-bottom,0px) 
 .device-list{list-style:none;padding:0;margin:1.25rem 0 0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .device-card{background:var(--base);border-radius:16px;padding:1.25rem;display:grid;gap:.75rem;align-content:start}.device-card h3{margin:0;font-size:1.125rem}.device-card p{margin:0}
 .device-card .loaded-name{font-size:1rem}.device-card .warn{color:#ffb4a9}
+
+.unfit-models{margin-block-start:1rem}
+.unfit-models summary{cursor:pointer;min-block-size:48px;align-content:center}
+.unfit-models .model-list{margin-block-start:.5rem}
+header a{color:var(--text);text-underline-offset:.2em;display:inline-flex;align-items:center;min-block-size:48px}
 .result-engine{display:inline-flex;align-items:center;gap:.4rem;margin:0 0 .75rem;padding:.25rem .75rem;border-radius:999px;background:var(--awai-container,var(--tonal));color:var(--awai-onContainer,#1b2f57);font-size:.8125rem;font-weight:500}
 .result-engine[hidden]{display:none}
 #generation-status[data-state="error"]{color:var(--awai-error,#ffb4a9);font-weight:500}
