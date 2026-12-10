@@ -1,0 +1,86 @@
+// Itonami MCP app (AWAI-4389, owner decision 2026-12-10): connects Awai apps to agent hosts.
+// One agent plugin, installed once, offers every connected Awai app's operations as MCP tools and its screens as
+// MCP Apps ui:// resources. Awai apps themselves are Tauri APK / desktop apps installed from Itonami Store.
+// stdio JSON-RPC, MCP protocol 2025-11-25, no dependencies.
+//
+// Consent: a write (readOnly false) runs only after the user accepts an elicitation that names the app, the
+// operation and what changes. A host without elicitation gets no writes (fail closed). The host's own tool approval
+// does not replace this. Pilot limit: the question is shown by the agent host; the Kotoba consent card in the
+// Awai app's own window is the device-bridge unit.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { createInterface } from "node:readline";
+
+const here = import.meta.dirname;
+const reg = JSON.parse(readFileSync(resolve(here, "apps.json"), "utf8"));
+const MIME = "text/html;profile=mcp-app";
+type Mod = { app: any; operations: any[]; screens: any[]; call: (n: string, a: any) => { text: string; structured: any } };
+const apps: Array<{ prefix: string; mod: Mod }> = [];
+for (const a of reg.apps) {
+  const mod: Mod = await import(resolve(here, a.operations));
+  if (mod.app.appId !== a.appId) throw new Error(`apps.json ${a.appId} does not match module ${mod.app.appId}`);
+  apps.push({ prefix: a.prefix, mod });
+}
+const uri = (m: Mod, s: string) => `ui://${m.app.appId}/${s}`;
+const tools = apps.flatMap(({ prefix, mod }) => mod.operations.map((o) => ({
+  name: `${prefix}_${o.name}`, title: `${mod.app.title}: ${o.title}`, inputSchema: o.input,
+  annotations: { readOnlyHint: o.readOnly, destructiveHint: o.destructive, openWorldHint: o.openWorld },
+  ...(o.screen ? { _meta: { ui: { resourceUri: uri(mod, o.screen) } } } : {}),
+})));
+const findTool = (name: string) => {
+  for (const { prefix, mod } of apps) for (const o of mod.operations) if (`${prefix}_${o.name}` === name) return { mod, o };
+  return null;
+};
+
+let clientElicits = false, nextId = 1;
+const pending = new Map<number, (m: any) => void>();
+const send = (m: unknown) => process.stdout.write(JSON.stringify(m) + "\n");
+const ask = (method: string, params: unknown) => new Promise<any>((res) => { const id = nextId++; pending.set(id, res); send({ jsonrpc: "2.0", id: `srv-${id}`, method, params }); });
+
+async function consent(mod: Mod, o: any, args: any): Promise<boolean> {
+  if (!clientElicits) return false;
+  const r = await ask("elicitation/create", {
+    message: `${o.consent ? o.consent(args) : `${mod.app.title}: ${o.title}`}\n（アプリ: ${mod.app.appId}、操作: ${o.name}、今回の 1 回だけ）`,
+    requestedSchema: { type: "object", properties: { approve: { type: "boolean", title: "許可して実行" } }, required: ["approve"] },
+  });
+  return r?.result?.action === "accept" && r.result.content?.approve === true;
+}
+
+async function handle(m: any): Promise<any> {
+  switch (m.method) {
+    case "initialize":
+      clientElicits = !!m.params?.capabilities?.elicitation;
+      return { protocolVersion: "2025-11-25", capabilities: { tools: {}, resources: {} },
+        serverInfo: { name: "itonami", title: "Itonami", version: "0.1.0" },
+        instructions: `Itonami connects these Awai apps on this device: ${apps.map((a) => a.mod.app.title).join(", ")}. Writes ask the user first.` };
+    case "ping": return {};
+    case "tools/list": return { tools };
+    case "tools/call": {
+      const t = findTool(m.params?.name);
+      if (!t) throw Object.assign(new Error(`unknown tool ${m.params?.name}`), { code: -32602 });
+      const args = m.params?.arguments ?? {};
+      if (!t.o.readOnly && !(await consent(t.mod, t.o, args)))
+        return { isError: true, content: [{ type: "text", text: clientElicits ? "ユーザーが許可しなかったので、何も変えていません。" : "この host は確認を出せないので、書き込みはしません。" }] };
+      try { const r = t.mod.call(t.o.name, args); return { content: [{ type: "text", text: r.text }], structuredContent: r.structured }; }
+      catch (e: any) { return { isError: true, content: [{ type: "text", text: String(e.message) }] }; }
+    }
+    case "resources/list":
+      return { resources: apps.flatMap(({ mod }) => mod.screens.map((s) => ({ uri: uri(mod, s.id), name: `${mod.app.appId}/${s.id}`, title: s.title, mimeType: MIME }))) };
+    case "resources/read": {
+      for (const { mod } of apps) for (const s of mod.screens) if (uri(mod, s.id) === m.params?.uri)
+        return { contents: [{ uri: uri(mod, s.id), mimeType: MIME, text: s.html(), _meta: { ui: { csp: { connectDomains: s.connectDomains, resourceDomains: [] }, prefersBorder: true } } }] };
+      throw Object.assign(new Error("unknown resource"), { code: -32002 });
+    }
+    default: throw Object.assign(new Error(`method not found: ${m.method}`), { code: -32601 });
+  }
+}
+
+createInterface({ input: process.stdin }).on("line", async (line) => {
+  if (!line.trim()) return;
+  let m: any;
+  try { m = JSON.parse(line); } catch { send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }); return; }
+  if (typeof m.id === "string" && m.id.startsWith("srv-") && !m.method) { const k = Number(m.id.slice(4)); pending.get(k)?.(m); pending.delete(k); return; }
+  if (m.id === undefined) return;
+  try { send({ jsonrpc: "2.0", id: m.id, result: await handle(m) }); }
+  catch (e: any) { send({ jsonrpc: "2.0", id: m.id, error: { code: e.code ?? -32603, message: String(e.message) } }); }
+});

@@ -4,7 +4,7 @@
       "DappPackage": {
         "objectType": {
           "displayMetadata": {
-            "description": "An Awai app or Itonami dapp wrapped in Tauri; the source every install format is generated from.",
+            "description": "A Tauri app: an Awai app (APK / desktop, from Itonami Store) or the Itonami MCP app (into agent hosts).",
             "displayName": "Dapp Package",
             "icon": {
               "type": "blueprint",
@@ -332,7 +332,7 @@
       "InstallTarget": {
         "objectType": {
           "displayMetadata": {
-            "description": "An install format: Itonami Store, MCP server, MCP Apps, agent plugin, Codex, Claude Code, MCP bundle, MCP registry.",
+            "description": "An install format. Awai apps: itonami-store. The Itonami MCP app: agent-plugin, claude-plugin, codex-plugin, mcpb, mcp-registry.",
             "displayName": "Install Target",
             "icon": {
               "type": "blueprint",
@@ -1632,6 +1632,560 @@
           "type": "v2",
           "v2": {}
         }
+      },
+      "AwaiAppOperation": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "A local operation of an Awai app, offered to agent hosts as an MCP tool by the Itonami MCP app.",
+            "displayName": "Awai App Operation",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Awai App Operations",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "operationId"
+          ],
+          "propertyTypes": {
+            "operationId": {
+              "apiName": "operationId",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "packageId": {
+              "apiName": "packageId",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "name": {
+              "apiName": "name",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "toolName": {
+              "apiName": "toolName",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "readOnly": {
+              "apiName": "readOnly",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "destructive": {
+              "apiName": "destructive",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "openWorld": {
+              "apiName": "openWorld",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "screenId": {
+              "apiName": "screenId",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "toolName",
+          "apiName": "AwaiAppOperation",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "AwaiAppOperation",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "AwaiAppOperation",
+                "propertyMapping": {
+                  "operationId": {
+                    "type": "column",
+                    "column": "operationId"
+                  },
+                  "packageId": {
+                    "type": "column",
+                    "column": "packageId"
+                  },
+                  "name": {
+                    "type": "column",
+                    "column": "name"
+                  },
+                  "toolName": {
+                    "type": "column",
+                    "column": "toolName"
+                  },
+                  "readOnly": {
+                    "type": "column",
+                    "column": "readOnly"
+                  },
+                  "destructive": {
+                    "type": "column",
+                    "column": "destructive"
+                  },
+                  "openWorld": {
+                    "type": "column",
+                    "column": "openWorld"
+                  },
+                  "screenId": {
+                    "type": "column",
+                    "column": "screenId"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
+      "ItonamiMcpAppConnection": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "An Awai app the Itonami MCP app loads; the blocker counts these against all Tauri apps.",
+            "displayName": "Itonami MCP App Connection",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Itonami MCP App Connections",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "packageId"
+          ],
+          "propertyTypes": {
+            "packageId": {
+              "apiName": "packageId",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "prefix": {
+              "apiName": "prefix",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "operationsModule": {
+              "apiName": "operationsModule",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "bridge": {
+              "apiName": "bridge",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "status": {
+              "apiName": "status",
+              "displayMetadata": {
+                "displayName": "PackageId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "packageId",
+          "apiName": "ItonamiMcpAppConnection",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "ItonamiMcpAppConnection",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "ItonamiMcpAppConnection",
+                "propertyMapping": {
+                  "packageId": {
+                    "type": "column",
+                    "column": "packageId"
+                  },
+                  "prefix": {
+                    "type": "column",
+                    "column": "prefix"
+                  },
+                  "operationsModule": {
+                    "type": "column",
+                    "column": "operationsModule"
+                  },
+                  "bridge": {
+                    "type": "column",
+                    "column": "bridge"
+                  },
+                  "status": {
+                    "type": "column",
+                    "column": "status"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
       }
     },
     "sharedPropertyTypes": {},
@@ -1842,6 +2396,60 @@
             }
           },
           "id": "package-installs",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "package-operations": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "operations",
+                "displayMetadata": {
+                  "displayName": "Operations",
+                  "pluralDisplayName": "Operations",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "AwaiAppOperation",
+              "objectTypeRidOneSide": "DappPackage",
+              "oneToManyLinkMetadata": {
+                "apiName": "package",
+                "displayMetadata": {
+                  "displayName": "Package",
+                  "pluralDisplayName": "Packages",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "packageId",
+                    "object": "DappPackage"
+                  },
+                  "to": {
+                    "apiName": "packageId",
+                    "object": "AwaiAppOperation"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "package-operations",
           "status": {
             "type": "active",
             "active": {}

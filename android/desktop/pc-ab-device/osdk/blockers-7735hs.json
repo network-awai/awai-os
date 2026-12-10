@@ -4424,18 +4424,18 @@
         "itonami-apps-M5",
         "awai-apps-install"
       ],
-      "statement": "Awai apps and Itonami dapps are wrapped in Tauri, but almost none can be installed by an agent host: they ship no agent plugin manifest (agent-plugins.org plugin.json with an MCP server), so MCP Apps, Codex, Claude Code and MCP bundle installs cannot reach them. Owner request 2026-12-10.",
-      "metric": "share of local Tauri apps (network-awai, cloud-itonami working trees) with an agent-plugins.org plugin.json and mcp.json",
+      "statement": "Awai apps are Tauri APK / desktop apps from Itonami Store; agent hosts reach them only through the one Itonami MCP app (owner decision 2026-12-10, AWAI-4389). Almost no Awai app is connected yet: it must ship an operations module that the Itonami MCP app loads, so its operations become MCP tools and its screens MCP Apps ui:// resources.",
+      "metric": "share of local Tauri apps whose identifier the Itonami MCP app registry (packages/itonami-mcp-app/apps.json) connects",
       "unit": "ratio",
       "comparator": ">=",
       "threshold": 1,
       "probe": {
         "kind": "manual",
-        "how": "node android/agent-home/design/dapp-compat-scan.mts --out scan.json (read-only; counts working trees, so a checkout on another branch is counted as that branch)"
+        "how": "node android/agent-home/design/dapp-compat-scan.mts --registry packages/itonami-mcp-app/apps.json --out scan.json (read-only; working trees)"
       },
       "measured": 0.0154,
-      "measuredAt": "2026-12-10T03:41:03Z",
-      "measureSource": "dapp-compat-scan.mts: 1 of 65 Tauri apps (7 Itonami dapps, 58 Awai apps); only cloud-itonami/app-itonami-cloud-itonami-app",
+      "measuredAt": "2026-12-10T04:30:00Z",
+      "measureSource": "dapp-compat-scan-20261210b.json: 1 of 65 (Yotei)",
       "actions": [
         {
           "actionId": "dapp-package-ontology",
@@ -4454,22 +4454,22 @@
           "needsOwner": false,
           "costHours": 4,
           "delta": 0,
-          "state": "proposed",
-          "basis": "hand-written manifests would drift; one generator moves every app"
+          "state": "refused",
+          "basis": "hand-written manifests would drift; one generator moves every app; refused 2026-12-10: owner decision, no per-app plugin manifests (AWAI-4389)"
         },
         {
           "actionId": "pilot-yotei",
-          "label": "Pilot: wrap Yotei (network.itonami.yotei) with the generator, MCP stdio server from its declared operations, one ui:// screen",
+          "label": "Pilot: Yotei operations module + Itonami MCP app (stdio, ui:// agenda, consent before writes)",
           "step": "exploit",
           "needsOwner": false,
           "costHours": 4,
           "delta": 0.0154,
-          "state": "proposed",
-          "basis": "Yotei is in awai-os and already tested by the UI loop (AWAI-4358)"
+          "state": "done",
+          "basis": "AWAI-4389 (this PR): 5 tests, claude plugin validate, real Claude Code call"
         },
         {
           "actionId": "roll-out",
-          "label": "Run the generator over every Tauri app, one PR per repo",
+          "label": "Add an operations module to each Awai app and register it in apps.json, one PR per app",
           "step": "exploit",
           "needsOwner": false,
           "costHours": 16,
@@ -4496,6 +4496,36 @@
           "delta": 0,
           "state": "proposed",
           "basis": "two bundle formats for one package"
+        },
+        {
+          "actionId": "device-bridge",
+          "label": "Bridge from the Itonami MCP app to the installed app: Android signature-protected provider (Yotei already has network.itonami.yotei.agenda), desktop local IPC; replaces the pilot's in-process file state",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 6,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "pilot keeps a separate state file; the app's own data is not reached yet"
+        },
+        {
+          "actionId": "awai-consent-card",
+          "label": "Show the write consent in the Awai app's own window (Kotoba consent card) instead of the host's elicitation",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 4,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "app-environment contract: host approval is not Kotoba consent"
+        },
+        {
+          "actionId": "host-into-cloud-itonami-app",
+          "label": "Fold packages/itonami-mcp-app into the existing Itonami plugin (cloud-itonami/app-itonami-cloud-itonami-app) so agents install one Itonami",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 3,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "two Itonami plugins would confuse install"
         }
       ],
       "history": [
@@ -4503,6 +4533,15 @@
           "at": "2026-12-10T03:41:03Z",
           "measured": 0.0154,
           "note": "Defined. tauriApps=65, agentPlugin=1, mcpConfig=1, codexPlugin=1, claudePlugin=0, mcpb=0, serverJson=0, mcpAppsUi=1, Tauri versions ['3.0.0-alpha.6', '=2.12.6', '=3.0.0-alpha.6']."
+        },
+        {
+          "at": "2026-12-10T04:30:00Z",
+          "field": "metric",
+          "from": "share of local Tauri apps (network-awai, cloud-itonami working trees) with an agent-plugins.org plugin.json and mcp.json",
+          "to": "share of local Tauri apps whose identifier the Itonami MCP app registry (packages/itonami-mcp-app/apps.json) connects",
+          "reason": "Owner decision 2026-12-10 (AWAI-4389): Awai app = Tauri APK; Itonami MCP app connects them to agents. Per-app plugin share is no longer the goal.",
+          "measured": 0.0154,
+          "note": "connected 1/65 after the Yotei pilot (0 before: no registry existed)."
         }
       ]
     }
