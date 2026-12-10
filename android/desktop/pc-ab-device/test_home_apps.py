@@ -270,7 +270,7 @@ class HomeDefault(unittest.TestCase):
         js = (BUILD_PY.parent / "client/client.js").read_text()
         body = js[js.index("function yotei("):]
         body = body[:body.index("\n")]
-        self.assertIn("document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();", body)
+        self.assertIn("document.body.append(d);d.addEventListener('close',()=>d.remove());nameDialog(d).showModal();", body)
 
     def test_confirmation_dialogs_space_their_buttons(self):
         # AWAI-4358 D56: confirmation buttons touched (no gap in the dialog); Yotei's delete did not name the event.
@@ -283,6 +283,13 @@ class HomeDefault(unittest.TestCase):
         # AWAI-4358 D57: the date field kept Chromium's 240 px and cut off the time at a 200% font.
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn('.field input[type="datetime-local"] { inline-size:100%; }', css)
+
+    def test_modal_dialogs_are_named_by_their_heading(self):
+        # AWAI-4358 D71: Yotei's and Torihiki's modal dialogs had no accessible name.
+        for f in ("client/client.js", "client/torihiki.js"):
+            js = (BUILD_PY.parent / f).read_text()
+            self.assertEqual(js.count(".showModal()"), js.count("nameDialog(d).showModal()"), f)
+            self.assertIn("setAttribute('aria-labelledby'", js)
 
     def test_torihiki_touch_targets_are_48dp(self):
         # AWAI-4358 D70: 12 Torihiki controls were under 48dp (40-44px tall, chips 31px wide).

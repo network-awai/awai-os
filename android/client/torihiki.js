@@ -303,6 +303,8 @@ const ICONS = {
   chart: [['path', { d: 'M6 3v4M6 14v7M12 6v3M12 17v4M18 3v3M18 13v8' }], ['rect', { x: 4, y: 7, width: 4, height: 7, rx: 1 }], ['rect', { x: 10, y: 9, width: 4, height: 8, rx: 1 }], ['rect', { x: 16, y: 6, width: 4, height: 7, rx: 1 }]],
   account: [['circle', { cx: 12, cy: 8, r: 4 }], ['path', { d: 'M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6' }]],
 };
+// AWAI-4358 D71: a modal dialog had no accessible name (TalkBack said only "dialog"); it is named by its first heading.
+function nameDialog(d) { const h = d.querySelector('h1,h2,h3'); if (h && !d.hasAttribute('aria-labelledby') && !d.hasAttribute('aria-label')) { h.id ||= `dlg-${Math.random().toString(36).slice(2)}`; d.setAttribute('aria-labelledby', h.id); } return d; }
 function svg(tag, attrs = {}, cls) { const n = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); if (cls) n.setAttribute('class', cls); return n; }
 function icon(name) { const s = svg('svg', { viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true' }, 'tk-icon'); for (const [t, a] of ICONS[name]) s.append(svg(t, a)); return s; }
 
@@ -528,7 +530,7 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
       d.append(el('h2', '', L('この端末の鍵を削除しますか？', 'Delete this device\'s key?')), el('p', 'muted', L(`口座 ${k.account} には、この鍵なしでは二度と署名できません（devnet のみ）。取り消せません。`, `Without this key, account ${k.account} can never be signed for again (devnet only). This cannot be undone.`)),
         button(L('削除', 'Delete'), async () => { d.close(); await deleteKey(keyStore); state.key = null; state.account = null; notify(L('鍵を削除しました。', 'Key deleted.')); draw(); }, 'button danger'), button(L('残す', 'Keep'), () => d.close(), 'button tonal'));
       d.lastChild.autofocus = true; // AWAI-4358 D66: the dialog opens on Keep, not on the irreversible Delete.
-      d.addEventListener('close', () => d.remove(), { once: true }); document.body.append(d); d.showModal();
+      d.addEventListener('close', () => d.remove(), { once: true }); document.body.append(d); nameDialog(d).showModal();
     }, 'button text'));
   }
   function ticket() {
@@ -592,7 +594,7 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
     const dl = el('dl'); for (const [k, v] of lines) dl.append(el('dt', '', k), el('dd', '', v));
     d.append(el('h2', '', title), dl, el('p', 'caption muted', L('次の確認画面で送信を許可すると、この内容を端末の鍵で署名して devnet ノードへ送ります。', 'If you allow sending on the next screen, this is signed with the device key and sent to the devnet node.')),
       button(L('署名して送信へ', 'Continue to sign and send'), () => { d.close(); go(); }), button(L('やめる', 'Cancel'), () => d.close(), 'button tonal'));
-    d.addEventListener('close', () => d.remove(), { once: true }); document.body.append(d); d.showModal();
+    d.addEventListener('close', () => d.remove(), { once: true }); document.body.append(d); nameDialog(d).showModal();
   }
   async function send(operation, t, summary, toTrade) {
     try {
