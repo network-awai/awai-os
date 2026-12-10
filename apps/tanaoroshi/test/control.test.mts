@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as control from "../src/control.js";
-import { classify, evidenceOnly, postpone, removable, type Worktree } from "../supervisor/supervisor.mts";
+import { classify, cpuPlan, evidenceOnly, postpone, removable, type Worktree } from "../supervisor/supervisor.mts";
 import { homedir } from "node:os";
 
 const disks = (mac: any, gad: any, before: any = null) => [{ id: "mac", freeGiB: mac, before }, { id: "gad", freeGiB: gad, before: null }];
@@ -45,5 +45,11 @@ test("evidence may move out; untracked source may not", () => {
   assert.equal(e({}, 1), false, "a changed tracked file");
 });
 test("a busy Mac puts the round off, but not when a disk is almost full", () => {
-  assert.deepEqual([postpone(13, 10, false), postpone(8, 10, false), postpone(13, 10, true)], [true, false, false]);
+  assert.deepEqual([postpone(0.16, false), postpone(0.6, false), postpone(0.16, true)], [true, false, false]);
+});
+test("only a headless Chrome that draws on the CPU goes to the low-power cores", () => {
+  const gpu = "/Applications/Google Chrome.app/Helper --type=gpu-process --headless --use-angle=swiftshader", at = (pid: number, pri: number, cpu: number, command: string) => ({ pid, pri, cpu, command });
+  const rows = [at(1, 47, 460, gpu), at(2, 4, 95, gpu), at(3, 47, 10, gpu), at(4, 47, 460, "/Applications/Google Chrome.app/Helper --type=gpu-process"), at(5, 31, 120, "node bench.cljs")];
+  assert.deepEqual(cpuPlan(rows), [1]);
+  assert.deepEqual(cpuPlan(rows, true), [2]);
 });

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>network.itonami.tanaoroshi.cpu</string>
+<key>ProgramArguments</key><array><string>/bin/sh</string><string>-c</string><string>cd "$HOME/Library/Application Support/network.itonami.tanaoroshi/app/apps/tanaoroshi" &amp;&amp; PATH=/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin &amp;&amp; export PATH &amp;&amp; exec node supervisor/supervisor.mts cpu</string></array>
+<key>StartInterval</key><integer>120</integer>
+<key>Nice</key><integer>10</integer>
+<key>StandardOutPath</key><string>/tmp/network.itonami.tanaoroshi.cpu.log</string>
+<key>StandardErrorPath</key><string>/tmp/network.itonami.tanaoroshi.cpu.log</string>
+</dict></plist>
