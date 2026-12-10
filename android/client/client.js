@@ -102,7 +102,12 @@ function refresh() { if(host){native=JSON.parse(host.snapshot()); catalog=JSON.p
 // AWAI-4358 D15: Home keeps its React tree (homeHost), so the control that left Home still exists on return;
 // focus goes back to it instead of the clock heading.
 let homeOpener=null;
-function navigate(next) { const from=route; if(from==='home'&&next!=='home')homeOpener=document.activeElement; route=next; query=''; render();
+// AWAI-4358 D94: the second click of a double click on All apps landed on the tile drawn in its place and opened that app
+// (at 1024x600, Phone). A click made in a new page's first half second was not meant for it. It is judged by its own
+// time; a keyboard press (detail 0) is let through, as focus has moved by then.
+let pageShownAt=-Infinity;
+document.addEventListener('click',e=>{if(e.isTrusted&&e.detail>0&&e.timeStamp-pageShownAt<500){e.preventDefault();e.stopImmediatePropagation();}},true);
+function navigate(next) { const from=route; if(next!==from)pageShownAt=performance.now(); if(from==='home'&&next!=='home')homeOpener=document.activeElement; route=next; query=''; render();
   const back=next==='home'&&homeOpener&&homeOpener.isConnected&&root.contains(homeOpener)?homeOpener:null; homeOpener=next==='home'?null:homeOpener;
   if(back)back.focus(); else root.querySelector('h1')?.focus(); if(!back)window.scrollTo(0,0); }
 // Escape leaves All apps like the back button; in a search field that has text it only clears the text (the browser does that).

@@ -815,6 +815,12 @@ class ApplyWiring(unittest.TestCase):
         self.assertIn('if("home".equals(mode()))resetZoom();', java)
         self.assertIn("web.zoomBy(0.02f)", java)
 
+    def test_double_click_does_not_press_the_next_page(self):
+        # AWAI-4358 D94: a double click on All apps opened the app drawn under the pointer.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("if(next!==from)pageShownAt=performance.now();", js)
+        self.assertIn("e.isTrusted&&e.detail>0&&e.timeStamp-pageShownAt<500", js)
+
     def test_apply_sh_applies_home_and_taskbar_patches(self):
         apply = (HERE / "apply.sh").read_text()
         self.assertIn("virtio-common-awai-apps.patch", apply)
