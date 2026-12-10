@@ -2603,6 +2603,16 @@
           "delta": -0.2,
           "state": "done",
           "basis": "tick-80 D61: uiMode was excluded from configChanges by design and turned out to drop user state; fontScale and locale are still excluded (build.py). tick-81 measured it: user-visible (an open draft lost, the tab reset) -> D62 fixed (network-awai/awai-os#981)"
+        },
+        {
+          "actionId": "probe-itonami-in-mcp-apps",
+          "label": "Probe angle: Itonami app screens inside an MCP Apps host (sandboxed iframe without allow-forms or same-origin, host-driven width and theme, view tools/call with consent), side by side with the app itself; start with Yotei (ui://network.itonami.yotei/app), then each app as it is connected",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": -0.2,
+          "state": "proposed",
+          "basis": "New surface since AWAI-4389/4390: the MCP Apps screen is now the app's own UI, so the same app runs under a sandbox it never ran under. The first side-by-side recording (AWAI-4390, workspaces/claude/awai-4390-yotei-same-ui) found that Yotei's add dialog could not save there (form submission blocked without allow-forms), fixed in #1018. That was found outside the loop's tick READMEs, so it is not counted in this metric. Remaining under this angle: narrow host widths, host dark theme, import/export and the legacy dialog, a declined save mid-dialog, two views at once (state-conflict)."
         }
       ],
       "history": [
@@ -2705,6 +2715,10 @@
           "at": "2026-12-10T04:15:56Z",
           "measured": 0.4,
           "note": "Review: falling (0.8 -> 0.6 -> 0.4 over ticks 93-95); no longer the binding constraint. Remaining non-owner angles: reminders (angle-4), data limits (angle-7)."
+        },
+        {
+          "at": "2026-12-10T05:00:00Z",
+          "note": "Action probe-itonami-in-mcp-apps defined: the blocker had no proposed action. Metric unchanged (0.4)."
         }
       ]
     },
