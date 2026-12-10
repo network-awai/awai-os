@@ -49,7 +49,10 @@ public abstract class HostActivity extends Activity {
     // page then started over on Home and lost an open All apps and its search. The page reports its route and query
     // (keepView); they go through onSaveInstanceState and are handed back once after the relaunch (takeRestoredView).
     private volatile String keptRoute, keptQuery; private String restoredView;
-    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(keptRoute!=null){out.putString("awai.route",keptRoute);out.putString("awai.query",keptQuery==null?"":keptQuery);} }
+    // AWAI-4358 D62: a font-size or language change still relaunches the activity; the page also keeps a small UI state
+    // (Torihiki's tab, Yotei's open form draft) that goes the same way. On-device only; bounded to 4096 characters.
+    private volatile String keptState;
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if(keptRoute!=null){out.putString("awai.route",keptRoute);out.putString("awai.query",keptQuery==null?"":keptQuery);if(keptState!=null)out.putString("awai.state",keptState);} }
     // AWAI-4358 (D8): keep the system splash until the WebView has committed visible content. Without this the splash
     // left at the activity's first frame and the empty window background showed for 120-140 ms before the page painted.
     // The hold is bounded so a page that never commits cannot keep the splash up; a timeout is logged, not hidden.
@@ -61,7 +64,10 @@ public abstract class HostActivity extends Activity {
     protected abstract String mode();
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        if(saved!=null&&saved.getString("awai.route")!=null){try{restoredView=new JSONObject().put("route",saved.getString("awai.route")).put("query",saved.getString("awai.query","")).toString();}catch(JSONException ignored){}}
+        // AWAI-4358 D62: carry the saved view forward until the page reports again, so a second relaunch that comes before
+        // the relaunched page has loaded (font size changed and back) still saves it.
+        if(saved!=null&&saved.getString("awai.route")!=null){keptRoute=saved.getString("awai.route");keptQuery=saved.getString("awai.query","");keptState=saved.getString("awai.state");}
+        if(saved!=null&&saved.getString("awai.route")!=null){try{restoredView=new JSONObject().put("route",saved.getString("awai.route")).put("query",saved.getString("awai.query","")).put("state",saved.getString("awai.state","")).toString();}catch(JSONException ignored){}}
         getWindow().setDecorFitsSystemWindows(false);
         // The bars are drawn over the decor view (edge-to-edge), following the
         // device theme through the shared library (AWAI-3443). awai_background
@@ -319,6 +325,7 @@ public abstract class HostActivity extends Activity {
             runOnUiThread(()->{ try{ startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)); }catch(Exception e){ message(Strings.get(HostActivity.this, "awai_screensaver_open_failed")); } });
         }
         @JavascriptInterface public void keepView(String route,String query){keptRoute=route;keptQuery=query;}
+        @JavascriptInterface public void keepState(String state){keptState=state!=null&&state.length()<=4096?state:null;}
         @JavascriptInterface public String takeRestoredView(){String v=restoredView;restoredView=null;return v;}
         @JavascriptInterface public String snapshot(){try{
             JSONObject o=new JSONObject();o.put("mode",mode());o.put("platform","android");o.put("runtime","android");o.put("locale",Strings.locale(HostActivity.this).toLanguageTag());o.put("apps","home".equals(mode())?launchable():new JSONArray());
