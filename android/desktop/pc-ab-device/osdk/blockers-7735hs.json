@@ -5622,8 +5622,8 @@
       "unit": "commands",
       "comparator": "<=",
       "threshold": 0,
-      "measured": 1,
-      "measuredAt": "2026-12-10T13:20:00Z",
+      "measured": 0,
+      "measuredAt": "2026-12-10T15:20:00Z",
       "measureSource": "apps/itonami/src-tauri on main 2026-12-10",
       "probe": {
         "kind": "git",
@@ -5637,8 +5637,8 @@
           "needsOwner": true,
           "costHours": 1.5,
           "delta": -1,
-          "state": "proposed",
-          "basis": "It grants the page a host command, and a new Itonami APK needs signing before the freeze of 2026-12-11T03:00Z."
+          "state": "done",
+          "basis": "It grants the page a host command, and a new Itonami APK needs signing before the freeze of 2026-12-11T03:00Z. | Merged as PR 1070 on 2026-12-10T15:17Z, when the owner asked for the open PRs to be reviewed and merged. Not in RC 131."
         }
       ],
       "history": [
@@ -5646,6 +5646,11 @@
           "at": "2026-12-10T13:20:00Z",
           "measured": 1,
           "note": "Found while finishing an idle worktree. Confirmed in the source of tauri 3.0.0-alpha.6 (webview/mod.rs:2148); not tried on a device."
+        },
+        {
+          "at": "2026-12-10T15:20:00Z",
+          "measured": 0,
+          "note": "build.rs and the page capability list awai_host_account on main (eff506cf). Not yet built or tried on a device."
         }
       ]
     }
