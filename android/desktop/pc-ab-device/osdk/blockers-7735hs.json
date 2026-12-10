@@ -5066,8 +5066,8 @@
           "needsOwner": false,
           "costHours": 0.75,
           "delta": 0,
-          "state": "proposed",
-          "basis": "requested by the Awai OS session for the delegation suite-rev/suite-green guard; running | 2026-12-10T07:25Z: 60/64 PASS, 4 FAIL all check timing (see b-suite-stale-checks); v20 full rerun queued | 2026-12-10T09:42Z: v20 60 PASS / 4 FAIL, strict suite-green NOT met; reported to the Awai OS session as an owner question"
+          "state": "done",
+          "basis": "requested by the Awai OS session for the delegation suite-rev/suite-green guard; running | 2026-12-10T07:25Z: 60/64 PASS, 4 FAIL all check timing (see b-suite-stale-checks); v20 full rerun queued | 2026-12-10T09:42Z: v20 60 PASS / 4 FAIL, strict suite-green NOT met; reported to the Awai OS session as an owner question | 2026-12-10T10:33Z: workspaces/claude/awai-home-ui-loop/tick-107: v20 64 PASS, 0 FAIL, strict suite-green met; signing is the owner and Awai OS session decision"
         }
       ],
       "history": [
@@ -5080,6 +5080,11 @@
           "at": "2026-12-10T06:40:43Z",
           "measured": 37,
           "note": "Owner decision relayed: RC 1796450131 carries D42-D78. Unchanged at 37 until the OTA is published; expected 0 after it."
+        },
+        {
+          "at": "2026-12-10T10:38:17Z",
+          "measured": 37,
+          "note": "Suite-green met on Home v20 (tick-107). Count unchanged until the OTA is published."
         }
       ],
       "measured": 37,
@@ -5098,9 +5103,9 @@
       "comparator": "<=",
       "threshold": 0,
       "probe": "suite.sh result.txt FAIL lines reclassified by rerun with readiness waits (tick-105 method: before/after logs)",
-      "measured": 4,
-      "measuredAt": "2026-12-10T09:46:58Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-105/main-69a18fdd-v20/result.txt",
+      "measured": 0,
+      "measuredAt": "2026-12-10T10:38:17Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-107/main-69a18fdd-v20/result.txt",
       "actions": [
         {
           "actionId": "readiness-waits-105",
@@ -5139,8 +5144,8 @@
           "needsOwner": false,
           "costHours": 0.2,
           "delta": -1,
-          "state": "proposed",
-          "basis": "workspaces/claude/awai-home-ui-loop/tick-105/v20-fresh: D26 passes after a restart; T83 cutout emulation is the probable, unproven source"
+          "state": "done",
+          "basis": "workspaces/claude/awai-home-ui-loop/tick-105/v20-fresh: D26 passes after a restart; T83 cutout emulation is the probable, unproven source | done tick-107. T83 confirmed as the source (inset 32 only at start, 32+64 right after it, in the StatusBar window); cutout.sh now restarts SystemUI on the emulator, inset back to 32, D26 passes"
         },
         {
           "actionId": "classify-t79",
@@ -5159,8 +5164,8 @@
           "needsOwner": false,
           "costHours": 0.8,
           "delta": -4,
-          "state": "proposed",
-          "basis": "no full run yet with all fixes"
+          "state": "done",
+          "basis": "no full run yet with all fixes | done workspaces/claude/awai-home-ui-loop/tick-107: 0 FAIL, though at load 15-26, not < 8"
         }
       ],
       "history": [
@@ -5178,6 +5183,11 @@
           "at": "2026-12-10T09:46:58Z",
           "measured": 4,
           "note": "tick-106: T79 classified as a check race (it measured across the Torihiki startup redraw); so all 4 FAILs of the v20 run were false. Check fixed, 6/6 pass at load 23-26. Stays 4 until a full run measures it again."
+        },
+        {
+          "at": "2026-12-10T10:38:17Z",
+          "measured": 0,
+          "note": "tick-107 fresh full v20 run from a cold start, first results only: 64 PASS, 0 FAIL, 0 UNRELIABLE (63 distinct checks; D62 reports twice), load 15-26. D49, D68, T92Y and T79 use corrected checks."
         }
       ]
     }
