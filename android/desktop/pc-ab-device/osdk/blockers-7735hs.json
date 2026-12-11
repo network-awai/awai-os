@@ -3004,9 +3004,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.6,
-      "measuredAt": "2026-12-11T05:52:47Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-143",
+      "measured": 0.4,
+      "measuredAt": "2026-12-11T06:23:16Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-145",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -3233,6 +3233,11 @@
           "at": "2026-12-11T05:52:47Z",
           "measured": 0.6,
           "note": "tick-143 new Itonami angle (pasted text in Torihiki's quantity and Yotei's event name) found 0. Window ticks 115, 123, 134, 135, 143 = 1+1+1+0+0 = 3/5 = 0.6."
+        },
+        {
+          "at": "2026-12-11T06:23:16Z",
+          "measured": 0.4,
+          "note": "tick-145 new Itonami angle (Yotei open across a time zone change, a clock change and a trip to Settings) found 0. Window ticks 123, 134, 135, 143, 145 = 1+1+0+0+0 = 2/5 = 0.4."
         }
       ]
     },
