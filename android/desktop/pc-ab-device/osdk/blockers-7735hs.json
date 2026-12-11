@@ -3035,8 +3035,8 @@
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.4,
-      "measuredAt": "2026-12-11T06:57:24Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-147",
+      "measuredAt": "2026-12-11T08:52:16Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-150",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -3117,6 +3117,16 @@
           "delta": 0,
           "state": "done",
           "basis": "emulator-5554 at 1280x600: wholly hidden before, wholly visible after; suite check D106 (fails on tick-142's Torihiki)"
+        },
+        {
+          "actionId": "form-field-above-keyboard",
+          "label": "Yotei's name field is not cut off by the on-screen keyboard",
+          "step": "network-awai/awai-os claude/awai-4358-formkbd",
+          "needsOwner": false,
+          "costHours": 0.4,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554 at 1024x600: cut off before, whole after; suite check D108 (fails on tick-149's Yotei)"
         }
       ],
       "history": [
@@ -3283,6 +3293,11 @@
           "at": "2026-12-11T06:57:24Z",
           "measured": 0.4,
           "note": "tick-147 new Itonami angle (scroll keys and Tab in Torihiki and Yotei, 1280x600) found D106. Counted as 1. Window ticks 134, 135, 143, 145, 147 = 1+0+0+0+1 = 2/5 = 0.4."
+        },
+        {
+          "at": "2026-12-11T08:52:16Z",
+          "measured": 0.4,
+          "note": "tick-150 new Itonami angle (Yotei and Torihiki in a 1024x600 window) found D108. Counted as 1. Window ticks 135, 143, 145, 147, 150 = 0+0+0+1+1 = 2/5 = 0.4."
         }
       ]
     },
@@ -5796,11 +5811,16 @@
           "at": "2026-12-11T08:36:54Z",
           "measured": 11,
           "note": "Unchanged at 11 until a release. The Home v25 candidate is rebuilt from 60a99da6 (tick-149/recipe-v25, unsigned, sha256 f980a8ad...) with all seven Home fixes; a release with it would leave 4. Every one of the 86 checks has passed on that commit, but not in one run (85 plus D80 alone), so the RC guard is not met. A whole run is due on the commit RC 133 uses."
+        },
+        {
+          "at": "2026-12-11T08:52:16Z",
+          "measured": 12,
+          "note": "D108 (Yotei) added: 7 in Home, 5 in Yotei, Torihiki and the Store, which no RC ships. Over the threshold of 5. A Home built from main still leaves 5, the threshold; the next fix outside Home puts it over whatever the RC does."
         }
       ],
-      "measured": 11,
-      "measuredAt": "2026-12-11T08:36:54Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-149"
+      "measured": 12,
+      "measuredAt": "2026-12-11T08:52:16Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-150"
     },
     {
       "blockerId": "b-linked-pc-lockout",

@@ -444,7 +444,9 @@ function nameDialog(d){const h=d.querySelector('h1,h2,h3');if(h&&!d.hasAttribute
 // AWAI-4358 D91: the second tap of a double tap on Delete landed on the confirmation's own Delete, which had just appeared
 // under it, and the event was gone unasked. A press in a dialog's first half second was not meant for it. The press is
 // judged by its own time, so one that waited for a busy page is not taken for a later one.
-function settleDialog(d){const opened=performance.now();d.addEventListener('click',e=>{if(e.timeStamp-opened<500){e.preventDefault();e.stopImmediatePropagation();}},true);return d;}
+// AWAI-4358 D108: the field has focus before the on-screen keyboard shrinks the dialog, so in a short window it was left
+// half below the dialog's edge. Bring it back each time the dialog changes size.
+function settleDialog(d){if(typeof ResizeObserver==='function')new ResizeObserver(()=>{const e=document.activeElement;if(e instanceof HTMLInputElement&&d.contains(e))e.scrollIntoView({block:'nearest'});}).observe(d);const opened=performance.now();d.addEventListener('click',e=>{if(e.timeStamp-opened<500){e.preventDefault();e.stopImmediatePropagation();}},true);return d;}
 function focusKey(a){const text=(a.getAttribute('aria-label')||a.textContent||'').trim();const same=[...root.querySelectorAll(a.tagName)].filter(x=>(x.getAttribute('aria-label')||x.textContent||'').trim()===text);let st=null,en=null;try{st=a.selectionStart;en=a.selectionEnd;}catch{}return{id:a.id,app:a.dataset?.app,tag:a.tagName,search:a instanceof HTMLInputElement&&a.type==='search',text,n:Math.max(0,same.indexOf(a)),cls:a.className,pos:[...root.querySelectorAll(a.tagName)].filter(x=>x.className===a.className).indexOf(a),st,en};}
 // AWAI-4358 D74: when the focused control itself is gone (an app uninstalled while its tile in All apps had focus),
 // focus fell to <body>. Fall back to the control of the same kind that now holds its position (the next tile, or the
