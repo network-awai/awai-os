@@ -5691,11 +5691,16 @@
           "at": "2026-12-11T04:27:46Z",
           "measured": 7,
           "note": "D103 (Home's Appearance screen) added. Over the threshold of 5; four of the seven (D99, D100, D101, D103) are in Home, which the RC ships."
+        },
+        {
+          "at": "2026-12-11T05:44:09Z",
+          "measured": 7,
+          "note": "Unchanged at 7 until a release. The whole UI suite passed on main 12901a77 in one run: 82 PASS, 0 FAIL, 0 UNRELIABLE. An unsigned Home v25 from that commit is built (tick-142/recipe-v25, sha256 ccd49e4b...). A release with it would deliver the four in Home (D99, D100, D101, D103), leaving 3: D97 and D98 (Torihiki) and D102 (Store), which the RC does not ship."
         }
       ],
       "measured": 7,
-      "measuredAt": "2026-12-11T04:27:46Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-141"
+      "measuredAt": "2026-12-11T05:44:09Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-142"
     },
     {
       "blockerId": "b-linked-pc-lockout",
