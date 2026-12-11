@@ -5450,14 +5450,14 @@
         "home-shell",
         "itonami-apps"
       ],
-      "statement": "AWAI-4358 UI fixes are merged into main for the next RC, but a fix only counts for the user once it is in a published OTA. The latest published pilot OTA (awai-meiji-7735hs-1796450129-os-ota, 2026-12-09T10:23Z) was cut from c35b5f38; every D fix merged after that is inventory, not delivered maturity.",
-      "metric": "AWAI-4358 D fixes merged on main after the commit of the latest published OTA",
+      "statement": "AWAI-4358 UI fixes are merged into main for the next RC, but a fix only counts for the user once it is in a published OTA. The latest published pilot OTA, RC 132 (awai-meiji-7735hs-1796450132-os-ota, 2026-12-11T02:26Z), ships Home v24, built from 1d377c0a; every D fix merged after that commit is inventory, not delivered maturity.",
+      "metric": "distinct AWAI-4358 D fixes merged on main after the commit the latest published OTA's Home was built from",
       "unit": "fixes",
       "comparator": "<=",
       "threshold": 5,
       "probe": {
         "kind": "git",
-        "how": "C=$(git rev-parse <latest awai-meiji-7735hs-*-os-ota tag>^{commit}); git log $C..origin/main --format=%s | rg -c \"AWAI-4358 D[0-9]+\\)\""
+        "how": "C=<commit the latest published OTA's Home was built from; NOT the release tag's commit, which can be newer> (RC 132: 1d377c0a; its tag: da45b3de); git log $C..origin/main --format=%s | rg '^AWAI-4358' | rg -o '\\bD[0-9]+' | sort -u | wc -l"
       },
       "actions": [
         {
@@ -5721,11 +5721,16 @@
           "at": "2026-12-11T06:09:23Z",
           "measured": 8,
           "note": "D104 (Home and Store search field) added. Over the threshold of 5. The Home v25 candidate (12901a77) does not carry it."
+        },
+        {
+          "at": "2026-12-11T06:11:25Z",
+          "measured": 8,
+          "note": "Redefined the probe; the value stays 8 and the threshold stays 5. The recorded command matched no commit subject (it looked for 'D<n>)'), and it started from the release tag, which for RC 132 is da45b3de while its Home is 1d377c0a: from the tag, D97 to D99 would have been counted as delivered. By route: 5 in Home (D99, D100, D101, D103, D104), which the RC ships; 3 in Torihiki and the Store (D97, D98, D102), which no RC ships, so no RC takes the value below 3. The Home v25 candidate takes it to 4. What stands before the next RC is gad's free disk: read 49.2 GiB at 2026-12-11T06:10Z against b-gad-disk-4349's 55 (not edited here)."
         }
       ],
       "measured": 8,
-      "measuredAt": "2026-12-11T06:09:23Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-144"
+      "measuredAt": "2026-12-11T06:11:25Z",
+      "measureSource": "git log 1d377c0a..80d1582f"
     },
     {
       "blockerId": "b-linked-pc-lockout",
