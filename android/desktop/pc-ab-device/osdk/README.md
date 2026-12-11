@@ -253,3 +253,7 @@ A question that ends at the owner says what happens without an answer, which is 
 goes on. Run `node decision-tree.mts check` when a blocker gains a `needsOwner` action (the test fails until the queue has it),
 `ask` for the few dated questions worth an interruption, and `list` for all of them. It grants nothing: delegated work still
 goes through `delegate.mts`, and a missing fact sends the question to the owner.
+
+The agent judges each question (owner, 2026-12-11). `judge()` compares its options, the constraint first and then the Linear
+initiative named in the queue. An option that breaks a standing rule is out, and with no measured gain things stay as they are,
+which needs nobody. Only a change of a `RESERVED` kind goes to the owner, together with the agent's choice.
