@@ -257,3 +257,15 @@ goes through `delegate.mts`, and a missing fact sends the question to the owner.
 The agent judges each question (owner, 2026-12-11). `judge()` compares its options, the constraint first and then the Linear
 initiative named in the queue. An option that breaks a standing rule is out, and with no measured gain things stay as they are,
 which needs nobody. Only a change of a `RESERVED` kind goes to the owner, together with the agent's choice.
+
+## Test environments (awai-test-environments, AWAI-4413)
+
+`emulators.json` holds ten emulators considered for testing Awai OS, each value with its basis. `emulators.mts` ranks them for two jobs, the daily UI checks and booting the PC image, and reads how far the one in use is from the PC:
+
+```bash
+node emulators.mts check
+node emulators.mts rank --role ui          # or pc-image
+node emulators.mts fidelity --test emulator-5554 --target <adb serial of the PC>   # read only
+```
+
+A hard criterion that is "no" drops an environment. "unknown" is never counted as yes. The reading feeds the blocker `b-ui-test-fidelity`. `emulator-ontology.mts` has the OSDK objects; `emulators.mts objects` prints the rows. The comparison itself is `docs/research/emulator-comparison-20261211.md`.
