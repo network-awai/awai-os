@@ -3421,6 +3421,65 @@
       ]
     },
     {
+      "blockerId": "b-ui-test-fidelity",
+      "issueKey": "AWAI-4413",
+      "blocks": [
+        "home-shell",
+        "itonami-apps"
+      ],
+      "statement": "The daily screen checks run on an Android 15, arm64 emulator with WebView 124. The PC runs Android 17, x86_64, with WebView 157 on a 1920x1080, 160 dpi screen. Home and Store draw through the WebView, so a pass on the emulator does not show that the PC is right, and a fault may exist on one side only.",
+      "metric": "facts (Android version, WebView version, CPU, screen size, density) in which the UI test environment differs from the PC",
+      "unit": "facts",
+      "comparator": "<=",
+      "threshold": 1,
+      "probe": {
+        "kind": "manual",
+        "how": "node emulators.mts fidelity --test SERIAL --target SERIAL (reads both over adb). Threshold 1: the CPU stays arm64 on the Mac. This loop's choice, not the owner's."
+      },
+      "measured": 5,
+      "measuredAt": "2026-12-11T10:05:32Z",
+      "measureSource": "emulators.mts fidelity, emulator-5554 against 609cbf on RC 132",
+      "actions": [
+        {
+          "actionId": "awai-arm64-image",
+          "label": "Run the UI checks on Awai OS's own Android 17 ARM64 emulator image, at 1920x1080 and 160 dpi",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1.5,
+          "delta": 4,
+          "state": "proposed",
+          "basis": "The image exists (android/avd, built 2026-12-06, on gad, 1.1 GB). Its WebView version is not read yet; delta 4 expects 157. The installed emulator 36.3.10 may be too old for API 37: release notes 37.1.11. If so, updating it downloads software and needs the owner."
+        },
+        {
+          "actionId": "avd-screen-size",
+          "label": "Give the present emulator the PC's screen size and density",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 0.25,
+          "delta": 2,
+          "state": "proposed",
+          "basis": "hw.lcd settings of the AVD; leaves Android 15 and WebView 124"
+        },
+        {
+          "actionId": "cuttlefish-target",
+          "label": "Build Awai OS for Cuttlefish on gad (x86_64)",
+          "step": "elevate",
+          "needsOwner": false,
+          "costHours": 8,
+          "delta": 5,
+          "state": "blocked",
+          "basis": "blocked: no Awai target for it yet, and gad has 47 GiB free against the 55 the next RC needs"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-11T10:05:32Z",
+          "measured": 5,
+          "note": "defined. All five differ. The comparison is docs/research/emulator-comparison-20261211.md."
+        }
+      ]
+    },
+    {
       "blockerId": "b-media-inference-rails",
       "issueKey": "AWAI-4366",
       "blocks": [
