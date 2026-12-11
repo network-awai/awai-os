@@ -19,9 +19,7 @@ export function createSetup({host,domain,root,button,el,icon,notify,render}) {
     const s=readPC();
     if(action==='linked'&&!identity?.account)return;
     const transition=accountLink&&action==='linked'?'link-after-setup':action;
-    // For PC, the account link-after-setup path is never a blind transition; require deferred completion.
-    const trAction = transition==='link-after-setup' ? 'linked' : transition;
-    if(!s||!host.pcSetupTransition(trAction,s.stage)){
+    if(!s||!host.pcSetupTransition(transition,s.stage)){
       notify('設定を完了できません。接続と画面ロック、言語と日時を確認してください。');
       return;
     }

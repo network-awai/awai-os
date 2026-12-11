@@ -99,7 +99,7 @@ function createMockHost(opts: MockPlatformOptions) {
       state.account = "unlinked";
       return true;
     }
-    if (!pcMode && action === "link-after-setup" && state.stage === 7 && state.complete && state.account === "deferred") {
+    if (action === "link-after-setup" && state.stage === 7 && state.complete && state.account === "deferred") {
       state.account = "linked";
       return true;
     }
@@ -321,8 +321,9 @@ test("done step refuses completion when screen lock is not set and renders lock 
   assert.match(html, /PIN・パターン・パスワード/);
 });
 
-test("account link-after-setup works only when deferred and requires verified identity", () => {
-  const { host, calls } = createMockHost({ isPC: false, stage: 7, complete: true, account: "deferred" });
+for (const isPC of [false, true])
+test(`account link-after-setup works only when deferred and requires verified identity (${isPC ? "PC" : "phone"})`, () => {
+  const { host, calls } = createMockHost({ isPC, stage: 7, complete: true, account: "deferred" });
   const id = createMockIdentity({ did: "did:awai:test" }, "linked");
   const controller = createSetupController({
     host,
@@ -338,7 +339,7 @@ test("account link-after-setup works only when deferred and requires verified id
   const v = controller.evaluateView();
   assert.equal(v.show && v.kind === "wizard" && v.step, "account");
   assert.equal(controller.confirmLinkedAccount(), true);
-  assert.deepEqual(calls.at(-1), { method: "setupTransition", args: ["link-after-setup", 7] });
+  assert.deepEqual(calls.at(-1), { method: isPC ? "pcSetupTransition" : "setupTransition", args: ["link-after-setup", 7] });
   assert.equal(controller.canLinkAccount(), false);
 });
 

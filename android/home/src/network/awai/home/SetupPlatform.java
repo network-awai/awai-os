@@ -173,6 +173,10 @@ public final class SetupPlatform {
                 if(s.getBoolean("complete"))return e.putString("account","deferred").commit();
                 return e.putInt("stage",4).putBoolean("complete",false).putString("account","unlinked").commit();
             }
+            // AWAI-4358 D96: the PC lacked this case too, so "Link account" in a finished setup always failed at the last step.
+            if("link-after-setup".equals(action)&&stage==7&&s.getBoolean("complete")
+                    &&"deferred".equals(s.getString("account")))
+                return e.putString("account","linked").commit();
             if(s.getBoolean("complete")) return false;
             if("back".equals(action)){
                 if(stage==0) return false;
