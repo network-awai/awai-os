@@ -3049,9 +3049,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 0.6,
-      "measuredAt": "2026-12-11T09:25:14Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-154",
+      "measured": 0.8,
+      "measuredAt": "2026-12-11T09:50:06Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-155",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -3152,6 +3152,16 @@
           "delta": 0,
           "state": "done",
           "basis": "emulator-5554, WebView 124: main's CSS puts it at 474 to 893 of 521px, the fixed CSS inside, at 1280x800 and 1024x600; tried as live CSS in the pinned Store, not as a build"
+        },
+        {
+          "actionId": "page-still-behind-dialog",
+          "label": "The mouse wheel does not scroll the page behind an open dialog",
+          "step": "network-awai/awai-os claude/awai-4358-d111",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554 at 1024x600: the list moved to its end before, stays now; suite check D111 (fails on tick-150's Yotei)"
         }
       ],
       "history": [
@@ -3333,6 +3343,11 @@
           "at": "2026-12-11T09:25:14Z",
           "measured": 0.6,
           "note": "tick-154 new Itonami angle (the Store pinned for RC 132, all screens) found D110. Window ticks 145, 147, 150, 153, 154 = 0+1+1+0+1 = 3/5 = 0.6."
+        },
+        {
+          "at": "2026-12-11T09:50:06Z",
+          "measured": 0.8,
+          "note": "tick-155 new Itonami angle (Yotei and Torihiki with a mouse) found D111. Window ticks 147, 150, 153, 154, 155 = 1+1+0+1+1 = 4/5 = 0.8."
         }
       ]
     },
@@ -5866,11 +5881,16 @@
           "at": "2026-12-11T09:25:14Z",
           "measured": 14,
           "note": "D110 (Store) added: 8 in Home, 6 outside (Torihiki D97, D98, D106; Store D102, D110; Yotei D108). Correction: the pinned Store's catalog bundles Torihiki as well as Yotei, so RC 133 with Home and a Store rebuilt with both apps would carry all 14; apps already on a device still need the user to accept the update in the Store."
+        },
+        {
+          "at": "2026-12-11T09:50:06Z",
+          "measured": 15,
+          "note": "D111 (Yotei) added: 8 in Home, 7 outside (Torihiki D97, D98, D106; Store D102, D110; Yotei D108, D111)."
         }
       ],
-      "measured": 14,
-      "measuredAt": "2026-12-11T09:25:14Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-154"
+      "measured": 15,
+      "measuredAt": "2026-12-11T09:50:06Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-155"
     },
     {
       "blockerId": "b-linked-pc-lockout",

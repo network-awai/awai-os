@@ -438,6 +438,11 @@ class HomeDefault(unittest.TestCase):
         self.assertIn("position:sticky", nav)
         self.assertIn("inset-block-end:0", nav)
 
+    def test_page_behind_a_dialog_does_not_scroll(self):
+        # AWAI-4358 D111: the mouse wheel over a dialog scrolled the event list behind it.
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        self.assertIn("html:has(dialog:modal) { overflow:hidden; }", css)
+
     def test_scroll_keys_reach_home(self):
         # AWAI-4358 D105: Home scrolls inside .ah-root; with nothing in it focused the scroll keys did nothing.
         js = (BUILD_PY.parent / "client/client.js").read_text()
