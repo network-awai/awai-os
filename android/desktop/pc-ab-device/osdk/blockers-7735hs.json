@@ -5791,11 +5791,16 @@
           "at": "2026-12-11T07:20:42Z",
           "measured": 11,
           "note": "D107 (Home) added: 7 in Home, 4 in Torihiki and the Store, which no RC ships. Over the threshold of 5. A Home built from this main would leave 4; the Home v25 candidate (12901a77) would leave 7."
+        },
+        {
+          "at": "2026-12-11T08:36:54Z",
+          "measured": 11,
+          "note": "Unchanged at 11 until a release. The Home v25 candidate is rebuilt from 60a99da6 (tick-149/recipe-v25, unsigned, sha256 f980a8ad...) with all seven Home fixes; a release with it would leave 4. Every one of the 86 checks has passed on that commit, but not in one run (85 plus D80 alone), so the RC guard is not met. A whole run is due on the commit RC 133 uses."
         }
       ],
       "measured": 11,
-      "measuredAt": "2026-12-11T07:20:42Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-148"
+      "measuredAt": "2026-12-11T08:36:54Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-149"
     },
     {
       "blockerId": "b-linked-pc-lockout",
@@ -5893,9 +5898,9 @@
       "comparator": "<=",
       "threshold": 0,
       "probe": "suite.sh result.txt FAIL lines reclassified by rerun with readiness waits (tick-105 method: before/after logs)",
-      "measured": 0,
-      "measuredAt": "2026-12-10T22:31:20Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-128",
+      "measured": 1,
+      "measuredAt": "2026-12-11T08:36:54Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-149",
       "actions": [
         {
           "actionId": "readiness-waits-105",
@@ -5986,6 +5991,16 @@
           "delta": -1,
           "state": "done",
           "basis": "unchanged check: 0 of 5 on the suite's Yotei, 2 of 2 on Yotei from before D91"
+        },
+        {
+          "actionId": "suite-lock",
+          "label": "A full run refuses to start when a suite script differs from the recorded ones",
+          "step": "workspaces/claude/awai-home-ui-loop/suite-lock.mts, called by release-run.sh",
+          "needsOwner": false,
+          "costHours": 0.3,
+          "delta": -1,
+          "state": "done",
+          "basis": "a changed script is reported and release-run.sh exits 1; 99 scripts recorded"
         }
       ],
       "history": [
@@ -6028,6 +6043,11 @@
           "at": "2026-12-10T22:31:20Z",
           "measured": 0,
           "note": "tick-128: the full suite on 94d19217 gave 73 PASS, 1 FAIL (D68), from the check: it pressed Save about 0.41 s after the form opened, and D91 ignores presses in a dialog's first 0.5 s. Fixed; 3 of 3 on the same Yotei APK."
+        },
+        {
+          "at": "2026-12-11T08:36:54Z",
+          "measured": 1,
+          "note": "tick-149: the full suite on 60a99da6 gave 85 PASS, 1 FAIL (D80), a false FAIL: the tick-145 probe had been saved over ytime.sh, which D80 runs (found by the Awai OS session). Restored; D80 passes alone. It stays 1 until a full run measures 0."
         }
       ]
     },
