@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { ASK_MAX, ask, check, objects, route, summary, waiting, type Item } from "./decision-tree.mts";
+import { ASK_MAX, JUDGED, RESERVED, ask, check, judge, objects, route, summary, waiting, type Item, type Option } from "./decision-tree.mts";
 
 const now = new Date("2026-12-10T14:30:00Z");
 const item = (o: Partial<Item> = {}): Item => ({ itemId: "x", issueKey: "X-1", question: "q", covers: [], live: true, reserved: "none", reversible: true, ownWork: true, ...o });
@@ -36,9 +36,41 @@ test("the owner is asked little: dated questions only, soonest first", () => {
   assert.deepEqual(ask([...many, item({ itemId: "undated", reserved: "ship", withoutAnswer: "-" })], now).map((i) => i.itemId), ["1", "2", "3"].slice(0, ASK_MAX));
 });
 test("the real queue covers every blocker action that waits for the owner, and only shipping stands still", () => {
-  assert.deepEqual(check(items, waiting(read("./blockers-7735hs.json"))), []);
+  assert.deepEqual(check(items, waiting(read("./blockers-7735hs.json")), read("./decision-queue.json").initiatives), []);
   assert.deepEqual(items.filter((i) => i.standsStill).map((i) => i.itemId), ["ship-1212"]);
   assert.equal(summary(items, now).standsStill, 1);
+});
+const opt = (o: Partial<Option> = {}): Option => ({ id: "o", label: "l", constraint: 0, initiative: 0, basis: "b", ...o });
+const asIs = opt({ id: "as-is", asIs: true });
+test("the constraint outranks the initiative, and no measured gain leaves things as they are", () => {
+  const c = opt({ id: "c", constraint: 1 }), n = opt({ id: "n", initiative: 1 });
+  assert.equal(judge(item({ options: [asIs, n, c] }))?.id, "c");
+  assert.equal(judge(item({ options: [asIs, opt()] }))?.id, "as-is");
+  assert.equal(judge(item({ options: [asIs, opt({ id: "x", constraint: -1, initiative: 1 })] }))?.id, "as-is");
+  assert.equal(judge(item())?.id, undefined);
+});
+test("an option that breaks a rule is never chosen", () => {
+  assert.equal(judge(item({ options: [asIs, opt({ constraint: 1, breaks: "a rule" })] }))?.id, "as-is");
+});
+test("leaving things as they are needs nobody, but a change of a reserved kind still goes to the owner", () => {
+  const gain = opt({ constraint: 1 });
+  for (const reserved of RESERVED) {
+    assert.equal(route(item({ reserved, options: [asIs, opt()] }), now).end, "agent", reserved);
+    assert.equal(route(item({ reserved, options: [asIs, gain] }), now).end, "owner", reserved);
+  }
+  for (const reserved of JUDGED) {
+    assert.equal(route(item({ reserved, options: [asIs, gain] }), now).end, "agent", reserved);
+    assert.equal(route(item({ reserved, reversible: false, options: [asIs, gain] }), now).end, "owner", reserved);
+  }
+});
+test("the check wants one option that changes nothing, an initiative, and a judgement on whatever goes to the owner", () => {
+  const ini = [{ id: "I-2", name: "n", measure: "m", value: "unknown", health: "atRisk", readAt: "2026-12-11T05:00:00Z" }];
+  assert.deepEqual(check([item({ options: [opt()], initiative: "I-9" })], [], ini), ["x: needs exactly one option that leaves things as they are", "x: no Linear initiative to measure it against"]);
+  assert.deepEqual(check([item({ reserved: "ship", withoutAnswer: "-" })], [], ini), ["x: goes to the owner without the agent's judgement"]);
+});
+test("of the real queue, only shipping and the GitHub payment reach the owner", () => {
+  assert.deepEqual(items.filter((i) => { const r = route(i, now); return r.end === "owner" && r.state === "open"; }).map((i) => i.itemId), ["ship-1212", "github-billing"]);
+  assert.equal(judge(items.find((i) => i.itemId === "version-1212")!)?.id, "rc132");
 });
 test("the rows carry only declared properties", () => {
   const src = readFileSync(new URL("./decision-ontology.mts", import.meta.url), "utf8"), body = src.slice(src.indexOf('apiName: "DecisionRouting"'));
