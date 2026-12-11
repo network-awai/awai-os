@@ -2271,9 +2271,9 @@
         "kind": "manual",
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
-      "measured": 1,
-      "measuredAt": "2026-12-11T00:11:38Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-131",
+      "measured": 0.8,
+      "measuredAt": "2026-12-11T01:25:49Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-133",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2911,6 +2911,11 @@
           "at": "2026-12-11T00:11:38Z",
           "measured": 1,
           "note": "tick-131 new Home angle (linking an account after setup, by the host's answer) found D96. Window Home probe ticks 124, 125, 126, 129, 131 = 1+1+1+1+1 = 5/5 = 1.0."
+        },
+        {
+          "at": "2026-12-11T01:25:49Z",
+          "measured": 0.8,
+          "note": "tick-133 new Home angle (the clock across midnight and after system clock changes) found 0. Window Home probe ticks 125, 126, 129, 131, 133 = 1+1+1+1+0 = 4/5 = 0.8."
         }
       ]
     },
@@ -5591,13 +5596,23 @@
         },
         {
           "actionId": "ship-v23",
-          "label": "Publish RC 132 with Home v23 (sha256 of the unsigned APK b43ebc39046f844e23920e2c3a640bb142aad6af72847a98529b59e6876fcd48)",
+          "label": "Publish RC 132 with Home v23 or v24 (unsigned APK sha256: v23 b43ebc39046f844e23920e2c3a640bb142aad6af72847a98529b59e6876fcd48, v24 9746ddb9f50b06c744f2f513627b1b1552d716c3f8b5943b68bb13b55cd2e0d9)",
           "step": "ship",
           "needsOwner": true,
           "costHours": 1,
           "delta": 1,
           "state": "proposed",
-          "basis": "v23 carries the fix; needs the owner's signing keys and the decision on the 12/12 version"
+          "basis": "both carry the D95 fix, v24 also D96; needs the owner's signing keys and the decision on the 12/12 version"
+        },
+        {
+          "actionId": "suite-v24",
+          "label": "Full suite on the Home v24 candidate 1d377c0a, in one run",
+          "step": "workspaces/claude/awai-home-ui-loop/tick-132",
+          "needsOwner": false,
+          "costHours": 1.2,
+          "delta": 0,
+          "state": "done",
+          "basis": "76 PASS, 0 FAIL, 0 UNRELIABLE, 2026-12-11T00:15:47Z to 01:16:53Z"
         }
       ],
       "history": [
@@ -5605,10 +5620,15 @@
           "at": "2026-12-11T00:03:23Z",
           "measured": 1,
           "note": "Defined. RC 131 carries Home v20 (69a18fdd), which lacks the fix."
+        },
+        {
+          "at": "2026-12-11T01:25:49Z",
+          "measured": 1,
+          "note": "Home v24 (1d377c0a, D95 and D96 fixed): full suite 76 PASS, 0 FAIL, 0 UNRELIABLE in one run. Still 1: no published OTA carries the fix."
         }
       ],
       "measured": 1,
-      "measuredAt": "2026-12-11T00:03:23Z",
+      "measuredAt": "2026-12-11T01:25:49Z",
       "measureSource": "workspaces/claude/awai-home-ui-loop/tick-130"
     },
     {
