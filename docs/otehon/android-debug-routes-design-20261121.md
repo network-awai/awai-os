@@ -57,7 +57,7 @@ adb -s <serial> shell 'for p in ro.build.type ro.debuggable ro.adb.secure persis
 | TCP 5555 | `service.adb.tcp.port=5555` があるので、上の trade-in ADB も、利用者が後から有効にした ADB も、USB ではなく LAN の 5555 で待ち受ける | `LineageOS/android_device_virt_virt-common` `configs/properties/product.prop`（5da81829） |
 | 認証を外す切り替え | kernel の `androidboot.insecure_adb` か、`/metadata/.enable_insecure_debugging` という file があると、build variant に関係なく `ro.debuggable=1`、`ro.secure=0`、`ro.adb.secure=0`、`sys.usb.config=adb` に上書きされる。grubenv の `android_insecure_adb=1` と、GRUB の画面での kernel 引数の編集の両方から届く | `LineageOS/android_device_mainline_common` `libraries/libinit/libinit_mainline_common.cpp`、`libinit_misc.cpp`（e237088e） |
 
-3 つを閉じる patch は `android/desktop/pc-ab-device/apply-shipping-debug-lockdown.sh` にある（AWAI-3682）。patch は build も起動もまだ通していない。
+3 つを閉じる patch は `android/desktop/pc-ab-device/apply-shipping-debug-lockdown.py`（旧 [`apply-shipping-debug-lockdown.sh`](https://github.com/network-awai/awai-os/blob/9c99244fb409180a0f42a33518ecebdc1e14d73f/android/desktop/pc-ab-device/apply-shipping-debug-lockdown.sh)、AWAI-4378）にある（AWAI-3682）。patch は build も起動もまだ通していない。
 
 ## 設計（提案）
 

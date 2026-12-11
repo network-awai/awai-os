@@ -106,8 +106,8 @@ class SourcePatch(unittest.TestCase):
     def test_trial_script_generates_exactly_the_patch_lines(self):
         self.assertEqual(sorted(trial.entries_for(GPU)), sorted(trial.patch_entries(PATCH.read_text())))
 
-    def test_apply_sh_applies_it(self):
-        self.assertIn("virtio-common-awai-pc-gpu-sysfs.patch", (HERE / "apply.sh").read_text())
+    def test_apply_py_applies_it(self):
+        self.assertIn("virtio-common-awai-pc-gpu-sysfs.patch", (HERE / "apply.py").read_text())
 
 
 def patched_entries():

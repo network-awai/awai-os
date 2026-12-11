@@ -53,7 +53,7 @@ async function extractedRealKit() {
   const ex = await run("tar", ["-xzf", kitTar, "-C", kit]);
   assert.equal(ex.code, 0, ex.stderr);
   assert.ok(existsSync(join(kit, "android/desktop/manifest/pinned-manifest.xml")));
-  assert.ok(existsSync(join(kit, "pc-ab-device/apply.sh")));
+  assert.ok(existsSync(join(kit, "pc-ab-device/apply.py")));
   assert.ok(existsSync(join(kit, "scripts/operator/virtio-dryrun/build-inside.sh")));
   assert.ok(existsSync(join(kit, "scripts/operator/virtio-dryrun/check-manifest-revisions.py")));
   assert.ok(existsSync(join(kit, "scripts/operator/same-build/inputs/setupwizard-awai.patch")));
@@ -150,8 +150,8 @@ exit 0
   const kcalls = join(dir, "kitcalls.log");
   writeFileSync(kcalls, "");
   for (const [name, extra] of [
-    ["apply.sh", ""],
-    ["apply-shipping-debug-lockdown.sh", ""],
+    ["apply.py", ""],
+    ["apply-shipping-debug-lockdown.py", ""],
     ["pc-firmware.py", ""],
     ["updater-feed.py", ""],
     ["make-tf-disk.py", `cp "$1" "$3" 2>/dev/null || echo img > "$3"\n`],
@@ -202,8 +202,8 @@ test("dry-run prints the exact command list and executes nothing", async () => {
     "repo sync -m default.xml --no-manifest-update",
     "repo manifest -r -o",
     "check-manifest-revisions.py",
-    "apply.sh",
-    "apply-shipping-debug-lockdown.sh",
+    "apply.py",
+    "apply-shipping-debug-lockdown.py",
     "pc-firmware.py prepare",
     "updater-feed.py configure-release",
     "1d158e23847b5d9f9523ce6cfc51df2b0c54f6cd",
@@ -434,7 +434,7 @@ m() { echo "m $*" >> "${fncalls}";
 
   // helper stubs (shadowed via PATH) were used
   const kcalls = stub.kcalls();
-  for (const s of ["apply.sh ", "apply-shipping-debug-lockdown.sh ", "pc-firmware.py prepare ",
+  for (const s of ["apply.py ", "apply-shipping-debug-lockdown.py ", "pc-firmware.py prepare ",
     "updater-feed.py configure-release ", "make-tf-disk.py "]) {
     assert.ok(kcalls.includes(s), `helper stub not called: ${s}`);
   }
@@ -455,8 +455,8 @@ test("Job command from empty dir runs the extracted kit to restore (real kit)", 
   for (const want of [
     "scripts/operator/virtio-dryrun/build-inside.sh",
     "android/desktop/manifest/pinned-manifest.xml",
-    "pc-ab-device/apply.sh",
-    "pc-ab-device/apply-shipping-debug-lockdown.sh",
+    "pc-ab-device/apply.py",
+    "pc-ab-device/apply-shipping-debug-lockdown.py",
     "pc-ab-device/pc-firmware.py",
     "pc-ab-device/updater-feed.py",
     "pc-ab-device/make-tf-disk.py",
@@ -472,7 +472,7 @@ test("Job command from empty dir runs the extracted kit to restore (real kit)", 
   }
   // No double-apply: #510's stats patch was removed (same-line collision
   // with the Awai Welcome patch), so the kit's only SetupWizard patch
-  // is setupwizard-awai.patch, and apply.sh carries no SetupWizard block.
+  // is setupwizard-awai.patch, and apply.py carries no SetupWizard block.
   const setupwizardEntries = listing.stdout.split("\n")
     .filter((l) => l.includes("inputs/setupwizard-") || l.includes("setupwizard-stats"));
   assert.deepEqual(setupwizardEntries, ["./scripts/operator/same-build/inputs/setupwizard-awai.patch"]);
@@ -545,8 +545,8 @@ m() { echo "m $*" >> "${fncalls}";
   assert.ok(patchFiles.includes("virtio-common-awai-pc-gpu-sysfs.patch"));
   assert.ok(existsSync(join(env.KIT, "scripts/operator/same-build/inputs/setupwizard-awai.patch")));
   assert.ok(existsSync(join(env.KIT, "scripts/operator/same-build/inputs/setup-logo.png")));
-  const applySh = readFileSync(join(env.KIT, "pc-ab-device", "apply.sh"), "utf8");
-  assert.ok(!applySh.includes("packages/apps/SetupWizard"), "apply.sh must not carry a SetupWizard block");
+  const applyPy = readFileSync(join(env.KIT, "pc-ab-device", "apply.py"), "utf8");
+  assert.ok(!applyPy.includes("packages/apps/SetupWizard"), "apply.py must not carry a SetupWizard block");
   const fb = readFileSync(fncalls, "utf8");
   assert.match(fb, /lunch lineage_virtio_x86_64-ap3a-userdebug/);
   assert.match(fb, /ro-dryrun=true/);
@@ -602,7 +602,7 @@ test("approved mode with kit SHA mismatch refuses", async () => {
       BILLING_ALLOWED: "1", OWNER_APPROVED: "1",
     }));
   assert.notEqual(r.code, 0);
-  assert.equal(stub.kcalls().includes("apply.sh"), false);
+  assert.equal(stub.kcalls().includes("apply.py"), false);
 });
 
 test("approved mode without feed URL refuses (before any execution)", async () => {
@@ -850,7 +850,7 @@ test("external commands covered by apt, otatools, kit, base image", async () => 
     tr: "base", date: "base", shasum: "base", sha256sum: "base",
     timeout: "base", tar: "base", bash: "base", sh: "base",
     repo: "fetched",
-    "apply.sh": "kit", "apply-shipping-debug-lockdown.sh": "kit",
+    "apply.py": "kit", "apply-shipping-debug-lockdown.py": "kit",
     "pc-firmware.py": "kit", "updater-feed.py": "kit", "make-tf-disk.py": "kit",
     ota_from_target_files: "otatools",
   };
@@ -1002,7 +1002,7 @@ async function packTestKit(kitInfo, name) {
 test("staged user Job requires the product integration, verifies APKs, and builds from the snapshots", async (t) => {
   const kitInfo = await extractedRealKit();
   const appPatch = join(kitInfo.kit, "pc-ab-device/patches/virtio-common-awai-apps.patch");
-  const apply = join(kitInfo.kit, "pc-ab-device/apply.sh");
+  const apply = join(kitInfo.kit, "pc-ab-device/apply.py");
   // Keep the actual commit kit for the positive case. Build only the
   // smallest source fixture needed by the real device-common.mk hunk.
   const integrated = kitInfo;
@@ -1016,10 +1016,10 @@ test("staged user Job requires the product integration, verifies APKs, and build
   unlinkSync(appPatch);
   const absent = await packTestKit(kitInfo, "without-app-integration");
   writeFileSync(appPatch, integratedPatch);
-  writeFileSync(apply, integratedApply.replace(/^one device\/virt\/virtio-common virtio-common-awai-apps\.patch .+$/m,
-    "# one device/virt/virtio-common virtio-common-awai-apps.patch 'comment only'"));
+  writeFileSync(apply, integratedApply.replace(/^\s*\("device\/virt\/virtio-common", "virtio-common-awai-apps\.patch", .+\),$/m,
+    '    # ("device/virt/virtio-common", "virtio-common-awai-apps.patch", "comment only"),'));
   const unwired = await packTestKit(kitInfo, "without-apply-route");
-  writeFileSync(apply, "#!/bin/sh\nexit 0\n");
+  writeFileSync(apply, "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n");
   const nameOnly = await packTestKit(kitInfo, "name-only-apply");
   // Give an empty patch the correct name and a valid apply route.
   writeFileSync(apply, integratedApply);
@@ -1051,8 +1051,8 @@ test("staged user Job requires the product integration, verifies APKs, and build
 
   const cases = [
     ["current kit without Home/Store integration", {}, /shipping user requires the Home\/Store kit integration.*missing/, absent],
-    ["product patch without an apply route", {}, /apply\.sh must apply/, unwired],
-    ["name-only apply script", {}, /apply\.sh must apply/, nameOnly],
+    ["product patch without an apply route", {}, /apply\.py must apply/, unwired],
+    ["name-only apply script", {}, /apply\.py must apply/, nameOnly],
     ["empty product patch", {}, /malformed patch or shell script/, emptyPatch],
     ["product patch with a commented-out include", {}, /device-common.mk must include/, noInclude],
     ["product verifier discards the apksigner exit status", {}, /must check apksigner's exit status/, noExitGate],

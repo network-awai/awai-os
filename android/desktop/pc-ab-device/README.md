@@ -13,7 +13,7 @@ the AMD GPU driver as a module. Without a virtio GPU the image boots in the head
 
 ## Patches
 
-Apply to a synced source tree with `apply.sh <source tree root>`.
+Apply to a synced source tree with `python3 apply.py <source tree root>` (or fleet-ops `apply-source-patches --param profile=pc-ab-device`).
 
 | Patch | Project (revision) | What it changes |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ products built from that patched checkout. The installed image must report an em
 `adb shell getprop ro.ota.allow_downgrade`. Validate the rejection paths on the Awai PC NVMe
 guest using an older OTA signed with its test key and a current OTA signed with a different test key.
 
-For `virtio-common`, `apply.sh` selects a matching userdata fstab patch before
+For `virtio-common`, `apply.py` selects a matching userdata fstab patch before
 changing any source files. Both variants use the userdata GPT name and enable
 `checkpoint=block` for ext4. Older Awai source trees without the ext4 flag are
 updated on reapplication. F2FS keeps `checkpoint=fs`. The PC kernel must include
@@ -48,7 +48,7 @@ the second patch uses. A disk without the fixed GUIDs (the stock `disk-vda.img`)
 
 ## PC AVB metadata build (AWAI-3714)
 
-Apply `apply-pc-avb-build.sh <source tree root>` to the dedicated x86_64 A/B checkout.
+Apply `python3 apply-pc-avb-build.py <source tree root>` to the dedicated x86_64 A/B checkout.
 For an evaluation build, set the following make inputs before building `target-files-package`:
 
 - `AWAI_PC_AVB_BUILD=true`
@@ -69,7 +69,7 @@ from the Store) and make Awai Home the home screen on a fresh `/data`.
 **Preinstall (source build).** `patches/virtio-common-awai-apps.patch` adds
 `device/virt/virtio-common/awai-apps/`: `Android.mk` (`BUILD_PREBUILT`, `PRESIGNED`,
 `LOCAL_DEX_PREOPT := false`) for `AwaiHome` and `AwaiStore`, and `product.mk` that adds both to
-`PRODUCT_PACKAGES` under a fail-closed check. `apply.sh` applies it with the other
+`PRODUCT_PACKAGES` under a fail-closed check. `apply.py` applies it with the other
 `virtio-common` patches. The build stops until the operator supplies:
 
 | Input | Meaning |
@@ -106,12 +106,12 @@ Launcher3 fallback and the unrun checks are in
 
 ## Shipping debug lockdown (AWAI-3682)
 
-**State: patches only. Not built, not booted.** `apply.sh` does not call this; run it yourself on the
-dedicated checkout, after `apply.sh`:
+**State: patches only. Not built, not booted.** `apply.py` does not call this; run it yourself on the
+dedicated checkout, after `apply.py`:
 
 ```sh
-apply-shipping-debug-lockdown.sh --check <source tree root>   # changes nothing
-apply-shipping-debug-lockdown.sh <source tree root>
+python3 apply-shipping-debug-lockdown.py --check <source tree root>   # changes nothing
+python3 apply-shipping-debug-lockdown.py <source tree root>
 ```
 
 It checks all three patches first and applies none if one does not match. A second run reports `applied`.
@@ -155,7 +155,7 @@ gpuservice, and others). Apps may never write any `sysfs_type`. Only the generic
 so the label is the fix; no policy rule changes.
 
 Mechanism: `genfscon sysfs` lines in `sepolicy/vendor/genfs_contexts`
-(`patches/virtio-common-awai-pc-gpu-sysfs.patch`, applied by `apply.sh`) that label **only** `uevent`, `vendor`,
+(`patches/virtio-common-awai-pc-gpu-sysfs.patch`, applied by `apply.py`) that label **only** `uevent`, `vendor`,
 `device`, `subsystem_vendor`, `subsystem_device`, `revision`, the `drm` directory and the `uevent` of
 `drm/card0` and `drm/renderD128` as `sysfs_gpu`. `config` is not needed (it is read only when `revision` is
 unreadable). Labelling the whole GPU function, which the first version did, made 648 files readable by every
@@ -722,7 +722,7 @@ record them as not observed.
 
 ## Stock disk for the PC AVB evaluation build (AWAI-3715)
 
-Apply `apply-pc-avb-disk.sh <source tree root>` alongside the PC AVB build configuration
+Apply `python3 apply-pc-avb-disk.py <source tree root>` alongside the PC AVB build configuration
 (AWAI-3714). With `AWAI_PC_AVB_BUILD=true` on the x86_64 A/B build, `diskimage-vda` depends on
 `vbmeta.img`, reserves two 1 MiB GPT partitions after BIOS, and reads back `vbmeta.img` from each
 slot after writing it. The existing 11 GPT entries keep their positions. These slots hold the root

@@ -126,7 +126,7 @@
       "actionId": "R-tree",
       "from": "eth-only-125",
       "to": "r-tree",
-      "label": "Find the tree/product that built 125 (gad: awai-desktop-e0b6e768/src, out/ 41G is lineage_virtio_x86_64); apply-agent-access.sh --check then apply",
+      "label": "Find the tree/product that built 125 (gad: awai-desktop-e0b6e768/src, out/ 41G is lineage_virtio_x86_64); apply-agent-access.py --check then apply",
       "costHours": 0.3,
       "needsOwner": false,
       "state": "done",

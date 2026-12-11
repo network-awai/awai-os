@@ -82,7 +82,7 @@
     {
       "id": "user-no-adb-tcp",
       "statement": "User (shipping) builds close adb over TCP (virt-common-user-no-adb-tcp.patch, AWAI-3682); wireless debugging (paired TLS) is the remaining network adb route on a user build.",
-      "source": "apply-shipping-debug-lockdown.sh"
+      "source": "apply-shipping-debug-lockdown.py"
     },
     {
       "id": "wifi-chip-rtl8851be",

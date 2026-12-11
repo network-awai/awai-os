@@ -54,7 +54,7 @@ mark to reach the hidden `IAdbManager`.
 ## Building and staging
 
 ```sh
-android/desktop/pc-ab-device/apply-agent-access.sh --check <tree>   # then without --check
+python3 android/desktop/pc-ab-device/apply-agent-access.py --check <tree>   # then without --check
 ```
 
 Then add `AwaiAgentAccess` to the product's `PRODUCT_PACKAGES`, and run `m AwaiAgentAccess services`.

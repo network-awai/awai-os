@@ -9,8 +9,8 @@
 #   scripts/operator/virtio-dryrun/                  (Job scripts + docs)
 #   android/desktop/manifest/pinned-manifest.xml     (pinned manifest)
 #   pc-ab-device/patches/                            (ALL repo patches)
-#   pc-ab-device/apply.sh                            (Job apply tools)
-#   pc-ab-device/apply-shipping-debug-lockdown.sh
+#   pc-ab-device/apply.py                            (Job apply tools)
+#   pc-ab-device/apply-shipping-debug-lockdown.py
 #   pc-ab-device/pc-firmware.py
 #   pc-ab-device/updater-feed.py
 #   pc-ab-device/make-tf-disk.py
@@ -37,8 +37,8 @@ git -C "$repo" archive "$commit" -- \
   scripts/operator/virtio-dryrun \
   android/desktop/manifest/pinned-manifest.xml \
   android/desktop/pc-ab-device/patches \
-  android/desktop/pc-ab-device/apply.sh \
-  android/desktop/pc-ab-device/apply-shipping-debug-lockdown.sh \
+  android/desktop/pc-ab-device/apply.py \
+  android/desktop/pc-ab-device/apply-shipping-debug-lockdown.py \
   android/desktop/pc-ab-device/pc-firmware.py \
   android/desktop/pc-ab-device/updater-feed.py \
   android/desktop/pc-ab-device/make-tf-disk.py \
@@ -49,8 +49,8 @@ mv "$stage/android/desktop/pc-ab-device" "$stage/pc-ab-device"
 rmdir "$stage/android/desktop" 2>/dev/null || true
 # Plain `tar -x` under umask 077 drops the executable bits git archive
 # carries; the Job runs these tools from $KIT/pc-ab-device, so restore.
-chmod +x "$stage/pc-ab-device/apply.sh" \
-  "$stage/pc-ab-device/apply-shipping-debug-lockdown.sh" \
+chmod +x "$stage/pc-ab-device/apply.py" \
+  "$stage/pc-ab-device/apply-shipping-debug-lockdown.py" \
   "$stage/pc-ab-device/pc-firmware.py" \
   "$stage/pc-ab-device/updater-feed.py" \
   "$stage/pc-ab-device/make-tf-disk.py" \

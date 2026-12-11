@@ -58,7 +58,7 @@ class Wizard(unittest.TestCase):
         self.assertLess(guard, patch.index("         statusBarManager = SetupWizardUtils.disableStatusBar(this)"))
 
     def test_both_builds_apply_it(self):
-        self.assertIn(NAME.removesuffix(".patch"), (HERE / "apply-setupwizard-welcome.sh").read_text())
+        self.assertIn(NAME.removesuffix(".patch"), (HERE / "apply-setupwizard-welcome.py").read_text())
         self.assertIn(NAME, (HERE / "robotnix/awai-pc.nix").read_text())
 
 

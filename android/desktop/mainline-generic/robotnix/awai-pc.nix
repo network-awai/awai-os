@@ -38,19 +38,19 @@ in
   source.dirs = lib.mkMerge [
     (import ./source-dirs.nix { inherit lib; } projects)
     {
-      # ../apply-taskbar-default.sh
+      # ../apply-taskbar-default.py
       "packages/apps/Launcher3".patches = [
         (patches + "/launcher3-pin-taskbar-by-default.patch")
         (patches + "/launcher3-show-pinned-taskbar-on-home.patch")
       ];
-      # ../apply-graphics-mapper-labels.sh, ../apply-swcodec-seccomp.sh and
-      # ../apply-wifi-sta-overlay.sh
+      # ../apply-graphics-mapper-labels.py, ../apply-swcodec-seccomp.py and
+      # ../apply-wifi-sta-overlay.py
       "device/mainline/common".patches = [
         (patches + "/mainline-common-graphics-mapper-labels.patch")
         (patches + "/mainline-common-swcodec-seccomp.patch")
         (patches + "/mainline-common-wifi-sta-p2p-disabled.patch")
       ];
-      # ../apply-setupwizard-welcome.sh
+      # ../apply-setupwizard-welcome.py
       "packages/apps/SetupWizard" = {
         patches = [
           (patches + "/setupwizard-awai-desktop-welcome.patch")

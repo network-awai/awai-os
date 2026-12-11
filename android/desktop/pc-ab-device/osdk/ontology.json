@@ -8295,7 +8295,8 @@
                                 "ab-packaging-check",
                                 "ota-reference-build",
                                 "create-persistence-images",
-                                "collect-ota-readback"
+                                "collect-ota-readback",
+                                "apply-source-patches"
                               ]
                             }
                           }

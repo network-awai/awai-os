@@ -14,7 +14,7 @@ From this checkout, run the following after syncing the
 `lineage_Generic_x86_64`.
 
 ```bash
-android/desktop/mainline-bootanimation/apply-bootanimation.sh "$AOSP_ROOT"
+python3 android/desktop/mainline-bootanimation/apply-bootanimation.py "$AOSP_ROOT"
 ```
 
 The patch inherits an Awai product fragment in the Generic x86_64 product

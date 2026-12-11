@@ -28,7 +28,8 @@ const boolean = { type: "boolean" } as const;
  * vm-boot-check/bm-boot-check.sh, lab/misc-recovery/vm-repro.sh and installer/tests/vm/{mkiso,runvm}.sh (AWAI-4376);
  * build-derived-images, compose-rc-factory, make-tf-disk, build-uefi-keys-uki, build-misc-recovery, stage-brave-apk,
  * stage-setupwizard-apk, ab-packaging-check, ota-reference-build, create-persistence-images and collect-ota-readback
- * replace 17 host-side image, UKI, staging and OTA shell scripts under android/desktop (AWAI-4377).
+ * replace 17 host-side image, UKI, staging and OTA shell scripts under android/desktop (AWAI-4377);
+ * apply-source-patches replaces the 14 host-side source patch applier shell scripts under android/desktop (AWAI-4378).
  */
 export const FLEET_OPERATION_KINDS = [
   "arm-pxe-install",
@@ -54,6 +55,7 @@ export const FLEET_OPERATION_KINDS = [
   "ota-reference-build",
   "create-persistence-images",
   "collect-ota-readback",
+  "apply-source-patches",
 ] as const;
 
 /** Allowed state changes of a FleetOperation. done and refused are terminal; failed may be planned again. */
