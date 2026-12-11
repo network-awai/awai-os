@@ -381,6 +381,12 @@ class HomeDefault(unittest.TestCase):
         self.assertIn("if (keep && document.activeElement === document.body) restoreFocus(keep);", js)
         self.assertIn("const h = root.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }", js)
 
+    def test_torihiki_field_focus_ring_is_on_the_visible_box(self):
+        # AWAI-4358 D98: hiding the input's own ring is only right while its box shows one.
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        self.assertIn(".tk-field .tk-input:has(input:focus-visible) { outline:3px solid var(--primary); outline-offset:3px; }", css)
+        self.assertIn(".tk-field .tk-input input:focus-visible { outline:none; }", css)
+
     def test_torihiki_press_after_typing_is_not_lost(self):
         # AWAI-4358 D97: committing an entry redraws the ticket; during a press that removed the pressed control.
         js = (BUILD_PY.parent / "client/torihiki.js").read_text()
