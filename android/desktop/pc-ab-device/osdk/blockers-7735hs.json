@@ -3566,13 +3566,13 @@
         "syachi-desktop"
       ],
       "statement": "Syachi PRs and main cannot get the required Rust (cargo test, macOS) result because GitHub-hosted macos-26 runners are not acquired; the job is cancelled after 15 min with 'not acquired by Runner'. Merges and main verification wait on reruns.",
-      "metric": "share of finished Rust (cargo test, macOS) job attempts not acquired by a runner in the last 24 h (superseded attempts excluded; unknown when no attempt finished)",
+      "metric": "share of finished Rust (cargo test, macOS) job attempts that GitHub did not start, or that no runner acquired, in the last 24 h (superseded attempts excluded; unknown when no attempt finished)",
       "unit": "ratio",
       "comparator": "<=",
       "threshold": 0.1,
       "probe": {
         "kind": "gh",
-        "how": "gh api actions/runs?created=>=NOW-24h, attempts/N/jobs Rust job; check-run annotation 'The job was not acquired by Runner of type hosted' = not-acquired; cancelled without it = superseded; share = not-acquired / (not-acquired + success + failure). Script: workspaces/claude/syachi-ci/runner-share.mts [REPO] [HOURS] (read-only gh GETs; added 2026-12-10)"
+        "how": "gh api actions/runs?created=>=NOW-24h, attempts/N/jobs Rust job; check-run annotation 'The job was not acquired by Runner of type hosted' = not-acquired; cancelled without it = superseded; share = not-acquired / (not-acquired + success + failure). Script: workspaces/claude/syachi-ci/runner-share.mts [REPO] [HOURS] (read-only gh GETs; added 2026-12-10). 2026-12-11: a failure with no step run = not started, counted with not-acquired (before, it counted as an ordinary failure and the share read 0)"
       },
       "actions": [
         {
@@ -3604,11 +3604,21 @@
           "delta": 5,
           "state": "proposed",
           "basis": "Needs owner approval for a self-hosted runner and its security boundary.. 2026-12-10: share 0.57 (24 h), 0.83 (6 h); main 12 commits without a Rust result: escalated again"
+        },
+        {
+          "actionId": "github-billing",
+          "label": "Fix the failed payment or raise the Actions spending limit for cloud-itonami on GitHub (Billing & plans)",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 0.2,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "GitHub's own message on every refused job; only the owner can act on payments"
         }
       ],
-      "measured": 0,
-      "measuredAt": "2026-12-10T01:17:41Z",
-      "measureSource": "workspaces/claude/syachi-ci/runner-share-20261210-since-macos15.log",
+      "measured": 1,
+      "measuredAt": "2026-12-11T02:21:27Z",
+      "measureSource": "workspaces/claude/syachi-ci/runner-share.mts",
       "history": [
         {
           "at": "2026-12-08T15:40:00Z",
@@ -3689,6 +3699,11 @@
           "at": "2026-12-10T01:17:41Z",
           "measured": 0,
           "note": "Window since the macos-15 change (2026-12-09T23:51Z-2026-12-10T01:15Z, 1.4 h): 10 runs, 8 finished attempts all acquired, 2 superseded: 0/8. Meets the 0.1 target but the sample is small; the 24 h window becomes all macos-15 from 2026-12-10T23:50Z, re-measure then. self-hosted-mac looks unnecessary if that holds (owner decides)."
+        },
+        {
+          "at": "2026-12-11T02:21:27Z",
+          "measured": 1,
+          "note": "18 of 18 attempts in 24 h were refused by GitHub before any step: 'recent account payments have failed or your spending limit needs to be increased' (annotation of job 149660371639). First refused 2026-12-10T02:08:33Z, last started 01:45:42Z. The macos-15 fix itself held: in the last 26.2 h every attempt that GitHub let start (9) succeeded. Also hits cloud-itonami/app-itonami-mottai; both are private. 8 Syachi pull requests merged since then with no CI result. Local check of Syachi main 38c3066: tsc clean, vitest 542 of 542; the Rust tests were not run."
         }
       ]
     },
