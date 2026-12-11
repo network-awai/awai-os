@@ -431,6 +431,13 @@ class HomeDefault(unittest.TestCase):
         self.assertIn(".page:has(> .app-grid):not(.home)", block)
         self.assertIn("> .app-bar { display:none; }", block)
 
+    def test_store_navigation_stays_in_the_window(self):
+        # AWAI-4358 D110: fixed inside a size container put the Store's navigation at the end of the page.
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        nav = css.split("  .store-nav {", 1)[1].split("}", 1)[0]
+        self.assertIn("position:sticky", nav)
+        self.assertIn("inset-block-end:0", nav)
+
     def test_scroll_keys_reach_home(self):
         # AWAI-4358 D105: Home scrolls inside .ah-root; with nothing in it focused the scroll keys did nothing.
         js = (BUILD_PY.parent / "client/client.js").read_text()
