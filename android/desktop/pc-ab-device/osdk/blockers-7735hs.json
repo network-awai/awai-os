@@ -2272,8 +2272,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 1,
-      "measuredAt": "2026-12-10T22:53:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-129",
+      "measuredAt": "2026-12-11T00:11:38Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-131",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2494,6 +2494,16 @@
           "delta": 0,
           "state": "done",
           "basis": "account linked and no verifiable sign-in: an error line and no Home before, Home after; suite check D95 (fails on the old APK)"
+        },
+        {
+          "actionId": "pc-link-after-setup",
+          "label": "A PC with setup finished accepts the step that marks the account linked, as the phone does",
+          "step": "network-awai/awai-os claude/awai-4358-linkafter",
+          "needsOwner": false,
+          "costHours": 0.6,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554, setup finished and account deferred: the host refused both 'linked' and 'link-after-setup' before, and accepts 'link-after-setup' after; suite check D96 (fails on v23's code). Real linking not tried."
         }
       ],
       "history": [
@@ -2896,6 +2906,11 @@
           "at": "2026-12-10T22:53:00Z",
           "measured": 1,
           "note": "tick-129 new Home angle (an upgrade across #1061, and a sign-in that cannot be verified) found D95. Window Home probe ticks 121, 124, 125, 126, 129 = 1+1+1+1+1 = 5/5 = 1.0."
+        },
+        {
+          "at": "2026-12-11T00:11:38Z",
+          "measured": 1,
+          "note": "tick-131 new Home angle (linking an account after setup, by the host's answer) found D96. Window Home probe ticks 124, 125, 126, 129, 131 = 1+1+1+1+1 = 5/5 = 1.0."
         }
       ]
     },
@@ -5526,11 +5541,16 @@
           "at": "2026-12-10T22:53:00Z",
           "measured": 16,
           "note": "D95 (linked PCs locked out of Home) added. RC 131 and Home v21 have the defect. The #1061 upgrade check passed from v20 and v21: same device key, sign-in accepted."
+        },
+        {
+          "at": "2026-12-11T00:11:38Z",
+          "measured": 17,
+          "note": "D96 (a PC cannot link an account after setup) added. Home v23 (c5527267) has the defect, so it is for the Home after v23."
         }
       ],
-      "measured": 16,
-      "measuredAt": "2026-12-10T22:53:00Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-129"
+      "measured": 17,
+      "measuredAt": "2026-12-11T00:11:38Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-131"
     },
     {
       "blockerId": "b-linked-pc-lockout",

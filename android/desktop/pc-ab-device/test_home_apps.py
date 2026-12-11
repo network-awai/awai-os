@@ -826,6 +826,8 @@ class ApplyWiring(unittest.TestCase):
         java = (BUILD_PY.parent / "home/src/network/awai/home/SetupPlatform.java").read_text()
         pc = java[java.index("boolean pcTransition("):]
         self.assertLess(pc.index('"relink".equals(action)'), pc.index('if(s.getBoolean("complete")) return false;'))
+        # D96: so does linking an account after setup.
+        self.assertLess(pc.index('"link-after-setup".equals(action)'), pc.index('if(s.getBoolean("complete")) return false;'))
 
     def test_apply_sh_applies_home_and_taskbar_patches(self):
         apply = (HERE / "apply.sh").read_text()
