@@ -59,6 +59,23 @@ const DOWNLOAD_DISCLOSURE=Object.freeze({
 function resolveLocale(locale){
   return typeof locale==='string'&&locale.toLowerCase().startsWith('en')?'en':'ja';
 }
+// AWAI-4358 D102: the Store shows these reasons after its own prefix; English users got an English prefix and a Japanese
+// reason. The checks throw Japanese (the tests and the runbook quote it) and the two entry points below put it into English.
+const REASON_EN=Object.freeze({
+  '配信先の固定情報を確認できません。':'The pinned download details could not be verified.',
+  '配信情報が未設定です。':'No download source is set up.',
+  '署名の鍵の一覧がありません。':'The list of signing keys is missing.',
+  'カタログの形式を確認できません。':'The catalog format could not be verified.',
+  'カタログの署名を確認できません。':'The catalog signature could not be verified.',
+  '保存済みのカタログ履歴を確認できません。':'The saved catalog history could not be verified.',
+  '有効期限またはカタログの巻き戻しを検出しました。':'The catalog has expired or is older than one already accepted.',
+});
+export function reasonIn(lang,error){
+  const text=error?.message;if(lang!=='en'||typeof text!=='string')return error;
+  const key=/^署名の鍵の一覧を確認できません（(.*)）。$/.exec(text);
+  const english=key?`The list of signing keys could not be verified (${key[1]}).`:Object.hasOwn(REASON_EN,text)?REASON_EN[text]:null;
+  return english?Error(english):error;
+}
 export function disclosureFor(kind,locale='ja'){
   const copy=DOWNLOAD_DISCLOSURE[resolveLocale(locale)];
   const isCatalog=kind==='catalog';
@@ -83,7 +100,7 @@ export function onlineRuntime(base,pins,locale='ja') {
 }
 export function createOnline(base,pins,locale='ja') {
   const lang=resolveLocale(locale);
-  const runtime=onlineRuntime(base,pins,lang);
+  let runtime;try{runtime=onlineRuntime(base,pins,lang);}catch(error){throw reasonIn(lang,error);}
   if(clientRuntimeProblems(runtime,['store-download'],location.origin).length)throw Error(lang==='en'?'Unable to verify download operation declaration.':'配信操作の宣言を確認できません。');
   const broker=createClientOperationBroker({runtime,requestedCapabilities:['store-download'],approvedOperations:runtime.operations,
     hostSupportedOperations:runtime.operations.map(o=>[o.capability,o.service,o.operation]),consentHost:createClientConsentHost({locale:lang})});
@@ -102,7 +119,10 @@ export async function catalogSigned(trust,data,signature,now=Math.floor(Date.now
   catch(e){throw Error(`署名の鍵の一覧を確認できません（${e.message}）。`);}
   return authentic(list,CATALOG,data,signature);
 }
-export async function authenticateCatalog(envelope,trust,domain,minimumRevision=1) {
+export async function authenticateCatalog(envelope,trust,domain,minimumRevision=1,locale='ja') {
+  try{return await checkedCatalog(envelope,trust,domain,minimumRevision);}catch(error){throw reasonIn(resolveLocale(locale),error);}
+}
+async function checkedCatalog(envelope,trust,domain,minimumRevision) {
   if(!Number.isSafeInteger(minimumRevision)||minimumRevision<1)throw Error('保存済みのカタログ履歴を確認できません。');
   if(!envelope||typeof envelope.raw!=='string'||envelope.raw.length>131072||typeof envelope.signature!=='string'||envelope.signature.length>8192)throw Error('カタログの形式を確認できません。');
   if(!await catalogSigned(trust,new TextEncoder().encode(envelope.raw),base64Bytes(envelope.signature)))throw Error('カタログの署名を確認できません。');
