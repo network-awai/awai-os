@@ -23,7 +23,7 @@
 }
 @layer components {
   .page { inline-size:min(100%,48rem); margin-inline:auto; padding:1.5rem; min-block-size:100dvh; display:flex; flex-direction:column; gap:1.25rem; container:page / inline-size; }
-  .page.with-nav { padding-block-end:7rem; }
+  .page.with-nav { padding-block-end:0; }
   .home { min-block-size:100dvh; position:relative; isolation:isolate; display:flex; flex-direction:column; gap:.75rem; }
   .home-atmosphere { position:fixed; inset:0; overflow:hidden; z-index:-1; pointer-events:none; }
   .home-atmosphere img { inline-size:100%; block-size:100%; object-fit:cover; opacity:.13; transform:scale(1.045); }
@@ -89,7 +89,10 @@
   .store-row .app-row { flex:1; min-inline-size:0; }
   .store-action { flex:none; border-radius:999px; padding:.75rem 1.25rem; min-block-size:48px; background:var(--container); color:var(--primary); font-size:.875rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
   .store-status { padding-block-start:.5rem; }
-  .store-nav { position:fixed; inset-block-end:0; inset-inline:0; margin-inline:auto; inline-size:min(100%,48rem); padding:.5rem 1.5rem 1rem; background:var(--background); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.25rem; }
+  /* AWAI-4358 D110: the page is a size container, which in some WebViews is what a fixed child is placed against, so the
+     Store's navigation sat at the end of the page, out of sight. Sticky keeps it at the bottom of the window in all. */
+  html:has(.store-nav) { scroll-padding-block-end:7rem; }
+  .store-nav { position:sticky; z-index:1; inset-block-end:0; margin-block-start:auto; flex:none; padding:.5rem 0 1rem; background:var(--background); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.25rem; }
   .nav-item { display:flex; flex-direction:column; align-items:center; gap:.25rem; min-block-size:72px; font-size:.75rem; }
   .nav-icon { display:grid; place-items:center; inline-size:64px; min-block-size:32px; border-radius:999px; }
   .nav-item[aria-current=page] { color:var(--primary); }
