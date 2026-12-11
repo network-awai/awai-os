@@ -400,6 +400,12 @@ class HomeDefault(unittest.TestCase):
             self.assertNotRegex(code, "\"[^\"\\n]*[\u3040-\u30ff\u4e00-\u9fff]", name)
         self.assertIn('android:label="@string/home_account_title"', BUILD_PY.read_text())
 
+    def test_appearance_apply_keeps_focus_and_shows_result(self):
+        # AWAI-4358 D103: disabling the focused button moved focus to Back; the result was below the fold.
+        java = (BUILD_PY.parent / "home/src/network/awai/home/AppearanceActivity.java").read_text()
+        self.assertNotIn("setEnabled(false)", java)
+        self.assertIn("status.requestRectangleOnScreen(", java)
+
     def test_appearance_screen_keyboard_focus(self):
         # AWAI-4358 D100: a visible focus ring, the insets outside the scroller, and a title in the user's language.
         java = (BUILD_PY.parent / "home/src/network/awai/home/AppearanceActivity.java").read_text()
