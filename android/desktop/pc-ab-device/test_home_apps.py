@@ -406,6 +406,12 @@ class HomeDefault(unittest.TestCase):
         self.assertNotIn("setEnabled(false)", java)
         self.assertIn("status.requestRectangleOnScreen(", java)
 
+    def test_search_focus_ring_is_on_the_box(self):
+        # AWAI-4358 D104: the ring was a square drawn around the bare input inside the rounded search box.
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        self.assertIn(".search-box:has(input:focus-visible) { outline:", css)
+        self.assertIn(".search-box input:focus-visible { outline:none; }", css)
+
     def test_appearance_screen_keyboard_focus(self):
         # AWAI-4358 D100: a visible focus ring, the insets outside the scroller, and a title in the user's language.
         java = (BUILD_PY.parent / "home/src/network/awai/home/AppearanceActivity.java").read_text()

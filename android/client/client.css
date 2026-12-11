@@ -60,7 +60,10 @@
   .app-bar .back { inline-size:48px; flex:none; border-radius:24px; font-size:1.5rem; }
   .search-box { display:flex; align-items:center; gap:.75rem; background:var(--surface); border-radius:28px; min-block-size:56px; padding:.75rem 1.25rem; }
   /* AWAI-4358 D26: the input fills the whole height of the field, so a tap anywhere on it focuses the input. */
-  .search-box input { border:0; background:transparent; min-inline-size:0; inline-size:100%; min-block-size:2rem; align-self:stretch; margin-block:-.75rem; outline-offset:-.25rem; }
+  .search-box input { border:0; background:transparent; min-inline-size:0; inline-size:100%; min-block-size:2rem; align-self:stretch; margin-block:-.75rem; }
+  /* AWAI-4358 D104: the focus ring goes around the rounded box, as in Torihiki (D98), not around the bare input in it. */
+  .search-box:has(input:focus-visible) { outline:3px solid var(--primary); outline-offset:3px; }
+  .search-box input:focus-visible { outline:none; }
   .search-box input::placeholder { color:var(--muted); opacity:1; }
   .home-search { inline-size:100%; text-align:start; }
   .categories { display:flex; gap:.5rem; flex-wrap:wrap; }
