@@ -237,6 +237,7 @@ table.book th:first-child, table.book td:first-child { text-align: start; }
   .tk-big strong { font-size:1rem; } .tk-big.up { background:var(--market-up); } .tk-big.down { background:var(--market-down); }
   .tk-big.up, .tk-big.down { color:var(--background); }
   .tk-submit { inline-size:100%; flex:none; }
+  html:has(.tk-tabs) { scroll-padding-block-end:var(--tk-dock,0px); } /* AWAI-4358 D106, set by fitDock */
   .tk-tabs { position:fixed; inset-inline:0; inset-block-end:0; margin-inline:auto; inline-size:min(100%,48rem); display:grid; grid-template-columns:repeat(3,1fr); padding:.5rem 1rem .75rem; background:var(--surface); }
   .tk-tab { display:flex; flex-direction:column; align-items:center; gap:.25rem; font-size:.75rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); color:var(--muted); min-block-size:56px; }
   .tk-tab[aria-current=page] { color:var(--text); font-weight:min(900,calc(700 + var(--awai-font-weight-adjust,0))); }

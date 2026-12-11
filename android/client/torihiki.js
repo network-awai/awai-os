@@ -374,7 +374,9 @@ export function fitDock(root, p) {
   const nav = root.querySelector('.tk-tabs'), act = root.querySelector('.tk-actions'); if (!nav) return;
   const fit = () => {
     const n = nav.offsetHeight; if (act) act.style.insetBlockEnd = `${n}px`;
-    p.style.paddingBlockEnd = `${n + (act ? act.offsetHeight : 0) + 16}px`;
+    const end = `${n + (act ? act.offsetHeight : 0) + 16}px`; p.style.paddingBlockEnd = end;
+    // D106: the browser scrolls a focused control just into the window, which left it behind the bars in a short window.
+    p.ownerDocument?.documentElement.style.setProperty('--tk-dock', end);
   };
   fit(); if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fit); ro.observe(nav); if (act) ro.observe(act); }
 }
