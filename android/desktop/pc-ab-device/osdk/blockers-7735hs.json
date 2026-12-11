@@ -5408,12 +5408,12 @@
         {
           "actionId": "suite-94d19217",
           "label": "A full suite with no failing check, for the Home after v21",
-          "step": "workspaces/claude/awai-home-ui-loop/tick-128/README.md",
+          "step": "workspaces/claude/awai-home-ui-loop/tick-130",
           "needsOwner": false,
           "costHours": 1,
           "delta": 0,
-          "state": "proposed",
-          "basis": "one run: 73 PASS, 1 FAIL (a check fault, since fixed)"
+          "state": "done",
+          "basis": "v22 (94d19217): 73 PASS, 1 FAIL (a check fault, since fixed). v23 (c5527267): 75 PASS, 0 FAIL, 0 UNRELIABLE in one run"
         },
         {
           "actionId": "upgrade-1061-check",
@@ -5531,6 +5531,65 @@
       "measured": 16,
       "measuredAt": "2026-12-10T22:53:00Z",
       "measureSource": "workspaces/claude/awai-home-ui-loop/tick-129"
+    },
+    {
+      "blockerId": "b-linked-pc-lockout",
+      "issueKey": "AWAI-4358",
+      "blocks": [
+        "ship-1212",
+        "home-shell"
+      ],
+      "statement": "D95: on a PC whose account is linked, Home stops opening once the saved sign-in cannot be verified (it expires after 30 days, SESSION_MS in otehon/shell/src/identity/link.js:17; also a clock ahead of the expiry, a lost device key or unreadable browser storage, the last three from reading the code). Restarting Home does not clear it. A PC set up with 'Set up later' is not affected. Fixed on main (#1105), but the published RC 131 (Home v20) has the defect.",
+      "metric": "latest published OTA whose Home lacks the D95 fix (1 = yes)",
+      "unit": "releases",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "git",
+        "how": "Commit that the Home APK in the latest published OTA was built from (its release record; v20 = 69a18fdd): git merge-base --is-ancestor c5527267 <commit> && echo 0 || echo 1. Behaviour: suite check D95, or workspaces/claude/awai-home-ui-loop/relink.sh OUT otehon/shell"
+      },
+      "actions": [
+        {
+          "actionId": "d95-fix",
+          "label": "PC setup handles the relink step as the phone does",
+          "step": "network-awai/awai-os#1105",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554: no sign-in, another device's, and one expired 1 day ago (31 days old) lock v21 and open Home on c5527267; a valid sign-in stays linked on both"
+        },
+        {
+          "actionId": "suite-v23",
+          "label": "Full suite on the Home v23 candidate c5527267, in one run",
+          "step": "workspaces/claude/awai-home-ui-loop/tick-130",
+          "needsOwner": false,
+          "costHours": 1.2,
+          "delta": 0,
+          "state": "done",
+          "basis": "75 PASS, 0 FAIL, 0 UNRELIABLE, 2026-12-10T23:02:06Z to 2026-12-11T00:02:33Z"
+        },
+        {
+          "actionId": "ship-v23",
+          "label": "Publish RC 132 with Home v23 (sha256 of the unsigned APK b43ebc39046f844e23920e2c3a640bb142aad6af72847a98529b59e6876fcd48)",
+          "step": "ship",
+          "needsOwner": true,
+          "costHours": 1,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "v23 carries the fix; needs the owner's signing keys and the decision on the 12/12 version"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-11T00:03:23Z",
+          "measured": 1,
+          "note": "Defined. RC 131 carries Home v20 (69a18fdd), which lacks the fix."
+        }
+      ],
+      "measured": 1,
+      "measuredAt": "2026-12-11T00:03:23Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-130"
     },
     {
       "blockerId": "b-suite-stale-checks",
