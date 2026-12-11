@@ -6391,7 +6391,7 @@
       "blocks": [
         "itonami-apps"
       ],
-      "statement": "The newest published Itonami Store catalog (r114) and its pointer (sequence 5) expire on 2026-12-23. Renewing them is not enough for an older Store: the catalog bundled in its APK expires 30 days after the build, Catalog's constructor then throws catalog-expired (Catalog.java:43), and both ways to take a newer catalog (HostActivity.java:403, AutoUpdater.java:169) construct one first. Read from main acedb5c7, not run on a current Store.",
+      "statement": "The newest published Itonami Store catalog (r114) and its pointer (sequence 5) expire on 2026-12-23. Renewing them is not enough for an older Store: the catalog bundled in its APK expires 30 days after the build, Catalog's constructor then throws catalog-expired (Catalog.java:43), and both ways to take a newer catalog (HostActivity.java:403, AutoUpdater.java:169) construct one first. The Store in RC 132 has such a bundled catalog (revision 16), which expires 2026-12-27 16:09 JST (read by the Awai OS session from its target files). Run on the emulator: past that time the Store shows only a page with no button. That a newer catalog is refused is read from code, not run.",
       "metric": "days until the newest published Store catalog or its pointer expires, whichever is first",
       "unit": "days",
       "comparator": ">=",
@@ -6430,6 +6430,16 @@
           "delta": 0,
           "state": "blocked",
           "basis": "blocked by recover-after-bundle-expiry: a button would call a check that fails"
+        },
+        {
+          "actionId": "os-ota-renewed-store",
+          "label": "Ship an OS update that carries a Store with a renewed bundled catalog, before 2026-12-27 16:09 JST",
+          "step": "RC builder (Awai OS session); the owner signs and publishes",
+          "needsOwner": true,
+          "costHours": 3,
+          "delta": 0,
+          "state": "blocked",
+          "basis": "blocked: needs the owner's signature. The decision queue is the Awai OS session's. delta 0: the metric counts the published catalog, not the bundled one. The Updater app is separate from the Store, so it should still work; an update from an expired Store is not tested."
         }
       ],
       "history": [
@@ -6437,11 +6447,16 @@
           "at": "2026-12-11T08:57:01Z",
           "measured": 12.1,
           "note": "defined in tick-151. The catalog lists Yotei 0.2.1 and Torihiki 0.1.0, without any fix merged after 2026-11-23."
+        },
+        {
+          "at": "2026-12-11T09:02:08Z",
+          "measured": 12,
+          "note": "tick-152, emulator, a Store whose catalog has RC 132's revision and expiry: normal at 16:07 JST on 12/27, blocked page only at 16:10, normal again with the clock put back."
         }
       ],
-      "measured": 12.1,
-      "measuredAt": "2026-12-11T08:57:01Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-151 (AWAI-4412)"
+      "measured": 12,
+      "measuredAt": "2026-12-11T09:02:08Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-152"
     }
   ]
 }
