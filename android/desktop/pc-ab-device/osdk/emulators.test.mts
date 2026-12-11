@@ -19,13 +19,13 @@ test("a missing value or an unknown criterion is reported", () => {
 });
 
 test("rank drops a hard no, and puts a known yes before an unknown", () => {
-  const ui = rank(doc(), "ui");
-  assert.equal(ui[0].envId, "android-emulator");
-  assert.equal(ui.find((x) => x.envId === "redroid")!.out, true);
-  assert.ok(ui.findIndex((x) => x.envId === "cuttlefish") > 0);
-  const d = doc();
-  d.environments.find((x) => x.envId === "android-emulator")!.values.android17 = "no";
-  assert.notEqual(rank(d, "ui")[0].envId, "android-emulator");
+  const d = doc(), of = (id: string) => d.environments.find((x) => x.envId === id)!;
+  assert.deepEqual(rank(d, "ui").slice(0, 2).map((x) => x.envId), ["cuttlefish", "android-emulator"]);
+  assert.equal(rank(d, "ui").find((x) => x.envId === "redroid")!.out, true);
+  of("cuttlefish").values.android17 = "unknown";
+  assert.equal(rank(d, "ui")[0].envId, "android-emulator");
+  of("android-emulator").values.android17 = "no";
+  assert.equal(rank(d, "ui").find((x) => x.envId === "android-emulator")!.out, true);
   assert.throws(() => rank(doc(), "nope"));
 });
 
@@ -47,6 +47,6 @@ test("a fact that cannot be read is an error, not a match", () => {
 test("every environment becomes one OSDK action", () => {
   const o = objects(doc());
   assert.equal(o.length, 10);
-  assert.equal(o[0].params.uiPlace, "1");
+  assert.equal(o.find((x) => x.params.environmentId === "cuttlefish")!.params.uiPlace, "1");
   assert.match(o.find((x) => x.params.environmentId === "redroid")!.params.uiPlace, /^out: android17/);
 });

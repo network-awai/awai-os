@@ -3468,7 +3468,7 @@
           "costHours": 8,
           "delta": 5,
           "state": "blocked",
-          "basis": "blocked: no Awai target for it yet, and gad has 47 GiB free against the 55 the next RC needs"
+          "basis": "blocked on disk: gad has 48 GiB free and 40 must stay free; the comparable ARM64 emulator build used about 45 GiB. The target lineage_cf_phone_x86_64 is already in the pinned source; the Awai apps have to be added. Delta 5 is expected, not measured."
         }
       ],
       "history": [
