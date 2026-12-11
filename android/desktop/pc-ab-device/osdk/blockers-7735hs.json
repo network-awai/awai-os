@@ -3427,14 +3427,14 @@
         "home-shell",
         "itonami-apps"
       ],
-      "statement": "The daily screen checks run on an Android 15, arm64 emulator with WebView 124. The PC runs Android 17, x86_64, with WebView 157 on a 1920x1080, 160 dpi screen. Home and Store draw through the WebView, so a pass on the emulator does not show that the PC is right, and a fault may exist on one side only.",
-      "metric": "facts (Android version, WebView version, CPU, screen size, density) in which the UI test environment differs from the PC",
+      "statement": "The owner decided on 2026-12-11 that the screen checks run on Cuttlefish on gad. The last full suite still ran on the Android 15, arm64 emulator with WebView 124, while the PC runs Android 17, x86_64, with WebView 157 at 1920x1080 and 160 dpi. Home and Store draw through the WebView, so a pass on that emulator does not show that the PC is right.",
+      "metric": "facts (Android version, WebView version, CPU, screen size, density) in which the environment of the last full UI suite differs from the PC",
       "unit": "facts",
       "comparator": "<=",
-      "threshold": 1,
+      "threshold": 0,
       "probe": {
         "kind": "manual",
-        "how": "node emulators.mts fidelity --test SERIAL --target SERIAL (reads both over adb). Threshold 1: the CPU stays arm64 on the Mac. This loop's choice, not the owner's."
+        "how": "node emulators.mts fidelity --test SERIAL --target SERIAL (reads both over adb), for the environment the last full suite ran on. Threshold 0: Cuttlefish matched all five, and the owner decided to use it."
       },
       "measured": 5,
       "measuredAt": "2026-12-11T10:05:32Z",
@@ -3442,13 +3442,13 @@
       "actions": [
         {
           "actionId": "cuttlefish-aosp-webview",
-          "label": "Run the UI checks on Cuttlefish on gad: the AOSP Android 17 image, RC 132's WebView and the Awai apps",
+          "label": "Move the UI check suite to Cuttlefish on gad and run all of it there",
           "step": "exploit",
           "needsOwner": false,
-          "costHours": 1,
+          "costHours": 2,
           "delta": 5,
           "state": "proposed",
-          "basis": "measured 2026-12-11: 0 of 5 facts differ (run cf-crosvm-gpu-webview157); no download and no gad disk. The check suite has not been run on it."
+          "basis": "owner decision 2026-12-11. Measured: 0 of 5 facts differ (run cf-crosvm-gpu-webview157). From the Mac, adb, the install of the three apps and the WebView inspector worked through an ssh tunnel to gad; no download and no gad disk. 88 check scripts name emulator-5554 and have to take the serial instead, and the suite needs its 110 fixture apps installed."
         },
         {
           "actionId": "awai-arm64-image",
@@ -3457,8 +3457,8 @@
           "needsOwner": false,
           "costHours": 1.5,
           "delta": 4,
-          "state": "proposed",
-          "basis": "The image exists (android/avd, built 2026-12-06, on gad, 1.1 GB). Its WebView version is not read yet; delta 4 expects 157. The installed emulator 36.3.10 may be too old for API 37: release notes 37.1.11. If so, updating it downloads software and needs the owner."
+          "state": "dropped",
+          "basis": "dropped 2026-12-11: the owner chose Cuttlefish. | The image exists (android/avd, built 2026-12-06, on gad, 1.1 GB). Its WebView version is not read yet; delta 4 expects 157. The installed emulator 36.3.10 may be too old for API 37: release notes 37.1.11. If so, updating it downloads software and needs the owner."
         },
         {
           "actionId": "avd-screen-size",
@@ -3467,8 +3467,8 @@
           "needsOwner": false,
           "costHours": 0.25,
           "delta": 2,
-          "state": "proposed",
-          "basis": "hw.lcd settings of the AVD; leaves Android 15 and WebView 124"
+          "state": "dropped",
+          "basis": "dropped 2026-12-11: the owner chose Cuttlefish. | hw.lcd settings of the AVD; leaves Android 15 and WebView 124"
         },
         {
           "actionId": "cuttlefish-target",
@@ -3491,6 +3491,11 @@
           "at": "2026-12-11T10:44:30Z",
           "measured": 5,
           "note": "The daily environment is unchanged, so 5 stays. A Cuttlefish run on gad differed in 0; the next action moves the checks there."
+        },
+        {
+          "at": "2026-12-11T11:15:00Z",
+          "measured": 5,
+          "note": "redefined: the owner chose Cuttlefish, so the threshold is 0 and the metric is the environment of the last full suite. That suite (89 of 89 passed) ran on the emulator, so 5 stays until one runs on Cuttlefish."
         }
       ]
     },

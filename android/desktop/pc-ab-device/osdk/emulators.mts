@@ -2,6 +2,7 @@
 //
 //   node emulators.mts check                                   # the data is complete
 //   node emulators.mts rank --role ui|pc-image                 # the order, with the reasons
+//   node emulators.mts use --role ui                           # the environment decided for the job
 //   node emulators.mts fidelity --test SERIAL --target SERIAL  # reads both over adb; changes nothing
 //   node emulators.mts runs                                    # what was measured on gad
 //   node emulators.mts objects                                 # OSDK rows (emulator-ontology.mts)
@@ -15,7 +16,8 @@ import { pathToFileURL } from "node:url";
 export type Value = "yes" | "no" | "partial" | "unknown";
 export type Environment = { envId: string; name: string; hostId: string; setupHours: number; values: Record<string, Value>; basis: string; next: string; sources: string[] };
 export type Run = { runId: string; envId: string; vmm: string; gpuMode: string; at: string; ok: boolean; note: string; launchSeconds?: number; frameMs50?: number; frameMs95?: number; jankyPercent?: number; frames?: number; settingsStartMs?: number; homeStartMs?: number; android?: string; webview?: string; abi?: string };
-export type Doc = { runs: Run[]; schema: string; issueKey: string; recordedAt: string; roles: Record<string, { purpose: string; hard: string[]; soft: string[] }>; criteria: Record<string, string>; environments: Environment[] };
+export type Policy = { policyId: string; role: string; environmentId: string; decidedBy: string; decidedAt: string; scope: string; exceptions: string };
+export type Doc = { policies: Policy[]; runs: Run[]; schema: string; issueKey: string; recordedAt: string; roles: Record<string, { purpose: string; hard: string[]; soft: string[] }>; criteria: Record<string, string>; environments: Environment[] };
 export type Rank = { envId: string; out: boolean; failed: string[]; open: string[]; soft: number; setupHours: number };
 export type Facts = { android: string; webview: string; abi: string; size: string; density: string };
 
@@ -32,6 +34,13 @@ export function check(d: Doc): string[] {
     if (!x.basis || !x.next || !x.sources.length) e.push(`${x.envId}: needs a basis, a next step and a source`);
     if (!Number.isFinite(x.setupHours)) e.push(`${x.envId}: setupHours is not a number`);
   }
+  for (const p of d.policies) {
+    if (!d.roles[p.role]) { e.push(`policy ${p.policyId}: unknown role ${p.role}`); continue; }
+    if (d.policies.filter((x) => x.role === p.role).length > 1) e.push(`policy ${p.policyId}: ${p.role} has more than one environment`);
+    const r = rank(d, p.role).find((x) => x.envId === p.environmentId);
+    if (!r) e.push(`policy ${p.policyId}: unknown environment ${p.environmentId}`);
+    else if (r.out) e.push(`policy ${p.policyId}: ${p.environmentId} fails ${r.failed.join(", ")}`);
+  }
   const seen = new Set<string>();
   for (const r of d.runs) {
     if (seen.has(r.runId)) e.push(`run ${r.runId}: listed twice`);
@@ -41,6 +50,13 @@ export function check(d: Doc): string[] {
     if (r.ok) for (const k of ["launchSeconds", "frameMs50", "frameMs95", "jankyPercent", "frames"] as const) if (!Number.isFinite(r[k])) e.push(`run ${r.runId}: no ${k}`);
   }
   return e;
+}
+
+/** The environment decided for a job. An undecided job is an error, never a silent fallback. */
+export function use(d: Doc, role: string): Policy {
+  const p = d.policies.find((x) => x.role === role);
+  if (!p) throw new Error(`no environment is decided for ${role}`);
+  return p;
 }
 
 /** The runs that started, smoothest first: fewer janky frames, then the shorter 95th percentile frame. */
@@ -73,7 +89,7 @@ export function facts(sh: (cmd: string) => string): Facts {
   };
 }
 
-export const objects = (d: Doc) => [...d.runs.map((r) => ({ action: "record-vm-run", params: { ...r, issueKey: d.issueKey } as Record<string, unknown> })), ...d.environments.map((x) => ({
+export const objects = (d: Doc) => [...d.policies.map((p) => ({ action: "record-test-policy", params: { ...p, issueKey: d.issueKey } as Record<string, unknown> })), ...d.runs.map((r) => ({ action: "record-vm-run", params: { ...r, issueKey: d.issueKey } as Record<string, unknown> })), ...d.environments.map((x) => ({
   action: "record-test-environment",
   params: {
     environmentId: x.envId, name: x.name, hostId: x.hostId, issueKey: d.issueKey,
@@ -92,11 +108,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [cmd, ...rest] = process.argv.slice(2), arg = (k: string) => { const i = rest.indexOf(`--${k}`); return i < 0 ? undefined : rest[i + 1]; };
   if (cmd === "check") { const e = check(d); console.log(e.length ? e.join("\n") : "ok"); process.exitCode = e.length ? 1 : 0; }
   else if (cmd === "rank") for (const [i, r] of rank(d, arg("role") ?? "ui").entries()) console.log(r.out ? `out  ${r.envId}: ${r.failed.join(", ")}` : `${i + 1}    ${r.envId}${r.open.length ? ` (to check: ${r.open.join(", ")})` : ""}`);
+  else if (cmd === "use") { const p = use(d, arg("role") ?? "ui"); console.log(`${p.environmentId} (${p.decidedBy}, ${p.decidedAt})\n${p.scope}\nExceptions: ${p.exceptions}`); }
   else if (cmd === "runs") { for (const r of byRun(d)) console.log(`${r.runId}: launch ${r.launchSeconds} s, frame ${r.frameMs50}/${r.frameMs95} ms (50/95%), janky ${r.jankyPercent}%, WebView ${r.webview}`); for (const r of d.runs.filter((x) => !x.ok)) console.log(`${r.runId}: ${r.note}`); }
   else if (cmd === "fidelity") {
     const read = (serial?: string) => { if (!serial) throw new Error("--test and --target need an adb serial"); return facts((c) => execFileSync("adb", ["-s", serial, "shell", c], { encoding: "utf8", timeout: 20_000 })); };
     const test = read(arg("test")), target = read(arg("target")), diff = differences(test, target);
     console.log(JSON.stringify({ measured: diff.length, of: Object.keys(target).length, differ: diff, test, target }));
   } else if (cmd === "objects") console.log(JSON.stringify(objects(d), null, 1));
-  else { console.error("check | rank --role ROLE | fidelity --test SERIAL --target SERIAL | runs | objects"); process.exitCode = 2; }
+  else { console.error("check | rank --role ROLE | use --role ROLE | fidelity --test SERIAL --target SERIAL | runs | objects"); process.exitCode = 2; }
 }
