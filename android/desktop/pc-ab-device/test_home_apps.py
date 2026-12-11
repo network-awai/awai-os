@@ -412,6 +412,11 @@ class HomeDefault(unittest.TestCase):
         self.assertIn("setProperty('--tk-dock', end)", (client / "torihiki.js").read_text())
         self.assertIn("scroll-padding-block-end:var(--tk-dock,0px)", (client / "client.css").read_text())
 
+    def test_focus_ring_is_not_cut_off_at_the_edge(self):
+        # AWAI-4358 D107: the focus ring lies 6px outside the control, so scrolling must leave room for it.
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        self.assertIn("outline-offset:3px; scroll-margin:8px; }", css)
+
     def test_scroll_keys_reach_home(self):
         # AWAI-4358 D105: Home scrolls inside .ah-root; with nothing in it focused the scroll keys did nothing.
         js = (BUILD_PY.parent / "client/client.js").read_text()

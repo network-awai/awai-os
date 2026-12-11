@@ -2276,9 +2276,9 @@
         "kind": "manual",
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
-      "measured": 0.8,
-      "measuredAt": "2026-12-11T06:44:55Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-146",
+      "measured": 1,
+      "measuredAt": "2026-12-11T07:20:42Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-148",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2559,6 +2559,16 @@
           "delta": 0,
           "state": "done",
           "basis": "emulator-5554, nothing focused and dock focused: no scroll before, scrolls after; suite check D105 (fails on tick-144's Home)"
+        },
+        {
+          "actionId": "focus-ring-cut-off",
+          "label": "The focus ring is not cut off at the window's edge",
+          "step": "network-awai/awai-os claude/awai-4358-ringcut",
+          "needsOwner": false,
+          "costHours": 0.4,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554: cut off in All apps before, whole after; suite check D107 (fails on tick-146's Home)"
         }
       ],
       "history": [
@@ -3001,6 +3011,11 @@
           "at": "2026-12-11T06:44:55Z",
           "measured": 0.8,
           "note": "tick-146 new Home angle (scroll keys and Tab on a hardware keyboard) found D105: PageDown, PageUp, Home and End did nothing on Home. Counted as 1. Window ticks 133, 138, 139, 144, 146 = 0+1+1+1+1 = 4/5 = 0.8."
+        },
+        {
+          "at": "2026-12-11T07:20:42Z",
+          "measured": 1,
+          "note": "tick-148 new Home angle (Tab through Home and All apps at 1280x800, 1024x600 and 800x600) found D107. Counted as 1. Window ticks 138, 139, 144, 146, 148 = 5/5 = 1.0."
         }
       ]
     },
@@ -5771,11 +5786,16 @@
           "at": "2026-12-11T06:57:24Z",
           "measured": 10,
           "note": "D106 (Torihiki) added: 6 in Home, 4 in Torihiki and the Store, which no RC ships. Over the threshold of 5. A release with the Home v25 candidate (12901a77) would leave 6, over the limit; a Home from a main with D104 and D105 would leave 4."
+        },
+        {
+          "at": "2026-12-11T07:20:42Z",
+          "measured": 11,
+          "note": "D107 (Home) added: 7 in Home, 4 in Torihiki and the Store, which no RC ships. Over the threshold of 5. A Home built from this main would leave 4; the Home v25 candidate (12901a77) would leave 7."
         }
       ],
-      "measured": 10,
-      "measuredAt": "2026-12-11T06:57:24Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-147"
+      "measured": 11,
+      "measuredAt": "2026-12-11T07:20:42Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-148"
     },
     {
       "blockerId": "b-linked-pc-lockout",
