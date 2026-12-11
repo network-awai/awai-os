@@ -5841,10 +5841,15 @@
           "at": "2026-12-11T09:17:12Z",
           "measured": 13,
           "note": "D109 (Home) added: 8 in Home, 5 in Yotei, Torihiki and the Store. The Home v25 candidate from tick-149 (60a99da6) lacks D109."
+        },
+        {
+          "at": "2026-12-11T09:19:17Z",
+          "measured": 13,
+          "note": "Correction: the RC does ship a Store (pinned versionCode 16), so D102 is not in an app no RC ships. Of the five outside Home, D97, D98 and D106 are Torihiki, D102 is the Store and D108 Yotei. RC 133 with Home and a rebuilt Store (with its bundled Yotei) would leave 3, not 5."
         }
       ],
       "measured": 13,
-      "measuredAt": "2026-12-11T09:17:12Z",
+      "measuredAt": "2026-12-11T09:19:17Z",
       "measureSource": "workspaces/claude/awai-home-ui-loop/tick-153"
     },
     {
@@ -6416,7 +6421,7 @@
       "blocks": [
         "itonami-apps"
       ],
-      "statement": "The newest published Itonami Store catalog (r114) and its pointer (sequence 5) expire on 2026-12-23. Renewing them is not enough for an older Store: the catalog bundled in its APK expires 30 days after the build, Catalog's constructor then throws catalog-expired (Catalog.java:43), and both ways to take a newer catalog (HostActivity.java:403, AutoUpdater.java:169) construct one first. The Store in RC 132 has such a bundled catalog (revision 16), which expires 2026-12-27 16:09 JST (read by the Awai OS session from its target files). Run on the emulator: past that time the Store shows only a page with no button. That a newer catalog is refused is read from code, not run.",
+      "statement": "The newest published Itonami Store catalog (r114) and its pointer (sequence 5) expire on 2026-12-23. Renewing them is not enough for an older Store: the catalog bundled in its APK expires 30 days after the build, Catalog's constructor then throws catalog-expired (Catalog.java:43), and both ways to take a newer catalog (HostActivity.java:403, AutoUpdater.java:169) construct one first. The Store in RC 132 has such a bundled catalog (revision 16), which expires 2026-12-27 16:09 JST (read by the Awai OS session from its target files). Run on the emulator: past that time the Store shows only a page with no button. That a newer catalog is refused is read from code, not run. The Store pinned for the image (versionCode 16, sha256 22001b6c...) is an offline build: online-pins.json is null, so the published catalog never reaches it and re-signing that catalog does not help it.",
       "metric": "days until the newest published Store catalog or its pointer expires, whichever is first",
       "unit": "days",
       "comparator": ">=",
@@ -6434,7 +6439,7 @@
           "costHours": 1,
           "delta": 17.9,
           "state": "blocked",
-          "basis": "blocked: needs the owner's keys. The decision queue belongs to the Awai OS session, which is asked to add it; until then it is held here, not hidden: it must not wait past 2026-12-22."
+          "basis": "blocked: needs the owner's keys. The decision queue belongs to the Awai OS session, which is asked to add it; until then it is held here, not hidden: it must not wait past 2026-12-22. | Does nothing for the offline Store in RC 132."
         },
         {
           "actionId": "recover-after-bundle-expiry",
@@ -6458,13 +6463,13 @@
         },
         {
           "actionId": "os-ota-renewed-store",
-          "label": "Ship an OS update that carries a Store with a renewed bundled catalog, before 2026-12-27 16:09 JST",
+          "label": "Rebuild the Store from main for RC 133 and ship it in the OS update, before 2026-12-27 16:09 JST",
           "step": "RC builder (Awai OS session); the owner signs and publishes",
           "needsOwner": true,
           "costHours": 3,
           "delta": 0,
           "state": "blocked",
-          "basis": "blocked: needs the owner's signature. The decision queue is the Awai OS session's. delta 0: the metric counts the published catalog, not the bundled one. The Updater app is separate from the Store, so it should still work; an update from an expired Store is not tested."
+          "basis": "blocked: needs the owner's signature. The decision queue is the Awai OS session's. delta 0: the metric counts the published catalog, not the bundled one. The Updater app is separate from the Store, so it should still work; an update from an expired Store is not tested. | The one step that moves two blockers: it renews the shipped catalog and delivers D102 (Store) and D108 (Yotei, if the Store's bundled Yotei is rebuilt with it), and brings the Store's English text (#702), which the pinned Store lacks. It buys 30 days from the build, so it must be repeated at least that often unless the life is made longer or recover-after-bundle-expiry is done; both are the owner's."
         }
       ],
       "history": [
@@ -6477,11 +6482,16 @@
           "at": "2026-12-11T09:02:08Z",
           "measured": 12,
           "note": "tick-152, emulator, a Store whose catalog has RC 132's revision and expiry: normal at 16:07 JST on 12/27, blocked page only at 16:10, normal again with the clock put back."
+        },
+        {
+          "at": "2026-12-11T09:19:17Z",
+          "measured": 12,
+          "note": "The shipped Store's own catalog has 15.9 days left. The published one (12) does not reach it."
         }
       ],
       "measured": 12,
-      "measuredAt": "2026-12-11T09:02:08Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-152"
+      "measuredAt": "2026-12-11T09:19:17Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-152; android/desktop/mainline-standard-apps/README.md"
     }
   ]
 }
