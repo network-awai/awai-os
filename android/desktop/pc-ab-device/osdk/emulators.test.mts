@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { check, differences, facts, objects, rank, type Doc, type Facts } from "./emulators.mts";
+import { byRun, check, differences, facts, objects, rank, type Doc, type Facts } from "./emulators.mts";
 
 const doc = () => JSON.parse(readFileSync(new URL("./emulators.json", import.meta.url), "utf8")) as Doc;
 const PC: Facts = { android: "17", webview: "157", abi: "x86_64", size: "1920x1080", density: "160" };
@@ -46,7 +46,17 @@ test("a fact that cannot be read is an error, not a match", () => {
 
 test("every environment becomes one OSDK action", () => {
   const o = objects(doc());
-  assert.equal(o.length, 10);
+  assert.equal(o.filter((x) => x.action === "record-test-environment").length, 10);
+  assert.equal(o.filter((x) => x.action === "record-vm-run").length, doc().runs.length);
   assert.equal(o.find((x) => x.params.environmentId === "cuttlefish")!.params.uiPlace, "1");
-  assert.match(o.find((x) => x.params.environmentId === "redroid")!.params.uiPlace, /^out: android17/);
+  assert.match(o.find((x) => x.params.environmentId === "redroid")!.params.uiPlace as string, /^out: android17/);
+});
+
+test("runs: the smoothest started run comes first, and a run needs its numbers or its reason", () => {
+  assert.match(byRun(doc())[0].runId, /^cf-crosvm-gpu/);
+  assert.equal(byRun(doc()).some((r) => !r.ok), false);
+  const d = doc();
+  d.runs.find((r) => r.ok)!.frameMs50 = undefined;
+  d.runs.find((r) => !r.ok)!.note = "";
+  assert.match(check(d).join("\n"), /no frameMs50[\s\S]*failed without a reason/);
 });
