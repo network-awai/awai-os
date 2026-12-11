@@ -17,6 +17,7 @@ import network.awai.systembars.SystemBars;
 /** Local appearance settings. Android SystemUI exclusively owns credentials and unlock.
  *  AWAI-4072: PC desktop shows Awai original on home + lock and exposes screensaver. */
 public final class AppearanceActivity extends Activity {
+    private boolean applying;
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private String str(String key){return Strings.get(this, key);}
     // AWAI-4358 D28: Awai palette (build.py writes awai_* colours for light and dark) instead of the default grey widgets.
@@ -66,7 +67,9 @@ public final class AppearanceActivity extends Activity {
         text(page,str("home_appearance_desktop_heading"),22);text(page,str("home_appearance_desktop_body"),16);
         TextView status=new TextView(this);status.setTextColor(color("text",0xff182332));status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         action(page,str("home_appearance_apply_wallpaper"),Kind.PRIMARY,v->{
-            v.setEnabled(false);
+            // AWAI-4358 D103: disabling the button took the keyboard's focus to Back, so the next Enter left the screen.
+            if(applying)return;
+            applying=true;status.setText("");
             new Thread(()->{
                 String result;
                 WallpaperManager manager=WallpaperManager.getInstance(this);
@@ -75,7 +78,11 @@ public final class AppearanceActivity extends Activity {
                     manager.setStream(in,null,false,WallpaperManager.FLAG_SYSTEM|WallpaperManager.FLAG_LOCK);
                     result=str("home_appearance_wallpaper_applied");
                 }catch(Exception error){result=str("home_appearance_wallpaper_failed");}
-                final String message=result;runOnUiThread(()->{status.setText(message);v.setEnabled(true);});
+                final String message=result;runOnUiThread(()->{
+                    status.setText(message);applying=false;
+                    // The message is under the button, below the fold on a 1280x800 screen. Delayed, so its new height is known.
+                    status.postDelayed(()->status.requestRectangleOnScreen(new android.graphics.Rect(0,0,status.getWidth(),status.getHeight())),100);
+                });
             },"awai-desktop-wallpaper").start();
         });page.addView(status);
         text(page,str("home_appearance_clock_heading"),22);text(page,str("home_appearance_clock_body"),16);
