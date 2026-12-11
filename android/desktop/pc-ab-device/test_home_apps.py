@@ -406,6 +406,12 @@ class HomeDefault(unittest.TestCase):
         self.assertNotIn("setEnabled(false)", java)
         self.assertIn("status.requestRectangleOnScreen(", java)
 
+    def test_torihiki_focus_is_not_behind_the_bars(self):
+        # AWAI-4358 D106: in a short window Tab left a control entirely behind Torihiki's fixed bars.
+        client = BUILD_PY.parent / "client"
+        self.assertIn("setProperty('--tk-dock', end)", (client / "torihiki.js").read_text())
+        self.assertIn("scroll-padding-block-end:var(--tk-dock,0px)", (client / "client.css").read_text())
+
     def test_scroll_keys_reach_home(self):
         # AWAI-4358 D105: Home scrolls inside .ah-root; with nothing in it focused the scroll keys did nothing.
         js = (BUILD_PY.parent / "client/client.js").read_text()

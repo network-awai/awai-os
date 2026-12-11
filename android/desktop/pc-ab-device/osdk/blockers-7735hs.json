@@ -3020,8 +3020,8 @@
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.4,
-      "measuredAt": "2026-12-11T06:23:16Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-145",
+      "measuredAt": "2026-12-11T06:57:24Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-147",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -3092,6 +3092,16 @@
           "delta": 0,
           "state": "done",
           "basis": "emulator-5554: 6 of 6 first presses lost before (type 3, press Sell: still Buy), 0 of 6 after, touch and mouse; suite check D97. Sign and send not tested (needs a device key)."
+        },
+        {
+          "actionId": "torihiki-focus-obscured",
+          "label": "A focused control is not left behind Torihiki's fixed bars",
+          "step": "network-awai/awai-os claude/awai-4358-tkobscured",
+          "needsOwner": false,
+          "costHours": 0.4,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554 at 1280x600: wholly hidden before, wholly visible after; suite check D106 (fails on tick-142's Torihiki)"
         }
       ],
       "history": [
@@ -3253,6 +3263,11 @@
           "at": "2026-12-11T06:23:16Z",
           "measured": 0.4,
           "note": "tick-145 new Itonami angle (Yotei open across a time zone change, a clock change and a trip to Settings) found 0. Window ticks 123, 134, 135, 143, 145 = 1+1+0+0+0 = 2/5 = 0.4."
+        },
+        {
+          "at": "2026-12-11T06:57:24Z",
+          "measured": 0.4,
+          "note": "tick-147 new Itonami angle (scroll keys and Tab in Torihiki and Yotei, 1280x600) found D106. Counted as 1. Window ticks 134, 135, 143, 145, 147 = 1+0+0+0+1 = 2/5 = 0.4."
         }
       ]
     },
@@ -5751,11 +5766,16 @@
           "at": "2026-12-11T06:44:55Z",
           "measured": 9,
           "note": "D105 (Home) added; 6 of the 9 are in Home. Over the threshold of 5. The Home v25 candidate (12901a77) carries neither D104 nor D105, so a release with it would leave 5."
+        },
+        {
+          "at": "2026-12-11T06:57:24Z",
+          "measured": 10,
+          "note": "D106 (Torihiki) added: 6 in Home, 4 in Torihiki and the Store, which no RC ships. Over the threshold of 5. A release with the Home v25 candidate (12901a77) would leave 6, over the limit; a Home from a main with D104 and D105 would leave 4."
         }
       ],
-      "measured": 9,
-      "measuredAt": "2026-12-11T06:44:55Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-146"
+      "measured": 10,
+      "measuredAt": "2026-12-11T06:57:24Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-147"
     },
     {
       "blockerId": "b-linked-pc-lockout",
