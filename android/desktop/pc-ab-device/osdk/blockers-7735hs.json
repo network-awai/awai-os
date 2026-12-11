@@ -2934,9 +2934,9 @@
         "kind": "manual",
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
-      "measured": 1,
-      "measuredAt": "2026-12-11T01:49:25Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-134",
+      "measured": 0.8,
+      "measuredAt": "2026-12-11T02:02:14Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-135",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -3148,6 +3148,11 @@
           "at": "2026-12-11T01:49:25Z",
           "measured": 1,
           "note": "tick-134 new Itonami angle (entering an order in Torihiki with real typing and presses) found D97. Window Itonami ticks 109, 112, 115, 123, 134 = 0+1+2+1+1 = 5/5 = 1.0."
+        },
+        {
+          "at": "2026-12-11T02:02:14Z",
+          "measured": 0.8,
+          "note": "tick-135 new Itonami angle (the screen off for 75 s with a half-typed order and a half-filled form) found 0. Window Itonami ticks 112, 115, 123, 134, 135 = 1+2+1+1+0 = 4/5 = 0.8 (ticks that found at least one)."
         }
       ]
     },
