@@ -2916,6 +2916,11 @@
           "at": "2026-12-11T01:25:49Z",
           "measured": 0.8,
           "note": "tick-133 new Home angle (the clock across midnight and after system clock changes) found 0. Window Home probe ticks 125, 126, 129, 131, 133 = 1+1+1+1+0 = 4/5 = 0.8."
+        },
+        {
+          "at": "2026-12-11T02:16:44Z",
+          "measured": 0.8,
+          "note": "tick-136: D99 found while looking at D98's dark screenshot, not in a new-angle probe, so the window stays."
         }
       ]
     },
@@ -3153,6 +3158,11 @@
           "at": "2026-12-11T02:02:14Z",
           "measured": 0.8,
           "note": "tick-135 new Itonami angle (the screen off for 75 s with a half-typed order and a half-filled form) found 0. Window Itonami ticks 112, 115, 123, 134, 135 = 1+2+1+1+0 = 4/5 = 0.8 (ticks that found at least one)."
+        },
+        {
+          "at": "2026-12-11T02:16:44Z",
+          "measured": 0.8,
+          "note": "tick-136: D99 found while looking at D98's dark screenshot, not in a new-angle probe, so the window stays."
         }
       ]
     },
@@ -5464,6 +5474,16 @@
           "delta": 0,
           "state": "done",
           "basis": "v20 to v22 and v21 to v22 (debug-signed builds of 69a18fdd, 1fba79ea, 94d19217) on emulator-5554: same key, sign-in from a throwaway test wallet accepted after upgrade and restart; controls refused. Real linking not tested."
+        },
+        {
+          "actionId": "bar-icons-live-dark",
+          "label": "Status and navigation bar icons follow a live switch to dark (packages/awai-system-bars)",
+          "step": "network-awai/awai-os claude/awai-4358-ring",
+          "needsOwner": false,
+          "costHours": 0.5,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554: dark icons on a dark bar in Home, Yotei and Torihiki before, light icons after; suite check D99"
         }
       ],
       "history": [
@@ -5576,11 +5596,16 @@
           "at": "2026-12-11T01:49:25Z",
           "measured": 18,
           "note": "D97 (Torihiki: the press after typing is lost) added. It is in the Torihiki app, not in Home v23 or v24."
+        },
+        {
+          "at": "2026-12-11T02:16:44Z",
+          "measured": 20,
+          "note": "D98 (Torihiki field focus ring) and D99 (bar icons stay dark after a live switch to dark; in Home v24 too) added."
         }
       ],
-      "measured": 18,
-      "measuredAt": "2026-12-11T01:49:25Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-134"
+      "measured": 20,
+      "measuredAt": "2026-12-11T02:16:44Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-136"
     },
     {
       "blockerId": "b-linked-pc-lockout",
