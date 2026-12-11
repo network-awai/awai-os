@@ -48,13 +48,33 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { applyActionChecked, describeRoute, osdkRoute, summarizeOutcome } from "./osdk-client.mts";
+import {
+  AB_PACKAGING_CHECK_STEP, BUILD_DERIVED_IMAGES_STEP, BUILD_MISC_RECOVERY_STEP, BUILD_UEFI_KEYS_UKI_STEP,
+  BUILDER_HOST_PROGRAMS, BUILDER_OPERATION_KINDS, COLLECT_OTA_READBACK_STEP, COMPOSE_RC_DEFAULTS,
+  COMPOSE_RC_FACTORY_STEP, CREATE_PERSISTENCE_IMAGES_STEP, MAKE_TF_DISK_STEP, OTA_REFERENCE_BUILD_STEP,
+  STAGE_BRAVE_APK_STEP, STAGE_SETUPWIZARD_STEP, UEFI_KEYS_UKI_BASE_DEFAULT, executeBuilder,
+  type BuilderKind,
+} from "./fleet-builders.mts";
+export {
+  AB_PACKAGING_CHECK_STEP, BUILD_DERIVED_IMAGES_STEP, BUILD_MISC_RECOVERY_STEP, BUILD_UEFI_KEYS_UKI_STEP,
+  BUILDER_HOST_PROGRAMS, BUILDER_OPERATION_KINDS, COLLECT_OTA_READBACK_STEP, COMPOSE_RC_DEFAULTS,
+  COMPOSE_RC_FACTORY_STEP, CREATE_PERSISTENCE_IMAGES_STEP, MAKE_TF_DISK_STEP, OTA_REFERENCE_BUILD_STEP,
+  STAGE_BRAVE_APK_STEP, STAGE_SETUPWIZARD_STEP, UEFI_KEYS_UKI_BASE_DEFAULT,
+};
 
 export const ONTOLOGY = "awai-7735hs-fleet";
 
 // The same values as ontology.mts, which only @osdk/maker can load; fleet-ops.test.mts checks that they agree.
-export const FLEET_OPERATION_KINDS = ["arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check", "gbl-build", "vm-sign", "vm-uefi-keys-test", "vm-live-iso-check", "vm-misc-recovery-test", "vm-installer-test"] as const;
+export const FLEET_OPERATION_KINDS = [
+  "arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check",
+  "gbl-build", "vm-sign", "vm-uefi-keys-test", "vm-live-iso-check", "vm-misc-recovery-test", "vm-installer-test",
+  ...BUILDER_OPERATION_KINDS,
+] as const;
 /** Kinds that do not act on one fleet unit. */
-const UNITLESS_KINDS = new Set(["vm-boot-test", "gbl-build", "vm-sign", "vm-uefi-keys-test", "vm-live-iso-check", "vm-misc-recovery-test", "vm-installer-test"]);
+const UNITLESS_KINDS = new Set([
+  "vm-boot-test", "gbl-build", "vm-sign", "vm-uefi-keys-test", "vm-live-iso-check", "vm-misc-recovery-test", "vm-installer-test",
+  ...BUILDER_OPERATION_KINDS,
+]);
 export const FLEET_OPERATION_EDGES: Record<string, string[]> = {
   planned: ["admitted", "refused"],
   admitted: ["running", "refused"],
@@ -1037,7 +1057,11 @@ export function parseBoot(lines: string[]) {
 
 // --------------------------------------------------------------------------------------------- operations
 
-export type RunContext = { writer: Writer; runner: HostRunner; gate?: Gate; dryRun?: boolean; efiTree?: (rev: string) => Buffer; installerTree?: (rev: string) => Buffer };
+export type RunContext = {
+  writer: Writer; runner: HostRunner; gate?: Gate; dryRun?: boolean;
+  efiTree?: (rev: string) => Buffer; installerTree?: (rev: string) => Buffer;
+  loadFiles?: (relPaths: readonly string[], rev?: string) => { files: Record<string, string>; filesSha256: Record<string, string> };
+};
 
 /** The efi tree of an awai-os commit, as a tar of android/desktop/mainline-generic/efi (git archive, no shell). */
 export function gitEfiTree(rev: string): Buffer {
@@ -1249,6 +1273,14 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       return { ok: Boolean(result.ok), summary: `${state}${result.address ? ` at ${result.address}` : ""}; open tcp ${JSON.stringify(result.openPorts ?? [])}`, evidence: JSON.stringify(result) };
     }
     default:
+      if ((BUILDER_OPERATION_KINDS as readonly string[]).includes(String(op.kind))) {
+        return executeBuilder(op.kind as BuilderKind, String(op.operationId), params, {
+          need, opt,
+          fail: (code, msg) => { throw new FleetError(code, msg); },
+          runHosted: (id, program, user, input, timeoutMs) => ctx.runner(HOSTED_PROGRAM, hostedInput(id, program, user, input), timeoutMs),
+          loadFiles: ctx.loadFiles,
+        });
+      }
       throw new FleetError("UNKNOWN_KIND", String(op.kind));
   }
 }

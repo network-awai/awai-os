@@ -8284,7 +8284,18 @@
                                 "vm-uefi-keys-test",
                                 "vm-live-iso-check",
                                 "vm-misc-recovery-test",
-                                "vm-installer-test"
+                                "vm-installer-test",
+                                "build-derived-images",
+                                "compose-rc-factory",
+                                "make-tf-disk",
+                                "build-uefi-keys-uki",
+                                "build-misc-recovery",
+                                "stage-brave-apk",
+                                "stage-setupwizard-apk",
+                                "ab-packaging-check",
+                                "ota-reference-build",
+                                "create-persistence-images",
+                                "collect-ota-readback"
                               ]
                             }
                           }

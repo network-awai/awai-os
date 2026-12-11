@@ -1,14 +1,22 @@
 // Tests of fleet-ops.mts: local checks, journal folding, the run lifecycle with a fake host and gate, and boot
 // parsing. Nothing here reaches ssh, the gate CLI or an OSDK server.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, linkSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  EVENTS_PROGRAM, FLEET_GATED_STATES, FLEET_OPERATION_EDGES, FLEET_OPERATION_KINDS, FleetError, Journal, PXE_PROGRAM, HOSTED_PROGRAM, VM_STEP,
-  GBL_BUILD_STEP, VM_SIGN_STEP, VM_UEFI_STEP, WIPE_PROGRAM, VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_INSTALLER_STEP, MISC_RECOVERY_DEFAULTS,
-  NET_PROGRAM, escalationRefusal, main, shellQuote, osdkParams, parseBoot, splitVmBoots, transition, type Gate, type HostRunner, type Writer,
+  AB_PACKAGING_CHECK_STEP, BUILD_DERIVED_IMAGES_STEP, BUILD_MISC_RECOVERY_STEP, BUILD_UEFI_KEYS_UKI_STEP,
+  BUILDER_HOST_PROGRAMS, BUILDER_OPERATION_KINDS, COLLECT_OTA_READBACK_STEP, COMPOSE_RC_DEFAULTS,
+  COMPOSE_RC_FACTORY_STEP, CREATE_PERSISTENCE_IMAGES_STEP, EVENTS_PROGRAM, FLEET_GATED_STATES,
+  FLEET_OPERATION_EDGES, FLEET_OPERATION_KINDS, FleetError, GBL_BUILD_STEP, HOSTED_PROGRAM, Journal,
+  MAKE_TF_DISK_STEP, MISC_RECOVERY_DEFAULTS, NET_PROGRAM, OTA_REFERENCE_BUILD_STEP, PXE_PROGRAM,
+  STAGE_BRAVE_APK_STEP, STAGE_SETUPWIZARD_STEP, UEFI_KEYS_UKI_BASE_DEFAULT, VM_INSTALLER_STEP,
+  VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_SIGN_STEP, VM_STEP, VM_UEFI_STEP, WIPE_PROGRAM,
+  escalationRefusal, main, osdkParams, parseBoot, runOperation, shellQuote, splitVmBoots, transition,
+  type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
 
 const writer = (): Writer & { mirrored: string[] } => {
@@ -263,7 +271,11 @@ test("host programs reach the remote shell unchanged (ssh joins its arguments in
   }
 });
 
-const HOST_PROGRAMS = { PXE_PROGRAM, WIPE_PROGRAM, EVENTS_PROGRAM, HOSTED_PROGRAM, NET_PROGRAM, VM_STEP, GBL_BUILD_STEP, VM_SIGN_STEP, VM_UEFI_STEP, VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_INSTALLER_STEP };
+const HOST_PROGRAMS = {
+  PXE_PROGRAM, WIPE_PROGRAM, EVENTS_PROGRAM, HOSTED_PROGRAM, NET_PROGRAM, VM_STEP, GBL_BUILD_STEP,
+  VM_SIGN_STEP, VM_UEFI_STEP, VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_INSTALLER_STEP,
+  ...BUILDER_HOST_PROGRAMS,
+};
 
 test("host programs are valid Python and never start a shell (AWAI-4373)", async () => {
   const { execFileSync } = await import("node:child_process");
@@ -432,4 +444,697 @@ test("VM checks of AWAI-4376 send validated input to their hosted step and judge
       () => assert.fail("must not run"), () => tree);
     assert.equal(refused.state, "failed", bad);
   }
+});
+
+// ----------------------------------------------------------------------------- AWAI-4377 builders tests
+
+const hexSha = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
+
+function runPyStep(program: string, input: Record<string, unknown>, extraPath?: string): Record<string, unknown> {
+  const workdir = mkdtempSync(path.join(tmpdir(), "fleet-step-"));
+  const stepPath = path.join(workdir, "step.py");
+  const inPath = path.join(workdir, "input.json");
+  const outPath = path.join(workdir, "result.json");
+  writeFileSync(stepPath, program);
+  writeFileSync(inPath, JSON.stringify({ workdir, testMode: true, ...input }));
+  const env = extraPath ? { ...process.env, PATH: `${extraPath}:${process.env.PATH ?? ""}` } : process.env;
+  execFileSync("python3", ["-I", stepPath, inPath, outPath], { env, encoding: "utf8", timeout: 60_000 });
+  return JSON.parse(readFileSync(outPath, "utf8")) as Record<string, unknown>;
+}
+
+function makeFakeBin(dir: string, tools: Record<string, string>) {
+  mkdirSync(dir, { recursive: true });
+  for (const [name, body] of Object.entries(tools)) {
+    const p = path.join(dir, name);
+    writeFileSync(p, `#!/bin/sh\n${body}\n`);
+    chmodSync(p, 0o755);
+  }
+}
+
+test("AWAI-4377 builders: plan, run, strict param validation and SHA-256 recording for all 11 kinds", async () => {
+  const w = writer();
+  const seen: Array<{ program: string; user: string; input: Record<string, unknown> }> = [];
+  const fakeLoad = (relPaths: readonly string[]) => {
+    const files: Record<string, string> = {}, filesSha256: Record<string, string> = {};
+    for (const rel of relPaths) {
+      const b = Buffer.from(`fake:${rel}`);
+      files[rel] = b.toString("base64");
+      filesSha256[rel] = hexSha(b);
+    }
+    return { files, filesSha256 };
+  };
+  const hosted = (expectedStep: string, expectedUser: "root" | "gad", answer: Record<string, unknown>): HostRunner => (program, input) => {
+    assert.equal(program, HOSTED_PROGRAM);
+    assert.equal(input.program, expectedStep);
+    assert.equal(input.user, expectedUser);
+    seen.push({ program: String(input.program), user: String(input.user), input: input.input as Record<string, unknown> });
+    return answer;
+  };
+  const exec = async (args: string[], runner: HostRunner) => {
+    const op = String(await main(["plan", "--issue", "AWAI-4377", ...args], { writer: w }));
+    return runOperation({ writer: w, runner, gate: gate([]), loadFiles: fakeLoad }, op, "AWAI-4377 test");
+  };
+  const WS = "/home/gad/github/workspaces/claude/test";
+  assert.equal(BUILDER_OPERATION_KINDS.length, 11);
+
+  // 1. build-derived-images
+  const derived = await exec(
+    ["--kind", "build-derived-images", "--param", `base=${WS}/base`, "--param", `apks=${WS}/apks`],
+    hosted(BUILD_DERIVED_IMAGES_STEP, "root", { ok: true, sha256: { "system.img": SHA("1"), "vendor.img": SHA("2") } }),
+  );
+  assert.equal(derived.state, "done");
+  assert.match(derived.summary, /system=111111111111/);
+  assert.equal((await exec(["--kind", "build-derived-images", "--param", "base=/home/gad/github/workspaces/../etc", "--param", `apks=${WS}/apks`], () => assert.fail("must not run"))).state, "failed");
+
+  // 2. compose-rc-factory
+  const rc = await exec(
+    ["--kind", "compose-rc-factory", "--param", `gbl=${WS}/gbl.efi`, "--param", `gblSha256=${SHA("a")}`],
+    hosted(COMPOSE_RC_FACTORY_STEP, "root", { ok: true, rawSha256: SHA("3"), zstSha256: SHA("4") }),
+  );
+  assert.equal(rc.state, "done");
+  assert.equal(seen[seen.length - 1].input.v4, COMPOSE_RC_DEFAULTS.v4);
+  assert.equal(seen[seen.length - 1].input.minFreeGb, 40);
+  assert.equal((await exec(["--kind", "compose-rc-factory", "--param", `gbl=${WS}/gbl.efi`, "--param", "gblSha256=bad"], () => assert.fail("must not run"))).state, "failed");
+
+  // 3. make-tf-disk (legacy + protectedPc rejection without pins)
+  const tf = await exec(
+    ["--kind", "make-tf-disk", "--param", `targetFiles=${WS}/tf.zip`, "--param", `stockDisk=${WS}/stock.img`],
+    hosted(MAKE_TF_DISK_STEP, "gad", { ok: true, layout: "legacy", outputSha256: SHA("5") }),
+  );
+  assert.equal(tf.state, "done");
+  assert.equal((await exec(["--kind", "make-tf-disk", "--param", `targetFiles=${WS}/tf.zip`, "--param", `stockDisk=${WS}/stock.img`, "--param", "protectedPc=yes"], () => assert.fail("must not run"))).state, "failed");
+
+  // 4. build-uefi-keys-uki (enroll + append + refusal when missing specs)
+  const enroll = await exec(
+    ["--kind", "build-uefi-keys-uki", "--param", "mode=enroll", "--param", `keysDir=${WS}/keys`, "--param", "serial=yes"],
+    hosted(BUILD_UEFI_KEYS_UKI_STEP, "root", { ok: true, unsignedSha256: SHA("6"), unsignedBytes: 20_000_000 }),
+  );
+  assert.equal(enroll.state, "done");
+  assert.equal(seen[seen.length - 1].input.base, UEFI_KEYS_UKI_BASE_DEFAULT);
+  assert.equal(seen[seen.length - 1].input.serial, true);
+  const append = await exec(
+    ["--kind", "build-uefi-keys-uki", "--param", "mode=append", "--param", `dbxNeedle=${WS}/v4.bin`, "--param", `dbxAuth=${WS}/dbx.auth`],
+    hosted(BUILD_UEFI_KEYS_UKI_STEP, "root", { ok: true, unsignedSha256: SHA("7"), unsignedBytes: 20_000_000 }),
+  );
+  assert.equal(append.state, "done");
+  assert.equal((await exec(["--kind", "build-uefi-keys-uki", "--param", "mode=append"], () => assert.fail("must not run"))).state, "failed");
+
+  // 5. build-misc-recovery
+  const misc = await exec(
+    ["--kind", "build-misc-recovery", "--param", `ramBase=${WS}/ram`, "--param", `baseEfi=${WS}/base.efi`, "--param", `espTemplate=${WS}/esp.img`],
+    hosted(BUILD_MISC_RECOVERY_STEP, "root", { ok: true, efiSha256: SHA("8"), isoSha256: SHA("9") }),
+  );
+  assert.equal(misc.state, "done");
+  assert.match(misc.summary, /efi=888888888888, iso=999999999999/);
+
+  // 6. stage-brave-apk
+  const brave = await exec(
+    ["--kind", "stage-brave-apk", "--param", `lineageRoot=${WS}/src`, "--param", `apk=${WS}/Brave.apk`, "--param", `buildTools=${WS}/tools`],
+    hosted(STAGE_BRAVE_APK_STEP, "gad", { ok: true, apkSha256: SHA("a") }),
+  );
+  assert.equal(brave.state, "done");
+
+  // 7. stage-setupwizard-apk
+  const sw = await exec(
+    ["--kind", "stage-setupwizard-apk", "--param", `targetFilesDir=${WS}/tf`, "--param", `apk=${WS}/sw.apk`, "--param", `apkSha256=${SHA("b")}`, "--param", `toolsBin=${WS}/bin`],
+    hosted(STAGE_SETUPWIZARD_STEP, "gad", { ok: true, apkSha256: SHA("b"), apkcertsSha256: SHA("c") }),
+  );
+  assert.equal(sw.state, "done");
+  assert.equal((await exec(["--kind", "stage-setupwizard-apk", "--param", `targetFilesDir=${WS}/tf`, "--param", `apk=${WS}/sw.apk`, "--param", "apkSha256=not-hex", "--param", `toolsBin=${WS}/bin`], () => assert.fail("must not run"))).state, "failed");
+
+  // 8. ab-packaging-check (all valid pairs + invalid profile/check pair rejected)
+  for (const [profile, check, extra] of [
+    ["standard", "boot-packaging", ["--param", `lineageRoot=${WS}/src`]],
+    ["standard", "first-stage-fstab", ["--param", `lineageRoot=${WS}/src`]],
+    ["standard", "stage-first-stage", ["--param", `lineageRoot=${WS}/src`]],
+    ["protected-v3", "boot-packaging", ["--param", `lineageRoot=${WS}/src`]],
+    ["protected-v3", "stage-boot-state-hal", ["--param", `hardwareRoot=${WS}/hw`, "--param", `sharedPersistHeader=${WS}/shared-persist.h`]],
+  ] as const) {
+    const r = await exec(["--kind", "ab-packaging-check", "--param", `profile=${profile}`, "--param", `check=${check}`, ...extra],
+      hosted(AB_PACKAGING_CHECK_STEP, "gad", { ok: true, profile, check }));
+    assert.equal(r.state, "done", `${profile}/${check}: ${r.summary}`);
+  }
+  assert.equal((await exec(["--kind", "ab-packaging-check", "--param", "profile=standard", "--param", "check=stage-boot-state-hal", "--param", `hardwareRoot=${WS}/hw`, "--param", `sharedPersistHeader=${WS}/h`], () => assert.fail("must not run"))).state, "failed");
+
+  // 9. ota-reference-build
+  for (const mode of ["ab-build", "ab-ota"] as const) {
+    const r = await exec(["--kind", "ota-reference-build", "--param", `mode=${mode}`, "--param", `buildRoot=${WS}/build`, "--param", "jobs=8"],
+      hosted(OTA_REFERENCE_BUILD_STEP, "gad", { ok: true, mode }));
+    assert.equal(r.state, "done");
+  }
+  assert.equal((await exec(["--kind", "ota-reference-build", "--param", "mode=ab-build", "--param", `buildRoot=${WS}/build`, "--param", "jobs=99"], () => assert.fail("must not run"))).state, "failed");
+
+  // 10. create-persistence-images
+  const pers = await exec(
+    ["--kind", "create-persistence-images", "--param", `sourceDir=${WS}/img`, "--param", "userdataBytes=16777216", "--param", "metadataBytes=16777216", "--param", "cacheBytes=16777216"],
+    hosted(CREATE_PERSISTENCE_IMAGES_STEP, "gad", { ok: true, outDir: `${WS}/out` }),
+  );
+  assert.equal(pers.state, "done");
+  assert.equal((await exec(["--kind", "create-persistence-images", "--param", `sourceDir=${WS}/img`, "--param", "userdataBytes=16777217"], () => assert.fail("must not run"))).state, "failed");
+
+  // 11. collect-ota-readback
+  const rb = await exec(
+    ["--kind", "collect-ota-readback", "--param", "serial=10.10.10.2:5555", "--param", "expectedIncremental=200", "--param", "previousSlot=_a",
+      "--param", "retainedFile=/sdcard/Documents/awai-ota-check.txt", "--param", `retainedSha256=${SHA("A")}`],
+    hosted(COLLECT_OTA_READBACK_STEP, "gad", { ok: true, product: "Generic_x86_64", incremental: "200", slot: "_b", verifiedBoot: "green", output: "ok" }),
+  );
+  assert.equal(rb.state, "done");
+  assert.equal(seen[seen.length - 1].input.retainedSha256, SHA("a"));
+  assert.equal((await exec(["--kind", "collect-ota-readback", "--param", "serial=bad;id", "--param", "expectedIncremental=200"], () => assert.fail("must not run"))).state, "failed");
+  assert.equal((await exec(["--kind", "collect-ota-readback", "--param", "serial=10.0.0.1:5555", "--param", "expectedIncremental=200", "--param", "retainedFile=/sdcard/Documents/awai-ota-x.txt"], () => assert.fail("must not run"))).state, "failed");
+});
+
+test("AWAI-4377 Python steps direct execution: build-derived-images & compose-rc-factory", () => {
+  // build-derived-images with fake erofs/mount/xattr tools
+  const root = mkdtempSync(path.join(tmpdir(), "derived-test-"));
+  const base = path.join(root, "base"), apks = path.join(root, "apks"), bin = path.join(root, "bin");
+  mkdirSync(base); mkdirSync(apks);
+  writeFileSync(path.join(base, "system.img"), "SYS_BASE");
+  writeFileSync(path.join(base, "vendor.img"), "VEN_BASE");
+  for (const fn of ["kernel", "ramdisk-all-combined.img", "system_dlkm.img", "vendor_dlkm.img", "firmware.img"]) writeFileSync(path.join(base, fn), fn);
+  writeFileSync(path.join(apks, "home-v15.apk"), "HOME_APK");
+  writeFileSync(path.join(apks, "store-v15.apk"), "STORE_APK");
+  makeFakeBin(bin, {
+    mount: `img="$5"; mp="$6"; case "$img" in *system.img) mkdir -p "$mp/system/product/app"; echo old > "$mp/system/product/app/Base.apk" ;; *vendor.img) echo "ro.v=1" > "$mp/build.prop" ;; esac; [ -d "$img.tree" ] && cp -R "$img.tree/." "$mp/" || true`,
+    umount: `exit 0`,
+    cp: `for a in "$@"; do :; done; dst="$a"; prev=""; for a in "$@"; do if [ "$a" != "$dst" ]; then prev="$a"; fi; done; /bin/cp -R "$prev" "$dst"`,
+    getfattr: `echo u:object_r:system_file:s0`,
+    setfattr: `exit 0`,
+    install: `if [ "$1" = "-d" ]; then mkdir -p "$8"; else /bin/cp "$7" "$8"; fi`,
+    "dump.erofs": `echo "Filesystem UUID: 11111111-2222-3333-4444-555555555555"`,
+    "mkfs.erofs": `out="$8"; src="$9"; echo "EROFS:$src" > "$out"; /bin/cp -R "$src" "$out.tree"`,
+  });
+  const outDir = path.join(root, "out");
+  const r = runPyStep(BUILD_DERIVED_IMAGES_STEP, {
+    base, apks, out: outDir, systemPin: hexSha("SYS_BASE"), vendorPin: hexSha("VEN_BASE"),
+  }, bin);
+  assert.equal(r.ok, true, String(r.error));
+  assert.equal(r.marker, "AWAI_DERIVED_IMAGES_READY");
+  const diffVen = JSON.parse(readFileSync(path.join(outDir, "vendor-diff.json"), "utf8"));
+  assert.deepEqual(diffVen.changed, ["build.prop"]);
+  const bad = runPyStep(BUILD_DERIVED_IMAGES_STEP, { base, apks, out: path.join(root, "out2"), systemPin: SHA("0"), vendorPin: hexSha("VEN_BASE") }, bin);
+  assert.equal(bad.ok, false);
+  assert.match(String(bad.error), /pin mismatch: system\.img/);
+
+  // compose-rc-factory with compact synthetic sectors + fake zstd/mount/sgdisk
+  const rcRoot = mkdtempSync(path.join(tmpdir(), "rc-test-"));
+  const v4 = path.join(rcRoot, "v4"), rec = path.join(rcRoot, "rec");
+  const assets = path.join(rec, "assets-1796450117"), ram = path.join(rec, "ram-v12");
+  mkdirSync(v4); mkdirSync(assets, { recursive: true }); mkdirSync(ram, { recursive: true });
+  const rawBuf = Buffer.alloc(64 * 512, 0xaa);
+  const espBuf = Buffer.alloc(4 * 512, 0xbb);
+  const superBuf = Buffer.alloc(4 * 512, 0x11);
+  const vbootBuf = Buffer.alloc(2 * 512, 0x22);
+  const vbmetaBuf = Buffer.alloc(1 * 512, 0x33);
+  const metaBuf = Buffer.alloc(2 * 512, 0x44);
+  const userBuf = Buffer.alloc(4 * 512, 0x55);
+  const seedBuf = Buffer.alloc(2 * 512, 0x66);
+  const gblBuf = Buffer.from("SIGNED_GBL_BYTES");
+  writeFileSync(path.join(v4, "Awai-7735HS-1796368467-Factory-V4.raw"), rawBuf);
+  writeFileSync(path.join(v4, "product-esp.img"), espBuf);
+  writeFileSync(path.join(assets, "super-1796450117.raw.zst"), superBuf);
+  writeFileSync(path.join(assets, "vendor_boot-1796450117.img"), vbootBuf);
+  writeFileSync(path.join(ram, "product-vbmeta.img"), vbmetaBuf);
+  writeFileSync(path.join(assets, "metadata-factory.raw.zst"), metaBuf);
+  writeFileSync(path.join(assets, "userdata-factory.raw.zst"), userBuf);
+  writeFileSync(path.join(ram, "bootstate.seed"), seedBuf);
+  const gblPath = path.join(rcRoot, "gbl.efi"); writeFileSync(gblPath, gblBuf);
+  const manifestText = [
+    "build=1796450117",
+    `seed_hash=${hexSha(seedBuf)}`, `vbmeta_hash=${hexSha(vbmetaBuf)}`, `vendor_boot_hash=${hexSha(vbootBuf)}`,
+    `super_zst_hash=${hexSha(superBuf)}`, `super_raw_hash=${hexSha(superBuf)}`,
+    `metadata_zst_hash=${hexSha(metaBuf)}`, `metadata_raw_hash=${hexSha(metaBuf)}`,
+    `userdata_zst_hash=${hexSha(userBuf)}`, `userdata_raw_hash=${hexSha(userBuf)}`,
+  ].join("\n") + "\n";
+  writeFileSync(path.join(ram, "recovery-manifest"), manifestText);
+  const rcBin = path.join(rcRoot, "bin");
+  makeFakeBin(rcBin, {
+    cp: `/bin/cp "$2" "$3"`,
+    zstd: `case "$*" in *"-dc"*) cat "$3" ;; *"-t"*) exit 0 ;; *"-o"*) /bin/cp "$6" "$5" ;; esac`,
+    mount: `mkdir -p "$4/EFI/BOOT"; echo old > "$4/EFI/BOOT/BOOTX64.EFI"; echo old > "$4/EFI/BOOT/AWAI-NVME-V4.EFI"`,
+    umount: `exit 0`,
+    sgdisk: `echo "Disk identifier (GUID): DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D"`,
+  });
+  const rcRes = runPyStep(COMPOSE_RC_FACTORY_STEP, {
+    gbl: gblPath, gblSha256: hexSha(gblBuf), v4, rec, minFreeGb: 0,
+    rawPin: hexSha(rawBuf), espPin: hexSha(espBuf), manifestPin: hexSha(manifestText),
+    sectors: { esp: 0, super: [4, 4], vendor_boot: [[8, 10], 2], vbmeta: [[12, 13], 1], misc: [14, 1024], metadata: [16, 2], userdata: [18, 4], seed: [22, 2] },
+  }, rcBin);
+  assert.equal(rcRes.ok, true, String(rcRes.error));
+  assert.equal(rcRes.marker, "RC_FACTORY_COMPOSED");
+  assert.match(String(rcRes.rawSha256), /^[0-9a-f]{64}$/);
+  assert.match(String(rcRes.zstSha256), /^[0-9a-f]{64}$/);
+});
+
+test("AWAI-4377 Python steps direct execution: make-tf-disk, build-uefi-keys-uki, build-misc-recovery", () => {
+  // make-tf-disk end-to-end with synthetic zip + GPT + fake build_super_image & sgdisk
+  const tfRoot = mkdtempSync(path.join(tmpdir(), "tf-test-"));
+  const tfZip = path.join(tfRoot, "tf.zip");
+  const stock = path.join(tfRoot, "stock.img");
+  const outImg = path.join(tfRoot, "out.img");
+  writeFileSync(stock, Buffer.alloc(64 * 512, 0));
+  execFileSync("python3", ["-c", `
+import zipfile, sys
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("IMAGES/boot.img", b"B" * 1024)
+    z.writestr("IMAGES/vendor_boot.img", b"V" * 1024)
+    z.writestr("META/misc_info.txt", "avb_enable=false\\n")
+`, tfZip]);
+  const tfBin = path.join(tfRoot, "bin");
+  makeFakeBin(tfBin, {
+    build_super_image: `python3 -c 'import sys; open(sys.argv[1], "wb").write(b"S" * 2048)' "$2"`,
+    sgdisk: `cat <<'EOF'
+Sector size (logical/physical): 512/512 bytes
+Number  Start (sector)    End (sector)  Size       Code  Name
+   1              4             7   2.0 KiB     8300  boot_a
+   2              8            11   2.0 KiB     8300  boot_b
+   3             12            15   2.0 KiB     8300  vendor_boot_a
+   4             16            19   2.0 KiB     8300  vendor_boot_b
+   5             20            27   4.0 KiB     8300  super
+EOF`,
+  });
+  const makeTfPy = readFileSync(new URL("../make-tf-disk.py", import.meta.url));
+  const tfRes = runPyStep(MAKE_TF_DISK_STEP, {
+    targetFiles: tfZip, stockDisk: stock, output: outImg,
+    files: { "android/desktop/pc-ab-device/make-tf-disk.py": makeTfPy.toString("base64") },
+    filesSha256: { "android/desktop/pc-ab-device/make-tf-disk.py": hexSha(makeTfPy) },
+    env: { AWAI_TARGET_FILES_SHA256: hexSha(readFileSync(tfZip)), AWAI_STOCK_DISK_SHA256: hexSha(readFileSync(stock)) },
+  }, tfBin);
+  assert.equal(tfRes.ok, true, String(tfRes.error));
+  assert.equal(tfRes.layout, "legacy");
+  assert.equal(tfRes.outputSha256, hexSha(readFileSync(outImg)));
+
+  // build-uefi-keys-uki (enroll & append modes)
+  const ukiRoot = mkdtempSync(path.join(tmpdir(), "uki-test-"));
+  const baseDir = path.join(ukiRoot, "base"), keysDir = path.join(ukiRoot, "keys"), ukiBin = path.join(ukiRoot, "bin");
+  mkdirSync(path.join(baseDir, "initrd-probe"), { recursive: true });
+  writeFileSync(path.join(baseDir, "uki-noinitrd.efi"), "BASE_UKI");
+  mkdirSync(keysDir);
+  for (const fn of ["PK.auth", "KEK.auth", "db.auth", "PK.esl", "KEK.esl", "db.esl"]) writeFileSync(path.join(keysDir, fn), fn);
+  writeFileSync(path.join(keysDir, "v4.bin"), "HASH_NEEDLE");
+  writeFileSync(path.join(keysDir, "dbx.auth"), "DBX_AUTH");
+  makeFakeBin(ukiBin, {
+    gcc: `for a in "$@"; do if [ "$prev" = "-o" ]; then echo ELF > "$a"; chmod +x "$a"; fi; prev="$a"; done`,
+    cp: `/bin/cp -R "$2" "$3"`,
+    cpio: `cat >/dev/null; printf "CPIO_ARCHIVE"`,
+    objcopy: `out=""; for a in "$@"; do out="$a"; done; echo "OBJCOPY:$*" > "$out"`,
+  });
+  const cBytes = Buffer.from("int main(void){return 0;}\n");
+  const arBytes = Buffer.from("#!/bin/sh\necho ok\n");
+  const ukiEnroll = runPyStep(BUILD_UEFI_KEYS_UKI_STEP, {
+    mode: "enroll", base: baseDir, keysDir, serial: true,
+    efivarWriteC: cBytes.toString("base64"), efivarWriteCSha256: hexSha(cBytes),
+    autorun: arBytes.toString("base64"), autorunSha256: hexSha(arBytes), autorunName: "autorun.sh",
+  }, ukiBin);
+  assert.equal(ukiEnroll.ok, true, String(ukiEnroll.error));
+  assert.match(String(ukiEnroll.unsignedSha256), /^[0-9a-f]{64}$/);
+  assert.equal(Object.keys(ukiEnroll.uefiSha256 as object).length, 6);
+  const ukiAppend = runPyStep(BUILD_UEFI_KEYS_UKI_STEP, {
+    mode: "append", base: baseDir, serial: false,
+    specs: [{ var: "dbx", needle: path.join(keysDir, "v4.bin"), auth: path.join(keysDir, "dbx.auth") }],
+    efivarWriteC: cBytes.toString("base64"), efivarWriteCSha256: hexSha(cBytes),
+    autorun: arBytes.toString("base64"), autorunSha256: hexSha(arBytes), autorunName: "autorun.sh",
+  }, ukiBin);
+  assert.equal(ukiAppend.ok, true, String(ukiAppend.error));
+  assert.equal((ukiAppend.uefiSha256 as Record<string, string>)["dbx-append.der"], hexSha("HASH_NEEDLE"));
+
+  // build-misc-recovery using the REAL rebuild-uki.py on a synthetic PE32+ UKI
+  const mrRoot = mkdtempSync(path.join(tmpdir(), "mr-test-"));
+  const ramBase = path.join(mrRoot, "ram-v12"), baseEfi = path.join(mrRoot, "base.efi"), espTpl = path.join(mrRoot, "esp.img"), mrBin = path.join(mrRoot, "bin");
+  mkdirSync(ramBase);
+  writeFileSync(path.join(ramBase, "init"), "echo AWAI OS MEIJI SIGNED RECOVERY STARTED\n");
+  writeFileSync(path.join(ramBase, "root-install-nvme.sh"), "old");
+  writeFileSync(espTpl, "ESP");
+  // Build a minimal valid PE32+ with a single .initrd section at the end.
+  execFileSync("python3", ["-c", `
+import struct, sys
+d = bytearray(0x400)
+d[0:2] = b"MZ"
+pe = 0x80; opt = 0xf0; struct.pack_into("<I", d, 0x3c, pe)
+d[pe:pe+4] = b"PE\\0\\0"
+struct.pack_into("<H", d, pe + 6, 1); struct.pack_into("<H", d, pe + 20, opt)
+struct.pack_into("<H", d, pe + 24, 0x20b)
+struct.pack_into("<I", d, pe + 24 + 32, 0x1000); struct.pack_into("<I", d, pe + 24 + 36, 0x200)
+entry = pe + 24 + opt
+struct.pack_into("<8sIIII", d, entry, b".initrd\\0", 0x200, 0x2000, 0x200, 0x200)
+open(sys.argv[1], "wb").write(d)
+`, baseEfi]);
+  makeFakeBin(mrBin, {
+    cp: `/bin/cp -R "$2" "$3"`,
+    cpio: `cat >/dev/null; printf "CPIO_MISC"`,
+    mcopy: `exit 0`,
+    xorriso: `prev=""; for a in "$@"; do if [ "$prev" = "-o" ]; then echo ISO_BYTES > "$a"; fi; prev="$a"; done`,
+  });
+  const rebuildPy = readFileSync(new URL("../lab/misc-recovery/rebuild-uki.py", import.meta.url));
+  const mrRes = runPyStep(BUILD_MISC_RECOVERY_STEP, {
+    ramBase, baseEfi, espTemplate: espTpl,
+    scripts: { "autorun.sh": Buffer.from("a").toString("base64"), "clear-misc.sh": Buffer.from("c").toString("base64") },
+    scriptsSha256: { "autorun.sh": hexSha("a"), "clear-misc.sh": hexSha("c") },
+    removeFiles: ["root-install-nvme.sh", "product-vbmeta.img", "bootstate.seed", "recovery-manifest"],
+    rebuildUkiPy: rebuildPy.toString("base64"), rebuildUkiPySha256: hexSha(rebuildPy),
+  }, mrBin);
+  assert.equal(mrRes.ok, true, String(mrRes.error));
+  assert.match(String(mrRes.efiSha256), /^[0-9a-f]{64}$/);
+  assert.match(String(mrRes.isoSha256), /^[0-9a-f]{64}$/);
+  assert.ok(!readFileSync(path.join(String(mrRes.out), "ram/init"), "utf8").includes("SIGNED RECOVERY"));
+  assert.match(readFileSync(path.join(String(mrRes.out), "ram/init"), "utf8"), /MISC RECOVERY STARTED/);
+});
+
+test("AWAI-4377 Python steps direct execution: stage-brave-apk, stage-setupwizard-apk, ab-packaging-check", () => {
+  // stage-brave-apk on a real temp git repo + fake Android tools
+  const bRoot = mkdtempSync(path.join(tmpdir(), "brave-test-"));
+  const dev = path.join(bRoot, "src/device/mainline/generic"), bTools = path.join(bRoot, "tools");
+  mkdirSync(dev, { recursive: true });
+  writeFileSync(path.join(dev, "device.mk"), "PRODUCT := generic\n");
+  execFileSync("git", ["-C", dev, "init", "-q"]);
+  execFileSync("git", ["-C", dev, "config", "user.email", "t@example.com"]);
+  execFileSync("git", ["-C", dev, "config", "user.name", "t"]);
+  execFileSync("git", ["-C", dev, "add", "device.mk"]);
+  execFileSync("git", ["-C", dev, "commit", "-q", "-m", "init"]);
+  const devHead = execFileSync("git", ["-C", dev, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const apkPath = path.join(bRoot, "Brave.apk");
+  writeFileSync(apkPath, "BRAVE_APK_BYTES");
+  const apkSha = hexSha("BRAVE_APK_BYTES");
+  makeFakeBin(bTools, {
+    apksigner: `echo "Signer #1 certificate SHA-256 digest: 9c2db70513515fdbfbbc585b3edf3d7123d4dc67c94ffd306361c1d79bbf18ac"`,
+    aapt2: `printf "package: name='com.brave.browser' versionCode='430005908' versionName='1.100.59'\\nnative-code: 'x86_64'\\n"`,
+    zipalign: `exit 0`,
+  });
+  const abp = Buffer.from("android_app_import {}\n");
+  const pmk = Buffer.from(`awai_brave_sha256 := ${apkSha}\n`);
+  const patch = Buffer.from("--- a/device.mk\n+++ b/device.mk\n@@ -1 +1,2 @@\n PRODUCT := generic\n+$(call inherit-product, vendor/awai/brave-dev/product.mk)\n");
+  const bFiles = {
+    "android/desktop/mainline-generic/brave/Android.bp": abp.toString("base64"),
+    "android/desktop/mainline-generic/brave/product.mk": pmk.toString("base64"),
+    "android/desktop/mainline-generic/brave/product.patch": patch.toString("base64"),
+  };
+  const bShas = {
+    "android/desktop/mainline-generic/brave/Android.bp": hexSha(abp),
+    "android/desktop/mainline-generic/brave/product.mk": hexSha(pmk),
+    "android/desktop/mainline-generic/brave/product.patch": hexSha(patch),
+  };
+  const bRes1 = runPyStep(STAGE_BRAVE_APK_STEP, {
+    lineageRoot: path.join(bRoot, "src"), apk: apkPath, buildTools: bTools,
+    expectedRev: devHead, expectedSha256: apkSha, files: bFiles, filesSha256: bShas,
+  });
+  assert.equal(bRes1.ok, true, String(bRes1.error));
+  assert.equal(bRes1.appliedPatch, true);
+  assert.equal(bRes1.apkSha256, apkSha);
+  // Idempotent second run
+  const bRes2 = runPyStep(STAGE_BRAVE_APK_STEP, {
+    lineageRoot: path.join(bRoot, "src"), apk: apkPath, buildTools: bTools,
+    expectedRev: devHead, expectedSha256: apkSha, files: bFiles, filesSha256: bShas,
+  });
+  assert.equal(bRes2.ok, true, String(bRes2.error));
+  assert.equal(bRes2.appliedPatch, false);
+
+  // stage-setupwizard-apk preserves hard-linked donor and refuses missing receiver
+  const swRoot = mkdtempSync(path.join(tmpdir(), "sw-test-"));
+  const swTools = path.join(swRoot, "bin");
+  makeFakeBin(swTools, {
+    apksigner: `echo "Signer #1 certificate SHA-256 digest: f4387023c0e9c3bac91e0d74ae8b9ee72f9b84a6173011030bfe2aea634ac819"`,
+    aapt2: `[ "$2" = badging ] && echo "package: name='org.lineageos.setupwizard' versionCode='5'" || echo 'receiver.FactoryResetReceiver"'`,
+  });
+  const appDir = path.join(swRoot, "tf/SYSTEM/system_ext/priv-app/LineageSetupWizard");
+  mkdirSync(path.join(appDir, "oat"), { recursive: true });
+  writeFileSync(path.join(appDir, "LineageSetupWizard.apk"), "OLD_SW");
+  const donor = path.join(swRoot, "donor.apk");
+  linkSync(path.join(appDir, "LineageSetupWizard.apk"), donor);
+  mkdirSync(path.join(swRoot, "tf/META"), { recursive: true });
+  writeFileSync(path.join(swRoot, "tf/META/apkcerts.txt"), 'name="LineageSetupWizard.apk" certificate="x.x509.pem" private_key="x.pk8"\n');
+  const newSw = path.join(swRoot, "new.apk"); writeFileSync(newSw, "NEW_SW");
+  const swOk = runPyStep(STAGE_SETUPWIZARD_STEP, {
+    targetFilesDir: path.join(swRoot, "tf"), apk: newSw, apkSha256: hexSha("NEW_SW"), toolsBin: swTools,
+  });
+  assert.equal(swOk.ok, true, String(swOk.error));
+  assert.equal(readFileSync(donor, "utf8"), "OLD_SW");
+  assert.equal(readFileSync(path.join(appDir, "LineageSetupWizard.apk"), "utf8"), "NEW_SW");
+  assert.match(readFileSync(path.join(swRoot, "tf/META/apkcerts.txt"), "utf8"), /certificate="PRESIGNED" private_key=""/);
+
+  // ab-packaging-check: stage-first-stage on a real temp git repo + first-stage-fstab with fake clang++
+  const abRoot = mkdtempSync(path.join(tmpdir(), "ab-test-"));
+  const vendor = path.join(abRoot, "src/vendor/mainline");
+  mkdirSync(path.join(vendor, "services/generic_init"), { recursive: true });
+  writeFileSync(path.join(vendor, "services/generic_init/first_stage_init.cpp"), "int main() { return 0; }\n");
+  execFileSync("git", ["-C", vendor, "init", "-q"]);
+  execFileSync("git", ["-C", vendor, "config", "user.email", "t@example.com"]);
+  execFileSync("git", ["-C", vendor, "config", "user.name", "t"]);
+  execFileSync("git", ["-C", vendor, "add", "."]);
+  execFileSync("git", ["-C", vendor, "commit", "-q", "-m", "init"]);
+  const vHead = execFileSync("git", ["-C", vendor, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const fsPatch = Buffer.from("--- a/services/generic_init/first_stage_init.cpp\n+++ b/services/generic_init/first_stage_init.cpp\n@@ -1 +1,2 @@\n+// patched\n int main() { return 0; }\n");
+  const h1 = Buffer.from("// h1\n"), h2 = Buffer.from("// h2\n"), cpp = Buffer.from("int main(){}\n"), fstab = Buffer.from("# fstab\n");
+  const abRes = runPyStep(AB_PACKAGING_CHECK_STEP, {
+    profile: "standard", check: "stage-first-stage", lineageRoot: path.join(abRoot, "src"), expectedVendorRev: vHead,
+    files: {
+      "android/desktop/mainline-generic/ab/generic-init-first-stage.patch": fsPatch.toString("base64"),
+      "android/desktop/mainline-generic/ab/first_stage_awai_ab.h": h1.toString("base64"),
+      "android/desktop/mainline-generic/ab/first_stage_awai_ab_persist.h": h2.toString("base64"),
+    },
+    filesSha256: {
+      "android/desktop/mainline-generic/ab/generic-init-first-stage.patch": hexSha(fsPatch),
+      "android/desktop/mainline-generic/ab/first_stage_awai_ab.h": hexSha(h1),
+      "android/desktop/mainline-generic/ab/first_stage_awai_ab_persist.h": hexSha(h2),
+    },
+  });
+  assert.equal(abRes.ok, true, String(abRes.error));
+  assert.equal((abRes.sha256 as Record<string, string>)["first_stage_awai_ab.h"], hexSha(h1));
+
+  // first-stage-fstab with fake clang++
+  const clangDir = path.join(abRoot, "src/prebuilts/clang/host/linux-x86/clang-r596125/bin");
+  makeFakeBin(clangDir, {
+    "clang++": `prev=""; for a in "$@"; do if [ "$prev" = "-o" ]; then printf '#!/bin/sh\\necho FSTAB_OK "$1"\\n' > "$a"; chmod +x "$a"; fi; prev="$a"; done`,
+  });
+  const fstabRes = runPyStep(AB_PACKAGING_CHECK_STEP, {
+    profile: "standard", check: "first-stage-fstab", lineageRoot: path.join(abRoot, "src"),
+    files: {
+      "android/desktop/mainline-generic/ab/check-first-stage-fstab.cpp": cpp.toString("base64"),
+      "android/desktop/mainline-generic/ab/fstab.generic_awai_ab": fstab.toString("base64"),
+    },
+    filesSha256: {
+      "android/desktop/mainline-generic/ab/check-first-stage-fstab.cpp": hexSha(cpp),
+      "android/desktop/mainline-generic/ab/fstab.generic_awai_ab": hexSha(fstab),
+    },
+  });
+  assert.equal(fstabRes.ok, true, String(fstabRes.error));
+  assert.match(String(fstabRes.output), /FSTAB_OK/);
+  assert.equal(fstabRes.fstabSha256, hexSha(fstab));
+
+  // stage-boot-state-hal on a real temp git repo
+  const halRoot = mkdtempSync(path.join(tmpdir(), "hal-test-"));
+  const hw = path.join(halRoot, "hw");
+  mkdirSync(path.join(hw, "grub/libgrub_boot_control"), { recursive: true });
+  mkdirSync(path.join(hw, "interfaces/boot/grub"), { recursive: true });
+  writeFileSync(path.join(hw, "grub/libgrub_boot_control/Android.bp"), "cc_library {}\n");
+  writeFileSync(path.join(hw, "interfaces/boot/grub/android.hardware.boot-service.grub.rc"), "service boot\n");
+  execFileSync("git", ["-C", hw, "init", "-q"]);
+  execFileSync("git", ["-C", hw, "config", "user.email", "t@example.com"]);
+  execFileSync("git", ["-C", hw, "config", "user.name", "t"]);
+  execFileSync("git", ["-C", hw, "add", "."]);
+  execFileSync("git", ["-C", hw, "commit", "-q", "-m", "init"]);
+  const hwHead = execFileSync("git", ["-C", hw, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const sharedHdr = path.join(halRoot, "shared-persist.h");
+  writeFileSync(sharedHdr, "// shared persist\n");
+  const p1 = Buffer.from("--- a/grub/libgrub_boot_control/Android.bp\n+++ b/grub/libgrub_boot_control/Android.bp\n@@ -1 +1,2 @@\n cc_library {}\n+// p1\n");
+  const p2 = Buffer.from("--- a/interfaces/boot/grub/android.hardware.boot-service.grub.rc\n+++ b/interfaces/boot/grub/android.hardware.boot-service.grub.rc\n@@ -1 +1,2 @@\n service boot\n+# p2\n");
+  const halFilesRaw: Record<string, Buffer> = {
+    "android/desktop/mainline-generic/ab/protected-v3/mainline-grub-boot-state.patch": p1,
+    "android/desktop/mainline-generic/ab/protected-v3/mainline-boot-control-kmsg.patch": p2,
+    "android/desktop/mainline-generic/ab/protected-v3/AwaiBootState.cpp": Buffer.from("// cpp\n"),
+    "android/desktop/mainline-generic/ab/protected-v3/AwaiBootState.h": Buffer.from("// h\n"),
+    "android/desktop/mainline-generic/efi/boot-state-record.c": Buffer.from("// rec c\n"),
+    "android/desktop/mainline-generic/efi/boot-state-record.h": Buffer.from("// rec h\n"),
+    "android/desktop/mainline-generic/efi/boot-state-android.c": Buffer.from("// and c\n"),
+    "android/desktop/mainline-generic/efi/boot-state-android.h": Buffer.from("// and h\n"),
+  };
+  const halRes = runPyStep(AB_PACKAGING_CHECK_STEP, {
+    profile: "protected-v3", check: "stage-boot-state-hal", hardwareRoot: hw, sharedPersistHeader: sharedHdr,
+    expectedHardwareRev: hwHead, expectedHeaderSha256: hexSha("// shared persist\n"),
+    files: Object.fromEntries(Object.entries(halFilesRaw).map(([k, v]) => [k, v.toString("base64")])),
+    filesSha256: Object.fromEntries(Object.entries(halFilesRaw).map(([k, v]) => [k, hexSha(v)])),
+  });
+  assert.equal(halRes.ok, true, String(halRes.error));
+  assert.equal((halRes.sha256 as Record<string, string>)["shared-persist.h"], hexSha("// shared persist\n"));
+
+  // boot-packaging (standard & protected-v3) against the REAL repo .mk fragments + fake host tools
+  const bpRoot = mkdtempSync(path.join(tmpdir(), "bp-test-"));
+  const bpSrc = path.join(bpRoot, "src");
+  const mkDir = path.join(bpSrc, "system/tools/mkbootimg");
+  const bpHostBin = path.join(bpSrc, "out/host/linux-x86/bin");
+  mkdirSync(mkDir, { recursive: true });
+  mkdirSync(path.join(bpSrc, "system/core/rootdir"), { recursive: true });
+  writeFileSync(path.join(bpSrc, "system/core/rootdir/init.rc"), "service init_dev_config /system/bin/x\n    user root\n\n");
+  writeFileSync(path.join(mkDir, "mkbootimg.py"), `
+import os, shutil, sys
+args = sys.argv[1:]
+def val(flag): return args[args.index(flag)+1]
+if "--output" in args:
+    out = val("--output")
+    open(out, "wb").write(b"BOOT" + b"\\0" * 5000)
+    open(out + ".k", "wb").write(open(val("--kernel"), "rb").read())
+    open(out + ".r", "wb").write(open(val("--ramdisk"), "rb").read())
+else:
+    out = val("--vendor_boot")
+    open(out, "wb").write(b"VBOT" + b"\\0" * 5000)
+    open(out + ".vr", "wb").write(open(val("--vendor_ramdisk"), "rb").read())
+    open(out + ".bc", "wb").write(open(val("--vendor_bootconfig"), "rb").read())
+`);
+  writeFileSync(path.join(mkDir, "unpack_bootimg.py"), `
+import os, shutil, sys
+args = sys.argv[1:]
+img = args[args.index("--boot_img")+1]; out = args[args.index("--out")+1]
+os.makedirs(out, exist_ok=True)
+if os.path.exists(img + ".k"):
+    shutil.copyfile(img + ".k", os.path.join(out, "kernel"))
+    shutil.copyfile(img + ".r", os.path.join(out, "ramdisk"))
+else:
+    shutil.copyfile(img + ".vr", os.path.join(out, "vendor_ramdisk00"))
+    shutil.copyfile(img + ".bc", os.path.join(out, "bootconfig"))
+`);
+  execFileSync("git", ["-C", mkDir, "init", "-q"]);
+  execFileSync("git", ["-C", mkDir, "config", "user.email", "t@example.com"]);
+  execFileSync("git", ["-C", mkDir, "config", "user.name", "t"]);
+  execFileSync("git", ["-C", mkDir, "add", "."]);
+  execFileSync("git", ["-C", mkDir, "commit", "-q", "-m", "init"]);
+  const mkHead = execFileSync("git", ["-C", mkDir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  makeFakeBin(bpHostBin, {
+    host_init_verifier: `case "$*" in *--out_vendor*) echo "cannot override across the treble boundary" >&2; exit 1 ;; *) exit 0 ;; esac`,
+    mkbootfs: `cd "$1" && find . -type f | cpio -o -H newc --quiet 2>/dev/null || printf "FAKECPIO"`,
+    avbtool: `cmd="$1"; shift
+case "$cmd" in
+  add_hash_footer) img=""; for a in "$@"; do if [ "$prev" = "--image" ]; then img="$a"; fi; prev="$a"; done; shasum -a 256 "$img" | awk '{print $1}' > "$img.sha" ;;
+  make_vbmeta_image) out=""; key=""; for a in "$@"; do if [ "$prev" = "--output" ]; then out="$a"; fi; if [ "$prev" = "--key" ]; then key="$a"; fi; prev="$a"; done; echo "$key" > "$out" ;;
+  info_image) echo "Rollback Index: 7" ;;
+  calculate_vbmeta_digest) echo "${SHA("d")}" ;;
+  verify_image) img=""; key=""; for a in "$@"; do if [ "$prev" = "--image" ]; then img="$a"; fi; if [ "$prev" = "--key" ]; then key="$a"; fi; prev="$a"; done
+    if [ "$(cat "$img")" != "$key" ]; then echo "does not match given key" >&2; exit 1; fi
+    for p in boot.img vendor_boot.img; do if [ "$(shasum -a 256 "$p" | awk '{print $1}')" != "$(cat "$p.sha")" ]; then echo "digest of $p does not match" >&2; exit 1; fi; done ;;
+esac`,
+  });
+  const repoRoot = path.resolve(new URL("../../../..", import.meta.url).pathname);
+  const loadReal = (rels: string[]) => {
+    const files: Record<string, string> = {}, filesSha256: Record<string, string> = {};
+    for (const rel of rels) {
+      const b = readFileSync(path.join(repoRoot, rel));
+      files[rel] = b.toString("base64"); filesSha256[rel] = hexSha(b);
+    }
+    return { files, filesSha256 };
+  };
+  const stdLoaded = loadReal([
+    "android/desktop/mainline-generic/ab/boot-image-board.mk",
+    "android/desktop/mainline-generic/ab/boot-image-product.mk",
+    "android/desktop/mainline-generic/ab/init.awai_ab_persist.rc",
+    "android/desktop/mainline-generic/ab/fstab.generic_awai_ab",
+  ]);
+  const bpStd = runPyStep(AB_PACKAGING_CHECK_STEP, {
+    profile: "standard", check: "boot-packaging", lineageRoot: bpSrc, expectedMkbootimgRev: mkHead, ...stdLoaded,
+  });
+  assert.equal(bpStd.ok, true, String(bpStd.error));
+  assert.equal(bpStd.vbmetaDigest, SHA("d"));
+
+  const v3Loaded = loadReal([
+    "android/desktop/mainline-generic/ab/boot-image-board.mk",
+    "android/desktop/mainline-generic/ab/protected-v3/boot-image-product.mk",
+    "android/desktop/mainline-generic/ab/protected-v3/init.awai_ab_persist.rc",
+    "android/desktop/mainline-generic/ab/protected-v3/init_dev_config_override.rc",
+    "android/desktop/mainline-generic/ab/protected-v3/fstab.generic_awai_ab",
+  ]);
+  const bpV3 = runPyStep(AB_PACKAGING_CHECK_STEP, {
+    profile: "protected-v3", check: "boot-packaging", lineageRoot: bpSrc, expectedMkbootimgRev: mkHead, ...v3Loaded,
+  });
+  assert.equal(bpV3.ok, true, String(bpV3.error));
+  assert.equal(bpV3.vbmetaDigest, SHA("d"));
+});
+
+test("AWAI-4377 Python steps direct execution: ota-reference-build, create-persistence-images, collect-ota-readback", () => {
+  // ota-reference-build (ab-build + ab-ota)
+  const otaRoot = mkdtempSync(path.join(tmpdir(), "ota-test-"));
+  const src = path.join(otaRoot, "src"), soongDir = path.join(src, "build/soong");
+  const prodOut = path.join(src, "out/target/product/virtio_x86_64");
+  const tfDir = path.join(prodOut, "obj/PACKAGING/target_files_intermediates");
+  const hostBin = path.join(src, "out/host/linux-x86/bin");
+  mkdirSync(soongDir, { recursive: true }); mkdirSync(tfDir, { recursive: true });
+  mkdirSync(path.join(otaRoot, "awai-test-keys"), { recursive: true });
+  writeFileSync(path.join(otaRoot, "awai-test-keys/otakey.pk8"), "WRONG");
+  makeFakeBin(soongDir, {
+    "soong_ui.bash": `python3 -c '
+import os, sys, zipfile
+p = os.path.join(os.getcwd(), "out/target/product/virtio_x86_64")
+tf = os.path.join(p, "obj/PACKAGING/target_files_intermediates/lineage_virtio_x86_64-target_files.zip")
+bn = os.environ.get("BUILD_NUMBER", "v1")
+with zipfile.ZipFile(tf, "w") as z:
+    z.writestr("SYSTEM/build.prop", f"ro.build.date.utc=100\\nro.build.version.incremental={bn}\\n")
+open(os.path.join(p, "disk-vda.img"), "wb").write(b"DISK_VDA")
+'`,
+  });
+  makeFakeBin(hostBin, {
+    ota_from_target_files: `out=""; for a in "$@"; do out="$a"; done; echo "OTA:$*" > "$out"`,
+    cp: `/bin/cp "$3" "$4"`,
+  });
+  const abBuild = runPyStep(OTA_REFERENCE_BUILD_STEP, { mode: "ab-build", buildRoot: otaRoot, jobs: 4 });
+  assert.equal(abBuild.ok, true, String(abBuild.error));
+  assert.equal(abBuild.marker, "AB_OK");
+  const abOta = runPyStep(OTA_REFERENCE_BUILD_STEP, { mode: "ab-ota", buildRoot: otaRoot, jobs: 4 }, hostBin);
+  assert.equal(abOta.ok, true, String(abOta.error));
+  assert.deepEqual(Object.keys(abOta.otas as object).sort(), ["v1_full", "v2_full", "v2_incremental", "v2_wrongkey"]);
+
+  // create-persistence-images (success + refuses symlink input + refuses existing outDir)
+  const pRoot = mkdtempSync(path.join(tmpdir(), "pers-test-"));
+  const pSrc = path.join(pRoot, "src"), pBin = path.join(pRoot, "bin");
+  mkdirSync(pSrc);
+  for (const n of ["system", "system_dlkm", "vendor", "vendor_dlkm", "firmware"]) writeFileSync(path.join(pSrc, `${n}.img`), `IMG_${n}`);
+  makeFakeBin(pBin, {
+    fallocate: `python3 -c 'import os, sys; os.truncate(sys.argv[2], int(sys.argv[1]))' "$2" "$3"`,
+    mke2fs: `exit 0`,
+    blkid: `echo "$1: TYPE=\\"ext4\\""`,
+  });
+  const pOut = path.join(pRoot, "out");
+  const pRes = runPyStep(CREATE_PERSISTENCE_IMAGES_STEP, {
+    sourceDir: pSrc, outDir: pOut, minFreeKb: 0,
+    userdataBytes: 16 * 1024 * 1024, metadataBytes: 16 * 1024 * 1024, cacheBytes: 16 * 1024 * 1024,
+  }, pBin);
+  assert.equal(pRes.ok, true, String(pRes.error));
+  assert.equal(pRes.marker, "AWAI_NEW_IMAGE_FILES_READY");
+  assert.equal((pRes.copied as Record<string, { sha256: string }>).system.sha256, hexSha("IMG_system"));
+  assert.equal((pRes.formatted as Record<string, { bytes: number }>).userdata.bytes, 16 * 1024 * 1024);
+  // Existing outDir refused
+  assert.equal(runPyStep(CREATE_PERSISTENCE_IMAGES_STEP, { sourceDir: pSrc, outDir: pOut, minFreeKb: 0 }, pBin).ok, false);
+  // Symlink source refused
+  const symSrc = path.join(pRoot, "sym-src"); mkdirSync(symSrc);
+  for (const n of ["system_dlkm", "vendor", "vendor_dlkm", "firmware"]) writeFileSync(path.join(symSrc, `${n}.img`), n);
+  symlinkSync(path.join(pSrc, "system.img"), path.join(symSrc, "system.img"));
+  assert.equal(runPyStep(CREATE_PERSISTENCE_IMAGES_STEP, { sourceDir: symSrc, outDir: path.join(pRoot, "out-sym"), minFreeKb: 0 }, pBin).ok, false);
+
+  // collect-ota-readback (pass + slot mismatch fail + retained marker mismatch fail)
+  const adbRoot = mkdtempSync(path.join(tmpdir(), "adb-test-"));
+  makeFakeBin(adbRoot, {
+    adb: `shift 2
+case "$*" in
+  get-state) echo device ;;
+  "shell getprop ro.product.device") echo Generic_x86_64 ;;
+  "shell getprop ro.build.version.incremental") echo 200 ;;
+  "shell getprop ro.boot.slot_suffix") echo _b ;;
+  "shell getprop sys.boot_completed") echo 1 ;;
+  "shell getprop ro.boot.verifiedbootstate") echo green ;;
+  "shell sha256sum "*) echo "${SHA("a")}  marker" ;;
+  "logcat -d") echo "update_verifier: Marked slot as booted successfully" ;;
+  *) echo ok ;;
+esac`,
+  });
+  const rbOk = runPyStep(COLLECT_OTA_READBACK_STEP, {
+    serial: "host:5555", expectedIncremental: "200", previousSlot: "_a",
+    retainedFile: "/sdcard/Documents/awai-ota-test.txt", retainedSha256: SHA("A"),
+  }, adbRoot);
+  assert.equal(rbOk.ok, true, String(rbOk.error));
+  assert.equal(rbOk.retainedMarkerSha256, SHA("a"));
+  assert.match(String(rbOk.reportSha256), /^[0-9a-f]{64}$/);
+  const rbSameSlot = runPyStep(COLLECT_OTA_READBACK_STEP, {
+    serial: "host:5555", expectedIncremental: "200", previousSlot: "_b",
+  }, adbRoot);
+  assert.equal(rbSameSlot.ok, false);
+  const rbBadSha = runPyStep(COLLECT_OTA_READBACK_STEP, {
+    serial: "host:5555", expectedIncremental: "200", previousSlot: "_a",
+    retainedFile: "/sdcard/Documents/awai-ota-test.txt", retainedSha256: SHA("b"),
+  }, adbRoot);
+  assert.equal(rbBadSha.ok, false);
 });

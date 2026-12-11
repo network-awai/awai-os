@@ -167,7 +167,7 @@ SHA-256 (or other pin) gets recorded.
 | --- | --- | --- | --- |
 | 1 | signed target-files zip | already-signed build on the Linux build host (or the owner's signing environment) | the signing record (`SIGNED_TARGET_FILES_SHA256`) |
 | 2 | stock `disk-vda.img` (same build) | the same Linux build host's build output | the build record (`STOCK_DISK_SHA256`) |
-| 3 | install image (`make-tf-disk.sh` output) | built on the Linux build host from 1 + 2 | the release manifest (`INSTALL_IMAGE_SHA256`) |
+| 3 | install image (`make-tf-disk.py` / fleet-ops `make-tf-disk` output; formerly [`make-tf-disk.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/make-tf-disk.sh)) | built on the Linux build host from 1 + 2 | the release manifest (`INSTALL_IMAGE_SHA256`) |
 | 4 | `otatools` (`build_super_image`/`lpmake`/`simg2img`) | the Linux build host's `$OUT_DIR/host/linux-x86` (verified extraction of its `otatools.tar`) | the build record (tool tree digest) |
 | 5 | AOSP releasetools (`ota_from_target_files`, `check_ota_package_signature`) | the Linux build host's AOSP tree on PATH | the build record |
 | 6 | OTA key basename + certificate SHA-256 | the owner's signing macOS Keychain item / signing environment | the signing record (`OTA_CERTIFICATE_SHA256`) |

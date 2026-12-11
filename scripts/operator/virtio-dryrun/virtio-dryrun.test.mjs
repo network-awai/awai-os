@@ -154,7 +154,7 @@ exit 0
     ["apply-shipping-debug-lockdown.sh", ""],
     ["pc-firmware.py", ""],
     ["updater-feed.py", ""],
-    ["make-tf-disk.sh", `cp "$1" "$3" 2>/dev/null || echo img > "$3"\n`],
+    ["make-tf-disk.py", `cp "$1" "$3" 2>/dev/null || echo img > "$3"\n`],
   ]) {
     writeFileSync(join(dir, name), `#!/bin/sh\necho "${name} $*" >> "${kcalls}"\n${extra}exit 0\n`, { mode: 0o755 });
   }
@@ -215,7 +215,7 @@ test("dry-run prints the exact command list and executes nothing", async () => {
     "breakfast virtio_x86_64 userdebug",
     "m target-files-package otatools diskimage-vda",
     "v1-tf",
-    "make-tf-disk.sh",
+    "make-tf-disk.py",
     "ota_from_target_files -k ",
     "ota_from_target_files -k ",
     "rclone copy ",
@@ -435,7 +435,7 @@ m() { echo "m $*" >> "${fncalls}";
   // helper stubs (shadowed via PATH) were used
   const kcalls = stub.kcalls();
   for (const s of ["apply.sh ", "apply-shipping-debug-lockdown.sh ", "pc-firmware.py prepare ",
-    "updater-feed.py configure-release ", "make-tf-disk.sh "]) {
+    "updater-feed.py configure-release ", "make-tf-disk.py "]) {
     assert.ok(kcalls.includes(s), `helper stub not called: ${s}`);
   }
   const otaLines = fcalls.split("\n").filter((l) => l.startsWith("ota_from_target_files "));
@@ -459,7 +459,7 @@ test("Job command from empty dir runs the extracted kit to restore (real kit)", 
     "pc-ab-device/apply-shipping-debug-lockdown.sh",
     "pc-ab-device/pc-firmware.py",
     "pc-ab-device/updater-feed.py",
-    "pc-ab-device/make-tf-disk.sh",
+    "pc-ab-device/make-tf-disk.py",
     "pc-ab-device/patches/virtio-common-awai-pc-gpu-sysfs.patch",
     "scripts/operator/same-build/inputs/setupwizard-awai.patch",
     "scripts/operator/same-build/inputs/res/layout/awai_welcome_activity.xml",
@@ -835,12 +835,12 @@ m() { echo "m $*" >> "${fncalls}";
 
 test("external commands covered by apt, otatools, kit, base image", async () => {
   // Pure text analysis (no execution, no stubs): parse the run commands
-  // in build-inside.sh plus the sgdisk call in make-tf-disk.sh, and
+  // in build-inside.sh plus the sgdisk call in make-tf-disk.py, and
   // require every apt-provided command to be in the apt package list
   // (both lists must match: the script's and the Job command's).
   const inside = readFileSync(buildInside, "utf8");
   const jobText = readFileSync(jobScript, "utf8");
-  const tfDisk = readFileSync(join(repoRoot, "android/desktop/pc-ab-device/make-tf-disk.sh"), "utf8");
+  const tfDisk = readFileSync(join(repoRoot, "android/desktop/pc-ab-device/make-tf-disk.py"), "utf8");
   // command -> provider: apt package | base image | kit | otatools | fetched
   // (apt-get itself comes from the image; it performs the install.)
   const providers = {
@@ -851,7 +851,7 @@ test("external commands covered by apt, otatools, kit, base image", async () => 
     timeout: "base", tar: "base", bash: "base", sh: "base",
     repo: "fetched",
     "apply.sh": "kit", "apply-shipping-debug-lockdown.sh": "kit",
-    "pc-firmware.py": "kit", "updater-feed.py": "kit", "make-tf-disk.sh": "kit",
+    "pc-firmware.py": "kit", "updater-feed.py": "kit", "make-tf-disk.py": "kit",
     ota_from_target_files: "otatools",
   };
   const parseRuns = (text) => [...text.matchAll(/^\s*run\s+(\S+)/gm)]
@@ -885,7 +885,7 @@ test("external commands covered by apt, otatools, kit, base image", async () => 
   const broken = new Set(parseApt(inside));
   broken.delete("gdisk");
   assert.ok(check(broken).includes("sgdisk"), "negative control must detect missing gdisk");
-  assert.ok(tfDisk.includes("/usr/sbin/sgdisk"), "make-tf-disk.sh must call sgdisk");
+  assert.ok(tfDisk.includes("/usr/sbin/sgdisk"), "make-tf-disk.py must call sgdisk");
 });
 
 test("job definition prints Job JSON (toolchain-first; kit fetch inside Job command)", async () => {

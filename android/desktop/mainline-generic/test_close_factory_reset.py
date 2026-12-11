@@ -1,19 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0
 """AWAI-4308: the release Setup Wizard refuses a factory reset, and an RC cannot be staged without that."""
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
+BUILDERS_MTS = HERE.parent / "pc-ab-device/osdk/fleet-builders.mts"
 NAME = "setupwizard-close-factory-reset.patch"
 PLATFORM = "f4387023c0e9c3bac91e0d74ae8b9ee72f9b84a6173011030bfe2aea634ac819"
 A = "{http://schemas.android.com/apk/res/android}"
 RECEIVER = 'A: http://schemas.android.com/apk/res/android:name(0x01010003)="org.lineageos.setupwizard.receiver.FactoryResetReceiver"'
+
+
+def load_stage_step():
+    return subprocess.check_output(
+        ["node", "--input-type=module", "-e",
+         f"import {{ STAGE_SETUPWIZARD_STEP }} from {json.dumps(BUILDERS_MTS.as_uri())}; process.stdout.write(STAGE_SETUPWIZARD_STEP);"],
+        text=True, timeout=30,
+    )
 
 
 def added(path):
@@ -74,14 +85,26 @@ class Stage(unittest.TestCase):
         self.certs.write_text(f'name="Settings.apk" certificate="y.x509.pem" private_key="y.pk8"\nname="LineageSetupWizard.apk" {mine} partition="system_ext"\n')
         apk = root / "new.apk"
         apk.write_text("new")
-        return subprocess.run(["sh", str(HERE / "stage-setupwizard.sh"), str(root / "tf"), str(apk),
-                               sha or sha256(b"new").hexdigest(), str(tools)], capture_output=True, text=True, timeout=30)
+        step_py = root / "step.py"
+        step_py.write_text(load_stage_step())
+        in_json = root / "input.json"
+        out_json = root / "result.json"
+        in_json.write_text(json.dumps({
+            "workdir": str(root), "testMode": True,
+            "targetFilesDir": str(root / "tf"), "apk": str(apk),
+            "apkSha256": sha or sha256(b"new").hexdigest(), "toolsBin": str(tools),
+        }))
+        proc = subprocess.run([sys.executable, "-I", str(step_py), str(in_json), str(out_json)],
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return json.loads(out_json.read_text())
 
     def test_replaces_only_the_wizard(self):
         for presigned in (False, True):
             with self.subTest(presigned=presigned):
                 result = self.stage(presigned=presigned)
-                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(result["ok"], result.get("error"))
+                self.assertEqual(result["marker"], "SETUPWIZARD_REPLACED")
                 self.assertEqual([p.name for p in self.app.iterdir()], ["LineageSetupWizard.apk"])
                 self.assertEqual((self.app / "LineageSetupWizard.apk").read_text(), "new")
                 self.assertEqual(self.donor.read_text(), "old")
@@ -93,8 +116,8 @@ class Stage(unittest.TestCase):
         for wrong in ({"receiver": "other"}, {"cert": "0" * 64}, {"package": "com.android.settings"}, {"sha": "0" * 64}):
             with self.subTest(**wrong):
                 result = self.stage(**wrong)
-                self.assertEqual(result.returncode, 1)
-                self.assertIn("REFUSED", result.stderr)
+                self.assertFalse(result["ok"])
+                self.assertIn("REFUSED", result["error"])
                 self.assertEqual((self.app / "LineageSetupWizard.apk").read_text(), "old")
                 self.assertNotIn("PRESIGNED", self.certs.read_text())
 

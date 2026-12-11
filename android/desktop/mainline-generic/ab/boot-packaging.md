@@ -19,10 +19,10 @@ patch. These two fragments configure boot packaging and leave product
 registration, A/B OTA partition configuration, recovery and device
 provisioning to their own integration.
 
-On Linux with the pinned checkout and built host tools:
+On Linux with the pinned checkout and built host tools, run fleet-ops `ab-packaging-check` ([`../../pc-ab-device/osdk/README.md`](../../pc-ab-device/osdk/README.md); replaces [`check-boot-packaging.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/mainline-generic/ab/check-boot-packaging.sh) and [`protected-v3/check-boot-packaging.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/mainline-generic/ab/protected-v3/check-boot-packaging.sh), AWAI-4377):
 
 ```sh
-./check-boot-packaging.sh "$LINEAGE_SRC" /path/to/task/.agent-output
+node fleet-ops.mts plan --kind ab-packaging-check --param profile=standard --param check=boot-packaging --param lineageRoot="$LINEAGE_SRC" --param out=/path/to/task/.agent-output
 ```
 
 This fixture exercises Make variables and the genuine pack/unpack and

@@ -13,7 +13,7 @@
 #   pc-ab-device/apply-shipping-debug-lockdown.sh
 #   pc-ab-device/pc-firmware.py
 #   pc-ab-device/updater-feed.py
-#   pc-ab-device/make-tf-disk.sh
+#   pc-ab-device/make-tf-disk.py
 #   scripts/operator/same-build/inputs/setupwizard-awai.patch
 #   scripts/operator/same-build/inputs/res/          (Awai Welcome res)
 #   scripts/operator/same-build/inputs/setup-logo.png
@@ -41,7 +41,7 @@ git -C "$repo" archive "$commit" -- \
   android/desktop/pc-ab-device/apply-shipping-debug-lockdown.sh \
   android/desktop/pc-ab-device/pc-firmware.py \
   android/desktop/pc-ab-device/updater-feed.py \
-  android/desktop/pc-ab-device/make-tf-disk.sh \
+  android/desktop/pc-ab-device/make-tf-disk.py \
   scripts/operator/same-build/inputs/setupwizard-awai.patch \
   scripts/operator/same-build/inputs/res \
   scripts/operator/same-build/inputs/setup-logo.png | tar -x -C "$stage"
@@ -53,7 +53,7 @@ chmod +x "$stage/pc-ab-device/apply.sh" \
   "$stage/pc-ab-device/apply-shipping-debug-lockdown.sh" \
   "$stage/pc-ab-device/pc-firmware.py" \
   "$stage/pc-ab-device/updater-feed.py" \
-  "$stage/pc-ab-device/make-tf-disk.sh" \
+  "$stage/pc-ab-device/make-tf-disk.py" \
   "$stage/scripts/operator/virtio-dryrun/build-inside.sh" \
   "$stage/scripts/operator/virtio-dryrun/make-kit.sh" \
   "$stage/scripts/operator/virtio-dryrun/virtio-job.sh"

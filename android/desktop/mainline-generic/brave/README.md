@@ -22,13 +22,12 @@ this target. [Brave Android installation guide](https://github.com/brave/brave-b
 
 ## Build
 
-Download `BraveMonox64.apk` from the pinned release. On the host that prepares
-the isolated LineageOS checkout, run the stager with Python 3 and Android SDK
-Build Tools 36.1.0.
+Download `BraveMonox64.apk` from the pinned release. From [`../../pc-ab-device/osdk`](../../pc-ab-device/osdk/README.md), run fleet-ops `stage-brave-apk` (replaces [`stage.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/mainline-generic/brave/stage.sh), AWAI-4377) with Python 3 and Android SDK Build Tools 36.1.0:
 
 ```sh
-./android/desktop/mainline-generic/brave/stage.sh \
-  "$LINEAGE_SRC" "$BRAVE_APK" "$ANDROID_SDK_ROOT/build-tools/36.1.0"
+node fleet-ops.mts plan --kind stage-brave-apk --param lineageRoot="$LINEAGE_SRC" \
+  --param apk="$BRAVE_APK" --param buildTools="$ANDROID_SDK_ROOT/build-tools/36.1.0"
+node fleet-ops.mts run --operation <id> --approval <reference> --gate <bot-execution-ontology>/gate.mts
 ```
 
 The stager verifies the input and adds the module to the existing

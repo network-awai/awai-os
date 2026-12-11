@@ -25,7 +25,10 @@ const boolean = { type: "boolean" } as const;
  * Operations fleet-ops.mts can run. Product signing is not one of them (vm-sign uses only the VM-only db key).
  * gbl-build, vm-sign and vm-boot-test replace the GBL pipeline's shell scripts (AWAI-4373); vm-uefi-keys-test replaces
  * uefi-keys/vm-enroll.sh and vm-append.sh (AWAI-4375); vm-live-iso-check, vm-misc-recovery-test and vm-installer-test replace
- * vm-boot-check/bm-boot-check.sh, lab/misc-recovery/vm-repro.sh and installer/tests/vm/{mkiso,runvm}.sh (AWAI-4376).
+ * vm-boot-check/bm-boot-check.sh, lab/misc-recovery/vm-repro.sh and installer/tests/vm/{mkiso,runvm}.sh (AWAI-4376);
+ * build-derived-images, compose-rc-factory, make-tf-disk, build-uefi-keys-uki, build-misc-recovery, stage-brave-apk,
+ * stage-setupwizard-apk, ab-packaging-check, ota-reference-build, create-persistence-images and collect-ota-readback
+ * replace 17 host-side image, UKI, staging and OTA shell scripts under android/desktop (AWAI-4377).
  */
 export const FLEET_OPERATION_KINDS = [
   "arm-pxe-install",
@@ -40,6 +43,17 @@ export const FLEET_OPERATION_KINDS = [
   "vm-live-iso-check",
   "vm-misc-recovery-test",
   "vm-installer-test",
+  "build-derived-images",
+  "compose-rc-factory",
+  "make-tf-disk",
+  "build-uefi-keys-uki",
+  "build-misc-recovery",
+  "stage-brave-apk",
+  "stage-setupwizard-apk",
+  "ab-packaging-check",
+  "ota-reference-build",
+  "create-persistence-images",
+  "collect-ota-readback",
 ] as const;
 
 /** Allowed state changes of a FleetOperation. done and refused are terminal; failed may be planned again. */

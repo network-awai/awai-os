@@ -10,7 +10,7 @@ with Secure Boot disabled.
 | `certs/7735hs-db-v2.pem` | db v2 certificate, DER SHA-256 `ab8a664b…` (replaces db v1, see below) |
 | `gen-db-key.py` | Generates a db key in memory and stores key and certificate as one 1Password document (owner approval); writes only the certificate |
 | `product-v2/` | `db-append.auth` (adds db v2) and `dbx-append-db-v1.auth` (revokes db v1), both APPEND_WRITE signed by KEK v1 |
-| `append-autorun.sh`, `build-append-uki.sh` | UKI that appends those in User Mode and checks the certificate is in the variable afterwards |
+| `append-autorun.sh`, fleet-ops `build-uefi-keys-uki mode=append` | UKI that appends those in User Mode and checks the certificate is in the variable afterwards ([`../osdk/README.md`](../osdk/README.md); replaces [`build-append-uki.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/uefi-keys/build-append-uki.sh), AWAI-4377) |
 | fleet-ops `vm-uefi-keys-test scenario=append` | OVMF check of the append and the revocation (was `vm-append.sh`, AWAI-4375) |
 | `uefi-auth.py` | Builds the signature lists and the bytes to sign, assembles and checks the `.auth` files. Reads no key |
 | `sign-efi.py` | Signs one EFI image with the db key (`--key v2` by default) held in 1Password (owner approval each time), using osslsigncode; checks the input SHA-256 and verifies the result against the pinned certificate |
@@ -18,10 +18,14 @@ with Secure Boot disabled.
 | `product-v1/` | The signed `PK.auth`, `KEK.auth` (signed by PK) and `db.auth` (signed by KEK), with their signature lists. Public data |
 | `efivar-write.c` | Static helper that writes one authenticated variable through efivarfs (clears the immutable flag) |
 | `enroll-autorun.sh` | `/autorun.sh` of the enrollment UKI: prints the Secure Boot state, writes db, KEK, PK only in Setup Mode, reads each back, reboots |
-| `build-enroll-uki.sh` | Builds the enrollment UKI on gad from the 6600H installer kernel (AWAI-4312) |
+| fleet-ops `build-uefi-keys-uki mode=enroll` | Builds the unsigned enrollment UKI on gad from the 6600H installer kernel (AWAI-4312; replaces [`build-enroll-uki.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/uefi-keys/build-enroll-uki.sh), AWAI-4377) |
 | fleet-ops `vm-uefi-keys-test scenario=enroll` | OVMF check: enroll in Setup Mode, then the unsigned UKI is refused and a db-signed EFI starts (was `vm-enroll.sh`, AWAI-4375) |
 
 dbx is not written. The timestamp of every `.auth` is 2026-12-07T00:00:00Z, so a later change needs a later one.
+
+Checked on 2026-12-11 with fleet-ops `build-uefi-keys-uki` on gad (AWAI-4377, unsigned UKIs only, temporary `.efi` outputs removed after SHA-256 readback):
+`op-2026-12-11-cc1d4162` (`mode=enroll`, `product-v1`, `serial=yes`: unsigned `259e2565c32b…`, 20609536 B) and
+`op-2026-12-11-6157600d` (`mode=append`, `db` + `dbx` `product-v2`, `serial=yes`: unsigned `35162e289fa2…`, 20608512 B; `db-append.der` `ab8a664b…`, `dbx-append.der` `f3cf86ca…`).
 
 ## Re-creating the `.auth` files
 
@@ -98,7 +102,7 @@ GBL must migrate those indexes, and the migration GBL requires the V4 Authentico
 
 Order on the unit, every EFI signed with db v2:
 
-1. `Awai-7735HS-609d34-Dbx-V4` (append UKI, `build-append-uki.sh … dbx=v4-hash.bin:production-dbx.auth`): appends
+1. `Awai-7735HS-609d34-Dbx-V4` (append UKI, fleet-ops `build-uefi-keys-uki mode=append` with `dbxNeedle=…/v4-hash.bin` and `dbxAuth=…/production-dbx.auth`, then [`build-append-uki.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/uefi-keys/build-append-uki.sh)): appends
    the KEK-v1-signed `production-dbx.auth` (`a7b1bc4f…`, APPEND_WRITE; revokes `234f9573…` and `2010dafe…`) and checks
    that dbx then contains the V4 hash. After this V4 no longer starts.
 2. ESP recovery (`build-esp-recovery.py`, EUI `541d61c0310e2930`, ESP `622834EC-24EA-4836-8754-89340ED29701`,
@@ -142,7 +146,7 @@ Not yet done: an inventory read of NV 28/29, and the db v1 revocation (`product-
 ## RC factory image (2026-12-07)
 
 Owner decision 2026-12-07: RC 1796450117 is the 7735HS factory image, in place of factory V4 1796368467.
-`../compose-rc-factory.sh` builds it on gad:
+Fleet-ops `compose-rc-factory` ([`../osdk/README.md`](../osdk/README.md); replaces [`compose-rc-factory.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/compose-rc-factory.sh), AWAI-4377) builds it on gad:
 
 - It starts from the factory V4 raw (same GPT, disk GUID `DE8E770F-…`).
 - It writes what Recovery v12/v13 writes on a unit, at the same offsets: super, vendor_boot_a/b, vbmeta_a/b, a zeroed misc, factory metadata and userdata, and the boot-state seed.
