@@ -3,6 +3,8 @@
 @layer tokens, base, components;
 @layer base {
   * { box-sizing:border-box; }
+  /* AWAI-4358 D111: the mouse wheel over an open dialog scrolled the page behind it. */
+  html:has(dialog:modal) { overflow:hidden; }
   body { margin:0; background:var(--background); color:var(--text); font-family:"Noto Sans JP","Noto Sans CJK JP",system-ui,sans-serif; line-height:1.45; }
   button,input,select { font:inherit; color:inherit; }
   button { cursor:pointer; border:0; background:transparent; min-block-size:48px; }
