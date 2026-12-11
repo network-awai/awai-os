@@ -7,7 +7,9 @@
   button,input,select { font:inherit; color:inherit; }
   button { cursor:pointer; border:0; background:transparent; min-block-size:48px; }
   button:disabled { cursor:default; opacity:.5; }
-  :focus-visible { outline:3px solid var(--primary); outline-offset:3px; }
+  /* AWAI-4358 D107: the ring is drawn 6px outside the control; without the margin, Tab scrolled the control just to the
+     window's edge and the ring was cut off there. */
+  :focus-visible { outline:3px solid var(--primary); outline-offset:3px; scroll-margin:8px; }
   h1,h2,p { margin:0; overflow-wrap:anywhere; }
   h1 { font-size:1.5rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
   h2 { font-size:1.25rem; font-weight:min(900,calc(500 + var(--awai-font-weight-adjust,0))); }
