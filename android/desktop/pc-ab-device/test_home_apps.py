@@ -417,6 +417,13 @@ class HomeDefault(unittest.TestCase):
         css = (BUILD_PY.parent / "client/client.css").read_text()
         self.assertIn("outline-offset:3px; scroll-margin:8px; }", css)
 
+    def test_dialog_field_stays_above_the_keyboard(self):
+        # AWAI-4358 D108: the on-screen keyboard left the event-name field half hidden in a short window.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        body = js.split("function settleDialog(d){", 1)[1].split("\n", 1)[0]
+        self.assertIn("new ResizeObserver(", body)
+        self.assertIn("e.scrollIntoView({block:'nearest'})", body)
+
     def test_scroll_keys_reach_home(self):
         # AWAI-4358 D105: Home scrolls inside .ah-root; with nothing in it focused the scroll keys did nothing.
         js = (BUILD_PY.parent / "client/client.js").read_text()
