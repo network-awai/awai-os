@@ -2277,8 +2277,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-11T04:27:46Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-141",
+      "measuredAt": "2026-12-11T06:09:23Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-144",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2539,6 +2539,16 @@
           "delta": 0,
           "state": "done",
           "basis": "emulator-5554: focus went to Back and the message was 2 px high before; both right after; suite check D103 (fails on tick-139's Home). Tried with a press that fails, so the wallpaper did not change"
+        },
+        {
+          "actionId": "search-ring",
+          "label": "The focus ring of the search field goes around its rounded box",
+          "step": "network-awai/awai-os claude/awai-4358-searchring",
+          "needsOwner": false,
+          "costHours": 0.4,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554, light and dark: a square around the bare input before, around the box after; suite check D104 (fails on 12901a77)"
         }
       ],
       "history": [
@@ -2971,6 +2981,11 @@
           "at": "2026-12-11T04:27:46Z",
           "measured": 0.8,
           "note": "tick-141: D103 found on the Appearance screen, in the step tick-138 left untested; the same angle, so the window stays (129, 131, 133, 138, 139 = 4/5)."
+        },
+        {
+          "at": "2026-12-11T06:09:23Z",
+          "measured": 0.8,
+          "note": "tick-144 new Home angle (a real lock and unlock with a PIN): state and focus come back, but its screenshots showed D104 (the search field's focus ring). Counted as 1. Window ticks 131, 133, 138, 139, 144 = 1+0+1+1+1 = 4/5 = 0.8."
         }
       ]
     },
@@ -5701,11 +5716,16 @@
           "at": "2026-12-11T05:44:09Z",
           "measured": 7,
           "note": "Unchanged at 7 until a release. The whole UI suite passed on main 12901a77 in one run: 82 PASS, 0 FAIL, 0 UNRELIABLE. An unsigned Home v25 from that commit is built (tick-142/recipe-v25, sha256 ccd49e4b...). A release with it would deliver the four in Home (D99, D100, D101, D103), leaving 3: D97 and D98 (Torihiki) and D102 (Store), which the RC does not ship."
+        },
+        {
+          "at": "2026-12-11T06:09:23Z",
+          "measured": 8,
+          "note": "D104 (Home and Store search field) added. Over the threshold of 5. The Home v25 candidate (12901a77) does not carry it."
         }
       ],
-      "measured": 7,
-      "measuredAt": "2026-12-11T05:44:09Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-142"
+      "measured": 8,
+      "measuredAt": "2026-12-11T06:09:23Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-144"
     },
     {
       "blockerId": "b-linked-pc-lockout",
