@@ -163,6 +163,25 @@ Kotoba/Amu/AIUEOS Native qualification rules.
   recovery require their own evidence. An APK or RAM Live boot is not a ROM,
   persistent install, encryption qualification or accepted device release.
 
+## UI checks run on Cuttlefish (owner decision 2026-12-11, AWAI-4413)
+
+Run the daily screen and input checks of the Awai apps on Cuttlefish on `gad`,
+at 1920x1080 and 160 dpi, with the WebView of the RC under test. The decision is
+recorded in OSDK: `node emulators.mts use --role ui` in
+`android/desktop/pc-ab-device/osdk`. How to start and reach it, and the measured
+comparison, are in [the research record](docs/research/emulator-comparison-20261211.md).
+
+- Use the Android Emulator only for a check that cannot run on Cuttlefish yet,
+  and name that check in the result. Never report its pass as a Cuttlefish pass.
+- Give check scripts their adb serial (`ANDROID_SERIAL`); do not write
+  `emulator-5554` into new ones.
+- The present Cuttlefish image is AOSP 17 with the Awai apps installed, not Awai
+  OS. It does not qualify system settings, the setup wizard, the built-in Store,
+  Secure Boot, OTA or real hardware.
+- Keep QEMU for booting the release image, and check the PC before shipping.
+- On `gad`, change no host settings, leave other sessions' VMs alone, and delete
+  each run's files in `/dev/shm`: one run can leave 10 to 20 GB there.
+
 ## Deprecated: NixOS install route and Murakumo installer
 
 The NixOS desktop boot/install route, the Murakumo NixOS installer, the native
@@ -193,7 +212,7 @@ installs, wire active code to `archive/`, or re-add their workflows.
 
 For Awai OS and Otehon UI work, follow [the design-first contract](docs/otehon/design-first.md).
 Design affected states in Figma before changing UI code, then compare rendered
-screens and verify on the target Android device or emulator. The earlier
+screens and verify on the target Android device or Cuttlefish. The earlier
 requirement to preserve the Core / Apps / System navigation, Manimani workspace
 and docks, and to implement only within the existing shell, is withdrawn (owner
 decision 2026-11-22, AWAI-3770; see Product OS direction above). The

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { byRun, check, differences, facts, objects, rank, type Doc, type Facts } from "./emulators.mts";
+import { byRun, check, differences, facts, objects, rank, use, type Doc, type Facts } from "./emulators.mts";
 
 const doc = () => JSON.parse(readFileSync(new URL("./emulators.json", import.meta.url), "utf8")) as Doc;
 const PC: Facts = { android: "17", webview: "157", abi: "x86_64", size: "1920x1080", density: "160" };
@@ -48,7 +48,7 @@ test("every environment becomes one OSDK action", () => {
   const o = objects(doc());
   assert.equal(o.filter((x) => x.action === "record-test-environment").length, 10);
   assert.equal(o.filter((x) => x.action === "record-vm-run").length, doc().runs.length);
-  assert.equal(o.find((x) => x.params.environmentId === "cuttlefish")!.params.uiPlace, "1");
+  assert.equal(o.find((x) => x.action === "record-test-environment" && x.params.environmentId === "cuttlefish")!.params.uiPlace, "1");
   assert.match(o.find((x) => x.params.environmentId === "redroid")!.params.uiPlace as string, /^out: android17/);
 });
 
@@ -59,4 +59,15 @@ test("runs: the smoothest started run comes first, and a run needs its numbers o
   d.runs.find((r) => r.ok)!.frameMs50 = undefined;
   d.runs.find((r) => !r.ok)!.note = "";
   assert.match(check(d).join("\n"), /no frameMs50[\s\S]*failed without a reason/);
+});
+
+test("policy: the UI checks use Cuttlefish, and an undecided or failing environment is reported", () => {
+  assert.equal(use(doc(), "ui").environmentId, "cuttlefish");
+  assert.throws(() => use(doc(), "pc-image"), /no environment is decided/);
+  const d = doc();
+  d.policies[0].environmentId = "redroid";
+  assert.match(check(d).join("\n"), /redroid fails android17/);
+  d.policies[0].environmentId = "nope";
+  assert.match(check(d).join("\n"), /unknown environment nope/);
+  assert.equal(objects(doc()).filter((x) => x.action === "record-test-policy").length, 1);
 });

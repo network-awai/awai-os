@@ -31,6 +31,14 @@ export const vmRun = defineObject({
   properties: { runId: string, envId: string, issueKey: string, vmm: string, gpuMode: string, at: timestamp, ok: boolean, note: string, launchSeconds: double, frameMs50: double, frameMs95: double, jankyPercent: double, frames: integer, settingsStartMs: integer, homeStartMs: integer, android: string, webview: string, abi: string },
 });
 
+export const testPolicy = defineObject({
+  apiName: "TestPolicy", displayName: "Test Policy", pluralDisplayName: "Test Policies",
+  description: "The environment decided for one job, who decided it, and what may run elsewhere.",
+  primaryKeyPropertyApiName: "policyId", titlePropertyApiName: "policyId",
+  properties: { policyId: string, role: string, environmentId: string, issueKey: string, decidedBy: string, decidedAt: timestamp, scope: string, exceptions: string },
+});
+
 export const recordTestEnvironment = defineCreateObjectAction({ objectType: testEnvironment, apiName: "record-test-environment", displayName: "Record test environment" });
 export const recordFidelityReading = defineCreateObjectAction({ objectType: fidelityReading, apiName: "record-fidelity-reading", displayName: "Record fidelity reading" });
 export const recordVmRun = defineCreateObjectAction({ objectType: vmRun, apiName: "record-vm-run", displayName: "Record VM run" });
+export const recordTestPolicy = defineCreateObjectAction({ objectType: testPolicy, apiName: "record-test-policy", displayName: "Record test policy" });

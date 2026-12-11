@@ -4,7 +4,9 @@ Linear: [AWAI-4413](https://linear.app/kotobalabs/issue/AWAI-4413)。データ�
 
 ## 結論
 
-1 つですべてを試せるものはない。用途で分ける。
+**画面試験は Cuttlefish で行う（owner 決定 2026-12-11）。** 規則は `AGENTS.md` の「UI checks run on Cuttlefish」、OSDK の定義は `emulators.json` の `policies`。
+
+1 つですべてを試せるものはないので、ほかの用途は分ける。
 
 | 用途 | 使うもの | 理由 |
 |---|---|---|
@@ -14,11 +16,11 @@ Linear: [AWAI-4413](https://linear.app/kotobalabs/issue/AWAI-4413)。データ�
 
 実際の GPU、Wi-Fi、音、スリープは、どれでも確かめられない。出荷前の確認は実機の PC で行う。
 
-## 今の試験は PC とどれだけ違うか
+## これまでの試験は PC とどれだけ違ったか
 
 同日 19:05 JST に、両方を adb で読んだ値。5 項目がすべて違う。
 
-| | 今のエミュレーター | PC（609cbf、RC 132） |
+| | これまでのエミュレーター | PC（609cbf、RC 132） |
 |---|---|---|
 | Android | 15 | 17 |
 | WebView | 124 | 157 |
@@ -54,7 +56,7 @@ PC イメージの順位は、QEMU を除いた 10 候補の中のもの。ど�
 | | Cuttlefish | crosvm 単体 | QEMU | Android Emulator | VirtualBox |
 |---|---|---|---|---|---|
 | 位置づけ | Android 用の一式。中で crosvm を使う | VM の本体だけ | 汎用の VM | アプリ開発用。QEMU の派生 | 汎用の VM |
-| 画面試験 | **最適** | Cuttlefish 経由で使う | 遅い | 今の試験で使用中 | 未導入 |
+| 画面試験 | **最適** | Cuttlefish 経由で使う | 遅い | これまで使用 | 未導入 |
 | PC との違い（5 項目） | **0** | — | — | 5 | — |
 | GPU | **使えた**（Vulkan、AMD） | Cuttlefish と同じ | gad の版では使えない | Mac の GPU | 未確認 |
 | 出荷イメージの起動、Secure Boot | そのままは不可 | 未確認 | **できる**。ただし画面は出ない | できない | 未確認 |
@@ -86,8 +88,27 @@ PC イメージの順位は、QEMU を除いた 10 候補の中のもの。ど�
 
 - VM: `launch_cvd --vm_manager=crosvm --enable_sandbox=false --gpu_mode=gfxstream_guest_angle --x_res=1920 --y_res=1080 --dpi=160`
 - `--enable_sandbox=false` が要る。gad が一般ユーザーの namespace を制限していて、crosvm の sandbox が起動できないため。gad の設定は変えていない。自分たちのイメージだけを動かす。
+- 実行するのは gad の `cycle`（起動）と `stop`（停止）。控えは Mac の `~/github/workspaces/claude/awai-4413-cuttlefish/`。gad の `/dev/shm/awai4413` は再起動で消える。元のイメージは外付け SSD の `awai-4240-aosp.ext4` にある。
 - `gfxstream` と `drm_virgl` は起動しなかった。前者は、gad の GLES が使える設定を返さないため。
 - 1 回ごとに `/dev/shm` を約 10〜20 GB 使うことがある。続けて動かすと一杯になるので、毎回消す。
+
+### Mac から操作する
+
+2026-12-11 20:10 JST に確かめた。3 つのアプリの導入、Home の起動、画面内部の検査（WebView の inspector、Chrome/157）が動いた。
+
+1. gad で `proxy.py` を `gad` ユーザーで動かす。VM の adb（vsock 42:5555）を gad の `127.0.0.1:6520` に中継する。
+2. Mac で `ssh -N -L 127.0.0.1:16520:127.0.0.1:6520 gad`。
+3. Mac で `adb connect 127.0.0.1:16520`。試験には `ANDROID_SERIAL=127.0.0.1:16520` を渡す。
+4. VM を再起動したら、`adb disconnect` してからつなぎ直す。そうしないと offline のままになる。
+5. WebView を RC のものに替える: `adb root`、`adb remount`、再起動、もう一度 `root` と `remount`、`webview.apk` を `/product/app/webview/` に置き、そこの `oat` を消して再起動。
+
+終わったら、中継、ssh、VM の順に止め、`/dev/shm/awai4413/run/<名前>` を消す。
+
+### 89 項目の試験を移すのに要ること
+
+- 試験の script のうち 88 本が `emulator-5554` を直接書いているので、serial を渡す形に直す。
+- 試験用のアプリ 110 個を VM に入れる。
+- 画面の大きさが 1280×800 から 1920×1080 に変わるので、座標を決め打ちした試験は直す。
 
 ## Cuttlefish でも残る違い
 
@@ -105,15 +126,14 @@ PC イメージの順位は、QEMU を除いた 10 候補の中のもの。ど�
 
 ## OSDK での制御
 
-- ブロッカー `b-ui-test-fidelity`: PC と違う項目の数。今 5、目標 1 以下（CPU の違いだけを認める）。
+- ブロッカー `b-ui-test-fidelity`: PC と違う項目の数。最後の全体試験（89 件すべて合格、2026-12-11 20:06 JST）は今までのエミュレーターで行ったので 5。目標は 0 に改めた。
 - 計測: `node emulators.mts fidelity --test <エミュレーター> --target <PC>`。読むだけで、設定は変えない。
-- 次の行動は計算で `cuttlefish-aosp-webview` に決まった。見込みは 1 時間。
+- 次の行動は計算で `cuttlefish-aosp-webview` に決まった。見込みは 2 時間。
 
 | 順 | 行動 | 見込み | やめる条件 |
 |---|---|---|---|
-| 1 | Cuttlefish で 89 項目の画面試験を動かす | 違いが 5 → 0 | 試験が adb だけでは動かない |
-| 2 | Awai OS の ARM64 イメージを Mac で動かす（1 が駄目なとき） | 5 → 1 | コピーの承認がない |
-| 3 | Cuttlefish 用の Awai OS を作る | OS の画面も試せる | gad の空きが足りない |
+| 1 | Cuttlefish で 89 項目の画面試験を動かす | 違いが 5 → 0 | 試験を移せない |
+| 2 | Cuttlefish 用の Awai OS を作る | OS の画面も試せる | gad の空きが足りない |
 
 ## 出典
 

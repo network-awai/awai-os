@@ -275,8 +275,9 @@ which needs nobody. Only a change of a `RESERVED` kind goes to the owner, togeth
 
 ```bash
 node emulators.mts check
+node emulators.mts use --role ui           # the environment decided for the job
 node emulators.mts rank --role ui          # or pc-image
-node emulators.mts fidelity --test emulator-5554 --target <adb serial of the PC>   # read only
+node emulators.mts fidelity --test <adb serial> --target <adb serial of the PC>   # read only
 ```
 
-A hard criterion that is "no" drops an environment. "unknown" is never counted as yes. The reading feeds the blocker `b-ui-test-fidelity`. `emulator-ontology.mts` has the OSDK objects; `emulators.mts objects` prints the rows. The comparison itself is `docs/research/emulator-comparison-20261211.md`.
+A hard criterion that is "no" drops an environment. "unknown" is never counted as yes. The reading feeds the blocker `b-ui-test-fidelity`. `emulator-ontology.mts` has the OSDK objects; `emulators.mts objects` prints the rows. The owner chose Cuttlefish for the UI checks on 2026-12-11 (`policies`). The comparison itself is `docs/research/emulator-comparison-20261211.md`.

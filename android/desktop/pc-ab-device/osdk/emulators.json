@@ -19,6 +19,9 @@
     "host": "We have a machine that can run it (21mbp: Apple M1 Max; gad: x86_64 Linux with KVM)",
     "installed": "Already on one of those machines"
   },
+  "policies": [
+    {"policyId": "ui-cuttlefish", "role": "ui", "environmentId": "cuttlefish", "decidedBy": "owner", "decidedAt": "2026-12-11T11:00:00Z", "scope": "Daily screen and input checks of Home, Yotei and Torihiki run on Cuttlefish on gad: crosvm, gfxstream_guest_angle, 1920x1080, 160 dpi, with the WebView of the RC under test", "exceptions": "The Android Emulator only for a check that cannot run on Cuttlefish yet, named in the result. QEMU boots the release image, and the PC is checked before shipping."}
+  ],
   "runs": [
     {"runId": "cf-crosvm-gpu-webview157", "envId": "cuttlefish", "vmm": "crosvm", "gpuMode": "gfxstream_guest_angle", "at": "2026-12-11T10:44:30Z", "ok": true, "launchSeconds": 16.3, "frameMs50": 5, "frameMs95": 5, "jankyPercent": 0, "frames": 321, "settingsStartMs": 391, "homeStartMs": 910, "android": "17", "webview": "157", "abi": "x86_64", "note": "AOSP image with RC 132's WebView put in /product; five of five facts as on the PC"},
     {"runId": "cf-crosvm-gpu", "envId": "cuttlefish", "vmm": "crosvm", "gpuMode": "gfxstream_guest_angle", "at": "2026-12-11T10:38:40Z", "ok": true, "launchSeconds": 15.9, "frameMs50": 5, "frameMs95": 5, "jankyPercent": 0, "frames": 320, "settingsStartMs": 411, "homeStartMs": 761, "android": "17", "webview": "149", "abi": "x86_64", "note": ""},
@@ -35,8 +38,8 @@
      "next": "Start the image on 21mbp and read its WebView version", "sources": ["https://developer.android.com/studio/releases/emulator", "android/avd/README.md"]},
     {"envId": "cuttlefish", "name": "Cuttlefish", "hostId": "gad", "setupHours": 3,
      "values": {"android17": "yes", "awaiImage": "partial", "x86_64": "yes", "screen": "yes", "debugAccess": "yes", "uefi": "partial", "ownSecureBootKeys": "unknown", "tpm2": "unknown", "graphicsDriver": "yes", "host": "yes", "installed": "yes"},
-     "basis": "Run on gad on 2026-12-11 (see runs): the upstream Android 17 image built for AWAI-4240, with Awai Home installed and RC 132's WebView 157, matched the PC in all five facts. gfxstream_guest_angle draws on gad's AMD GPU. It is not yet an Awai OS image: that target is in the pinned source and needs disk to build. crosvm's own sandbox is off because gad restricts user namespaces. The browser view needs the cuttlefish-user package.",
-     "next": "Run the UI check suite on it", "sources": ["https://source.android.com/docs/devices/cuttlefish/get-started", "https://source.android.com/docs/devices/cuttlefish/gpu"]},
+     "basis": "Run on gad on 2026-12-11 (see runs): the upstream Android 17 image built for AWAI-4240, with Awai Home installed and RC 132's WebView 157, matched the PC in all five facts. gfxstream_guest_angle draws on gad's AMD GPU. The Mac drove it on 2026-12-11 with adb and the WebView inspector through an ssh tunnel. It is not yet an Awai OS image: that target is in the pinned source and needs disk to build. crosvm's own sandbox is off because gad restricts user namespaces. The browser view needs the cuttlefish-user package.",
+     "next": "Move the UI check suite to it", "sources": ["https://source.android.com/docs/devices/cuttlefish/get-started", "https://source.android.com/docs/devices/cuttlefish/gpu"]},
     {"envId": "crosvm", "name": "crosvm alone", "hostId": "gad", "setupHours": 12,
      "values": {"android17": "unknown", "awaiImage": "unknown", "x86_64": "yes", "screen": "yes", "debugAccess": "unknown", "uefi": "unknown", "ownSecureBootKeys": "unknown", "tpm2": "partial", "graphicsDriver": "yes", "host": "yes", "installed": "no"},
      "basis": "The engine Cuttlefish used in the runs of 2026-12-11, so its speed is measured there; alone it still has to be given a disk layout and firmware. Its options take a firmware file and flash for UEFI variables, but a firmware that gives our GBL Secure Boot and a TPM has not been found. vTPM is a build feature. The RC has virtio drivers.",
