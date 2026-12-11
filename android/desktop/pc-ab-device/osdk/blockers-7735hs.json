@@ -5960,11 +5960,16 @@
           "at": "2026-12-11T09:52:49Z",
           "measured": 15,
           "note": "Release is the constraint: each tick adds a fix and none leaves. tick-156 therefore prepares a candidate instead of looking for more: Home v25 rebuilt from aeb8c94d (unsigned, sha256 4735cb32...), carrying all eight Home fixes, and one full suite run on that commit (89 checks, running). It replaces tick-149's candidate."
+        },
+        {
+          "at": "2026-12-11T10:11:40Z",
+          "measured": 15,
+          "note": "The count is of fixes found on WebView 124; the PC has 157 (b-ui-test-fidelity), so some may matter less there. Two tried on desktop Chrome 158 as a stand-in: D110 does not occur there even before the fix, D111 does and the fix works. The other 13 have not been tried. Count unchanged: all 15 are still unreleased."
         }
       ],
       "measured": 15,
-      "measuredAt": "2026-12-11T09:52:49Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-156"
+      "measuredAt": "2026-12-11T10:11:40Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-157"
     },
     {
       "blockerId": "b-linked-pc-lockout",
