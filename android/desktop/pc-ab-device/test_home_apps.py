@@ -392,6 +392,14 @@ class HomeDefault(unittest.TestCase):
         java = (BUILD_PY.parent.parent / "packages/awai-system-bars/android/network/awai/systembars/SystemBars.java").read_text()
         self.assertNotRegex(java, r"BarsAppearance\((\w+),\s*\1\)")
 
+    def test_native_screens_have_no_hardcoded_japanese(self):
+        # AWAI-4358 D101: the approval dialog for signing with the account was Japanese in every language.
+        root = BUILD_PY.parent
+        for name in ("home/src/network/awai/home/AccountBrokerActivity.java", "home/src/network/awai/home/AppearanceActivity.java", "shared/src/network/awai/platform/HostActivity.java"):
+            code = "\n".join(line.split("//")[0] for line in (root / name).read_text().splitlines())
+            self.assertNotRegex(code, "\"[^\"\\n]*[\u3040-\u30ff\u4e00-\u9fff]", name)
+        self.assertIn('android:label="@string/home_account_title"', BUILD_PY.read_text())
+
     def test_appearance_screen_keyboard_focus(self):
         # AWAI-4358 D100: a visible focus ring, the insets outside the scroller, and a title in the user's language.
         java = (BUILD_PY.parent / "home/src/network/awai/home/AppearanceActivity.java").read_text()

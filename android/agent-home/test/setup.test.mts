@@ -609,3 +609,20 @@ test("D33: datetime step shows the clock and the zone offset, not the zone id tw
   assert.match(dateTimeSummary("Asia/Tokyo", "ja-JP", at), /13:54/);
   assert.equal(dateTimeSummary("Not/AZone", "ja-JP", at), "Not/AZone");
 });
+
+test("AWAI-4358 D101: what setup says when it fails follows the device language", () => {
+  const J = /[\u3040-\u30ff\u4e00-\u9fff]/;
+  for (const [locale, japanese] of [["en-US", false], ["fr-FR", false], ["ja-JP", true]] as const) {
+    for (const isPC of [true, false]) {
+      const snap = JSON.stringify({ isPC, locale, stage: 1, account: "deferred", complete: false });
+      const said: string[] = [];
+      const host = { pcSetupSnapshot: () => (isPC ? snap : null), setupSnapshot: () => snap, pcSetupTransition: () => false, setupTransition: () => false };
+      const c = createSetupController({ host: host as any, identity: createMockIdentity(), notify: (m) => said.push(m), requestRender: () => {} });
+      assert.equal(c.next(), false);
+      assert.equal(said.length, 1);
+      assert.equal(J.test(said[0]), japanese, said[0]);
+    }
+  }
+  const src = fs.readFileSync(new URL("../src/AgentSetup.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(src.replace(/^\s*\/\/.*$/gm, ""), J);
+});

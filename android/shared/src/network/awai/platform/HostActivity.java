@@ -488,7 +488,7 @@ public abstract class HostActivity extends Activity {
     private UpdatePolicy.Approval loadApproval(){return AutoUpdater.approval(this);}
     private boolean changeAutoUpdateApproval(java.util.function.UnaryOperator<UpdatePolicy.Approval> change){
         if(AutoUpdater.changeApproval(this,change))return true;
-        message("自動更新の設定を保存できませんでした。");
+        message(Strings.get(this, "store_msg_auto_update_save_failed"));
         return false;
     }
     /** Native, outside page control. Allow is armed after 600 ms, as in the consent dialog. */

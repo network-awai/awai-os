@@ -16,4 +16,9 @@
     <string name="home_appearance_android_settings">Android の設定を開く</string>
     <string name="home_appearance_settings_unavailable">この端末では設定画面を開けません。Android の設定から確認してください。</string>
     <string name="home_setup_profile_transfer_note">プロフィールの転送はまだ利用できません。この端末で続けるか、あとで設定してください。</string>
+    <string name="home_account_title">Awai アカウント</string>
+    <string name="home_account_bind">%1$s の端末鍵をこのアカウントに登録しますか？\n\n%2$s</string>
+    <string name="home_account_share">%1$s のスナップショット共有票に署名しますか？\n\n宛先 %2$s</string>
+    <string name="home_account_cancel">キャンセル</string>
+    <string name="home_account_approve">承認</string>
 </resources>
