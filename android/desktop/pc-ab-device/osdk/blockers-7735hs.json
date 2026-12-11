@@ -5771,8 +5771,8 @@
           "needsOwner": false,
           "costHours": 1.5,
           "delta": 0,
-          "state": "proposed",
-          "basis": "running since 2026-12-11; valid for RC 133 only if its Home is built from the same client and agent-home sources"
+          "state": "done",
+          "basis": "workspaces/claude/awai-home-ui-loop/tick-156/README.md (2026-12-11T09:53:45Z to 11:05:59Z): 89 PASS, 0 FAIL, 0 UNRELIABLE in one unbroken run on aeb8c94d; valid for RC 133 only if its Home is built from the same client and agent-home sources"
         }
       ],
       "history": [
@@ -5985,11 +5985,16 @@
           "at": "2026-12-11T10:11:40Z",
           "measured": 15,
           "note": "The count is of fixes found on WebView 124; the PC has 157 (b-ui-test-fidelity), so some may matter less there. Two tried on desktop Chrome 158 as a stand-in: D110 does not occur there even before the fix, D111 does and the fix works. The other 13 have not been tried. Count unchanged: all 15 are still unreleased."
+        },
+        {
+          "at": "2026-12-11T11:05:59Z",
+          "measured": 15,
+          "note": "Unchanged at 15 until a release. tick-156/full finished on aeb8c94d in one unbroken run: 89 PASS, 0 FAIL, 0 UNRELIABLE (09:53:45Z to 11:05:59Z; tick-156/README.md). Action suite-aeb8c94d marked done; valid for RC 133 only if its Home is built from the same client and agent-home sources."
         }
       ],
       "measured": 15,
-      "measuredAt": "2026-12-11T10:11:40Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-157"
+      "measuredAt": "2026-12-11T11:05:59Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-156"
     },
     {
       "blockerId": "b-linked-pc-lockout",
@@ -6087,9 +6092,9 @@
       "comparator": "<=",
       "threshold": 0,
       "probe": "suite.sh result.txt FAIL lines reclassified by rerun with readiness waits (tick-105 method: before/after logs)",
-      "measured": 1,
-      "measuredAt": "2026-12-11T08:36:54Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-149",
+      "measured": 0,
+      "measuredAt": "2026-12-11T11:05:59Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-156/README.md",
       "actions": [
         {
           "actionId": "readiness-waits-105",
@@ -6237,6 +6242,11 @@
           "at": "2026-12-11T08:36:54Z",
           "measured": 1,
           "note": "tick-149: the full suite on 60a99da6 gave 85 PASS, 1 FAIL (D80), a false FAIL: the tick-145 probe had been saved over ytime.sh, which D80 runs (found by the Awai OS session). Restored; D80 passes alone. It stays 1 until a full run measures 0."
+        },
+        {
+          "at": "2026-12-11T11:05:59Z",
+          "measured": 0,
+          "note": "tick-156/full: 89 of 89 PASS in one unbroken run on aeb8c94d (09:53:45Z to 11:05:59Z), 0 FAIL, 0 UNRELIABLE (tick-156/README.md, tick-156/full/result.txt). False FAILs per release run back to 0."
         }
       ]
     },
