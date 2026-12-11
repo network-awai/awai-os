@@ -2277,8 +2277,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-11T02:29:09Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-138",
+      "measuredAt": "2026-12-11T02:39:20Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-139",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2519,6 +2519,16 @@
           "delta": 0,
           "state": "done",
           "basis": "emulator-5554: focus was invisible on Back and the third button sat behind the taskbar before, ring and full view after; suite check D100 (fails on tick-136's Home)"
+        },
+        {
+          "actionId": "messages-language",
+          "label": "Setup's failure messages and the account approval dialog follow the device language",
+          "step": "network-awai/awai-os claude/awai-4358-broker",
+          "needsOwner": false,
+          "costHours": 0.8,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554: Japanese on an en-US device before, English after, Japanese kept on ja-JP; suite check D101. The approval dialog was checked in the APK's resources only"
         }
       ],
       "history": [
@@ -2941,6 +2951,11 @@
           "at": "2026-12-11T02:29:09Z",
           "measured": 0.8,
           "note": "tick-138 new Home angle (the native Appearance screen with a keyboard) found 1, D100. Window Home probe ticks 126, 129, 131, 133, 138 = 1+1+1+0+1 = 4/5 = 0.8."
+        },
+        {
+          "at": "2026-12-11T02:39:20Z",
+          "measured": 0.8,
+          "note": "tick-139 new Home angle (text fixed in Japanese on native screens and in setup) found 1, D101. Window Home probe ticks 129, 131, 133, 138, 139 = 1+1+0+1+1; tick-126's 1 leaves. 4/5 = 0.8."
         }
       ]
     },
@@ -5641,11 +5656,16 @@
           "at": "2026-12-11T02:29:09Z",
           "measured": 4,
           "note": "RC 1796450132 published 2026-12-11T02:26:40Z with Home v24 (1d377c0a), which contains D79-D96. After it: D97, D98 (Torihiki), D99 (Home, Yotei, Torihiki), D100 (Home). Counts publication from the source revision; Yotei and Torihiki are not in the RC, so their fixes do not reach a device this way. Not read back on 609cbf."
+        },
+        {
+          "at": "2026-12-11T02:39:20Z",
+          "measured": 5,
+          "note": "D101 (Home: setup messages and account approval dialog in Japanese for everyone) added to D97-D100. At the threshold of 5: the next fix exceeds it. RC 132 carries none of the five."
         }
       ],
-      "measured": 4,
-      "measuredAt": "2026-12-11T02:29:09Z",
-      "measureSource": "release awai-meiji-7735hs-1796450132"
+      "measured": 5,
+      "measuredAt": "2026-12-11T02:39:20Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-139"
     },
     {
       "blockerId": "b-linked-pc-lockout",

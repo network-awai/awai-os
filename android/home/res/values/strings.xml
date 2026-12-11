@@ -16,4 +16,9 @@
     <string name="home_appearance_android_settings">Open Android Settings</string>
     <string name="home_appearance_settings_unavailable">Cannot open this settings screen on this device. Check Android Settings instead.</string>
     <string name="home_setup_profile_transfer_note">Profile transfer is not available yet. Continue on this device or set it up later.</string>
+    <string name="home_account_title">Awai account</string>
+    <string name="home_account_bind">Register the %1$s device key with this account?\n\n%2$s</string>
+    <string name="home_account_share">Sign the %1$s snapshot share?\n\nRecipient: %2$s</string>
+    <string name="home_account_cancel">Cancel</string>
+    <string name="home_account_approve">Approve</string>
 </resources>

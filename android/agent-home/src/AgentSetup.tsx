@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   getSetupCopy,
+  setupText,
   networkSummary,
   stepOrder,
   type SetupController,
@@ -206,7 +207,7 @@ export function AgentSetup({
   if (view.kind === "loading-account") {
     return (
       <section className="ah-setup-message" role="status">
-        <p>アカウントを確認しています…</p>
+        <p>{setupText(view.lang).loadingAccount}</p>
       </section>
     );
   }
@@ -215,7 +216,7 @@ export function AgentSetup({
     return (
       <section className="ah-setup-message" role="alert">
         <p className="ah-error">
-          アカウント状態を確認できません。保存領域を確認して再起動してください。
+          {setupText(view.lang).relinkError}
         </p>
       </section>
     );
@@ -226,8 +227,8 @@ export function AgentSetup({
       <section className="ah-setup-message" role="alert">
         <p className="ah-error">
           {view.isPC
-            ? "PC の初期設定を読み取れません。ホームを開く前に再起動して確認してください。"
-            : "Android の初期設定を読み取れません。ホームを開く前に再起動して確認してください。"}
+            ? setupText(view.lang).missingPC
+            : setupText(view.lang).missing}
         </p>
       </section>
     );

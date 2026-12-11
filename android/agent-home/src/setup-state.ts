@@ -146,9 +146,9 @@ export interface SetupMountOptions {
 
 export type SetupViewState =
   | { show: false }
-  | { show: true; kind: "loading-account" }
-  | { show: true; kind: "relink-error" }
-  | { show: true; kind: "missing-snapshot"; isPC: boolean }
+  | { show: true; kind: "loading-account"; lang: SetupLang }
+  | { show: true; kind: "relink-error"; lang: SetupLang }
+  | { show: true; kind: "missing-snapshot"; isPC: boolean; lang: SetupLang }
   | {
       show: true;
       kind: "wizard";
@@ -225,6 +225,40 @@ export function timeZoneSummary(timeZone: string, now: Date = new Date()): strin
 // default resources (android/*/res/values) and client.js resolveStoreLocale. A missing locale still means Japanese.
 export function setupLang(locale: string | undefined): SetupLang {
   return String(locale ?? "ja").toLowerCase().startsWith("ja") ? "ja" : "en";
+}
+
+// AWAI-4358 D101: what setup says when a step fails or cannot be read. These were Japanese in every language.
+const SETUP_TEXT = {
+  ja: {
+    incompletePC: "設定を完了できません。接続と画面ロック、言語と日時を確認してください。",
+    incomplete: "設定を完了できません。接続と画面ロックを確認してください。",
+    loadingAccount: "アカウントを確認しています…",
+    relinkError: "アカウント状態を確認できません。保存領域を確認して再起動してください。",
+    missingPC: "PC の初期設定を読み取れません。ホームを開く前に再起動して確認してください。",
+    missing: "Android の初期設定を読み取れません。ホームを開く前に再起動して確認してください。",
+  },
+  en: {
+    incompletePC: "Setup can't finish yet. Check the connection, screen lock, language, and date and time.",
+    incomplete: "Setup can't finish yet. Check the connection and screen lock.",
+    loadingAccount: "Checking your account…",
+    relinkError: "Can't check your account. Check the storage, then restart.",
+    missingPC: "Can't read this PC's setup. Restart it, then open Home again.",
+    missing: "Can't read this device's setup. Restart it, then open Home again.",
+  },
+} as const;
+
+export function setupText(lang: SetupLang): (typeof SETUP_TEXT)[SetupLang] {
+  return SETUP_TEXT[lang];
+}
+
+// Without a snapshot there is no device locale to go by: use the page language, which client.js sets.
+function snapshotLang(s: SetupSnapshot | null): SetupLang {
+  if (s) return setupLang(s.locale);
+  return setupLang(
+    (typeof document !== "undefined" && document.documentElement.lang) ||
+      (typeof navigator !== "undefined" && navigator.language) ||
+      undefined,
+  );
 }
 
 export function parseSnapshotJson(raw: string | null | undefined): SetupSnapshot | null {
@@ -594,7 +628,7 @@ export function createSetupController(options: SetupMountOptions): SetupControll
     const transition = ui.accountLink && action === "linked" ? "link-after-setup" : action;
     if (pc) {
       if (!s || !host?.pcSetupTransition?.(transition, s.stage)) {
-        notify("設定を完了できません。接続と画面ロック、言語と日時を確認してください。");
+        notify(setupText(snapshotLang(s)).incompletePC);
         return false;
       }
       resetDetailAndLink();
@@ -602,7 +636,7 @@ export function createSetupController(options: SetupMountOptions): SetupControll
       return true;
     }
     if (!s || !host?.setupTransition?.(transition, s.stage)) {
-      notify("設定を完了できません。接続と画面ロックを確認してください。");
+      notify(setupText(snapshotLang(s)).incomplete);
       return false;
     }
     resetDetailAndLink();
@@ -615,13 +649,13 @@ export function createSetupController(options: SetupMountOptions): SetupControll
     let s = pc ? readPC() : readMobile();
     if (s?.account === "linked" && !identity?.account) {
       if (identity?.state.status === "loading") {
-        return { show: true, kind: "loading-account" };
+        return { show: true, kind: "loading-account", lang: setupLang(s.locale) };
       }
       const relinkOk = pc
         ? Boolean(host?.pcSetupTransition?.("relink", s.stage))
         : Boolean(host?.setupTransition?.("relink", s.stage));
       if (!relinkOk) {
-        return { show: true, kind: "relink-error" };
+        return { show: true, kind: "relink-error", lang: setupLang(s.locale) };
       }
       s = pc ? readPC() : readMobile();
     }
@@ -629,7 +663,7 @@ export function createSetupController(options: SetupMountOptions): SetupControll
       return { show: false };
     }
     if (!s) {
-      return { show: true, kind: "missing-snapshot", isPC: pc };
+      return { show: true, kind: "missing-snapshot", isPC: pc, lang: snapshotLang(null) };
     }
     if (s.stage !== preAgentAccessStage(pc)) {
       ui.agentAccessStep = false;
@@ -666,8 +700,8 @@ export function createSetupController(options: SetupMountOptions): SetupControll
     if (!s) {
       notify(
         pc
-          ? "設定を完了できません。接続と画面ロック、言語と日時を確認してください。"
-          : "設定を完了できません。接続と画面ロックを確認してください。",
+          ? setupText(snapshotLang(s)).incompletePC
+          : setupText(snapshotLang(s)).incomplete,
       );
       return false;
     }
