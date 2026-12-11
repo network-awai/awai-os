@@ -117,6 +117,16 @@
   .empty { padding:1.5rem 0; }
   @media (prefers-color-scheme:dark) { .static-icon { filter:invert(1); } }
   @media (min-width:50em) { .page { padding:2rem; } .app-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } .home .app-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  /* AWAI-4358 D109: with the on-screen keyboard up in a short window, All apps had 140px left and the title took it, so
+     a search's results were behind the keyboard. Not tied to focus: a tap on a result moves focus and must not move the tile. */
+  @media (max-height:12rem) {
+    .page:has(> .app-grid):not(.home) { padding-block:.5rem; gap:.5rem;
+      > .app-bar { display:none; }
+      > .search-box { min-block-size:48px; padding-block:.25rem; }
+      > .search-box input { margin-block:-.25rem; }
+      .icon-box { inline-size:40px; block-size:40px; }
+    }
+  }
   .home-cards { display:flex; flex-direction:column; gap:.75rem; min-inline-size:0; }
   .home-cards > .card { min-inline-size:0; text-align:start; }
   .home-actions { display:flex; flex-direction:column; gap:.75rem; min-inline-size:0; }

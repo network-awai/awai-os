@@ -2277,8 +2277,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 1,
-      "measuredAt": "2026-12-11T07:20:42Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-148",
+      "measuredAt": "2026-12-11T09:17:12Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-153",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2569,6 +2569,16 @@
           "delta": 0,
           "state": "done",
           "basis": "emulator-5554: cut off in All apps before, whole after; suite check D107 (fails on tick-146's Home)"
+        },
+        {
+          "actionId": "search-results-above-keyboard",
+          "label": "All apps' search results show above the on-screen keyboard in a short window",
+          "step": "network-awai/awai-os claude/awai-4358-d109",
+          "needsOwner": false,
+          "costHours": 0.6,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554 at 1024x600: label ended at 204 of 140px, now 133; suite check D109 (fails on tick-149's Home)"
         }
       ],
       "history": [
@@ -3016,6 +3026,11 @@
           "at": "2026-12-11T07:20:42Z",
           "measured": 1,
           "note": "tick-148 new Home angle (Tab through Home and All apps at 1280x800, 1024x600 and 800x600) found D107. Counted as 1. Window ticks 138, 139, 144, 146, 148 = 5/5 = 1.0."
+        },
+        {
+          "at": "2026-12-11T09:17:12Z",
+          "measured": 1,
+          "note": "tick-153 new Home angle (All apps' search with the on-screen keyboard in a 1024x600 window) found D109. Window ticks 139, 144, 146, 148, 153 = 5/5 = 1.0."
         }
       ]
     },
@@ -3035,8 +3050,8 @@
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
       "measured": 0.4,
-      "measuredAt": "2026-12-11T08:52:16Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-150",
+      "measuredAt": "2026-12-11T09:17:12Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-153",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -3298,6 +3313,11 @@
           "at": "2026-12-11T08:52:16Z",
           "measured": 0.4,
           "note": "tick-150 new Itonami angle (Yotei and Torihiki in a 1024x600 window) found D108. Counted as 1. Window ticks 135, 143, 145, 147, 150 = 0+0+0+1+1 = 2/5 = 0.4."
+        },
+        {
+          "at": "2026-12-11T09:17:12Z",
+          "measured": 0.4,
+          "note": "tick-153 new Itonami angle (Torihiki's order fields with the on-screen keyboard at 1024x600): no defect. Window ticks 143, 145, 147, 150, 153 = 0+0+1+1+0 = 2/5 = 0.4."
         }
       ]
     },
@@ -5816,11 +5836,16 @@
           "at": "2026-12-11T08:52:16Z",
           "measured": 12,
           "note": "D108 (Yotei) added: 7 in Home, 5 in Yotei, Torihiki and the Store, which no RC ships. Over the threshold of 5. A Home built from main still leaves 5, the threshold; the next fix outside Home puts it over whatever the RC does."
+        },
+        {
+          "at": "2026-12-11T09:17:12Z",
+          "measured": 13,
+          "note": "D109 (Home) added: 8 in Home, 5 in Yotei, Torihiki and the Store. The Home v25 candidate from tick-149 (60a99da6) lacks D109."
         }
       ],
-      "measured": 12,
-      "measuredAt": "2026-12-11T08:52:16Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-150"
+      "measured": 13,
+      "measuredAt": "2026-12-11T09:17:12Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-153"
     },
     {
       "blockerId": "b-linked-pc-lockout",

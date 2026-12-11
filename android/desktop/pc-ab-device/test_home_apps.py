@@ -424,6 +424,13 @@ class HomeDefault(unittest.TestCase):
         self.assertIn("new ResizeObserver(", body)
         self.assertIn("e.scrollIntoView({block:'nearest'})", body)
 
+    def test_search_results_show_above_the_keyboard(self):
+        # AWAI-4358 D109: in a short window the on-screen keyboard covered what All apps' search found.
+        css = (BUILD_PY.parent / "client/client.css").read_text()
+        block = css.split("@media (max-height:12rem) {", 1)[1].split("\n  }", 1)[0]
+        self.assertIn(".page:has(> .app-grid):not(.home)", block)
+        self.assertIn("> .app-bar { display:none; }", block)
+
     def test_scroll_keys_reach_home(self):
         # AWAI-4358 D105: Home scrolls inside .ah-root; with nothing in it focused the scroll keys did nothing.
         js = (BUILD_PY.parent / "client/client.js").read_text()
