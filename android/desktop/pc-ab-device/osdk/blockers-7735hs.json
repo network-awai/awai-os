@@ -5684,6 +5684,16 @@
           "delta": 0,
           "state": "done",
           "basis": "emulator-5554: dark icons on a dark bar in Home, Yotei and Torihiki before, light icons after; suite check D99"
+        },
+        {
+          "actionId": "suite-aeb8c94d",
+          "label": "Full UI suite in one run on main aeb8c94d, for RC 133",
+          "step": "workspaces/claude/awai-home-ui-loop/tick-156",
+          "needsOwner": false,
+          "costHours": 1.5,
+          "delta": 0,
+          "state": "proposed",
+          "basis": "running since 2026-12-11; valid for RC 133 only if its Home is built from the same client and agent-home sources"
         }
       ],
       "history": [
@@ -5886,11 +5896,16 @@
           "at": "2026-12-11T09:50:06Z",
           "measured": 15,
           "note": "D111 (Yotei) added: 8 in Home, 7 outside (Torihiki D97, D98, D106; Store D102, D110; Yotei D108, D111)."
+        },
+        {
+          "at": "2026-12-11T09:52:49Z",
+          "measured": 15,
+          "note": "Release is the constraint: each tick adds a fix and none leaves. tick-156 therefore prepares a candidate instead of looking for more: Home v25 rebuilt from aeb8c94d (unsigned, sha256 4735cb32...), carrying all eight Home fixes, and one full suite run on that commit (89 checks, running). It replaces tick-149's candidate."
         }
       ],
       "measured": 15,
-      "measuredAt": "2026-12-11T09:50:06Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-155"
+      "measuredAt": "2026-12-11T09:52:49Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-156"
     },
     {
       "blockerId": "b-linked-pc-lockout",
