@@ -406,6 +406,12 @@ class HomeDefault(unittest.TestCase):
         self.assertNotIn("setEnabled(false)", java)
         self.assertIn("status.requestRectangleOnScreen(", java)
 
+    def test_scroll_keys_reach_home(self):
+        # AWAI-4358 D105: Home scrolls inside .ah-root; with nothing in it focused the scroll keys did nothing.
+        js = (BUILD_PY.parent / "client/client.js").read_text()
+        self.assertIn("['PageDown','PageUp','Home','End'].includes(e.key)", js)
+        self.assertIn("s.contains(e.target)&&!e.target.closest('.ah-dock')", js)
+
     def test_search_focus_ring_is_on_the_box(self):
         # AWAI-4358 D104: the ring was a square drawn around the bare input inside the rounded search box.
         css = (BUILD_PY.parent / "client/client.css").read_text()

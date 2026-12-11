@@ -2277,8 +2277,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-11T06:09:23Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-144",
+      "measuredAt": "2026-12-11T06:44:55Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-146",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2549,6 +2549,16 @@
           "delta": 0,
           "state": "done",
           "basis": "emulator-5554, light and dark: a square around the bare input before, around the box after; suite check D104 (fails on 12901a77)"
+        },
+        {
+          "actionId": "home-scroll-keys",
+          "label": "PageDown, PageUp, Home and End scroll Home",
+          "step": "network-awai/awai-os claude/awai-4358-homekeys",
+          "needsOwner": false,
+          "costHours": 0.4,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554, nothing focused and dock focused: no scroll before, scrolls after; suite check D105 (fails on tick-144's Home)"
         }
       ],
       "history": [
@@ -2986,6 +2996,11 @@
           "at": "2026-12-11T06:09:23Z",
           "measured": 0.8,
           "note": "tick-144 new Home angle (a real lock and unlock with a PIN): state and focus come back, but its screenshots showed D104 (the search field's focus ring). Counted as 1. Window ticks 131, 133, 138, 139, 144 = 1+0+1+1+1 = 4/5 = 0.8."
+        },
+        {
+          "at": "2026-12-11T06:44:55Z",
+          "measured": 0.8,
+          "note": "tick-146 new Home angle (scroll keys and Tab on a hardware keyboard) found D105: PageDown, PageUp, Home and End did nothing on Home. Counted as 1. Window ticks 133, 138, 139, 144, 146 = 0+1+1+1+1 = 4/5 = 0.8."
         }
       ]
     },
@@ -5731,11 +5746,16 @@
           "at": "2026-12-11T06:11:25Z",
           "measured": 8,
           "note": "Redefined the probe; the value stays 8 and the threshold stays 5. The recorded command matched no commit subject (it looked for 'D<n>)'), and it started from the release tag, which for RC 132 is da45b3de while its Home is 1d377c0a: from the tag, D97 to D99 would have been counted as delivered. By route: 5 in Home (D99, D100, D101, D103, D104), which the RC ships; 3 in Torihiki and the Store (D97, D98, D102), which no RC ships, so no RC takes the value below 3. The Home v25 candidate takes it to 4. What stands before the next RC is gad's free disk: read 49.2 GiB at 2026-12-11T06:10Z against b-gad-disk-4349's 55 (not edited here)."
+        },
+        {
+          "at": "2026-12-11T06:44:55Z",
+          "measured": 9,
+          "note": "D105 (Home) added; 6 of the 9 are in Home. Over the threshold of 5. The Home v25 candidate (12901a77) carries neither D104 nor D105, so a release with it would leave 5."
         }
       ],
-      "measured": 8,
-      "measuredAt": "2026-12-11T06:11:25Z",
-      "measureSource": "git log 1d377c0a..80d1582f"
+      "measured": 9,
+      "measuredAt": "2026-12-11T06:44:55Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-146"
     },
     {
       "blockerId": "b-linked-pc-lockout",

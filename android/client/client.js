@@ -113,6 +113,11 @@ function navigate(next) { const from=route; if(next!==from)pageShownAt=performan
 // Escape leaves All apps like the back button; in a search field that has text it only clears the text (the browser does that).
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented||mode!=='home'||route!=='apps'||document.querySelector('dialog[open]'))return;
   if(e.target instanceof HTMLInputElement&&e.target.type==='search'&&e.target.value)return; e.preventDefault(); navigate('home');});
+// AWAI-4358 D105: Home scrolls inside .ah-root, not the document, so PageDown, PageUp, Home and End did nothing there until
+// a control in it had focus (and never from the dock, which is fixed to the viewport). Send them to .ah-root in those cases.
+document.addEventListener('keydown',e=>{if(!['PageDown','PageUp','Home','End'].includes(e.key)||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||mode!=='home'||route!=='home'||document.querySelector('dialog[open]'))return;
+  const s=root.querySelector('.ah-root');if(!s||s.scrollHeight<=s.clientHeight||(s.contains(e.target)&&!e.target.closest('.ah-dock')))return;
+  e.preventDefault();const step=s.clientHeight*.875;s.scrollTo({top:e.key==='Home'?0:e.key==='End'?s.scrollHeight:s.scrollTop+(e.key==='PageDown'?step:-step)});});
 function page(title, back) { const p=el('section','page'); const bar=el('header','app-bar'); if(back){const b=button('‹',back,'back'); b.setAttribute('aria-label',copy().backAria);bar.append(b);} const h=el('h1','',title); h.tabIndex=-1;bar.append(h);p.append(bar);root.append(p);return p; }
 function search(parent,label,onInput) { const box=el('search','search-box'); const id='search-'+Math.random().toString(36).slice(2); const input=el('input');input.id=id;input.name='query';input.type='search';input.placeholder=label;input.setAttribute('aria-label',label);input.enterKeyHint='search';input.spellcheck=false;input.autocapitalize='none';input.value=query;input.addEventListener('input',()=>onInput(input.value));box.append(icon('search'),input);box.addEventListener('click',e=>{if(e.target!==input)input.focus();});parent.append(box);return input; }
 // AWAI-4358 D75: an All apps tile carries its package, so focus can follow the same app when its label changes and
