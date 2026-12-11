@@ -28,24 +28,36 @@ public final class AppearanceActivity extends Activity {
         b.setStateListAnimator(null);b.setElevation(0);b.setPadding(dp(24),0,dp(24),0);
         android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();shape.setCornerRadius(dp(28));
         int fill=kind==Kind.PRIMARY?color("primary",0xff1e50a2):kind==Kind.TONAL?color("container",0xffe1eaff):0;shape.setColor(fill);
-        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33808080),shape,shape));
+        android.graphics.drawable.GradientDrawable mask=new android.graphics.drawable.GradientDrawable();mask.setCornerRadius(dp(28));mask.setColor(0xffffffff);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33808080),shape,mask));b.setForeground(focusRing());
         b.setTextColor(kind==Kind.PRIMARY?color("on_primary",0xffffffff):kind==Kind.TONAL?color("text",0xff182332):color("primary",0xff1e50a2));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(kind==Kind.TEXT?-2:-1,-2);lp.topMargin=dp(8);lp.bottomMargin=dp(8);b.setOnClickListener(click);page.addView(b,lp);}
+    // AWAI-4358 D100: the same focus ring as the web pages (3dp primary, then a gap). The ripple's 20% grey was all a keyboard
+    // user got: hardly visible on the blue button, and nothing at all on Back, whose mask was the transparent fill.
+    private android.graphics.drawable.Drawable focusRing(){
+        android.graphics.drawable.GradientDrawable ring=new android.graphics.drawable.GradientDrawable(),gap=new android.graphics.drawable.GradientDrawable();
+        ring.setCornerRadius(dp(28));ring.setStroke(dp(3),color("primary",0xff1e50a2));
+        gap.setCornerRadius(dp(25));gap.setStroke(dp(3),color("background",0xffffffff));
+        android.graphics.drawable.LayerDrawable both=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ring,gap});both.setLayerInset(1,dp(3),dp(3),dp(3),dp(3));
+        android.graphics.drawable.StateListDrawable states=new android.graphics.drawable.StateListDrawable();states.addState(new int[]{android.R.attr.state_focused},both);return states;
+    }
     private void settings(Intent intent){try{startActivity(intent);}catch(Exception unavailable){Toast.makeText(this,str("home_appearance_settings_unavailable"),Toast.LENGTH_LONG).show();}}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().setDecorFitsSystemWindows(false);
         SystemBars.applyForUiMode(this, getResources().getConfiguration());
-        ScrollView scroll=new ScrollView(this);
+        ScrollView scroll=new ScrollView(this);scroll.setDefaultFocusHighlightEnabled(false); // it takes the first focus, and Android would tint the whole page
+        // AWAI-4358 D100: the insets go on a frame around the scroller. As the scroller's own padding they were not counted when
+        // it scrolled to the focused button, which stayed behind the taskbar, and the page ran under the status bar's clock.
+        FrameLayout frame=new FrameLayout(this);
         int bgId=getResources().getIdentifier("awai_background","color",getPackageName());
-        if(bgId!=0)scroll.setBackgroundColor(getColor(bgId));
-        scroll.setClipToPadding(false);
-        scroll.setOnApplyWindowInsetsListener((view, insets)->{
+        if(bgId!=0)frame.setBackgroundColor(getColor(bgId));
+        frame.setOnApplyWindowInsetsListener((view, insets)->{
             android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
             view.setPadding(bars.left,bars.top,bars.right,bars.bottom);
             return insets;
         });
-        LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(24),dp(16),dp(24),dp(24));scroll.addView(page);setContentView(scroll);
+        LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(24),dp(16),dp(24),dp(24));scroll.addView(page);frame.addView(scroll,new FrameLayout.LayoutParams(-1,-1));setContentView(frame);
         action(page,str("home_appearance_back"),Kind.TEXT,v->finish());
         text(page,str("home_appearance_title"),28);text(page,str("home_appearance_tagline"),16);
         ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.CENTER_CROP);

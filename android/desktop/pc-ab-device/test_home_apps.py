@@ -392,6 +392,15 @@ class HomeDefault(unittest.TestCase):
         java = (BUILD_PY.parent.parent / "packages/awai-system-bars/android/network/awai/systembars/SystemBars.java").read_text()
         self.assertNotRegex(java, r"BarsAppearance\((\w+),\s*\1\)")
 
+    def test_appearance_screen_keyboard_focus(self):
+        # AWAI-4358 D100: a visible focus ring, the insets outside the scroller, and a title in the user's language.
+        java = (BUILD_PY.parent / "home/src/network/awai/home/AppearanceActivity.java").read_text()
+        self.assertIn("b.setForeground(focusRing());", java)
+        self.assertIn("frame.addView(scroll,", java)
+        self.assertNotIn("scroll.setOnApplyWindowInsetsListener", java)
+        self.assertIn("scroll.setDefaultFocusHighlightEnabled(false);", java)
+        self.assertIn('android:name="network.awai.home.AppearanceActivity" android:exported="false" android:label="@string/home_appearance_title"', BUILD_PY.read_text())
+
     def test_torihiki_press_after_typing_is_not_lost(self):
         # AWAI-4358 D97: committing an entry redraws the ticket; during a press that removed the pressed control.
         js = (BUILD_PY.parent / "client/torihiki.js").read_text()

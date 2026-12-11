@@ -2250,11 +2250,16 @@
           "at": "2026-12-10T18:42:31Z",
           "measured": 0,
           "note": "tick-121: D90 (All apps and Store search found nothing after a typed space, full-width letters, or hiragana for a katakana name) found and fixed. 0 open."
+        },
+        {
+          "at": "2026-12-11T02:29:09Z",
+          "measured": 0,
+          "note": "tick-138: D100 found and fixed. 0 open."
         }
       ],
       "measured": 0,
-      "measuredAt": "2026-12-10T18:42:31Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-121"
+      "measuredAt": "2026-12-11T02:29:09Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-138"
     },
     {
       "blockerId": "b-home-ui-discovery",
@@ -2272,8 +2277,8 @@
         "how": "count Home-surface defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe a Home angle not probed before; regression re-runs, follow-ups, perf or invisible cleanups, unconfirmed observations and feature gaps are not counted. Defects in Yotei, Torihiki, Store or the shared client count in b-itonami-ui-discovery."
       },
       "measured": 0.8,
-      "measuredAt": "2026-12-11T01:25:49Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-133",
+      "measuredAt": "2026-12-11T02:29:09Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-138",
       "actions": [
         {
           "actionId": "new-probe-angle",
@@ -2504,6 +2509,16 @@
           "delta": 0,
           "state": "done",
           "basis": "emulator-5554, setup finished and account deferred: the host refused both 'linked' and 'link-after-setup' before, and accepts 'link-after-setup' after; suite check D96 (fails on v23's code). Real linking not tried."
+        },
+        {
+          "actionId": "appearance-focus",
+          "label": "The Appearance screen shows the focused button, keeps it above the taskbar, and is titled in the user's language",
+          "step": "network-awai/awai-os claude/awai-4358-appear",
+          "needsOwner": false,
+          "costHours": 0.6,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554: focus was invisible on Back and the third button sat behind the taskbar before, ring and full view after; suite check D100 (fails on tick-136's Home)"
         }
       ],
       "history": [
@@ -2921,6 +2936,11 @@
           "at": "2026-12-11T02:16:44Z",
           "measured": 0.8,
           "note": "tick-136: D99 found while looking at D98's dark screenshot, not in a new-angle probe, so the window stays."
+        },
+        {
+          "at": "2026-12-11T02:29:09Z",
+          "measured": 0.8,
+          "note": "tick-138 new Home angle (the native Appearance screen with a keyboard) found 1, D100. Window Home probe ticks 126, 129, 131, 133, 138 = 1+1+1+0+1 = 4/5 = 0.8."
         }
       ]
     },
@@ -5616,11 +5636,16 @@
           "at": "2026-12-11T02:16:44Z",
           "measured": 20,
           "note": "D98 (Torihiki field focus ring) and D99 (bar icons stay dark after a live switch to dark; in Home v24 too) added."
+        },
+        {
+          "at": "2026-12-11T02:29:09Z",
+          "measured": 4,
+          "note": "RC 1796450132 published 2026-12-11T02:26:40Z with Home v24 (1d377c0a), which contains D79-D96. After it: D97, D98 (Torihiki), D99 (Home, Yotei, Torihiki), D100 (Home). Counts publication from the source revision; Yotei and Torihiki are not in the RC, so their fixes do not reach a device this way. Not read back on 609cbf."
         }
       ],
-      "measured": 20,
-      "measuredAt": "2026-12-11T02:16:44Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-136"
+      "measured": 4,
+      "measuredAt": "2026-12-11T02:29:09Z",
+      "measureSource": "release awai-meiji-7735hs-1796450132"
     },
     {
       "blockerId": "b-linked-pc-lockout",
@@ -5666,7 +5691,7 @@
           "needsOwner": true,
           "costHours": 1,
           "delta": 1,
-          "state": "proposed",
+          "state": "done",
           "basis": "both carry the D95 fix, v24 also D96; needs the owner's signing keys and the decision on the 12/12 version"
         },
         {
@@ -5690,11 +5715,16 @@
           "at": "2026-12-11T01:25:49Z",
           "measured": 1,
           "note": "Home v24 (1d377c0a, D95 and D96 fixed): full suite 76 PASS, 0 FAIL, 0 UNRELIABLE in one run. Still 1: no published OTA carries the fix."
+        },
+        {
+          "at": "2026-12-11T02:29:09Z",
+          "measured": 0,
+          "note": "RC 1796450132 is published with Home v24 from 1d377c0a, which contains D95 (c5527267). From the release record; the installed unit was not read back, and devices still on RC 131 keep the defect until they update."
         }
       ],
-      "measured": 1,
-      "measuredAt": "2026-12-11T01:25:49Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-130"
+      "measured": 0,
+      "measuredAt": "2026-12-11T02:29:09Z",
+      "measureSource": "release awai-meiji-7735hs-1796450132"
     },
     {
       "blockerId": "b-suite-stale-checks",
