@@ -6384,6 +6384,64 @@
           "note": "Still 1. The Setup Wizard APK with the fix builds, but it is signed with a test key only and has not run. The platform signature waits for the owner to unlock 1Password, as RC 132 does."
         }
       ]
+    },
+    {
+      "blockerId": "b-store-catalog-expiry",
+      "issueKey": "AWAI-4412",
+      "blocks": [
+        "itonami-apps"
+      ],
+      "statement": "The newest published Itonami Store catalog (r114) and its pointer (sequence 5) expire on 2026-12-23. Renewing them is not enough for an older Store: the catalog bundled in its APK expires 30 days after the build, Catalog's constructor then throws catalog-expired (Catalog.java:43), and both ways to take a newer catalog (HostActivity.java:403, AutoUpdater.java:169) construct one first. Read from main acedb5c7, not run on a current Store.",
+      "metric": "days until the newest published Store catalog or its pointer expires, whichever is first",
+      "unit": "days",
+      "comparator": ">=",
+      "threshold": 14,
+      "probe": {
+        "kind": "git",
+        "how": "expiresAt of the highest store/distribution/*/catalog-rev*-raw.json and of store/latest/pointer-envelope.json on origin/main; the smaller, minus now, in days. Threshold 14 is about half of the 30-day life: time for the owner to sign. This loop's choice, not the owner's."
+      },
+      "actions": [
+        {
+          "actionId": "resign-catalog",
+          "label": "Publish a new catalog and pointer, signed with the catalog and pointer keys",
+          "step": "owner signs; then store/latest/README.md",
+          "needsOwner": true,
+          "costHours": 1,
+          "delta": 17.9,
+          "state": "blocked",
+          "basis": "blocked: needs the owner's keys. The decision queue belongs to the Awai OS session, which is asked to add it; until then it is held here, not hidden: it must not wait past 2026-12-22."
+        },
+        {
+          "actionId": "recover-after-bundle-expiry",
+          "label": "Let a Store whose bundled catalog has expired still take a newer, current, signed catalog; the expired one gives only the revision floor",
+          "step": "android/shared Catalog.java, then a build run with the clock past expiry",
+          "needsOwner": true,
+          "costHours": 3,
+          "delta": 0,
+          "state": "blocked",
+          "basis": "blocked: changes a trust rule, so the owner decides. Nothing expired could be installed from, as now. delta 0: it does not change the days left, it stops the expiry from locking a Store for good."
+        },
+        {
+          "actionId": "expired-page-action",
+          "label": "Give the expired page a way out (today it is text with no button)",
+          "step": "client.js renderView, after recover-after-bundle-expiry",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 0,
+          "state": "blocked",
+          "basis": "blocked by recover-after-bundle-expiry: a button would call a check that fails"
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-11T08:57:01Z",
+          "measured": 12.1,
+          "note": "defined in tick-151. The catalog lists Yotei 0.2.1 and Torihiki 0.1.0, without any fix merged after 2026-11-23."
+        }
+      ],
+      "measured": 12.1,
+      "measuredAt": "2026-12-11T08:57:01Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-151 (AWAI-4412)"
     }
   ]
 }
