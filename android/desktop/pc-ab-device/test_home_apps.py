@@ -381,12 +381,19 @@ class HomeDefault(unittest.TestCase):
         self.assertIn("if (keep && document.activeElement === document.body) restoreFocus(keep);", js)
         self.assertIn("const h = root.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }", js)
 
+    def test_torihiki_press_after_typing_is_not_lost(self):
+        # AWAI-4358 D97: committing an entry redraws the ticket; during a press that removed the pressed control.
+        js = (BUILD_PY.parent / "client/torihiki.js").read_text()
+        self.assertIn("if (pressing) window.addEventListener('mouseup', redraw, { once: true }); else redraw();", js)
+        # A submit button that still shows the old entry must not act on the new one.
+        self.assertIn("if (shown[0] !== state.qty || shown[1] !== state.level) draw(); else order();", js)
+
     def test_torihiki_ticket_flags_invalid_entries_before_any_request(self):
         # AWAI-4358 D64: 0, -5, 1.5 went into the order silently; buildTx refused them only after two consented reads.
         js = (BUILD_PY.parent / "client/torihiki.js").read_text()
         self.assertIn("if (i.value !== '' && i.checkValidity()) { delete state.bad[id]; set(i.valueAsNumber); } else { state.bad[id] = i.value; set(undefined); }", js)
         self.assertIn("if (Object.keys(state.bad ?? {}).length || !Number.isSafeInteger(state.qty) || !Number.isSafeInteger(state.level)) go.disabled = true;", js)
-        self.assertIn("n?.focus({ preventScroll: true })", js)
+        self.assertIn("const redraw = () => setTimeout(() => { if (i.isConnected) draw(); });", js)  # D97: draw() keeps the focus
 
     def test_any_render_keeps_the_search_focus(self):
         # AWAI-4358 D63: Home's own re-renders (identity, setup) replaced the search box after a relaunch and dropped focus.

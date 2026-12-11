@@ -2935,8 +2935,8 @@
         "how": "count Itonami-app defects first recorded in each of the last 5 tick READMEs of workspaces/claude/awai-home-ui-loop that probe an Itonami-app angle not probed before; regression re-runs, follow-ups (tick-68), perf or invisible cleanups (D54, D55), unconfirmed observations and feature gaps are not counted."
       },
       "measured": 1,
-      "measuredAt": "2026-12-10T20:17:26Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-123",
+      "measuredAt": "2026-12-11T01:49:25Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-134",
       "actions": [
         {
           "actionId": "probe-itonami-angles",
@@ -2997,6 +2997,16 @@
           "delta": 0,
           "state": "done",
           "basis": "two taps 0.12 s apart on Yotei's Delete: the event was gone in 2 of 3 positions before, 0 of 4 after; suite check D91"
+        },
+        {
+          "actionId": "ticket-press-after-typing",
+          "label": "Torihiki order ticket: the press or Tab that follows typing a quantity works",
+          "step": "network-awai/awai-os claude/awai-4358-tkedit",
+          "needsOwner": false,
+          "costHours": 0.7,
+          "delta": 0,
+          "state": "done",
+          "basis": "emulator-5554: 6 of 6 first presses lost before (type 3, press Sell: still Buy), 0 of 6 after, touch and mouse; suite check D97. Sign and send not tested (needs a device key)."
         }
       ],
       "history": [
@@ -3133,6 +3143,11 @@
           "at": "2026-12-10T20:17:26Z",
           "measured": 1,
           "note": "tick-123 new Itonami angle (fast double taps, a name of spaces) found D91: a double tap on Yotei's Delete erased the event unasked. Window Itonami ticks 108, 109, 112, 115, 123 = 1+0+1+2+1 = 5/5 = 1.0."
+        },
+        {
+          "at": "2026-12-11T01:49:25Z",
+          "measured": 1,
+          "note": "tick-134 new Itonami angle (entering an order in Torihiki with real typing and presses) found D97. Window Itonami ticks 109, 112, 115, 123, 134 = 0+1+2+1+1 = 5/5 = 1.0."
         }
       ]
     },
@@ -5551,11 +5566,16 @@
           "at": "2026-12-11T00:11:38Z",
           "measured": 17,
           "note": "D96 (a PC cannot link an account after setup) added. Home v23 (c5527267) has the defect, so it is for the Home after v23."
+        },
+        {
+          "at": "2026-12-11T01:49:25Z",
+          "measured": 18,
+          "note": "D97 (Torihiki: the press after typing is lost) added. It is in the Torihiki app, not in Home v23 or v24."
         }
       ],
-      "measured": 17,
-      "measuredAt": "2026-12-11T00:11:38Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-131"
+      "measured": 18,
+      "measuredAt": "2026-12-11T01:49:25Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-134"
     },
     {
       "blockerId": "b-linked-pc-lockout",

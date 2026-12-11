@@ -14,6 +14,12 @@ const READ = 'torihiki-read';
 const TRADE = 'torihiki-devnet-trade';
 const SERVICE = 'torihiki-devnet';
 const MAX_RESPONSE_BYTES = 65536;
+// AWAI-4358 D97: true while the mouse button (or the tap the browser turns into one) is down.
+let pressing = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('mousedown', () => { pressing = true; }, true);
+  window.addEventListener('mouseup', () => { pressing = false; }, true);
+}
 const MARKET_ID = Number(TORIHIKI_MARKET);
 
 // torihiki.auth/tx-fields has this many positions (f0..f49) at the engine the
@@ -571,7 +577,12 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
       // re-renders the ticket, so focus goes back to this field (it fell to <body> after Enter).
       const bad = state.bad?.[id], err = el('p', 'caption tk-error'); err.id = `${id}-error`;
       if (bad !== undefined) { i.value = bad; i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', err.id); err.setAttribute('role', 'alert'); err.textContent = L(`${fmt(min)}〜${fmt(max)} の整数を入れてください。`, `Enter a whole number from ${fmt(min)} to ${fmt(max)}.`); } else err.hidden = true;
-      i.addEventListener('change', () => { state.bad ??= {}; if (i.value !== '' && i.checkValidity()) { delete state.bad[id]; set(i.valueAsNumber); } else { state.bad[id] = i.value; set(undefined); } draw(); const n = document.getElementById(id); n?.focus({ preventScroll: true }); });
+      i.addEventListener('change', () => { state.bad ??= {}; if (i.value !== '' && i.checkValidity()) { delete state.bad[id]; set(i.valueAsNumber); } else { state.bad[id] = i.value; set(undefined); }
+        // D97: what commits the entry is usually a press on another control or Tab, and it is not finished yet. Redrawing
+        // here removed the pressed control, so the click was lost (type 3, press Sell: still Buy), and took the focus
+        // back from Tab. Redraw afterwards; draw() keeps the focus where it then is.
+        const redraw = () => setTimeout(() => { if (i.isConnected) draw(); });
+        if (pressing) window.addEventListener('mouseup', redraw, { once: true }); else redraw(); });
       l.htmlFor = id; box.append(i, el('span', 'muted', unit)); f.append(l, box, err); return f; };
     state.level ??= m?.mark;
     main.append(field(L('価格（レベル）', 'Price (level)'), 'tk-level', state.level, L('生値', 'Raw'), 1, 1048575, (v) => { state.level = v; }));
@@ -587,11 +598,14 @@ export function renderTorihiki({ root, page, el, button, notify, client, state, 
     line(L('清算価格', 'Liquidation price'), L('送信前は計算しません', 'Not calculated before sending')); main.append(sum);
     if (!state.key) { main.append(banner({ tone: 'warning', title: L('この端末の鍵がありません', 'No key on this device'), body: L('「口座」で鍵を作成すると発注できます。', 'Create a key in Account to place orders.') })); return; }
     const side = state.side === 0 ? L('買い', 'Buy') : L('売り', 'Sell');
-    const go = button('', () => withPrereq(() => {
+    const shown = [state.qty, state.level];
+    const order = () => withPrereq(() => {
       const t = buildTx('order', { side: state.side, level: state.level, qty: state.qty, flags: state.flags });
       confirmSign(L('この注文を送信しますか？', 'Send this order?'), [[L('市場', 'Market'), '#1 BTC-PERP'], [L('売買', 'Side'), side], [L('価格（レベル）', 'Price (level)'), fmt(t.level)], [L('数量', 'Quantity'), fmt(t.qty)], [L('種類', 'Type'), t.flags === 1 ? L('成行（IOC）', 'Market (IOC)') : L('指値', 'Limit')], [L('口座', 'Account'), String(state.key.account)], [L('チェーン', 'Chain'), state.head.chainId]],
         () => send('submit-order', t, `${side} ${fmt(t.qty)} @ ${fmt(t.level)}`, true));
-    }), `tk-big ${state.side === 0 ? 'up' : 'down'} tk-submit`);
+    });
+    // D97: never act on a button that still shows the order as it was before the last entry; show the new one first.
+    const go = button('', () => { if (shown[0] !== state.qty || shown[1] !== state.level) draw(); else order(); }, `tk-big ${state.side === 0 ? 'up' : 'down'} tk-submit`);
     if (Object.keys(state.bad ?? {}).length || !Number.isSafeInteger(state.qty) || !Number.isSafeInteger(state.level)) go.disabled = true;
     go.append(el('strong', '', L(`${side} ${state.qty ?? '—'} を署名して送る`, `Sign and send ${side} ${state.qty ?? '—'}`)), el('span', 'caption', L('送信先と内容を確認する画面が続きます', 'A screen to check the destination and contents comes next')));
     main.append(go, el('p', 'caption muted', L('devnet・デモ専用。実際の資産は動きません。署名にはこの端末の鍵を使い、秘密鍵は端末の外へ出ません。', 'devnet · demo only. No real assets move. Signing uses this device\'s key, and the private key never leaves the device.')));
