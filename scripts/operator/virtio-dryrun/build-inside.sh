@@ -360,7 +360,7 @@ printf 'AWAI4089_PATCH_COUNT=%s\n' "${PCNT:-0}"
 # runs olddefconfig) -> m.
 
 # Lunch + v1 build, saved in two stages (BEFORE v2; failure in v2
-# keeps v1). The target-files go to B2 FIRST so a make-tf-disk.sh
+# keeps v1). The target-files go to B2 FIRST so a make-tf-disk.py
 # failure cannot lose them; the disk image follows separately.
 # ROOMSERVICE_DRYRUN prevents duplicate external projects; ccache
 # matches ab-build.sh (dir is ephemeral per build).
@@ -402,7 +402,7 @@ run mkdir -p "$UP/v1-tf"
 run cp "$UP/v1/virtio-target-files-v1.zip" "$UP/v1-tf/virtio-target-files-v1.zip"
 run rclone copy "$UP/v1-tf" art:awai-os-release-artifacts/awai-virtio-g2/${POOL}/v1/
 stage v1-target-files-upload
-run make-tf-disk.sh "$UP/v1/virtio-target-files-v1.zip" "$PRODUCT_OUT/disk-vda.img" "$UP/v1/virtio-install-image.img"
+run make-tf-disk.py "$UP/v1/virtio-target-files-v1.zip" "$PRODUCT_OUT/disk-vda.img" "$UP/v1/virtio-install-image.img"
 run rclone copy "$UP/v1" art:awai-os-release-artifacts/awai-virtio-g2/${POOL}/v1/
 stage v1-upload
 

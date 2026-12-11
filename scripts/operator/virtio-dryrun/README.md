@@ -112,7 +112,7 @@ Contents: `scripts/operator/virtio-dryrun/`,
 `android/desktop/manifest/pinned-manifest.xml`, `pc-ab-device/patches/`
 (all repo patches) and the five apply tools (`apply.sh`,
 `apply-shipping-debug-lockdown.sh`, `pc-firmware.py`, `updater-feed.py`,
-`make-tf-disk.sh`), plus `scripts/operator/same-build/inputs/`
+`make-tf-disk.py`), plus `scripts/operator/same-build/inputs/`
 (`setupwizard-awai.patch`, `res/`, `setup-logo.png`) — evidence/
 installer subdirectories are excluded. The Job command fetches the kit,
 verifies its SHA-256, extracts it, and runs the extracted kit's
@@ -156,7 +156,7 @@ via `pc-firmware.py`'s `FIRMWARE` — no new input. kernel.org serves
 no filtered clone, so the fetch is bounded by `timeout 20m` (no
 low-speed abort); the Job's 8 h deadline covers it.
 
-Build environment (vs ab-build.sh / ab-ota.sh / same-build):
+Build environment (vs [`ab-build.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/ota-reference-check/ab-build.sh) / [`ab-ota.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/ota-reference-check/ab-ota.sh) — now fleet-ops `ota-reference-build`, AWAI-4377 — and same-build):
 - `breakfast virtio_x86_64 "$RELEASE_TYPE"` (Rule: pinned
   vendor/lineage `5a1814d9` `build/envsetup.sh` maps `breakfast
   <target> [variant]` to `lunch lineage_<target>-<release>-<variant>`
@@ -226,7 +226,7 @@ Build environment (vs ab-build.sh / ab-ota.sh / same-build):
    retain the signed target-files SHA-256 and signing receipt.
 2. On Linux, assemble a new disk using that signed ZIP, the same build’s
    stock disk and host tools. Pass both recorded hashes to
-   [`make-tf-disk.sh`](../../../android/desktop/pc-ab-device/install-media.md).
+   [`make-tf-disk.py`](../../../android/desktop/pc-ab-device/install-media.md) (or fleet-ops `make-tf-disk`; replaces [`make-tf-disk.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/make-tf-disk.sh), AWAI-4377).
    Keep its readback log and the installation image hash.
 3. Qualify the verified candidate on a disposable x86_64 KVM/OVMF guest
    with one virtual NVMe disk, fresh userdata, and the shipping debug policy.
@@ -252,7 +252,7 @@ node --test scripts/operator/virtio-dryrun/virtio-dryrun.test.mjs
 
 Offline: fake `repo`, `git`, `timeout`, `rclone`, `apt-get`, `curl`,
 `ota_from_target_files` (plus `apply.sh`, `apply-shipping-debug-
-lockdown.sh`, `pc-firmware.py`, `updater-feed.py`, `make-tf-disk.sh`
+lockdown.sh`, `pc-firmware.py`, `updater-feed.py`, `make-tf-disk.py`
 kit stubs, plus a fake `build/envsetup.sh` defining `breakfast`/`m` as
 shell functions) record argv to a log; both modes are driven and the
 full ordered argv list is asserted (dry-run executes nothing; approved

@@ -569,7 +569,7 @@ run the VM was shut down and the three stand-in partitions compared: unchanged e
 
 An incremental package checks each source partition against the target-files it was generated from.
 `disk-vda.img` is assembled from `PRODUCT_OUT`, and its `boot.img` is not the `IMAGES/boot.img` of the
-target-files package (`vendor_boot.img` was the same). `make-tf-disk.sh <target_files.zip> <disk-vda.img> <out>`
+target-files package (`vendor_boot.img` was the same). `make-tf-disk.py <target_files.zip> <disk-vda.img> <out>` (or fleet-ops `make-tf-disk`, [`osdk/README.md`](osdk/README.md); replaces [`make-tf-disk.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/make-tf-disk.sh), AWAI-4377)
 writes `IMAGES/boot.img`, `IMAGES/vendor_boot.img` and a `super` built by `build_super_image` into a copy of
 the disk image. Install from that. A release works the same way: sign target-files, then make both the
 install image and the OTA packages from it.

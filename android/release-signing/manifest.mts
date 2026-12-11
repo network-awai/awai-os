@@ -58,7 +58,7 @@ async function make(dir, reportPath, revision, out) {
     },
     derivation: {
       sourceRevision: revision,
-      script: 'android/desktop/derived-image/build-images.sh',
+      script: 'fleet-ops:build-derived-images',
       productApps: Object.fromEntries(Object.entries(report.artifacts).map(([name, a]) => [name, {sha256: a.sha256, bytes: a.bytes}])),
       vendorProperties: {'vendor.hwc.drm.primary_display': 'DP-1'},
       unchanged: 'All other files keep content, mode, owner and xattrs; symlink mode bits become 0777 (not checked by Linux or Android).'

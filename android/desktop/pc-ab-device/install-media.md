@@ -10,9 +10,11 @@ AWAI_ANDROID_ROOT="$ANDROID_ROOT" \
 AWAI_ANDROID_HOST_OUT="$ANDROID_HOST_OUT" \
 AWAI_TARGET_FILES_SHA256="$SIGNED_TARGET_FILES_SHA256" \
 AWAI_STOCK_DISK_SHA256="$STOCK_DISK_SHA256" \
-bash android/desktop/pc-ab-device/make-tf-disk.sh \
+python3 android/desktop/pc-ab-device/make-tf-disk.py \
   "$SIGNED_TARGET_FILES" "$STOCK_DISK" "$INSTALL_IMAGE" > "$ASSEMBLY_LOG"
 ```
+
+On gad, invoke the same builder through fleet-ops `make-tf-disk` ([`osdk/README.md`](osdk/README.md); replaces [`make-tf-disk.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/make-tf-disk.sh), AWAI-4377).
 
 Set `ANDROID_HOST_OUT` to this build's host output directory
 (`$OUT_DIR/host/linux-x86`) or to the verified extraction of its

@@ -55,13 +55,15 @@ The inputs are the pinned PC Live ISO (`isoSha256` in
 [artifacts-20261116.json](../netboot/artifacts-20261116.json)) and the APKs from
 `python3 android/build.py --version 15 --skip-cljs --out <dir>`.
 1. Extract `android-Generic_x86_64/` from the ISO.
-2. On Linux, as root, with `erofs-utils` and `attr` installed, run:
+2. From [`../pc-ab-device/osdk`](../pc-ab-device/osdk/README.md), run the fleet-ops operation `build-derived-images` on gad (root, with `erofs-utils` and `attr`):
 
 ```sh
-sudo bash android/desktop/derived-image/build-images.sh <extracted-dir> <apk-dir> <new-output-dir>
+node fleet-ops.mts plan --kind build-derived-images --issue AWAI-4377 \
+  --param base=<extracted-dir> --param apks=<apk-dir> --param out=<new-output-dir>
+node fleet-ops.mts run --operation <id> --approval <reference> --gate <bot-execution-ontology>/gate.mts
 ```
 
-The script:
+It replaces [`build-images.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/derived-image/build-images.sh) (AWAI-4377). The operation:
 - refuses base images that don't match the pinned digests
 - mounts the originals read-only
 - adds the apps and the property, and rebuilds EROFS with a 4 KiB block size, LZ4HC
@@ -108,7 +110,7 @@ debuggable APK (`:114-117,239-243`). The v15 APKs' signer is not recorded by thi
 repository's evidence: `awai-manifest.json` pins only their bytes and SHA-256, so the
 signer of those files is unverified here (no APK is present in the working tree to run
 `apksigner verify --print-certs`). The release key does not sign the APKs, and neither do
-the base image's platform/AVB keys: `build-images.sh` only adds app files and the vendor
+the base image's platform/AVB keys: `build-derived-images` (then [`build-images.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/derived-image/build-images.sh)) only adds app files and the vendor
 property, and [tree-diff-20261117.json](evidence/tree-diff-20261117.json) records 6 added
 system paths and `build.prop` as the only vendor change, so the base's
 `framework-res.apk` and its platform signature stay untouched.

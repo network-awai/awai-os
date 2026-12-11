@@ -109,7 +109,7 @@ on PCs already past setup too. Settings then says a reset is not available, and 
 requests. It does not cover a reset that Android starts by itself (RescueParty, storage or encryption failure),
 a restart to Recovery from the power menu or adb, or a forced request from system code. Android keeps the
 restriction, so a build that can erase its data must set it to `false`.
-`stage-setupwizard.sh` puts the signed APK into an RC's target files.
+Fleet-ops `stage-setupwizard-apk` ([`../pc-ab-device/osdk/README.md`](../pc-ab-device/osdk/README.md); replaces [`stage-setupwizard.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/mainline-generic/stage-setupwizard.sh), AWAI-4377) puts the signed APK into an RC's target files.
 
 Use the Mainline Generic Welcome patch for this target. The earlier
 `scripts/operator/same-build` kit supplies its own SetupWizard patch for that

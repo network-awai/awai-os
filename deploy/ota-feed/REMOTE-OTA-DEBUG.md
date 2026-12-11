@@ -40,7 +40,7 @@ publish の細かいコマンドは [README.md](README.md) の「Publish an offe
    adb shell "logcat -d | grep -m1 'Marked slot as booted successfully'"
    ```
 
-   まとめて読むには `android/desktop/pc-ab-device/collect-ota-readback.sh`（読み取りだけ）を使う。引数は adb の
+   まとめて読むには fleet-ops `collect-ota-readback`（読み取りだけ、[`android/desktop/pc-ab-device/osdk/README.md`](../../android/desktop/pc-ab-device/osdk/README.md); [`collect-ota-readback.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/collect-ota-readback.sh) の後継、AWAI-4377）を使う。引数は adb の
    serial、期待する build、更新前の slot、必要なら `/sdcard/Documents/awai-ota-*.txt` の目印とその SHA-256。
    build、slot、`green`、目印のどれかが合わないと失敗で終わる。
 

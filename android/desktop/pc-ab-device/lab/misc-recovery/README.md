@@ -12,7 +12,7 @@ It needs no network and no image server, so it is small enough for a KVM's virtu
 |---|---|
 | `clear-misc.sh` | Checks the device (SMBIOS UUID, NVMe EUI, disk size, GPT disk GUID, partition 3 is `misc` at 25430016 for 2048 sectors), zeroes `misc`, reads it back against the SHA-256 of 1 MiB of zeros and prints `MISC_CLEARED_VERIFIED`. |
 | `autorun.sh` | Runs `clear-misc.sh`, shows the last lines, restarts 10 seconds after success. On failure it stops and writes nothing more. |
-| `build.sh` | Builds the UKI from the Recovery v12 kernel and initrd tree (only `.initrd` is replaced) and packs it into a UEFI El Torito ISO. Signs nothing. |
+| fleet-ops `build-misc-recovery` | Builds the unsigned UKI from the Recovery v12 kernel and initrd tree (only `.initrd` is replaced) and packs it into a UEFI El Torito ISO. Signs nothing ([`../../osdk`](../../osdk/README.md); replaces [`build.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/lab/misc-recovery/build.sh), AWAI-4377). |
 | `rebuild-uki.py` | Replaces the last PE section (`.initrd`) of an unsigned UKI. Same tool as for Recovery v12. |
 | fleet-ops `vm-misc-recovery-test` | The VM check on gad ([`../../osdk`](../../osdk/README.md); it replaces [`vm-repro.sh`](https://github.com/network-awai/awai-os/blob/fc97bdfd6f66742e50da46fb2dd5fba557308c46/android/desktop/pc-ab-device/lab/misc-recovery/vm-repro.sh), AWAI-4376). |
 

@@ -15,10 +15,10 @@ encryption and metadata encryption. Provision both filesystems during
 installation. The fstab does not enable formatting in Android init.
 
 On Linux with the pinned build's host artifacts, verify the candidate with
-the platform's own libfstab parser:
+the platform's own libfstab parser via fleet-ops `ab-packaging-check` ([`../../pc-ab-device/osdk/README.md`](../../pc-ab-device/osdk/README.md); replaces [`check-first-stage-fstab.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/mainline-generic/ab/check-first-stage-fstab.sh), AWAI-4377):
 
 ```sh
-./check-first-stage-fstab.sh "$LINEAGE_SRC" /path/to/task/.agent-output
+node fleet-ops.mts plan --kind ab-packaging-check --param profile=standard --param check=first-stage-fstab --param lineageRoot="$LINEAGE_SRC" --param out=/path/to/task/.agent-output
 ```
 
 The test supplies the boot slot and checks the parsed mount targets and flags
@@ -26,8 +26,8 @@ for both slots. It verifies rejection of a missing slot, missing or malformed
 handoff, legacy metadata, wrong-slot mappings, and an unexpected or unencrypted
 userdata configuration.
 
-Stage the opt-in first-stage init patch with
-`./stage-first-stage-candidate.sh "$LINEAGE_SRC"` on a separate checkout.
+Stage the opt-in first-stage init patch with fleet-ops `ab-packaging-check`
+(`profile=standard`, `check=stage-first-stage`, `lineageRoot="$LINEAGE_SRC"`; replaces [`stage-first-stage-candidate.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/mainline-generic/ab/stage-first-stage-candidate.sh), AWAI-4377) on a separate checkout.
 The patch activates Generic init's previously unused fs_mgr path only when
 the candidate ramdisk contains the dedicated fstab at
 `/system/etc/fstab.generic_awai_ab` or
@@ -90,12 +90,13 @@ A protected build still accepts the v2 handoff. The default build accepts only
 v2, so its boot images do not start under the protected EFI.
 
 Also stage the matching BootControl HAL before invoking Soong. Pass the
-shared-persistence header from the pinned GBL checkout. The script checks its
+shared-persistence header from the pinned GBL checkout via fleet-ops `ab-packaging-check` (replaces [`protected-v3/stage-boot-state-hal.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/mainline-generic/ab/protected-v3/stage-boot-state-hal.sh), AWAI-4377). The operation checks its
 digest and the Android hardware revision.
 
 ```sh
-bash protected-v3/stage-boot-state-hal.sh "$ANDROID_SOURCE/hardware/mainline/common" \
-  "$GBL_CHECKOUT/gbl/efi/awai/shared-persist.h"
+node fleet-ops.mts plan --kind ab-packaging-check --param profile=protected-v3 --param check=stage-boot-state-hal \
+  --param hardwareRoot="$ANDROID_SOURCE/hardware/mainline/common" \
+  --param sharedPersistHeader="$GBL_CHECKOUT/gbl/efi/awai/shared-persist.h"
 ```
 
 The HAL opens the raw alias only when `ro.boot.awai_ab_handoff` is v3.

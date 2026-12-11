@@ -11,11 +11,11 @@ Nothing here ran on the 7735HS Desktop.
 
 Build host: Vultr `vc2-16c-64gb`. KVM host: Vultr bare metal, Xeon E-2286G, QEMU 8.2.2 with KVM.
 
-1. `ab-build.sh`: `m target-files-package otatools diskimage-vda` for `lineage_virtio_x86_64-userdebug` (v1).
+1. [`ab-build.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/ota-reference-check/ab-build.sh) (now fleet-ops `ota-reference-build` `mode=ab-build`, [`../pc-ab-device/osdk/README.md`](../pc-ab-device/osdk/README.md), AWAI-4377): `m target-files-package otatools diskimage-vda` for `lineage_virtio_x86_64-userdebug` (v1).
    `ROOMSERVICE_DRYRUN=true` is needed: without it `breakfast` fetches `external/alsa-lib` and
    `external/alsa-ucm-conf` again, and they collide with `external/mainline-hw-deps/`.
    The kernel source `kernel/virt/virtio` (branch `virtio/android17-6.18`) must be present.
-2. `ab-ota.sh`: build v2 (same source, `BUILD_NUMBER=awai-ota-test-v2`, new `BUILD_DATETIME`), then four packages with
+2. [`ab-ota.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/ota-reference-check/ab-ota.sh) (now fleet-ops `ota-reference-build` `mode=ab-ota`, AWAI-4377): build v2 (same source, `BUILD_NUMBER=awai-ota-test-v2`, new `BUILD_DATETIME`), then four packages with
    `ota_from_target_files`: v2 full, v1→v2 incremental, v2 full signed with a throwaway key, and v1 full (older).
    Packages are signed with the AOSP test key, the key the unsigned v1 disk image trusts.
 3. [`ota-kvm.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/ota-reference-check/ota-kvm.sh): run the v1 disk under KVM (virtio disks, OVMF). `prepare` sets `android_insecure_adb=1`
