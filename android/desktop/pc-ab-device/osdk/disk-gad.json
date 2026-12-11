@@ -5,8 +5,8 @@
   "floorGiB": 40,
   "bufferGiB": 30,
   "measured": {
-    "at": "2026-12-10T11:52:50Z",
-    "availGiB": 53.1,
+    "at": "2026-12-11T02:51:21Z",
+    "availGiB": 49.2,
     "source": "ssh gad df -B1 /home"
   },
   "jobs": [
@@ -232,6 +232,32 @@
       "needsOwner": true,
       "state": "done",
       "basis": "2026-12-10T11:52:50Z: owner \"消してよい\"; no holders; 47.6 -> 53.1 GiB. RC 127 had no other copy on gad. The live offers for 125 and 127 still answer 200."
+    },
+    {
+      "id": "rc128-rc129-tf",
+      "path": "workspaces/claude/awai-4349-rc-128/tf-1796450128, ota-run-083407/tf, ota-run-072209/tf; awai-4349-rc-129/tf-1796450129, ota-run-100338/tf",
+      "sizeGiB": 3.47,
+      "proof": {
+        "kind": "lossless-copy",
+        "detail": "every one of 12732 files equals its CRC in the kept target-files zip (sha256 6a61e626, df16eaa9 re-checked); the one differing file, IMAGES/vbmeta.img of each tf-*, kept as vbmeta-tf-*.img"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-11T02:51:21Z: delegate.mts check gad-disk-reclaim allowed (9 guards)"
+    },
+    {
+      "id": "rc132-placeholder",
+      "path": "workspaces/claude/awai-4349-rc-132/ota-run-021810/placeholder-signed-ota.zip",
+      "sizeGiB": 1.23,
+      "proof": {
+        "kind": "regenerable",
+        "detail": "throwaway-key signature; every zip entry equals the signed OTA 0c046f97, which is kept"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "done",
+      "basis": "2026-12-11T02:51:21Z: delegate.mts check gad-disk-reclaim allowed (9 guards); 44.5 -> 49.2 GiB with rc128-rc129-tf"
     }
   ],
   "history": [
@@ -284,6 +310,11 @@
       "at": "2026-12-10T11:52:50Z",
       "availGiB": 53.1,
       "note": "RC 125 and 127 target-files deleted (owner)"
+    },
+    {
+      "at": "2026-12-11T02:51:21Z",
+      "availGiB": 49.2,
+      "note": "after RC 132 (44.5 before): unpacked RC 128 and 129 trees and the RC 132 placeholder OTA deleted"
     }
   ],
   "proofChecks": [
