@@ -33,7 +33,7 @@
 
 | # | ステップ | ホスト | 誰 | コマンド / 前提 | 失敗時の見え方 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | A/B パッチ適用 | A | bot | `android/desktop/pc-ab-device/apply.sh <source tree root>`。`user` を出すなら続けて `apply-shipping-debug-lockdown.sh <source tree root>` | パッチが当たらず exit 1（`pending` のまま）。一部だけ当たる状態にはならない |
+| 1 | A/B パッチ適用 | A | bot | `python3 android/desktop/pc-ab-device/apply.py <source tree root>`。`user` を出すなら続けて `python3 android/desktop/pc-ab-device/apply-shipping-debug-lockdown.py <source tree root>`（または fleet-ops `apply-source-patches`; 旧 [`apply.sh`](https://github.com/network-awai/awai-os/blob/9c99244fb409180a0f42a33518ecebdc1e14d73f/android/desktop/pc-ab-device/apply.sh) / [`apply-shipping-debug-lockdown.sh`](https://github.com/network-awai/awai-os/blob/9c99244fb409180a0f42a33518ecebdc1e14d73f/android/desktop/pc-ab-device/apply-shipping-debug-lockdown.sh)、AWAI-4378） | パッチが当たらず exit 1（`pending` のまま）。一部だけ当たる状態にはならない |
 | 2 | Updater feed URL を焼き込む | A | bot | `python3 android/desktop/pc-ab-device/updater-feed.py configure-release "$ANDROID_BUILD_TOP/packages/apps/Updater" "$AWAI_OTA_FEED"`。URL の決定は §6 | Updater 側 `diff --check` に差分が残る＝未適用 |
 | 3 | A/B target-files ビルド | A（有償 VKE） | **オーナー承認 → bot 実行** | `node scripts/operator/vke-release-pool.mjs status "$KUBECONFIG"` → `run "$KUBECONFIG" -- "$RELEASE_WORKFLOW"`。所要と費用は #479 と [pc-release-build-vke.md](pc-release-build-vke.md) | `status` 失敗＝kubeconfig 不在。`run` 後の失敗は `abort` で pool 解放。`RELEASE FAILED … may still be billing` が出たら即 `abort` を再実行 |
 | 4 | target-files の構成正否 | E または A | bot | `updater-feed.py verify-target-files "$SIGNED_TARGET_FILES" "$AWAI_OTA_FEED" --sha256 "$SIGNED_TARGET_FILES_SHA256" --device virtio_x86_64`（`aapt2` が PATH） | APK リソース／A/B 分区／build prop の不一致で exit 1。`aapt2` 不在は別メッセージ |

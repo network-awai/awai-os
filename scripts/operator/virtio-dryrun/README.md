@@ -25,7 +25,7 @@ Dry-run by default; executes for real only when
   preflight, `repo init` /
   `repo sync -m default.xml --no-manifest-update`, `repo manifest -r`
   full 1264-revision comparison, the repo's own apply tools
-  (`apply.sh`, `apply-shipping-debug-lockdown.sh`, `pc-firmware.py
+  (`apply.py`, `apply-shipping-debug-lockdown.py`, `pc-firmware.py
   prepare`, `updater-feed.py configure-release`), `breakfast
   lineage_virtio_x86_64 $RELEASE_TYPE`, v1 build + B2 upload,
   v2 rebuild, full + incremental OTA via `ota_from_target_files`,
@@ -82,8 +82,8 @@ unverified-APK escape. The product include and its second fail-closed guard
 are in [#523](https://github.com/network-awai/awai-os/pull/523). A shipping
 candidate requires a kit revision with the landed product integration. The
 `user` preflight checks the kit's project-relative app patch, product include,
-presigned prebuilt modules, signer gate and `apply.sh` wiring before checkout.
-After `apply.sh`, Git checks that the product patch is present in the
+presigned prebuilt modules, signer gate and `apply.py` wiring before checkout.
+After `apply.py`, Git checks that the product patch is present in the
 source tree before the build. When
 a new arm64 or TV Job is defined, require the same explicit choice of apps
 mode, source and pins and record the mode before building.
@@ -110,8 +110,8 @@ DRY_RUN=1 RELEASE_TYPE=user \
 `scripts/operator/virtio-dryrun/make-kit.sh <commit>` (`git archive`).
 Contents: `scripts/operator/virtio-dryrun/`,
 `android/desktop/manifest/pinned-manifest.xml`, `pc-ab-device/patches/`
-(all repo patches) and the five apply tools (`apply.sh`,
-`apply-shipping-debug-lockdown.sh`, `pc-firmware.py`, `updater-feed.py`,
+(all repo patches) and the five apply tools (`apply.py`,
+`apply-shipping-debug-lockdown.py`, `pc-firmware.py`, `updater-feed.py`,
 `make-tf-disk.py`), plus `scripts/operator/same-build/inputs/`
 (`setupwizard-awai.patch`, `res/`, `setup-logo.png`) — evidence/
 installer subdirectories are excluded. The Job command fetches the kit,
@@ -123,7 +123,7 @@ SHA are both verified before use. `RELEASE_TYPE` is one of
 userdebug-first proposal.
 
 Patches are applied through the repository's own apply paths
-(`pc-ab-device/apply.sh`, the lockdown script, `pc-firmware.py`),
+(`pc-ab-device/apply.py`, the lockdown script, `pc-firmware.py`),
 never a hardcoded list, so patches merged to main later (e.g.
 AWAI-4092 Wi-Fi or AWAI-4093 diagnostics) are included automatically.
 At run time `AWAI4089_PATCH_COUNT` records the total: all of
@@ -251,8 +251,8 @@ node --test scripts/operator/virtio-dryrun/virtio-dryrun.test.mjs
 ```
 
 Offline: fake `repo`, `git`, `timeout`, `rclone`, `apt-get`, `curl`,
-`ota_from_target_files` (plus `apply.sh`, `apply-shipping-debug-
-lockdown.sh`, `pc-firmware.py`, `updater-feed.py`, `make-tf-disk.py`
+`ota_from_target_files` (plus `apply.py`, `apply-shipping-debug-
+lockdown.py`, `pc-firmware.py`, `updater-feed.py`, `make-tf-disk.py`
 kit stubs, plus a fake `build/envsetup.sh` defining `breakfast`/`m` as
 shell functions) record argv to a log; both modes are driven and the
 full ordered argv list is asserted (dry-run executes nothing; approved

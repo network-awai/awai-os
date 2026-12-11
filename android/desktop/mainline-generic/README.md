@@ -6,12 +6,12 @@ default and the Awai SetupWizard changes before building the Generic x86_64
 development target.
 
 ```sh
-/path/to/awai-os/android/desktop/mainline-generic/apply-taskbar-default.sh "$LINEAGE_SRC"
-/path/to/awai-os/android/desktop/mainline-generic/apply-setupwizard-welcome.sh "$LINEAGE_SRC"
-/path/to/awai-os/android/desktop/mainline-generic/apply-graphics-mapper-labels.sh "$LINEAGE_SRC"
-/path/to/awai-os/android/desktop/mainline-generic/apply-swcodec-seccomp.sh "$LINEAGE_SRC"
-/path/to/awai-os/android/desktop/mainline-generic/apply-wifi-sta-overlay.sh "$LINEAGE_SRC"
-/path/to/awai-os/android/desktop/mainline-generic/apply-gralloc-keep-stdio.sh "$LINEAGE_SRC"
+python3 /path/to/awai-os/android/desktop/mainline-generic/apply-taskbar-default.py "$LINEAGE_SRC"
+python3 /path/to/awai-os/android/desktop/mainline-generic/apply-setupwizard-welcome.py "$LINEAGE_SRC"
+python3 /path/to/awai-os/android/desktop/mainline-generic/apply-graphics-mapper-labels.py "$LINEAGE_SRC"
+python3 /path/to/awai-os/android/desktop/mainline-generic/apply-swcodec-seccomp.py "$LINEAGE_SRC"
+python3 /path/to/awai-os/android/desktop/mainline-generic/apply-wifi-sta-overlay.py "$LINEAGE_SRC"
+python3 /path/to/awai-os/android/desktop/mainline-generic/apply-gralloc-keep-stdio.py "$LINEAGE_SRC"
 cd "$LINEAGE_SRC"
 source build/envsetup.sh
 lunch lineage_Generic_x86_64-userdebug
@@ -27,12 +27,12 @@ Use the taskbar divider menu to change the preference. After setup, verify
 mouse access to the app list from both Home and Settings, then reboot and
 check the taskbar on both screens again. Check the explicit opt-out too.
 
-`apply-swcodec-seccomp.sh` adds `sched_setaffinity` to the vendor seccomp rules of
+`apply-swcodec-seccomp.py` adds `sched_setaffinity` to the vendor seccomp rules of
 media.swcodec. The gbm_mesa gralloc mapper loads Mesa into the codec process and
 Mesa pins its worker threads. On the 7735HS, minijail killed media.swcodec at
 that call until the rule was added.
 
-`apply-wifi-sta-overlay.sh` installs `/vendor/etc/wifi/wpa_supplicant_overlay.conf`
+`apply-wifi-sta-overlay.py` installs `/vendor/etc/wifi/wpa_supplicant_overlay.conf`
 with `p2p_disabled=1`. Without it, a newly started wpa_supplicant registers the
 first `wlan0` it adds as a P2P object, the station lookup that follows returns an
 error, and Wi-Fi turns itself off. On the 7735HS this happened on every boot with
@@ -41,7 +41,7 @@ does not declare the Wi-Fi Direct feature. After the change, verify on the devic
 that Wi-Fi stays on across a reboot and across off and on, and that a bug report
 has no `CMD_STA_START_FAILURE`.
 
-`apply-gralloc-keep-stdio.sh` removes the `freopen()` of stdout and stderr from the
+`apply-gralloc-keep-stdio.py` removes the `freopen()` of stdout and stderr from the
 gbm_mesa gralloc mapper. The mapper is loaded into every app process. There the
 log files under `/data/vendor` cannot be opened, the failed call closes both
 streams, and the DRM device opened next receives fd 1. An app that redirects its
@@ -58,7 +58,7 @@ device check is still to be done; it needs a new image.
 The navigation uses the agent-first sidebar and separate workspace pattern in
 [Orca's renderer](https://github.com/stablyai/orca/tree/5dc5548b4570b276f231d81fbb51f8f7a066e40d/src/renderer/src/components/bots).
 
-To opt into this pilot, run `./apply-itonami-launcher.sh "$LINEAGE_SRC"`
+To opt into this pilot, run `python3 ./apply-itonami-launcher.py "$LINEAGE_SRC"`
 from this directory before building `Launcher3QuickStep`. The script
 expects the same pinned Generic device and Launcher3 sources as the taskbar
 default patch. It applies the Quickstep UI and label while preserving the
@@ -90,7 +90,7 @@ Start should open Language with 日本語 first. Selecting it should continue se
 in Japanese. Confirm that another language and the Accessibility button still
 work through the upstream flow.
 
-`setupwizard-awai-desktop-welcome.patch` (applied by `apply-setupwizard-welcome.sh`)
+`setupwizard-awai-desktop-welcome.patch` (applied by `apply-setupwizard-welcome.py`)
 applies a shared `Theme.AwaiSetup` theme (soft blue gradient background, Awai
 primary blue `#2154A4` / dark `#B5CFFF`, rounded white/dark cards, pill footer
 buttons, and matching dialogs) across all non-managed-profile, non-TV
@@ -214,7 +214,7 @@ Awai-patched source directories are the only parts checked. Known gaps:
 - The `awai-pc-ab` configuration is the `lineage_Generic_x86_64_awai_ab`
   product. It adds the Generic A/B kernel projects from
   [`ab/kernel-manifest.xml`](ab/kernel-manifest.xml) and runs the existing
-  [`apply-bootanimation.sh`](../mainline-bootanimation/README.md) and
+  [`apply-bootanimation.py`](../mainline-bootanimation/README.md) and
   [`ab/stage-build-candidate.py`](ab/stage-build-candidate.md) `stage` and
   `check` on the three pinned projects they touch. The robotnix source
   directories copy in only the files those scripts change

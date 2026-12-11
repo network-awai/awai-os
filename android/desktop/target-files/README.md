@@ -27,7 +27,7 @@ BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 Apply it to a synced source tree:
 
 ```sh
-android/desktop/target-files/apply.sh <source tree root>
+python3 android/desktop/target-files/apply.py <source tree root>
 ```
 
 The script does nothing when the line is already there.

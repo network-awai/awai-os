@@ -321,14 +321,14 @@ run git -C "$FIRMWARE_GIT" checkout -q FETCH_HEAD
 # Repo's own apply tools, in repo order. The shipping build uses the
 # checked script by path and confirms its product patch reached the tree.
 if [[ $RELEASE_TYPE == user ]]; then
-  run sh "$KIT/pc-ab-device/apply.sh" "$SRC"
+  run python3 "$KIT/pc-ab-device/apply.py" "$SRC"
   run git -C "$SRC/device/virt/virtio-common" apply --reverse --check \
     "$KIT/pc-ab-device/patches/virtio-common-awai-apps.patch" ||
     apk_refuse "the kit's Home/Store integration was not applied to the source tree."
 else
-  run apply.sh "$SRC"
+  run apply.py "$SRC"
 fi
-run apply-shipping-debug-lockdown.sh "$SRC"
+run apply-shipping-debug-lockdown.py "$SRC"
 run pc-firmware.py prepare "$SRC" "$FIRMWARE_GIT"
 run updater-feed.py configure-release "$SRC/packages/apps/Updater" "$AWAI_FEED_URL"
 

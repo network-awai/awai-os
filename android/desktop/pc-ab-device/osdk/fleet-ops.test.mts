@@ -8,14 +8,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  AB_PACKAGING_CHECK_STEP, BUILD_DERIVED_IMAGES_STEP, BUILD_MISC_RECOVERY_STEP, BUILD_UEFI_KEYS_UKI_STEP,
-  BUILDER_HOST_PROGRAMS, BUILDER_OPERATION_KINDS, COLLECT_OTA_READBACK_STEP, COMPOSE_RC_DEFAULTS,
-  COMPOSE_RC_FACTORY_STEP, CREATE_PERSISTENCE_IMAGES_STEP, EVENTS_PROGRAM, FLEET_GATED_STATES,
-  FLEET_OPERATION_EDGES, FLEET_OPERATION_KINDS, FleetError, GBL_BUILD_STEP, HOSTED_PROGRAM, Journal,
-  MAKE_TF_DISK_STEP, MISC_RECOVERY_DEFAULTS, NET_PROGRAM, OTA_REFERENCE_BUILD_STEP, PXE_PROGRAM,
-  STAGE_BRAVE_APK_STEP, STAGE_SETUPWIZARD_STEP, UEFI_KEYS_UKI_BASE_DEFAULT, VM_INSTALLER_STEP,
-  VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_SIGN_STEP, VM_STEP, VM_UEFI_STEP, WIPE_PROGRAM,
-  escalationRefusal, main, osdkParams, parseBoot, runOperation, shellQuote, splitVmBoots, transition,
+  AB_PACKAGING_CHECK_STEP, APPLY_SOURCE_PATCHES_STEP, BUILD_DERIVED_IMAGES_STEP, BUILD_MISC_RECOVERY_STEP,
+  BUILD_UEFI_KEYS_UKI_STEP, BUILDER_HOST_PROGRAMS, BUILDER_OPERATION_KINDS, COLLECT_OTA_READBACK_STEP,
+  COMPOSE_RC_DEFAULTS, COMPOSE_RC_FACTORY_STEP, CREATE_PERSISTENCE_IMAGES_STEP, EVENTS_PROGRAM,
+  FLEET_GATED_STATES, FLEET_OPERATION_EDGES, FLEET_OPERATION_KINDS, FleetError, GBL_BUILD_STEP,
+  HOSTED_PROGRAM, Journal, MAKE_TF_DISK_STEP, MISC_RECOVERY_DEFAULTS, NET_PROGRAM, OTA_REFERENCE_BUILD_STEP,
+  PXE_PROGRAM, SOURCE_PATCH_PROFILES, STAGE_BRAVE_APK_STEP, STAGE_SETUPWIZARD_STEP,
+  UEFI_KEYS_UKI_BASE_DEFAULT, VM_INSTALLER_STEP, VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_SIGN_STEP,
+  VM_STEP, VM_UEFI_STEP, WIPE_PROGRAM, escalationRefusal, main, osdkParams, parseBoot, runOperation,
+  shellQuote, splitVmBoots, transition,
   type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
 
@@ -495,7 +496,7 @@ test("AWAI-4377 builders: plan, run, strict param validation and SHA-256 recordi
     return runOperation({ writer: w, runner, gate: gate([]), loadFiles: fakeLoad }, op, "AWAI-4377 test");
   };
   const WS = "/home/gad/github/workspaces/claude/test";
-  assert.equal(BUILDER_OPERATION_KINDS.length, 11);
+  assert.equal(BUILDER_OPERATION_KINDS.length, 12);
 
   // 1. build-derived-images
   const derived = await exec(
@@ -1137,4 +1138,102 @@ esac`,
     retainedFile: "/sdcard/Documents/awai-ota-test.txt", retainedSha256: SHA("b"),
   }, adbRoot);
   assert.equal(rbBadSha.ok, false);
+});
+
+test("AWAI-4378 apply-source-patches: plan, validation, all 14 profiles, and direct Python execution", async () => {
+  const w = writer();
+  const WS = "/home/gad/github/workspaces/claude/awai-4378";
+  const seen: Array<{ step: string; user: string; input: Record<string, unknown> }> = [];
+  const exec = async (planArgs: string[], runner: HostRunner) => {
+    const op = String(await main(["plan", ...planArgs], { writer: w }));
+    return await runOperation({ writer: w, runner, gate: gate([]) }, op, "AWAI-4378 unit test") as { state: string; summary: string };
+  };
+  const hosted = (answer: Record<string, unknown>): HostRunner => (program, input) => {
+    assert.equal(program, HOSTED_PROGRAM);
+    assert.equal(input.program, APPLY_SOURCE_PATCHES_STEP);
+    assert.equal(input.user, "gad");
+    seen.push({ step: String(input.program), user: String(input.user), input: input.input as Record<string, unknown> });
+    return answer;
+  };
+
+  // All 14 source patch profiles exist and pack real files with valid SHA-256 digests
+  assert.equal(Object.keys(SOURCE_PATCH_PROFILES).length, 14);
+  for (const profile of Object.keys(SOURCE_PATCH_PROFILES)) {
+    const r = await exec(
+      ["--kind", "apply-source-patches", "--param", `profile=${profile}`, "--param", `srcRoot=${WS}/src`, "--param", "checkOnly=yes"],
+      hosted({ ok: true, profile, checkOnly: true, returncode: 0, stdout: "ok\n", stderr: "" }),
+    );
+    assert.equal(r.state, "done", `${profile}: ${r.summary}`);
+    assert.match(r.summary, /apply-source-patches/);
+    const last = seen[seen.length - 1].input;
+    assert.equal(last.profile, profile);
+    assert.equal(last.checkOnly, true);
+    assert.ok(String(last.scriptRel).endsWith(".py"));
+  }
+
+  // Invalid profile and path traversal refused before touching host
+  assert.equal(
+    (await exec(["--kind", "apply-source-patches", "--param", "profile=nope", "--param", `srcRoot=${WS}/src`], () => assert.fail("must not run"))).state,
+    "failed",
+  );
+  assert.equal(
+    (await exec(["--kind", "apply-source-patches", "--param", "profile=target-files", "--param", "srcRoot=/etc/passwd"], () => assert.fail("must not run"))).state,
+    "failed",
+  );
+
+  // Direct execution of APPLY_SOURCE_PATCHES_STEP against a real temporary git repo (target-files profile)
+  const root = mkdtempSync(path.join(tmpdir(), "apply-step-test-"));
+  const dev = path.join(root, "src/device/mainline/generic");
+  mkdirSync(dev, { recursive: true });
+  const repoRoot = path.resolve(import.meta.dirname, "../../../..");
+  const patchRel = "android/desktop/target-files/mkbootimg-header-version.patch";
+  const scriptRel = "android/desktop/target-files/apply.py";
+  const patchText = readFileSync(path.join(repoRoot, patchRel), "utf8");
+  const preimageLines = patchText
+    .split("\n")
+    .filter((l) => l.startsWith(" ") || (l.startsWith("-") && !l.startsWith("---")))
+    .map((l) => l.slice(1));
+  writeFileSync(path.join(dev, "BoardConfig.mk"), preimageLines.join("\n") + "\n");
+  execFileSync("git", ["init", "-q", dev]);
+  execFileSync("git", ["-C", dev, "config", "user.email", "t@awai.invalid"]);
+  execFileSync("git", ["-C", dev, "config", "user.name", "T"]);
+  execFileSync("git", ["-C", dev, "add", "."]);
+  execFileSync("git", ["-C", dev, "commit", "-q", "-m", "base"]);
+
+  const files: Record<string, string> = {};
+  const filesSha256: Record<string, string> = {};
+  for (const rel of [scriptRel, patchRel]) {
+    const raw = readFileSync(path.join(repoRoot, rel));
+    files[rel] = raw.toString("base64");
+    filesSha256[rel] = createHash("sha256").update(raw).digest("hex");
+  }
+
+  // Dry-run checkOnly=true succeeds and leaves tree clean
+  const dry = runPyStep(APPLY_SOURCE_PATCHES_STEP, {
+    profile: "target-files", scriptRel, srcRoot: path.join(root, "src"), checkOnly: true, files, filesSha256,
+  });
+  assert.equal(dry.ok, true, String(dry.error));
+  assert.equal(execFileSync("git", ["-C", dev, "status", "--porcelain"], { encoding: "utf8" }).trim(), "");
+
+  // Real apply succeeds and updates BoardConfig.mk
+  const applied = runPyStep(APPLY_SOURCE_PATCHES_STEP, {
+    profile: "target-files", scriptRel, srcRoot: path.join(root, "src"), checkOnly: false, files, filesSha256,
+  });
+  assert.equal(applied.ok, true, String(applied.error));
+  assert.match(readFileSync(path.join(dev, "BoardConfig.mk"), "utf8"), /--header_version \$\(BOARD_BOOT_HEADER_VERSION\)/);
+
+  // Re-run is idempotent
+  const again = runPyStep(APPLY_SOURCE_PATCHES_STEP, {
+    profile: "target-files", scriptRel, srcRoot: path.join(root, "src"), checkOnly: false, files, filesSha256,
+  });
+  assert.equal(again.ok, true, String(again.error));
+  assert.match(String(again.stdout), /already applied/);
+
+  // Digest mismatch refuses
+  const tampered = runPyStep(APPLY_SOURCE_PATCHES_STEP, {
+    profile: "target-files", scriptRel, srcRoot: path.join(root, "src"), checkOnly: false,
+    files, filesSha256: { ...filesSha256, [patchRel]: "0".repeat(64) },
+  });
+  assert.equal(tampered.ok, false);
+  assert.match(String(tampered.error), /digest mismatch/);
 });

@@ -1,6 +1,6 @@
 sh_test(
     name = "installer_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_awai_pc_install.py"],
     data = [
         ":awai-pc-install.py",
@@ -12,7 +12,7 @@ sh_test(
 
 sh_test(
     name = "efi_profile_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_gen_efi_profile.py"],
     data = [
         ":gen-efi-profile.py",
@@ -24,7 +24,7 @@ sh_test(
 
 sh_test(
     name = "installer_autorun_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_gen_installer_autorun.py"],
     data = [
         ":gen-installer-autorun.py",
@@ -36,7 +36,7 @@ sh_test(
 
 sh_test(
     name = "device_json_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_gen_device_json.py"],
     data = [
         ":gen-device-json.py",
@@ -50,7 +50,7 @@ sh_test(
 
 sh_test(
     name = "fleet_server_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_fleet_server.py"],
     data = [
         ":gen-device-json.py",
@@ -66,7 +66,7 @@ sh_test(
 
 sh_test(
     name = "ota_feed_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_updater_feed.py"],
     data = [
         ":test_updater_feed.py",
@@ -78,7 +78,7 @@ sh_test(
 
 sh_test(
     name = "ota_source_parity_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_check_ota_source.py"],
     data = [
         ":awai-pc-install.py",
@@ -94,7 +94,7 @@ sh_test(
 [
     sh_test(
         name = "screen_installer_%s_test" % name,
-        srcs = ["run-python-test.sh"],
+        srcs = ["run-python-test.py"],
         args = ["installer/tests/test_%s.py" % suite],
         data = [
             ":awai-pc-install.py",
@@ -114,10 +114,10 @@ sh_test(
 # AWAI-4090: GPU sysfs label patch and the no-flash trial policy builder.
 sh_test(
     name = "gpu_sysfs_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_gpu_sysfs.py"],
     data = [
-        "apply.sh",
+        "apply.py",
         "gpu-sysfs-trial.py",
         "patches/virtio-common-awai-pc-gpu-sysfs.patch",
         "test_gpu_sysfs.py",
@@ -129,10 +129,10 @@ sh_test(
 # AWAI-4092: RTL8851BE kernel-config fragment + vendor module load order + firmware selection.
 sh_test(
     name = "rtw8851be_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_rtw8851be.py"],
     data = [
-        "apply.sh",
+        "apply.py",
         "patches/virtio-common-rtw89-8851be.patch",
         "pc-firmware.py",
         "test_rtw8851be.py",
@@ -144,10 +144,10 @@ sh_test(
 # AWAI-4093: diagnostics default-off patch (vendor provider seed).
 sh_test(
     name = "diagnostics_off_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_diagnostics_off.py"],
     data = [
-        "apply.sh",
+        "apply.py",
         "patches/vendor-lineage-stats-default-off.patch",
         "test_diagnostics_off.py",
     ],
@@ -159,10 +159,10 @@ sh_test(
 # HOME priority inputs, and the AWAI_WITHOUT_APPS escape.
 sh_test(
     name = "home_apps_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_home_apps.py"],
     data = [
-        "apply.sh",
+        "apply.py",
         "patches/launcher3-home-priority-fallback.patch",
         "patches/virtio-common-awai-apps.patch",
         "test_home_apps.py",
@@ -192,7 +192,7 @@ test_suite(
 
 sh_test(
     name = "uefi_auth_test",
-    srcs = ["run-python-test.sh"],
+    srcs = ["run-python-test.py"],
     args = ["test_uefi_auth.py"],
     data = [
         ":test_uefi_auth.py",

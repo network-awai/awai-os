@@ -26,6 +26,7 @@ export const BUILDER_OPERATION_KINDS = [
   "ota-reference-build",
   "create-persistence-images",
   "collect-ota-readback",
+  "apply-source-patches",
 ] as const;
 
 export type BuilderKind = (typeof BUILDER_OPERATION_KINDS)[number];
@@ -1500,6 +1501,197 @@ except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, Runti
 json.dump({"ok": ok, "error": error, **info}, open(result, "w"))
 `;
 
+// ----------------------------------------------------------------------------- 12. apply-source-patches (AWAI-4378)
+
+export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: readonly string[] }> = {
+  "gralloc-keep-stdio": {
+    script: "android/desktop/mainline-generic/apply-gralloc-keep-stdio.py",
+    files: [
+      "android/desktop/mainline-generic/apply-gralloc-keep-stdio.py",
+      "android/desktop/mainline-generic/patches/mainline-hardware-gralloc-keep-stdio.patch",
+    ],
+  },
+  "graphics-mapper-labels": {
+    script: "android/desktop/mainline-generic/apply-graphics-mapper-labels.py",
+    files: [
+      "android/desktop/mainline-generic/apply-graphics-mapper-labels.py",
+      "android/desktop/mainline-generic/patches/mainline-common-graphics-mapper-labels.patch",
+    ],
+  },
+  "itonami-launcher": {
+    script: "android/desktop/mainline-generic/apply-itonami-launcher.py",
+    files: [
+      "android/desktop/mainline-generic/apply-itonami-launcher.py",
+      "android/desktop/mainline-generic/patches/launcher3-itonami-taskbar.patch",
+      "android/desktop/mainline-generic/patches/setupwizard-itonami-taskbar-navigation.patch",
+      "android/desktop/mainline-generic/itonami-launcher/ItonamiTaskbar.java",
+      "android/desktop/mainline-generic/itonami-launcher/strings.xml",
+      "android/desktop/mainline-generic/itonami-launcher/strings-ja.xml",
+    ],
+  },
+  "setupwizard-welcome": {
+    script: "android/desktop/mainline-generic/apply-setupwizard-welcome.py",
+    files: [
+      "android/desktop/mainline-generic/apply-setupwizard-welcome.py",
+      "android/desktop/mainline-generic/patches/setupwizard-awai-desktop-welcome.patch",
+      "android/desktop/mainline-generic/patches/setupwizard-close-factory-reset.patch",
+      "android/client/assets/awai-startup-mark.png",
+    ],
+  },
+  "swcodec-seccomp": {
+    script: "android/desktop/mainline-generic/apply-swcodec-seccomp.py",
+    files: [
+      "android/desktop/mainline-generic/apply-swcodec-seccomp.py",
+      "android/desktop/mainline-generic/patches/mainline-common-swcodec-seccomp.patch",
+    ],
+  },
+  "taskbar-default": {
+    script: "android/desktop/mainline-generic/apply-taskbar-default.py",
+    files: [
+      "android/desktop/mainline-generic/apply-taskbar-default.py",
+      "android/desktop/mainline-generic/patches/launcher3-pin-taskbar-by-default.patch",
+      "android/desktop/mainline-generic/patches/launcher3-show-pinned-taskbar-on-home.patch",
+    ],
+  },
+  "wifi-sta-overlay": {
+    script: "android/desktop/mainline-generic/apply-wifi-sta-overlay.py",
+    files: [
+      "android/desktop/mainline-generic/apply-wifi-sta-overlay.py",
+      "android/desktop/mainline-generic/patches/mainline-common-wifi-sta-p2p-disabled.patch",
+    ],
+  },
+  "bootanimation": {
+    script: "android/desktop/mainline-bootanimation/apply-bootanimation.py",
+    files: [
+      "android/desktop/mainline-bootanimation/apply-bootanimation.py",
+      "android/desktop/mainline-bootanimation/mainline-awai-bootanimation.patch",
+      "android/desktop/mainline-bootanimation/product.mk",
+      "android/desktop/mainline-bootanimation/bootanimation.zip",
+    ],
+  },
+  "agent-access": {
+    script: "android/desktop/pc-ab-device/apply-agent-access.py",
+    files: [
+      "android/desktop/pc-ab-device/apply-agent-access.py",
+      "android/desktop/pc-ab-device/patches/frameworks-base-adb-ethernet.patch",
+      "android/desktop/pc-ab-device/agent-access/Android.bp",
+      "android/desktop/pc-ab-device/agent-access/AndroidManifest.xml",
+      "android/desktop/pc-ab-device/agent-access/README.md",
+      "android/desktop/pc-ab-device/agent-access/hiddenapi_allowlist_network.awai.agentaccess.xml",
+      "android/desktop/pc-ab-device/agent-access/privapp_allowlist_network.awai.agentaccess.xml",
+      "android/desktop/pc-ab-device/agent-access/res/values/strings.xml",
+      "android/desktop/pc-ab-device/agent-access/res/values-ja/strings.xml",
+      "android/desktop/pc-ab-device/agent-access/src/network/awai/agentaccess/AgentAccessActivity.java",
+    ],
+  },
+  "pc-avb-build": {
+    script: "android/desktop/pc-ab-device/apply-pc-avb-build.py",
+    files: [
+      "android/desktop/pc-ab-device/apply-pc-avb-build.py",
+      "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-avb-build.patch",
+    ],
+  },
+  "pc-avb-disk": {
+    script: "android/desktop/pc-ab-device/apply-pc-avb-disk.py",
+    files: [
+      "android/desktop/pc-ab-device/apply-pc-avb-disk.py",
+      "android/desktop/pc-ab-device/patches/virt-common-awai-vbmeta-stock.patch",
+    ],
+  },
+  "shipping-debug-lockdown": {
+    script: "android/desktop/pc-ab-device/apply-shipping-debug-lockdown.py",
+    files: [
+      "android/desktop/pc-ab-device/apply-shipping-debug-lockdown.py",
+      "android/desktop/pc-ab-device/patches/virt-common-user-no-adb-tcp.patch",
+      "android/desktop/pc-ab-device/patches/mainline-common-user-no-insecure-debugging.patch",
+      "android/desktop/pc-ab-device/patches/build-no-trade-in-mode-trigger.patch",
+    ],
+  },
+  "pc-ab-device": {
+    script: "android/desktop/pc-ab-device/apply.py",
+    files: [
+      "android/desktop/pc-ab-device/apply.py",
+      "android/desktop/pc-ab-device/patches/virtio-userdata.patch",
+      "android/desktop/pc-ab-device/patches/virtio-userdata-block-checkpoint.patch",
+      "android/desktop/pc-ab-device/patches/virtio-userdata-ext4-checkpoint.patch",
+      "android/desktop/pc-ab-device/patches/virtio-userdata-ext4-checkpoint-wait.patch",
+      "android/desktop/pc-ab-device/patches/virtio-common-awai-pc.patch",
+      "android/desktop/pc-ab-device/patches/virtio-common-rtw89-8851be.patch",
+      "android/desktop/pc-ab-device/patches/virtio-common-aw-mesa-sphal.patch",
+      "android/desktop/pc-ab-device/patches/virtio-common-aw-mesa-drm-labels.patch",
+      "android/desktop/pc-ab-device/patches/virtio-common-awai-pc-gpu-sysfs.patch",
+      "android/desktop/pc-ab-device/patches/virtio-common-awai-apps.patch",
+      "android/desktop/pc-ab-device/patches/launcher3-home-priority-fallback.patch",
+      "android/desktop/pc-ab-device/patches/launcher3-taskbar-single-app-without-recents.patch",
+      "android/desktop/pc-ab-device/patches/settings-internet-skip-keyboard.patch",
+      "android/desktop/pc-ab-device/patches/virt-common-awai-pc.patch",
+      "android/desktop/pc-ab-device/patches/virt-common-awai-boot-name.patch",
+      "android/desktop/pc-ab-device/patches/vendor-lineage-no-ota-downgrade.patch",
+      "android/desktop/pc-ab-device/patches/vendor-lineage-kernel-output-prefix.patch",
+      "android/desktop/pc-ab-device/patches/vendor-lineage-stats-default-off.patch",
+    ],
+  },
+  "target-files": {
+    script: "android/desktop/target-files/apply.py",
+    files: [
+      "android/desktop/target-files/apply.py",
+      "android/desktop/target-files/mkbootimg-header-version.patch",
+    ],
+  },
+};
+
+/**
+ * apply-source-patches step (as gad): replaces the 14 host-side source patch applier .sh scripts
+ * under android/desktop (AWAI-4378). Unpacks the pinned Python applier and its patch/asset inputs
+ * after verifying every SHA-256, runs the applier with python3 -I (no shell), and records stdout,
+ * stderr, exit code and input digests.
+ */
+export const APPLY_SOURCE_PATCHES_STEP = String.raw`
+import base64, hashlib, json, os, re, subprocess, sys
+
+data = json.load(open(sys.argv[1]))
+result = sys.argv[2]
+wd = data["workdir"]
+test_mode = bool(data.get("testMode"))
+` + UNPACK_FILES_PY + VALIDATE_HOST_PATH_PY + String.raw`
+ok, error, info = False, "", {}
+try:
+    src_root = check_host_path(data["srcRoot"], "srcRoot", allow_any=test_mode)
+    profile = data["profile"]
+    script_rel = data["scriptRel"]
+    check_only = bool(data.get("checkOnly", False))
+    if not isinstance(profile, str) or not re.fullmatch(r"[a-z0-9-]{1,40}", profile):
+        raise ValueError("invalid profile")
+    if not isinstance(script_rel, str) or not script_rel.endswith(".py") or script_rel not in data["files"]:
+        raise ValueError("invalid scriptRel")
+    if not os.path.isdir(src_root):
+        raise RuntimeError(f"source root does not exist: {src_root}")
+    stage = os.path.join(wd, "stage")
+    os.makedirs(stage, exist_ok=True)
+    unpack_files(stage, data["files"], data["filesSha256"])
+    script_path = os.path.join(stage, script_rel)
+    cmd = [sys.executable, "-I", script_path]
+    if check_only:
+        cmd.append("--check")
+    cmd.append(src_root)
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    info = {
+        "profile": profile,
+        "checkOnly": check_only,
+        "returncode": proc.returncode,
+        "stdout": proc.stdout,
+        "stderr": proc.stderr,
+        "filesSha256": data["filesSha256"],
+    }
+    if proc.returncode != 0:
+        raise RuntimeError((proc.stderr or proc.stdout or f"exit {proc.returncode}").strip())
+    ok = True
+except Exception as exc:
+    error = str(exc)
+
+json.dump({"ok": ok, "error": error, **info}, open(result, "w"))
+`;
+
 export const BUILDER_HOST_PROGRAMS = {
   BUILD_DERIVED_IMAGES_STEP,
   COMPOSE_RC_FACTORY_STEP,
@@ -1512,6 +1704,7 @@ export const BUILDER_HOST_PROGRAMS = {
   OTA_REFERENCE_BUILD_STEP,
   CREATE_PERSISTENCE_IMAGES_STEP,
   COLLECT_OTA_READBACK_STEP,
+  APPLY_SOURCE_PATCHES_STEP,
 };
 
 // ----------------------------------------------------------------------------- TS dispatch & validation
@@ -1858,6 +2051,32 @@ export function executeBuilder(
           ? `OTA readback ok: ${res.product} ${res.incremental} slot=${res.slot} vb=${res.verifiedBoot}`
           : `collect-ota-readback failed: ${res.error}`,
         evidence: String(res.output ?? JSON.stringify(res)),
+      };
+    }
+
+    case "apply-source-patches": {
+      const profile = h.need(params.profile, /^[a-z0-9-]{1,40}$/, "param profile");
+      const spec = SOURCE_PATCH_PROFILES[profile];
+      if (!spec) {
+        h.fail("INVALID_ARGUMENT", `unknown param profile ${profile} (expected one of: ${Object.keys(SOURCE_PATCH_PROFILES).join(", ")})`);
+      }
+      const srcRoot = needSafeHostPath(h, params.srcRoot, "param srcRoot");
+      const checkOnly = h.need(params.checkOnly ?? "no", /^(yes|no)$/, "param checkOnly (yes or no)") === "yes";
+      const { files, filesSha256 } = load(spec.files, rev);
+      const res = h.runHosted(operationId, APPLY_SOURCE_PATCHES_STEP, "gad", {
+        profile,
+        scriptRel: spec.script,
+        srcRoot,
+        checkOnly,
+        files,
+        filesSha256,
+      }, 600_000);
+      return {
+        ok: Boolean(res.ok),
+        summary: res.ok
+          ? `apply-source-patches ${profile}${checkOnly ? " (check)" : ""} ok`
+          : `apply-source-patches ${profile} failed: ${res.error}`,
+        evidence: JSON.stringify(res),
       };
     }
   }

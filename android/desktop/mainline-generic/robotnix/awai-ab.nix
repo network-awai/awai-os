@@ -3,7 +3,7 @@
 #
 # Nothing here restates the hand build. The source changes come from the
 # existing scripts, run on the three pinned projects they touch:
-#   ../../mainline-bootanimation/apply-bootanimation.sh
+#   ../../mainline-bootanimation/apply-bootanimation.py
 #   ../ab/stage-build-candidate.py stage (and check)
 # The `staging` derivation keeps only the files those scripts change, and
 # the robotnix source directories copy them in. The Generic A/B kernel
@@ -101,7 +101,7 @@ let
           cp -r ${cfg.standardApps} $src/device/mainline/generic/awai-standard-apps
           chmod -R u+w $src/device/mainline/generic/awai-standard-apps
         ''}
-        bash ${desktop + "/mainline-bootanimation"}/apply-bootanimation.sh $src
+        python3 ${desktop + "/mainline-bootanimation"}/apply-bootanimation.py $src
         python3 ${ab}/stage-build-candidate.py stage $src ${candidateConfig} ${toString stageFlags}
         python3 ${ab}/stage-build-candidate.py check $src ${candidateConfig} ${toString stageFlags}
 

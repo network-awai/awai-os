@@ -17,7 +17,7 @@ import unittest
 HERE = Path(__file__).resolve().parent
 PATCH = HERE / "patches" / "virtio-common-awai-apps.patch"
 LAUNCHER3 = HERE / "patches" / "launcher3-home-priority-fallback.patch"
-APPS = "awai-apps"  # project-relative: apply.sh runs git inside device/virt/virtio-common
+APPS = "awai-apps"  # project-relative: apply.py runs git inside device/virt/virtio-common
 BUILD_PY = HERE.parents[1] / "build.py"  # android/build.py
 HOME_PKG = "network.awai.home"
 
@@ -68,7 +68,7 @@ class PatchShape(unittest.TestCase):
             "device-common.mk"]))
 
     def test_paths_are_project_relative(self):
-        # apply.sh runs `git -C device/virt/virtio-common apply`; a `device/virt/...`
+        # apply.py runs `git -C device/virt/virtio-common apply`; a `device/virt/...`
         # prefix made the patch miss every file and the include never land.
         touched = [l[6:] for l in text().splitlines() if l.startswith("+++ b/")]
         self.assertFalse([p for p in touched if p.startswith("device/")], touched)
@@ -919,8 +919,8 @@ class ApplyWiring(unittest.TestCase):
         # D96: so does linking an account after setup.
         self.assertLess(pc.index('"link-after-setup".equals(action)'), pc.index('if(s.getBoolean("complete")) return false;'))
 
-    def test_apply_sh_applies_home_and_taskbar_patches(self):
-        apply = (HERE / "apply.sh").read_text()
+    def test_apply_py_applies_home_and_taskbar_patches(self):
+        apply = (HERE / "apply.py").read_text()
         self.assertIn("virtio-common-awai-apps.patch", apply)
         self.assertIn("launcher3-home-priority-fallback.patch", apply)
         self.assertIn("launcher3-taskbar-single-app-without-recents.patch", apply)
