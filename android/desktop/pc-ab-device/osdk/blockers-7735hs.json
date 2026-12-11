@@ -5666,11 +5666,16 @@
           "at": "2026-12-11T02:40:07Z",
           "measured": 5,
           "note": "Unchanged. Fact 609cbf-rc132-readback (decisions-7735hs.json): Home v24 runs on 609cbf since 2026-12-11T02:32:38Z. It shows the RC reached that unit; the fixes themselves were not exercised there."
+        },
+        {
+          "at": "2026-12-11T04:22:42Z",
+          "measured": 6,
+          "note": "D102 (Store: why a download was refused, in Japanese for English users) added to D97-D101: over the threshold of 5. D99 to D101 are in Home, the only one of these apps the RC ships. Suite for a next Home: 81 of 81 checks have passed on main b87c9a76, which D102 is not in, but not in one run (80 plus D91 on rerun; the emulator stalled). The delegation's guard wants one run with no failing check."
         }
       ],
-      "measured": 5,
-      "measuredAt": "2026-12-11T02:39:20Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-139"
+      "measured": 6,
+      "measuredAt": "2026-12-11T04:22:42Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-140"
     },
     {
       "blockerId": "b-linked-pc-lockout",
