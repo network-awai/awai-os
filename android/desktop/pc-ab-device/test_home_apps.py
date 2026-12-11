@@ -387,6 +387,11 @@ class HomeDefault(unittest.TestCase):
         self.assertIn(".tk-field .tk-input:has(input:focus-visible) { outline:3px solid var(--primary); outline-offset:3px; }", css)
         self.assertIn(".tk-field .tk-input input:focus-visible { outline:none; }", css)
 
+    def test_system_bar_icons_can_be_turned_off(self):
+        # AWAI-4358 D99: with the value as its own mask, dark mode (value 0) wrote nothing and the icons stayed dark.
+        java = (BUILD_PY.parent.parent / "packages/awai-system-bars/android/network/awai/systembars/SystemBars.java").read_text()
+        self.assertNotRegex(java, r"BarsAppearance\((\w+),\s*\1\)")
+
     def test_torihiki_press_after_typing_is_not_lost(self):
         # AWAI-4358 D97: committing an entry redraws the ticket; during a press that removed the pressed control.
         js = (BUILD_PY.parent / "client/torihiki.js").read_text()
