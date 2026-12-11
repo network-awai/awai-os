@@ -5661,6 +5661,11 @@
           "at": "2026-12-11T02:39:20Z",
           "measured": 5,
           "note": "D101 (Home: setup messages and account approval dialog in Japanese for everyone) added to D97-D100. At the threshold of 5: the next fix exceeds it. RC 132 carries none of the five."
+        },
+        {
+          "at": "2026-12-11T02:40:07Z",
+          "measured": 5,
+          "note": "Unchanged. Fact 609cbf-rc132-readback (decisions-7735hs.json): Home v24 runs on 609cbf since 2026-12-11T02:32:38Z. It shows the RC reached that unit; the fixes themselves were not exercised there."
         }
       ],
       "measured": 5,
@@ -5740,6 +5745,11 @@
           "at": "2026-12-11T02:29:09Z",
           "measured": 0,
           "note": "RC 1796450132 is published with Home v24 from 1d377c0a, which contains D95 (c5527267). From the release record; the installed unit was not read back, and devices still on RC 131 keep the defect until they update."
+        },
+        {
+          "at": "2026-12-11T02:40:07Z",
+          "measured": 0,
+          "note": "Unchanged. Fact 609cbf-rc132-readback (decisions-7735hs.json): Home v24 runs on 609cbf since 2026-12-11T02:32:38Z. It does not show D95 working: setup there stops at step 9 with no screen lock, and no account is linked."
         }
       ],
       "measured": 0,
