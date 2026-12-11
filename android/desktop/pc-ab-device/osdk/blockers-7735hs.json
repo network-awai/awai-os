@@ -3441,6 +3441,16 @@
       "measureSource": "emulators.mts fidelity, emulator-5554 against 609cbf on RC 132",
       "actions": [
         {
+          "actionId": "cuttlefish-aosp-webview",
+          "label": "Run the UI checks on Cuttlefish on gad: the AOSP Android 17 image, RC 132's WebView and the Awai apps",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 1,
+          "delta": 5,
+          "state": "proposed",
+          "basis": "measured 2026-12-11: 0 of 5 facts differ (run cf-crosvm-gpu-webview157); no download and no gad disk. The check suite has not been run on it."
+        },
+        {
           "actionId": "awai-arm64-image",
           "label": "Run the UI checks on Awai OS's own Android 17 ARM64 emulator image, at 1920x1080 and 160 dpi",
           "step": "exploit",
@@ -3476,6 +3486,11 @@
           "at": "2026-12-11T10:05:32Z",
           "measured": 5,
           "note": "defined. All five differ. The comparison is docs/research/emulator-comparison-20261211.md."
+        },
+        {
+          "at": "2026-12-11T10:44:30Z",
+          "measured": 5,
+          "note": "The daily environment is unchanged, so 5 stays. A Cuttlefish run on gad differed in 0; the next action moves the checks there."
         }
       ]
     },

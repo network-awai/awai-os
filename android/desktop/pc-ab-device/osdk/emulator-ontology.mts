@@ -6,6 +6,8 @@ import { defineCreateObjectAction, defineObject } from "@osdk/maker";
 
 const string = { type: "string" } as const;
 const timestamp = { type: "timestamp" } as const;
+const double = { type: "double" } as const;
+const boolean = { type: "boolean" } as const;
 const integer = { type: "integer" } as const;
 
 export const testEnvironment = defineObject({
@@ -22,5 +24,13 @@ export const fidelityReading = defineObject({
   properties: { readingId: string, environmentId: string, differing: integer, compared: integer, differ: string, measuredAt: timestamp, source: string },
 });
 
+export const vmRun = defineObject({
+  apiName: "VmRun", displayName: "VM Run", pluralDisplayName: "VM Runs",
+  description: "One measured start of a test environment: how fast it started and drew, or why it did not start.",
+  primaryKeyPropertyApiName: "runId", titlePropertyApiName: "runId",
+  properties: { runId: string, envId: string, issueKey: string, vmm: string, gpuMode: string, at: timestamp, ok: boolean, note: string, launchSeconds: double, frameMs50: double, frameMs95: double, jankyPercent: double, frames: integer, settingsStartMs: integer, homeStartMs: integer, android: string, webview: string, abi: string },
+});
+
 export const recordTestEnvironment = defineCreateObjectAction({ objectType: testEnvironment, apiName: "record-test-environment", displayName: "Record test environment" });
 export const recordFidelityReading = defineCreateObjectAction({ objectType: fidelityReading, apiName: "record-fidelity-reading", displayName: "Record fidelity reading" });
+export const recordVmRun = defineCreateObjectAction({ objectType: vmRun, apiName: "record-vm-run", displayName: "Record VM run" });
