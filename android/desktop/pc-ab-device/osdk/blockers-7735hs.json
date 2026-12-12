@@ -6597,7 +6597,7 @@
       "blocks": [
         "itonami-apps"
       ],
-      "statement": "The newest published Itonami Store catalog (r114) and its pointer (sequence 5) expire on 2026-12-23. Renewing them is not enough for an older Store: the catalog bundled in its APK expires 30 days after the build, Catalog's constructor then throws catalog-expired (Catalog.java:43), and both ways to take a newer catalog (HostActivity.java:403, AutoUpdater.java:169) construct one first. The Store in RC 132 has such a bundled catalog (revision 16), which expires 2026-12-27 16:09 JST (read by the Awai OS session from its target files). Run on the emulator: past that time the Store shows only a page with no button. That a newer catalog is refused is read from code, not run. The Store pinned for the image (versionCode 16, sha256 22001b6c...) is an offline build: online-pins.json is null, so the published catalog never reaches it and re-signing that catalog does not help it.",
+      "statement": "The newest published Itonami Store catalog (r114) and its pointer (sequence 5) expire on 2026-12-23. Renewing them is not enough for an older Store: the catalog bundled in its APK expires 30 days after the build, Catalog's constructor then throws catalog-expired (Catalog.java:43 -> verifyMetadata Catalog.java:183), and both ways to take a newer catalog (HostActivity.java:403, AutoUpdater.java:169) construct one first. The Store in RC 132 has such a bundled catalog (revision 16), which expires 2026-12-27 16:09 JST (read by the Awai OS session from its target files). Verified at runtime 2026-12-12 on Cuttlefish Android 17 / WebView 157.0.8103.78 (throwaway-key /dev/shm build): past bundled T_exp, offline Store enters the dead-end page with 0 visible buttons, an online-capable Store refuses a valid newer signed online catalog with refused:catalog-expired (Catalog.verifyMetadata throws java.lang.SecurityException: catalog-expired at Catalog.java:183), and an in-place Store v1->v2 upgrade past T_exp recovers normal catalog loading, preserves app user data, and completes bundled app updates. The Store pinned for RC 132 (versionCode 16, sha256 22001b6c...) is an offline build (online-pins.json is null), so re-signing the published catalog does not reach it; owner-signed RC 133 and physical 7735HS remain unverified/held.",
       "metric": "days until the newest published Store catalog or its pointer expires, whichever is first",
       "unit": "days",
       "comparator": ">=",
@@ -6625,7 +6625,7 @@
           "costHours": 3,
           "delta": 0,
           "state": "blocked",
-          "basis": "blocked: changes a trust rule, so the owner decides (owner hold). Unfinished VM checks: expired online-capable catalog rejection plus before/after expiry app updates. Nothing expired could be installed from, as now. delta 0: it does not change the days left, it stops the expiry from locking a Store for good."
+          "basis": "blocked: changes a trust rule, so the owner decides (owner hold; Catalog.java unmodified). Cuttlefish Android 17 / WebView 157.0.8103.78 throwaway-key runtime proof (2026-12-12T05:58Z) confirmed online-capable Store v1 (24676de2..., bundled r1 T_exp=1799646736) admits valid newer signed r2 (expiresAt=1802238736) with 'ok' at T_exp-120s (control) but returns 'refused:catalog-expired' (logcat W AwaiStore: online catalog refused: catalog-expired) at T_exp+120s; dalvikvm harness confirmed java.lang.SecurityException: catalog-expired at Catalog.verifyMetadata(Catalog.java:183). Nothing expired could be installed from, as now. delta 0: it does not change the days left, it stops the expiry from locking a Store for good."
         },
         {
           "actionId": "expired-page-action",
@@ -6645,7 +6645,7 @@
           "costHours": 3,
           "delta": 0,
           "state": "blocked",
-          "basis": "blocked: needs the owner's signature (owner signing hold) and gad 55 GiB for RC 133. RC 132 offline Store v16 (22001b6c..., online-pins.json null) bundled rev 16 expires 2026-12-27T07:09:13Z (16:09:13 JST). Unfinished VM checks: OS OTA recovery from expired Store and before/after expiry app updates. delta 0: the metric counts the published catalog, not the bundled one. | The one step that moves two blockers: it renews the shipped catalog and delivers D102 (Store) and D108/D111 (Yotei) + Torihiki fixes, and brings the Store's English text (#702). Buys 30 days unless life is extended or recover-after-bundle-expiry is approved."
+          "basis": "blocked: needs the owner's signature (owner signing hold) and gad 55 GiB for RC 133. RC 132 offline Store v16 (22001b6c..., online-pins.json null) bundled rev 16 expires 2026-12-27T07:09:13Z (16:09:13 JST). Cuttlefish Android 17 / WebView 157.0.8103.78 throwaway-key /dev/shm VM proof (2026-12-12T05:58Z) verified Case 1 (pre-expiry install of Yotei v1), Case 2A (post-expiry dead-end UI, 0 visible buttons), and Case 3 (in-place adb install -r Store v1 75fcb4a7... -> Store v2 d94337ed... while clock stayed at T_exp+120s: recovered normal catalog rev 2, updated Yotei v1->v2 via Store PackageInstaller, preserved Yotei agenda.xml marker, 0 crashes). Separate from owner-signed RC 133 OTA and physical 7735HS device qualification, which remain unverified/held. delta 0: the metric counts the published catalog, not the bundled one. | The one step that moves two blockers: it renews the shipped catalog and delivers D102 (Store) and D108/D111 (Yotei) + Torihiki fixes, and brings the Store's English text (#702). Buys 30 days unless life is extended or recover-after-bundle-expiry is approved."
         }
       ],
       "history": [
@@ -6668,11 +6668,16 @@
           "at": "2026-12-12T05:32:33Z",
           "measured": 11.3,
           "note": "11.3 days remaining until 2026-12-23 published r114 / store/latest/pointer-envelope.json seq 5 (expiresAt=1798035019). RC 132 ships offline Store v16 (22001b6c..., online-pins.json null, bundled rev 16 expiry 2026-12-27T07:09:13Z / 16:09:13 JST). Unfinished VM checks: expired online-capable catalog rejection + OS OTA recovery & before/after expiry app updates. Owner signing and trust-rule (recover-after-bundle-expiry) holds remain active."
+        },
+        {
+          "at": "2026-12-12T05:59:00Z",
+          "measured": 11.3,
+          "note": "Cuttlefish Android 17 / WebView 157.0.8103.78 (/dev/shm/awai4413/run/awai4412, throwaway APK signer 731fb8f2..., 30-day catalog T_exp=1799646736 / 2027-01-11T05:52:16Z, key-list seq 100 valid 180d, Catalog.java unmodified) verified all 3 cases: (1) Before expiry (T_exp-120s = 2027-01-11T05:50:16Z): offline Store v1 (75fcb4a7..., rev 1) rendered normal catalog UI (12 buttons), installed bundled Yotei v1 (c9cd544d..., versionCode 1) via Store PackageInstaller (PROCEED TO INSTALL -> Install), and persisted Yotei agenda.xml marker; (2A) After expiry (T_exp+120s = 2027-01-11T05:54:16Z): offline Store v1 returned AwaiHost.catalog()='{}' and showed dead-end page 'Installation paused / Unable to verify the catalog expiration or contents. Update the signed Store app.' with 0 visible buttons and 0 <main> buttons; (2B) Online-capable Store v1-online (24676de2..., bundled r1 T_exp=1799646736 + valid online-pins.json for r2 expiresAt=1802238736) passed positive control at T_exp-120s (admitOnlineCatalog -> 'ok', rev 2, catalogOnline=true) but at T_exp+120s returned 'refused:catalog-expired' (logcat W AwaiStore: online catalog refused: catalog-expired, catalogOnline=false), and dalvikvm runtime harness on Cuttlefish confirmed ONLINE_R2_OK rev=2 while bundled r1 threw java.lang.SecurityException: catalog-expired at Catalog.verifyMetadata(Catalog.java:183); (3) Simulated OS OTA (in-place adb install -r Store v2 d94337ed..., versionCode 2, rev 2, expiresAt=1802238736, no pm clear) while clock stayed at T_exp+120s recovered normal catalog UI (12 buttons), updated Yotei v1->v2 (e33f502e..., versionCode 2, PROCEED TO UPDATE -> Update), preserved Yotei agenda.xml marker, 0 crashes. Distinguishes throwaway-key Cuttlefish VM proof from owner-signed RC 133 OTA & physical 7735HS; all owner signing/trust-rule actions stay blocked."
         }
       ],
       "measured": 11.3,
-      "measuredAt": "2026-12-12T05:32:33Z",
-      "measureSource": "store/latest/pointer-envelope.json seq 5 (expiresAt=1798035019); workspaces/claude/awai-home-ui-loop/tick-152"
+      "measuredAt": "2026-12-12T05:59:00Z",
+      "measureSource": "store/latest/pointer-envelope.json seq 5 (expiresAt=1798035019); Cuttlefish Android 17 / WebView 157.0.8103.78 throwaway-key /dev/shm run 2026-12-12T05:58Z"
     },
     {
       "blockerId": "b-qwen4-on-device-7735hs",
