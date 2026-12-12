@@ -65,6 +65,11 @@
         awai-pc = system ./awai-pc.nix;
         awai-pc-ab = system ./awai-pc-ab.nix;
       };
+
+      prebuiltOverlay = import ./awai-prebuilt-overlay.nix {
+        inherit pkgs lib;
+        baseSummary = summarize configurations.awai-pc-ab.config;
+      };
     in
     {
       robotnixConfigurations = configurations;
@@ -83,6 +88,7 @@
       packages.x86_64-linux = {
         awai-ab-staging = configurations.awai-pc-ab.config.awai.abProduct.staging;
         efiProfiles = efiProfiles.all;
+        prebuilt-overlay-manifest = prebuiltOverlay.manifest;
       }
       // efiProfiles.packages;
 
@@ -95,6 +101,8 @@
       // {
         # Every generated profile equals devices/golden/<device>.<profile>.c.
         efi-profiles-golden = efiProfiles.goldenCheck;
+        # Declarative 2-layer prebuilt app overlay bound to pinned base OS revisions.
+        prebuilt-overlay-check = prebuiltOverlay.check;
       };
     };
 }

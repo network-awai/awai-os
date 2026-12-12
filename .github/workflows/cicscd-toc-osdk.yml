@@ -1,0 +1,71 @@
+name: CI / CS / CD1 / CD2 + Robotnix OSDK (TOC)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Daily 08:30 Asia/Tokyo (23:30 UTC) automated CI/CS/CD1/CD2 + Robotnix TOC measurement
+    - cron: '30 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  osdk-cicscd-toc:
+    name: OSDK CI/CS/CD1/CD2 & TOC Gate
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: android/desktop/pc-ab-device/osdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.17.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: android/desktop/pc-ab-device/osdk/pnpm-lock.yaml
+
+      - name: Install OSDK dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Compile pipeline-ontology.mts and verify zero IR drift
+        run: |
+          pnpm exec maker -i pipeline-ontology.mts -o pipeline-ontology.json
+          git diff --exit-code pipeline-ontology.json
+
+      - name: Run CI/CS/CD1/CD2 + Robotnix 2-layer OSDK unit tests
+        run: node --test pipeline-ops.test.mts
+
+      - name: Execute full OSDK CI -> CS -> CD1 -> CD2 (cuttlefish-ci) -> TOC pipeline
+        run: node pipeline-ops.mts run-all --state /tmp/ci-pipeline-state.json --skip-remote --json
+
+  robotnix-zero-fetch-checks:
+    name: Robotnix Zero-Fetch Eval, EFI Golden & 2-Layer Overlay
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nix (flakes enabled)
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Enable Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Evaluate Robotnix flake & summary (zero source fetch)
+        run: |
+          nix flake check --no-build ./android/desktop/mainline-generic/robotnix
+          nix eval --json ./android/desktop/mainline-generic/robotnix#summary
+
+      - name: Build EFI profiles golden check & 2-layer prebuilt overlay check (< 2 GiB)
+        run: |
+          nix build --no-link ./android/desktop/mainline-generic/robotnix#checks.x86_64-linux.efi-profiles-golden
+          nix build --no-link ./android/desktop/mainline-generic/robotnix#checks.x86_64-linux.prebuilt-overlay-check

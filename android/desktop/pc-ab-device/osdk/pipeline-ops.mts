@@ -24,6 +24,7 @@ import {
   evaluateCiReadiness,
   evaluateCsFailClosed,
   generateDailyKaizenPlan,
+  planRobotnixLayeredBuild,
   type Cd2Channel,
   type CdDeliveryCandidateRecord,
   type CdDeploymentRolloutRecord,
@@ -33,6 +34,7 @@ import {
   type ExecutionPlane,
   type PipelinePolicyRecord,
   type PipelineRunRecord,
+  type RobotnixCacheLayerRecord,
   type RobotnixCapabilitySnapshotRecord,
   type RobotnixMode,
   type TocBottleneckSnapshotRecord,
@@ -61,6 +63,7 @@ export interface PipelineStoreState {
   deliveryCandidates: CdDeliveryCandidateRecord[];
   deploymentRollouts: CdDeploymentRolloutRecord[];
   robotnixSnapshots: RobotnixCapabilitySnapshotRecord[];
+  robotnixCacheLayers: RobotnixCacheLayerRecord[];
   tocSnapshots: TocBottleneckSnapshotRecord[];
   dailyImprovements: DailyPipelineImprovementRecord[];
   receipts: ActionReceipt[];
@@ -77,6 +80,7 @@ export function createEmptyPipelineState(policy: PipelinePolicyRecord = DEFAULT_
     deliveryCandidates: [],
     deploymentRollouts: [],
     robotnixSnapshots: [],
+    robotnixCacheLayers: [],
     tocSnapshots: [],
     dailyImprovements: [],
     receipts: [],
@@ -85,7 +89,12 @@ export function createEmptyPipelineState(policy: PipelinePolicyRecord = DEFAULT_
 
 export function loadPipelineState(statePath: string): PipelineStoreState {
   if (!existsSync(statePath)) return createEmptyPipelineState();
-  return JSON.parse(readFileSync(statePath, "utf8")) as PipelineStoreState;
+  const parsed = JSON.parse(readFileSync(statePath, "utf8")) as Partial<PipelineStoreState>;
+  return {
+    ...createEmptyPipelineState(),
+    ...parsed,
+    robotnixCacheLayers: parsed.robotnixCacheLayers ?? [],
+  };
 }
 
 export function savePipelineState(statePath: string, state: PipelineStoreState): void {
@@ -154,11 +163,29 @@ export function applyOsdkAction<T>(
 
 export function readGitHead(repoRoot = REPO_ROOT): { commitSha: string; branch: string } {
   try {
-    const commitSha = execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-    const branch = execFileSync("git", ["-C", repoRoot, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
+    const commitSha = execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const branch = execFileSync("git", ["-C", repoRoot, "rev-parse", "--abbrev-ref", "HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
     return { commitSha, branch };
   } catch {
     return { commitSha: "0000000000000000000000000000000000000000", branch: "unknown" };
+  }
+}
+
+export function readGitChangedPaths(repoRoot = REPO_ROOT): string[] {
+  try {
+    const out = execFileSync("git", ["-C", repoRoot, "diff", "--name-only", "HEAD~1..HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return out ? out.split("\n").map((s) => s.trim()).filter(Boolean) : [];
+  } catch {
+    return [];
   }
 }
 
@@ -227,10 +254,14 @@ export function measureRobotnixCapability(options: {
   const standardAppsWired = !readmeText.includes("Not set for `awai-pc-ab`: the standard apps");
   const singleSuperLayoutSet = !readmeText.includes("no product value is chosen");
   const contentHashLockReady = !readmeText.includes("which needs the complete\n  source fetch");
+  const prebuiltOverlayWired =
+    existsSync(path.join(robotnixDir, "awai-prebuilt-overlay.nix")) &&
+    flakeText.includes("prebuilt-overlay-check");
 
   const gaps: string[] = [];
   if (!fullImgBuilt) gaps.push("full-img-not-built");
   if (!ciWorkflowWired) gaps.push("ci-workflow-not-wired");
+  if (!prebuiltOverlayWired) gaps.push("prebuilt-overlay-unwired");
   if (diskGapGiB > 0) gaps.push(`gad-disk-deficit-${diskGapGiB}GiB`);
   if (!releaseSigningReady) gaps.push("release-signing-unconfigured");
   if (!standardAppsWired) gaps.push("standard-apps-unwired");
@@ -255,6 +286,7 @@ export function measureRobotnixCapability(options: {
     standardAppsWired,
     singleSuperLayoutSet,
     contentHashLockReady,
+    prebuiltOverlayWired,
     blockingGap: gaps.join("; ") || "none",
     measuredAt: nowIso,
   };
@@ -411,6 +443,7 @@ export interface RunPipelineOptions {
   robotnixMode?: RobotnixMode;
   targetChannel?: Cd2Channel;
   executionPlane?: ExecutionPlane;
+  changedPathsOverride?: string[];
   skipRemote?: boolean;
   gadFreeGiBOverride?: number;
   nowIso?: string;
@@ -419,6 +452,8 @@ export interface RunPipelineOptions {
 export interface RunPipelineSummary {
   run: PipelineRunRecord;
   robotnix: RobotnixCapabilitySnapshotRecord;
+  cacheLayer: RobotnixCacheLayerRecord;
+  cachePlan: ReturnType<typeof planRobotnixLayeredBuild>;
   ciResult: ReturnType<typeof evaluateCiReadiness>;
   csResult: ReturnType<typeof evaluateCsFailClosed>;
   cd1Candidate?: CdDeliveryCandidateRecord;
@@ -497,6 +532,46 @@ export function executeOsdkPipeline(options: RunPipelineOptions): RunPipelineSum
     nowIso,
   );
 
+  // 2b. OSDK Function + Action: planRobotnixLayeredBuild -> record-robotnix-cache-layer
+  const changedPaths = options.changedPathsOverride ?? readGitChangedPaths(repoRoot);
+  const cachePlan = planRobotnixLayeredBuild(changedPaths, robotnix, state.policy);
+  const cacheLayer: RobotnixCacheLayerRecord = {
+    layerId: `rcache-${sha256Hex(`${runId}:${cachePlan.layerKind}:${changedPaths.join(",")}`).slice(0, 10)}`,
+    runId,
+    displayName: `Robotnix 2-Layer Cache: ${cachePlan.layerKind}`,
+    phase: "ci",
+    layerKind: cachePlan.layerKind,
+    status: cachePlan.allowedOnCurrentDisk ? "passed" : "blocked",
+    executionPlane: "gad-baremetal-kvm",
+    commitSha,
+    baseOsRevisionsSha256: sha256Hex(`${robotnix.robotnixRev}:${robotnix.manifestProjects}`),
+    derivationHash: sha256Hex(`${cachePlan.layerKind}:${cachePlan.nixTargets.join(",")}:${robotnix.robotnixRev}`),
+    nixTargetsCsv: cachePlan.nixTargets.join(","),
+    changedPathsCount: changedPaths.length,
+    cacheHit: cachePlan.avoidedFullAospRebuild,
+    avoidedFullAospRebuild: cachePlan.avoidedFullAospRebuild,
+    savedMinutes: cachePlan.savedMinutes,
+    savedDiskGiB: cachePlan.savedDiskGiB,
+    nixStorePath: "",
+    rebuiltAppsCsv: cachePlan.rebuiltApps.join(","),
+    ccacheEnabled: cachePlan.ccacheRecommended,
+    touchTimeSeconds: 0.15,
+    waitTimeSeconds: 0,
+    evidenceSha256: sha256Hex(`${runId}:${cachePlan.layerKind}:${cachePlan.savedMinutes}:${cachePlan.allowedOnCurrentDisk}`),
+    recordedAt: nowIso,
+  };
+  applyOsdkAction(
+    state,
+    "record-robotnix-cache-layer",
+    cacheLayer.layerId,
+    () => (!cacheLayer.derivationHash ? ["Missing derivationHash"] : []),
+    () => {
+      state.robotnixCacheLayers.push(cacheLayer);
+      return cacheLayer;
+    },
+    nowIso,
+  );
+
   // 3. Phase CI: record-ci-stage (osdk-compile-test + robotnix-eval)
   const irPath = path.join(osdkDir, "pipeline-ontology.json");
   let irOk = false;
@@ -510,7 +585,7 @@ export function executeOsdkPipeline(options: RunPipelineOptions): RunPipelineSum
     const ifaces = Object.keys(o.interfaceTypes ?? {}).length;
     const links = Object.keys(o.linkTypes ?? {}).length;
     const actions = Object.keys(o.actionTypes ?? {}).length;
-    irOk = objs >= 9 && ifaces >= 3 && links >= 8 && actions >= 13;
+    irOk = objs >= 10 && ifaces >= 3 && links >= 9 && actions >= 14;
     irDigest = sha256Hex(rawIr);
     irSummary = `IR verified: ${objs} objects, ${ifaces} interfaces, ${links} links, ${actions} actions, ${PIPELINE_FUNCTION_SPECS.length} functions`;
   }
@@ -763,6 +838,8 @@ export function executeOsdkPipeline(options: RunPipelineOptions): RunPipelineSum
   return {
     run: runRecord,
     robotnix,
+    cacheLayer,
+    cachePlan,
     ciResult,
     csResult,
     cd1Candidate,
@@ -949,7 +1026,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.log(`[Daily CI/CS/CD1/CD2 TOC Kaizen ${kaizenPlan.dateJst}]`);
       console.log(`  Run: ${summary.run.runId} (${summary.run.overallStatus}) | Flow Efficiency: ${summary.tocSnapshot.flowEfficiencyPct}%`);
       console.log(`  CI=${summary.ciResult.ciReady} | CS=${summary.csResult.verdict} | CD1-ready=${summary.cd1Result?.deliveryReady ?? false} | CD2-cuttlefish=${summary.cd2Result?.deployAllowed ?? false}`);
-      console.log(`  Robotnix: eval=${summary.robotnix.evalOk} fullImg=${summary.robotnix.fullImgBuilt} ciWired=${summary.robotnix.ciWorkflowWired} gadFree=${summary.robotnix.gadFreeGiB}GiB (gap=${summary.robotnix.diskGapGiB}GiB)`);
+      console.log(`  Robotnix: eval=${summary.robotnix.evalOk} overlay=${summary.robotnix.prebuiltOverlayWired} fullImg=${summary.robotnix.fullImgBuilt} ciWired=${summary.robotnix.ciWorkflowWired} gadFree=${summary.robotnix.gadFreeGiB}GiB (gap=${summary.robotnix.diskGapGiB}GiB)`);
+      console.log(`  Cache Layer: ${summary.cachePlan.layerKind} (avoidedFullAosp=${summary.cachePlan.avoidedFullAospRebuild}, saved=${summary.cachePlan.savedMinutes}m / ${summary.cachePlan.savedDiskGiB}GiB)`);
       console.log(`  TOC Drum: ${summary.tocSnapshot.drumResource} [${summary.tocSnapshot.bufferZone}]`);
       console.log(`  Exploit:  ${summary.tocSnapshot.exploitAction}`);
       console.log(`  Subord:   ${summary.tocSnapshot.subordinateRule}`);

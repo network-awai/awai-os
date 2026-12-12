@@ -13,6 +13,7 @@ import {
   evaluateCiReadiness,
   evaluateCsFailClosed,
   generateDailyKaizenPlan,
+  planRobotnixLayeredBuild,
   type CdDeliveryCandidateRecord,
   type CsSecurityGateRecord,
 } from "./pipeline-functions.mts";
@@ -37,10 +38,10 @@ test("compiled pipeline-ontology.json contains Interfaces, SharedPropertyTypes, 
   };
   assert.equal(Object.keys(ir.ontology.sharedPropertyTypes).length, 14);
   assert.equal(Object.keys(ir.ontology.interfaceTypes).length, 3);
-  assert.equal(Object.keys(ir.ontology.objectTypes).length, 9);
-  assert.equal(Object.keys(ir.ontology.linkTypes).length, 8);
-  assert.equal(Object.keys(ir.ontology.actionTypes).length, 13);
-  assert.equal(PIPELINE_FUNCTION_SPECS.length, 6);
+  assert.equal(Object.keys(ir.ontology.objectTypes).length, 10);
+  assert.equal(Object.keys(ir.ontology.linkTypes).length, 9);
+  assert.equal(Object.keys(ir.ontology.actionTypes).length, 14);
+  assert.equal(PIPELINE_FUNCTION_SPECS.length, 7);
 });
 
 test("measureRobotnixCapability accurately detects pinned rev, eval readiness, and gad disk deficit", () => {
@@ -273,4 +274,47 @@ test("CI full-img-ota mode fails closed when Robotnix full img is not built, and
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("planRobotnixLayeredBuild minimizes cache diffs across all 4 layers and fails closed on < 250 GiB base OS rebuilds", () => {
+  const snapLowDisk = measureRobotnixCapability({
+    runId: "run:layers",
+    skipRemote: true,
+    gadFreeGiBOverride: 47.2,
+  });
+  assert.equal(snapLowDisk.ciWorkflowWired, true);
+  assert.equal(snapLowDisk.prebuiltOverlayWired, true);
+
+  // Layer 0: OSDK / docs only -> zero OS rebuild (saves 180m / 249 GiB)
+  const l0 = planRobotnixLayeredBuild(["android/desktop/pc-ab-device/osdk/pipeline-ops.mts"], snapLowDisk);
+  assert.equal(l0.layerKind, "zero-os-rebuild");
+  assert.equal(l0.avoidedFullAospRebuild, true);
+  assert.equal(l0.savedMinutes, 180);
+
+  // Layer 1: EFI device profiles -> efi-golden-staging (< 2 GiB, avoids full AOSP)
+  const l1 = planRobotnixLayeredBuild(["android/desktop/pc-ab-device/devices/7735hs-shipment-1.json"], snapLowDisk);
+  assert.equal(l1.layerKind, "efi-golden-staging");
+  assert.equal(l1.avoidedFullAospRebuild, true);
+  assert.ok(l1.nixTargets.includes(".#checks.x86_64-linux.efi-profiles-golden"));
+
+  // Layer 2: Agent Home / apps -> prebuilt-app-overlay (swaps APKs onto pinned base OS, avoids full AOSP)
+  const l2 = planRobotnixLayeredBuild(["android/agent-home/src/App.tsx", "apps/yotei/src/index.ts"], snapLowDisk);
+  assert.equal(l2.layerKind, "prebuilt-app-overlay");
+  assert.equal(l2.avoidedFullAospRebuild, true);
+  assert.deepEqual(l2.rebuiltApps, ["agent-home", "yotei"]);
+  assert.equal(l2.allowedOnCurrentDisk, true);
+
+  // Layer 3: Base OS patch -> base-os-derivation (fails closed when gad < 250 GiB, allows with ccache when >= 250 GiB)
+  const l3Blocked = planRobotnixLayeredBuild(["android/desktop/mainline-generic/patches/launcher3-pin-taskbar-by-default.patch"], snapLowDisk);
+  assert.equal(l3Blocked.layerKind, "base-os-derivation");
+  assert.equal(l3Blocked.avoidedFullAospRebuild, false);
+  assert.equal(l3Blocked.allowedOnCurrentDisk, false);
+  assert.equal(l3Blocked.ccacheRecommended, true);
+
+  const l3Allowed = planRobotnixLayeredBuild(
+    ["android/desktop/mainline-generic/patches/launcher3-pin-taskbar-by-default.patch"],
+    { ...snapLowDisk, gadFreeGiB: 320 },
+  );
+  assert.equal(l3Allowed.allowedOnCurrentDisk, true);
+  assert.ok(l3Allowed.nixTargets.includes(".#robotnixConfigurations.awai-pc-ab.img"));
 });

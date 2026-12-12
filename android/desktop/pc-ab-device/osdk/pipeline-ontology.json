@@ -4271,6 +4271,32 @@
                 "active": {}
               }
             },
+            "prebuiltOverlayWired": {
+              "apiName": "prebuiltOverlayWired",
+              "displayMetadata": {
+                "displayName": "RobotnixUsed",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "blockingGap": {
               "apiName": "blockingGap",
               "displayMetadata": {
@@ -4418,6 +4444,10 @@
                     "type": "column",
                     "column": "contentHashLockReady"
                   },
+                  "prebuiltOverlayWired": {
+                    "type": "column",
+                    "column": "prebuiltOverlayWired"
+                  },
                   "blockingGap": {
                     "type": "column",
                     "column": "blockingGap"
@@ -4425,6 +4455,857 @@
                   "measuredAt": {
                     "type": "column",
                     "column": "measuredAt"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
+      "RobotnixCacheLayer": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "2-layer Robotnix cache-minimization record classifying each commit into zero-os-rebuild, efi-golden-staging, prebuilt-app-overlay, or base-os-derivation to avoid unnecessary 250 GiB AOSP full rebuilds.",
+            "displayName": "Robotnix Cache Layer",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Robotnix Cache Layers",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "layerId"
+          ],
+          "propertyTypes": {
+            "layerId": {
+              "apiName": "layerId",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "runId": {
+              "apiName": "runId",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "displayName": {
+              "apiName": "displayName",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "phase": {
+              "apiName": "phase",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "layerKind": {
+              "apiName": "layerKind",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "status": {
+              "apiName": "status",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "executionPlane": {
+              "apiName": "executionPlane",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "commitSha": {
+              "apiName": "commitSha",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "baseOsRevisionsSha256": {
+              "apiName": "baseOsRevisionsSha256",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "derivationHash": {
+              "apiName": "derivationHash",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "nixTargetsCsv": {
+              "apiName": "nixTargetsCsv",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "changedPathsCount": {
+              "apiName": "changedPathsCount",
+              "displayMetadata": {
+                "displayName": "TestsPassed",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "cacheHit": {
+              "apiName": "cacheHit",
+              "displayMetadata": {
+                "displayName": "RobotnixUsed",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "avoidedFullAospRebuild": {
+              "apiName": "avoidedFullAospRebuild",
+              "displayMetadata": {
+                "displayName": "RobotnixUsed",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "savedMinutes": {
+              "apiName": "savedMinutes",
+              "displayMetadata": {
+                "displayName": "TotalTouchSeconds",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "savedDiskGiB": {
+              "apiName": "savedDiskGiB",
+              "displayMetadata": {
+                "displayName": "TotalTouchSeconds",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "nixStorePath": {
+              "apiName": "nixStorePath",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "rebuiltAppsCsv": {
+              "apiName": "rebuiltAppsCsv",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "ccacheEnabled": {
+              "apiName": "ccacheEnabled",
+              "displayMetadata": {
+                "displayName": "RobotnixUsed",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "touchTimeSeconds": {
+              "apiName": "touchTimeSeconds",
+              "displayMetadata": {
+                "displayName": "TotalTouchSeconds",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "waitTimeSeconds": {
+              "apiName": "waitTimeSeconds",
+              "displayMetadata": {
+                "displayName": "TotalTouchSeconds",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "double",
+                "double": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "evidenceSha256": {
+              "apiName": "evidenceSha256",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "recordedAt": {
+              "apiName": "recordedAt",
+              "displayMetadata": {
+                "displayName": "StartedAt",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "timestamp",
+                "timestamp": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "displayName",
+          "apiName": "RobotnixCacheLayer",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [
+            {
+              "actionTypes": {},
+              "interfaceTypeApiName": "PipelineExecutionStage",
+              "linksV2": {},
+              "propertiesV2": {
+                "pipelineStageId": {
+                  "type": "propertyTypeRid",
+                  "propertyTypeRid": "layerId"
+                },
+                "pipelineRunId": {
+                  "type": "propertyTypeRid",
+                  "propertyTypeRid": "runId"
+                },
+                "pipelinePhase": {
+                  "type": "propertyTypeRid",
+                  "propertyTypeRid": "phase"
+                },
+                "pipelineStageStatus": {
+                  "type": "propertyTypeRid",
+                  "propertyTypeRid": "status"
+                },
+                "pipelineExecutionPlane": {
+                  "type": "propertyTypeRid",
+                  "propertyTypeRid": "executionPlane"
+                },
+                "pipelineCommitSha": {
+                  "type": "propertyTypeRid",
+                  "propertyTypeRid": "commitSha"
+                },
+                "pipelineTouchTimeSeconds": {
+                  "type": "propertyTypeRid",
+                  "propertyTypeRid": "touchTimeSeconds"
+                },
+                "pipelineWaitTimeSeconds": {
+                  "type": "propertyTypeRid",
+                  "propertyTypeRid": "waitTimeSeconds"
+                },
+                "pipelineEvidenceSha256": {
+                  "type": "propertyTypeRid",
+                  "propertyTypeRid": "evidenceSha256"
+                },
+                "pipelineRecordedAt": {
+                  "type": "propertyTypeRid",
+                  "propertyTypeRid": "recordedAt"
+                }
+              },
+              "properties": {}
+            }
+          ],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "RobotnixCacheLayer",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "RobotnixCacheLayer",
+                "propertyMapping": {
+                  "layerId": {
+                    "type": "column",
+                    "column": "layerId"
+                  },
+                  "runId": {
+                    "type": "column",
+                    "column": "runId"
+                  },
+                  "displayName": {
+                    "type": "column",
+                    "column": "displayName"
+                  },
+                  "phase": {
+                    "type": "column",
+                    "column": "phase"
+                  },
+                  "layerKind": {
+                    "type": "column",
+                    "column": "layerKind"
+                  },
+                  "status": {
+                    "type": "column",
+                    "column": "status"
+                  },
+                  "executionPlane": {
+                    "type": "column",
+                    "column": "executionPlane"
+                  },
+                  "commitSha": {
+                    "type": "column",
+                    "column": "commitSha"
+                  },
+                  "baseOsRevisionsSha256": {
+                    "type": "column",
+                    "column": "baseOsRevisionsSha256"
+                  },
+                  "derivationHash": {
+                    "type": "column",
+                    "column": "derivationHash"
+                  },
+                  "nixTargetsCsv": {
+                    "type": "column",
+                    "column": "nixTargetsCsv"
+                  },
+                  "changedPathsCount": {
+                    "type": "column",
+                    "column": "changedPathsCount"
+                  },
+                  "cacheHit": {
+                    "type": "column",
+                    "column": "cacheHit"
+                  },
+                  "avoidedFullAospRebuild": {
+                    "type": "column",
+                    "column": "avoidedFullAospRebuild"
+                  },
+                  "savedMinutes": {
+                    "type": "column",
+                    "column": "savedMinutes"
+                  },
+                  "savedDiskGiB": {
+                    "type": "column",
+                    "column": "savedDiskGiB"
+                  },
+                  "nixStorePath": {
+                    "type": "column",
+                    "column": "nixStorePath"
+                  },
+                  "rebuiltAppsCsv": {
+                    "type": "column",
+                    "column": "rebuiltAppsCsv"
+                  },
+                  "ccacheEnabled": {
+                    "type": "column",
+                    "column": "ccacheEnabled"
+                  },
+                  "touchTimeSeconds": {
+                    "type": "column",
+                    "column": "touchTimeSeconds"
+                  },
+                  "waitTimeSeconds": {
+                    "type": "column",
+                    "column": "waitTimeSeconds"
+                  },
+                  "evidenceSha256": {
+                    "type": "column",
+                    "column": "evidenceSha256"
+                  },
+                  "recordedAt": {
+                    "type": "column",
+                    "column": "recordedAt"
                   }
                 }
               }
@@ -7936,6 +8817,60 @@
             }
           },
           "id": "pipeline-run-robotnix-snapshots",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "pipeline-run-robotnix-cache-layers": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "robotnixCacheLayers",
+                "displayMetadata": {
+                  "displayName": "Robotnix Cache Layer",
+                  "pluralDisplayName": "Robotnix Cache Layers",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "RobotnixCacheLayer",
+              "objectTypeRidOneSide": "PipelineRun",
+              "oneToManyLinkMetadata": {
+                "apiName": "pipelineRun",
+                "displayMetadata": {
+                  "displayName": "Pipeline Run",
+                  "pluralDisplayName": "Pipeline Runs",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "runId",
+                    "object": "PipelineRun"
+                  },
+                  "to": {
+                    "apiName": "runId",
+                    "object": "RobotnixCacheLayer"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "pipeline-run-robotnix-cache-layers",
           "status": {
             "type": "active",
             "active": {}
@@ -16429,6 +17364,10 @@
                         "type": "parameterId",
                         "parameterId": "contentHashLockReady"
                       },
+                      "prebuiltOverlayWired": {
+                        "type": "parameterId",
+                        "parameterId": "prebuiltOverlayWired"
+                      },
                       "blockingGap": {
                         "type": "parameterId",
                         "parameterId": "blockingGap"
@@ -16963,6 +17902,34 @@
                   },
                   "conditionalOverrides": []
                 },
+                "prebuiltOverlayWired": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "checkbox",
+                        "checkbox": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "boolean",
+                        "boolean": {
+                          "type": "boolean",
+                          "boolean": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
                 "blockingGap": {
                   "defaultValidation": {
                     "display": {
@@ -17071,6 +18038,7 @@
               "standardAppsWired",
               "singleSuperLayoutSet",
               "contentHashLockReady",
+              "prebuiltOverlayWired",
               "blockingGap",
               "measuredAt"
             ],
@@ -17292,6 +18260,18 @@
                   "typeClasses": []
                 }
               },
+              "prebuiltOverlayWired": {
+                "id": "prebuiltOverlayWired",
+                "type": {
+                  "type": "boolean",
+                  "boolean": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RobotnixUsed",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
               "blockingGap": {
                 "id": "blockingGap",
                 "type": {
@@ -17326,6 +18306,1127 @@
               "affectedInterfaceTypes": [],
               "affectedObjectTypes": [
                 "RobotnixCapabilitySnapshot"
+              ],
+              "affectedLinkTypes": [],
+              "typeGroups": []
+            }
+          }
+        }
+      },
+      "create-object-robotnix-cache-layer": {
+        "actionType": {
+          "actionTypeLogic": {
+            "logic": {
+              "rules": [
+                {
+                  "type": "addObjectRule",
+                  "addObjectRule": {
+                    "objectTypeId": "RobotnixCacheLayer",
+                    "propertyValues": {
+                      "layerId": {
+                        "type": "parameterId",
+                        "parameterId": "layerId"
+                      },
+                      "runId": {
+                        "type": "parameterId",
+                        "parameterId": "runId"
+                      },
+                      "displayName": {
+                        "type": "parameterId",
+                        "parameterId": "displayName"
+                      },
+                      "phase": {
+                        "type": "parameterId",
+                        "parameterId": "phase"
+                      },
+                      "layerKind": {
+                        "type": "parameterId",
+                        "parameterId": "layerKind"
+                      },
+                      "status": {
+                        "type": "parameterId",
+                        "parameterId": "status"
+                      },
+                      "executionPlane": {
+                        "type": "parameterId",
+                        "parameterId": "executionPlane"
+                      },
+                      "commitSha": {
+                        "type": "parameterId",
+                        "parameterId": "commitSha"
+                      },
+                      "baseOsRevisionsSha256": {
+                        "type": "parameterId",
+                        "parameterId": "baseOsRevisionsSha256"
+                      },
+                      "derivationHash": {
+                        "type": "parameterId",
+                        "parameterId": "derivationHash"
+                      },
+                      "nixTargetsCsv": {
+                        "type": "parameterId",
+                        "parameterId": "nixTargetsCsv"
+                      },
+                      "changedPathsCount": {
+                        "type": "parameterId",
+                        "parameterId": "changedPathsCount"
+                      },
+                      "cacheHit": {
+                        "type": "parameterId",
+                        "parameterId": "cacheHit"
+                      },
+                      "avoidedFullAospRebuild": {
+                        "type": "parameterId",
+                        "parameterId": "avoidedFullAospRebuild"
+                      },
+                      "savedMinutes": {
+                        "type": "parameterId",
+                        "parameterId": "savedMinutes"
+                      },
+                      "savedDiskGiB": {
+                        "type": "parameterId",
+                        "parameterId": "savedDiskGiB"
+                      },
+                      "nixStorePath": {
+                        "type": "parameterId",
+                        "parameterId": "nixStorePath"
+                      },
+                      "rebuiltAppsCsv": {
+                        "type": "parameterId",
+                        "parameterId": "rebuiltAppsCsv"
+                      },
+                      "ccacheEnabled": {
+                        "type": "parameterId",
+                        "parameterId": "ccacheEnabled"
+                      },
+                      "touchTimeSeconds": {
+                        "type": "parameterId",
+                        "parameterId": "touchTimeSeconds"
+                      },
+                      "waitTimeSeconds": {
+                        "type": "parameterId",
+                        "parameterId": "waitTimeSeconds"
+                      },
+                      "evidenceSha256": {
+                        "type": "parameterId",
+                        "parameterId": "evidenceSha256"
+                      },
+                      "recordedAt": {
+                        "type": "parameterId",
+                        "parameterId": "recordedAt"
+                      }
+                    },
+                    "structFieldValues": {}
+                  }
+                }
+              ]
+            },
+            "validation": {
+              "actionTypeLevelValidation": {
+                "rules": {
+                  "0": {
+                    "condition": {
+                      "type": "true",
+                      "true": {}
+                    },
+                    "displayMetadata": {
+                      "failureMessage": "",
+                      "typeClasses": []
+                    }
+                  }
+                }
+              },
+              "parameterValidations": {
+                "layerId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "runId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "displayName": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "phase": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "layerKind": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "status": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "executionPlane": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "commitSha": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "baseOsRevisionsSha256": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "derivationHash": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "nixTargetsCsv": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "changedPathsCount": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "cacheHit": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "checkbox",
+                        "checkbox": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "boolean",
+                        "boolean": {
+                          "type": "boolean",
+                          "boolean": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "avoidedFullAospRebuild": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "checkbox",
+                        "checkbox": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "boolean",
+                        "boolean": {
+                          "type": "boolean",
+                          "boolean": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "savedMinutes": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "savedDiskGiB": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "nixStorePath": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "rebuiltAppsCsv": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "ccacheEnabled": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "checkbox",
+                        "checkbox": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "boolean",
+                        "boolean": {
+                          "type": "boolean",
+                          "boolean": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "touchTimeSeconds": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "waitTimeSeconds": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "evidenceSha256": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "recordedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                }
+              },
+              "sectionValidations": {}
+            }
+          },
+          "metadata": {
+            "apiName": "create-object-robotnix-cache-layer",
+            "displayMetadata": {
+              "configuration": {
+                "defaultLayout": "FORM",
+                "displayAndFormat": {
+                  "table": {
+                    "columnWidthByParameterRid": {},
+                    "enableFileImport": true,
+                    "fitHorizontally": false,
+                    "frozenColumnCount": 0,
+                    "rowHeightInLines": 1
+                  }
+                },
+                "enableLayoutUserSwitch": false
+              },
+              "description": "",
+              "displayName": "Create Robotnix Cache Layer",
+              "icon": {
+                "type": "blueprint",
+                "blueprint": {
+                  "locator": "edit",
+                  "color": "#000000"
+                }
+              },
+              "successMessage": [],
+              "typeClasses": [],
+              "applyingMessage": []
+            },
+            "parameterOrdering": [
+              "layerId",
+              "runId",
+              "displayName",
+              "phase",
+              "layerKind",
+              "status",
+              "executionPlane",
+              "commitSha",
+              "baseOsRevisionsSha256",
+              "derivationHash",
+              "nixTargetsCsv",
+              "changedPathsCount",
+              "cacheHit",
+              "avoidedFullAospRebuild",
+              "savedMinutes",
+              "savedDiskGiB",
+              "nixStorePath",
+              "rebuiltAppsCsv",
+              "ccacheEnabled",
+              "touchTimeSeconds",
+              "waitTimeSeconds",
+              "evidenceSha256",
+              "recordedAt"
+            ],
+            "formContentOrdering": [],
+            "parameters": {
+              "layerId": {
+                "id": "layerId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "runId": {
+                "id": "runId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "displayName": {
+                "id": "displayName",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "phase": {
+                "id": "phase",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "layerKind": {
+                "id": "layerKind",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "status": {
+                "id": "status",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "executionPlane": {
+                "id": "executionPlane",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "commitSha": {
+                "id": "commitSha",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "baseOsRevisionsSha256": {
+                "id": "baseOsRevisionsSha256",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "derivationHash": {
+                "id": "derivationHash",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "nixTargetsCsv": {
+                "id": "nixTargetsCsv",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "changedPathsCount": {
+                "id": "changedPathsCount",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "TestsPassed",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "cacheHit": {
+                "id": "cacheHit",
+                "type": {
+                  "type": "boolean",
+                  "boolean": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RobotnixUsed",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "avoidedFullAospRebuild": {
+                "id": "avoidedFullAospRebuild",
+                "type": {
+                  "type": "boolean",
+                  "boolean": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RobotnixUsed",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "savedMinutes": {
+                "id": "savedMinutes",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "TotalTouchSeconds",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "savedDiskGiB": {
+                "id": "savedDiskGiB",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "TotalTouchSeconds",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "nixStorePath": {
+                "id": "nixStorePath",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "rebuiltAppsCsv": {
+                "id": "rebuiltAppsCsv",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "ccacheEnabled": {
+                "id": "ccacheEnabled",
+                "type": {
+                  "type": "boolean",
+                  "boolean": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RobotnixUsed",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "touchTimeSeconds": {
+                "id": "touchTimeSeconds",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "TotalTouchSeconds",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "waitTimeSeconds": {
+                "id": "waitTimeSeconds",
+                "type": {
+                  "type": "double",
+                  "double": {}
+                },
+                "displayMetadata": {
+                  "displayName": "TotalTouchSeconds",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "evidenceSha256": {
+                "id": "evidenceSha256",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "recordedAt": {
+                "id": "recordedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "StartedAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              }
+            },
+            "sections": {},
+            "status": {
+              "type": "active",
+              "active": {}
+            },
+            "entities": {
+              "affectedInterfaceTypes": [],
+              "affectedObjectTypes": [
+                "RobotnixCacheLayer"
               ],
               "affectedLinkTypes": [],
               "typeGroups": []

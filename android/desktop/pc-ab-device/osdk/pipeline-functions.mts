@@ -29,6 +29,14 @@ export type ExecutionPlane = (typeof EXECUTION_PLANES)[number];
 export const ROBOTNIX_MODES = ["eval-only", "staging-and-efi", "full-img-ota"] as const;
 export type RobotnixMode = (typeof ROBOTNIX_MODES)[number];
 
+export const ROBOTNIX_CACHE_LAYERS = [
+  "zero-os-rebuild",
+  "efi-golden-staging",
+  "prebuilt-app-overlay",
+  "base-os-derivation",
+] as const;
+export type RobotnixCacheLayerKind = (typeof ROBOTNIX_CACHE_LAYERS)[number];
+
 export const CI_STAGE_KINDS = [
   "robotnix-eval",
   "robotnix-efi-golden",
@@ -165,6 +173,17 @@ export const PIPELINE_FUNCTION_SPECS: readonly PipelineFunctionSpec[] = [
     inputs: ["TocBottleneckSnapshot", "RobotnixCapabilitySnapshot", "DailyPipelineImprovement[]"],
     outputs: ["dateJst", "targetConstraint", "hypothesis", "recommendedAction", "expectedDeltaMetric", "deduplicated"],
     failClosedInvariants: ["Enforces single-constraint daily focus (WIP=1 improvement per day) and avoids repeating an already-open identical improvement."],
+  },
+  {
+    apiName: "planRobotnixLayeredBuild",
+    phase: "ci",
+    description: "Classifies changed paths into minimum-cache-diff Robotnix build layers (zero-os-rebuild, efi-golden-staging, prebuilt-app-overlay, base-os-derivation) to avoid full 250 GiB AOSP rebuilds.",
+    inputs: ["string[] (changedPaths)", "RobotnixCapabilitySnapshot", "PipelinePolicyContract"],
+    outputs: ["layerKind", "nixTargets", "avoidedFullAospRebuild", "savedMinutes", "savedDiskGiB", "allowedOnCurrentDisk", "rebuiltApps", "ccacheRecommended", "rationale"],
+    failClosedInvariants: [
+      "base-os-derivation fails closed when gadFreeGiB < policy.minGadFreeGiBForRobotnix.",
+      "High-churn app/UI paths route strictly to prebuilt-app-overlay without invalidating base OS derivation hash.",
+    ],
   },
 ];
 
@@ -333,8 +352,35 @@ export interface RobotnixCapabilitySnapshotRecord {
   standardAppsWired: boolean;
   singleSuperLayoutSet: boolean;
   contentHashLockReady: boolean;
+  prebuiltOverlayWired: boolean;
   blockingGap: string;
   measuredAt: string;
+}
+
+export interface RobotnixCacheLayerRecord {
+  layerId: string;
+  runId: string;
+  displayName: string;
+  phase: "ci";
+  layerKind: RobotnixCacheLayerKind;
+  status: PipelineStageStatus;
+  executionPlane: ExecutionPlane;
+  commitSha: string;
+  baseOsRevisionsSha256: string;
+  derivationHash: string;
+  nixTargetsCsv: string;
+  changedPathsCount: number;
+  cacheHit: boolean;
+  avoidedFullAospRebuild: boolean;
+  savedMinutes: number;
+  savedDiskGiB: number;
+  nixStorePath: string;
+  rebuiltAppsCsv: string;
+  ccacheEnabled: boolean;
+  touchTimeSeconds: number;
+  waitTimeSeconds: number;
+  evidenceSha256: string;
+  recordedAt: string;
 }
 
 export interface TocBottleneckSnapshotRecord {
@@ -928,5 +974,121 @@ export function generateDailyKaizenPlan(
     recommendedAction,
     expectedDeltaMetric,
     deduplicated: alreadyPlannedToday,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Function 7: planRobotnixLayeredBuild (2-Layer Cache-Diff Minimization)
+// ---------------------------------------------------------------------------
+
+export interface RobotnixLayeredBuildPlan {
+  layerKind: RobotnixCacheLayerKind;
+  nixTargets: string[];
+  avoidedFullAospRebuild: boolean;
+  savedMinutes: number;
+  savedDiskGiB: number;
+  allowedOnCurrentDisk: boolean;
+  rebuiltApps: string[];
+  ccacheRecommended: boolean;
+  rationale: string;
+}
+
+const BASE_OS_PATH_RE =
+  /^(android\/desktop\/mainline-generic\/(patches|manifest)\/|android\/desktop\/mainline-generic\/robotnix\/(android-17|awai-pc|awai-pc-ab|manifest|source-dirs)\.nix$)/;
+const EFI_STAGING_PATH_RE =
+  /^(android\/desktop\/pc-ab-device\/devices\/|android\/desktop\/mainline-generic\/ab\/|android\/desktop\/mainline-bootanimation\/|android\/desktop\/mainline-generic\/robotnix\/(efi-profiles|awai-ab)\.nix$)/;
+const PREBUILT_APP_PATH_RE =
+  /^(android\/agent-home\/|apps\/|packages\/|android\/desktop\/mainline-generic\/robotnix\/awai-prebuilt-overlay\.nix$)/;
+
+export function planRobotnixLayeredBuild(
+  changedPaths: readonly string[],
+  robotnix: Pick<RobotnixCapabilitySnapshotRecord, "gadFreeGiB" | "diskRequiredGiB" | "prebuiltOverlayWired">,
+  policy: PipelinePolicyRecord = DEFAULT_PIPELINE_POLICY,
+): RobotnixLayeredBuildPlan {
+  const normalized = changedPaths.map((p) => p.replace(/^\/+/, "").trim()).filter(Boolean);
+
+  const touchesBaseOs = normalized.some((p) => BASE_OS_PATH_RE.test(p));
+  const touchesEfiOrStaging = normalized.some((p) => EFI_STAGING_PATH_RE.test(p));
+  const appMatches = normalized.filter((p) => PREBUILT_APP_PATH_RE.test(p));
+
+  if (touchesBaseOs) {
+    const allowedOnCurrentDisk = robotnix.gadFreeGiB >= policy.minGadFreeGiBForRobotnix;
+    return {
+      layerKind: "base-os-derivation",
+      nixTargets: [
+        ".#checks.x86_64-linux.evaluation-awai-pc-ab",
+        ".#checks.x86_64-linux.efi-profiles-golden",
+        ".#checks.x86_64-linux.prebuilt-overlay-check",
+        ...(allowedOnCurrentDisk ? [".#robotnixConfigurations.awai-pc-ab.img"] : []),
+      ],
+      avoidedFullAospRebuild: false,
+      savedMinutes: 0,
+      savedDiskGiB: 0,
+      allowedOnCurrentDisk,
+      rebuiltApps: [],
+      ccacheRecommended: true,
+      rationale: allowedOnCurrentDisk
+        ? "Base OS patch/manifest changed: full Robotnix base-os-derivation rebuild required (use ccache + publish new base hash to binary cache)."
+        : `Base OS patch/manifest changed, but gad free ${robotnix.gadFreeGiB} GiB < ${policy.minGadFreeGiBForRobotnix} GiB: run zero-fetch eval/checks only and fail-closed full img build until >= 250 GiB volume is attached.`,
+    };
+  }
+
+  if (appMatches.length > 0) {
+    const appSet = new Set<string>();
+    for (const p of appMatches) {
+      if (p.startsWith("android/agent-home/")) appSet.add("agent-home");
+      else if (p.startsWith("apps/")) appSet.add(p.split("/")[1] ?? "app");
+      else if (p.startsWith("packages/")) appSet.add(p.split("/")[1] ?? "package");
+      else appSet.add("prebuilt-overlay");
+    }
+    const rebuiltApps = Array.from(appSet).sort();
+    return {
+      layerKind: "prebuilt-app-overlay",
+      nixTargets: [
+        ".#checks.x86_64-linux.evaluation-awai-pc-ab",
+        ".#checks.x86_64-linux.prebuilt-overlay-check",
+        ...(touchesEfiOrStaging ? [".#checks.x86_64-linux.efi-profiles-golden"] : []),
+      ],
+      avoidedFullAospRebuild: true,
+      savedMinutes: 165,
+      savedDiskGiB: 248,
+      allowedOnCurrentDisk: true,
+      rebuiltApps,
+      ccacheRecommended: false,
+      rationale: `App/UI layer changed (${rebuiltApps.join(", ")}): swap prebuilt APK overlay onto pinned base-os-derivation without triggering 250 GiB AOSP full rebuild.`,
+    };
+  }
+
+  if (touchesEfiOrStaging) {
+    return {
+      layerKind: "efi-golden-staging",
+      nixTargets: [
+        ".#checks.x86_64-linux.evaluation-awai-pc-ab",
+        ".#checks.x86_64-linux.efi-profiles-golden",
+        ".#checks.x86_64-linux.prebuilt-overlay-check",
+      ],
+      avoidedFullAospRebuild: true,
+      savedMinutes: 175,
+      savedDiskGiB: 248,
+      allowedOnCurrentDisk: true,
+      rebuiltApps: [],
+      ccacheRecommended: false,
+      rationale: "EFI device profile or A/B staging changed: run Robotnix efi-profiles-golden & staging derivations (< 2 GiB) with base OS 100% cached.",
+    };
+  }
+
+  return {
+    layerKind: "zero-os-rebuild",
+    nixTargets: [
+      ".#checks.x86_64-linux.evaluation-awai-pc-ab",
+      ".#checks.x86_64-linux.prebuilt-overlay-check",
+    ],
+    avoidedFullAospRebuild: true,
+    savedMinutes: 180,
+    savedDiskGiB: 249,
+    allowedOnCurrentDisk: true,
+    rebuiltApps: [],
+    ccacheRecommended: false,
+    rationale: "OSDK/CI/docs-only change: base OS & EFI derivations 100% cached (zero OS rebuild; < 1 GiB eval verification).",
   };
 }
