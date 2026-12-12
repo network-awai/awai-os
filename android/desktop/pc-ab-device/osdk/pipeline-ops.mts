@@ -23,6 +23,7 @@ import {
   evaluateCdDeploymentGate,
   evaluateCiReadiness,
   evaluateCsFailClosed,
+  evaluateCutoverReadiness,
   generateDailyKaizenPlan,
   planRobotnixLayeredBuild,
   type Cd2Channel,
@@ -32,6 +33,7 @@ import {
   type CsSecurityGateRecord,
   type DailyPipelineImprovementRecord,
   type ExecutionPlane,
+  type LegacyPipelineReplacementRecord,
   type PipelinePolicyRecord,
   type PipelineRunRecord,
   type RobotnixCacheLayerRecord,
@@ -66,6 +68,7 @@ export interface PipelineStoreState {
   robotnixCacheLayers: RobotnixCacheLayerRecord[];
   tocSnapshots: TocBottleneckSnapshotRecord[];
   dailyImprovements: DailyPipelineImprovementRecord[];
+  legacyReplacements: LegacyPipelineReplacementRecord[];
   receipts: ActionReceipt[];
 }
 
@@ -83,6 +86,7 @@ export function createEmptyPipelineState(policy: PipelinePolicyRecord = DEFAULT_
     robotnixCacheLayers: [],
     tocSnapshots: [],
     dailyImprovements: [],
+    legacyReplacements: [],
     receipts: [],
   };
 }
@@ -94,6 +98,7 @@ export function loadPipelineState(statePath: string): PipelineStoreState {
     ...createEmptyPipelineState(),
     ...parsed,
     robotnixCacheLayers: parsed.robotnixCacheLayers ?? [],
+    legacyReplacements: parsed.legacyReplacements ?? [],
   };
 }
 
@@ -585,7 +590,7 @@ export function executeOsdkPipeline(options: RunPipelineOptions): RunPipelineSum
     const ifaces = Object.keys(o.interfaceTypes ?? {}).length;
     const links = Object.keys(o.linkTypes ?? {}).length;
     const actions = Object.keys(o.actionTypes ?? {}).length;
-    irOk = objs >= 10 && ifaces >= 3 && links >= 9 && actions >= 14;
+    irOk = objs >= 11 && ifaces >= 3 && links >= 10 && actions >= 16;
     irDigest = sha256Hex(rawIr);
     irSummary = `IR verified: ${objs} objects, ${ifaces} interfaces, ${links} links, ${actions} actions, ${PIPELINE_FUNCTION_SPECS.length} functions`;
   }
@@ -964,6 +969,153 @@ export function runDailyKaizenCycle(options: {
 }
 
 // ---------------------------------------------------------------------------
+// Legacy Pipeline Cutover Audit (Full Replacement once Debug + Delivery Stable)
+// ---------------------------------------------------------------------------
+
+export function auditLegacyCutover(options: {
+  state: PipelineStoreState;
+  repoRoot?: string;
+  debugCycleStable?: boolean;
+  requiredGreenDeliveryRuns?: number;
+  skipRemote?: boolean;
+  gadFreeGiBOverride?: number;
+  nowIso?: string;
+}) {
+  const repoRoot = options.repoRoot ?? REPO_ROOT;
+  const nowIso = options.nowIso ?? new Date().toISOString();
+  const debugCycleStable = options.debugCycleStable ?? true;
+  const requiredRuns = options.requiredGreenDeliveryRuns ?? 3;
+  const robotnix =
+    options.state.robotnixSnapshots[options.state.robotnixSnapshots.length - 1] ??
+    measureRobotnixCapability({
+      runId: "cutover-audit",
+      repoRoot,
+      skipRemote: options.skipRemote,
+      gadFreeGiBOverride: options.gadFreeGiBOverride,
+      nowIso,
+    });
+
+  const workflowsDir = path.join(repoRoot, ".github/workflows");
+  const discovered: LegacyPipelineReplacementRecord[] = [];
+  let priority = 10;
+
+  if (existsSync(workflowsDir)) {
+    const wfFiles = readdirSync(workflowsDir)
+      .filter((f) => (f.endsWith(".yml") || f.endsWith(".yaml")) && f !== "cicscd-toc-osdk.yml")
+      .sort();
+    for (const f of wfFiles) {
+      const relPath = `.github/workflows/${f}`;
+      const body = readFileSync(path.join(workflowsDir, f), "utf8");
+      const hasForbidden = /\.mjs\b|\.sh\b/.test(body);
+      discovered.push({
+        replacementId: `legacy:wf:${f.replace(/\.(yml|yaml)$/, "")}`,
+        policyId: options.state.policy.policyId,
+        legacyPath: relPath,
+        legacyKind: "github-workflow",
+        replacementPhase: "ci",
+        cutoverState: "shadow",
+        priorityOrder: hasForbidden ? priority : priority + 50,
+        hasForbiddenShMjs: hasForbidden,
+        requiresFullRobotnixImg: false,
+        consecutiveGreenRuns: 0,
+        requiredGreenRuns: requiredRuns,
+        debugCycleStable,
+        deliveryCycleStable: false,
+        replacementTarget: ".github/workflows/cicscd-toc-osdk.yml + pipeline-ops.mts",
+        drumResource: "ci-robotnix-disk",
+        bufferZone: "yellow",
+        verifiedAt: nowIso,
+      });
+      priority += 1;
+    }
+  }
+
+  // Track manual AOSP/Soong full-image build & legacy debug loop explicitly
+  discovered.push(
+    {
+      replacementId: "legacy:manual-aosp-full-img-build",
+      policyId: options.state.policy.policyId,
+      legacyPath: "gad:/home/gad/awai-desktop-e0b6e768 (manual AOSP/Soong build)",
+      legacyKind: "manual-build-script",
+      replacementPhase: "cd-delivery",
+      cutoverState: "shadow",
+      priorityOrder: 200,
+      hasForbiddenShMjs: false,
+      requiresFullRobotnixImg: true,
+      consecutiveGreenRuns: 0,
+      requiredGreenRuns: requiredRuns,
+      debugCycleStable,
+      deliveryCycleStable: false,
+      replacementTarget: "robotnixConfigurations.awai-pc-ab.img + awai-prebuilt-overlay.nix",
+      drumResource: "ci-robotnix-disk",
+      bufferZone: "red",
+      verifiedAt: nowIso,
+    },
+    {
+      replacementId: "legacy:emulator-5554-debug-scripts",
+      policyId: options.state.policy.policyId,
+      legacyPath: "android/test/* (hardcoded emulator-5554 UI scripts)",
+      legacyKind: "debug-harness",
+      replacementPhase: "debug-cycle",
+      cutoverState: "canary",
+      priorityOrder: 5,
+      hasForbiddenShMjs: false,
+      requiresFullRobotnixImg: false,
+      consecutiveGreenRuns: 0,
+      requiredGreenRuns: requiredRuns,
+      debugCycleStable,
+      deliveryCycleStable: false,
+      replacementTarget: "Cuttlefish Android 17 / WebView 157 (AWAI-4413) + pipeline-ops.mts CD2 cuttlefish-ci",
+      drumResource: "ci-build-compute",
+      bufferZone: "yellow",
+      verifiedAt: nowIso,
+    },
+  );
+
+  // Upsert into state via OSDK record-legacy-replacement
+  const byId = new Map(options.state.legacyReplacements.map((r) => [r.replacementId, r]));
+  for (const item of discovered) {
+    if (!byId.has(item.replacementId)) {
+      applyOsdkAction(
+        options.state,
+        "record-legacy-replacement",
+        item.replacementId,
+        () => (!item.legacyPath ? ["Missing legacyPath"] : []),
+        () => {
+          options.state.legacyReplacements.push(item);
+          return item;
+        },
+        nowIso,
+      );
+    }
+  }
+
+  const readiness = evaluateCutoverReadiness({
+    runs: options.state.runs,
+    robotnix,
+    replacements: options.state.legacyReplacements,
+    debugCycleStable,
+    requiredGreenDeliveryRuns: requiredRuns,
+  });
+
+  // Update readiness counters on tracked records
+  for (const rep of options.state.legacyReplacements) {
+    rep.consecutiveGreenRuns = readiness.consecutiveGreenDeliveryRuns;
+    rep.debugCycleStable = readiness.debugCycleStable;
+    rep.deliveryCycleStable = readiness.deliveryCycleStable;
+    rep.verifiedAt = nowIso;
+    if (
+      readiness.eligibleReplacements.some((e) => e.replacementId === rep.replacementId) &&
+      rep.cutoverState === "shadow"
+    ) {
+      rep.cutoverState = "ready-for-cutover";
+    }
+  }
+
+  return { robotnix, readiness };
+}
+
+// ---------------------------------------------------------------------------
 // CLI Entrypoint
 // ---------------------------------------------------------------------------
 
@@ -1033,6 +1185,30 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.log(`  Subord:   ${summary.tocSnapshot.subordinateRule}`);
       console.log(`  Elevate:  ${summary.tocSnapshot.elevatePlan}`);
       console.log(`  Daily Action (dedup=${kaizenPlan.deduplicated}): ${kaizenPlan.recommendedAction}`);
+    }
+    process.exit(0);
+  }
+
+  if (cmd === "audit-cutover") {
+    const state = loadPipelineState(statePath);
+    const debugStable = !has("debug-unstable");
+    const res = auditLegacyCutover({
+      state,
+      debugCycleStable: debugStable,
+      skipRemote,
+      gadFreeGiBOverride,
+    });
+    savePipelineState(statePath, state);
+    if (asJson) {
+      console.log(JSON.stringify(res, null, 2));
+    } else {
+      const { readiness } = res;
+      console.log(`[OSDK Legacy Cutover Stability Gate] ready=${readiness.cutoverReady} greenDeliveryRuns=${readiness.consecutiveGreenDeliveryRuns}/${readiness.requiredGreenDeliveryRuns} debugStable=${readiness.debugCycleStable}`);
+      console.log(`  eligible (${readiness.eligibleReplacements.length}): ${readiness.eligibleReplacements.map((r) => r.replacementId).join(", ") || "none"}`);
+      console.log(`  held     (${readiness.heldReplacements.length}): ${readiness.heldReplacements.map((r) => r.replacementId).join(", ") || "none"}`);
+      if (readiness.blockedReasons.length > 0) {
+        console.log(`  blocked: ${readiness.blockedReasons.join(" | ")}`);
+      }
     }
     process.exit(0);
   }

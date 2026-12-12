@@ -12,12 +12,14 @@ import {
   evaluateCdDeploymentGate,
   evaluateCiReadiness,
   evaluateCsFailClosed,
+  evaluateCutoverReadiness,
   generateDailyKaizenPlan,
   planRobotnixLayeredBuild,
   type CdDeliveryCandidateRecord,
   type CsSecurityGateRecord,
 } from "./pipeline-functions.mts";
 import {
+  auditLegacyCutover,
   createEmptyPipelineState,
   executeOsdkPipeline,
   measureRobotnixCapability,
@@ -38,10 +40,10 @@ test("compiled pipeline-ontology.json contains Interfaces, SharedPropertyTypes, 
   };
   assert.equal(Object.keys(ir.ontology.sharedPropertyTypes).length, 14);
   assert.equal(Object.keys(ir.ontology.interfaceTypes).length, 3);
-  assert.equal(Object.keys(ir.ontology.objectTypes).length, 10);
-  assert.equal(Object.keys(ir.ontology.linkTypes).length, 9);
-  assert.equal(Object.keys(ir.ontology.actionTypes).length, 14);
-  assert.equal(PIPELINE_FUNCTION_SPECS.length, 7);
+  assert.equal(Object.keys(ir.ontology.objectTypes).length, 11);
+  assert.equal(Object.keys(ir.ontology.linkTypes).length, 10);
+  assert.equal(Object.keys(ir.ontology.actionTypes).length, 16);
+  assert.equal(PIPELINE_FUNCTION_SPECS.length, 8);
 });
 
 test("measureRobotnixCapability accurately detects pinned rev, eval readiness, and gad disk deficit", () => {
@@ -317,4 +319,45 @@ test("planRobotnixLayeredBuild minimizes cache diffs across all 4 layers and fai
   );
   assert.equal(l3Allowed.allowedOnCurrentDisk, true);
   assert.ok(l3Allowed.nixTargets.includes(".#robotnixConfigurations.awai-pc-ab.img"));
+});
+
+test("auditLegacyCutover fails closed until debug & >= 3 consecutive green delivery runs pass, prioritizing .mjs/.sh workflows first", () => {
+  const state = createEmptyPipelineState();
+  // After 2 green runs (< 3 required), cutover MUST fail closed.
+  for (let i = 0; i < 2; i += 1) {
+    executeOsdkPipeline({
+      state,
+      skipRemote: true,
+      gadFreeGiBOverride: 47.2,
+      nowIso: `2026-12-12T05:0${i}:00Z`,
+    });
+  }
+  const blocked = auditLegacyCutover({ state, debugCycleStable: true, skipRemote: true, gadFreeGiBOverride: 47.2 });
+  assert.equal(blocked.readiness.cutoverReady, false);
+  assert.equal(blocked.readiness.consecutiveGreenDeliveryRuns, 2);
+  assert.ok(blocked.readiness.eligibleReplacements.length === 0);
+  assert.ok(state.legacyReplacements.length >= 11); // 9 legacy workflows + manual AOSP + emulator-5554 debug
+
+  // 3rd green run unlocks cutover for CI/debug items (with .mjs workflows prioritized first!), while manual AOSP stays held until fullImgBuilt=true.
+  executeOsdkPipeline({
+    state,
+    skipRemote: true,
+    gadFreeGiBOverride: 47.2,
+    nowIso: "2026-12-12T05:03:00Z",
+  });
+  const unlocked = auditLegacyCutover({ state, debugCycleStable: true, skipRemote: true, gadFreeGiBOverride: 47.2 });
+  assert.equal(unlocked.readiness.cutoverReady, true);
+  assert.equal(unlocked.readiness.consecutiveGreenDeliveryRuns, 3);
+  assert.ok(unlocked.readiness.eligibleReplacements.length >= 10);
+  assert.equal(unlocked.readiness.eligibleReplacements[0]!.hasForbiddenShMjs, true);
+  assert.ok(unlocked.readiness.heldReplacements.some((r) => r.replacementId === "legacy:manual-aosp-full-img-build"));
+
+  // Unstable debug cycle blocks cutover even with >= 3 green delivery runs!
+  const debugUnstable = evaluateCutoverReadiness({
+    runs: state.runs,
+    robotnix: unlocked.robotnix,
+    replacements: state.legacyReplacements,
+    debugCycleStable: false,
+  });
+  assert.equal(debugUnstable.cutoverReady, false);
 });

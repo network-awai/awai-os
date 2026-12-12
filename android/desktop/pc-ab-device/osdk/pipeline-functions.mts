@@ -100,6 +100,23 @@ export type TocDrumResource = (typeof TOC_DRUM_RESOURCES)[number];
 export const GOLDRATT_ZONES = ["green", "yellow", "red"] as const;
 export type GoldrattZone = (typeof GOLDRATT_ZONES)[number];
 
+export const LEGACY_PIPELINE_KINDS = [
+  "github-workflow",
+  "manual-build-script",
+  "debug-harness",
+  "ota-delivery-script",
+] as const;
+export type LegacyPipelineKind = (typeof LEGACY_PIPELINE_KINDS)[number];
+
+export const CUTOVER_STATES = [
+  "shadow",
+  "canary",
+  "ready-for-cutover",
+  "replaced",
+  "retired",
+] as const;
+export type CutoverState = (typeof CUTOVER_STATES)[number];
+
 export interface PipelineFunctionSpec {
   apiName: string;
   phase: PipelinePhase | "toc-governance" | "daily-kaizen";
@@ -183,6 +200,19 @@ export const PIPELINE_FUNCTION_SPECS: readonly PipelineFunctionSpec[] = [
     failClosedInvariants: [
       "base-os-derivation fails closed when gadFreeGiB < policy.minGadFreeGiBForRobotnix.",
       "High-churn app/UI paths route strictly to prebuilt-app-overlay without invalidating base OS derivation hash.",
+    ],
+  },
+  {
+    apiName: "evaluateCutoverReadiness",
+    phase: "toc-governance",
+    description:
+      "Fail-closed stability gate deciding when existing legacy workflows, debug harnesses, and manual build/delivery scripts may be fully replaced by the OSDK CI/CS/CD1/CD2 + Robotnix pipeline.",
+    inputs: ["PipelineRun[]", "RobotnixCapabilitySnapshot", "LegacyPipelineReplacement[]", "boolean (debugCycleStable)"],
+    outputs: ["cutoverReady", "consecutiveGreenDeliveryRuns", "requiredGreenDeliveryRuns", "eligibleReplacements", "heldReplacements", "blockedReasons"],
+    failClosedInvariants: [
+      "Requires debugCycleStable === true AND >= requiredGreenDeliveryRuns (default 3) consecutive green OSDK CI->CS->CD1->CD2 runs.",
+      "Manual AOSP/OTA build scripts remain held until robotnix.fullImgBuilt === true.",
+      "Prioritizes retiring legacy workflows containing forbidden .mjs/.sh references first.",
     ],
   },
 ];
@@ -421,6 +451,26 @@ export interface DailyPipelineImprovementRecord {
   prUrl: string;
   linearIssueKey: string;
   recordedAt: string;
+}
+
+export interface LegacyPipelineReplacementRecord {
+  replacementId: string;
+  policyId: string;
+  legacyPath: string;
+  legacyKind: LegacyPipelineKind;
+  replacementPhase: PipelinePhase | "debug-cycle";
+  cutoverState: CutoverState;
+  priorityOrder: number;
+  hasForbiddenShMjs: boolean;
+  requiresFullRobotnixImg: boolean;
+  consecutiveGreenRuns: number;
+  requiredGreenRuns: number;
+  debugCycleStable: boolean;
+  deliveryCycleStable: boolean;
+  replacementTarget: string;
+  drumResource: TocDrumResource;
+  bufferZone: GoldrattZone;
+  verifiedAt: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -1090,5 +1140,85 @@ export function planRobotnixLayeredBuild(
     rebuiltApps: [],
     ccacheRecommended: false,
     rationale: "OSDK/CI/docs-only change: base OS & EFI derivations 100% cached (zero OS rebuild; < 1 GiB eval verification).",
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Function 8: evaluateCutoverReadiness (Fail-Closed Full Replacement Gate)
+// ---------------------------------------------------------------------------
+
+export interface CutoverReadinessResult {
+  cutoverReady: boolean;
+  consecutiveGreenDeliveryRuns: number;
+  requiredGreenDeliveryRuns: number;
+  debugCycleStable: boolean;
+  deliveryCycleStable: boolean;
+  eligibleReplacements: LegacyPipelineReplacementRecord[];
+  heldReplacements: LegacyPipelineReplacementRecord[];
+  blockedReasons: string[];
+}
+
+export function evaluateCutoverReadiness(input: {
+  runs: readonly PipelineRunRecord[];
+  robotnix: Pick<RobotnixCapabilitySnapshotRecord, "ciWorkflowWired" | "prebuiltOverlayWired" | "fullImgBuilt">;
+  replacements: readonly LegacyPipelineReplacementRecord[];
+  debugCycleStable: boolean;
+  requiredGreenDeliveryRuns?: number;
+}): CutoverReadinessResult {
+  const required = input.requiredGreenDeliveryRuns ?? 3;
+  // Count trailing consecutive green runs (passed or awaiting-human-approval after CI+CS+CD1 pass).
+  let consecutive = 0;
+  for (let i = input.runs.length - 1; i >= 0; i -= 1) {
+    const r = input.runs[i]!;
+    if (r.overallStatus === "passed" || r.overallStatus === "awaiting-human-approval") {
+      consecutive += 1;
+    } else {
+      break;
+    }
+  }
+
+  const deliveryCycleStable =
+    consecutive >= required && input.robotnix.ciWorkflowWired && input.robotnix.prebuiltOverlayWired;
+  const blockedReasons: string[] = [];
+  if (!input.debugCycleStable) {
+    blockedReasons.push("Debug cycle not yet verified stable (requires Cuttlefish/Awai VM 0 product regressions).");
+  }
+  if (consecutive < required) {
+    blockedReasons.push(`Delivery cycle consecutive green runs ${consecutive}/${required} below stability threshold.`);
+  }
+  if (!input.robotnix.ciWorkflowWired || !input.robotnix.prebuiltOverlayWired) {
+    blockedReasons.push("Robotnix CI workflow and 2-layer prebuilt overlay must both be wired before cutover.");
+  }
+
+  const ordered = [...input.replacements].sort((a, b) => {
+    if (a.hasForbiddenShMjs !== b.hasForbiddenShMjs) return a.hasForbiddenShMjs ? -1 : 1;
+    return a.priorityOrder - b.priorityOrder;
+  });
+
+  const eligibleReplacements: LegacyPipelineReplacementRecord[] = [];
+  const heldReplacements: LegacyPipelineReplacementRecord[] = [];
+
+  for (const rep of ordered) {
+    if (rep.cutoverState === "replaced" || rep.cutoverState === "retired") continue;
+    const itemReady =
+      input.debugCycleStable &&
+      deliveryCycleStable &&
+      (!rep.requiresFullRobotnixImg || input.robotnix.fullImgBuilt);
+    if (itemReady) {
+      eligibleReplacements.push(rep);
+    } else {
+      heldReplacements.push(rep);
+    }
+  }
+
+  return {
+    cutoverReady: blockedReasons.length === 0 && eligibleReplacements.length > 0,
+    consecutiveGreenDeliveryRuns: consecutive,
+    requiredGreenDeliveryRuns: required,
+    debugCycleStable: input.debugCycleStable,
+    deliveryCycleStable,
+    eligibleReplacements,
+    heldReplacements,
+    blockedReasons,
   };
 }

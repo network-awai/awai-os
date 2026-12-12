@@ -124,6 +124,23 @@ export type TocDrumResource = (typeof TOC_DRUM_RESOURCES)[number];
 export const GOLDRATT_ZONES = ["green", "yellow", "red"] as const;
 export type GoldrattZone = (typeof GOLDRATT_ZONES)[number];
 
+export const LEGACY_PIPELINE_KINDS = [
+  "github-workflow",
+  "manual-build-script",
+  "debug-harness",
+  "ota-delivery-script",
+] as const;
+export type LegacyPipelineKind = (typeof LEGACY_PIPELINE_KINDS)[number];
+
+export const CUTOVER_STATES = [
+  "shadow",
+  "canary",
+  "ready-for-cutover",
+  "replaced",
+  "retired",
+] as const;
+export type CutoverState = (typeof CUTOVER_STATES)[number];
+
 // ---------------------------------------------------------------------------
 // 1. Shared Property Types (for Interface conformance)
 // ---------------------------------------------------------------------------
@@ -738,6 +755,48 @@ export const pipelinePolicyContract = defineObject({
   },
 });
 
+export const legacyPipelineReplacement = defineObject({
+  apiName: "LegacyPipelineReplacement",
+  displayName: "Legacy Pipeline Replacement",
+  pluralDisplayName: "Legacy Pipeline Replacements",
+  description:
+    "Tracks every legacy workflow, debug harness, or manual build/delivery script slated for full replacement once the OSDK CI/CS/CD1/CD2 debug & delivery cycles pass stability criteria.",
+  primaryKeyPropertyApiName: "replacementId",
+  titlePropertyApiName: "legacyPath",
+  implementsInterfaces: [
+    {
+      implements: tocGovernedNodeInterface,
+      propertyMapping: [
+        { interfaceProperty: "tocDrumResource", mapsTo: "drumResource" },
+        { interfaceProperty: "tocBufferZone", mapsTo: "bufferZone" },
+        { interfaceProperty: "pipelineRecordedAt", mapsTo: "verifiedAt" },
+      ],
+    },
+  ],
+  properties: {
+    replacementId: string,
+    policyId: string,
+    legacyPath: string,
+    /** github-workflow | manual-build-script | debug-harness | ota-delivery-script */
+    legacyKind: string,
+    /** ci | cs | cd-delivery | cd-deployment | debug-cycle */
+    replacementPhase: string,
+    /** shadow | canary | ready-for-cutover | replaced | retired */
+    cutoverState: string,
+    priorityOrder: integer,
+    hasForbiddenShMjs: boolean,
+    requiresFullRobotnixImg: boolean,
+    consecutiveGreenRuns: integer,
+    requiredGreenRuns: integer,
+    debugCycleStable: boolean,
+    deliveryCycleStable: boolean,
+    replacementTarget: string,
+    drumResource: string,
+    bufferZone: string,
+    verifiedAt: timestamp,
+  },
+});
+
 // ---------------------------------------------------------------------------
 // 4. LinkTypes (8 Directed Ontology Relationships)
 // ---------------------------------------------------------------------------
@@ -835,6 +894,19 @@ export const policyGovernedRuns = defineLink({
   manyForeignKeyProperty: "policyId",
 });
 
+export const policyLegacyReplacements = defineLink({
+  apiName: "policyLegacyReplacements",
+  one: {
+    object: pipelinePolicyContract,
+    metadata: { apiName: "policy", displayName: "Policy Contract", pluralDisplayName: "Policy Contracts" },
+  },
+  toMany: {
+    object: legacyPipelineReplacement,
+    metadata: { apiName: "legacyReplacements", displayName: "Legacy Replacement", pluralDisplayName: "Legacy Replacements" },
+  },
+  manyForeignKeyProperty: "policyId",
+});
+
 // ---------------------------------------------------------------------------
 // 5. Actions (13 Fail-Closed OSDK Actions, including Interface Action)
 // ---------------------------------------------------------------------------
@@ -851,6 +923,8 @@ export const recordRobotnixSnapshot = defineCreateObjectAction({ objectType: rob
 export const recordRobotnixCacheLayer = defineCreateObjectAction({ objectType: robotnixCacheLayer });
 export const recordTocBottleneck = defineCreateObjectAction({ objectType: tocBottleneckSnapshot });
 export const recordDailyImprovement = defineCreateObjectAction({ objectType: dailyPipelineImprovement });
+export const recordLegacyReplacement = defineCreateObjectAction({ objectType: legacyPipelineReplacement });
+export const executeLegacyCutover = defineModifyObjectAction({ objectType: legacyPipelineReplacement });
 export const updatePipelinePolicy = defineModifyObjectAction({ objectType: pipelinePolicyContract });
 
 /** Polymorphic interface action updating TOC touch/wait telemetry & evidence on any PipelineExecutionStage. */
@@ -945,6 +1019,19 @@ export const PIPELINE_FUNCTION_SPECS: readonly PipelineFunctionSpec[] = [
     failClosedInvariants: [
       "base-os-derivation fails closed when gadFreeGiB < policy.minGadFreeGiBForRobotnix.",
       "High-churn app/UI paths route strictly to prebuilt-app-overlay without invalidating base OS derivation hash.",
+    ],
+  },
+  {
+    apiName: "evaluateCutoverReadiness",
+    phase: "toc-governance",
+    description:
+      "Fail-closed stability gate deciding when existing legacy workflows, debug harnesses, and manual build/delivery scripts may be fully replaced by the OSDK CI/CS/CD1/CD2 + Robotnix pipeline.",
+    inputs: ["PipelineRun[]", "RobotnixCapabilitySnapshot", "LegacyPipelineReplacement[]", "boolean (debugCycleStable)"],
+    outputs: ["cutoverReady", "consecutiveGreenDeliveryRuns", "requiredGreenDeliveryRuns", "eligibleReplacements", "heldReplacements", "blockedReasons"],
+    failClosedInvariants: [
+      "Requires debugCycleStable === true AND >= requiredGreenDeliveryRuns (default 3) consecutive green OSDK CI->CS->CD1->CD2 runs.",
+      "Manual AOSP/OTA build scripts remain held until robotnix.fullImgBuilt === true.",
+      "Prioritizes retiring legacy workflows containing forbidden .mjs/.sh references first.",
     ],
   },
 ];
