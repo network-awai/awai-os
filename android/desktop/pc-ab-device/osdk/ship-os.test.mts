@@ -51,10 +51,11 @@ test("a measured value needs its source, and criteria must exist", () => {
   assert.throws(() => validate(q), /unknown criterion zz/);
 });
 
-test("the 7735HS profile: no candidate ships yet, RC 125 is closest", () => {
+test("the 7735HS profile: no candidate ships yet, RC 132 is closest", () => {
   const p: ShipProfile = JSON.parse(readFileSync(new URL("./ship-os-7735hs.json", import.meta.url), "utf8"));
   const r = rank(p);
   assert.equal(r.filter(a => a.verdict === "ship").length, 0);
-  assert.equal(r[0].build, "1796450125");
+  assert.equal(r[0].build, "1796450132");
   assert.deepEqual(r[0].failed, ["data-full-disk"]);
+  assert.deepEqual(r[0].unknown, ["ota-from-installed"]);
 });

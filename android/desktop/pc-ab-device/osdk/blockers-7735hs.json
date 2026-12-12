@@ -110,6 +110,16 @@
           "delta": 0,
           "state": "done",
           "basis": "owner: \"空き容量も TOC に基づいて管理\"; zone now yellow (56.2 GiB)"
+        },
+        {
+          "actionId": "reclaim-unpacked-rc131-132",
+          "label": "Reclaim unpacked tf-1796450131/132 + ota-run trees after saving vbmeta.img (keeping staging/target-files-131/132.zip); owner gate still needed for the remaining 5.25 GiB to reach 55 GiB",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 0.2,
+          "delta": 3.45,
+          "state": "proposed",
+          "basis": "2026-12-12T05:32:33Z read-only 9-guard audit across our 7 dirs (awai-4349-rc-{125,128,129,130,131,132}, awai-4358-setupwizard-build; 34.805 GiB union, 26.260 GiB unique-to-7): at most 3.452 GiB passes all 9 gad-disk-reclaim guards (rc-131 unpacked tf+ota-run 1.726 GiB + rc-132 unpacked tf+ota-run 1.726 GiB, lossless-copy verified against kept target-files-*.zip with 11904/11904 size matches and only IMAGES/vbmeta.img CRC diff; lsof=0, backing=0, pxe=0, links=0). Even reclaiming both leaves 49.8 GiB (-5.25 GiB short of 55 GiB, or -6.97 GiB if keeping tf-1796450132 as RC 133 donor). Closing the -8.7 GiB deficit remains owner-gated (needsOwner: true): awai-4358-setupwizard-build/out.btrfs (4.881 GiB regenerable, fails guard #1 owned outside awai-4349-rc-* allowlist), rc-125 unpacked tf+ota-run (1.718 GiB, fails guard #2 proof because target-files-125.zip was deleted 2026-12-10), rc-128 OTA/tf (1.228/2.768 GiB, fails live/proof), rc-129 OTA/tf (1.228/2.768 GiB, fails no-holder bash PID 145332 + live/proof), rc-131/132 OTAs & zips (fallback/latest live). Zero deletions performed. Note: gad /dev/shm has 39.42 GiB free (42324967424 B; /dev/shm/awai4413 3.53 GiB present) so AWAI-4308 & AWAI-4332 VM tests can run in /dev/shm without touching gad /."
         }
       ],
       "history": [
@@ -196,11 +206,18 @@
           "from": 47.6,
           "to": 53.1,
           "reason": "owner \"消してよい\": RC 125 and 127 target-files deleted"
+        },
+        {
+          "at": "2026-12-12T05:32:33Z",
+          "field": "measured",
+          "from": 53.1,
+          "to": 46.3,
+          "reason": "live ssh gad df -B1 /: 49762967552 B (46.3 GiB; 49763504128 B at 05:25:00Z), -8.7 GiB shortfall vs RC 133 55 GiB threshold (40 GiB floor, red zone). Read-only 9-guard audit of our 7 workspaces (awai-4349-rc-{125,128,129,130,131,132}, awai-4358-setupwizard-build; 0 deletions): max 3.45 GiB satisfies gad-disk-reclaim (rc-131 + rc-132 unpacked tf/ota-run trees, 1.726 GiB each); remaining 5.25 GiB (6.97 GiB if keeping tf-1796450132 donor) is owner-gated (out.btrfs 4.881 GiB outside RC allowlist; rc-125 unpacked 1.718 GiB no kept zip; rc-128/129/131/132 OTAs & zips live/fallback/latest; rc-129 held by bash PID 145332). /dev/shm has 39.42 GiB free (awai4413 3.53 GiB present)."
         }
       ],
-      "measured": 53.1,
-      "measuredAt": "2026-12-10T12:37:59Z",
-      "measureSource": "ssh gad df -B1 /home"
+      "measured": 46.3,
+      "measuredAt": "2026-12-12T05:32:33Z",
+      "measureSource": "ssh gad df -B1 / (49762967552 B at 2026-12-12T05:32:33Z; 49763504128 B at 05:25:00Z)"
     },
     {
       "blockerId": "b-adb-609cbf",
@@ -5772,7 +5789,7 @@
           "costHours": 1.5,
           "delta": 0,
           "state": "done",
-          "basis": "workspaces/claude/awai-home-ui-loop/tick-156/README.md (2026-12-11T09:53:45Z to 11:05:59Z): 89 PASS, 0 FAIL, 0 UNRELIABLE in one unbroken run on aeb8c94d; valid for RC 133 only if its Home is built from the same client and agent-home sources"
+          "basis": "workspaces/claude/awai-home-ui-loop/tick-156/README.md (2026-12-11T09:53:45Z to 11:05:59Z): 89 PASS, 0 FAIL, 0 UNRELIABLE in one unbroken run on aeb8c94d (#1138); tick-158 Cuttlefish WebView 157 run scored 78/89 with 0 product regressions. Valid for RC 133 only if its Home is built from the same client and agent-home sources; RC 133 delivery still awaits gad 55 GiB (b-gad-disk-4349), owner release signing, and Store/Yotei/Torihiki rebuild."
         }
       ],
       "history": [
@@ -5990,11 +6007,16 @@
           "at": "2026-12-11T11:05:59Z",
           "measured": 15,
           "note": "Unchanged at 15 until a release. tick-156/full finished on aeb8c94d in one unbroken run: 89 PASS, 0 FAIL, 0 UNRELIABLE (09:53:45Z to 11:05:59Z; tick-156/README.md). Action suite-aeb8c94d marked done; valid for RC 133 only if its Home is built from the same client and agent-home sources."
+        },
+        {
+          "at": "2026-12-12T05:32:33Z",
+          "measured": 15,
+          "note": "Unchanged at 15 until RC 133 ships. Home v25 candidate (aeb8c94d, #1138) has tick-156 89/89 PASS plus tick-158 Cuttlefish WebView 157 78/89 with 0 product regressions. RC 133 delivery awaits gad 55 GiB (b-gad-disk-4349 at 46.3 GiB, -8.7 GiB deficit), owner release signing, and Store/Yotei/Torihiki rebuild."
         }
       ],
       "measured": 15,
-      "measuredAt": "2026-12-11T11:05:59Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-156"
+      "measuredAt": "2026-12-12T05:32:33Z",
+      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-156 + tick-158 (Cuttlefish WebView 157)"
     },
     {
       "blockerId": "b-linked-pc-lockout",
@@ -6506,8 +6528,8 @@
       "comparator": "<=",
       "unit": "builds",
       "measured": 1,
-      "measuredAt": "2026-12-10T15:55:00Z",
-      "measureSource": "AWAI-4308: seen on 609cbf with 1796450122 and in the VM on 2026-12-06 and 2026-12-09. RC 131 reuses the same GBL and boot images, so it is inferred there, not tried.",
+      "measuredAt": "2026-12-12T05:32:33Z",
+      "measureSource": "AWAI-4308: seen on 609cbf with 1796450122 and in the VM on 2026-12-06 and 2026-12-09. RC 131 and RC 132 reuse the same GBL, boot images, and pre-#1090 Setup Wizard, so it is inferred there, not tried.",
       "blocks": [
         "ship-1212"
       ],
@@ -6523,7 +6545,7 @@
           "costHours": 3,
           "delta": -1,
           "state": "proposed",
-          "basis": "AWAI-4308 option 3. Code on main: #1090 (DISALLOW_FACTORY_RESET from Setup Wizard), unit tests only. Built 2026-12-10T18:27Z from main db0e7253 (APK aece38d3, test key; the manifest holds the receiver in its own process). Left: platform signature, VM checks, a new RC; RC 131 does not have it. The fix only runs on Generic_x86_64, so the arm64 emulator cannot check it. It does not cover requests made by Android itself."
+          "basis": "AWAI-4308 option 3. Code on main: #1090 (4b5bd4fc, DISALLOW_FACTORY_RESET from Setup Wizard) + OSDK stage-setupwizard-apk wired (fleet-builders.mts, fleet-ops.test.mts). Test-signed APK built on gad at awai-4358-setupwizard-build/artifacts/LineageSetupWizard.apk (sha256 aece38d3a21a0f8bfe94af13427400f153de03d9489f78c489ac2d7b51c6e478, verified 2026-12-12T05:32Z). Unfinished: 3-point Generic_x86_64 VM check (feasible purely inside gad /dev/shm tmpfs at ~6-10.5 GiB peak of 39.42 GiB free with zero writes to gad /), owner platform key signing, and RC 133 staging. RC 131 and RC 132 do not have it. Separate from the GBL root fix (awai-3612-v2-transition, repo-external / untouched). Does not cover resets started by Android itself."
         },
         {
           "actionId": "ship-with-known-erase",
@@ -6543,7 +6565,7 @@
           "costHours": 24,
           "delta": -1,
           "state": "proposed",
-          "basis": "AWAI-4308 option 2. It changes the EFI, so it is not for 12/12."
+          "basis": "AWAI-4308 option 2 (GBL/EFI root fix in repo-external awai-3612-v2-transition, untouched). Separate from option 3 Setup Wizard mitigation; changes EFI so not for 12/12."
         }
       ],
       "history": [
@@ -6561,6 +6583,11 @@
           "at": "2026-12-10T18:49:00Z",
           "measured": 1,
           "note": "Still 1. The Setup Wizard APK with the fix builds, but it is signed with a test key only and has not run. The platform signature waits for the owner to unlock 1Password, as RC 132 does."
+        },
+        {
+          "at": "2026-12-12T05:32:33Z",
+          "measured": 1,
+          "note": "Still 1 (RC 132 also lacks #1090). Verified #1090 (4b5bd4fc) + OSDK stage-setupwizard-apk wired + test APK sha256 aece38d3a21a0f8bfe94af13427400f153de03d9489f78c489ac2d7b51c6e478 present on gad. Left: 3-point Generic_x86_64 VM acceptance (feasible in gad /dev/shm 39.42 GiB free without touching gad /), owner platform signing, and RC 133 staging; separate from repo-external GBL root fix (awai-3612-v2-transition, untouched)."
         }
       ]
     },
@@ -6588,7 +6615,7 @@
           "costHours": 1,
           "delta": 17.9,
           "state": "blocked",
-          "basis": "blocked: needs the owner's keys. The decision queue belongs to the Awai OS session, which is asked to add it; until then it is held here, not hidden: it must not wait past 2026-12-22. | Does nothing for the offline Store in RC 132."
+          "basis": "blocked: needs the owner's keys. The decision queue belongs to the Awai OS session, which is asked to add it; until then it is held here, not hidden: it must not wait past 2026-12-22. | Does nothing for the offline Store v16 (22001b6c..., online-pins.json null) in RC 132."
         },
         {
           "actionId": "recover-after-bundle-expiry",
@@ -6598,7 +6625,7 @@
           "costHours": 3,
           "delta": 0,
           "state": "blocked",
-          "basis": "blocked: changes a trust rule, so the owner decides. Nothing expired could be installed from, as now. delta 0: it does not change the days left, it stops the expiry from locking a Store for good."
+          "basis": "blocked: changes a trust rule, so the owner decides (owner hold). Unfinished VM checks: expired online-capable catalog rejection plus before/after expiry app updates. Nothing expired could be installed from, as now. delta 0: it does not change the days left, it stops the expiry from locking a Store for good."
         },
         {
           "actionId": "expired-page-action",
@@ -6618,7 +6645,7 @@
           "costHours": 3,
           "delta": 0,
           "state": "blocked",
-          "basis": "blocked: needs the owner's signature. The decision queue is the Awai OS session's. delta 0: the metric counts the published catalog, not the bundled one. The Updater app is separate from the Store, so it should still work; an update from an expired Store is not tested. | The one step that moves two blockers: it renews the shipped catalog and delivers D102 (Store) and D108 (Yotei, if the Store's bundled Yotei is rebuilt with it), and brings the Store's English text (#702), which the pinned Store lacks. It buys 30 days from the build, so it must be repeated at least that often unless the life is made longer or recover-after-bundle-expiry is done; both are the owner's."
+          "basis": "blocked: needs the owner's signature (owner signing hold) and gad 55 GiB for RC 133. RC 132 offline Store v16 (22001b6c..., online-pins.json null) bundled rev 16 expires 2026-12-27T07:09:13Z (16:09:13 JST). Unfinished VM checks: OS OTA recovery from expired Store and before/after expiry app updates. delta 0: the metric counts the published catalog, not the bundled one. | The one step that moves two blockers: it renews the shipped catalog and delivers D102 (Store) and D108/D111 (Yotei) + Torihiki fixes, and brings the Store's English text (#702). Buys 30 days unless life is extended or recover-after-bundle-expiry is approved."
         }
       ],
       "history": [
@@ -6636,11 +6663,86 @@
           "at": "2026-12-11T09:19:17Z",
           "measured": 12,
           "note": "The shipped Store's own catalog has 15.9 days left. The published one (12) does not reach it."
+        },
+        {
+          "at": "2026-12-12T05:32:33Z",
+          "measured": 11.3,
+          "note": "11.3 days remaining until 2026-12-23 published r114 / store/latest/pointer-envelope.json seq 5 (expiresAt=1798035019). RC 132 ships offline Store v16 (22001b6c..., online-pins.json null, bundled rev 16 expiry 2026-12-27T07:09:13Z / 16:09:13 JST). Unfinished VM checks: expired online-capable catalog rejection + OS OTA recovery & before/after expiry app updates. Owner signing and trust-rule (recover-after-bundle-expiry) holds remain active."
         }
       ],
-      "measured": 12,
-      "measuredAt": "2026-12-11T09:19:17Z",
-      "measureSource": "workspaces/claude/awai-home-ui-loop/tick-152; android/desktop/mainline-standard-apps/README.md"
+      "measured": 11.3,
+      "measuredAt": "2026-12-12T05:32:33Z",
+      "measureSource": "store/latest/pointer-envelope.json seq 5 (expiresAt=1798035019); workspaces/claude/awai-home-ui-loop/tick-152"
+    },
+    {
+      "blockerId": "b-qwen4-on-device-7735hs",
+      "issueKey": "AWAI-4285",
+      "blocks": [
+        "7735hs-on-device-qwen4",
+        "AWAI-4332",
+        "JUN-1533",
+        "AWAI-4249"
+      ],
+      "statement": "On-device Qwen4-35B-A3B 2-part GGUF inference cannot run on 7735HS on main@d30f54d1 because four runtime and /data gaps remain: (1) llama.cpp is pinned below the Qwen4 pre-tokenizer fix, (2) Murakumo catalog/Models.kt support only 6 single-file Qwen3 entries, (3) x86_64 SIMD is disabled and n_gpu_layers is hardcoded to 0 (BinderBrokerBridge #701/#738 is Awai VM Ollama Vulkan only), and (4) AWAI-4332 owner-approved 4332-relocate is not wired in fleet-builders.mts (still 16 GiB userdata) and its VM relocate test + 16 GiB negative control are unrun. Mac mini :18236 pool telemetry is explicitly excluded from 7735HS device evidence.",
+      "metric": "on-device Qwen4-35B-A3B runtime & /data gaps remaining",
+      "unit": "gaps",
+      "comparator": "<=",
+      "threshold": 0,
+      "probe": {
+        "kind": "manual"
+      },
+      "actions": [
+        {
+          "actionId": "upgrade-llama-cpp-pin",
+          "label": "Update apps/murakumo/pins.json llama.cpp pin past upstream Qwen4 pre-tokenizer fix (74e7f446, ggml-org/llama.cpp#33626)",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 2,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "main@d30f54d1 verified: apps/murakumo/pins.json pins llama.cpp 9581154a2250cc9e6948e4c2a2fc4b4e19d1a57e (< 74e7f446, ggml-org/llama.cpp#33626)."
+        },
+        {
+          "actionId": "split-gguf-catalog-admission",
+          "label": "Extend Murakumo assets/catalog.json & Models.kt for 2-part split GGUF admission and loading",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 4,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "main@d30f54d1 verified: apps/murakumo/catalog.json (copied to assets/catalog.json) and Models.kt admit only 6 single-file Qwen3 entries with no 2-part split GGUF admission/load path (JUN-1533, AWAI-4285)."
+        },
+        {
+          "actionId": "enable-x86-simd-and-gpu-layers",
+          "label": "Enable x86_64 AVX/AVX2/FMA/F16C in build-native.py and remove hardcoded n_gpu_layers=0 in native/engine.cpp",
+          "step": "exploit",
+          "needsOwner": false,
+          "costHours": 6,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "main@d30f54d1 verified: apps/murakumo/scripts/build-native.py:60 passes -DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF for x86_64 and apps/murakumo/native/engine.cpp:25-26 hardcodes params.n_gpu_layers=0 (BinderBrokerBridge #701/#738 is Awai VM Ollama Vulkan only; AWAI-4249)."
+        },
+        {
+          "actionId": "wire-4332-relocate-and-vm-test",
+          "label": "Wire owner-approved AWAI-4332 4332-relocate in fleet-builders.mts and run VM relocate + 16 GiB negative control test in gad /dev/shm",
+          "step": "subordinate",
+          "needsOwner": false,
+          "costHours": 4,
+          "delta": 1,
+          "state": "proposed",
+          "basis": "main@d30f54d1 verified: android/desktop/pc-ab-device/osdk/fleet-builders.mts:358 still hardcodes s_user=(26877952, 33554432) (16 GiB) instead of AWAI-4332 owner-approved 4332-relocate, and the VM relocate test (+ 16 GiB negative control) is unrun. Read-only audit 2026-12-12T05:32Z confirms sequential execution is feasible inside gad /dev/shm (39.42 GiB free) with sparse disk allocation and zero writes to gad /."
+        }
+      ],
+      "history": [
+        {
+          "at": "2026-12-12T05:32:33Z",
+          "measured": 4,
+          "note": "Defined on main@d30f54d1 (AWAI-4285, AWAI-4332, JUN-1533, AWAI-4249): 4 verified on-device Qwen4-35B-A3B gaps: (1) pins.json llama.cpp 9581154a < 74e7f446 (#33626); (2) catalog.json & Models.kt single-file Qwen3 only (6 entries, no 2-part split GGUF); (3) build-native.py:60 disables x86_64 AVX/AVX2/FMA/F16C and engine.cpp:25-26 hardcodes n_gpu_layers=0 (BinderBrokerBridge #701/#738 is Awai VM Ollama Vulkan only); (4) AWAI-4332 4332-relocate not wired in fleet-builders.mts:358 (16 GiB) and VM relocate + 16 GiB negative control unrun. Mac mini :18236 pool telemetry excluded from 7735HS device evidence."
+        }
+      ],
+      "measured": 4,
+      "measuredAt": "2026-12-12T05:32:33Z",
+      "measureSource": "main@d30f54d1 code audit (apps/murakumo/pins.json, catalog.json, Models.kt, scripts/build-native.py:60, native/engine.cpp:25-26, osdk/fleet-builders.mts:358)"
     }
   ]
 }
