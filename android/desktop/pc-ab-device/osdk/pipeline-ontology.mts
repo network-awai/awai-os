@@ -53,6 +53,14 @@ export type ExecutionPlane = (typeof EXECUTION_PLANES)[number];
 export const ROBOTNIX_MODES = ["eval-only", "staging-and-efi", "full-img-ota"] as const;
 export type RobotnixMode = (typeof ROBOTNIX_MODES)[number];
 
+export const ROBOTNIX_CACHE_LAYERS = [
+  "zero-os-rebuild",
+  "efi-golden-staging",
+  "prebuilt-app-overlay",
+  "base-os-derivation",
+] as const;
+export type RobotnixCacheLayerKind = (typeof ROBOTNIX_CACHE_LAYERS)[number];
+
 export const CI_STAGE_KINDS = [
   "robotnix-eval",
   "robotnix-efi-golden",
@@ -568,8 +576,63 @@ export const robotnixCapabilitySnapshot = defineObject({
     standardAppsWired: boolean,
     singleSuperLayoutSet: boolean,
     contentHashLockReady: boolean,
+    prebuiltOverlayWired: boolean,
     blockingGap: string,
     measuredAt: timestamp,
+  },
+});
+
+export const robotnixCacheLayer = defineObject({
+  apiName: "RobotnixCacheLayer",
+  displayName: "Robotnix Cache Layer",
+  pluralDisplayName: "Robotnix Cache Layers",
+  description:
+    "2-layer Robotnix cache-minimization record classifying each commit into zero-os-rebuild, efi-golden-staging, prebuilt-app-overlay, or base-os-derivation to avoid unnecessary 250 GiB AOSP full rebuilds.",
+  primaryKeyPropertyApiName: "layerId",
+  titlePropertyApiName: "displayName",
+  interfaceActionsEnabled: true,
+  implementsInterfaces: [
+    {
+      implements: pipelineExecutionStageInterface,
+      propertyMapping: [
+        { interfaceProperty: "pipelineStageId", mapsTo: "layerId" },
+        { interfaceProperty: "pipelineRunId", mapsTo: "runId" },
+        { interfaceProperty: "pipelinePhase", mapsTo: "phase" },
+        { interfaceProperty: "pipelineStageStatus", mapsTo: "status" },
+        { interfaceProperty: "pipelineExecutionPlane", mapsTo: "executionPlane" },
+        { interfaceProperty: "pipelineCommitSha", mapsTo: "commitSha" },
+        { interfaceProperty: "pipelineTouchTimeSeconds", mapsTo: "touchTimeSeconds" },
+        { interfaceProperty: "pipelineWaitTimeSeconds", mapsTo: "waitTimeSeconds" },
+        { interfaceProperty: "pipelineEvidenceSha256", mapsTo: "evidenceSha256" },
+        { interfaceProperty: "pipelineRecordedAt", mapsTo: "recordedAt" },
+      ],
+    },
+  ],
+  properties: {
+    layerId: string,
+    runId: string,
+    displayName: string,
+    phase: string,
+    /** zero-os-rebuild | efi-golden-staging | prebuilt-app-overlay | base-os-derivation */
+    layerKind: string,
+    status: string,
+    executionPlane: string,
+    commitSha: string,
+    baseOsRevisionsSha256: string,
+    derivationHash: string,
+    nixTargetsCsv: string,
+    changedPathsCount: integer,
+    cacheHit: boolean,
+    avoidedFullAospRebuild: boolean,
+    savedMinutes: double,
+    savedDiskGiB: double,
+    nixStorePath: string,
+    rebuiltAppsCsv: string,
+    ccacheEnabled: boolean,
+    touchTimeSeconds: double,
+    waitTimeSeconds: double,
+    evidenceSha256: string,
+    recordedAt: timestamp,
   },
 });
 
@@ -726,6 +789,16 @@ export const pipelineRunRobotnixSnapshots = defineLink({
   manyForeignKeyProperty: "runId",
 });
 
+export const pipelineRunRobotnixCacheLayers = defineLink({
+  apiName: "pipelineRunRobotnixCacheLayers",
+  one: { object: pipelineRun, metadata: { apiName: "pipelineRun", displayName: "Pipeline Run", pluralDisplayName: "Pipeline Runs" } },
+  toMany: {
+    object: robotnixCacheLayer,
+    metadata: { apiName: "robotnixCacheLayers", displayName: "Robotnix Cache Layer", pluralDisplayName: "Robotnix Cache Layers" },
+  },
+  manyForeignKeyProperty: "runId",
+});
+
 export const pipelineRunTocSnapshots = defineLink({
   apiName: "pipelineRunTocSnapshots",
   one: { object: pipelineRun, metadata: { apiName: "pipelineRun", displayName: "Pipeline Run", pluralDisplayName: "Pipeline Runs" } },
@@ -775,6 +848,7 @@ export const recordHumanShipDecision = defineModifyObjectAction({ objectType: cd
 export const executeCdDeployment = defineCreateObjectAction({ objectType: cdDeploymentRollout });
 export const rollbackCdDeployment = defineModifyObjectAction({ objectType: cdDeploymentRollout });
 export const recordRobotnixSnapshot = defineCreateObjectAction({ objectType: robotnixCapabilitySnapshot });
+export const recordRobotnixCacheLayer = defineCreateObjectAction({ objectType: robotnixCacheLayer });
 export const recordTocBottleneck = defineCreateObjectAction({ objectType: tocBottleneckSnapshot });
 export const recordDailyImprovement = defineCreateObjectAction({ objectType: dailyPipelineImprovement });
 export const updatePipelinePolicy = defineModifyObjectAction({ objectType: pipelinePolicyContract });
@@ -861,5 +935,16 @@ export const PIPELINE_FUNCTION_SPECS: readonly PipelineFunctionSpec[] = [
     inputs: ["TocBottleneckSnapshot", "RobotnixCapabilitySnapshot", "DailyPipelineImprovement[]"],
     outputs: ["dateJst", "targetConstraint", "hypothesis", "recommendedAction", "expectedDeltaMetric", "deduplicated"],
     failClosedInvariants: ["Enforces single-constraint daily focus (WIP=1 improvement per day) and avoids repeating an already-open identical improvement."],
+  },
+  {
+    apiName: "planRobotnixLayeredBuild",
+    phase: "ci",
+    description: "Classifies changed paths into minimum-cache-diff Robotnix build layers (zero-os-rebuild, efi-golden-staging, prebuilt-app-overlay, base-os-derivation) to avoid full 250 GiB AOSP rebuilds.",
+    inputs: ["string[] (changedPaths)", "RobotnixCapabilitySnapshot", "PipelinePolicyContract"],
+    outputs: ["layerKind", "nixTargets", "avoidedFullAospRebuild", "savedMinutes", "savedDiskGiB", "allowedOnCurrentDisk", "rebuiltApps", "ccacheRecommended", "rationale"],
+    failClosedInvariants: [
+      "base-os-derivation fails closed when gadFreeGiB < policy.minGadFreeGiBForRobotnix.",
+      "High-churn app/UI paths route strictly to prebuilt-app-overlay without invalidating base OS derivation hash.",
+    ],
   },
 ];
