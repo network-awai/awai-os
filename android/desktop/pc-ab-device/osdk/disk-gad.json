@@ -5,9 +5,9 @@
   "floorGiB": 40,
   "bufferGiB": 30,
   "measured": {
-    "at": "2026-12-11T02:51:21Z",
-    "availGiB": 49.2,
-    "source": "ssh gad df -B1 /home"
+    "at": "2026-12-12T05:25:00Z",
+    "availGiB": 46.3,
+    "source": "ssh gad df -B1 / (49763504128 B at 2026-12-12T05:25:00Z; re-verified 49762967552 B at 2026-12-12T05:32:33Z)"
   },
   "jobs": [
     {
@@ -258,6 +258,86 @@
       "needsOwner": false,
       "state": "done",
       "basis": "2026-12-11T02:51:21Z: delegate.mts check gad-disk-reclaim allowed (9 guards); 44.5 -> 49.2 GiB with rc128-rc129-tf"
+    },
+    {
+      "id": "rc131-unpacked-tf",
+      "path": "workspaces/claude/awai-4349-rc-131/tf-1796450131, ota-run-103905/tf",
+      "sizeGiB": 1.73,
+      "proof": {
+        "kind": "lossless-copy",
+        "detail": "read-only audit 2026-12-12T05:32:33Z: 1853427712 B (1.726 GiB) unique when both dirs are removed together; 11904/11904 files match staging/target-files-1796450131.zip (sha256 bfc64493..., kept) in size, with only IMAGES/vbmeta.img differing in CRC (save as vbmeta-tf-1796450131.img before any deletion, matching rc128-rc129-tf precedent)"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "candidate",
+      "basis": "read-only 9-guard audit 2026-12-12T05:32:33Z (not deleted): passes gad-disk-reclaim guards (owned, lossless-copy, lsof 0, links 0 for the 1.726 GiB unique set, backing 0, pxe 0, kept staging zip & signed OTA stay untouched, red zone). Not enough alone to close the -8.7 GiB deficit to 55 GiB."
+    },
+    {
+      "id": "rc132-unpacked-tf",
+      "path": "workspaces/claude/awai-4349-rc-132/tf-1796450132, ota-run-021810/tf",
+      "sizeGiB": 1.73,
+      "proof": {
+        "kind": "lossless-copy",
+        "detail": "read-only audit 2026-12-12T05:32:33Z: 1853452288 B (1.726 GiB) unique when both dirs are removed together; 11904/11904 files match staging/target-files-1796450132.zip (sha256 b3f3d93d..., kept) in size, with only IMAGES/vbmeta.img differing in CRC (save as vbmeta-tf-1796450132.img before any deletion)"
+      },
+      "heldBy": [],
+      "needsOwner": false,
+      "state": "candidate",
+      "basis": "read-only 9-guard audit 2026-12-12T05:32:33Z (not deleted): passes gad-disk-reclaim guards while keeping staging/target-files-1796450132.zip and signed OTA 0c046f97 intact (lsof 0, backing 0, pxe 0, links 0 for unique 1.726 GiB). Note: removing tf-1796450132 requires unpacking target-files-1796450132.zip when staging RC 133; combined with rc131-unpacked-tf (3.45 GiB max) still leaves -5.25 GiB deficit below 55 GiB."
+    },
+    {
+      "id": "awai-4358-setupwizard-out-btrfs",
+      "path": "workspaces/claude/awai-4358-setupwizard-build/out.btrfs",
+      "sizeGiB": 4.88,
+      "proof": {
+        "kind": "regenerable",
+        "detail": "5241405440 B (4.881 GiB allocated, 60 GiB sparse, nlink=1) zstd btrfs Soong output image; build-wizard-4308.sh rebuilds it from ro lower awai-desktop-e0b6e768/src + pinned-wizard + kit-db0e7253; artifacts/LineageSetupWizard.apk (sha256 aece38d3...) already copied out"
+      },
+      "heldBy": [],
+      "needsOwner": true,
+      "state": "held",
+      "basis": "read-only 9-guard audit 2026-12-12T05:32:33Z (not deleted): lsof 0, backing 0, pxe 0, not live, regenerable, BUT fails gad-disk-reclaim guard #1 (owned): path is outside the standing allowlist (awai-4349-rc-*, awai-4357-rc-*, awai-4349-eth-services), so owner approval is required."
+    },
+    {
+      "id": "rc125-unpacked-tf",
+      "path": "workspaces/claude/awai-4349-rc-125/tf-1796450125, ota-run-184210/tf",
+      "sizeGiB": 1.72,
+      "proof": {
+        "kind": "none",
+        "detail": ""
+      },
+      "heldBy": [],
+      "needsOwner": true,
+      "state": "held",
+      "basis": "read-only 9-guard audit 2026-12-12T05:32:33Z (not deleted): 1844166656 B (1.718 GiB) unique (system.img 1.373, vendor_dlkm.img 0.188, vendor.img 0.153 GiB); lsof 0, backing 0, pxe 0, BUT fails guard #2 (proof) because target-files-1796450125.zip was deleted 2026-12-10. staging/target-files-{117,123}.zip (5.25 GiB) have external hardlinks (ext=1) so deleting them frees 0 B."
+    },
+    {
+      "id": "rc128-ota-and-tf",
+      "path": "workspaces/claude/awai-4349-rc-128 (5cb47622...zip, staging/target-files-1796450128.zip)",
+      "sizeGiB": 4.01,
+      "proof": {
+        "kind": "none",
+        "detail": ""
+      },
+      "heldBy": [],
+      "needsOwner": true,
+      "state": "held",
+      "basis": "read-only 9-guard audit 2026-12-12T05:32:33Z (not deleted): signed OTA 5cb47622...zip (1.228 GiB unique) matches GitHub release asset awai-meiji-7735hs-1796450128-os-ota (lossless-copy), lsof 0, backing 0, pxe 0, BUT fails guard #8 (live) because deploy/ota-feed/indexes/indexes.json has live offers 127->128 and 128->129. target-files-1796450128.zip (2.768 GiB, hardlinked in rc-129) also fails proof and links."
+    },
+    {
+      "id": "rc129-ota-and-tf",
+      "path": "workspaces/claude/awai-4349-rc-129 (65b10178...zip, staging/target-files-1796450129.zip)",
+      "sizeGiB": 4.01,
+      "proof": {
+        "kind": "none",
+        "detail": ""
+      },
+      "heldBy": [
+        "bash pid 145332 (root, stuck pgrep -f generate-ota-129 loop since Dec 9, cwd awai-4349-rc-129)"
+      ],
+      "needsOwner": true,
+      "state": "held",
+      "basis": "read-only 9-guard audit 2026-12-12T05:32:33Z (not deleted): fails guard #4 (no-holder: bash pid 145332 + sleep child) and guard #8 (live: 128->129 and 129->131 in indexes.json). Signed OTA 65b10178...zip (1.228 GiB unique) matches GitHub release asset; target-files-1796450129.zip (2.768 GiB, hardlinked in rc-131) also fails proof and links."
     }
   ],
   "history": [
@@ -315,6 +395,11 @@
       "at": "2026-12-11T02:51:21Z",
       "availGiB": 49.2,
       "note": "after RC 132 (44.5 before): unpacked RC 128 and 129 trees and the RC 132 placeholder OTA deleted"
+    },
+    {
+      "at": "2026-12-12T05:32:33Z",
+      "availGiB": 46.3,
+      "note": "read-only 9-guard audit (0 deletions): 49762967552 B free (49763504128 B at 05:25Z), red zone (-8.7 GiB vs 55 GiB RC 133 threshold). Max 3.45 GiB satisfies gad-disk-reclaim (rc-131 + rc-132 unpacked tf/ota-run); remaining 5.25 GiB deficit is owner-gated. /dev/shm has 39.42 GiB free (awai4413 3.53 GiB present)."
     }
   ],
   "proofChecks": [

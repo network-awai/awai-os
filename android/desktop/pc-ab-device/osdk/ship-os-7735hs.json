@@ -198,6 +198,52 @@
           "source": "fact userdata-16g: p13 userdata is 16 GiB on a 256 GB disk; RC OTAs do not change the partition layout"
         }
       }
+    },
+    {
+      "build": "1796450132",
+      "label": "RC 132 (awai-meiji-7735hs-1796450132-os-ota; ship decision HOLD)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-11T02:22:00Z",
+          "source": "gad awai-4349-rc-132/staging/target-files-1796450132.zip (sha256 b3f3d93d...): ro.build.type=user, ro.build.tags=release-keys"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-11T02:32:38Z",
+          "source": "609cbf readback (decisions-7735hs fact 609cbf-rc132-readback): slot _a (131) -> slot _b (132), AVB verifiedbootstate green, vbmeta device_state locked, slot marked booted"
+        },
+        "standard-apps": {
+          "value": "pass",
+          "at": "2026-12-11T02:22:00Z",
+          "source": "gad target-files-1796450132.zip: all six AwaiStandard apps inherited from RC 131 plus Home v24 (1d377c0a); caveat: bundled offline Store v16 (22001b6c..., online-pins.json null) rev 16 catalog expires 2026-12-27T07:09:13Z / 16:09:13 JST (AWAI-4412)"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-11T02:32:38Z",
+          "source": "gad target-files-1796450132.zip: SYSTEM/system_ext/priv-app/AwaiAgentAccess; 609cbf Wi-Fi ADB active (21mbp ADB/MCP remains unverified)"
+        },
+        "product-signed-ota": {
+          "value": "pass",
+          "at": "2026-12-11T02:28:00Z",
+          "source": "release awai-meiji-7735hs-1796450132-os-ota (OTA 0c046f97..., Ed25519 signed manifest, pilot feed PR #1113 b740783b, delegated ledger #52-#56); ship decision still HOLD (AWAI-3600#comment-c8627714-3bb9-40c8-893e-774f47aa710d)"
+        },
+        "boots-on-fleet-unit": {
+          "value": "pass",
+          "at": "2026-12-11T02:32:38Z",
+          "source": "lab unit 609cbf readback (home-132b.png): slot _a (131) -> slot _b (132), AVB green/locked, slot marked booted, marker kept, Home v24 HomeActivity on top, 0 crashes; unverified: Welcome->Home full flow (unit paused at setup step 9), Store expiry 2026-12-27, OTA auto-apply, 21mbp ADB/MCP"
+        },
+        "ota-from-installed": {
+          "value": "unknown",
+          "at": "2026-12-12T05:32:33Z",
+          "source": "609cbf slot A 131 -> slot B 132 kept user-data marker, but full app data retention, Welcome->Home full flow, Store expiry 2026-12-27 behavior, OTA auto-apply, and 21mbp ADB/MCP remain unverified; ship decision HOLD (AWAI-3600#comment-c8627714-3bb9-40c8-893e-774f47aa710d)"
+        },
+        "data-full-disk": {
+          "value": "fail",
+          "at": "2026-12-12T05:32:33Z",
+          "source": "fact userdata-16g: p13 userdata is 16 GiB on a 256 GB disk; RC OTAs do not relocate p13 (AWAI-4332 4332-relocate not wired in fleet-builders.mts:358 or VM-tested)"
+        }
+      }
     }
   ],
   "platformConstraints": [
