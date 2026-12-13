@@ -10,11 +10,69 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, unlinkSync, writeFileSync } from "node:fs";
-import { readFile as readFileP } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+
+interface RunResult {
+  code: number | string | null | undefined;
+  stdout: string;
+  stderr: string;
+}
+
+interface KitArchive {
+  kitTar: string;
+  kitSha: string;
+}
+
+interface ExtractedKit extends KitArchive {
+  base: string;
+  kit: string;
+}
+
+interface StubPath {
+  dir: string;
+  calls: () => string;
+  kcalls: () => string;
+  callsFile: string;
+}
+
+type EnvMap = Record<string, string | undefined>;
+
+interface JobEnvVar {
+  name: string;
+  value: string;
+}
+
+interface JobVolume {
+  name: string;
+  secret?: {
+    secretName: string;
+    defaultMode: number;
+    items: Array<{ key: string }>;
+  };
+}
+
+interface JobSpec {
+  kind: string;
+  metadata: { labels: Record<string, string> };
+  spec: {
+    activeDeadlineSeconds: number;
+    template: {
+      spec: {
+        containers: Array<{
+          command: string[];
+          env: JobEnvVar[];
+          envFrom?: Array<{ secretRef: { name: string } }>;
+          resources: { requests: { memory: string } };
+          volumeMounts: Array<{ name: string; mountPath: string; readOnly: boolean }>;
+        }>;
+        volumes: JobVolume[];
+      };
+    };
+  };
+}
 
 const here = dirname(fileURLToPath(import.meta.url));
 const buildInside = join(here, "build-inside.sh");
@@ -22,18 +80,17 @@ const makeKit = join(here, "make-kit.sh");
 const jobScript = join(here, "virtio-job.sh");
 const comparePy = join(here, "check-manifest-revisions.py");
 const repoRoot = join(here, "../../..");
-const pinnedManifest = join(repoRoot, "android/desktop/manifest/pinned-manifest.xml");
 
-function run(cmd, args, env = {}, timeout = 60000) {
+function run(cmd: string, args: string[], env: EnvMap = {}, timeout = 60000): Promise<RunResult> {
   return new Promise((resolve) => {
     execFile(cmd, args, { env: { ...process.env, ...env }, encoding: "utf8", timeout },
       (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }));
   });
 }
 
-function sha256(bytes) { return createHash("sha256").update(bytes).digest("hex"); }
+function sha256(bytes: string | Buffer): string { return createHash("sha256").update(bytes).digest("hex"); }
 
-async function currentCommit() {
+async function currentCommit(): Promise<string> {
   const r = await run("git", ["rev-parse", "HEAD"], { PATH: process.env.PATH });
   assert.equal(r.code, 0, r.stderr);
   return r.stdout.trim();
@@ -41,12 +98,12 @@ async function currentCommit() {
 
 // Build a REAL kit from the current commit via make-kit.sh and
 // extract it into an empty directory.
-async function extractedRealKit() {
+async function extractedRealKit(): Promise<ExtractedKit> {
   const base = mkdtempSync(join(tmpdir(), "g2kit-"));
   const kitTar = join(base, "kit.tar.gz");
   const mk = await run("bash", [makeKit, await currentCommit(), kitTar]);
   assert.equal(mk.code, 0, mk.stderr);
-  const kitSha = mk.stdout.trim().split("\n").pop().trim();
+  const kitSha = mk.stdout.trim().split("\n").pop()!.trim();
   assert.match(kitSha, /^[0-9a-f]{64}$/, mk.stdout);
   const kit = join(base, "kit");
   mkdirSync(kit, { recursive: true });
@@ -64,11 +121,11 @@ async function extractedRealKit() {
 
 // Stub PATH: external programs only. `m` and `breakfast` are NOT
 // binaries here (they are envsetup.sh functions).
-function stubPath(work, kitTar) {
+function stubPath(work: string, kitTar: string | undefined): StubPath {
   const dir = mkdtempSync(join(tmpdir(), "g2stubs-"));
   const calls = join(dir, "calls.log");
   writeFileSync(calls, "");
-  const mk = (name, body) => {
+  const mk = (name: string, body: string) => {
     writeFileSync(join(dir, name),
       `#!/bin/sh\necho "${name} $*" >> "${calls}"\n${body}`, { mode: 0o755 });
   };
@@ -155,13 +212,13 @@ exit 0
     ["pc-firmware.py", ""],
     ["updater-feed.py", ""],
     ["make-tf-disk.py", `cp "$1" "$3" 2>/dev/null || echo img > "$3"\n`],
-  ]) {
+  ] as const) {
     writeFileSync(join(dir, name), `#!/bin/sh\necho "${name} $*" >> "${kcalls}"\n${extra}exit 0\n`, { mode: 0o755 });
   }
   return { dir, calls: () => readFileSync(calls, "utf8"), kcalls: () => readFileSync(kcalls, "utf8"), callsFile: calls };
 }
 
-function envFor(stub, work, extra = {}) {
+function envFor(stub: StubPath, work: string, extra: EnvMap = {}): EnvMap {
   return {
     PATH: `${stub.dir}:${process.env.PATH}`,
     SRC: join(work, "src"),
@@ -440,8 +497,8 @@ m() { echo "m $*" >> "${fncalls}";
   }
   const otaLines = fcalls.split("\n").filter((l) => l.startsWith("ota_from_target_files "));
   assert.equal(otaLines.length, 2, fcalls);
-  assert.match(otaLines[0], /-k .*testkey .*virtio-full-ota\.zip$/);
-  assert.match(otaLines[1], /-i .*virtio-target-files-v1\.zip .*virtio-incremental-ota\.zip$/);
+  assert.match(otaLines[0]!, /-k .*testkey .*virtio-full-ota\.zip$/);
+  assert.match(otaLines[1]!, /-i .*virtio-target-files-v1\.zip .*virtio-incremental-ota\.zip$/);
   assert.match(r.stdout, /AWAI4089_PATCH_COUNT=/);
   assert.match(r.stdout, /AWAI4089_RESTORE_VERIFY ok/);
   assert.match(r.stdout, /AWAI4089_DONE approved=1/);
@@ -489,19 +546,19 @@ test("Job command from empty dir runs the extracted kit to restore (real kit)", 
     AWAI_POOL_LABEL: "awai-pc-release-012345abcdef",
   });
   assert.equal(gen.code, 0, gen.stderr);
-  const job = JSON.parse(gen.stdout);
-  const cmdArr = job.spec.template.spec.containers[0].command;
+  const job = JSON.parse(gen.stdout) as JobSpec;
+  const cmdArr = job.spec.template.spec.containers[0]!.command;
   assert.equal(cmdArr[0], "bash");
-  const scriptString = cmdArr[cmdArr.length - 1];
+  const scriptString = cmdArr[cmdArr.length - 1]!;
   assert.match(scriptString, /kit\.tar\.gz/);
   assert.match(scriptString, /tar -xzf/);
   assert.match(scriptString, /kit\/scripts\/operator\/virtio-dryrun\/build-inside\.sh/);
   const jobEnv = Object.fromEntries(
-    job.spec.template.spec.containers[0].env.map((e) => [e.name, e.value]));
+    job.spec.template.spec.containers[0]!.env.map((e) => [e.name, e.value]));
   assert.equal(jobEnv.BUILD_WORK_DIR, work);
   assert.equal(jobEnv.KIT_SHA256, kitInfo.kitSha);
   // plan ceiling (vc2-16c-64gb): see same-build/workflow.sh
-  assert.equal(job.spec.template.spec.containers[0].resources.requests.memory, "52Gi");
+  assert.equal(job.spec.template.spec.containers[0]!.resources.requests.memory, "52Gi");
   assert.match(scriptString, /openjdk-21-jdk-headless/);
   assert.match(scriptString, /gdisk/);
   // fixture SRC with envsetup functions (m/breakfast stay functions)
@@ -537,7 +594,6 @@ m() { echo "m $*" >> "${fncalls}";
   assert.match(r.stdout, /AWAI4089_RESTORE_VERIFY ok/);
   const pcMatch = r.stdout.match(/AWAI4089_PATCH_COUNT=(\d+)/);
   assert.ok(pcMatch, r.stdout);
-  const { readdirSync } = await import("node:fs");
   const patchFiles = readdirSync(join(env.KIT, "pc-ab-device", "patches"))
     .filter((n) => n.endsWith(".patch"));
   // count = pc-ab-device patches + the single SetupWizard patch
@@ -577,8 +633,8 @@ m() { echo "m $*" >> "${fncalls}";
   }
   const rcloneLines = calls.split("\n").filter((l) => l.startsWith("rclone copy "));
   assert.equal(rcloneLines.length, 4, calls);
-  assert.match(rcloneLines[0], /v1-tf/);
-  assert.match(rcloneLines[3], /^rclone copy art:/);
+  assert.match(rcloneLines[0]!, /v1-tf/);
+  assert.match(rcloneLines[3]!, /^rclone copy art:/);
 });
 
 test("approved mode without KIT_URL/KIT_SHA256 refuses (nothing executed)", async () => {
@@ -795,7 +851,6 @@ test("SetupWizard patches applied in order, exactly once (single awai patch)", a
   // The kit inventories exactly one SetupWizard patch (the Awai Welcome
   // patch from same-build inputs); #510's stats patch was removed because
   // it collides on the same lines, so double-apply cannot happen.
-  const { readdirSync } = await import("node:fs");
   const wiz = readdirSync(join(kitInfo.kit, "scripts/operator/same-build/inputs"))
     .filter((n) => n.endsWith(".patch"));
   assert.deepEqual(wiz, ["setupwizard-awai.patch"]);
@@ -843,7 +898,7 @@ test("external commands covered by apt, otatools, kit, base image", async () => 
   const tfDisk = readFileSync(join(repoRoot, "android/desktop/pc-ab-device/make-tf-disk.py"), "utf8");
   // command -> provider: apt package | base image | kit | otatools | fetched
   // (apt-get itself comes from the image; it performs the install.)
-  const providers = {
+  const providers: Record<string, string> = {
     "apt-get": "base", curl: "curl", python3: "python3", git: "git",
     rclone: "rclone", sgdisk: "gdisk", ccache: "ccache",
     chmod: "base", mkdir: "base", cp: "base", ls: "base", wc: "base",
@@ -854,11 +909,11 @@ test("external commands covered by apt, otatools, kit, base image", async () => 
     "pc-firmware.py": "kit", "updater-feed.py": "kit", "make-tf-disk.py": "kit",
     ota_from_target_files: "otatools",
   };
-  const parseRuns = (text) => [...text.matchAll(/^\s*run\s+(\S+)/gm)]
-    .map((m) => m[1]).filter((c) => !c.includes("="));
+  const parseRuns = (text: string): string[] => [...text.matchAll(/^\s*run\s+(\S+)/gm)]
+    .map((m) => m[1]!).filter((c) => !c.includes("="));
   const commands = new Set([...parseRuns(inside), "sgdisk"]);
   // bash -c strings invoke sha256sum through the shell
-  for (const tok of [...inside.matchAll(/\b(sha256sum|shasum)\b/g)]) commands.add(tok[1]);
+  for (const tok of [...inside.matchAll(/\b(sha256sum|shasum)\b/g)]) commands.add(tok[1]!);
   // functions stay functions, never binaries
   for (const skip of ["source", "breakfast", "m", "cd", "eval", "export"]) commands.delete(skip);
   // every enumerated command is classified: no unreviewed externals
@@ -868,15 +923,15 @@ test("external commands covered by apt, otatools, kit, base image", async () => 
   // otatools covers ota_from_target_files only
   const otatoolsCmds = [...commands].filter((c) => providers[c] === "otatools");
   assert.deepEqual(otatoolsCmds, ["ota_from_target_files"]);
-  const parseApt = (text) => {
+  const parseApt = (text: string): Set<string> => {
     const m = text.match(/apt-get -qq install -y ([^\n"]+)/);
     assert.ok(m, "apt package list not found");
-    return new Set(m[1].trim().split(/\s+/));
+    return new Set(m[1]!.trim().split(/\s+/));
   };
-  const check = (pkgs) => [...commands]
+  const check = (pkgs: Set<string>): string[] => [...commands]
     .filter((c) => providers[c] !== "base" && providers[c] !== "kit"
       && providers[c] !== "otatools" && providers[c] !== "fetched")
-    .filter((c) => !pkgs.has(providers[c]));
+    .filter((c) => !pkgs.has(providers[c]!));
   for (const pkgs of [parseApt(inside), parseApt(jobText)]) {
     assert.deepEqual(check(pkgs), []);
     assert.ok(pkgs.has("gdisk"), "apt list must include gdisk");
@@ -903,23 +958,23 @@ test("job definition prints Job JSON (toolchain-first; kit fetch inside Job comm
     AWAI_POOL_LABEL: "awai-pc-release-012345abcdef",
   });
   assert.equal(r.code, 0, r.stderr);
-  const job = JSON.parse(r.stdout);
+  const job = JSON.parse(r.stdout) as JobSpec;
   assert.equal(job.kind, "Job");
-  const cmd = job.spec.template.spec.containers[0].command.join(" ");
+  const cmd = job.spec.template.spec.containers[0]!.command.join(" ");
   assert.match(cmd, /apt-get -qq update/);
   assert.ok(cmd.indexOf("apt-get") < cmd.indexOf("rclone"), cmd);
   assert.match(cmd, /curl -fsSL/);
   assert.match(cmd, /tar -xzf/);
   assert.match(cmd, /scripts\/operator\/virtio-dryrun\/build-inside\.sh/);
   assert.equal(job.spec.activeDeadlineSeconds, 28800);
-  const env = Object.fromEntries(job.spec.template.spec.containers[0].env.map((e) => [e.name, e.value]));
+  const env = Object.fromEntries(job.spec.template.spec.containers[0]!.env.map((e) => [e.name, e.value]));
   assert.equal(env.AWAI_POOL_LABEL, "awai-pc-release-012345abcdef");
   // apps mode reaches the container env and the Job labels
   assert.equal(env.AWAI_WITHOUT_APPS, "1");
   assert.equal(job.metadata.labels["awai.network/apps-mode"], "without-apps");
   assert.equal(job.spec.template.spec.volumes.some((v) => v.name === "apk-stage"), false);
   const stub = stubPath(fakeDir, undefined);
-  const dry = await run("bash", job.spec.template.spec.containers[0].command.slice(1),
+  const dry = await run("bash", job.spec.template.spec.containers[0]!.command.slice(1),
     { ...env, PATH: `${stub.dir}:${process.env.PATH}` });
   assert.equal(dry.code, 0, dry.stderr);
   assert.match(dry.stdout, /AWAI4089_DRY_RUN/);
@@ -955,7 +1010,7 @@ test("job definition requires an explicit apps mode and carries it", async () =>
   assert.equal(r.code, 2);
   assert.match(r.stderr, /AWAI_WITHOUT_APPS=1 is refused for RELEASE_TYPE=user/);
   // Staged prebuilt: only the stage ID and the four pins reach the env.
-  const prebuilt = {
+  const prebuilt: Record<string, string> = {
     AWAI_APK_STAGE: "fixture-stage",
     AWAI_HOME_APK_SHA256: "c".repeat(64), AWAI_STORE_APK_SHA256: "d".repeat(64),
     AWAI_HOME_EXPECTED_SIGNER_SHA256: "a".repeat(64),
@@ -965,7 +1020,7 @@ test("job definition requires an explicit apps mode and carries it", async () =>
     { AWAI_APK_STAGE: "https://example.invalid/secret?token=fixture" },
     { AWAI_HOME_APK: "/apks/AwaiHome.apk" },
     { AWAI_STORE_EXPECTED_SIGNER_SHA256: "bad" },
-  ]) {
+  ] satisfies EnvMap[]) {
     r = await run("bash", [jobScript], { ...base, ...prebuilt, ...bad });
     assert.equal(r.code, 2, r.stderr);
     assert.equal(r.stdout, "");
@@ -973,9 +1028,9 @@ test("job definition requires an explicit apps mode and carries it", async () =>
   }
   r = await run("bash", [jobScript], { ...base, ...prebuilt, RELEASE_TYPE: "user" });
   assert.equal(r.code, 0, r.stderr);
-  const job = JSON.parse(r.stdout);
+  const job = JSON.parse(r.stdout) as JobSpec;
   const pod = job.spec.template.spec;
-  const worker = pod.containers[0];
+  const worker = pod.containers[0]!;
   const env = Object.fromEntries(worker.env.map((e) => [e.name, e.value]));
   for (const [k, v] of Object.entries(prebuilt)) assert.equal(env[k], v, k);
   assert.equal(env.AWAI_WITHOUT_APPS, "");
@@ -984,7 +1039,7 @@ test("job definition requires an explicit apps mode and carries it", async () =>
   assert.deepEqual(worker.volumeMounts[1], {
     name: "apk-stage", mountPath: "/run/secrets/awai-apk-stage", readOnly: true,
   });
-  const inputSecret = pod.volumes[1].secret;
+  const inputSecret = pod.volumes[1]!.secret!;
   assert.equal(inputSecret.secretName, "release-apk-stage-b2");
   assert.equal(inputSecret.defaultMode, 0o400);
   assert.deepEqual(inputSecret.items.map(({ key }) => key),
@@ -992,7 +1047,7 @@ test("job definition requires an explicit apps mode and carries it", async () =>
   assert.equal(job.metadata.labels["awai.network/apps-mode"], "prebuilt");
 });
 
-async function packTestKit(kitInfo, name) {
+async function packTestKit(kitInfo: ExtractedKit, name: string): Promise<KitArchive> {
   const kitTar = join(kitInfo.base, `${name}.tar.gz`);
   const r = await run("tar", ["-czf", kitTar, "-C", kitInfo.kit, "."]);
   assert.equal(r.code, 0, r.stderr);
@@ -1005,7 +1060,7 @@ test("staged user Job requires the product integration, verifies APKs, and build
   const apply = join(kitInfo.kit, "pc-ab-device/apply.py");
   // Keep the actual commit kit for the positive case. Build only the
   // smallest source fixture needed by the real device-common.mk hunk.
-  const integrated = kitInfo;
+  const integrated: KitArchive = kitInfo;
   const integratedApply = readFileSync(apply, "utf8");
   const integratedPatch = readFileSync(appPatch, "utf8");
   const deviceHunk = integratedPatch.split("+++ b/device-common.mk\n")[1];
@@ -1049,7 +1104,8 @@ test("staged user Job requires the product integration, verifies APKs, and build
   writeFileSync(homeFile, home);
   writeFileSync(storeFile, store);
 
-  const cases = [
+  type StagedCase = [string, EnvMap, RegExp | null, KitArchive?];
+  const cases: StagedCase[] = [
     ["current kit without Home/Store integration", {}, /shipping user requires the Home\/Store kit integration.*missing/, absent],
     ["product patch without an apply route", {}, /apply\.py must apply/, unwired],
     ["name-only apply script", {}, /apply\.py must apply/, nameOnly],
@@ -1118,8 +1174,8 @@ if [ "\${STUB_APKSIGNER:-}" = multiple ]; then echo "Signer #2 certificate SHA-2
         ...overrides,
       });
       assert.equal(gen.code, 0, gen.stderr);
-      const worker = JSON.parse(gen.stdout).spec.template.spec.containers[0];
-      const env = Object.fromEntries(worker.env.map(({ name, value }) => [name, value]));
+      const worker = (JSON.parse(gen.stdout) as JobSpec).spec.template.spec.containers[0]!;
+      const env = Object.fromEntries(worker.env.map(({ name: envName, value }) => [envName, value]));
       const r = await run("bash", worker.command.slice(1), {
         ...env, SRC: src, KIT: join(work, "kit"), PATH: `${stub.dir}:${process.env.PATH}`,
         REAL_FIXTURE_GIT: realGit,
@@ -1130,7 +1186,7 @@ if [ "\${STUB_APKSIGNER:-}" = multiple ]; then echo "Signer #2 certificate SHA-2
       const calls = stub.calls();
       assert.doesNotMatch(r.stdout + r.stderr + gen.stdout + calls,
         /fixture-account|fixture-key|private verifier diagnostic/);
-      assert.equal(readdirSync(work).some((name) => name.startsWith("apks.")), false);
+      assert.equal(readdirSync(work).some((entry) => entry.startsWith("apks.")), false);
       if (refusal) {
         assert.equal(r.code, 2, r.stderr);
         assert.match(r.stderr, refusal);

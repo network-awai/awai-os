@@ -739,7 +739,7 @@ class ShInventoryAndCallerReferencesTest(unittest.TestCase):
             REPO_ROOT / "scripts/operator/virtio-dryrun/make-kit.sh",
             REPO_ROOT / "scripts/operator/virtio-dryrun/build-inside.sh",
             REPO_ROOT / "scripts/operator/virtio-dryrun/check-home-store-integration.py",
-            REPO_ROOT / "scripts/operator/virtio-dryrun/virtio-dryrun.test.mjs",
+            REPO_ROOT / "scripts/operator/virtio-dryrun/virtio-dryrun.test.mts",
             REPO_ROOT / "scripts/operator/virtio-dryrun/README.md",
         ]
         for path in caller_files:

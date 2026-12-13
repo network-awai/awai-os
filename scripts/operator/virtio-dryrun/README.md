@@ -247,7 +247,7 @@ unmeasured.
 ## Tests
 
 ```sh
-node --test scripts/operator/virtio-dryrun/virtio-dryrun.test.mjs
+node --test scripts/operator/virtio-dryrun/virtio-dryrun.test.mts
 ```
 
 Offline: fake `repo`, `git`, `timeout`, `rclone`, `apt-get`, `curl`,

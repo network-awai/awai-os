@@ -12,7 +12,7 @@ and does not size the build.
 | Build time | v1 initial build 32 min (`buildMinutes: 32`) on the 2026-11-19 reference run; the ccache state for that run was not recorded, and a cold build is unmeasured; v2 rebuild 336 s (same source, new build number) | `android/desktop/ota-reference-check/evidence/ota-reference-kvm-20261119.json` (`builds.v1.buildMinutes: 32`; `builds.v2.buildSeconds: 336`) |
 | Job window | minimum 28800 s (8h) | this repo's `AWAI_VIRTIO_DEADLINE_SECONDS` guard |
 | A/B OTA install (VM) | unmeasured on the build host; VM pre/post phases measured separately in the reference run | no local claim |
-| Cold `repo sync` time/disk | unmeasured (fixture tests stub it) | `node --test scripts/operator/virtio-dryrun/virtio-dryrun.test.mjs` |
+| Cold `repo sync` time/disk | unmeasured (fixture tests stub it) | `node --test scripts/operator/virtio-dryrun/virtio-dryrun.test.mts` |
 
 Notes: Tatara's prior 6–7h figure is not used here (not found in the
 cited records). Cold-sync duration and its disk use remain to measure.
