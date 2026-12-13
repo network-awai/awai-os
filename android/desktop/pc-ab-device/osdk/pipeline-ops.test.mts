@@ -336,7 +336,7 @@ test("auditLegacyCutover fails closed until debug & >= 3 consecutive green deliv
   assert.equal(blocked.readiness.cutoverReady, false);
   assert.equal(blocked.readiness.consecutiveGreenDeliveryRuns, 2);
   assert.ok(blocked.readiness.eligibleReplacements.length === 0);
-  assert.ok(state.legacyReplacements.length >= 11); // 9 legacy workflows + manual AOSP + emulator-5554 debug
+  assert.ok(state.legacyReplacements.length >= 10); // remaining legacy workflows + manual AOSP + emulator-5554 debug
 
   // 3rd green run unlocks cutover for CI/debug items (with .mjs workflows prioritized first!), while manual AOSP stays held until fullImgBuilt=true.
   executeOsdkPipeline({
@@ -348,9 +348,47 @@ test("auditLegacyCutover fails closed until debug & >= 3 consecutive green deliv
   const unlocked = auditLegacyCutover({ state, debugCycleStable: true, skipRemote: true, gadFreeGiBOverride: 47.2 });
   assert.equal(unlocked.readiness.cutoverReady, true);
   assert.equal(unlocked.readiness.consecutiveGreenDeliveryRuns, 3);
-  assert.ok(unlocked.readiness.eligibleReplacements.length >= 10);
+  assert.ok(unlocked.readiness.eligibleReplacements.length >= 9);
   assert.equal(unlocked.readiness.eligibleReplacements[0]!.hasForbiddenShMjs, true);
   assert.ok(unlocked.readiness.heldReplacements.some((r) => r.replacementId === "legacy:manual-aosp-full-img-build"));
+
+  // Tracked legacy workflow already removed from disk transitions to "replaced" via OSDK execute-legacy-cutover.
+  state.legacyReplacements.push({
+    replacementId: "legacy:wf:android-qa-scope",
+    policyId: state.policy.policyId,
+    legacyPath: ".github/workflows/android-qa-scope.yml",
+    legacyKind: "github-workflow",
+    replacementPhase: "ci",
+    cutoverState: "ready-for-cutover",
+    priorityOrder: 11,
+    hasForbiddenShMjs: true,
+    requiresFullRobotnixImg: false,
+    consecutiveGreenRuns: 3,
+    requiredGreenRuns: 3,
+    debugCycleStable: true,
+    deliveryCycleStable: true,
+    replacementTarget: ".github/workflows/cicscd-toc-osdk.yml + pipeline-ops.mts",
+    drumResource: "ci-robotnix-disk",
+    bufferZone: "yellow",
+    verifiedAt: "2026-12-13T01:44:31Z",
+  });
+  const afterCutover = auditLegacyCutover({ state, debugCycleStable: true, skipRemote: true, gadFreeGiBOverride: 47.2 });
+  const replacedRec = state.legacyReplacements.find((r) => r.replacementId === "legacy:wf:android-qa-scope");
+  assert.equal(replacedRec?.cutoverState, "replaced");
+  assert.equal(replacedRec?.bufferZone, "green");
+  assert.equal(
+    afterCutover.readiness.eligibleReplacements.some((r) => r.replacementId === "legacy:wf:android-qa-scope"),
+    false,
+  );
+  assert.ok(
+    state.receipts.some(
+      (r) =>
+        r.actionName === "execute-legacy-cutover" &&
+        r.targetId === "legacy:wf:android-qa-scope" &&
+        r.mode === "VALIDATE_AND_EXECUTE" &&
+        r.result === "VALID",
+    ),
+  );
 
   // Unstable debug cycle blocks cutover even with >= 3 green delivery runs!
   const debugUnstable = evaluateCutoverReadiness({
