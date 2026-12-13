@@ -1090,6 +1090,48 @@ export function auditLegacyCutover(options: {
     }
   }
 
+  // Transition tracked legacy GitHub workflows removed from disk after OSDK cutover via execute-legacy-cutover.
+  const osdkWorkflowExists = existsSync(path.join(workflowsDir, "cicscd-toc-osdk.yml"));
+  const initialReadiness = evaluateCutoverReadiness({
+    runs: options.state.runs,
+    robotnix,
+    replacements: options.state.legacyReplacements,
+    debugCycleStable,
+    requiredGreenDeliveryRuns: requiredRuns,
+  });
+  for (const rep of options.state.legacyReplacements) {
+    if (
+      rep.legacyKind === "github-workflow" &&
+      rep.cutoverState !== "replaced" &&
+      rep.cutoverState !== "retired" &&
+      !existsSync(path.join(repoRoot, rep.legacyPath))
+    ) {
+      applyOsdkAction(
+        options.state,
+        "execute-legacy-cutover",
+        rep.replacementId,
+        () => {
+          const errs: string[] = [];
+          if (!osdkWorkflowExists) errs.push("Missing replacement workflow .github/workflows/cicscd-toc-osdk.yml");
+          if (!initialReadiness.debugCycleStable) errs.push("Debug cycle stability gate not met");
+          if (!initialReadiness.deliveryCycleStable) errs.push("Delivery cycle stability gate not met");
+          if (rep.requiresFullRobotnixImg && !robotnix.fullImgBuilt) {
+            errs.push("Robotnix full img required before cutover");
+          }
+          return errs;
+        },
+        () => {
+          rep.cutoverState = "replaced";
+          rep.bufferZone = "green";
+          rep.hasForbiddenShMjs = false;
+          rep.verifiedAt = nowIso;
+          return rep;
+        },
+        nowIso,
+      );
+    }
+  }
+
   const readiness = evaluateCutoverReadiness({
     runs: options.state.runs,
     robotnix,
