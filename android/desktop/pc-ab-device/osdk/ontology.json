@@ -8296,7 +8296,8 @@
                                 "ota-reference-build",
                                 "create-persistence-images",
                                 "collect-ota-readback",
-                                "apply-source-patches"
+                                "apply-source-patches",
+                                "relocate-userdata"
                               ]
                             }
                           }

@@ -56,6 +56,7 @@ export const FLEET_OPERATION_KINDS = [
   "create-persistence-images",
   "collect-ota-readback",
   "apply-source-patches",
+  "relocate-userdata",
 ] as const;
 
 /** Allowed state changes of a FleetOperation. done and refused are terminal; failed may be planned again. */

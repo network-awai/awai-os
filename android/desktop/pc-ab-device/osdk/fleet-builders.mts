@@ -27,6 +27,7 @@ export const BUILDER_OPERATION_KINDS = [
   "create-persistence-images",
   "collect-ota-readback",
   "apply-source-patches",
+  "relocate-userdata",
 ] as const;
 
 export type BuilderKind = (typeof BUILDER_OPERATION_KINDS)[number];
@@ -1692,6 +1693,49 @@ except Exception as exc:
 json.dump({"ok": ok, "error": error, **info}, open(result, "w"))
 `;
 
+// ----------------------------------------------------------------------------- 13. relocate-userdata (AWAI-4332)
+
+/**
+ * relocate-userdata step (as gad): runs android/desktop/pc-ab-device/relocate_userdata.py (AWAI-4332, 4332-relocate)
+ * against a target disk image under /home/gad/github/workspaces/... (never a raw block device), verifying
+ * Disk GUID, p1..p12 and p14 (awai_boot_state) SHA-256 invariance, moving p13 userdata to LBA 60434432..end,
+ * and returning the structured JSON receipt.
+ */
+export const RELOCATE_USERDATA_STEP = String.raw`
+import base64, hashlib, json, os, shutil, subprocess, sys
+a = json.load(open(sys.argv[1])); result = sys.argv[2]
+w = a["workdir"]
+` + UNPACK_FILES_PY + VALIDATE_HOST_PATH_PY + String.raw`
+allow_any = bool(a.get("testMode"))
+ok, error, out_data = False, None, {}
+try:
+    target = check_host_path(a["target"], "target", allow_any)
+    if not os.path.isfile(target):
+        raise ValueError("relocate-userdata target must be an existing regular disk image file")
+    repo_dir = os.path.join(w, "repo")
+    shutil.rmtree(repo_dir, ignore_errors=True); os.makedirs(repo_dir)
+    unpack_files(repo_dir, a["files"], a["filesSha256"])
+    script = os.path.join(repo_dir, "android/desktop/pc-ab-device/relocate_userdata.py")
+    cmd = [sys.executable, "-I", script, target, "--json"]
+    if bool(a.get("allowAnyGuid")):
+        cmd.append("--allow-any-guid")
+    if bool(a.get("noFormat")):
+        cmd.append("--no-format")
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    lines = [l for l in p.stdout.splitlines() if l.strip()]
+    if lines:
+        try:
+            out_data = json.loads(lines[-1])
+        except json.JSONDecodeError:
+            out_data = {}
+    if p.returncode != 0:
+        raise RuntimeError(out_data.get("error") or (p.stdout + "\n" + p.stderr).strip()[-2000:])
+    ok = bool(out_data.get("ok"))
+except (subprocess.CalledProcessError, OSError, RuntimeError, ValueError, KeyError, json.JSONDecodeError) as exc:
+    error = str(exc)[-2000:]
+json.dump({"ok": ok, "error": error, **out_data}, open(result, "w"))
+`;
+
 export const BUILDER_HOST_PROGRAMS = {
   BUILD_DERIVED_IMAGES_STEP,
   COMPOSE_RC_FACTORY_STEP,
@@ -1705,6 +1749,7 @@ export const BUILDER_HOST_PROGRAMS = {
   CREATE_PERSISTENCE_IMAGES_STEP,
   COLLECT_OTA_READBACK_STEP,
   APPLY_SOURCE_PATCHES_STEP,
+  RELOCATE_USERDATA_STEP,
 };
 
 // ----------------------------------------------------------------------------- TS dispatch & validation
@@ -2076,6 +2121,30 @@ export function executeBuilder(
         summary: res.ok
           ? `apply-source-patches ${profile}${checkOnly ? " (check)" : ""} ok`
           : `apply-source-patches ${profile} failed: ${res.error}`,
+        evidence: JSON.stringify(res),
+      };
+    }
+
+    case "relocate-userdata": {
+      const target = needSafeHostPath(h, params.target, "param target");
+      const allowAnyGuid = h.need(params.allowAnyGuid ?? "no", /^(yes|no)$/, "param allowAnyGuid (yes or no)") === "yes";
+      const noFormat = h.need(params.noFormat ?? "no", /^(yes|no)$/, "param noFormat (yes or no)") === "yes";
+      const { files, filesSha256 } = load(["android/desktop/pc-ab-device/relocate_userdata.py"], rev);
+      const res = h.runHosted(operationId, RELOCATE_USERDATA_STEP, "gad", {
+        target,
+        allowAnyGuid,
+        noFormat,
+        files,
+        filesSha256,
+      }, 600_000);
+      const nu = (res.newUserdata ?? {}) as { start?: number; end?: number; bytes?: number };
+      const gib = typeof nu.bytes === "number" ? (nu.bytes / (1024 ** 3)).toFixed(2) : "?";
+      const fmt = res.formattedExt4 === false ? "zero-only" : "ext4";
+      return {
+        ok: Boolean(res.ok),
+        summary: res.ok
+          ? `p13 userdata relocated to ${nu.start}..${nu.end} (${gib} GiB, ${fmt}), p14 sha256=${String(res.p14Sha256After ?? "").slice(0, 12)} unchanged`
+          : `relocate-userdata failed: ${res.error}`,
         evidence: JSON.stringify(res),
       };
     }
