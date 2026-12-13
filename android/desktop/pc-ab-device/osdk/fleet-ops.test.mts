@@ -13,7 +13,7 @@ import {
   COMPOSE_RC_DEFAULTS, COMPOSE_RC_FACTORY_STEP, CREATE_PERSISTENCE_IMAGES_STEP, EVENTS_PROGRAM,
   FLEET_GATED_STATES, FLEET_OPERATION_EDGES, FLEET_OPERATION_KINDS, FleetError, GBL_BUILD_STEP,
   HOSTED_PROGRAM, Journal, MAKE_TF_DISK_STEP, MISC_RECOVERY_DEFAULTS, NET_PROGRAM, OTA_REFERENCE_BUILD_STEP,
-  PXE_PROGRAM, SOURCE_PATCH_PROFILES, STAGE_BRAVE_APK_STEP, STAGE_SETUPWIZARD_STEP,
+  PXE_PROGRAM, RELOCATE_USERDATA_STEP, SOURCE_PATCH_PROFILES, STAGE_BRAVE_APK_STEP, STAGE_SETUPWIZARD_STEP,
   UEFI_KEYS_UKI_BASE_DEFAULT, VM_INSTALLER_STEP, VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_SIGN_STEP,
   VM_STEP, VM_UEFI_STEP, WIPE_PROGRAM, escalationRefusal, main, osdkParams, parseBoot, runOperation,
   shellQuote, splitVmBoots, transition,
@@ -496,7 +496,7 @@ test("AWAI-4377 builders: plan, run, strict param validation and SHA-256 recordi
     return runOperation({ writer: w, runner, gate: gate([]), loadFiles: fakeLoad }, op, "AWAI-4377 test");
   };
   const WS = "/home/gad/github/workspaces/claude/test";
-  assert.equal(BUILDER_OPERATION_KINDS.length, 12);
+  assert.equal(BUILDER_OPERATION_KINDS.length, 13);
 
   // 1. build-derived-images
   const derived = await exec(
@@ -1233,6 +1233,98 @@ test("AWAI-4378 apply-source-patches: plan, validation, all 14 profiles, and dir
   const tampered = runPyStep(APPLY_SOURCE_PATCHES_STEP, {
     profile: "target-files", scriptRel, srcRoot: path.join(root, "src"), checkOnly: false,
     files, filesSha256: { ...filesSha256, [patchRel]: "0".repeat(64) },
+  });
+  assert.equal(tampered.ok, false);
+  assert.match(String(tampered.error), /digest mismatch/);
+});
+
+test("AWAI-4332 relocate-userdata: plan, validation, noFormat opt-out, and direct Python step execution", async () => {
+  const w = writer();
+  const WS = "/home/gad/github/workspaces/claude/awai-4332";
+  const seen: Record<string, unknown>[] = [];
+  const exec = async (planArgs: string[], runner: HostRunner) => {
+    const op = String(await main(["plan", ...planArgs], { writer: w }));
+    return await runOperation({ writer: w, runner, gate: gate([]) }, op, "AWAI-4332 unit test") as { state: string; summary: string };
+  };
+  const ok = await exec(
+    ["--kind", "relocate-userdata", "--param", `target=${WS}/disk.raw`],
+    (program, input) => {
+      assert.equal(program, HOSTED_PROGRAM);
+      const inp = input as { program: string; user: string; input: Record<string, unknown> };
+      assert.equal(inp.program, RELOCATE_USERDATA_STEP);
+      assert.equal(inp.user, "gad");
+      assert.equal(inp.input.target, `${WS}/disk.raw`);
+      assert.equal(inp.input.allowAnyGuid, false);
+      assert.equal(inp.input.noFormat, false);
+      seen.push(inp.input);
+      return {
+        ok: true,
+        formattedExt4: true,
+        ext4BlockSize: 4096,
+        ext4BlockCount: 54960384,
+        newUserdata: { start: 60434432, end: 500117503, sectors: 439683072, bytes: 225117732864 },
+        p14Sha256After: "a".repeat(64),
+      };
+    },
+  );
+  assert.equal(ok.state, "done");
+  assert.match(ok.summary, /60434432\.\.500117503.*ext4/);
+  assert.equal(seen.length, 1);
+
+  const okNoFormat = await exec(
+    ["--kind", "relocate-userdata", "--param", `target=${WS}/disk.raw`, "--param", "noFormat=yes"],
+    (program, input) => {
+      assert.equal(program, HOSTED_PROGRAM);
+      const inp = input as { program: string; user: string; input: Record<string, unknown> };
+      assert.equal(inp.input.noFormat, true);
+      seen.push(inp.input);
+      return {
+        ok: true,
+        formattedExt4: false,
+        ext4BlockSize: null,
+        ext4BlockCount: null,
+        newUserdata: { start: 60434432, end: 500117503, sectors: 439683072, bytes: 225117732864 },
+        p14Sha256After: "a".repeat(64),
+      };
+    },
+  );
+  assert.equal(okNoFormat.state, "done");
+  assert.match(okNoFormat.summary, /60434432\.\.500117503.*zero-only/);
+  assert.equal(seen.length, 2);
+
+  // Refuses unsafe paths (e.g. raw block devices) and invalid boolean params
+  assert.equal(
+    (await exec(["--kind", "relocate-userdata", "--param", "target=/dev/nvme0n1"], () => assert.fail("must not run"))).state,
+    "failed",
+  );
+  assert.equal(
+    (await exec(["--kind", "relocate-userdata", "--param", `target=${WS}/disk.raw`, "--param", "allowAnyGuid=maybe"], () => assert.fail("must not run"))).state,
+    "failed",
+  );
+  assert.equal(
+    (await exec(["--kind", "relocate-userdata", "--param", `target=${WS}/disk.raw`, "--param", "noFormat=maybe"], () => assert.fail("must not run"))).state,
+    "failed",
+  );
+
+  // Direct Python step execution fails closed on tampered script digest and missing target
+  const repoRoot = path.resolve(import.meta.dirname, "../../../..");
+  const rel = "android/desktop/pc-ab-device/relocate_userdata.py";
+  const raw = readFileSync(path.join(repoRoot, rel));
+  const sha = createHash("sha256").update(raw).digest("hex");
+  const tmpDir = mkdtempSync(path.join(tmpdir(), "relocate-step-test-"));
+  const dummyTarget = path.join(tmpDir, "missing.raw");
+
+  const missing = runPyStep(RELOCATE_USERDATA_STEP, {
+    target: dummyTarget, allowAnyGuid: false, noFormat: false,
+    files: { [rel]: raw.toString("base64") }, filesSha256: { [rel]: sha },
+  });
+  assert.equal(missing.ok, false);
+  assert.match(String(missing.error), /regular disk image/);
+
+  writeFileSync(dummyTarget, "not-a-gpt");
+  const tampered = runPyStep(RELOCATE_USERDATA_STEP, {
+    target: dummyTarget, allowAnyGuid: false, noFormat: false,
+    files: { [rel]: raw.toString("base64") }, filesSha256: { [rel]: "0".repeat(64) },
   });
   assert.equal(tampered.ok, false);
   assert.match(String(tampered.error), /digest mismatch/);

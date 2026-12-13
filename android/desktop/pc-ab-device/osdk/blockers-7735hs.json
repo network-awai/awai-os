@@ -6733,9 +6733,19 @@
           "step": "subordinate",
           "needsOwner": false,
           "costHours": 4,
+          "delta": 0,
+          "state": "done",
+          "basis": "2026-12-13T02:10Z done on feat/awai-4332-relocate-userdata-vm: added fail-closed android/desktop/pc-ab-device/relocate_userdata.py (+ test_relocate_userdata.py, 9/9 unittest pass in awai-vm) and wired relocate-userdata OSDK step in fleet-builders.mts/fleet-ops.mts/ontology.mts/ontology.json (zero .sh/.mjs). Sequential /dev/shm/awai4332-vm KVM verification on gad (Awai-7735HS-1796450117-Factory-RC.raw.zst on 256060514304 B sparse disk, OVMF Secure Boot + swtpm, zero writes to gad /, /dev/shm cleaned back to baseline): (1) Run 1 negative control (unchanged 16 GiB p13 at 26877952..60432383, sgdisk -e only): boot1 & boot2 passed GBL Normal + AVB green/locked, p5 metadata updated (29c8c266->0240b041), p13 extents grew 24.0 MiB->450.66 MiB with maxAllocatedLba 59654183 (15.63 GiB <= 16 GiB) and post-p14 untouched; (2) Initial Run 2 zero-only catch (--no-format): caught that unmodified shipped 1796450117 /vendor/etc/fstab omits formattable, causing /data mount failure (mkdir /data/cache Read-only file system), BCB boot-recovery, and GBL UnificationError(SecurityViolation) on boot2; (3) Final Run 2 positive control (default mke2fs Android ext4 pre-format: encrypt,quota,metadata_csum,64bit, 4 KiB blocks, 256 B inodes, compat=0x3c/incompat=0x102c2/roCompat=0x56b matching factory userdata-factory.raw.zst): relocated p13 to 60434432..500117503 (209.66 GiB, 54960384 blocks), Disk GUID DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D and p14 (60432384..60434431) SHA-256 feb31fc6... unchanged by relocation; BOTH boot1 (190s) and boot2 (60s) passed GBL Boot mode from BCB: Normal + AVB green/locked + Booting kernel (0 boot-recovery, 0 SecurityViolation, empty BCB); p5 metadata key updated (29c8c266->ab09c767), p13 superblock encrypted in-place by dm-default-key (0xef53->0x6ec2), p13 sparse extents grew 19.02 MiB (123 extents) -> 5638.93 MiB (128 extents) reaching maxAllocatedLba 500117503 (209.66 GiB), old p13 head stayed zero. Headless QEMU -device virtio-vga stayed on 1280x800 EFI kernel console identically on Run 1 and Run 2 (no Radeon 680M GPU); factory rebuild and physical 7735HS unit reinstall stay open."
+        },
+        {
+          "actionId": "factory-rebuild-and-fleet-reinstall-4332",
+          "label": "Rebuild signed 7735HS factory image with 4332-relocate (replacing 16 GiB s_user in compose-rc-factory) and reinstall/verify physical 7735HS fleet units",
+          "step": "elevate",
+          "needsOwner": true,
+          "costHours": 4,
           "delta": 1,
           "state": "proposed",
-          "basis": "main@d30f54d1 verified: android/desktop/pc-ab-device/osdk/fleet-builders.mts:358 still hardcodes s_user=(26877952, 33554432) (16 GiB) instead of AWAI-4332 owner-approved 4332-relocate, and the VM relocate test (+ 16 GiB negative control) is unrun. Read-only audit 2026-12-12T05:32Z confirms sequential execution is feasible inside gad /dev/shm (39.42 GiB free) with sparse disk allocation and zero writes to gad /."
+          "basis": "relocate_userdata.py and OSDK relocate-userdata step are VM-verified in gad /dev/shm (2026-12-13), but compose-rc-factory still builds 16 GiB factory layout and physical 7735HS fleet units have not been rebuilt/reinstalled or graphically verified on real Radeon 680M hardware (owner signing hold / physical device op)."
         }
       ],
       "history": [
@@ -6743,11 +6753,16 @@
           "at": "2026-12-12T05:32:33Z",
           "measured": 4,
           "note": "Defined on main@d30f54d1 (AWAI-4285, AWAI-4332, JUN-1533, AWAI-4249): 4 verified on-device Qwen4-35B-A3B gaps: (1) pins.json llama.cpp 9581154a < 74e7f446 (#33626); (2) catalog.json & Models.kt single-file Qwen3 only (6 entries, no 2-part split GGUF); (3) build-native.py:60 disables x86_64 AVX/AVX2/FMA/F16C and engine.cpp:25-26 hardcodes n_gpu_layers=0 (BinderBrokerBridge #701/#738 is Awai VM Ollama Vulkan only); (4) AWAI-4332 4332-relocate not wired in fleet-builders.mts:358 (16 GiB) and VM relocate + 16 GiB negative control unrun. Mac mini :18236 pool telemetry excluded from 7735HS device evidence."
+        },
+        {
+          "at": "2026-12-13T02:10:00Z",
+          "measured": 4,
+          "note": "AWAI-4332 4332-relocate implemented (relocate_userdata.py + test_relocate_userdata.py + OSDK relocate-userdata step) and sequentially KVM-verified in gad /dev/shm/awai4332-vm (Awai-7735HS-1796450117-Factory-RC.raw.zst, 256 GB sparse disk, OVMF Secure Boot + swtpm, zero writes to gad /, /dev/shm cleaned to 39.24 GiB free): Run 1 (16 GiB negative control) passed boot1/boot2 AVB green/locked with p13 extents 24.0->450.66 MiB capped at LBA 59654183 (15.63 GiB); initial zero-only Run 2 caught unmodified 1796450117 fstab omitting formattable (causing /data RO mount failure -> BCB boot-recovery -> GBL SecurityViolation on boot2); final Run 2 with default mke2fs Android ext4 pre-format (encrypt,quota,metadata_csum,64bit, 4 KiB blocks, 256 B inodes) relocated p13 to 60434432..500117503 (209.66 GiB) with Disk GUID & p14 SHA-256 unchanged, passed BOTH boot1 & boot2 Normal + AVB green/locked (empty BCB, 0 SecurityViolation), updated p5 metadata key, encrypted p13 superblock via dm-default-key (0xef53->0x6ec2), and grew p13 extents 19.02->5638.93 MiB up to LBA 500117503 (209.66 GiB). Measured gap remains 4: the 3 Murakumo Qwen4 runtime gaps plus signed factory-image rebuild & physical 7735HS fleet unit reinstall remain open."
         }
       ],
       "measured": 4,
-      "measuredAt": "2026-12-12T05:32:33Z",
-      "measureSource": "main@d30f54d1 code audit (apps/murakumo/pins.json, catalog.json, Models.kt, scripts/build-native.py:60, native/engine.cpp:25-26, osdk/fleet-builders.mts:358)"
+      "measuredAt": "2026-12-13T02:10:00Z",
+      "measureSource": "feat/awai-4332-relocate-userdata-vm code audit + gad /dev/shm KVM Run 1 (16 GiB) vs Run 2 (209.66 GiB mke2fs-preformatted) verification 2026-12-13T02:10Z"
     }
   ]
 }
