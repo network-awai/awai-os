@@ -151,7 +151,7 @@ cgroup peak（`memory.peak` / `memory.swap.peak` の host 側読値）。
 
 1. 本 PR の局所 dry-run：既定（素の `m`）と明示 override
   （`-j4`、pre-pass、ccache stats）の 2 通り — 実測済み（§3）。
-2. 単体：`node --test scripts/operator/virtio-dryrun/virtio-dryrun.test.mjs`
+2. 単体：`node --test scripts/operator/virtio-dryrun/virtio-dryrun.test.mts`
    42/42 — 実測済み。検証は `build-inside.sh` 直接起動に限り、
    `virtio-job.sh`（VKE 出荷経路）の env 伝播は対象外であることを確認済み。
 3. 次回 gad 枠での小規模実測（本 PR の範囲外、host 側）：

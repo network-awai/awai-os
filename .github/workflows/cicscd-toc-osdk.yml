@@ -49,6 +49,10 @@ jobs:
         working-directory: .
         run: node scripts/ci/android-qa-scope.mts
 
+      - name: Run operator unit and SIGTERM tests (migrated from legacy same-build-kit)
+        working-directory: .
+        run: node --test scripts/operator/*.test.mts scripts/operator/virtio-dryrun/virtio-dryrun.test.mts
+
       - name: Execute full OSDK CI -> CS -> CD1 -> CD2 (cuttlefish-ci) -> TOC pipeline
         run: node pipeline-ops.mts run-all --state /tmp/ci-pipeline-state.json --skip-remote --json
 

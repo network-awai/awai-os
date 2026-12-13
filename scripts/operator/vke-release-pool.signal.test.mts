@@ -8,20 +8,36 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+interface FakeVkeState {
+  pools: unknown[];
+  jobs: unknown[];
+  namespace: unknown;
+  calls?: unknown[];
+  started?: boolean;
+  deleted?: number;
+  created?: { labels: Record<string, string> };
+}
+
+interface TestEnv {
+  dir: string;
+  bin: string;
+  state: string;
+}
+
 const here = fileURLToPath(new URL(".", import.meta.url));
 
 // The child processes rewrite the state file with writeFileSync, which is
 // not atomic: a poll can observe the file empty or half-written. That
 // observation means "not ready yet", not a test failure (AWAI-3851).
-function readState(path) {
+function readState(path: string): FakeVkeState | null {
   try {
-    return JSON.parse(readFileSync(path, "utf8"));
+    return JSON.parse(readFileSync(path, "utf8")) as FakeVkeState;
   } catch {
     return null;
   }
 }
 
-function setup() {
+function setup(): TestEnv {
   const dir = mkdtempSync(join(tmpdir(), "vke-signal-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
@@ -31,7 +47,11 @@ function setup() {
   return { dir, bin, state };
 }
 
-async function runWrapper({ dir, bin, state }, signalWhen, target = (pid) => -pid) {
+async function runWrapper(
+  { dir, bin, state }: TestEnv,
+  signalWhen: (state: FakeVkeState) => boolean,
+  target: (pid: number) => number = (pid) => -pid,
+): Promise<{ code: number | null; stderr: string; final: FakeVkeState }> {
   symlinkSync(join(here, "testdata/fake-kubectl.mjs"), join(bin, "kubectl"));
   chmodSync(join(here, "testdata/fake-kubectl.mjs"), 0o755);
   // The "build": marks a running Job, then waits to be killed.
@@ -44,14 +64,17 @@ async function runWrapper({ dir, bin, state }, signalWhen, target = (pid) => -pi
       AWAI_VKE_RELEASE_PLAN: "vc2-16c-64gb", AWAI_VKE_RUN_FILE: join(dir, "run") },
   });
   let stderr = "";
-  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  child.stderr.on("data", (chunk: Buffer | string) => { stderr += chunk; });
   const poll = setInterval(() => {
     const current = readState(state);
-    if (current && signalWhen(current)) { clearInterval(poll); process.kill(target(child.pid), "SIGTERM"); }
+    if (current && signalWhen(current) && child.pid !== undefined) {
+      clearInterval(poll);
+      process.kill(target(child.pid), "SIGTERM");
+    }
   }, 50);
-  const code = await new Promise((done) => child.on("close", (exitCode) => done(exitCode)));
+  const code = await new Promise<number | null>((done) => child.on("close", (exitCode) => done(exitCode)));
   clearInterval(poll);
-  return { code, stderr, final: JSON.parse(readFileSync(state, "utf8")) };
+  return { code, stderr, final: JSON.parse(readFileSync(state, "utf8")) as FakeVkeState };
 }
 
 test("SIGTERM to the process group during the build still removes the pool and the lock", { timeout: 60_000 }, async () => {
@@ -61,7 +84,7 @@ test("SIGTERM to the process group during the build still removes the pool and t
   assert.equal(final.pools.length, 0, stderr);
   assert.equal(final.namespace, null, stderr);
   assert.equal(final.deleted, 1, JSON.stringify(final) + stderr);
-  assert.deepEqual(final.created.labels, { "awai.network/purpose": "release-build", "awai.network/reapable": "true" });
+  assert.deepEqual(final.created?.labels, { "awai.network/purpose": "release-build", "awai.network/reapable": "true" });
   assert.match(stderr, /Received SIGTERM/);
   assert.match(stderr, /Released build pool awai-pc-release-[0-9a-f]{12}/);
   assert.doesNotMatch(stderr, /test-key-not-real/);
