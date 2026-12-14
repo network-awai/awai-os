@@ -3,7 +3,7 @@ package network.awai.murakumo.net
 /**
  * The only error text Murakumo Net hands to its page (the PHI rules apply here too, Dev review #430).
  * An exception's message is compared with this list and never passed on; URLs, paths and file
- * contents therefore cannot leave through an error. apps/murakumo/scripts/phi-path-lint.mjs checks it.
+ * contents therefore cannot leave through an error. apps/murakumo/scripts/phi-path-lint.mts checks it.
  */
 internal object NetCodes {
  val ALL:Set<String> = setOf(

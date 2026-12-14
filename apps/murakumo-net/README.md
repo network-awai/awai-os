@@ -15,7 +15,7 @@ has no INTERNET permission (PHI rule; karute passes medical text to it).
   (no busy/idle, no image progress, no app CPU, no used RAM; the load time is rounded to the minute). An app
   with INTERNET therefore cannot tell when karute is running inference. Nothing else crosses.
 - **PHI rules apply here too:** errors leave only as fixed codes (`NetCodes.kt`); no logging, printing or
-  exception text (`apps/murakumo/scripts/phi-path-lint.mjs` scans these files and any new one); release-only
+  exception text (`apps/murakumo/scripts/phi-path-lint.mts` scans these files and any new one); release-only
   (`check-release.py --source` checks this app's release config, `--apk` its APK: not debuggable, no devtools,
   no native library but its Rust one).
 
