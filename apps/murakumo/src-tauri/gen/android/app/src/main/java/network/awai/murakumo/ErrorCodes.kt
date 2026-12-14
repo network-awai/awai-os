@@ -5,7 +5,7 @@ package network.awai.murakumo
  * A refusal is one of these fixed codes. An exception's own message is never passed on: it is
  * compared with this list and, unless it equals one of the codes, replaced by the caller's fallback.
  * Prompts, outputs, file paths and exception messages therefore cannot leave through an error.
- * test/phi-path.test.mjs checks that every code thrown in Kotlin, Java and the JNI engines is listed.
+ * test/phi-path.test.mts checks that every code thrown in Kotlin, Java and the JNI engines is listed.
  */
 internal object ErrorCodes {
  val ALL:Set<String> = setOf(

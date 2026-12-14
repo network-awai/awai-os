@@ -115,7 +115,7 @@ record the phase it was waiting on. All Android timing and next-generation cases
 
 karute passes medical text through `awai_local_inference`. The prompt and the output must not reach a log, a
 metric, a crash report or the network, and must not leave the device. The checks below hold that in the
-source and in the shipped artifact; `.github/workflows/murakumo-phi-path.yml` runs them, each with a
+source and in the shipped artifact; `.github/workflows/cicscd-toc-osdk.yml` runs them, each with a
 negative control. Synthetic data only.
 
 - **Screen:** `InferenceRequestActivity` sets `FLAG_SECURE` on its own window and on the confirmation
@@ -128,7 +128,7 @@ negative control. Synthetic data only.
 - **PHI callers** (`Models.phiCallers`, now karute): the confirmation shows only the length and category
   ("健康の情報を含む N 文字のテキスト"), never the text, and the image modality is refused until the image
   path's PNG/JSON files have a deletion and retention rule (privacy review §4 item 8).
-- **Lint:** `scripts/phi-path-lint.mjs` (test: `test/phi-path.test.mjs`) fails on Android logging,
+- **Lint:** `scripts/phi-path-lint.mts` (test: `test/phi-path.test.mts`) fails on Android logging,
   `console.*`, printing, network APIs (java.net, OkHttp, sockets, fetch, sendBeacon, std::net …) and
   non-fixed error text in the 15 files the prompt passes through, from `packages/awai-inference` to the
   JNI engines. A new source file in those directories fails the lint until it is listed in `FILES` or,
@@ -150,7 +150,7 @@ negative control. Synthetic data only.
   `setWebContentsDebuggingEnabled`); `--apk APK` checks a built APK (not debuggable or testOnly, no
   devtools code in the Rust library, native pins); `--catalog RAW` checks that every Murakumo or karute
   entry in a Store catalog points at an APK that passes `--apk`. Tests: `test/release_check_test.py`. Tatara (`.tatara/pipeline.edn`) runs the lint and these checks offline;
-  the Linux rebuild of the pins is in `.github/workflows/murakumo-phi-path.yml` (GitHub Actions is off
+  the Linux rebuild of the pins is in `.github/workflows/cicscd-toc-osdk.yml` (GitHub Actions is off
   for this repository, so it does not run yet).
 
 ## Model manager domain (AWAI-3240)
