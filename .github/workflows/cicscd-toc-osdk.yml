@@ -3,6 +3,8 @@ name: CI / CS / CD1 / CD2 + Robotnix OSDK (TOC)
 on:
   push:
     branches: [main]
+  merge_group:
+    types: [checks_requested]
   pull_request:
   schedule:
     # Daily 08:30 Asia/Tokyo (23:30 UTC) automated CI/CS/CD1/CD2 + Robotnix TOC measurement
@@ -12,10 +14,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   osdk-cicscd-toc:
     name: OSDK CI/CS/CD1/CD2 & TOC Gate
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: android/desktop/pc-ab-device/osdk
@@ -59,6 +66,7 @@ jobs:
   robotnix-zero-fetch-checks:
     name: Robotnix Zero-Fetch Eval, EFI Golden & 2-Layer Overlay
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
