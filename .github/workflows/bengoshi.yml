@@ -2,6 +2,8 @@ name: Bengoshi app
 # Build, unit tests and public-surface check for apps/bengoshi (JUN-1596).
 # Node built-ins only: no package install step.
 on:
+  merge_group:
+    types: [checks_requested]
   pull_request:
     paths:
       - 'apps/bengoshi/**'
@@ -18,6 +20,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   web:
     runs-on: ubuntu-24.04
