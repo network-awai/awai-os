@@ -237,6 +237,15 @@ test("4. Android SDK compile check for KikenSaitoWebViewKanshi.java and HostActi
   try {
     const sharedSources = [
       ...ALL_KIKEN_JAVA_SOURCES,
+      path.join(PLATFORM_DIR, "SagiBougyoGaibuShokai.java"),
+      path.join(PLATFORM_DIR, "AwaiCallScreeningGuard.java"),
+      path.join(PLATFORM_DIR, "AwaiCallScreeningService.java"),
+      path.join(PLATFORM_DIR, "AwaiSmsGuard.java"),
+      path.join(PLATFORM_DIR, "AwaiApkGuard.java"),
+      path.join(PLATFORM_DIR, "AwaiApkPreInstallHook.java"),
+      path.join(PLATFORM_DIR, "AwaiAdRegulatorGuard.java"),
+      path.join(PLATFORM_DIR, "AwaiSocialAccountVerifier.java"),
+      path.join(PLATFORM_DIR, "AwaiMailGuard.java"),
       path.join(PLATFORM_DIR, "HostActivity.java"),
       path.join(PLATFORM_DIR, "Integrity.java"),
       path.join(PLATFORM_DIR, "KeyList.java"),

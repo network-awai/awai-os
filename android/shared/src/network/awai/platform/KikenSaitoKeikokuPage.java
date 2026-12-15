@@ -188,6 +188,157 @@ public final class KikenSaitoKeikokuPage {
     }
 
     /**
+     * Renders a unified Phase 2B ({@code awai-os-sagi-bougyo/v2}) local non-defamatory Japanese
+     * {@code ConfirmationPolicy} alert with {@code egressMode} ({@code local-only} /
+     * {@code reviewed-hybrid}) toggle and {@code GaibuShokaiReceipt} audit drawer.
+     *
+     * <p>100% pure Java with strict zero-egress CSP; no external dependencies.
+     */
+    public static String renderSagiBougyoInterstitialHtml(
+            String domainWire,
+            String domainLabelJa,
+            String hanteiId,
+            KikenSaitoHantei.RiskTier riskTier,
+            KikenSaitoHantei.ConfirmationMode confirmationMode,
+            String headlineJa,
+            String descriptionJa,
+            String targetSummary,
+            List<String> matchedFeeds,
+            List<String> reasonsJa,
+            String freshnessTimestamp,
+            String egressModeWire,
+            List<String> receiptSummaries) {
+        if (riskTier == null || riskTier == KikenSaitoHantei.RiskTier.SAFE) {
+            throw new IllegalArgumentException("Non-safe riskTier is required");
+        }
+        boolean requiresDoubleConfirm =
+                confirmationMode == KikenSaitoHantei.ConfirmationMode.DOUBLE_CONFIRM_INTERSTITIAL;
+        String resolvedEgressMode = "local-only".equals(egressModeWire) ? "local-only" : "reviewed-hybrid";
+        String tierColor = riskTier == KikenSaitoHantei.RiskTier.CRITICAL ? "#b91c1c"
+                : riskTier == KikenSaitoHantei.RiskTier.WARNING ? "#b45309" : "#92400e";
+
+        StringBuilder reasonRows = new StringBuilder();
+        if (reasonsJa != null) {
+            for (int i = 0; i < reasonsJa.size(); i++) {
+                reasonRows.append("<li>").append(escapeHtml(reasonsJa.get(i))).append("</li>");
+            }
+        }
+        StringBuilder receiptRows = new StringBuilder();
+        if (receiptSummaries != null && !receiptSummaries.isEmpty()) {
+            for (int i = 0; i < receiptSummaries.size(); i++) {
+                receiptRows.append("<li><code>").append(escapeHtml(receiptSummaries.get(i))).append("</code></li>");
+            }
+        } else {
+            receiptRows.append("<li class=\"muted\">外部照合レシートなし（Tier 1 ローカル判定のみ / fullTextBytesHeld=0）</li>");
+        }
+
+        StringBuilder html = new StringBuilder(4096);
+        html.append("<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"UTF-8\">");
+        html.append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
+        html.append("<meta http-equiv=\"Content-Security-Policy\" content=\"").append(escapeHtml(ZERO_EGRESS_CSP)).append("\">");
+        html.append("<title>").append(escapeHtml(headlineJa)).append("</title>");
+        html.append("<style>");
+        html.append(":root{color-scheme:light dark;--bg:#f8fafc;--card:#ffffff;--fg:#0f172a;--muted:#475569;--border:#cbd5e1;--accent:")
+                .append(tierColor).append(";--primary:#0f766e;--primary-fg:#ffffff;}");
+        html.append("@media(prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#111827;--fg:#f1f5f9;--muted:#94a3b8;--border:#334155;}}");
+        html.append("*{box-sizing:border-box}body{margin:0;padding:24px;font-family:system-ui,-apple-system,'Noto Sans JP',sans-serif;background:var(--bg);color:var(--fg);line-height:1.6}");
+        html.append(".card{max-width:740px;margin:24px auto;background:var(--card);border:2px solid var(--accent);border-radius:16px;padding:28px}");
+        html.append(".badge{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;font-weight:700}");
+        html.append("h1{margin:14px 0 10px;font-size:22px;line-height:1.35}");
+        html.append(".meta,.panel{margin-top:14px;padding:14px;border-radius:10px;border:1px solid var(--border);font-size:13px;word-break:break-all}");
+        html.append(".muted{color:var(--muted);font-size:13px}.hidden{display:none}");
+        html.append(".actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}");
+        html.append(".btn-primary{background:var(--primary);color:var(--primary-fg);border:none;border-radius:10px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer}");
+        html.append(".btn-secondary{background:transparent;color:var(--fg);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer}");
+        html.append(".btn-danger{background:transparent;color:var(--accent);border:1px solid var(--accent);border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer}");
+        html.append("label.confirm{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:13px}");
+        html.append("textarea{width:100%;min-height:64px;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--fg);font:inherit}");
+        html.append(".err{color:var(--accent);font-weight:600;margin-top:8px}.ok{color:var(--primary);font-weight:600;margin-top:8px}");
+        html.append("</style></head><body>");
+        html.append("<main class=\"card\" role=\"alertdialog\" aria-labelledby=\"sagi-headline\" data-sagi-bougyo-v2=\"true\" data-domain=\"")
+                .append(escapeHtml(domainWire))
+                .append("\" data-risk-tier=\"").append(escapeHtml(riskTier.wireValue))
+                .append("\" data-confirmation-mode=\"").append(escapeHtml(confirmationMode.wireValue))
+                .append("\" data-egress-mode=\"").append(escapeHtml(resolvedEgressMode)).append("\">");
+        html.append("<div><span class=\"badge\">Awai OS ").append(escapeHtml(domainLabelJa)).append(" / ")
+                .append(escapeHtml(riskTier.wireValue.toUpperCase())).append("</span></div>");
+        html.append("<h1 id=\"sagi-headline\" data-testid=\"sagi-bougyo-headline\">").append(escapeHtml(headlineJa)).append("</h1>");
+        html.append("<p>").append(escapeHtml(descriptionJa)).append("</p>");
+
+        html.append("<section class=\"meta\">");
+        html.append("<div><strong>対象:</strong> <code>").append(escapeHtml(targetSummary)).append("</code></div>");
+        html.append("<div><strong>検知根拠・参照フィード:</strong> ").append(escapeHtml(joinComma(matchedFeeds))).append("</div>");
+        html.append("<div><strong>判定日時:</strong> ").append(escapeHtml(freshnessTimestamp)).append("</div>");
+        html.append("<div><strong>保護通信モード (egressMode):</strong> <code id=\"egress-mode-value\" data-testid=\"sagi-bougyo-egress-mode\">")
+                .append(escapeHtml(resolvedEgressMode)).append("</code></div>");
+        html.append("</section>");
+
+        html.append("<div class=\"actions\">");
+        html.append("<button type=\"button\" class=\"btn-primary\" id=\"btn-return-safe\" data-testid=\"sagi-bougyo-return-safe\">")
+                .append(escapeHtml(KikenSaitoHantei.PRIMARY_ACTION_RETURN_SAFE_JA)).append("</button>");
+        html.append("<button type=\"button\" class=\"btn-secondary\" id=\"btn-toggle-details\" data-testid=\"sagi-bougyo-toggle-details\">")
+                .append(escapeHtml(KikenSaitoHantei.ACTION_DETAILS_JA)).append("</button>");
+        html.append("<button type=\"button\" class=\"btn-secondary\" id=\"btn-toggle-gokenchi\" data-testid=\"sagi-bougyo-toggle-gokenchi\">")
+                .append(escapeHtml(KikenSaitoHantei.ACTION_REPORT_GOKENCHI_JA)).append("</button>");
+        html.append("<button type=\"button\" class=\"btn-secondary\" id=\"btn-toggle-receipts\" data-testid=\"sagi-bougyo-receipt-drawer-toggle\">")
+                .append("外部照合レシート (GaibuShokaiReceipt)</button>");
+        html.append("</div>");
+
+        html.append("<section id=\"details-panel\" class=\"panel hidden\" data-testid=\"sagi-bougyo-details-panel\">");
+        html.append("<div><strong>ConfirmationPolicy:</strong> <code>").append(escapeHtml(confirmationMode.wireValue)).append("</code></div>");
+        html.append("<div><strong>判定ID:</strong> <code>").append(escapeHtml(hanteiId)).append("</code></div>");
+        html.append("<div><strong>検知理由:</strong><ul>").append(reasonRows).append("</ul></div>");
+        html.append("<div style=\"margin-top:10px\"><strong>egressMode 切替:</strong> ");
+        html.append("<button type=\"button\" class=\"btn-secondary\" id=\"btn-egress-local\" data-testid=\"sagi-bougyo-mode-local-only\">local-only (外部通信0)</button> ");
+        html.append("<button type=\"button\" class=\"btn-secondary\" id=\"btn-egress-hybrid\" data-testid=\"sagi-bougyo-mode-reviewed-hybrid\">reviewed-hybrid (審査済み最小照合)</button>");
+        html.append("</div>");
+        if (requiresDoubleConfirm) {
+            html.append("<label class=\"confirm\"><input type=\"checkbox\" id=\"chk-double-confirm\" data-testid=\"sagi-bougyo-double-confirm\">")
+                    .append("<span>リスクとして報告・検知されていることを理解し、自己責任で続行します（ConfirmationPolicy 2段階確認）。</span></label>");
+        }
+        html.append("<button type=\"button\" class=\"btn-danger\" id=\"btn-proceed-override\" data-testid=\"sagi-bougyo-proceed-override\">")
+                .append(escapeHtml(KikenSaitoHantei.ACTION_OVERRIDE_PROCEED_JA)).append("</button>");
+        html.append("<div id=\"override-error\" class=\"err hidden\"></div>");
+        html.append("</section>");
+
+        html.append("<section id=\"receipt-drawer\" class=\"panel hidden\" data-testid=\"sagi-bougyo-receipt-drawer\">");
+        html.append("<div><strong>GaibuShokaiReceipt 監査ドロワー</strong> <span class=\"muted\">(fullTextBytesHeld=0 / piiExcluded=true / proposalOnly=true)</span></div>");
+        html.append("<ul>").append(receiptRows).append("</ul>");
+        html.append("</section>");
+
+        html.append("<section id=\"gokenchi-panel\" class=\"panel hidden\" data-testid=\"sagi-bougyo-gokenchi-panel\">");
+        html.append("<p class=\"muted\">誤検知報告（GoKenchiHoukoku）は本文や個人情報を含めずローカル証跡として記録されます。</p>");
+        html.append("<textarea id=\"gokenchi-input\" placeholder=\"誤検知と判断した理由を入力してください\"></textarea>");
+        html.append("<div class=\"actions\"><button type=\"button\" class=\"btn-secondary\" id=\"btn-gokenchi-submit\">")
+                .append(escapeHtml(KikenSaitoHantei.ACTION_REPORT_GOKENCHI_JA)).append("をローカル記録</button></div>");
+        html.append("<div id=\"gokenchi-status\" class=\"ok hidden\"></div>");
+        html.append("</section>");
+
+        html.append("<script>(function(){");
+        html.append("var HANTEI_ID=").append(KikenSaitoJson.stringify(hanteiId)).append(";");
+        html.append("var REQUIRES_DOUBLE=").append(requiresDoubleConfirm ? "true" : "false").append(";");
+        html.append("function bridge(){return window.AwaiKikenSaito||null;}");
+        html.append("document.getElementById('btn-return-safe').addEventListener('click',function(){var b=bridge();if(b&&b.returnSafe){b.returnSafe(HANTEI_ID);}else if(history.length>1){history.back();}});");
+        html.append("document.getElementById('btn-toggle-details').addEventListener('click',function(){document.getElementById('details-panel').classList.toggle('hidden');});");
+        html.append("document.getElementById('btn-toggle-gokenchi').addEventListener('click',function(){document.getElementById('gokenchi-panel').classList.toggle('hidden');});");
+        html.append("document.getElementById('btn-toggle-receipts').addEventListener('click',function(){document.getElementById('receipt-drawer').classList.toggle('hidden');});");
+        html.append("function setMode(m){var b=bridge();if(b&&b.setEgressMode){b.setEgressMode(m);}document.getElementById('egress-mode-value').textContent=m;}");
+        html.append("document.getElementById('btn-egress-local').addEventListener('click',function(){setMode('local-only');});");
+        html.append("document.getElementById('btn-egress-hybrid').addEventListener('click',function(){setMode('reviewed-hybrid');});");
+        html.append("document.getElementById('btn-gokenchi-submit').addEventListener('click',function(){");
+        html.append("var riyu=(document.getElementById('gokenchi-input').value||'').trim();var st=document.getElementById('gokenchi-status');st.classList.remove('hidden');");
+        html.append("if(!riyu){st.className='err';st.textContent='理由を入力してください。';return;}");
+        html.append("var b=bridge();if(b&&b.reportGoKenchi){var res=b.reportGoKenchi(HANTEI_ID,riyu,'');st.className=res==='ok'?'ok':'err';st.textContent=res==='ok'?'誤検知報告を受け付けました。':'記録を拒否しました: '+res;}");
+        html.append("else{st.className='ok';st.textContent='誤検知報告を受け付けました。';}});");
+        html.append("document.getElementById('btn-proceed-override').addEventListener('click',function(){");
+        html.append("var err=document.getElementById('override-error');var chk=document.getElementById('chk-double-confirm');");
+        html.append("var confirmed=!REQUIRES_DOUBLE||(chk&&chk.checked);if(!confirmed){err.classList.remove('hidden');err.textContent='ConfirmationPolicy: 続行するには上の確認チェックボックスに同意してください。';return;}");
+        html.append("err.classList.add('hidden');var b=bridge();if(b&&b.confirmProceed){b.confirmProceed(HANTEI_ID,confirmed);}});");
+        html.append("})();</script></body></html>");
+        return html.toString();
+    }
+
+    /**
      * Encodes the local interstitial HTML as a zero-egress {@code data:text/html;charset=utf-8;base64,...} URI.
      */
     public static String toDataUri(String html) {
