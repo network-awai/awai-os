@@ -54,8 +54,8 @@ internal object Models {
   * network access when a PHI caller runs inference (Dev review #430): busy and image progress are null.
   */
  fun status(c:Context,forOtherApp:Boolean=false):JSONObject{migrate(c);val models=JSONArray();val cat=catalog(c)
-  for(i in 0 until cat.length()){val e=cat.getJSONObject(i);val f=file(c,e.getString("id"))
-   models.put(JSONObject().put("id",e.getString("id")).put("imported",f.isFile&&f.length()==e.getLong("bytes")))}
+  for(i in 0 until cat.length()){val e=cat.getJSONObject(i)
+   models.put(JSONObject().put("id",e.getString("id")).put("imported",isImported(c,e)))}
   val label=loadedId?.let{entry(c,it).getString("label")}?:pins(c).getString("label")
   val broker=if(forOtherApp) null else BinderBrokerBridge.probeStatus(c)
   val engineName=if(broker!=null && broker.optBoolean("available",false)) broker.optString("backend","in-vm-ollama-vulkan") else "llama.cpp"
@@ -80,10 +80,58 @@ internal object Models {
   }
   return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
  }
+ private val SAFE_PART_NAME = Regex("^[A-Za-z0-9._-]+\\.gguf$")
+
+ private fun partSpecs(entry: JSONObject): List<JSONObject> {
+  val parts = entry.optJSONArray("parts") ?: return emptyList()
+  require(parts.length() >= 2) { "invalid-request" }
+  return (0 until parts.length()).map { idx ->
+   val spec = parts.getJSONObject(idx)
+   val name = spec.getString("file")
+   require(SAFE_PART_NAME.matches(name) && !name.contains("..")) { "invalid-request" }
+   spec
+  }
+ }
+
+ private fun partFile(c: Context, id: String, spec: JSONObject): File {
+  val sub = File(dir(c), id).apply { mkdirs() }
+  return File(sub, spec.getString("file"))
+ }
+
+ fun isImported(c: Context, entry: JSONObject): Boolean {
+  val parts = partSpecs(entry)
+  if (parts.isEmpty()) {
+   val f = file(c, entry.getString("id"))
+   return f.isFile && f.length() == entry.getLong("bytes")
+  }
+  val id = entry.getString("id")
+  return parts.all { spec ->
+   val pf = partFile(c, id, spec)
+   pf.isFile && pf.length() == spec.getLong("bytes")
+  }
+ }
+
  private fun admit(f: File, entry: JSONObject, checkActive: () -> Unit = {}) {
-  require(f.length() == entry.getLong("bytes") && digest(f, checkActive) == entry.getString("sha256")) {
+  require(f.isFile && f.length() == entry.getLong("bytes") && digest(f, checkActive) == entry.getString("sha256")) {
    "model-digest-mismatch"
   }
+ }
+
+ private fun admitEntry(c: Context, entry: JSONObject, checkActive: () -> Unit = {}): File {
+  val id = entry.getString("id")
+  val parts = partSpecs(entry)
+  if (parts.isEmpty()) {
+   val f = file(c, id)
+   admit(f, entry, checkActive)
+   return f
+  }
+  var firstPart: File? = null
+  for (spec in parts) {
+   val pf = partFile(c, id, spec)
+   admit(pf, spec, checkActive)
+   if (firstPart == null) firstPart = pf
+  }
+  return checkNotNull(firstPart) { "model-load-failed" }
  }
 
  fun import(c:Context,uri:Uri,id:String){val e=entry(c,id);check(loadedId!=id){"release-required"};val dest=file(c,id);val temp=File(dir(c),"$id.part");try{
@@ -91,10 +139,18 @@ internal object Models {
   admit(temp,e);check(temp.renameTo(dest)){"model-store-failed"}
  }finally{if(temp.exists())temp.delete()}}
 
+ fun importPart(c:Context,uri:Uri,id:String,partIndex:Int){val e=entry(c,id);check(loadedId!=id){"release-required"};val parts=partSpecs(e);require(partIndex in parts.indices){"invalid-request"};val spec=parts[partIndex];val dest=partFile(c,id,spec);val temp=File(dest.parentFile!!,spec.getString("file")+".part");try{
+  c.contentResolver.openInputStream(uri)!!.use{input->temp.outputStream().use{output->val b=ByteArray(1 shl 20);var bytes=0L;while(true){val n=input.read(b);if(n<0)break;bytes+=n;require(bytes<=spec.getLong("bytes")){"model-size-limit"};output.write(b,0,n)}}}
+  admit(temp,spec);check(temp.renameTo(dest)){"model-store-failed"}
+ }finally{if(temp.exists())temp.delete()}}
 
- fun load(c:Context,id:String,checkActive: () -> Unit = {}){val e=entry(c,id);val f=file(c,id);loading=id;try{
+
+ fun load(c:Context,id:String,checkActive: () -> Unit = {}){val e=entry(c,id);loading=id;try{
   if(loadedId!=null){Engine.release();loadedId=null}
-  admit(f,e,checkActive);checkActive();check(Engine.load(f.absolutePath)){"model-load-failed"};loadedId=id;loadedSinceMs=System.currentTimeMillis()
+  val loadTarget=admitEntry(c,e,checkActive);checkActive()
+  val gpuLayers=e.optInt("gpuLayers",0)
+  val ok=if(gpuLayers>0) Engine.loadWithGpuLayers(loadTarget.absolutePath,gpuLayers) else Engine.load(loadTarget.absolutePath)
+  check(ok){"model-load-failed"};loadedId=id;loadedSinceMs=System.currentTimeMillis()
  }finally{loading=null}}
 
  // Called on the worker after trusted caller validation and the native per-request confirmation.
