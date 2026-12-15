@@ -41,6 +41,7 @@ public abstract class HostActivity extends Activity {
     }
     static boolean torihikiTx(Uri u){ return torihikiHost(u)&&"/tx".equals(u.getEncodedPath())&&u.getEncodedQuery()==null; }
     protected WebView web;
+    private KikenSaitoWebViewGuard kikenSaitoGuard;
     private Set<String> assets;
     private final Set<String> onlineUrls=new HashSet<>();
     private JSONArray cachedApps;
@@ -130,12 +131,36 @@ public abstract class HostActivity extends Activity {
         try { if (webview != null && Integer.parseInt(webview.versionName.split("\\.")[0]) < 146)
             s.setTextZoom(Math.round(getResources().getConfiguration().fontScale*100)); }
         catch (Exception ignored) { s.setTextZoom(Math.round(getResources().getConfiguration().fontScale*100)); }
+        try {
+            File kikenSnap = KikenSaitoSnapshot.resolveSnapshotFile(getFilesDir());
+            if (kikenSnap.isFile()) {
+                kikenSaitoGuard = KikenSaitoWebViewGuard.loadFromFilesDir(getFilesDir());
+                new KikenSaitoWebViewKanshi(kikenSaitoGuard).attachBridge(web, () -> web.loadUrl(ORIGIN + "/awai/index.html"));
+            }
+        } catch (Exception rejected) {
+            kikenSaitoGuard = null;
+            android.util.Log.e("AwaiKikenSaito", "kiken-saito snapshot rejected: " + rejected.getMessage());
+        }
         web.addJavascriptInterface(new Bridge(), "AwaiHost");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) { return true; }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                if (kikenSaitoGuard != null && req != null && req.getUrl() != null && req.isForMainFrame()) {
+                    KikenSaitoWebViewGuard.NavigationDecision nav = kikenSaitoGuard.evaluateNavigation(req.getUrl().toString(), true);
+                    if (nav.shouldCancelNavigation()) {
+                        view.stopLoading();
+                        view.loadDataWithBaseURL(KikenSaitoWebViewKanshi.INTERSTITIAL_ASSET_BASE_URL, nav.interstitialHtml, "text/html", "UTF-8", null);
+                        return true;
+                    }
+                }
+                return true;
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl(); String path=u.getEncodedPath();
+                if (kikenSaitoGuard != null && !req.isForMainFrame()
+                        && kikenSaitoGuard.evaluateSubresource(u.toString(), false).shouldReturn403()) {
+                    return KikenSaitoWebViewKanshi.blocked403Response();
+                }
                 if("GET".equals(req.getMethod()) && onlineUrls.contains(u.toString()))return null;
                 if("torihiki".equals(mode())&&(("GET".equals(req.getMethod())&&torihikiRead(u))||("POST".equals(req.getMethod())&&torihikiTx(u))))return null;
                 if("home".equals(mode())&&"GET".equals(req.getMethod())&&"https".equals(u.getScheme())
@@ -211,7 +236,7 @@ public abstract class HostActivity extends Activity {
     // AWAI-4358 D61: uiMode is handled too, so a dark-theme switch keeps the page; re-apply what onCreate read from it.
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); if(!c.getLocales().equals(shownLocales)){shownLocales=c.getLocales();cachedApps=null;} int night=c.uiMode&Configuration.UI_MODE_NIGHT_MASK; if(night!=nightMode){nightMode=night;SystemBars.applyForUiMode(this,c);if(frame!=null)frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));} if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     @Override public void onTrimMemory(int level) { super.onTrimMemory(level); if(level>=TRIM_MEMORY_UI_HIDDEN)cachedApps=null; }
-    @Override protected void onDestroy() { if(web!=null){web.removeJavascriptInterface("AwaiHost");web.destroy();}super.onDestroy(); }
+    @Override protected void onDestroy() { if(web!=null){web.removeJavascriptInterface("AwaiHost");web.removeJavascriptInterface(KikenSaitoWebViewKanshi.BRIDGE_NAME);web.destroy();}super.onDestroy(); }
     private String storageKind(){
         try{return StorageProfile.kind(getFilesDir().getCanonicalPath(),new String(Integrity.read(new FileInputStream("/proc/self/mounts"),1048576),StandardCharsets.UTF_8));}catch(Exception unavailable){return "unknown";}
     }
@@ -277,6 +302,27 @@ public abstract class HostActivity extends Activity {
             if(!"home".equals(mode()))return false;
             try{return (Boolean)Class.forName("network.awai.home.SetupPlatform").getMethod("pcTransition",android.content.Context.class,String.class,int.class).invoke(null,HostActivity.this,action,expected);}
             catch(Exception unavailable){return false;}
+        }
+        @JavascriptInterface public String evaluateKikenSaitoUrl(String rawUrl) {
+            if (kikenSaitoGuard == null || rawUrl == null || rawUrl.length() > 4096) return "{\"ready\":false}";
+            try {
+                KikenSaitoHantei.HanteiResult r = KikenSaitoHantei.evaluateUrl(rawUrl, kikenSaitoGuard.getSnapshot());
+                JSONObject o = new JSONObject();
+                o.put("ready", true);
+                o.put("hanteiId", r.hanteiId);
+                o.put("riskTier", r.riskTier.wireValue);
+                o.put("confirmationMode", r.confirmationMode.wireValue);
+                o.put("threatCategory", r.threatCategory);
+                o.put("allowlisted", r.allowlisted);
+                o.put("sharedHostingMode", r.sharedHostingMode);
+                o.put("zeroEgressVerified", r.zeroEgressVerified);
+                o.put("matchedFeeds", new JSONArray(r.matchedFeeds));
+                o.put("snapshotUpdatedAt", kikenSaitoGuard.getSnapshot().compiledAt);
+                if (r.warningPayload != null) {
+                    o.put("headlineJa", r.warningPayload.headlineJa);
+                }
+                return o.toString();
+            } catch (Exception unavailable) { return "{\"ready\":false}"; }
         }
         @JavascriptInterface public boolean openAccountLink(String address) {
             if(!"home".equals(mode()) || address==null || address.length()>4096)return false;

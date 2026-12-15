@@ -56,6 +56,10 @@ jobs:
         working-directory: .
         run: node scripts/ci/android-qa-scope.mts
 
+      - name: Run Awai OS WebView 157 Kiken-Saito guard & contract parity gate (AWAI-4447)
+        working-directory: .
+        run: node scripts/ci/kiken-saito-webview157-gate.mts
+
       - name: Run operator unit and SIGTERM tests (migrated from legacy same-build-kit)
         working-directory: .
         run: node --test scripts/operator/*.test.mts scripts/operator/virtio-dryrun/virtio-dryrun.test.mts
