@@ -56,6 +56,8 @@ export interface ToolchainProbe {
   cmakeFound: boolean;
   makeFound: boolean;
   glslcFound: boolean;
+  vulkanHppFound: boolean;
+  androidVulkanLibFound: boolean;
   readyToBuild: boolean;
 }
 
@@ -220,6 +222,7 @@ export function buildProfileCmakeFlags(
   const base: Record<string, string> = {
     ANDROID_ABI: ABI,
     ANDROID_PLATFORM,
+    ANDROID_STL: 'c++_shared',
     ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES: 'ON',
     CMAKE_BUILD_TYPE: 'Release',
     GGML_NATIVE: 'OFF',
@@ -237,8 +240,11 @@ export function buildProfileCmakeFlags(
     base.BUILD_SHARED_LIBS = 'ON';
     base.LLAMA_BUILD_COMMON = 'ON';
     base.LLAMA_BUILD_SERVER = 'ON';
+    base.LLAMA_BUILD_TOOLS = 'ON';
     base.LLAMA_BUILD_TESTS = 'OFF';
     base.LLAMA_BUILD_EXAMPLES = 'OFF';
+    base.LLAMA_CURL = 'OFF';
+    base.LLAMA_OPENSSL = 'OFF';
   }
   return base;
 }
@@ -281,6 +287,52 @@ export function resolveGlslcPath(ndkDir: string, hostTag: string | null): string
   return whichExecutable('glslc');
 }
 
+/**
+ * Resolve Android NDK's target `libvulkan.so` for x86_64 android-35.
+ */
+export function resolveAndroidVulkanLib(ndkDir: string, hostTag: string | null): string | null {
+  if (!hostTag) return null;
+  const apiLevel = ANDROID_PLATFORM.replace(/^android-/, '');
+  const candidate = path.join(
+    ndkDir,
+    'toolchains/llvm/prebuilt',
+    hostTag,
+    'sysroot/usr/lib/x86_64-linux-android',
+    apiLevel,
+    'libvulkan.so',
+  );
+  return fs.existsSync(candidate) ? candidate : null;
+}
+
+/**
+ * Resolve an include directory containing C++ `vulkan/vulkan.hpp` (required by ggml-vulkan;
+ * Android NDK 27 only ships C `vulkan/vulkan.h`).
+ */
+export function resolveVulkanIncludeDir(explicitIncludeDir?: string): string | null {
+  const candidates: string[] = [];
+  if (explicitIncludeDir) candidates.push(path.resolve(explicitIncludeDir));
+  if (process.env.VULKAN_INCLUDE_DIR) candidates.push(path.resolve(process.env.VULKAN_INCLUDE_DIR));
+  if (process.env.VULKAN_SDK) candidates.push(path.join(process.env.VULKAN_SDK, 'include'));
+  candidates.push('/opt/homebrew/include', '/usr/local/include', '/usr/include');
+  const cellar = '/opt/homebrew/Cellar/vulkan-headers';
+  if (fs.existsSync(cellar)) {
+    try {
+      const versions = fs.readdirSync(cellar).sort().reverse();
+      for (const v of versions) {
+        candidates.push(path.join(cellar, v, 'include'));
+      }
+    } catch {
+      // ignore unreadable cellar
+    }
+  }
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'vulkan/vulkan.hpp'))) {
+      return dir;
+    }
+  }
+  return null;
+}
+
 export function probeToolchain(explicitNdkDir?: string): ToolchainProbe {
   const hostTag = resolveHostTag();
   const ndkDir = resolveNdkPath(explicitNdkDir);
@@ -291,6 +343,8 @@ export function probeToolchain(explicitNdkDir?: string): ToolchainProbe {
   const cmakeFound = whichExecutable('cmake') !== null;
   const makeFound = whichExecutable('make') !== null;
   const glslcFound = resolveGlslcPath(ndkDir, hostTag) !== null;
+  const vulkanHppFound = resolveVulkanIncludeDir() !== null;
+  const androidVulkanLibFound = resolveAndroidVulkanLib(ndkDir, hostTag) !== null;
   return {
     hostTag,
     ndkFound,
@@ -298,7 +352,17 @@ export function probeToolchain(explicitNdkDir?: string): ToolchainProbe {
     cmakeFound,
     makeFound,
     glslcFound,
-    readyToBuild: Boolean(hostTag && ndkVersionMatches && cmakeFound && makeFound && glslcFound),
+    vulkanHppFound,
+    androidVulkanLibFound,
+    readyToBuild: Boolean(
+      hostTag &&
+        ndkVersionMatches &&
+        cmakeFound &&
+        makeFound &&
+        glslcFound &&
+        vulkanHppFound &&
+        androidVulkanLibFound,
+    ),
   };
 }
 
@@ -316,6 +380,8 @@ export function composeCmakeCommand(params: {
   prefixMaps: string;
   llamaSourceDir?: string;
   glslcPath?: string | null;
+  vulkanIncludeDir?: string | null;
+  vulkanLibrary?: string | null;
 }): string[] {
   const args: string[] = [
     'cmake',
@@ -332,6 +398,12 @@ export function composeCmakeCommand(params: {
   ];
   if (params.llamaSourceDir) {
     args.push(`-DLLAMA_SOURCE=${params.llamaSourceDir}`);
+  }
+  if (params.vulkanIncludeDir) {
+    args.push(`-DVulkan_INCLUDE_DIR=${params.vulkanIncludeDir}`);
+  }
+  if (params.vulkanLibrary) {
+    args.push(`-DVulkan_LIBRARY=${params.vulkanLibrary}`);
   }
   if (params.glslcPath) {
     args.push(`-DVulkan_GLSLC_EXECUTABLE=${params.glslcPath}`);
@@ -430,6 +502,8 @@ export function runBuildDriver7735hs(options: BuildDriverOptions = {}): BuildDri
   ].join(' ');
 
   const glslcPath = resolveGlslcPath(ndkDir, toolchain.hostTag);
+  const vulkanIncludeDir = resolveVulkanIncludeDir();
+  const vulkanLibrary = resolveAndroidVulkanLib(ndkDir, toolchain.hostTag);
   const makeProgram = whichExecutable('make') ?? 'make';
   const cmakeCommand = composeCmakeCommand({
     sourceDir: cmakeSourceDir,
@@ -440,7 +514,15 @@ export function runBuildDriver7735hs(options: BuildDriverOptions = {}): BuildDri
     prefixMaps,
     llamaSourceDir: buildTarget === 'awai_llama' ? llamaSourceDir : undefined,
     glslcPath,
+    vulkanIncludeDir,
+    vulkanLibrary,
   });
+
+  if (/\s/.test(buildDir) || /\s/.test(cmakeSourceDir)) {
+    warnings.push(
+      'Build or source path contains whitespace; llama.cpp vulkan-shaders-gen ExternalProject breaks GNU Make on spaces. Use a space-free symlink (e.g. /tmp/murakumo-7735hs-live -> Extreme SSD) for actual builds.',
+    );
+  }
 
   if (options.requireToolchain && !toolchain.readyToBuild) {
     throw new Error(`toolchain-incomplete: ${JSON.stringify(toolchain)}`);
@@ -451,6 +533,11 @@ export function runBuildDriver7735hs(options: BuildDriverOptions = {}): BuildDri
   if (!verifyOnly) {
     if (!toolchain.readyToBuild) {
       throw new Error(`toolchain-incomplete: ${JSON.stringify(toolchain)}`);
+    }
+    if (/\s/.test(buildDir) || /\s/.test(cmakeSourceDir)) {
+      throw new Error(
+        `space-in-build-path: pass space-free --build-dir and --llama-source (e.g. symlink to Extreme SSD) so vulkan-shaders-gen Make rules succeed`,
+      );
     }
     if (!fs.existsSync(llamaSourceDir)) {
       throw new Error(`llama-source-missing: ${llamaSourceDir} (extract verified archive or pass --llama-source)`);
