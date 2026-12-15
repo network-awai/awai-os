@@ -10,7 +10,7 @@
     "check:public": "node scripts/check-public.mts",
     "build": "pnpm check:public && pnpm generate:sdk && node scripts/build.mts",
     "build:tauri": "pnpm check:public && pnpm generate:sdk && node scripts/build.mts --target tauri",
-    "test": "pnpm check:public && pnpm generate:sdk && node --import tsx --test ../../packages/awai-shell/test/*.test.mjs test/*.test.mts",
+    "test": "pnpm check:public && pnpm generate:sdk && node --import tsx --test ../../packages/awai-shell/test/*.test.mts test/*.test.mts",
     "tauri": "tauri",
     "build:desktop": "tauri build --no-bundle",
     "build:android": "tauri android build --apk --target aarch64",

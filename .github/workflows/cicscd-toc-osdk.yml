@@ -77,6 +77,10 @@ jobs:
           python3 apps/murakumo/scripts/check-release.py --source
           python3 -m unittest -v apps/murakumo/test/release_check_test.py
 
+      - name: Run Otehon Yotei static build and unit tests (migrated from legacy otehon-yotei)
+        working-directory: .
+        run: node scripts/ci/otehon-yotei.mts --mode fast
+
       - name: Execute full OSDK CI -> CS -> CD1 -> CD2 (cuttlefish-ci) -> TOC pipeline
         run: node pipeline-ops.mts run-all --state /tmp/ci-pipeline-state.json --skip-remote --json
 
@@ -139,3 +143,31 @@ jobs:
           MURAKUMO_NATIVE_DIR: ${{ runner.temp }}/native
         working-directory: apps/murakumo/test
         run: python3 -m unittest -v release_check_test.NativePins
+
+  otehon-yotei-nix-export:
+    name: Otehon Yotei Web and Tauri v3 Nix Export (migrated from legacy otehon-yotei)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7
+
+      - name: Run Otehon Yotei full Nix build and delivery export
+        run: node scripts/ci/otehon-yotei.mts --mode full
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: yotei-web-nix-development
+          path: |
+            delivery/
+            yotei-nix.log
+          if-no-files-found: warn

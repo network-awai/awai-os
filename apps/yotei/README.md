@@ -30,6 +30,6 @@ Tracking: AWAI-2989; source base 232e3a3 from AWAI-2977, separate task worktree 
 
 ## Development delivery
 
-`node scripts/package.mjs --out <new-output-dir>` verifies the static manifest and creates a Web archive plus delivery metadata. Add `--apk <apk-path>` with `ANDROID_HOME` set to verify package identity/version and APK signature before including it. `sourceDirty` stays explicit; production publisher signing is not implied. Never distribute a dirty or unqualified artifact as a production release.
+`node scripts/package.mts --out <new-output-dir>` verifies the static manifest and creates a Web archive plus delivery metadata. Add `--apk <apk-path>` with `ANDROID_HOME` set to verify package identity/version and APK signature before including it. `sourceDirty` stays explicit; production publisher signing is not implied. Never distribute a dirty or unqualified artifact as a production release.
 
 Android build prerequisite: installed JDK21, SDK37 / NDK27.0.12077973. The project disables Gradle VFS watching and persistent daemons to avoid enumerating unrelated mounted filesystems during a finite build. It does not disable runtime isolation, TLS or artifact verification. Existing caches are preserved when isolating a stalled build.

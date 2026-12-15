@@ -1,5 +1,5 @@
 // Builds Yotei's own UI as one self-contained HTML file (AWAI-4390, owner 2026-12-10: "mcp apps と yotei app 本体の
-// uiux を同一にしたい"). The files are the ones scripts/build.mjs puts in dist/ (src/*, the shared core, Awai Shell
+// uiux を同一にしたい"). The files are the ones scripts/build.mts puts in dist/ (src/*, the shared core, Awai Shell
 // host, the pinned Kotoba client runtime, Awai UI), inlined so an MCP Apps host can show them from one ui://
 // resource. The app code is not forked: app.js runs unchanged and only its host's storage and locks are replaced.
 //

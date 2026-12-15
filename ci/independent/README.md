@@ -81,7 +81,7 @@ retained definitions.
 | `otehon-lan-diagnostic.yml` | Independent image build/browser/diagnostic/VM lanes not qualified. |
 | `otehon-lan-install.yml` | Independent installer/boot evidence and keyed candidate distribution pending. |
 | `otehon-lan-recover.yml` | Qualified source/image byte-identity and recovery delivery pending. Archive ZIP restoration is a separate test. |
-| `otehon-yotei.yml` | Independent execution pending. |
+| `otehon-yotei.yml` | Replaced by `.github/workflows/cicscd-toc-osdk.yml` + `scripts/ci/otehon-yotei.mts` (`--mode fast` / `--mode full`, AWAI-4349). |
 | `otehon-k3s.yml` | Independent multi-VM/KVM execution pending. |
 | `sanka-vm-gate.yml` | Independent contract/VM execution pending. |
 
