@@ -13,7 +13,9 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 /**
  * Native Awai OS Android 17 WebView 157 {@link WebViewClient} dangerous-site guard
@@ -38,6 +40,10 @@ public class KikenSaitoWebViewKanshi extends WebViewClient {
     private final KikenSaitoWebViewGuard guard;
     private final WebViewClient delegate;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private volatile SagiBougyoGaibuShokai.HogoEgressConfig egressConfig =
+            SagiBougyoGaibuShokai.HogoEgressConfig.defaultReviewedHybrid();
+    private final List<SagiBougyoGaibuShokai.GaibuShokaiReceipt> gaibuShokaiReceipts =
+            new ArrayList<SagiBougyoGaibuShokai.GaibuShokaiReceipt>();
 
     public KikenSaitoWebViewKanshi(KikenSaitoWebViewGuard guard) {
         this(guard, null);
@@ -63,9 +69,34 @@ public class KikenSaitoWebViewKanshi extends WebViewClient {
         return guard;
     }
 
+    public SagiBougyoGaibuShokai.HogoEgressConfig getEgressConfig() {
+        return egressConfig;
+    }
+
+    public boolean setEgressMode(String modeWire) {
+        SagiBougyoGaibuShokai.HogoEgressMode parsed = SagiBougyoGaibuShokai.HogoEgressMode.fromWireOrNull(modeWire);
+        if (parsed == null) return false;
+        egressConfig = SagiBougyoGaibuShokai.HogoEgressConfig.createDefault(parsed, Instant.now().toString(), null);
+        return true;
+    }
+
+    public synchronized void recordGaibuShokaiReceipts(List<SagiBougyoGaibuShokai.GaibuShokaiReceipt> receipts) {
+        if (receipts == null || receipts.isEmpty()) return;
+        gaibuShokaiReceipts.addAll(receipts);
+        while (gaibuShokaiReceipts.size() > 64) {
+            gaibuShokaiReceipts.remove(0);
+        }
+    }
+
+    public synchronized List<SagiBougyoGaibuShokai.GaibuShokaiReceipt> getGaibuShokaiReceipts() {
+        return Collections.unmodifiableList(
+                new ArrayList<SagiBougyoGaibuShokai.GaibuShokaiReceipt>(gaibuShokaiReceipts));
+    }
+
     /**
      * Attaches the bounded {@code AwaiKikenSaito} JavascriptInterface for interstitial CTA actions
-     * ({@code 安全な画面に戻る}, {@code 誤検知を報告}, ConfirmationPolicy-gated {@code リスクを理解したうえで続行}).
+     * ({@code 安全な画面に戻る}, {@code 誤検知を報告}, ConfirmationPolicy-gated {@code リスクを理解したうえで続行},
+     * {@code egressMode} toggle, and {@code GaibuShokaiReceipt} drawer).
      */
     public void attachBridge(WebView view, Runnable onReturnSafe) {
         if (view != null) {
@@ -84,6 +115,18 @@ public class KikenSaitoWebViewKanshi extends WebViewClient {
                 renderInterstitial(view, decision);
                 return true;
             }
+            if (isMainFrame) {
+                AwaiAdRegulatorGuard.KoukokuHanteiResult adResult = AwaiAdRegulatorGuard.evaluateAd(
+                        new AwaiAdRegulatorGuard.KoukokuInput(url, Collections.<String>emptyList(), "", "", null),
+                        new SagiBougyoGaibuShokai.EvalOptions(
+                                egressConfig, guard.getSnapshot(), null, Instant.now().toString()));
+                recordGaibuShokaiReceipts(adResult.externalReceipts);
+                if (adResult.riskTier != KikenSaitoHantei.RiskTier.SAFE && adResult.warningPayload != null) {
+                    renderSagiBougyoInterstitial(view, adResult.hanteiId, adResult.landingHost,
+                            adResult.warningPayload, adResult.externalReceipts);
+                    return true;
+                }
+            }
         }
         return delegate != null && delegate.shouldOverrideUrlLoading(view, request);
     }
@@ -93,9 +136,11 @@ public class KikenSaitoWebViewKanshi extends WebViewClient {
         if (request != null && request.getUrl() != null) {
             Uri uri = request.getUrl();
             boolean isMainFrame = request.isForMainFrame();
+            String urlStr = uri.toString();
             KikenSaitoWebViewGuard.SubresourceDecision decision =
-                    guard.evaluateSubresource(uri.toString(), isMainFrame);
-            if (decision.shouldReturn403()) {
+                    guard.evaluateSubresource(urlStr, isMainFrame);
+            if (decision.shouldReturn403()
+                    || AwaiAdRegulatorGuard.shouldBlockMalvertisingSubresource(urlStr, isMainFrame)) {
                 return blocked403Response();
             }
         }
@@ -111,6 +156,39 @@ public class KikenSaitoWebViewKanshi extends WebViewClient {
                 "text/html",
                 "UTF-8",
                 null);
+    }
+
+    protected void renderSagiBougyoInterstitial(
+            WebView view,
+            String hanteiId,
+            String targetSummary,
+            SagiBougyoGaibuShokai.SagiBougyoWarningPayload payload,
+            List<SagiBougyoGaibuShokai.GaibuShokaiReceipt> receipts) {
+        if (view == null || payload == null) return;
+        List<String> receiptSummaries = new ArrayList<String>();
+        if (receipts != null) {
+            for (int i = 0; i < receipts.size(); i++) {
+                SagiBougyoGaibuShokai.GaibuShokaiReceipt r = receipts.get(i);
+                receiptSummaries.add(r.endpointId + " | " + r.kekkaJotai.wireValue
+                        + " | " + r.indicatorKind + " | " + r.latencyMs + "ms");
+            }
+        }
+        String html = KikenSaitoKeikokuPage.renderSagiBougyoInterstitialHtml(
+                payload.domain.wireValue,
+                payload.domainLabelJa,
+                hanteiId,
+                payload.riskTier,
+                payload.confirmationMode,
+                payload.headlineJa,
+                payload.descriptionJa,
+                targetSummary,
+                payload.matchedFeeds,
+                payload.reasonsJa,
+                payload.freshnessTimestamp,
+                egressConfig.egressMode.wireValue,
+                receiptSummaries);
+        view.stopLoading();
+        view.loadDataWithBaseURL(INTERSTITIAL_ASSET_BASE_URL, html, "text/html", "UTF-8", null);
     }
 
     public static WebResourceResponse blocked403Response() {
@@ -176,6 +254,26 @@ public class KikenSaitoWebViewKanshi extends WebViewClient {
                 }
             });
             return true;
+        }
+
+        @JavascriptInterface
+        public String getEgressMode() {
+            return egressConfig.egressMode.wireValue;
+        }
+
+        @JavascriptInterface
+        public boolean setEgressMode(String modeWire) {
+            return KikenSaitoWebViewKanshi.this.setEgressMode(modeWire);
+        }
+
+        @JavascriptInterface
+        public String getGaibuShokaiReceiptsJson() {
+            List<SagiBougyoGaibuShokai.GaibuShokaiReceipt> list = getGaibuShokaiReceipts();
+            List<Object> serialized = new ArrayList<Object>(list.size());
+            for (int i = 0; i < list.size(); i++) {
+                serialized.add(list.get(i).toJsonMap());
+            }
+            return KikenSaitoJson.stringify(serialized);
         }
     }
 }
