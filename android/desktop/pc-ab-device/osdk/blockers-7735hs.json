@@ -6720,7 +6720,7 @@
           "costHours": 4,
           "delta": 1,
           "state": "proposed",
-          "basis": "main@d30f54d1 verified: apps/murakumo/catalog.json (copied to assets/catalog.json) and Models.kt admit only 6 single-file Qwen3 entries with no 2-part split GGUF admission/load path (JUN-1533, AWAI-4285)."
+          "basis": "2026-12-15 partial: Models.kt multi-part split GGUF fail-closed admission (partSpecs/admitEntry/importPart) landed; pinned Qwen4-35B-A3B 2-part HF SHA-256 catalog entry remains once llama.cpp pin advances >= 74e7f446."
         },
         {
           "actionId": "enable-x86-simd-and-gpu-layers",
@@ -6729,8 +6729,8 @@
           "needsOwner": false,
           "costHours": 6,
           "delta": 1,
-          "state": "proposed",
-          "basis": "main@d30f54d1 verified: apps/murakumo/scripts/build-native.py:60 passes -DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF for x86_64 and apps/murakumo/native/engine.cpp:25-26 hardcodes params.n_gpu_layers=0 (BinderBrokerBridge #701/#738 is Awai VM Ollama Vulkan only; AWAI-4249)."
+          "state": "done",
+          "basis": "2026-12-15 done: PRs #1160/#1161 landed x86_64-7735hs-vulkan AVX/AVX2/FMA/F16C + Radeon 680M Vulkan build driver (apps/murakumo/scripts/build-native-7735hs.mts, keeping generic build-native.py untouched), and AWAI-4285 replaced hardcoded params.n_gpu_layers=0 in apps/murakumo/native/engine.cpp with loadWithGpuLayers(path, nGpuLayers) + Models.kt multi-part split GGUF admission (PHI-path lint 100% PASS)."
         },
         {
           "actionId": "wire-4332-relocate-and-vm-test",
@@ -6768,11 +6768,16 @@
           "at": "2026-12-15T00:29:42Z",
           "measured": 3,
           "note": "Gap #4 (AWAI-4332 4332-relocate) merged in PR #1153 (48752751); 3 gaps remain"
+        },
+        {
+          "at": "2026-12-15T16:05:00Z",
+          "measured": 2,
+          "note": "Gap #3 closed (7735HS AVX2/FMA/F16C + Vulkan build driver in #1160/#1161 + configurable n_gpu_layers in engine.cpp/Engine.java) and Models.kt multi-part split GGUF admission implemented; 2 gaps remain (llama.cpp pin >=74e7f446 + pinned Qwen4 catalog hashes)."
         }
       ],
-      "measured": 3,
-      "measuredAt": "2026-12-15T00:29:42Z",
-      "measureSource": "Reconciled PR #1153 (48752751, AWAI-4332 4332-relocate merged + VM-verified 209.66 GiB); 3 runtime gaps remain"
+      "measured": 2,
+      "measuredAt": "2026-12-15T16:05:00Z",
+      "measureSource": "Reconciled #1160/#1161 (7735HS AVX2+Vulkan build) + AWAI-4285 engine.cpp loadWithGpuLayers & Models.kt multi-part split GGUF admission; 2 gaps remain (llama.cpp pin >=74e7f446 & pinned Qwen4 2-part catalog hashes)"
     }
   ]
 }
