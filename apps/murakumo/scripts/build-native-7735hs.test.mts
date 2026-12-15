@@ -40,8 +40,12 @@ test('x86_64-7735hs-vulkan CMake flags enable Zen 3+ AVX/AVX2/FMA/F16C and Vulka
   assert.equal(flags.LLAMA_BUILD_COMMIT, '74e7f44');
 
   const serverFlags = buildProfileCmakeFlags('74e7f446abcdef0123456789', 'llama-server');
+  assert.equal(serverFlags.ANDROID_STL, 'c++_shared');
   assert.equal(serverFlags.LLAMA_BUILD_SERVER, 'ON');
   assert.equal(serverFlags.LLAMA_BUILD_COMMON, 'ON');
+  assert.equal(serverFlags.LLAMA_BUILD_TOOLS, 'ON');
+  assert.equal(serverFlags.LLAMA_CURL, 'OFF');
+  assert.equal(serverFlags.LLAMA_OPENSSL, 'OFF');
   assert.equal(serverFlags.GGML_VULKAN, 'ON');
   assert.equal(serverFlags.GGML_AVX2, 'ON');
 });
@@ -157,4 +161,36 @@ test('CLI --verify-only exits 0 and emits valid receipt JSON', () => {
   assert.equal(parsed.receipt.profile, PROFILE_ID);
   assert.equal(parsed.receipt.vulkan.runtimeLibrary, VULKAN_RUNTIME_PATH);
   assert.match(parsed.receipt.receiptSha256, /^[0-9a-f]{64}$/);
+});
+
+test('non-verify build fails closed when build path contains whitespace (vulkan-shaders-gen ExternalProject guard)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'murakumo-space-guard-'));
+  try {
+    const spacedBuild = path.join(tmp, 'with space', 'build');
+    assert.throws(
+      () =>
+        runBuildDriver7735hs({
+          repoRoot: DEFAULT_REPO_ROOT,
+          verifyOnly: false,
+          buildTarget: 'llama-server',
+          buildDir: spacedBuild,
+          outDir: path.join(tmp, 'out'),
+          llamaSourceDir: path.join(tmp, 'llama'),
+          probeOverride: {
+            hostTag: 'darwin-x86_64',
+            ndkFound: true,
+            ndkVersionMatches: true,
+            cmakeFound: true,
+            makeFound: true,
+            glslcFound: true,
+            vulkanHppFound: true,
+            androidVulkanLibFound: true,
+            readyToBuild: true,
+          },
+        }),
+      /space-in-build-path/,
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
