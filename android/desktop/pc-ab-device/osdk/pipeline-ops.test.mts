@@ -336,10 +336,11 @@ test("auditLegacyCutover fails closed until debug & >= 3 consecutive green deliv
   assert.equal(blocked.readiness.cutoverReady, false);
   assert.equal(blocked.readiness.consecutiveGreenDeliveryRuns, 2);
   assert.ok(blocked.readiness.eligibleReplacements.length === 0);
-  assert.ok(state.legacyReplacements.length >= 8); // remaining legacy workflows + manual AOSP + emulator-5554 debug
+  assert.ok(state.legacyReplacements.length >= 7); // remaining legacy workflows + manual AOSP + emulator-5554 debug
   assert.equal(state.legacyReplacements.some((r) => r.replacementId === "legacy:wf:android-qa-scope"), false);
   assert.equal(state.legacyReplacements.some((r) => r.replacementId === "legacy:wf:same-build-kit"), false);
   assert.equal(state.legacyReplacements.some((r) => r.replacementId === "legacy:wf:murakumo-phi-path"), false);
+  assert.equal(state.legacyReplacements.some((r) => r.replacementId === "legacy:wf:otehon-yotei"), false);
 
   // 3rd green run unlocks cutover for CI/debug items (with .mjs workflows prioritized first!), while manual AOSP stays held until fullImgBuilt=true.
   executeOsdkPipeline({
@@ -351,7 +352,7 @@ test("auditLegacyCutover fails closed until debug & >= 3 consecutive green deliv
   const unlocked = auditLegacyCutover({ state, debugCycleStable: true, skipRemote: true, gadFreeGiBOverride: 47.2 });
   assert.equal(unlocked.readiness.cutoverReady, true);
   assert.equal(unlocked.readiness.consecutiveGreenDeliveryRuns, 3);
-  assert.ok(unlocked.readiness.eligibleReplacements.length >= 7);
+  assert.ok(unlocked.readiness.eligibleReplacements.length >= 6);
   assert.equal(unlocked.readiness.eligibleReplacements[0]!.hasForbiddenShMjs, true);
   assert.ok(unlocked.readiness.heldReplacements.some((r) => r.replacementId === "legacy:manual-aosp-full-img-build"));
 
@@ -414,9 +415,33 @@ test("auditLegacyCutover fails closed until debug & >= 3 consecutive green deliv
       bufferZone: "yellow",
       verifiedAt: "2026-12-15T00:00:00Z",
     },
+    {
+      replacementId: "legacy:wf:otehon-yotei",
+      policyId: state.policy.policyId,
+      legacyPath: ".github/workflows/otehon-yotei.yml",
+      legacyKind: "github-workflow",
+      replacementPhase: "ci",
+      cutoverState: "ready-for-cutover",
+      priorityOrder: 13,
+      hasForbiddenShMjs: true,
+      requiresFullRobotnixImg: false,
+      consecutiveGreenRuns: 3,
+      requiredGreenRuns: 3,
+      debugCycleStable: true,
+      deliveryCycleStable: true,
+      replacementTarget: ".github/workflows/cicscd-toc-osdk.yml + pipeline-ops.mts",
+      drumResource: "ci-robotnix-disk",
+      bufferZone: "yellow",
+      verifiedAt: "2026-12-16T00:00:00Z",
+    },
   );
   const afterCutover = auditLegacyCutover({ state, debugCycleStable: true, skipRemote: true, gadFreeGiBOverride: 47.2 });
-  for (const id of ["legacy:wf:android-qa-scope", "legacy:wf:same-build-kit", "legacy:wf:murakumo-phi-path"]) {
+  for (const id of [
+    "legacy:wf:android-qa-scope",
+    "legacy:wf:same-build-kit",
+    "legacy:wf:murakumo-phi-path",
+    "legacy:wf:otehon-yotei",
+  ]) {
     const replacedRec = state.legacyReplacements.find((r) => r.replacementId === id);
     assert.equal(replacedRec?.cutoverState, "replaced");
     assert.equal(replacedRec?.bufferZone, "green");

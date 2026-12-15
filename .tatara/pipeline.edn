@@ -17,5 +17,7 @@
          ;; Bengoshi app: offline build, unit tests and public-output check (JUN-1596).
          ["node" "apps/bengoshi/scripts/build.mts"]
          ["bash" "-c" "cd apps/bengoshi && node --test test/*.test.mts"]
-         ["node" "apps/bengoshi/scripts/check-public.mts"]]
+         ["node" "apps/bengoshi/scripts/check-public.mts"]
+         ;; Otehon Yotei: static build + Awai Shell host & Yotei model unit tests (AWAI-4349).
+         ["node" "scripts/ci/otehon-yotei.mts" "--mode" "fast"]]
  :artifacts []}

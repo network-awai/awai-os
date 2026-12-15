@@ -10,6 +10,11 @@ rustPlatform.buildRustPackage {
       ./src-tauri/Cargo.toml ./src-tauri/Cargo.lock ./src-tauri/build.rs
       ./src-tauri/src ./src-tauri/capabilities ./src-tauri/icons ./src-tauri/tauri.conf.json
       ../../packages/awai-shell/host.js ../../packages/awai-shell/test
+      ../../packages/awai-ui/distribute.mjs
+      ../../packages/awai-ui/src
+      ../../packages/awai-ui/tokens
+      ../../packages/awai-ui/assets
+      (lib.fileset.maybeMissing ../../packages/awai-ui/dist)
       ../../android/client/generated/domain.js
       ../../android/contracts/src/itonami/store/domain.cljc
       ../../android/client/assets/android-v2-icon-calendar.svg
@@ -24,8 +29,8 @@ rustPlatform.buildRustPackage {
   nativeBuildInputs = [ nodejs pkg-config wrapGAppsHook3 ];
   buildInputs = [ gtk3 webkitgtk_4_1 openssl ];
   preBuild = ''
-    node apps/yotei/scripts/build.mjs
-    node --test packages/awai-shell/test/*.test.mjs apps/yotei/test/*.test.mjs
+    node apps/yotei/scripts/build.mts
+    node --test packages/awai-shell/test/*.test.mts apps/yotei/test/*.test.mts
   '';
   buildFeatures = [ "custom-protocol" ];
   postInstall = ''
