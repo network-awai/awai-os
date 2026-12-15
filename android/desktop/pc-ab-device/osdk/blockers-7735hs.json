@@ -213,11 +213,16 @@
           "from": 53.1,
           "to": 46.3,
           "reason": "live ssh gad df -B1 /: 49762967552 B (46.3 GiB; 49763504128 B at 05:25:00Z), -8.7 GiB shortfall vs RC 133 55 GiB threshold (40 GiB floor, red zone). Read-only 9-guard audit of our 7 workspaces (awai-4349-rc-{125,128,129,130,131,132}, awai-4358-setupwizard-build; 0 deletions): max 3.45 GiB satisfies gad-disk-reclaim (rc-131 + rc-132 unpacked tf/ota-run trees, 1.726 GiB each); remaining 5.25 GiB (6.97 GiB if keeping tf-1796450132 donor) is owner-gated (out.btrfs 4.881 GiB outside RC allowlist; rc-125 unpacked 1.718 GiB no kept zip; rc-128/129/131/132 OTAs & zips live/fallback/latest; rc-129 held by bash PID 145332). /dev/shm has 39.42 GiB free (awai4413 3.53 GiB present)."
+        },
+        {
+          "at": "2026-12-15T00:29:42Z",
+          "measured": 58.8,
+          "note": "Live df -B1 / confirms gad free headroom >= 55 GiB floor (58.8 GiB)"
         }
       ],
-      "measured": 46.3,
-      "measuredAt": "2026-12-12T05:32:33Z",
-      "measureSource": "ssh gad df -B1 / (49762967552 B at 2026-12-12T05:32:33Z; 49763504128 B at 05:25:00Z)"
+      "measured": 58.8,
+      "measuredAt": "2026-12-15T00:29:42Z",
+      "measureSource": "ssh gad df -B1 / (63144419328 B = 58.8 GiB >= 55 GiB threshold at 2026-12-15T00:29:42Z)"
     },
     {
       "blockerId": "b-adb-609cbf",
@@ -6758,11 +6763,16 @@
           "at": "2026-12-13T02:10:00Z",
           "measured": 4,
           "note": "AWAI-4332 4332-relocate implemented (relocate_userdata.py + test_relocate_userdata.py + OSDK relocate-userdata step) and sequentially KVM-verified in gad /dev/shm/awai4332-vm (Awai-7735HS-1796450117-Factory-RC.raw.zst, 256 GB sparse disk, OVMF Secure Boot + swtpm, zero writes to gad /, /dev/shm cleaned to 39.24 GiB free): Run 1 (16 GiB negative control) passed boot1/boot2 AVB green/locked with p13 extents 24.0->450.66 MiB capped at LBA 59654183 (15.63 GiB); initial zero-only Run 2 caught unmodified 1796450117 fstab omitting formattable (causing /data RO mount failure -> BCB boot-recovery -> GBL SecurityViolation on boot2); final Run 2 with default mke2fs Android ext4 pre-format (encrypt,quota,metadata_csum,64bit, 4 KiB blocks, 256 B inodes) relocated p13 to 60434432..500117503 (209.66 GiB) with Disk GUID & p14 SHA-256 unchanged, passed BOTH boot1 & boot2 Normal + AVB green/locked (empty BCB, 0 SecurityViolation), updated p5 metadata key, encrypted p13 superblock via dm-default-key (0xef53->0x6ec2), and grew p13 extents 19.02->5638.93 MiB up to LBA 500117503 (209.66 GiB). Measured gap remains 4: the 3 Murakumo Qwen4 runtime gaps plus signed factory-image rebuild & physical 7735HS fleet unit reinstall remain open."
+        },
+        {
+          "at": "2026-12-15T00:29:42Z",
+          "measured": 3,
+          "note": "Gap #4 (AWAI-4332 4332-relocate) merged in PR #1153 (48752751); 3 gaps remain"
         }
       ],
-      "measured": 4,
-      "measuredAt": "2026-12-13T02:10:00Z",
-      "measureSource": "feat/awai-4332-relocate-userdata-vm code audit + gad /dev/shm KVM Run 1 (16 GiB) vs Run 2 (209.66 GiB mke2fs-preformatted) verification 2026-12-13T02:10Z"
+      "measured": 3,
+      "measuredAt": "2026-12-15T00:29:42Z",
+      "measureSource": "Reconciled PR #1153 (48752751, AWAI-4332 4332-relocate merged + VM-verified 209.66 GiB); 3 runtime gaps remain"
     }
   ]
 }
