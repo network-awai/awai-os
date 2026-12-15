@@ -20,7 +20,7 @@ bind_native(document.documentElement,{tonal:'.tonal,.secondary',text:'#files but
 const CONTEXT=2048;const NET=ROLE==='net';
 const M={
  ja:{tryText:'テキスト推論を試す',unfitModels:'この端末に収まらないモデル',allDevices:'全端末',allDevicesLead:'各端末が署名して送った報告',readReports:'報告を読む',
-  dev:{android:'Android',mac:'Mac',recommended:'推奨 {model}',fresh:'報告 {age}',stale:'{age} の報告のあと、新しい報告がありません',none:'まだ報告を読んでいません',invalid:'報告の内容が正しくないため表示しません',
+  dev:{android:'Android',mac:'Mac','7735hs-awai-os':'Awai OS (7735HS)','7735hs-linux':'Linux (7735HS)',recommended:'推奨 {model}',fresh:'報告 {age}',stale:'{age} の報告のあと、新しい報告がありません',none:'まだ報告を読んでいません',invalid:'報告の内容が正しくないため表示しません',
    unverified:'署名を確認できないため表示しません（{reason}）',unreachable:'報告が届きませんでした',denied:'読みませんでした。何も送っていません。',reading:'{device} の報告を読んでいます…',read:'報告を読みました',noDevices:'登録した端末はありません',
    unrecognized:'カタログにないモデル',engineNone:'読み込み中のモデルなし',engineLoading:'モデルを読み込み中',cpu:'CPU',appCpu:'このアプリの CPU'},
   context:'この端末で推論',netContext:'モデルの取得と端末の報告',netMissing:'Murakumo Net が入っていません。ファイルから取り込めます。',models:'モデル',thisDevice:'この端末',loaded:'読み込み中',release:'メモリから解放',prompt:'何を生成しますか？',placeholder:'短い自己紹介を日本語で書いて。',generate:'生成する',stop:'停止する',result:'結果',capability:'対応：テキスト · 画像・動画エンジンは未接続',estimateNote:'推定 = ファイル + context 2048 のメモリ + 0.3 GiB。予算は RAM の 40 %。',
@@ -33,7 +33,7 @@ const M={
   ready:'準備完了',loadingModel:'モデルを読み込んでいます…',importing:'ファイルを選んでください',releasing:'解放しています…',generating:'生成しています…',generated:'生成しました',checkInput:'入力内容を確認してください。',
   err:{busy:'別の処理が終わってから、もう一度お試しください。','model-import-rejected':'ファイルがこのモデルの SHA-256 と一致しないため、取り込みませんでした。','model-digest-mismatch':'ファイルが SHA-256 と一致しないため、読み込みませんでした。','release-required':'読み込み中のモデルは、解放してから取り込み直してください。',cancelled:'取り込みをやめました。','native-operation-rejected':'処理を完了できませんでした。',other:'処理を完了できませんでした。もう一度お試しください。'}},
  en:{tryText:'Try text inference',unfitModels:'Models that do not fit this device',allDevices:'All devices',allDevicesLead:'Reports each device signed',readReports:'Read reports',
-  dev:{android:'Android',mac:'Mac',recommended:'Recommended {model}',fresh:'Reported {age}',stale:'No newer report since {age}',none:'No report read yet',invalid:'The report is not valid, so nothing is shown',
+  dev:{android:'Android',mac:'Mac','7735hs-awai-os':'Awai OS (7735HS)','7735hs-linux':'Linux (7735HS)',recommended:'Recommended {model}',fresh:'Reported {age}',stale:'No newer report since {age}',none:'No report read yet',invalid:'The report is not valid, so nothing is shown',
    unverified:'The signature could not be checked, so nothing is shown ({reason})',unreachable:'The report did not arrive',denied:'Not read. Nothing was sent.',reading:'Reading {device}…',read:'Reports read',noDevices:'No devices are pinned',
    unrecognized:'Model not in the catalog',engineNone:'No model loaded',engineLoading:'Loading a model',cpu:'CPU',appCpu:'This app’s CPU'},
   context:'Inference on this device',netContext:'Model downloads and device reports',netMissing:'Murakumo Net is not installed. You can import from a file.',models:'Models',thisDevice:'This device',loaded:'Loaded',release:'Release memory',prompt:'What should it write?',placeholder:'Write a short self-introduction.',generate:'Generate',stop:'Stop',result:'Result',capability:'Text only. Image and video engines are not connected.',estimateNote:'Estimate = file + memory for context 2048 + 0.3 GiB. Budget is 40 % of RAM.',
