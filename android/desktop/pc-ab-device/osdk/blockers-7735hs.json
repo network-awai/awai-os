@@ -3578,8 +3578,8 @@
           "needsOwner": false,
           "costHours": 1,
           "delta": 0,
-          "state": "proposed",
-          "basis": "13:31Z /ready?model=mishima capacity configured 0 while /v1/models said is_ready true; chat timed out at 45 s and 90 s"
+          "state": "done",
+          "basis": "Merged network-awai/cloud-murakumo#373 (34/34 PASS): augmentFleetModels reconciles /v1/models mishima is_ready with live /ready capacity, and fleetGatewayCompletion fails fast with HTTP 503 when ready capacity is 0 instead of hanging 45-90s."
         },
         {
           "actionId": "mishima-capacity",
