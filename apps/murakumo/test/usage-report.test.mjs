@@ -1,11 +1,11 @@
 // AWAI-3377: signed node usage reports, pinned devices and the reporter's parsers.
 import test from 'node:test';import assert from 'node:assert/strict';import crypto from 'node:crypto';
-import {execFileSync} from 'node:child_process';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+import {execFileSync} from 'node:child_process';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {fileURLToPath} from 'node:url';
 import {clientRuntimeProblems,clientRuntimeConnectSrc} from '../../../otehon/shell/vendor/kotoba-client-runtime.js';
 import {verifyReport,readReport,verifySignature,REPORT_SCHEMA,MAX_REPORT_BYTES} from '../client/usage-report.js';
 import {verifyEd25519} from '../client/ed25519.js';
 import {appRuntime,appCapabilities,devicesProblems,USAGE_CAPABILITY} from '../client/devices-contract.js';
-const here=path.dirname(new URL(import.meta.url).pathname),APP='https://tauri.localhost';
+const here=path.dirname(fileURLToPath(import.meta.url)),APP='https://tauri.localhost';
 const catalog=JSON.parse(fs.readFileSync(path.join(here,'../catalog.json')));
 const pair=()=>{const k=crypto.generateKeyPairSync('ed25519');return {k,pub:k.publicKey.export({type:'spki',format:'der'}).subarray(-32).toString('base64url')};};
 const sign=(k,payload)=>crypto.sign(null,Buffer.from(`${REPORT_SCHEMA}\n${payload}`),k.privateKey).toString('base64url');
@@ -38,6 +38,16 @@ test('pinned devices validate and join the canonical descriptor',()=>{
  assert.equal(clientRuntimeConnectSrc(runtime,appCapabilities([device]),[],APP),'connect-src https://*.cdn.hf.co https://benjamin.example.ts.net:8443 https://huggingface.co');
  assert.deepEqual(appCapabilities([]),['awai.murakumo.model-download']);});
 test('the committed devices.json is valid',()=>{assert.deepEqual(devicesProblems(JSON.parse(fs.readFileSync(path.join(here,'../devices.json')))),[]);});
+test('devicesProblems accepts 7735hs-awai-os and 7735hs-linux alongside mac and android',async()=>{
+ const awaiNode={id:'7735hs-mq',kind:'7735hs-awai-os',origin:'https://7735hs-mq.example.ts.net:8443',key:owner.pub};
+ const linuxNode={id:'7735hs-lab',kind:'7735hs-linux',origin:'https://7735hs-lab.example.ts.net:8443',key:pair().pub};
+ assert.deepEqual(devicesProblems([device,awaiNode,linuxNode]),[]);
+ assert.deepEqual(devicesProblems([{...awaiNode,kind:'unknown-pc'}]),['devices/0/kind']);
+ const awaiUsage={...usage,device:awaiNode.id,kind:awaiNode.kind};
+ const verified=await verifyReport(report(awaiUsage,owner),awaiNode);
+ assert.equal(verified.ok,true);
+ assert.equal(verified.usage.kind,'7735hs-awai-os');
+});
 
 const nbb=(()=>{try{execFileSync('nbb',['--version'],{stdio:'ignore'});return true;}catch{return false;}})();
 const reporter=path.join(here,'../node/usage-reporter.cljs'),fx=f=>path.join(here,'fixtures/node',f);

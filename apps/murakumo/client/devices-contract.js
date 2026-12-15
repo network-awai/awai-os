@@ -7,13 +7,14 @@ export const USAGE_OPERATION='read-usage';
 export const USAGE_PATH='/v1/murakumo/usage';
 export const usageService=id=>`awai-node-${id}`;
 const ID=/^[a-z0-9][a-z0-9-]{0,31}$/,KEY=/^[A-Za-z0-9_-]{43}$/;
+export const DEVICE_KINDS=['mac','android','7735hs-awai-os','7735hs-linux'];
 /** Problems with devices.json: [{id, kind, origin, key}] — key is the raw Ed25519 public key, base64url. */
 export function devicesProblems(devices){
  const problems=[];if(!Array.isArray(devices))return ['devices/not-a-list'];const seen=new Set();
  for(const [i,d] of devices.entries()){const at=`devices/${i}`;
   if(!d||typeof d!=='object'||Array.isArray(d)){problems.push(`${at}/shape`);continue;}
   if(!ID.test(d.id??''))problems.push(`${at}/id`);else if(seen.has(d.id))problems.push(`${at}/duplicate`);else seen.add(d.id);
-  if(!['mac','android'].includes(d.kind))problems.push(`${at}/kind`);
+  if(!DEVICE_KINDS.includes(d.kind))problems.push(`${at}/kind`);
   if(typeof d.origin!=='string'||!/^https:\/\//.test(d.origin))problems.push(`${at}/origin`);
   if(!KEY.test(d.key??''))problems.push(`${at}/key`);
   const extra=Object.keys(d).filter(k=>!['id','kind','origin','key','label'].includes(k));if(extra.length)problems.push(`${at}/unknown-field`);}
