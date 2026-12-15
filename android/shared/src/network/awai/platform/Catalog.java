@@ -40,14 +40,20 @@ public final class Catalog {
         byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), 131072);
         byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
         KeyList keys = readOnly ? StoreTrust.inspect(context) : StoreTrust.load(context);
-        JSONObject bundled=verifyMetadata(bytes,sig,keys,System.currentTimeMillis()/1000);
+        long now = System.currentTimeMillis() / 1000;
+        // AWAI-4412 (owner-approved trust rule): an expired bundled catalog still supplies the authenticated
+        // revision floor so a valid, current, signed online catalog can recover the Store, but nothing may
+        // ever be installed from an expired bundled catalog.
+        JSONObject bundledFloor = verifyBundledFloor(bytes, sig, keys);
+        boolean bundledCurrent = bundledFloor.getLong("expiresAt") > now;
+        JSONObject bundled = bundledCurrent ? verifyMetadata(bytes, sig, keys, now) : null;
         android.content.SharedPreferences saved=context.getSharedPreferences("online",0);
         JSONObject admitted=null;
         if(hasOnline(context)){
             byte[] onlineBytes=savedRaw(saved);
             byte[] onlineSig=android.util.Base64.decode(saved.getString("signature",""),android.util.Base64.DEFAULT);
             try {
-                admitted = verifyOnlineMetadata(context, onlineBytes, onlineSig, keys, System.currentTimeMillis()/1000);
+                admitted = verifyOnlineMetadata(context, onlineBytes, onlineSig, keys, now);
                 signedOnlineBytes = onlineBytes;
                 signedOnlineSignature = onlineSig;
             }
@@ -59,9 +65,10 @@ public final class Catalog {
                 if (!readOnly) saved.edit().remove("raw").remove("raw64").remove("signature").commit();
             }
         }
+        if (admitted == null && bundled == null) throw new SecurityException("catalog-expired");
         online=admitted!=null;
         value = online ? admitted : bundled;
-        if(value.getLong("revision")<Math.max(bundled.getLong("revision"),saved.getLong("highest",0)))throw new SecurityException("catalog-rollback");
+        if(value.getLong("revision")<Math.max(bundledFloor.getLong("revision"),saved.getLong("highest",0)))throw new SecurityException("catalog-rollback");
         JSONArray activeApps = value.getJSONArray("apps");
         for (int i = 0; i < activeApps.length(); i++) {
             JSONObject entry = activeApps.getJSONObject(i);
@@ -69,7 +76,7 @@ public final class Catalog {
                 throw new SecurityException("preview-offline-only");
             entry.remove("bundledDelivery");
         }
-        JSONObject local = findApp(bundled.getJSONArray("apps"), REGISTRY_ASSOC);
+        JSONObject local = bundled != null ? findApp(bundled.getJSONArray("apps"), REGISTRY_ASSOC) : null;
         JSONObject active = findApp(activeApps, REGISTRY_ASSOC);
         bundledAssoc = local != null && (active == null || sameBundle(active, local));
         if (online && bundledAssoc) {
@@ -140,8 +147,8 @@ public final class Catalog {
                     || !apk.getString("signerSha256").matches("[0-9a-f]{64}"))
                 throw new SecurityException("fdroid-catalog-artifact");
         }
-        JSONObject bundled = verifyMetadata(Integrity.read(context.getAssets().open("catalog.json"), 131072),
-                Integrity.read(context.getAssets().open("catalog.sig"), 4096), keys, now);
+        JSONObject bundled = verifyBundledFloor(Integrity.read(context.getAssets().open("catalog.json"), 131072),
+                Integrity.read(context.getAssets().open("catalog.sig"), 4096), keys);
         android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
         long revision = catalog.getLong("revision");
         long highest = saved.getLong("highest", 0);
@@ -164,6 +171,29 @@ public final class Catalog {
         for (int i = 0; i < apps.length(); i++)
             if (previewAsset(apps.getJSONObject(i).getString("id")) != null) throw new SecurityException("preview-offline-only");
     }
+    /**
+     * Verifies a bundled catalog signature and schema to extract its authenticated revision floor even
+     * after expiresAt has passed (AWAI-4412). Never used for installation; callers must still enforce
+     * expiresAt > now on any catalog admitted for use.
+     */
+    public static JSONObject verifyBundledFloor(byte[] bytes, byte[] sig, KeyList keys) throws Exception {
+        if (!keys.authentic(KeyList.CATALOG, bytes, sig)) throw new SecurityException("catalog-signature");
+        JSONObject value = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
+        if (!"itonami.store.bundled.v1".equals(value.getString("schema")) || value.getLong("revision") < 1)
+            throw new SecurityException("catalog-expired");
+        return value;
+    }
+
+    /** Authenticated revision floor from bundled catalog + saved online history, safe past bundled expiry (AWAI-4412). */
+    public static long revisionFloor(Context context, boolean readOnly) throws Exception {
+        byte[] bytes = Integrity.read(context.getAssets().open("catalog.json"), 131072);
+        byte[] sig = Integrity.read(context.getAssets().open("catalog.sig"), 4096);
+        KeyList keys = readOnly ? StoreTrust.inspect(context) : StoreTrust.load(context);
+        JSONObject bundledFloor = verifyBundledFloor(bytes, sig, keys);
+        android.content.SharedPreferences saved = context.getSharedPreferences("online", 0);
+        return Math.max(bundledFloor.getLong("revision"), saved.getLong("highest", 0));
+    }
+
     /** Verifies a catalog: a key listed for the catalog role signed it, it is current, and its entries are admitted. */
     public static JSONObject verifyMetadata(byte[] bytes,byte[] sig,KeyList keys,long now) throws Exception {
         return verifyMetadata(bytes, sig, keys, now, false);

@@ -400,8 +400,8 @@ public abstract class HostActivity extends Activity {
                 // Any number of admitted apps (AWAI-3729). Transport stays limited to the pinned URLs: an app listed
                 // without a pin is shown but cannot be fetched. Offline-only previews are refused here, not later.
                 Catalog.checkOnline(candidate);
-                Catalog current=trustedCatalog();long revision=candidate.getLong("revision");
-                if(revision<current.valueRevision())throw new SecurityException("catalog-rollback");
+                long floor=Catalog.revisionFloor(HostActivity.this,true);long revision=candidate.getLong("revision");
+                if(revision<floor)throw new SecurityException("catalog-rollback");
                 OnlinePins pins;
                 try(InputStream pinsStream=getAssets().open("online-pins.json")){
                     pins=OnlinePins.parse(new String(Integrity.read(pinsStream,OnlinePins.MAX_BYTES),StandardCharsets.UTF_8),id->{Catalog.assetFor(id);Catalog.onlineFileFor(id);});
