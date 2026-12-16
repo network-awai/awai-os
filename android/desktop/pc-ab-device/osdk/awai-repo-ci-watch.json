@@ -2,6 +2,7 @@
   "schema": "awai-repo-ci-watch.v1",
   "note": "Repositories whose .awai/ci.json jobs the 21mbp watch agent runs on gad for every open same-repo PR head and the default-branch head. Adding a repository is one line here, a merge and `awai-repo-ci-watch.mts install`.",
   "repos": [
-    "network-awai/cloud-murakumo"
+    "network-awai/cloud-murakumo",
+    "network-awai/app-itonami-yamata"
   ]
 }
