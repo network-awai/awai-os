@@ -816,7 +816,11 @@ open(sys.argv[1], "wb").write(d)
   assert.match(readFileSync(path.join(String(mrRes.out), "ram/init"), "utf8"), /MISC RECOVERY STARTED/);
 });
 
-test("AWAI-4377 Python steps direct execution: stage-brave-apk, stage-setupwizard-apk, ab-packaging-check", () => {
+/** ab-packaging-check drives GNU make on fixture makefiles; a host or CI image without make cannot run it. */
+const HAS_MAKE = (() => { try { execFileSync("make", ["--version"], { stdio: "ignore" }); return true; } catch { return false; } })();
+
+test("AWAI-4377 Python steps direct execution: stage-brave-apk, stage-setupwizard-apk, ab-packaging-check",
+  { skip: HAS_MAKE ? false : "no make on this host: ab-packaging-check runs make on its fixtures" }, () => {
   // stage-brave-apk on a real temp git repo + fake Android tools
   const bRoot = mkdtempSync(path.join(tmpdir(), "brave-test-"));
   const dev = path.join(bRoot, "src/device/mainline/generic"), bTools = path.join(bRoot, "tools");
