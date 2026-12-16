@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { classify, consumersOf, decide, decideImage, decideReserve, lineage, diff, gitKnown, leaves, parseProbe, PROBE_SCRIPT, refConsumers, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
+import { classify, consumersOf, decide, decideImage, inventoryDecision, zoneOf, decideReserve, lineage, diff, gitKnown, leaves, parseProbe, PROBE_SCRIPT, refConsumers, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
 
 const G = 1024 ** 3;
 const base = { bytes: 10 * G, ageHours: 100, merged: null, liveAgent: false, uniqueWip: null, regenerable: false, protectedBy: null } as const;
@@ -202,4 +202,12 @@ test("the image probe lists images of 1 GiB or more with their siblings", () => 
     const p = parseProbe("gad", execFileSync("sh", ["-s", "--", `i|${t}/*`], { input: PROBE_SCRIPT, encoding: "utf8" }));
     assert.deepEqual(p.images!.map((i) => [i.path.slice(t.length), i.siblings.map((x) => x.slice(t.length))]), [["/a-work.img", ["/a-work.img.receipt"]]]);
   } finally { rmSync(t, { recursive: true, force: true }); }
+});
+
+test("zones follow apex#458: kind first, then the folder layout; anything else is misplaced", () => {
+  const z = (kind: any, path: string) => zoneOf({ kind, path });
+  assert.deepEqual([z("worktree", "/Users/a/github/wt/codex/t"), z("worktree", "/Users/a/github/workspaces/claude/x"), z("branch", "/Users/a/github/network-awai/awai-os#branch:b"),
+    z("evidence", "/x/.agent-output"), z("build", "/x/out"), z("vm", "/x/.lima"), z("session", "/x/.codex"), z("other", "/Users/a/stray")],
+    ["task-worktree", "workspace", "canonical-checkout", "evidence", "build-output", "vm-build-image", "agent-state", "misplaced"]);
+  assert.deepEqual(["remove", "ship", "keep"].map((a) => inventoryDecision(a as any)), ["release", "ship", "keep"]);
 });

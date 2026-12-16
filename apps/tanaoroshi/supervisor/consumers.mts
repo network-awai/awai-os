@@ -20,6 +20,7 @@ export type Consumer = {
   regenerable: boolean; protectedBy: string | null; basis: string; score: number; safe: boolean;
   /** The decision rule's verdict on this consumer (decide below), recorded with its evidence. */
   decision?: Decision;
+  zone?: string;
 };
 /** ship: unpushed or unmerged work; push it to a branch or draft PR first, then it can be released (shipped = done). */
 export type Decision = { action: "remove" | "keep" | "ship"; rule: string; reason: string; rebuild: "low" | "medium" | "high" | "none"; via: "rm" | "collect" | null };
@@ -149,6 +150,19 @@ export function decideImage(host: string, volume: string, img: Image, now: numbe
   return keep("missing-data", "no evidence that its result is kept elsewhere (receipt, archive, newer image)");
 }
 
+/** Canonical zone ids and inventory decisions: network-awai/network-awai-apex#458 (ontology/domains/handan-work.kotoba). */
+export type Zone = "canonical-checkout" | "task-worktree" | "workspace" | "evidence" | "cache" | "build-output" | "vm-build-image" | "archive" | "model" | "personal" | "agent-state" | "app-data" | "system" | "container" | "misplaced";
+export function zoneOf(c: { kind: Kind; path: string }): Zone {
+  const byKind: Partial<Record<Kind, Zone>> = { evidence: "evidence", cache: "cache", build: "build-output", vm: "vm-build-image", model: "model", cas: "archive", session: "agent-state", database: "app-data", user: "personal", system: "system" };
+  if (byKind[c.kind]) return byKind[c.kind]!;
+  if (/\/github\/wt\/[^/]+\/[^/]+/.test(c.path)) return "task-worktree";
+  if (/\/github\/workspaces\//.test(c.path)) return "workspace";
+  if (/\/github\/[^/]+\/[^/]+(#|$)/.test(c.path)) return "canonical-checkout";
+  return "misplaced";
+}
+/** remove is the apex Inventory decision release. */
+export const inventoryDecision = (a: Decision["action"] | "remove" | "keep") => (a === "remove" ? "release" : a);
+
 /** Put the verdict on every consumer of a snapshot, from the snapshot's own volume readings. */
 export function decideAll(s: Snapshot): Snapshot {
   const free = new Map(s.volumes.map((v) => [v.id, v.freeGiB]));
@@ -156,7 +170,7 @@ export function decideAll(s: Snapshot): Snapshot {
   // An image is attached if any host names it: an nbd or VM client may run on another host than the file.
   const uses = (s.uses ?? []).map((u) => u.use), all = (s.images ?? []).map((i) => ({ host: i.host, img: i })), at = Date.parse(s.at);
   const imageDecisions = (s.images ?? []).map((i) => decideImage(i.host, i.volume, i, at, uses, all));
-  return { ...s, consumers: s.consumers.map((c) => ({ ...c, decision: decide(c, free.get(c.volume) ?? null) })), volumeDecisions, imageDecisions };
+  return { ...s, consumers: s.consumers.map((c) => ({ ...c, zone: zoneOf(c), decision: decide(c, free.get(c.volume) ?? null) })), volumeDecisions, imageDecisions };
 }
 
 /** Keep the deepest entries: a directory whose descendant is also listed would count the same bytes twice. */
@@ -367,7 +381,8 @@ export function summary(s: Snapshot, d: ReturnType<typeof diff>, top = 25) {
   const per = (v: Volume) => { const cs = s.consumers.filter((c) => c.volume === v.id); return { ...v, consumers: cs.length, safeBytes: cs.filter((c) => c.safe).reduce((a, c) => a + c.bytes, 0), protectedBytes: cs.filter((c) => c.protectedBy).reduce((a, c) => a + c.bytes, 0) }; };
   return { at: s.at, hosts: s.hosts, volumes: s.volumes.map(per), top: [...s.consumers].filter((c) => c.score > 0).sort((a, b) => b.score - a.score || b.bytes - a.bytes).slice(0, top),
     decisions: s.consumers.filter((c) => c.decision && (c.decision.action === "remove" || c.bytes >= 10 * GiB)).sort((a, b) => b.bytes - a.bytes).slice(0, top * 2)
-      .map((c) => ({ id: c.id, bytes: c.bytes, kind: c.kind, ageHours: c.ageHours, ...c.decision })),
+      .map((c) => ({ id: c.id, bytes: c.bytes, kind: c.kind, zone: c.zone, ageHours: c.ageHours, ...c.decision, inventory: inventoryDecision(c.decision!.action) })),
+    zones: Object.entries(s.consumers.reduce((a, c) => { const z = c.zone ?? zoneOf(c); a[`${c.host}|${z}`] = (a[`${c.host}|${z}`] ?? 0) + c.bytes; return a; }, {} as Record<string, number>)).map(([k, bytes]) => ({ host: k.split("|")[0], zone: k.split("|")[1], bytes })).sort((a, b) => b.bytes - a.bytes),
     volumeDecisions: s.volumeDecisions ?? [], imageDecisions: s.imageDecisions ?? [],
     largestProtected: [...s.consumers].filter((c) => c.protectedBy).sort((a, b) => b.bytes - a.bytes).slice(0, top).map((c) => ({ id: c.id, bytes: c.bytes, kind: c.kind, protectedBy: c.protectedBy })),
     diff: { from: d.from, to: d.to, hours: d.hours, volumes: d.volumes, writers: d.writers.slice(0, top), growth: d.growth.slice(0, top) } };
