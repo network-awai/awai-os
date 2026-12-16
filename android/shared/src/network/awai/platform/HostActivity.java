@@ -320,10 +320,13 @@ public abstract class HostActivity extends Activity {
         JSONArray out=new JSONArray();Set<String> seen=new HashSet<>();
         // AWAI-4358 (D13): Home does not list (or launch) itself; its own screens open through their own bridge calls.
         for(ResolveInfo r:found){String id=r.activityInfo.packageName;if("home".equals(mode())&&getPackageName().equals(id))continue;if(!seen.add(id))continue;
-            JSONObject item=new JSONObject();item.put("id",id);item.put("label",labels.get(r));
-            item.put("icon",ORIGIN+"/awai/app-icon/"+id+"/"+Integer.toHexString(String.valueOf(r.activityInfo.applicationInfo.sourceDir).hashCode()));
+            // codex:awaios-polyglot-osdk: each entry is a HomeApp of the generated ontology types (the schema the page's
+            // @osdk/client engine uses); the bridge still sends the same id/label/icon/paused entry.
             // AWAI-4358 D77: a paused (suspended) app looked like any other until it was opened; Home marks it as launchers do.
-            item.put("paused",(r.activityInfo.applicationInfo.flags&android.content.pm.ApplicationInfo.FLAG_SUSPENDED)!=0);out.put(item);
+            network.awai.osdk.home.HomeApp app=HomeObjects.app(id,labels.get(r),
+                ORIGIN+"/awai/app-icon/"+id+"/"+Integer.toHexString(String.valueOf(r.activityInfo.applicationInfo.sourceDir).hashCode()),
+                (r.activityInfo.applicationInfo.flags&android.content.pm.ApplicationInfo.FLAG_SUSPENDED)!=0);
+            out.put(new JSONObject(HomeObjects.hostEntry(app)));
         }cachedApps=out;return out;
     }
     private static final java.util.concurrent.ConcurrentHashMap<String,byte[]> iconCache=new java.util.concurrent.ConcurrentHashMap<>();

@@ -116,6 +116,27 @@ class FleetServerTest(unittest.TestCase):
         self.assertEqual(self.get("/units.json")[0], 404)
         self.assertEqual(self.get("/report/a;reboot")[0], 400)
 
+    def test_install_steps_are_fleet_ontology_objects(self):
+        """codex:awaios-polyglot-osdk: the generated fleet client types the steps, with fleet-ops' stepId and time."""
+        # Values from fleet-ops.mts sync-install-steps for the same event (sha256 slice, Date.toISOString()).
+        step = self.fleet.install_step("7735hs-610001", "writing", "10.10.10.31", "2026-12-16T10:20:30+0900")
+        self.assertIsInstance(step, server_mod.osdk.FleetInstallStep)
+        self.assertEqual(step.to_dict(), {"stepId": "7735hs-610001.a0fc7c5b4b7b1e30", "unitId": "7735hs-610001",
+                                          "step": "writing", "sender": "10.10.10.31", "at": "2026-12-16T01:20:30.000Z"})
+        self.fleet.check_install_step(step)
+        raw, _ = units.probe()
+        self.post(raw)
+        self.assertEqual(self.get("/report/writing?unit=7735hs-610001")[0], 200)
+        self.assertEqual(self.get("/report/fetching")[0], 200)  # no unit: an event, not a FleetInstallStep
+        code, body = self.get("/install-steps?unit=7735hs-610001")
+        self.assertEqual(code, 200)
+        listed = json.loads(body)["data"]
+        self.assertEqual([s["step"] for s in listed], ["probe-registered", "writing"])
+        self.assertTrue(all(s["stepId"].startswith("7735hs-610001.") and s["at"].endswith("Z") for s in listed))
+        self.assertEqual(self.get("/install-steps")[0], 400)
+        with self.assertRaises(server_mod.osdk.OsdkError):
+            server_mod.osdk.FleetInstallStep(step_id="", unit_id="u")
+
     def test_wipe_needs_an_approval_for_this_unit_and_disk(self):
         _, probe = units.probe()
         guid = "1111AAAA-2222-4333-8444-555566667777"
