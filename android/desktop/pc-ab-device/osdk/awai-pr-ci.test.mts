@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { doneReposFromLedger, throttleWaitMs, AWAI_BOT_BRANCHES, AWAI_PR_CI_STATUS_CONTEXT, buildReceipt, buildSandboxRunArgs, buildStatusPayload, evaluateAdmission, evaluateMergeEligibility, evaluateRepoScope, gadDeviceDecision, isGeneratorWorkflow, migrationPrBody, onlyConcurrencyRefused, parsePrRef, redact, type GadProbe } from "./awai-pr-ci.mts";
+import { buildLaunchdPlist, doneReposFromLedger, throttleWaitMs, LAUNCHD_LABEL_PREFIX, AWAI_BOT_BRANCHES, AWAI_PR_CI_STATUS_CONTEXT, buildReceipt, buildSandboxRunArgs, buildStatusPayload, evaluateAdmission, evaluateMergeEligibility, evaluateRepoScope, gadDeviceDecision, isGeneratorWorkflow, migrationPrBody, onlyConcurrencyRefused, parsePrRef, redact, type GadProbe } from "./awai-pr-ci.mts";
 import {
   classifyCheckRunFailure,
   detectGithubHostedRunners,
@@ -209,4 +209,22 @@ test("doneReposFromLedger resumes: merged and terminal codes are done, errors an
   ].join("\n");
   const done = doneReposFromLedger(ledger);
   assert.deepEqual([...done.entries()].sort(), [["cloud-itonami/a", "MIGRATED"], ["cloud-itonami/c", "ABSENT"]]);
+});
+
+test("launchd lane plist: KeepAlive off, RunAtLoad, minimal env, escaped args, safe label", () => {
+  const p = buildLaunchdPlist({
+    lane: "e",
+    programArguments: ["/opt/homebrew/bin/node", "/x/awai-pr-ci.mts", "migrate-batch", "--repos-file", "/w/a&b.json"],
+    workingDirectory: "/x",
+    out: "/w/lane-e.jsonl.out",
+    home: "/Users/u",
+    path: "/usr/bin:/bin",
+  });
+  assert.match(p, new RegExp(`<key>Label</key><string>${LAUNCHD_LABEL_PREFIX.replace(/\./g, "\\.")}e</string>`));
+  assert.match(p, /<key>KeepAlive<\/key><false\/>/);
+  assert.match(p, /<key>RunAtLoad<\/key><true\/>/);
+  assert.match(p, /<string>\/w\/a&amp;b\.json<\/string>/);
+  assert.match(p, /<key>EnvironmentVariables<\/key><dict><key>HOME<\/key><string>\/Users\/u<\/string><key>PATH<\/key><string>\/usr\/bin:\/bin<\/string><\/dict>/);
+  assert.doesNotMatch(p, /ORCA_|TOKEN|SECRET/);
+  assert.throws(() => buildLaunchdPlist({ lane: "../x", programArguments: [], workingDirectory: "/", out: "/o", home: "/h", path: "/p" }));
 });

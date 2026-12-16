@@ -21,7 +21,10 @@
 //   node awai-pr-ci.mts migrate-batch --repos-file <{repos:[]}> [--execute] [--merge] [--min-rate 600]
 //                       [--ledger <file.jsonl>] [--skip-ledger <file.jsonl>]... [--passes 1] [--admit-retries 30]
 //   node awai-pr-ci.mts migrate-detach --repos-file <file> --ledger <file.jsonl> [same flags]
-//     (migrate-batch in its own session: survives the terminal or worker that started it; resumes from --ledger)
+//     (migrate-batch in its own session; NOT enough under Orca: the relay kills the worker's whole process tree)
+//   node awai-pr-ci.mts migrate-launchd --label <lane> --repos-file <file> --ledger <file.jsonl> [same flags]
+//     (migrate-batch as a launchd user agent, KeepAlive off: launchd is its parent, so no worker teardown reaches it;
+//      resumes from --ledger; remove with launchctl bootout gui/<uid>/network.awai.ci-migrate.<lane>)
 //   node awai-pr-ci.mts list-bot-prs [--org cloud-itonami]
 //
 // Zero .sh / .mjs. Never touches port 8788, *.gftd.*, mithril-lang, or non-owned orgs.
@@ -29,6 +32,8 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, closeSync, existsSync, openSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -916,7 +921,7 @@ async function migrateBatch(repos: string[], args: string[]): Promise<number> {
   return summary.failed.length === 0 ? 0 : 1;
 }
 
-/** Start migrate-batch in a new session (setsid) with stdio on files, so it outlives this terminal. */
+/** Start migrate-batch in a new session (setsid) with stdio on files. Survives SIGHUP, but not an Orca relay teardown, which SIGKILLs the whole worker tree (use migrate-launchd there). */
 function migrateDetach(args: string[]): void {
   const ledger = flag(args, "--ledger");
   if (!ledger || !flag(args, "--repos-file")) {
@@ -932,6 +937,72 @@ function migrateDetach(args: string[]): void {
   closeSync(out);
   writeFileSync(`${ledger}.pid`, `${child.pid}\n`);
   console.log(JSON.stringify({ detached: true, pid: child.pid, ledger, out: `${ledger}.out` }));
+}
+
+export const LAUNCHD_LABEL_PREFIX = "network.awai.ci-migrate." as const;
+
+const xmlEscape = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * launchd user-agent plist for one migrate-batch lane: RunAtLoad, KeepAlive off (a lane that ends stays ended;
+ * the ledger, not launchd, makes a restart resume), stdout/stderr on <ledger>.out, and an explicit minimal
+ * environment, so no Orca session variable or secret is copied into the agent.
+ */
+export function buildLaunchdPlist(o: { lane: string; programArguments: string[]; workingDirectory: string; out: string; home: string; path: string }): string {
+  if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(o.lane)) throw new Error(`lane label must match [a-z0-9-]{1,32}: ${o.lane}`);
+  const str = (v: string) => `<string>${xmlEscape(v)}</string>`;
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0">',
+    "<dict>",
+    `  <key>Label</key>${str(LAUNCHD_LABEL_PREFIX + o.lane)}`,
+    `  <key>ProgramArguments</key><array>${o.programArguments.map(str).join("")}</array>`,
+    `  <key>WorkingDirectory</key>${str(o.workingDirectory)}`,
+    `  <key>EnvironmentVariables</key><dict><key>HOME</key>${str(o.home)}<key>PATH</key>${str(o.path)}</dict>`,
+    "  <key>RunAtLoad</key><true/>",
+    "  <key>KeepAlive</key><false/>",
+    "  <key>ProcessType</key><string>Standard</string>",
+    `  <key>StandardOutPath</key>${str(o.out)}`,
+    `  <key>StandardErrorPath</key>${str(o.out)}`,
+    "</dict>",
+    "</plist>",
+    "",
+  ].join("\n");
+}
+
+/** Install the lane as ~/Library/LaunchAgents/network.awai.ci-migrate.<lane>.plist and bootstrap it in gui/<uid>. */
+function migrateLaunchd(args: string[]): void {
+  const lane = flag(args, "--label");
+  const ledgerArg = flag(args, "--ledger");
+  const reposArg = flag(args, "--repos-file");
+  if (!lane || !ledgerArg || !reposArg) {
+    console.error("--label <lane> --repos-file <file> --ledger <file.jsonl> required");
+    process.exit(2);
+  }
+  const ledger = resolve(ledgerArg);
+  const rest = args.slice(1).filter((_, i, a) => a[i] !== "--label" && a[i - 1] !== "--label");
+  const abs = rest.map((a, i) => (["--ledger", "--repos-file", "--skip-ledger"].includes(rest[i - 1] ?? "") ? resolve(a) : a));
+  const script = realpathSync(fileURLToPath(import.meta.url));
+  const label = LAUNCHD_LABEL_PREFIX + lane;
+  const plist = buildLaunchdPlist({
+    lane,
+    programArguments: [process.execPath, ...process.execArgv, script, "migrate-batch", ...abs],
+    workingDirectory: dirname(script),
+    out: `${ledger}.out`,
+    home: homedir(),
+    path: "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+  });
+  const file = join(homedir(), "Library", "LaunchAgents", `${label}.plist`);
+  const domain = `gui/${process.getuid?.() ?? 501}`;
+  spawnSync("launchctl", ["bootout", `${domain}/${label}`]);
+  writeFileSync(file, plist);
+  const boot = spawnSync("launchctl", ["bootstrap", domain, file], { encoding: "utf8" });
+  const info = spawnSync("launchctl", ["print", `${domain}/${label}`], { encoding: "utf8" });
+  const pid = Number(/\bpid = (\d+)/.exec(info.stdout ?? "")?.[1] ?? 0) || null;
+  if (pid) writeFileSync(`${ledger}.pid`, `${pid}\n`);
+  console.log(JSON.stringify({ ok: boot.status === 0, launchd: label, plist: file, pid, ledger, out: `${ledger}.out`, err: boot.stderr?.trim() || undefined }));
+  if (boot.status !== 0) process.exit(1);
 }
 
 function main(): void {
@@ -984,6 +1055,10 @@ function main(): void {
     }
     console.log(JSON.stringify({ summary }));
     process.exit(summary.failed.length === 0 ? 0 : 1);
+  }
+  if (cmd === "migrate-launchd") {
+    migrateLaunchd(args);
+    return;
   }
   if (cmd === "migrate-detach") {
     migrateDetach(args);
