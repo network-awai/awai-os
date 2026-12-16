@@ -134,13 +134,13 @@ class QaStoreBuild(unittest.TestCase):
         self.assert_qa_build()
 
     def test_full_build_keeps_home_yotei_and_torihiki(self):
-        self.invoke(qa=False)
+        self.invoke('--in-repo-yotei', qa=False)
         self.assertEqual(self.calls, [('probe',), ('apk', 'network.itonami.yotei'), ('apk', 'network.itonami.torihiki'),
                                      ('catalog', ['network.itonami.yotei', 'network.itonami.torihiki']),
                                      ('apk', 'network.awai.store'), ('apk', 'network.awai.home')])
 
     def test_ordinary_store_only_keeps_yotei_and_torihiki(self):
-        self.invoke('--store-only', qa=False)
+        self.invoke('--store-only', '--in-repo-yotei', qa=False)
         self.assertEqual(self.calls, [('probe',), ('apk', 'network.itonami.yotei'), ('apk', 'network.itonami.torihiki'),
                                      ('catalog', ['network.itonami.yotei', 'network.itonami.torihiki']),
                                      ('apk', 'network.awai.store')])

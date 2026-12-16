@@ -191,7 +191,7 @@ def main():
             out_dir = tmp_path / f'out_{label}'
             pin_file.write_bytes(bad_raw)
             r = subprocess.run(
-                [sys.executable, str(ROOT / 'android/build.py'), '--store-only', '--skip-cljs',
+                [sys.executable, str(ROOT / 'android/build.py'), '--store-only', '--skip-cljs', '--in-repo-yotei',
                  '--online-pins', str(pin_file), '--out', str(out_dir)],
                 capture_output=True, text=True,
             )

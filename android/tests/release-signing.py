@@ -25,7 +25,7 @@ def main():
         checks.append({'check': name, 'ok': bool(ok)} | ({'detail': detail} if detail and not ok else {}))
 
     def build(out, extra, env):
-        return subprocess.run([sys.executable, str(ROOT / 'android/build.py'), '--version', '1', '--skip-cljs',
+        return subprocess.run([sys.executable, str(ROOT / 'android/build.py'), '--version', '1', '--skip-cljs', '--in-repo-yotei',
                                '--sdk', str(a.sdk), '--java', str(a.java), '--out', str(out), *extra],
                               capture_output=True, text=True, env=env)
 

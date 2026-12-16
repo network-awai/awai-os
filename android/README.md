@@ -37,6 +37,20 @@ python3 android/build-tests.py --version 1
 
 Account linking also requires the owning shell’s lockfile-pinned npm dependencies: run `npm ci` inside `otehon/shell` before building. `android/build-identity.mjs` bundles the existing awai.link.v1 verifier, device-key custody and QR renderer; the canonical runtime stays an external, digest-checked module. `--home-only` builds Home without rebuilding Store/Yotei.
 
+### Yotei from app-yotei (codex:awai-app-android-pkg-wamei)
+
+The Store bundles Yotei from [network-awai/app-yotei](https://github.com/network-awai/app-yotei). A full or `--store-only` build needs both APKs:
+
+```sh
+python3 android/build.py --version 3 --skip-cljs \
+  --yotei-apk <app-yotei network.awai.yotei APK> \
+  --yotei-handover-apk <app-yotei AWAI_PACKAGE_ROLE=legacy network.itonami.yotei APK>
+```
+
+The catalog lists `network.awai.yotei` (`packages/awai-yotei.apk`) and the final `network.itonami.yotei` handover build (`packages/yotei.apk`), which moves an existing install's data to the new ID. Each APK must have exactly the expected package, the development identity as its only signer, no `INTERNET` permission, the package-handover wiring for its role (`network.awai.permission.PACKAGE_HANDOVER`, `<package>.agenda`, and for the old ID `network.itonami.yotei.handover`), and at most 40 MiB. The listed version is read from the APK. The in-repo `android/yotei` build is now only the closed-QA fixture and an explicit development fallback (`--in-repo-yotei`).
+
+The published Store catalog (`store/distribution/*`, `store/latest/pointer-envelope.json`) still lists the retired ID. A revision with the new IDs needs the catalog key to be held by the 21mbp host keystore and registered for keystore-signed releases (owner-gates rule 17). On 2026-12-16 the catalog key was a PKCS#12 file (`~/.android/awai-store-dev/catalog.p12`) and `evaluateKeystoreSignedRelease` returned `fail-closed-block`. That run did not sign or publish a revision and did not create a key.
+
 ### Signing key and release builds (AWAI-3761)
 
 By default `build.py` signs the APKs and the catalog with the local Android debug identity and builds debuggable APKs, as before (`signing: local-android-debug-only`). Another key is given with three options together:
