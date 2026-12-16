@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, pendingRepoCiJobs, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, pendingRepoCiJobs, publicStageFetch, publicTarballUrl, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -100,4 +100,18 @@ test("the gad stage timeout is sized from the tarball, or set by AWAI_REPO_CI_ST
   assert.equal(stageTimeoutMs(1, { AWAI_REPO_CI_STAGE_TIMEOUT_SEC: "1800" }), 1_800_000);
   assert.equal(stageTimeoutMs(1, { AWAI_REPO_CI_STAGE_TIMEOUT_SEC: "" }), 300_000);
   for (const bad of ["59", "14401", "10m", "-1"]) assert.throws(() => stageTimeoutMs(1, { AWAI_REPO_CI_STAGE_TIMEOUT_SEC: bad }), /60\.\.14400/);
+});
+
+test("a public repository is fetched by gad over HTTPS and its tarball's commit id must be the target SHA", () => {
+  const sha = "2247ce3dc2cb759182940120e86d504c0de085e0";
+  assert.equal(publicTarballUrl("kotoba-lang/amu", sha), `https://codeload.github.com/kotoba-lang/amu/tar.gz/${sha}`);
+  assert.throws(() => publicTarballUrl("kotoba-lang/amu;rm", sha));
+  assert.throws(() => publicTarballUrl("kotoba-lang/amu", "main"));
+  assert.throws(() => publicTarballUrl("../x/amu", sha));
+  const s = publicStageFetch("kotoba-lang/amu", sha, "/dev/shm/awai-repo-ci/rci-x", 900);
+  assert.match(s, /curl -fsSL --proto =https --max-time 900 /);
+  assert.ok(s.includes(`git get-tar-commit-id)" = '${sha}'`), s);
+  // the commit-id check runs before the extraction, and the download is removed afterwards
+  assert.ok(s.indexOf("get-tar-commit-id") < s.indexOf("tar -xz"));
+  assert.ok(s.trimEnd().endsWith(".src.tgz'"), s);
 });
