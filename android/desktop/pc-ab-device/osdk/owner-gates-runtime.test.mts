@@ -39,6 +39,7 @@ function fakeGates(decision: "agent-autonomous-execute" | "fail-closed-block" | 
     evaluateOwnedDeviceVerification: (i) => result("device", i),
     evaluateAdrTransition: (i) => result("adr", i),
     evaluateAdrRegistry: (i) => result("identity", i),
+    evaluateExternalUserRecruitment: (i) => result("recruitment", i),
   };
   return { og, calls };
 }

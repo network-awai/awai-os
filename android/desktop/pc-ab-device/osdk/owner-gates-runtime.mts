@@ -58,6 +58,7 @@ export interface OwnerGates {
   evaluateOwnedDeviceVerification(input: Record<string, unknown>, now?: Date): OwnerGateResult;
   evaluateAdrTransition(input: Record<string, unknown>, now?: Date): OwnerGateResult;
   evaluateAdrRegistry(input: Record<string, unknown>, now?: Date): OwnerGateResult;
+  evaluateExternalUserRecruitment(input: Record<string, unknown>, now?: Date): OwnerGateResult;
 }
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
