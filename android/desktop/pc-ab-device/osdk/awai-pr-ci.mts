@@ -33,6 +33,7 @@ import {
   classifyCheckRunFailure,
   type CiExecutionPlaneDecision,
 } from "./pipeline-functions.mts";
+import { abiOf, evaluateRunnerDevice, loadOwnerGates, type DeviceInventory, type OwnerGateResult, type OwnerGates } from "./owner-gates-runtime.mts";
 
 export const AWAI_PR_CI_SCHEMA = "awai-pr-ci-receipt.v1" as const;
 export const AWAI_PR_CI_STATUS_CONTEXT = "awai-vm/osdk-check" as const;
@@ -62,6 +63,10 @@ export const GAD_HOST = {
   user: "1000:1000",
   ledger: "/home/gad/.local/state/itonami-vm/awai-pr-ci-ledger.jsonl",
   ontologicLedger: "/home/gad/.local/state/itonami-vm/ontologic-fleet-ledger.jsonl",
+  /** Inventory (棚卸し) record of gad itself; on gad only, never committed (it holds the serial hash). */
+  inventory: "/home/gad/.local/state/itonami-vm/device-inventory.json",
+  /** The Lab LAN prefix (fleet-ops FLEET_SUBNETS 10.10.10.0/24). */
+  labLanPrefix: "10.10.10.",
 } as const;
 
 export const SANDBOX_LIMITS = {
@@ -113,6 +118,16 @@ export interface GadProbe {
   dockerOk: boolean;
   toolchainOk: boolean;
   murakumoHealthy: boolean;
+  /** Content id of GAD_HOST.image on gad (`sha256:<hex>`), "" when absent. */
+  imageId: string;
+  /** sha256 of gad's /etc/machine-id, computed on gad (the raw id never leaves it). */
+  serialSha256: string;
+  /** `uname -m` on gad. */
+  machine: string;
+  /** gad has an address inside FLEET_SUBNETS (the Lab LAN). */
+  onLabLan: boolean;
+  /** gad's inventory record (GAD_HOST.inventory), null when absent or unreadable. */
+  inventory: DeviceInventory | null;
 }
 
 export interface AdmissionGate {
@@ -127,8 +142,52 @@ export interface AdmissionResult {
   digest: string;
 }
 
-/** 6-gate execution admission (scope, host, memory/Murakumo headroom, storage, concurrency, egress/secrets). */
-export function evaluateAdmission(ref: PrRef, probe: GadProbe, hostId: string = GAD_HOST.hostId): AdmissionResult {
+/** Stop conditions of every run: resource caps and per-gate timeouts are set, and teardown always runs. */
+export const STOP_CONDITIONS_DEFINED: boolean =
+  SANDBOX_LIMITS.memoryMb > 0 && SANDBOX_LIMITS.cpus > 0 && SANDBOX_LIMITS.pidsLimit > 0 && SANDBOX_LIMITS.maxConcurrentRuns > 0;
+
+/**
+ * Owner-gates evaluators (west-manifest owner-gates-policy.mts), loaded and pin-checked before main runs.
+ * null when the checkout is missing or differs from the pin: every run then stays VALIDATE_ONLY.
+ */
+let ownerGates: OwnerGates | null = null;
+let ownerGatesError = "owner-gates evaluators not loaded";
+
+export async function initOwnerGates(load: () => Promise<OwnerGates> = () => loadOwnerGates()): Promise<boolean> {
+  try {
+    ownerGates = await load();
+    return true;
+  } catch (e) {
+    ownerGates = null;
+    ownerGatesError = e instanceof Error ? e.message : String(e);
+    return false;
+  }
+}
+
+/** The standing owned-device approval (owner decision 2026-12-16) for running on gad, as decided by the evaluator. */
+export function gadDeviceDecision(probe: GadProbe, og: OwnerGates | null = ownerGates, now: Date = new Date()): OwnerGateResult | { decision: "fail-closed-block"; requiresOwner: false; reasons: string[]; digest: null } {
+  if (!og) return { decision: "fail-closed-block", requiresOwner: false, reasons: [ownerGatesError], digest: null };
+  return evaluateRunnerDevice(og, {
+    operation: "runtime-verification",
+    deviceRegistryId: "gad",
+    imageTag: GAD_HOST.image,
+    imageId: probe.imageId,
+    toolchainOk: probe.reachable && probe.dockerOk && probe.toolchainOk,
+    stopConditionsDefined: STOP_CONDITIONS_DEFINED,
+    onLabLan: probe.onLabLan,
+    inventory: probe.inventory,
+    observed: { serialSha256: probe.serialSha256, abi: abiOf(probe.machine) },
+    observedAt: now.toISOString(),
+  }, now);
+}
+
+export type DeviceDecision = ReturnType<typeof gadDeviceDecision>;
+
+/**
+ * 7-gate execution admission (scope, host, memory/Murakumo headroom, storage, concurrency, egress/secrets,
+ * owned-device verification by the owner-gates evaluator).
+ */
+export function evaluateAdmission(ref: PrRef, probe: GadProbe, hostId: string = GAD_HOST.hostId, device: DeviceDecision | null = null): AdmissionResult {
   const scope = evaluateRepoScope(ref);
   const needGiB =
     SANDBOX_LIMITS.memoryMb / 1024 + SANDBOX_LIMITS.minReclaimableGiBAfterAlloc + SANDBOX_LIMITS.murakumoReserveGiB;
@@ -158,6 +217,13 @@ export function evaluateAdmission(ref: PrRef, probe: GadProbe, hostId: string = 
       id: "g6-egress-off-zero-secrets",
       passed: true,
       detail: "docker --network=none, zero env secrets, hostMountsCount(mac)=0, macosWorktreesCreated=0",
+    },
+    {
+      id: "g7-owned-device-verification",
+      passed: device?.decision === "agent-autonomous-execute",
+      detail: device
+        ? `owner-gates ${device.decision}${device.digest ? ` ${device.digest.slice(0, 16)}` : ""}${device.reasons.length && device.decision !== "agent-autonomous-execute" ? `: ${device.reasons.join("; ")}` : ""}`
+        : "owner-gates device decision missing",
     },
   ];
   const admitted = gates.every((g) => g.passed);
@@ -375,6 +441,28 @@ export function q(s: string): string {
   return `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
+export function parseInventory(b64: string | undefined): DeviceInventory | null {
+  if (!b64) return null;
+  try {
+    const v = JSON.parse(Buffer.from(b64, "base64").toString("utf8")) as DeviceInventory;
+    return typeof v === "object" && v !== null && typeof v.inventoryId === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The inventory record of gad as observed now (written once by `inventory-gad --execute`). */
+export function inventoryFromProbe(probe: GadProbe, now: Date = new Date()): DeviceInventory {
+  return {
+    inventoryId: "gad",
+    accessChannel: "lab-lan",
+    serialSha256: probe.serialSha256,
+    abi: abiOf(probe.machine),
+    imageSha256: probe.imageId.startsWith("sha256:") ? probe.imageId.slice("sha256:".length) : "",
+    inventoriedAt: now.toISOString(),
+  };
+}
+
 export function probeGad(): GadProbe {
   const script = [
     "awk '/MemAvailable/{printf \"mem=%.2f\\n\", $2/1048576}' /proc/meminfo",
@@ -382,6 +470,11 @@ export function probeGad(): GadProbe {
     "df -k / | awk 'NR==2{printf \"root=%.2f\\n\", $4/1048576}'",
     "echo active=$(docker ps -q --filter label=awai.pr-ci=1 2>/dev/null | wc -l)",
     `docker image inspect ${q(GAD_HOST.image)} >/dev/null 2>&1 && echo docker=1 || echo docker=0`,
+    `echo image=$(docker image inspect --format '{{.Id}}' ${q(GAD_HOST.image)} 2>/dev/null)`,
+    "echo serial=$(sha256sum /etc/machine-id 2>/dev/null | cut -d' ' -f1)",
+    "echo machine=$(uname -m)",
+    `ip -4 -o addr show 2>/dev/null | grep -q ${q(` ${GAD_HOST.labLanPrefix}`)} && echo lablan=1 || echo lablan=0`,
+    `echo inventory=$(base64 -w0 ${q(GAD_HOST.inventory)} 2>/dev/null)`,
     `test -x ${q(GAD_HOST.toolchainNodeModules)}/.bin/tsc && test -x ${q(GAD_HOST.nodeDir)}/bin/node && echo toolchain=1 || echo toolchain=0`,
     "curl -s -m 2 http://127.0.0.1:18236/health | grep -q '\"ok\":true' && echo murakumo=1 || echo murakumo=0",
   ].join("; ");
@@ -390,7 +483,11 @@ export function probeGad(): GadProbe {
     r.stdout
       .toString("utf8")
       .split("\n")
-      .map((l) => l.trim().split("="))
+      .map((l) => {
+        const t = l.trim();
+        const i = t.indexOf("=");
+        return i > 0 ? [t.slice(0, i), t.slice(i + 1)] : [];
+      })
       .filter((p) => p.length === 2),
   ) as Record<string, string>;
   return {
@@ -402,6 +499,11 @@ export function probeGad(): GadProbe {
     dockerOk: kv.docker === "1",
     toolchainOk: kv.toolchain === "1",
     murakumoHealthy: kv.murakumo === "1",
+    imageId: kv.image ?? "",
+    serialSha256: kv.serial ?? "",
+    machine: kv.machine ?? "",
+    onLabLan: kv.lablan === "1",
+    inventory: parseInventory(kv.inventory),
   };
 }
 
@@ -425,7 +527,8 @@ export function runPrCi(ref: PrRef, opts: { execute: boolean; publish: boolean }
   if (pr.state !== "open") return { ok: false, phase: "VALIDATE_ONLY", code: "PR_NOT_OPEN", state: pr.state };
   if (pr.head.repo?.full_name !== ref.slug) return { ok: false, phase: "VALIDATE_ONLY", code: "FORK_HEAD_REJECTED" };
   const probe = probeGad();
-  const admission = evaluateAdmission(ref, probe);
+  const device = gadDeviceDecision(probe);
+  const admission = evaluateAdmission(ref, probe, GAD_HOST.hostId, device);
   const plane = evaluateCiExecutionPlane({ executionPlane: GAD_HOST.executionPlane, phase: "ci", repo: ref.slug });
   if (!opts.execute || !admission.admitted || plane.decision !== "canonical") {
     return {
@@ -435,6 +538,7 @@ export function runPrCi(ref: PrRef, opts: { execute: boolean; publish: boolean }
       headSha: pr.head.sha,
       plane,
       probe,
+      device,
       admission,
     };
   }
@@ -680,6 +784,25 @@ function main(): void {
   const args = process.argv.slice(2);
   const cmd = args[0] ?? "plan";
   const execute = args.includes("--execute");
+  if (cmd === "inventory-gad") {
+    // 棚卸し: record gad's identity (serial sha256, ABI, CI image hash) on gad itself.
+    const probe = probeGad();
+    const inv = inventoryFromProbe(probe);
+    const valid = /^[0-9a-f]{64}$/.test(inv.serialSha256) && /^[0-9a-f]{64}$/.test(inv.imageSha256) && probe.onLabLan;
+    let written = false;
+    if (execute && valid) {
+      const w = gad(`mkdir -p "$(dirname ${q(GAD_HOST.inventory)})" && cat > ${q(GAD_HOST.inventory)} && chmod 600 ${q(GAD_HOST.inventory)}`, Buffer.from(`${JSON.stringify(inv)}\n`), 30_000);
+      written = w.status === 0;
+    }
+    console.log(JSON.stringify({ ok: valid && (!execute || written), phase: execute ? "VALIDATE_AND_EXECUTE" : "VALIDATE_ONLY", written, inventory: { ...inv, serialSha256: `${inv.serialSha256.slice(0, 12)}…` }, previous: probe.inventory ? { inventoryId: probe.inventory.inventoryId, inventoriedAt: probe.inventory.inventoriedAt } : null }, null, 2));
+    process.exit(valid ? 0 : 1);
+  }
+  if (cmd === "device-decision") {
+    const probe = probeGad();
+    const device = gadDeviceDecision(probe);
+    console.log(JSON.stringify({ ok: device.decision === "agent-autonomous-execute", device }, null, 2));
+    process.exit(device.decision === "agent-autonomous-execute" ? 0 : 1);
+  }
   if (cmd === "list-bot-prs") {
     const orgs = flag(args, "--org") ? [flag(args, "--org")!] : ["cloud-itonami", "network-awai"];
     const prs = listBotPrs(orgs);
@@ -764,4 +887,7 @@ function isDirect(): boolean {
   }
 }
 
-if (isDirect()) main();
+if (isDirect()) {
+  await initOwnerGates();
+  main();
+}

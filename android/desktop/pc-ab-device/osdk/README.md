@@ -302,3 +302,39 @@ node awai-pr-ci.mts plan  --pr cloud-itonami/app-x#3                  # VALIDATE
 node awai-pr-ci.mts cycle --pr cloud-itonami/app-x#3 --execute [--merge]
 node awai-pr-ci.mts batch --prs-file prs.json --execute [--merge]
 ```
+
+## Owner-gates evaluators at run time (owner decisions 2026-12-16, prt-runtime-adoption)
+
+The owner decisions of 2026-12-16 are deterministic evaluators in west-manifest
+`docs/process-cycle/ontology/owner-gates-policy.mts`. west-manifest is private,
+so this repository keeps only their sha256 pin (`owner-gates-pin.json`).
+`owner-gates-runtime.mts` loads them from a west-manifest checkout
+(`OWNER_GATES_POLICY_DIR`, default `~/github/com-junkawasaki/west-manifest/...`).
+If that checkout's branch has moved on, it reads the pinned commit's files with
+`git show` instead. It refuses any file that differs from the pin. When the
+evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
+
+- **Owned-device runner.** `awai-pr-ci.mts` and `awai-repo-ci.mts` run on gad
+  only after admission gate `g7-owned-device-verification` passes. That gate
+  passes when `evaluateOwnedDeviceVerification` returns
+  `agent-autonomous-execute` for gad. It checks:
+  - gad is a registered owned device;
+  - the CI image is listed for gad, and the toolchain probe passed;
+  - the image id and stop conditions are set;
+  - device access is on the Lab LAN (an address in 10.10.10.0/24);
+  - the serial sha256 of `/etc/machine-id`, the ABI and the image hash equal
+    gad's inventory record.
+
+  The inventory record is kept on gad only (`~/.local/state/itonami-vm/device-inventory.json`).
+  `node awai-pr-ci.mts inventory-gad [--execute]` writes it, and
+  `node awai-pr-ci.mts device-decision` prints the current decision. A changed CI
+  image or machine fails closed until gad is inventoried again.
+- **ADR state.** `docs/adr/adr-state.json` holds each ADR's state (proposed,
+  accepted, superseded or rejected) and its history. In that history every
+  decision keeps its digest and the sha256 of the text decided.
+  `node adr-state.mts transition ... [--execute]` applies a step only when
+  `evaluateAdrTransition` returns `agent-autonomous-execute`. Owner-reserved
+  topics return `requires-owner-gate` and are not applied. `register` checks ADR
+  identity (`repo:path`, numbers never change) with `evaluateAdrRegistry`.
+  `check` fails if a state does not follow its history, or if an ADR file
+  changed after its last decision.

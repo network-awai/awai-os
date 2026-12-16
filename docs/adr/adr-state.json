@@ -1,0 +1,68 @@
+{
+  "schema": "awai-adr-state.v1",
+  "repo": "network-awai/awai-os",
+  "adrs": [
+    {
+      "adrId": "ADR-20261117",
+      "file": "docs/adr/20261117-6600h-lan-qa-and-display.md",
+      "linearKey": "AWAI-3030",
+      "topics": [],
+      "requiresL1DeviceEvidence": true,
+      "state": "proposed",
+      "contentSha256": "fa02b736470de22ffc5061ae60ff676a11a94352b32f09bca5f45e7661623fb8",
+      "history": [
+        {
+          "action": "propose-adr",
+          "from": null,
+          "to": "proposed",
+          "contentSha256": "fa02b736470de22ffc5061ae60ff676a11a94352b32f09bca5f45e7661623fb8",
+          "decision": "agent-autonomous-execute",
+          "decisionDigest": "e5b2c923e25f70157ee045b3953de37aaa402be53fd386ab077e87984f87ebbb",
+          "observedAt": "2026-12-16T03:45:07.346Z",
+          "ref": "docs/adr status as written (prt-runtime-adoption)"
+        }
+      ]
+    },
+    {
+      "adrId": "ADR-20261123",
+      "file": "docs/adr/20261123-no-r2-yataverse-only.md",
+      "linearKey": "",
+      "topics": [],
+      "requiresL1DeviceEvidence": false,
+      "state": null,
+      "contentSha256": null,
+      "history": []
+    },
+    {
+      "adrId": "ADR-20261129",
+      "file": "docs/adr/20261129-lineageos-build-base.md",
+      "linearKey": "AWAI-3007",
+      "topics": [],
+      "requiresL1DeviceEvidence": false,
+      "state": "accepted",
+      "contentSha256": "042346fbe19f90334dfdd3b0fd247f1f67b4e9cbfca599fde8652e864bdeafa6",
+      "history": [
+        {
+          "action": "propose-adr",
+          "from": null,
+          "to": "proposed",
+          "contentSha256": "042346fbe19f90334dfdd3b0fd247f1f67b4e9cbfca599fde8652e864bdeafa6",
+          "decision": "agent-autonomous-execute",
+          "decisionDigest": "5519b69399cb39bf0770fca1fed75367784d5517fcc95b60b1d11981511ad9ba",
+          "observedAt": "2026-12-16T03:45:08.024Z",
+          "ref": "docs/adr status as written (prt-runtime-adoption)"
+        },
+        {
+          "action": "accept-adr",
+          "from": "proposed",
+          "to": "accepted",
+          "contentSha256": "042346fbe19f90334dfdd3b0fd247f1f67b4e9cbfca599fde8652e864bdeafa6",
+          "decision": "agent-autonomous-execute",
+          "decisionDigest": "ec1da2784770118b4a3befcb94348224327d38932e8f25e6dbc9acb43181e98c",
+          "observedAt": "2026-12-16T03:45:08.354Z",
+          "ref": "ADR text: 状態 採用（2026-11-29、オーナー確認）"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schema": "awai-owner-gates-pin.v1",
+  "source": "https://github.com/com-junkawasaki/west-manifest",
+  "commit": "72308f2086fa22b8188fa771facf5e7e835714f0",
+  "path": "docs/process-cycle/ontology",
+  "reason": "owner-gates-policy.mts evaluators (owner decisions 2026-12-16), loaded at run time from a west-manifest checkout and refused unless every file matches; only hashes are kept here",
+  "files": {
+    "ci-execution-plane-policy.mts": "a524f3242dc8fd081b33a3b84d4e21af8c48c2529a23ae59131efb627a4fee88",
+    "handan-deploy-policy.mts": "d876999a6459d40c0de62522c72eababf7a5200b9dfc568979dad56f2e9de496",
+    "owner-gates-policy.mts": "40bdc09c46a24aa94c9e938e1d13060f3dcb9567d01c1c7931332c0268049dd2",
+    "restriction-assessment.mts": "15d481e2d8759708e27cb6d1298f25292327abfc8073cd72321743e789215147"
+  }
+}
