@@ -337,7 +337,8 @@ function diffAgain() {
   return dc.diff(prev, next);
 }
 /** Act on the rule's verdicts in the last snapshot. Each removal is checked again first on its host: the folder still exists,
- *  is still idle for its rebuild cost, and no process has it as working directory or holds a file in it. Worktrees, stashes
+ *  is still idle for its rebuild cost, holds no file of 1 MiB or more with another hard link (removing it would free little),
+ *  and no process has it as working directory or holds a file in it. Worktrees, stashes
  *  and branches are left to collect. Every verdict and outcome goes to decisions.jsonl. */
 async function decideCmd(apply: boolean) {
   const file = join(state(), "consumers.json");
@@ -351,6 +352,8 @@ async function decideCmd(apply: boolean) {
       // POSIX sh on the host: exists, a real folder, not touched within the idle window, nothing open in it, then remove.
       const check = `p="$1"; [ -d "$p" ] && [ ! -L "$p" ] || { echo gone; exit 3; }
 if [ -n "$(find "$p" -maxdepth 2 -mmin -${min * 60} -print -quit 2>/dev/null)" ]; then echo recent; exit 4; fi
+# files with other hard links free nothing here: their bytes stay with the other names (gad AOSP out/, 2026-12-16)
+if [ -n "$(find "$p" -xdev -type f -links +1 -size +1M -print -quit 2>/dev/null)" ]; then echo shared; exit 6; fi
 if command -v lsof >/dev/null && lsof -nP 2>/dev/null | awk -v p="$p" 'index($0, p) {f=1} END {exit !f}'; then echo open; exit 5; fi
 rm -rf -- "$p" && echo removed`;
       const h = ssh.get(c.host) ?? null, q = (a: string) => `'${a.replace(/'/g, "'\\''")}'`;
