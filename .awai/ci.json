@@ -5,7 +5,8 @@
     {
       "id": "osdk-cicscd-toc",
       "install": [
-        "pnpm --dir android/desktop/pc-ab-device/osdk install --frozen-lockfile"
+        "pnpm --dir android/desktop/pc-ab-device/osdk install --frozen-lockfile",
+        "npm ci --prefix packages/awai-ui --no-audit --no-fund"
       ],
       "steps": [
         {
