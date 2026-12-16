@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Awai OS Android 17 Cuttlefish Virtual NTN CarrierConfig Overlay (AWAI-3898).
+  Target PLMN: 00101 (Cuttlefish local test network only).
+  Green-Cross (ADR-2608130100): egress_permitted_by_default = false.
+  Zero commercial MNO entitlement or SpaceX OEM approval is claimed here.
+-->
+<carrier_config_list>
+  <carrier_config mcc="001" mnc="01">
+    <boolean name="carrier_roaming_satellite_attach_supported_bool" value="true" />
+    <boolean name="carrier_satellite_entitlement_supported_bool" value="false" />
+    <boolean name="awai_egress_permitted_by_default_bool" value="false" />
+    <int name="satellite_connection_hysteresis_sec_int" value="30" />
+    <int name="esim_download_retry_backoff_sec_int" value="15" />
+    <int-array name="carrier_roaming_satellite_default_services_int_array" num="2">
+      <item value="3" />
+      <item value="6" />
+    </int-array>
+    <string name="awai_carrier_privilege_cert_sha256">3b7d1a5e9f4c2088a1e7b6d045c93f12e8a40129b7c6d5e4f3a2b1c0d9e8f7a6</string>
+  </carrier_config>
+</carrier_config_list>
