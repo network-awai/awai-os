@@ -89,6 +89,44 @@ export const activityUses = defineLink({
   apiName: "activity-reading-uses", one: { object: activityReading, metadata: { apiName: "reading", displayName: "Reading", pluralDisplayName: "Readings", visibility: "NORMAL" } },
   toMany: { object: activityUse, metadata: { apiName: "uses", displayName: "Uses", pluralDisplayName: "Uses", visibility: "NORMAL" } }, manyForeignKeyProperty: "activityId" } as never);
 
+export const diskVolume = defineObject({
+  apiName: "DiskVolume", displayName: "Disk Volume", pluralDisplayName: "Disk Volumes",
+  description: "One filesystem of one host in one consumer snapshot: the Mac's internal disk and external SSD, gad, and the Lab LAN Mac minis.",
+  primaryKeyPropertyApiName: "volumeReadingId", titlePropertyApiName: "volumeId",
+  properties: { volumeReadingId: string, snapshotAt: timestamp,
+    /** The host itself for its data volume, "extreme" for the Mac's external SSD, else host:mount. */
+    volumeId: string, host: string, mount: string, sizeGiB: double, freeGiB: double,
+    /** Change in free space since the previous snapshot; empty on the first. */
+    deltaFreeGiB: double,
+    /** Bytes in consumers that the removal rule allows, and in consumers a rule protects. */
+    safeBytes: double, protectedBytes: double },
+});
+
+export const diskConsumer = defineObject({
+  apiName: "DiskConsumer", displayName: "Disk Consumer", pluralDisplayName: "Disk Consumers",
+  description: "What takes space on a volume (worktree, stash, branch, cache, build output, writer), with a deterministic cleanup score and its growth since the previous snapshot. Recording never removes anything.",
+  primaryKeyPropertyApiName: "consumerReadingId", titlePropertyApiName: "path",
+  properties: { consumerReadingId: string, snapshotAt: timestamp, consumerId: string, host: string, volumeId: string, path: string,
+    /** worktree | stash | branch | cache | build | vm | model | cas | evidence | session | database | user | system | other */
+    kind: string, bytes: double,
+    /** Hours since last use: a worktree's index or HEAD log, else the directory's modification time. */
+    ageHours: integer,
+    /** Unknown (empty) unless Git state was read. */
+    merged: boolean, liveAgent: boolean, uniqueWip: boolean, regenerable: boolean,
+    /** The rule that keeps it, or empty. */
+    protectedBy: string, basis: string,
+    /** 0 to 100 (consumers.mts score). 0 when protected, live or holding unique work. */
+    score: integer,
+    /** The removal rule (consumers.mts safe): regenerable cache or build output, or merged, clean and idle 48 hours. */
+    safe: boolean,
+    /** Growth since the previous snapshot, the rate per hour, new since then, and a writer (1 GiB an hour, or new and 1 GiB). */
+    growthBytes: double, growthBytesPerHour: double, isNew: boolean, writer: boolean,
+    /** The decision rule (consumers.mts decide), closed on missing data: remove | keep, the rule that decided, and why. */
+    decision: string, decisionRule: string, decisionReason: string,
+    /** low (a cache) | medium | high (build output of 10 GiB or more, removed only after 14 days and under the volume's target) | none */
+    rebuildCost: string },
+});
+
 const link = (apiName: string, object: any, many: string, one = supervisionReading) => defineLink({
   apiName, one: { object: one, metadata: { apiName: "reading", displayName: "Reading", pluralDisplayName: "Readings", visibility: "NORMAL" } },
   toMany: { object, metadata: { apiName: many, displayName: many, pluralDisplayName: many, visibility: "NORMAL" } }, manyForeignKeyProperty: "readingId" } as never);
@@ -102,3 +140,5 @@ export const recordWorktree = record(supervisedWorktree, "record-supervised-work
 export const recordRemoval = record(worktreeRemoval, "record-worktree-removal", "Record Worktree Removal");
 export const recordActivity = record(activityReading, "record-activity-reading", "Record Activity Reading");
 export const recordUse = record(activityUse, "record-activity-use", "Record Activity Use");
+export const recordVolume = record(diskVolume, "record-disk-volume", "Record Disk Volume");
+export const recordConsumer = record(diskConsumer, "record-disk-consumer", "Record Disk Consumer");

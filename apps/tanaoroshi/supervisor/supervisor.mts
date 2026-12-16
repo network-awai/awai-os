@@ -6,15 +6,19 @@
 //   node supervisor/supervisor.mts tick               what the launch agent runs: both, from one look at the worktrees
 //   node supervisor/supervisor.mts activity           what the Mac's CPU, memory, disk, network and energy go to, then keep its CPU free (every 2 minutes)
 //   node supervisor/supervisor.mts cpu [--release]    the second half alone: CPU-drawn headless Chrome goes to the low-power cores
+//   node supervisor/supervisor.mts score [--host a,b]  every disk consumer on every host, scored, and the growth since the last score (consumers.mts)
+//   node supervisor/supervisor.mts diff               the last two scores compared again, without collecting
+//   node supervisor/supervisor.mts decide [--apply]   the decision rule's verdict on each consumer, and with --apply the removals it allows
 //
 // It never commits, pushes, merges or deletes anything else. Those are the worker's steps (skill worktree-finish).
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { cpus, homedir, platform } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as control from "../src/control.js";
+import * as dc from "./consumers.mts";
 
 const HOME = homedir(), FOREST = join(HOME, "github");
 export const ORGS = ["network-awai", "kotoba-lang", "cloud-itonami", "com-junkawasaki"];
@@ -204,7 +208,7 @@ async function measure(seen?: Awaited<ReturnType<typeof worktrees>>) {
   const hist = join(state(), "history.jsonl"), line = { at: new Date().toISOString(), worktrees: count, mac: d.disks[0].freeGiB, gad: d.disks[1].freeGiB, constraint: plan.constraint };
   const past = existsSync(hist) ? readFileSync(hist, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
   const week = [...past, line].filter((x) => Date.parse(x.at) > Date.now() - 7 * 864e5), mean = (k: string) => { const v = week.map((x) => x[k]).filter((n) => typeof n === "number"); return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null; };
-  const reading = { at: line.at, limits: control.limits, ...plan, disks: d.disks, perHost: { mac: w.list.length, gad: d.gadWorktrees?.length ?? null }, stashes: w.stashes,
+  const reading = { consumers: prev?.consumers, at: line.at, limits: control.limits, ...plan, disks: d.disks, perHost: { mac: w.list.length, gad: d.gadWorktrees?.length ?? null }, stashes: w.stashes,
     stages: Object.fromEntries(control.stages.map((s: string) => [s, queue.filter((q) => q.stage === s).length])), heldFor: queue.filter((q) => q.stage === "held"), mean: { worktrees: mean("worktrees"), mac: mean("mac"), gad: mean("gad"), readings: week.length } };
   writeFileSync(latest + ".tmp", JSON.stringify(reading, null, 1), { mode: 0o600 }); renameSync(latest + ".tmp", latest);
   appendFileSync(hist, JSON.stringify(line) + "\n", { mode: 0o600 });
@@ -257,6 +261,155 @@ async function collect(apply: boolean, seen?: Worktree[]) {
   return out;
 }
 
+/** Run the probe on a host: locally with sh, or over SSH with the script on standard input. */
+const probe = (ssh: string | null, args: string[], ms = 1800000): Promise<Run> => new Promise((done) => {
+  const q = (a: string) => `'${a.replace(/'/g, "'\\''")}'`;
+  const p = ssh ? spawn("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", ssh, `sh -s -- ${args.map(q).join(" ")}`]) : spawn("sh", ["-s", "--", ...args]);
+  let out = "", err = ""; const t = setTimeout(() => p.kill("SIGTERM"), ms);
+  p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d));
+  p.on("close", (code) => { clearTimeout(t); done({ ok: code === 0 || out.includes("#vol"), out: out.trimEnd() || err.trim().split("\n").at(-1) || "" }); });
+  p.stdin.end(dc.PROBE_SCRIPT);
+});
+
+/** Stashes and local branches of the repositories on this Mac, for the cleanup order. Reads only. */
+async function refs(now: number) {
+  const repos = ORGS.flatMap((o) => { try { return readdirSync(join(FOREST, o)).map((r) => join(FOREST, o, r)); } catch { return []; } }).filter((r) => existsSync(join(r, ".git")) && statSync(join(r, ".git")).isDirectory());
+  const stashes: dc.Stash[] = [], branches: dc.Branch[] = [];
+  await pool(repos, 6, async (repo) => {
+    const def = (await git(repo, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD")).out || "origin/main";
+    const st = (await git(repo, "stash", "list", "--format=%H%x09%ct%x09%gs")).out.split("\n").filter(Boolean);
+    if (st.length) {
+      const pushed = new Set((await run("git", ["-C", repo, "log", "--remotes=origin", "--format=%T"], 120000)).out.split("\n"));
+      for (const l of st) { const [sha, at, ...m] = l.split("\t"); const tree = (await git(repo, "rev-parse", `${sha}^{tree}`)).out; stashes.push({ repo: repo.replace(FOREST + "/", ""), sha, at: Number(at), subject: m.join(" "), inPushed: pushed.has(tree) }); }
+    }
+    const merged = new Set((await git(repo, "branch", "--merged", def, "--format=%(refname:short)")).out.split("\n"));
+    const out = new Set((await git(repo, "worktree", "list", "--porcelain")).out.split("\n").filter((l) => l.startsWith("branch ")).map((l) => l.slice(7).replace("refs/heads/", "")));
+    const local = (await git(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)%09%(committerdate:unix)")).out.split("\n").filter(Boolean);
+    for (const l of local) {
+      const [name, at] = l.split("\t");
+      if (out.has(name) || name === def.replace(/^origin\//, "")) continue; // a checked-out branch belongs to its worktree
+      const un = await git(repo, "rev-list", "--count", name, "--not", "--remotes=origin");
+      branches.push({ repo: repo.replace(FOREST + "/", ""), name, at: Number(at), merged: merged.has(name), unpushed: !un.ok || Number(un.out) > 0 });
+    }
+  });
+  return { stashes, branches, now };
+}
+
+async function scoreAll(only?: string[]): Promise<{ snapshot: dc.Snapshot; diff: ReturnType<typeof dc.diff> }> {
+  mkdirSync(state(), { recursive: true });
+  const now = Date.now(), at = new Date(now).toISOString(), hs = dc.hosts().filter((h) => !only || only.includes(h.id));
+  const wt = hs.some((h) => h.id === "mac") ? await worktrees() : { list: [] as Worktree[] };
+  const known = new Map(wt.list.map((w) => [w.path, { merged: !!w.merged, busy: w.busy, idleHours: w.idleHours,
+    uniqueWip: w.dirty !== 0 || (w.unpushed ?? 1) > 0 && !w.merged }]));
+  const snapshot: dc.Snapshot = { at, hosts: [], volumes: [], consumers: [] };
+  await pool(hs, 5, async (h) => {
+    const r = await probe(h.ssh, h.probes, h.minutes * 60000);
+    const p = dc.parseProbe(h.host, r.out);
+    if (!p.volumes.length) { snapshot.hosts.push({ host: h.id, reachable: false, error: r.out.slice(0, 200) }); return; }
+    snapshot.hosts.push({ host: h.id, reachable: true });
+    for (const v of p.volumes) if (!snapshot.volumes.some((x) => x.id === v.id)) snapshot.volumes.push(v); // the Mac's two probes see the same volumes
+    snapshot.consumers.push(...dc.consumersOf(h.host, p, now, h.host === "mac" ? known : dc.gitKnown(p.git ?? [])));
+    for (const r of p.reserve ?? []) (snapshot.reserves ??= []).push({ ...r, host: h.host });
+    for (const i of p.images ?? []) if (!(snapshot.images ??= []).some((x) => x.host === h.host && x.path === i.path)) snapshot.images.push({ ...i, host: h.host, volume: dc.volumeOf(p.volumes, h.host, i.path) });
+    for (const u of p.uses ?? []) (snapshot.uses ??= []).push({ host: h.host, use: u });
+  });
+  if (hs.some((h) => h.id === "mac")) { const r = await refs(now); snapshot.consumers.push(...dc.refConsumers("mac", "mac", now, r.stashes, r.branches)); }
+  snapshot.hosts.sort((a, b) => a.host.localeCompare(b.host));
+  const file = join(state(), "consumers.json"), prevFile = join(state(), "consumers.prev.json");
+  const prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as dc.Snapshot : null;
+  // A partial run (--host) replaces only the volumes it looked into, is compared only with those, and leaves the rest of the snapshot.
+  const seen = new Set(snapshot.consumers.map((c) => c.volume)), part = (x: dc.Snapshot) => ({ ...x, volumes: x.volumes.filter((v) => seen.has(v.id)), consumers: x.consumers.filter((c) => seen.has(c.volume)) });
+  const d = dc.diff(prev && only ? part(prev) : prev, only ? part(snapshot) : snapshot);
+  const merged: dc.Snapshot = prev && only ? { at, hosts: [...prev.hosts.filter((x) => !snapshot.hosts.some((n) => n.host === x.host)), ...snapshot.hosts],
+    volumes: [...prev.volumes.filter((v) => !snapshot.volumes.some((n) => n.id === v.id)), ...snapshot.volumes],
+    reserves: [...(prev.reserves ?? []).filter((r) => !(snapshot.reserves ?? []).some((n) => n.host === r.host)), ...(snapshot.reserves ?? [])],
+    images: [...(prev.images ?? []).filter((i) => !snapshot.hosts.some((n) => n.reachable && dc.hosts().some((h) => h.id === n.host && h.host === i.host && h.probes.some((p) => p.startsWith("i|"))))), ...(snapshot.images ?? [])],
+    uses: [...(prev.uses ?? []).filter((u) => !(snapshot.uses ?? []).some((n) => n.host === u.host)), ...(snapshot.uses ?? [])], consumers: [...prev.consumers.filter((c) => !seen.has(c.volume)), ...snapshot.consumers] } : snapshot;
+  if (prev) writeFileSync(prevFile, JSON.stringify(prev), { mode: 0o600 });
+  const decided = dc.decideAll(merged);
+  writeFileSync(file + ".tmp", JSON.stringify(decided), { mode: 0o600 }); renameSync(file + ".tmp", file);
+  record(dc.summary(decided, d));
+  return { snapshot: decided, diff: d };
+}
+/** latest.json keeps the consumer summary next to the reading; measure keeps it too. */
+function record(consumers: unknown) {
+  const latest = join(state(), "latest.json"), cur = existsSync(latest) ? JSON.parse(readFileSync(latest, "utf8")) : {};
+  writeFileSync(latest + ".tmp", JSON.stringify({ ...cur, consumers }, null, 1), { mode: 0o600 }); renameSync(latest + ".tmp", latest);
+}
+function diffAgain() {
+  const file = join(state(), "consumers.json"), prevFile = join(state(), "consumers.prev.json");
+  if (!existsSync(file)) throw new Error("no score yet: run score first");
+  const next = JSON.parse(readFileSync(file, "utf8")) as dc.Snapshot, prev = existsSync(prevFile) ? JSON.parse(readFileSync(prevFile, "utf8")) as dc.Snapshot : null;
+  return dc.diff(prev, next);
+}
+/** Act on the rule's verdicts in the last snapshot. Each removal is checked again first on its host: the folder still exists,
+ *  is still idle for its rebuild cost, holds no file of 1 MiB or more with another hard link (removing it would free little),
+ *  and no process has it as working directory or holds a file in it. Worktrees, stashes
+ *  and branches are left to collect. Every verdict and outcome goes to decisions.jsonl. */
+async function decideCmd(apply: boolean, only?: string[]) {
+  const file = join(state(), "consumers.json");
+  if (!existsSync(file)) throw new Error("no score yet: run score first");
+  const snap = dc.decideAll(JSON.parse(readFileSync(file, "utf8")) as dc.Snapshot), ssh = new Map(dc.hosts().map((h) => [h.host, h.ssh]));
+  const out: any[] = [];
+  for (const c of snap.consumers.filter((x) => x.decision?.action === "remove" && x.decision.via === "rm").sort((a, b) => b.bytes - a.bytes)) {
+    const row: any = { at: new Date().toISOString(), id: c.id, bytes: c.bytes, ...c.decision, removed: false };
+    if (apply) {
+      const min = dc.MIN_IDLE_HOURS[c.decision!.rebuild as "low" | "medium" | "high"];
+      // POSIX sh on the host: exists, a real folder, not touched within the idle window, nothing open in it, then remove.
+      const check = `p="$1"; [ -d "$p" ] && [ ! -L "$p" ] || { echo gone; exit 3; }
+if [ -n "$(find "$p" -maxdepth 2 -mmin -${min * 60} -print -quit 2>/dev/null)" ]; then echo recent; exit 4; fi
+# files with other hard links free nothing here: their bytes stay with the other names (gad AOSP out/, 2026-12-16)
+if [ -n "$(find "$p" -xdev -type f -links +1 -size +1M -print -quit 2>/dev/null)" ]; then echo shared; exit 6; fi
+if command -v lsof >/dev/null && lsof -nP 2>/dev/null | awk -v p="$p" 'index($0, p) {f=1} END {exit !f}'; then echo open; exit 5; fi
+rm -rf -- "$p" && echo removed`;
+      const h = ssh.get(c.host) ?? null, q = (a: string) => `'${a.replace(/'/g, "'\\''")}'`;
+      const r = h ? await run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", h, `sh -c ${q(check)} sh ${q(c.path)}`], 1800000) : await run("sh", ["-c", check, "sh", c.path], 1800000);
+      row.removed = r.out.trim().endsWith("removed"); row.check = r.out.trim().split("\n").at(-1);
+    }
+    out.push(row);
+    if (apply) { mkdirSync(state(), { recursive: true }); appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 }); }
+  }
+  const images: any[] = [];
+  for (const d of (snap.imageDecisions ?? []).filter((x) => x.action === "remove").sort((a, b) => b.bytes - a.bytes)) {
+    const row: any = { at: new Date().toISOString(), ...d, removed: false };
+    if (apply && (!only || only.includes(d.host))) {
+      // Again on the host: still a file, unchanged, and no process, loop device or mount names it now.
+      const check = `f="$1"; m="$2"; [ -f "$f" ] && [ ! -L "$f" ] || { echo gone; exit 3; }
+now=$(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f"); [ "$now" = "$m" ] || { echo changed; exit 4; }
+b=$(basename "$f")
+# this check, its forks and the processes that started it (shell, SSH session) name the file too; they do not count.
+# Each process is read in the shell itself, so no helper process of this check is running while the list is read.
+if [ -d /proc/1 ]; then anc=" $$ "; q=$$; while [ "$q" -gt 1 ] 2>/dev/null; do q=$(awk '/^PPid:/ {print $2}' /proc/$q/status 2>/dev/null); [ -n "$q" ] || break; anc="$anc$q "; done
+  me=$(tr '\\0' ' ' < /proc/$$/cmdline)
+  for p in /proc/[0-9]*; do case "$anc" in *" \${p#/proc/} "*) continue;; esac
+    cl=$(tr '\\0' ' ' < "$p/cmdline" 2>/dev/null); [ "$cl" = "$me" ] && continue
+    fd=$(ls -l "$p/fd" 2>/dev/null); case "$cl $fd" in *"$b"*) echo "used by \${p#/proc/}"; exit 5;; esac
+  done
+  case "$(losetup -a 2>/dev/null) $(cat /proc/mounts)" in *"$b"*) echo "loop or mount"; exit 5;; esac
+else me=$(ps -o command= -p $$); procs=$(ps -axww -o pid=,command= | awk -v a="$$" -v b="$PPID" -v me="$me" '$1!=a && $1!=b {p=$1; $1=""; sub(/^ /, ""); if ($0 != me) print p" "$0}')
+  case "$procs $(hdiutil info 2>/dev/null)" in *"$b"*) echo used; exit 5;; esac; fi
+rm -f -- "$f" && echo removed`;
+      const h = ssh.get(d.host) ?? null, q = (a: string) => `'${a.replace(/'/g, "'\\''")}'`, mtime = String((snap.images ?? []).find((i) => i.host === d.host && i.path === d.path)?.mtime ?? "");
+      const r = h ? await run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", h, `sh -c ${q(check)} sh ${q(d.path)} ${q(mtime)}`], 600000) : await run("sh", ["-c", check, "sh", d.path, mtime], 600000);
+      row.removed = r.out.trim().endsWith("removed"); row.check = r.out.trim().split("\n").at(-1);
+    }
+    images.push(row);
+    if (apply && (!only || only.includes(d.host))) appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 });
+  }
+  const settings: any[] = [];
+  for (const v of (snap.volumeDecisions ?? []).filter((x) => x.action === "set-reserve" && x.command)) {
+    const row: any = { at: new Date().toISOString(), ...v, applied: false };
+    const h = ssh.get(v.host) ?? null;
+    if (apply && h) { const r = await run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", h, v.command!], 120000); row.applied = r.ok; row.out = r.out.split("\n").at(-1); }
+    settings.push(row);
+    if (apply) appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 });
+  }
+  writeFileSync(file + ".tmp", JSON.stringify(snap), { mode: 0o600 }); renameSync(file + ".tmp", file);
+  return { images, settings, removals: out, kept: snap.consumers.filter((c) => c.decision?.action === "keep" && c.bytes >= 10 * 1024 ** 3).sort((a, b) => b.bytes - a.bytes).map((c) => ({ id: c.id, GiB: gib(c.bytes), rule: c.decision!.rule, reason: c.decision!.reason })),
+    collect: snap.consumers.filter((c) => c.decision?.via === "collect").map((c) => c.id) };
+}
+const gib = (b: number) => Math.round((b / 1024 ** 3) * 10) / 10;
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   if (platform() !== "darwin") { console.error("runs on the Mac"); process.exit(3); }
   const cmd = process.argv[2];
@@ -270,5 +423,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   } else if (cmd === "activity") { const r = await activity(); console.log(JSON.stringify({ at: r.at, constraint: r.plan.constraint ?? null, free: r.cpu.free, cpu: r.plan.users.cpu.slice(0, 2).map((g: any) => `${g.name} ${g.cores}`), background: r.backgrounded, osdk: !r.osdkError })); }
   else if (cmd === "cpu") console.log(JSON.stringify(await cpu(process.argv.includes("--release"))));
   else if (cmd === "collect") for (const r of await collect(process.argv.includes("--apply"))) console.log(JSON.stringify(r));
-  else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply]"); process.exit(2); }
+  else if (cmd === "score") {
+    const i = process.argv.indexOf("--host"), only = i > 0 ? process.argv[i + 1].split(",") : undefined;
+    const { snapshot: s, diff: d } = await scoreAll(only), sum = dc.summary(s, d, 15);
+    console.log(JSON.stringify({ at: s.at, hosts: s.hosts, volumes: sum.volumes.map((v) => ({ id: v.id, freeGiB: v.freeGiB, sizeGiB: v.sizeGiB, safeGiB: gib(v.safeBytes), protectedGiB: gib(v.protectedBytes) })),
+      top: sum.top.map((c) => ({ score: c.score, safe: c.safe, GiB: gib(c.bytes), kind: c.kind, id: c.id })), largestProtected: sum.largestProtected.slice(0, 10).map((c) => ({ GiB: gib(c.bytes), kind: c.kind, id: c.id, rule: c.protectedBy })),
+      writers: d.writers.slice(0, 10).map((g) => ({ GiBPerHour: gib(g.bytesPerHour), GiB: gib(g.bytes), isNew: g.isNew, id: g.id })), volumesDelta: d.volumes, from: d.from }, null, 1));
+  } else if (cmd === "diff") {
+    const d = diffAgain();
+    console.log(JSON.stringify({ from: d.from, to: d.to, hours: d.hours, volumes: d.volumes, writers: d.writers.slice(0, 15).map((g) => ({ GiBPerHour: gib(g.bytesPerHour), GiB: gib(g.bytes), isNew: g.isNew, id: g.id })),
+      growth: d.growth.slice(0, 15).map((g) => ({ deltaGiB: gib(g.deltaBytes), GiB: gib(g.bytes), id: g.id })), gone: d.gone.length }, null, 1));
+  }
+  else if (cmd === "decide") { const i = process.argv.indexOf("--host"), r = await decideCmd(process.argv.includes("--apply"), i > 0 ? process.argv[i + 1].split(",") : undefined); console.log(JSON.stringify({ ...r, removals: r.removals.map((x) => ({ ...x, GiB: gib(x.bytes) })) }, null, 1)); }
+  else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply] | score [--host a,b] | diff | decide [--apply]"); process.exit(2); }
 }
