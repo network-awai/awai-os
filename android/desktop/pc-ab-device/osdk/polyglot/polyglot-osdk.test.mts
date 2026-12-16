@@ -2,7 +2,7 @@
 // same way in both languages, and the Java Home objects equal the page's @osdk/client rows for the same snapshot.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -80,9 +80,9 @@ test("Java runtime and generated classes (javac --release 8, -Werror) and the Ho
   const bin = javaHome();
   if (!bin) return t.skip("no javac on this host: the Java checks need a JDK (the APK build compiles the same sources)");
   const out = mkdtempSync(path.join(tmpdir(), "polyglot-java-"));
-  const sources = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--",
-    "android/desktop/pc-ab-device/osdk/polyglot/java", "android/desktop/pc-ab-device/osdk/polyglot/jvm", "android/shared/src/network/awai/osdk"],
-  { cwd: REPO, encoding: "utf8" }).split("\n").filter((f) => f.endsWith(".java")).map((f) => path.join(REPO, f));
+  const sources = ["android/desktop/pc-ab-device/osdk/polyglot/java", "android/desktop/pc-ab-device/osdk/polyglot/jvm", "android/shared/src/network/awai/osdk"]
+    .flatMap((dir) => (readdirSync(path.join(REPO, dir), { recursive: true }) as string[]).filter((f) => f.endsWith(".java")).map((f) => path.join(REPO, dir, f)))
+    .sort();
   sources.push(path.join(REPO, "android/shared/src/network/awai/platform/HomeObjects.java"));
   execFileSync(path.join(bin, "javac"), ["-J-Duser.language=en", "--release", "8", "-Xlint:all,-options", "-Werror", "-encoding", "UTF-8", "-d", out, ...sources], { stdio: "inherit" });
   assert.match(execFileSync(path.join(bin, "java"), ["-cp", out, "PolyglotJavaCheck"], { encoding: "utf8" }), /^ok \d+\n$/);
