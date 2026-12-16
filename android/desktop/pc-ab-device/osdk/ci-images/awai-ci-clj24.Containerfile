@@ -9,8 +9,8 @@ ARG BB=1.13.231
 ARG BB_SHA256=9ab4211e8570044ce0d92521393ee38a15a5acacbf694f9cce98a88c5cdcbfa8
 ARG KONDO=2026.12.07
 ARG KONDO_SHA256=cdfbfac3e03661aaf6d6c8a052109430371d571bb41ef2ec12d3c529242bd46e
-RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends curl unzip && rm -rf /var/lib/apt/lists/* \
- && cd /tmp \
+# curl and unzip come from awai-ci-node24.
+RUN cd /tmp \
  && curl -fsSLo deps.zip "https://github.com/borkdude/deps.clj/releases/download/v${DEPS_CLJ}/deps.clj-${DEPS_CLJ}-linux-amd64.zip" \
  && echo "${DEPS_CLJ_SHA256}  deps.zip" | sha256sum -c - \
  && unzip -q deps.zip -d /usr/local/bin && chmod 755 /usr/local/bin/deps \
