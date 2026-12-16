@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { classify, consumersOf, diff, leaves, parseProbe, PROBE_SCRIPT, refConsumers, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
+import { classify, consumersOf, decide, diff, leaves, parseProbe, PROBE_SCRIPT, refConsumers, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
 
 const G = 1024 ** 3;
 const base = { bytes: 10 * G, ageHours: 100, merged: null, liveAgent: false, uniqueWip: null, regenerable: false, protectedBy: null } as const;
@@ -113,4 +113,23 @@ test("the probe script walks each root once, keeps spaces in names, and skips wh
     assert.ok(p.entries.find((e) => e.path.endsWith("a/x"))!.bytes >= 64 * 1024);
     assert.ok(p.volumes.length > 0 && p.cwds.length > 0);
   } finally { rmSync(t, { recursive: true, force: true }); }
+});
+
+test("decide: closed on missing data, protected and live stay, costly output goes only when old and the volume is under target", () => {
+  const c = (o: Partial<Consumer>) => ({ host: "gad", volume: "gad", path: "/home/gad/aosp/src/out", kind: "build", basis: "", score: 0, safe: true, ...base, regenerable: true, bytes: 40 * G, ageHours: 20 * 24, ...o }) as Consumer;
+  assert.deepEqual([decide(c({}), 56).action, decide(c({}), 56).rule, decide(c({}), 56).via], ["remove", "regenerable-high", "rm"]);
+  assert.equal(decide(c({}), 120).rule, "target-met");
+  assert.equal(decide(c({}), null).rule, "missing-data");
+  assert.equal(decide(c({ ageHours: 13 * 24 }), 56).rule, "recent");
+  assert.equal(decide(c({ ageHours: NaN }), 56).rule, "missing-data");
+  assert.equal(decide(c({ liveAgent: true }), 56).rule, "live");
+  assert.equal(decide(c({ protectedBy: "evidence" }), 56).rule, "protected");
+  assert.equal(decide(c({ path: "/home/gad/aosp/src/prebuilts" }), 56).rule, "no-rule");
+  assert.equal(decide(c({ path: "/home/gad/x/(files)" }), 56).rule, "no-rule");
+  assert.equal(decide(c({ bytes: 2 * G, ageHours: 80 }), 200).rule, "regenerable-medium");
+  assert.equal(decide(c({ kind: "cache", path: "/root/.cache", bytes: 3 * G }), 10).rule, "no-rule");
+  assert.equal(decide(c({ kind: "cache", path: "/Users/a/Library/Caches/Google", bytes: 3 * G, ageHours: 30 }), 200).rule, "regenerable-low");
+  assert.deepEqual([decide(c({ kind: "worktree", regenerable: false, merged: null, uniqueWip: null, safe: false }), 10).rule], ["missing-data"]);
+  assert.deepEqual([decide(c({ kind: "worktree", regenerable: false, merged: true, uniqueWip: false, safe: true }), 10).via], ["collect"]);
+  assert.equal(decide(c({ kind: "worktree", regenerable: false, merged: true, uniqueWip: true, safe: false }), 10).rule, "unique-wip");
 });

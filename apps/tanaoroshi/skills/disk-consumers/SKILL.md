@@ -22,7 +22,11 @@ Both print JSON. The full snapshot is `~/Library/Application Support/network.ito
 - `writers`: grew 1 GiB an hour or more, or is new with 1 GiB or more. List a writer with its process before you stop anything, and never stop a job without asking.
 - `largestProtected`: big things nobody may remove under this skill. Each one names its rule. Report them with their size and leave them.
 
-## Remove (safe: true only), in this order
+## Decide
+
+`node supervisor/supervisor.mts decide` prints the decision rule's verdict on each consumer (`consumers.mts` `decide`). Add `--apply` to carry out the removals it allows. It is closed on missing data, so whatever is not shown removable stays. Build output (`out`, `target`, `node_modules`, ...) goes after 72 hours idle, or after 14 days when it is 10 GiB or more and its volume is under 100 GiB free. One application's `~/Library/Caches` folder goes after 24 hours. Each removal is checked again on its host first: the folder exists, nothing was written in it within the idle window, and no process has a file in it. Verdicts and outcomes go to `decisions.jsonl`. Worktrees, stashes and branches are only named; `collect` removes them.
+
+## Remove by hand (safe: true only), in this order
 
 1. Worktrees, stashes and branches: `node supervisor/supervisor.mts collect --apply`, then the worktree-finish skill. Run `git fetch --prune` and a dry run of `git worktree prune` first. Never prune metadata of a worktree on a volume that is not mounted.
 2. Regenerable caches and build output: `pnpm store prune`, `brew cleanup`, `npm cache clean --force`, `nix-collect-garbage` (without `-d`), `docker builder prune -f`, Xcode DerivedData, and `~/Library/Caches` of apps that are not running.

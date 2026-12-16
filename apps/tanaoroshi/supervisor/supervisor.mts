@@ -8,6 +8,7 @@
 //   node supervisor/supervisor.mts cpu [--release]    the second half alone: CPU-drawn headless Chrome goes to the low-power cores
 //   node supervisor/supervisor.mts score [--host a,b]  every disk consumer on every host, scored, and the growth since the last score (consumers.mts)
 //   node supervisor/supervisor.mts diff               the last two scores compared again, without collecting
+//   node supervisor/supervisor.mts decide [--apply]   the decision rule's verdict on each consumer, and with --apply the removals it allows
 //
 // It never commits, pushes, merges or deletes anything else. Those are the worker's steps (skill worktree-finish).
 import { execFile, spawn } from "node:child_process";
@@ -319,9 +320,10 @@ async function scoreAll(only?: string[]): Promise<{ snapshot: dc.Snapshot; diff:
   const merged: dc.Snapshot = prev && only ? { at, hosts: [...prev.hosts.filter((x) => !snapshot.hosts.some((n) => n.host === x.host)), ...snapshot.hosts],
     volumes: [...prev.volumes.filter((v) => !snapshot.volumes.some((n) => n.id === v.id)), ...snapshot.volumes], consumers: [...prev.consumers.filter((c) => !seen.has(c.volume)), ...snapshot.consumers] } : snapshot;
   if (prev) writeFileSync(prevFile, JSON.stringify(prev), { mode: 0o600 });
-  writeFileSync(file + ".tmp", JSON.stringify(merged), { mode: 0o600 }); renameSync(file + ".tmp", file);
-  record(dc.summary(merged, d));
-  return { snapshot: merged, diff: d };
+  const decided = dc.decideAll(merged);
+  writeFileSync(file + ".tmp", JSON.stringify(decided), { mode: 0o600 }); renameSync(file + ".tmp", file);
+  record(dc.summary(decided, d));
+  return { snapshot: decided, diff: d };
 }
 /** latest.json keeps the consumer summary next to the reading; measure keeps it too. */
 function record(consumers: unknown) {
@@ -333,6 +335,34 @@ function diffAgain() {
   if (!existsSync(file)) throw new Error("no score yet: run score first");
   const next = JSON.parse(readFileSync(file, "utf8")) as dc.Snapshot, prev = existsSync(prevFile) ? JSON.parse(readFileSync(prevFile, "utf8")) as dc.Snapshot : null;
   return dc.diff(prev, next);
+}
+/** Act on the rule's verdicts in the last snapshot. Each removal is checked again first on its host: the folder still exists,
+ *  is still idle for its rebuild cost, and no process has it as working directory or holds a file in it. Worktrees, stashes
+ *  and branches are left to collect. Every verdict and outcome goes to decisions.jsonl. */
+async function decideCmd(apply: boolean) {
+  const file = join(state(), "consumers.json");
+  if (!existsSync(file)) throw new Error("no score yet: run score first");
+  const snap = dc.decideAll(JSON.parse(readFileSync(file, "utf8")) as dc.Snapshot), ssh = new Map(dc.hosts().map((h) => [h.host, h.ssh]));
+  const out: any[] = [];
+  for (const c of snap.consumers.filter((x) => x.decision?.action === "remove" && x.decision.via === "rm").sort((a, b) => b.bytes - a.bytes)) {
+    const row: any = { at: new Date().toISOString(), id: c.id, bytes: c.bytes, ...c.decision, removed: false };
+    if (apply) {
+      const min = dc.MIN_IDLE_HOURS[c.decision!.rebuild as "low" | "medium" | "high"];
+      // POSIX sh on the host: exists, a real folder, not touched within the idle window, nothing open in it, then remove.
+      const check = `p="$1"; [ -d "$p" ] && [ ! -L "$p" ] || { echo gone; exit 3; }
+if [ -n "$(find "$p" -maxdepth 2 -mmin -${min * 60} -print -quit 2>/dev/null)" ]; then echo recent; exit 4; fi
+if command -v lsof >/dev/null && lsof -nP 2>/dev/null | awk -v p="$p" 'index($0, p) {f=1} END {exit !f}'; then echo open; exit 5; fi
+rm -rf -- "$p" && echo removed`;
+      const h = ssh.get(c.host) ?? null, q = (a: string) => `'${a.replace(/'/g, "'\\''")}'`;
+      const r = h ? await run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", h, `sh -c ${q(check)} sh ${q(c.path)}`], 1800000) : await run("sh", ["-c", check, "sh", c.path], 1800000);
+      row.removed = r.out.trim().endsWith("removed"); row.check = r.out.trim().split("\n").at(-1);
+    }
+    out.push(row);
+    if (apply) { mkdirSync(state(), { recursive: true }); appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 }); }
+  }
+  writeFileSync(file + ".tmp", JSON.stringify(snap), { mode: 0o600 }); renameSync(file + ".tmp", file);
+  return { removals: out, kept: snap.consumers.filter((c) => c.decision?.action === "keep" && c.bytes >= 10 * 1024 ** 3).sort((a, b) => b.bytes - a.bytes).map((c) => ({ id: c.id, GiB: gib(c.bytes), rule: c.decision!.rule, reason: c.decision!.reason })),
+    collect: snap.consumers.filter((c) => c.decision?.via === "collect").map((c) => c.id) };
 }
 const gib = (b: number) => Math.round((b / 1024 ** 3) * 10) / 10;
 
@@ -360,5 +390,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.log(JSON.stringify({ from: d.from, to: d.to, hours: d.hours, volumes: d.volumes, writers: d.writers.slice(0, 15).map((g) => ({ GiBPerHour: gib(g.bytesPerHour), GiB: gib(g.bytes), isNew: g.isNew, id: g.id })),
       growth: d.growth.slice(0, 15).map((g) => ({ deltaGiB: gib(g.deltaBytes), GiB: gib(g.bytes), id: g.id })), gone: d.gone.length }, null, 1));
   }
-  else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply] | score [--host a,b] | diff"); process.exit(2); }
+  else if (cmd === "decide") { const r = await decideCmd(process.argv.includes("--apply")); console.log(JSON.stringify({ ...r, removals: r.removals.map((x) => ({ ...x, GiB: gib(x.bytes) })) }, null, 1)); }
+  else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply] | score [--host a,b] | diff | decide [--apply]"); process.exit(2); }
 }

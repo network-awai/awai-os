@@ -18,7 +18,10 @@ export type Consumer = {
   /** null: not known (no Git state was read). */
   merged: boolean | null; liveAgent: boolean; uniqueWip: boolean | null;
   regenerable: boolean; protectedBy: string | null; basis: string; score: number; safe: boolean;
+  /** The decision rule's verdict on this consumer (decide below), recorded with its evidence. */
+  decision?: Decision;
 };
+export type Decision = { action: "remove" | "keep"; rule: string; reason: string; rebuild: "low" | "medium" | "high" | "none"; via: "rm" | "collect" | null };
 export type Snapshot = { at: string; hosts: { host: string; reachable: boolean; error?: string }[]; volumes: Volume[]; consumers: Consumer[] };
 
 const GiB = 1024 ** 3;
@@ -59,6 +62,44 @@ export function safe(c: Omit<Consumer, "safe" | "score" | "id">): boolean {
   if (c.kind === "cache" || c.kind === "build") return c.regenerable && c.ageHours >= 1;
   if (c.kind === "worktree" || c.kind === "stash" || c.kind === "branch") return c.merged === true && c.uniqueWip === false && c.ageHours >= 48;
   return false;
+}
+
+/** Free space each volume should keep: the owner's ideal (AWAI-4393). Below it, old regenerable output may go. */
+export const TARGET_FREE_GIB = 100;
+/** Build output a removal may take, by its own folder name. Anything else of kind build stays. */
+const BUILD_LEAF = /\/(out|target|node_modules|\.next|\.wrangler)$/;
+/** Caches a removal may take: one application's folder in ~/Library/Caches, or Xcode DerivedData. Mixed folders such as ~/.cache
+ *  (models live there too), package stores (pruned by their own tools) and ~/.gitlibs (needs the mirror check) stay. */
+const CACHE_LEAF = /(\/Library\/Caches\/[^/]+|\/DerivedData)$/;
+/** Hours since last use that each rebuild cost needs before removal. */
+export const MIN_IDLE_HOURS = { low: 24, medium: 72, high: 14 * 24 } as const;
+
+/** The decision rule, deterministic and closed on missing data: whatever is not shown removable stays.
+ *  remove: rebuild cost known, idle long enough for that cost, nothing running inside, no unique work, and for costly output the
+ *  volume is below its free-space target. Worktrees, stashes and branches go only through collect (git), never rm. */
+export function decide(c: Omit<Consumer, "decision" | "id">, volumeFreeGiB: number | null): Decision {
+  const keep = (rule: string, reason: string, rebuild: Decision["rebuild"] = "none"): Decision => ({ action: "keep", rule, reason, rebuild, via: null });
+  if (c.protectedBy) return keep("protected", c.protectedBy);
+  if (c.liveAgent) return keep("live", "a process runs inside it");
+  if (c.uniqueWip === true) return keep("unique-wip", "holds work that exists only here");
+  if (!Number.isFinite(c.ageHours) || !Number.isFinite(c.bytes) || c.bytes <= 0) return keep("missing-data", "size or age unknown");
+  if (c.kind === "worktree" || c.kind === "stash" || c.kind === "branch")
+    return c.safe ? { action: "remove", rule: "git-merged", reason: `merged, clean, idle ${c.ageHours} h`, rebuild: "none", via: "collect" }
+      : keep(c.merged === null || c.uniqueWip === null ? "missing-data" : "git-open", c.merged === null || c.uniqueWip === null ? "Git state unknown" : c.merged ? `idle ${c.ageHours} h, under 48` : "not merged");
+  const leaf = c.kind === "build" ? BUILD_LEAF.test(c.path) : c.kind === "cache" ? CACHE_LEAF.test(c.path) : false;
+  if (!c.regenerable || !leaf || c.path.endsWith("/(files)")) return keep("no-rule", c.kind === "cache" || c.kind === "build" ? "not a folder the rule may take" : `kind ${c.kind}`);
+  const rebuild = c.kind === "cache" ? "low" : c.bytes >= 10 * GiB ? "high" : "medium";
+  if (c.ageHours < MIN_IDLE_HOURS[rebuild]) return keep("recent", `idle ${c.ageHours} h, ${rebuild} rebuild cost needs ${MIN_IDLE_HOURS[rebuild]}`, rebuild);
+  if (rebuild === "high") {
+    if (volumeFreeGiB === null) return keep("missing-data", "volume free space unknown", rebuild);
+    if (volumeFreeGiB >= TARGET_FREE_GIB) return keep("target-met", `volume has ${volumeFreeGiB} GiB free, target ${TARGET_FREE_GIB}`, rebuild);
+  }
+  return { action: "remove", rule: `regenerable-${rebuild}`, reason: `${c.kind}, idle ${Math.round(c.ageHours / 24)} d, ${Math.round(c.bytes / GiB)} GiB, rebuild ${rebuild}${rebuild === "high" ? `, volume ${volumeFreeGiB} GiB < ${TARGET_FREE_GIB}` : ""}`, rebuild, via: "rm" };
+}
+/** Put the verdict on every consumer of a snapshot, from the snapshot's own volume readings. */
+export function decideAll(s: Snapshot): Snapshot {
+  const free = new Map(s.volumes.map((v) => [v.id, v.freeGiB]));
+  return { ...s, consumers: s.consumers.map((c) => ({ ...c, decision: decide(c, free.get(c.volume) ?? null) })) };
 }
 
 /** Keep the deepest entries: a directory whose descendant is also listed would count the same bytes twice. */
@@ -197,6 +238,8 @@ export function volumes(host: string, vs: Volume[]): Volume[] {
 export function summary(s: Snapshot, d: ReturnType<typeof diff>, top = 25) {
   const per = (v: Volume) => { const cs = s.consumers.filter((c) => c.volume === v.id); return { ...v, consumers: cs.length, safeBytes: cs.filter((c) => c.safe).reduce((a, c) => a + c.bytes, 0), protectedBytes: cs.filter((c) => c.protectedBy).reduce((a, c) => a + c.bytes, 0) }; };
   return { at: s.at, hosts: s.hosts, volumes: s.volumes.map(per), top: [...s.consumers].filter((c) => c.score > 0).sort((a, b) => b.score - a.score || b.bytes - a.bytes).slice(0, top),
+    decisions: s.consumers.filter((c) => c.decision && (c.decision.action === "remove" || c.bytes >= 10 * GiB)).sort((a, b) => b.bytes - a.bytes).slice(0, top * 2)
+      .map((c) => ({ id: c.id, bytes: c.bytes, kind: c.kind, ageHours: c.ageHours, ...c.decision })),
     largestProtected: [...s.consumers].filter((c) => c.protectedBy).sort((a, b) => b.bytes - a.bytes).slice(0, top).map((c) => ({ id: c.id, bytes: c.bytes, kind: c.kind, protectedBy: c.protectedBy })),
     diff: { from: d.from, to: d.to, hours: d.hours, volumes: d.volumes, writers: d.writers.slice(0, top), growth: d.growth.slice(0, top) } };
 }

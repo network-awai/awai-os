@@ -120,7 +120,11 @@ export const diskConsumer = defineObject({
     /** The removal rule (consumers.mts safe): regenerable cache or build output, or merged, clean and idle 48 hours. */
     safe: boolean,
     /** Growth since the previous snapshot, the rate per hour, new since then, and a writer (1 GiB an hour, or new and 1 GiB). */
-    growthBytes: double, growthBytesPerHour: double, isNew: boolean, writer: boolean },
+    growthBytes: double, growthBytesPerHour: double, isNew: boolean, writer: boolean,
+    /** The decision rule (consumers.mts decide), closed on missing data: remove | keep, the rule that decided, and why. */
+    decision: string, decisionRule: string, decisionReason: string,
+    /** low (a cache) | medium | high (build output of 10 GiB or more, removed only after 14 days and under the volume's target) | none */
+    rebuildCost: string },
 });
 
 const link = (apiName: string, object: any, many: string, one = supervisionReading) => defineLink({
