@@ -301,6 +301,29 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
       <activity android:name="{activity}" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"{keep}>
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>{home}</activity>{extra}</application></manifest>'''
 
+def admit_yotei(tools, fp, source, staged, handover):
+    """Admit an app-yotei APK (codex:awai-app-android-pkg-wamei): exact package, the development identity as the single
+    signer, no INTERNET, and the package-handover wiring of its role. Returns (versionCode, versionName)."""
+    package = 'network.itonami.yotei' if handover else 'network.awai.yotei'
+    shutil.copyfile(source, staged)
+    signer = run([tools/'apksigner','verify','--print-certs',staged],capture_output=True).stdout
+    if [l.rsplit(' ',1)[-1] for l in signer.splitlines() if 'certificate SHA-256 digest:' in l] != [fp]:
+        raise SystemExit(f'{package} APK signer does not match the development identity')
+    badging = run([tools/'aapt2','dump','badging',staged],capture_output=True).stdout
+    m = re.fullmatch(r"package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'.*", badging.splitlines()[0])
+    if not m or m.group(1) != package:
+        raise SystemExit(f'Yotei APK package is not {package}')
+    if "uses-permission: name='android.permission.INTERNET'" in badging:
+        raise SystemExit(f'{package} APK requests INTERNET')
+    manifest = run([tools/'aapt2','dump','xmltree','--file','AndroidManifest.xml',staged],capture_output=True).stdout
+    need = ['"network.awai.permission.PACKAGE_HANDOVER"', f'"{package}.agenda"']
+    if handover: need.append('"network.itonami.yotei.handover"')
+    if any(n not in manifest for n in need):
+        raise SystemExit(f'{package} APK lacks the package-handover wiring')
+    if staged.stat().st_size > 40*1024*1024:
+        raise SystemExit(f'{package} APK exceeds 40 MiB')
+    return int(m.group(2)), m.group(3)
+
 def validate_itonami_qa_args(ap, args):
     if not (args.store_only and args.itonami_apk and args.store_package=='network.awai.store'):
         ap.error('--qa-itonami-only requires --store-only, --itonami-apk and network.awai.store')
@@ -323,7 +346,7 @@ def validate_itonami_qa_args(ap, args):
 
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--version',type=int,default=1);ap.add_argument('--sdk',type=pathlib.Path,default=pathlib.Path.home()/'Library/Android/sdk');ap.add_argument('--java',type=pathlib.Path,default=pathlib.Path('/opt/homebrew/opt/openjdk/bin'));ap.add_argument('--out',type=pathlib.Path,default=ROOT/'.agent-output/android');ap.add_argument('--skip-cljs',action='store_true');ap.add_argument('--online-pins',type=pathlib.Path);ap.add_argument('--catalog-revision',type=int,default=None);ap.add_argument('--itonami-apk',type=pathlib.Path,default=None);ap.add_argument('--torihiki-bot-apk',type=pathlib.Path,default=None);ap.add_argument('--tabi-mikake-apk',type=pathlib.Path,default=None);ap.add_argument('--deai-apk',type=pathlib.Path,default=None);ap.add_argument('--hiring-apk',type=pathlib.Path,default=None);ap.add_argument('--kumade-apk',type=pathlib.Path,default=None);ap.add_argument('--payment-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/payment-drafts (AWAI-3157/3159)');ap.add_argument('--securities-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/securities-drafts (AWAI-3158/3159)');ap.add_argument('--local-apps-dir',type=pathlib.Path,default=None);ap.add_argument('--home-only',action='store_true')
+    ap=argparse.ArgumentParser();ap.add_argument('--version',type=int,default=1);ap.add_argument('--sdk',type=pathlib.Path,default=pathlib.Path.home()/'Library/Android/sdk');ap.add_argument('--java',type=pathlib.Path,default=pathlib.Path('/opt/homebrew/opt/openjdk/bin'));ap.add_argument('--out',type=pathlib.Path,default=ROOT/'.agent-output/android');ap.add_argument('--skip-cljs',action='store_true');ap.add_argument('--online-pins',type=pathlib.Path);ap.add_argument('--catalog-revision',type=int,default=None);ap.add_argument('--itonami-apk',type=pathlib.Path,default=None);ap.add_argument('--torihiki-bot-apk',type=pathlib.Path,default=None);ap.add_argument('--yotei-apk',type=pathlib.Path,default=None,help='network.awai.yotei APK from network-awai/app-yotei');ap.add_argument('--yotei-handover-apk',type=pathlib.Path,default=None,help='final network.itonami.yotei handover APK from network-awai/app-yotei (AWAI_PACKAGE_ROLE=legacy)');ap.add_argument('--in-repo-yotei',action='store_true',help='development only: bundle the in-repo android/yotei build instead of the app-yotei APKs');ap.add_argument('--tabi-mikake-apk',type=pathlib.Path,default=None);ap.add_argument('--deai-apk',type=pathlib.Path,default=None);ap.add_argument('--hiring-apk',type=pathlib.Path,default=None);ap.add_argument('--kumade-apk',type=pathlib.Path,default=None);ap.add_argument('--payment-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/payment-drafts (AWAI-3157/3159)');ap.add_argument('--securities-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/securities-drafts (AWAI-3158/3159)');ap.add_argument('--local-apps-dir',type=pathlib.Path,default=None);ap.add_argument('--home-only',action='store_true')
     ap.add_argument('--fdroid-update-config', type=pathlib.Path,
                     help='Public Awai Store HTTPS repository and Android installer trust pins')
     ap.add_argument('--agent-trace-apk', type=pathlib.Path, help='Development-signed APK from app-itonami-agent-trace')
@@ -357,6 +380,10 @@ def main():
     ap.add_argument('--catalog-pass-env', help='name of the environment variable that holds the catalog keystore password')
     args=ap.parse_args()
     closed_qa = args.store_package == CLOSED_QA_PACKAGE
+    if (args.yotei_apk is None) != (args.yotei_handover_apk is None):
+        ap.error('--yotei-apk and --yotei-handover-apk are given together')
+    if args.yotei_apk is not None and args.in_repo_yotei:
+        ap.error('--in-repo-yotei cannot be combined with the app-yotei APKs')
     if closed_qa:
         if not args.store_only or args.release or args.online_pins:
             ap.error('closed QA requires --store-only with no --release or public --online-pins')
@@ -714,13 +741,30 @@ def main():
     listed=[]
     if not args.qa_itonami_only:
         # --store-only reuses Yotei from an earlier full build in this output directory if available.
-        previous_yotei=out/f'yotei-v{args.version}.apk'
-        yotei=previous_yotei if args.store_only and previous_yotei.is_file() else build('yotei','network.itonami.yotei','network.itonami.yotei.YoteiActivity')
-        run([tools/'apksigner','verify',yotei],stdout=subprocess.DEVNULL)
+        # codex:awai-app-android-pkg-wamei: the Store bundles Yotei from network-awai/app-yotei as network.awai.yotei,
+        # plus the final network.itonami.yotei build that hands an existing install's data over (same signer).
+        # The in-repo android/yotei build stays only as the closed-QA fixture and an explicit development fallback.
+        app_yotei=args.yotei_apk is not None
+        if not (app_yotei or args.in_repo_yotei or closed_qa):
+            raise SystemExit('the Store bundles Yotei from network-awai/app-yotei: give --yotei-apk and --yotei-handover-apk (or --in-repo-yotei for a development build)')
+        if app_yotei:
+            yotei_new=admit_yotei(tools,fp,args.yotei_apk,packages/'awai-yotei.apk',handover=False)
+            yotei_old=admit_yotei(tools,fp,args.yotei_handover_apk,packages/'yotei.apk',handover=True)
+            yotei=packages/'yotei.apk'
+        else:
+            previous_yotei=out/f'yotei-v{args.version}.apk'
+            yotei=previous_yotei if args.store_only and previous_yotei.is_file() else build('yotei','network.itonami.yotei','network.itonami.yotei.YoteiActivity')
+            run([tools/'apksigner','verify',yotei],stdout=subprocess.DEVNULL)
+            shutil.copyfile(yotei,packages/'yotei.apk')
         if not closed_qa:torihiki=build('torihiki','network.itonami.torihiki','network.itonami.torihiki.TorihikiActivity')
-        shutil.copyfile(yotei,packages/'yotei.apk')
         if not closed_qa:shutil.copyfile(torihiki,packages/'torihiki.apk')
-        listed=[{'id':'network.itonami.yotei','name':'Yotei','description':'予定をこの端末に保存します。外部への送信や同期、通知配信は行いません。','publisher':PUBLISHER,'versionCode':args.version,'versionName':f'0.1.{args.version-1}','artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/yotei.apk','bytes':yotei.stat().st_size,'sha256':digest(yotei),'signerSha256':fp},{'platform':'nixos','runtime':'browser','kind':'bundled-web','asset':'bundled:yotei','bytes':(assets/'client.js').stat().st_size,'sha256':digest(assets/'client.js')}]}]
+        if app_yotei:
+            web={'platform':'nixos','runtime':'browser','kind':'bundled-web','asset':'bundled:yotei','bytes':(assets/'client.js').stat().st_size,'sha256':digest(assets/'client.js')}
+            apk=lambda asset,p:{'platform':'android','runtime':'android','kind':'apk','asset':asset,'bytes':p.stat().st_size,'sha256':digest(p),'signerSha256':fp}
+            listed=[{'id':'network.awai.yotei','name':'Yotei','description':'予定をこの端末に保存します。外部への送信や同期、通知配信は行いません。','publisher':PUBLISHER,'versionCode':yotei_new[0],'versionName':yotei_new[1],'artifacts':[apk('packages/awai-yotei.apk',packages/'awai-yotei.apk'),web]},
+                    {'id':'network.itonami.yotei','name':'Yotei（引き継ぎ）','description':'旧アプリ ID の最終版です。この端末の予定を新しい Yotei（network.awai.yotei）に引き継ぎ、新しい Yotei を開きます。外部への送信はありません。','publisher':PUBLISHER,'versionCode':yotei_old[0],'versionName':yotei_old[1],'artifacts':[apk('packages/yotei.apk',packages/'yotei.apk')]}]
+        else:
+         listed=[{'id':'network.itonami.yotei','name':'Yotei','description':'予定をこの端末に保存します。外部への送信や同期、通知配信は行いません。','publisher':PUBLISHER,'versionCode':args.version,'versionName':f'0.1.{args.version-1}','artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/yotei.apk','bytes':yotei.stat().st_size,'sha256':digest(yotei),'signerSha256':fp},{'platform':'nixos','runtime':'browser','kind':'bundled-web','asset':'bundled:yotei','bytes':(assets/'client.js').stat().st_size,'sha256':digest(assets/'client.js')}]}]
         if not closed_qa:listed.append({'id':'network.itonami.torihiki','name':'Torihiki','description':'取引所 devnet の価格・板・ノード状態を表示し、端末の鍵で署名して devnet に発注できます。devnet・デモ専用で、実際の資産は扱いません。通信は毎回確認します。','publisher':PUBLISHER,'versionCode':args.version,'versionName':f'0.1.{args.version-1}','artifacts':[{'platform':'android','runtime':'android','kind':'apk','asset':'packages/torihiki.apk','bytes':torihiki.stat().st_size,'sha256':digest(torihiki),'signerSha256':fp}]})
     if args.itonami_apk is not None:
         staged=packages/'itonami.apk';shutil.copyfile(args.itonami_apk,staged)
@@ -934,7 +978,8 @@ def main():
     store=build('store',args.store_package,'network.awai.store.StoreActivity')
     built=[store]
     if not args.store_only:
-        built.extend((build('home','network.awai.home','network.awai.home.HomeActivity'), yotei, torihiki))
+        built.extend((build('home','network.awai.home','network.awai.home.HomeActivity'), torihiki))
+        if not (args.yotei_apk is not None):built.append(yotei)
     signing='release-key' if args.release else 'local-android-debug-only' if key.resolve()==DEBUG_KEYSTORE.resolve() and args.key_alias=='androiddebugkey' else 'custom-key-debuggable'
     report={'schema':'awai.android.build.v1','version':args.version,'sdk':37,'buildTools':'36.1.0','signing':signing,'publicSignerSha256':fp,'trust':trust,'runtime':pins,'artifacts':{p.name:{'sha256':digest(p),'bytes':p.stat().st_size}for p in built},'storePackage':args.store_package,'sharedDomainSha256':digest(ROOT/'android/contracts/src/itonami/store/domain.cljc'),'sharedClientSha256':digest(assets/'client.js')}
     if args.release:report['debuggable']=False

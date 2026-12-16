@@ -514,6 +514,9 @@ const PRESENTATIONS_EN = {
     updateNote: 'Review update details before installing.',
   },
 };
+// codex:awai-app-android-pkg-wamei: Yotei's new application ID shares the presentation of the retired one.
+PRESENTATIONS_JA['network.awai.yotei'] = PRESENTATIONS_JA['network.itonami.yotei'];
+PRESENTATIONS_EN['network.awai.yotei'] = PRESENTATIONS_EN['network.itonami.yotei'];
 
 function englishSafeDescription(app) {
   const raw = typeof app?.description === 'string' ? app.description.trim() : '';
