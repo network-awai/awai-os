@@ -15,6 +15,8 @@ It answers the fleet installer (gen-installer-autorun.py --fleet):
   GET  /report/<step>[?unit=<id>]  progress, recorded with the unit the installer names, or else the
                        unit holding the sender's address.
   GET  /status         every unit with its last step, as JSON (for the OSDK and remote checks).
+  GET  /install-steps?unit=<id>  the unit's progress as FleetInstallStep objects of the fleet ontology
+                       ({"data": [...]}, the same stepId and time fleet-ops sync-install-steps records).
   GET  /<image>        the fleet image named in image.url, from --images. Nothing else is served.
 
 PXE (--pxe-hosts FILE [--pxe-pid FILE]): the server writes a dnsmasq dhcp-hostsfile from
@@ -31,6 +33,7 @@ files can be reviewed and committed to devices/ later. It writes to no disk but 
 directory, signs nothing and reads no key. It is a lab tool, not part of a build or a gate.
 """
 import argparse
+import importlib
 import os
 import signal
 import hashlib
@@ -40,6 +43,7 @@ import shutil
 import sys
 import threading
 import time
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -58,6 +62,22 @@ gen = module_from_spec(_spec)
 _spec.loader.exec_module(gen)
 
 
+def _load_fleet_osdk():
+    """The fleet ontology's generated Python client (osdk/polyglot, codex:awaios-polyglot-osdk), loaded by path
+    because python3 -I keeps the script's directory off sys.path."""
+    root = HERE.parent / "osdk" / "polyglot" / "python" / "awai_osdk"
+    if "awai_osdk" not in sys.modules:
+        spec = spec_from_file_location("awai_osdk", root / "__init__.py", submodule_search_locations=[str(root)])
+        package = module_from_spec(spec)
+        sys.modules["awai_osdk"] = package
+        spec.loader.exec_module(package)
+    return importlib.import_module("awai_osdk.fleet")
+
+
+osdk = _load_fleet_osdk()
+TIME_FORMAT = "%Y-%m-%dT%H:%M:%S%z"
+
+
 class Fleet:
     def __init__(self, config, state, images, pxe_hosts=None, pxe_pid=None):
         if config.get("schema") != "awai.pc.fleet.v1":
@@ -72,6 +92,8 @@ class Fleet:
         self.units_file = self.state / "units.json"
         self.units = json.loads(self.units_file.read_text()) if self.units_file.exists() else {}
         self.pxe_hosts, self.pxe_pid = (Path(pxe_hosts) if pxe_hosts else None), (Path(pxe_pid) if pxe_pid else None)
+        # Only validates: the journal stays fleet-ops' (sync-install-steps); this server keeps its events.jsonl.
+        self.osdk = osdk.FoundryClient(osdk.MemoryBackend())
         self.write_pxe_hosts()
 
     def _mac_of(self, record):
@@ -114,7 +136,7 @@ class Fleet:
         tmp.replace(self.units_file)
 
     def event(self, **fields):
-        fields["time"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        fields.setdefault("time", time.strftime(TIME_FORMAT))
         with (self.state / "events.jsonl").open("a") as log:
             log.write(json.dumps(fields, sort_keys=True) + "\n")
 
@@ -184,17 +206,51 @@ class Fleet:
                     return unit["id"]
         return None
 
+    @staticmethod
+    def install_step(unit, step, sender, stamp):
+        """The FleetInstallStep fleet-ops sync-install-steps records for one event: the same stepId
+        (<unit>.<sha256(time|step|sender)[:16]>) and the same UTC time."""
+        digest = hashlib.sha256(f"{stamp}|{step}|{sender}".encode()).hexdigest()[:16]
+        return osdk.FleetInstallStep(step_id=f"{unit}.{digest}", unit_id=unit, step=str(step)[:200], sender=sender,
+                                     at=datetime.strptime(stamp, TIME_FORMAT))
+
+    def check_install_step(self, record):
+        """Refuses a step the fleet ontology's record-fleet-install-step would refuse (validation only)."""
+        response = self.osdk.ontology.actions.record_fleet_install_step(
+            step_id=record.step_id, unit_id=record.unit_id, step=record.step, sender=record.sender, at=record.at,
+            action_config=osdk.ActionConfig(mode=osdk.ActionMode.VALIDATE_ONLY))
+        if response.validation.result is not osdk.ValidationResult.VALID:
+            raise ValueError(f"record-fleet-install-step refuses {record.step_id}")
+
+    def install_steps(self, unit):
+        """The unit's events as FleetInstallStep objects, oldest first."""
+        out = []
+        log = self.state / "events.jsonl"
+        if not log.exists():
+            return out
+        for line in log.read_text().splitlines():
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if e.get("unit") == unit and e.get("step") and e.get("time"):
+                out.append(self.install_step(unit, e["step"], e.get("sender"), e["time"]))
+        return out
+
     def report(self, sender, step, claimed=None):
         with self.lock:
             known = {u["id"] for u in self.units.values()}
         # A registered id sent by the unit wins; otherwise the unit holding the sender's address.
         unit = claimed if claimed in known else self.unit_at(sender)
+        stamp = time.strftime(TIME_FORMAT)
+        if unit is not None:
+            self.check_install_step(self.install_step(unit, step, sender, stamp))
         with self.lock:
             for record in self.units.values():
                 if record["id"] == unit:
-                    record["lastStep"], record["lastStepTime"] = step, time.strftime("%Y-%m-%dT%H:%M:%S%z")
+                    record["lastStep"], record["lastStepTime"] = step, stamp
                     self._save()
-        self.event(unit=unit, step=step, sender=sender)
+        self.event(unit=unit, step=step, sender=sender, time=stamp)
         if step == "done":
             self.write_pxe_hosts()
 
@@ -241,6 +297,12 @@ def handler_for(fleet):
                 claimed = parse_qs(query).get("unit", [None])[0]
                 fleet.report(self.client_address[0], step, claimed)
                 return self._send(200, "ok\n")
+            if path == "/install-steps":
+                unit = parse_qs(query).get("unit", [None])[0]
+                if not unit:
+                    return self._send(400, "unit is required\n")
+                steps = [s.to_dict() for s in fleet.install_steps(unit)]
+                return self._send(200, json.dumps({"data": steps}, indent=2) + "\n", "application/json")
             if self.path == "/status":
                 return self._send(200, json.dumps(fleet.status(), indent=2) + "\n", "application/json")
             if self.path == f"/{fleet.image_name}" and fleet.image_path.is_file():

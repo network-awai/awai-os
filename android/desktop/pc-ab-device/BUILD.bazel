@@ -59,7 +59,7 @@ sh_test(
         ":probe-unit.sh",
         ":test_fleet_server.py",
         ":test_gen_device_json.py",
-    ] + glob(["devices/**"]),
+    ] + glob(["devices/**", "osdk/polyglot/python/awai_osdk/*.py"]),
     size = "small",
     tags = ["no-remote"],
 )
