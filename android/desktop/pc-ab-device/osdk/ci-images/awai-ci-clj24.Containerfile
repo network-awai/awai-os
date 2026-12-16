@@ -27,5 +27,10 @@ ENV DEPS_CLJ_TOOLS_DIR=/opt/deps.clj/tools \
     GITLIBS=/awai-store/gitlibs \
     CLJ_CACHE=/awai-store/clj-cache
 COPY clj-config/deps.edn /opt/clj-config/deps.edn
-RUN mkdir -p /opt/deps.clj/tools && HOME=/tmp clojure -Sdescribe >/dev/null && chmod -R a+rX /opt/deps.clj /opt/clj-config \
+# Bake the tools jar into the image (deps.clj installs it on first resolve; the runtime rootfs is read-only).
+RUN mkdir -p /opt/deps.clj/tools /tmp/bake/cfg && cd /tmp/bake && echo '{}' > deps.edn \
+ && HOME=/tmp/bake clojure -P \
+ && test -f /opt/deps.clj/tools/clojure-tools-${DEPS_CLJ}.jar && test -f /opt/clj-config/tools/tools.edn \
+ && cd / && rm -rf /tmp/bake /awai-store \
+ && chmod -R a+rX /opt/deps.clj /opt/clj-config \
  && bb --version && clj-kondo --version
