@@ -136,7 +136,7 @@ export function buildRepoCiDockerArgs(input: {
     "--cpus", "4",
     "--pids-limit", "1024",
     "--read-only",
-    "--tmpfs", "/tmp:rw,nosuid,size=1024m",
+    "--tmpfs", "/tmp:rw,exec,nosuid,size=1024m",
     "--env", "HOME=/tmp",
     "--env", "CI=1",
     "--env", "LANG=C.UTF-8",
