@@ -263,6 +263,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
         'home': '@drawable/awai_mark',
         'store': '@mipmap/ic_launcher',
         'yotei': '@drawable/yotei_crest',
+        'torihiki': '@drawable/torihiki_crest',
     }.get(kind, '@android:drawable/ic_menu_today')
     round_icon = {
         'store': ' android:roundIcon="@mipmap/ic_launcher_round"',
@@ -550,6 +551,9 @@ def main():
     shutil.copyfile(ROOT/'otehon/branding/awai-desktop-logo.png',drawable/'awai_mark.png')
     for icon in ('yotei_crest.png', 'yotei_crest_round.png'):
         shutil.copyfile(ROOT/'android/yotei/res/drawable-nodpi'/icon, drawable/icon)
+    # AWAI-4361 item 9: Torihiki's crest (vector) instead of the framework calendar icon.
+    (resources/'drawable').mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(ROOT/'android/torihiki/res/drawable/torihiki_crest.xml', resources/'drawable/torihiki_crest.xml')
     for folder in [resources/'values',resources/'values-night']:
         path=folder/'styles.xml'
         path.write_text(path.read_text().replace('</resources>','<style name="AwaiHomeTheme" parent="AwaiTheme"><item name="android:windowSplashScreenBackground">@color/awai_background</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/awai_mark</item><item name="android:windowSplashScreenBehavior">icon_preferred</item></style></resources>'))

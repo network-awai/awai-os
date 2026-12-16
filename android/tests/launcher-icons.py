@@ -214,6 +214,40 @@ check(
     str(all_hashes),
 )
 
+# 5. Yotei and Torihiki (AWAI-4361 items 9 and 12)
+def opaque_checker(path: pathlib.Path) -> bool:
+    """True if the PNG still carries the baked-in checkerboard: >=500 opaque pixels of the dark cell tone (239,235,241)."""
+    import zlib
+    data = path.read_bytes(); i = 8; idat = b''; w = h = 0
+    while i < len(data):
+        n, = struct.unpack('>I', data[i:i + 4]); t = data[i + 4:i + 8]; d = data[i + 8:i + 8 + n]; i += 12 + n
+        if t == b'IHDR': w, h = struct.unpack('>II', d[:8])
+        if t == b'IDAT': idat += d
+    raw = zlib.decompress(idat); stride = w * 4; prev = bytearray(stride); p = 0; dark = 0
+    for _ in range(h):
+        ft = raw[p]; p += 1; line = bytearray(raw[p:p + stride]); p += stride
+        for x in range(stride):
+            a = line[x - 4] if x >= 4 else 0; b = prev[x]; c = prev[x - 4] if x >= 4 else 0
+            if ft == 1: line[x] = (line[x] + a) & 255
+            elif ft == 2: line[x] = (line[x] + b) & 255
+            elif ft == 3: line[x] = (line[x] + (a + b) // 2) & 255
+            elif ft == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        for x in range(0, stride, 4):
+            if line[x + 3] == 255 and max(abs(v - t) for v, t in zip(line[x:x + 3], (239, 235, 241))) <= 2: dark += 1
+        prev = line
+    return dark >= 500
+for name in ('yotei_crest.png', 'yotei_crest_round.png'):
+    check(f'Yotei {name} has one flat tile colour (no baked-in checkerboard)',
+          not opaque_checker(ROOT / 'android/yotei/res/drawable-nodpi' / name))
+build_py = (ROOT / 'android/build.py').read_text()
+torihiki_crest = ROOT / 'android/torihiki/res/drawable/torihiki_crest.xml'
+torihiki_root = parse_xml(torihiki_crest)
+check('Torihiki uses its own crest, not the framework calendar fallback',
+      "'torihiki': '@drawable/torihiki_crest'" in build_py
+      and torihiki_root is not None and torihiki_root.tag == 'vector')
+
 failed = [r for r in results if not r['ok']]
 print(json.dumps({'checks': len(results), 'failed': len(failed), 'results': results}, indent=1))
 sys.exit(1 if failed else 0)
