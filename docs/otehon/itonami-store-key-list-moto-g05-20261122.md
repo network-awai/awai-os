@@ -5,6 +5,8 @@
 目的: 入っている app をすべて残したまま、Store を現在の `main` の鍵の一覧（`AWAI-3775` sequence 2 / `r114` / pointer sequence 5 / `PR #532`）対応版に更新し、`AWAI-3184` と `AWAI-3653` の実機確認に進める状態にする。
 更新履歴: 初版 2026-11-22（sequence 1 / `r110`）。2026-11-28 に `AWAI-3775` sequence 2 再ルート・`r114`・pointer sequence 5・`PR #532`（`main >= 927cd3c2`）に合わせて現行手順を更新（末尾の 2026-11-22 emulator 予行記録は履歴として保持）。
 
+> **2026-12-17 以降は履歴です。** Store の root を、21mbp のキーチェーンの鍵に替えました。鍵の一覧は sequence 3、root は `90e7742d…`、カタログは `r115`、pointer は sequence 6 です。今の手順は [store-rekey-device-resetup-20261217.md](store-rekey-device-resetup-20261217.md) にあります。以下は sequence 2 / `r114` の時点の記録です。
+
 ## 前提と方針
 
 - **`main >= 927cd3c2`（`PR #532`、`AWAI-3729`）が必須。** `HostActivity` / `OnlinePins` / `online.js` の pin 上限を 64 APK / 32 KiB に揃えた版でないと、17 APK を含む `android/online-pins.dev.json` の読み込みが拒否される。

@@ -97,3 +97,34 @@ test('r115 carries r114 forward and adds the new IDs with their handover builds'
     assert.equal(apk.signerSha256, DEV_SIGNER);
   }
 });
+
+test('store/latest publishes the sequence-3 list and pointer sequence 6, which pins r115 at its merge commit', async () => {
+  assert.equal(readFileSync(path.join(root, 'store/keys/store-root.der')).equals(readFileSync(path.join(R115, 'store-root.der'))), true);
+  assert.deepEqual(json(path.join(root, 'store/latest/keys-envelope.json')), json(path.join(R115, 'keys-envelope.json')));
+  const l = await list(path.join(root, 'store/latest'), path.join(root, 'store/keys/store-root.der'), 3);
+  const ptr = json(path.join(root, 'store/latest/pointer-envelope.json'));
+  assert.equal(await authentic(l, 'pointer', enc(ptr.raw), b64(ptr.signature)), true);
+  // The sequence-5 pointer, signed by the sequence-2 pointer key, is refused by the new list.
+  const old = json(path.join(seq2Dir, 'pointer-envelope-seq5.json'));
+  assert.equal(await authentic(l, 'pointer', enc(old.raw), b64(old.signature)), false);
+  const v = JSON.parse(ptr.raw);
+  assert.equal(v.schema, 'itonami.store.latest.v1');
+  assert.equal(v.sequence, 6);
+  assert.ok(v.expiresAt > now && v.expiresAt - v.issuedAt <= 31 * 86400);
+  assert.deepEqual(v.pins, json(path.join(root, 'android/online-pins.dev.json')));
+  assert.match(v.pins.revision, /^[0-9a-f]{40}$/);
+  const catalog = readFileSync(path.join(R115, 'catalog-envelope.json'));
+  assert.equal(v.pins.catalog.sha256, sha256(catalog));
+  assert.equal(v.pins.catalog.maxBytes, catalog.length);
+  const listed = new Map(json(path.join(R115, 'catalog-rev115-raw.json')).apps.map((a: any) => [a.id, a]));
+  assert.equal(Object.keys(v.pins.apks).length, listed.size);
+  for (const [id, pin] of Object.entries<any>({catalog: v.pins.catalog, ...v.pins.apks})) {
+    const m = new URL(pin.url).pathname.match(/^\/network-awai\/awai-os\/([0-9a-f]{40})\/(store\/distribution\/[^?#]+)$/);
+    assert.ok(m, `${id} url`);
+    assert.equal(m[1], v.pins.revision, `${id} revision`);
+    const b = readFileSync(path.join(root, m[2]));
+    assert.equal(sha256(b), pin.sha256, `${id} sha256`);
+    assert.equal(b.length, pin.maxBytes, `${id} bytes`);
+    if (id !== 'catalog') assert.equal((listed.get(id) as any).artifacts.find((a: any) => a.kind === 'apk').sha256, pin.sha256, `${id} listed`);
+  }
+});

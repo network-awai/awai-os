@@ -88,20 +88,27 @@ const {
   historicalSection,
 } = splitRunbook(runbookText);
 
-const rootDer = readFileSync(path.join(root, 'store/keys/store-root.der'));
+// Since the sequence-3 re-key (2026-12-17) this runbook is history: its facts are the retired sequence-2 files, and it
+// must point at the re-setup runbook that replaced it.
+const rootDer = readFileSync(path.join(root, 'store/keys/retired/store-root-seq2.der'));
 const rootPrefix = sha256Hex(rootDer).slice(0, 8);
 
-const keysEnvelope = JSON.parse(readFileSync(path.join(root, 'store/latest/keys-envelope.json'), 'utf8'));
+const keysEnvelope = JSON.parse(readFileSync(path.join(root, 'store/keys/retired/keys-envelope-seq2.json'), 'utf8'));
 const keyList = parseKeyListRaw(keysEnvelope.raw);
 const catalogKeyPrefix = keyList.catalogKey.slice(0, 8);
 const pointerKeyPrefix = keyList.pointerKey.slice(0, 8);
 
-const pointerEnvelope = JSON.parse(readFileSync(path.join(root, 'store/latest/pointer-envelope.json'), 'utf8'));
+const pointerEnvelope = JSON.parse(readFileSync(path.join(root, 'store/keys/retired/pointer-envelope-seq5.json'), 'utf8'));
 const pointer = JSON.parse(pointerEnvelope.raw);
 
 const catalog = JSON.parse(
   readFileSync(path.join(root, 'store/distribution/dev-20261123-r114/catalog-rev114-raw.json'), 'utf8'),
 );
+
+test('the runbook says it was superseded by the sequence-3 re-setup runbook', () => {
+  assert.match(preambleSection, /store-rekey-device-resetup-20261217\.md/);
+  assert.match(preambleSection, /sequence 3/);
+});
 
 test('active moto g05 runbook matches live root, key list sequence 2, r114 catalog, pointer sequence 5, and PR #532', () => {
   assert.equal(keyList.sequence, 2);
