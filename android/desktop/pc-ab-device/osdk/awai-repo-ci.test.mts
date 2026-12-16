@@ -40,6 +40,7 @@ test("steps run egress-off; install gets reviewed egress; never root", () => {
   assert.equal(at(step, "--cap-drop"), "ALL");
   assert.equal(at(step, "--workdir"), "/w/pkg");
   assert.ok(step.includes("--read-only"));
+  assert.ok(step.includes("LANG=C.UTF-8"));
   const install = buildRepoCiDockerArgs({ name: "n", workDir: "/w", image: "awai-ci-node24:20261216", workdir: "/w", network: "bridge", command: "pnpm install" });
   assert.equal(at(install, "--network"), "bridge");
   assert.equal(joinWorkdir(".", undefined), "/w");

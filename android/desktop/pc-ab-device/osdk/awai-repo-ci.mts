@@ -139,6 +139,8 @@ export function buildRepoCiDockerArgs(input: {
     "--tmpfs", "/tmp:rw,nosuid,size=1024m",
     "--env", "HOME=/tmp",
     "--env", "CI=1",
+    "--env", "LANG=C.UTF-8",
+    "--env", "LC_ALL=C.UTF-8",
     "--env", "npm_config_store_dir=/w/.awai-ci/pnpm-store",
     "--volume", `${input.workDir}:/w:rw`,
     "--workdir", input.workdir,
