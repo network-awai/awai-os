@@ -19,13 +19,16 @@
 //   node awai-pr-ci.mts batch  --prs-file <file.json> [--execute] [--merge]
 //   node awai-pr-ci.mts migrate-main  --repo <org/repo> [--execute] [--merge]
 //   node awai-pr-ci.mts migrate-batch --repos-file <{repos:[]}> [--execute] [--merge] [--min-rate 600]
+//                       [--ledger <file.jsonl>] [--skip-ledger <file.jsonl>]... [--passes 1] [--admit-retries 30]
+//   node awai-pr-ci.mts migrate-detach --repos-file <file> --ledger <file.jsonl> [same flags]
+//     (migrate-batch in its own session: survives the terminal or worker that started it; resumes from --ledger)
 //   node awai-pr-ci.mts list-bot-prs [--org cloud-itonami]
 //
 // Zero .sh / .mjs. Never touches port 8788, *.gftd.*, mithril-lang, or non-owned orgs.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, openSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -687,8 +690,48 @@ function ghOk(args: string[]) {
 }
 
 export function rateRemaining(): number {
-  const r = sh("gh", ["api", "rate_limit", "-q", ".resources.core.remaining"], { timeoutMs: 30_000 });
-  return r.status === 0 ? Number(r.stdout.toString("utf8").trim()) : 0;
+  return rateStatus()?.remaining ?? 0;
+}
+
+export type RateStatus = { remaining: number; resetEpochSec: number };
+
+/** GitHub core rate limit, null when it could not be read (never reported as "0 remaining"). */
+export function rateStatus(): RateStatus | null {
+  const r = sh("gh", ["api", "rate_limit", "-q", '.resources.core | "\\(.remaining) \\(.reset)"'], { timeoutMs: 30_000 });
+  if (r.status !== 0) return null;
+  const [rem, reset] = r.stdout.toString("utf8").trim().split(/\s+/).map(Number);
+  return Number.isFinite(rem) && Number.isFinite(reset) ? { remaining: rem!, resetEpochSec: reset! } : null;
+}
+
+/**
+ * How long a migrate-batch lane waits before its next repo: 0 with headroom, otherwise until the
+ * core window resets (plus 5 s), clamped to [30 s, 1 h]; 60 s when the rate limit could not be read.
+ */
+export function throttleWaitMs(rate: RateStatus | null, minRate: number, nowMs: number): number {
+  if (!rate) return 60_000;
+  if (rate.remaining >= minRate) return 0;
+  return Math.min(3_600_000, Math.max(30_000, rate.resetEpochSec * 1000 - nowMs + 5_000));
+}
+
+/** migrateMain outcomes that need no further pass (besides a merged PR). */
+export const TERMINAL_MIGRATION_CODES: ReadonlySet<string> = new Set(["ABSENT", "ARCHIVED_SKIP", "NOT_GENERATOR_WORKFLOW_SKIP", "SCOPE_REJECTED"]);
+
+/** repo -> outcome ("MIGRATED" or a terminal code) for every repo a migrate-batch ledger shows as done. */
+export function doneReposFromLedger(text: string): Map<string, string> {
+  const done = new Map<string, string>();
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    let r: Record<string, unknown>;
+    try {
+      r = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    if (typeof r.repo !== "string") continue;
+    if (r.merged === true) done.set(r.repo, "MIGRATED");
+    else if (typeof r.code === "string" && TERMINAL_MIGRATION_CODES.has(r.code) && !done.has(r.repo)) done.set(r.repo, r.code);
+  }
+  return done;
 }
 
 /** Default-branch migration: open a normal-commit PR deleting the generator osdk-ci.yml, run Awai CI, merge on green. */
@@ -701,7 +744,8 @@ export function onlyConcurrencyRefused(run: Record<string, unknown>): boolean {
 }
 
 /** runPrCi that waits out g5 concurrency refusals (shared gad slots) instead of leaving the PR held. */
-function runPrCiWhenAdmitted(ref: PrRef, retries = 30): Record<string, unknown> {
+let admitRetries = 30;
+function runPrCiWhenAdmitted(ref: PrRef, retries = admitRetries): Record<string, unknown> {
   let run = runPrCi(ref, { execute: true, publish: true }) as Record<string, unknown>;
   for (let i = 0; i < retries && onlyConcurrencyRefused(run); i++) {
     spawnSync("sleep", ["60"]);
@@ -798,6 +842,98 @@ function flag(args: string[], name: string): string | undefined {
   return i >= 0 ? args[i + 1] : undefined;
 }
 
+function flags(args: string[], name: string): string[] {
+  return args.flatMap((a, i) => (a === name && args[i + 1] !== undefined ? [args[i + 1]!] : []));
+}
+
+/**
+ * Resumable migrate-batch lane. Every record (result, throttle, wake, signal, summary) goes to stdout and,
+ * with --ledger, is appended to the ledger at once. Repos the ledger or a --skip-ledger shows as done are
+ * skipped, so a restart continues where the lane stopped. SIGHUP is logged and ignored; SIGTERM/SIGINT are
+ * logged before exit, so a lane never stops without a last line.
+ */
+async function migrateBatch(repos: string[], args: string[]): Promise<number> {
+  const execute = args.includes("--execute");
+  const merge = args.includes("--merge");
+  const minRate = Number(flag(args, "--min-rate") ?? 600);
+  const passes = Math.max(1, Number(flag(args, "--passes") ?? 1));
+  admitRetries = Math.max(0, Number(flag(args, "--admit-retries") ?? admitRetries));
+  const ledger = flag(args, "--ledger");
+  const record = (o: Record<string, unknown>) => {
+    const line = JSON.stringify(o);
+    console.log(line);
+    if (ledger) appendFileSync(ledger, `${line}\n`);
+  };
+  const done = new Map<string, string>();
+  for (const f of [...(ledger ? [ledger] : []), ...flags(args, "--skip-ledger")]) {
+    if (existsSync(f)) for (const [k, v] of doneReposFromLedger(readFileSync(f, "utf8"))) done.set(k, v);
+  }
+  process.on("SIGHUP", () => record({ signal: "SIGHUP", ignored: true, at: new Date().toISOString() }));
+  for (const [sig, n] of [["SIGTERM", 15], ["SIGINT", 2]] as const) {
+    process.on(sig, () => {
+      record({ signal: sig, exiting: true, at: new Date().toISOString() });
+      process.exit(128 + n);
+    });
+  }
+  const unique = [...new Set(repos)];
+  const summary = { total: unique.length, alreadyDone: unique.filter((r) => done.has(r)).length, ok: 0, failed: [] as string[], codes: {} as Record<string, number> };
+  record({ start: true, pid: process.pid, total: summary.total, alreadyDone: summary.alreadyDone, passes, minRate, admitRetries, at: new Date().toISOString() });
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  for (let pass = 1; pass <= passes; pass++) {
+    const pending = unique.filter((r) => !done.has(r));
+    summary.ok = 0;
+    summary.failed = [];
+    summary.codes = {};
+    for (const repo of pending) {
+      if (execute) {
+        for (;;) {
+          const rate = rateStatus();
+          const wait = throttleWaitMs(rate, minRate, Date.now());
+          if (wait === 0) break;
+          record({ throttle: true, remaining: rate?.remaining ?? null, rateReadable: rate !== null, waitMs: wait, at: new Date().toISOString() });
+          await sleep(wait);
+          record({ throttleWake: true, at: new Date().toISOString() });
+        }
+      }
+      let r: Record<string, unknown>;
+      try {
+        r = migrateMain(repo, { execute, merge });
+      } catch (e) {
+        r = { ok: false, code: "EXCEPTION", error: e instanceof Error ? e.message : String(e) };
+      }
+      const code = String(r.code ?? (r.merged ? "MIGRATED" : "HELD"));
+      summary.codes[code] = (summary.codes[code] ?? 0) + 1;
+      if (r.ok) summary.ok++;
+      else summary.failed.push(repo);
+      if (r.merged === true) done.set(repo, "MIGRATED");
+      else if (TERMINAL_MIGRATION_CODES.has(code)) done.set(repo, code);
+      record({ repo, pass, ...r, at: (r.at as string | undefined) ?? new Date().toISOString() });
+      await sleep(0);
+    }
+    record({ passEnd: pass, pending: pending.length, ok: summary.ok, failed: summary.failed.length, codes: summary.codes, at: new Date().toISOString() });
+  }
+  record({ summary: { ...summary, done: unique.filter((r) => done.has(r)).length }, at: new Date().toISOString() });
+  return summary.failed.length === 0 ? 0 : 1;
+}
+
+/** Start migrate-batch in a new session (setsid) with stdio on files, so it outlives this terminal. */
+function migrateDetach(args: string[]): void {
+  const ledger = flag(args, "--ledger");
+  if (!ledger || !flag(args, "--repos-file")) {
+    console.error("--repos-file <file> and --ledger <file.jsonl> required");
+    process.exit(2);
+  }
+  const out = openSync(`${ledger}.out`, "a");
+  const child = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), "migrate-batch", ...args.slice(1)], {
+    detached: true,
+    stdio: ["ignore", out, out],
+  });
+  child.unref();
+  closeSync(out);
+  writeFileSync(`${ledger}.pid`, `${child.pid}\n`);
+  console.log(JSON.stringify({ detached: true, pid: child.pid, ledger, out: `${ledger}.out` }));
+}
+
 function main(): void {
   const args = process.argv.slice(2);
   const cmd = args[0] ?? "plan";
@@ -849,8 +985,17 @@ function main(): void {
     console.log(JSON.stringify({ summary }));
     process.exit(summary.failed.length === 0 ? 0 : 1);
   }
-  if (cmd === "migrate-main" || cmd === "migrate-batch") {
-    const repos = cmd === "migrate-main" ? [flag(args, "--repo") ?? ""] : (JSON.parse(readFileSync(flag(args, "--repos-file") ?? "", "utf8")) as { repos: string[] }).repos;
+  if (cmd === "migrate-detach") {
+    migrateDetach(args);
+    return;
+  }
+  if (cmd === "migrate-batch") {
+    const repos = (JSON.parse(readFileSync(flag(args, "--repos-file") ?? "", "utf8")) as { repos: string[] }).repos;
+    void migrateBatch(repos, args).then((code) => process.exit(code));
+    return;
+  }
+  if (cmd === "migrate-main") {
+    const repos = [flag(args, "--repo") ?? ""];
     const minRate = Number(flag(args, "--min-rate") ?? 600);
     const summary = { total: repos.length, ok: 0, failed: [] as string[], codes: {} as Record<string, number> };
     for (const repo of repos) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { AWAI_BOT_BRANCHES, AWAI_PR_CI_STATUS_CONTEXT, buildReceipt, buildSandboxRunArgs, buildStatusPayload, evaluateAdmission, evaluateMergeEligibility, evaluateRepoScope, gadDeviceDecision, isGeneratorWorkflow, migrationPrBody, onlyConcurrencyRefused, parsePrRef, redact, type GadProbe } from "./awai-pr-ci.mts";
+import { doneReposFromLedger, throttleWaitMs, AWAI_BOT_BRANCHES, AWAI_PR_CI_STATUS_CONTEXT, buildReceipt, buildSandboxRunArgs, buildStatusPayload, evaluateAdmission, evaluateMergeEligibility, evaluateRepoScope, gadDeviceDecision, isGeneratorWorkflow, migrationPrBody, onlyConcurrencyRefused, parsePrRef, redact, type GadProbe } from "./awai-pr-ci.mts";
 import {
   classifyCheckRunFailure,
   detectGithubHostedRunners,
@@ -186,4 +186,27 @@ test("sweep retries only pure g5 concurrency refusals", () => {
   assert.equal(onlyConcurrencyRefused({ admission: { admitted: false, gates: gates(["g5-concurrency", "g3-memory-murakumo-headroom"]) } }), false);
   assert.equal(onlyConcurrencyRefused({ admission: { admitted: true, gates: gates([]) } }), false);
   assert.equal(onlyConcurrencyRefused({ ok: true }), false);
+});
+
+test("throttleWaitMs waits for the core reset, never 0 on an unreadable rate limit", () => {
+  const now = 1_000_000_000_000;
+  assert.equal(throttleWaitMs({ remaining: 3000, resetEpochSec: now / 1000 + 600 }, 600, now), 0);
+  assert.equal(throttleWaitMs({ remaining: 100, resetEpochSec: now / 1000 + 600 }, 600, now), 605_000);
+  assert.equal(throttleWaitMs({ remaining: 100, resetEpochSec: now / 1000 - 10 }, 600, now), 30_000);
+  assert.equal(throttleWaitMs({ remaining: 100, resetEpochSec: now / 1000 + 99_999 }, 600, now), 3_600_000);
+  assert.equal(throttleWaitMs(null, 600, now), 60_000);
+});
+
+test("doneReposFromLedger resumes: merged and terminal codes are done, errors and throttle lines are not", () => {
+  const ledger = [
+    JSON.stringify({ throttle: true, remaining: 218, at: "x" }),
+    JSON.stringify({ repo: "cloud-itonami/a", merged: true }),
+    JSON.stringify({ repo: "cloud-itonami/b", merged: false, awaiState: "error" }),
+    JSON.stringify({ repo: "cloud-itonami/c", ok: true, code: "ABSENT" }),
+    JSON.stringify({ repo: "cloud-itonami/d", ok: false, code: "EXCEPTION" }),
+    "not json",
+    JSON.stringify({ repo: "cloud-itonami/a", ok: true, code: "ABSENT" }),
+  ].join("\n");
+  const done = doneReposFromLedger(ledger);
+  assert.deepEqual([...done.entries()].sort(), [["cloud-itonami/a", "MIGRATED"], ["cloud-itonami/c", "ABSENT"]]);
 });
