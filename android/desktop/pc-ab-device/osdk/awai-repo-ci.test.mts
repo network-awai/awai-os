@@ -18,6 +18,8 @@ test("repo CI spec validation is fail-closed", () => {
     return validateRepoCiSpec(s).ok;
   };
   assert.equal(bad((s) => (s.image = "ubuntu:latest")), false);
+  assert.equal(bad((s) => (s.image = "awai-ci-clj24:20261216")), true);
+  assert.equal(bad((s) => (s.image = "awai-ci-clj24:latest")), false);
   assert.equal(bad((s) => (s.jobs[0].steps[0].workdir = "../etc")), false);
   assert.equal(bad((s) => (s.jobs[0].steps[0].workdir = "/abs")), false);
   assert.equal(bad((s) => (s.jobs[0].steps[0].env = { GITHUB_TOKEN: "x" })), false);
