@@ -208,7 +208,7 @@ async function measure(seen?: Awaited<ReturnType<typeof worktrees>>) {
   const hist = join(state(), "history.jsonl"), line = { at: new Date().toISOString(), worktrees: count, mac: d.disks[0].freeGiB, gad: d.disks[1].freeGiB, constraint: plan.constraint };
   const past = existsSync(hist) ? readFileSync(hist, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
   const week = [...past, line].filter((x) => Date.parse(x.at) > Date.now() - 7 * 864e5), mean = (k: string) => { const v = week.map((x) => x[k]).filter((n) => typeof n === "number"); return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null; };
-  const reading = { consumers: prev?.consumers, at: line.at, limits: control.limits, ...plan, disks: d.disks, perHost: { mac: w.list.length, gad: d.gadWorktrees?.length ?? null }, stashes: w.stashes,
+  const reading = { consumers: prev?.consumers, secondCopies: prev?.secondCopies, at: line.at, limits: control.limits, ...plan, disks: d.disks, perHost: { mac: w.list.length, gad: d.gadWorktrees?.length ?? null }, stashes: w.stashes,
     stages: Object.fromEntries(control.stages.map((s: string) => [s, queue.filter((q) => q.stage === s).length])), heldFor: queue.filter((q) => q.stage === "held"), mean: { worktrees: mean("worktrees"), mac: mean("mac"), gad: mean("gad"), readings: week.length } };
   writeFileSync(latest + ".tmp", JSON.stringify(reading, null, 1), { mode: 0o600 }); renameSync(latest + ".tmp", latest);
   appendFileSync(hist, JSON.stringify(line) + "\n", { mode: 0o600 });
