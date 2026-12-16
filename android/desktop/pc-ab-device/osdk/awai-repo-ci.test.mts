@@ -44,6 +44,7 @@ test("steps run egress-off; install gets reviewed egress; never root", () => {
   // pnpm store sits outside /w so git-hosted dependency prepare cannot see the repo workspace.
   assert.ok(step.includes("npm_config_store_dir=/awai-store"));
   assert.ok(step.includes("HOME=/home/ci"));
+  assert.deepEqual(step.slice(-4), ["bash", "-e", "-c", "pnpm test"]);
   assert.ok(step.includes("/dev/shm/awai-pr-ci/n.store:/awai-store:rw"));
   const install = buildRepoCiDockerArgs({ name: "n", workDir: "/w", image: "awai-ci-node24:20261216", workdir: "/w", network: "bridge", command: "pnpm install" });
   assert.equal(at(install, "--network"), "bridge");
