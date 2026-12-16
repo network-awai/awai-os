@@ -12,7 +12,7 @@ import {
   BUILD_UEFI_KEYS_UKI_STEP, BUILDER_HOST_PROGRAMS, BUILDER_OPERATION_KINDS, COLLECT_OTA_READBACK_STEP,
   COMPOSE_RC_DEFAULTS, COMPOSE_RC_FACTORY_STEP, CREATE_PERSISTENCE_IMAGES_STEP, EVENTS_PROGRAM,
   FLEET_GATED_STATES, FLEET_OPERATION_EDGES, FLEET_OPERATION_KINDS, FleetError, GBL_BUILD_STEP,
-  HOSTED_PROGRAM, Journal, MAKE_TF_DISK_STEP, MISC_RECOVERY_DEFAULTS, NET_PROGRAM, OTA_REFERENCE_BUILD_STEP,
+  HOSTED_PROGRAM, Journal, MAKE_TF_DISK_STEP, hostInput, MISC_RECOVERY_DEFAULTS, NET_PROGRAM, OTA_REFERENCE_BUILD_STEP,
   PXE_PROGRAM, RELOCATE_USERDATA_STEP, SOURCE_PATCH_PROFILES, STAGE_BRAVE_APK_STEP, STAGE_SETUPWIZARD_STEP,
   UEFI_KEYS_UKI_BASE_DEFAULT, VM_INSTALLER_STEP, VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_SIGN_STEP,
   VM_STEP, VM_UEFI_STEP, WIPE_PROGRAM, escalationRefusal, main, osdkParams, parseBoot, runOperation,
@@ -73,7 +73,7 @@ test("run arms PXE under a gate admission and walks planned -> admitted -> runni
   const calls: Array<[string, Record<string, unknown>]> = [];
   const runner: HostRunner = (program, input) => {
     calls.push([program, input]);
-    return { ok: true, before: "0c:47:a9:60:9c:bf,ignore", after: input.line };
+    return { ok: true, before: "0c:47:a9:60:9c:bf,ignore", after: input.line, fleetUnit: { unitId: input.unitId, pxeState: "installrc" } };
   };
   const log: string[] = [];
   const result = await main(["run", "--operation", operationId, "--approval", "standing fleet approval"], { writer: w, runner, gate: gate(log) });
@@ -133,7 +133,7 @@ test("sync-install-steps records each event once", async () => {
     { step: "probe", sender: "10.77.0.31", time: "2026-12-07T12:01:00+0900" },
     { step: "write-done", sender: "10.77.0.31", time: "2026-12-07T12:26:00+0900" },
   ];
-  const runner: HostRunner = (program) => (assert.equal(program, EVENTS_PROGRAM), { ok: true, events });
+  const runner = eventsRunner("7735hs-609cbf", events);
   for (const expected of ["2 events, 2 new", "2 events, 0 new"]) {
     const operationId = String(await main(["plan", "--kind", "sync-install-steps", "--unit", "7735hs-609cbf"], { writer: w }));
     const result = await main(["run", "--operation", operationId, "--approval", "read only"], { writer: w, runner, gate: gate([]) });
@@ -222,7 +222,7 @@ test("every action the executor sends fits the compiled ontology's parameters", 
   await main(["record-image", "--image", "rc-1796450117", "--release", "RC", "--raw-sha256", sha, "--raw-bytes", "1", "--zst-sha256", sha, "--zst-bytes", "1", "--gbl", "gbl-a", "--source", "s", "--issue", "AWAI-1"], { writer: w });
   const op = String(await main(["plan", "--kind", "sync-install-steps", "--unit", "7735hs-609cbf", "--issue", "AWAI-1", "--by", "test"], { writer: w }));
   await main(["run", "--operation", op, "--approval", "x"], { writer: w, gate: gate([]),
-    runner: () => ({ ok: true, events: [{ step: "probe", sender: "10.77.0.31", time: "2026-12-07T12:01:00+0900" }] }) });
+    runner: eventsRunner("7735hs-609cbf", [{ step: "probe", sender: "10.77.0.31", time: "2026-12-07T12:01:00+0900" }]) });
   const opVm = String(await main(["plan", "--kind", "vm-boot-test", "--param", "raw=/home/gad/github/workspaces/a.raw", "--param", "cert=/home/gad/github/workspaces/a.pem"], { writer: w }));
   await main(["run", "--operation", opVm, "--approval", "x"], { writer: w, gate: gate([]), runner: () => ({ ok: true, output: SERIAL, log: "l" }) });
   const actions = new Set(sent.map(([action]) => action));
@@ -243,7 +243,8 @@ test("network-check finds the unit, records its state, and escalation to the own
   const runner: HostRunner = (program, input) => {
     assert.equal(program, NET_PROGRAM);
     assert.equal(input.mac, "0c:47:a9:60:9c:bf");
-    return { ok: true, address: "10.10.10.99", openPorts: [], adbServices: [], adbEndpoint: null, state: "lan-no-adb" };
+    return { ok: true, address: "10.10.10.99", openPorts: [], adbServices: [], adbEndpoint: null, state: "lan-no-adb",
+      fleetUnit: { unitId: input.unitId, networkState: "lan-no-adb", lanAddress: "10.10.10.99", adbEndpoint: "" } };
   };
   const result = await main(["run", "--operation", operationId, "--approval", "read-only network check"], { writer: w, runner, gate: gate([]) }) as { state: string; summary: string };
   assert.equal(result.state, "done");
@@ -303,7 +304,8 @@ test("gbl-build sends the efi tree, runs as gad and records the unsigned artifac
     const given = input.input as Record<string, string>;
     assert.equal(Buffer.from(given.tree, "base64").toString(), "efi tree");
     assert.equal(given.profileSha256, SHA("a"));
-    return { ok: true, unsignedSha256: SHA("b"), unsignedBytes: 1110000, backendMode: "product", backendSha256: SHA("a") };
+    return { ok: true, unsignedSha256: SHA("b"), unsignedBytes: 1110000, backendMode: "product", backendSha256: SHA("a"),
+      efiArtifact: { artifactId: given.artifactId, kind: "gbl", unsignedSha256: SHA("b"), unsignedBytes: 1110000, signerKey: "none", buildRunId: given.operationId } };
   };
   const ran = await (await import("./fleet-ops.mts")).runOperation({ writer: w, runner, gate: gate([]), efiTree: (r) => (assert.equal(r, rev), FAKE_TREE) }, operationId, "owner 2026-12-09");
   assert.equal(ran.state, "done");
@@ -328,7 +330,8 @@ test("vm-sign makes a vm-only artifact; vm-boot-test places it, swaps, and refus
     const runner: HostRunner = (program, input) => {
       assert.equal(input.program, VM_SIGN_STEP);
       assert.equal(input.user, "root");
-      return { ok: true, signedSha256: SHA(signed) };
+      const given = input.input as Record<string, unknown>;
+      return { ok: true, signedSha256: SHA(signed), efiSigning: { artifactId: given.artifactId, signedSha256: SHA(signed), signerKey: "vm-only" } };
     };
     assert.equal((await main(["run", "--operation", op, "--approval", "vm-only key, AWAI-4373"], { writer: w, runner, gate: gate([]) }) as { state: string }).state, "done");
   }
@@ -450,6 +453,18 @@ test("VM checks of AWAI-4376 send validated input to their hosted step and judge
 // ----------------------------------------------------------------------------- AWAI-4377 builders tests
 
 const hexSha = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
+
+/** Runs the real EVENTS_PROGRAM (with its awai_osdk bundle) on this machine against a fleet-server events file. */
+function eventsRunner(unit: string, events: Array<Record<string, unknown>>): HostRunner {
+  const live = mkdtempSync(path.join(tmpdir(), "fleet-live-"));
+  mkdirSync(path.join(live, "state"));
+  writeFileSync(path.join(live, "state", "events.jsonl"), events.map((e) => JSON.stringify({ unit, ...e })).join("\n") + "\n{\"unit\": \"other\"}\nnot json\n");
+  return (program, input) => {
+    assert.equal(program, EVENTS_PROGRAM);
+    const out = execFileSync("python3", ["-I", "-c", program], { input: hostInput(program, { ...input, live }), encoding: "utf8" });
+    return JSON.parse(out.trim().split("\n").pop()!) as Record<string, unknown>;
+  };
+}
 
 function runPyStep(program: string, input: Record<string, unknown>, extraPath?: string): Record<string, unknown> {
   const workdir = mkdtempSync(path.join(tmpdir(), "fleet-step-"));

@@ -107,3 +107,51 @@ test("Java runtime and generated classes (javac --release 8, -Werror) and the Ho
     assert.deepEqual(java, rowsFromSnapshot(snapshot as never));
   }
 });
+
+test("host programs get the generated package with their input, pinned by SHA-256 (polyglot/host-bundle.mts)", async () => {
+  const { BUNDLE_KEY, attachOsdkBundle, osdkBundle, pinnedBundle, withOsdk } = await import("./host-bundle.mts");
+  const body = String.raw`
+import json, sys
+import awai_osdk.fleet as osdk
+a = json.load(sys.stdin) if len(sys.argv) < 2 else json.load(open(sys.argv[1]))
+u = osdk.FleetUnit(unit_id=a["unitId"], pxe_state="ignore")
+out = {"ok": True, "unit": u.to_dict(), "keys": sorted(a)}
+print(json.dumps(out)) if len(sys.argv) < 2 else json.dump(out, open(sys.argv[2], "w"))
+`;
+  const stdin = withOsdk(body, ["fleet"], "stdin");
+  assert.deepEqual(pinnedBundle(stdin), { ontologies: ["fleet"], sha256: osdkBundle(["fleet"]).sha256 });
+  assert.equal(pinnedBundle(body), undefined);
+  const run = (input: unknown) => JSON.parse(execFileSync("python3", ["-I", "-c", stdin], { input: JSON.stringify(input), encoding: "utf8" }));
+  assert.deepEqual(run(attachOsdkBundle(stdin, { unitId: "u1" })), { ok: true, unit: { unitId: "u1", pxeState: "ignore" }, keys: ["unitId"] });
+  assert.deepEqual(run({ unitId: "u1" }), { ok: false, error: "AWAI_OSDK_BUNDLE_REFUSED" });
+  const altered = attachOsdkBundle(stdin, { unitId: "u1" }) as Record<string, { modules: Record<string, string> }>;
+  altered[BUNDLE_KEY].modules["awai_osdk.fleet"] += "\nimport os\n";
+  assert.deepEqual(run(altered), { ok: false, error: "AWAI_OSDK_BUNDLE_REFUSED" });
+  assert.throws(() => attachOsdkBundle(stdin.replace(/sha256=[0-9a-f]{64}/, `sha256=${"0".repeat(64)}`), {}), /AWAI_OSDK_BUNDLE_STALE/);
+
+  // A hosted step: the bundle rides in the step's own input, and the step's prelude rewrites input.json without it.
+  const step = withOsdk(body, ["fleet"], "file");
+  const hosted = attachOsdkBundle("print(1)", { program: step, input: { unitId: "u2" } }) as { input: Record<string, unknown> };
+  assert.ok(hosted.input[BUNDLE_KEY]);
+  const dir = mkdtempSync(path.join(tmpdir(), "polyglot-step-"));
+  writeFileSync(path.join(dir, "step.py"), step);
+  writeFileSync(path.join(dir, "input.json"), JSON.stringify(hosted.input));
+  execFileSync("python3", ["-I", path.join(dir, "step.py"), path.join(dir, "input.json"), path.join(dir, "result.json")]);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(dir, "result.json"), "utf8")), { ok: true, unit: { unitId: "u2", pxeState: "ignore" }, keys: ["unitId"] });
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(dir, "input.json"), "utf8"))), ["unitId"]);
+});
+
+test("ValidateOnlyBackend checks parameters without a store and never executes", () => {
+  const out = execFileSync("python3", ["-I", "-c", `
+import sys; sys.path.insert(0, ${JSON.stringify(path.join(HERE, "python"))})
+import json, awai_osdk.fleet as f
+c = f.FoundryClient(f.ValidateOnlyBackend())
+cfg = f.ActionConfig(mode=f.ActionMode.VALIDATE_ONLY)
+ok = c.ontology.actions.update_fleet_unit(object_to_modify_parameter="u1", pxe_state="ignore", action_config=cfg).validation.result.name
+bad = c.ontology.actions.record_fleet_install_step(step_id="s", at="yesterday", action_config=cfg).validation
+try: c.ontology.actions.update_fleet_unit(object_to_modify_parameter="u1"); ran = "executed"
+except f.OsdkError as e: ran = e.code
+print(json.dumps([ok, bad.result.name, bad.parameters["at"].evaluated_constraints[0], ran]))
+`], { encoding: "utf8" });
+  assert.deepEqual(JSON.parse(out), ["VALID", "INVALID", "expected an ISO-8601 timestamp with a zone", "VALIDATE_ONLY"]);
+});

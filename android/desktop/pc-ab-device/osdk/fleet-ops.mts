@@ -48,6 +48,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { applyActionChecked, describeRoute, osdkRoute, summarizeOutcome } from "./osdk-client.mts";
+import { attachOsdkBundle, withOsdk } from "./polyglot/host-bundle.mts";
 import {
   AB_PACKAGING_CHECK_STEP, APPLY_SOURCE_PATCHES_STEP, BUILD_DERIVED_IMAGES_STEP, BUILD_MISC_RECOVERY_STEP,
   BUILD_UEFI_KEYS_UKI_STEP, BUILDER_HOST_PROGRAMS, BUILDER_OPERATION_KINDS, COLLECT_OTA_READBACK_STEP,
@@ -256,24 +257,45 @@ export type HostRunner = (program: string, input: Record<string, unknown>, timeo
 /** ssh joins its arguments into one remote shell command, so each one is single-quoted for that shell. */
 export const shellQuote = (arg: string) => `'${arg.replace(/'/g, `'\\''`)}'`;
 
+/** The program's input as sent: with the generated awai_osdk package when the program (or its hosted step) pins it. */
+export const hostInput = (program: string, input: Record<string, unknown>) => JSON.stringify(attachOsdkBundle(program, input));
+
 export const sshRunner = (host = process.env.AWAI_FLEET_HOST || "gad"): HostRunner => (program, input, timeoutMs) => {
   const stdout = execFileSync("ssh", ["-o", "BatchMode=yes", host, ["python3", "-I", "-c", program].map(shellQuote).join(" ")],
-    { input: JSON.stringify(input), encoding: "utf8", timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
+    { input: hostInput(program, input), encoding: "utf8", timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
   const last = stdout.trim().split("\n").pop() ?? "";
   return JSON.parse(last) as Record<string, unknown>;
 };
+
+/**
+ * The generated fleet client (polyglot/python/awai_osdk, shipped by polyglot/host-bundle.mts) in a host program. The
+ * program only validates: the journal here owns the objects, so existence is judged by act(). validated() returns
+ * the failed constraints of one action's parameters (empty when VALID).
+ */
+const FLEET_OSDK = String.raw`
+import awai_osdk.fleet as osdk
+fleet = osdk.FoundryClient(osdk.ValidateOnlyBackend())
+def validated(action, **params):
+    v = getattr(fleet.ontology.actions, action)(action_config=osdk.ActionConfig(mode=osdk.ActionMode.VALIDATE_ONLY), **params).validation
+    return list(v.submission_criteria) + [k + ": " + ", ".join(r.evaluated_constraints) for k, r in sorted(v.parameters.items()) if r.result is not osdk.ValidationResult.VALID]
+`;
+const fleetProgram = (body: string, mode: "stdin" | "file") => withOsdk(FLEET_OSDK + body, ["fleet"], mode);
 
 /** The fleet's live state on the factory host (AWAI-4316). */
 export const LIVE = "/home/gad/github/workspaces/claude/awai-4316-fleet/live";
 export const PXE_HOSTS = "/srv/awai-fleet-pxe/pxe.hosts";
 
 /** Rewrite one existing PXE hosts line and make the fleet dnsmasq re-read it. Refuses anything else. */
-export const PXE_PROGRAM = String.raw`
+export const PXE_PROGRAM = fleetProgram(String.raw`
 import json, os, re, shutil, signal, sys, time
 a = json.load(sys.stdin)
 hosts, mac, line = a["hosts"], a["mac"], a["line"]
 assert re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac)
 assert re.fullmatch(re.escape(mac) + r"(,set:installrc,(\d{1,3}\.){3}\d{1,3}|,ignore)", line)
+unit = osdk.FleetUnit(unit_id=a["unitId"], pxe_state="ignore" if line.endswith(",ignore") else "installrc")
+problems = validated("update_fleet_unit", object_to_modify_parameter=unit.unit_id, pxe_state=unit.pxe_state)
+if problems:
+    print(json.dumps({"ok": False, "error": "AWAI_OSDK_INVALID", "problems": problems})); sys.exit(0)
 rows = open(hosts).read().splitlines()
 hits = [i for i, r in enumerate(rows) if r.startswith(mac + ",")]
 if len(hits) != 1:
@@ -293,8 +315,8 @@ for p in os.listdir("/proc"):
 if len(pids) != 1:
     print(json.dumps({"ok": False, "error": "fleet-dnsmasq-not-unique", "count": len(pids), "before": before, "after": line})); sys.exit(0)
 os.kill(pids[0], signal.SIGHUP)
-print(json.dumps({"ok": True, "before": before, "after": line, "dnsmasqPid": pids[0]}))
-`;
+print(json.dumps({"ok": True, "before": before, "after": line, "dnsmasqPid": pids[0], "fleetUnit": unit.to_dict()}))
+`, "stdin");
 
 /** Add a wipe approval only when the fleet server's own probe of the unit read that disk GUID. */
 export const WIPE_PROGRAM = String.raw`
@@ -319,16 +341,36 @@ print(json.dumps({"ok": True, "added": True}))
 `;
 
 /** The fleet server's events for one unit. Read only. */
-export const EVENTS_PROGRAM = String.raw`
-import json, os, sys
+/**
+ * The fleet server's events for one unit, and the FleetInstallStep each one becomes (stepId
+ * "<unit>.<sha256(time|step|sender)[:16]>", at in UTC with milliseconds). Read only.
+ */
+export const EVENTS_PROGRAM = fleetProgram(String.raw`
+import datetime, hashlib, json, os, re, sys
 a = json.load(sys.stdin)
-out = []
+js = lambda v: v if isinstance(v, str) else json.dumps(v)
+def utc(text):
+    when = datetime.datetime.fromisoformat(re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", text))
+    if when.tzinfo is None: raise ValueError("no zone")
+    when = when.astimezone(datetime.timezone.utc)
+    return when.strftime("%Y-%m-%dT%H:%M:%S.") + "%03dZ" % (when.microsecond // 1000)
+out, steps, problems = [], [], []
 for line in open(os.path.join(a["live"], "state", "events.jsonl")):
     try: e = json.loads(line)
     except ValueError: continue
     if e.get("unit") == a["unit"]: out.append({"step": e.get("step"), "sender": e.get("sender"), "time": e.get("time")})
-print(json.dumps({"ok": True, "events": out}))
-`;
+for e in out:
+    try: at = utc(js(e["time"]))
+    except ValueError:
+        problems.append("time " + js(e["time"]) + ": not an ISO-8601 time with a zone"); continue
+    s = osdk.FleetInstallStep(step_id=a["unit"] + "." + hashlib.sha256((js(e["time"]) + "|" + js(e["step"]) + "|" + js(e["sender"])).encode()).hexdigest()[:16],
+                              unit_id=a["unit"], step=js(e["step"])[:200], sender=e["sender"] if isinstance(e["sender"], str) else None, at=at, operation_id=a["operationId"])
+    problems += validated("record_fleet_install_step", step_id=s.step_id, unit_id=s.unit_id, step=s.step, sender=s.sender, at=s.at, operation_id=s.operation_id)
+    steps.append(s.to_dict())
+if problems:
+    print(json.dumps({"ok": False, "error": "AWAI_OSDK_INVALID", "problems": problems, "events": out})); sys.exit(0)
+print(json.dumps({"ok": True, "events": out, "installSteps": steps}))
+`, "stdin");
 
 /** Where the GBL pipeline keeps its runs and its EFI files (named by SHA-256) on the factory host. */
 export const OPS_ROOT = "/home/gad/github/workspaces/claude/awai-fleet-ops";
@@ -368,7 +410,7 @@ print(json.dumps(out))
 `;
 
 /** gbl-build step (as gad): unpack the efi tree, clone and stage the pinned GBL, host checks, bazel product build. */
-export const GBL_BUILD_STEP = String.raw`
+export const GBL_BUILD_STEP = fleetProgram(String.raw`
 import base64, hashlib, io, json, os, shutil, subprocess, sys, tarfile
 a = json.load(open(sys.argv[1])); result = sys.argv[2]
 w, store = a["workdir"], a["store"]
@@ -406,11 +448,16 @@ data = open(os.path.join(w, "bazel-bin", "external", "gbl+", "efi", "gbl_x86_64_
 digest = hashlib.sha256(data).hexdigest()
 target = os.path.join(store, digest + ".efi")
 open(target + ".tmp", "wb").write(data); os.replace(target + ".tmp", target)
-finish({"ok": True, "unsignedSha256": digest, "unsignedBytes": len(data), "backendMode": backend["mode"], "backendSha256": backend["backendSha256"], "path": target})
-`;
+artifact = osdk.EfiArtifact(artifact_id=a["artifactId"], kind="gbl", unsigned_sha256=digest, unsigned_bytes=len(data), signer_key="none", build_run_id=a["operationId"])
+problems = validated("record_efi_artifact", artifact_id=artifact.artifact_id, kind=artifact.kind, unsigned_sha256=artifact.unsigned_sha256,
+                     unsigned_bytes=artifact.unsigned_bytes, signer_key=artifact.signer_key, build_run_id=artifact.build_run_id)
+if problems: finish({"ok": False, "error": "AWAI_OSDK_INVALID", "problems": problems})
+finish({"ok": True, "unsignedSha256": digest, "unsignedBytes": len(data), "backendMode": backend["mode"], "backendSha256": backend["backendSha256"], "path": target,
+        "efiArtifact": artifact.to_dict()})
+`, "file");
 
 /** vm-sign step (as root): sign a stored EFI with the VM-only db key, verify it and store the result. */
-export const VM_SIGN_STEP = String.raw`
+export const VM_SIGN_STEP = fleetProgram(String.raw`
 import hashlib, json, os, subprocess, sys
 a = json.load(open(sys.argv[1])); result = sys.argv[2]
 KEY, CERT = "/home/gad/github/workspaces/claude/awai-4327-gbl/vmfix/vmdb.key", "/home/gad/github/workspaces/claude/awai-4327-gbl/vmfix/vmdb.crt"
@@ -425,8 +472,11 @@ for argv in (["sbsign", "--key", KEY, "--cert", CERT, "--output", signed, source
 data = open(signed, "rb").read(); digest = hashlib.sha256(data).hexdigest()
 target = os.path.join(a["store"], digest + ".efi")
 open(target + ".tmp", "wb").write(data); os.replace(target + ".tmp", target)
-finish({"ok": True, "signedSha256": digest, "signedBytes": len(data)})
-`;
+signing = osdk.EfiArtifact(artifact_id=a["artifactId"], signed_sha256=digest, signer_key="vm-only")
+problems = validated("record_efi_signing", object_to_modify_parameter=signing.artifact_id, signed_sha256=signing.signed_sha256, signer_key=signing.signer_key)
+if problems: finish({"ok": False, "error": "AWAI_OSDK_INVALID", "problems": problems})
+finish({"ok": True, "signedSha256": digest, "signedBytes": len(data), "efiSigning": signing.to_dict()})
+`, "file");
 
 /**
  * vm-boot-test step (as root): OVMF with Secure Boot enforced (VM-only PK/KEK and the given db certificate), a fresh
@@ -981,7 +1031,7 @@ export function hostedInput(operationId: string, program: string, user: "root" |
 }
 
 /** Find a unit on the factory LAN by its wired MAC and list what answers: ping sweep, ARP, all TCP ports, adb mDNS. Read-only. */
-export const NET_PROGRAM = String.raw`
+export const NET_PROGRAM = fleetProgram(String.raw`
 import json, re, subprocess, sys
 a = json.load(sys.stdin)
 mac = a["mac"]; assert re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac)
@@ -999,8 +1049,13 @@ if address:
     except FileNotFoundError: adb = []
 endpoint = next((x[-1] for x in adb if "_adb-tls-connect" in " ".join(x)), None) or (address + ":5555" if 5555 in ports else None)
 state = "unreachable" if not address else ("adb-ready" if endpoint else "lan-no-adb")
-print(json.dumps({"ok": True, "address": address, "openPorts": ports, "adbServices": [" ".join(x) for x in adb], "adbEndpoint": endpoint, "state": state}))
-`;
+unit = osdk.FleetUnit(unit_id=a["unitId"], network_state=state, lan_address=address, adb_endpoint=endpoint or "")
+problems = validated("update_fleet_unit", object_to_modify_parameter=unit.unit_id, network_state=unit.network_state, lan_address=unit.lan_address, adb_endpoint=unit.adb_endpoint)
+if problems:
+    print(json.dumps({"ok": False, "error": "AWAI_OSDK_INVALID", "problems": problems})); sys.exit(0)
+print(json.dumps({"ok": True, "address": address, "openPorts": ports, "adbServices": [" ".join(x) for x in adb], "adbEndpoint": endpoint, "state": state,
+                  "fleetUnit": unit.to_dict()}))
+`, "stdin");
 /** Subnets the factory host can reach directly (gad eno1). */
 export const FLEET_SUBNETS = ["10.10.10.0/24"];
 /** How long a network-check stays fresh for an escalation to the owner. */
@@ -1116,6 +1171,19 @@ function unitOf(writer: Writer, unitId: string) {
   return unit;
 }
 
+/**
+ * The typed object a host program emitted under `key` (ontology property names, made by the generated awai_osdk
+ * client and validated there). Fails closed when it is missing or does not carry the values this side asked for.
+ */
+export function typedRow(result: Record<string, unknown>, key: string, expect: Record<string, unknown>): Record<string, unknown> {
+  const row = result[key];
+  if (!row || typeof row !== "object" || Array.isArray(row)) throw new FleetError("AWAI_OSDK_INVALID", `the host returned no ${key}`);
+  for (const [k, v] of Object.entries(expect)) {
+    if ((row as Record<string, unknown>)[k] !== v) throw new FleetError("AWAI_OSDK_INVALID", `${key}.${k} is ${JSON.stringify((row as Record<string, unknown>)[k])}, not ${JSON.stringify(v)}`);
+  }
+  return row as Record<string, unknown>;
+}
+
 /** Execute one admitted kind. Returns a one-line summary and the evidence text that is hashed. */
 async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ summary: string; evidence: string; ok: boolean }> {
   const params = JSON.parse(String(op.parametersJson ?? "{}")) as Record<string, string>;
@@ -1126,8 +1194,11 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       const unit = unitOf(ctx.writer, unitId!);
       const mac = need(String(unit.wiredMac ?? ""), RE.mac, "the unit's wiredMac");
       const line = op.kind === "disarm-pxe" ? `${mac},ignore` : `${mac},set:installrc,${need(String(unit.pxeAddress ?? ""), RE.ipv4, "the unit's pxeAddress")}`;
-      const result = ctx.runner(PXE_PROGRAM, { hosts: PXE_HOSTS, mac, line }, 60_000);
-      if (result.ok) await act(ctx.writer, "update-fleet-unit", { unitId, pxeState: op.kind === "disarm-pxe" ? "ignore" : "installrc", updatedAt: new Date().toISOString() });
+      const result = ctx.runner(PXE_PROGRAM, { hosts: PXE_HOSTS, mac, line, unitId }, 60_000);
+      if (result.ok) {
+        const typed = typedRow(result, "fleetUnit", { unitId });
+        await act(ctx.writer, "update-fleet-unit", { unitId, pxeState: String(typed.pxeState), updatedAt: new Date().toISOString() });
+      }
       return { ok: Boolean(result.ok), summary: result.ok ? `pxe line now ${line}` : `refused on host: ${result.error}`, evidence: JSON.stringify(result) };
     }
     case "approve-wipe": {
@@ -1138,15 +1209,18 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
     }
     case "sync-install-steps": {
       unitOf(ctx.writer, unitId!);
-      const result = ctx.runner(EVENTS_PROGRAM, { live: LIVE, unit: unitId }, 60_000);
+      const result = ctx.runner(EVENTS_PROGRAM, { live: LIVE, unit: unitId, operationId: op.operationId }, 60_000);
       const events = (result.events ?? []) as Array<{ step: string; sender: string; time: string }>;
+      if (!result.ok) return { ok: false, summary: `refused on host: ${result.error} ${JSON.stringify(result.problems ?? [])}`, evidence: JSON.stringify(result) };
+      const steps = result.installSteps;
+      if (!Array.isArray(steps) || steps.length !== events.length) throw new FleetError("AWAI_OSDK_INVALID", "the host returned no FleetInstallStep per event");
       const known = ctx.writer.journal.objects().get("FleetInstallStep") ?? new Map();
       let added = 0;
-      for (const event of events) {
-        const stepId = `${unitId}.${sha256(`${event.time}|${event.step}|${event.sender}`).slice(0, 16)}`;
-        if (known.has(stepId)) continue;
-        await act(ctx.writer, "record-fleet-install-step", { stepId, unitId, step: String(event.step).slice(0, 200), sender: event.sender,
-          at: new Date(String(event.time).replace(/([+-]\d\d)(\d\d)$/, "$1:$2")).toISOString(), operationId: op.operationId });
+      for (const row of steps) {
+        const step = typedRow({ step: row }, "step", { unitId, operationId: op.operationId });
+        if (!String(step.stepId).startsWith(`${unitId}.`)) throw new FleetError("AWAI_OSDK_INVALID", `stepId ${step.stepId}`);
+        if (known.has(String(step.stepId))) continue;
+        await act(ctx.writer, "record-fleet-install-step", step);
         added += 1;
       }
       return { ok: true, summary: `${events.length} events, ${added} new`, evidence: JSON.stringify(events) };
@@ -1185,12 +1259,13 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       const profileSha256 = profile ? need(params.profileSha256, RE.sha256, "param profileSha256") : undefined;
       const tree = (ctx.efiTree ?? gitEfiTree)(efiRev);
       const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), GBL_BUILD_STEP, "gad",
-        { tree: tree.toString("base64"), treeSha256: sha256(tree), profile, profileSha256 }), 6 * 3600_000);
+        { tree: tree.toString("base64"), treeSha256: sha256(tree), profile, profileSha256, artifactId, operationId: String(op.operationId) }), 6 * 3600_000);
       if (!result.ok) return { ok: false, summary: `build failed: ${result.error}`, evidence: JSON.stringify(result) };
-      const unsignedSha256 = need(String(result.unsignedSha256), RE.sha256, "the build's SHA-256");
+      const typed = typedRow(result, "efiArtifact", { artifactId, kind: "gbl", signerKey: "none", buildRunId: String(op.operationId) });
+      const unsignedSha256 = need(String(typed.unsignedSha256), RE.sha256, "the build's SHA-256");
       await act(ctx.writer, "record-efi-artifact", {
         artifactId, displayName: `GBL ${profile ? "product" : "reference"} build of awai-os ${efiRev.slice(0, 12)}`, kind: "gbl",
-        unsignedSha256, unsignedBytes: Number(result.unsignedBytes), signerKey: "none", buildRunId: String(op.operationId),
+        unsignedSha256, unsignedBytes: Number(typed.unsignedBytes), signerKey: "none", buildRunId: String(op.operationId),
         sourceRef: `network-awai/awai-os@${efiRev}:android/desktop/mainline-generic/efi; gbl f0b55183; backend ${result.backendMode} ${result.backendSha256}`,
         issueKey: op.issueKey,
       });
@@ -1201,9 +1276,10 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       const target = need(params.as, RE.id, "param as (the new vm-only EfiArtifact)");
       if (ctx.writer.journal.objects().get("EfiArtifact")?.has(target)) throw new FleetError("ALREADY_EXISTS", `EfiArtifact ${target}`);
       const unsignedSha256 = need(String(source.unsignedSha256 ?? ""), RE.sha256, "the source's unsignedSha256");
-      const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), VM_SIGN_STEP, "root", { unsignedSha256 }), 600_000);
+      const result = ctx.runner(HOSTED_PROGRAM, hostedInput(String(op.operationId), VM_SIGN_STEP, "root", { unsignedSha256, artifactId: target }), 600_000);
       if (!result.ok) return { ok: false, summary: `vm signing failed: ${result.error}`, evidence: JSON.stringify(result) };
-      const signedSha256 = need(String(result.signedSha256), RE.sha256, "the signed SHA-256");
+      const signing = typedRow(result, "efiSigning", { artifactId: target, signerKey: "vm-only" });
+      const signedSha256 = need(String(signing.signedSha256), RE.sha256, "the signed SHA-256");
       await act(ctx.writer, "record-efi-artifact", {
         artifactId: target, displayName: `${source.displayName} (VM-only signed)`, kind: String(source.kind ?? "gbl"), unsignedSha256,
         unsignedBytes: source.unsignedBytes, signerKey: "none", sourceRef: `${op.artifactId} signed with the VM-only db key`,
@@ -1268,10 +1344,12 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
     case "network-check": {
       const unit = unitOf(ctx.writer, unitId!);
       const mac = need(String(unit.wiredMac ?? ""), RE.mac, "the unit's wiredMac");
-      const result = ctx.runner(NET_PROGRAM, { mac, subnets: FLEET_SUBNETS }, 10 * 60_000);
-      const state = String(result.state ?? "unreachable");
+      const result = ctx.runner(NET_PROGRAM, { mac, subnets: FLEET_SUBNETS, unitId }, 10 * 60_000);
+      if (!result.ok) return { ok: false, summary: `refused on host: ${result.error} ${JSON.stringify(result.problems ?? [])}`, evidence: JSON.stringify(result) };
+      const typed = typedRow(result, "fleetUnit", { unitId });
+      const state = String(typed.networkState);
       await act(ctx.writer, "update-fleet-unit", { unitId, networkState: state, networkCheckedAt: new Date().toISOString(),
-        ...(result.address ? { lanAddress: String(result.address) } : {}), adbEndpoint: result.adbEndpoint ? String(result.adbEndpoint) : "", updatedAt: new Date().toISOString() });
+        ...(typed.lanAddress ? { lanAddress: String(typed.lanAddress) } : {}), adbEndpoint: String(typed.adbEndpoint ?? ""), updatedAt: new Date().toISOString() });
       return { ok: Boolean(result.ok), summary: `${state}${result.address ? ` at ${result.address}` : ""}; open tcp ${JSON.stringify(result.openPorts ?? [])}`, evidence: JSON.stringify(result) };
     }
     default:

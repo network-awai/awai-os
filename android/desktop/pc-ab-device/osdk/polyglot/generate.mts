@@ -178,7 +178,7 @@ export function emitPython(model: Model): string {
   L.push(`"""Ontology ${model.target.apiName}: ${model.objects.length} object types, ${model.actions.length} actions (Palantir Python OSDK shape)."""`);
   L.push("from __future__ import annotations", "", "import dataclasses", "from typing import Optional", "",
     "from . import _runtime as _rt",
-    "from ._runtime import (  # noqa: F401", "    ActionConfig, ActionMode, ActionResponse, ActionValidationError, JournalBackend, LoopbackBackend, MemoryBackend, ObjectEdit,", "    OsdkError, ReturnEditsMode, ValidationResult,", ")", "",
+    "from ._runtime import (  # noqa: F401", "    ActionConfig, ActionMode, ActionResponse, ActionValidationError, JournalBackend, LoopbackBackend, MemoryBackend, ObjectEdit,", "    OsdkError, ReturnEditsMode, ValidateOnlyBackend, ValidationResult,", ")", "",
     `ONTOLOGY_API_NAME = ${q(model.target.apiName)}`, "");
   for (const o of model.objects) {
     const pk = o.props.find((p) => p.api === o.pk) ?? fail(`${o.api}: primary key ${o.pk} is not a property`);
