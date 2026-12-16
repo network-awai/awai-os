@@ -17,6 +17,8 @@ import network.awai.inference.broker.InferenceBrokerPolicy;
 import network.awai.inference.broker.InferenceOperation;
 import network.awai.inference.broker.InferenceResponse;
 import network.awai.inference.broker.InferenceRuntimeClient;
+import network.awai.inference.broker.OllamaLaunchSpec;
+import network.awai.inference.broker.RuntimeSupervisor;
 import network.awai.inference.broker.SignerPinConfig;
 
 /**
@@ -32,6 +34,7 @@ public class AwaiInferenceBrokerService extends Service {
     private static volatile InferenceBrokerEngine sharedEngine;
 
     private InferenceBrokerEngine engine;
+    private RuntimeSupervisor runtimeSupervisor;
 
     /**
      * Returns the process-local active engine shared with AwaiInferenceConsentActivity inside
@@ -77,7 +80,7 @@ public class AwaiInferenceBrokerService extends Service {
             final int callingUid = Binder.getCallingUid();
             final long token = Binder.clearCallingIdentity();
             try {
-                return getEngine().getBrokerStatusJson(callingUid);
+                return withRuntimeStatus(getEngine().getBrokerStatusJson(callingUid));
             } finally {
                 Binder.restoreCallingIdentity(token);
             }
@@ -88,6 +91,72 @@ public class AwaiInferenceBrokerService extends Service {
     public void onCreate() {
         super.onCreate();
         getEngine();
+        runtimeSupervisor = createRuntimeSupervisor();
+        if (runtimeSupervisor != null) {
+            RuntimeSupervisor.State s = runtimeSupervisor.start();
+            Log.i(LOG_TAG, "runtime supervisor state=" + s.name().toLowerCase(java.util.Locale.ROOT));
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        if (runtimeSupervisor != null) {
+            runtimeSupervisor.stop();
+        }
+        super.onDestroy();
+    }
+
+    /**
+     * Starts and supervises the APK-packaged in-VM runtime (AWAI-4361 items 2 and 3):
+     * nativeLibraryDir/libollama.so serve, on the broker-private UDS, with the memory
+     * environment of {@link OllamaLaunchSpec#MEMORY_ENV}. Returns null when the runtime is
+     * provided some other way (QA harness subclasses may override).
+     */
+    protected RuntimeSupervisor createRuntimeSupervisor() {
+        final OllamaLaunchSpec spec;
+        try {
+            File models = new File(getFilesDir(), OllamaLaunchSpec.MODELS_SUBDIR);
+            if (!models.exists()) {
+                models.mkdirs();
+            }
+            try {
+                Os.chmod(models.getPath(), 0700);
+            } catch (Exception ignored) {
+                // The runtime keeps working; the directory is inside the app's private files.
+            }
+            spec = OllamaLaunchSpec.forBroker(
+                    new File(getApplicationInfo().nativeLibraryDir),
+                    getFilesDir(),
+                    getCacheDir(),
+                    ensurePrivateRuntimeDir(),
+                    InVmOllamaRuntimeClient.DEFAULT_SOCKET_FILENAME);
+        } catch (IllegalArgumentException e) {
+            Log.w(LOG_TAG, "runtime launch spec rejected");
+            return null;
+        }
+        return new RuntimeSupervisor(new RuntimeSupervisor.Starter() {
+            @Override
+            public Process start() throws Exception {
+                return spec.start();
+            }
+
+            @Override
+            public boolean available() {
+                File exe = spec.getExecutable();
+                return exe.isFile() && exe.canExecute();
+            }
+        }, RuntimeSupervisor.SYSTEM_CLOCK);
+    }
+
+    private String withRuntimeStatus(String statusJson) {
+        RuntimeSupervisor s = runtimeSupervisor;
+        if (s == null || statusJson == null || !statusJson.trim().endsWith("}")) {
+            return statusJson;
+        }
+        String extra = s.toStatusJson();
+        String body = statusJson.trim();
+        String inner = extra.substring(1, extra.length() - 1);
+        return body.equals("{}") ? extra : body.substring(0, body.length() - 1) + "," + inner + "}";
     }
 
     @Override
