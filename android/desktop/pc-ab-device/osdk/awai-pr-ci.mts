@@ -347,7 +347,7 @@ export function sha256(s: string): string {
 // Side-effecting runtime (21mbp thin client -> gad)
 // ---------------------------------------------------------------------------
 
-function sh(cmd: string, args: string[], opts: { input?: Buffer | string; timeoutMs?: number } = {}) {
+export function sh(cmd: string, args: string[], opts: { input?: Buffer | string; timeoutMs?: number } = {}) {
   const r = spawnSync(cmd, args, {
     input: opts.input,
     timeout: opts.timeoutMs ?? 120_000,
@@ -360,18 +360,18 @@ function sh(cmd: string, args: string[], opts: { input?: Buffer | string; timeou
   };
 }
 
-function gad(script: string, input?: Buffer, timeoutMs = 120_000) {
+export function gad(script: string, input?: Buffer, timeoutMs = 120_000) {
   return sh("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", GAD_HOST.ssh, script], { input, timeoutMs });
 }
 
-function gh<T>(args: string[]): T {
+export function gh<T>(args: string[]): T {
   const r = sh("gh", ["api", ...args], { timeoutMs: 60_000 });
   if (r.status !== 0) throw new Error(`gh api ${args.join(" ")} failed: ${r.stderr.trim()}`);
   const text = r.stdout.toString("utf8");
   return (text.trim() ? JSON.parse(text) : {}) as T;
 }
 
-function q(s: string): string {
+export function q(s: string): string {
   return `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
@@ -405,7 +405,7 @@ export function probeGad(): GadProbe {
   };
 }
 
-interface PrView {
+export interface PrView {
   state: string;
   merged: boolean;
   mergeable: boolean | null;
@@ -414,7 +414,7 @@ interface PrView {
   html_url: string;
 }
 
-function getPr(ref: PrRef): PrView {
+export function getPr(ref: PrRef): PrView {
   return gh<PrView>([`repos/${ref.slug}/pulls/${ref.number}`]);
 }
 
