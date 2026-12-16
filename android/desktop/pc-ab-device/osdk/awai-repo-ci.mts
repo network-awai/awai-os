@@ -1,0 +1,338 @@
+#!/usr/bin/env node
+// Awai VM Repository CI Runner (AWAI-4352 / codex:awai-ci-execution-plane).
+//
+// Replaces GitHub-hosted workflow jobs with jobs declared in the repository's `.awai/ci.json`
+// and executed on bare-metal KVM `gad`:
+//   - PR head (or any commit) streamed as a tarball from 21mbp to gad `/dev/shm` (thin client,
+//     GitHub auth never leaves 21mbp, zero Mac worktrees).
+//   - Per job, an optional install phase runs with reviewed egress (public package registries
+//     only; live-external-egress standing rule), then every step runs in a fresh container with
+//     `--network=none`, `--cap-drop ALL`, `--read-only` rootfs and an unprivileged uid.
+//   - 6-gate admission (Murakumo headroom preserved), OSDK receipt appended to the gad ledger with
+//     readback, and commit status `awai-vm/<jobId>` on the evaluated commit.
+//
+//   node awai-repo-ci.mts plan --pr <org/repo#N> | --repo <org/repo> --sha <sha>
+//   node awai-repo-ci.mts run  --pr <org/repo#N> | --repo <org/repo> --sha <sha> [--execute] [--publish] [--job <id>]
+
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import {
+  GAD_HOST,
+  evaluateAdmission,
+  evaluateRepoScope,
+  gad,
+  getPr,
+  parsePrRef,
+  probeGad,
+  q,
+  redact,
+  sh,
+  sha256,
+  stableStringify,
+  type PrRef,
+} from "./awai-pr-ci.mts";
+import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
+
+export const AWAI_REPO_CI_SCHEMA = "awai-repo-ci.v1" as const;
+export const AWAI_REPO_CI_RECEIPT_SCHEMA = "awai-repo-ci-receipt.v1" as const;
+export const ALLOWED_IMAGE_RE = /^awai-ci-node24:\d{8}$/;
+export const REPO_CI_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-ledger.jsonl" as const;
+export const MAX_STEPS = 40;
+export const DEFAULT_STEP_TIMEOUT_SEC = 900;
+
+export interface RepoCiStep {
+  id: string;
+  run: string;
+  workdir?: string;
+  env?: Record<string, string>;
+  timeoutSec?: number;
+}
+
+export interface RepoCiJob {
+  id: string;
+  workdir?: string;
+  install?: string[];
+  steps: RepoCiStep[];
+}
+
+export interface RepoCiSpec {
+  schema: typeof AWAI_REPO_CI_SCHEMA;
+  image: string;
+  jobs: RepoCiJob[];
+}
+
+const SAFE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const SECRET_KEY_RE = /token|secret|password|passwd|credential|api[_-]?key|private[_-]?key|cookie/i;
+
+function safePath(p: string | undefined): boolean {
+  if (p === undefined) return true;
+  return typeof p === "string" && !p.startsWith("/") && !p.split("/").includes("..") && /^[A-Za-z0-9._/-]*$/.test(p);
+}
+
+/** Validates `.awai/ci.json` fail-closed (image allowlist, safe ids/paths, zero secret env, step caps). */
+export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec } | { ok: false; errors: string[] } {
+  const errors: string[] = [];
+  const s = raw as Partial<RepoCiSpec> | null;
+  if (!s || typeof s !== "object") return { ok: false, errors: ["spec must be an object"] };
+  if (s.schema !== AWAI_REPO_CI_SCHEMA) errors.push(`schema must be ${AWAI_REPO_CI_SCHEMA}`);
+  if (typeof s.image !== "string" || !ALLOWED_IMAGE_RE.test(s.image)) errors.push("image must be an allowlisted awai-ci-node24:YYYYMMDD image");
+  if (!Array.isArray(s.jobs) || s.jobs.length === 0) errors.push("jobs must be a non-empty array");
+  let total = 0;
+  const jobIds = new Set<string>();
+  for (const j of s.jobs ?? []) {
+    if (!j || !SAFE_ID.test(j.id ?? "") || jobIds.has(j.id)) errors.push(`invalid or duplicate job id '${j?.id}'`);
+    jobIds.add(j?.id);
+    if (!safePath(j?.workdir)) errors.push(`job ${j?.id}: unsafe workdir`);
+    if (j?.install !== undefined && (!Array.isArray(j.install) || j.install.some((c) => typeof c !== "string" || !c.trim()))) {
+      errors.push(`job ${j?.id}: install must be non-empty strings`);
+    }
+    if (!Array.isArray(j?.steps) || j.steps.length === 0) errors.push(`job ${j?.id}: steps must be non-empty`);
+    const stepIds = new Set<string>();
+    for (const st of j?.steps ?? []) {
+      total++;
+      if (!SAFE_ID.test(st?.id ?? "") || stepIds.has(st.id)) errors.push(`job ${j.id}: invalid or duplicate step id '${st?.id}'`);
+      stepIds.add(st?.id);
+      if (typeof st?.run !== "string" || !st.run.trim()) errors.push(`step ${st?.id}: run must be a non-empty string`);
+      if (/\.(?:sh|mjs)\b/.test(st?.run ?? "")) errors.push(`step ${st?.id}: zero .sh/.mjs policy`);
+      if (!safePath(st?.workdir)) errors.push(`step ${st?.id}: unsafe workdir`);
+      for (const k of Object.keys(st?.env ?? {})) {
+        if (!/^[A-Z_][A-Z0-9_]*$/.test(k) || SECRET_KEY_RE.test(k)) errors.push(`step ${st?.id}: forbidden env key ${k} (ADR-0093)`);
+      }
+      if (st?.timeoutSec !== undefined && (!Number.isInteger(st.timeoutSec) || st.timeoutSec < 1 || st.timeoutSec > 3600)) {
+        errors.push(`step ${st?.id}: timeoutSec must be 1..3600`);
+      }
+    }
+  }
+  if (total > MAX_STEPS) errors.push(`at most ${MAX_STEPS} steps`);
+  return errors.length ? { ok: false, errors } : { ok: true, spec: s as RepoCiSpec };
+}
+
+export function joinWorkdir(jobDir: string | undefined, stepDir: string | undefined): string {
+  const parts = [jobDir, stepDir].filter((p): p is string => Boolean(p) && p !== ".");
+  return parts.length ? `/w/${parts.join("/")}` : "/w";
+}
+
+/** docker run argv for one phase; install phases get reviewed egress, steps get --network none. */
+export function buildRepoCiDockerArgs(input: {
+  name: string;
+  workDir: string;
+  image: string;
+  workdir: string;
+  network: "none" | "bridge";
+  env?: Record<string, string>;
+  command: string;
+}): string[] {
+  const args = [
+    "run", "--rm", "--init",
+    "--name", input.name,
+    "--label", "awai.pr-ci=1",
+    "--label", `awai.network_policy=${input.network === "none" ? "egress-off" : "reviewed-egress"}`,
+    "--user", GAD_HOST.user,
+    "--network", input.network,
+    "--cap-drop", "ALL",
+    "--security-opt", "no-new-privileges",
+    "--memory", "3072m",
+    "--cpus", "4",
+    "--pids-limit", "1024",
+    "--read-only",
+    "--tmpfs", "/tmp:rw,exec,nosuid,size=1024m",
+    "--env", "HOME=/tmp",
+    "--env", "CI=1",
+    "--env", "LANG=C.UTF-8",
+    "--env", "LC_ALL=C.UTF-8",
+    "--env", "npm_config_store_dir=/w/.awai-ci/pnpm-store",
+    "--volume", `${input.workDir}:/w:rw`,
+    "--workdir", input.workdir,
+  ];
+  for (const [k, v] of Object.entries(input.env ?? {})) args.push("--env", `${k}=${v}`);
+  args.push(input.image, "sh", "-c", input.command);
+  return args;
+}
+
+export interface RepoCiStepResult {
+  id: string;
+  phase: "install" | "step";
+  passed: boolean;
+  exitCode: number;
+  durationMs: number;
+}
+
+export function buildRepoCiReceipt(input: {
+  repo: string;
+  sha: string;
+  jobId: string;
+  prNumber: number | null;
+  admissionDigest: string;
+  steps: RepoCiStepResult[];
+  totalSteps: number;
+  durationMs: number;
+  recordedAt: string;
+  error?: string;
+}) {
+  const plane = evaluateCiExecutionPlane({ executionPlane: GAD_HOST.executionPlane, phase: "ci", repo: input.repo });
+  const passed = input.steps.filter((s) => s.passed).length;
+  const allRan = input.steps.length === input.totalSteps;
+  const state =
+    plane.decision !== "canonical" || input.error ? "error" : allRan && passed === input.totalSteps ? "success" : "failure";
+  const base = {
+    schema: AWAI_REPO_CI_RECEIPT_SCHEMA,
+    repo: input.repo,
+    sha: input.sha,
+    prNumber: input.prNumber,
+    context: `awai-vm/${input.jobId}`,
+    state,
+    executionPlane: GAD_HOST.executionPlane,
+    hostId: GAD_HOST.hostId,
+    planeDecision: plane.decision,
+    admissionDigest: input.admissionDigest,
+    steps: input.steps,
+    stepsPassed: passed,
+    stepsTotal: input.totalSteps,
+    durationMs: input.durationMs,
+    networkPolicy: "egress-off-steps+reviewed-egress-install",
+    macosWorktreesCreated: 0,
+    recordedAt: input.recordedAt,
+  };
+  return { ...base, receiptDigest: sha256(stableStringify(base)) };
+}
+
+export type RepoCiReceipt = ReturnType<typeof buildRepoCiReceipt>;
+
+export function repoCiStatusDescription(r: RepoCiReceipt): string {
+  return `${r.state === "success" ? "PASS" : r.state.toUpperCase()} ${r.stepsPassed}/${r.stepsTotal} steps on ${r.hostId}; receipt ${r.receiptDigest.slice(0, 16)}`.slice(0, 140);
+}
+
+interface Target {
+  ref: PrRef;
+  sha: string;
+  prNumber: number | null;
+}
+
+function resolveTarget(args: string[]): Target {
+  const pr = flag(args, "--pr");
+  if (pr) {
+    const ref = parsePrRef(pr);
+    const view = getPr(ref);
+    if (view.state !== "open") throw new Error(`PR ${pr} is ${view.state}`);
+    if (view.head.repo?.full_name !== ref.slug) throw new Error("fork heads are rejected");
+    return { ref, sha: view.head.sha, prNumber: ref.number };
+  }
+  const repo = flag(args, "--repo") ?? "";
+  const sha = flag(args, "--sha") ?? "";
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("--sha must be a 40-char commit SHA");
+  const [org, name] = repo.split("/");
+  return { ref: { org: org ?? "", repo: name ?? "", slug: repo, number: 0 }, sha, prNumber: null };
+}
+
+export function runRepoCi(target: Target, opts: { execute: boolean; publish: boolean; onlyJob?: string }) {
+  const scope = evaluateRepoScope(target.ref);
+  if (!scope.ok) return { ok: false, phase: "VALIDATE_ONLY", code: "SCOPE_REJECTED", reason: scope.reason };
+  const specRaw = sh("gh", ["api", `repos/${target.ref.slug}/contents/.awai/ci.json?ref=${target.sha}`, "-H", "Accept: application/vnd.github.raw"], { timeoutMs: 30_000 });
+  if (specRaw.status !== 0) return { ok: false, phase: "VALIDATE_ONLY", code: "NO_AWAI_CI_SPEC" };
+  const v = validateRepoCiSpec(JSON.parse(specRaw.stdout.toString("utf8")));
+  if (!v.ok) return { ok: false, phase: "VALIDATE_ONLY", code: "INVALID_AWAI_CI_SPEC", errors: v.errors };
+  const jobs = v.spec.jobs.filter((j) => !opts.onlyJob || j.id === opts.onlyJob);
+  const probe = probeGad();
+  const admission = evaluateAdmission(target.ref, probe);
+  if (!opts.execute || !admission.admitted) {
+    return { ok: admission.admitted, phase: "VALIDATE_ONLY", repo: target.ref.slug, sha: target.sha, jobs: jobs.map((j) => j.id), admission };
+  }
+
+  const imageOk = gad(`docker image inspect ${q(v.spec.image)} >/dev/null 2>&1`, undefined, 30_000).status === 0;
+  if (!imageOk) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", image: v.spec.image };
+
+  const results: Array<Record<string, unknown>> = [];
+  for (const job of jobs) {
+    const started = Date.now();
+    const runId = `rci-${target.sha.slice(0, 12)}-${job.id}-${started.toString(36)}`.slice(0, 63);
+    const workDir = `${GAD_HOST.ciRoot}/${runId}`;
+    const steps: RepoCiStepResult[] = [];
+    const totalSteps = (job.install?.length ?? 0) + job.steps.length;
+    let error: string | undefined;
+    let failedTail: string | null = null;
+    try {
+      const tar = sh("gh", ["api", `repos/${target.ref.slug}/tarball/${target.sha}`], { timeoutMs: 300_000 });
+      if (tar.status !== 0 || tar.stdout.length < 100) throw new Error(`tarball fetch failed: ${tar.stderr.trim()}`);
+      // Stage as a local git repository (single snapshot commit of the evaluated tree) so steps that
+      // inspect git metadata work; runner scratch (.awai-ci/) is excluded from the work tree status.
+      const stage = [
+        `mkdir -p ${q(workDir)} && tar -xz -C ${q(workDir)} --strip-components=1`,
+        `cd ${q(workDir)} && git init -q && mkdir -p .awai-ci && echo .awai-ci/ >> .git/info/exclude`,
+        `git add -A && git -c user.name=awai-repo-ci -c user.email=awai-repo-ci@awai.invalid -c commit.gpgsign=false commit -q -m ${q(`awai-repo-ci snapshot ${target.sha}`)}`,
+      ].join(" && ");
+      const up = gad(stage, tar.stdout, 300_000);
+      if (up.status !== 0) throw new Error(`stage to gad failed: ${up.stderr.trim()}`);
+      const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "bridge"; env?: Record<string, string>; timeoutSec: number }> = [
+        ...(job.install ?? []).map((run, i) => ({ id: `install-${i + 1}`, phase: "install" as const, run, workdir: joinWorkdir(job.workdir, undefined), network: "bridge" as const, timeoutSec: DEFAULT_STEP_TIMEOUT_SEC })),
+        ...job.steps.map((st) => ({ id: st.id, phase: "step" as const, run: st.run, workdir: joinWorkdir(job.workdir, st.workdir), network: "none" as const, env: st.env, timeoutSec: st.timeoutSec ?? DEFAULT_STEP_TIMEOUT_SEC })),
+      ];
+      for (const p of phases) {
+        const t0 = Date.now();
+        const argv = buildRepoCiDockerArgs({ name: `${runId}-${p.id}`.slice(0, 63), workDir, image: v.spec.image, workdir: p.workdir, network: p.network, env: p.env, command: p.run });
+        const r = gad(`timeout ${p.timeoutSec} docker ${argv.map(q).join(" ")} > ${q(`${workDir}/.awai-ci/${p.id}.log`)} 2>&1; rc=$?; tail -c 1500 ${q(`${workDir}/.awai-ci/${p.id}.log`)}; exit $rc`, undefined, (p.timeoutSec + 60) * 1000);
+        const passed = r.status === 0;
+        steps.push({ id: p.id, phase: p.phase, passed, exitCode: r.status, durationMs: Date.now() - t0 });
+        if (!passed) {
+          failedTail = redact(r.stdout.toString("utf8"));
+          break;
+        }
+      }
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally {
+      gad(`docker ps -aq --filter name=${q(runId)} | xargs -r docker rm -f >/dev/null 2>&1; rm -rf ${q(workDir)} 2>/dev/null; true`, undefined, 120_000);
+    }
+    const receipt = buildRepoCiReceipt({
+      repo: target.ref.slug, sha: target.sha, jobId: job.id, prNumber: target.prNumber, admissionDigest: admission.digest,
+      steps, totalSteps, durationMs: Date.now() - started, recordedAt: new Date().toISOString(), error,
+    });
+    const append = gad(`mkdir -p "$(dirname ${q(REPO_CI_LEDGER)})" && cat >> ${q(REPO_CI_LEDGER)} && grep -c ${q(receipt.receiptDigest)} ${q(REPO_CI_LEDGER)}`, Buffer.from(`${JSON.stringify(receipt)}\n`), 30_000);
+    const readbackVerified = append.status === 0 && Number(append.stdout.toString("utf8").trim()) >= 1;
+    let published = false;
+    if (opts.publish && readbackVerified) {
+      const pub = sh("gh", ["api", "-X", "POST", `repos/${target.ref.slug}/statuses/${target.sha}`, "-f", `state=${receipt.state}`, "-f", `context=${receipt.context}`, "-f", `description=${repoCiStatusDescription(receipt)}`], { timeoutMs: 30_000 });
+      published = pub.status === 0;
+    }
+    results.push({ job: job.id, state: receipt.state, steps: `${receipt.stepsPassed}/${receipt.stepsTotal}`, failedStep: steps.find((s) => !s.passed)?.id ?? null, failedTail, error: error ?? null, receiptDigest: receipt.receiptDigest, readbackVerified, published });
+  }
+  return {
+    ok: results.every((r) => r.state === "success" && r.readbackVerified && (!opts.publish || r.published)),
+    phase: "VALIDATE_AND_EXECUTE",
+    repo: target.ref.slug,
+    sha: target.sha,
+    results,
+  };
+}
+
+function flag(args: string[], name: string): string | undefined {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+}
+
+function main(): void {
+  const args = process.argv.slice(2);
+  const cmd = args[0] ?? "plan";
+  if (cmd !== "plan" && cmd !== "run") {
+    console.error("usage: awai-repo-ci.mts plan|run (--pr org/repo#N | --repo org/repo --sha SHA) [--execute] [--publish] [--job id]");
+    process.exit(2);
+  }
+  const target = resolveTarget(args);
+  const result = runRepoCi(target, {
+    execute: cmd === "run" && args.includes("--execute"),
+    publish: args.includes("--publish"),
+    onlyJob: flag(args, "--job"),
+  });
+  console.log(JSON.stringify(result, null, 2));
+  process.exit(result.ok ? 0 : 1);
+}
+
+function isDirect(): boolean {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]!) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isDirect()) main();

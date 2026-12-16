@@ -1,14 +1,12 @@
-name: CI / CS / CD1 / CD2 + Robotnix OSDK (TOC)
+# Automatic CI / CS / CD1 / CD2 + TOC checks run on the Awai VM CI execution plane (AWAI-4352 /
+# codex:awai-ci-execution-plane): `.awai/ci.json` job `osdk-cicscd-toc`, executed on gad by
+# android/desktop/pc-ab-device/osdk/awai-repo-ci.mts and recorded as commit status
+# `awai-vm/osdk-cicscd-toc` with an OSDK receipt. GitHub-hosted runners are not canonical.
+# The Nix (robotnix) and Android NDK jobs below remain optional, manually dispatched hosted
+# comparisons until the Awai CI image carries Nix and the NDK.
+name: Optional hosted comparison (Robotnix / Murakumo NDK)
 
 on:
-  push:
-    branches: [main]
-  merge_group:
-    types: [checks_requested]
-  pull_request:
-  schedule:
-    # Daily 08:30 Asia/Tokyo (23:30 UTC) automated CI/CS/CD1/CD2 + Robotnix TOC measurement
-    - cron: '30 23 * * *'
   workflow_dispatch:
 
 permissions:
@@ -16,74 +14,9 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
-  osdk-cicscd-toc:
-    name: OSDK CI/CS/CD1/CD2 & TOC Gate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: android/desktop/pc-ab-device/osdk
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.17.1
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: android/desktop/pc-ab-device/osdk/pnpm-lock.yaml
-
-      - name: Install OSDK dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Compile pipeline-ontology.mts and verify zero IR drift
-        run: |
-          pnpm exec maker -i pipeline-ontology.mts -o pipeline-ontology.json
-          git diff --exit-code pipeline-ontology.json
-
-      - name: Run CI/CS/CD1/CD2 + Robotnix 2-layer OSDK unit tests
-        run: node --test pipeline-ops.test.mts
-
-      - name: Run Android QA scope guard (migrated from legacy android-qa-scope)
-        working-directory: .
-        run: node scripts/ci/android-qa-scope.mts
-
-      - name: Run Awai OS WebView 157 Kiken-Saito guard & contract parity gate (AWAI-4447)
-        working-directory: .
-        run: node scripts/ci/kiken-saito-webview157-gate.mts
-
-      - name: Run Awai OS 6-domain Sagi-Bougyo v2 guard & contract parity gate (AWAI-4453)
-        working-directory: .
-        run: node scripts/ci/sagi-bougyo-v2-gate.mts
-
-      - name: Run operator unit and SIGTERM tests (migrated from legacy same-build-kit)
-        working-directory: .
-        run: node --test scripts/operator/*.test.mts scripts/operator/virtio-dryrun/virtio-dryrun.test.mts
-
-      - name: Run Murakumo PHI path lint and release checks (migrated from legacy murakumo-phi-path)
-        working-directory: .
-        env:
-          REQUIRE_ANDROID_SDK: '1'
-        run: |
-          node --test apps/murakumo/test/phi-path.test.mts
-          python3 apps/murakumo/scripts/check-release.py --source
-          python3 -m unittest -v apps/murakumo/test/release_check_test.py
-
-      - name: Run Otehon Yotei static build and unit tests (migrated from legacy otehon-yotei)
-        working-directory: .
-        run: node scripts/ci/otehon-yotei.mts --mode fast
-
-      - name: Execute full OSDK CI -> CS -> CD1 -> CD2 (cuttlefish-ci) -> TOC pipeline
-        run: node pipeline-ops.mts run-all --state /tmp/ci-pipeline-state.json --skip-remote --json
-
   robotnix-zero-fetch-checks:
     name: Robotnix Zero-Fetch Eval, EFI Golden & 2-Layer Overlay
     runs-on: ubuntu-24.04
@@ -111,7 +44,6 @@ jobs:
     name: Murakumo Native NDK Pin Reproduction (migrated from legacy murakumo-phi-path)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     env:
       NDK_VERSION: 27.0.12077973
     steps:
@@ -148,7 +80,6 @@ jobs:
     name: Otehon Yotei Web and Tauri v3 Nix Export (migrated from legacy otehon-yotei)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

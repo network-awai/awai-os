@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, repoCiStatusDescription, validateRepoCiSpec } from "./awai-repo-ci.mts";
+
+const good = {
+  schema: "awai-repo-ci.v1",
+  image: "awai-ci-node24:20261216",
+  jobs: [{ id: "web", install: ["pnpm install --frozen-lockfile"], steps: [{ id: "check", run: "pnpm check" }, { id: "test", run: "pnpm test", workdir: "pkg" }] }],
+};
+
+test("repo CI spec validation is fail-closed", () => {
+  assert.equal(validateRepoCiSpec(good).ok, true);
+  const bad = (patch: (s: any) => void) => {
+    const s = structuredClone(good) as any;
+    patch(s);
+    return validateRepoCiSpec(s).ok;
+  };
+  assert.equal(bad((s) => (s.image = "ubuntu:latest")), false);
+  assert.equal(bad((s) => (s.jobs[0].steps[0].workdir = "../etc")), false);
+  assert.equal(bad((s) => (s.jobs[0].steps[0].workdir = "/abs")), false);
+  assert.equal(bad((s) => (s.jobs[0].steps[0].env = { GITHUB_TOKEN: "x" })), false);
+  assert.equal(bad((s) => (s.jobs[0].steps[0].run = "bash build" + ".sh")), false);
+  assert.equal(bad((s) => s.jobs[0].steps.push({ id: "check", run: "x" })), false);
+  assert.equal(bad((s) => (s.schema = "v0")), false);
+});
+
+test("the committed awai-os .awai/ci.json is valid", () => {
+  const spec = JSON.parse(readFileSync(new URL("../../../../.awai/ci.json", import.meta.url), "utf8"));
+  const v = validateRepoCiSpec(spec);
+  assert.deepEqual(v.ok ? [] : v.errors, []);
+});
+
+test("steps run egress-off; install gets reviewed egress; never root", () => {
+  const step = buildRepoCiDockerArgs({ name: "n", workDir: "/dev/shm/awai-pr-ci/n", image: "awai-ci-node24:20261216", workdir: joinWorkdir(undefined, "pkg"), network: "none", command: "pnpm test" });
+  const at = (a: string[], k: string) => a[a.indexOf(k) + 1];
+  assert.equal(at(step, "--network"), "none");
+  assert.equal(at(step, "--user"), "1000:1000");
+  assert.equal(at(step, "--cap-drop"), "ALL");
+  assert.equal(at(step, "--workdir"), "/w/pkg");
+  assert.ok(step.includes("--read-only"));
+  assert.ok(step.includes("LANG=C.UTF-8"));
+  const install = buildRepoCiDockerArgs({ name: "n", workDir: "/w", image: "awai-ci-node24:20261216", workdir: "/w", network: "bridge", command: "pnpm install" });
+  assert.equal(at(install, "--network"), "bridge");
+  assert.equal(joinWorkdir(".", undefined), "/w");
+});
+
+test("repo CI receipt: success only when every step ran and passed", () => {
+  const base = { repo: "network-awai/awai-os", sha: "a".repeat(40), jobId: "web", prNumber: 1, admissionDigest: "d".repeat(64), durationMs: 1, recordedAt: "2026-12-16T00:00:00.000Z" };
+  const ok = buildRepoCiReceipt({ ...base, totalSteps: 2, steps: [{ id: "a", phase: "install", passed: true, exitCode: 0, durationMs: 1 }, { id: "b", phase: "step", passed: true, exitCode: 0, durationMs: 1 }] });
+  assert.equal(ok.state, "success");
+  assert.equal(ok.context, "awai-vm/web");
+  assert.match(repoCiStatusDescription(ok), /receipt [0-9a-f]{16}/);
+  assert.equal(buildRepoCiReceipt({ ...base, totalSteps: 2, steps: [{ id: "a", phase: "install", passed: true, exitCode: 0, durationMs: 1 }] }).state, "failure");
+  assert.equal(buildRepoCiReceipt({ ...base, totalSteps: 1, steps: [], error: "x" }).state, "error");
+});
