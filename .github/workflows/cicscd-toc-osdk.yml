@@ -4,6 +4,8 @@
 # `awai-vm/osdk-cicscd-toc` with an OSDK receipt. GitHub-hosted runners are not canonical.
 # The Nix (robotnix) and Android NDK jobs below remain optional, manually dispatched hosted
 # comparisons until the Awai CI image carries Nix and the NDK.
+# Kiken-Saito gates run there as steps: kiken-saito-webview157, sagi-bougyo-v2 and
+# kiken-saito-delta (scripts/ci/kiken-saito-delta-gate.mts, AWAI-4497).
 name: Optional hosted comparison (Robotnix / Murakumo NDK)
 
 on:

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -17,6 +17,7 @@ const CONTRACT_PATH = path.join(
 );
 const GOLDEN_SNAPSHOT_PATH = path.join(HERE, "golden-snapshot-v1.json");
 const PLATFORM_DIR = path.join(REPO_ROOT, "android/shared/src/network/awai/platform");
+const OSDK_DIR = path.join(REPO_ROOT, "android/shared/src/network/awai/osdk");
 
 const PURE_JAVA_SOURCES = [
   "KikenSaitoJson.java",
@@ -24,6 +25,10 @@ const PURE_JAVA_SOURCES = [
   "KikenSaitoHantei.java",
   "KikenSaitoKeikokuPage.java",
   "KikenSaitoWebViewGuard.java",
+  // AWAI-4497 kiken-saito-delta/v1 (referenced by KikenSaitoWebViewGuard / HostActivity)
+  "KikenSaitoDeltaApplier.java",
+  "KikenSaitoDeltaStore.java",
+  "KikenSaitoRpzPolicy.java",
 ].map((name) => path.join(PLATFORM_DIR, name));
 
 const ALL_KIKEN_JAVA_SOURCES = [
@@ -247,6 +252,7 @@ test("4. Android SDK compile check for KikenSaitoWebViewKanshi.java and HostActi
       path.join(PLATFORM_DIR, "AwaiSocialAccountVerifier.java"),
       path.join(PLATFORM_DIR, "AwaiMailGuard.java"),
       path.join(PLATFORM_DIR, "HostActivity.java"),
+      path.join(PLATFORM_DIR, "HomeObjects.java"),
       path.join(PLATFORM_DIR, "Integrity.java"),
       path.join(PLATFORM_DIR, "KeyList.java"),
       path.join(PLATFORM_DIR, "LatestPointer.java"),
@@ -266,6 +272,11 @@ test("4. Android SDK compile check for KikenSaitoWebViewKanshi.java and HostActi
       path.join(PLATFORM_DIR, "InstallReceiver.java"),
       path.join(REPO_ROOT, "packages/awai-system-bars/android/network/awai/systembars/SystemBars.java"),
       path.join(REPO_ROOT, "packages/awai-system-bars/android/network/awai/systembars/SystemBarAppearance.java"),
+      // Generated awai_osdk types + runtime used by HostActivity (codex:awaios-polyglot-osdk, #1201)
+      ...(readdirSync(OSDK_DIR, { recursive: true }) as string[])
+        .filter((name) => name.endsWith(".java"))
+        .sort()
+        .map((name) => path.join(OSDK_DIR, name)),
     ];
     execFileSync(
       "javac",

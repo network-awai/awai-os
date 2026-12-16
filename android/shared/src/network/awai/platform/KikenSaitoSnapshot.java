@@ -50,6 +50,25 @@ public final class KikenSaitoSnapshot {
                     "openphish-community",
                     "spamhaus-dbl")));
 
+    /**
+     * All 12 commercial-restricted feeds of {@code awai-os-kiken-saito-delta/v1}
+     * ({@code rejectedCommercialFeeds}); always rejected fail-closed in {@code commercial} mode.
+     */
+    public static final Set<String> REJECTED_COMMERCIAL_RESTRICTED_FEEDS = Collections.unmodifiableSet(
+            new HashSet<String>(Arrays.asList(
+                    "google-safe-browsing",
+                    "jpnumber-scrape",
+                    "koodous-commercial",
+                    "openphish-community",
+                    "opensanctions-cc-by-nc",
+                    "spamhaus-dbl",
+                    "spamhaus-zen",
+                    "surbl",
+                    "telnavi-scrape",
+                    "uribl",
+                    "virustotal-free-commercial",
+                    "whoscall-scrape")));
+
     public static final Set<String> HISTORICAL_CORPUS_NO_DIRECT_BLOCK_FEEDS = Collections.unmodifiableSet(
             new HashSet<String>(Collections.singletonList("jpcert-phishurl-list")));
 
@@ -71,7 +90,11 @@ public final class KikenSaitoSnapshot {
                     "antiphishing-jp-rss",
                     "tranco-top-1m",
                     "ct-log-signal",
-                    "rdap-nrd-signal")));
+                    "rdap-nrd-signal",
+                    // kiken-saito-delta/v1 (AWAI-4497): AWAI-4461 2-hop infra clusters and
+                    // commercial-OK primary government sanctions (OFAC/UK/EU/CA) domain indicators.
+                    "kiban-infra-2hop",
+                    "wave10-gov-sanctions")));
 
     private static final Set<String> ALLOWED_ROOT_KEYS = Collections.unmodifiableSet(
             new HashSet<String>(Arrays.asList(
@@ -452,7 +475,8 @@ public final class KikenSaitoSnapshot {
         }
 
         if ("commercial".equals(deploymentMode)) {
-            if (REJECTED_NON_COMMERCIAL_FEEDS.contains(feedId)) {
+            if (REJECTED_NON_COMMERCIAL_FEEDS.contains(feedId)
+                    || REJECTED_COMMERCIAL_RESTRICTED_FEEDS.contains(feedId)) {
                 throw new SnapshotValidationException(
                         "FEED_NON_COMMERCIAL_REJECTED",
                         "Fail-closed (commercial): non-commercial feed '" + feedId
