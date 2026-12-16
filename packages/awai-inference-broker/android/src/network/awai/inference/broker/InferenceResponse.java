@@ -53,6 +53,44 @@ public final class InferenceResponse {
         this.error = error;
     }
 
+    public static InferenceResponse loadedModelsOk(
+            String requestId,
+            String runtimeBackend,
+            List<String> models,
+            long durationMs) {
+        return new InferenceResponse(
+                true,
+                requestId,
+                InferenceOperation.LOADED_MODELS_LIST.getWireName(),
+                null,
+                runtimeBackend,
+                models,
+                null,
+                0,
+                0,
+                durationMs,
+                null);
+    }
+
+    public static InferenceResponse unloadOk(
+            String requestId,
+            String modelId,
+            String runtimeBackend,
+            long durationMs) {
+        return new InferenceResponse(
+                true,
+                requestId,
+                InferenceOperation.MODEL_UNLOAD.getWireName(),
+                modelId,
+                runtimeBackend,
+                null,
+                null,
+                0,
+                0,
+                durationMs,
+                null);
+    }
+
     public static InferenceResponse modelsListOk(
             String requestId,
             String runtimeBackend,
@@ -168,8 +206,12 @@ public final class InferenceResponse {
         map.put("runtimeBackend", runtimeBackend == null ? "in-vm-vulkan" : runtimeBackend);
         map.put("durationMs", durationMs);
         if (ok) {
-            if (InferenceOperation.MODELS_LIST.getWireName().equals(operation)) {
+            if (InferenceOperation.MODELS_LIST.getWireName().equals(operation)
+                    || InferenceOperation.LOADED_MODELS_LIST.getWireName().equals(operation)) {
                 map.put("models", models);
+            } else if (InferenceOperation.MODEL_UNLOAD.getWireName().equals(operation)) {
+                map.put("modelId", modelId);
+                map.put("unloaded", Boolean.TRUE);
             } else {
                 map.put("modelId", modelId);
                 map.put("text", text == null ? "" : text);

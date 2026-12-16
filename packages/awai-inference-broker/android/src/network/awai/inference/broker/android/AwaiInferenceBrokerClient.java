@@ -422,6 +422,68 @@ public final class AwaiInferenceBrokerClient implements AutoCloseable {
         }
     }
 
+    public String getLoadedModelsJson(InferenceRequest request) {
+        if (!isBound()) {
+            return InferenceResponse.failure(
+                    request == null ? "" : request.getRequestId(),
+                    InferenceOperation.LOADED_MODELS_LIST.getWireName(),
+                    InferenceErrorCode.RUNTIME_UNAVAILABLE,
+                    "broker not bound",
+                    0L).toJson();
+        }
+        IAwaiInferenceBroker svc = remote.get();
+        if (svc == null) {
+            return InferenceResponse.failure(
+                    request == null ? "" : request.getRequestId(),
+                    InferenceOperation.LOADED_MODELS_LIST.getWireName(),
+                    InferenceErrorCode.RUNTIME_UNAVAILABLE,
+                    "broker not bound",
+                    0L).toJson();
+        }
+        try {
+            return svc.getLoadedModels(request.toJson());
+        } catch (RemoteException e) {
+            markDisconnected();
+            return InferenceResponse.failure(
+                    request.getRequestId(),
+                    InferenceOperation.LOADED_MODELS_LIST.getWireName(),
+                    InferenceErrorCode.RUNTIME_UNAVAILABLE,
+                    "binder remote failure",
+                    0L).toJson();
+        }
+    }
+
+    public String unloadModelJson(InferenceRequest request) {
+        if (!isBound()) {
+            return InferenceResponse.failure(
+                    request == null ? "" : request.getRequestId(),
+                    InferenceOperation.MODEL_UNLOAD.getWireName(),
+                    InferenceErrorCode.RUNTIME_UNAVAILABLE,
+                    "broker not bound",
+                    0L).toJson();
+        }
+        IAwaiInferenceBroker svc = remote.get();
+        if (svc == null) {
+            return InferenceResponse.failure(
+                    request == null ? "" : request.getRequestId(),
+                    InferenceOperation.MODEL_UNLOAD.getWireName(),
+                    InferenceErrorCode.RUNTIME_UNAVAILABLE,
+                    "broker not bound",
+                    0L).toJson();
+        }
+        try {
+            return svc.unloadModel(request.toJson());
+        } catch (RemoteException e) {
+            markDisconnected();
+            return InferenceResponse.failure(
+                    request.getRequestId(),
+                    InferenceOperation.MODEL_UNLOAD.getWireName(),
+                    InferenceErrorCode.RUNTIME_UNAVAILABLE,
+                    "binder remote failure",
+                    0L).toJson();
+        }
+    }
+
     @Override
     public void close() {
         disconnectedListener = null;

@@ -24,7 +24,7 @@
             ["../runtime.js" :refer [createBroker osOperations readPassport readWalletBalance]]
             ["../media.js" :refer [MEDIA_ORIGIN describeMessage requestImage requestSpeech
                                    settleSavedItem useMediaCapabilities]]
-            ["../theme.js" :refer [readTheme saveTheme THEMES]]
+            ["../theme.js" :refer [readSavedTheme readTheme saveTheme systemTheme THEMES]]
             ["../trust.js" :refer [POINTS accountAddress dappMinimum operationMinimum
                                    parsePassportResponse passportCall trustScore]]))
 
@@ -600,13 +600,29 @@
      [:span (.-text summary)]]))
 
 (defn theme-app []
-  (let [[theme set-theme] (useState readTheme)
-        [locale set-locale] (useState detect-shell-locale)]
+  (let [[saved-theme set-saved-theme] (useState #(readSavedTheme js/undefined))
+        [theme set-theme] (useState #(or (readSavedTheme js/undefined) (systemTheme)))
+        [locale set-locale] (useState detect-shell-locale)
+        select-theme (fn [next]
+                       (when (saveTheme js/undefined next)
+                         (set-saved-theme next))
+                       (set-theme next))]
     (useEffect
      (fn []
        (set! (.. js/document -documentElement -dataset -theme) theme)
-       (saveTheme js/undefined theme) js/undefined)
+       js/undefined)
      #js [theme])
+    (useEffect
+     (fn []
+       (if (or saved-theme (not (fn? (.-matchMedia js/window))))
+         js/undefined
+         (let [mql (.matchMedia js/window "(prefers-color-scheme: dark)")
+               on-scheme (fn [] (set-theme (systemTheme)))]
+           (set-theme (systemTheme))
+           (when (fn? (.-addEventListener mql))
+             (.addEventListener mql "change" on-scheme)
+             (fn [] (.removeEventListener mql "change" on-scheme))))))
+     #js [saved-theme])
     (useEffect
      (fn []
        (set! (.-lang js/document.documentElement) locale) js/undefined)
@@ -632,7 +648,7 @@
       (map (fn [theme-name]
              [:button {:key theme-name :type "button"
                         :aria-pressed (= theme theme-name)
-                        :on-click #(set-theme theme-name)}
+                        :on-click #(select-theme theme-name)}
               theme-name])
            THEMES)]]
      [:f> app locale]]))

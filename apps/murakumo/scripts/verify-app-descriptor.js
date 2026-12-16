@@ -54,13 +54,17 @@ export const EXPECTED_PROVIDER_METHODS = Object.freeze([
 
 export const EXPECTED_BROKER_OPERATIONS = Object.freeze({
   MODELS_LIST: 'inference.models.list',
+  LOADED_MODELS_LIST: 'inference.models.loaded',
+  MODEL_UNLOAD: 'inference.model.unload',
   GENERATE: 'inference.generate',
 });
 
 export const EXPECTED_BROKER_AIDL_METHODS = Object.freeze([
   'generate',
   'getBrokerStatus',
+  'getLoadedModels',
   'listModels',
+  'unloadModel',
 ]);
 
 export const CANONICAL_BROKER_OP_RE = /^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+$/;

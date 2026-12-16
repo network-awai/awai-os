@@ -281,12 +281,19 @@ internal object InferenceBrokerBridge {
         maxTokens: Int,
         consentToken: String,
         modelId: String,
-        vmSessionId: String
+        vmSessionId: String,
+        messages: List<InferenceRequest.ChatMessage> = emptyList()
     ): JSONObject {
         val cleanRequestId = requestId.trim().lowercase(Locale.ROOT)
         require(cleanRequestId.matches(Regex("[a-f0-9-]{36}"))) { "invalid-request" }
-        require(prompt.isNotBlank() && prompt.toByteArray(Charsets.UTF_8).size <= 8192 && maxTokens in 1..256) {
-            "invalid-request"
+        require(maxTokens in 1..256) { "invalid-request" }
+        if (messages.isEmpty()) {
+            require(prompt.isNotBlank() && prompt.toByteArray(Charsets.UTF_8).size <= 8192) {
+                "invalid-request"
+            }
+        } else {
+            val totalBytes = messages.sumOf { it.content.toByteArray(Charsets.UTF_8).size }
+            require(messages.size <= 16 && totalBytes <= 8192) { "invalid-request" }
         }
         val cleanConsent = consentToken.trim()
         check(cleanConsent.isNotBlank()) { "broker-consent-required" }
@@ -338,7 +345,8 @@ internal object InferenceBrokerBridge {
             resolvedSession,
             cleanConsent,
             resolvedModel,
-            prompt,
+            if (messages.isEmpty()) prompt else null,
+            messages,
             maxTokens,
             0.0,
             null

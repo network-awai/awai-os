@@ -149,3 +149,43 @@ test("generate rejects remote=true or mismatched requestId fail-closed", async (
   });
   await assert.rejects(() => mismatchClient.generate({ prompt: "hi" }), /invalid-broker-result/);
 });
+
+test("generate forwards structured chat messages and rejects invalid roles or >8KiB payloads with prompt-too-long", async () => {
+  const seen = [];
+  const client = createBrokerInferenceClient({
+    uuid: () => REQ_ID,
+    invoke: async (_cmd, payload) => {
+      seen.push(payload);
+      return {
+        schema: BROKER_RESULT_SCHEMA,
+        requestId: REQ_ID,
+        model: "gemma3-4b-local",
+        text: "Tokyo.",
+        outputTokens: 4,
+        remote: false,
+      };
+    },
+  });
+
+  const turns = [
+    { role: "user", content: "Hello" },
+    { role: "assistant", content: "Hi!" },
+    { role: "user", content: "Capital of Japan?" },
+  ];
+  const out = await client.generate({ prompt: "Capital of Japan?", messages: turns, maxTokens: 32 });
+  assert.equal(out.text, "Tokyo.");
+  assert.deepEqual(seen[0].request.messages, turns);
+
+  await assert.rejects(
+    () => client.generate({ messages: [{ role: "tool", content: "nope" }] }),
+    /invalid-request/,
+  );
+  await assert.rejects(
+    () => client.generate({ prompt: "a".repeat(8193) }),
+    (err) => err.code === "prompt-too-long",
+  );
+  await assert.rejects(
+    () => client.generate({ messages: [{ role: "user", content: "a".repeat(8193) }] }),
+    (err) => err.code === "prompt-too-long",
+  );
+});

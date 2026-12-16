@@ -9,10 +9,10 @@ main.manager .generate{grid-column:1/-1}
 .lead{color:var(--text);margin:0 0 1rem}
 .model-list{list-style:none;margin:0;padding:0;display:grid;gap:1rem}
 .model-row{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;background:var(--base);border-radius:16px;padding:1rem 1.25rem}
-.model-row .info{flex:1 1 200px;min-width:200px}
-.model-row .name{color:var(--text);font-size:1.125rem;font-weight:500;margin:0}
-.model-row .detail{margin:0;font-size:.875rem}
-.badge{border-radius:999px;padding:.25rem .75rem;font-size:.8125rem;font-weight:500;white-space:nowrap}
+.model-row .info{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}
+.model-row .name{color:var(--text);font-size:1.125rem;font-weight:500;margin:0;overflow-wrap:anywhere}
+.model-row .detail{margin:0;font-size:.875rem;overflow-wrap:anywhere}
+.badge{border-radius:999px;padding:.25rem .75rem;font-size:.8125rem;font-weight:500;flex-shrink:0;max-width:100%;white-space:normal}
 .badge.comfortable{background:var(--tonal);color:var(--awai-primary,#1b2f57)}
 .badge.tight{background:transparent;color:inherit;border:1.5px solid #85817d}
 .badge.no-fit{background:#5a1c1f;color:#fff}
@@ -63,4 +63,4 @@ body,.awai-ui body{padding-block-end:max(3.5rem,env(safe-area-inset-bottom,0px) 
 header a{color:var(--text);text-underline-offset:.2em;display:inline-flex;align-items:center;min-block-size:48px}
 .result-engine{display:inline-flex;align-items:center;gap:.4rem;margin:0 0 .75rem;padding:.25rem .75rem;border-radius:999px;background:var(--awai-container,var(--tonal));color:var(--awai-onContainer,#1b2f57);font-size:.8125rem;font-weight:500}
 .result-engine[hidden]{display:none}
-#generation-status[data-state="error"]{color:var(--awai-error,#ffb4a9);font-weight:500}
+#generation-status[data-state="error"],#model-status[data-state="error"]{color:var(--awai-error,#ffb4a9);font-weight:500}

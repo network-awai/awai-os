@@ -351,9 +351,63 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
+    public List<String> listLoadedModels() throws RuntimeUnavailableException {
+        String raw = doRequest("GET", "/api/ps", null);
+        try {
+            Map<String, Object> parsed = BrokerJson.parseObject(raw);
+            Object modelsObj = parsed.get("models");
+            List<String> result = new ArrayList<>();
+            if (modelsObj instanceof List) {
+                for (Object item : (List<Object>) modelsObj) {
+                    if (item instanceof Map) {
+                        Object name = ((Map<String, Object>) item).get("name");
+                        if (name instanceof String && !((String) name).isEmpty()) {
+                            result.add((String) name);
+                        }
+                    }
+                }
+            }
+            return result;
+        } catch (RuntimeException e) {
+            throw new RuntimeUnavailableException("malformed runtime ps response", e);
+        }
+    }
+
+    @Override
+    public boolean unloadModel(PinnedModel model) throws RuntimeUnavailableException {
+        if (model == null) {
+            throw new IllegalArgumentException("model must not be null");
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("model", model.getRuntimeModelName());
+        payload.put("keep_alive", 0);
+        payload.put("stream", Boolean.FALSE);
+        String raw = doRequest("POST", "/api/generate", BrokerJson.stringify(payload));
+        try {
+            BrokerJson.parseObject(raw);
+            return true;
+        } catch (RuntimeException e) {
+            throw new RuntimeUnavailableException("malformed runtime unload response", e);
+        }
+    }
+
+    @Override
     public GenerationResult generate(
             PinnedModel model,
             String prompt,
+            int maxTokens,
+            double temperature,
+            Integer seed) throws RuntimeUnavailableException {
+        return generate(model, prompt, null, maxTokens, temperature, seed);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public GenerationResult generate(
+            PinnedModel model,
+            String prompt,
+            List<InferenceRequest.ChatMessage> messages,
             int maxTokens,
             double temperature,
             Integer seed) throws RuntimeUnavailableException {
@@ -364,27 +418,48 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
             options.put("seed", seed);
         }
 
+        List<Map<String, Object>> wireMessages = new ArrayList<>();
+        if (messages != null && !messages.isEmpty()) {
+            for (InferenceRequest.ChatMessage msg : messages) {
+                Map<String, Object> entry = new LinkedHashMap<>();
+                entry.put("role", msg.getRole());
+                entry.put("content", msg.getContent());
+                wireMessages.add(entry);
+            }
+        } else {
+            Map<String, Object> single = new LinkedHashMap<>();
+            single.put("role", "user");
+            single.put("content", prompt == null ? "" : prompt);
+            wireMessages.add(single);
+        }
+
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("model", model.getRuntimeModelName());
-        payload.put("prompt", prompt);
-        payload.put("raw", Boolean.TRUE);
+        payload.put("messages", wireMessages);
         payload.put("stream", Boolean.FALSE);
         payload.put("options", options);
 
-        String raw = doRequest("POST", "/api/generate", BrokerJson.stringify(payload));
+        String raw = doRequest("POST", "/api/chat", BrokerJson.stringify(payload));
         try {
             Map<String, Object> parsed = BrokerJson.parseObject(raw);
-            Object respText = parsed.get("response");
-            if (!(respText instanceof String)) {
-                throw new RuntimeUnavailableException("runtime response missing text");
+            String respText = null;
+            Object msgObj = parsed.get("message");
+            if (msgObj instanceof Map) {
+                Object contentObj = ((Map<String, Object>) msgObj).get("content");
+                if (contentObj instanceof String) {
+                    respText = (String) contentObj;
+                }
+            }
+            if (respText == null) {
+                throw new RuntimeUnavailableException("runtime chat response missing message.content");
             }
             int promptTokens = readInt(parsed.get("prompt_eval_count"));
             int outputTokens = readInt(parsed.get("eval_count"));
-            return new GenerationResult((String) respText, promptTokens, outputTokens);
+            return new GenerationResult(respText, promptTokens, outputTokens);
         } catch (RuntimeUnavailableException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new RuntimeUnavailableException("malformed runtime generate response", e);
+            throw new RuntimeUnavailableException("malformed runtime chat response", e);
         }
     }
 
@@ -437,7 +512,7 @@ public final class InVmOllamaRuntimeClient implements InferenceRuntimeClient {
     }
 
     private String doRequest(String method, String path, String jsonBody) throws RuntimeUnavailableException {
-        if (!"/api/tags".equals(path) && !"/api/generate".equals(path)) {
+        if (!"/api/tags".equals(path) && !"/api/ps".equals(path) && !"/api/chat".equals(path) && !"/api/generate".equals(path)) {
             throw new IllegalArgumentException("unallowed runtime path");
         }
         if (!"GET".equals(method) && !"POST".equals(method)) {

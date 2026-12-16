@@ -149,6 +149,7 @@ internal object BinderBrokerBridge {
    .put("vmInstanceId", "")
    .put("activeSessionId", "")
    .put("allowedModels", JSONArray())
+  .put("loadedModels", JSONArray())
    .put("reason", reason)
 
  private fun newBrokerClient(context: Context): AwaiInferenceBrokerClient {
@@ -197,6 +198,13 @@ internal object BinderBrokerBridge {
   return helper.createVerifiedConsentIntent(InferenceOperation.GENERATE.wireName, trimmedModel)
  }
 
+ fun resolveUnloadConsentIntent(context: Context, modelId: String): Intent? {
+  val trimmedModel = modelId.trim()
+  if (trimmedModel.isEmpty()) return null
+  val helper = newBrokerClient(context)
+  return helper.createVerifiedConsentIntent(InferenceOperation.MODEL_UNLOAD.wireName, trimmedModel)
+ }
+
  /**
   * Always performs a live Binder status verification against the broker service.
   * Never returns stale cached GPU claims; immediately invalidates the binding on failure.
@@ -234,6 +242,7 @@ internal object BinderBrokerBridge {
   val vmInstanceId = json.optString("vmInstanceId", "")
   val activeSessionId = json.optString("activeSessionId", "")
   val models = json.optJSONArray("allowedModels") ?: JSONArray()
+  val loadedModels = json.optJSONArray("loadedModels") ?: JSONArray()
   return JSONObject()
    .put("available", true)
    .put("connected", true)
@@ -244,6 +253,7 @@ internal object BinderBrokerBridge {
    .put("vmInstanceId", vmInstanceId)
    .put("activeSessionId", activeSessionId)
    .put("allowedModels", models)
+   .put("loadedModels", loadedModels)
    .put("reason", "")
  }
 
@@ -403,5 +413,92 @@ internal object BinderBrokerBridge {
    .put("operation", InferenceOperation.MODELS_LIST.wireName)
    .put("backend", json.optString("runtimeBackend", "in-vm-ollama-vulkan"))
    .put("models", json.optJSONArray("models") ?: JSONArray())
+ }
+
+ fun getLoadedModels(context: Context, vmSessionId: String, consentId: String): JSONObject {
+  check(vmSessionId.isNotBlank() && consentId.isNotBlank()) { "broker-consent-required" }
+  val bound = ensureBound(context) ?: throw IllegalStateException("broker-unavailable")
+  val req = InferenceRequest(
+   UUID.randomUUID().toString().lowercase(Locale.ROOT),
+   InferenceOperation.LOADED_MODELS_LIST.wireName,
+   context.packageName,
+   vmSessionId,
+   consentId,
+   "",
+   "",
+   1,
+   0.0,
+   null
+  )
+  val raw = try {
+   bound.getLoadedModelsJson(req)
+  } catch (_: RuntimeException) {
+   invalidateIfSame(bound)
+   throw IllegalStateException("broker-unavailable")
+  }
+  val json = try {
+   JSONObject(raw)
+  } catch (_: Exception) {
+   throw IllegalStateException("inference-failed")
+  }
+  if (!json.optBoolean("ok", false)) {
+   val errCode = json.optJSONObject("error")?.optString("code", "") ?: ""
+   when (errCode) {
+    "CONSENT_REQUIRED" -> throw IllegalStateException("broker-consent-required")
+    "SESSION_EXPIRED" -> throw IllegalStateException("broker-session-expired")
+    "UNAUTHORIZED_CALLER" -> throw IllegalStateException("caller-denied")
+    "RUNTIME_UNAVAILABLE" -> throw IllegalStateException("runtime-unavailable")
+    else -> throw IllegalStateException("broker-unavailable")
+   }
+  }
+  return JSONObject()
+   .put("operation", InferenceOperation.LOADED_MODELS_LIST.wireName)
+   .put("backend", json.optString("runtimeBackend", "in-vm-ollama-vulkan"))
+   .put("models", json.optJSONArray("models") ?: JSONArray())
+ }
+
+ fun unloadModel(context: Context, modelId: String, vmSessionId: String, consentId: String): JSONObject {
+  val cleanModel = modelId.trim()
+  check(cleanModel.isNotBlank()) { "model-not-allowed" }
+  check(vmSessionId.isNotBlank() && consentId.isNotBlank()) { "broker-consent-required" }
+  val bound = ensureBound(context) ?: throw IllegalStateException("broker-unavailable")
+  val req = InferenceRequest(
+   UUID.randomUUID().toString().lowercase(Locale.ROOT),
+   InferenceOperation.MODEL_UNLOAD.wireName,
+   context.packageName,
+   vmSessionId,
+   consentId,
+   cleanModel,
+   "",
+   1,
+   0.0,
+   null
+  )
+  val raw = try {
+   bound.unloadModelJson(req)
+  } catch (_: RuntimeException) {
+   invalidateIfSame(bound)
+   throw IllegalStateException("broker-unavailable")
+  }
+  val json = try {
+   JSONObject(raw)
+  } catch (_: Exception) {
+   throw IllegalStateException("inference-failed")
+  }
+  if (!json.optBoolean("ok", false)) {
+   val errCode = json.optJSONObject("error")?.optString("code", "") ?: ""
+   when (errCode) {
+    "CONSENT_REQUIRED" -> throw IllegalStateException("broker-consent-required")
+    "SESSION_EXPIRED" -> throw IllegalStateException("broker-session-expired")
+    "UNAUTHORIZED_CALLER" -> throw IllegalStateException("caller-denied")
+    "MODEL_NOT_ALLOWED" -> throw IllegalStateException("model-not-allowed")
+    "RUNTIME_UNAVAILABLE" -> throw IllegalStateException("runtime-unavailable")
+    else -> throw IllegalStateException("broker-unavailable")
+   }
+  }
+  return JSONObject()
+   .put("operation", InferenceOperation.MODEL_UNLOAD.wireName)
+   .put("model", cleanModel)
+   .put("unloaded", json.optBoolean("unloaded", true))
  }
 }

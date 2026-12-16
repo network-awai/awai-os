@@ -5,6 +5,8 @@ package network.awai.inference.broker;
  */
 public enum InferenceOperation {
     MODELS_LIST("inference.models.list"),
+    LOADED_MODELS_LIST("inference.models.loaded"),
+    MODEL_UNLOAD("inference.model.unload"),
     GENERATE("inference.generate");
 
     private final String wireName;
