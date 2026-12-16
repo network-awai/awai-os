@@ -974,6 +974,8 @@ export function buildLaunchdPlist(o: { lane: string; programArguments: string[];
     `  <key>EnvironmentVariables</key><dict><key>HOME</key>${str(o.home)}<key>PATH</key>${str(o.path)}</dict>`,
     "  <key>RunAtLoad</key><true/>",
     "  <key>KeepAlive</key><false/>",
+    // SIGTERM handlers run only between synchronous gh/ssh steps; give the current step time to end and log.
+    "  <key>ExitTimeOut</key><integer>600</integer>",
     "  <key>ProcessType</key><string>Standard</string>",
     `  <key>StandardOutPath</key>${str(o.out)}`,
     `  <key>StandardErrorPath</key>${str(o.out)}`,
@@ -1007,7 +1009,9 @@ function migrateLaunchd(args: string[]): void {
   });
   const file = join(homedir(), "Library", "LaunchAgents", `${label}.plist`);
   const domain = `gui/${process.getuid?.() ?? 501}`;
+  // bootout returns before a running lane has exited; bootstrapping then fails with EIO, so wait it out.
   spawnSync("launchctl", ["bootout", `${domain}/${label}`]);
+  for (let i = 0; i < 660 && spawnSync("launchctl", ["print", `${domain}/${label}`]).status === 0; i++) spawnSync("sleep", ["1"]);
   writeFileSync(file, plist);
   const boot = spawnSync("launchctl", ["bootstrap", domain, file], { encoding: "utf8" });
   const info = spawnSync("launchctl", ["print", `${domain}/${label}`], { encoding: "utf8" });

@@ -223,6 +223,7 @@ test("launchd lane plist: KeepAlive off, RunAtLoad, minimal env, escaped args, s
   assert.match(p, new RegExp(`<key>Label</key><string>${LAUNCHD_LABEL_PREFIX.replace(/\./g, "\\.")}e</string>`));
   assert.match(p, /<key>KeepAlive<\/key><false\/>/);
   assert.match(p, /<key>RunAtLoad<\/key><true\/>/);
+  assert.match(p, /<key>ExitTimeOut<\/key><integer>600<\/integer>/);
   assert.match(p, /<string>\/w\/a&amp;b\.json<\/string>/);
   assert.match(p, /<key>EnvironmentVariables<\/key><dict><key>HOME<\/key><string>\/Users\/u<\/string><key>PATH<\/key><string>\/usr\/bin:\/bin<\/string><\/dict>/);
   assert.doesNotMatch(p, /ORCA_|TOKEN|SECRET/);
