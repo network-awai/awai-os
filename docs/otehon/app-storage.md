@@ -17,7 +17,7 @@
 
 ## 現在の実装との接続
 
-[Awai Drive](https://github.com/network-awai/app-drive/tree/main/tauri) と Itonami Yataverse は、現行の bounded owner-store `object-v2` と暗号化 CAR 同期から段階的に接続する。[WNFS 移行設計](https://github.com/network-awai/app-drive/blob/main/tauri/docs/scalable-sync-design.md) の対象は別の wire profile で、既存の receipt と sync 状態は既存形式として読み戻す。
+[Awai Drive](https://github.com/network-awai/app-hozon/tree/main/tauri) と Itonami Yataverse は、現行の bounded owner-store `object-v2` と暗号化 CAR 同期から段階的に接続する。[WNFS 移行設計](https://github.com/network-awai/app-hozon/blob/main/tauri/docs/scalable-sync-design.md) の対象は別の wire profile で、既存の receipt と sync 状態は既存形式として読み戻す。
 
 新しいアプリは、実際に使う SDK と能力をアプリの `AGENTS.md` に記録する。WNFS 実装、Kotobase、Yataverse の SDK は owning repository の版に固定する。取得元の revision と digest を記録して、必要な場合にだけアプリの build へ取り込む。ファイルが必要なアプリは AwaiFS、関係を検索するアプリは Kotobase、同期や共有が必要なアプリは Yataverse の該当経路を使い、能力は用途ごとに有効化する。
 
