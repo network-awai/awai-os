@@ -692,6 +692,24 @@ export function rateRemaining(): number {
 }
 
 /** Default-branch migration: open a normal-commit PR deleting the generator osdk-ci.yml, run Awai CI, merge on green. */
+/** True when the only failed admission gate is g5 concurrency (a transient, wait-and-retry refusal). */
+export function onlyConcurrencyRefused(run: Record<string, unknown>): boolean {
+  const adm = run.admission as { admitted?: boolean; gates?: Array<{ id: string; passed: boolean }> } | undefined;
+  if (!adm || adm.admitted !== false || !Array.isArray(adm.gates)) return false;
+  const failed = adm.gates.filter((g) => !g.passed).map((g) => g.id);
+  return failed.length === 1 && failed[0] === "g5-concurrency";
+}
+
+/** runPrCi that waits out g5 concurrency refusals (shared gad slots) instead of leaving the PR held. */
+function runPrCiWhenAdmitted(ref: PrRef, retries = 30): Record<string, unknown> {
+  let run = runPrCi(ref, { execute: true, publish: true }) as Record<string, unknown>;
+  for (let i = 0; i < retries && onlyConcurrencyRefused(run); i++) {
+    spawnSync("sleep", ["60"]);
+    run = runPrCi(ref, { execute: true, publish: true }) as Record<string, unknown>;
+  }
+  return run;
+}
+
 export function migrateMain(repo: string, opts: { execute: boolean; merge: boolean }) {
   const [org, name] = repo.split("/");
   const scope = evaluateRepoScope({ org: org ?? "", repo: name ?? "", slug: repo, number: 0 });
@@ -724,7 +742,7 @@ export function migrateMain(repo: string, opts: { execute: boolean; merge: boole
   const ref: PrRef = { org: org!, repo: name!, slug: repo, number: prNumber };
   let run: Record<string, unknown> = { ok: true, code: "NO_OSDK_DIR" };
   const hasOsdk = ghOk([`repos/${repo}/contents/osdk/package.json?ref=${encodeURIComponent(MIGRATE_BRANCH)}`]).ok;
-  if (hasOsdk) run = runPrCi(ref, { execute: true, publish: true }) as Record<string, unknown>;
+  if (hasOsdk) run = runPrCiWhenAdmitted(ref);
   const merge = run.ok && opts.merge ? (mergePr(ref, true) as Record<string, unknown>) : { ok: false, code: run.ok ? "MERGE_NOT_REQUESTED" : "AWAI_CI_NOT_GREEN" };
   const receipt = run.receipt as PrCiReceipt | undefined;
   const rec = { schema: "awai-ci-migration.v1", repo, prNumber, base, receiptDigest: receipt?.receiptDigest ?? null, awaiState: receipt?.state ?? (hasOsdk ? "error" : "no-osdk"), merged: Boolean(merge.ok), at: new Date().toISOString() };

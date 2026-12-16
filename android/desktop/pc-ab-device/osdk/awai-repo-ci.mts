@@ -13,6 +13,7 @@
 //
 //   node awai-repo-ci.mts plan --pr <org/repo#N> | --repo <org/repo> --sha <sha>
 //   node awai-repo-ci.mts run  --pr <org/repo#N> | --repo <org/repo> --sha <sha> [--execute] [--publish] [--job <id>]
+//   node awai-repo-ci.mts image-build --image awai-ci-clj24:YYYYMMDD   (builds ./ci-images/<name>.Containerfile on gad)
 //   node awai-repo-ci.mts watch --repos-file <{repos:[]}> [--execute] [--once] [--interval 300]
 //     Event source for repos without hosted CI: every open same-repo PR head and the default-branch
 //     head that has no settled `awai-vm/<job>` status yet is run and published (pending first).
@@ -42,7 +43,8 @@ import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
 
 export const AWAI_REPO_CI_SCHEMA = "awai-repo-ci.v1" as const;
 export const AWAI_REPO_CI_RECEIPT_SCHEMA = "awai-repo-ci-receipt.v1" as const;
-export const ALLOWED_IMAGE_RE = /^awai-ci-node24:\d{8}$/;
+/** Reviewed CI images; definitions live in ./ci-images/<name>.Containerfile and are built on gad by `image-build`. */
+export const ALLOWED_IMAGE_RE = /^awai-ci-(?:node24|clj24):\d{8}$/;
 export const REPO_CI_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-ledger.jsonl" as const;
 export const MAX_STEPS = 40;
 export const DEFAULT_STEP_TIMEOUT_SEC = 900;
@@ -82,7 +84,7 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
   const s = raw as Partial<RepoCiSpec> | null;
   if (!s || typeof s !== "object") return { ok: false, errors: ["spec must be an object"] };
   if (s.schema !== AWAI_REPO_CI_SCHEMA) errors.push(`schema must be ${AWAI_REPO_CI_SCHEMA}`);
-  if (typeof s.image !== "string" || !ALLOWED_IMAGE_RE.test(s.image)) errors.push("image must be an allowlisted awai-ci-node24:YYYYMMDD image");
+  if (typeof s.image !== "string" || !ALLOWED_IMAGE_RE.test(s.image)) errors.push("image must be an allowlisted awai-ci-{node24,clj24}:YYYYMMDD image");
   if (!Array.isArray(s.jobs) || s.jobs.length === 0) errors.push("jobs must be a non-empty array");
   let total = 0;
   const jobIds = new Set<string>();
@@ -414,6 +416,24 @@ export function watchOnce(repos: string[], opts: { execute: boolean; admissionRe
 function main(): void {
   const args = process.argv.slice(2);
   const cmd = args[0] ?? "plan";
+  if (cmd === "image-build") {
+    const image = flag(args, "--image") ?? "";
+    if (!ALLOWED_IMAGE_RE.test(image)) {
+      console.error(`--image must match ${ALLOWED_IMAGE_RE}`);
+      process.exit(2);
+    }
+    const dir = fileURLToPath(new URL("./ci-images/", import.meta.url));
+    const tar = sh("tar", ["-cz", "-C", dir, "."], { timeoutMs: 60_000 });
+    if (tar.status !== 0) throw new Error(`tar ci-images failed: ${tar.stderr.toString("utf8")}`);
+    const name = image.split(":")[0];
+    const r = gad(
+      `set -e; d=$(mktemp -d /dev/shm/awai-ci-img.XXXX); tar -xz -C "$d"; cd "$d"; docker build -q -t ${q(image)} -f ${q(`${name}.Containerfile`)} .; cd /; rm -rf "$d"`,
+      tar.stdout,
+      1_800_000,
+    );
+    console.log(JSON.stringify({ ok: r.status === 0, image, imageId: r.stdout.toString("utf8").trim(), err: r.status === 0 ? null : r.stderr.toString("utf8").slice(-800) }));
+    process.exit(r.status === 0 ? 0 : 1);
+  }
   if (cmd === "watch") {
     const interval = Number(flag(args, "--interval") ?? 300);
     for (;;) {
