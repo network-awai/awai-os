@@ -23,7 +23,7 @@ export const PIPELINE_STAGE_STATUSES = [
 ] as const;
 export type PipelineStageStatus = (typeof PIPELINE_STAGE_STATUSES)[number];
 
-export const EXECUTION_PLANES = ["awai-vm-linux", "gad-baremetal-kvm", "github-actions"] as const;
+export const EXECUTION_PLANES = ["awai-vm-linux", "awai-vm-android", "gad-baremetal-kvm", "github-actions"] as const;
 export type ExecutionPlane = (typeof EXECUTION_PLANES)[number];
 
 export const ROBOTNIX_MODES = ["eval-only", "staging-and-efi", "full-img-ota"] as const;
@@ -232,6 +232,8 @@ export interface PipelinePolicyRecord {
   maxWipRuns: number;
   approvalBufferCap: number;
   minGadFreeGiBForRobotnix: number;
+  canonicalCiExecutionPlanesCsv: string;
+  forbidGithubHostedCanonicalExecution: boolean;
   updatedAt: string;
 }
 
@@ -246,7 +248,9 @@ export const DEFAULT_PIPELINE_POLICY: PipelinePolicyRecord = {
   maxWipRuns: 3,
   approvalBufferCap: 5,
   minGadFreeGiBForRobotnix: 250,
-  updatedAt: "2026-12-12T00:00:00Z",
+  canonicalCiExecutionPlanesCsv: "gad-baremetal-kvm,awai-vm-android,baremetal-kvm-selfhost,pc-7735hs-awai-os",
+  forbidGithubHostedCanonicalExecution: true,
+  updatedAt: "2026-12-16T00:00:00Z",
 };
 
 export interface PipelineRunRecord {
@@ -1221,4 +1225,103 @@ export function evaluateCutoverReadiness(input: {
     heldReplacements,
     blockedReasons,
   };
+}
+
+// ---------------------------------------------------------------------------
+// 8. evaluateCiExecutionPlane — Awai CI execution plane rule (AWAI-4352 / codex:awai-ci-execution-plane)
+//
+// Owner rule (2026-12-16): CI / CS / CD for the owned orgs (cloud-itonami, network-awai,
+// kotoba-lang, com-junkawasaki) runs on the Awai VM / Awai network / Awai OS execution plane
+// and is recorded as an OSDK receipt. GitHub Actions on GitHub-hosted runners depends on
+// billing and availability, so it is never the canonical execution path: a `github-hosted`
+// plane is fail-closed and GitHub-hosted check-run outcomes are non-authoritative.
+// ---------------------------------------------------------------------------
+
+export const CI_EXECUTION_PLANE_RULE_ID = "codex:awai-ci-execution-plane" as const;
+export const CI_EXECUTION_PLANE_RULE_VERSION = "2026-12-16.1" as const;
+
+/** Canonical Awai execution planes for owned-org CI / CS / CD. */
+export const CANONICAL_CI_EXECUTION_PLANES: ReadonlySet<string> = new Set([
+  "gad-baremetal-kvm",
+  "awai-vm-android",
+  "baremetal-kvm-selfhost",
+  "pc-7735hs-awai-os",
+]);
+
+/** Planes that depend on GitHub billing / hosted availability (never canonical). */
+export const GITHUB_HOSTED_EXECUTION_PLANES: ReadonlySet<string> = new Set([
+  "github-actions",
+  "github-hosted",
+]);
+
+/** Retired by ADR-0011 (Linux Lima guest VM). */
+export const RETIRED_EXECUTION_PLANES: ReadonlySet<string> = new Set(["awai-vm-linux"]);
+
+export interface CiExecutionPlaneInput {
+  executionPlane: string;
+  phase: PipelinePhase;
+  repo: string;
+}
+
+export interface CiExecutionPlaneDecision {
+  ruleId: typeof CI_EXECUTION_PLANE_RULE_ID;
+  version: typeof CI_EXECUTION_PLANE_RULE_VERSION;
+  decision: "canonical" | "fail-closed";
+  receiptRequired: true;
+  requiresOwner: false;
+  reasons: string[];
+}
+
+export function evaluateCiExecutionPlane(input: CiExecutionPlaneInput): CiExecutionPlaneDecision {
+  const reasons: string[] = [];
+  const plane = input.executionPlane.trim();
+  if (GITHUB_HOSTED_EXECUTION_PLANES.has(plane)) {
+    reasons.push(
+      `${plane} is GitHub-hosted (billing/availability dependent): not a canonical ${input.phase} execution path for ${input.repo}`,
+    );
+  } else if (RETIRED_EXECUTION_PLANES.has(plane)) {
+    reasons.push(`${plane} is retired by ADR-0011 (Android OS VM plane only)`);
+  } else if (!CANONICAL_CI_EXECUTION_PLANES.has(plane)) {
+    reasons.push(`unknown execution plane '${plane}' (fail-closed)`);
+  }
+  return {
+    ruleId: CI_EXECUTION_PLANE_RULE_ID,
+    version: CI_EXECUTION_PLANE_RULE_VERSION,
+    decision: reasons.length === 0 ? "canonical" : "fail-closed",
+    receiptRequired: true,
+    requiresOwner: false,
+    reasons,
+  };
+}
+
+const GITHUB_HOSTED_LABEL_RE = /^(?:ubuntu|windows|macos)-(?:latest|\d[\w.-]*)(?:-arm)?$/i;
+
+/**
+ * Lists `runs-on:` values in a GitHub workflow that resolve to GitHub-hosted runners.
+ * Expressions (`${{ ... }}`) are reported as hosted (fail-closed: unprovable self-hosted).
+ */
+export function detectGithubHostedRunners(workflowYaml: string): string[] {
+  const hosted: string[] = [];
+  for (const line of workflowYaml.split(/\r?\n/)) {
+    const m = /^\s*runs-on:\s*(.+?)\s*(?:#.*)?$/.exec(line);
+    if (!m) continue;
+    const raw = m[1]!.trim();
+    const labels = raw.startsWith("[")
+      ? raw.replace(/^\[|\]$/g, "").split(",").map((s) => s.trim().replace(/^["']|["']$/g, ""))
+      : [raw.replace(/^["']|["']$/g, "")];
+    if (labels.some((l) => l === "self-hosted")) continue;
+    if (labels.some((l) => GITHUB_HOSTED_LABEL_RE.test(l) || l.includes("${{"))) hosted.push(raw);
+  }
+  return hosted;
+}
+
+export type CheckRunFailureClass = "github-billing-not-started" | "code-failure";
+
+/** Classifies a failed GitHub check-run from its annotation text. */
+export function classifyCheckRunFailure(annotationsText: string): CheckRunFailureClass {
+  return /job was not started because recent account payments have failed|spending limit needs to be increased/i.test(
+    annotationsText,
+  )
+    ? "github-billing-not-started"
+    : "code-failure";
 }

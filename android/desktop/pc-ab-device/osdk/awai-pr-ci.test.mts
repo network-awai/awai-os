@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  AWAI_PR_CI_STATUS_CONTEXT,
+  buildReceipt,
+  buildSandboxRunArgs,
+  buildStatusPayload,
+  evaluateAdmission,
+  evaluateMergeEligibility,
+  evaluateRepoScope,
+  isGeneratorWorkflow,
+  parsePrRef,
+  redact,
+  type GadProbe,
+} from "./awai-pr-ci.mts";
+import {
+  classifyCheckRunFailure,
+  detectGithubHostedRunners,
+  evaluateCiExecutionPlane,
+} from "./pipeline-functions.mts";
+
+const healthy: GadProbe = {
+  reachable: true,
+  memAvailableGiB: 70,
+  shmFreeGiB: 36,
+  rootFreeGiB: 120,
+  activeCiRuns: 0,
+  dockerOk: true,
+  toolchainOk: true,
+  murakumoHealthy: true,
+};
+
+const BILLING =
+  "The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings";
+
+test("execution plane rule: github-hosted fails closed, Awai planes are canonical", () => {
+  for (const p of ["github-actions", "github-hosted"]) {
+    const d = evaluateCiExecutionPlane({ executionPlane: p, phase: "ci", repo: "cloud-itonami/x" });
+    assert.equal(d.decision, "fail-closed");
+    assert.equal(d.requiresOwner, false);
+    assert.match(d.reasons[0]!, /GitHub-hosted/);
+  }
+  assert.equal(evaluateCiExecutionPlane({ executionPlane: "awai-vm-linux", phase: "cs", repo: "r" }).decision, "fail-closed");
+  assert.equal(evaluateCiExecutionPlane({ executionPlane: "mystery", phase: "cd-delivery", repo: "r" }).decision, "fail-closed");
+  for (const p of ["gad-baremetal-kvm", "awai-vm-android", "pc-7735hs-awai-os"]) {
+    assert.equal(evaluateCiExecutionPlane({ executionPlane: p, phase: "ci", repo: "r" }).decision, "canonical");
+  }
+});
+
+test("detectGithubHostedRunners flags hosted labels and expressions, ignores self-hosted", () => {
+  const yaml = [
+    "jobs:",
+    "  a:",
+    "    runs-on: ubuntu-latest",
+    "  b:",
+    "    runs-on: [self-hosted, awai-gad]",
+    "  c:",
+    "    runs-on: macos-15 # mac",
+    "  d:",
+    "    runs-on: ${{ matrix.os }}",
+    "  e:",
+    "    runs-on: ubuntu-24.04",
+  ].join("\n");
+  assert.deepEqual(detectGithubHostedRunners(yaml), ["ubuntu-latest", "macos-15", "${{ matrix.os }}", "ubuntu-24.04"]);
+  assert.deepEqual(detectGithubHostedRunners("runs-on: self-hosted"), []);
+});
+
+test("check-run failure classification separates billing-not-started from code failures", () => {
+  assert.equal(classifyCheckRunFailure(BILLING), "github-billing-not-started");
+  assert.equal(classifyCheckRunFailure("Process completed with exit code 1."), "code-failure");
+  assert.equal(classifyCheckRunFailure(""), "code-failure");
+});
+
+test("scope: owned orgs only; mithril / excluded / external fail closed", () => {
+  assert.equal(evaluateRepoScope(parsePrRef("cloud-itonami/app-x#3")).ok, true);
+  assert.equal(evaluateRepoScope(parsePrRef("mithril-lang/x#1")).ok, false);
+  assert.equal(evaluateRepoScope(parsePrRef("kotoba-lang/hikari-baito-ludo#1")).ok, false);
+  assert.equal(evaluateRepoScope(parsePrRef("someone/else#1")).ok, false);
+  assert.throws(() => parsePrRef("cloud-itonami/app-x"));
+});
+
+test("6-gate admission preserves Murakumo headroom and concurrency caps", () => {
+  const ref = parsePrRef("network-awai/app-y#7");
+  const ok = evaluateAdmission(ref, healthy);
+  assert.equal(ok.admitted, true);
+  assert.equal(ok.gates.length, 6);
+  assert.equal(evaluateAdmission(ref, { ...healthy, memAvailableGiB: 9 }).admitted, false);
+  assert.equal(evaluateAdmission(ref, { ...healthy, activeCiRuns: 2 }).admitted, false);
+  assert.equal(evaluateAdmission(ref, { ...healthy, shmFreeGiB: 2 }).admitted, false);
+  assert.equal(evaluateAdmission(ref, healthy, "host:21mbp").admitted, false);
+  assert.equal(evaluateAdmission(ref, healthy).digest, evaluateAdmission(ref, healthy).digest);
+});
+
+test("sandbox args are egress-off, capability-dropped, read-only and resource-capped", () => {
+  const a = buildSandboxRunArgs("prci-x", "/dev/shm/awai-pr-ci/prci-x");
+  const at = (k: string) => a[a.indexOf(k) + 1];
+  assert.equal(at("--network"), "none");
+  assert.equal(at("--cap-drop"), "ALL");
+  assert.ok(a.includes("--read-only"));
+  assert.equal(at("--user"), "1000:1000");
+  assert.equal(at("--memory"), "1536m");
+  assert.ok(!a.join(" ").match(/TOKEN|SECRET|GH_/));
+});
+
+test("receipt is deterministic, canonical-plane bound and published with digest", () => {
+  const gates = [
+    { id: "build-sdk", passed: true, exitCode: 0, durationMs: 10, tail: "ok" },
+    { id: "test", passed: true, exitCode: 0, durationMs: 20, tail: "ok" },
+  ];
+  const base = {
+    runId: "prci-1",
+    repo: "cloud-itonami/app-x",
+    prNumber: 3,
+    headSha: "a".repeat(40),
+    executionPlane: "gad-baremetal-kvm",
+    hostId: "host:gad",
+    admissionDigest: "d".repeat(64),
+    durationMs: 30,
+    recordedAt: "2026-12-16T00:00:00.000Z",
+  };
+  const r1 = buildReceipt({ ...base, gates });
+  const r2 = buildReceipt({ ...base, gates });
+  assert.equal(r1.state, "success");
+  assert.equal(r1.receiptDigest, r2.receiptDigest);
+  assert.equal(r1.planeDecision, "canonical");
+  const failed = buildReceipt({ ...base, gates: [{ ...gates[0]!, passed: false, exitCode: 1 }] });
+  assert.equal(failed.state, "failure");
+  const hosted = buildReceipt({ ...base, executionPlane: "github-actions", gates });
+  assert.equal(hosted.state, "error");
+  assert.equal(hosted.planeDecision, "fail-closed");
+  const p = buildStatusPayload(r1);
+  assert.equal(p.context, AWAI_PR_CI_STATUS_CONTEXT);
+  assert.match(p.description, /receipt [0-9a-f]{16}/);
+  assert.ok(p.description.length <= 140);
+});
+
+test("merge gate: needs Awai success receipt; tolerates only billing-not-started GitHub check failures", () => {
+  const awai = { context: AWAI_PR_CI_STATUS_CONTEXT, state: "success", description: "PASS 5/5 gates on host:gad egress-off; receipt 0123456789abcdef" };
+  const billingFail = { id: 1, name: "osdk-check", status: "completed", conclusion: "failure", annotationsText: BILLING };
+  assert.equal(evaluateMergeEligibility({ mergeable: true, statuses: [awai], checkRuns: [billingFail] }).eligible, true);
+  assert.equal(evaluateMergeEligibility({ mergeable: true, statuses: [awai], checkRuns: [] }).eligible, true);
+  assert.equal(evaluateMergeEligibility({ mergeable: true, statuses: [], checkRuns: [] }).eligible, false);
+  assert.equal(
+    evaluateMergeEligibility({ mergeable: true, statuses: [awai], checkRuns: [{ ...billingFail, annotationsText: "exit code 1" }] }).eligible,
+    false,
+  );
+  assert.equal(evaluateMergeEligibility({ mergeable: true, statuses: [{ ...awai, state: "failure" }], checkRuns: [] }).eligible, false);
+  assert.equal(evaluateMergeEligibility({ mergeable: true, statuses: [{ ...awai, description: "PASS" }], checkRuns: [] }).eligible, false);
+  assert.equal(evaluateMergeEligibility({ mergeable: null, statuses: [awai], checkRuns: [] }).eligible, false);
+  assert.equal(
+    evaluateMergeEligibility({ mergeable: true, statuses: [awai], checkRuns: [{ ...billingFail, status: "in_progress", conclusion: null }] }).eligible,
+    false,
+  );
+});
+
+test("generator workflow fingerprint and secret redaction", () => {
+  const wf = "name: OSDK & OaC Verification\njobs:\n  osdk-check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pnpm --dir osdk run check\n";
+  assert.equal(isGeneratorWorkflow(wf), true);
+  assert.equal(isGeneratorWorkflow("name: CI\nruns-on: ubuntu-latest"), false);
+  const fake = ["gh", "p_", "abcdefghijklmnopqrstuvwxyz0123"].join("");
+  assert.equal(redact(`token ${fake}`), "token [REDACTED]");
+});

@@ -283,3 +283,22 @@ node emulators.mts fidelity --test <adb serial> --target <adb serial of the PC> 
 ```
 
 A hard criterion that is "no" drops an environment. "unknown" is never counted as yes. The reading feeds the blocker `b-ui-test-fidelity`. `emulator-ontology.mts` has the OSDK objects; `emulators.mts objects` prints the rows. The owner chose Cuttlefish for the UI checks on 2026-12-11 (`policies`). The comparison itself is `docs/research/emulator-comparison-20261211.md`.
+
+## Awai VM PR CI execution plane (AWAI-4352 / `codex:awai-ci-execution-plane`)
+
+Owned-org CI / CS / CD runs on the Awai VM / Awai network / Awai OS execution plane, not on
+GitHub-hosted Actions runners (billing/availability dependent, never canonical). The rule is
+`evaluateCiExecutionPlane` in `pipeline-functions.mts` (`github-actions` / `github-hosted` =>
+`fail-closed`), the policy fields are `PipelinePolicyContract.canonicalCiExecutionPlanesCsv` /
+`forbidGithubHostedCanonicalExecution`, and each run is recorded as an `AwaiPrCheckReceipt`.
+
+`awai-pr-ci.mts` (21mbp thin client -> gad) streams the PR head tarball to gad `/dev/shm`, runs the
+osdk-check gates in a `docker --network=none --cap-drop ALL --read-only --user 1000:1000` sandbox
+after 6-gate admission (Murakumo headroom preserved), appends the receipt to the gad ledger with
+readback, and posts commit status `awai-vm/osdk-check` on the PR head.
+
+```text
+node awai-pr-ci.mts plan  --pr cloud-itonami/app-x#3                  # VALIDATE_ONLY
+node awai-pr-ci.mts cycle --pr cloud-itonami/app-x#3 --execute [--merge]
+node awai-pr-ci.mts batch --prs-file prs.json --execute [--merge]
+```
