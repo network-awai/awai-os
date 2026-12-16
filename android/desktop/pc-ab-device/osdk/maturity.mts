@@ -20,6 +20,9 @@ export const STANDARD_APPS: Record<string, string> = {
   "network.itonami.app": "AwaiStandardItonami.apk",
   "network.awai.gaka": "AwaiStandardGaka.apk",
   "network.itonami.dougaka": "AwaiStandardDougaka.apk",
+  // codex:awai-app-android-pkg-wamei: Hozon ships as network.awai.hozon; network.awai.drive stays only as the
+  // final handover build while an updated image still has data under the retired ID.
+  "network.awai.hozon": "AwaiStandardHozon.apk",
   "network.awai.drive": "AwaiStandardDrive.apk",
   "network.awai.store": "AwaiStandardItonamiStore.apk",
 };
