@@ -506,18 +506,20 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public void keepState(String state){keptState=state!=null&&state.length()<=4096?state:null;}
         @JavascriptInterface public String takeRestoredView(){String v=restoredView;restoredView=null;return v;}
         @JavascriptInterface public String snapshot(){try{
-            JSONObject o=new JSONObject();o.put("mode",mode());o.put("platform","android");o.put("runtime","android");o.put("locale",Strings.locale(HostActivity.this).toLanguageTag());o.put("apps","home".equals(mode())?launchable():new JSONArray());
+            JSONObject o=new JSONObject();o.put("mode",mode());o.put("runtime","android");o.put("apps","home".equals(mode())?launchable():new JSONArray());
+            // codex:awaios-polyglot-osdk: the device fields go out through the generated HomeDevice (HomeObjects.deviceWire).
+            java.util.Map<String,Object> device=new java.util.HashMap<>();device.put("platform","android");device.put("locale",Strings.locale(HostActivity.this).toLanguageTag());
             // AWAI-4072: expose PC capability for desktop routing (keyboard/mouse, Ethernet).
             try{
                 Object pcObj = Class.forName("network.awai.home.SetupPlatform").getMethod("pcSnapshot",android.content.Context.class).invoke(null,HostActivity.this);
                 if(pcObj instanceof org.json.JSONObject){
                     org.json.JSONObject pcs=(org.json.JSONObject)pcObj;
-                    o.put("isPC",pcs.optBoolean("isPC",false));
-                    o.put("hasEthernet",pcs.optBoolean("hasEthernet",false));
-                    o.put("hasWifi",pcs.optBoolean("hasWifi",false));
+                    device.put("isPC",pcs.optBoolean("isPC",false));
+                    device.put("hasEthernet",pcs.optBoolean("hasEthernet",false));
+                    device.put("hasWifi",pcs.optBoolean("hasWifi",false));
                     o.put("hasTethering",pcs.optBoolean("hasTethering",false));
                 }
-            }catch(Exception ignored){ o.put("isPC",false); }
+            }catch(Exception ignored){ device.put("isPC",false); }
             JSONObject installed=new JSONObject();
             if ("store".equals(mode())) {
                 try {
@@ -530,16 +532,17 @@ public abstract class HostActivity extends Activity {
                 recordInstalled(installed, "network.awai.yotei");
             }
             String storage = storageKind();
-            o.put("storageKind", storage);
+            device.put("storageKind", storage);
             o.put("temporaryStorage", "temporary".equals(storage));
             // AWAI-4358 D40: Android "Bold text" (Configuration.fontWeightAdjustment, +300) did not reach the page.
             {int fwa=getResources().getConfiguration().fontWeightAdjustment;o.put("fontWeightAdjustment",fwa==Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED?0:fwa);}
-            o.put("motionReduced",Settings.Global.getFloat(getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f || getSystemService(PowerManager.class).isPowerSaveMode());
-            o.put("is24Hour",android.text.format.DateFormat.is24HourFormat(HostActivity.this)); // AWAI-4358 D24
-            o.put("installed",installed);RoleManager roles=getSystemService(RoleManager.class);o.put("isDefaultHome",roles!=null&&roles.isRoleHeld(RoleManager.ROLE_HOME));
+            device.put("motionReduced",Settings.Global.getFloat(getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f || getSystemService(PowerManager.class).isPowerSaveMode());
+            device.put("is24Hour",android.text.format.DateFormat.is24HourFormat(HostActivity.this)); // AWAI-4358 D24
+            o.put("installed",installed);RoleManager roles=getSystemService(RoleManager.class);device.put("isDefaultHome",roles!=null&&roles.isRoleHeld(RoleManager.ROLE_HOME));
+            for(java.util.Map.Entry<String,Object> f:HomeObjects.deviceWire(HomeObjects.device(device)).entrySet())o.put(f.getKey(),f.getValue());
             JSONArray agenda=new JSONArray();if("home".equals(mode())){
                 // The new ID first; the retired ID while its final handover build is still installed.
-                for(String authority:new String[]{"network.awai.yotei.agenda","network.itonami.yotei.agenda"}){try(Cursor c=getContentResolver().query(Uri.parse("content://"+authority+"/events"),null,null,null,null)){if(c!=null&&c.moveToFirst()){agenda=new JSONArray(c.getString(0));break;}}catch(Exception absent){}}}
+                for(String authority:new String[]{"network.awai.yotei.agenda","network.itonami.yotei.agenda"}){try(Cursor c=getContentResolver().query(Uri.parse("content://"+authority+"/events"),null,null,null,null)){if(c!=null&&c.moveToFirst()){agenda=typedAgenda(new JSONArray(c.getString(0)));break;}}catch(Exception absent){}}}
             o.put("agenda",agenda);o.put("catalogOnline","store".equals(mode())&&Catalog.hasOnline(HostActivity.this));String msg=getSharedPreferences("host",0).getString("message","");o.put("message",msg);getSharedPreferences("host",0).edit().remove("message").apply();return o.toString();
         }catch(Exception e){return "{\"mode\":\""+mode()+"\",\"platform\":\"android\",\"runtime\":\"android\",\"apps\":[],\"installed\":{},\"agenda\":[]}";}}
         /** The key list this Store uses, for the page's own catalog check (AWAI-3775). */
@@ -640,9 +643,26 @@ public abstract class HostActivity extends Activity {
         }
         @JavascriptInterface public void prepareInstall(String id){if(!"store".equals(mode()))return;runOnUiThread(()->confirmInstall(id));}
         @JavascriptInterface public void persistEvents(String json){if(!"yotei".equals(mode())||json==null||json.length()>131072)return;
-            try{JSONArray events=new JSONArray(json);if(events.length()>200)return;for(int i=0;i<events.length();i++){JSONObject e=events.getJSONObject(i);if(e.getString("title").length()>160||e.getString("id").length()>80||e.getLong("at")<=0)return;}
+            // codex:awaios-polyglot-osdk: each event must also make a HomeAgendaEvent (HomeObjects.persistedEvent).
+            try{JSONArray events=new JSONArray(json);if(events.length()>200)return;for(int i=0;i<events.length();i++){JSONObject e=events.getJSONObject(i);if(HomeObjects.persistedEvent(e.getString("id"),e.getString("title"),e.getLong("at"))==null)return;}
                 getSharedPreferences("agenda",0).edit().putString("events",events.toString()).apply();getContentResolver().notifyChange(Uri.parse("content://network.itonami.yotei.agenda/events"),null);
             }catch(JSONException invalid){} }
+    }
+    /**
+     * The agenda Yotei shares, as the generated HomeAgendaEvent objects on the wire (id, title, ISO-8601 at): an entry
+     * without a valid time or id is left out, as Home's engine.ts would drop it.
+     */
+    static JSONArray typedAgenda(JSONArray raw) throws JSONException {
+        java.util.List<Object> entries=new java.util.ArrayList<>();
+        for(int i=0;i<raw.length();i++){
+            JSONObject e=raw.optJSONObject(i);
+            java.util.Map<String,Object> m=null;
+            if(e!=null){m=new java.util.HashMap<>();for(String k:new String[]{"id","title","at"}){Object v=e.opt(k);if(v!=null&&v!=JSONObject.NULL)m.put(k,v);}}
+            entries.add(m);
+        }
+        JSONArray out=new JSONArray();
+        for(java.util.Map<String,Object> w:HomeObjects.agendaWire(entries))out.put(new JSONObject(w));
+        return out;
     }
     /** "refused:<code>" for the page, and one log line, so a refusal is never silent. The code names a check, never data. */
     private static String refusedCatalog(String code){android.util.Log.w("AwaiStore","online catalog refused: "+code);return "refused:"+code;}

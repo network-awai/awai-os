@@ -9,7 +9,7 @@ from typing import Optional
 from . import _runtime as _rt
 from ._runtime import (  # noqa: F401
     ActionConfig, ActionMode, ActionResponse, ActionValidationError, JournalBackend, LoopbackBackend, MemoryBackend, ObjectEdit,
-    OsdkError, ReturnEditsMode, ValidationResult,
+    OsdkError, ReturnEditsMode, ValidateOnlyBackend, ValidationResult,
 )
 
 ONTOLOGY_API_NAME = "awai-os-cicscd-toc"

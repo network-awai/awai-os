@@ -113,12 +113,16 @@ public final class SetupPlatform {
         o.put("secure",secure);
         o.put("account",account);
         // WebView UI decides language/timezone strings; platform readback is the truth.
-        o.put("locale",c.getResources().getConfiguration().getLocales().get(0).toLanguageTag());
         o.put("timeZone",java.util.TimeZone.getDefault().getID());
         boolean pc = isPc(c);
-        o.put("isPC",pc);
-        o.put("hasEthernet",hasEthernet(c));
-        o.put("hasWifi",c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI));
+        // codex:awaios-polyglot-osdk: locale and the PC capabilities go out through the generated HomeDevice.
+        java.util.Map<String,Object> device=new java.util.HashMap<>();
+        device.put("locale",c.getResources().getConfiguration().getLocales().get(0).toLanguageTag());
+        device.put("isPC",pc);
+        device.put("hasEthernet",hasEthernet(c));
+        device.put("hasWifi",c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI));
+        java.util.Map<String,Object> wire=network.awai.platform.HomeObjects.deviceWire(network.awai.platform.HomeObjects.device(device));
+        for(String k:new String[]{"locale","isPC","hasEthernet","hasWifi"})o.put(k,wire.get(k));
         o.put("hasTethering",c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
         // Honesty gates for the PC wizard:
         o.put("identityEnrollment",true);o.put("agentAccessEnabled",agentAccessEnabled(c));

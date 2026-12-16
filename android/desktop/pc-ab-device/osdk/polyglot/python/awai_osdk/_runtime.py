@@ -33,7 +33,7 @@ from typing import Any, Dict, Generic, Iterator, List, Mapping, Optional, Sequen
 __all__ = [
     "ActionConfig", "ActionMode", "ActionResponse", "ActionValidationError", "JournalBackend", "LoopbackBackend",
     "MemoryBackend", "ObjectEdit", "OsdkError", "ParameterEvaluationResult", "ReturnEditsMode",
-    "ValidateActionResponse", "ValidationResult",
+    "ValidateActionResponse", "ValidateOnlyBackend", "ValidationResult",
 ]
 
 T = TypeVar("T", bound="OntologyObject")
@@ -500,6 +500,22 @@ def _apply_rules(store: Dict[str, Dict[str, Dict[str, Any]]], spec: ActionTypeSp
             table[pk] = {**table[pk], **values}
             edits.append(ObjectEdit("modifyObject", rule.object_type, pk))
     return edits
+
+
+class ValidateOnlyBackend(Backend):
+    """Checks parameter types, required flags and rule shapes without a store, for programs that do not hold the
+    objects (fleet-ops host programs on gad): existence is judged where the objects live. Nothing executes."""
+
+    def get_object(self, client, spec, pk):
+        raise OsdkError("NO_STORE", "ValidateOnlyBackend holds no objects")
+
+    def search(self, client, spec, where, page_size, page_token):
+        raise OsdkError("NO_STORE", "ValidateOnlyBackend holds no objects")
+
+    def apply_action(self, client, spec, params, config):
+        if config.mode is not ActionMode.VALIDATE_ONLY:
+            raise OsdkError("VALIDATE_ONLY", f"{spec.api_name}: this backend only validates")
+        return ActionResponse(validate_action(spec, params, None), None)
 
 
 class JournalBackend(MemoryBackend):

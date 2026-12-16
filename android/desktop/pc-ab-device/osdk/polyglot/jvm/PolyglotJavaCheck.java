@@ -2,6 +2,8 @@
 //
 //   java PolyglotJavaCheck                      the checks below; prints "ok <n>"
 //   java PolyglotJavaCheck --home-rows FILE     HomeObjects.fromSnapshot of the snapshot JSON in FILE, as JSON
+//   java PolyglotJavaCheck --home-wire FILE     what AwaiHost.snapshot() sends for those values (HomeObjects.deviceWire,
+//                                               agendaWire), as JSON
 import com.sun.net.httpserver.HttpServer;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -59,6 +61,14 @@ public final class PolyglotJavaCheck {
             Map<String, Object> out = new LinkedHashMap<>();
             for (Map.Entry<String, List<OntologyObject>> e : HomeObjects.fromSnapshot(snapshot).entrySet())
                 out.put(e.getKey(), e.getValue().stream().map(OntologyObject::toMap).collect(Collectors.toList()));
+            System.out.println(Json.write(out));
+            return;
+        }
+        if (args.length == 2 && args[0].equals("--home-wire")) {
+            Map<String, Object> snapshot = (Map<String, Object>) Json.parse(new String(Files.readAllBytes(Paths.get(args[1])), StandardCharsets.UTF_8));
+            Map<String, Object> out = new LinkedHashMap<>(HomeObjects.deviceWire(HomeObjects.device(snapshot)));
+            if (snapshot.containsKey("apps")) out.put("apps", snapshot.get("apps"));
+            out.put("agenda", HomeObjects.agendaWire(snapshot.get("agenda") instanceof List ? (List<?>) snapshot.get("agenda") : new ArrayList<Object>()));
             System.out.println(Json.write(out));
             return;
         }
@@ -129,6 +139,17 @@ public final class PolyglotJavaCheck {
                 "bridge entry is unchanged");
         check(HomeObjects.hostEntry(HomeObjects.app("a.b", "B", null, true)).get("paused").equals(Boolean.TRUE), "paused round trip");
         check("INVALID_PRIMARY_KEY".equals(refusal(() -> HomeObjects.app("", "x", "", false))), "empty package id");
+        check(HomeObjects.persistedEvent("e1", "Standup", 1797555600000L).at().get().equals("2026-12-18T01:00:00.000Z"), "persisted event at");
+        check(HomeObjects.persistedEvent("e1", "Standup", 0) == null, "persistEvents refuses at <= 0");
+        check(HomeObjects.persistedEvent("", "Standup", 1) == null, "persistEvents refuses an event without an id");
+        check(HomeObjects.persistedEvent(new String(new char[81]).replace('\0', 'x'), "t", 1) == null, "persistEvents refuses a long id");
+        check(HomeObjects.persistedEvent("e", new String(new char[161]).replace('\0', 'x'), 1) == null, "persistEvents refuses a long title");
+        Map<String, Object> pc = new LinkedHashMap<>();
+        pc.put("locale", "ja-JP");
+        pc.put("isPC", true);
+        pc.put("hasEthernet", false);
+        check(HomeObjects.deviceWire(HomeObjects.device(pc)).toString().equals("{platform=unknown, locale=ja-JP, isPC=true, hasEthernet=false, storageKind=unknown}"),
+                "device wire: known booleans as booleans, unknown left out");
     }
 
     private static void loopback() throws Exception {

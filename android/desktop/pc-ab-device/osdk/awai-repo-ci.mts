@@ -13,6 +13,8 @@
 //
 //   node awai-repo-ci.mts plan --pr <org/repo#N> | --repo <org/repo> --sha <sha>
 //   node awai-repo-ci.mts run  --pr <org/repo#N> | --repo <org/repo> --sha <sha> [--execute] [--publish] [--job <id>]
+//     Staging the tarball on gad may take as long as its size needs at 256 KiB/s (at least 300 s);
+//     AWAI_REPO_CI_STAGE_TIMEOUT_SEC=<60..14400> sets it instead.
 //   node awai-repo-ci.mts image-build --image awai-ci-clj24:YYYYMMDD   (builds ./ci-images/<name>.Containerfile on gad)
 //   node awai-repo-ci.mts watch --repos-file <{repos:[]}> [--execute] [--once] [--interval 300]
 //     Event source for repos without hosted CI: every open same-repo PR head and the default-branch
@@ -123,6 +125,24 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
   }
   if (total > MAX_STEPS) errors.push(`at most ${MAX_STEPS} steps`);
   return errors.length ? { ok: false, errors } : { ok: true, spec: s as RepoCiSpec };
+}
+
+/** The slowest 21mbp -> gad upload rate a stage is sized for (the 249 MB awai-os tarball ran at ~0.5 MB/s over Tailscale). */
+export const STAGE_MIN_BYTES_PER_SEC = 256 * 1024;
+const STAGE_FLOOR_SEC = 300, STAGE_MARGIN_SEC = 120, STAGE_CAP_SEC = 4 * 3600;
+
+/**
+ * How long staging a tarball on gad may take: AWAI_REPO_CI_STAGE_TIMEOUT_SEC when set (60..14400), else sized from the
+ * payload at STAGE_MIN_BYTES_PER_SEC plus a margin, never below the earlier fixed 300 s and never above 4 h.
+ */
+export function stageTimeoutMs(bytes: number, env: Record<string, string | undefined> = process.env): number {
+  const set = env.AWAI_REPO_CI_STAGE_TIMEOUT_SEC;
+  if (set !== undefined && set !== "") {
+    if (!/^\d+$/.test(set) || Number(set) < 60 || Number(set) > STAGE_CAP_SEC) throw new Error(`AWAI_REPO_CI_STAGE_TIMEOUT_SEC must be 60..${STAGE_CAP_SEC} seconds, not ${set}`);
+    return Number(set) * 1000;
+  }
+  if (!Number.isFinite(bytes) || bytes < 0) throw new Error(`stage payload size ${bytes}`);
+  return Math.min(STAGE_CAP_SEC, Math.max(STAGE_FLOOR_SEC, Math.ceil(bytes / STAGE_MIN_BYTES_PER_SEC) + STAGE_MARGIN_SEC)) * 1000;
 }
 
 export function joinWorkdir(jobDir: string | undefined, stepDir: string | undefined): string {
@@ -292,7 +312,7 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
         `cd ${q(workDir)} && git init -q && mkdir -p .awai-ci && echo .awai-ci/ >> .git/info/exclude`,
         `git add -A && git -c user.name=awai-repo-ci -c user.email=awai-repo-ci@awai.invalid -c commit.gpgsign=false commit -q -m ${q(`awai-repo-ci snapshot ${target.sha}`)}`,
       ].join(" && ");
-      const up = gad(stage, tar.stdout, 300_000);
+      const up = gad(stage, tar.stdout, stageTimeoutMs(tar.stdout.length));
       if (up.status !== 0) throw new Error(`stage to gad failed: ${up.stderr.trim()}`);
       const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "bridge"; env?: Record<string, string>; timeoutSec: number }> = [
         ...(job.install ?? []).map((run, i) => ({ id: `install-${i + 1}`, phase: "install" as const, run, workdir: joinWorkdir(job.workdir, undefined), network: "bridge" as const, timeoutSec: DEFAULT_STEP_TIMEOUT_SEC })),
