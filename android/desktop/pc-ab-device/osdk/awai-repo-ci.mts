@@ -161,7 +161,9 @@ export function buildRepoCiDockerArgs(input: {
     "--workdir", input.workdir,
   ];
   for (const [k, v] of Object.entries(input.env ?? {})) args.push("--env", `${k}=${v}`);
-  args.push(input.image, "sh", "-c", input.command);
+  // Same shell contract as a GitHub workflow `run:` step (`bash -e {0}`), so ported scripts that
+  // use bash syntax (arrays, PIPESTATUS, [[ ]]) behave identically and fail on the first error.
+  args.push(input.image, "bash", "-e", "-c", input.command);
   return args;
 }
 
