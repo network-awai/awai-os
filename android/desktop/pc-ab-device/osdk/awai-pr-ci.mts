@@ -17,6 +17,8 @@
 //   node awai-pr-ci.mts merge  --pr <org/repo#N> [--execute]
 //   node awai-pr-ci.mts cycle  --pr <org/repo#N> [--execute] [--merge]   (strip -> run -> publish -> merge gate)
 //   node awai-pr-ci.mts batch  --prs-file <file.json> [--execute] [--merge]
+//   node awai-pr-ci.mts migrate-main  --repo <org/repo> [--execute] [--merge]
+//   node awai-pr-ci.mts migrate-batch --repos-file <{repos:[]}> [--execute] [--merge] [--min-rate 600]
 //   node awai-pr-ci.mts list-bot-prs [--org cloud-itonami]
 //
 // Zero .sh / .mjs. Never touches port 8788, *.gftd.*, mithril-lang, or non-owned orgs.
@@ -43,6 +45,10 @@ export const OWNED_ORGS: ReadonlySet<string> = new Set([
 export const EXCLUDED_REPOS: ReadonlySet<string> = new Set(["kotoba-lang/hikari-baito-ludo"]);
 export const BOT_BRANCH = "bot/ontologic-osdk" as const;
 export const BOT_WORKFLOW_PATH = ".github/workflows/osdk-ci.yml" as const;
+/** Default-branch migration branch: removes the generator workflow from already-merged repos. */
+export const MIGRATE_BRANCH = "bot/awai-ci-plane" as const;
+export const AWAI_BOT_BRANCHES: ReadonlySet<string> = new Set([BOT_BRANCH, MIGRATE_BRANCH]);
+export const MIGRATION_LEDGER = "/home/gad/.local/state/itonami-vm/awai-ci-migration-ledger.jsonl" as const;
 
 export const GAD_HOST = {
   hostId: "host:gad",
@@ -542,19 +548,84 @@ export function mergePr(ref: PrRef, execute: boolean) {
   if (!scope.ok) return { ok: false, code: "SCOPE_REJECTED", reason: scope.reason };
   const pr = getPr(ref);
   if (pr.merged) return { ok: true, code: "ALREADY_MERGED" };
-  if (pr.state !== "open" || pr.head.ref !== BOT_BRANCH) return { ok: false, code: "NOT_OPEN_BOT_PR" };
+  if (pr.state !== "open" || !AWAI_BOT_BRANCHES.has(pr.head.ref)) return { ok: false, code: "NOT_OPEN_BOT_PR" };
   const { statuses, checkRuns } = getMergeInputs(ref, pr);
   const elig = evaluateMergeEligibility({ mergeable: pr.mergeable, mergeableState: pr.mergeable_state, statuses, checkRuns });
   if (!elig.eligible || !execute) return { ok: elig.eligible, phase: "VALIDATE_ONLY", headSha: pr.head.sha, ...elig };
   const m = gh<{ merged?: boolean; sha?: string }>([
     "-X", "PUT", `repos/${ref.slug}/pulls/${ref.number}/merge`, "-f", "merge_method=squash", "-f", `sha=${pr.head.sha}`,
   ]);
-  if (m.merged) {
+  if (m.merged && pr.head.ref === MIGRATE_BRANCH) {
+    sh("gh", ["api", "-X", "DELETE", `repos/${ref.slug}/git/refs/heads/${MIGRATE_BRANCH}`], { timeoutMs: 15_000 });
+  } else if (m.merged) {
     sh("gh", ["api", "-X", "DELETE", `repos/${ref.slug}/git/refs/heads/${BOT_BRANCH}`], { timeoutMs: 15_000 });
     const rec = { id: ref.slug, org: ref.org, repo: ref.repo, ts: new Date().toISOString(), status: "merged", prNumber: ref.number, mergeCommitSha: m.sha, prUrl: pr.html_url, branch: BOT_BRANCH, mergedVia: "awai-pr-ci" };
     gad(`cat >> ${q(GAD_HOST.ontologicLedger)}`, Buffer.from(`${JSON.stringify(rec)}\n`), 30_000);
   }
   return { ok: Boolean(m.merged), phase: "VALIDATE_AND_EXECUTE", mergeCommitSha: m.sha ?? null };
+}
+
+export function migrationPrBody(repo: string): string {
+  return [
+    "## Summary",
+    `Moves \`osdk-check\` for \`${repo}\` from GitHub-hosted Actions to the Awai VM CI execution plane (AWAI-4352 / \`codex:awai-ci-execution-plane\`).`,
+    "",
+    "- Removes the generator-emitted `.github/workflows/osdk-ci.yml`. It ran on `ubuntu-latest`, which depends on GitHub billing and availability, so it is not a canonical CI path.",
+    "- `osdk-check` runs on gad (`docker --network=none`) through `network-awai/awai-os` `awai-pr-ci.mts`, and the result is recorded as commit status `awai-vm/osdk-check` with an OSDK receipt digest.",
+    "",
+    "Normal commit, no force push. Merges only when the Awai receipt is green (fail-closed).",
+  ].join("\n");
+}
+
+function ghOk(args: string[]) {
+  const r = sh("gh", ["api", ...args], { timeoutMs: 60_000 });
+  return { ok: r.status === 0, json: r.status === 0 && r.stdout.length ? JSON.parse(r.stdout.toString("utf8")) : null, err: r.stderr.trim() };
+}
+
+export function rateRemaining(): number {
+  const r = sh("gh", ["api", "rate_limit", "-q", ".resources.core.remaining"], { timeoutMs: 30_000 });
+  return r.status === 0 ? Number(r.stdout.toString("utf8").trim()) : 0;
+}
+
+/** Default-branch migration: open a normal-commit PR deleting the generator osdk-ci.yml, run Awai CI, merge on green. */
+export function migrateMain(repo: string, opts: { execute: boolean; merge: boolean }) {
+  const [org, name] = repo.split("/");
+  const scope = evaluateRepoScope({ org: org ?? "", repo: name ?? "", slug: repo, number: 0 });
+  if (!scope.ok) return { ok: false, code: "SCOPE_REJECTED", reason: scope.reason };
+  const meta = ghOk([`repos/${repo}`]);
+  if (!meta.ok) return { ok: false, code: "REPO_UNREADABLE", err: meta.err };
+  if (meta.json.archived) return { ok: true, code: "ARCHIVED_SKIP" };
+  const base: string = meta.json.default_branch;
+  const file = ghOk([`repos/${repo}/contents/${BOT_WORKFLOW_PATH}?ref=${encodeURIComponent(base)}`]);
+  if (!file.ok) return { ok: true, code: "ABSENT" };
+  const content = Buffer.from(file.json.content, "base64").toString("utf8");
+  if (!isGeneratorWorkflow(content)) return { ok: true, code: "NOT_GENERATOR_WORKFLOW_SKIP" };
+  const existing = sh("gh", ["pr", "list", "-R", repo, "--head", MIGRATE_BRANCH, "--state", "open", "--json", "number", "-q", ".[0].number"], { timeoutMs: 30_000 });
+  let prNumber = Number(existing.stdout.toString("utf8").trim() || 0);
+  if (!opts.execute) return { ok: true, phase: "VALIDATE_ONLY", code: prNumber ? "PR_EXISTS" : "WOULD_MIGRATE", base };
+  if (!prNumber) {
+    const head = ghOk([`repos/${repo}/git/ref/heads/${encodeURIComponent(base)}`]);
+    if (!head.ok) return { ok: false, code: "BASE_REF_UNREADABLE", err: head.err };
+    const mk = ghOk(["-X", "POST", `repos/${repo}/git/refs`, "-f", `ref=refs/heads/${MIGRATE_BRANCH}`, "-f", `sha=${head.json.object.sha}`]);
+    if (!mk.ok && !/Reference already exists/.test(mk.err)) return { ok: false, code: "BRANCH_CREATE_FAILED", err: mk.err };
+    const onBranch = ghOk([`repos/${repo}/contents/${BOT_WORKFLOW_PATH}?ref=${encodeURIComponent(MIGRATE_BRANCH)}`]);
+    if (onBranch.ok) {
+      const del = ghOk(["-X", "DELETE", `repos/${repo}/contents/${BOT_WORKFLOW_PATH}`, "-f", "message=AWAI-4352: run osdk-check on Awai VM CI plane (drop GitHub-hosted osdk-ci.yml)", "-f", `sha=${onBranch.json.sha}`, "-f", `branch=${MIGRATE_BRANCH}`]);
+      if (!del.ok) return { ok: false, code: "DELETE_FAILED", err: del.err };
+    }
+    const pr = ghOk(["-X", "POST", `repos/${repo}/pulls`, "-f", "title=AWAI-4352: move osdk-check to Awai VM CI plane (drop GitHub-hosted osdk-ci.yml)", "-f", `head=${MIGRATE_BRANCH}`, "-f", `base=${base}`, "-f", `body=${migrationPrBody(repo)}`]);
+    if (!pr.ok) return { ok: false, code: "PR_CREATE_FAILED", err: pr.err };
+    prNumber = pr.json.number;
+  }
+  const ref: PrRef = { org: org!, repo: name!, slug: repo, number: prNumber };
+  let run: Record<string, unknown> = { ok: true, code: "NO_OSDK_DIR" };
+  const hasOsdk = ghOk([`repos/${repo}/contents/osdk/package.json?ref=${encodeURIComponent(MIGRATE_BRANCH)}`]).ok;
+  if (hasOsdk) run = runPrCi(ref, { execute: true, publish: true }) as Record<string, unknown>;
+  const merge = run.ok && opts.merge ? (mergePr(ref, true) as Record<string, unknown>) : { ok: false, code: run.ok ? "MERGE_NOT_REQUESTED" : "AWAI_CI_NOT_GREEN" };
+  const receipt = run.receipt as PrCiReceipt | undefined;
+  const rec = { schema: "awai-ci-migration.v1", repo, prNumber, base, receiptDigest: receipt?.receiptDigest ?? null, awaiState: receipt?.state ?? (hasOsdk ? "error" : "no-osdk"), merged: Boolean(merge.ok), at: new Date().toISOString() };
+  gad(`mkdir -p "$(dirname ${q(MIGRATION_LEDGER)})" && cat >> ${q(MIGRATION_LEDGER)}`, Buffer.from(`${JSON.stringify(rec)}\n`), 30_000);
+  return { ok: Boolean(run.ok) && (!opts.merge || Boolean(merge.ok)), phase: "VALIDATE_AND_EXECUTE", ...rec, run: run.ok ? undefined : run, merge };
 }
 
 function listBotPrs(orgs: string[]) {
@@ -633,6 +704,34 @@ function main(): void {
       if (r.ok) summary.ok++;
       else summary.failed.push(p);
       console.log(JSON.stringify({ pr: p, ...r, at: new Date().toISOString() }));
+    }
+    console.log(JSON.stringify({ summary }));
+    process.exit(summary.failed.length === 0 ? 0 : 1);
+  }
+  if (cmd === "migrate-main" || cmd === "migrate-batch") {
+    const repos = cmd === "migrate-main" ? [flag(args, "--repo") ?? ""] : (JSON.parse(readFileSync(flag(args, "--repos-file") ?? "", "utf8")) as { repos: string[] }).repos;
+    const minRate = Number(flag(args, "--min-rate") ?? 600);
+    const summary = { total: repos.length, ok: 0, failed: [] as string[], codes: {} as Record<string, number> };
+    for (const repo of repos) {
+      if (execute) {
+        let rem = rateRemaining();
+        while (rem < minRate) {
+          console.log(JSON.stringify({ throttle: true, remaining: rem, at: new Date().toISOString() }));
+          spawnSync("sleep", ["300"]);
+          rem = rateRemaining();
+        }
+      }
+      let r: Record<string, unknown>;
+      try {
+        r = migrateMain(repo, { execute, merge: args.includes("--merge") });
+      } catch (e) {
+        r = { ok: false, code: "EXCEPTION", error: e instanceof Error ? e.message : String(e) };
+      }
+      const code = String(r.code ?? (r.merged ? "MIGRATED" : "HELD"));
+      summary.codes[code] = (summary.codes[code] ?? 0) + 1;
+      if (r.ok) summary.ok++;
+      else summary.failed.push(repo);
+      console.log(JSON.stringify({ repo, ...r }));
     }
     console.log(JSON.stringify({ summary }));
     process.exit(summary.failed.length === 0 ? 0 : 1);
