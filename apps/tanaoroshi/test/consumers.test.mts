@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { classify, consumersOf, decide, diff, leaves, parseProbe, PROBE_SCRIPT, refConsumers, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
+import { classify, consumersOf, decide, decideReserve, diff, gitKnown, leaves, parseProbe, PROBE_SCRIPT, refConsumers, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
 
 const G = 1024 ** 3;
 const base = { bytes: 10 * G, ageHours: 100, merged: null, liveAgent: false, uniqueWip: null, regenerable: false, protectedBy: null } as const;
@@ -132,4 +132,34 @@ test("decide: closed on missing data, protected and live stay, costly output goe
   assert.deepEqual([decide(c({ kind: "worktree", regenerable: false, merged: null, uniqueWip: null, safe: false }), 10).rule], ["missing-data"]);
   assert.deepEqual([decide(c({ kind: "worktree", regenerable: false, merged: true, uniqueWip: false, safe: true }), 10).via], ["collect"]);
   assert.equal(decide(c({ kind: "worktree", regenerable: false, merged: true, uniqueWip: true, safe: false }), 10).rule, "unique-wip");
+});
+
+test("the Git probe: a pushed, clean repository alone is merged without unique work; extra files or local commits keep it", () => {
+  const t = mkdtempSync(join(tmpdir(), "consumers-git-"));
+  const sh = (cwd: string, ...a: string[]) => execFileSync("git", ["-C", cwd, ...a], { encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+  try {
+    execFileSync("git", ["init", "-q", "--bare", join(t, "remote.git")]);
+    for (const w of ["ws/clean", "ws/extra", "ws/local"]) {
+      const r = join(t, w, "repo"); mkdirSync(r, { recursive: true });
+      sh(r, "init", "-q"); writeFileSync(join(r, "f"), "x"); sh(r, "add", "f"); sh(r, "commit", "-q", "-m", "c");
+      if (w !== "ws/local") { sh(r, "remote", "add", "origin", join(t, "remote.git")); sh(r, "push", "-q", "origin", `HEAD:refs/heads/${w.replace("/", "-")}`); sh(r, "fetch", "-q", "origin"); }
+    }
+    writeFileSync(join(t, "ws/extra/key.pem"), "secret");
+    const out = execFileSync("sh", ["-s", "--", `g|${t}/ws/*`], { input: PROBE_SCRIPT, encoding: "utf8" });
+    const k = gitKnown(parseProbe("gad", out).git!), at = (w: string) => k.get(join(t, w))!;
+    assert.deepEqual([at("ws/clean").merged, at("ws/clean").uniqueWip], [true, false]);
+    assert.deepEqual([at("ws/extra").merged, at("ws/extra").uniqueWip], [true, true]);
+    assert.deepEqual([at("ws/local").merged, at("ws/local").uniqueWip], [false, true]);
+  } finally { rmSync(t, { recursive: true, force: true }); }
+});
+
+test("the root reserve: lowered to 2 percent under the target, with its rollback; closed on missing data", () => {
+  const v = { id: "gad", host: "gad", mount: "/", sizeGiB: 913, freeGiB: 56 }, r = { mount: "/", device: "/dev/mapper/ubuntu--vg-ubuntu--lv", blocks: 243347456, reserved: 12167372, blockSize: 4096 };
+  const d = decideReserve("gad", v, r);
+  assert.deepEqual([d.action, d.fromPercent, d.toPercent, d.command, d.rollback], ["set-reserve", 5, 2, "tune2fs -m 2 /dev/mapper/ubuntu--vg-ubuntu--lv", "tune2fs -r 12167372 /dev/mapper/ubuntu--vg-ubuntu--lv"]);
+  assert.ok(d.freesGiB > 27 && d.freesGiB < 28);
+  assert.equal(decideReserve("gad", { ...v, freeGiB: 150 }, r).rule, "target-met");
+  assert.equal(decideReserve("gad", v, { ...r, reserved: r.blocks / 50 }).rule, "already-low");
+  assert.equal(decideReserve("gad", v, undefined).rule, "missing-data");
+  assert.equal(decideReserve("gad", v, { ...r, device: "/dev/x; rm -rf /" }).rule, "missing-data");
 });

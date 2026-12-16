@@ -22,7 +22,7 @@ export type Consumer = {
   decision?: Decision;
 };
 export type Decision = { action: "remove" | "keep"; rule: string; reason: string; rebuild: "low" | "medium" | "high" | "none"; via: "rm" | "collect" | null };
-export type Snapshot = { at: string; hosts: { host: string; reachable: boolean; error?: string }[]; volumes: Volume[]; consumers: Consumer[] };
+export type Snapshot = { at: string; hosts: { host: string; reachable: boolean; error?: string }[]; volumes: Volume[]; consumers: Consumer[]; reserves?: (Reserve & { host: string })[]; volumeDecisions?: VolumeDecision[] };
 
 const GiB = 1024 ** 3;
 
@@ -96,10 +96,25 @@ export function decide(c: Omit<Consumer, "decision" | "id">, volumeFreeGiB: numb
   }
   return { action: "remove", rule: `regenerable-${rebuild}`, reason: `${c.kind}, idle ${Math.round(c.ageHours / 24)} d, ${Math.round(c.bytes / GiB)} GiB, rebuild ${rebuild}${rebuild === "high" ? `, volume ${volumeFreeGiB} GiB < ${TARGET_FREE_GIB}` : ""}`, rebuild, via: "rm" };
 }
+export type VolumeDecision = { volume: string; host: string; action: "set-reserve" | "keep"; rule: string; reason: string; fromPercent: number | null; toPercent: number | null; freesGiB: number; command: string | null; rollback: string | null };
+/** Root's reserved blocks on an ext filesystem, a reversible setting: under the free-space target, lower it to 2 percent. */
+export const RESERVE_PERCENT = 2;
+export function decideReserve(host: string, v: Volume | undefined, r: Reserve | undefined): VolumeDecision {
+  const keep = (rule: string, reason: string, from: number | null = null): VolumeDecision => ({ volume: v?.id ?? `${host}:?`, host, action: "keep", rule, reason, fromPercent: from, toPercent: null, freesGiB: 0, command: null, rollback: null });
+  if (!v || !r || !(r.blocks > 0) || !(r.blockSize > 0) || !Number.isFinite(r.reserved) || !/^\/dev\/[\w/.-]+$/.test(r.device)) return keep("missing-data", "reserved blocks unknown");
+  const from = Math.round((r.reserved / r.blocks) * 1000) / 10;
+  if (v.freeGiB >= TARGET_FREE_GIB) return keep("target-met", `${v.freeGiB} GiB free, target ${TARGET_FREE_GIB}`, from);
+  if (from <= RESERVE_PERCENT) return keep("already-low", `reserve is ${from} %`, from);
+  const frees = Math.round((((from - RESERVE_PERCENT) / 100) * r.blocks * r.blockSize / GiB) * 10) / 10;
+  return { volume: v.id, host, action: "set-reserve", rule: "reserve-under-target", reason: `${v.freeGiB} GiB free < ${TARGET_FREE_GIB}; reserve ${from} % to ${RESERVE_PERCENT} %`, fromPercent: from, toPercent: RESERVE_PERCENT, freesGiB: frees,
+    command: `tune2fs -m ${RESERVE_PERCENT} ${r.device}`, rollback: `tune2fs -r ${r.reserved} ${r.device}` };
+}
+
 /** Put the verdict on every consumer of a snapshot, from the snapshot's own volume readings. */
 export function decideAll(s: Snapshot): Snapshot {
   const free = new Map(s.volumes.map((v) => [v.id, v.freeGiB]));
-  return { ...s, consumers: s.consumers.map((c) => ({ ...c, decision: decide(c, free.get(c.volume) ?? null) })) };
+  const volumeDecisions = (s.reserves ?? []).map((r) => decideReserve(r.host, s.volumes.find((v) => v.host === r.host && v.mount === r.mount), r));
+  return { ...s, consumers: s.consumers.map((c) => ({ ...c, decision: decide(c, free.get(c.volume) ?? null) })), volumeDecisions };
 }
 
 /** Keep the deepest entries: a directory whose descendant is also listed would count the same bytes twice. */
@@ -135,7 +150,7 @@ export function diff(prev: Snapshot | null, next: Snapshot) {
 export const PROBES: Record<string, string[]> = {
   mac: ["2|~/github/wt", "2|~/github/workspaces", "0|~/github/*", "0|~/.[!.]*", "0|~/*", "1|~/Library", "1|~/Library/Application Support", "1|~/Library/Caches", "0|~/.gitlibs/libs", "0|~/.gitlibs/_repos", "0|/opt/homebrew"],
   extreme: ["2|/Volumes/Extreme SSD"],
-  gad: ["2|/home/gad/github/workspaces", "0|/home/gad/*", "0|/home/gad/.[!.]*", "1|/home/gad/awai-desktop-e0b6e768/src", "0|/root/.[!.]*", "1|/var/lib", "0|/nix/store", "0|/var/log"],
+  gad: ["g|/home/gad/github/workspaces/*/*", "2|/home/gad/github/workspaces", "0|/home/gad/*", "0|/home/gad/.[!.]*", "1|/home/gad/awai-desktop-e0b6e768/src", "0|/root/.[!.]*", "1|/var/lib", "0|/nix/store", "0|/var/log"],
   mini: ["2|~/github", "0|~/*", "0|~/.[!.]*", "1|~/Library", "1|~/Library/Application Support", "1|~/Library/Caches", "0|/opt/homebrew"],
 };
 
@@ -147,6 +162,7 @@ TAB=$(printf '\t')
 deep=''
 for spec in "$@"; do d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
   case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
+  [ "$d" = g ] && continue
   [ "$d" -gt 0 ] && for root in $g; do deep="$deep$root
 "; done
 done
@@ -154,6 +170,7 @@ df -Pk 2>/dev/null | awk 'NR>1 && $2>10000000 && $6 !~ /^\/(System\/Volumes\/(VM
 for spec in "$@"; do
   d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
   case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
+  [ "$d" = g ] && continue
   for root in $g; do
     [ -e "$root" ] || continue
     [ -L "$root" ] && continue
@@ -164,24 +181,64 @@ for spec in "$@"; do
     while IFS="$TAB" read -r k p; do m=$(stat -c %Y "$p" 2>/dev/null || stat -f %m "$p" 2>/dev/null); printf '%s\t%s\t%s\n' "$k" "$m" "$p"; done
   done
 done
+# Git state of task folders ("g|glob"): repositories at the top or one level down; anything else there counts as other files.
+# A failing git command counts as dirty or unpushed, so missing data keeps the folder.
+for spec in "$@"; do
+  d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
+  [ "$d" = g ] || continue
+  case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
+  for w in $g; do
+    [ -d "$w" ] && [ ! -L "$w" ] || continue
+    repos=0; other=0; dirty=0; unpushed=0; stashes=0
+    for e in "$w"/* "$w"/.[!.]*; do
+      [ -e "$e" ] || [ -L "$e" ] || continue
+      if [ -e "$e/.git" ]; then tops="$e"; else
+        tops=''; ok=1
+        for c in "$e"/* "$e"/.[!.]*; do [ -e "$c" ] || [ -L "$c" ] || continue; if [ -e "$c/.git" ]; then tops="$tops$c
+"; else ok=0; fi; done
+        if [ $ok = 0 ] || [ -z "$tops" ]; then other=$((other+1)); continue; fi
+      fi
+      for r in $tops; do
+        repos=$((repos+1))
+        n=$(git -C "$r" status --porcelain 2>/dev/null | wc -l) && git -C "$r" rev-parse -q --verify HEAD >/dev/null 2>&1 || n=1
+        u=$(git -C "$r" rev-list --count HEAD --not --remotes 2>/dev/null) || u=1
+        st=$(git -C "$r" stash list 2>/dev/null | wc -l) || st=1
+        [ -n "$u" ] || u=1; dirty=$((dirty+n)); unpushed=$((unpushed+u)); stashes=$((stashes+st))
+      done
+    done
+    printf '#git\t%s\t%s\t%s\t%s\t%s\t%s\n' "$w" "$repos" "$other" "$dirty" "$unpushed" "$stashes"
+  done
+done
+# The root filesystem's reserved blocks (ext2/3/4, readable only as root).
+if command -v tune2fs >/dev/null; then dev=$(df -P / | awk 'NR==2 {print $1}'); tune2fs -l "$dev" 2>/dev/null | awk -v d="$dev" -F: '/^Block count/ {b=$2+0} /^Reserved block count/ {r=$2+0} /^Block size/ {s=$2+0} END {if (b) printf "#reserve\t/\t%s\t%d\t%d\t%d\n", d, b, r, s}'; fi
 if [ -d /proc/1 ]; then for c in /proc/[0-9]*/cwd; do l=$(readlink "$c" 2>/dev/null) && printf '#cwd\t%s\n' "$l"; done | sort -u
 else lsof -a -d cwd -Fn 2>/dev/null | sed -n 's/^n/#cwd	/p' | sort -u; fi
 `;
 
-export type Probe = { volumes: Volume[]; entries: { path: string; bytes: number; mtime: number }[]; cwds: string[] };
+export type GitState = { path: string; repos: number; other: number; dirty: number; unpushed: number; stashes: number };
+export type Reserve = { mount: string; device: string; blocks: number; reserved: number; blockSize: number };
+export type Probe = { volumes: Volume[]; entries: { path: string; bytes: number; mtime: number }[]; cwds: string[]; git?: GitState[]; reserve?: Reserve[] };
 export function parseProbe(host: string, out: string): Probe {
-  const vs: Volume[] = [], entries: Probe["entries"] = [], cwds: string[] = [];
+  const vs: Volume[] = [], entries: Probe["entries"] = [], cwds: string[] = [], git: GitState[] = [], reserve: Reserve[] = [];
   for (const line of out.split("\n")) {
     const f = line.split("\t");
     if (f[0] === "#vol" && f.length >= 4) vs.push({ id: f[3], host, mount: f[3], sizeGiB: Math.round((Number(f[1]) / 1048576) * 10) / 10, freeGiB: Math.round((Number(f[2]) / 1048576) * 10) / 10 });
     else if (f[0] === "#cwd" && f[1]) cwds.push(f[1]);
+    else if (f[0] === "#git" && f.length >= 7) { const [repos, other, dirty, unpushed, stashes] = f.slice(2, 7).map(Number); if ([repos, other, dirty, unpushed, stashes].every(Number.isFinite)) git.push({ path: f[1], repos, other, dirty, unpushed, stashes }); }
+    else if (f[0] === "#reserve" && f.length >= 6) reserve.push({ mount: f[1], device: f[2], blocks: Number(f[3]), reserved: Number(f[4]), blockSize: Number(f[5]) });
     else if (f.length >= 3 && /^\d+$/.test(f[0])) entries.push({ bytes: Number(f[0]) * 1024, mtime: Number(f[1]) || 0, path: f.slice(2).join("\t") });
   }
-  return { volumes: volumes(host, vs), entries, cwds };
+  return { volumes: volumes(host, vs), entries, cwds, git, reserve };
 }
 
 /** Make one host's consumers from a probe. `git` adds what is known of worktrees on that host (only the Mac for now). */
-export function consumersOf(host: string, p: Probe, now: number, git: Map<string, { merged: boolean; uniqueWip: boolean; busy: boolean; idleHours: number }> = new Map()): Consumer[] {
+/** What a folder's Git state says: pushed means no commit outside the remotes; unique work is any change, unpushed commit,
+ *  stash, file outside a repository, or a folder with no repository at all. */
+export function gitKnown(gs: GitState[]): Map<string, { merged: boolean; uniqueWip: boolean; busy: boolean; idleHours?: number }> {
+  return new Map(gs.map((g) => [g.path, { merged: g.repos > 0 && g.unpushed === 0, uniqueWip: g.repos === 0 || g.other > 0 || g.dirty > 0 || g.unpushed > 0 || g.stashes > 0, busy: false }]));
+}
+
+export function consumersOf(host: string, p: Probe, now: number, git: Map<string, { merged: boolean; uniqueWip: boolean; busy: boolean; idleHours?: number }> = gitKnown(p.git ?? [])): Consumer[] {
   const seen = new Set<string>();
   const all = p.entries.filter((e) => !seen.has(e.path) && (seen.add(e.path), true)), at = new Map(all.map((e) => [e.path, e]));
   // A listed directory with listed children keeps, as "(files)", what lies in it outside them, when that is 64 MiB or more.
@@ -193,7 +250,8 @@ export function consumersOf(host: string, p: Probe, now: number, git: Map<string
     const r = classify(e.path), live = p.cwds.some((c) => c === e.path || c.startsWith(e.path + "/"));
     const inside = [...git.entries()].filter(([w]) => w === e.path || w.startsWith(e.path + "/")).map(([, v]) => v);
     const known = inside.length > 0;
-    const ageHours = Math.max(0, Math.round(known ? Math.min(...inside.map((v) => v.idleHours)) : (now - e.mtime * 1000) / 3.6e6));
+    const idle = inside.map((v) => v.idleHours).filter((h): h is number => Number.isFinite(h));
+    const ageHours = Math.max(0, Math.round(idle.length ? Math.min(...idle) : (now - e.mtime * 1000) / 3.6e6));
     const base = { host, volume: volumeOf(p.volumes, host, e.path), path: e.path, kind: r.kind, bytes: e.bytes, ageHours,
       merged: known ? inside.every((v) => v.merged) : null, liveAgent: live || inside.some((v) => v.busy), uniqueWip: known ? inside.some((v) => v.uniqueWip) : null,
       regenerable: r.regenerable, protectedBy: r.protectedBy, basis: r.basis };
@@ -240,6 +298,7 @@ export function summary(s: Snapshot, d: ReturnType<typeof diff>, top = 25) {
   return { at: s.at, hosts: s.hosts, volumes: s.volumes.map(per), top: [...s.consumers].filter((c) => c.score > 0).sort((a, b) => b.score - a.score || b.bytes - a.bytes).slice(0, top),
     decisions: s.consumers.filter((c) => c.decision && (c.decision.action === "remove" || c.bytes >= 10 * GiB)).sort((a, b) => b.bytes - a.bytes).slice(0, top * 2)
       .map((c) => ({ id: c.id, bytes: c.bytes, kind: c.kind, ageHours: c.ageHours, ...c.decision })),
+    volumeDecisions: s.volumeDecisions ?? [],
     largestProtected: [...s.consumers].filter((c) => c.protectedBy).sort((a, b) => b.bytes - a.bytes).slice(0, top).map((c) => ({ id: c.id, bytes: c.bytes, kind: c.kind, protectedBy: c.protectedBy })),
     diff: { from: d.from, to: d.to, hours: d.hours, volumes: d.volumes, writers: d.writers.slice(0, top), growth: d.growth.slice(0, top) } };
 }

@@ -308,7 +308,8 @@ async function scoreAll(only?: string[]): Promise<{ snapshot: dc.Snapshot; diff:
     if (!p.volumes.length) { snapshot.hosts.push({ host: h.id, reachable: false, error: r.out.slice(0, 200) }); return; }
     snapshot.hosts.push({ host: h.id, reachable: true });
     for (const v of p.volumes) if (!snapshot.volumes.some((x) => x.id === v.id)) snapshot.volumes.push(v); // the Mac's two probes see the same volumes
-    snapshot.consumers.push(...dc.consumersOf(h.host, p, now, h.host === "mac" ? known : new Map()));
+    snapshot.consumers.push(...dc.consumersOf(h.host, p, now, h.host === "mac" ? known : dc.gitKnown(p.git ?? [])));
+    for (const r of p.reserve ?? []) (snapshot.reserves ??= []).push({ ...r, host: h.host });
   });
   if (hs.some((h) => h.id === "mac")) { const r = await refs(now); snapshot.consumers.push(...dc.refConsumers("mac", "mac", now, r.stashes, r.branches)); }
   snapshot.hosts.sort((a, b) => a.host.localeCompare(b.host));
@@ -318,7 +319,8 @@ async function scoreAll(only?: string[]): Promise<{ snapshot: dc.Snapshot; diff:
   const seen = new Set(snapshot.consumers.map((c) => c.volume)), part = (x: dc.Snapshot) => ({ ...x, volumes: x.volumes.filter((v) => seen.has(v.id)), consumers: x.consumers.filter((c) => seen.has(c.volume)) });
   const d = dc.diff(prev && only ? part(prev) : prev, only ? part(snapshot) : snapshot);
   const merged: dc.Snapshot = prev && only ? { at, hosts: [...prev.hosts.filter((x) => !snapshot.hosts.some((n) => n.host === x.host)), ...snapshot.hosts],
-    volumes: [...prev.volumes.filter((v) => !snapshot.volumes.some((n) => n.id === v.id)), ...snapshot.volumes], consumers: [...prev.consumers.filter((c) => !seen.has(c.volume)), ...snapshot.consumers] } : snapshot;
+    volumes: [...prev.volumes.filter((v) => !snapshot.volumes.some((n) => n.id === v.id)), ...snapshot.volumes],
+    reserves: [...(prev.reserves ?? []).filter((r) => !(snapshot.reserves ?? []).some((n) => n.host === r.host)), ...(snapshot.reserves ?? [])], consumers: [...prev.consumers.filter((c) => !seen.has(c.volume)), ...snapshot.consumers] } : snapshot;
   if (prev) writeFileSync(prevFile, JSON.stringify(prev), { mode: 0o600 });
   const decided = dc.decideAll(merged);
   writeFileSync(file + ".tmp", JSON.stringify(decided), { mode: 0o600 }); renameSync(file + ".tmp", file);
@@ -363,8 +365,16 @@ rm -rf -- "$p" && echo removed`;
     out.push(row);
     if (apply) { mkdirSync(state(), { recursive: true }); appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 }); }
   }
+  const settings: any[] = [];
+  for (const v of (snap.volumeDecisions ?? []).filter((x) => x.action === "set-reserve" && x.command)) {
+    const row: any = { at: new Date().toISOString(), ...v, applied: false };
+    const h = ssh.get(v.host) ?? null;
+    if (apply && h) { const r = await run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", h, v.command!], 120000); row.applied = r.ok; row.out = r.out.split("\n").at(-1); }
+    settings.push(row);
+    if (apply) appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 });
+  }
   writeFileSync(file + ".tmp", JSON.stringify(snap), { mode: 0o600 }); renameSync(file + ".tmp", file);
-  return { removals: out, kept: snap.consumers.filter((c) => c.decision?.action === "keep" && c.bytes >= 10 * 1024 ** 3).sort((a, b) => b.bytes - a.bytes).map((c) => ({ id: c.id, GiB: gib(c.bytes), rule: c.decision!.rule, reason: c.decision!.reason })),
+  return { settings, removals: out, kept: snap.consumers.filter((c) => c.decision?.action === "keep" && c.bytes >= 10 * 1024 ** 3).sort((a, b) => b.bytes - a.bytes).map((c) => ({ id: c.id, GiB: gib(c.bytes), rule: c.decision!.rule, reason: c.decision!.reason })),
     collect: snap.consumers.filter((c) => c.decision?.via === "collect").map((c) => c.id) };
 }
 const gib = (b: number) => Math.round((b / 1024 ** 3) * 10) / 10;
