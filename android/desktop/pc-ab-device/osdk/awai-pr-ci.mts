@@ -560,7 +560,7 @@ export function runPrCi(ref: PrRef, opts: { execute: boolean; publish: boolean }
     const tar = sh("gh", ["api", `repos/${ref.slug}/tarball/${pr.head.sha}`], { timeoutMs: 180_000 });
     if (tar.status !== 0 || tar.stdout.length < 100) throw new Error(`tarball fetch failed: ${tar.stderr.trim()}`);
     const up = gad(`mkdir -p ${q(workDir)} && tar -xz -C ${q(workDir)} --strip-components=1 && test -f ${q(workDir)}/osdk/package.json && rm -rf ${q(workDir)}/osdk/node_modules && mkdir -p ${q(workDir)}/osdk/node_modules`, tar.stdout, 180_000);
-    if (up.status !== 0) throw new Error(`stage to gad failed (osdk/ present?): ${up.stderr.trim()}`);
+    if (up.status !== 0) throw new Error(`stage to gad failed (status ${up.status}; 1 = no osdk/package.json, -1 = timeout): ${up.stderr.trim()}`);
     const runArgs = buildSandboxRunArgs(runId, workDir).map(q).join(" ");
     const start = gad(`docker ${runArgs}`, undefined, 60_000);
     if (start.status !== 0) throw new Error(`sandbox start failed: ${start.stderr.trim()}`);
@@ -759,6 +759,17 @@ function runPrCiWhenAdmitted(ref: PrRef, retries = admitRetries): Record<string,
   return run;
 }
 
+/**
+ * PR ref under the repo's canonical (post-rename) full_name. Only a rename inside the same org is followed;
+ * a transfer or a malformed name falls back to the requested slug, so the fork-head guard still fails closed.
+ */
+export function canonicalPrRef(requested: string, fullName: unknown, number: number): PrRef {
+  const ok = typeof fullName === "string" && /^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(fullName) && fullName.split("/")[0] === requested.split("/")[0];
+  const slug = ok ? (fullName as string) : requested;
+  const [org, repo] = slug.split("/");
+  return { org: org!, repo: repo!, slug, number };
+}
+
 export function migrateMain(repo: string, opts: { execute: boolean; merge: boolean }) {
   const [org, name] = repo.split("/");
   const scope = evaluateRepoScope({ org: org ?? "", repo: name ?? "", slug: repo, number: 0 });
@@ -788,7 +799,8 @@ export function migrateMain(repo: string, opts: { execute: boolean; merge: boole
     if (!pr.ok) return { ok: false, code: "PR_CREATE_FAILED", err: pr.err };
     prNumber = pr.json.number;
   }
-  const ref: PrRef = { org: org!, repo: name!, slug: repo, number: prNumber };
+  // A renamed repo answers under its new full_name; the fork-head guard compares against it, so use it.
+  const ref = canonicalPrRef(repo, meta.json.full_name, prNumber);
   let run: Record<string, unknown> = { ok: true, code: "NO_OSDK_DIR" };
   const hasOsdk = ghOk([`repos/${repo}/contents/osdk/package.json?ref=${encodeURIComponent(MIGRATE_BRANCH)}`]).ok;
   if (hasOsdk) run = runPrCiWhenAdmitted(ref);

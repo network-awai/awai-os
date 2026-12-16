@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildLaunchdPlist, doneReposFromLedger, throttleWaitMs, LAUNCHD_LABEL_PREFIX, AWAI_BOT_BRANCHES, AWAI_PR_CI_STATUS_CONTEXT, buildReceipt, buildSandboxRunArgs, buildStatusPayload, evaluateAdmission, evaluateMergeEligibility, evaluateRepoScope, gadDeviceDecision, isGeneratorWorkflow, migrationPrBody, onlyConcurrencyRefused, parsePrRef, redact, type GadProbe } from "./awai-pr-ci.mts";
+import { buildLaunchdPlist, canonicalPrRef, doneReposFromLedger, throttleWaitMs, LAUNCHD_LABEL_PREFIX, AWAI_BOT_BRANCHES, AWAI_PR_CI_STATUS_CONTEXT, buildReceipt, buildSandboxRunArgs, buildStatusPayload, evaluateAdmission, evaluateMergeEligibility, evaluateRepoScope, gadDeviceDecision, isGeneratorWorkflow, migrationPrBody, onlyConcurrencyRefused, parsePrRef, redact, type GadProbe } from "./awai-pr-ci.mts";
 import {
   classifyCheckRunFailure,
   detectGithubHostedRunners,
@@ -227,4 +227,11 @@ test("launchd lane plist: KeepAlive off, RunAtLoad, minimal env, escaped args, s
   assert.match(p, /<key>EnvironmentVariables<\/key><dict><key>HOME<\/key><string>\/Users\/u<\/string><key>PATH<\/key><string>\/usr\/bin:\/bin<\/string><\/dict>/);
   assert.doesNotMatch(p, /ORCA_|TOKEN|SECRET/);
   assert.throws(() => buildLaunchdPlist({ lane: "../x", programArguments: [], workingDirectory: "/", out: "/o", home: "/h", path: "/p" }));
+});
+
+test("canonicalPrRef follows a rename (app-music -> app-ongaku) so the fork-head guard does not reject it", () => {
+  assert.deepEqual(canonicalPrRef("network-awai/app-music", "network-awai/app-ongaku", 8), { org: "network-awai", repo: "app-ongaku", slug: "network-awai/app-ongaku", number: 8 });
+  assert.deepEqual(canonicalPrRef("network-awai/app-notes", undefined, 8), { org: "network-awai", repo: "app-notes", slug: "network-awai/app-notes", number: 8 });
+  assert.equal(canonicalPrRef("a/b", "../x", 1).slug, "a/b");
+  assert.equal(canonicalPrRef("network-awai/x", "someone-else/x", 1).slug, "network-awai/x");
 });
