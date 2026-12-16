@@ -32,5 +32,21 @@ interface IAwaiInferenceBroker {
      * Returns non-sensitive readiness metadata (awai.vm.inference.status.v1) for allowlisted callers.
      * Never returns prompts, outputs, tokens, or live caller timing secrets.
      */
+    /**
+     * Lists policy-pinned models currently loaded in the in-VM runtime memory (/api/ps).
+     *
+     * @param requestJson canonical awai.vm.inference.request.v1 JSON with operation="inference.models.loaded"
+     * @return canonical awai.vm.inference.response.v1 JSON
+     */
+    String getLoadedModels(String requestJson);
+
+    /**
+     * Unloads a policy-pinned model from in-VM runtime memory (keep_alive: 0) to reclaim RAM/VRAM.
+     *
+     * @param requestJson canonical awai.vm.inference.request.v1 JSON with operation="inference.model.unload"
+     * @return canonical awai.vm.inference.response.v1 JSON
+     */
+    String unloadModel(String requestJson);
+
     String getBrokerStatus();
 }

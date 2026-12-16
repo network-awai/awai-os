@@ -49,7 +49,8 @@ const L=navigator.language?.startsWith('ja')?M.ja:M.en;document.documentElement.
 const t=(text,vars={})=>text.replace(/\{(\w+)\}/g,(_,k)=>vars[k]??'');
 // An element of the other app's role is removed; writes to it go to a detached stand-in.
 const $=id=>document.getElementById(id)??document.createElement(id==='release'||id==='generate'||id==='read-reports'?'button':'div');
-const statusLine=()=>NET?$('download-status'):$('generation-status');
+const statusLine=()=>NET?$('download-status'):$('model-status');
+const showError=(el,text)=>{el.dataset.state='error';el.textContent=text;el.scrollIntoView?.({block:'nearest'});};
 const fmt=new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:1});
 const gib=n=>n==null?L.unknown:(n>=2**30?`${fmt.format(n/2**30)} GiB`:`${fmt.format(n/2**20)} MiB`);
 const timeFmt=new Intl.DateTimeFormat(document.documentElement.lang,{hour:'2-digit',minute:'2-digit'});
@@ -116,7 +117,7 @@ function renderModels(){
   else if(fit==='no-fit')action=button(L.act.cannot,{primary:true,disabled:true});
   else if(imported[m.id])action=button(L.act.load,{primary:true,onClick:()=>run({action:'load',model:m.id},L.loadingModel)});
   else if(download?.id===m.id)action=button(t(L.act.downloading,{percent:Math.floor(download.written*100/download.total)}),{primary:true,disabled:true});
-  else if(!NET)action=button(L.act.getNet,{primary:true,onClick:()=>invoke({action:'open-net'}).catch(()=>{statusLine().textContent=L.netMissing;})});
+  else if(!NET)action=button(L.act.getNet,{primary:true,onClick:()=>invoke({action:'open-net'}).catch(()=>{showError(statusLine(),L.netMissing);})});
   else action=button(L.act.download,{primary:true,disabled:!!download||!broker,onClick:()=>startDownload(m)});
   li.append(info,badge,action);
   if(!NET&&!imported[m.id]&&fit!=='no-fit')li.append(button(L.act.import,{disabled:!!download,onClick:()=>run({action:'import',model:m.id},L.importing)}));
@@ -139,7 +140,8 @@ function renderDevice(){
   meter(L.appCpu,cpu!=null?`${cpu} % · ${L.cpuUnknown}`:L.unknown,cpu!=null?cpu/100:null),
   meter(L.gpu,gpu.text,null,gpu.active?'active':null),
   meter(L.disk,d?.free!=null&&d?.total?t(L.free,{free:gib(d.free),total:gib(d.total)}):L.unknown,d?.total&&d?.free!=null?(d.total-d.free)/d.total:null));
- $('release').disabled=busy||!status?.loaded;
+ const hasBrokerLoaded=Array.isArray(status?.broker?.loadedModels)&&status.broker.loadedModels.length>0;
+ $('release').disabled=busy||(!status?.loaded&&!hasBrokerLoaded);
 }
 
 async function readReports(){if(!broker)return;const button=$('read-reports');button.disabled=true;
@@ -195,8 +197,8 @@ window.addEventListener('awai-broker-resume',()=>{statusController.verifyLive();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)statusController.verifyLive();});
 window.addEventListener('focus',()=>{statusController.verifyLive();});
 function setBusy(value){busy=value;$('generate').disabled=value;$('cancel').hidden=!value;renderModels();renderDevice();}
-async function run(request,progress){setBusy(true);$('generation-status').textContent=progress;try{await invoke(request);$('generation-status').textContent=L.ready;}catch(e){$('generation-status').textContent=message(e);}finally{busy=false;await refresh();setBusy(false);}}
-$('release').addEventListener('click',e=>{if(e.isTrusted&&!busy)run({action:'release'},L.releasing);});
+async function run(request,progress){setBusy(true);const out=statusLine();out.dataset.state='';out.textContent=progress;$('generation-status').dataset.state='';$('generation-status').textContent=progress;try{await invoke(request);out.textContent=L.ready;$('generation-status').textContent=L.ready;}catch(e){const errText=message(e);showError(out,errText);$('generation-status').dataset.state='error';$('generation-status').textContent=errText;}finally{busy=false;await refresh();setBusy(false);}}
+$('release').addEventListener('click',e=>{if(e.isTrusted&&!busy){const brokerModel=status?.broker?.loadedModels?.[0];run(brokerModel?{action:'release',route:'broker',model:brokerModel}:{action:'release'},L.releasing);}});
 $('cancel').addEventListener('click',e=>{if(e.isTrusted)invoke({action:'cancel'}).catch(()=>{});});
 $('generate-form').addEventListener('submit',async e=>{e.preventDefault();if(!e.isTrusted||busy)return;const prompt=$('prompt').value;if(requestAdmission('text',prompt,128)!=='accepted'){$('generation-status').dataset.state='error';$('generation-status').textContent=L.checkInput;$('prompt').focus();return;}setBusy(true);$('generation-status').dataset.state='';$('generation-status').textContent=L.generating;const t0=performance.now();try{const plan=selectGenerationRoute(status,lang());const req=plan.route==='local'?{action:'generate',modality:'text',prompt,maxTokens:128}:{action:'generate',route:'broker',model:plan.model,modality:'text',prompt,maxTokens:128};const result=await invoke(req);const wallMs=Math.round(performance.now()-t0);$('result').textContent=result.text;const badge=describeGenerationEngine(result,status,lang());$('result-engine').textContent=badge;$('result-engine').hidden=!badge;window.awaiLastGeneration={engine:result.engine,transport:result.transport??'in-process',model:result.model??status?.loadedModel??'',outputTokens:result.outputTokens,durationMs:result.durationMs??wallMs,wallMs};$('generation-status').dataset.state='ok';$('generation-status').textContent=L.generated;}catch(err){if(err==='broker-unavailable')statusController.invalidateDisconnected('broker-unavailable');$('result').textContent='';$('result-engine').textContent='';$('result-engine').hidden=true;$('generation-status').dataset.state='error';$('generation-status').textContent=message(err);}finally{busy=false;await refresh();setBusy(false);}});
 // Sections belong to one app or the other (data-role in index.html).

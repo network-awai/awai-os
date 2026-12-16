@@ -194,10 +194,10 @@ public final class InferenceBrokerEngine {
                     InferenceErrorCode.SESSION_EXPIRED, "vm session missing, mismatched, or expired");
         }
 
-        // 4. Pinned model allowlist & parameter bounds check (for generate).
+        // 4. Pinned model allowlist & parameter bounds check (for generate and model unload).
         PinnedModel pinnedModel = null;
         int boundedMaxTokens = 0;
-        if (parsedOp == InferenceOperation.GENERATE) {
+        if (parsedOp == InferenceOperation.GENERATE || parsedOp == InferenceOperation.MODEL_UNLOAD) {
             String requestedModel = request.getModelId();
             if (requestedModel == null || requestedModel.isEmpty()
                     || InferenceRequest.containsForbiddenUrlOrPath(requestedModel)) {
@@ -209,8 +209,9 @@ public final class InferenceBrokerEngine {
                 return deny(startMs, reqId, parsedOp.getWireName(), callingUid, caller.getPackageName(), null,
                         InferenceErrorCode.MODEL_NOT_ALLOWED, "model not in pinned allowlist");
             }
-            String prompt = request.getPrompt();
-            if (prompt == null || prompt.trim().isEmpty()) {
+        }
+        if (parsedOp == InferenceOperation.GENERATE) {
+            if (!request.hasInputContent()) {
                 return deny(startMs, reqId, parsedOp.getWireName(), callingUid, caller.getPackageName(),
                         pinnedModel.getModelId(), InferenceErrorCode.INVALID_REQUEST, "prompt must not be blank");
             }
@@ -249,15 +250,7 @@ public final class InferenceBrokerEngine {
         // 6. Execute strictly against local in-VM Vulkan runtime (never fall back to cloud).
         try {
             if (parsedOp == InferenceOperation.MODELS_LIST) {
-                List<String> runtimeModels = runtimeClient.listModels();
-                List<String> intersected = new ArrayList<>();
-                for (String allowedId : policy.getAllowedModelIds()) {
-                    PinnedModel pm = policy.findPinnedModel(allowedId);
-                    if (pm != null && runtimeHasModel(runtimeModels, pm.getRuntimeModelName())) {
-                        intersected.add(pm.getModelId());
-                    }
-                }
-                Collections.sort(intersected);
+                List<String> intersected = intersectPolicyModels(runtimeClient.listModels());
                 long duration = Math.max(0L, clock.nowEpochMs() - startMs);
                 auditLogger.recordDecision(
                         clock.nowEpochMs(), reqId, parsedOp.getWireName(),
@@ -265,9 +258,37 @@ public final class InferenceBrokerEngine {
                 return InferenceResponse.modelsListOk(reqId, runtimeClient.getBackendName(), intersected, duration);
             }
 
+            if (parsedOp == InferenceOperation.LOADED_MODELS_LIST) {
+                List<String> loaded = intersectPolicyModels(runtimeClient.listLoadedModels());
+                long duration = Math.max(0L, clock.nowEpochMs() - startMs);
+                auditLogger.recordDecision(
+                        clock.nowEpochMs(), reqId, parsedOp.getWireName(),
+                        callingUid, caller.getPackageName(), null, "OK", duration);
+                return InferenceResponse.loadedModelsOk(reqId, runtimeClient.getBackendName(), loaded, duration);
+            }
+
+            if (parsedOp == InferenceOperation.MODEL_UNLOAD) {
+                runtimeClient.unloadModel(pinnedModel);
+                long duration = Math.max(0L, clock.nowEpochMs() - startMs);
+                auditLogger.recordDecision(
+                        clock.nowEpochMs(), reqId, parsedOp.getWireName(),
+                        callingUid, caller.getPackageName(), pinnedModel.getModelId(), "OK", duration);
+                return InferenceResponse.unloadOk(
+                        reqId, pinnedModel.getModelId(), runtimeClient.getBackendName(), duration);
+            }
+
+            // Verify pinned model is actually installed in the in-VM runtime before generating (AWAI-4361 item 3).
+            List<String> runtimeModels = runtimeClient.listModels();
+            if (!runtimeHasModel(runtimeModels, pinnedModel.getRuntimeModelName())) {
+                return deny(startMs, reqId, parsedOp.getWireName(), callingUid, caller.getPackageName(),
+                        pinnedModel.getModelId(), InferenceErrorCode.MODEL_NOT_ALLOWED,
+                        "pinned model not installed in runtime");
+            }
+
             InferenceRuntimeClient.GenerationResult result = runtimeClient.generate(
                     pinnedModel,
                     request.getPrompt(),
+                    request.getMessages(),
                     boundedMaxTokens,
                     request.getTemperature(),
                     request.getSeed());
@@ -300,8 +321,19 @@ public final class InferenceBrokerEngine {
                     "", "broker.status", InferenceErrorCode.UNAUTHORIZED_CALLER,
                     "caller not allowed", 0L).toJson();
         }
-        List<String> allowedModels = new ArrayList<>(policy.getAllowedModelIds());
-        Collections.sort(allowedModels);
+        boolean reachable = runtimeClient.isReachable();
+        List<String> allowedModels = Collections.emptyList();
+        List<String> loadedModels = Collections.emptyList();
+        if (reachable) {
+            try {
+                allowedModels = intersectPolicyModels(runtimeClient.listModels());
+                loadedModels = intersectPolicyModels(runtimeClient.listLoadedModels());
+            } catch (InferenceRuntimeClient.RuntimeUnavailableException e) {
+                reachable = false;
+                allowedModels = Collections.emptyList();
+                loadedModels = Collections.emptyList();
+            }
+        }
         long nowMs = clock.nowEpochMs();
         String activeSessionId = sessionVerifier.getActiveSessionId(nowMs);
         java.util.Map<String, Object> status = new java.util.LinkedHashMap<>();
@@ -311,10 +343,11 @@ public final class InferenceBrokerEngine {
         status.put("transport", "android-binder");
         status.put("runtimeBackend", runtimeClient.getBackendName());
         status.put("accelerator", runtimeClient.getAcceleratorLabel() == null ? "" : runtimeClient.getAcceleratorLabel());
-        status.put("runtimeReachable", runtimeClient.isReachable());
+        status.put("runtimeReachable", reachable);
         status.put("vmInstanceId", sessionVerifier.getVmInstanceId());
         status.put("activeSessionId", activeSessionId == null ? "" : activeSessionId);
         status.put("allowedModels", allowedModels);
+        status.put("loadedModels", loadedModels);
         return BrokerJson.stringify(status);
     }
 
@@ -335,11 +368,23 @@ public final class InferenceBrokerEngine {
         if (operation == null) {
             return InferenceErrorCode.INVALID_REQUEST;
         }
-        if (operation == InferenceOperation.GENERATE) {
+        if (operation == InferenceOperation.GENERATE || operation == InferenceOperation.MODEL_UNLOAD) {
             if (modelId == null || modelId.isEmpty()
-                    || InferenceRequest.containsForbiddenUrlOrPath(modelId)
-                    || policy.findPinnedModel(modelId) == null) {
+                    || InferenceRequest.containsForbiddenUrlOrPath(modelId)) {
                 return InferenceErrorCode.MODEL_NOT_ALLOWED;
+            }
+            PinnedModel pm = policy.findPinnedModel(modelId);
+            if (pm == null) {
+                return InferenceErrorCode.MODEL_NOT_ALLOWED;
+            }
+            if (operation == InferenceOperation.GENERATE) {
+                try {
+                    if (!runtimeHasModel(runtimeClient.listModels(), pm.getRuntimeModelName())) {
+                        return InferenceErrorCode.MODEL_NOT_ALLOWED;
+                    }
+                } catch (InferenceRuntimeClient.RuntimeUnavailableException e) {
+                    return InferenceErrorCode.RUNTIME_UNAVAILABLE;
+                }
             }
         }
         long nowMs = clock.nowEpochMs();
@@ -372,7 +417,7 @@ public final class InferenceBrokerEngine {
         CallerIdentity caller = callerVerifier.verifyCallingUid(callingUid, declaredPackage);
         long nowMs = clock.nowEpochMs();
         String activeSessionId = sessionVerifier.getActiveSessionId(nowMs);
-        String resolvedModel = operation == InferenceOperation.GENERATE ? modelId.trim() : "";
+        String resolvedModel = (operation == InferenceOperation.GENERATE || operation == InferenceOperation.MODEL_UNLOAD) ? modelId.trim() : "";
         long boundedTtl = Math.max(1_000L, Math.min(300_000L, ttlMs));
         byte[] bytes = new byte[16];
         random.nextBytes(bytes);
@@ -403,6 +448,18 @@ public final class InferenceBrokerEngine {
                 caller.getPackageName(), resolvedModel, "OK",
                 Math.max(0L, clock.nowEpochMs() - startMs));
         return ConsentGrant.granted(consentId, activeSessionId, resolvedModel);
+    }
+
+    private List<String> intersectPolicyModels(List<String> runtimeModels) {
+        List<String> intersected = new ArrayList<>();
+        for (String allowedId : policy.getAllowedModelIds()) {
+            PinnedModel pm = policy.findPinnedModel(allowedId);
+            if (pm != null && runtimeHasModel(runtimeModels, pm.getRuntimeModelName())) {
+                intersected.add(pm.getModelId());
+            }
+        }
+        Collections.sort(intersected);
+        return intersected;
     }
 
     private static boolean runtimeHasModel(List<String> runtimeModels, String runtimeModelName) {

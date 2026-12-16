@@ -1,5 +1,6 @@
 package network.awai.inference.broker;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -34,6 +35,20 @@ public interface InferenceRuntimeClient {
     List<String> listModels() throws RuntimeUnavailableException;
 
     /**
+     * Lists models currently loaded in memory inside the in-VM runtime (/api/ps).
+     */
+    default List<String> listLoadedModels() throws RuntimeUnavailableException {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Unloads a policy-pinned model from in-VM runtime memory (keep_alive: 0).
+     */
+    default boolean unloadModel(PinnedModel model) throws RuntimeUnavailableException {
+        return true;
+    }
+
+    /**
      * Executes text generation for a policy-pinned model inside the guest VM.
      */
     GenerationResult generate(
@@ -42,6 +57,20 @@ public interface InferenceRuntimeClient {
             int maxTokens,
             double temperature,
             Integer seed) throws RuntimeUnavailableException;
+
+    /**
+     * Executes structured multi-turn chat generation when messages are provided, falling back to
+     * single-turn prompt generation when messages is null or empty.
+     */
+    default GenerationResult generate(
+            PinnedModel model,
+            String prompt,
+            List<InferenceRequest.ChatMessage> messages,
+            int maxTokens,
+            double temperature,
+            Integer seed) throws RuntimeUnavailableException {
+        return generate(model, prompt, maxTokens, temperature, seed);
+    }
 
     final class GenerationResult {
         private final String text;

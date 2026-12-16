@@ -175,6 +175,26 @@
                    "\n利用者: " text)]
   (if (and (seq prior) (<= (.-length (.encode (js/TextEncoder.) prompt)) 8192)) prompt text)))
 
+(defn- local-messages [messages text]
+ (let [encoder (js/TextEncoder.)
+       byte-len #(.-length (.encode encoder %))
+       current #js {:role "user" :content text}
+       current-bytes (byte-len text)]
+  (if (> current-bytes 8192)
+   #js [current]
+   (let [prior (->> messages
+                    (filter #(and (seq (:text %)) (or (= "user" (:role %)) (= "assistant" (:role %)))))
+                    (take-last 6)
+                    reverse)
+         kept (loop [rem prior acc [] used current-bytes]
+               (if-let [m (first rem)]
+                (let [sz (byte-len (:text m))]
+                 (if (<= (+ used sz) 8192)
+                  (recur (rest rem) (conj acc #js {:role (:role m) :content (:text m)}) (+ used sz))
+                  acc))
+                acc))]
+    (clj->js (conj (vec (reverse kept)) current))))))
+
 (defn- gaka-card [locale]
  (let [[opening? set-opening] (useState false)
        [failed? set-failed] (useState false)]
@@ -502,7 +522,7 @@
               (.removeEventListener js/window "awai-broker-resume" refresh-local)
               (.removeEventListener js/window "awai-broker-disconnected" on-disconnect)
               (.removeEventListener js/document "visibilitychange" visible))))) #js [local?])
-       broker-ready? (and (= mode "text")
+       broker-ready? (and (or (= mode "text") (= mode "voice"))
                           (true? (some-> broker-status .-ready))
                           (boolean (seq (some-> broker-status .-model))))
        murakumo-ready? (and (some-> readiness .-installed)
@@ -516,7 +536,7 @@
                             prior (.-current latest-messages)
                             epoch (.-current clear-epoch)]
                        (if broker-ready?
-                        (-> (.generate brokerInference #js {:prompt (local-prompt prior value) :maxTokens 128})
+                        (-> (.generate brokerInference #js {:prompt value :messages (local-messages prior value) :maxTokens 128})
                             (.then (fn [result]
                                     (let [id (.-requestId result)
                                           reply (str id ":reply")
@@ -536,6 +556,8 @@
                                       (cond
                                        (or (= code "inference-denied") (= code "broker-consent-required"))
                                        (set-local-status :chatDenied)
+                                       (= code "prompt-too-long")
+                                       (set-local-status :localPromptTooLong)
                                        (or (= code "broker-unavailable") (= code "broker-session-expired") (= code "runtime-unavailable"))
                                        (do (set-broker-status (invalidateBrokerStatus code))
                                            (refresh-local)

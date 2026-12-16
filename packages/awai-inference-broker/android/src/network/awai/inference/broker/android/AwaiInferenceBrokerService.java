@@ -76,6 +76,32 @@ public class AwaiInferenceBrokerService extends Service {
         }
 
         @Override
+        public String getLoadedModels(String requestJson) {
+            final int callingUid = Binder.getCallingUid();
+            final long token = Binder.clearCallingIdentity();
+            try {
+                InferenceResponse resp = getEngine().handleJsonRequest(
+                        callingUid, InferenceOperation.LOADED_MODELS_LIST, requestJson);
+                return resp.toJson();
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
+        }
+
+        @Override
+        public String unloadModel(String requestJson) {
+            final int callingUid = Binder.getCallingUid();
+            final long token = Binder.clearCallingIdentity();
+            try {
+                InferenceResponse resp = getEngine().handleJsonRequest(
+                        callingUid, InferenceOperation.MODEL_UNLOAD, requestJson);
+                return resp.toJson();
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
+        }
+
+        @Override
         public String getBrokerStatus() {
             final int callingUid = Binder.getCallingUid();
             final long token = Binder.clearCallingIdentity();

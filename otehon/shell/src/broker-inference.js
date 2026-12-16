@@ -67,9 +67,42 @@ export function createBrokerInferenceClient({
     }
   }
 
-  async function generate({ prompt, maxTokens = 128 } = {}) {
-    if (typeof prompt !== "string" || !prompt.trim() || encoder.encode(prompt).length > MAX_PROMPT_BYTES) {
-      throw new Error("invalid-request");
+  async function generate({ prompt, messages, maxTokens = 128 } = {}) {
+    let normalizedMessages = null;
+    if (messages !== undefined && messages !== null) {
+      if (!Array.isArray(messages) || messages.length === 0 || messages.length > 16) {
+        throw new Error("invalid-request");
+      }
+      let totalBytes = 0;
+      normalizedMessages = [];
+      for (const entry of messages) {
+        if (
+          !entry ||
+          typeof entry !== "object" ||
+          (entry.role !== "system" && entry.role !== "user" && entry.role !== "assistant") ||
+          typeof entry.content !== "string" ||
+          !entry.content.trim()
+        ) {
+          throw new Error("invalid-request");
+        }
+        totalBytes += encoder.encode(entry.content).length;
+        normalizedMessages.push({ role: entry.role, content: entry.content });
+      }
+      if (totalBytes > MAX_PROMPT_BYTES) {
+        const err = new Error("prompt-too-long");
+        err.code = "prompt-too-long";
+        throw err;
+      }
+    }
+    if (normalizedMessages === null) {
+      if (typeof prompt !== "string" || !prompt.trim()) {
+        throw new Error("invalid-request");
+      }
+      if (encoder.encode(prompt).length > MAX_PROMPT_BYTES) {
+        const err = new Error("prompt-too-long");
+        err.code = "prompt-too-long";
+        throw err;
+      }
     }
     if (!Number.isSafeInteger(maxTokens) || maxTokens < 1 || maxTokens > 256) {
       throw new Error("invalid-request");
@@ -80,14 +113,18 @@ export function createBrokerInferenceClient({
     }
     // Never forward any consent token or session ID from WebView: native plugin must always
     // invoke Broker's per-operation user consent Activity before executing inference.
+    const requestPayload = {
+      action: "generate",
+      requestId,
+      prompt: typeof prompt === "string" && prompt.trim() ? prompt : normalizedMessages[normalizedMessages.length - 1].content,
+      maxTokens,
+    };
+    if (normalizedMessages !== null) {
+      requestPayload.messages = normalizedMessages;
+    }
     let result;
     try {
-      result = await call({
-        action: "generate",
-        requestId,
-        prompt,
-        maxTokens,
-      });
+      result = await call(requestPayload);
     } catch (e) {
       const code = typeof e === "string" ? e : (e?.message || "broker-unavailable");
       const err = new Error(code);

@@ -32,3 +32,14 @@ test('fallback (no native host) keeps WCAG AA contrast on the light tonal', () =
   assert.ok(tonal);
   assert.ok(ratio(tonal!, '#1b2f57') >= 4.5);
 });
+
+test("model-row wraps cleanly at 200% font scale and surfaces visible model-status errors", () => {
+  const css = readFileSync(new URL("../client/app.css", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../client/index.html", import.meta.url), "utf8");
+  const js = readFileSync(new URL("../client/app.js", import.meta.url), "utf8");
+  assert.match(css, /\.model-row \.info\{[^}]*min-width:0[^}]*overflow-wrap:anywhere/);
+  assert.match(css, /\.badge\{[^}]*white-space:normal/);
+  assert.match(html, /id="model-status"[^>]*data-role="murakumo"/);
+  assert.match(js, /hasBrokerLoaded=Array\.isArray\(status\?\.broker\?\.loadedModels\)/);
+  assert.match(js, /action:'release',route:'broker'/);
+});

@@ -41,7 +41,7 @@ EXPECTED_MURAKUMO_DESCRIPTOR={
  'workers':[],
  'operations':[],
 }
-EXPECTED_BROKER_OPS={'MODELS_LIST':'inference.models.list','GENERATE':'inference.generate'}
+EXPECTED_BROKER_OPS={'MODELS_LIST':'inference.models.list','LOADED_MODELS_LIST':'inference.models.loaded','MODEL_UNLOAD':'inference.model.unload','GENERATE':'inference.generate'}
 EXPECTED_PLUGIN_ACTIONS={'cancel','catalog','generate','generate-via-broker','import','load','open-net','release','status','usage'}
 VM_META_KEY_RE=re.compile(r'^(?:vm|vm[-_]|broker|vulkan|ollama|accelerator|uds|binder|runtime[-_]backend)',re.I)
 

@@ -139,6 +139,10 @@ public final class InferenceBrokerTest {
         final AtomicInteger handledRequests = new AtomicInteger(0);
         volatile boolean useChunkedForGenerate = false;
         volatile boolean forceRedirect = false;
+        volatile boolean modelInstalled = true;
+        volatile boolean modelLoaded = true;
+        volatile String lastChatBody = "";
+        volatile String lastUnloadBody = "";
         final Thread acceptThread;
 
         MockUnixOllamaServer() throws IOException {
@@ -183,6 +187,7 @@ public final class InferenceBrokerTest {
                     contentLength = Integer.parseInt(hdr.substring(colon + 1).trim());
                 }
             }
+            String bodyStr = "";
             if (contentLength > 0) {
                 byte[] body = new byte[contentLength];
                 int off = 0;
@@ -193,6 +198,7 @@ public final class InferenceBrokerTest {
                     }
                     off += n;
                 }
+                bodyStr = new String(body, StandardCharsets.UTF_8);
             }
 
             OutputStream out = Channels.newOutputStream(client);
@@ -203,15 +209,28 @@ public final class InferenceBrokerTest {
                 return;
             }
             if (reqLine.startsWith("GET /api/tags ")) {
-                byte[] payload = "{\"models\":[{\"name\":\"gemma3-4b-local:latest\"}]}"
-                        .getBytes(StandardCharsets.UTF_8);
+                String json = modelInstalled
+                        ? "{\"models\":[{\"name\":\"gemma3-4b-local:latest\"},{\"name\":\"unpinned-extra:latest\"}]}"
+                        : "{\"models\":[]}";
+                byte[] payload = json.getBytes(StandardCharsets.UTF_8);
                 String headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
                         + payload.length + "\r\nConnection: close\r\n\r\n";
                 out.write(headers.getBytes(StandardCharsets.US_ASCII));
                 out.write(payload);
                 out.flush();
-            } else if (reqLine.startsWith("POST /api/generate ")) {
-                byte[] payload = ("{\"model\":\"gemma3-4b-local\",\"response\":\"Vulkan UDS compute verified\","
+            } else if (reqLine.startsWith("GET /api/ps ")) {
+                String json = modelLoaded
+                        ? "{\"models\":[{\"name\":\"gemma3-4b-local:latest\"},{\"name\":\"unpinned-extra:latest\"}]}"
+                        : "{\"models\":[]}";
+                byte[] payload = json.getBytes(StandardCharsets.UTF_8);
+                String headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                        + payload.length + "\r\nConnection: close\r\n\r\n";
+                out.write(headers.getBytes(StandardCharsets.US_ASCII));
+                out.write(payload);
+                out.flush();
+            } else if (reqLine.startsWith("POST /api/chat ")) {
+                lastChatBody = bodyStr;
+                byte[] payload = ("{\"model\":\"gemma3-4b-local\",\"message\":{\"role\":\"assistant\",\"content\":\"Vulkan UDS compute verified\"},"
                         + "\"done\":true,\"prompt_eval_count\":21,\"eval_count\":51}")
                         .getBytes(StandardCharsets.UTF_8);
                 if (useChunkedForGenerate) {
@@ -229,6 +248,18 @@ public final class InferenceBrokerTest {
                     out.write(payload);
                     out.flush();
                 }
+            } else if (reqLine.startsWith("POST /api/generate ")) {
+                lastUnloadBody = bodyStr;
+                if (bodyStr.contains("\"keep_alive\":0")) {
+                    modelLoaded = false;
+                }
+                byte[] payload = "{\"model\":\"gemma3-4b-local\",\"done\":true,\"done_reason\":\"unload\"}"
+                        .getBytes(StandardCharsets.UTF_8);
+                String headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                        + payload.length + "\r\nConnection: close\r\n\r\n";
+                out.write(headers.getBytes(StandardCharsets.US_ASCII));
+                out.write(payload);
+                out.flush();
             } else {
                 String resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
                 out.write(resp.getBytes(StandardCharsets.US_ASCII));
@@ -779,7 +810,7 @@ public final class InferenceBrokerTest {
     private static void testUdsSingleWriteFramingAndBufferEfficiency() throws Exception {
         final AtomicInteger writeCalls = new AtomicInteger(0);
         final ByteArrayOutputStream capturedRequest = new ByteArrayOutputStream();
-        final String fakeJson = "{\"model\":\"gemma3-4b-local\",\"response\":\"Single write UDS ok\",\"done\":true,\"prompt_eval_count\":21,\"eval_count\":5}";
+        final String fakeJson = "{\"model\":\"gemma3-4b-local\",\"message\":{\"role\":\"assistant\",\"content\":\"Single write UDS ok\"},\"done\":true,\"prompt_eval_count\":21,\"eval_count\":5}";
         final byte[] fakeResponse = ("HTTP/1.1 200 OK\r\n"
                 + "Content-Type: application/json\r\n"
                 + "X-Runtime: awai-vulkan-uds\r\n"
@@ -845,14 +876,15 @@ public final class InferenceBrokerTest {
         PinnedModel model = new PinnedModel(MODEL_ID, "gemma3-4b-local", MODEL_SHA256, 256);
         InferenceRuntimeClient.GenerationResult res = spyClient.generate(model, "test prompt", 16, 0.0, 42);
         String sent = capturedRequest.toString(StandardCharsets.UTF_8);
-        check("uds-perf-1: POST /api/generate coalesces headers + body into a single UDS write()",
+        check("uds-perf-1: POST /api/chat coalesces headers + body into a single UDS write() with zero raw:true",
                 writeCalls.get() == 1
-                        && sent.startsWith("POST /api/generate HTTP/1.1\r\n")
-                        && sent.contains("\r\n\r\n{\"model\":\"gemma3-4b-local\"")
+                        && sent.startsWith("POST /api/chat HTTP/1.1\r\n")
+                        && sent.contains("\r\n\r\n{\"model\":\"gemma3-4b-local\",\"messages\":[{\"role\":\"user\",\"content\":\"test prompt\"}]")
+                        && !sent.contains("\"raw\":true")
                         && "Single write UDS ok".equals(res.getText())
                         && res.getPromptTokens() == 21
                         && res.getOutputTokens() == 5,
-                "writeCalls=" + writeCalls.get() + " text=" + res.getText());
+                "writeCalls=" + writeCalls.get() + " sent=" + sent + " text=" + res.getText());
     }
 
     private static void testSignerPinInjectionAndReleaseFailClosed() {
@@ -1107,6 +1139,7 @@ public final class InferenceBrokerTest {
         check("indep-4: Broker (pin B) accepts independent Murakumo (signed B != Broker A) for consent + generate",
                 okGrant.isOk() && okGen != null && okGen.isOk() && runtime.generateCalls.get() == 1,
                 "grant=" + okGrant + " gen=" + okGen);
+        int callsAfterIndep4 = runtime.totalCalls();
 
         // Negative: same-cert as Broker (A) rejected when Murakumo pin is B (0 executions, consent denied)
         InferenceBrokerEngine.ConsentGrant sameCertDenied = indepEngine.issuePerOperationConsent(
@@ -1141,7 +1174,7 @@ public final class InferenceBrokerTest {
         check("indep-8: Broker rejects valid signer B on non-allowlisted package (0 backend executions)",
                 !roguePkgDenied.isOk() && roguePkgDenied.getErrorCode() == InferenceErrorCode.UNAUTHORIZED_CALLER
                         && !rogueList.isOk() && rogueList.getError().getCode() == InferenceErrorCode.UNAUTHORIZED_CALLER
-                        && runtime.totalCalls() == 1,
+                        && runtime.totalCalls() == callsAfterIndep4,
                 roguePkgDenied + " / " + rogueList);
 
         // Negative: shared UID rejected before consent & model list
@@ -1152,7 +1185,7 @@ public final class InferenceBrokerTest {
         check("indep-9: Broker rejects shared-UID caller before consent & model listing (0 backend executions)",
                 !sharedDenied.isOk() && sharedDenied.getErrorCode() == InferenceErrorCode.UNAUTHORIZED_CALLER
                         && !sharedList.isOk() && sharedList.getError().getCode() == InferenceErrorCode.UNAUTHORIZED_CALLER
-                        && runtime.totalCalls() == 1,
+                        && runtime.totalCalls() == callsAfterIndep4,
                 sharedDenied + " / " + sharedList);
 
         // Client-side (Murakumo) BrokerTrustState verification: pre-bind, on-connect, wrong pin, disconnect, package update
@@ -1527,6 +1560,107 @@ public final class InferenceBrokerTest {
                 "grant=" + freshGrant + " resp=" + freshResp + " calls=" + f.runtime.generateCalls.get());
     }
 
+    private static void testAwai4361ModelCheckLoadedUnloadAndStructuredChat() throws Exception {
+        Fixture f = new Fixture();
+        try (MockUnixOllamaServer udsOllama = new MockUnixOllamaServer()) {
+            InVmOllamaRuntimeClient udsClient = InVmOllamaRuntimeClient.forUnixSocket(
+                    udsOllama.dir, "ollama.sock", 1500, 5000, "In-VM Vulkan (Ollama)");
+            InferenceBrokerEngine udsEngine = new InferenceBrokerEngine(
+                    f.policy,
+                    (uid, hint) -> f.uidMap.get(uid),
+                    f.sessions,
+                    f.consents,
+                    udsClient,
+                    f.audit,
+                    f.now::get);
+
+            Map<String, Object> stBefore = BrokerJson.parseObject(udsEngine.getBrokerStatusJson(UID_MURAKUMO));
+            check("awai4361-status-1: status exposes policy-intersected allowedModels and loadedModels",
+                    Boolean.TRUE.equals(stBefore.get("ok"))
+                            && Collections.singletonList(MODEL_ID).equals(stBefore.get("allowedModels"))
+                            && Collections.singletonList(MODEL_ID).equals(stBefore.get("loadedModels")),
+                    stBefore.toString());
+
+            InferenceBrokerEngine.ConsentGrant loadedGrant = udsEngine.issuePerOperationConsent(
+                    UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.LOADED_MODELS_LIST, "", 60_000L);
+            InferenceRequest loadedReq = new InferenceRequest(
+                    REQ_UUID, InferenceOperation.LOADED_MODELS_LIST.getWireName(), "network.awai.murakumo",
+                    loadedGrant.getVmSessionId(), loadedGrant.getConsentId(), null, null, 0, 0.0, null);
+            InferenceResponse loadedResp = udsEngine.handleJsonRequest(
+                    UID_MURAKUMO, InferenceOperation.LOADED_MODELS_LIST, loadedReq.toJson());
+            check("awai4361-loaded-1: getLoadedModels returns policy-pinned loaded model from /api/ps",
+                    loadedResp.isOk() && Collections.singletonList(MODEL_ID).equals(loadedResp.getModels()),
+                    loadedResp.toString());
+
+            InferenceRequest noConsentUnload = new InferenceRequest(
+                    REQ_UUID, InferenceOperation.MODEL_UNLOAD.getWireName(), "network.awai.murakumo",
+                    SESSION_ID, "consent-missing", MODEL_ID, null, 0, 0.0, null);
+            InferenceResponse deniedUnload = udsEngine.handleJsonRequest(
+                    UID_MURAKUMO, InferenceOperation.MODEL_UNLOAD, noConsentUnload.toJson());
+            check("awai4361-unload-1: unloadModel without consent fails closed CONSENT_REQUIRED",
+                    !deniedUnload.isOk() && deniedUnload.getError().getCode() == InferenceErrorCode.CONSENT_REQUIRED
+                            && udsOllama.modelLoaded,
+                    deniedUnload.toString());
+
+            InferenceBrokerEngine.ConsentGrant unloadGrant = udsEngine.issuePerOperationConsent(
+                    UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.MODEL_UNLOAD, MODEL_ID, 60_000L);
+            InferenceRequest unloadReq = new InferenceRequest(
+                    REQ_UUID, InferenceOperation.MODEL_UNLOAD.getWireName(), "network.awai.murakumo",
+                    unloadGrant.getVmSessionId(), unloadGrant.getConsentId(), MODEL_ID, null, 0, 0.0, null);
+            InferenceResponse unloadResp = udsEngine.handleJsonRequest(
+                    UID_MURAKUMO, InferenceOperation.MODEL_UNLOAD, unloadReq.toJson());
+            Map<String, Object> stAfterUnload = BrokerJson.parseObject(udsEngine.getBrokerStatusJson(UID_MURAKUMO));
+            check("awai4361-unload-2: unloadModel sends keep_alive:0 and clears /api/ps loadedModels",
+                    unloadResp.isOk()
+                            && udsOllama.lastUnloadBody.contains("\"keep_alive\":0")
+                            && !udsOllama.modelLoaded
+                            && Collections.emptyList().equals(stAfterUnload.get("loadedModels")),
+                    "resp=" + unloadResp + " body=" + udsOllama.lastUnloadBody + " status=" + stAfterUnload);
+
+            InferenceBrokerEngine.ConsentGrant chatGrant = udsEngine.issuePerOperationConsent(
+                    UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+            java.util.List<InferenceRequest.ChatMessage> turns = Arrays.asList(
+                    new InferenceRequest.ChatMessage("user", "Hello"),
+                    new InferenceRequest.ChatMessage("assistant", "Hi there"),
+                    new InferenceRequest.ChatMessage("user", "Capital of Japan?"));
+            InferenceRequest chatReq = new InferenceRequest(
+                    REQ_UUID, InferenceOperation.GENERATE.getWireName(), "network.awai.murakumo",
+                    chatGrant.getVmSessionId(), chatGrant.getConsentId(), MODEL_ID, null, turns, 32, 0.0, 7);
+            InferenceResponse chatResp = udsEngine.handleJsonRequest(
+                    UID_MURAKUMO, InferenceOperation.GENERATE, chatReq.toJson());
+            check("awai4361-chat-1: structured multi-turn messages post cleanly to /api/chat with zero raw:true",
+                    chatResp.isOk()
+                            && "Vulkan UDS compute verified".equals(chatResp.getText())
+                            && udsOllama.lastChatBody.contains("\"role\":\"assistant\",\"content\":\"Hi there\"")
+                            && udsOllama.lastChatBody.contains("\"content\":\"Capital of Japan?\"")
+                            && !udsOllama.lastChatBody.contains("\"raw\":true"),
+                    "resp=" + chatResp + " body=" + udsOllama.lastChatBody);
+
+            boolean invalidRoleRejected = false;
+            try {
+                InferenceRequest.parseJson("{\"schema\":\"awai.vm.inference.request.v1\",\"requestId\":\"" + REQ_UUID
+                        + "\",\"operation\":\"inference.generate\",\"vmSessionId\":\"" + SESSION_ID
+                        + "\",\"consentId\":\"consent-x\",\"modelId\":\"" + MODEL_ID
+                        + "\",\"messages\":[{\"role\":\"tool\",\"content\":\"nope\"}],\"maxTokens\":16}");
+            } catch (IllegalArgumentException expected) {
+                invalidRoleRejected = true;
+            }
+            check("awai4361-chat-2: unrecognized chat role fails closed", invalidRoleRejected, "accepted invalid role");
+
+            udsOllama.modelInstalled = false;
+            Map<String, Object> stMissing = BrokerJson.parseObject(udsEngine.getBrokerStatusJson(UID_MURAKUMO));
+            InferenceBrokerEngine.ConsentGrant missingGrant = udsEngine.issuePerOperationConsent(
+                    UID_MURAKUMO, "network.awai.murakumo", InferenceOperation.GENERATE, MODEL_ID, 60_000L);
+            InferenceResponse missingGen = udsEngine.handleJsonRequest(
+                    UID_MURAKUMO, InferenceOperation.GENERATE, f.validGenerateRequest().toJson());
+            check("awai4361-listcheck-1: uninstalled pinned model omitted from status and rejected MODEL_NOT_ALLOWED",
+                    Collections.emptyList().equals(stMissing.get("allowedModels"))
+                            && !missingGrant.isOk() && missingGrant.getErrorCode() == InferenceErrorCode.MODEL_NOT_ALLOWED
+                            && !missingGen.isOk() && missingGen.getError().getCode() == InferenceErrorCode.MODEL_NOT_ALLOWED,
+                    "status=" + stMissing + " grant=" + missingGrant + " gen=" + missingGen);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         testNegativeCaseA_UnapprovedCallerAndWrongCert();
         testNegativeCaseB_TamperedDiscoveryAndUrlInjection();
@@ -1541,6 +1675,7 @@ public final class InferenceBrokerTest {
         testIndependentSignerMutualAuthAndInvalidation();
         testItonamiDirectCallerVerificationAndConsentIndependence();
         testBindRegistrationVsConnectedStateAndExactOnceUnbind();
+        testAwai4361ModelCheckLoadedUnloadAndStructuredChat();
 
         System.out.println("SUMMARY: " + passed + " passed, " + failed + " failed");
         if (failed > 0) {

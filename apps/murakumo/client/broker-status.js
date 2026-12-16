@@ -208,6 +208,7 @@ export function unavailableBrokerSnapshot(
   vmInstanceId: '',
   activeSessionId: '',
   allowedModels: [],
+  loadedModels: [],
   reason: typeof reason === 'string' && reason.trim() ? reason.trim() : 'broker-unavailable',
  };
 }

@@ -14,6 +14,8 @@ import app.tauri.plugin.JSObject
 @TauriPlugin
 class InferencePlugin(private val owner:Activity):Plugin(owner){
  private data class PendingBrokerRequest(val prompt:String,val maxTokens:Int,val modelId:String,val brokerEpoch:Long)
+ private data class PendingBrokerUnload(val modelId:String,val brokerEpoch:Long)
+ @Volatile private var pendingBrokerUnload:PendingBrokerUnload?=null
  @Volatile private var importing:String?=null
  @Volatile private var pendingBroker:PendingBrokerRequest?=null
  @Volatile private var attachedWebView:WebView?=null
@@ -23,6 +25,7 @@ class InferencePlugin(private val owner:Activity):Plugin(owner){
   attachedWebView=webView
   BinderBrokerBridge.setDisconnectListener{
    pendingBroker=null
+   pendingBrokerUnload=null
    dispatchBrokerEvent("awai-broker-disconnected")
   }
  }
@@ -58,6 +61,7 @@ class InferencePlugin(private val owner:Activity):Plugin(owner){
   if(action=="open-net"){try{owner.startActivity(Intent().setComponent(android.content.ComponentName(Models.NET_PACKAGE,Models.NET_PACKAGE+".MainActivity")));invoke.resolve(JSObject().put("opened",true))}catch(e:Exception){invoke.reject("net-app-unavailable")};return}
   if(action=="cancel"){Engine.cancel();invoke.resolve(JSObject().put("cancelRequested",true));return}
   if(action=="generate-via-broker"||(action=="generate"&&args.optString("route")=="broker")){startBrokerGenerate(invoke,args);return}
+  if(action=="release"&&args.optString("route")=="broker"){startBrokerUnload(invoke,args);return}
   if(action !in setOf("import","load","generate","release")){invoke.reject("unknown-operation");return}
   if(!Models.busy.compareAndSet(false,true)){invoke.reject("busy");return}
   if(action=="import"){
@@ -150,6 +154,70 @@ class InferencePlugin(private val owner:Activity):Plugin(owner){
    val out=BinderBrokerBridge.generateViaBroker(owner,pending.prompt,pending.maxTokens,consentToken,pending.modelId,vmSessionId)
    invoke.resolve(JSObject(out.toString()))
   }catch(e:Exception){invoke.reject(ErrorCodes.of(e,"inference-failed"))}finally{Models.busy.set(false)}}
+ }
+
+ private fun startBrokerUnload(invoke:Invoke,args:JSObject){
+  if(!Models.busy.compareAndSet(false,true)){invoke.reject("busy");return}
+  Models.release()
+  val requestedModel=args.optString("model").trim()
+  val consentToken=args.optString("consentToken").ifBlank{args.optString("consentId")}.trim()
+  val vmSessionId=args.optString("vmSessionId").trim()
+  if(consentToken.isNotBlank()){
+   BinderBrokerBridge.inferenceExecutor.execute{try{
+    val brokerStatus=BinderBrokerBridge.probeStatus(owner)
+    val loaded=brokerStatus.optJSONArray("loadedModels")
+    val targetModel=requestedModel.ifBlank{if(loaded!=null&&loaded.length()>0)loaded.optString(0,"").trim() else ""}
+    if(targetModel.isNotBlank()){
+     val session=vmSessionId.ifBlank{brokerStatus.optString("activeSessionId","").trim()}
+     BinderBrokerBridge.unloadModel(owner,targetModel,session,consentToken)
+    }
+    invoke.resolve(JSObject(Models.status(owner).toString()))
+   }catch(e:Exception){invoke.reject(ErrorCodes.of(e,"broker-unavailable"))}finally{Models.busy.set(false)}}
+   return
+  }
+  BinderBrokerBridge.probeExecutor.execute{
+   try{
+    val brokerStatus=BinderBrokerBridge.probeStatus(owner)
+    val loaded=brokerStatus.optJSONArray("loadedModels")
+    val targetModel=requestedModel.ifBlank{if(loaded!=null&&loaded.length()>0)loaded.optString(0,"").trim() else ""}
+    if(!brokerStatus.optBoolean("available",false)||targetModel.isBlank()){
+     Models.busy.set(false)
+     invoke.resolve(JSObject(Models.status(owner).toString()))
+     return@execute
+    }
+    val consentIntent=BinderBrokerBridge.resolveUnloadConsentIntent(owner,targetModel)
+    if(consentIntent==null){Models.busy.set(false);invoke.reject("broker-consent-required");return@execute}
+    pendingBrokerUnload=PendingBrokerUnload(targetModel,BinderBrokerBridge.currentConnectionEpoch())
+    owner.runOnUiThread{
+     try{startActivityForResult(invoke,consentIntent,"brokerUnloadConsentResult")}
+     catch(e:Exception){pendingBrokerUnload=null;Models.busy.set(false);invoke.reject("broker-unavailable")}
+    }
+   }catch(e:Exception){pendingBrokerUnload=null;Models.busy.set(false);invoke.reject(ErrorCodes.of(e,"broker-unavailable"))}
+  }
+ }
+
+ @ActivityCallback fun brokerUnloadConsentResult(invoke:Invoke,result:ActivityResult){
+  dispatchBrokerEvent("awai-broker-resume")
+  val pending=pendingBrokerUnload
+  pendingBrokerUnload=null
+  if(pending==null){Models.busy.set(false);invoke.reject("invalid-request");return}
+  if(BinderBrokerBridge.currentConnectionEpoch()!=pending.brokerEpoch){
+   Models.busy.set(false)
+   invoke.reject("broker-session-expired")
+   return
+  }
+  if(result.resultCode!=Activity.RESULT_OK){
+   Models.busy.set(false)
+   invoke.reject("broker-consent-required")
+   return
+  }
+  val consentToken=result.data?.getStringExtra("consentId")?.trim()?:""
+  val vmSessionId=result.data?.getStringExtra("vmSessionId")?.trim()?:""
+  if(consentToken.isBlank()){Models.busy.set(false);invoke.reject("broker-consent-required");return}
+  BinderBrokerBridge.inferenceExecutor.execute{try{
+   BinderBrokerBridge.unloadModel(owner,pending.modelId,vmSessionId,consentToken)
+   invoke.resolve(JSObject(Models.status(owner).toString()))
+  }catch(e:Exception){invoke.reject(ErrorCodes.of(e,"broker-unavailable"))}finally{Models.busy.set(false)}}
  }
 
  @ActivityCallback fun importResult(invoke:Invoke,result:ActivityResult){

@@ -1,10 +1,12 @@
 package network.awai.inference.broker;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -20,6 +22,35 @@ import java.util.regex.Pattern;
 public final class InferenceRequest {
     public static final String SCHEMA = "awai.vm.inference.request.v1";
 
+    public static final class ChatMessage {
+        private final String role;
+        private final String content;
+
+        public ChatMessage(String role, String content) {
+            if (!"system".equals(role) && !"user".equals(role) && !"assistant".equals(role)) {
+                throw new IllegalArgumentException("unsupported chat role");
+            }
+            if (content == null || content.trim().isEmpty()) {
+                throw new IllegalArgumentException("chat message content must not be blank");
+            }
+            this.role = role;
+            this.content = content;
+        }
+
+        public String getRole() {
+            return role;
+        }
+
+        public String getContent() {
+            return content;
+        }
+
+        @Override
+        public String toString() {
+            return "ChatMessage{role='" + role + "', bytes=" + content.getBytes(StandardCharsets.UTF_8).length + "}";
+        }
+    }
+
     private static final Pattern UUID_PATTERN =
             Pattern.compile("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$");
     private static final Pattern SAFE_ID_PATTERN =
@@ -34,6 +65,7 @@ public final class InferenceRequest {
             "consentId",
             "modelId",
             "prompt",
+            "messages",
             "maxTokens",
             "temperature",
             "seed"
@@ -46,6 +78,7 @@ public final class InferenceRequest {
     private final String consentId;
     private final String modelId;
     private final String prompt;
+    private final List<ChatMessage> messages;
     private final int maxTokens;
     private final double temperature;
     private final Integer seed;
@@ -61,6 +94,21 @@ public final class InferenceRequest {
             int maxTokens,
             double temperature,
             Integer seed) {
+        this(requestId, operationWire, declaredPackage, vmSessionId, consentId, modelId, prompt, null, maxTokens, temperature, seed);
+    }
+
+    public InferenceRequest(
+            String requestId,
+            String operationWire,
+            String declaredPackage,
+            String vmSessionId,
+            String consentId,
+            String modelId,
+            String prompt,
+            List<ChatMessage> messages,
+            int maxTokens,
+            double temperature,
+            Integer seed) {
         this.requestId = requestId;
         this.operationWire = operationWire;
         this.declaredPackage = declaredPackage;
@@ -68,6 +116,9 @@ public final class InferenceRequest {
         this.consentId = consentId;
         this.modelId = modelId;
         this.prompt = prompt;
+        this.messages = messages == null || messages.isEmpty()
+                ? Collections.<ChatMessage>emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(messages));
         this.maxTokens = maxTokens;
         this.temperature = temperature;
         this.seed = seed;
@@ -101,6 +152,17 @@ public final class InferenceRequest {
         return prompt;
     }
 
+    public List<ChatMessage> getMessages() {
+        return messages;
+    }
+
+    public boolean hasInputContent() {
+        if (!messages.isEmpty()) {
+            return true;
+        }
+        return prompt != null && !prompt.trim().isEmpty();
+    }
+
     public int getMaxTokens() {
         return maxTokens;
     }
@@ -128,6 +190,16 @@ public final class InferenceRequest {
         }
         if (prompt != null) {
             map.put("prompt", prompt);
+        }
+        if (!messages.isEmpty()) {
+            List<Map<String, Object>> wireMessages = new ArrayList<>(messages.size());
+            for (ChatMessage msg : messages) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("role", msg.getRole());
+                m.put("content", msg.getContent());
+                wireMessages.add(m);
+            }
+            map.put("messages", wireMessages);
         }
         if (maxTokens > 0) {
             map.put("maxTokens", maxTokens);
@@ -161,6 +233,7 @@ public final class InferenceRequest {
         String consentId = optionalString(obj, "consentId");
         String modelId = optionalString(obj, "modelId");
         String prompt = optionalString(obj, "prompt");
+        List<ChatMessage> messages = parseOptionalMessages(obj);
 
         int maxTokens = 0;
         if (obj.containsKey("maxTokens") && obj.get("maxTokens") != null) {
@@ -205,6 +278,7 @@ public final class InferenceRequest {
                 consentId,
                 modelId,
                 prompt,
+                messages,
                 maxTokens,
                 temperature,
                 seed);
@@ -236,7 +310,45 @@ public final class InferenceRequest {
     }
 
     public int promptUtf8Length() {
+        if (!messages.isEmpty()) {
+            int total = 0;
+            for (ChatMessage msg : messages) {
+                total += msg.getContent().getBytes(StandardCharsets.UTF_8).length;
+            }
+            return total;
+        }
         return prompt == null ? 0 : prompt.getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<ChatMessage> parseOptionalMessages(Map<String, Object> obj) {
+        if (!obj.containsKey("messages") || obj.get("messages") == null) {
+            return Collections.emptyList();
+        }
+        Object raw = obj.get("messages");
+        if (!(raw instanceof List)) {
+            throw new IllegalArgumentException("messages must be array");
+        }
+        List<Object> list = (List<Object>) raw;
+        if (list.size() > 16) {
+            throw new IllegalArgumentException("messages exceeds maximum turn count");
+        }
+        List<ChatMessage> parsed = new ArrayList<>(list.size());
+        for (Object item : list) {
+            if (!(item instanceof Map)) {
+                throw new IllegalArgumentException("message entry must be object");
+            }
+            Map<String, Object> entry = (Map<String, Object>) item;
+            for (String k : entry.keySet()) {
+                if (!"role".equals(k) && !"content".equals(k)) {
+                    throw new IllegalArgumentException("unrecognized message field: " + k);
+                }
+            }
+            String role = requireString(entry, "role");
+            String content = requireString(entry, "content");
+            parsed.add(new ChatMessage(role, content));
+        }
+        return parsed;
     }
 
     private static String requireString(Map<String, Object> map, String key) {

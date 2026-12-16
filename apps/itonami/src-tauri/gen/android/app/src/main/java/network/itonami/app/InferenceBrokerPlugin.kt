@@ -11,6 +11,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.util.Locale
+import network.awai.inference.broker.InferenceRequest
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -30,6 +31,7 @@ class InferenceBrokerPlugin(private val owner: Activity) : Plugin(owner) {
     private data class PendingBrokerRequest(
         val requestId: String,
         val prompt: String,
+        val messages: List<InferenceRequest.ChatMessage>,
         val maxTokens: Int,
         val modelId: String,
         val brokerEpoch: Long
@@ -117,13 +119,49 @@ class InferenceBrokerPlugin(private val owner: Activity) : Plugin(owner) {
         val requestId = args.optString("requestId").trim().lowercase(Locale.ROOT)
         val prompt = args.optString("prompt")
         val maxTokens = args.optInt("maxTokens", 128)
+        val parsedMessages = mutableListOf<InferenceRequest.ChatMessage>()
+        val rawMessages = args.optJSONArray("messages")
+        if (rawMessages != null) {
+            if (rawMessages.length() == 0 || rawMessages.length() > 16) {
+                invoke.reject("invalid-request")
+                return
+            }
+            var totalBytes = 0
+            for (i in 0 until rawMessages.length()) {
+                val entry = rawMessages.optJSONObject(i)
+                if (entry == null) {
+                    invoke.reject("invalid-request")
+                    return
+                }
+                val role = entry.optString("role")
+                val content = entry.optString("content")
+                if (role !in setOf("system", "user", "assistant") || content.isBlank()) {
+                    invoke.reject("invalid-request")
+                    return
+                }
+                totalBytes += content.toByteArray(Charsets.UTF_8).size
+                parsedMessages.add(InferenceRequest.ChatMessage(role, content))
+            }
+            if (totalBytes > 8192) {
+                invoke.reject("prompt-too-long")
+                return
+            }
+        }
         if (!requestId.matches(Regex("[a-f0-9-]{36}")) ||
-            prompt.isBlank() ||
-            prompt.toByteArray(Charsets.UTF_8).size > 8192 ||
             maxTokens !in 1..256
         ) {
             invoke.reject("invalid-request")
             return
+        }
+        if (parsedMessages.isEmpty()) {
+            if (prompt.isBlank()) {
+                invoke.reject("invalid-request")
+                return
+            }
+            if (prompt.toByteArray(Charsets.UTF_8).size > 8192) {
+                invoke.reject("prompt-too-long")
+                return
+            }
         }
         if (!busy.compareAndSet(false, true)) {
             invoke.reject("busy")
@@ -149,6 +187,7 @@ class InferenceBrokerPlugin(private val owner: Activity) : Plugin(owner) {
                 pendingBroker = PendingBrokerRequest(
                     requestId = requestId,
                     prompt = prompt,
+                    messages = parsedMessages.toList(),
                     maxTokens = maxTokens,
                     modelId = targetModel,
                     brokerEpoch = InferenceBrokerBridge.currentConnectionEpoch()
@@ -215,7 +254,8 @@ class InferenceBrokerPlugin(private val owner: Activity) : Plugin(owner) {
                     maxTokens = pending.maxTokens,
                     consentToken = consentToken,
                     modelId = pending.modelId,
-                    vmSessionId = vmSessionId
+                    vmSessionId = vmSessionId,
+                    messages = pending.messages
                 )
                 invoke.resolve(JSObject(out.toString()))
             } catch (e: Exception) {
