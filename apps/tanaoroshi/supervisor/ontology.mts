@@ -127,6 +127,21 @@ export const diskConsumer = defineObject({
     rebuildCost: string },
 });
 
+export const evidenceSecondCopy = defineObject({
+  apiName: "EvidenceSecondCopy", displayName: "Evidence Second Copy", pluralDisplayName: "Evidence Second Copies",
+  description: "Local evidence of merged work copied to the owned Backblaze B2 evidence bucket as content-addressed objects (cas/sha256/<aa>/<sha256>), each read back before it counts, so the local copy may be released. Key material is held back and stays on the host.",
+  primaryKeyPropertyApiName: "label", titlePropertyApiName: "root",
+  properties: { label: string, recordedAt: timestamp, host: string, root: string, bucket: string,
+    /** manifests/<label>.tsv: kind, sha256, size, mtime, path and object of every file, read back whole. */
+    manifest: string, manifestOk: boolean, files: integer, objects: integer, verified: integer, bytes: double,
+    /** Files held on the host (key material by name or content, unreadable), never uploaded or deleted. */
+    held: integer, failed: integer,
+    /** Files and bytes released locally after the copy verified; 0 until release. */
+    released: integer, releasedBytes: double,
+    /** The issue and merged PR the evidence belongs to. */
+    issueKey: string, pullRequest: string },
+});
+
 const link = (apiName: string, object: any, many: string, one = supervisionReading) => defineLink({
   apiName, one: { object: one, metadata: { apiName: "reading", displayName: "Reading", pluralDisplayName: "Readings", visibility: "NORMAL" } },
   toMany: { object, metadata: { apiName: many, displayName: many, pluralDisplayName: many, visibility: "NORMAL" } }, manyForeignKeyProperty: "readingId" } as never);
@@ -142,3 +157,4 @@ export const recordActivity = record(activityReading, "record-activity-reading",
 export const recordUse = record(activityUse, "record-activity-use", "Record Activity Use");
 export const recordVolume = record(diskVolume, "record-disk-volume", "Record Disk Volume");
 export const recordConsumer = record(diskConsumer, "record-disk-consumer", "Record Disk Consumer");
+export const recordSecondCopy = record(evidenceSecondCopy, "record-evidence-second-copy", "Record Evidence Second Copy");
