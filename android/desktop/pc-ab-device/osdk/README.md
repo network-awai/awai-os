@@ -344,3 +344,13 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   identity (`repo:path`, numbers never change) with `evaluateAdrRegistry`.
   `check` fails if a state does not follow its history, or if an ADR file
   changed after its last decision.
+
+## Shared governance interfaces (codex:awai-network-oac-wave3)
+
+`decision-ontology` results (`decide.mts` `Result`) implement west-manifest `gov/GovernorDecision`, declared once in
+`oac/governance-core.kotoba` (`kotoba/oac/v1`). west-manifest is private, so `governance-core-pin.json` keeps only the
+commit and SHA-256 of each file, like `owner-gates-pin.json`. `governance-core-runtime.mts` reads the module from a
+west-manifest checkout (or the pinned commit from that checkout's repository) and refuses to load on any mismatch.
+`toGovernorDecision()` sets `requiresOwner: true` while owner approvals are pending or a rule blocks the question;
+`authority` is always `assessment-only`. On the sandboxed CI plane there is no checkout, so the test that reads the
+module is skipped there and the pin format and adapter are tested directly.
