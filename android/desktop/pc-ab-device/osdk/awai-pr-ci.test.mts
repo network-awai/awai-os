@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { AWAI_BOT_BRANCHES, AWAI_PR_CI_STATUS_CONTEXT, buildReceipt, buildSandboxRunArgs, buildStatusPayload, evaluateAdmission, evaluateMergeEligibility, evaluateRepoScope, isGeneratorWorkflow, migrationPrBody, onlyConcurrencyRefused, parsePrRef, redact, type GadProbe } from "./awai-pr-ci.mts";
+import { AWAI_BOT_BRANCHES, AWAI_PR_CI_STATUS_CONTEXT, buildReceipt, buildSandboxRunArgs, buildStatusPayload, evaluateAdmission, evaluateMergeEligibility, evaluateRepoScope, gadDeviceDecision, isGeneratorWorkflow, migrationPrBody, onlyConcurrencyRefused, parsePrRef, redact, type GadProbe } from "./awai-pr-ci.mts";
 import {
   classifyCheckRunFailure,
   detectGithubHostedRunners,
@@ -17,7 +17,15 @@ const healthy: GadProbe = {
   dockerOk: true,
   toolchainOk: true,
   murakumoHealthy: true,
+  imageId: `sha256:${"ab".repeat(32)}`,
+  serialSha256: "5e".repeat(32),
+  machine: "x86_64",
+  onLabLan: true,
+  inventory: null,
 };
+
+/** An approving owner-gates device decision, as evaluateOwnedDeviceVerification returns it. */
+const approved = { decision: "agent-autonomous-execute" as const, requiresOwner: false, reasons: [], digest: "d".repeat(64), rule: "owned-device-verification" };
 
 const BILLING =
   "The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings";
@@ -68,16 +76,29 @@ test("scope: owned orgs only; mithril / excluded / external fail closed", () => 
   assert.throws(() => parsePrRef("cloud-itonami/app-x"));
 });
 
-test("6-gate admission preserves Murakumo headroom and concurrency caps", () => {
+test("7-gate admission preserves Murakumo headroom and concurrency caps", () => {
   const ref = parsePrRef("network-awai/app-y#7");
-  const ok = evaluateAdmission(ref, healthy);
+  const ok = evaluateAdmission(ref, healthy, "host:gad", approved);
   assert.equal(ok.admitted, true);
-  assert.equal(ok.gates.length, 6);
-  assert.equal(evaluateAdmission(ref, { ...healthy, memAvailableGiB: 9 }).admitted, false);
-  assert.equal(evaluateAdmission(ref, { ...healthy, activeCiRuns: 2 }).admitted, false);
-  assert.equal(evaluateAdmission(ref, { ...healthy, shmFreeGiB: 2 }).admitted, false);
-  assert.equal(evaluateAdmission(ref, healthy, "host:21mbp").admitted, false);
-  assert.equal(evaluateAdmission(ref, healthy).digest, evaluateAdmission(ref, healthy).digest);
+  assert.equal(ok.gates.length, 7);
+  assert.equal(evaluateAdmission(ref, { ...healthy, memAvailableGiB: 9 }, "host:gad", approved).admitted, false);
+  assert.equal(evaluateAdmission(ref, { ...healthy, activeCiRuns: 2 }, "host:gad", approved).admitted, false);
+  assert.equal(evaluateAdmission(ref, { ...healthy, shmFreeGiB: 2 }, "host:gad", approved).admitted, false);
+  assert.equal(evaluateAdmission(ref, healthy, "host:21mbp", approved).admitted, false);
+  assert.equal(evaluateAdmission(ref, healthy, "host:gad", approved).digest, evaluateAdmission(ref, healthy, "host:gad", approved).digest);
+});
+
+test("g7: no run on gad without an approving owner-gates device decision", () => {
+  const ref = parsePrRef("network-awai/app-y#7");
+  const g7 = (d: Parameters<typeof evaluateAdmission>[3]) => evaluateAdmission(ref, healthy, "host:gad", d).gates.find((g) => g.id === "g7-owned-device-verification")!;
+  assert.equal(g7(null).passed, false);
+  assert.equal(g7({ ...approved, decision: "fail-closed-block", reasons: ["image-hash-missing-or-malformed"] }).passed, false);
+  assert.equal(g7({ ...approved, decision: "requires-owner-gate" }).passed, false);
+  assert.equal(g7(approved).passed, true);
+  // Evaluators not loaded (no pinned west-manifest checkout): fail closed, never a silent pass.
+  const none = gadDeviceDecision(healthy, null);
+  assert.equal(none.decision, "fail-closed-block");
+  assert.equal(evaluateAdmission(ref, healthy, "host:gad", none).admitted, false);
 });
 
 test("sandbox args are egress-off, capability-dropped, read-only and resource-capped", () => {

@@ -27,6 +27,8 @@ import {
   evaluateAdmission,
   evaluateRepoScope,
   gad,
+  gadDeviceDecision,
+  initOwnerGates,
   getPr,
   parsePrRef,
   probeGad,
@@ -253,7 +255,8 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
   if (!v.ok) return { ok: false, phase: "VALIDATE_ONLY", code: "INVALID_AWAI_CI_SPEC", errors: v.errors };
   const jobs = v.spec.jobs.filter((j) => !opts.onlyJob || j.id === opts.onlyJob);
   const probe = probeGad();
-  const admission = evaluateAdmission(target.ref, probe);
+  const device = gadDeviceDecision(probe);
+  const admission = evaluateAdmission(target.ref, probe, GAD_HOST.hostId, device);
   if (!opts.execute || !admission.admitted) {
     return { ok: admission.admitted, phase: "VALIDATE_ONLY", repo: target.ref.slug, sha: target.sha, jobs: jobs.map((j) => j.id), admission };
   }
@@ -464,4 +467,7 @@ function isDirect(): boolean {
   }
 }
 
-if (isDirect()) main();
+if (isDirect()) {
+  await initOwnerGates();
+  main();
+}
