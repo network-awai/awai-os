@@ -113,6 +113,11 @@ export function joinWorkdir(jobDir: string | undefined, stepDir: string | undefi
   return parts.length ? `/w/${parts.join("/")}` : "/w";
 }
 
+/** Host pnpm store directory paired with a run's work directory (sibling, not inside /w). */
+export function repoCiStoreDir(workDir: string): string {
+  return `${workDir}.store`;
+}
+
 /** docker run argv for one phase; install phases get reviewed egress, steps get --network none. */
 export function buildRepoCiDockerArgs(input: {
   name: string;
@@ -132,17 +137,23 @@ export function buildRepoCiDockerArgs(input: {
     "--network", input.network,
     "--cap-drop", "ALL",
     "--security-opt", "no-new-privileges",
-    "--memory", "3072m",
+    "--memory", "6144m",
     "--cpus", "4",
     "--pids-limit", "1024",
     "--read-only",
     "--tmpfs", "/tmp:rw,exec,nosuid,size=1024m",
-    "--env", "HOME=/tmp",
+    // HOME is its own tmpfs, not /tmp: repos fail-closed on state paths under /tmp (itonami ADR-0006).
+    "--tmpfs", "/home/ci:rw,exec,nosuid,size=512m",
+    "--env", "HOME=/home/ci",
     "--env", "CI=1",
     "--env", "LANG=C.UTF-8",
     "--env", "LC_ALL=C.UTF-8",
-    "--env", "npm_config_store_dir=/w/.awai-ci/pnpm-store",
+    // The pnpm store lives outside /w: git-hosted dependencies are prepared with a nested
+    // `pnpm install` inside the store, and a store under /w makes that nested install find the
+    // repo's pnpm-workspace.yaml and race the outer install on /w/node_modules (ENOTEMPTY).
+    "--env", "npm_config_store_dir=/awai-store",
     "--volume", `${input.workDir}:/w:rw`,
+    "--volume", `${repoCiStoreDir(input.workDir)}:/awai-store:rw`,
     "--workdir", input.workdir,
   ];
   for (const [k, v] of Object.entries(input.env ?? {})) args.push("--env", `${k}=${v}`);
@@ -257,7 +268,7 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
       // Stage as a local git repository (single snapshot commit of the evaluated tree) so steps that
       // inspect git metadata work; runner scratch (.awai-ci/) is excluded from the work tree status.
       const stage = [
-        `mkdir -p ${q(workDir)} && tar -xz -C ${q(workDir)} --strip-components=1`,
+        `mkdir -p ${q(workDir)} ${q(repoCiStoreDir(workDir))} && tar -xz -C ${q(workDir)} --strip-components=1`,
         `cd ${q(workDir)} && git init -q && mkdir -p .awai-ci && echo .awai-ci/ >> .git/info/exclude`,
         `git add -A && git -c user.name=awai-repo-ci -c user.email=awai-repo-ci@awai.invalid -c commit.gpgsign=false commit -q -m ${q(`awai-repo-ci snapshot ${target.sha}`)}`,
       ].join(" && ");
@@ -281,7 +292,7 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
-      gad(`docker ps -aq --filter name=${q(runId)} | xargs -r docker rm -f >/dev/null 2>&1; rm -rf ${q(workDir)} 2>/dev/null; true`, undefined, 120_000);
+      gad(`docker ps -aq --filter name=${q(runId)} | xargs -r docker rm -f >/dev/null 2>&1; rm -rf ${q(workDir)} ${q(repoCiStoreDir(workDir))} 2>/dev/null; true`, undefined, 120_000);
     }
     const receipt = buildRepoCiReceipt({
       repo: target.ref.slug, sha: target.sha, jobId: job.id, prNumber: target.prNumber, admissionDigest: admission.digest,
