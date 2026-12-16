@@ -246,7 +246,7 @@ public final class Catalog {
     }
 
     public static boolean isFdroidProductApp(String id) {
-        return STORE_PACKAGE.equals(id) || "network.awai.drive".equals(id) || "network.awai.gaka".equals(id)
+        return STORE_PACKAGE.equals(id) || "network.awai.drive".equals(id) || "network.awai.hozon".equals(id) || "network.awai.gaka".equals(id)
                 || "network.awai.murakumo".equals(id) || "network.itonami.app".equals(id)
                 || "network.itonami.dougaka".equals(id);
     }
@@ -352,6 +352,9 @@ public final class Catalog {
         if ("network.awai.gaka".equals(id)) return "packages/gaka.apk";
         // Keep Awai package filenames distinct from similarly named network.itonami catalog entries.
         if ("network.awai.drive".equals(id)) return "packages/awai-drive.apk";
+        // codex:awai-app-android-pkg-wamei: Hozon and Yotei moved to network.awai.<wamei>.
+        if ("network.awai.hozon".equals(id)) return "packages/awai-hozon.apk";
+        if ("network.awai.yotei".equals(id)) return "packages/awai-yotei.apk";
         if ("network.awai.murakumo".equals(id)) return "packages/awai-murakumo.apk";
         if ("network.awai.murakumo.net".equals(id)) return "packages/awai-murakumo-net.apk";
         if ("network.awai.yataverse".equals(id)) return "packages/awai-yataverse.apk";
@@ -387,6 +390,8 @@ public final class Catalog {
         if ("network.itonami.isco2641".equals(id)) return "online-isco2641.apk";
         if ("network.awai.gaka".equals(id)) return "online-gaka.apk";
         if ("network.awai.drive".equals(id)) return "online-awai-drive.apk";
+        if ("network.awai.hozon".equals(id)) return "online-awai-hozon.apk";
+        if ("network.awai.yotei".equals(id)) return "online-awai-yotei.apk";
         if ("network.awai.murakumo".equals(id)) return "online-awai-murakumo.apk";
         if ("network.awai.murakumo.net".equals(id)) return "online-awai-murakumo-net.apk";
         if ("network.awai.yataverse".equals(id)) return "online-awai-yataverse.apk";
@@ -440,7 +445,8 @@ public final class Catalog {
                 || "network.awai.gaka".equals(id)) return 40 * 1024 * 1024;
         // AWAI-3502 local apps: Tauri v3 debug builds without native debug symbols, about 19.6 MB at 0.1.0.
         if (localSuffix(id) != null) return 40 * 1024 * 1024;
-        if ("network.awai.drive".equals(id) || "network.awai.murakumo".equals(id)
+        if ("network.awai.yotei".equals(id)) return 40 * 1024 * 1024;
+        if ("network.awai.drive".equals(id) || "network.awai.hozon".equals(id) || "network.awai.murakumo".equals(id)
                 || "network.awai.murakumo.net".equals(id) || "network.awai.yataverse".equals(id)
                 || "network.awai.kagitaba".equals(id) || "network.awai.kekkai".equals(id))
             return MAX_CATALOG_APP_BYTES;

@@ -523,6 +523,8 @@ public abstract class HostActivity extends Activity {
                 } catch (Exception invalidCatalog) { /* catalog() reports refusal independently */ }
             } else {
                 recordInstalled(installed, "network.itonami.yotei");
+                // codex:awai-app-android-pkg-wamei: Yotei's new application ID (handover from network.itonami.yotei).
+                recordInstalled(installed, "network.awai.yotei");
             }
             String storage = storageKind();
             o.put("storageKind", storage);
@@ -532,7 +534,9 @@ public abstract class HostActivity extends Activity {
             o.put("motionReduced",Settings.Global.getFloat(getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f || getSystemService(PowerManager.class).isPowerSaveMode());
             o.put("is24Hour",android.text.format.DateFormat.is24HourFormat(HostActivity.this)); // AWAI-4358 D24
             o.put("installed",installed);RoleManager roles=getSystemService(RoleManager.class);o.put("isDefaultHome",roles!=null&&roles.isRoleHeld(RoleManager.ROLE_HOME));
-            JSONArray agenda=new JSONArray();if("home".equals(mode())){try(Cursor c=getContentResolver().query(Uri.parse("content://network.itonami.yotei.agenda/events"),null,null,null,null)){if(c!=null&&c.moveToFirst())agenda=new JSONArray(c.getString(0));}catch(Exception absent){}}
+            JSONArray agenda=new JSONArray();if("home".equals(mode())){
+                // The new ID first; the retired ID while its final handover build is still installed.
+                for(String authority:new String[]{"network.awai.yotei.agenda","network.itonami.yotei.agenda"}){try(Cursor c=getContentResolver().query(Uri.parse("content://"+authority+"/events"),null,null,null,null)){if(c!=null&&c.moveToFirst()){agenda=new JSONArray(c.getString(0));break;}}catch(Exception absent){}}}
             o.put("agenda",agenda);o.put("catalogOnline","store".equals(mode())&&Catalog.hasOnline(HostActivity.this));String msg=getSharedPreferences("host",0).getString("message","");o.put("message",msg);getSharedPreferences("host",0).edit().remove("message").apply();return o.toString();
         }catch(Exception e){return "{\"mode\":\""+mode()+"\",\"platform\":\"android\",\"runtime\":\"android\",\"apps\":[],\"installed\":{},\"agenda\":[]}";}}
         /** The key list this Store uses, for the page's own catalog check (AWAI-3775). */

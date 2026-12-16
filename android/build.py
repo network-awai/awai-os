@@ -270,7 +270,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
         'yotei': ' android:roundIcon="@drawable/yotei_crest_round"',
     }.get(kind, '')
     title={'home':'Awai Home','store':'@string/store_app_name','yotei':'Yotei','torihiki':'Torihiki'}[kind]
-    known={'network.awai.drive','network.awai.yataverse','network.itonami.yotei','network.itonami.torihiki','network.awai.store'}
+    known={'network.awai.drive','network.awai.hozon','network.awai.yataverse','network.itonami.yotei','network.awai.yotei','network.itonami.torihiki','network.awai.store'}
     if kind == 'store':
         query_packages = (*query_packages, 'network.awai.installer')
     listed=''.join(f'<package android:name="{p}"/>' for p in query_packages if p not in known)
@@ -296,7 +296,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
       <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
       <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.APP_BROWSER"/></intent>
       <intent><action android:name="android.intent.action.DIAL"/></intent><intent><action android:name="android.media.action.STILL_IMAGE_CAMERA"/></intent>
-      <package android:name="network.awai.drive"/><package android:name="network.awai.yataverse"/><package android:name="network.itonami.yotei"/><package android:name="network.itonami.torihiki"/><package android:name="network.awai.store"/>{listed}<provider android:authorities="network.itonami.yotei.agenda"/></queries>
+      <package android:name="network.awai.drive"/><package android:name="network.awai.hozon"/><package android:name="network.awai.yataverse"/><package android:name="network.itonami.yotei"/><package android:name="network.awai.yotei"/><package android:name="network.itonami.torihiki"/><package android:name="network.awai.store"/>{listed}<provider android:authorities="network.itonami.yotei.agenda"/><provider android:authorities="network.awai.yotei.agenda"/></queries>
       <application{application} android:theme="@style/{theme}" android:label="{title}" android:icon="{appicon}"{round_icon} android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="{str(debuggable).lower()}" android:enableOnBackInvokedCallback="true">
       <activity android:name="{activity}" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"{keep}>
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>{home}</activity>{extra}</application></manifest>'''

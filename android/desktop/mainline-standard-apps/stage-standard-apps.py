@@ -23,6 +23,10 @@ APPS = {
     "murakumo": ("network.awai.murakumo", "AwaiStandardMurakumo"),
     "gaka": ("network.awai.gaka", "AwaiStandardGaka"),
     "dougaka": ("network.itonami.dougaka", "AwaiStandardDougaka"),
+    # codex:awai-app-android-pkg-wamei: Hozon ships as network.awai.hozon. "drive" stays only for the
+    # final network.awai.drive handover build (app-hozon AWAI_PACKAGE_ROLE=legacy) while an updated
+    # image still has data under the retired ID; drop it once no image ships network.awai.drive.
+    "hozon": ("network.awai.hozon", "AwaiStandardHozon"),
     "drive": ("network.awai.drive", "AwaiStandardDrive"),
 }
 LAUNCHER3_MANIFESTS = (

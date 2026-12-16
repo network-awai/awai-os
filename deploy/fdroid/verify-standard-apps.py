@@ -26,6 +26,7 @@ CATALOG_LIMIT = 256 * 1024
 # Asset paths accepted by Android Catalog.assetFor for this product set.
 CATALOG_ASSETS = {
     "network.awai.drive": "awai-drive",
+    "network.awai.hozon": "awai-hozon",
     "network.awai.gaka": "gaka",
     "network.awai.murakumo": "awai-murakumo",
     "network.awai.store": "itonami-store",
