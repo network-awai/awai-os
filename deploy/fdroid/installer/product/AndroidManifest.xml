@@ -10,6 +10,7 @@
         <package android:name="network.awai.gaka" />
         <package android:name="network.itonami.dougaka" />
         <package android:name="network.awai.drive" />
+        <package android:name="network.awai.hozon" />
     </queries>
     <application
         android:allowBackup="false"

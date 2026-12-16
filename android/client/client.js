@@ -81,6 +81,7 @@ const appCrests = new Map([
   ['network.itonami.shakai', 'network.itonami.shakai.svg'],
   ['network.itonami.yataverse.preview', 'network.itonami.yataverse.preview.svg'],
   ['network.itonami.yotei', 'network.itonami.yotei.svg'],
+  ['network.awai.yotei', 'network.itonami.yotei.svg'],
 ]);
 function storeAppIcon(app, feature=false) {
   const crest = appCrests.get(app.id);
@@ -130,7 +131,7 @@ function appTile(a){const n=appButton(a.label,'apps',()=>launch(a.id),a.icon);n.
 const appIcons=new Map();
 function appIcon(src){let i=appIcons.get(src);if(!i||i.isConnected||!i.complete||!i.naturalWidth){i=el('img','system-app-icon');i.src=src;i.alt='';i.width=32;i.height=32;i.decoding='sync';appIcons.set(src,i);}return i;}
 function appButton(label,name,action,realIcon) { const b=button('',action,'app-button');const box=el('span','icon-box'); if(realIcon){box.append(appIcon(realIcon));}else box.append(icon(name));b.append(box,el('span','app-label',label));return b; }
-function launch(id) { if(host){host.launch(id);return;} if(id==='network.itonami.yotei')navigate('yotei');else notify(copy().androidHostRequired); }
+function launch(id) { if(host){host.launch(id);return;} if(isYotei(id))navigate('yotei');else notify(copy().androidHostRequired); }
 function homeCopy(lang) {
   if (lang === 'en') {
     return {
@@ -241,7 +242,10 @@ function homeCopy(lang) {
   };
 }
 function launchCategory(category) { if(host)host.launchCategory(category);else notify(homeCopy(uiLocale()).androidActionNote); }
-function openYotei(){if(native.platform==='nixos'&&readLocal('itonami.store.enabled.v1',{})['network.itonami.yotei'])navigate('yotei');else if(native.installed['network.itonami.yotei'])launch('network.itonami.yotei');else mode==='home'&&host?host.openStore():navigate('detail');}
+// codex:awai-app-android-pkg-wamei: Yotei moved to network.awai.yotei; the retired ID stays usable while its handover build is installed.
+function isYotei(id){return id==='network.awai.yotei'||id==='network.itonami.yotei';}
+function installedYotei(){return native.installed['network.awai.yotei']?'network.awai.yotei':native.installed['network.itonami.yotei']?'network.itonami.yotei':null;}
+function openYotei(){if(native.platform==='nixos'&&readLocal('itonami.store.enabled.v1',{})['network.itonami.yotei'])navigate('yotei');else if(installedYotei())launch(installedYotei());else mode==='home'&&host?host.openStore():navigate('detail');}
 function nextEvent() { const events=mode==='yotei'?readLocal('itonami.yotei.events.v1',[]):(native.agenda||[]);return domain.nextEvent(JSON.stringify(events),Date.now()); }
 let firstHomeAppearance=true;
 let motionEnabled=readLocal('awai.home.motion.v1',true)!==false;
@@ -292,9 +296,9 @@ function home() {
   conversation.append(button(itonamiInstalled?ht.askManimani:ht.findItonami,
     ()=>itonamiInstalled?launch('network.itonami.app'):host?host.openStore():navigate('discover')));
   conversation.append(button(ht.apps,()=>navigate('apps'),'button tonal'));
-  const w=button('',openYotei,'card');const event=nextEvent();w.append(el('span','caption primary-text',event?ht.nextEvent:ht.scheduleTitle),el('span','',event?`${new Intl.DateTimeFormat(ht.intlLocale,{month:'numeric',day:'numeric',hour:is24h()?'2-digit':'numeric',minute:'2-digit',...hourOpts()}).format(new Date(event.at))}  ${event.title}`:native.installed['network.itonami.yotei']?ht.noEvents:ht.addYoteiHint),el('span','caption muted',event?ht.atYourPace:ht.localOnlyNote));
+  const w=button('',openYotei,'card');const event=nextEvent();w.append(el('span','caption primary-text',event?ht.nextEvent:ht.scheduleTitle),el('span','',event?`${new Intl.DateTimeFormat(ht.intlLocale,{month:'numeric',day:'numeric',hour:is24h()?'2-digit':'numeric',minute:'2-digit',...hourOpts()}).format(new Date(event.at))}  ${event.title}`:installedYotei()?ht.noEvents:ht.addYoteiHint),el('span','caption muted',event?ht.atYourPace:ht.localOnlyNote));
   cards.append(conversation,w);p.append(cards,el('div','space'));
-  const apps=el('div','app-grid');apps.append(appButton('Store','store',()=>host?host.openStore():navigate('discover')),appButton(native.installed['network.itonami.yotei']?'Yotei':ht.addYotei,'calendar',openYotei),appButton(ht.settings,'settings',()=>host?host.openAppearance():notify(ht.androidSettingsNote)),appButton(ht.allAppsShort,'apps',()=>navigate('apps')));p.append(apps);
+  const apps=el('div','app-grid');apps.append(appButton('Store','store',()=>host?host.openStore():navigate('discover')),appButton(installedYotei()?'Yotei':ht.addYotei,'calendar',openYotei),appButton(ht.settings,'settings',()=>host?host.openAppearance():notify(ht.androidSettingsNote)),appButton(ht.allAppsShort,'apps',()=>navigate('apps')));p.append(apps);
   const actions=el('div','home-actions');
   if(host&&!native.isDefaultHome){actions.append(button(ht.setDefaultHome,()=>host.chooseHome(),'button tonal'));}
   if(setup.canLinkAccount())actions.append(button(ht.linkAccount,()=>setup.openAccountLink(),'button tonal'));
@@ -313,7 +317,7 @@ function onlineDelivery(app){return !(host && app.bundledDelivery) && (onlineEnv
 function storeApps(){return Array.isArray(catalog?.apps)?catalog.apps:[];}
 function currentApp(){const apps=storeApps();return apps.find(a=>a.id===selectedId)||apps[0];}
 function choose(app,next='detail'){selectedId=app.id;navigate(next);}
-function openApp(app){if(app.id==='network.itonami.yotei')openYotei();else launch(app.id);}
+function openApp(app){if(isYotei(app.id))openYotei();else launch(app.id);}
 function installedVersion(app){return native.platform==='android'?native.installed[app.id]??null:readLocal('itonami.store.enabled.v1',{})[app.id]??null;}
 function appState(app){return domain.appState(JSON.stringify(app),native.platform,native.runtime,installedVersion(app));}
 function nav(parent,selected){const t=copy();parent.classList.add('with-nav');const n=el('nav','store-nav');n.setAttribute('aria-label','Store');for(const [key,label,name]of [['discover',t.navDiscover,'store'],['library',t.navLibrary,'apps'],['updates',t.navUpdates,'download']]){const b=button('',()=>navigate(key),'nav-item');if(key===selected)b.setAttribute('aria-current','page');const i=el('span','nav-icon');i.append(icon(name));b.append(i,el('span','',label));n.append(b);}parent.append(n);}

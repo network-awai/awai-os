@@ -28,10 +28,14 @@ public final class AccountBrokerActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         setResult(RESULT_CANCELED);
-        final String app = getCallingPackage();
+        final String caller = getCallingPackage();
+        // codex:awai-app-android-pkg-wamei: Hozon's Android package is network.awai.hozon; the
+        // WNFS account-proof protocol keeps network.awai.drive as its app identity, so proofs
+        // issued before and after the package handover verify the same way.
+        final String app = "network.awai.hozon".equals(caller) ? "network.awai.drive" : caller;
         if (state != null || !ACTION.equals(getIntent().getAction()) ||
-                !("network.awai.drive".equals(app) || "network.awai.yataverse".equals(app)) ||
-                getPackageManager().checkSignatures(app, getPackageName()) != PackageManager.SIGNATURE_MATCH ||
+                !("network.awai.hozon".equals(caller) || "network.awai.drive".equals(caller) || "network.awai.yataverse".equals(caller)) ||
+                getPackageManager().checkSignatures(caller, getPackageName()) != PackageManager.SIGNATURE_MATCH ||
                 !deviceAvailable()) {
             finish();
             return;
@@ -55,7 +59,7 @@ public final class AccountBrokerActivity extends Activity {
             finish();
             return;
         }
-        final String label = "network.awai.drive".equals(app) ? "Drive" : "Itonami";
+        final String label = "network.awai.hozon".equals(caller) ? "Hozon" : "network.awai.drive".equals(app) ? "Drive" : "Itonami";
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(Strings.get(this, "home_account_title"))
                 // AWAI-4358 D101: this asks for a signature, so it has to be in a language the user reads.
                 .setMessage(binding ? Strings.get(this, "home_account_bind", label, value)
