@@ -335,6 +335,14 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   slow suites run once per merge instead of on every PR. `run --job ID` runs
   any job explicitly. Every tier runs on gad, and owner-gates
   `evaluatePqCiTestVectors` (ci-tiering) accepts that plane.
+- **Watch agent.** `awai-repo-ci-watch.json` lists the repositories the watch
+  serves. `node awai-repo-ci-watch.mts install` puts a merged awai-os commit's
+  `osdk/` under `~/.local/share/awai-repo-ci-watch/releases/` on 21mbp (sha256
+  checked against git) and loads the LaunchAgent `network.awai.repo-ci-watch`.
+  Every 5 minutes it runs one `awai-repo-ci.mts watch --once --execute` pass, so
+  each open PR head and default-branch head gets its `awai-vm/<job>` status
+  without anyone starting a run. `verify`, `rollback` (previous release) and
+  `uninstall` complete it. A new repository joins with one line in the list.
 - **ADR state.** `docs/adr/adr-state.json` holds each ADR's state (proposed,
   accepted, superseded or rejected) and its history. In that history every
   decision keeps its digest and the sha256 of the text decided.
