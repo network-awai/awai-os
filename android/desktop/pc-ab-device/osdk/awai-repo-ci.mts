@@ -254,7 +254,14 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
     try {
       const tar = sh("gh", ["api", `repos/${target.ref.slug}/tarball/${target.sha}`], { timeoutMs: 300_000 });
       if (tar.status !== 0 || tar.stdout.length < 100) throw new Error(`tarball fetch failed: ${tar.stderr.trim()}`);
-      const up = gad(`mkdir -p ${q(workDir)} && tar -xz -C ${q(workDir)} --strip-components=1 && mkdir -p ${q(`${workDir}/.awai-ci`)}`, tar.stdout, 300_000);
+      // Stage as a local git repository (single snapshot commit of the evaluated tree) so steps that
+      // inspect git metadata work; runner scratch (.awai-ci/) is excluded from the work tree status.
+      const stage = [
+        `mkdir -p ${q(workDir)} && tar -xz -C ${q(workDir)} --strip-components=1`,
+        `cd ${q(workDir)} && git init -q && mkdir -p .awai-ci && echo .awai-ci/ >> .git/info/exclude`,
+        `git add -A && git -c user.name=awai-repo-ci -c user.email=awai-repo-ci@awai.invalid -c commit.gpgsign=false commit -q -m ${q(`awai-repo-ci snapshot ${target.sha}`)}`,
+      ].join(" && ");
+      const up = gad(stage, tar.stdout, 300_000);
       if (up.status !== 0) throw new Error(`stage to gad failed: ${up.stderr.trim()}`);
       const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "bridge"; env?: Record<string, string>; timeoutSec: number }> = [
         ...(job.install ?? []).map((run, i) => ({ id: `install-${i + 1}`, phase: "install" as const, run, workdir: joinWorkdir(job.workdir, undefined), network: "bridge" as const, timeoutSec: DEFAULT_STEP_TIMEOUT_SEC })),
