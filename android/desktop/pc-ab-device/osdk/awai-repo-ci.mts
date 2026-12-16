@@ -13,8 +13,12 @@
 //
 //   node awai-repo-ci.mts plan --pr <org/repo#N> | --repo <org/repo> --sha <sha>
 //   node awai-repo-ci.mts run  --pr <org/repo#N> | --repo <org/repo> --sha <sha> [--execute] [--publish] [--job <id>]
+//   node awai-repo-ci.mts watch --repos-file <{repos:[]}> [--execute] [--once] [--interval 300]
+//     Event source for repos without hosted CI: every open same-repo PR head and the default-branch
+//     head that has no settled `awai-vm/<job>` status yet is run and published (pending first).
 
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -321,11 +325,103 @@ function flag(args: string[], name: string): string | undefined {
   return i >= 0 ? args[i + 1] : undefined;
 }
 
+export const STALE_PENDING_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Jobs still owed a result on a commit. GitHub returns statuses newest first; the newest status per
+ * `awai-vm/<job>` context decides. Settled states never rerun; a pending older than STALE_PENDING_MS
+ * (crashed watcher) does.
+ */
+export function pendingRepoCiJobs(
+  jobIds: string[],
+  statuses: Array<{ context: string; state: string; updated_at?: string; created_at?: string }>,
+  nowMs: number,
+): string[] {
+  const latest = new Map<string, { state: string; at: number }>();
+  for (const st of statuses) {
+    if (latest.has(st.context)) continue;
+    latest.set(st.context, { state: st.state, at: Date.parse(st.updated_at ?? st.created_at ?? "") || 0 });
+  }
+  return jobIds.filter((id) => {
+    const l = latest.get(`awai-vm/${id}`);
+    if (!l) return true;
+    if (l.state === "pending") return nowMs - l.at > STALE_PENDING_MS;
+    return false;
+  });
+}
+
+function ghJson(path: string): any {
+  const r = sh("gh", ["api", path], { timeoutMs: 60_000 });
+  if (r.status !== 0) return null;
+  return JSON.parse(r.stdout.toString("utf8"));
+}
+
+/** One watch pass over repos; returns per-target outcomes. */
+export function watchOnce(repos: string[], opts: { execute: boolean; admissionRetries?: number }) {
+  const out: Array<Record<string, unknown>> = [];
+  for (const repo of repos) {
+    const meta = ghJson(`repos/${repo}`);
+    if (!meta || meta.archived) continue;
+    const base: string = meta.default_branch;
+    const targets: Array<{ sha: string; prNumber: number | null }> = [];
+    for (const pr of (ghJson(`repos/${repo}/pulls?state=open&per_page=50`) ?? []) as any[]) {
+      if (pr.head?.repo?.full_name === repo) targets.push({ sha: pr.head.sha, prNumber: pr.number });
+    }
+    const head = ghJson(`repos/${repo}/commits/${encodeURIComponent(base)}`);
+    if (head?.sha) targets.push({ sha: head.sha, prNumber: null });
+    for (const t of targets) {
+      const specR = sh("gh", ["api", `repos/${repo}/contents/.awai/ci.json?ref=${t.sha}`, "-H", "Accept: application/vnd.github.raw"], { timeoutMs: 30_000 });
+      if (specR.status !== 0) continue;
+      let spec: ReturnType<typeof validateRepoCiSpec>;
+      try {
+        spec = validateRepoCiSpec(JSON.parse(specR.stdout.toString("utf8")));
+      } catch {
+        continue;
+      }
+      if (!spec.ok) continue;
+      const statuses = (ghJson(`repos/${repo}/commits/${t.sha}/statuses?per_page=100`) ?? []) as any[];
+      const owed = pendingRepoCiJobs(spec.spec.jobs.map((j) => j.id), statuses, Date.now());
+      if (owed.length === 0) continue;
+      if (!opts.execute) {
+        out.push({ repo, sha: t.sha, prNumber: t.prNumber, owed, phase: "VALIDATE_ONLY" });
+        continue;
+      }
+      const [org, name] = repo.split("/");
+      const target: Target = { ref: { org: org ?? "", repo: name ?? "", slug: repo, number: t.prNumber ?? 0 }, sha: t.sha, prNumber: t.prNumber };
+      for (const job of owed) {
+        sh("gh", ["api", "-X", "POST", `repos/${repo}/statuses/${t.sha}`, "-f", "state=pending", "-f", `context=awai-vm/${job}`, "-f", "description=queued on host:gad (awai-repo-ci watch)"], { timeoutMs: 30_000 });
+        let r: Record<string, unknown> = {};
+        for (let attempt = 0; attempt <= (opts.admissionRetries ?? 20); attempt++) {
+          r = runRepoCi(target, { execute: true, publish: true, onlyJob: job }) as Record<string, unknown>;
+          const adm = r.admission as { admitted?: boolean } | undefined;
+          if (r.phase !== "VALIDATE_ONLY" || adm?.admitted !== false) break;
+          spawnSync("sleep", ["60"]);
+        }
+        const res = (r.results as Array<Record<string, unknown>> | undefined)?.[0];
+        out.push({ repo, sha: t.sha, prNumber: t.prNumber, job, state: res?.state ?? r.code ?? "admission-refused", steps: res?.steps ?? null, receiptDigest: res?.receiptDigest ?? null, at: new Date().toISOString() });
+        console.log(JSON.stringify(out[out.length - 1]));
+      }
+    }
+  }
+  return out;
+}
+
 function main(): void {
   const args = process.argv.slice(2);
   const cmd = args[0] ?? "plan";
+  if (cmd === "watch") {
+    const interval = Number(flag(args, "--interval") ?? 300);
+    for (;;) {
+      // Re-read each pass so repos ported later join the watch without a restart.
+      const repos = (JSON.parse(readFileSync(flag(args, "--repos-file") ?? "", "utf8")) as { repos: string[] }).repos;
+      const r = watchOnce(repos, { execute: args.includes("--execute") });
+      console.log(JSON.stringify({ watchPass: true, targets: r.length, at: new Date().toISOString() }));
+      if (args.includes("--once")) return;
+      spawnSync("sleep", [String(interval)]);
+    }
+  }
   if (cmd !== "plan" && cmd !== "run") {
-    console.error("usage: awai-repo-ci.mts plan|run (--pr org/repo#N | --repo org/repo --sha SHA) [--execute] [--publish] [--job id]");
+    console.error("usage: awai-repo-ci.mts plan|run (--pr org/repo#N | --repo org/repo --sha SHA) [--execute] [--publish] [--job id] | watch --repos-file F [--execute] [--once]");
     process.exit(2);
   }
   const target = resolveTarget(args);

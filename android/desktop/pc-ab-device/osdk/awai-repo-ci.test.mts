@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, repoCiStatusDescription, validateRepoCiSpec } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, pendingRepoCiJobs, repoCiStatusDescription, STALE_PENDING_MS, validateRepoCiSpec } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -58,4 +58,18 @@ test("repo CI receipt: success only when every step ran and passed", () => {
   assert.match(repoCiStatusDescription(ok), /receipt [0-9a-f]{16}/);
   assert.equal(buildRepoCiReceipt({ ...base, totalSteps: 2, steps: [{ id: "a", phase: "install", passed: true, exitCode: 0, durationMs: 1 }] }).state, "failure");
   assert.equal(buildRepoCiReceipt({ ...base, totalSteps: 1, steps: [], error: "x" }).state, "error");
+});
+
+test("watch: only jobs without a settled awai-vm status are owed; stale pending reruns", () => {
+  const now = Date.parse("2026-12-16T12:00:00Z");
+  const fresh = new Date(now - 60_000).toISOString();
+  const stale = new Date(now - STALE_PENDING_MS - 1).toISOString();
+  const statuses = [
+    { context: "awai-vm/web", state: "failure", updated_at: fresh },
+    { context: "awai-vm/web", state: "pending", updated_at: stale },
+    { context: "awai-vm/lint", state: "pending", updated_at: fresh },
+    { context: "awai-vm/e2e", state: "pending", updated_at: stale },
+    { context: "ci/other", state: "success", updated_at: fresh },
+  ];
+  assert.deepEqual(pendingRepoCiJobs(["web", "lint", "e2e", "unit"], statuses, now), ["e2e", "unit"]);
 });
