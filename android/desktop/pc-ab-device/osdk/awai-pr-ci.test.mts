@@ -1,21 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import {
-  AWAI_PR_CI_STATUS_CONTEXT,
-  buildReceipt,
-  buildSandboxRunArgs,
-  buildStatusPayload,
-  evaluateAdmission,
-  evaluateMergeEligibility,
-  evaluateRepoScope,
-  isGeneratorWorkflow,
-  AWAI_BOT_BRANCHES,
-  migrationPrBody,
-  parsePrRef,
-  redact,
-  type GadProbe,
-} from "./awai-pr-ci.mts";
+import { AWAI_BOT_BRANCHES, AWAI_PR_CI_STATUS_CONTEXT, buildReceipt, buildSandboxRunArgs, buildStatusPayload, evaluateAdmission, evaluateMergeEligibility, evaluateRepoScope, isGeneratorWorkflow, migrationPrBody, onlyConcurrencyRefused, parsePrRef, redact, type GadProbe } from "./awai-pr-ci.mts";
 import {
   classifyCheckRunFailure,
   detectGithubHostedRunners,
@@ -171,4 +157,12 @@ test("default-branch migration uses its own bot branch and an Awai-plane PR body
   const body = migrationPrBody("cloud-itonami/app-x");
   assert.match(body, /awai-vm\/osdk-check/);
   assert.match(body, /no force push/);
+});
+
+test("sweep retries only pure g5 concurrency refusals", () => {
+  const gates = (failed: string[]) => ["g1-owned-scope", "g3-memory-murakumo-headroom", "g5-concurrency"].map((id) => ({ id, passed: !failed.includes(id) }));
+  assert.equal(onlyConcurrencyRefused({ admission: { admitted: false, gates: gates(["g5-concurrency"]) } }), true);
+  assert.equal(onlyConcurrencyRefused({ admission: { admitted: false, gates: gates(["g5-concurrency", "g3-memory-murakumo-headroom"]) } }), false);
+  assert.equal(onlyConcurrencyRefused({ admission: { admitted: true, gates: gates([]) } }), false);
+  assert.equal(onlyConcurrencyRefused({ ok: true }), false);
 });
