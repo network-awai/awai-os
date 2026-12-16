@@ -4,6 +4,8 @@ Shared UI/domain and a development-signed, bundled catalog are also staged for N
 Never installs on a device. Outputs stay in the task's .agent-output directory by default.
 """
 import argparse, base64, hashlib, json, math, os, pathlib, shutil, subprocess, time, zipfile, re, urllib.parse
+import sys; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import store_keychain
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # AWAI-3882: the publisher is defined once in store/catalog-source/series-apps.json and
@@ -17,10 +19,10 @@ CLOSED_QA_PACKAGE = 'network.awai.store.qa'
 CLOSED_QA_HOST = 'awai-store-qa.invalid'
 # Public certificate fingerprint from the approved Store v16 release receipt.
 PRODUCTION_STORE_ROOT = 'a67d9d2cdadf353524d8b16c8f36d666a8d4004772d835994d1031ee2e347d6f'
-# AWAI-3775: development root and role keys, outside any repository (see store/keys/README.md).
+# AWAI-3775: development root and role keys, outside any repository (see store/keys/README.md). Since key list
+# sequence 3 (2026-12-17) they live in the 21mbp host keychain and never leave it (android/store_keychain.py);
+# the retired p12 files in this directory are refused as catalog keys.
 DEV_KEY_DIR=pathlib.Path.home()/'.android/awai-store-dev'
-DEV_CATALOG_KEYSTORE=DEV_KEY_DIR/'catalog.p12'
-DEV_KEY_PASSWORD=DEV_KEY_DIR/'password'
 DEFAULT_OUTPUT=ROOT/'.agent-output/android'
 ITONAMI_PACKAGE='network.itonami.app'
 # AWAI-3729: keep build-time pin validation aligned with OnlinePins.java / HostActivity.java / online.js.
@@ -375,7 +377,9 @@ def main():
     # AWAI-3775: the Store trusts a root and a root-signed key list; the catalog is signed by a listed catalog key,
     # not by the APK key. Without --key-list the Store pins the APK key for both, as before.
     ap.add_argument('--key-list', type=pathlib.Path, help='directory with store-root.der, keys.txt and keys.sig (android/key-list.py sign)')
-    ap.add_argument('--catalog-keystore', type=pathlib.Path, help='keystore of a catalog key listed in --key-list')
+    ap.add_argument('--catalog-keychain', help='label of a catalog key in the host keychain listed in --key-list '
+                    '(default without --catalog-keystore: the published catalog key, android/store_keychain.py)')
+    ap.add_argument('--catalog-keystore', type=pathlib.Path, help='keystore of a catalog key listed in --key-list (test lists)')
     ap.add_argument('--catalog-key-alias')
     ap.add_argument('--catalog-pass-env', help='name of the environment variable that holds the catalog keystore password')
     args=ap.parse_args()
@@ -476,7 +480,7 @@ def main():
         return run([args.java/'java','-cp',out,'SignCatalog',key,data,key_out,sig_out,*sign_catalog_key[1:]],**kw)
     # AWAI-3775: the Store trusts a root and a root-signed key list, and the bundled catalog is signed by a listed
     # catalog key, never by the APK key. Defaults: the published development list (store/keys/store-root.der and
-    # store/latest/keys-envelope.json) and the development catalog key in ~/.android/awai-store-dev.
+    # store/latest/keys-envelope.json) and the development catalog key in the host keychain (key list sequence 3).
     if not unsigned_output:
         if not args.key_list:
             args.key_list=out/'key-list';args.key_list.mkdir(exist_ok=True)
@@ -484,25 +488,28 @@ def main():
             published=json.loads((ROOT/'store/latest/keys-envelope.json').read_text())
             (args.key_list/'keys.txt').write_bytes(published['raw'].encode('ascii'))
             (args.key_list/'keys.sig').write_bytes(base64.b64decode(published['signature']))
+        if args.catalog_keychain and args.catalog_keystore:ap.error('give either --catalog-keychain or --catalog-keystore')
         if not args.catalog_keystore:
             if args.catalog_key_alias or args.catalog_pass_env:ap.error('--catalog-key-alias and --catalog-pass-env need --catalog-keystore')
-            if not DEV_CATALOG_KEYSTORE.is_file() or not DEV_KEY_PASSWORD.is_file():
-                raise SystemExit(f'missing the development catalog key {DEV_CATALOG_KEYSTORE}: see store/keys/README.md, or give --key-list and --catalog-keystore')
-            # Read into this process's environment only; SignCatalog reads it from there, never from the command line.
-            os.environ['AWAI_STORE_DEV_PASS']=DEV_KEY_PASSWORD.read_text().strip()
-            args.catalog_keystore,args.catalog_key_alias,args.catalog_pass_env=DEV_CATALOG_KEYSTORE,'catalog','AWAI_STORE_DEV_PASS'
-        if not (args.catalog_key_alias and args.catalog_pass_env):
-            ap.error('--catalog-keystore needs --catalog-key-alias and --catalog-pass-env')
-        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', args.catalog_pass_env) or not os.environ.get(args.catalog_pass_env):
-            ap.error('--catalog-pass-env takes the name of a set environment variable')
-        if args.catalog_keystore.resolve()==key.resolve() and args.catalog_key_alias==args.key_alias:
-            ap.error('the catalog key must not be the APK signing key')
+            if closed_qa or args.qa_itonami_only:ap.error('closed QA and --qa-itonami-only sign with an explicit --catalog-keystore')
+            # The published catalog key stays in the host keychain; only its public key and signatures come out.
+            args.catalog_keychain=store_keychain.label(args.catalog_keychain or store_keychain.DEFAULT_LABELS['catalog'])
+        else:
+            if args.catalog_keystore.resolve().is_relative_to(DEV_KEY_DIR.resolve()):
+                ap.error(f'the p12 files in {DEV_KEY_DIR} are retired (key list sequence 3); the catalog key is in the host keychain')
+            if not (args.catalog_key_alias and args.catalog_pass_env):
+                ap.error('--catalog-keystore needs --catalog-key-alias and --catalog-pass-env')
+            if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', args.catalog_pass_env) or not os.environ.get(args.catalog_pass_env):
+                ap.error('--catalog-pass-env takes the name of a set environment variable')
+            if args.catalog_keystore.resolve()==key.resolve() and args.catalog_key_alias==args.key_alias:
+                ap.error('the catalog key must not be the APK signing key')
         key_list=json.loads(run(['python3',ROOT/'android/key-list.py','verify','--dir',args.key_list],capture_output=True).stdout)
         if closed_qa:
             development_root = digest(ROOT/'store/keys/store-root.der')
             if key_list['root'] != args.closed_qa_root_sha256 or key_list['root'] in (development_root, PRODUCTION_STORE_ROOT):
                 ap.error('closed QA requires its pinned root, distinct from development and production')
         def catalog_sign(data,key_out,sig_out,**kw):
+            if args.catalog_keychain:return store_keychain.sign(args.catalog_keychain,data,key_out,sig_out)
             return run([args.java/'java','-cp',out,'SignCatalog',args.catalog_keystore,data,key_out,sig_out,args.catalog_key_alias,args.catalog_pass_env],**kw)
     fdroid_config = inherited_store_assets.get('fdroid-update.json') if args.unsigned_store_update else None
     if args.fdroid_update_config or fdroid_config is not None:

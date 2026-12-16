@@ -2,15 +2,18 @@
 """Sign the Store's latest-catalog pointer (AWAI-3662), with a pointer key from the Store's key list (AWAI-3775).
 
 Builds `itonami.store.latest.v1` from a pins file (same shape as android/online-pins.dev.json), signs it
-through SignCatalog and writes store/latest/pointer-envelope.json. The key's public key must be listed for the
-pointer role in the key list, which must itself verify (android/key-list.py verify). Defaults: the published
-list (store/keys/store-root.der, store/latest/keys-envelope.json) and the development pointer key in
-~/.android/awai-store-dev. Another key: --keystore, --key-alias and --keystore-pass-env NAME (the password is
+and writes store/latest/pointer-envelope.json. The key's public key must be listed for the pointer role in the
+key list, which must itself verify (android/key-list.py verify). Defaults: the published list
+(store/keys/store-root.der, store/latest/keys-envelope.json) and, since key list sequence 3, the pointer key in
+the 21mbp host keychain (--keychain, default awai-store-pointer-20261217), which never leaves the keychain
+(android/store_keychain.py). Another key: --keystore, --key-alias and --keystore-pass-env NAME (the password is
 read from that environment variable); another list: --key-list DIR. The sequence must be higher than the
 published one. Publishing happens by committing that file to main; the Store trusts it only after the
 signature and sequence checks in LatestPointer.java.
 """
 import argparse, base64, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, time
+
+import store_keychain
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'store/latest/pointer-envelope.json'
 LIFETIME = 30 * 24 * 60 * 60
@@ -19,21 +22,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--pins', type=pathlib.Path, default=ROOT / 'android/online-pins.dev.json')
     ap.add_argument('--sequence', type=int, required=True)
-    # AWAI-3775: the pointer is signed by a pointer key from the Store's key list. Defaults: the development pointer
-    # key in ~/.android/awai-store-dev and the published list (store/keys/store-root.der, store/latest/keys-envelope.json).
-    ap.add_argument('--keystore', type=pathlib.Path, default=pathlib.Path.home() / '.android/awai-store-dev/pointer.p12')
+    # AWAI-3775: the pointer is signed by a pointer key from the Store's key list. Defaults: the pointer key in the
+    # host keychain and the published list (store/keys/store-root.der, store/latest/keys-envelope.json).
+    ap.add_argument('--keychain', help='label of the pointer key in the host keychain (default: '
+                    + store_keychain.DEFAULT_LABELS['pointer'] + ' unless --keystore is given)')
+    ap.add_argument('--keystore', type=pathlib.Path, help='JKS or PKCS12 keystore instead of the keychain (test lists)')
     ap.add_argument('--key-alias', default='pointer')
-    ap.add_argument('--keystore-pass-env', help='name of the environment variable holding the keystore and key password; '
-                    'default for the development key: read from ~/.android/awai-store-dev/password')
+    ap.add_argument('--keystore-pass-env', help='name of the environment variable holding the keystore and key password')
     ap.add_argument('--key-list', type=pathlib.Path, help='directory with the verified key list; default: the published list')
     ap.add_argument('--out', type=pathlib.Path, default=OUT, help='where to write the envelope (default: the published store/latest/pointer-envelope.json)')
     ap.add_argument('--java', type=pathlib.Path, default=pathlib.Path('/opt/homebrew/opt/openjdk/bin'))
     a = ap.parse_args()
-    dev = pathlib.Path.home() / '.android/awai-store-dev'
-    if a.keystore_pass_env is None and a.keystore == dev / 'pointer.p12':
-        if not (dev / 'password').is_file(): sys.exit(f'missing the development pointer key in {dev}: see store/keys/README.md')
-        os.environ['AWAI_STORE_DEV_PASS'] = (dev / 'password').read_text().strip()
-        a.keystore_pass_env = 'AWAI_STORE_DEV_PASS'
+    if a.keystore and a.keychain: ap.error('give either --keychain or --keystore')
+    if not a.keystore: a.keychain = store_keychain.label(a.keychain or store_keychain.DEFAULT_LABELS['pointer'])
     if a.keystore_pass_env is not None and not (re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', a.keystore_pass_env) and os.environ.get(a.keystore_pass_env)):
         ap.error('--keystore-pass-env takes the name of a set environment variable')
     key_args = [a.key_alias] + ([a.keystore_pass_env] if a.keystore_pass_env else [])
@@ -58,10 +59,13 @@ def main():
                       'expiresAt': now + LIFETIME, 'pins': pins}, separators=(',', ':'), ensure_ascii=False)
     with tempfile.TemporaryDirectory() as t:
         t = pathlib.Path(t)
-        subprocess.run([a.java / 'javac', '-d', t, ROOT / 'android/SignCatalog.java'], check=True)
         (t / 'raw').write_text(raw, encoding='utf-8')
-        fp = subprocess.run([a.java / 'java', '-cp', t, 'SignCatalog', a.keystore, t / 'raw', t / 'key.der', t / 'sig', *key_args],
-                            check=True, capture_output=True, text=True).stdout.strip()
+        if a.keychain:
+            store_keychain.sign(a.keychain, t / 'raw', t / 'key.der', t / 'sig')
+        else:
+            subprocess.run([a.java / 'javac', '-d', t, ROOT / 'android/SignCatalog.java'], check=True)
+            subprocess.run([a.java / 'java', '-cp', t, 'SignCatalog', a.keystore, t / 'raw', t / 'key.der', t / 'sig', *key_args],
+                           check=True, capture_output=True, text=True)
         key_id = hashlib.sha256((t / 'key.der').read_bytes()).hexdigest()
         if key_id not in listed: sys.exit(f'key {key_id} is not listed for the pointer role; refusing to publish')
         fp = key_id
