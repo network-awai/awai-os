@@ -34,6 +34,10 @@ Both print JSON. The full snapshot is `~/Library/Application Support/network.ito
 
 Look at a directory before you delete it. If the rule and what you see disagree, leave it and say so.
 
+## Evidence of merged work: second copy in B2, then release
+
+Evidence (`.agent-output/`) is never deleted while it is the only copy. When its issue's PR is merged, `node supervisor/offload.mts upload <dir> --label NAME --issue KEY --pr URL` copies every file to the owned Backblaze B2 evidence bucket `workspace-cleanup-evidence` (never R2) as `cas/sha256/<aa>/<sha256>`, reads each object's SHA-1 and SHA-256 back, and uploads a manifest `manifests/NAME.tsv` that it downloads and compares byte for byte. Key material (by name: keystores, `.p12`, `.key`, `id_*`, `.env*`, `*secret*`; or by content: a PEM private-key block) and unreadable files are held: they never leave the host and are never deleted. The result is the `EvidenceSecondCopy` object in `latest.json` under `secondCopies`. `release` then deletes only files whose object verified and that have not changed since (size and mtime), and it refuses to run if any upload or the manifest read-back failed. Unmerged or closed-unmerged work: keep.
+
 ## Never
 
 Evidence (`.agent-output/`), VM images and disks (Lima, Cuttlefish, AVD), model weights, Yataverse CAS blocks and archive catalogs, sessions and agent settings, databases, credentials, user documents, the only copy of anything, a worktree or folder with a running process, the worker slots in gad's `/dev/shm`, Murakumo, Splash or DFlash2 inference and their models, port 8788, or `/Volumes/261201` on jacob (TCC). Never force-push, never `git worktree remove --force`, and never drop a stash another session made unless `safe` shows its tree is in a pushed commit.
