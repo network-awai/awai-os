@@ -232,6 +232,18 @@ def run_host_unit_tests(javac: str):
         )
         sys.stdout.write(res.stdout)
         sys.stderr.write(res.stderr)
+        if res.returncode != 0:
+            return False
+    # AWAI-4361 items 2 and 3: runtime launch spec and supervisor.
+    sup_test = str(TEST_DIR / "RuntimeSupervisorTest.java")
+    with tempfile.TemporaryDirectory(prefix="awai-inference-broker-supervisor-") as tmp:
+        subprocess.run([javac, "-Xlint:all", "-Werror", "-d", tmp, *core_files, sup_test], check=True)
+        res = subprocess.run(
+            [java, "-cp", tmp, "network.awai.inference.broker.RuntimeSupervisorTest"],
+            capture_output=True, text=True, timeout=120,
+        )
+        sys.stdout.write(res.stdout)
+        sys.stderr.write(res.stderr)
         return res.returncode == 0
 
 
