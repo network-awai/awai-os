@@ -10,6 +10,8 @@ import {
   evaluateMergeEligibility,
   evaluateRepoScope,
   isGeneratorWorkflow,
+  AWAI_BOT_BRANCHES,
+  migrationPrBody,
   parsePrRef,
   redact,
   type GadProbe,
@@ -160,4 +162,13 @@ test("generator workflow fingerprint and secret redaction", () => {
   assert.equal(isGeneratorWorkflow("name: CI\nruns-on: ubuntu-latest"), false);
   const fake = ["gh", "p_", "abcdefghijklmnopqrstuvwxyz0123"].join("");
   assert.equal(redact(`token ${fake}`), "token [REDACTED]");
+});
+
+test("default-branch migration uses its own bot branch and an Awai-plane PR body", () => {
+  assert.ok(AWAI_BOT_BRANCHES.has("bot/awai-ci-plane"));
+  assert.ok(AWAI_BOT_BRANCHES.has("bot/ontologic-osdk"));
+  assert.ok(!AWAI_BOT_BRANCHES.has("main"));
+  const body = migrationPrBody("cloud-itonami/app-x");
+  assert.match(body, /awai-vm\/osdk-check/);
+  assert.match(body, /no force push/);
 });
