@@ -145,6 +145,13 @@ public abstract class HostActivity extends Activity {
                 parsedEgress != null ? parsedEgress : SagiBougyoGaibuShokai.HogoEgressMode.REVIEWED_HYBRID);
         try {
             File kikenSnap = KikenSaitoSnapshot.resolveSnapshotFile(getFilesDir());
+            try {
+                // kiken-saito-delta/v1 (AWAI-4497): local-only, fail-closed; a rejected delta
+                // leaves the active verified snapshot untouched.
+                new KikenSaitoDeltaStore(getFilesDir()).applyPendingLocalDelta();
+            } catch (Exception deltaRejected) {
+                android.util.Log.e("AwaiKikenSaito", "kiken-saito delta rejected: " + deltaRejected.getMessage());
+            }
             if (kikenSnap.isFile()) {
                 kikenSaitoGuard = KikenSaitoWebViewGuard.loadFromFilesDir(getFilesDir());
                 kikenSaitoKanshi = new KikenSaitoWebViewKanshi(kikenSaitoGuard);

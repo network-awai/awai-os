@@ -79,7 +79,7 @@ public final class KikenSaitoWebViewGuard {
         }
     }
 
-    private final KikenSaitoSnapshot snapshot;
+    private KikenSaitoSnapshot snapshot;
     private final Map<String, KikenSaitoHantei.HanteiResult> pendingInterstitials =
             new HashMap<String, KikenSaitoHantei.HanteiResult>();
     private final Set<String> confirmedOverrideCanonicalUrls = new HashSet<String>();
@@ -104,8 +104,23 @@ public final class KikenSaitoWebViewGuard {
         return new KikenSaitoWebViewGuard(KikenSaitoSnapshot.loadFromFilesDir(filesDir));
     }
 
-    public KikenSaitoSnapshot getSnapshot() {
+    public synchronized KikenSaitoSnapshot getSnapshot() {
         return snapshot;
+    }
+
+    /**
+     * Swaps in a snapshot produced by {@link KikenSaitoDeltaApplier} (all five
+     * {@code kiken-saito-delta/v1} steps passed). The previous snapshot stays active on any failure.
+     */
+    public synchronized void swapVerifiedSnapshot(KikenSaitoDeltaApplier.AppliedDelta applied) {
+        if (applied == null || applied.targetSnapshot == null) {
+            throw new IllegalArgumentException("Verified AppliedDelta is required");
+        }
+        if (!applied.baseSnapshotSha256.equals(snapshot.snapshotSha256)) {
+            throw new KikenSaitoDeltaApplier.DeltaRejectedException(
+                    2, "BASE_SHA256_MISMATCH", "Delta was applied to a snapshot that is not active");
+        }
+        this.snapshot = applied.targetSnapshot;
     }
 
     /**
