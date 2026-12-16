@@ -13,7 +13,7 @@ main.manager .generate{grid-column:1/-1}
 .model-row .name{color:var(--text);font-size:1.125rem;font-weight:500;margin:0}
 .model-row .detail{margin:0;font-size:.875rem}
 .badge{border-radius:999px;padding:.25rem .75rem;font-size:.8125rem;font-weight:500;white-space:nowrap}
-.badge.comfortable{background:var(--tonal);color:#1b2f57}
+.badge.comfortable{background:var(--tonal);color:var(--awai-primary,#1b2f57)}
 .badge.tight{background:transparent;color:inherit;border:1.5px solid #85817d}
 .badge.no-fit{background:#5a1c1f;color:#fff}
 .badge.unknown{border:1.5px dashed #85817d;color:inherit}
