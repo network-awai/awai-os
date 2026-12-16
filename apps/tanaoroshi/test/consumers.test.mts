@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { classify, consumersOf, diff, leaves, parseProbe, PROBE_SCRIPT, refConsumers, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
+
+const G = 1024 ** 3;
+const base = { bytes: 10 * G, ageHours: 100, merged: null, liveAgent: false, uniqueWip: null, regenerable: false, protectedBy: null } as const;
+
+test("the path rules: protected kinds come before caches, evidence before everything", () => {
+  assert.equal(classify("/Users/a/github/wt/codex/x/.agent-output/local-signing").kind, "evidence");
+  assert.equal(classify("/Users/a/.gitlibs/libs").kind, "cache");
+  assert.equal(classify("/Users/a/Library/Caches/Google").regenerable, true);
+  assert.equal(classify("/home/gad/.cache/huggingface").kind, "model");
+  assert.equal(classify("/Users/node/Library/Application Support/yataverse-lan").kind, "cas");
+  assert.equal(classify("/Users/a/.lima").kind, "vm");
+  assert.equal(classify("/Users/a/.codex").protectedBy !== null, true);
+  assert.equal(classify("/home/gad/awai-desktop-e0b6e768/src/out").kind, "build");
+  assert.equal(classify("/Users/a/github/wt/codex/task").kind, "worktree");
+  assert.equal(classify("/Users/a/somewhere").kind, "other");
+});
+
+test("score: protected, live or unique work is 0; unknown work needs a look (30 at most); merged and regenerable count", () => {
+  assert.equal(score({ ...base, protectedBy: "x" }), 0);
+  assert.equal(score({ ...base, liveAgent: true, regenerable: true }), 0);
+  assert.equal(score({ ...base, uniqueWip: true, merged: true }), 0);
+  assert.equal(score({ ...base, bytes: 100 * G, ageHours: 1000 }), 30);
+  assert.equal(score({ ...base, regenerable: true }), 10 + 8 + 10);
+  assert.equal(score({ ...base, bytes: 100 * G, ageHours: 1000, merged: true, uniqueWip: false, regenerable: true }), 100);
+});
+
+test("safe: caches and build output when regenerable; worktrees, stashes and branches only merged, without unique work, 48 hours idle", () => {
+  const c = (o: Partial<Consumer>) => ({ host: "mac", volume: "mac", path: "/p", kind: "cache", basis: "", ...base, ...o }) as Omit<Consumer, "id" | "score" | "safe">;
+  assert.equal(safe(c({ regenerable: true })), true);
+  assert.equal(safe(c({ regenerable: true, liveAgent: true })), false);
+  assert.equal(safe(c({ kind: "worktree", merged: true, uniqueWip: false })), true);
+  assert.equal(safe(c({ kind: "worktree", merged: true, uniqueWip: false, ageHours: 47 })), false);
+  assert.equal(safe(c({ kind: "worktree", merged: true, uniqueWip: null })), false);
+  assert.equal(safe(c({ kind: "worktree", merged: false, uniqueWip: false })), false);
+  assert.equal(safe(c({ kind: "vm", regenerable: false, protectedBy: "owner" })), false);
+  assert.equal(safe(c({ kind: "other", uniqueWip: false })), false);
+});
+
+test("what a directory holds outside its listed children becomes its own (files) consumer", () => {
+  const out = ["#vol\t943000000\t60000000\t/", `${3 * 1048576}\t0\t/v`, `${1048576}\t0\t/v/a`].join("\n");
+  const cs = consumersOf("gad", parseProbe("gad", out), Date.now());
+  assert.deepEqual(cs.map((c) => [c.path, c.bytes / G]), [["/v/a", 1], ["/v/(files)", 2]]);
+});
+
+test("leaves keep the deepest entries so bytes are counted once", () => {
+  const xs = [{ host: "a", path: "/x" }, { host: "a", path: "/x/y" }, { host: "a", path: "/xz" }, { host: "b", path: "/x" }];
+  assert.deepEqual(leaves(xs).map((x) => `${x.host}${x.path}`), ["a/x/y", "a/xz", "b/x"]);
+});
+
+test("volumes: macOS Data stands for /, the external SSD is extreme, bind mounts and overlays go", () => {
+  const v = (mount: string, sizeGiB = 900, freeGiB = 50) => ({ id: mount, host: "h", mount, sizeGiB, freeGiB });
+  const mac = volumes("mac", [v("/"), v("/System/Volumes/Data"), v("/Volumes/Extreme SSD", 1900, 60)]);
+  assert.deepEqual(mac.map((x) => [x.id, x.mount]), [["mac", "/"], ["extreme", "/Volumes/Extreme SSD"]]);
+  const gad = volumes("gad", [v("/"), v("/home/gad/w/source"), v("/home/gad/w/nbd", 508, 373), v("/var/lib/docker/rootfs/overlayfs/1", 10, 1)]);
+  assert.deepEqual(gad.map((x) => x.id), ["gad", "gad:/home/gad/w/nbd"]);
+});
+
+test("a probe becomes consumers, with a running process inside marking it live", () => {
+  const out = ["#vol\t943000000\t60000000\t/", "1048576\t1700000000\t/home/gad/.cache", "2097152\t1700000000\t/home/gad/w/task", "#cwd\t/home/gad/w/task/src"].join("\n");
+  const p = parseProbe("gad", out), cs = consumersOf("gad", p, 1700000000000 + 72 * 3.6e6);
+  assert.equal(p.volumes[0].id, "gad");
+  const cache = cs.find((c) => c.path.endsWith(".cache"))!, task = cs.find((c) => c.path.endsWith("task"))!;
+  assert.deepEqual([cache.bytes, cache.ageHours, cache.safe, cache.volume], [G, 72, true, "gad"]);
+  assert.deepEqual([task.liveAgent, task.score, task.safe], [true, 0, false]);
+});
+
+test("Git state on the Mac makes a worktree safe only when merged, clean and idle", () => {
+  const out = ["#vol\t943000000\t60000000\t/System/Volumes/Data", "3145728\t0\t/Users/a/github/wt/codex/t"].join("\n");
+  const git = new Map([["/Users/a/github/wt/codex/t/repo", { merged: true, uniqueWip: false, busy: false, idleHours: 60 }]]);
+  const [w] = consumersOf("mac", parseProbe("mac", out), Date.now(), git);
+  assert.deepEqual([w.kind, w.merged, w.uniqueWip, w.ageHours, w.safe, w.volume], ["worktree", true, false, 60, true, "mac"]);
+  const [u] = consumersOf("mac", parseProbe("mac", out), Date.now(), new Map([["/Users/a/github/wt/codex/t/repo", { merged: true, uniqueWip: true, busy: false, idleHours: 60 }]]));
+  assert.deepEqual([u.safe, u.score], [false, 0]);
+});
+
+test("stashes are kept unless their tree is in a pushed commit; branches are safe once merged", () => {
+  const now = Date.now(), old = Math.floor(now / 1000) - 5 * 86400;
+  const cs = refConsumers("mac", "mac", now, [{ repo: "o/r", sha: "s1", at: old, subject: "WIP", inPushed: false }, { repo: "o/r", sha: "s2", at: old, subject: "x", inPushed: true }],
+    [{ repo: "o/r", name: "done", at: old, merged: true, unpushed: false }, { repo: "o/r", name: "wip", at: old, merged: false, unpushed: true }]);
+  assert.deepEqual(cs.map((c) => [c.kind, c.safe]), [["stash", false], ["stash", true], ["branch", true], ["branch", false]]);
+});
+
+test("diff: growth per consumer, new writers, and free space per volume", () => {
+  const c = (path: string, bytes: number) => ({ id: `mac:${path}`, host: "mac", volume: "mac", path, kind: "other", bytes } as Consumer);
+  const a: Snapshot = { at: "2026-12-16T00:00:00Z", hosts: [], volumes: [{ id: "mac", host: "mac", mount: "/", sizeGiB: 900, freeGiB: 30 }], consumers: [c("/a", G), c("/b", 5 * G), c("/gone", G)] };
+  const b: Snapshot = { at: "2026-12-16T02:00:00Z", hosts: [], volumes: [{ id: "mac", host: "mac", mount: "/", sizeGiB: 900, freeGiB: 20 }], consumers: [c("/a", 4 * G), c("/b", 5 * G), c("/new", 2 * G)] };
+  const d = diff(a, b);
+  assert.equal(d.hours, 2);
+  assert.deepEqual(d.writers.map((g) => [g.path, g.isNew]), [["/a", false], ["/new", true]]);
+  assert.deepEqual(d.growth.map((g) => g.path), ["/a", "/new"]);
+  assert.deepEqual(d.volumes, [{ id: "mac", freeGiB: 20, deltaFreeGiB: -10 }]);
+  assert.deepEqual(d.gone, [{ id: "mac:/gone", bytes: G }]);
+  assert.deepEqual(diff(null, b).writers, []);
+});
+
+test("the probe script walks each root once, keeps spaces in names, and skips what a deeper probe lists", () => {
+  const t = mkdtempSync(join(tmpdir(), "consumers-")), root = join(t, "Extreme SSD");
+  try {
+    for (const d of ["a/x", "b", "c d/e"]) mkdirSync(join(root, d), { recursive: true });
+    writeFileSync(join(root, "a/x/f"), Buffer.alloc(64 * 1024)); writeFileSync(join(t, "top"), "x");
+    const out = execFileSync("sh", ["-s", "--", `2|${root}`, `0|${t}/*`], { input: PROBE_SCRIPT, encoding: "utf8" });
+    const p = parseProbe("mac", out), paths = p.entries.map((e) => e.path.slice(t.length)).sort();
+    assert.deepEqual(paths, ["/Extreme SSD", "/Extreme SSD/a", "/Extreme SSD/a/x", "/Extreme SSD/b", "/Extreme SSD/c d", "/Extreme SSD/c d/e", "/top"]);
+    const cs = consumersOf("mac", p, Date.now()).map((c) => c.path.slice(t.length)).sort();
+    assert.deepEqual(cs, ["/Extreme SSD/a/x", "/Extreme SSD/b", "/Extreme SSD/c d/e", "/top"]);
+    assert.ok(p.entries.find((e) => e.path.endsWith("a/x"))!.bytes >= 64 * 1024);
+    assert.ok(p.volumes.length > 0 && p.cwds.length > 0);
+  } finally { rmSync(t, { recursive: true, force: true }); }
+});

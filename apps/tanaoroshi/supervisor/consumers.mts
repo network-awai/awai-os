@@ -1,0 +1,202 @@
+// Disk consumers (AWAI-4393, Bot item 1187): what takes the space on every volume of every host, a deterministic cleanup score
+// for each, and the growth since the previous snapshot. Recording only: nothing here removes anything.
+//
+//   node supervisor/supervisor.mts score [--host mac,extreme,gad,jacob,...]   collect, score, diff against the last snapshot, record
+//   node supervisor/supervisor.mts diff                                       the last two snapshots again, without collecting
+//
+// A consumer is a directory (worktree, cache, build output, VM disk, model, evidence, session, database, ...), a stash or a
+// local branch. Its score is 0 whenever anything protects it: a rule below, a running process inside it, or work that is
+// only here. Otherwise size, age, merged state and regenerability add up to at most 100. `safe` is the removal rule itself.
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+export type Kind = "worktree" | "stash" | "branch" | "cache" | "build" | "vm" | "model" | "cas" | "evidence" | "session" | "database" | "user" | "system" | "other";
+export type Volume = { id: string; host: string; mount: string; sizeGiB: number; freeGiB: number };
+export type Consumer = {
+  id: string; host: string; volume: string; path: string; kind: Kind; bytes: number; ageHours: number;
+  /** null: not known (no Git state was read). */
+  merged: boolean | null; liveAgent: boolean; uniqueWip: boolean | null;
+  regenerable: boolean; protectedBy: string | null; basis: string; score: number; safe: boolean;
+};
+export type Snapshot = { at: string; hosts: { host: string; reachable: boolean; error?: string }[]; volumes: Volume[]; consumers: Consumer[] };
+
+const GiB = 1024 ** 3;
+
+/** The path rules, first match wins. A protected kind always scores 0 and is never safe. */
+export const RULES: { re: RegExp; kind: Kind; regenerable: boolean; protectedBy?: string; basis: string }[] = [
+  { re: /\/\.agent-output(\/|$)/, kind: "evidence", regenerable: false, protectedBy: "AGENTS.md: preserve evidence in .agent-output", basis: "evidence" },
+  { re: /(\/\.lima|\/\.orbstack|\/\.android\/avd|\/Library\/Android|\/cuttlefish|\/vm[-._]|\/vm-qa|\/awai-pxe|\/\.awaivol|\/run\/qemu|\.(qcow2|img|raw|vmdk|iso)$)/i, kind: "vm", regenerable: false, protectedBy: "owner: VM images and disks stay", basis: "VM image or disk" },
+  { re: /(MurakumoInference|\/\.ollama|\/huggingface|\/models?(\/|$)|\.(gguf|safetensors)$|\/ComfyUI|\/cpt-clj|lora)/i, kind: "model", regenerable: false, protectedBy: "owner: model weights stay", basis: "model weights" },
+  { re: /(yataverse-lan|archive-catalog|\/blocks(\/|$))/, kind: "cas", regenerable: false, protectedBy: "Yataverse CAS blocks and archive catalogs (RF>=2)", basis: "content-addressed store" },
+  { re: /(\/\.codex|\/\.claude|\/\.gemini|\/\.orca|\/orca(\/|$)|Application Support\/(Claude|orca|Codex|network\.itonami\.tanaoroshi)|\/\.local\/state)/, kind: "session", regenerable: false, protectedBy: "agent sessions and settings", basis: "agent state" },
+  { re: /(\.(sqlite|db)$|\/var\/lib\/(docker|containerd|postgresql|mysql)|\/mithril|\/\.juicefs|\/Mobile Documents|\/Group Containers|\/Containers$)/, kind: "database", regenerable: false, protectedBy: "databases and app containers", basis: "database" },
+  { re: /\/(Pictures|Music|Movies|Documents|Desktop|Public|Downloads)(\/|$)/, kind: "user", regenerable: false, protectedBy: "user documents", basis: "user files" },
+  { re: /\/\.gitlibs\/libs(\/|$)/, kind: "cache", regenerable: true, basis: "tools.deps checkouts; regenerable when each commit is in ~/.gitlibs/_repos (check before removal)" },
+  { re: /(\/Library\/pnpm\/store|\/\.local\/share\/pnpm|\/\.npm(\/|$)|\/\.cargo\/registry|\/Library\/Caches(\/|$)|\/\.cache(\/|$)|\/DerivedData|\/nix\/store|\/\.gradle\/caches|\/\.cpcache)/, kind: "cache", regenerable: true, basis: "package-manager or application cache" },
+  { re: /\/(target|node_modules|\.next|\.wrangler|out|build-work)$/, kind: "build", regenerable: true, basis: "build output" },
+  { re: /\/github\/(wt|workspaces)\/[^/]+\/[^/]+$/, kind: "worktree", regenerable: false, basis: "task worktree or workspace" },
+  { re: /^\/(opt|usr|Applications|System|private\/var|var\/log|root\/\.(rustup|nvm))/, kind: "system", regenerable: false, protectedBy: "installed software", basis: "system or toolchain" },
+];
+
+export function classify(path: string): { kind: Kind; regenerable: boolean; protectedBy: string | null; basis: string } {
+  const r = RULES.find((x) => x.re.test(path));
+  return r ? { kind: r.kind, regenerable: r.regenerable, protectedBy: r.protectedBy ?? null, basis: r.basis } : { kind: "other", regenerable: false, protectedBy: null, basis: "no rule" };
+}
+
+/** 0 to 100. Size gives up to 40 (1 point a GiB), age up to 30 (2 a day), merged 20, regenerable 10. Protected, live or unique: 0.
+ *  What is neither regenerable nor known to hold no unique work stays at 30 or less: it needs a look, not a removal. */
+export function score(c: Pick<Consumer, "bytes" | "ageHours" | "merged" | "liveAgent" | "uniqueWip" | "regenerable" | "protectedBy">): number {
+  if (c.protectedBy || c.liveAgent || c.uniqueWip) return 0;
+  const size = Math.min(40, Math.floor(c.bytes / GiB)), age = Math.min(30, Math.floor(c.ageHours / 12));
+  const total = size + age + (c.merged ? 20 : 0) + (c.regenerable ? 10 : 0);
+  return !c.regenerable && c.uniqueWip !== false ? Math.min(30, total) : total;
+}
+
+/** The removal rule. A worktree, stash or branch must be merged (or in a pushed commit) with no unique work, idle 48 hours. */
+export function safe(c: Omit<Consumer, "safe" | "score" | "id">): boolean {
+  if (c.protectedBy || c.liveAgent || c.uniqueWip !== false && !c.regenerable) return false;
+  if (c.kind === "cache" || c.kind === "build") return c.regenerable && c.ageHours >= 1;
+  if (c.kind === "worktree" || c.kind === "stash" || c.kind === "branch") return c.merged === true && c.uniqueWip === false && c.ageHours >= 48;
+  return false;
+}
+
+/** Keep the deepest entries: a directory whose descendant is also listed would count the same bytes twice. */
+export function leaves<T extends { host: string; path: string }>(xs: T[]): T[] {
+  const byHost = new Map<string, string[]>();
+  for (const x of xs) byHost.set(x.host, [...(byHost.get(x.host) ?? []), x.path]);
+  return xs.filter((x) => !(byHost.get(x.host) ?? []).some((p) => p !== x.path && p.startsWith(x.path + "/")));
+}
+
+/** The volume a path lies on: the longest mount that holds it. */
+export function volumeOf(vs: Volume[], host: string, path: string): string {
+  return vs.filter((v) => v.host === host && (path === v.mount || path.startsWith(v.mount.replace(/\/$/, "") + "/"))).sort((a, b) => b.mount.length - a.mount.length)[0]?.id ?? `${host}:?`;
+}
+
+export type Growth = { id: string; host: string; volume: string; path: string; kind: Kind; bytes: number; deltaBytes: number; bytesPerHour: number; isNew: boolean; writer: boolean };
+/** A writer: grew 1 GiB an hour or more, or is new and holds 1 GiB or more. */
+export function diff(prev: Snapshot | null, next: Snapshot) {
+  const hours = prev ? Math.max(1 / 60, (Date.parse(next.at) - Date.parse(prev.at)) / 3.6e6) : null;
+  const old = new Map((prev?.consumers ?? []).map((c) => [c.id, c]));
+  const growth: Growth[] = next.consumers.map((c) => {
+    const o = old.get(c.id), delta = o ? c.bytes - o.bytes : prev ? c.bytes : 0, rate = hours ? delta / hours : 0;
+    const isNew = !!prev && !o;
+    return { id: c.id, host: c.host, volume: c.volume, path: c.path, kind: c.kind, bytes: c.bytes, deltaBytes: delta, bytesPerHour: Math.round(rate), isNew, writer: !!prev && (rate >= GiB || (isNew && c.bytes >= GiB)) };
+  });
+  const gone = prev ? prev.consumers.filter((c) => !next.consumers.some((n) => n.id === c.id)).map((c) => ({ id: c.id, bytes: c.bytes })) : [];
+  const oldVol = new Map((prev?.volumes ?? []).map((v) => [v.id, v]));
+  const volumes = next.volumes.map((v) => ({ id: v.id, freeGiB: v.freeGiB, deltaFreeGiB: oldVol.has(v.id) ? Math.round((v.freeGiB - oldVol.get(v.id)!.freeGiB) * 10) / 10 : null }));
+  return { from: prev?.at ?? null, to: next.at, hours: hours && Math.round(hours * 100) / 100, volumes,
+    growth: growth.filter((g) => g.deltaBytes !== 0).sort((a, b) => b.deltaBytes - a.deltaBytes), writers: growth.filter((g) => g.writer).sort((a, b) => b.bytesPerHour - a.bytesPerHour), gone };
+}
+
+/** Where to look on each kind of host: "depth|glob". Depth 0 is the entry itself. Globs are expanded by the host's shell. */
+export const PROBES: Record<string, string[]> = {
+  mac: ["2|~/github/wt", "2|~/github/workspaces", "0|~/github/*", "0|~/.[!.]*", "0|~/*", "1|~/Library", "1|~/Library/Application Support", "1|~/Library/Caches", "0|~/.gitlibs/libs", "0|~/.gitlibs/_repos", "0|/opt/homebrew"],
+  extreme: ["2|/Volumes/Extreme SSD"],
+  gad: ["2|/home/gad/github/workspaces", "0|/home/gad/*", "0|/home/gad/.[!.]*", "1|/home/gad/awai-desktop-e0b6e768/src", "0|/root/.[!.]*", "1|/var/lib", "0|/nix/store", "0|/var/log"],
+  mini: ["2|~/github", "0|~/*", "0|~/.[!.]*", "1|~/Library", "1|~/Library/Application Support", "1|~/Library/Caches", "0|/opt/homebrew"],
+};
+
+/** POSIX sh run on the host (darwin or Linux): volumes, then "KiB<TAB>mtime<TAB>path" per entry, then the cwd of every process. */
+export const PROBE_SCRIPT = String.raw`
+IFS='
+'
+TAB=$(printf '\t')
+deep=''
+for spec in "$@"; do d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
+  case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
+  [ "$d" -gt 0 ] && for root in $g; do deep="$deep$root
+"; done
+done
+df -Pk 2>/dev/null | awk 'NR>1 && $2>10000000 && $6 !~ /^\/(System\/Volumes\/(VM|Preboot|Update|xarts|iSCPreboot|Hardware)|dev|run|boot|snap)/ {m=$6; for(i=7;i<=NF;i++) m=m" "$i; print "#vol\t"$2"\t"$4"\t"m}'
+for spec in "$@"; do
+  d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
+  case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
+  for root in $g; do
+    [ -e "$root" ] || continue
+    [ -L "$root" ] && continue
+    case "$root" in */.|*/..) continue;; esac
+    # an entry that a deeper probe lists (or holds) is not walked twice
+    [ "$d" = 0 ] && printf %s "$deep" | awk -v r="$root" '$0==r || index($0, r"/")==1 {f=1} END {exit !f}' && continue
+    du -xk -d "$d" "$root" 2>/dev/null | awk -F'\t' -v d="$d" -v r="$root" '{rel=substr($2, length(r)+2); n=(rel=="" ? 0 : split(rel, a, "/")); if (n<=d) print $1"\t"$2}' |
+    while IFS="$TAB" read -r k p; do m=$(stat -c %Y "$p" 2>/dev/null || stat -f %m "$p" 2>/dev/null); printf '%s\t%s\t%s\n' "$k" "$m" "$p"; done
+  done
+done
+if [ -d /proc/1 ]; then for c in /proc/[0-9]*/cwd; do l=$(readlink "$c" 2>/dev/null) && printf '#cwd\t%s\n' "$l"; done | sort -u
+else lsof -a -d cwd -Fn 2>/dev/null | sed -n 's/^n/#cwd	/p' | sort -u; fi
+`;
+
+export type Probe = { volumes: Volume[]; entries: { path: string; bytes: number; mtime: number }[]; cwds: string[] };
+export function parseProbe(host: string, out: string): Probe {
+  const vs: Volume[] = [], entries: Probe["entries"] = [], cwds: string[] = [];
+  for (const line of out.split("\n")) {
+    const f = line.split("\t");
+    if (f[0] === "#vol" && f.length >= 4) vs.push({ id: f[3], host, mount: f[3], sizeGiB: Math.round((Number(f[1]) / 1048576) * 10) / 10, freeGiB: Math.round((Number(f[2]) / 1048576) * 10) / 10 });
+    else if (f[0] === "#cwd" && f[1]) cwds.push(f[1]);
+    else if (f.length >= 3 && /^\d+$/.test(f[0])) entries.push({ bytes: Number(f[0]) * 1024, mtime: Number(f[1]) || 0, path: f.slice(2).join("\t") });
+  }
+  return { volumes: volumes(host, vs), entries, cwds };
+}
+
+/** Make one host's consumers from a probe. `git` adds what is known of worktrees on that host (only the Mac for now). */
+export function consumersOf(host: string, p: Probe, now: number, git: Map<string, { merged: boolean; uniqueWip: boolean; busy: boolean; idleHours: number }> = new Map()): Consumer[] {
+  const seen = new Set<string>();
+  const all = p.entries.filter((e) => !seen.has(e.path) && (seen.add(e.path), true)), at = new Map(all.map((e) => [e.path, e]));
+  // A listed directory with listed children keeps, as "(files)", what lies in it outside them, when that is 64 MiB or more.
+  const kids = new Map<string, number>();
+  for (const e of all) { const parent = e.path.slice(0, e.path.lastIndexOf("/")); if (at.has(parent)) kids.set(parent, (kids.get(parent) ?? 0) + e.bytes); }
+  const rest = [...kids].map(([path, sum]) => ({ ...at.get(path)!, path: `${path}/(files)`, bytes: at.get(path)!.bytes - sum })).filter((e) => e.bytes >= 64 << 20);
+  const raw = [...all, ...rest];
+  return leaves(raw.map((e) => ({ ...e, host }))).map((e) => {
+    const r = classify(e.path), live = p.cwds.some((c) => c === e.path || c.startsWith(e.path + "/"));
+    const inside = [...git.entries()].filter(([w]) => w === e.path || w.startsWith(e.path + "/")).map(([, v]) => v);
+    const known = inside.length > 0;
+    const ageHours = Math.max(0, Math.round(known ? Math.min(...inside.map((v) => v.idleHours)) : (now - e.mtime * 1000) / 3.6e6));
+    const base = { host, volume: volumeOf(p.volumes, host, e.path), path: e.path, kind: r.kind, bytes: e.bytes, ageHours,
+      merged: known ? inside.every((v) => v.merged) : null, liveAgent: live || inside.some((v) => v.busy), uniqueWip: known ? inside.some((v) => v.uniqueWip) : null,
+      regenerable: r.regenerable, protectedBy: r.protectedBy, basis: r.basis };
+    return { id: `${host}:${e.path}`, ...base, score: score(base), safe: safe(base) };
+  });
+}
+
+export type Stash = { repo: string; sha: string; at: number; subject: string; inPushed: boolean };
+export type Branch = { repo: string; name: string; at: number; merged: boolean; unpushed: boolean };
+/** Stashes and local branches: no bytes of their own, but they keep objects alive and are part of the cleanup order. */
+export function refConsumers(host: string, volume: string, now: number, stashes: Stash[], branches: Branch[]): Consumer[] {
+  const make = (path: string, kind: Kind, at: number, merged: boolean, uniqueWip: boolean, basis: string): Consumer => {
+    const base = { host, volume, path, kind, bytes: 0, ageHours: Math.max(0, Math.round((now - at * 1000) / 3.6e6)), merged, liveAgent: false, uniqueWip, regenerable: false, protectedBy: null, basis };
+    return { id: `${host}:${path}`, ...base, score: score(base), safe: safe(base) };
+  };
+  return [...stashes.map((s) => make(`${s.repo}#stash:${s.sha}`, "stash", s.at, s.inPushed, !s.inPushed, s.inPushed ? "stash tree equals a pushed commit" : `stash: ${s.subject.slice(0, 80)}`)),
+    ...branches.map((b) => make(`${b.repo}#branch:${b.name}`, "branch", b.at, b.merged, b.unpushed && !b.merged, b.merged ? "branch merged into origin's default" : "branch not merged"))];
+}
+
+/** What the score command looks at: this Mac, its external SSD (a probe of its own, being slow), gad and the Lab LAN Mac minis. */
+export function hosts(): { id: string; host: string; ssh: string | null; probes: string[]; minutes: number }[] {
+  const out = [{ id: "mac", host: "mac", ssh: null, probes: PROBES.mac, minutes: 30 }, { id: "extreme", host: "mac", ssh: null, probes: PROBES.extreme, minutes: 120 }, { id: "gad", host: "gad", ssh: "gad", probes: PROBES.gad, minutes: 30 }];
+  const file = join(homedir(), ".config/yataverse/fleet-nodes.json");
+  if (existsSync(file)) for (const n of JSON.parse(readFileSync(file, "utf8")).nodes ?? []) if (n.enabled !== false && n.sshHost) out.push({ id: n.id, host: n.id, ssh: n.sshHost, probes: PROBES.mini, minutes: 30 });
+  return out;
+}
+
+/** Volume ids: a host's data volume is the host itself, the Mac's external SSD is "extreme", anything else host:mount.
+ *  On macOS /System/Volumes/Data holds /Users through firmlinks, so it takes "/" for matching and the sealed "/" goes. */
+export function volumes(host: string, vs: Volume[]): Volume[] {
+  const data = vs.find((v) => v.mount === "/System/Volumes/Data");
+  const named = vs.filter((v) => !(data && v.mount === "/")).map((v) => {
+    const id = v.mount === "/System/Volumes/Data" || v.mount === "/" ? host : v.mount === "/Volumes/Extreme SSD" ? "extreme" : `${host}:${v.mount}`;
+    return { ...v, id, mount: v.mount === "/System/Volumes/Data" ? "/" : v.mount };
+  });
+  // A bind mount (or a container's overlay) of a filesystem already listed shows the same size and free space under it.
+  const same = (v: Volume) => named.some((o) => o !== v && o.mount.length < v.mount.length && (o.mount === "/" || v.mount.startsWith(o.mount + "/")) && o.sizeGiB === v.sizeGiB && o.freeGiB === v.freeGiB);
+  return named.filter((v) => !same(v) && !/^\/var\/lib\/(docker|containerd)\//.test(v.mount));
+}
+
+/** What goes into latest.json: per-volume totals and the consumers that matter most. */
+export function summary(s: Snapshot, d: ReturnType<typeof diff>, top = 25) {
+  const per = (v: Volume) => { const cs = s.consumers.filter((c) => c.volume === v.id); return { ...v, consumers: cs.length, safeBytes: cs.filter((c) => c.safe).reduce((a, c) => a + c.bytes, 0), protectedBytes: cs.filter((c) => c.protectedBy).reduce((a, c) => a + c.bytes, 0) }; };
+  return { at: s.at, hosts: s.hosts, volumes: s.volumes.map(per), top: [...s.consumers].filter((c) => c.score > 0).sort((a, b) => b.score - a.score || b.bytes - a.bytes).slice(0, top),
+    largestProtected: [...s.consumers].filter((c) => c.protectedBy).sort((a, b) => b.bytes - a.bytes).slice(0, top).map((c) => ({ id: c.id, bytes: c.bytes, kind: c.kind, protectedBy: c.protectedBy })),
+    diff: { from: d.from, to: d.to, hours: d.hours, volumes: d.volumes, writers: d.writers.slice(0, top), growth: d.growth.slice(0, top) } };
+}
