@@ -14,14 +14,24 @@ import app.tauri.plugin.Plugin
 import java.util.UUID
 import java.io.File
 import org.json.JSONObject
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
 
 /** Foreground local microphone/playback adapter. No URLs, files, provider changes or remote grants. */
 @TauriPlugin(permissions=[Permission(strings=[Manifest.permission.RECORD_AUDIO],alias="microphone")])
 class SpeechPlugin(private val owner:Activity):Plugin(owner){
- private val worker=Executors.newSingleThreadExecutor()
+ // One executor per plugin lifetime window. A configuration change (font_scale, resize) can run
+ // onDestroy more than once on the same plugin; work submitted afterwards must not crash the UI thread
+ // with RejectedExecutionException (S65-D1 / S66-D1). A shut-down executor is replaced on the next use.
+ private val workerLock=Any()
+ private var worker:ExecutorService=Executors.newSingleThreadExecutor()
+ private fun submit(task:()->Unit):Boolean=synchronized(workerLock){
+  if(worker.isShutdown)worker=Executors.newSingleThreadExecutor()
+  try{worker.execute{task()};true}catch(_:RejectedExecutionException){false}
+ }
  private val busy=AtomicBoolean(false)
  private val cancelled=AtomicBoolean(true)
  private val epoch=java.util.concurrent.atomic.AtomicInteger(0)
@@ -55,7 +65,7 @@ class SpeechPlugin(private val owner:Activity):Plugin(owner){
  private fun active(t:String){check(t.isNotEmpty()&&t==token&&!cancelled.get()&&SystemClock.elapsedRealtime()<until){"speech-session-ended"}}
  private fun stop(){epoch.incrementAndGet();cancelled.set(true);token="";until=0;try{recorder?.stop()}catch(_:Exception){};try{player?.pause();player?.flush()}catch(_:Exception){}}
  override fun onPause(activity:AppCompatActivity){stop()}
- override fun onDestroy(activity:AppCompatActivity){stop();worker.execute{engine?.close();engine=null};worker.shutdown()}
+ override fun onDestroy(activity:AppCompatActivity){stop();synchronized(workerLock){if(!worker.isShutdown){try{worker.execute{engine?.close();engine=null}}catch(_:RejectedExecutionException){};worker.shutdown()}}}
  @Command fun operation(invoke:Invoke){
   val a=invoke.getArgs();val action=a.optString("action")
   if(action=="stop"){stop();invoke.resolve(result().put("stopped",true));return}
@@ -71,7 +81,7 @@ class SpeechPlugin(private val owner:Activity):Plugin(owner){
   val t=a.optString("token")
   try{active(t);require(a.optString("botId")==boundBot&&a.optString("sessionId")==boundSession);if(!owner.hasWindowFocus())throw IllegalStateException("speech-not-foreground");if(action=="speak")require(a.opt("text") is String&&a.getString("text").isNotBlank()&&a.getString("text").length<=512)}catch(_:Exception){invoke.reject("speech-session-or-input-invalid");return}
   if(!busy.compareAndSet(false,true)){invoke.reject("speech-busy");return}
-  worker.execute{
+  if(!submit{
    val started=SystemClock.elapsedRealtime()
    try{
     active(t);val e=engine?:throw IllegalStateException("speech-unavailable")
@@ -84,7 +94,7 @@ class SpeechPlugin(private val owner:Activity):Plugin(owner){
    }catch(_:Exception){owner.runOnUiThread{invoke.reject(if(cancelled.get())"speech-session-ended"else"local-speech-unavailable")}}
     catch(_:LinkageError){stop();owner.runOnUiThread{invoke.reject("local-speech-engine-unavailable")}}
    finally{busy.set(false)}
-  }
+  }){busy.set(false);invoke.reject("local-speech-unavailable")}
  }
  @PermissionCallback fun microphoneResult(invoke:Invoke){if(getPermissionState("microphone")==PermissionState.GRANTED)begin(invoke)else invoke.reject("microphone-denied")}
  private fun begin(invoke:Invoke){
@@ -97,7 +107,7 @@ class SpeechPlugin(private val owner:Activity):Plugin(owner){
    .setPositiveButton("始める"){_,_->
     if(!busy.compareAndSet(false,true)){invoke.reject("speech-busy");return@setPositiveButton}
     val expectedEpoch=epoch.get()
-    worker.execute{try{engine?.close();engine=SpeechEngine(owner);engine!!.verify();check(epoch.get()==expectedEpoch&&owner.hasWindowFocus());listens=0;speaks=0;boundBot=invoke.getArgs().getString("botId");boundSession=invoke.getArgs().getString("sessionId");token=UUID.randomUUID().toString();until=SystemClock.elapsedRealtime()+180000;cancelled.set(false);val expectedToken=token;owner.runOnUiThread{owner.window.decorView.postDelayed({if(token==expectedToken)stop()},180000)};val out=result().put("token",token).put("durationMs",180000).put("remoteAudio",false).put("modelSet","sensevoice-20240717-supertonic3-20260511-ja");owner.runOnUiThread{invoke.resolve(out)}}catch(_:Exception){stop();owner.runOnUiThread{invoke.reject("speech-models-unavailable")}}finally{busy.set(false)}}
+    if(!submit{try{engine?.close();engine=SpeechEngine(owner);engine!!.verify();check(epoch.get()==expectedEpoch&&owner.hasWindowFocus());listens=0;speaks=0;boundBot=invoke.getArgs().getString("botId");boundSession=invoke.getArgs().getString("sessionId");token=UUID.randomUUID().toString();until=SystemClock.elapsedRealtime()+180000;cancelled.set(false);val expectedToken=token;owner.runOnUiThread{owner.window.decorView.postDelayed({if(token==expectedToken)stop()},180000)};val out=result().put("token",token).put("durationMs",180000).put("remoteAudio",false).put("modelSet","sensevoice-20240717-supertonic3-20260511-ja");owner.runOnUiThread{invoke.resolve(out)}}catch(_:Exception){stop();owner.runOnUiThread{invoke.reject("speech-models-unavailable")}}finally{busy.set(false)}}){busy.set(false);invoke.reject("speech-models-unavailable")}
    }.show()
  }
  private data class Capture(val samples:FloatArray,val total:Int)
