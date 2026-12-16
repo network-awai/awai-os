@@ -1,0 +1,3 @@
+;; User-level tools.deps config for awai-ci-clj24: the Maven local repo is on the runner's
+;; per-run /awai-store mount, shared by the install phase (egress) and egress-off steps.
+{:mvn/local-repo "/awai-store/m2"}
