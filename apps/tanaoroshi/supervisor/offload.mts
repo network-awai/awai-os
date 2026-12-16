@@ -1,7 +1,7 @@
 // Second copy of local evidence in the owned Backblaze B2 evidence bucket (AWAI-4393), then release of the local copy.
 //
 //   node supervisor/offload.mts plan    <dir> --label NAME                   hash and scan only; nothing leaves the host
-//   node supervisor/offload.mts upload  <dir> --label NAME [--bucket B] [--issue KEY --pr URL]   upload content-addressed objects and verify each
+//   node supervisor/offload.mts upload  <dir> --label NAME [--bucket B] [--issue KEY --pr URL] [--jobs N]   upload content-addressed objects and verify each
 //   node supervisor/offload.mts release <dir> --label NAME [--bucket B]      delete local files whose verified copy is in B2
 //
 // Objects are cas/sha256/<aa>/<sha256>, one per distinct content, with src_sha256 in the file info; B2 checks the SHA-1 on
@@ -91,10 +91,10 @@ async function stored(bucket: string, key: string): Promise<{ sha1: string; sha2
   try { const j = JSON.parse(r.out); const sha1 = j.contentSha1 && j.contentSha1 !== "none" ? j.contentSha1.replace(/^unverified:/, "") : j.fileInfo?.large_file_sha1 ?? ""; return { sha1, sha256: j.fileInfo?.src_sha256 ?? "", size: Number(j.contentLength ?? j.size) }; } catch { return null; }
 }
 
-async function upload(root: string, label: string, bucket: string, refs: { issueKey: string; pullRequest: string }) {
+async function upload(root: string, label: string, bucket: string, refs: { issueKey: string; pullRequest: string }, jobs = 6) {
   const es = await plan(root), files = es.filter((e) => e.kind === "file"), uniq = [...new Map(files.map((e) => [e.sha256, e])).values()];
   const verified = new Set<string>(), failed: string[] = [];
-  await pool(uniq, 6, async (e) => {
+  await pool(uniq, jobs, async (e) => {
     const key = objectKey(e.sha256), have = await stored(bucket, key);
     if (!(have && have.sha256 === e.sha256 && have.sha1 === e.sha1 && have.size === e.size)) {
       const r = await run("b2", ["file", "upload", "--no-progress", "--sha1", e.sha1, "--info", `src_sha256=${e.sha256}`, bucket, e.path, key]);
@@ -142,7 +142,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (!dir || !label || !/^[\w.-]+$/.test(label) || !statSync(dir).isDirectory()) { console.error("usage: offload.mts plan|upload|release <dir> --label NAME [--bucket B]"); process.exit(2); }
   const root = resolve(dir);
   if (cmd === "plan") { const es = await plan(root); console.log(JSON.stringify({ files: es.filter((e) => e.kind === "file").length, bytes: es.reduce((a, e) => a + e.size, 0), secrets: es.filter((e) => e.kind === "secret").map((e) => ({ path: relative(root, e.path), why: e.why })), symlinks: es.filter((e) => e.kind === "symlink").length }, null, 1)); }
-  else if (cmd === "upload") console.log(JSON.stringify({ ...(await upload(root, label, bucket, { issueKey: opt("--issue") ?? "", pullRequest: opt("--pr") ?? "" })) }, null, 1));
+  else if (cmd === "upload") console.log(JSON.stringify({ ...(await upload(root, label, bucket, { issueKey: opt("--issue") ?? "", pullRequest: opt("--pr") ?? "" }, Math.min(32, Math.max(1, Number(opt("--jobs") ?? 6) || 6)))) }, null, 1));
   else if (cmd === "release") console.log(JSON.stringify(release(root, label), null, 1));
   else process.exit(2);
 }
