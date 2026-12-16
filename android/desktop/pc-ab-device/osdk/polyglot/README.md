@@ -63,8 +63,38 @@ refuses them), interface object sets, and Python `ActionConfig` options beyond m
 timestamps are ISO-8601 `String`s, not `OffsetDateTime`. Enums are not generated: the compiled JSON carries no
 allowed values for strings (the `.mts` files list them only in comments and constants).
 
-Backends: `MemoryBackend` (in process; actions change objects only through their add/modify rules),
+Backends: `ValidateOnlyBackend` (Python: parameter checks only, for host programs that hold no objects),
+`MemoryBackend` (in process; actions change objects only through their add/modify rules),
 `JournalBackend` (Python: the same, persisted as `actions.jsonl` lines `{seq, at, action, params, mirror}` in the
 OSDK parameter form), `LoopbackBackend` (Foundry v2 REST to 127.0.0.1 / localhost / ::1 only, bearer token
 from the argument or `YATAVERSE_OSDK_TOKEN`, never logged). Interface edits (`modifyInterfaceRule`) are refused
 by the local backends (`UNSUPPORTED_RULE`).
+
+## Host programs (polyglot/host-bundle.mts)
+
+The fleet-ops host programs (PXE, events, network check, the gbl-build and vm-sign steps) and the disk-control
+measurement run on gad as `python3 -I -c PROGRAM` (or as a hosted step file) with JSON on stdin. Nothing is
+installed there: `withOsdk(program, ontologies, mode)` puts a prelude in front that pins the SHA-256 of
+`awai_osdk`, `awai_osdk._runtime` and the named ontology modules, and the runner (`attachOsdkBundle`) sends those
+sources in the program's input as `awaiOsdk`. The prelude checks the digest, loads the modules and removes them
+from the input before the program reads it; a missing or altered bundle stops the program with
+`{"ok": false, "error": "AWAI_OSDK_BUNDLE_REFUSED"}`, and a program whose pin no longer matches the tree is refused
+before it is sent (`AWAI_OSDK_BUNDLE_STALE`).
+
+The programs build their results as generated objects (`FleetUnit`, `FleetInstallStep`, `EfiArtifact`,
+`HostVolume`) and check the action parameters with `ValidateOnlyBackend` (types, required flags and rule shapes;
+existence is judged by fleet-ops' journal, which owns the objects). An invalid result comes back as
+`AWAI_OSDK_INVALID` with the failed constraints, and the TypeScript side records only typed rows that carry the
+values it asked for.
+
+Not typed yet: the fleet-builders steps and the other VM checks (wipe approval, vm-boot-test, UEFI keys, live ISO,
+misc/recovery, installer) have no ontology objects for their results (compose-rc-factory's digests would be a
+FactoryImage, but the image id is only chosen when record-image runs).
+
+## Home host (Java)
+
+`HomeObjects` builds the Home objects for the AwaiHost bridge: `HostActivity.launchable()` (HomeApp),
+`HostActivity.snapshot()` (HomeDevice fields through `deviceWire`, the Yotei agenda through `agendaWire`),
+`SetupPlatform.pcSnapshot` (locale and PC capabilities through `deviceWire`) and `persistEvents` (each event must
+make a HomeAgendaEvent). The polyglot test checks that engine.ts reads the host's wire snapshot back as the same rows
+that `HomeObjects.fromSnapshot` and engine.ts make from the raw values. HomeAgent stays the fixed `KNOWN_AGENTS`.

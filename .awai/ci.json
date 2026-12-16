@@ -20,6 +20,11 @@
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
+          "id": "fleet-host-programs",
+          "run": "node --test fleet-ops.test.mts disk-control.test.mts",
+          "workdir": "android/desktop/pc-ab-device/osdk"
+        },
+        {
           "id": "pipeline-unit",
           "run": "node --test pipeline-ops.test.mts awai-pr-ci.test.mts awai-repo-ci.test.mts awai-repo-ci-watch.test.mts owner-gates-runtime.test.mts governance-core-runtime.test.mts",
           "workdir": "android/desktop/pc-ab-device/osdk"

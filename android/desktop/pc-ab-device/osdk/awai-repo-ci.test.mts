@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, pendingRepoCiJobs, repoCiStatusDescription, STALE_PENDING_MS, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, pendingRepoCiJobs, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -89,4 +89,15 @@ test("tiers (AWAI-117): a PR head owes pr jobs only; the default-branch head owe
   assert.equal(validateRepoCiSpec(spec("main")).ok, true);
   assert.equal(validateRepoCiSpec(spec(undefined)).ok, true);
   assert.equal(validateRepoCiSpec(spec("nightly")).ok, false);
+});
+
+test("the gad stage timeout is sized from the tarball, or set by AWAI_REPO_CI_STAGE_TIMEOUT_SEC", () => {
+  assert.equal(stageTimeoutMs(1_000_000, {}), 300_000);
+  // The 249 MB awai-os tarball took 7m49s; the sized timeout leaves about twice that.
+  assert.equal(stageTimeoutMs(249 * 1024 * 1024, {}), (249 * 4 + 120) * 1000);
+  assert.ok(stageTimeoutMs(249 * 1024 * 1024, {}) > 469_000 * 2);
+  assert.equal(stageTimeoutMs(1e12, {}), 4 * 3600_000);
+  assert.equal(stageTimeoutMs(1, { AWAI_REPO_CI_STAGE_TIMEOUT_SEC: "1800" }), 1_800_000);
+  assert.equal(stageTimeoutMs(1, { AWAI_REPO_CI_STAGE_TIMEOUT_SEC: "" }), 300_000);
+  for (const bad of ["59", "14401", "10m", "-1"]) assert.throws(() => stageTimeoutMs(1, { AWAI_REPO_CI_STAGE_TIMEOUT_SEC: bad }), /60\.\.14400/);
 });

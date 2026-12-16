@@ -105,6 +105,10 @@ test("Java runtime and generated classes (javac --release 8, -Werror) and the Ho
     writeFileSync(file, JSON.stringify(snapshot));
     const java = JSON.parse(execFileSync(path.join(bin, "java"), ["-cp", out, "PolyglotJavaCheck", "--home-rows", file], { encoding: "utf8" }));
     assert.deepEqual(java, rowsFromSnapshot(snapshot as never));
+    // The host's own snapshot (device fields and agenda through the generated types) reads back as the same rows.
+    const wire = JSON.parse(execFileSync(path.join(bin, "java"), ["-cp", out, "PolyglotJavaCheck", "--home-wire", file], { encoding: "utf8" }));
+    assert.deepEqual(rowsFromSnapshot(wire), java);
+    for (const e of wire.agenda) assert.deepEqual(Object.keys(e), ["id", "title", "at"]);
   }
 });
 
