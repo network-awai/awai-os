@@ -214,7 +214,7 @@
    "pageSize": 0,
    "build": "",
    "issueKey": "AWAI-3379",
-   "lastSeenAt": "2026-12-16T03:45:11Z",
+   "lastSeenAt": "2026-12-16T04:22:00Z",
    "deviceId": "comet-q-gl-rmq1",
    "kind": "kvm",
    "model": "GL.iNet GL-RMQ1 (Comet Q), kvmd 4.82, firmware V1.8.5",
@@ -223,7 +223,7 @@
    "route": "comet-kvm MCP (glkvm.local)",
    "address": "192.168.1.34",
    "reachable": true,
-   "note": "Target unbound: HDMI signal false, ATX LEDs off and ATX control not wired (atx.enabled=false). Power gate closed and the HID gate needs an interactive approval this session cannot give, so the attached device was not identified."
+   "note": "Target still unbound at 13:22 JST after the owner power-on: HID reaches the target (keyboard and mouse online), but hdmi_signal=false and the RV1126 encoder fails to initialise every second (healthcheck encoder-wedge). ATX control is not wired. Clearing a wedge needs an appliance reboot, which is gated and has no appliance_ssh, so the attached device was not identified."
   },
   {
    "serialSha256": "",
