@@ -3458,9 +3458,9 @@
         "kind": "manual",
         "how": "node emulators.mts fidelity --test SERIAL --target SERIAL (reads both over adb), for the environment the last full suite ran on. Threshold 0: Cuttlefish matched all five, and the owner decided to use it."
       },
-      "measured": 5,
-      "measuredAt": "2026-12-11T10:05:32Z",
-      "measureSource": "emulators.mts fidelity, emulator-5554 against 609cbf on RC 132",
+      "measured": 0,
+      "measuredAt": "2026-12-16T03:27:49Z",
+      "measureSource": "gad Cuttlefish (awai4358-migrate, cvd-2): Android 17, WebView 157.0.8103.78, x86_64, 1920x1080, 160 dpi vs PC 609cbf RC 132 (0/5 facts differ); full suite tick-159/full 89 PASS / 0 FAIL / 0 UNRELIABLE",
       "actions": [
         {
           "actionId": "cuttlefish-aosp-webview",
@@ -3469,8 +3469,8 @@
           "needsOwner": false,
           "costHours": 2,
           "delta": 5,
-          "state": "proposed",
-          "basis": "owner decision 2026-12-11. Measured: 0 of 5 facts differ (run cf-crosvm-gpu-webview157). From the Mac, adb, the install of the three apps and the WebView inspector worked through an ssh tunnel to gad; no download and no gad disk. 88 check scripts name emulator-5554 and have to take the serial instead, and the suite needs its 110 fixture apps installed."
+          "state": "done",
+          "basis": "owner decision 2026-12-11. Measured 2026-12-16T03:27:49Z: 0 of 5 facts differ vs PC 609cbf RC 132 (Android 17, WebView 157.0.8103.78, x86_64, 1920x1080, 160 dpi) on isolated gad Cuttlefish cvd-2 (awai4358-migrate, vsock_guest_cid=43, 127.0.0.1:6521 -> SSH 127.0.0.1:16521 -> ADB -P 5040). Parameterized all 88 remaining emulator-5554 scripts (0 hardcoded remaining, 0 new .sh/.mjs files), added TCP adbreconn() in component.sh/cutout.sh/sleeprepro.sh, provisioned all 110 QA fixture APKs (tick-29/fixture), resolved all 11 tick-158 Cuttlefish suite diffs (clip.js, pkgchange.sh, cdp-hover.mts + hover.sh /system/bin/uinput virtual mouse, cutout.sh + suite.sh T83 inset top=24, locale.sh Android 17 Settings en-US cleanup, setupmore.sh 768x450/960x540, under.sh +24dp & 768x450, appear.sh dynamic XML bounds, homekeys.sh 1280x600 scroll resize, tabwin.mts circular hit-test), updated suite-lock.json (103 scripts), and passed full unbroken 89-check suite tick-159/full (89 PASS, 0 FAIL, 0 UNRELIABLE, SHA256SUMS 402 entries verified; restored CredentialType NONE, font_scale 1.0, 1920x1080, en-US). Cleanly stopped ADB :5040, SSH :16521, gad proxy :6521, cvd-2, and removed /dev/shm/awai4413/run/awai4358-migrate* with zero gad / writes and protected awai-vm-os intact."
         },
         {
           "actionId": "awai-arm64-image",
@@ -3518,6 +3518,11 @@
           "at": "2026-12-11T11:15:00Z",
           "measured": 5,
           "note": "redefined: the owner chose Cuttlefish, so the threshold is 0 and the metric is the environment of the last full suite. That suite (89 of 89 passed) ran on the emulator, so 5 stays until one runs on Cuttlefish."
+        },
+        {
+          "at": "2026-12-16T03:27:49Z",
+          "measured": 0,
+          "note": "cuttlefish-aosp-webview done: parameterized 88 scripts for ANDROID_SERIAL, fixed all 11 tick-158 Cuttlefish diffs with 110 QA fixtures provisioned, locked 103 suite scripts, and passed full 89-check suite tick-159/full on gad Cuttlefish (89 PASS, 0 FAIL, 0 UNRELIABLE; 0/5 facts differ vs PC 609cbf RC 132)."
         }
       ]
     },
