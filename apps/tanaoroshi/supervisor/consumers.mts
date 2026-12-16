@@ -21,8 +21,10 @@ export type Consumer = {
   /** The decision rule's verdict on this consumer (decide below), recorded with its evidence. */
   decision?: Decision;
 };
-export type Decision = { action: "remove" | "keep"; rule: string; reason: string; rebuild: "low" | "medium" | "high" | "none"; via: "rm" | "collect" | null };
-export type Snapshot = { at: string; hosts: { host: string; reachable: boolean; error?: string }[]; volumes: Volume[]; consumers: Consumer[]; reserves?: (Reserve & { host: string })[]; volumeDecisions?: VolumeDecision[] };
+/** ship: unpushed or unmerged work; push it to a branch or draft PR first, then it can be released (shipped = done). */
+export type Decision = { action: "remove" | "keep" | "ship"; rule: string; reason: string; rebuild: "low" | "medium" | "high" | "none"; via: "rm" | "collect" | null };
+export type Snapshot = { at: string; hosts: { host: string; reachable: boolean; error?: string }[]; volumes: Volume[]; consumers: Consumer[]; reserves?: (Reserve & { host: string })[]; volumeDecisions?: VolumeDecision[];
+  images?: (Image & { host: string; volume: string })[]; uses?: { host: string; use: string }[]; imageDecisions?: ImageDecision[] };
 
 const GiB = 1024 ** 3;
 
@@ -81,11 +83,17 @@ export function decide(c: Omit<Consumer, "decision" | "id">, volumeFreeGiB: numb
   const keep = (rule: string, reason: string, rebuild: Decision["rebuild"] = "none"): Decision => ({ action: "keep", rule, reason, rebuild, via: null });
   if (c.protectedBy) return keep("protected", c.protectedBy);
   if (c.liveAgent) return keep("live", "a process runs inside it");
+  if (c.uniqueWip === true && (c.kind === "worktree" || c.kind === "branch" || c.kind === "stash") && c.merged === false)
+    return { action: "ship", rule: "wip-unshipped", reason: "unpushed or unmerged work: ship it first", rebuild: "none", via: null };
   if (c.uniqueWip === true) return keep("unique-wip", "holds work that exists only here");
   if (!Number.isFinite(c.ageHours) || !Number.isFinite(c.bytes) || c.bytes <= 0) return keep("missing-data", "size or age unknown");
-  if (c.kind === "worktree" || c.kind === "stash" || c.kind === "branch")
-    return c.safe ? { action: "remove", rule: "git-merged", reason: `merged, clean, idle ${c.ageHours} h`, rebuild: "none", via: "collect" }
-      : keep(c.merged === null || c.uniqueWip === null ? "missing-data" : "git-open", c.merged === null || c.uniqueWip === null ? "Git state unknown" : c.merged ? `idle ${c.ageHours} h, under 48` : "not merged");
+  if (c.kind === "worktree" || c.kind === "stash" || c.kind === "branch") {
+    // Shipped = done: pushed and merged work is released; anything else is WIP inventory to ship first.
+    if (c.safe) return { action: "remove", rule: "shipped", reason: `merged, clean, idle ${c.ageHours} h`, rebuild: "none", via: "collect" };
+    if (c.merged === null) return keep("missing-data", "Git state unknown");
+    if (c.merged === false) return { action: "ship", rule: "wip-unshipped", reason: "not merged: push to a branch or draft PR first", rebuild: "none", via: null };
+    return keep("shipped-recent", `merged, idle ${c.ageHours} h, under 48`);
+  }
   const leaf = c.kind === "build" ? BUILD_LEAF.test(c.path) : c.kind === "cache" ? CACHE_LEAF.test(c.path) : false;
   if (!c.regenerable || !leaf || c.path.endsWith("/(files)")) return keep("no-rule", c.kind === "cache" || c.kind === "build" ? "not a folder the rule may take" : `kind ${c.kind}`);
   const rebuild = c.kind === "cache" ? "low" : c.bytes >= 10 * GiB ? "high" : "medium";
@@ -110,11 +118,45 @@ export function decideReserve(host: string, v: Volume | undefined, r: Reserve | 
     command: `tune2fs -m ${RESERVE_PERCENT} ${r.device}`, rollback: `tune2fs -r ${r.reserved} ${r.device}` };
 }
 
+/** How long an image must be unmodified before the rule may release it (StalenessPolicy). */
+export const IMAGE_IDLE_DAYS = 7;
+const SIGNED = /(signed|release|factory|target-files|\bota\b|-ota-|uki|shipment|-rc\d|\brc-|vbmeta|avb)/i;
+const SCRATCH = /(headroom|-work\b|-work-|upper-work|\bstage\b|-stage-|scratch|\btmp\b)/i;
+/** An image's lineage: its name without hashes, numbers, sizes and suffixes, so a newer build of the same thing can be found. */
+export const lineage = (path: string) => path.split("/").pop()!.toLowerCase().replace(/\.(ext4|img|btrfs|raw|qcow2|vmdk|iso|zst|sparseimage|dmg)/g, "").replace(/[0-9a-f]{7,}/g, "").replace(/\d+g\b/g, "").replace(/[0-9]+/g, "").replace(/[._-]+[a-z0-9]{8}$/i, "").replace(/[._-]+/g, "-").replace(/^-|-$/g, "");
+export type ImageDecision = { id: string; host: string; volume: string; path: string; bytes: number; apparent: number; ageDays: number; action: "remove" | "keep"; rule: string; reason: string; evidence: string[] };
+/** The DiskImage rule, closed on missing data. Remove only when unmodified IMAGE_IDLE_DAYS or more, used by no process, loop
+ *  device or mount on any host, not signed or release output and without a receipt, and either scratch (headroom, work,
+ *  upper-work, stage) or superseded by a newer image of the same lineage on some host. Evidence folders, VM-disk names and the
+ *  rest stay. */
+export function decideImage(host: string, volume: string, img: Image, now: number, uses: string[], all: { host: string; img: Image }[]): ImageDecision {
+  const age = (now / 1000 - img.mtime) / 86400, base = { id: `${host}:${img.path}`, host, volume, path: img.path, bytes: img.bytes, apparent: img.apparent, ageDays: Math.round(age * 10) / 10 };
+  const keep = (rule: string, reason: string, evidence: string[] = []): ImageDecision => ({ ...base, action: "keep", rule, reason, evidence });
+  const name = img.path.split("/").pop()!;
+  if (!img.mtime || !Number.isFinite(age) || !(img.bytes > 0)) return keep("missing-data", "size or age unknown");
+  if (/\/\.agent-output\//.test(img.path)) return keep("protected", "evidence in .agent-output");
+  if (RULES.find((r) => r.kind === "vm")!.re.test(img.path.slice(0, img.path.lastIndexOf("/"))) || /^(disk|vm|boot|system|super|userdata|vbmeta|persistent|overlay)/i.test(name)) return keep("protected", "VM or device disk");
+  const used = uses.filter((u) => u === img.path || u.endsWith("/" + name) || u === name);
+  if (used.length) return keep("attached", "named by a running process, loop device or mount", used.slice(0, 3));
+  if (SIGNED.test(name)) return keep("signed-or-release", "signed or release output");
+  const receipt = img.siblings.filter((x) => /\.(receipt|sig|asc|sha256|sha512|json)$/i.test(x));
+  if (receipt.length) return keep("has-receipt", "release output with a receipt", receipt.map((x) => x.split("/").pop()!));
+  if (age < IMAGE_IDLE_DAYS) return keep("recent", `unmodified ${Math.round(age * 10) / 10} d, policy ${IMAGE_IDLE_DAYS}`);
+  const ev = [`unmodified ${Math.round(age)} d`, "no process, loop device or mount names it on any host"];
+  if (SCRATCH.test(name)) return { ...base, action: "remove", rule: "scratch-idle", reason: "headroom, work or stage image, idle and unattached", evidence: ev };
+  const key = lineage(img.path), newer = all.filter((o) => o.img !== img && lineage(o.img.path) === key && /-/.test(key) && key.length >= 6 && o.img.mtime > img.mtime);
+  if (newer.length) return { ...base, action: "remove", rule: "superseded", reason: `a newer image of lineage ${key} exists`, evidence: [...ev, ...newer.slice(0, 2).map((o) => `${o.host}:${o.img.path}`)] };
+  return keep("missing-data", "no evidence that its result is kept elsewhere (receipt, archive, newer image)");
+}
+
 /** Put the verdict on every consumer of a snapshot, from the snapshot's own volume readings. */
 export function decideAll(s: Snapshot): Snapshot {
   const free = new Map(s.volumes.map((v) => [v.id, v.freeGiB]));
   const volumeDecisions = (s.reserves ?? []).map((r) => decideReserve(r.host, s.volumes.find((v) => v.host === r.host && v.mount === r.mount), r));
-  return { ...s, consumers: s.consumers.map((c) => ({ ...c, decision: decide(c, free.get(c.volume) ?? null) })), volumeDecisions };
+  // An image is attached if any host names it: an nbd or VM client may run on another host than the file.
+  const uses = (s.uses ?? []).map((u) => u.use), all = (s.images ?? []).map((i) => ({ host: i.host, img: i })), at = Date.parse(s.at);
+  const imageDecisions = (s.images ?? []).map((i) => decideImage(i.host, i.volume, i, at, uses, all));
+  return { ...s, consumers: s.consumers.map((c) => ({ ...c, decision: decide(c, free.get(c.volume) ?? null) })), volumeDecisions, imageDecisions };
 }
 
 /** Keep the deepest entries: a directory whose descendant is also listed would count the same bytes twice. */
@@ -150,7 +192,9 @@ export function diff(prev: Snapshot | null, next: Snapshot) {
 export const PROBES: Record<string, string[]> = {
   mac: ["2|~/github/wt", "2|~/github/workspaces", "0|~/github/*", "0|~/.[!.]*", "0|~/*", "1|~/Library", "1|~/Library/Application Support", "1|~/Library/Caches", "0|~/.gitlibs/libs", "0|~/.gitlibs/_repos", "0|/opt/homebrew"],
   extreme: ["2|/Volumes/Extreme SSD"],
-  gad: ["g|/home/gad/github/workspaces/*/*", "2|/home/gad/github/workspaces", "0|/home/gad/*", "0|/home/gad/.[!.]*", "1|/home/gad/awai-desktop-e0b6e768/src", "0|/root/.[!.]*", "1|/var/lib", "0|/nix/store", "0|/var/log"],
+  /** Images on the Mac and its external SSD, by glob only: quick, unlike a walk of the whole SSD. */
+  macImages: ["i|/Volumes/Extreme SSD/*", "i|/Volumes/Extreme SSD/*/*", "i|/Volumes/Extreme SSD/*/*/*", "i|/Volumes/Extreme SSD/*/*/*/*", "i|~/*", "i|~/*/*", "i|~/github/workspaces/*/*/*", "i|~/github/wt/*/*/*"],
+  gad: ["i|/mnt/gad-extreme-ro/*", "i|/mnt/gad-extreme-ro/*/*", "i|/home/gad/*", "i|/home/gad/*/*", "i|/home/gad/github/workspaces/*/*/*", "i|/home/gad/github/workspaces/*/*/*/*", "g|/home/gad/github/workspaces/*/*", "2|/home/gad/github/workspaces", "0|/home/gad/*", "0|/home/gad/.[!.]*", "1|/home/gad/awai-desktop-e0b6e768/src", "0|/root/.[!.]*", "1|/var/lib", "0|/nix/store", "0|/var/log"],
   mini: ["2|~/github", "0|~/*", "0|~/.[!.]*", "1|~/Library", "1|~/Library/Application Support", "1|~/Library/Caches", "0|/opt/homebrew"],
 };
 
@@ -162,7 +206,7 @@ TAB=$(printf '\t')
 deep=''
 for spec in "$@"; do d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
   case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
-  [ "$d" = g ] && continue
+  case "$d" in g|i) continue;; esac
   [ "$d" -gt 0 ] && for root in $g; do deep="$deep$root
 "; done
 done
@@ -170,7 +214,7 @@ df -Pk 2>/dev/null | awk 'NR>1 && $2>10000000 && $6 !~ /^\/(System\/Volumes\/(VM
 for spec in "$@"; do
   d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
   case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
-  [ "$d" = g ] && continue
+  case "$d" in g|i) continue;; esac
   for root in $g; do
     [ -e "$root" ] || continue
     [ -L "$root" ] && continue
@@ -209,6 +253,29 @@ for spec in "$@"; do
     printf '#git\t%s\t%s\t%s\t%s\t%s\t%s\n' "$w" "$repos" "$other" "$dirty" "$unpushed" "$stashes"
   done
 done
+# Disk images ("i|glob"): files of 1 GiB or more with an image suffix, and the names of the files next to each (receipts, sums).
+for spec in "$@"; do
+  d=$(printf %s "$spec" | cut -d'|' -f1); g=$(printf %s "$spec" | cut -d'|' -f2-)
+  [ "$d" = i ] || continue
+  case "$g" in "~"*) g="$HOME$(printf %s "$g" | cut -c2-)";; esac
+  for f in $g; do
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    case "$f" in *.img|*.ext4|*.ext4.zst|*.btrfs|*.raw|*.qcow2|*.vmdk|*.iso|*.sparseimage|*.dmg|*.img.zst|*.raw.zst) ;; *) continue;; esac
+    k=$(du -k "$f" 2>/dev/null | cut -f1); [ -n "$k" ] || k=0; [ "$k" -ge 1048576 ] || continue
+    a=$(stat -c %s "$f" 2>/dev/null || stat -f %z "$f" 2>/dev/null)
+    m=$(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f" 2>/dev/null)
+    sib=$(ls -d "$f".* "$f"-* 2>/dev/null | tr '\n' ' ')
+    printf '#img\t%s\t%s\t%s\t%s\t%s\n' "$k" "$a" "$m" "$f" "$sib"
+  done
+done
+# What uses images: every process's arguments and open files that name an image, loop devices, and mount sources.
+if [ -d /proc/1 ]; then
+  for p in /proc/[0-9]*; do tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -oE '[^ =,]+\.(img|ext4|btrfs|raw|qcow2|vmdk|iso|zst)' ; ls -l "$p/fd" 2>/dev/null | grep -oE '/[^ ]+\.(img|ext4|btrfs|raw|qcow2|vmdk|iso|zst)'; done | sort -u | sed 's/^/#use\t/'
+  losetup -a 2>/dev/null | sed -n 's/.*(\(.*\))$/#use\t\1/p'
+else
+  ps -axww -o command= 2>/dev/null | grep -oE '[^ =,]+\.(img|ext4|btrfs|raw|qcow2|vmdk|iso|zst)' | sort -u | sed 's/^/#use\t/'
+  hdiutil info 2>/dev/null | sed -n 's/^image-path *: */#use\t/p'
+fi
 # The root filesystem's reserved blocks (ext2/3/4, readable only as root).
 if command -v tune2fs >/dev/null; then dev=$(df -P / | awk 'NR==2 {print $1}'); tune2fs -l "$dev" 2>/dev/null | awk -v d="$dev" -F: '/^Block count/ {b=$2+0} /^Reserved block count/ {r=$2+0} /^Block size/ {s=$2+0} END {if (b) printf "#reserve\t/\t%s\t%d\t%d\t%d\n", d, b, r, s}'; fi
 if [ -d /proc/1 ]; then for c in /proc/[0-9]*/cwd; do l=$(readlink "$c" 2>/dev/null) && printf '#cwd\t%s\n' "$l"; done | sort -u
@@ -217,18 +284,21 @@ else lsof -a -d cwd -Fn 2>/dev/null | sed -n 's/^n/#cwd	/p' | sort -u; fi
 
 export type GitState = { path: string; repos: number; other: number; dirty: number; unpushed: number; stashes: number };
 export type Reserve = { mount: string; device: string; blocks: number; reserved: number; blockSize: number };
-export type Probe = { volumes: Volume[]; entries: { path: string; bytes: number; mtime: number }[]; cwds: string[]; git?: GitState[]; reserve?: Reserve[] };
+export type Image = { path: string; bytes: number; apparent: number; mtime: number; siblings: string[] };
+export type Probe = { volumes: Volume[]; entries: { path: string; bytes: number; mtime: number }[]; cwds: string[]; git?: GitState[]; reserve?: Reserve[]; images?: Image[]; uses?: string[] };
 export function parseProbe(host: string, out: string): Probe {
-  const vs: Volume[] = [], entries: Probe["entries"] = [], cwds: string[] = [], git: GitState[] = [], reserve: Reserve[] = [];
+  const vs: Volume[] = [], entries: Probe["entries"] = [], cwds: string[] = [], git: GitState[] = [], reserve: Reserve[] = [], images: Image[] = [], uses: string[] = [];
   for (const line of out.split("\n")) {
     const f = line.split("\t");
     if (f[0] === "#vol" && f.length >= 4) vs.push({ id: f[3], host, mount: f[3], sizeGiB: Math.round((Number(f[1]) / 1048576) * 10) / 10, freeGiB: Math.round((Number(f[2]) / 1048576) * 10) / 10 });
     else if (f[0] === "#cwd" && f[1]) cwds.push(f[1]);
     else if (f[0] === "#git" && f.length >= 7) { const [repos, other, dirty, unpushed, stashes] = f.slice(2, 7).map(Number); if ([repos, other, dirty, unpushed, stashes].every(Number.isFinite)) git.push({ path: f[1], repos, other, dirty, unpushed, stashes }); }
+    else if (f[0] === "#img" && f.length >= 5 && /^\d+$/.test(f[1])) images.push({ bytes: Number(f[1]) * 1024, apparent: Number(f[2]) || 0, mtime: Number(f[3]) || 0, path: f[4], siblings: (f[5] ?? "").split(" ").filter(Boolean) });
+    else if (f[0] === "#use" && f[1]) uses.push(f[1]);
     else if (f[0] === "#reserve" && f.length >= 6) reserve.push({ mount: f[1], device: f[2], blocks: Number(f[3]), reserved: Number(f[4]), blockSize: Number(f[5]) });
     else if (f.length >= 3 && /^\d+$/.test(f[0])) entries.push({ bytes: Number(f[0]) * 1024, mtime: Number(f[1]) || 0, path: f.slice(2).join("\t") });
   }
-  return { volumes: volumes(host, vs), entries, cwds, git, reserve };
+  return { volumes: volumes(host, vs), entries, cwds, git, reserve, images, uses };
 }
 
 /** Make one host's consumers from a probe. `git` adds what is known of worktrees on that host (only the Mac for now). */
@@ -273,7 +343,7 @@ export function refConsumers(host: string, volume: string, now: number, stashes:
 
 /** What the score command looks at: this Mac, its external SSD (a probe of its own, being slow), gad and the Lab LAN Mac minis. */
 export function hosts(): { id: string; host: string; ssh: string | null; probes: string[]; minutes: number }[] {
-  const out = [{ id: "mac", host: "mac", ssh: null, probes: PROBES.mac, minutes: 30 }, { id: "extreme", host: "mac", ssh: null, probes: PROBES.extreme, minutes: 120 }, { id: "gad", host: "gad", ssh: "gad", probes: PROBES.gad, minutes: 30 }];
+  const out = [{ id: "mac", host: "mac", ssh: null, probes: PROBES.mac, minutes: 30 }, { id: "extreme", host: "mac", ssh: null, probes: PROBES.extreme, minutes: 120 }, { id: "images", host: "mac", ssh: null, probes: PROBES.macImages, minutes: 20 }, { id: "gad", host: "gad", ssh: "gad", probes: PROBES.gad, minutes: 30 }];
   const file = join(homedir(), ".config/yataverse/fleet-nodes.json");
   if (existsSync(file)) for (const n of JSON.parse(readFileSync(file, "utf8")).nodes ?? []) if (n.enabled !== false && n.sshHost) out.push({ id: n.id, host: n.id, ssh: n.sshHost, probes: PROBES.mini, minutes: 30 });
   return out;
@@ -298,7 +368,7 @@ export function summary(s: Snapshot, d: ReturnType<typeof diff>, top = 25) {
   return { at: s.at, hosts: s.hosts, volumes: s.volumes.map(per), top: [...s.consumers].filter((c) => c.score > 0).sort((a, b) => b.score - a.score || b.bytes - a.bytes).slice(0, top),
     decisions: s.consumers.filter((c) => c.decision && (c.decision.action === "remove" || c.bytes >= 10 * GiB)).sort((a, b) => b.bytes - a.bytes).slice(0, top * 2)
       .map((c) => ({ id: c.id, bytes: c.bytes, kind: c.kind, ageHours: c.ageHours, ...c.decision })),
-    volumeDecisions: s.volumeDecisions ?? [],
+    volumeDecisions: s.volumeDecisions ?? [], imageDecisions: s.imageDecisions ?? [],
     largestProtected: [...s.consumers].filter((c) => c.protectedBy).sort((a, b) => b.bytes - a.bytes).slice(0, top).map((c) => ({ id: c.id, bytes: c.bytes, kind: c.kind, protectedBy: c.protectedBy })),
     diff: { from: d.from, to: d.to, hours: d.hours, volumes: d.volumes, writers: d.writers.slice(0, top), growth: d.growth.slice(0, top) } };
 }

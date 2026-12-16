@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { classify, consumersOf, decide, decideReserve, diff, gitKnown, leaves, parseProbe, PROBE_SCRIPT, refConsumers, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
+import { classify, consumersOf, decide, decideImage, decideReserve, lineage, diff, gitKnown, leaves, parseProbe, PROBE_SCRIPT, refConsumers, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
 
 const G = 1024 ** 3;
 const base = { bytes: 10 * G, ageHours: 100, merged: null, liveAgent: false, uniqueWip: null, regenerable: false, protectedBy: null } as const;
@@ -162,4 +162,44 @@ test("the root reserve: lowered to 2 percent under the target, with its rollback
   assert.equal(decideReserve("gad", v, { ...r, reserved: r.blocks / 50 }).rule, "already-low");
   assert.equal(decideReserve("gad", v, undefined).rule, "missing-data");
   assert.equal(decideReserve("gad", v, { ...r, device: "/dev/x; rm -rf /" }).rule, "missing-data");
+});
+
+test("DiskImage: scratch and superseded images go when idle and unattached; signed, receipts, attached, recent and unknown stay", () => {
+  const now = Date.parse("2026-12-16T12:00:00Z"), day = 86400, old = now / 1000 - 14 * day;
+  const img = (path: string, o: Partial<{ mtime: number; siblings: string[] }> = {}) => ({ path, bytes: 100 * G, apparent: 128 * G, mtime: old, siblings: [], ...o });
+  const d = (i: ReturnType<typeof img>, uses: string[] = [], all: ReturnType<typeof img>[] = [i]) => decideImage("gad", "gad:/mnt/x", i, now, uses, all.map((x) => ({ host: "gad", img: x })));
+  assert.equal(d(img("/mnt/x/awai-build-headroom-128g.ext4")).rule, "scratch-idle");
+  assert.equal(d(img("/mnt/x/awai-desktop-1796108160-upper-work-128g.ext4")).rule, "scratch-idle");
+  assert.equal(d(img("/mnt/x/gaka-947-stage-80g.ext4")).rule, "scratch-idle");
+  assert.equal(d(img("/mnt/x/awai-build-headroom-128g.ext4", { mtime: now / 1000 - 3 * day })).rule, "recent");
+  assert.equal(d(img("/mnt/x/awai-build-headroom-128g.ext4"), ["/dev/nbd3 /mnt/x/awai-build-headroom-128g.ext4"].map((u) => u.split(" ")[1])).rule, "attached");
+  assert.equal(d(img("/mnt/x/awai-desktop-target-files-76g.ext4.zst", { siblings: ["/mnt/x/awai-desktop-target-files-76g.ext4.zst.receipt"] })).rule, "signed-or-release");
+  assert.equal(d(img("/mnt/x/awai-3600-user-26e6581e.ext4", { siblings: ["/mnt/x/awai-3600-user-26e6581e.ext4.sha256"] })).rule, "has-receipt");
+  assert.equal(d(img("/mnt/x/awai-4240-aosp.ext4")).rule, "missing-data");
+  assert.equal(d(img("/home/w/.agent-output/scratch-work.img")).rule, "protected");
+  const a = img("/mnt/x/awai-evaluation-e0b6e768.ext4"), b = img("/home/gad/awai-evaluation-f00dbeef1.ext4", { mtime: old + day });
+  assert.deepEqual([d(a, [], [a, b]).rule, d(b, [], [a, b]).rule], ["superseded", "missing-data"]);
+  assert.equal(d({ ...img("/mnt/x/a-work.img"), mtime: 0 }).rule, "missing-data");
+  assert.equal(lineage("/x/awai-evaluation-e0b6e768.ext4"), "awai-evaluation");
+  const r1 = img("/w/run5.x/disk.raw"), r2 = img("/w/run6.y/disk.raw", { mtime: old + day });
+  assert.equal(d(r1, [], [r1, r2]).rule, "protected");
+  const v = img("/w/vm-chain.Ih/build-a.raw"); assert.equal(d(v).rule, "protected");
+});
+
+test("shipped = done: merged and clean goes by collect, unmerged work is shipped first, unknown stays", () => {
+  const c = (o: Partial<Consumer>) => ({ host: "mac", volume: "mac", path: "/Users/a/github/wt/codex/t", kind: "worktree", basis: "", score: 0, ...base, bytes: G, ageHours: 100, ...o }) as Consumer;
+  assert.deepEqual([decide(c({ merged: true, uniqueWip: false, safe: true }), 10).action, decide(c({ merged: true, uniqueWip: false, safe: true }), 10).rule], ["remove", "shipped"]);
+  assert.deepEqual([decide(c({ merged: false, uniqueWip: true, safe: false }), 10).action], ["ship"]);
+  assert.deepEqual([decide(c({ merged: null, uniqueWip: null, safe: false }), 10).rule], ["missing-data"]);
+  assert.deepEqual([decide(c({ merged: true, uniqueWip: true, safe: false }), 10).rule], ["unique-wip"]);
+});
+
+test("the image probe lists images of 1 GiB or more with their siblings", () => {
+  const t = mkdtempSync(join(tmpdir(), "consumers-img-"));
+  try {
+    execFileSync("dd", ["if=/dev/zero", `of=${join(t, "a-work.img")}`, "bs=1048576", "count=1025"], { stdio: "ignore" });
+    writeFileSync(join(t, "a-work.img.receipt"), "r"); writeFileSync(join(t, "small.img"), "x");
+    const p = parseProbe("gad", execFileSync("sh", ["-s", "--", `i|${t}/*`], { input: PROBE_SCRIPT, encoding: "utf8" }));
+    assert.deepEqual(p.images!.map((i) => [i.path.slice(t.length), i.siblings.map((x) => x.slice(t.length))]), [["/a-work.img", ["/a-work.img.receipt"]]]);
+  } finally { rmSync(t, { recursive: true, force: true }); }
 });

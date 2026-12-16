@@ -310,6 +310,8 @@ async function scoreAll(only?: string[]): Promise<{ snapshot: dc.Snapshot; diff:
     for (const v of p.volumes) if (!snapshot.volumes.some((x) => x.id === v.id)) snapshot.volumes.push(v); // the Mac's two probes see the same volumes
     snapshot.consumers.push(...dc.consumersOf(h.host, p, now, h.host === "mac" ? known : dc.gitKnown(p.git ?? [])));
     for (const r of p.reserve ?? []) (snapshot.reserves ??= []).push({ ...r, host: h.host });
+    for (const i of p.images ?? []) if (!(snapshot.images ??= []).some((x) => x.host === h.host && x.path === i.path)) snapshot.images.push({ ...i, host: h.host, volume: dc.volumeOf(p.volumes, h.host, i.path) });
+    for (const u of p.uses ?? []) (snapshot.uses ??= []).push({ host: h.host, use: u });
   });
   if (hs.some((h) => h.id === "mac")) { const r = await refs(now); snapshot.consumers.push(...dc.refConsumers("mac", "mac", now, r.stashes, r.branches)); }
   snapshot.hosts.sort((a, b) => a.host.localeCompare(b.host));
@@ -320,7 +322,9 @@ async function scoreAll(only?: string[]): Promise<{ snapshot: dc.Snapshot; diff:
   const d = dc.diff(prev && only ? part(prev) : prev, only ? part(snapshot) : snapshot);
   const merged: dc.Snapshot = prev && only ? { at, hosts: [...prev.hosts.filter((x) => !snapshot.hosts.some((n) => n.host === x.host)), ...snapshot.hosts],
     volumes: [...prev.volumes.filter((v) => !snapshot.volumes.some((n) => n.id === v.id)), ...snapshot.volumes],
-    reserves: [...(prev.reserves ?? []).filter((r) => !(snapshot.reserves ?? []).some((n) => n.host === r.host)), ...(snapshot.reserves ?? [])], consumers: [...prev.consumers.filter((c) => !seen.has(c.volume)), ...snapshot.consumers] } : snapshot;
+    reserves: [...(prev.reserves ?? []).filter((r) => !(snapshot.reserves ?? []).some((n) => n.host === r.host)), ...(snapshot.reserves ?? [])],
+    images: [...(prev.images ?? []).filter((i) => !snapshot.hosts.some((n) => n.reachable && dc.hosts().some((h) => h.id === n.host && h.host === i.host && h.probes.some((p) => p.startsWith("i|"))))), ...(snapshot.images ?? [])],
+    uses: [...(prev.uses ?? []).filter((u) => !(snapshot.uses ?? []).some((n) => n.host === u.host)), ...(snapshot.uses ?? [])], consumers: [...prev.consumers.filter((c) => !seen.has(c.volume)), ...snapshot.consumers] } : snapshot;
   if (prev) writeFileSync(prevFile, JSON.stringify(prev), { mode: 0o600 });
   const decided = dc.decideAll(merged);
   writeFileSync(file + ".tmp", JSON.stringify(decided), { mode: 0o600 }); renameSync(file + ".tmp", file);
@@ -342,7 +346,7 @@ function diffAgain() {
  *  is still idle for its rebuild cost, holds no file of 1 MiB or more with another hard link (removing it would free little),
  *  and no process has it as working directory or holds a file in it. Worktrees, stashes
  *  and branches are left to collect. Every verdict and outcome goes to decisions.jsonl. */
-async function decideCmd(apply: boolean) {
+async function decideCmd(apply: boolean, only?: string[]) {
   const file = join(state(), "consumers.json");
   if (!existsSync(file)) throw new Error("no score yet: run score first");
   const snap = dc.decideAll(JSON.parse(readFileSync(file, "utf8")) as dc.Snapshot), ssh = new Map(dc.hosts().map((h) => [h.host, h.ssh]));
@@ -365,6 +369,33 @@ rm -rf -- "$p" && echo removed`;
     out.push(row);
     if (apply) { mkdirSync(state(), { recursive: true }); appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 }); }
   }
+  const images: any[] = [];
+  for (const d of (snap.imageDecisions ?? []).filter((x) => x.action === "remove").sort((a, b) => b.bytes - a.bytes)) {
+    const row: any = { at: new Date().toISOString(), ...d, removed: false };
+    if (apply && (!only || only.includes(d.host))) {
+      // Again on the host: still a file, unchanged, and no process, loop device or mount names it now.
+      const check = `f="$1"; m="$2"; [ -f "$f" ] && [ ! -L "$f" ] || { echo gone; exit 3; }
+now=$(stat -c %Y "$f" 2>/dev/null || stat -f %m "$f"); [ "$now" = "$m" ] || { echo changed; exit 4; }
+b=$(basename "$f")
+# this check, its forks and the processes that started it (shell, SSH session) name the file too; they do not count.
+# Each process is read in the shell itself, so no helper process of this check is running while the list is read.
+if [ -d /proc/1 ]; then anc=" $$ "; q=$$; while [ "$q" -gt 1 ] 2>/dev/null; do q=$(awk '/^PPid:/ {print $2}' /proc/$q/status 2>/dev/null); [ -n "$q" ] || break; anc="$anc$q "; done
+  me=$(tr '\\0' ' ' < /proc/$$/cmdline)
+  for p in /proc/[0-9]*; do case "$anc" in *" \${p#/proc/} "*) continue;; esac
+    cl=$(tr '\\0' ' ' < "$p/cmdline" 2>/dev/null); [ "$cl" = "$me" ] && continue
+    fd=$(ls -l "$p/fd" 2>/dev/null); case "$cl $fd" in *"$b"*) echo "used by \${p#/proc/}"; exit 5;; esac
+  done
+  case "$(losetup -a 2>/dev/null) $(cat /proc/mounts)" in *"$b"*) echo "loop or mount"; exit 5;; esac
+else me=$(ps -o command= -p $$); procs=$(ps -axww -o pid=,command= | awk -v a="$$" -v b="$PPID" -v me="$me" '$1!=a && $1!=b {p=$1; $1=""; sub(/^ /, ""); if ($0 != me) print p" "$0}')
+  case "$procs $(hdiutil info 2>/dev/null)" in *"$b"*) echo used; exit 5;; esac; fi
+rm -f -- "$f" && echo removed`;
+      const h = ssh.get(d.host) ?? null, q = (a: string) => `'${a.replace(/'/g, "'\\''")}'`, mtime = String((snap.images ?? []).find((i) => i.host === d.host && i.path === d.path)?.mtime ?? "");
+      const r = h ? await run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", h, `sh -c ${q(check)} sh ${q(d.path)} ${q(mtime)}`], 600000) : await run("sh", ["-c", check, "sh", d.path, mtime], 600000);
+      row.removed = r.out.trim().endsWith("removed"); row.check = r.out.trim().split("\n").at(-1);
+    }
+    images.push(row);
+    if (apply && (!only || only.includes(d.host))) appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 });
+  }
   const settings: any[] = [];
   for (const v of (snap.volumeDecisions ?? []).filter((x) => x.action === "set-reserve" && x.command)) {
     const row: any = { at: new Date().toISOString(), ...v, applied: false };
@@ -374,7 +405,7 @@ rm -rf -- "$p" && echo removed`;
     if (apply) appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 });
   }
   writeFileSync(file + ".tmp", JSON.stringify(snap), { mode: 0o600 }); renameSync(file + ".tmp", file);
-  return { settings, removals: out, kept: snap.consumers.filter((c) => c.decision?.action === "keep" && c.bytes >= 10 * 1024 ** 3).sort((a, b) => b.bytes - a.bytes).map((c) => ({ id: c.id, GiB: gib(c.bytes), rule: c.decision!.rule, reason: c.decision!.reason })),
+  return { images, settings, removals: out, kept: snap.consumers.filter((c) => c.decision?.action === "keep" && c.bytes >= 10 * 1024 ** 3).sort((a, b) => b.bytes - a.bytes).map((c) => ({ id: c.id, GiB: gib(c.bytes), rule: c.decision!.rule, reason: c.decision!.reason })),
     collect: snap.consumers.filter((c) => c.decision?.via === "collect").map((c) => c.id) };
 }
 const gib = (b: number) => Math.round((b / 1024 ** 3) * 10) / 10;
@@ -403,6 +434,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.log(JSON.stringify({ from: d.from, to: d.to, hours: d.hours, volumes: d.volumes, writers: d.writers.slice(0, 15).map((g) => ({ GiBPerHour: gib(g.bytesPerHour), GiB: gib(g.bytes), isNew: g.isNew, id: g.id })),
       growth: d.growth.slice(0, 15).map((g) => ({ deltaGiB: gib(g.deltaBytes), GiB: gib(g.bytes), id: g.id })), gone: d.gone.length }, null, 1));
   }
-  else if (cmd === "decide") { const r = await decideCmd(process.argv.includes("--apply")); console.log(JSON.stringify({ ...r, removals: r.removals.map((x) => ({ ...x, GiB: gib(x.bytes) })) }, null, 1)); }
+  else if (cmd === "decide") { const i = process.argv.indexOf("--host"), r = await decideCmd(process.argv.includes("--apply"), i > 0 ? process.argv[i + 1].split(",") : undefined); console.log(JSON.stringify({ ...r, removals: r.removals.map((x) => ({ ...x, GiB: gib(x.bytes) })) }, null, 1)); }
   else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply] | score [--host a,b] | diff | decide [--apply]"); process.exit(2); }
 }
