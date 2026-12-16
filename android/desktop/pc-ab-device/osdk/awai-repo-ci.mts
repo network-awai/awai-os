@@ -20,7 +20,9 @@
 //     Event source for repos without hosted CI: every open same-repo PR head and the default-branch
 //     head that has no settled `awai-vm/<job>` status yet is run and published (pending first).
 
-import { readFileSync, realpathSync } from "node:fs";
+import { closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -151,6 +153,31 @@ export function joinWorkdir(jobDir: string | undefined, stepDir: string | undefi
 }
 
 /** Host pnpm store directory paired with a run's work directory (sibling, not inside /w). */
+/** The GitHub tarball of a public repository, fetched by gad itself (HTTPS only). */
+export function publicTarballUrl(slug: string, sha: string): string {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(slug)) throw new Error(`repository slug ${slug}`);
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("sha must be a 40-char commit SHA");
+  return `https://codeload.github.com/${slug}/tar.gz/${sha}`;
+}
+
+/**
+ * The gad-side fetch of a public repository's tarball: download over HTTPS into the job's store directory, require
+ * the commit id recorded in the archive (`git get-tar-commit-id`) to be the target SHA, extract it into workDir and
+ * delete the download. 21mbp streams nothing, so a large repository (amu's tarball is ~0.9 GB) is not bounded by the
+ * 21mbp -> gad upload rate (~0.35 MB/s over Tailscale) or by an in-memory buffer.
+ */
+export function publicStageFetch(slug: string, sha: string, workDir: string, timeoutSec: number): string {
+  const url = publicTarballUrl(slug, sha);
+  const tgz = `${repoCiStoreDir(workDir)}/.src.tgz`;
+  return [
+    `mkdir -p ${q(workDir)} ${q(repoCiStoreDir(workDir))}`,
+    `curl -fsSL --proto =https --max-time ${Math.max(60, Math.floor(timeoutSec))} -o ${q(tgz)} ${q(url)}`,
+    `test "$(gzip -dc ${q(tgz)} | git get-tar-commit-id)" = ${q(sha)}`,
+    `tar -xz -C ${q(workDir)} --strip-components=1 -f ${q(tgz)}`,
+    `rm -f ${q(tgz)}`,
+  ].join(" && ");
+}
+
 export function repoCiStoreDir(workDir: string): string {
   return `${workDir}.store`;
 }
@@ -294,6 +321,7 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
   if (!imageOk) return { ok: false, phase: "VALIDATE_AND_EXECUTE", code: "IMAGE_NOT_PROVISIONED", image: v.spec.image };
 
   const results: Array<Record<string, unknown>> = [];
+  const isPublic = (sh("gh", ["api", `repos/${target.ref.slug}`, "-q", ".private"], { timeoutMs: 30_000 }).stdout.toString("utf8").trim()) === "false";
   for (const job of jobs) {
     const started = Date.now();
     const runId = `rci-${target.sha.slice(0, 12)}-${job.id}-${started.toString(36)}`.slice(0, 63);
@@ -302,18 +330,43 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
     const totalSteps = (job.install?.length ?? 0) + job.steps.length;
     let error: string | undefined;
     let failedTail: string | null = null;
+    let tmp: string | null = null;
     try {
-      const tar = sh("gh", ["api", `repos/${target.ref.slug}/tarball/${target.sha}`], { timeoutMs: 300_000 });
-      if (tar.status !== 0 || tar.stdout.length < 100) throw new Error(`tarball fetch failed: ${tar.stderr.trim()}`);
       // Stage as a local git repository (single snapshot commit of the evaluated tree) so steps that
       // inspect git metadata work; runner scratch (.awai-ci/) is excluded from the work tree status.
-      const stage = [
-        `mkdir -p ${q(workDir)} ${q(repoCiStoreDir(workDir))} && tar -xz -C ${q(workDir)} --strip-components=1`,
+      const snapshot = [
         `cd ${q(workDir)} && git init -q && mkdir -p .awai-ci && echo .awai-ci/ >> .git/info/exclude`,
         `git add -A && git -c user.name=awai-repo-ci -c user.email=awai-repo-ci@awai.invalid -c commit.gpgsign=false commit -q -m ${q(`awai-repo-ci snapshot ${target.sha}`)}`,
       ].join(" && ");
-      const up = gad(stage, tar.stdout, stageTimeoutMs(tar.stdout.length));
-      if (up.status !== 0) throw new Error(`stage to gad failed: ${up.stderr.trim()}`);
+      if (isPublic) {
+        // a public repository: gad fetches the tarball itself and checks its commit id
+        const t = 900_000;
+        const up = gad(`${publicStageFetch(target.ref.slug, target.sha, workDir, t / 1000)} && ${snapshot}`, undefined, t + 60_000);
+        if (up.status !== 0) throw new Error(`stage on gad failed: ${up.stderr.trim().slice(-400)}`);
+      } else {
+        // a private one: streamed from 21mbp through a temporary file (no in-memory bound on its size)
+        tmp = mkdtempSync(join(tmpdir(), "awai-repo-ci-"));
+        const file = join(tmp, "src.tgz");
+        const out = openSync(file, "w");
+        let got: ReturnType<typeof spawnSync>;
+        try {
+          got = spawnSync("gh", ["api", `repos/${target.ref.slug}/tarball/${target.sha}`], { stdio: ["ignore", out, "pipe"], timeout: 1_800_000 });
+        } finally {
+          closeSync(out);
+        }
+        const bytes = statSync(file).size;
+        if (got.status !== 0 || bytes < 100) throw new Error(`tarball fetch failed: ${String(got.stderr ?? "").trim()}`);
+        const input = openSync(file, "r");
+        let up: ReturnType<typeof spawnSync>;
+        try {
+          up = spawnSync("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", GAD_HOST.ssh,
+            `mkdir -p ${q(workDir)} ${q(repoCiStoreDir(workDir))} && tar -xz -C ${q(workDir)} --strip-components=1 && ${snapshot}`],
+            { stdio: [input, "pipe", "pipe"], timeout: stageTimeoutMs(bytes), maxBuffer: 16 * 1024 * 1024 });
+        } finally {
+          closeSync(input);
+        }
+        if (up.status !== 0) throw new Error(`stage to gad failed: ${String(up.stderr ?? "").trim().slice(-400)}`);
+      }
       const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "bridge"; env?: Record<string, string>; timeoutSec: number }> = [
         ...(job.install ?? []).map((run, i) => ({ id: `install-${i + 1}`, phase: "install" as const, run, workdir: joinWorkdir(job.workdir, undefined), network: "bridge" as const, timeoutSec: DEFAULT_STEP_TIMEOUT_SEC })),
         ...job.steps.map((st) => ({ id: st.id, phase: "step" as const, run: st.run, workdir: joinWorkdir(job.workdir, st.workdir), network: "none" as const, env: st.env, timeoutSec: st.timeoutSec ?? DEFAULT_STEP_TIMEOUT_SEC })),
@@ -332,6 +385,7 @@ export function runRepoCi(target: Target, opts: { execute: boolean; publish: boo
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
+      if (tmp) rmSync(tmp, { recursive: true, force: true });
       gad(`docker ps -aq --filter name=${q(runId)} | xargs -r docker rm -f >/dev/null 2>&1; rm -rf ${q(workDir)} ${q(repoCiStoreDir(workDir))} 2>/dev/null; true`, undefined, 120_000);
     }
     const receipt = buildRepoCiReceipt({
@@ -439,7 +493,7 @@ export function watchOnce(repos: string[], opts: { execute: boolean; admissionRe
           spawnSync("sleep", ["60"]);
         }
         const res = (r.results as Array<Record<string, unknown>> | undefined)?.[0];
-        out.push({ repo, sha: t.sha, prNumber: t.prNumber, job, state: res?.state ?? r.code ?? "admission-refused", steps: res?.steps ?? null, receiptDigest: res?.receiptDigest ?? null, at: new Date().toISOString() });
+        out.push({ repo, sha: t.sha, prNumber: t.prNumber, job, state: res?.state ?? r.code ?? "admission-refused", steps: res?.steps ?? null, receiptDigest: res?.receiptDigest ?? null, error: res?.error ?? null, at: new Date().toISOString() });
         console.log(JSON.stringify(out[out.length - 1]));
       }
     }
