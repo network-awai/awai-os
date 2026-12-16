@@ -1,4 +1,5 @@
-// The published key list after the sequence-2 re-root (AWAI-3775). The old root private key was never
+// The sequence-2 key list after the re-root (AWAI-3775), kept in store/keys/retired since the sequence-3 re-key
+// (2026-12-17, keychain-held keys; android/tests/r115-keychain-rekey.test.mts). The old root private key was never
 // found, so the list was re-signed under a new development root: the list must verify under the new root
 // and be refused under the retired root, and one key may appear in only one role at 3072 bits.
 // The retired root is pinned here as base64 of its SubjectPublicKeyInfo (a public key, already published
@@ -11,10 +12,10 @@ import {verifyKeyList, SCHEMA} from '../client/key-list.js';
 const OLD_ROOT_B64 = 'MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxWLf1AWjFxP0YbG/hINoCXouS0HeuohvOQB/rO3iNkpLwdhvvlRo8LhvJQsjfv4xOx1LcUe4OjsEcq+byevAaEsQeRK5+zl+rzi5i0PwprmvoPr5jNh7Wh+4ew3BVm2F2lKebakiiq5U1y3uowlOku6/XTVWQh+I9OWiEUPf7Okt5CzuZyr/3vQd99H2wwu2qqqmugiY2BsRLIW1Yi9GBfdov9mUjXNKdLYvCupjSxWCFLtPXXjiOqpdKGsNdEcO2rzkB5uJoCcGJobPoRxOAXpHwfTHw4gfD9kM3g/ei63WljxKHMAM3ITC63uca3WRrPr+Dx/2chKLxF63QHbBGbF4KUUtDNBv4pOS3E/SyJyS+mkSmkthBWM/xBELkudZi4ntVms3lVv+SR1i/7n5Am+fyavk2HfjVw5nHfUQkhUIhG9LRXjfu4Ei+ljcCQGojN3xRZQRqqHoLI+FPNVrvhu+060UV7UdbiyvLHHi2OyfdQs3T9omL51NVR7qKoAxAgMBAAE=';
 
 const readBytes = u => new Uint8Array(readFileSync(u));
-const env = JSON.parse(readFileSync(new URL('../../store/latest/keys-envelope.json', import.meta.url), 'utf8'));
+const env = JSON.parse(readFileSync(new URL('../../store/keys/retired/keys-envelope-seq2.json', import.meta.url), 'utf8'));
 const raw = new TextEncoder().encode(env.raw);
 const sig = new Uint8Array(Buffer.from(env.signature, 'base64'));
-const newRoot = readBytes(new URL('../../store/keys/store-root.der', import.meta.url));
+const newRoot = readBytes(new URL('../../store/keys/retired/store-root-seq2.der', import.meta.url));
 const oldRoot = new Uint8Array(Buffer.from(OLD_ROOT_B64, 'base64'));
 const now = Math.floor(Date.now() / 1000);
 

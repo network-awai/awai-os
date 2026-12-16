@@ -8,18 +8,37 @@ No private key belongs in this directory or anywhere in this repository.
 Store's key list. Every Store built from this repository pins it; the list itself is published at
 `store/latest/keys-envelope.json` and bundled into each build. Key IDs are the SHA-256 of the SubjectPublicKeyInfo.
 
-| Role | Key ID | Since |
-|---|---|---|
-| root | `8707b4bbca6d14338f6ef29e816a2141594b7f9a9e70f338258b00682bec0e5b` | list sequence 2, 2026-11-23 |
-| catalog | `73e8cf0d0ac997713adc296a25a96ce49755768a6327ded41e45621e2e0f5189` | list sequence 2 |
-| pointer | `c158736823262a44c3832bafcb8da394a2f2eb24bd510aa44b8328dc3ca80e5d` | list sequence 2 |
+| Role | Key ID | Keychain label (21mbp) | Since |
+|---|---|---|---|
+| root | `90e7742dee3d656ce4dbbd479089d5e2332c08894c65c8707e586dcf03803e29` | `awai-store-root-20261217` | list sequence 3, 2026-12-17 |
+| catalog | `ff4460bb038c5c2fd126454e390dd791264593e46ac5eaab792762ef41d5b5e6` | `awai-store-catalog-20261217` | list sequence 3 |
+| pointer | `14c0686c58dc284882057545ce4fa881b126f072d6ab806b0f6fcf32c035dbc8` | `awai-store-pointer-20261217` | list sequence 3 |
 
-All three are RSA 3072 development keys (owner default 2026-11-22: development catalogs and pointers use a
-development root and role keys; development APKs stay signed by the Android debug key). Production Stores will
-pin a different root. The list expires 2027-05-22 (sequence 2, 180 days); the root must sign a new list before
-then, and at most every 190 days.
+All three are RSA 3072 development keys. The owner default of 2026-11-22 still applies: development catalogs
+and pointers use a development root and role keys, and development APKs stay signed by the Android debug key.
+Since sequence 3, all three are non-extractable keys in the login keychain of the 21mbp host. Only their public
+keys and signatures leave it (ADR-0093, `android/store-keychain/README.md`). Production Stores will pin a
+different root. The list expires 2027-06-14 (sequence 3, 180 days); the root must sign a new list before then,
+and at most every 190 days.
 
-## Re-root (sequence 2, 2026-11-23)
+## Re-key (sequence 3, 2026-12-17)
+
+The owner decided (2026-12-17, codex:awai-pkg-wamei) to move the Store trust keys into the 21mbp host keychain
+and to replace the trusted root. The sequence-2 keys were p12 files on the development Mac and were never in a
+keystore. Sequence 3 re-roots the Store on root `90e7742d…` and lists the new catalog key `ff4460bb…` and
+pointer key `14c0686c…`. The sequence-2 root, catalog and pointer keys (`8707b4bb…`, `73e8cf0d…`,
+`c1587368…`) are retired; `build.py` refuses the p12 files in `~/.android/awai-store-dev`. The sequence-2
+public list, root and the last pointer it signed are kept in `retired/` for the tests.
+
+- Catalog r115 is the first catalog under sequence 3 (`store/distribution/dev-20261217-r115`).
+- Pointer sequence 6 is the first pointer under sequence 3. The sequence numbers continue rather than restart,
+  so a Store that saved sequence 2 or pointer sequence 5 does not refuse the new ones as a rollback.
+- A Store built before this change pins the retired root, refuses the sequence-3 list (`keys-signature`) and stops
+  updating until it is rebuilt and reinstalled. The owner accepted this. The steps are in
+  `docs/otehon/store-rekey-device-resetup-20261217.md`.
+- `android/tests/r115-keychain-rekey.test.mts` checks the new chain and the refusals of the old keys.
+
+## Re-root (sequence 2, 2026-11-23, history)
 
 The private key of the sequence-1 root (`c3ad794d52bdc3f79693a70b6b6b2a68ae2430f068b14c52851a6431b684c436`)
 was never found — only the public key was kept — so new lists could not be signed. Sequence 2 re-roots the
@@ -41,18 +60,22 @@ carrying forward the 17 pinned apps unchanged — so a new-root Store can update
 Store still needs the rebuild above. Existing `store/distribution` revisions (r112/r113) are unchanged;
 r114 only adds the new envelope.
 
-The private keys are on the development Mac in `~/.android/awai-store-dev/` (`root.p12`, `catalog.p12`,
-`pointer.p12`, password file `password`, all 0600), next to Android's own debug keystore. `android/build.py`
-and `android/publish-latest-pointer.py` read the catalog and pointer keys from there by default; without them a
-build stops and asks for `--key-list` and `--catalog-keystore`. Signing a new list:
+Since sequence 3, the private keys are in the 21mbp login keychain and cannot be exported. `android/build.py` and
+`android/publish-latest-pointer.py` sign with the keychain catalog and pointer keys by default
+(`android/store_keychain.py`). A test list can still use `--key-list` with `--catalog-keystore` or `--keystore`.
+The retired sequence-2 p12 files in `~/.android/awai-store-dev/` are refused. Signing a new list (on 21mbp):
 
 ```sh
-python3 android/key-list.py export --keystore ~/.android/awai-store-dev/catalog.p12 --alias catalog --pass-env VAR --out catalog.der
+python3 android/key-list.py export --keychain awai-store-catalog-20261217 --out catalog.der
+python3 android/key-list.py export --keychain awai-store-pointer-20261217 --out pointer.der
 python3 android/key-list.py prepare --sequence N --catalog-key catalog.der --pointer-key pointer.der --out keys.txt
-python3 android/key-list.py sign --list keys.txt --expected-sha256 <from prepare> --keystore ~/.android/awai-store-dev/root.p12 \
-  --alias root --pass-env VAR --expected-root 8707b4bbca6d14338f6ef29e816a2141594b7f9a9e70f338258b00682bec0e5b --out-dir OUT
+python3 android/key-list.py sign --list keys.txt --expected-sha256 <from prepare> --keychain awai-store-root-20261217 \
+  --expected-root 90e7742dee3d656ce4dbbd479089d5e2332c08894c65c8707e586dcf03803e29 --out-dir OUT
 cp OUT/keys-envelope.json store/latest/keys-envelope.json
 ```
+
+Sequence 2 history (2026-11-23 to 2026-12-17): the keys were p12 files in `~/.android/awai-store-dev/`
+(`root.p12`, `catalog.p12`, `pointer.p12`).
 
 ## APK signer certificate
 

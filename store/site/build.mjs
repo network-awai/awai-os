@@ -22,7 +22,7 @@ import {releaseFiles, releaseSigners, requireReleasePath, verifyReleaseApk} from
 export const DEV_SIGNER = '2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29';
 const PIN_URL = /^https:\/\/raw\.githubusercontent\.com\/network-awai\/awai-os\/([0-9a-f]{40})\/(store\/distribution\/[A-Za-z0-9._\/-]+)$/;
 const MAX_LIFETIME = 31 * 24 * 60 * 60;
-const DEV_ROOT_SHA256 = '8707b4bbca6d14338f6ef29e816a2141594b7f9a9e70f338258b00682bec0e5b';
+const DEV_ROOT_SHA256 = '90e7742dee3d656ce4dbbd479089d5e2332c08894c65c8707e586dcf03803e29';
 const ANDROID_VERSIONS = {
   24: '7.0', 25: '7.1', 26: '8.0', 27: '8.1', 28: '9', 29: '10', 30: '11',
   31: '12', 32: '12L', 33: '13', 34: '14', 35: '15', 36: '16', 37: '17',

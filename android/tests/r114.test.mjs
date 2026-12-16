@@ -1,4 +1,5 @@
-// r114 publication (AWAI-3775 re-root): the first catalog and pointer signed with the new key list
+// r114 publication (AWAI-3775 re-root), kept as history: its key list, root and pointer are in store/keys/retired
+// since the sequence-3 re-key (r115). the first catalog and pointer signed with the new key list
 // (sequence 2). Fails closed: the catalog apps are byte-identical to r113 except revision, both
 // envelopes authenticate under the new root list and are refused under the retired root, and the
 // pointer pins match the envelope file and every pinned APK in the tree.
@@ -18,8 +19,8 @@ function sha256Hex(buf) { return createHash('sha256').update(buf).digest('hex');
 
 async function list() {
   const {verifyKeyList} = await import('../client/key-list.js');
-  const env = JSON.parse(readFileSync(path.join(root, 'store/latest/keys-envelope.json'), 'utf8'));
-  const rootSpki = new Uint8Array(readFileSync(path.join(root, 'store/keys/store-root.der')));
+  const env = JSON.parse(readFileSync(path.join(root, 'store/keys/retired/keys-envelope-seq2.json'), 'utf8'));
+  const rootSpki = new Uint8Array(readFileSync(path.join(root, 'store/keys/retired/store-root-seq2.der')));
   return verifyKeyList(new TextEncoder().encode(env.raw), new Uint8Array(Buffer.from(env.signature, 'base64')),
     rootSpki, Math.floor(Date.now() / 1000), 2);
 }
@@ -41,13 +42,13 @@ test('r114 catalog envelope and pointer authenticate under the new root list', a
   const cat = JSON.parse(readFileSync(path.join(root, `store/distribution/${REV}/catalog-envelope.json`), 'utf8'));
   assert.equal(cat.raw, readFileSync(path.join(root, `store/distribution/${REV}/catalog-rev114-raw.json`), 'utf8'));
   assert.equal(await authentic(l, 'catalog', new TextEncoder().encode(cat.raw), new Uint8Array(Buffer.from(cat.signature, 'base64'))), true);
-  const ptr = JSON.parse(readFileSync(path.join(root, 'store/latest/pointer-envelope.json'), 'utf8'));
+  const ptr = JSON.parse(readFileSync(path.join(root, 'store/keys/retired/pointer-envelope-seq5.json'), 'utf8'));
   assert.equal(await authentic(l, 'pointer', new TextEncoder().encode(ptr.raw), new Uint8Array(Buffer.from(ptr.signature, 'base64'))), true);
 });
 
 test('the new envelopes are refused under the retired sequence-1 root', async () => {
   const {verifyKeyList} = await import('../client/key-list.js');
-  const env = JSON.parse(readFileSync(path.join(root, 'store/latest/keys-envelope.json'), 'utf8'));
+  const env = JSON.parse(readFileSync(path.join(root, 'store/keys/retired/keys-envelope-seq2.json'), 'utf8'));
   const old = new Uint8Array(Buffer.from(OLD_ROOT_B64, 'base64'));
   await assert.rejects(
     () => verifyKeyList(new TextEncoder().encode(env.raw), new Uint8Array(Buffer.from(env.signature, 'base64')),
@@ -56,11 +57,11 @@ test('the new envelopes are refused under the retired sequence-1 root', async ()
 });
 
 test('pointer pins (sequence 5) match the catalog envelope and every pinned APK', () => {
-  const ptr = JSON.parse(readFileSync(path.join(root, 'store/latest/pointer-envelope.json'), 'utf8'));
+  const ptr = JSON.parse(readFileSync(path.join(root, 'store/keys/retired/pointer-envelope-seq5.json'), 'utf8'));
   const v = JSON.parse(ptr.raw);
   assert.equal(v.sequence, 5);
-  const pins = JSON.parse(readFileSync(path.join(root, 'android/online-pins.dev.json'), 'utf8'));
-  assert.deepEqual(v.pins, pins);
+  // Since pointer sequence 6 (r115) the published pins moved on; the sequence-5 pins are checked as signed.
+  const pins = v.pins;
   assert.equal(Object.keys(pins.apks).length, 17);
   const envBytes = readFileSync(path.join(root, `store/distribution/${REV}/catalog-envelope.json`));
   assert.equal(pins.catalog.sha256, sha256Hex(envBytes));
