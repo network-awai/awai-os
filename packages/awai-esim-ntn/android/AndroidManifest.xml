@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="network.awai.esim">
+
+    <!-- Signature-protected permission for Awai OS system eSIM/NTN control (AWAI-3898). -->
+    <permission
+        android:name="network.awai.permission.ESIM_NTN_CONTROL"
+        android:protectionLevel="signature|privileged" />
+
+    <!--
+      Green-Cross (ADR-2608130100): ZERO android.permission.INTERNET in the baseline
+      Cuttlefish virtual harness manifest; SM-DP+ egress requires explicit owner consent
+      and reviewed host policy enforcement in the privileged system LPA boundary.
+    -->
+    <uses-feature
+        android:name="android.hardware.telephony.euicc"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.telephony.satellite"
+        android:required="false" />
+
+    <application
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
+        android:label="Awai eSIM NTN Bridge">
+
+        <service
+            android:name=".AwaiEsimNtnBridgeService"
+            android:exported="true"
+            android:permission="network.awai.permission.ESIM_NTN_CONTROL">
+            <intent-filter>
+                <action android:name="network.awai.esim.action.BIND_ESIM_NTN_BRIDGE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

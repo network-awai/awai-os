@@ -36,6 +36,10 @@
           "run": "node --test scripts/operator/*.test.mts scripts/operator/virtio-dryrun/virtio-dryrun.test.mts"
         },
         {
+          "id": "awai-esim-ntn",
+          "run": "node --test packages/awai-esim-ntn/test/esim-ntn.test.mts && node packages/awai-esim-ntn/src/cuttlefish-harness.mts --check"
+        },
+        {
           "id": "murakumo-phi-path",
           "run": "node --test apps/murakumo/test/phi-path.test.mts && python3 apps/murakumo/scripts/check-release.py --source && python3 -m unittest -v apps/murakumo/test/release_check_test.py"
         },
