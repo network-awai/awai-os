@@ -1,0 +1,59 @@
+{
+  "schema": "awai-store-rekey-evaluation.v1",
+  "observedAt": "2026-12-16T16:42:39.929Z",
+  "commitSha": "2590326abdb850a4b2764c9825126afe0a8061a1",
+  "artifacts": {
+    "store/keys/store-root.der": "90e7742dee3d656ce4dbbd479089d5e2332c08894c65c8707e586dcf03803e29",
+    "store/latest/keys-envelope.json": "58690bda6d90519c54c1f4f9a874eb0f1e3cf53d9f2b8ea75ed614c9b2ba6568",
+    "store/latest/pointer-envelope.json": "a9d2f0a65e153269675c9f18da6765f5a60bf6169e3bb9dc9e4c040d92d818da",
+    "store/distribution/dev-20261217-r115/catalog-envelope.json": "7bdb0d1a5e1285fb2e2dc7afdb72a3dc5dd6304ff6f7b35e6fbbff32123be437",
+    "store/distribution/dev-20261217-r115/awai-yotei.apk": "2127f38f613ea96cf3002cfc561a1791ea33e429fc396085619767ec1e6f5b8d",
+    "store/distribution/dev-20261217-r115/yotei.apk": "bdd8d01dba52af852372b8cb3424419efd772cf9e00fd700887e3fe464df71cd",
+    "store/distribution/dev-20261217-r115/awai-hozon.apk": "bb5dd5cb9de713e0eb4b3ef82a4806d70d3bf2f4be1cf22586dd9ee9130ef2d6",
+    "store/distribution/dev-20261217-r115/awai-drive.apk": "4f41f56a95ee73cc7d7dc1b51ce5c655f065c91016005510742fea19f0b8322c"
+  },
+  "results": [
+    {
+      "signs": "key list sequence 3",
+      "keyRef": "awai-store-root-20261217",
+      "publicKeySha256": "90e7742dee3d656ce4dbbd479089d5e2332c08894c65c8707e586dcf03803e29",
+      "decision": "agent-autonomous-execute",
+      "requiresOwner": false,
+      "reasons": [
+        "owner-directive-2026-12-16:agent-decides-production-deploy-and-signed-release",
+        "key-custody:21mbp/macos-keychain",
+        "key-never-leaves-keystore(ADR-0093)",
+        "pre-release-verification+deploy-gate+rollback+live-probe+audit"
+      ],
+      "digest": "1569b2605105d45ae49577db2546eb7d3ef850ca7cf486e444aae042b19b61d2"
+    },
+    {
+      "signs": "catalog r115",
+      "keyRef": "awai-store-catalog-20261217",
+      "publicKeySha256": "ff4460bb038c5c2fd126454e390dd791264593e46ac5eaab792762ef41d5b5e6",
+      "decision": "agent-autonomous-execute",
+      "requiresOwner": false,
+      "reasons": [
+        "owner-directive-2026-12-16:agent-decides-production-deploy-and-signed-release",
+        "key-custody:21mbp/macos-keychain",
+        "key-never-leaves-keystore(ADR-0093)",
+        "pre-release-verification+deploy-gate+rollback+live-probe+audit"
+      ],
+      "digest": "0aec2c2cd548bd853eba4efb92ec24314559815781f407bba1c02d2825699004"
+    },
+    {
+      "signs": "pointer sequence 6",
+      "keyRef": "awai-store-pointer-20261217",
+      "publicKeySha256": "14c0686c58dc284882057545ce4fa881b126f072d6ab806b0f6fcf32c035dbc8",
+      "decision": "agent-autonomous-execute",
+      "requiresOwner": false,
+      "reasons": [
+        "owner-directive-2026-12-16:agent-decides-production-deploy-and-signed-release",
+        "key-custody:21mbp/macos-keychain",
+        "key-never-leaves-keystore(ADR-0093)",
+        "pre-release-verification+deploy-gate+rollback+live-probe+audit"
+      ],
+      "digest": "d76d3abb3516eff24f7f9c712f05f4e83ea9c1ddb0d43a5bdc36fa0478c4ad23"
+    }
+  ]
+}
