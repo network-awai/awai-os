@@ -1,0 +1,107 @@
+{
+  "schema": "awai.store-rekey-vm.v1",
+  "observedAt": "2026-12-16T17:01:28.767Z",
+  "steps": [
+    {
+      "step": "vm",
+      "ok": true,
+      "detail": {
+        "sdk": "37",
+        "product": "aosp_cf_x86_64_only_phone"
+      }
+    },
+    {
+      "step": "Store not installed for user 0 (nothing to restore)",
+      "ok": true
+    },
+    {
+      "step": "throwaway user",
+      "ok": true,
+      "detail": {
+        "user": 49
+      }
+    },
+    {
+      "step": "throwaway user in foreground",
+      "ok": true
+    },
+    {
+      "step": "fresh Store installed",
+      "ok": true,
+      "detail": {
+        "apkSha256": "90e5dc1f6aae90f2"
+      }
+    },
+    {
+      "step": "Store trusts key list sequence 3 under the keychain root",
+      "ok": true,
+      "detail": {
+        "root": "90e7742dee3d656ce4dbbd479089d5e2332c08894c65c8707e586dcf03803e29",
+        "sequence": "sequence 3"
+      }
+    },
+    {
+      "step": "online check requested",
+      "ok": true
+    },
+    {
+      "step": "Allow pressed in the Store's consent dialog",
+      "ok": true
+    },
+    {
+      "step": "fresh Store accepts the published r115 catalog (online check)",
+      "ok": true,
+      "detail": {
+        "highest": "115",
+        "verifiedNotice": true
+      }
+    },
+    {
+      "step": "host saved r115 as the highest online revision",
+      "ok": true
+    },
+    {
+      "step": "trusted catalog lists the new IDs",
+      "ok": true,
+      "detail": {
+        "apps": 20
+      }
+    },
+    {
+      "step": "catalog signed with the old (sequence-2) key is refused",
+      "ok": true,
+      "detail": {
+        "r114": "refused:catalog-signature"
+      }
+    },
+    {
+      "step": "tampered r115 is refused",
+      "ok": true,
+      "detail": {
+        "tampered": "refused:catalog-signature"
+      }
+    },
+    {
+      "step": "Store's pointer key accepts pointer sequence 6",
+      "ok": true
+    },
+    {
+      "step": "pointer sequence 5 (old pointer key) is refused",
+      "ok": true
+    },
+    {
+      "step": "host logged exactly the two deliberate refusals",
+      "ok": true,
+      "detail": {
+        "log": [
+          "online catalog refused: catalog-signature",
+          "online catalog refused: catalog-signature"
+        ]
+      }
+    },
+    {
+      "step": "throwaway user removed",
+      "ok": true
+    }
+  ]
+}
