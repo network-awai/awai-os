@@ -1,0 +1,668 @@
+#!/usr/bin/env node
+// Awai VM PR CI Execution Plane (AWAI-4352 / codex:awai-ci-execution-plane).
+//
+// Runs owned-org PR head checks (osdk-check) on the owned Awai network execution plane
+// (bare-metal KVM `gad`, rootless-equivalent docker sandbox `--network=none`) instead of
+// GitHub-hosted Actions runners, and records the result on the PR head as a GitHub commit
+// status (`awai-vm/osdk-check`) bound to a deterministic OSDK receipt digest.
+//
+// 21mbp is a thin client: GitHub auth (`gh`) never leaves 21mbp (ADR-0093). The PR head is
+// streamed to gad `/dev/shm` as a tarball over SSH stdin (zero Mac-local worktrees), executed
+// offline against the shared gad OSDK toolchain, then destroyed.
+//
+// Commands (VALIDATE_ONLY by default; `--execute` => VALIDATE_AND_EXECUTE):
+//   node awai-pr-ci.mts plan   --pr <org/repo#N>
+//   node awai-pr-ci.mts run    --pr <org/repo#N> [--execute] [--publish]
+//   node awai-pr-ci.mts strip-workflow --pr <org/repo#N> [--execute]
+//   node awai-pr-ci.mts merge  --pr <org/repo#N> [--execute]
+//   node awai-pr-ci.mts cycle  --pr <org/repo#N> [--execute] [--merge]   (strip -> run -> publish -> merge gate)
+//   node awai-pr-ci.mts batch  --prs-file <file.json> [--execute] [--merge]
+//   node awai-pr-ci.mts list-bot-prs [--org cloud-itonami]
+//
+// Zero .sh / .mjs. Never touches port 8788, *.gftd.*, mithril-lang, or non-owned orgs.
+
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import {
+  evaluateCiExecutionPlane,
+  classifyCheckRunFailure,
+  type CiExecutionPlaneDecision,
+} from "./pipeline-functions.mts";
+
+export const AWAI_PR_CI_SCHEMA = "awai-pr-ci-receipt.v1" as const;
+export const AWAI_PR_CI_STATUS_CONTEXT = "awai-vm/osdk-check" as const;
+export const OWNED_ORGS: ReadonlySet<string> = new Set([
+  "cloud-itonami",
+  "network-awai",
+  "kotoba-lang",
+  "com-junkawasaki",
+]);
+export const EXCLUDED_REPOS: ReadonlySet<string> = new Set(["kotoba-lang/hikari-baito-ludo"]);
+export const BOT_BRANCH = "bot/ontologic-osdk" as const;
+export const BOT_WORKFLOW_PATH = ".github/workflows/osdk-ci.yml" as const;
+
+export const GAD_HOST = {
+  hostId: "host:gad",
+  ssh: "gad@100.82.98.110",
+  executionPlane: "gad-baremetal-kvm",
+  ciRoot: "/dev/shm/awai-pr-ci",
+  toolchainNodeModules: "/dev/shm/itonami-ontologic-bot/toolchain/node_modules",
+  nodeDir: "/opt/itonami-node-v22.23.3",
+  image: "awai-local-noble:9a04f13b",
+  /** Unprivileged gad uid:gid; the sandbox never runs as root. */
+  user: "1000:1000",
+  ledger: "/home/gad/.local/state/itonami-vm/awai-pr-ci-ledger.jsonl",
+  ontologicLedger: "/home/gad/.local/state/itonami-vm/ontologic-fleet-ledger.jsonl",
+} as const;
+
+export const SANDBOX_LIMITS = {
+  memoryMb: 1536,
+  cpus: 2,
+  pidsLimit: 256,
+  maxConcurrentRuns: 2,
+  /** ADR-0011 Splash/TOC floor: reclaimable RAM after allocation. */
+  minReclaimableGiBAfterAlloc: 1.0,
+  /** Murakumo Qwen4 headroom reserved on gad (never consumed by CI). */
+  murakumoReserveGiB: 8.0,
+  minShmFreeGiB: 8.0,
+  minRootFreeGiB: 30.0,
+} as const;
+
+const SECRET_RE =
+  /(?:\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|\bsk-[A-Za-z0-9_-]{16,}\b|\blin_api_[A-Za-z0-9_]{16,}\b|\bAKIA[0-9A-Z]{16}\b|-----BEGIN (?:RSA |EC |ED25519 |OPENSSH )?PRIVATE KEY-----)/g;
+
+// ---------------------------------------------------------------------------
+// Pure, deterministic helpers (unit tested)
+// ---------------------------------------------------------------------------
+
+export interface PrRef {
+  org: string;
+  repo: string;
+  slug: string;
+  number: number;
+}
+
+export function parsePrRef(raw: string): PrRef {
+  const m = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)$/.exec(raw.trim());
+  if (!m) throw new Error(`Invalid PR ref '${raw}' (expected org/repo#N)`);
+  return { org: m[1]!, repo: m[2]!, slug: `${m[1]}/${m[2]}`, number: Number(m[3]) };
+}
+
+export function evaluateRepoScope(ref: PrRef): { ok: boolean; reason: string } {
+  if (!OWNED_ORGS.has(ref.org)) return { ok: false, reason: `non-owned org '${ref.org}' (fail-closed)` };
+  if (EXCLUDED_REPOS.has(ref.slug)) return { ok: false, reason: `excluded repo '${ref.slug}'` };
+  if (/mithril/i.test(ref.slug) || /gftd/i.test(ref.slug)) return { ok: false, reason: "mithril/gftd excluded" };
+  return { ok: true, reason: "owned-org" };
+}
+
+export interface GadProbe {
+  reachable: boolean;
+  memAvailableGiB: number;
+  shmFreeGiB: number;
+  rootFreeGiB: number;
+  activeCiRuns: number;
+  dockerOk: boolean;
+  toolchainOk: boolean;
+  murakumoHealthy: boolean;
+}
+
+export interface AdmissionGate {
+  id: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface AdmissionResult {
+  admitted: boolean;
+  gates: AdmissionGate[];
+  digest: string;
+}
+
+/** 6-gate execution admission (scope, host, memory/Murakumo headroom, storage, concurrency, egress/secrets). */
+export function evaluateAdmission(ref: PrRef, probe: GadProbe, hostId: string = GAD_HOST.hostId): AdmissionResult {
+  const scope = evaluateRepoScope(ref);
+  const needGiB =
+    SANDBOX_LIMITS.memoryMb / 1024 + SANDBOX_LIMITS.minReclaimableGiBAfterAlloc + SANDBOX_LIMITS.murakumoReserveGiB;
+  const gates: AdmissionGate[] = [
+    { id: "g1-owned-scope", passed: scope.ok, detail: scope.reason },
+    {
+      id: "g2-host-allowlist",
+      passed: hostId === GAD_HOST.hostId && probe.reachable && probe.dockerOk && probe.toolchainOk,
+      detail: `${hostId} reachable=${probe.reachable} docker=${probe.dockerOk} toolchain=${probe.toolchainOk} (never host:21mbp / github-hosted)`,
+    },
+    {
+      id: "g3-memory-murakumo-headroom",
+      passed: probe.memAvailableGiB >= needGiB,
+      detail: `available=${probe.memAvailableGiB.toFixed(1)}GiB need>=${needGiB.toFixed(1)}GiB (sandbox+floor+Murakumo reserve)`,
+    },
+    {
+      id: "g4-storage",
+      passed: probe.shmFreeGiB >= SANDBOX_LIMITS.minShmFreeGiB && probe.rootFreeGiB >= SANDBOX_LIMITS.minRootFreeGiB,
+      detail: `shm=${probe.shmFreeGiB.toFixed(1)}GiB root=${probe.rootFreeGiB.toFixed(1)}GiB`,
+    },
+    {
+      id: "g5-concurrency",
+      passed: probe.activeCiRuns < SANDBOX_LIMITS.maxConcurrentRuns,
+      detail: `active=${probe.activeCiRuns} max=${SANDBOX_LIMITS.maxConcurrentRuns}`,
+    },
+    {
+      id: "g6-egress-off-zero-secrets",
+      passed: true,
+      detail: "docker --network=none, zero env secrets, hostMountsCount(mac)=0, macosWorktreesCreated=0",
+    },
+  ];
+  const admitted = gates.every((g) => g.passed);
+  return { admitted, gates, digest: sha256(stableStringify({ ref: ref.slug, n: ref.number, hostId, gates })) };
+}
+
+export const OSDK_CHECK_GATES: ReadonlyArray<{ id: string; argv: string[] }> = [
+  {
+    id: "build-sdk",
+    argv: [
+      "node_modules/.bin/tsc",
+      "--module", "NodeNext", "--moduleResolution", "NodeNext", "--target", "ES2022", "--strict",
+      "--skipLibCheck", "--declaration", "--outDir", "sdk/dist", "sdk/index.ts",
+    ],
+  },
+  { id: "verify-sdk", argv: ["/opt/node/bin/node", "--experimental-strip-types", "--no-warnings", "generate-sdk.mts", "--check"] },
+  { id: "typecheck", argv: ["node_modules/.bin/tsc", "--noEmit", "-p", "tsconfig.json"] },
+  { id: "test", argv: ["/opt/node/bin/node", "--experimental-strip-types", "--no-warnings", "--test", "osdk.test.mts"] },
+  { id: "validate", argv: ["/opt/node/bin/node", "--experimental-strip-types", "--no-warnings", "cli.mts", "validate"] },
+];
+
+export function buildSandboxRunArgs(containerName: string, workDir: string): string[] {
+  return [
+    "run", "--detach", "--init",
+    "--name", containerName,
+    "--user", GAD_HOST.user,
+    "--label", "awai.pr-ci=1",
+    "--label", "awai.network_policy=egress-off",
+    "--network", "none",
+    "--cap-drop", "ALL",
+    "--security-opt", "no-new-privileges",
+    "--memory", `${SANDBOX_LIMITS.memoryMb}m`,
+    "--cpus", String(SANDBOX_LIMITS.cpus),
+    "--pids-limit", String(SANDBOX_LIMITS.pidsLimit),
+    "--read-only",
+    "--tmpfs", "/tmp:rw,nosuid,size=256m",
+    "--env", "HOME=/tmp",
+    "--env", "PATH=/opt/node/bin:/usr/local/bin:/usr/bin:/bin",
+    "--volume", `${workDir}:/w:rw`,
+    "--volume", `${GAD_HOST.toolchainNodeModules}:/w/osdk/node_modules:ro`,
+    "--volume", `${GAD_HOST.nodeDir}:/opt/node:ro`,
+    "--workdir", "/w/osdk",
+    GAD_HOST.image,
+    "sleep", "1800",
+  ];
+}
+
+export interface GateResult {
+  id: string;
+  passed: boolean;
+  exitCode: number;
+  durationMs: number;
+  tail: string;
+}
+
+export function redact(text: string): string {
+  return text.replace(SECRET_RE, "[REDACTED]");
+}
+
+export interface PrCiReceipt {
+  schema: typeof AWAI_PR_CI_SCHEMA;
+  runId: string;
+  repo: string;
+  prNumber: number;
+  headSha: string;
+  context: typeof AWAI_PR_CI_STATUS_CONTEXT;
+  state: "success" | "failure" | "error";
+  executionPlane: string;
+  hostId: string;
+  planeDecision: CiExecutionPlaneDecision["decision"];
+  admissionDigest: string;
+  gates: Array<Omit<GateResult, "tail">>;
+  gatesPassed: number;
+  gatesTotal: number;
+  durationMs: number;
+  networkPolicy: "egress-off";
+  macosWorktreesCreated: 0;
+  recordedAt: string;
+  receiptDigest: string;
+}
+
+export function buildReceipt(input: Omit<PrCiReceipt, "schema" | "receiptDigest" | "context" | "gatesPassed" | "gatesTotal" | "state" | "planeDecision" | "networkPolicy" | "macosWorktreesCreated"> & { gates: GateResult[]; error?: string }): PrCiReceipt {
+  const plane = evaluateCiExecutionPlane({ executionPlane: input.executionPlane, phase: "ci", repo: input.repo });
+  const gatesPassed = input.gates.filter((g) => g.passed).length;
+  const state: PrCiReceipt["state"] =
+    plane.decision !== "canonical" || input.error ? "error" : gatesPassed === input.gates.length && input.gates.length > 0 ? "success" : "failure";
+  const base = {
+    schema: AWAI_PR_CI_SCHEMA,
+    runId: input.runId,
+    repo: input.repo,
+    prNumber: input.prNumber,
+    headSha: input.headSha,
+    context: AWAI_PR_CI_STATUS_CONTEXT,
+    state,
+    executionPlane: input.executionPlane,
+    hostId: input.hostId,
+    planeDecision: plane.decision,
+    admissionDigest: input.admissionDigest,
+    gates: input.gates.map(({ tail: _t, ...g }) => g),
+    gatesPassed,
+    gatesTotal: input.gates.length,
+    durationMs: input.durationMs,
+    networkPolicy: "egress-off" as const,
+    macosWorktreesCreated: 0 as const,
+    recordedAt: input.recordedAt,
+  };
+  return { ...base, receiptDigest: sha256(stableStringify(base)) };
+}
+
+export function buildStatusPayload(receipt: PrCiReceipt): { state: string; context: string; description: string } {
+  const head = `${receipt.gatesPassed}/${receipt.gatesTotal} gates`;
+  const description = `${receipt.state === "success" ? "PASS" : receipt.state.toUpperCase()} ${head} on ${receipt.hostId} egress-off; receipt ${receipt.receiptDigest.slice(0, 16)}`;
+  return { state: receipt.state, context: receipt.context, description: description.slice(0, 140) };
+}
+
+export interface CheckRunView {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  annotationsText: string;
+}
+
+export interface CommitStatusView {
+  context: string;
+  state: string;
+  description: string | null;
+}
+
+export interface MergeEligibility {
+  eligible: boolean;
+  reasons: string[];
+}
+
+/**
+ * Merge gate (fail-closed): requires a successful Awai VM receipt status on the current head.
+ * GitHub-hosted check-runs are non-canonical: a failure is tolerated ONLY when classified as
+ * `github-billing-not-started` (job never started); any other failure/pending blocks.
+ */
+export function evaluateMergeEligibility(input: {
+  mergeable: boolean | null;
+  mergeableState?: string;
+  statuses: CommitStatusView[];
+  checkRuns: CheckRunView[];
+}): MergeEligibility {
+  const reasons: string[] = [];
+  const awai = input.statuses.find((s) => s.context === AWAI_PR_CI_STATUS_CONTEXT);
+  if (!awai) reasons.push("missing awai-vm/osdk-check status");
+  else if (awai.state !== "success") reasons.push(`awai-vm/osdk-check=${awai.state}`);
+  else if (!/receipt [0-9a-f]{16}/.test(awai.description ?? "")) reasons.push("awai status lacks receipt digest");
+  for (const s of input.statuses) {
+    if (s.context !== AWAI_PR_CI_STATUS_CONTEXT && s.state !== "success") reasons.push(`status ${s.context}=${s.state}`);
+  }
+  for (const c of input.checkRuns) {
+    if (c.status !== "completed") {
+      reasons.push(`check-run ${c.name} pending`);
+      continue;
+    }
+    if (c.conclusion === "success" || c.conclusion === "skipped" || c.conclusion === "neutral") continue;
+    if (classifyCheckRunFailure(c.annotationsText) === "github-billing-not-started") continue;
+    reasons.push(`check-run ${c.name}=${c.conclusion}`);
+  }
+  if (input.mergeable !== true) reasons.push(`mergeable=${input.mergeable}`);
+  if (input.mergeableState === "dirty") reasons.push("merge conflict");
+  return { eligible: reasons.length === 0, reasons };
+}
+
+export function isGeneratorWorkflow(content: string): boolean {
+  return content.includes("name: OSDK & OaC Verification") && /runs-on:\s*ubuntu-latest/.test(content) && content.includes("pnpm --dir osdk run check");
+}
+
+export function stableStringify(v: unknown): string {
+  if (v === null || typeof v !== "object") return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(stableStringify).join(",")}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o)
+    .sort()
+    .map((k) => `${JSON.stringify(k)}:${stableStringify(o[k])}`)
+    .join(",")}}`;
+}
+
+export function sha256(s: string): string {
+  return createHash("sha256").update(s).digest("hex");
+}
+
+// ---------------------------------------------------------------------------
+// Side-effecting runtime (21mbp thin client -> gad)
+// ---------------------------------------------------------------------------
+
+function sh(cmd: string, args: string[], opts: { input?: Buffer | string; timeoutMs?: number } = {}) {
+  const r = spawnSync(cmd, args, {
+    input: opts.input,
+    timeout: opts.timeoutMs ?? 120_000,
+    maxBuffer: 512 * 1024 * 1024,
+  });
+  return {
+    status: r.status ?? -1,
+    stdout: r.stdout ?? Buffer.alloc(0),
+    stderr: (r.stderr ?? Buffer.alloc(0)).toString("utf8"),
+  };
+}
+
+function gad(script: string, input?: Buffer, timeoutMs = 120_000) {
+  return sh("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", GAD_HOST.ssh, script], { input, timeoutMs });
+}
+
+function gh<T>(args: string[]): T {
+  const r = sh("gh", ["api", ...args], { timeoutMs: 60_000 });
+  if (r.status !== 0) throw new Error(`gh api ${args.join(" ")} failed: ${r.stderr.trim()}`);
+  const text = r.stdout.toString("utf8");
+  return (text.trim() ? JSON.parse(text) : {}) as T;
+}
+
+function q(s: string): string {
+  return `'${s.replace(/'/g, `'\\''`)}'`;
+}
+
+export function probeGad(): GadProbe {
+  const script = [
+    "awk '/MemAvailable/{printf \"mem=%.2f\\n\", $2/1048576}' /proc/meminfo",
+    "df -k /dev/shm | awk 'NR==2{printf \"shm=%.2f\\n\", $4/1048576}'",
+    "df -k / | awk 'NR==2{printf \"root=%.2f\\n\", $4/1048576}'",
+    "echo active=$(docker ps -q --filter label=awai.pr-ci=1 2>/dev/null | wc -l)",
+    `docker image inspect ${q(GAD_HOST.image)} >/dev/null 2>&1 && echo docker=1 || echo docker=0`,
+    `test -x ${q(GAD_HOST.toolchainNodeModules)}/.bin/tsc && test -x ${q(GAD_HOST.nodeDir)}/bin/node && echo toolchain=1 || echo toolchain=0`,
+    "curl -s -m 2 http://127.0.0.1:18236/health | grep -q '\"ok\":true' && echo murakumo=1 || echo murakumo=0",
+  ].join("; ");
+  const r = gad(script, undefined, 30_000);
+  const kv = Object.fromEntries(
+    r.stdout
+      .toString("utf8")
+      .split("\n")
+      .map((l) => l.trim().split("="))
+      .filter((p) => p.length === 2),
+  ) as Record<string, string>;
+  return {
+    reachable: r.status === 0,
+    memAvailableGiB: Number(kv.mem ?? 0),
+    shmFreeGiB: Number(kv.shm ?? 0),
+    rootFreeGiB: Number(kv.root ?? 0),
+    activeCiRuns: Number(kv.active ?? 99),
+    dockerOk: kv.docker === "1",
+    toolchainOk: kv.toolchain === "1",
+    murakumoHealthy: kv.murakumo === "1",
+  };
+}
+
+interface PrView {
+  state: string;
+  merged: boolean;
+  mergeable: boolean | null;
+  mergeable_state?: string;
+  head: { sha: string; ref: string; repo: { full_name: string } | null };
+  html_url: string;
+}
+
+function getPr(ref: PrRef): PrView {
+  return gh<PrView>([`repos/${ref.slug}/pulls/${ref.number}`]);
+}
+
+export function runPrCi(ref: PrRef, opts: { execute: boolean; publish: boolean }) {
+  const scope = evaluateRepoScope(ref);
+  if (!scope.ok) return { ok: false, phase: "VALIDATE_ONLY", code: "SCOPE_REJECTED", reason: scope.reason };
+  const pr = getPr(ref);
+  if (pr.state !== "open") return { ok: false, phase: "VALIDATE_ONLY", code: "PR_NOT_OPEN", state: pr.state };
+  if (pr.head.repo?.full_name !== ref.slug) return { ok: false, phase: "VALIDATE_ONLY", code: "FORK_HEAD_REJECTED" };
+  const probe = probeGad();
+  const admission = evaluateAdmission(ref, probe);
+  const plane = evaluateCiExecutionPlane({ executionPlane: GAD_HOST.executionPlane, phase: "ci", repo: ref.slug });
+  if (!opts.execute || !admission.admitted || plane.decision !== "canonical") {
+    return {
+      ok: admission.admitted && plane.decision === "canonical",
+      phase: "VALIDATE_ONLY",
+      pr: `${ref.slug}#${ref.number}`,
+      headSha: pr.head.sha,
+      plane,
+      probe,
+      admission,
+    };
+  }
+
+  const started = Date.now();
+  const runId = `prci-${pr.head.sha.slice(0, 12)}-${started.toString(36)}`;
+  const workDir = `${GAD_HOST.ciRoot}/${runId}`;
+  const gates: GateResult[] = [];
+  let error: string | undefined;
+  try {
+    const tar = sh("gh", ["api", `repos/${ref.slug}/tarball/${pr.head.sha}`], { timeoutMs: 180_000 });
+    if (tar.status !== 0 || tar.stdout.length < 100) throw new Error(`tarball fetch failed: ${tar.stderr.trim()}`);
+    const up = gad(`mkdir -p ${q(workDir)} && tar -xz -C ${q(workDir)} --strip-components=1 && test -f ${q(workDir)}/osdk/package.json && rm -rf ${q(workDir)}/osdk/node_modules && mkdir -p ${q(workDir)}/osdk/node_modules`, tar.stdout, 180_000);
+    if (up.status !== 0) throw new Error(`stage to gad failed (osdk/ present?): ${up.stderr.trim()}`);
+    const runArgs = buildSandboxRunArgs(runId, workDir).map(q).join(" ");
+    const start = gad(`docker ${runArgs}`, undefined, 60_000);
+    if (start.status !== 0) throw new Error(`sandbox start failed: ${start.stderr.trim()}`);
+    for (const g of OSDK_CHECK_GATES) {
+      const t0 = Date.now();
+      const r = gad(`docker exec ${q(runId)} ${g.argv.map(q).join(" ")} 2>&1 | tail -c 1500; exit \${PIPESTATUS[0]}`, undefined, 300_000);
+      const passed = r.status === 0;
+      gates.push({ id: g.id, passed, exitCode: r.status, durationMs: Date.now() - t0, tail: redact(r.stdout.toString("utf8")) });
+      if (!passed) break;
+    }
+  } catch (e) {
+    error = e instanceof Error ? e.message : String(e);
+  } finally {
+    gad(`docker rm -f ${q(runId)} >/dev/null 2>&1; rm -rf ${q(workDir)} 2>/dev/null; true`, undefined, 60_000);
+  }
+
+  const receipt = buildReceipt({
+    runId,
+    repo: ref.slug,
+    prNumber: ref.number,
+    headSha: pr.head.sha,
+    executionPlane: GAD_HOST.executionPlane,
+    hostId: GAD_HOST.hostId,
+    admissionDigest: admission.digest,
+    gates,
+    durationMs: Date.now() - started,
+    recordedAt: new Date().toISOString(),
+    error,
+  });
+
+  const line = JSON.stringify(receipt);
+  const append = gad(`mkdir -p "$(dirname ${q(GAD_HOST.ledger)})" && cat >> ${q(GAD_HOST.ledger)} && grep -c ${q(receipt.receiptDigest)} ${q(GAD_HOST.ledger)}`, Buffer.from(`${line}\n`), 30_000);
+  const readbackVerified = append.status === 0 && Number(append.stdout.toString("utf8").trim()) >= 1;
+
+  let published = false;
+  let publishError: string | undefined;
+  if (opts.publish && readbackVerified) {
+    const p = buildStatusPayload(receipt);
+    const r = sh("gh", ["api", "-X", "POST", `repos/${ref.slug}/statuses/${pr.head.sha}`, "-f", `state=${p.state}`, "-f", `context=${p.context}`, "-f", `description=${p.description}`], { timeoutMs: 30_000 });
+    published = r.status === 0;
+    if (!published) publishError = r.stderr.trim();
+  }
+
+  return {
+    ok: receipt.state === "success" && readbackVerified && (!opts.publish || published),
+    phase: "VALIDATE_AND_EXECUTE",
+    pr: `${ref.slug}#${ref.number}`,
+    receipt,
+    failedGateTail: gates.find((g) => !g.passed)?.tail ?? null,
+    error: error ?? null,
+    readbackVerified,
+    published,
+    publishError: publishError ?? null,
+  };
+}
+
+export function stripGeneratorWorkflow(ref: PrRef, execute: boolean) {
+  const scope = evaluateRepoScope(ref);
+  if (!scope.ok) return { ok: false, code: "SCOPE_REJECTED", reason: scope.reason };
+  const pr = getPr(ref);
+  if (pr.state !== "open" || pr.head.ref !== BOT_BRANCH || pr.head.repo?.full_name !== ref.slug) {
+    return { ok: false, code: "NOT_BOT_PR", headRef: pr.head.ref, state: pr.state };
+  }
+  const r = sh("gh", ["api", `repos/${ref.slug}/contents/${BOT_WORKFLOW_PATH}?ref=${encodeURIComponent(BOT_BRANCH)}`], { timeoutMs: 30_000 });
+  if (r.status !== 0) return { ok: true, code: "ABSENT", headSha: pr.head.sha };
+  const file = JSON.parse(r.stdout.toString("utf8")) as { sha: string; content: string };
+  const content = Buffer.from(file.content, "base64").toString("utf8");
+  if (!isGeneratorWorkflow(content)) return { ok: false, code: "NOT_GENERATOR_WORKFLOW" };
+  if (!execute) return { ok: true, phase: "VALIDATE_ONLY", code: "WOULD_DELETE", blobSha: file.sha, headSha: pr.head.sha };
+  const del = gh<{ commit?: { sha: string } }>([
+    "-X", "DELETE", `repos/${ref.slug}/contents/${BOT_WORKFLOW_PATH}`,
+    "-f", "message=AWAI-4352: run osdk-check on Awai VM CI plane (drop GitHub-hosted osdk-ci.yml)",
+    "-f", `sha=${file.sha}`,
+    "-f", `branch=${BOT_BRANCH}`,
+  ]);
+  return { ok: Boolean(del.commit?.sha), phase: "VALIDATE_AND_EXECUTE", code: "DELETED", newHeadSha: del.commit?.sha ?? null };
+}
+
+function getMergeInputs(ref: PrRef, pr: PrView) {
+  const statuses = gh<{ statuses: CommitStatusView[] }>([`repos/${ref.slug}/commits/${pr.head.sha}/status`]).statuses ?? [];
+  const runs = gh<{ check_runs: Array<{ id: number; name: string; status: string; conclusion: string | null }> }>([
+    `repos/${ref.slug}/commits/${pr.head.sha}/check-runs?per_page=100`,
+  ]).check_runs ?? [];
+  const checkRuns: CheckRunView[] = runs.map((c) => {
+    let annotationsText = "";
+    if (c.status === "completed" && c.conclusion && !["success", "skipped", "neutral"].includes(c.conclusion)) {
+      const ann = gh<Array<{ message: string }>>([`repos/${ref.slug}/check-runs/${c.id}/annotations`]);
+      annotationsText = ann.map((a) => a.message).join("\n");
+    }
+    return { ...c, annotationsText };
+  });
+  return { statuses, checkRuns };
+}
+
+export function mergePr(ref: PrRef, execute: boolean) {
+  const scope = evaluateRepoScope(ref);
+  if (!scope.ok) return { ok: false, code: "SCOPE_REJECTED", reason: scope.reason };
+  const pr = getPr(ref);
+  if (pr.merged) return { ok: true, code: "ALREADY_MERGED" };
+  if (pr.state !== "open" || pr.head.ref !== BOT_BRANCH) return { ok: false, code: "NOT_OPEN_BOT_PR" };
+  const { statuses, checkRuns } = getMergeInputs(ref, pr);
+  const elig = evaluateMergeEligibility({ mergeable: pr.mergeable, mergeableState: pr.mergeable_state, statuses, checkRuns });
+  if (!elig.eligible || !execute) return { ok: elig.eligible, phase: "VALIDATE_ONLY", headSha: pr.head.sha, ...elig };
+  const m = gh<{ merged?: boolean; sha?: string }>([
+    "-X", "PUT", `repos/${ref.slug}/pulls/${ref.number}/merge`, "-f", "merge_method=squash", "-f", `sha=${pr.head.sha}`,
+  ]);
+  if (m.merged) {
+    sh("gh", ["api", "-X", "DELETE", `repos/${ref.slug}/git/refs/heads/${BOT_BRANCH}`], { timeoutMs: 15_000 });
+    const rec = { id: ref.slug, org: ref.org, repo: ref.repo, ts: new Date().toISOString(), status: "merged", prNumber: ref.number, mergeCommitSha: m.sha, prUrl: pr.html_url, branch: BOT_BRANCH, mergedVia: "awai-pr-ci" };
+    gad(`cat >> ${q(GAD_HOST.ontologicLedger)}`, Buffer.from(`${JSON.stringify(rec)}\n`), 30_000);
+  }
+  return { ok: Boolean(m.merged), phase: "VALIDATE_AND_EXECUTE", mergeCommitSha: m.sha ?? null };
+}
+
+function listBotPrs(orgs: string[]) {
+  const out: string[] = [];
+  for (const org of orgs) {
+    const r = sh("gh", ["search", "prs", "--owner", org, "--state", "open", "--limit", "200", "AWAI-4352 in:title", "--json", "repository,number,title"], { timeoutMs: 60_000 });
+    if (r.status !== 0) throw new Error(r.stderr);
+    for (const p of JSON.parse(r.stdout.toString("utf8")) as Array<{ repository: { nameWithOwner: string }; number: number; title: string }>) {
+      if (p.title.startsWith("AWAI-4352: Palantir OSDK + Kotoba OaC")) out.push(`${p.repository.nameWithOwner}#${p.number}`);
+    }
+  }
+  return out.sort();
+}
+
+function waitForHead(ref: PrRef, expectedSha: string, timeoutMs = 60_000): boolean {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (getPr(ref).head.sha === expectedSha) return true;
+    spawnSync("sleep", ["3"]);
+  }
+  return false;
+}
+
+/** strip-workflow -> wait for new head -> run on gad -> publish status -> merge gate (merge only with --merge). */
+export function cyclePr(ref: PrRef, opts: { execute: boolean; merge: boolean }) {
+  const strip = stripGeneratorWorkflow(ref, opts.execute) as Record<string, unknown>;
+  if (!strip.ok) return { ok: false, stage: "strip-workflow", strip };
+  if (opts.execute && typeof strip.newHeadSha === "string" && !waitForHead(ref, strip.newHeadSha)) {
+    return { ok: false, stage: "wait-head", strip };
+  }
+  const run = runPrCi(ref, { execute: opts.execute, publish: opts.execute }) as Record<string, unknown>;
+  if (!run.ok || !opts.execute) return { ok: Boolean(run.ok), stage: "run", strip: strip.code, run };
+  const merge = mergePr(ref, opts.merge) as Record<string, unknown>;
+  const receipt = run.receipt as PrCiReceipt;
+  return {
+    ok: Boolean(merge.ok),
+    stage: "merge",
+    strip: strip.code,
+    headSha: receipt.headSha,
+    receiptDigest: receipt.receiptDigest,
+    gates: `${receipt.gatesPassed}/${receipt.gatesTotal}`,
+    merge,
+  };
+}
+
+function flag(args: string[], name: string): string | undefined {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+}
+
+function main(): void {
+  const args = process.argv.slice(2);
+  const cmd = args[0] ?? "plan";
+  const execute = args.includes("--execute");
+  if (cmd === "list-bot-prs") {
+    const orgs = flag(args, "--org") ? [flag(args, "--org")!] : ["cloud-itonami", "network-awai"];
+    const prs = listBotPrs(orgs);
+    console.log(JSON.stringify({ count: prs.length, prs }, null, 2));
+    return;
+  }
+  if (cmd === "batch") {
+    const file = flag(args, "--prs-file");
+    if (!file) {
+      console.error("--prs-file <json with prs[]> required");
+      process.exit(2);
+    }
+    const prs = (JSON.parse(readFileSync(file, "utf8")) as { prs: string[] }).prs;
+    const summary = { total: prs.length, ok: 0, failed: [] as string[] };
+    for (const p of prs) {
+      let r: Record<string, unknown>;
+      try {
+        r = cyclePr(parsePrRef(p), { execute, merge: args.includes("--merge") });
+      } catch (e) {
+        r = { ok: false, stage: "exception", error: e instanceof Error ? e.message : String(e) };
+      }
+      if (r.ok) summary.ok++;
+      else summary.failed.push(p);
+      console.log(JSON.stringify({ pr: p, ...r, at: new Date().toISOString() }));
+    }
+    console.log(JSON.stringify({ summary }));
+    process.exit(summary.failed.length === 0 ? 0 : 1);
+  }
+  const prRaw = flag(args, "--pr");
+  if (!prRaw) {
+    console.error("--pr <org/repo#N> required");
+    process.exit(2);
+  }
+  const ref = parsePrRef(prRaw);
+  let result: { ok: boolean } & Record<string, unknown>;
+  if (cmd === "plan") result = runPrCi(ref, { execute: false, publish: false });
+  else if (cmd === "run") result = runPrCi(ref, { execute, publish: args.includes("--publish") });
+  else if (cmd === "strip-workflow") result = stripGeneratorWorkflow(ref, execute);
+  else if (cmd === "merge") result = mergePr(ref, execute);
+  else if (cmd === "cycle") result = cyclePr(ref, { execute, merge: args.includes("--merge") });
+  else {
+    console.error(`unknown command ${cmd}`);
+    process.exit(2);
+  }
+  console.log(JSON.stringify(result, null, 2));
+  process.exit(result.ok ? 0 : 1);
+}
+
+function isDirect(): boolean {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]!) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isDirect()) main();

@@ -6874,6 +6874,62 @@
                 "active": {}
               }
             },
+            "canonicalCiExecutionPlanesCsv": {
+              "apiName": "canonicalCiExecutionPlanesCsv",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "forbidGithubHostedCanonicalExecution": {
+              "apiName": "forbidGithubHostedCanonicalExecution",
+              "displayMetadata": {
+                "displayName": "RobotnixUsed",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "updatedAt": {
               "apiName": "updatedAt",
               "displayMetadata": {
@@ -6959,9 +7015,631 @@
                     "type": "column",
                     "column": "minGadFreeGiBForRobotnix"
                   },
+                  "canonicalCiExecutionPlanesCsv": {
+                    "type": "column",
+                    "column": "canonicalCiExecutionPlanesCsv"
+                  },
+                  "forbidGithubHostedCanonicalExecution": {
+                    "type": "column",
+                    "column": "forbidGithubHostedCanonicalExecution"
+                  },
                   "updatedAt": {
                     "type": "column",
                     "column": "updatedAt"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
+      "AwaiPrCheckReceipt": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "OSDK receipt for an owned-org PR head check executed on the Awai VM / Awai network execution plane (gad bare-metal KVM, docker --network=none) and mirrored to the PR head as GitHub commit status awai-vm/osdk-check (AWAI-4352 / codex:awai-ci-execution-plane).",
+            "displayName": "Awai PR Check Receipt",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Awai PR Check Receipts",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "receiptDigest"
+          ],
+          "propertyTypes": {
+            "receiptDigest": {
+              "apiName": "receiptDigest",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "runId": {
+              "apiName": "runId",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "policyId": {
+              "apiName": "policyId",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "repo": {
+              "apiName": "repo",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "prNumber": {
+              "apiName": "prNumber",
+              "displayMetadata": {
+                "displayName": "TestsPassed",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "headSha": {
+              "apiName": "headSha",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "statusContext": {
+              "apiName": "statusContext",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "state": {
+              "apiName": "state",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "executionPlane": {
+              "apiName": "executionPlane",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "hostId": {
+              "apiName": "hostId",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "planeDecision": {
+              "apiName": "planeDecision",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "admissionDigest": {
+              "apiName": "admissionDigest",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "gatesPassed": {
+              "apiName": "gatesPassed",
+              "displayMetadata": {
+                "displayName": "TestsPassed",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "gatesTotal": {
+              "apiName": "gatesTotal",
+              "displayMetadata": {
+                "displayName": "TestsPassed",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "durationMs": {
+              "apiName": "durationMs",
+              "displayMetadata": {
+                "displayName": "TestsPassed",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "networkPolicy": {
+              "apiName": "networkPolicy",
+              "displayMetadata": {
+                "displayName": "RunId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "recordedAt": {
+              "apiName": "recordedAt",
+              "displayMetadata": {
+                "displayName": "StartedAt",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "timestamp",
+                "timestamp": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "runId",
+          "apiName": "AwaiPrCheckReceipt",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "AwaiPrCheckReceipt",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "AwaiPrCheckReceipt",
+                "propertyMapping": {
+                  "receiptDigest": {
+                    "type": "column",
+                    "column": "receiptDigest"
+                  },
+                  "runId": {
+                    "type": "column",
+                    "column": "runId"
+                  },
+                  "policyId": {
+                    "type": "column",
+                    "column": "policyId"
+                  },
+                  "repo": {
+                    "type": "column",
+                    "column": "repo"
+                  },
+                  "prNumber": {
+                    "type": "column",
+                    "column": "prNumber"
+                  },
+                  "headSha": {
+                    "type": "column",
+                    "column": "headSha"
+                  },
+                  "statusContext": {
+                    "type": "column",
+                    "column": "statusContext"
+                  },
+                  "state": {
+                    "type": "column",
+                    "column": "state"
+                  },
+                  "executionPlane": {
+                    "type": "column",
+                    "column": "executionPlane"
+                  },
+                  "hostId": {
+                    "type": "column",
+                    "column": "hostId"
+                  },
+                  "planeDecision": {
+                    "type": "column",
+                    "column": "planeDecision"
+                  },
+                  "admissionDigest": {
+                    "type": "column",
+                    "column": "admissionDigest"
+                  },
+                  "gatesPassed": {
+                    "type": "column",
+                    "column": "gatesPassed"
+                  },
+                  "gatesTotal": {
+                    "type": "column",
+                    "column": "gatesTotal"
+                  },
+                  "durationMs": {
+                    "type": "column",
+                    "column": "durationMs"
+                  },
+                  "networkPolicy": {
+                    "type": "column",
+                    "column": "networkPolicy"
+                  },
+                  "recordedAt": {
+                    "type": "column",
+                    "column": "recordedAt"
                   }
                 }
               }
@@ -7732,7 +8410,7 @@
           "displayMetadata": {
             "displayName": "Execution Plane",
             "visibility": "NORMAL",
-            "description": "awai-vm-linux | gad-baremetal-kvm | github-actions (never macOS GUI/TCC)."
+            "description": "gad-baremetal-kvm | awai-vm-android (canonical) | awai-vm-linux (retired ADR-0011) | github-actions (non-canonical, fail-closed per codex:awai-ci-execution-plane; never macOS GUI/TCC)."
           },
           "type": {
             "type": "string",
@@ -8169,7 +8847,7 @@
                 "displayMetadata": {
                   "displayName": "Execution Plane",
                   "visibility": "NORMAL",
-                  "description": "awai-vm-linux | gad-baremetal-kvm | github-actions (never macOS GUI/TCC)."
+                  "description": "gad-baremetal-kvm | awai-vm-android (canonical) | awai-vm-linux (retired ADR-0011) | github-actions (non-canonical, fail-closed per codex:awai-ci-execution-plane; never macOS GUI/TCC)."
                 },
                 "type": {
                   "type": "string",
@@ -8483,7 +9161,7 @@
                   "displayMetadata": {
                     "displayName": "Execution Plane",
                     "visibility": "NORMAL",
-                    "description": "awai-vm-linux | gad-baremetal-kvm | github-actions (never macOS GUI/TCC)."
+                    "description": "gad-baremetal-kvm | awai-vm-android (canonical) | awai-vm-linux (retired ADR-0011) | github-actions (non-canonical, fail-closed per codex:awai-ci-execution-plane; never macOS GUI/TCC)."
                   },
                   "type": {
                     "type": "string",
@@ -9710,6 +10388,60 @@
             }
           },
           "id": "policy-legacy-replacements",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "policy-awai-pr-check-receipts": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "awaiPrCheckReceipts",
+                "displayMetadata": {
+                  "displayName": "Awai PR Check Receipt",
+                  "pluralDisplayName": "Awai PR Check Receipts",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "AwaiPrCheckReceipt",
+              "objectTypeRidOneSide": "PipelinePolicyContract",
+              "oneToManyLinkMetadata": {
+                "apiName": "policy",
+                "displayMetadata": {
+                  "displayName": "Policy Contract",
+                  "pluralDisplayName": "Policy Contracts",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "policyId",
+                    "object": "PipelinePolicyContract"
+                  },
+                  "to": {
+                    "apiName": "policyId",
+                    "object": "AwaiPrCheckReceipt"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "policy-awai-pr-check-receipts",
           "status": {
             "type": "active",
             "active": {}
@@ -23671,6 +24403,14 @@
                         "type": "parameterId",
                         "parameterId": "minGadFreeGiBForRobotnix"
                       },
+                      "canonicalCiExecutionPlanesCsv": {
+                        "type": "parameterId",
+                        "parameterId": "canonicalCiExecutionPlanesCsv"
+                      },
+                      "forbidGithubHostedCanonicalExecution": {
+                        "type": "parameterId",
+                        "parameterId": "forbidGithubHostedCanonicalExecution"
+                      },
                       "updatedAt": {
                         "type": "parameterId",
                         "parameterId": "updatedAt"
@@ -24040,6 +24780,76 @@
                   },
                   "conditionalOverrides": []
                 },
+                "canonicalCiExecutionPlanesCsv": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "canonicalCiExecutionPlanesCsv"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "forbidGithubHostedCanonicalExecution": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "checkbox",
+                        "checkbox": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "forbidGithubHostedCanonicalExecution"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "boolean",
+                        "boolean": {
+                          "type": "boolean",
+                          "boolean": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
                 "updatedAt": {
                   "defaultValidation": {
                     "display": {
@@ -24119,6 +24929,8 @@
               "maxWipRuns",
               "approvalBufferCap",
               "minGadFreeGiBForRobotnix",
+              "canonicalCiExecutionPlanesCsv",
+              "forbidGithubHostedCanonicalExecution",
               "updatedAt"
             ],
             "formContentOrdering": [],
@@ -24245,6 +25057,30 @@
                   "typeClasses": []
                 }
               },
+              "canonicalCiExecutionPlanesCsv": {
+                "id": "canonicalCiExecutionPlanesCsv",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "forbidGithubHostedCanonicalExecution": {
+                "id": "forbidGithubHostedCanonicalExecution",
+                "type": {
+                  "type": "boolean",
+                  "boolean": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RobotnixUsed",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
               "updatedAt": {
                 "id": "updatedAt",
                 "type": {
@@ -24267,6 +25103,857 @@
               "affectedInterfaceTypes": [],
               "affectedObjectTypes": [
                 "PipelinePolicyContract"
+              ],
+              "affectedLinkTypes": [],
+              "typeGroups": []
+            }
+          }
+        }
+      },
+      "create-object-awai-pr-check-receipt": {
+        "actionType": {
+          "actionTypeLogic": {
+            "logic": {
+              "rules": [
+                {
+                  "type": "addObjectRule",
+                  "addObjectRule": {
+                    "objectTypeId": "AwaiPrCheckReceipt",
+                    "propertyValues": {
+                      "receiptDigest": {
+                        "type": "parameterId",
+                        "parameterId": "receiptDigest"
+                      },
+                      "runId": {
+                        "type": "parameterId",
+                        "parameterId": "runId"
+                      },
+                      "policyId": {
+                        "type": "parameterId",
+                        "parameterId": "policyId"
+                      },
+                      "repo": {
+                        "type": "parameterId",
+                        "parameterId": "repo"
+                      },
+                      "prNumber": {
+                        "type": "parameterId",
+                        "parameterId": "prNumber"
+                      },
+                      "headSha": {
+                        "type": "parameterId",
+                        "parameterId": "headSha"
+                      },
+                      "statusContext": {
+                        "type": "parameterId",
+                        "parameterId": "statusContext"
+                      },
+                      "state": {
+                        "type": "parameterId",
+                        "parameterId": "state"
+                      },
+                      "executionPlane": {
+                        "type": "parameterId",
+                        "parameterId": "executionPlane"
+                      },
+                      "hostId": {
+                        "type": "parameterId",
+                        "parameterId": "hostId"
+                      },
+                      "planeDecision": {
+                        "type": "parameterId",
+                        "parameterId": "planeDecision"
+                      },
+                      "admissionDigest": {
+                        "type": "parameterId",
+                        "parameterId": "admissionDigest"
+                      },
+                      "gatesPassed": {
+                        "type": "parameterId",
+                        "parameterId": "gatesPassed"
+                      },
+                      "gatesTotal": {
+                        "type": "parameterId",
+                        "parameterId": "gatesTotal"
+                      },
+                      "durationMs": {
+                        "type": "parameterId",
+                        "parameterId": "durationMs"
+                      },
+                      "networkPolicy": {
+                        "type": "parameterId",
+                        "parameterId": "networkPolicy"
+                      },
+                      "recordedAt": {
+                        "type": "parameterId",
+                        "parameterId": "recordedAt"
+                      }
+                    },
+                    "structFieldValues": {}
+                  }
+                }
+              ]
+            },
+            "validation": {
+              "actionTypeLevelValidation": {
+                "rules": {
+                  "0": {
+                    "condition": {
+                      "type": "true",
+                      "true": {}
+                    },
+                    "displayMetadata": {
+                      "failureMessage": "",
+                      "typeClasses": []
+                    }
+                  }
+                }
+              },
+              "parameterValidations": {
+                "receiptDigest": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "runId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "policyId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "repo": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "prNumber": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "headSha": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "statusContext": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "state": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "executionPlane": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "hostId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "planeDecision": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "admissionDigest": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "gatesPassed": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "gatesTotal": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "durationMs": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "networkPolicy": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "recordedAt": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "dateTimePicker",
+                        "dateTimePicker": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "datetime",
+                        "datetime": {
+                          "type": "datetime",
+                          "datetime": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                }
+              },
+              "sectionValidations": {}
+            }
+          },
+          "metadata": {
+            "apiName": "create-object-awai-pr-check-receipt",
+            "displayMetadata": {
+              "configuration": {
+                "defaultLayout": "FORM",
+                "displayAndFormat": {
+                  "table": {
+                    "columnWidthByParameterRid": {},
+                    "enableFileImport": true,
+                    "fitHorizontally": false,
+                    "frozenColumnCount": 0,
+                    "rowHeightInLines": 1
+                  }
+                },
+                "enableLayoutUserSwitch": false
+              },
+              "description": "",
+              "displayName": "Create Awai PR Check Receipt",
+              "icon": {
+                "type": "blueprint",
+                "blueprint": {
+                  "locator": "edit",
+                  "color": "#000000"
+                }
+              },
+              "successMessage": [],
+              "typeClasses": [],
+              "applyingMessage": []
+            },
+            "parameterOrdering": [
+              "receiptDigest",
+              "runId",
+              "policyId",
+              "repo",
+              "prNumber",
+              "headSha",
+              "statusContext",
+              "state",
+              "executionPlane",
+              "hostId",
+              "planeDecision",
+              "admissionDigest",
+              "gatesPassed",
+              "gatesTotal",
+              "durationMs",
+              "networkPolicy",
+              "recordedAt"
+            ],
+            "formContentOrdering": [],
+            "parameters": {
+              "receiptDigest": {
+                "id": "receiptDigest",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "runId": {
+                "id": "runId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "policyId": {
+                "id": "policyId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "repo": {
+                "id": "repo",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "prNumber": {
+                "id": "prNumber",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "TestsPassed",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "headSha": {
+                "id": "headSha",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "statusContext": {
+                "id": "statusContext",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "state": {
+                "id": "state",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "executionPlane": {
+                "id": "executionPlane",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "hostId": {
+                "id": "hostId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "planeDecision": {
+                "id": "planeDecision",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "admissionDigest": {
+                "id": "admissionDigest",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "gatesPassed": {
+                "id": "gatesPassed",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "TestsPassed",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "gatesTotal": {
+                "id": "gatesTotal",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "TestsPassed",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "durationMs": {
+                "id": "durationMs",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "TestsPassed",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "networkPolicy": {
+                "id": "networkPolicy",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "RunId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "recordedAt": {
+                "id": "recordedAt",
+                "type": {
+                  "type": "timestamp",
+                  "timestamp": {}
+                },
+                "displayMetadata": {
+                  "displayName": "StartedAt",
+                  "description": "",
+                  "typeClasses": []
+                }
+              }
+            },
+            "sections": {},
+            "status": {
+              "type": "active",
+              "active": {}
+            },
+            "entities": {
+              "affectedInterfaceTypes": [],
+              "affectedObjectTypes": [
+                "AwaiPrCheckReceipt"
               ],
               "affectedLinkTypes": [],
               "typeGroups": []

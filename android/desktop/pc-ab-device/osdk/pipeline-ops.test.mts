@@ -40,9 +40,9 @@ test("compiled pipeline-ontology.json contains Interfaces, SharedPropertyTypes, 
   };
   assert.equal(Object.keys(ir.ontology.sharedPropertyTypes).length, 14);
   assert.equal(Object.keys(ir.ontology.interfaceTypes).length, 3);
-  assert.equal(Object.keys(ir.ontology.objectTypes).length, 11);
-  assert.equal(Object.keys(ir.ontology.linkTypes).length, 10);
-  assert.equal(Object.keys(ir.ontology.actionTypes).length, 16);
+  assert.equal(Object.keys(ir.ontology.objectTypes).length, 12);
+  assert.equal(Object.keys(ir.ontology.linkTypes).length, 11);
+  assert.equal(Object.keys(ir.ontology.actionTypes).length, 17);
   assert.equal(PIPELINE_FUNCTION_SPECS.length, 8);
 });
 

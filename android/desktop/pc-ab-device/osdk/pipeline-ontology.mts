@@ -47,7 +47,7 @@ export const PIPELINE_STAGE_STATUSES = [
 ] as const;
 export type PipelineStageStatus = (typeof PIPELINE_STAGE_STATUSES)[number];
 
-export const EXECUTION_PLANES = ["awai-vm-linux", "gad-baremetal-kvm", "github-actions"] as const;
+export const EXECUTION_PLANES = ["awai-vm-linux", "awai-vm-android", "gad-baremetal-kvm", "github-actions"] as const;
 export type ExecutionPlane = (typeof EXECUTION_PLANES)[number];
 
 export const ROBOTNIX_MODES = ["eval-only", "staging-and-efi", "full-img-ota"] as const;
@@ -177,7 +177,7 @@ export const sptExecutionPlane = defineSharedPropertyType({
   apiName: "pipelineExecutionPlane",
   displayName: "Execution Plane",
   type: "string",
-  description: "awai-vm-linux | gad-baremetal-kvm | github-actions (never macOS GUI/TCC).",
+  description: "gad-baremetal-kvm | awai-vm-android (canonical) | awai-vm-linux (retired ADR-0011) | github-actions (non-canonical, fail-closed per codex:awai-ci-execution-plane; never macOS GUI/TCC).",
 });
 
 export const sptCommitSha = defineSharedPropertyType({
@@ -751,7 +751,42 @@ export const pipelinePolicyContract = defineObject({
     maxWipRuns: integer,
     approvalBufferCap: integer,
     minGadFreeGiBForRobotnix: double,
+    /** codex:awai-ci-execution-plane: comma-separated canonical Awai CI/CS/CD execution planes. */
+    canonicalCiExecutionPlanesCsv: string,
+    /** codex:awai-ci-execution-plane: GitHub-hosted Actions runners are never the canonical execution path. */
+    forbidGithubHostedCanonicalExecution: boolean,
     updatedAt: timestamp,
+  },
+});
+
+export const awaiPrCheckReceipt = defineObject({
+  apiName: "AwaiPrCheckReceipt",
+  displayName: "Awai PR Check Receipt",
+  pluralDisplayName: "Awai PR Check Receipts",
+  description:
+    "OSDK receipt for an owned-org PR head check executed on the Awai VM / Awai network execution plane (gad bare-metal KVM, docker --network=none) and mirrored to the PR head as GitHub commit status awai-vm/osdk-check (AWAI-4352 / codex:awai-ci-execution-plane).",
+  primaryKeyPropertyApiName: "receiptDigest",
+  titlePropertyApiName: "runId",
+  properties: {
+    receiptDigest: string,
+    runId: string,
+    policyId: string,
+    repo: string,
+    prNumber: integer,
+    headSha: string,
+    statusContext: string,
+    /** success | failure | error */
+    state: string,
+    executionPlane: string,
+    hostId: string,
+    /** canonical | fail-closed (evaluateCiExecutionPlane) */
+    planeDecision: string,
+    admissionDigest: string,
+    gatesPassed: integer,
+    gatesTotal: integer,
+    durationMs: integer,
+    networkPolicy: string,
+    recordedAt: timestamp,
   },
 });
 
@@ -907,6 +942,19 @@ export const policyLegacyReplacements = defineLink({
   manyForeignKeyProperty: "policyId",
 });
 
+export const policyAwaiPrCheckReceipts = defineLink({
+  apiName: "policyAwaiPrCheckReceipts",
+  one: {
+    object: pipelinePolicyContract,
+    metadata: { apiName: "policy", displayName: "Policy Contract", pluralDisplayName: "Policy Contracts" },
+  },
+  toMany: {
+    object: awaiPrCheckReceipt,
+    metadata: { apiName: "awaiPrCheckReceipts", displayName: "Awai PR Check Receipt", pluralDisplayName: "Awai PR Check Receipts" },
+  },
+  manyForeignKeyProperty: "policyId",
+});
+
 // ---------------------------------------------------------------------------
 // 5. Actions (13 Fail-Closed OSDK Actions, including Interface Action)
 // ---------------------------------------------------------------------------
@@ -926,6 +974,7 @@ export const recordDailyImprovement = defineCreateObjectAction({ objectType: dai
 export const recordLegacyReplacement = defineCreateObjectAction({ objectType: legacyPipelineReplacement });
 export const executeLegacyCutover = defineModifyObjectAction({ objectType: legacyPipelineReplacement });
 export const updatePipelinePolicy = defineModifyObjectAction({ objectType: pipelinePolicyContract });
+export const recordAwaiPrCheckReceipt = defineCreateObjectAction({ objectType: awaiPrCheckReceipt });
 
 /** Polymorphic interface action updating TOC touch/wait telemetry & evidence on any PipelineExecutionStage. */
 export const updatePipelineStageTelemetry = defineModifyInterfaceObjectAction({
