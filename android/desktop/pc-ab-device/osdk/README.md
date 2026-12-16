@@ -329,6 +329,12 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   `node awai-pr-ci.mts inventory-gad [--execute]` writes it, and
   `node awai-pr-ci.mts device-decision` prints the current decision. A changed CI
   image or machine fails closed until gad is inventoried again.
+- **CI tiers (AWAI-117).** A job in a repository's `.awai/ci.json` may set
+  `"tier": "pr"` (the default) or `"tier": "main"`. `awai-repo-ci watch` owes a
+  PR head only its `pr` jobs. It owes the default-branch head every job, so
+  slow suites run once per merge instead of on every PR. `run --job ID` runs
+  any job explicitly. Every tier runs on gad, and owner-gates
+  `evaluatePqCiTestVectors` (ci-tiering) accepts that plane.
 - **ADR state.** `docs/adr/adr-state.json` holds each ADR's state (proposed,
   accepted, superseded or rejected) and its history. In that history every
   decision keeps its digest and the sha256 of the text decided.

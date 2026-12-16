@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, pendingRepoCiJobs, repoCiStatusDescription, STALE_PENDING_MS, validateRepoCiSpec } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, pendingRepoCiJobs, repoCiStatusDescription, STALE_PENDING_MS, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -75,4 +75,18 @@ test("watch: only jobs without a settled awai-vm status are owed; stale pending 
     { context: "ci/other", state: "success", updated_at: fresh },
   ];
   assert.deepEqual(pendingRepoCiJobs(["web", "lint", "e2e", "unit"], statuses, now), ["e2e", "unit"]);
+});
+
+test("tiers (AWAI-117): a PR head owes pr jobs only; the default-branch head owes every tier", () => {
+  const jobs = [
+    { id: "pq-pr", tier: "pr" as const, steps: [{ id: "a", run: "true" }] },
+    { id: "lint", steps: [{ id: "a", run: "true" }] },
+    { id: "pq-unity", tier: "main" as const, steps: [{ id: "a", run: "true" }] },
+  ];
+  assert.deepEqual(tierJobIds(jobs, "pr"), ["pq-pr", "lint"]);
+  assert.deepEqual(tierJobIds(jobs, "default-branch"), ["pq-pr", "lint", "pq-unity"]);
+  const spec = (tier: unknown) => ({ schema: "awai-repo-ci.v1", image: "awai-ci-node24:20261216", jobs: [{ id: "j", tier, steps: [{ id: "s", run: "true" }] }] });
+  assert.equal(validateRepoCiSpec(spec("main")).ok, true);
+  assert.equal(validateRepoCiSpec(spec(undefined)).ok, true);
+  assert.equal(validateRepoCiSpec(spec("nightly")).ok, false);
 });

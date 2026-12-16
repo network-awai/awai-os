@@ -57,8 +57,16 @@ export interface RepoCiStep {
   timeoutSec?: number;
 }
 
+/**
+ * CI tier (AWAI-117): `pr` jobs are owed on every open same-repo PR head and on the default-branch
+ * head; `main` jobs (slow suites) only on the default-branch head, or when run explicitly with --job.
+ */
+export type RepoCiTier = "pr" | "main";
+export const REPO_CI_TIERS: readonly RepoCiTier[] = ["pr", "main"];
+
 export interface RepoCiJob {
   id: string;
+  tier?: RepoCiTier;
   workdir?: string;
   install?: string[];
   steps: RepoCiStep[];
@@ -92,6 +100,7 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
     if (!j || !SAFE_ID.test(j.id ?? "") || jobIds.has(j.id)) errors.push(`invalid or duplicate job id '${j?.id}'`);
     jobIds.add(j?.id);
     if (!safePath(j?.workdir)) errors.push(`job ${j?.id}: unsafe workdir`);
+    if (j?.tier !== undefined && !REPO_CI_TIERS.includes(j.tier)) errors.push(`job ${j?.id}: tier must be one of ${REPO_CI_TIERS.join(", ")}`);
     if (j?.install !== undefined && (!Array.isArray(j.install) || j.install.some((c) => typeof c !== "string" || !c.trim()))) {
       errors.push(`job ${j?.id}: install must be non-empty strings`);
     }
@@ -357,6 +366,11 @@ export function pendingRepoCiJobs(
   });
 }
 
+/** Job ids owed on a target by tier: a PR head owes only `pr` jobs, the default-branch head owes every tier. */
+export function tierJobIds(jobs: RepoCiJob[], target: "pr" | "default-branch"): string[] {
+  return jobs.filter((j) => target === "default-branch" || (j.tier ?? "pr") === "pr").map((j) => j.id);
+}
+
 function ghJson(path: string): any {
   const r = sh("gh", ["api", path], { timeoutMs: 60_000 });
   if (r.status !== 0) return null;
@@ -387,7 +401,7 @@ export function watchOnce(repos: string[], opts: { execute: boolean; admissionRe
       }
       if (!spec.ok) continue;
       const statuses = (ghJson(`repos/${repo}/commits/${t.sha}/statuses?per_page=100`) ?? []) as any[];
-      const owed = pendingRepoCiJobs(spec.spec.jobs.map((j) => j.id), statuses, Date.now());
+      const owed = pendingRepoCiJobs(tierJobIds(spec.spec.jobs, t.prNumber === null ? "default-branch" : "pr"), statuses, Date.now());
       if (owed.length === 0) continue;
       if (!opts.execute) {
         out.push({ repo, sha: t.sha, prNumber: t.prNumber, owed, phase: "VALIDATE_ONLY" });
