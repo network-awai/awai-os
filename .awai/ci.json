@@ -6,7 +6,8 @@
       "id": "osdk-cicscd-toc",
       "install": [
         "pnpm --dir android/desktop/pc-ab-device/osdk install --frozen-lockfile",
-        "npm ci --prefix packages/awai-ui --no-audit --no-fund"
+        "npm ci --prefix packages/awai-ui --no-audit --no-fund",
+        "pnpm --dir packages/awai-storybook install --frozen-lockfile"
       ],
       "steps": [
         {
@@ -60,6 +61,16 @@
         {
           "id": "otehon-yotei-fast",
           "run": "node scripts/ci/otehon-yotei.mts --mode fast"
+        },
+        {
+          "id": "awai-storybook-unit",
+          "run": "pnpm run check && pnpm test",
+          "workdir": "packages/awai-storybook"
+        },
+        {
+          "id": "awai-storybook-build",
+          "run": "pnpm run build && pnpm run check:consumer && pnpm run build-storybook",
+          "workdir": "packages/awai-storybook"
         },
         {
           "id": "pipeline-run-all",
