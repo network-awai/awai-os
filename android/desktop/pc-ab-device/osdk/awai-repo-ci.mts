@@ -19,6 +19,7 @@
 //   node awai-repo-ci.mts watch --repos-file <{repos:[]}> [--execute] [--once] [--interval 300]
 //     Event source for repos without hosted CI: every open same-repo PR head and the default-branch
 //     head that has no settled `awai-vm/<job>` status yet is run and published (pending first).
+//     `success` settles; `error`/`failure` are retried under REPO_CI_RETRY_POLICY (bounded, backoff).
 
 import { closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -418,26 +419,74 @@ function flag(args: string[], name: string): string | undefined {
 export const STALE_PENDING_MS = 2 * 60 * 60 * 1000;
 
 /**
- * Jobs still owed a result on a commit. GitHub returns statuses newest first; the newest status per
- * `awai-vm/<job>` context decides. Settled states never rerun; a pending older than STALE_PENDING_MS
- * (crashed watcher) does.
+ * Bounded retry of non-success results on the same commit. `error` is the runner's own trouble
+ * (stage, gad, ledger), so it is retried more; `failure` is a job's verdict and gets one retry for
+ * flakiness. Retry n (1-based) waits baseMs * 2^(n-1), capped at maxBackoffMs, after the last result.
+ * Once a context has `maxRetries + 1` results of that state the last one stands.
+ */
+export interface RepoCiRetryRule {
+  maxRetries: number;
+  baseBackoffMs: number;
+  maxBackoffMs: number;
+}
+export type RepoCiRetryPolicy = Readonly<Record<"error" | "failure", RepoCiRetryRule>>;
+export const REPO_CI_RETRY_POLICY: RepoCiRetryPolicy = {
+  error: { maxRetries: 3, baseBackoffMs: 10 * 60 * 1000, maxBackoffMs: 2 * 60 * 60 * 1000 },
+  failure: { maxRetries: 1, baseBackoffMs: 30 * 60 * 1000, maxBackoffMs: 2 * 60 * 60 * 1000 },
+};
+
+/** Wait before retry number `retry` (1-based) under `rule`. */
+export function repoCiRetryBackoffMs(rule: RepoCiRetryRule, retry: number): number {
+  return Math.min(rule.maxBackoffMs, rule.baseBackoffMs * 2 ** Math.max(0, retry - 1));
+}
+
+type CommitStatus = { context: string; state: string; updated_at?: string; created_at?: string };
+
+/**
+ * Whether one `awai-vm/<job>` context is owed a run. `history` is that context's statuses, newest
+ * first (GitHub's order). No status: owed. `success`: settled, never rerun. `pending`: owed only when
+ * older than STALE_PENDING_MS (crashed watcher). `error`/`failure`: owed while the count of results
+ * in that state is within the policy's retries and the backoff since the newest has elapsed. Any
+ * other state is treated as settled (fail-closed: no unbounded reruns).
+ */
+export function repoCiRetryDecision(
+  history: CommitStatus[],
+  nowMs: number,
+  policy: RepoCiRetryPolicy = REPO_CI_RETRY_POLICY,
+): { owed: boolean; reason: string; retry?: number; notBeforeMs?: number } {
+  const newest = history[0];
+  if (!newest) return { owed: true, reason: "no-status" };
+  const at = Date.parse(newest.updated_at ?? newest.created_at ?? "") || 0;
+  if (newest.state === "success") return { owed: false, reason: "settled-success" };
+  if (newest.state === "pending") {
+    return nowMs - at > STALE_PENDING_MS ? { owed: true, reason: "stale-pending" } : { owed: false, reason: "in-progress" };
+  }
+  if (newest.state !== "error" && newest.state !== "failure") return { owed: false, reason: `settled-${newest.state}` };
+  const rule = policy[newest.state];
+  const results = history.filter((s) => s.state === newest.state).length;
+  if (results > rule.maxRetries) return { owed: false, reason: `retries-exhausted-${newest.state}` };
+  const notBeforeMs = at + repoCiRetryBackoffMs(rule, results);
+  if (nowMs < notBeforeMs) return { owed: false, reason: `backoff-${newest.state}`, retry: results, notBeforeMs };
+  return { owed: true, reason: `retry-${newest.state}`, retry: results };
+}
+
+/**
+ * Jobs still owed a result on a commit. GitHub returns statuses newest first; each `awai-vm/<job>`
+ * context's history is decided by repoCiRetryDecision.
  */
 export function pendingRepoCiJobs(
   jobIds: string[],
-  statuses: Array<{ context: string; state: string; updated_at?: string; created_at?: string }>,
+  statuses: CommitStatus[],
   nowMs: number,
+  policy: RepoCiRetryPolicy = REPO_CI_RETRY_POLICY,
 ): string[] {
-  const latest = new Map<string, { state: string; at: number }>();
+  const byContext = new Map<string, CommitStatus[]>();
   for (const st of statuses) {
-    if (latest.has(st.context)) continue;
-    latest.set(st.context, { state: st.state, at: Date.parse(st.updated_at ?? st.created_at ?? "") || 0 });
+    const h = byContext.get(st.context);
+    if (h) h.push(st);
+    else byContext.set(st.context, [st]);
   }
-  return jobIds.filter((id) => {
-    const l = latest.get(`awai-vm/${id}`);
-    if (!l) return true;
-    if (l.state === "pending") return nowMs - l.at > STALE_PENDING_MS;
-    return false;
-  });
+  return jobIds.filter((id) => repoCiRetryDecision(byContext.get(`awai-vm/${id}`) ?? [], nowMs, policy).owed);
 }
 
 /** Job ids owed on a target by tier: a PR head owes only `pr` jobs, the default-branch head owes every tier. */
@@ -449,6 +498,21 @@ function ghJson(path: string): any {
   const r = sh("gh", ["api", path], { timeoutMs: 60_000 });
   if (r.status !== 0) return null;
   return JSON.parse(r.stdout.toString("utf8"));
+}
+
+/**
+ * Every status of a commit, newest first, paged (retry counts need the whole history). Null when a
+ * page cannot be read, so the target is skipped this pass rather than misjudged.
+ */
+function commitStatuses(repo: string, sha: string, maxPages = 10): CommitStatus[] | null {
+  const all: CommitStatus[] = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const rows = ghJson(`repos/${repo}/commits/${sha}/statuses?per_page=100&page=${page}`);
+    if (!Array.isArray(rows)) return null;
+    all.push(...(rows as CommitStatus[]));
+    if (rows.length < 100) return all;
+  }
+  return null;
 }
 
 /** One watch pass over repos; returns per-target outcomes. */
@@ -474,7 +538,8 @@ export function watchOnce(repos: string[], opts: { execute: boolean; admissionRe
         continue;
       }
       if (!spec.ok) continue;
-      const statuses = (ghJson(`repos/${repo}/commits/${t.sha}/statuses?per_page=100`) ?? []) as any[];
+      const statuses = commitStatuses(repo, t.sha);
+      if (statuses === null) continue;
       const owed = pendingRepoCiJobs(tierJobIds(spec.spec.jobs, t.prNumber === null ? "default-branch" : "pr"), statuses, Date.now());
       if (owed.length === 0) continue;
       if (!opts.execute) {
