@@ -5,6 +5,9 @@
     "kotoba-lang/kusanagi",
     "network-awai/app-itonami-yamata",
     "kotoba-lang/murakumo",
-    "kotoba-lang/amu"
+    "kotoba-lang/amu",
+    "network-awai/network-awai-apex",
+    "cloud-itonami/itonami",
+    "cloud-itonami/app-itonami-torihiki"
   ]
 }
