@@ -1,6 +1,7 @@
 """AWAI-4316: the fleet installer and its LAN server register units and hand out plain data only."""
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+import hashlib
 import json
 import shutil
 import subprocess
@@ -124,6 +125,12 @@ class FleetServerTest(unittest.TestCase):
         self.assertEqual(step.to_dict(), {"stepId": "7735hs-610001.a0fc7c5b4b7b1e30", "unitId": "7735hs-610001",
                                           "step": "writing", "sender": "10.10.10.31", "at": "2026-12-16T01:20:30.000Z"})
         self.fleet.check_install_step(step)
+        # An event without a sender: fleet-ops hashes JSON null ("null") and leaves sender out.
+        stamp = "2026-12-16T10:20:30+0900"
+        nulled = self.fleet.install_step("7735hs-610001", "writing", None, stamp)
+        digest = hashlib.sha256(f"{stamp}|writing|null".encode()).hexdigest()[:16]
+        self.assertEqual(nulled.to_dict(), {"stepId": f"7735hs-610001.{digest}", "unitId": "7735hs-610001",
+                                            "step": "writing", "at": "2026-12-16T01:20:30.000Z"})
         raw, _ = units.probe()
         self.post(raw)
         self.assertEqual(self.get("/report/writing?unit=7735hs-610001")[0], 200)

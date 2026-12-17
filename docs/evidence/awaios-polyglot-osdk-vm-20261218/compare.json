@@ -1,0 +1,427 @@
+{
+  "at": "2026-12-17T15:09:26.461Z",
+  "apks": {
+    "base": {
+      "home": "99085ff80c3dbfb1a91add444326426b38ee3b0139ba0976ee7b8ad0ecc20559",
+      "yotei": "43dd7e2299575b5bf1561333eb53948ff60a65295deb96d0acbeef08a3daff59"
+    },
+    "head": {
+      "home": "17df1f8c36fc051073ebe56aa031c70dcaa26a72fb2f6c9ea3d75af5c527999e",
+      "yotei": "c38efbb967cfb2701961eab0bc6b8bc3b5a7437e57c525fd5399eb9f7bb59418"
+    }
+  },
+  "results": {
+    "clean: Home resumed": {
+      "pass": true,
+      "detail": "ResumedActivity: ActivityRecord{5596490 u0 network.awai.home/.HomeActivity t106}"
+    },
+    "clean: HomeApp rows (launchable) same ids/labels/paused as base": {
+      "pass": true,
+      "detail": {
+        "count": 17,
+        "iconChanged": [
+          "network.itonami.yotei"
+        ]
+      }
+    },
+    "clean: Home does not list itself": {
+      "pass": true,
+      "detail": null
+    },
+    "clean: device and other snapshot fields equal base (key order aside)": {
+      "pass": true,
+      "detail": {
+        "base": {
+          "catalogOnline": false,
+          "fontWeightAdjustment": 0,
+          "hasEthernet": true,
+          "hasTethering": true,
+          "hasWifi": true,
+          "installed": {
+            "network.itonami.yotei": 1
+          },
+          "is24Hour": false,
+          "isDefaultHome": true,
+          "isPC": true,
+          "locale": "en-US",
+          "message": "",
+          "mode": "home",
+          "motionReduced": false,
+          "platform": "android",
+          "runtime": "android",
+          "storageKind": "app-private",
+          "temporaryStorage": false
+        },
+        "head": {
+          "catalogOnline": false,
+          "fontWeightAdjustment": 0,
+          "hasEthernet": true,
+          "hasTethering": true,
+          "hasWifi": true,
+          "installed": {
+            "network.itonami.yotei": 1
+          },
+          "is24Hour": false,
+          "isDefaultHome": true,
+          "isPC": true,
+          "locale": "en-US",
+          "message": "",
+          "mode": "home",
+          "motionReduced": false,
+          "platform": "android",
+          "runtime": "android",
+          "storageKind": "app-private",
+          "temporaryStorage": false
+        }
+      }
+    },
+    "clean: pcSetupSnapshot same fields and values as base": {
+      "pass": true,
+      "detail": {
+        "baseKeys": [
+          "stage",
+          "complete",
+          "connected",
+          "validated",
+          "captive",
+          "metered",
+          "secure",
+          "account",
+          "locale",
+          "timeZone",
+          "isPC",
+          "hasEthernet",
+          "hasWifi",
+          "hasTethering",
+          "identityEnrollment",
+          "agentAccessEnabled",
+          "osProvisioning",
+          "profileTransferUnavailable",
+          "profileTransferNote"
+        ],
+        "headKeys": [
+          "stage",
+          "complete",
+          "connected",
+          "validated",
+          "captive",
+          "metered",
+          "secure",
+          "account",
+          "timeZone",
+          "locale",
+          "isPC",
+          "hasEthernet",
+          "hasWifi",
+          "hasTethering",
+          "identityEnrollment",
+          "agentAccessEnabled",
+          "osProvisioning",
+          "profileTransferUnavailable",
+          "profileTransferNote"
+        ]
+      }
+    },
+    "clean: engine.ts rows from head wire == rows from base snapshot": {
+      "pass": true,
+      "detail": {
+        "head": [
+          {
+            "eventId": "e1",
+            "title": "Standup",
+            "at": "2026-12-18T01:00:00.000Z"
+          },
+          {
+            "eventId": "e2",
+            "title": "会議",
+            "at": "2026-12-18T02:00:00.000Z"
+          }
+        ],
+        "device": [
+          {
+            "deviceId": "this-device",
+            "platform": "android",
+            "locale": "en-US",
+            "isPC": "true",
+            "isDefaultHome": "true",
+            "hasEthernet": "true",
+            "hasWifi": "true",
+            "storageKind": "app-private",
+            "motionReduced": "false",
+            "is24Hour": "false"
+          }
+        ]
+      }
+    },
+    "clean: head wire agenda == provider entries with valid time and non-empty id (ISO UTC)": {
+      "pass": true,
+      "detail": {
+        "wire": [
+          {
+            "id": "e1",
+            "title": "Standup",
+            "at": "2026-12-18T01:00:00.000Z"
+          },
+          {
+            "id": "e2",
+            "title": "会議",
+            "at": "2026-12-18T02:00:00.000Z"
+          }
+        ]
+      }
+    },
+    "clean: Home page rendered (DOM text)": {
+      "pass": true,
+      "detail": {
+        "base": "Thursday, December 17\n\n3:05\nAgents\nM\n\nManimani\n\nItonami · Not installed yet\n\nNo recent activity has been recorded on this device yet.\n\nGet Itonami\nNext event\nSt",
+        "head": "Thursday, December 17\n\n3:06\nAgents\nM\n\nManimani\n\nItonami · Not installed yet\n\nNo recent activity has been recorded on this device yet.\n\nGet Itonami\nNext event\nSt"
+      }
+    },
+    "clean: Java HomeObjects.fromSnapshot(head wire) == engine.ts rowsFromSnapshot(head wire)": {
+      "pass": true,
+      "detail": null
+    },
+    "edge: Home resumed": {
+      "pass": false,
+      "detail": "ResumedActivity: ActivityRecord{167793802 u0 network.itonami.kaisha/.MainActivity t108}"
+    },
+    "edge: HomeApp rows (launchable) same ids/labels/paused as base": {
+      "pass": true,
+      "detail": {
+        "count": 17,
+        "iconChanged": [
+          "network.itonami.yotei"
+        ]
+      }
+    },
+    "edge: Home does not list itself": {
+      "pass": true,
+      "detail": null
+    },
+    "edge: device and other snapshot fields equal base (key order aside)": {
+      "pass": true,
+      "detail": {
+        "base": {
+          "catalogOnline": false,
+          "fontWeightAdjustment": 0,
+          "hasEthernet": true,
+          "hasTethering": true,
+          "hasWifi": true,
+          "installed": {
+            "network.itonami.yotei": 1
+          },
+          "is24Hour": false,
+          "isDefaultHome": true,
+          "isPC": true,
+          "locale": "en-US",
+          "message": "",
+          "mode": "home",
+          "motionReduced": false,
+          "platform": "android",
+          "runtime": "android",
+          "storageKind": "app-private",
+          "temporaryStorage": false
+        },
+        "head": {
+          "catalogOnline": false,
+          "fontWeightAdjustment": 0,
+          "hasEthernet": true,
+          "hasTethering": true,
+          "hasWifi": true,
+          "installed": {
+            "network.itonami.yotei": 1
+          },
+          "is24Hour": false,
+          "isDefaultHome": true,
+          "isPC": true,
+          "locale": "en-US",
+          "message": "",
+          "mode": "home",
+          "motionReduced": false,
+          "platform": "android",
+          "runtime": "android",
+          "storageKind": "app-private",
+          "temporaryStorage": false
+        }
+      }
+    },
+    "edge: pcSetupSnapshot same fields and values as base": {
+      "pass": true,
+      "detail": {
+        "baseKeys": [
+          "stage",
+          "complete",
+          "connected",
+          "validated",
+          "captive",
+          "metered",
+          "secure",
+          "account",
+          "locale",
+          "timeZone",
+          "isPC",
+          "hasEthernet",
+          "hasWifi",
+          "hasTethering",
+          "identityEnrollment",
+          "agentAccessEnabled",
+          "osProvisioning",
+          "profileTransferUnavailable",
+          "profileTransferNote"
+        ],
+        "headKeys": [
+          "stage",
+          "complete",
+          "connected",
+          "validated",
+          "captive",
+          "metered",
+          "secure",
+          "account",
+          "timeZone",
+          "locale",
+          "isPC",
+          "hasEthernet",
+          "hasWifi",
+          "hasTethering",
+          "identityEnrollment",
+          "agentAccessEnabled",
+          "osProvisioning",
+          "profileTransferUnavailable",
+          "profileTransferNote"
+        ]
+      }
+    },
+    "edge: engine.ts rows from head wire (base snapshot)": {
+      "pass": true,
+      "detail": {
+        "headAgenda": [
+          {
+            "eventId": "e1",
+            "title": "Standup",
+            "at": "2026-12-18T01:00:00.000Z"
+          },
+          {
+            "eventId": "3",
+            "title": "No id",
+            "at": "2026-12-18T03:00:00.000Z"
+          },
+          {
+            "eventId": "3",
+            "title": "Numeric id",
+            "at": "2026-12-17T00:00:00.000Z"
+          }
+        ],
+        "base": "RangeError: Invalid time value"
+      }
+    },
+    "edge: head wire agenda == provider entries with valid time and non-empty id (ISO UTC)": {
+      "pass": true,
+      "detail": {
+        "wire": [
+          {
+            "id": "e1",
+            "title": "Standup",
+            "at": "2026-12-18T01:00:00.000Z"
+          },
+          {
+            "id": "3",
+            "title": "No id",
+            "at": "2026-12-18T03:00:00.000Z"
+          },
+          {
+            "id": "3",
+            "title": "Numeric id",
+            "at": "2026-12-17T00:00:00.000Z"
+          }
+        ]
+      }
+    },
+    "edge: Home page rendered (DOM text)": {
+      "pass": true,
+      "detail": {
+        "base": "",
+        "head": "Thursday, December 17\n\n3:06\nAgents\nM\n\nManimani\n\nItonami · Not installed yet\n\nNo recent activity has been recorded on this device yet.\n\nGet Itonami\nNext event\nNo"
+      }
+    },
+    "edge: Java HomeObjects.fromSnapshot(head wire) == engine.ts rowsFromSnapshot(head wire)": {
+      "pass": true,
+      "detail": null
+    },
+    "edge: invalid-time and empty-id agenda entries dropped by head": {
+      "pass": true,
+      "detail": [
+        {
+          "id": "e1",
+          "title": "Standup",
+          "at": "2026-12-18T01:00:00.000Z"
+        },
+        {
+          "id": "3",
+          "title": "No id",
+          "at": "2026-12-18T03:00:00.000Z"
+        },
+        {
+          "id": "3",
+          "title": "Numeric id",
+          "at": "2026-12-17T00:00:00.000Z"
+        }
+      ]
+    },
+    "persistEvents writes and reads back valid events": {
+      "pass": true,
+      "detail": [
+        {
+          "id": "e1",
+          "title": "Standup",
+          "at": 1797555600000
+        },
+        {
+          "id": "e2",
+          "title": "会議",
+          "at": 1797559200000
+        }
+      ]
+    },
+    "persistEvents refuses a set with an empty event id (store unchanged)": {
+      "pass": true,
+      "detail": {
+        "head": [
+          {
+            "id": "e1",
+            "title": "Standup",
+            "at": 1797555600000
+          },
+          {
+            "id": "e2",
+            "title": "会議",
+            "at": 1797559200000
+          }
+        ],
+        "base": [
+          {
+            "id": "e3",
+            "title": "Kept?",
+            "at": 1797555600000
+          },
+          {
+            "id": "",
+            "title": "Empty id",
+            "at": 1797555600000
+          }
+        ]
+      }
+    },
+    "persistEvents refuses at <= 0 (unchanged, as base)": {
+      "pass": true,
+      "detail": null
+    },
+    "logcat: no crash / ClassNotFound / verify errors (head and base)": {
+      "pass": true,
+      "detail": {
+        "head": [],
+        "base": []
+      }
+    }
+  }
+}

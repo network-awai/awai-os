@@ -1,0 +1,491 @@
+{
+  "variant": "base",
+  "at": "2026-12-17T15:04:34.928Z",
+  "homeApkSha256": "99085ff80c3dbfb1a91add444326426b38ee3b0139ba0976ee7b8ad0ecc20559",
+  "yoteiApkSha256": "43dd7e2299575b5bf1561333eb53948ff60a65295deb96d0acbeef08a3daff59",
+  "installHome": "Performing Streamed Install\nSuccess",
+  "installYotei": "Performing Streamed Install\nSuccess",
+  "persistEvents": {
+    "valid": {
+      "sent": [
+        {
+          "id": "e1",
+          "title": "Standup",
+          "at": 1797555600000
+        },
+        {
+          "id": "e2",
+          "title": "会議",
+          "at": 1797559200000
+        }
+      ],
+      "readBack": [
+        {
+          "id": "e1",
+          "title": "Standup",
+          "at": 1797555600000
+        },
+        {
+          "id": "e2",
+          "title": "会議",
+          "at": 1797559200000
+        }
+      ]
+    },
+    "emptyId": {
+      "sent": [
+        {
+          "id": "e3",
+          "title": "Kept?",
+          "at": 1797555600000
+        },
+        {
+          "id": "",
+          "title": "Empty id",
+          "at": 1797555600000
+        }
+      ],
+      "readBack": [
+        {
+          "id": "e3",
+          "title": "Kept?",
+          "at": 1797555600000
+        },
+        {
+          "id": "",
+          "title": "Empty id",
+          "at": 1797555600000
+        }
+      ]
+    },
+    "zeroTime": {
+      "sent": [
+        {
+          "id": "e4",
+          "title": "Zero",
+          "at": 0
+        }
+      ],
+      "readBack": [
+        {
+          "id": "e3",
+          "title": "Kept?",
+          "at": 1797555600000
+        },
+        {
+          "id": "",
+          "title": "Empty id",
+          "at": 1797555600000
+        }
+      ]
+    },
+    "restoreValid": {
+      "sent": [
+        {
+          "id": "e1",
+          "title": "Standup",
+          "at": 1797555600000
+        },
+        {
+          "id": "e2",
+          "title": "会議",
+          "at": 1797559200000
+        }
+      ],
+      "readBack": [
+        {
+          "id": "e1",
+          "title": "Standup",
+          "at": 1797555600000
+        },
+        {
+          "id": "e2",
+          "title": "会議",
+          "at": 1797559200000
+        }
+      ]
+    }
+  },
+  "home": {
+    "clean": {
+      "agendaProvider": [
+        {
+          "id": "e1",
+          "title": "Standup",
+          "at": 1797555600000
+        },
+        {
+          "id": "e2",
+          "title": "会議",
+          "at": 1797559200000
+        }
+      ],
+      "snapshot": {
+        "mode": "home",
+        "platform": "android",
+        "runtime": "android",
+        "locale": "en-US",
+        "apps": [
+          {
+            "id": "app.aozora.awai.preview",
+            "label": "Aozora",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/app.aozora.awai.preview/1047f1ad",
+            "paused": false
+          },
+          {
+            "id": "com.android.calendar",
+            "label": "Calendar",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.calendar/99b8d1c0",
+            "paused": false
+          },
+          {
+            "id": "com.android.camera2",
+            "label": "Camera",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.camera2/9c52d89c",
+            "paused": false
+          },
+          {
+            "id": "com.android.deskclock",
+            "label": "Clock",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.deskclock/90cf5c2c",
+            "paused": false
+          },
+          {
+            "id": "com.android.contacts",
+            "label": "Contacts",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.contacts/f2ade540",
+            "paused": false
+          },
+          {
+            "id": "com.android.documentsui",
+            "label": "Files",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.documentsui/52aea5bc",
+            "paused": false
+          },
+          {
+            "id": "com.android.gallery3d",
+            "label": "Gallery",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.gallery3d/30fb7000",
+            "paused": false
+          },
+          {
+            "id": "network.itonami.kaisha",
+            "label": "Kaisha",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/network.itonami.kaisha/d1eb47e2",
+            "paused": false
+          },
+          {
+            "id": "com.android.messaging",
+            "label": "Messaging",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.messaging/5bd792ca",
+            "paused": false
+          },
+          {
+            "id": "com.android.dialer",
+            "label": "Phone",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.dialer/16e2de80",
+            "paused": false
+          },
+          {
+            "id": "com.android.quicksearchbox",
+            "label": "Search",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.quicksearchbox/f785a980",
+            "paused": false
+          },
+          {
+            "id": "com.android.settings",
+            "label": "Settings",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.settings/2fac77a0",
+            "paused": false
+          },
+          {
+            "id": "com.android.threadnetwork.demoapp",
+            "label": "ThreadNetworkDemoApp",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.threadnetwork.demoapp/a3fc500",
+            "paused": false
+          },
+          {
+            "id": "network.itonami.torihiki",
+            "label": "Torihiki",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/network.itonami.torihiki/736f12c2",
+            "paused": false
+          },
+          {
+            "id": "org.chromium.webview_shell",
+            "label": "WebView Browser Tester",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/org.chromium.webview_shell/9a15f740",
+            "paused": false
+          },
+          {
+            "id": "network.itonami.yotei",
+            "label": "Yotei",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/network.itonami.yotei/bb80e13b",
+            "paused": false
+          },
+          {
+            "id": "com.android.stk",
+            "label": "中国移动",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.stk/25172d54",
+            "paused": false
+          }
+        ],
+        "isPC": true,
+        "hasEthernet": true,
+        "hasWifi": true,
+        "hasTethering": true,
+        "storageKind": "app-private",
+        "temporaryStorage": false,
+        "fontWeightAdjustment": 0,
+        "motionReduced": false,
+        "is24Hour": false,
+        "installed": {
+          "network.itonami.yotei": 1
+        },
+        "isDefaultHome": true,
+        "agenda": [
+          {
+            "id": "e1",
+            "title": "Standup",
+            "at": 1797555600000
+          },
+          {
+            "id": "e2",
+            "title": "会議",
+            "at": 1797559200000
+          }
+        ],
+        "catalogOnline": false,
+        "message": ""
+      },
+      "pcSetupSnapshot": {
+        "stage": 7,
+        "complete": true,
+        "connected": false,
+        "validated": false,
+        "captive": false,
+        "metered": true,
+        "secure": true,
+        "account": "deferred",
+        "locale": "en-US",
+        "timeZone": "Etc/UTC",
+        "isPC": true,
+        "hasEthernet": true,
+        "hasWifi": true,
+        "hasTethering": true,
+        "identityEnrollment": true,
+        "agentAccessEnabled": false,
+        "osProvisioning": false,
+        "profileTransferUnavailable": true,
+        "profileTransferNote": "Profile transfer is not available yet. Continue on this device or set it up later."
+      },
+      "homeText": "Thursday, December 17\n\n3:05\nAgents\nM\n\nManimani\n\nItonami · Not installed yet\n\nNo recent activity has been recorded on this device yet.\n\nGet Itonami\nNext event\nStandup\n12/18, 1:00 AM\nEvents stay on this device.\nApps\nAozora\nCalendar\nCamera\nClock\nContacts\nFiles\nGallery\nKaisha\nMessaging\nPhone\nSearch\nSettings\nStore\nAppearance\nLink account\nPhone\nBrowser\nCamera\nAll apps",
+      "topActivity": "ResumedActivity: ActivityRecord{144913458 u0 network.awai.home/.HomeActivity t103}",
+      "keyguard": "deviceLocked=1"
+    },
+    "edge": {
+      "agendaProvider": [
+        {
+          "id": "e1",
+          "title": "Standup",
+          "at": 1797555600000
+        },
+        {
+          "id": "",
+          "title": "Empty id",
+          "at": 1797555600000
+        },
+        {
+          "id": "bad",
+          "title": "Bad time",
+          "at": "not-a-time"
+        },
+        {
+          "title": "No id",
+          "at": 1797562800000
+        },
+        {
+          "id": 3,
+          "title": "Numeric id",
+          "at": "2026-12-17T00:00:00Z"
+        }
+      ],
+      "snapshot": {
+        "mode": "home",
+        "platform": "android",
+        "runtime": "android",
+        "locale": "en-US",
+        "apps": [
+          {
+            "id": "app.aozora.awai.preview",
+            "label": "Aozora",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/app.aozora.awai.preview/1047f1ad",
+            "paused": false
+          },
+          {
+            "id": "com.android.calendar",
+            "label": "Calendar",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.calendar/99b8d1c0",
+            "paused": false
+          },
+          {
+            "id": "com.android.camera2",
+            "label": "Camera",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.camera2/9c52d89c",
+            "paused": false
+          },
+          {
+            "id": "com.android.deskclock",
+            "label": "Clock",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.deskclock/90cf5c2c",
+            "paused": false
+          },
+          {
+            "id": "com.android.contacts",
+            "label": "Contacts",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.contacts/f2ade540",
+            "paused": false
+          },
+          {
+            "id": "com.android.documentsui",
+            "label": "Files",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.documentsui/52aea5bc",
+            "paused": false
+          },
+          {
+            "id": "com.android.gallery3d",
+            "label": "Gallery",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.gallery3d/30fb7000",
+            "paused": false
+          },
+          {
+            "id": "network.itonami.kaisha",
+            "label": "Kaisha",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/network.itonami.kaisha/d1eb47e2",
+            "paused": false
+          },
+          {
+            "id": "com.android.messaging",
+            "label": "Messaging",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.messaging/5bd792ca",
+            "paused": false
+          },
+          {
+            "id": "com.android.dialer",
+            "label": "Phone",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.dialer/16e2de80",
+            "paused": false
+          },
+          {
+            "id": "com.android.quicksearchbox",
+            "label": "Search",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.quicksearchbox/f785a980",
+            "paused": false
+          },
+          {
+            "id": "com.android.settings",
+            "label": "Settings",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.settings/2fac77a0",
+            "paused": false
+          },
+          {
+            "id": "com.android.threadnetwork.demoapp",
+            "label": "ThreadNetworkDemoApp",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.threadnetwork.demoapp/a3fc500",
+            "paused": false
+          },
+          {
+            "id": "network.itonami.torihiki",
+            "label": "Torihiki",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/network.itonami.torihiki/736f12c2",
+            "paused": false
+          },
+          {
+            "id": "org.chromium.webview_shell",
+            "label": "WebView Browser Tester",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/org.chromium.webview_shell/9a15f740",
+            "paused": false
+          },
+          {
+            "id": "network.itonami.yotei",
+            "label": "Yotei",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/network.itonami.yotei/bb80e13b",
+            "paused": false
+          },
+          {
+            "id": "com.android.stk",
+            "label": "中国移动",
+            "icon": "https://appassets.androidplatform.net/awai/app-icon/com.android.stk/25172d54",
+            "paused": false
+          }
+        ],
+        "isPC": true,
+        "hasEthernet": true,
+        "hasWifi": true,
+        "hasTethering": true,
+        "storageKind": "app-private",
+        "temporaryStorage": false,
+        "fontWeightAdjustment": 0,
+        "motionReduced": false,
+        "is24Hour": false,
+        "installed": {
+          "network.itonami.yotei": 1
+        },
+        "isDefaultHome": true,
+        "agenda": [
+          {
+            "id": "e1",
+            "title": "Standup",
+            "at": 1797555600000
+          },
+          {
+            "id": "",
+            "title": "Empty id",
+            "at": 1797555600000
+          },
+          {
+            "id": "bad",
+            "title": "Bad time",
+            "at": "not-a-time"
+          },
+          {
+            "title": "No id",
+            "at": 1797562800000
+          },
+          {
+            "id": 3,
+            "title": "Numeric id",
+            "at": "2026-12-17T00:00:00Z"
+          }
+        ],
+        "catalogOnline": false,
+        "message": ""
+      },
+      "pcSetupSnapshot": {
+        "stage": 7,
+        "complete": true,
+        "connected": false,
+        "validated": false,
+        "captive": false,
+        "metered": true,
+        "secure": true,
+        "account": "deferred",
+        "locale": "en-US",
+        "timeZone": "Etc/UTC",
+        "isPC": true,
+        "hasEthernet": true,
+        "hasWifi": true,
+        "hasTethering": true,
+        "identityEnrollment": true,
+        "agentAccessEnabled": false,
+        "osProvisioning": false,
+        "profileTransferUnavailable": true,
+        "profileTransferNote": "Profile transfer is not available yet. Continue on this device or set it up later."
+      },
+      "homeText": "",
+      "topActivity": "ResumedActivity: ActivityRecord{94979279 u0 network.awai.home/.HomeActivity t104}",
+      "keyguard": "deviceLocked=1"
+    }
+  },
+  "logcatProblemLines": [],
+  "logcatLines": 1801
+}
