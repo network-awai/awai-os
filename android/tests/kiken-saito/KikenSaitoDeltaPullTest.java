@@ -100,13 +100,114 @@ public final class KikenSaitoDeltaPullTest {
                     KikenSaitoDeltaPuller.Status.BASE_MISMATCH, null, 1);
         }
 
-        // 4. No active snapshot: nothing is fetched.
+        // 4. No active snapshot and a pointer without baseSnapshotCid: only the pointer is read,
+        //    nothing is written.
+        {
+            expectNoSnapshot("no active snapshot, no baseSnapshotCid: NO_ACTIVE_SNAPSHOT after the pointer only",
+                    serving(pointer(delta, rawCid(utf8(deltaJson)), null), deltaJson),
+                    KikenSaitoDeltaPuller.Status.NO_ACTIVE_SNAPSHOT, null, 1);
+        }
+
+        // 4b. Bootstrap: pointer.baseSnapshotCid -> verified base snapshot -> delta, in one pull.
+        String baseCid = rawCid(utf8(baseJson));
+        Map<String, Object> withBase = new LinkedHashMap<String, Object>();
+        withBase.put("baseSnapshotCid", baseCid);
         {
             File dir = tempDir();
-            FakeFetcher f = serving(pointer(delta, rawCid(utf8(deltaJson)), null), deltaJson);
-            KikenSaitoDeltaPuller.Result r = KikenSaitoDeltaPuller.pull(new KikenSaitoDeltaStore(dir), f);
-            check("no active snapshot: NO_ACTIVE_SNAPSHOT and no network",
-                    r.status == KikenSaitoDeltaPuller.Status.NO_ACTIVE_SNAPSHOT && f.asked.isEmpty());
+            KikenSaitoDeltaStore store = new KikenSaitoDeltaStore(dir);
+            FakeFetcher f = serving(pointer(delta, rawCid(utf8(deltaJson)), withBase), deltaJson);
+            f.bodies.put("https://yataverse.com/ipfs/" + baseCid, utf8(baseJson));
+            KikenSaitoDeltaPuller.Result r = KikenSaitoDeltaPuller.pull(store, f);
+            check("bootstrap: a device without a snapshot ends APPLIED and bootstrapped",
+                    r.status == KikenSaitoDeltaPuller.Status.APPLIED && r.bootstrapped);
+            check("bootstrap: active snapshot is the verified target",
+                    expectedTarget.equals(KikenSaitoSnapshot.parseAndVerify(store.readActiveSnapshotJson()).snapshotSha256));
+            check("bootstrap: fetched the pointer, /ipfs/<baseSnapshotCid>, then /ipfs/<deltaCid>",
+                    f.asked.equals(Arrays.asList(KikenSaitoDeltaPuller.LATEST_URL,
+                            "https://yataverse.com/ipfs/" + baseCid,
+                            "https://yataverse.com/ipfs/" + rawCid(utf8(deltaJson)))));
+            check("bootstrap: base snapshot read is bounded to MAX_SNAPSHOT_BYTES",
+                    f.limits.get(1) == KikenSaitoSnapshot.MAX_SNAPSHOT_BYTES);
+            check("bootstrap: the base is kept under versions/<baseSnapshotSha256>.json",
+                    store.versionFile(baseSha).isFile());
+            check("bootstrap: no temp files left", noTempFiles(new File(dir, "kiken-saito")));
+            check("bootstrap: summary names it and carries no URL",
+                    r.summary().endsWith(" bootstrapped") && !r.summary().contains("http"));
+            FakeFetcher again = serving(pointer(delta, rawCid(utf8(deltaJson)), withBase), deltaJson);
+            KikenSaitoDeltaPuller.Result r2 = KikenSaitoDeltaPuller.pull(store, again);
+            check("after bootstrap the next pull is UP_TO_DATE, not bootstrapped again",
+                    r2.status == KikenSaitoDeltaPuller.Status.UP_TO_DATE && !r2.bootstrapped && again.asked.size() == 1);
+            deleteTree(dir);
+        }
+        {
+            // A device that already has the base never fetches the base snapshot.
+            File dir = tempDir();
+            KikenSaitoDeltaStore store = new KikenSaitoDeltaStore(dir);
+            writeFile(store.activeSnapshotFile(), baseJson);
+            FakeFetcher f = serving(pointer(delta, rawCid(utf8(deltaJson)), withBase), deltaJson);
+            f.bodies.put("https://yataverse.com/ipfs/" + baseCid, utf8(baseJson));
+            KikenSaitoDeltaPuller.Result r = KikenSaitoDeltaPuller.pull(store, f);
+            check("with an active snapshot the base snapshot is not fetched",
+                    r.status == KikenSaitoDeltaPuller.Status.APPLIED && !r.bootstrapped && f.asked.size() == 2);
+            deleteTree(dir);
+        }
+
+        // 4c. Bootstrap failures write nothing.
+        {
+            FakeFetcher f = serving(pointer(delta, rawCid(utf8(deltaJson)), withBase), deltaJson);
+            f.bodies.put("https://yataverse.com/ipfs/" + baseCid, utf8(baseJson.replace("\"snapshotId\"", "\"snapshotId\" ")));
+            expectNoSnapshot("bootstrap: base bytes not matching the CID are BASE_SNAPSHOT_CID_MISMATCH", f,
+                    KikenSaitoDeltaPuller.Status.REJECTED, "BASE_SNAPSHOT_CID_MISMATCH", 2);
+
+            FakeFetcher offline = serving(pointer(delta, rawCid(utf8(deltaJson)), withBase), deltaJson);
+            expectNoSnapshot("bootstrap: missing base block is FETCH_FAILED", offline,
+                    KikenSaitoDeltaPuller.Status.FETCH_FAILED, "BASE_SNAPSHOT_FETCH_FAILED", 2);
+
+            String tampered = baseJson.replace(baseSha, sha256Hex("tampered"));
+            expectBootstrapRejected("bootstrap: snapshot failing its canonical hash is refused", delta, deltaJson,
+                    tampered, "BASE_SNAPSHOT_SNAPSHOT_SHA256_MISMATCH");
+
+            String target = KikenSaitoDeltaApplier.apply(baseJson, deltaJson).targetSnapshotJson;
+            expectBootstrapRejected("bootstrap: a verified snapshot that is not the pointer's base is refused",
+                    delta, deltaJson, target, "BASE_SNAPSHOT_POINTER_MISMATCH");
+
+            Map<String, Object> research = KikenSaitoJson.parseObject(baseJson);
+            research.put("deploymentMode", "research-offline");
+            expectBootstrapRejected("bootstrap: a non-commercial snapshot is refused", delta, deltaJson,
+                    reseal(research), "BASE_SNAPSHOT_SNAPSHOT_COMMERCIAL_MODE_REQUIRED");
+
+            Map<String, Object> forbidden = KikenSaitoJson.parseObject(baseJson);
+            @SuppressWarnings("unchecked")
+            List<Object> feeds = new ArrayList<Object>((List<Object>) forbidden.get("activeFeeds"));
+            feeds.add("openphish-community");
+            forbidden.put("activeFeeds", feeds);
+            expectBootstrapRejected("bootstrap: a snapshot with a commercially rejected feed is refused", delta, deltaJson,
+                    reseal(forbidden), null);
+        }
+        {
+            // Bootstrap succeeded but the delta is unavailable: the verified base stays, nothing else.
+            File dir = tempDir();
+            KikenSaitoDeltaStore store = new KikenSaitoDeltaStore(dir);
+            FakeFetcher f = serving(pointer(delta, rawCid(utf8(deltaJson)), withBase), null);
+            f.bodies.put("https://yataverse.com/ipfs/" + baseCid, utf8(baseJson));
+            KikenSaitoDeltaPuller.Result r = KikenSaitoDeltaPuller.pull(store, f);
+            check("bootstrap then missing delta: FETCH_FAILED, bootstrapped, active is the verified base",
+                    r.status == KikenSaitoDeltaPuller.Status.FETCH_FAILED && r.bootstrapped
+                            && "DELTA_FETCH_FAILED".equals(r.code)
+                            && baseJson.equals(store.readActiveSnapshotJson())
+                            && !new File(new File(dir, "kiken-saito"), "deltas").exists());
+            deleteTree(dir);
+        }
+        {
+            // A corrupt active file is not overwritten by a failed bootstrap.
+            File dir = tempDir();
+            KikenSaitoDeltaStore store = new KikenSaitoDeltaStore(dir);
+            writeFile(store.activeSnapshotFile(), "{corrupt");
+            FakeFetcher f = serving(pointer(delta, rawCid(utf8(deltaJson)), withBase), deltaJson);
+            KikenSaitoDeltaPuller.Result r = KikenSaitoDeltaPuller.pull(store, f);
+            check("corrupt active file + failed bootstrap: file kept as it was",
+                    r.status == KikenSaitoDeltaPuller.Status.FETCH_FAILED
+                            && "{corrupt".equals(store.readActiveSnapshotJson()));
             deleteTree(dir);
         }
 
@@ -133,6 +234,9 @@ public final class KikenSaitoDeltaPullTest {
                 {"deltaSha256", "ABC", "POINTER_DELTA_SHA256"},
                 {"rpzZoneCid", null, "POINTER_RPZ_ZONE_CID"},
                 {"targetSnapshotSha256", baseSha, "POINTER_BASE_EQUALS_TARGET"},
+                {"baseSnapshotCid", "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi", "POINTER_BASE_SNAPSHOT_CID"},
+                {"baseSnapshotCid", "../../evil", "POINTER_BASE_SNAPSHOT_CID"},
+                {"baseSnapshotCid", null, "POINTER_BASE_SNAPSHOT_CID"},
         };
         for (Object[] bad : badPointers) {
             Map<String, Object> over = new LinkedHashMap<String, Object>();
@@ -223,6 +327,45 @@ public final class KikenSaitoDeltaPullTest {
         }
         check(name, ok);
         deleteTree(dir);
+    }
+
+    private static void expectNoSnapshot(String name, FakeFetcher f,
+            KikenSaitoDeltaPuller.Status status, String code, int expectedFetches) throws IOException {
+        File dir = tempDir();
+        KikenSaitoDeltaStore store = new KikenSaitoDeltaStore(dir);
+        KikenSaitoDeltaPuller.Result r = KikenSaitoDeltaPuller.pull(store, f);
+        File root = new File(dir, "kiken-saito");
+        boolean ok = r.status == status
+                && (code == null ? (status != KikenSaitoDeltaPuller.Status.REJECTED || r.code.startsWith("BASE_SNAPSHOT_"))
+                        : code.equals(r.code))
+                && !r.bootstrapped
+                && f.asked.size() == expectedFetches
+                && !store.activeSnapshotFile().exists()
+                && !new File(root, "versions").exists()
+                && !new File(root, "deltas").exists()
+                && noTempFiles(root);
+        if (!ok) {
+            System.out.println("  got " + r.summary() + " after " + f.asked.size() + " fetches");
+        }
+        check(name, ok);
+        deleteTree(dir);
+    }
+
+    private static void expectBootstrapRejected(String name, Map<String, Object> delta, String deltaJson,
+            String servedBaseJson, String code) throws IOException {
+        Map<String, Object> over = new LinkedHashMap<String, Object>();
+        over.put("baseSnapshotCid", rawCid(utf8(servedBaseJson)));
+        FakeFetcher f = serving(pointer(delta, rawCid(utf8(deltaJson)), over), deltaJson);
+        f.bodies.put("https://yataverse.com/ipfs/" + rawCid(utf8(servedBaseJson)), utf8(servedBaseJson));
+        expectNoSnapshot(name, f, KikenSaitoDeltaPuller.Status.REJECTED, code, 2);
+    }
+
+    /** Recomputes the canonical snapshotSha256 the way KikenSaitoSnapshot verifies it. */
+    private static String reseal(Map<String, Object> snapshot) {
+        snapshot.remove("snapshotSha256");
+        String sha = KikenSaitoJson.sha256Hex(KikenSaitoJson.stringify(snapshot));
+        snapshot.put("snapshotSha256", sha);
+        return KikenSaitoJson.stringify(snapshot);
     }
 
     private static Map<String, Object> pointer(Map<String, Object> delta, String deltaCid, Map<String, Object> over) {
