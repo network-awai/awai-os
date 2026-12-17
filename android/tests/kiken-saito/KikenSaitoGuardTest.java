@@ -252,6 +252,27 @@ public final class KikenSaitoGuardTest {
                 new Runnable() {
                     @Override public void run() { KikenSaitoSnapshot.parseAndVerify(unknownJson); }
                 });
+
+        // AWAI-4497 real-device bootstrap: feeds referenced by the live base snapshot are
+        // commercial-safe-free in cloud-itonami/itonami kiken-saito-feed-policy.ts.
+        final KikenSaitoSnapshot.LicenseAdmissionOptions commercialOpts =
+                new KikenSaitoSnapshot.LicenseAdmissionOptions("commercial", false, null);
+        String[] liveBaseFeeds = {
+                "caa-ccj-fake-shop", "echap-stalkerware", "exodus-privacy", "fsa-jp-unregistered"};
+        for (String feedId : liveBaseFeeds) {
+            KikenSaitoSnapshot.enforceFeedLicense(feedId, "commercial", commercialOpts);
+            assertTrue(feedId + " is in COMMERCIAL_SAFE_FREE_FEEDS",
+                    KikenSaitoSnapshot.COMMERCIAL_SAFE_FREE_FEEDS.contains(feedId));
+        }
+        assertThrowsValidationCode(
+                "unknown feed still fails closed via enforceFeedLicense",
+                "FEED_UNKNOWN_FAIL_CLOSED",
+                new Runnable() {
+                    @Override public void run() {
+                        KikenSaitoSnapshot.enforceFeedLicense(
+                                "unreviewed-feed", "commercial", commercialOpts);
+                    }
+                });
     }
 
     private static void testSharedHostingPrecision(String goldenJson) {

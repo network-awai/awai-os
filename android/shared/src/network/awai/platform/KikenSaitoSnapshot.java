@@ -94,7 +94,13 @@ public final class KikenSaitoSnapshot {
                     // kiken-saito-delta/v1 (AWAI-4497): AWAI-4461 2-hop infra clusters and
                     // commercial-OK primary government sanctions (OFAC/UK/EU/CA) domain indicators.
                     "kiban-infra-2hop",
-                    "wave10-gov-sanctions")));
+                    "wave10-gov-sanctions",
+                    // Live base snapshot (AWAI-4497 real-device bootstrap): commercial-safe-free feeds
+                    // admitted by cloud-itonami/itonami src/lib/kiken-saito-feed-policy.ts.
+                    "caa-ccj-fake-shop",
+                    "echap-stalkerware",
+                    "exodus-privacy",
+                    "fsa-jp-unregistered")));
 
     private static final Set<String> ALLOWED_ROOT_KEYS = Collections.unmodifiableSet(
             new HashSet<String>(Arrays.asList(
