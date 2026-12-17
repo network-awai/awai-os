@@ -209,9 +209,13 @@ class Fleet:
     @staticmethod
     def install_step(unit, step, sender, stamp):
         """The FleetInstallStep fleet-ops sync-install-steps records for one event: the same stepId
-        (<unit>.<sha256(time|step|sender)[:16]>) and the same UTC time."""
-        digest = hashlib.sha256(f"{stamp}|{step}|{sender}".encode()).hexdigest()[:16]
-        return osdk.FleetInstallStep(step_id=f"{unit}.{digest}", unit_id=unit, step=str(step)[:200], sender=sender,
+        (<unit>.<sha256(time|step|sender)[:16]>) and the same UTC time. A value that is not a string goes into the
+        digest as JSON, as fleet-ops does (a missing sender is "null", not "None"), and a sender that is not a
+        string is left out."""
+        js = lambda v: v if isinstance(v, str) else json.dumps(v)
+        digest = hashlib.sha256(f"{js(stamp)}|{js(step)}|{js(sender)}".encode()).hexdigest()[:16]
+        return osdk.FleetInstallStep(step_id=f"{unit}.{digest}", unit_id=unit, step=js(step)[:200],
+                                     sender=sender if isinstance(sender, str) else None,
                                      at=datetime.strptime(stamp, TIME_FORMAT))
 
     def check_install_step(self, record):
