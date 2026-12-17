@@ -1,0 +1,5 @@
+@layer osdk.components, awai.storybook;
+@import "@osdk/react-components/styles.css" layer(osdk.components);
+@import "../src/theme.css";
+
+html, body { margin: 0; }
