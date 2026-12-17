@@ -1,0 +1,63 @@
+{
+  "name": "@awai/storybook",
+  "version": "0.1.0",
+  "description": "Shared Storybook foundation, Awai theme and OSDK React decorator for awai.network and Itonami React apps",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.17.1",
+  "engines": { "node": ">=22.18" },
+  "sideEffects": ["*.css"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./osdk": { "types": "./dist/osdk/index.d.ts", "default": "./dist/osdk/index.js" },
+    "./config": { "types": "./dist/config.d.ts", "default": "./dist/config.js" },
+    "./tokens": { "types": "./dist/tokens.d.ts", "default": "./dist/tokens.js" },
+    "./theme.css": "./dist/theme.css",
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "node scripts/build.mts",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "storybook": "storybook dev --host 127.0.0.1 --port 6106 --no-open",
+    "build-storybook": "storybook build --output-dir storybook-static --disable-telemetry",
+    "check:consumer": "node scripts/consumer-check.mts",
+    "verify": "pnpm run check && pnpm test && pnpm run build && pnpm run check:consumer && pnpm run build-storybook"
+  },
+  "peerDependencies": {
+    "@osdk/api": "^2.96.0",
+    "@osdk/client": "^2.96.0",
+    "@osdk/react": "^2.96.0",
+    "@osdk/react-components": ">=0.74.0 <1",
+    "react": "^18.3.0 || ^19.0.0",
+    "react-dom": "^18.3.0 || ^19.0.0",
+    "storybook": "^11.0.7"
+  },
+  "peerDependenciesMeta": {
+    "storybook": { "optional": true }
+  },
+  "devDependencies": {
+    "@osdk/api": "2.96.0",
+    "@osdk/client": "2.96.0",
+    "@osdk/foundry.admin": "2.90.0",
+    "@osdk/foundry.core": "2.90.0",
+    "@osdk/react": "2.96.0",
+    "@osdk/react-components": "0.74.0",
+    "@storybook/react-vite": "11.0.7",
+    "@testing-library/jest-dom": "6.10.0",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.5",
+    "@types/react": "18.3.33",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.7.0",
+    "classnames": "2.5.1",
+    "jsdom": "26.1.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "storybook": "11.0.7",
+    "typescript": "5.9.3",
+    "vite": "6.4.6",
+    "vitest": "3.2.7"
+  }
+}

@@ -1,0 +1,36 @@
+name: Awai Storybook
+on:
+  merge_group:
+    types: [checks_requested]
+  pull_request:
+    paths:
+      - 'packages/awai-storybook/**'
+      - 'packages/awai-ui/tokens/**'
+      - 'docs/design/awai-storybook-design.md'
+      - '.github/workflows/awai-storybook.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/awai-storybook
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: pnpm run check
+      - run: pnpm test
+      - run: pnpm run build && pnpm run check:consumer
+      - run: pnpm run build-storybook
