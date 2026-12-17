@@ -26,8 +26,12 @@ const PINNED_GOLDEN_SHA256 = "e0f8545697d6ca34c4589d142b6a0c71e4963b5f5e59417842
 const DELTA_JAVA_SOURCES = [
   "KikenSaitoDeltaApplier.java",
   "KikenSaitoDeltaStore.java",
+  "KikenSaitoDeltaPuller.java",
   "KikenSaitoRpzPolicy.java",
 ].map((name) => path.join(PLATFORM_DIR, name));
+
+// The single class allowed to open a connection for the pull path (AWAI-4497, kiken-saito-latest/v1).
+const HTTPS_FETCHER_SOURCE = path.join(PLATFORM_DIR, "KikenSaitoHttpsFetcher.java");
 
 const PURE_JAVA_SOURCES = [
   "KikenSaitoJson.java",
@@ -42,7 +46,7 @@ const PURE_JAVA_SOURCES = [
   "AwaiAdRegulatorGuard.java",
   "AwaiSocialAccountVerifier.java",
   "AwaiMailGuard.java",
-].map((name) => path.join(PLATFORM_DIR, name)).concat(DELTA_JAVA_SOURCES);
+].map((name) => path.join(PLATFORM_DIR, name)).concat(DELTA_JAVA_SOURCES, [HTTPS_FETCHER_SOURCE]);
 
 const REJECTED_COMMERCIAL_FEEDS = [
   "google-safe-browsing",
@@ -359,6 +363,69 @@ test("6. Android API 37 Java 8 compile check with kiken-saito-delta/v1 wired int
       ["--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", androidJar, "-d", outDir, ...sources],
       { stdio: "inherit" },
     );
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("7. kiken-saito-latest/v1 pull: pointer -> /ipfs/<deltaCid> -> five-step verified apply, fail-closed", () => {
+  // The fetcher is the only egress, and only to https://yataverse.com with the guard before connecting.
+  const fetcher = stripJavaComments(readFileSync(HTTPS_FETCHER_SOURCE, "utf8"));
+  const guard = fetcher.indexOf("KikenSaitoDeltaStore.requireAllowedPullOrigin(url)");
+  const connect = fetcher.indexOf("openConnection(");
+  assert.ok(guard >= 0 && connect > guard, "origin guard must run before openConnection");
+  assert.ok(fetcher.includes("setInstanceFollowRedirects(false)"), "redirects must not be followed");
+  assert.ok(fetcher.includes("setUseCaches(false)"));
+  assert.ok(/status != 200/.test(fetcher), "only HTTP 200 is accepted");
+  assert.ok(!/https?:\/\/(?!yataverse\.com)[a-z]/i.test(fetcher), "no other host in the fetcher");
+  assert.ok(!/setRequestProperty\("(authorization|cookie)"/i.test(fetcher), "no credentials sent");
+  assert.ok(!/\b8788\b/.test(fetcher) && !/gftd\./.test(fetcher));
+
+  const puller = readFileSync(path.join(PLATFORM_DIR, "KikenSaitoDeltaPuller.java"), "utf8");
+  assert.ok(puller.includes('LATEST_PATH = "/ontology/v2/kiken-saito/latest"'));
+  assert.ok(puller.includes("store.applyPulledDelta(url, deltaJson)"), "pull must reuse the store's verified apply");
+
+  const hostActivity = readFileSync(path.join(PLATFORM_DIR, "HostActivity.java"), "utf8");
+  assert.ok(hostActivity.includes("applyPendingLocalDelta()"), "the local pending path stays");
+  assert.ok(hostActivity.includes("KikenSaitoDeltaPuller.pull(new KikenSaitoDeltaStore(filesDir), new KikenSaitoHttpsFetcher())"));
+  assert.ok(hostActivity.includes("android.Manifest.permission.INTERNET"), "pull only in apps that hold INTERNET");
+  assert.ok(hostActivity.includes("HogoEgressMode.LOCAL_ONLY) return;"), "no pull in local-only egress mode");
+
+  const outDir = mkdtempSync(path.join(os.tmpdir(), "kiken-saito-pull-jvm-"));
+  try {
+    execFileSync(
+      "javac",
+      [
+        "--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-d", outDir,
+        ...PURE_JAVA_SOURCES,
+        path.join(HERE, "KikenSaitoDeltaPullTest.java"),
+      ],
+      { stdio: "inherit" },
+    );
+    const out = execFileSync(
+      "java",
+      ["-cp", outDir, "network.awai.platform.KikenSaitoDeltaPullTest", GOLDEN_DELTA_PATH],
+      { encoding: "utf8" },
+    );
+    process.stdout.write(out);
+    const summary = /KikenSaitoDeltaPullTest: (\d+) passed, (\d+) failed/.exec(out);
+    assert.ok(summary, "Java pull suite must print a summary");
+    assert.equal(Number(summary[2]), 0, "Java pull suite must have zero failures");
+    assert.ok(Number(summary[1]) >= 30, "Java pull suite must run at least 30 checks");
+    for (const line of [
+      "PASS pull applies the pointer's delta",
+      "PASS second pull is UP_TO_DATE and fetches only the pointer",
+      "PASS pointer from another base is BASE_MISMATCH without fetching the delta",
+      "PASS offline pointer fetch is FETCH_FAILED",
+      "PASS pointer refused: POINTER_R2_USED (r2Used)",
+      "PASS pointer refused: POINTER_NOT_B2 (storageBackend)",
+      "PASS delta bytes not matching the CID are DELTA_CID_MISMATCH",
+      "PASS tampered delta (consistent pointer and CID) is rejected by step 3",
+      "PASS forbidden-feed delta (consistent pointer and CID) is rejected by step 4",
+      "PASS HTTPS fetcher refuses 'https://yataverse.com.evil.example/ontology/v2/kiken-saito/latest' before connecting",
+    ]) {
+      assert.ok(out.includes(line), `missing Java check: ${line}`);
+    }
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

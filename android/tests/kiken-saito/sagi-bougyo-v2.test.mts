@@ -29,6 +29,8 @@ const PURE_JAVA_V1_SOURCES = [
   // AWAI-4497 kiken-saito-delta/v1 (referenced by KikenSaitoWebViewGuard / HostActivity)
   "KikenSaitoDeltaApplier.java",
   "KikenSaitoDeltaStore.java",
+  "KikenSaitoDeltaPuller.java",
+  "KikenSaitoHttpsFetcher.java",
   "KikenSaitoRpzPolicy.java",
 ].map((name) => path.join(PLATFORM_DIR, name));
 

@@ -163,6 +163,7 @@ public abstract class HostActivity extends Activity {
             kikenSaitoKanshi = null;
             android.util.Log.e("AwaiKikenSaito", "kiken-saito snapshot rejected: " + rejected.getMessage());
         }
+        startKikenSaitoDeltaPull();
         web.addJavascriptInterface(new Bridge(), "AwaiHost");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
@@ -274,7 +275,31 @@ public abstract class HostActivity extends Activity {
     // AWAI-4358 D61: uiMode is handled too, so a dark-theme switch keeps the page; re-apply what onCreate read from it.
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); if(!c.getLocales().equals(shownLocales)){shownLocales=c.getLocales();cachedApps=null;} int night=c.uiMode&Configuration.UI_MODE_NIGHT_MASK; if(night!=nightMode){nightMode=night;SystemBars.applyForUiMode(this,c);if(frame!=null)frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));} if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     @Override public void onTrimMemory(int level) { super.onTrimMemory(level); if(level>=TRIM_MEMORY_UI_HIDDEN)cachedApps=null; }
-    @Override protected void onDestroy() { if(web!=null){web.removeJavascriptInterface("AwaiHost");web.removeJavascriptInterface(KikenSaitoWebViewKanshi.BRIDGE_NAME);web.destroy();}super.onDestroy(); }
+    // kiken-saito-delta/v1 pull (AWAI-4497): https://yataverse.com/ontology/v2/kiken-saito/latest, then the
+    // delta it names, through the store's five fail-closed checks and atomic swap. Off the main thread, at start
+    // and every 6 hours; only for apps that hold INTERNET and while egress is not local-only. A failed pull keeps
+    // the active snapshot; an applied delta is used from the next WebView start.
+    static final long KIKEN_SAITO_PULL_INTERVAL_MS = 6L * 60 * 60 * 1000;
+    private java.util.concurrent.ScheduledExecutorService kikenSaitoPuller;
+    private void startKikenSaitoDeltaPull() {
+        if (kikenSaitoPuller != null) return;
+        if (checkSelfPermission(android.Manifest.permission.INTERNET) != PackageManager.PERMISSION_GRANTED) return;
+        final File filesDir = getFilesDir();
+        kikenSaitoPuller = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "kiken-saito-pull"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t;
+        });
+        kikenSaitoPuller.scheduleWithFixedDelay(() -> {
+            try {
+                if (sagiBougyoEgressConfig.egressMode == SagiBougyoGaibuShokai.HogoEgressMode.LOCAL_ONLY) return;
+                KikenSaitoDeltaPuller.Result r = KikenSaitoDeltaPuller.pull(new KikenSaitoDeltaStore(filesDir), new KikenSaitoHttpsFetcher());
+                android.util.Log.i("AwaiKikenSaito", "kiken-saito pull " + r.summary());
+            } catch (Throwable unexpected) {
+                android.util.Log.e("AwaiKikenSaito", "kiken-saito pull failed: " + unexpected.getClass().getSimpleName());
+            }
+        }, 0, KIKEN_SAITO_PULL_INTERVAL_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    @Override protected void onDestroy() { if(kikenSaitoPuller!=null){kikenSaitoPuller.shutdownNow();kikenSaitoPuller=null;} if(web!=null){web.removeJavascriptInterface("AwaiHost");web.removeJavascriptInterface(KikenSaitoWebViewKanshi.BRIDGE_NAME);web.destroy();}super.onDestroy(); }
     private void recordGaibuReceipts(List<SagiBougyoGaibuShokai.GaibuShokaiReceipt> receipts) {
         if (receipts == null || receipts.isEmpty()) return;
         synchronized (gaibuShokaiReceipts) {
