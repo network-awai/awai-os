@@ -28,6 +28,7 @@ const PURE_JAVA_SOURCES = [
   // AWAI-4497 kiken-saito-delta/v1 (referenced by KikenSaitoWebViewGuard / HostActivity)
   "KikenSaitoDeltaApplier.java",
   "KikenSaitoDeltaStore.java",
+  "KikenSaitoDeltaPuller.java",
   "KikenSaitoRpzPolicy.java",
 ].map((name) => path.join(PLATFORM_DIR, name));
 
@@ -242,6 +243,9 @@ test("4. Android SDK compile check for KikenSaitoWebViewKanshi.java and HostActi
   try {
     const sharedSources = [
       ...ALL_KIKEN_JAVA_SOURCES,
+      // The one kiken-saito class allowed to open a connection (https://yataverse.com only); it is outside the
+      // zero-egress audit above and has its own audit in kiken-saito-delta.test.mts test 7 (AWAI-4497).
+      path.join(PLATFORM_DIR, "KikenSaitoHttpsFetcher.java"),
       path.join(PLATFORM_DIR, "SagiBougyoGaibuShokai.java"),
       path.join(PLATFORM_DIR, "AwaiCallScreeningGuard.java"),
       path.join(PLATFORM_DIR, "AwaiCallScreeningService.java"),
