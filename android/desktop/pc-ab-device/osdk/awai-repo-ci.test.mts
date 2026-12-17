@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, pendingRepoCiJobs, publicStageFetch, publicTarballUrl, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, joinWorkdir, pendingRepoCiJobs, publicStageFetch, publicTarballUrl, REPO_CI_RETRY_POLICY, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec } from "./awai-repo-ci.mts";
 
 const good = {
   schema: "awai-repo-ci.v1",
@@ -75,6 +75,55 @@ test("watch: only jobs without a settled awai-vm status are owed; stale pending 
     { context: "ci/other", state: "success", updated_at: fresh },
   ];
   assert.deepEqual(pendingRepoCiJobs(["web", "lint", "e2e", "unit"], statuses, now), ["e2e", "unit"]);
+});
+
+test("watch retry: an error is retried after its backoff, success never reruns", () => {
+  const now = Date.parse("2026-12-16T12:00:00Z");
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  const errBase = REPO_CI_RETRY_POLICY.error.baseBackoffMs;
+  // one error, backoff elapsed: owed as retry 1
+  const err = [{ context: "awai-vm/web", state: "error", updated_at: ago(errBase + 1) }, { context: "awai-vm/web", state: "pending", updated_at: ago(errBase + 60_000) }];
+  assert.deepEqual(repoCiRetryDecision(err, now), { owed: true, reason: "retry-error", retry: 1 });
+  assert.deepEqual(pendingRepoCiJobs(["web"], err, now), ["web"]);
+  // still inside the backoff: not owed yet
+  const early = repoCiRetryDecision([{ context: "awai-vm/web", state: "error", updated_at: ago(errBase - 1) }], now);
+  assert.equal(early.owed, false);
+  assert.equal(early.reason, "backoff-error");
+  // success after earlier errors settles, however old it is
+  const ok = [{ context: "awai-vm/web", state: "success", updated_at: ago(10 * 24 * 3600_000) }, { context: "awai-vm/web", state: "error", updated_at: ago(11 * 24 * 3600_000) }];
+  assert.deepEqual(repoCiRetryDecision(ok, now), { owed: false, reason: "settled-success" });
+  assert.deepEqual(pendingRepoCiJobs(["web"], ok, now), []);
+  // an unknown state is settled, never retried
+  assert.equal(repoCiRetryDecision([{ context: "awai-vm/web", state: "weird", updated_at: ago(1e9) }], now).owed, false);
+});
+
+test("watch retry: retries are bounded and back off exponentially", () => {
+  const rule = REPO_CI_RETRY_POLICY.error;
+  assert.equal(repoCiRetryBackoffMs(rule, 1), rule.baseBackoffMs);
+  assert.equal(repoCiRetryBackoffMs(rule, 2), rule.baseBackoffMs * 2);
+  assert.equal(repoCiRetryBackoffMs(rule, 3), rule.baseBackoffMs * 4);
+  assert.equal(repoCiRetryBackoffMs(rule, 30), rule.maxBackoffMs);
+  const now = Date.parse("2026-12-16T12:00:00Z");
+  const errors = (n: number, newestAgoMs: number) =>
+    Array.from({ length: n }, (_, i) => [
+      { context: "awai-vm/web", state: "error", updated_at: new Date(now - newestAgoMs - i * 1e7).toISOString() },
+      { context: "awai-vm/web", state: "pending", updated_at: new Date(now - newestAgoMs - i * 1e7 - 1000).toISOString() },
+    ]).flat();
+  // after the 2nd error the wait is doubled
+  assert.equal(repoCiRetryDecision(errors(2, rule.baseBackoffMs + 1), now).owed, false);
+  assert.deepEqual(repoCiRetryDecision(errors(2, rule.baseBackoffMs * 2 + 1), now), { owed: true, reason: "retry-error", retry: 2 });
+  // maxRetries retries allowed, then the last error stands for good
+  assert.equal(repoCiRetryDecision(errors(rule.maxRetries, rule.maxBackoffMs + 1), now).owed, true);
+  assert.deepEqual(repoCiRetryDecision(errors(rule.maxRetries + 1, 30 * 24 * 3600_000), now), { owed: false, reason: "retries-exhausted-error" });
+  // failure gets its own, smaller budget
+  const f = REPO_CI_RETRY_POLICY.failure;
+  const fail1 = [{ context: "awai-vm/web", state: "failure", updated_at: new Date(now - f.baseBackoffMs - 1).toISOString() }];
+  assert.equal(repoCiRetryDecision(fail1, now).owed, true);
+  const failN = Array.from({ length: f.maxRetries + 1 }, () => fail1[0]!);
+  assert.equal(repoCiRetryDecision(failN, now).reason, "retries-exhausted-failure");
+  // a custom policy with zero retries settles on the first error
+  const none = { error: { maxRetries: 0, baseBackoffMs: 1, maxBackoffMs: 1 }, failure: { maxRetries: 0, baseBackoffMs: 1, maxBackoffMs: 1 } };
+  assert.deepEqual(pendingRepoCiJobs(["web"], errors(1, 1e9), now, none), []);
 });
 
 test("tiers (AWAI-117): a PR head owes pr jobs only; the default-branch head owes every tier", () => {
