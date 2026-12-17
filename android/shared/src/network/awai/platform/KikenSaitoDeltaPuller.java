@@ -23,6 +23,14 @@ import java.util.regex.Pattern;
  * applied it checks that the pointer is well formed and B2-only, that the delta bytes hash to the
  * pointer's CID, and that the delta says what the pointer says. Any failure (network, pointer,
  * hash, verification) leaves the active snapshot as it was and is reported in the {@link Result}.
+ *
+ * <p>Bootstrap (AWAI-4497 item 1257): a device without a verified active snapshot cannot apply a
+ * delta. When the pointer names {@code baseSnapshotCid}, the puller fetches that full snapshot from
+ * {@code https://yataverse.com/ipfs/<baseSnapshotCid>}, requires its bytes to hash to the CID, runs
+ * {@link KikenSaitoSnapshot#parseAndVerify} (canonical snapshotSha256 and the commercial
+ * FeedLicensePolicy), requires its snapshotSha256 to be the pointer's baseSnapshotSha256, and only
+ * then saves it atomically through {@link KikenSaitoDeltaStore#admitPulledSnapshot}. The delta is
+ * applied on top in the same pull. A failed bootstrap writes nothing.
  */
 public final class KikenSaitoDeltaPuller {
     public static final String LATEST_PATH = "/ontology/v2/kiken-saito/latest";
@@ -47,7 +55,11 @@ public final class KikenSaitoDeltaPuller {
         UP_TO_DATE,
         /** The pointer's delta does not start from the active snapshot; nothing was fetched. */
         BASE_MISMATCH,
-        /** No verified active snapshot on device to apply a delta to. */
+        /**
+         * No verified active snapshot on device to apply a delta to, and none could be bootstrapped
+         * (the pointer offers no baseSnapshotCid). A bootstrap that was attempted and failed is
+         * FETCH_FAILED or REJECTED with a BASE_SNAPSHOT_* code.
+         */
         NO_ACTIVE_SNAPSHOT,
         /** Network or HTTP failure. */
         FETCH_FAILED,
@@ -60,19 +72,31 @@ public final class KikenSaitoDeltaPuller {
         public final String code;
         public final String deltaId;
         public final String activeSnapshotSha256;
+        /** True when this pull installed the pointer's base snapshot on a device that had none. */
+        public final boolean bootstrapped;
 
         Result(Status status, String code, String deltaId, String activeSnapshotSha256) {
+            this(status, code, deltaId, activeSnapshotSha256, false);
+        }
+
+        Result(Status status, String code, String deltaId, String activeSnapshotSha256, boolean bootstrapped) {
             this.status = status;
             this.code = code;
             this.deltaId = deltaId;
             this.activeSnapshotSha256 = activeSnapshotSha256;
+            this.bootstrapped = bootstrapped;
+        }
+
+        Result withBootstrapped(boolean b) {
+            return b == bootstrapped ? this : new Result(status, code, deltaId, activeSnapshotSha256, b);
         }
 
         /** Log line without URLs, bytes or anything from the device beyond public hashes. */
         public String summary() {
             return status.name() + (code != null ? ":" + code : "")
                     + (deltaId != null ? " delta=" + deltaId : "")
-                    + (activeSnapshotSha256 != null ? " active=" + activeSnapshotSha256.substring(0, 12) : "");
+                    + (activeSnapshotSha256 != null ? " active=" + activeSnapshotSha256.substring(0, 12) : "")
+                    + (bootstrapped ? " bootstrapped" : "");
         }
     }
 
@@ -83,13 +107,17 @@ public final class KikenSaitoDeltaPuller {
         public final String deltaSha256;
         public final String baseSnapshotSha256;
         public final String targetSnapshotSha256;
+        /** Raw CID of the full base snapshot, or null when the pointer offers none. */
+        public final String baseSnapshotCid;
 
-        Pointer(String deltaId, String deltaCid, String deltaSha256, String baseSnapshotSha256, String targetSnapshotSha256) {
+        Pointer(String deltaId, String deltaCid, String deltaSha256, String baseSnapshotSha256, String targetSnapshotSha256,
+                String baseSnapshotCid) {
             this.deltaId = deltaId;
             this.deltaCid = deltaCid;
             this.deltaSha256 = deltaSha256;
             this.baseSnapshotSha256 = baseSnapshotSha256;
             this.targetSnapshotSha256 = targetSnapshotSha256;
+            this.baseSnapshotCid = baseSnapshotCid;
         }
     }
 
@@ -109,6 +137,13 @@ public final class KikenSaitoDeltaPuller {
             throw new PointerRejectedException("DELTA_CID_INVALID");
         }
         return KikenSaitoDeltaStore.ALLOWED_PULL_ORIGIN + "/ipfs/" + deltaCid;
+    }
+
+    public static String baseSnapshotUrl(String baseSnapshotCid) {
+        if (baseSnapshotCid == null || !RAW_CID.matcher(baseSnapshotCid).matches()) {
+            throw new PointerRejectedException("POINTER_BASE_SNAPSHOT_CID");
+        }
+        return KikenSaitoDeltaStore.ALLOWED_PULL_ORIGIN + "/ipfs/" + baseSnapshotCid;
     }
 
     /** Parses and checks a {@code kiken-saito-latest/v1} response body. */
@@ -131,7 +166,12 @@ public final class KikenSaitoDeltaPuller {
         String base = str(o, "baseSnapshotSha256", HEX_64, "POINTER_BASE_SHA256");
         String target = str(o, "targetSnapshotSha256", HEX_64, "POINTER_TARGET_SHA256");
         if (base.equals(target)) throw new PointerRejectedException("POINTER_BASE_EQUALS_TARGET");
-        return new Pointer(deltaId, deltaCid, deltaSha, base, target);
+        String baseCid = null;
+        if (o.containsKey("baseSnapshotCid")) {
+            baseCid = str(o, "baseSnapshotCid", RAW_CID, "POINTER_BASE_SNAPSHOT_CID");
+            if (baseCid.equals(deltaCid)) throw new PointerRejectedException("POINTER_BASE_SNAPSHOT_CID");
+        }
+        return new Pointer(deltaId, deltaCid, deltaSha, base, target, baseCid);
     }
 
     /**
@@ -143,7 +183,7 @@ public final class KikenSaitoDeltaPuller {
         try {
             active = KikenSaitoSnapshot.parseAndVerify(store.readActiveSnapshotJson()).snapshotSha256;
         } catch (Exception e) {
-            return new Result(Status.NO_ACTIVE_SNAPSHOT, null, null, null);
+            active = null;
         }
 
         Pointer pointer;
@@ -158,6 +198,59 @@ public final class KikenSaitoDeltaPuller {
             return new Result(Status.FETCH_FAILED, "POINTER_FETCH_FAILED", null, active);
         }
 
+        boolean bootstrapped = false;
+        if (active == null) {
+            Result failed = bootstrap(store, fetcher, pointer);
+            if (failed != null) return failed;
+            active = pointer.baseSnapshotSha256;
+            bootstrapped = true;
+        }
+        return applyFromActive(store, fetcher, pointer, active).withBootstrapped(bootstrapped);
+    }
+
+    /**
+     * Installs the pointer's base snapshot on a device without a verified active snapshot.
+     * Returns null on success, or the failure; on failure nothing on disk has changed.
+     */
+    private static Result bootstrap(KikenSaitoDeltaStore store, Fetcher fetcher, Pointer pointer) {
+        if (pointer.baseSnapshotCid == null) {
+            return new Result(Status.NO_ACTIVE_SNAPSHOT, null, pointer.deltaId, null);
+        }
+        String url;
+        byte[] bytes;
+        try {
+            url = baseSnapshotUrl(pointer.baseSnapshotCid);
+            KikenSaitoDeltaStore.requireAllowedPullOrigin(url);
+            bytes = fetcher.get(url, KikenSaitoSnapshot.MAX_SNAPSHOT_BYTES);
+        } catch (PointerRejectedException e) {
+            return new Result(Status.REJECTED, e.code, pointer.deltaId, null);
+        } catch (KikenSaitoDeltaStore.OriginRejectedException e) {
+            return new Result(Status.REJECTED, e.code, pointer.deltaId, null);
+        } catch (Exception e) {
+            return new Result(Status.FETCH_FAILED, "BASE_SNAPSHOT_FETCH_FAILED", pointer.deltaId, null);
+        }
+        try {
+            if (!Arrays.equals(sha256(bytes), rawCidDigest(pointer.baseSnapshotCid))) {
+                return new Result(Status.REJECTED, "BASE_SNAPSHOT_CID_MISMATCH", pointer.deltaId, null);
+            }
+            String json = utf8(bytes);
+            // Canonical hash and commercial FeedLicensePolicy, before anything touches disk.
+            KikenSaitoSnapshot verified = KikenSaitoSnapshot.parseAndVerify(json);
+            if (!pointer.baseSnapshotSha256.equals(verified.snapshotSha256)) {
+                return new Result(Status.REJECTED, "BASE_SNAPSHOT_POINTER_MISMATCH", pointer.deltaId, null);
+            }
+            store.admitPulledSnapshot(url, json);
+            return null;
+        } catch (KikenSaitoSnapshot.SnapshotValidationException e) {
+            return new Result(Status.REJECTED, "BASE_SNAPSHOT_" + e.code, pointer.deltaId, null);
+        } catch (KikenSaitoDeltaStore.OriginRejectedException e) {
+            return new Result(Status.REJECTED, e.code, pointer.deltaId, null);
+        } catch (Exception e) {
+            return new Result(Status.REJECTED, "BASE_SNAPSHOT_ADMIT_FAILED", pointer.deltaId, null);
+        }
+    }
+
+    private static Result applyFromActive(KikenSaitoDeltaStore store, Fetcher fetcher, Pointer pointer, String active) {
         if (active.equals(pointer.targetSnapshotSha256)) {
             return new Result(Status.UP_TO_DATE, null, pointer.deltaId, active);
         }

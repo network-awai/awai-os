@@ -384,6 +384,14 @@ test("7. kiken-saito-latest/v1 pull: pointer -> /ipfs/<deltaCid> -> five-step ve
   const puller = readFileSync(path.join(PLATFORM_DIR, "KikenSaitoDeltaPuller.java"), "utf8");
   assert.ok(puller.includes('LATEST_PATH = "/ontology/v2/kiken-saito/latest"'));
   assert.ok(puller.includes("store.applyPulledDelta(url, deltaJson)"), "pull must reuse the store's verified apply");
+  // Bootstrap: the base snapshot is verified (CID, canonical hash, commercial license, pointer base)
+  // before the store's atomic admit writes it.
+  const verifyAt = puller.indexOf("KikenSaitoSnapshot.parseAndVerify(json)");
+  const admitAt = puller.indexOf("store.admitPulledSnapshot(url, json)");
+  assert.ok(verifyAt >= 0 && admitAt > verifyAt, "base snapshot must be verified before it is admitted");
+  assert.ok(puller.indexOf("BASE_SNAPSHOT_CID_MISMATCH") < admitAt, "CID check precedes the admit");
+  assert.ok(puller.indexOf("BASE_SNAPSHOT_POINTER_MISMATCH") < admitAt, "pointer base check precedes the admit");
+  assert.ok(puller.includes("fetcher.get(url, KikenSaitoSnapshot.MAX_SNAPSHOT_BYTES)"), "base snapshot read is bounded");
 
   const hostActivity = readFileSync(path.join(PLATFORM_DIR, "HostActivity.java"), "utf8");
   assert.ok(hostActivity.includes("applyPendingLocalDelta()"), "the local pending path stays");
@@ -415,6 +423,11 @@ test("7. kiken-saito-latest/v1 pull: pointer -> /ipfs/<deltaCid> -> five-step ve
     for (const line of [
       "PASS pull applies the pointer's delta",
       "PASS second pull is UP_TO_DATE and fetches only the pointer",
+      "PASS bootstrap: a device without a snapshot ends APPLIED and bootstrapped",
+      "PASS bootstrap: base bytes not matching the CID are BASE_SNAPSHOT_CID_MISMATCH",
+      "PASS bootstrap: a non-commercial snapshot is refused",
+      "PASS bootstrap: a snapshot with a commercially rejected feed is refused",
+      "PASS corrupt active file + failed bootstrap: file kept as it was",
       "PASS pointer from another base is BASE_MISMATCH without fetching the delta",
       "PASS offline pointer fetch is FETCH_FAILED",
       "PASS pointer refused: POINTER_R2_USED (r2Used)",
