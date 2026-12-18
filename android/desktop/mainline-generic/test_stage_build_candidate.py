@@ -80,5 +80,81 @@ class StageBuildCandidateTest(unittest.TestCase):
             self.assertIn(f"device/mainline/generic/awai-ab/{name}", files)
 
 
+
+class OtaReleaseGateTest(unittest.TestCase):
+    """AWAI-4297: an A/B OTA build stops when the release Updater or the no-downgrade patch is missing."""
+
+    def setUp(self):
+        self.tool = load()
+        self.directory = TemporaryDirectory()
+        self.source = Path(self.directory.name).resolve()
+        for project in (self.tool.UPDATER, self.tool.VENDOR_LINEAGE):
+            (self.source / project).mkdir(parents=True)
+        self.calls = []
+        self.missing = []
+        self.vendor_patched = False
+        calls, gate = self.calls, self
+
+        def updater_tool():
+            return {
+                "feed_url": lambda url: url,
+                "configure_release": lambda checkout, url: calls.append(("configure-release", checkout.name, url)),
+                "release_missing": lambda checkout: list(gate.missing),
+            }
+
+        def patch_present(repo, patch):
+            self.assertEqual(patch.name, "vendor-lineage-no-ota-downgrade.patch")
+            return gate.vendor_patched
+
+        self.tool.updater_tool = updater_tool
+        self.tool.patch_present = patch_present
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_check_stops_without_the_release_updater(self):
+        self.missing, self.vendor_patched = ["updater-ab-auto-resume.patch", "release feed URL"], True
+        with self.assertRaisesRegex(ValueError, "updater-ab-auto-resume.patch, release feed URL"):
+            self.tool.ota_release(self.source, "check", None)
+
+    def test_check_stops_without_the_no_downgrade_patch(self):
+        with self.assertRaisesRegex(ValueError, "no-OTA-downgrade"):
+            self.tool.ota_release(self.source, "check", None)
+
+    def test_check_passes_and_reads_only(self):
+        self.vendor_patched = True
+        self.tool.ota_release(self.source, "check", None)
+        self.assertEqual(self.calls, [])
+
+    def test_stage_needs_the_feed(self):
+        with self.assertRaisesRegex(ValueError, "--updater-feed"):
+            self.tool.ota_release(self.source, "stage", None)
+        self.assertEqual(self.calls, [])
+
+    def test_stage_configures_the_release_updater(self):
+        self.vendor_patched = True
+        self.tool.ota_release(self.source, "stage", "https://example.invalid/{device}/{incr}/builds.json")
+        self.assertEqual(self.calls, [("configure-release", "Updater", "https://example.invalid/{device}/{incr}/builds.json")])
+
+    def test_stage_refuses_before_writing_anything_without_the_feed(self):
+        config = self.source.parent / "candidate.mk"
+        with self.assertRaisesRegex(ValueError, "--updater-feed"):
+            self.tool.select_changes = lambda *args: []
+            self.tool.apply("stage", self.source, config, True)
+
+    def test_every_release_patch_is_pinned_in_the_manifest_inputs(self):
+        inputs = (HERE.parent / "manifest/manifest-inputs.sha256").read_text()
+        updater = load_updater_feed()
+        for name in (*updater["RELEASE_PATCHES"], self.tool.NO_DOWNGRADE.name):
+            path = self.tool.PC_AB / "patches" / name
+            digest = __import__("hashlib").sha256(path.read_bytes()).hexdigest()
+            self.assertIn(f"{digest}  android/desktop/pc-ab-device/patches/{name}\n", inputs, name)
+
+
+def load_updater_feed():
+    import runpy
+    return runpy.run_path(str(HERE.parent / "pc-ab-device/updater-feed.py"))
+
+
 if __name__ == "__main__":
     unittest.main()
