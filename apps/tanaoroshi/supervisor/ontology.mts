@@ -26,10 +26,10 @@ export const supervisionReading = defineObject({
 
 export const diskReading = defineObject({
   apiName: "DiskReading", displayName: "Disk Reading", pluralDisplayName: "Disk Readings",
-  description: "Free space on one host's internal disk in one reading. Ideal 100 GiB, mean 50, at least 30.",
+  description: "Free space on one host's internal disk in one reading. Ideal 300 GiB (owner 2026-12-18), mean 50, at least 30.",
   primaryKeyPropertyApiName: "diskReadingId", titlePropertyApiName: "host",
   properties: { diskReadingId: string, readingId: string, host: string, freeGiB: double,
-    /** ok | watch (under 100) | low (50 or less, until above 55) | urgent (30 or less) | unknown */
+    /** ok | watch (under 300) | low (50 or less, until above 55) | urgent (30 or less) | unknown */
     level: string },
 });
 
@@ -111,13 +111,13 @@ export const diskConsumer = defineObject({
     kind: string, bytes: double,
     /** Hours since last use: a worktree's index or HEAD log, else the directory's modification time. */
     ageHours: integer,
-    /** Unknown (empty) unless Git state was read. */
-    merged: boolean, liveAgent: boolean, uniqueWip: boolean, regenerable: boolean,
+    /** The code is on GitHub: merged, or every commit is on origin (owner 2026-12-18). Unknown (empty) unless Git state was read. */
+    shipped: boolean, liveAgent: boolean, uniqueWip: boolean, regenerable: boolean,
     /** The rule that keeps it, or empty. */
     protectedBy: string, basis: string,
     /** 0 to 100 (consumers.mts score). 0 when protected, live or holding unique work. */
     score: integer,
-    /** The removal rule (consumers.mts safe): regenerable cache or build output, or merged, clean and idle 48 hours. */
+    /** The removal rule (consumers.mts safe): regenerable cache or build output, or shipped (merged or pushed), clean and idle 48 hours. */
     safe: boolean,
     /** Growth since the previous snapshot, the rate per hour, new since then, and a writer (1 GiB an hour, or new and 1 GiB). */
     growthBytes: double, growthBytesPerHour: double, isNew: boolean, writer: boolean,
@@ -129,7 +129,7 @@ export const diskConsumer = defineObject({
 
 export const evidenceSecondCopy = defineObject({
   apiName: "EvidenceSecondCopy", displayName: "Evidence Second Copy", pluralDisplayName: "Evidence Second Copies",
-  description: "Local evidence of merged work copied to the owned Backblaze B2 evidence bucket as content-addressed objects (cas/sha256/<aa>/<sha256>), each read back before it counts, so the local copy may be released. Key material is held back and stays on the host.",
+  description: "Local evidence copied to the owned Backblaze B2 evidence bucket as content-addressed objects (cas/sha256/<aa>/<sha256>), each read back before it counts. Kept for records made before 2026-12-18: the owner then dropped B2 as a release prerequisite, and evidence now stays on the host. Key material is held back and stays on the host.",
   primaryKeyPropertyApiName: "label", titlePropertyApiName: "root",
   properties: { label: string, recordedAt: timestamp, host: string, root: string, bucket: string,
     /** manifests/<label>.tsv: kind, sha256, size, mtime, path and object of every file, read back whole. */

@@ -316,7 +316,7 @@
       "DiskReading": {
         "objectType": {
           "displayMetadata": {
-            "description": "Free space on one host's internal disk in one reading. Ideal 100 GiB, mean 50, at least 30.",
+            "description": "Free space on one host's internal disk in one reading. Ideal 300 GiB (owner 2026-12-18), mean 50, at least 30.",
             "displayName": "Disk Reading",
             "icon": {
               "type": "blueprint",
@@ -2804,8 +2804,8 @@
                 "active": {}
               }
             },
-            "merged": {
-              "apiName": "merged",
+            "shipped": {
+              "apiName": "shipped",
               "displayMetadata": {
                 "displayName": "AdmitNewWorktree",
                 "visibility": "NORMAL"
@@ -3299,9 +3299,9 @@
                     "type": "column",
                     "column": "ageHours"
                   },
-                  "merged": {
+                  "shipped": {
                     "type": "column",
-                    "column": "merged"
+                    "column": "shipped"
                   },
                   "liveAgent": {
                     "type": "column",
@@ -3384,7 +3384,7 @@
       "EvidenceSecondCopy": {
         "objectType": {
           "displayMetadata": {
-            "description": "Local evidence of merged work copied to the owned Backblaze B2 evidence bucket as content-addressed objects (cas/sha256/<aa>/<sha256>), each read back before it counts, so the local copy may be released. Key material is held back and stays on the host.",
+            "description": "Local evidence copied to the owned Backblaze B2 evidence bucket as content-addressed objects (cas/sha256/<aa>/<sha256>), each read back before it counts. Kept for records made before 2026-12-18: the owner then dropped B2 as a release prerequisite, and evidence now stays on the host. Key material is held back and stays on the host.",
             "displayName": "Evidence Second Copy",
             "icon": {
               "type": "blueprint",
@@ -7806,9 +7806,9 @@
                         "type": "parameterId",
                         "parameterId": "ageHours"
                       },
-                      "merged": {
+                      "shipped": {
                         "type": "parameterId",
-                        "parameterId": "merged"
+                        "parameterId": "shipped"
                       },
                       "liveAgent": {
                         "type": "parameterId",
@@ -8144,7 +8144,7 @@
                   },
                   "conditionalOverrides": []
                 },
-                "merged": {
+                "shipped": {
                   "defaultValidation": {
                     "display": {
                       "renderHint": {
@@ -8635,7 +8635,7 @@
               "kind",
               "bytes",
               "ageHours",
-              "merged",
+              "shipped",
               "liveAgent",
               "uniqueWip",
               "regenerable",
@@ -8762,8 +8762,8 @@
                   "typeClasses": []
                 }
               },
-              "merged": {
-                "id": "merged",
+              "shipped": {
+                "id": "shipped",
                 "type": {
                   "type": "boolean",
                   "boolean": {}

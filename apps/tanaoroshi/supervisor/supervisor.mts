@@ -19,6 +19,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as control from "../src/control.js";
 import * as dc from "./consumers.mts";
+import { SECRET_NAME } from "./offload.mts";
 
 const HOME = homedir(), FOREST = join(HOME, "github");
 export const ORGS = ["network-awai", "kotoba-lang", "cloud-itonami", "com-junkawasaki"];
@@ -39,7 +40,7 @@ async function pool<T, R>(xs: T[], n: number, f: (x: T) => Promise<R>): Promise<
 
 export type Pr = { number: number; state: string; isDraft: boolean; headRefOid: string; mergeable: string };
 export type Worktree = { repo: string; path: string; head: string; branch: string; locked: boolean; broken: boolean; dirty: number | null; left: string[]; ignored: string[]; ancestor: boolean;
-  unpushed: number | null; idleHours: number; busy: boolean; prs: Pr[] | null; hold?: string; pr?: string | null; merged?: boolean; stage?: string };
+  unpushed: number | null; idleHours: number; busy: boolean; prs: Pr[] | null; hold?: string; pr?: string | null; merged?: boolean; shipped?: boolean; stage?: string };
 
 /** Why this worktree must stay whatever its Git state, or undefined. */
 export function holdReason(w: Worktree, keep: string[]): string | undefined {
@@ -57,18 +58,26 @@ export function holdReason(w: Worktree, keep: string[]): string | undefined {
 }
 /** The rule: clean, and HEAD is a merged PR's head or already in the default branch. */
 export const merged = (w: Worktree) => w.ancestor || (w.prs ?? []).some((p) => p.state === "MERGED" && p.headRefOid === w.head) && !(w.prs ?? []).some((p) => p.state === "OPEN");
-/** Removal also deletes ignored files without a word, so they must be regenerable. */
-export const removable = (w: Worktree) => !w.hold && w.dirty === 0 && merged(w) && w.ignored.length === 0;
+/** Pushed (owner 2026-12-18, Bot item 1324): on a branch, and every commit of HEAD is on origin, so the code is on GitHub and
+ *  the local copy may go before its PR merges. Only measured facts count: unknown (null) unpushed is not pushed, and a detached
+ *  HEAD is shipped only when it is in the default branch (merged above), never because its commit happens to be on origin. */
+export const pushed = (w: Worktree) => !!w.branch && w.unpushed === 0;
+/** Shipped = done: merged, or pushed. Neither says anything about what is not committed; removable checks that. */
+export const shipped = (w: Worktree) => merged(w) || pushed(w);
+/** Removal also deletes ignored files without a word, so they must be regenerable. Untracked files count as dirty. */
+export const removable = (w: Worktree) => !w.hold && w.dirty === 0 && shipped(w) && w.ignored.length === 0;
 
 /** The bot-evidence rule: nothing is left but evidence, so it moves out and the worktree goes. Untracked source is not evidence. */
-export const evidenceOnly = (w: Worktree, tracked: number) => !w.hold?.match(/^(?!Git が無視)/) && merged(w) && w.idleHours >= 24 && tracked === 0 && w.left.length > 0 &&
+export const evidenceOnly = (w: Worktree, tracked: number) => !w.hold?.match(/^(?!Git が無視)/) && shipped(w) && w.idleHours >= 24 && tracked === 0 && w.left.length > 0 &&
   w.left.every((f) => /(^|\/)\.agent-output\//.test(f) || /(^|\/)pnpm-lock\.yaml$/.test(f) || w.ignored.includes(f));
 
 export function classify(w: Worktree, keep: string[]): Worktree {
   const open = (w.prs ?? []).find((p) => p.state === "OPEN");
-  w.hold = holdReason(w, keep); w.merged = merged(w);
+  w.hold = holdReason(w, keep); w.merged = merged(w); w.shipped = shipped(w);
   w.pr = open ? (!open.isDraft && open.mergeable === "MERGEABLE" ? "ready" : "open") : null;
-  if (!w.hold && w.merged && w.dirty === 0 && w.ignored.length) w.hold = "Git が無視するファイルが残っている";
+  // Key material is never removed with a worktree, whatever Git says about it.
+  if (!w.hold && w.left.some((f) => SECRET_NAME.test(f.replace(/\/$/, "")))) w.hold = "鍵の素材が残っている";
+  if (!w.hold && w.shipped && w.dirty === 0 && w.ignored.length) w.hold = "Git が無視するファイルが残っている";
   w.stage = control.stage(w);
   return w;
 }
@@ -253,7 +262,7 @@ async function collect(apply: boolean, seen?: Worktree[]) {
     if (again && moved && again.hold?.startsWith(`${IDLE_HOURS} 時間`)) again.hold = undefined; // the move itself touched it
     if (!again || !removable(again) || again.head !== w.head) { out.push({ path: w.path, removed: false, why: again?.hold ?? "状態が変わった", evidence: moved }); continue; }
     const r = await run("git", ["-C", w.repo, "worktree", "remove", w.path], 300000);
-    const b = r.ok && w.branch ? await run("git", ["-C", w.repo, "branch", "-D", w.branch]) : null; // allowed: HEAD equals the merged head (JUN-1596)
+    const b = r.ok && w.branch ? await run("git", ["-C", w.repo, "branch", "-D", w.branch]) : null; // allowed: every commit of HEAD is on origin (JUN-1596, owner 2026-12-18)
     out.push({ path: w.path, branch: w.branch, head: w.head, removed: r.ok, branchRemoved: b?.ok ?? null, evidence: moved });
     mkdirSync(state(), { recursive: true });
     appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ at: new Date().toISOString(), ...out.at(-1) }) + "\n", { mode: 0o600 });
@@ -289,7 +298,7 @@ async function refs(now: number) {
       const [name, at] = l.split("\t");
       if (out.has(name) || name === def.replace(/^origin\//, "")) continue; // a checked-out branch belongs to its worktree
       const un = await git(repo, "rev-list", "--count", name, "--not", "--remotes=origin");
-      branches.push({ repo: repo.replace(FOREST + "/", ""), name, at: Number(at), merged: merged.has(name), unpushed: !un.ok || Number(un.out) > 0 });
+      branches.push({ repo: repo.replace(FOREST + "/", ""), name, at: Number(at), merged: merged.has(name), unpushed: !un.ok || un.out === "" || Number(un.out) > 0 });
     }
   });
   return { stashes, branches, now };
@@ -299,8 +308,9 @@ async function scoreAll(only?: string[]): Promise<{ snapshot: dc.Snapshot; diff:
   mkdirSync(state(), { recursive: true });
   const now = Date.now(), at = new Date(now).toISOString(), hs = dc.hosts().filter((h) => !only || only.includes(h.id));
   const wt = hs.some((h) => h.id === "mac") ? await worktrees() : { list: [] as Worktree[] };
-  const known = new Map(wt.list.map((w) => [w.path, { merged: !!w.merged, busy: w.busy, idleHours: w.idleHours,
-    uniqueWip: w.dirty !== 0 || (w.unpushed ?? 1) > 0 && !w.merged }]));
+  // Unique work: anything not committed (untracked counts), ignored files, or commits that are neither merged nor on origin.
+  const known = new Map(wt.list.map((w) => [w.path, { shipped: !!w.shipped, busy: w.busy, idleHours: w.idleHours,
+    uniqueWip: w.dirty !== 0 || w.ignored.length > 0 || (w.unpushed ?? 1) > 0 && !w.merged }]));
   const snapshot: dc.Snapshot = { at, hosts: [], volumes: [], consumers: [] };
   await pool(hs, 5, async (h) => {
     const r = await probe(h.ssh, h.probes, h.minutes * 60000);
@@ -342,10 +352,9 @@ function diffAgain() {
   const next = JSON.parse(readFileSync(file, "utf8")) as dc.Snapshot, prev = existsSync(prevFile) ? JSON.parse(readFileSync(prevFile, "utf8")) as dc.Snapshot : null;
   return dc.diff(prev, next);
 }
-/** Act on the rule's verdicts in the last snapshot. Each removal is checked again first on its host: the folder still exists,
- *  is still idle for its rebuild cost, holds no file of 1 MiB or more with another hard link (removing it would free little),
- *  and no process has it as working directory or holds a file in it. Worktrees, stashes
- *  and branches are left to collect. Every verdict and outcome goes to decisions.jsonl. */
+/** Act on the rule's verdicts in the last snapshot. Each removal is checked again first on its host (REMOVE_CHECK). Worktrees,
+ *  stashes and branches are left to collect. Every verdict and outcome goes to decisions.jsonl, with the bytes the volume
+ *  really gained (freedBytes, from df) next to du's count (bytes): a hard-linked file frees nothing while another name stays. */
 async function decideCmd(apply: boolean, only?: string[]) {
   const file = join(state(), "consumers.json");
   if (!existsSync(file)) throw new Error("no score yet: run score first");
@@ -355,16 +364,9 @@ async function decideCmd(apply: boolean, only?: string[]) {
     const row: any = { at: new Date().toISOString(), id: c.id, bytes: c.bytes, ...c.decision, removed: false };
     if (apply) {
       const min = dc.MIN_IDLE_HOURS[c.decision!.rebuild as "low" | "medium" | "high"];
-      // POSIX sh on the host: exists, a real folder, not touched within the idle window, nothing open in it, then remove.
-      const check = `p="$1"; [ -d "$p" ] && [ ! -L "$p" ] || { echo gone; exit 3; }
-if [ -n "$(find "$p" -maxdepth 2 -mmin -${min * 60} -print -quit 2>/dev/null)" ]; then echo recent; exit 4; fi
-# files with other hard links free nothing here: their bytes stay with the other names (gad AOSP out/, 2026-12-16)
-if [ -n "$(find "$p" -xdev -type f -links +1 -size +1M -print -quit 2>/dev/null)" ]; then echo shared; exit 6; fi
-if command -v lsof >/dev/null && lsof -nP 2>/dev/null | awk -v p="$p" 'index($0, p) {f=1} END {exit !f}'; then echo open; exit 5; fi
-rm -rf -- "$p" && echo removed`;
-      const h = ssh.get(c.host) ?? null, q = (a: string) => `'${a.replace(/'/g, "'\\''")}'`;
+      const h = ssh.get(c.host) ?? null, q = (a: string) => `'${a.replace(/'/g, "'\\''")}'`, check = REMOVE_CHECK(min);
       const r = h ? await run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", h, `sh -c ${q(check)} sh ${q(c.path)}`], 1800000) : await run("sh", ["-c", check, "sh", c.path], 1800000);
-      row.removed = r.out.trim().endsWith("removed"); row.check = r.out.trim().split("\n").at(-1);
+      Object.assign(row, removeOutcome(r.out));
     }
     out.push(row);
     if (apply) { mkdirSync(state(), { recursive: true }); appendFileSync(join(state(), "decisions.jsonl"), JSON.stringify(row) + "\n", { mode: 0o600 }); }
@@ -409,6 +411,31 @@ rm -f -- "$f" && echo removed`;
     collect: snap.consumers.filter((c) => c.decision?.via === "collect").map((c) => c.id) };
 }
 const gib = (b: number) => Math.round((b / 1024 ** 3) * 10) / 10;
+
+/** POSIX sh run on the host before one removal, closed on anything it cannot see: the folder exists and is a real folder,
+ *  nothing in it was touched within the idle window, no filesystem is mounted on or under it (rm would reach into it), no file
+ *  of 1 MiB or more has another hard link (its bytes stay with the other name; gad AOSP out/, 2026-12-16), and no process has
+ *  a file or working directory in it. Without a readable mount table or lsof nothing is called unused. It prints the volume's
+ *  free KiB before and after, and the KiB in smaller hard-linked files that the removal does not free. */
+export const REMOVE_CHECK = (idleHours: number) => `p="$1"; [ -d "$p" ] && [ ! -L "$p" ] || { echo gone; exit 3; }
+if [ -n "$(find "$p" -maxdepth 2 -mmin -${idleHours * 60} -print -quit 2>/dev/null)" ]; then echo recent; exit 4; fi
+mounts=$(mount 2>/dev/null); [ -n "$mounts" ] || { echo "mounts unknown"; exit 7; }
+case "$mounts" in *" on $p "*|*" on $p/"*) echo mounted; exit 7;; esac
+if [ -n "$(find "$p" -xdev -type f -links +1 -size +1M -print -quit 2>/dev/null)" ]; then echo shared; exit 6; fi
+command -v lsof >/dev/null || { echo "open files unknown"; exit 5; }
+open=$(lsof -nP 2>/dev/null); [ -n "$open" ] || { echo "open files unknown"; exit 5; }
+if printf '%s\\n' "$open" | awk -v p="$p" 'index($0, p) {f=1} END {exit !f}'; then echo open; exit 5; fi
+linked=$(find "$p" -xdev -type f -links +1 -exec du -k {} + 2>/dev/null | awk '{s+=$1} END {print s+0}')
+avail() { df -Pk "$1" 2>/dev/null | awk 'NR==2 {print $4}'; }
+up=$(dirname "$p"); before=$(avail "$up")
+rm -rf -- "$p" || { echo "remove failed"; exit 8; }
+echo "removed $before $(avail "$up") $linked"`;
+/** What one REMOVE_CHECK printed: removed or the reason it kept the folder, and on removal the bytes df saw the volume gain. */
+export function removeOutcome(out: string): { removed: boolean; check: string; freedBytes: number | null; linkedBytes: number | null } {
+  const last = out.trim().split("\n").at(-1) ?? "", m = /^removed(?: (\d+) (\d+) (\d+))?$/.exec(last);
+  if (!m) return { removed: false, check: last, freedBytes: null, linkedBytes: null };
+  return { removed: true, check: "removed", freedBytes: m[1] && m[2] ? (Number(m[2]) - Number(m[1])) * 1024 : null, linkedBytes: m[3] ? Number(m[3]) * 1024 : null };
+}
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   if (platform() !== "darwin") { console.error("runs on the Mac"); process.exit(3); }
