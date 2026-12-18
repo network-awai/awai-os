@@ -165,9 +165,31 @@ outbound mailbox connection and the host-side signer and inference adapters. Thi
 installed on a device, does not claim Android acceptance, does not use Tor or a hidden service,
 and is not anonymous, IP-hiding or production-qualified.
 
+### Reviewed host bridge boundary
+
+`host/sanka/bridge.cljs` is the minimal host-side seam between the adapter and a future Android
+provider component. It has no Android API, network client, signer implementation or inference
+implementation. A caller supplies closed maps for `:transport` (`:post!`, `:subscribe!`),
+`:inference` (`:infer`), `:signer` (`:did`, `:sign`) and the Offer's host-held `:seal-private`.
+The bridge accepts only a `provider.poll-once/1` request whose Offer origin is in the configured
+allowlist. It decodes the Offer through `sanka.provider/decode-offer`, checks the visible consent
+record, and delegates the complete poll to `sanka.provider/poll-once`; admission, explicit
+person consent, order policy, duplicate CID marking, pause/withdraw, device facts, local inference,
+receipt signing and same-origin sealed reply remain in the existing adapter.
+
+The bridge is a reviewed host boundary, not a new Android package or a permission change. The
+future Android host must live outside `network.awai.murakumo` and outside `network.awai.sanka`;
+the inference app and confirmation-card app remain without `INTERNET`. The future component, if
+implemented, needs its own reviewed manifest for outbound HTTPS to the configured mailbox origin
+and signature-protected IPC for local inference. This change does not add that manifest, an APK,
+a foreground service, a real Keystore signer, or any device claim. It also does not implement Tor,
+anonymous delivery, IP hiding, or production qualification.
+
 ```bash
 cd dapps/sanka
 nbb -cp src:host:test/host test/host/provider_test.cljs
+nbb -cp src:host:test/host test/host/bridge_test.cljs
+python3 -m unittest -v test/android_bridge_contract_test.py
 bb --classpath src:test test/run_device_cases.clj
 nbb --classpath src:test test/run_device_cases.cljs
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:test basilisp run test/run_device_cases.lpy
@@ -193,6 +215,16 @@ weakening the Murakumo PHI rule, a real Keystore P-256 node key and hardware-bac
 visible native consent UI/foreground lifecycle, and real-device acceptance with negative controls.
 These tests do not establish Android Keystore use, hardware-backed signing, consent UI behavior,
 an end-to-end device run, mailbox deployment, or production routing.
+
+The bridge checks (35 of 35) cover the configured-origin allowlist, outbound-only calls through
+the injected transport, missing explicit consent, changed visible consent, missing inference or
+signer boundaries, malformed requests, expired and duplicate orders, pause and withdraw, one
+inference call, same-origin sealed reply, and absence of prompt/output plaintext in bridge results.
+The Android contract test (5 of 5) statically verifies that `network.awai.murakumo` and
+`network.awai.sanka` retain zero `INTERNET`, the bridge contains no network/logging implementation,
+and the bridge delegates to rather than duplicates `sanka.provider` and `sanka.device` decisions.
+These are host/static checks. Real Android host packaging, non-exportable Keystore signing, visible
+native consent UI, foreground lifecycle, and device acceptance remain open.
 
 ## Buyer through the mailbox (AWAI-3115, stage C1b-4)
 
