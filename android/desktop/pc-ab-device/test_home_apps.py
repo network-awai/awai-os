@@ -632,9 +632,11 @@ class HomeDefault(unittest.TestCase):
         self.assertIn("wirelessDebuggingOn() && connectPort() > 0", start)
         self.assertIn("AgentLease.active(this)", start)
         self.assertIn("mAdb.enablePairingByPairingCode();", start)
-        on_start = src[src.index("protected void onStart()"):src.index("protected void onResume()")]
-        self.assertIn("AgentLease.active(this)", on_start)
-        self.assertIn("requestPairing()", on_start)
+        on_resume = src[src.index("protected void onResume()"):src.index("protected void onPause()")]
+        self.assertIn("startPairingIfIdle();", on_resume)
+        idle = src[src.index("private void startPairingIfIdle()"):src.index("protected void onPause()")]
+        self.assertIn("AgentLease.active(this)", idle)
+        self.assertIn("requestPairing();", idle)
         on_stop = src[src.index("protected void onStop()"):src.index("private void turnOn()")]
         self.assertIn("mAdb.disablePairing()", on_stop)
         self.assertIn("AdbManager.WIRELESS_DEBUG_STATE_CHANGED_ACTION", src)
