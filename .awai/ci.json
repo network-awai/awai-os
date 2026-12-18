@@ -36,15 +36,19 @@
         },
         {
           "id": "kiken-saito-webview157",
-          "run": "node scripts/ci/kiken-saito-webview157-gate.mts"
+          "run": "node scripts/ci/kiken-saito-webview157-gate.mts --offline"
         },
         {
           "id": "sagi-bougyo-v2",
-          "run": "node scripts/ci/sagi-bougyo-v2-gate.mts"
+          "run": "node scripts/ci/sagi-bougyo-v2-gate.mts --offline"
         },
         {
           "id": "kiken-saito-delta",
-          "run": "node scripts/ci/kiken-saito-delta-gate.mts"
+          "run": "node scripts/ci/kiken-saito-delta-gate.mts --offline"
+        },
+        {
+          "id": "kiken-saito-device-preflight",
+          "run": "node --test android/tests/kiken-saito/kiken-saito-device-preflight.test.mts"
         },
         {
           "id": "operator-unit",

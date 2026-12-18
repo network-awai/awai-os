@@ -4,6 +4,8 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { requireDevicePreflight } from "./kiken-saito-device-preflight.mts";
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "../..");
 
@@ -17,5 +19,13 @@ export function runKikenSaitoDeltaGate(repoRoot = REPO_ROOT): void {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  runKikenSaitoDeltaGate();
+  // Real-device run: --device <serial> runs the Cuttlefish preflight first (fail-closed).
+  // Offline unit tests must pass --offline explicitly; no flag is an error, never a silent skip.
+  requireDevicePreflight("kiken-saito-delta", process.argv.slice(2)).then(
+    () => runKikenSaitoDeltaGate(),
+    (err) => {
+      console.error((err as Error).message);
+      process.exit(1);
+    },
+  );
 }
