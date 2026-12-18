@@ -15,7 +15,7 @@
 (def offer-json "{\"kind\":\"awai.compute-offer/1\"}")
 
 (defn- fixture []
-  (let [calls (atom {:present 0 :dismiss 0 :start 0 :stop 0 :poll 0 :publish 0})
+  (let [calls (atom {:present 0 :dismiss 0 :start 0 :stop 0 :poll 0 :publish 0 :cancel 0})
         foreground {:start! (fn [] (swap! calls update :start inc))
                     :stop! (fn [] (swap! calls update :stop inc))}
         consent-ui {:present! (fn [_] (swap! calls update :present inc))
@@ -28,7 +28,8 @@
                 :poll-once (fn [_ _ request]
                              (swap! calls update :poll inc)
                              {:status 200 :request-kind (:kind request)})}
-        transport {:post! (fn [_] 200) :subscribe! (fn [& _] nil)}
+        transport {:post! (fn [_] 200) :subscribe! (fn [& _] nil)
+                   :cancel! (fn [] (swap! calls update :cancel inc))}
         inference {:infer (fn [_] nil)}
         signer {:did "did:key:zNode" :sign (fn [_] (js/Uint8Array. 64))}
         device {:facts (fn [] {}) :now-seconds (fn [] 1800000000)
@@ -64,9 +65,11 @@
     (check "a second foreground poll is a separate bridge call" 2 (do ((:poll-once! host)) (:poll @calls)))
     ((:pause! host))
     (check "pause stops foreground polling" 1 (:stop @calls))
+    (check "pause cancels the active outbound pull" 1 (:cancel @calls))
     (check "paused host makes no bridge poll" 2 (do ((:poll-once! host)) (:poll @calls)))
     ((:withdraw! host))
-    (check "withdraw keeps foreground stopped" 2 (:stop @calls))))
+    (check "withdraw keeps foreground stopped" 2 (:stop @calls))
+    (check "withdraw cancels the active outbound pull" 2 (:cancel @calls))))
 
 (let [{:keys [host calls]} (fixture)
       _ ((:present! host) offer-json origin)
@@ -74,6 +77,7 @@
                                 :decision :offer})]
   ((:withdraw! host))
   (check "withdraw stops foreground polling" 1 (:stop @calls))
+  (check "withdraw cancels the active outbound pull" 1 (:cancel @calls))
   (check "withdrawn host refuses another poll" 0 (do ((:poll-once! host)) (:poll @calls)))
   (check "withdrawn host stops foreground again" 1 (:stop @calls)))
 
@@ -84,6 +88,17 @@
 (check "host has no prompt or key evidence field" true
        (not-any? #(re-find #"prompt|output|seal-private|private-key" %)
                  (map name (keys ((fixture) :host)))))
+
+(let [maps (host/bridge-adapters
+            {:post! (fn [_ _ _] 200) :subscribe! (fn [& _] nil) :infer (fn [_] nil)
+             :sign (fn [_] (js/Uint8Array. 64)) :did "did:key:zNode"
+             :seal-private (js/Object.)})]
+  (check "bridge adapter keeps transport closed" #{:post! :subscribe!}
+         (set (keys (:transport maps))))
+  (check "bridge adapter keeps inference closed" #{:infer}
+         (set (keys (:inference maps))))
+  (check "bridge adapter keeps signer closed" #{:did :sign}
+         (set (keys (:signer maps)))))
 
 (doseq [f @failures] (println "FAIL" f))
 (println "host checks" @checks "failures" (count @failures))

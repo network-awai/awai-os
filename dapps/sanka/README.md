@@ -177,22 +177,35 @@ record, and delegates the complete poll to `sanka.provider/poll-once`; admission
 person consent, order policy, duplicate CID marking, pause/withdraw, device facts, local inference,
 receipt signing and same-origin sealed reply remain in the existing adapter.
 
-The separate Android host skeleton is `android/provider-host/` (`network.awai.providerhost`). It
+The separate Android host is `android/provider-host/` (`network.awai.providerhost`). It
 keeps the outbound mailbox boundary in its own package, outside `network.awai.murakumo` and
 `network.awai.sanka`; the inference app and confirmation-card app remain without `INTERNET`.
 Its manifest declares only `INTERNET`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` and
 `network.awai.permission.LOCAL_INFERENCE`, fixes the mailbox to
 `https://mailbox.awai.network`, and uses a visible native consent Activity plus a non-exported
-foreground service. `host/sanka/host.cljs` injects the transport, local inference, non-exportable
-signer, seal-key accessor and foreground controller into the reviewed bridge. The host has no
-real Keystore signer, device acceptance, Tor, anonymous delivery, IP hiding, or production
-qualification claim.
+foreground service. `ProviderMailboxTransport` is the fixed-origin HTTPS pull/post adapter with
+no redirects, proxies, alternate origins, logging, or persisted prompt/output. It enforces the
+mailbox's 32-hex topic, 64-byte to 64-KiB ciphertext body, and 30-second poll bound, and
+disconnects an active pull on `cancel()`. `MurakumoLocalInference` is the local-only adapter for
+the existing Murakumo boundary; it accepts only `llama.cpp` and the existing prompt/output/token
+bounds and has no endpoint argument. `host/sanka/host.cljs` injects these adapters, the
+non-exportable signer, seal-key accessor, and foreground controller into the reviewed bridge
+through `bridge-adapters`. The host has no real Keystore signer, device acceptance, Tor,
+anonymous delivery, IP hiding, or production qualification claim.
+
+The native local-inference `Boundary` is not bound yet. `network.awai.providerhost` is absent
+from Murakumo's signature-matched caller allowlist, and the checked-in Binder broker allowlist
+is empty. The later device build must bind the boundary to the existing local Activity contract
+or the independently signed broker, pin the provider-host package and current certificate
+SHA-256 in that selected policy, and qualify the exact device build. No remote inference path is
+permitted.
 
 ```bash
 cd dapps/sanka
 nbb -cp src:host:test/host test/host/provider_test.cljs
 nbb -cp src:host:test/host test/host/bridge_test.cljs
 nbb -cp src:host:test/host test/host/host_test.cljs
+nbb -cp src:host:test/host test/host/adapter_test.cljs
 python3 -m unittest -v test/android_bridge_contract_test.py
 bb --classpath src:test test/run_device_cases.clj
 nbb --classpath src:test test/run_device_cases.cljs
@@ -214,11 +227,11 @@ The provider suite covers wrong node key, tampered ciphertext and signature, non
 duplicate order CID, malformed order CID, expired order, wrong reply origin/topic, every device
 limit, pause and withdraw. Each rejected case records zero model calls and produces no post.
 
-Still open: a real Keystore P-256 node key and hardware-backed signer test, a device-local
-inference adapter implementation, live mailbox transport wiring, real-device consent/foreground
-acceptance with negative controls, and an end-to-end device run. These tests do not establish
-Android Keystore use, hardware-backed signing, consent UI behavior, an end-to-end device run,
-mailbox deployment, or production routing.
+Still open: a real Keystore P-256 node key and hardware-backed signer test, the native Murakumo
+Activity/Binder `Boundary` binding and caller pin, real-device consent/foreground acceptance with
+negative controls, and an end-to-end device run. The host adapter is implemented and host-tested;
+these tests do not establish Android Keystore use, hardware-backed signing, real-device consent
+UI behavior, an end-to-end device run, mailbox deployment, or production routing.
 
 The bridge checks (36 of 36) cover the configured-origin allowlist, outbound-only calls through
 the injected transport, missing explicit consent, changed visible consent, missing inference or
@@ -227,11 +240,13 @@ inference call, same-origin sealed reply, and absence of prompt/output plaintext
 The Android contract test (5 of 5) statically verifies that `network.awai.murakumo` and
 `network.awai.sanka` retain zero `INTERNET`, the bridge contains no network/logging implementation,
 and the bridge delegates to rather than duplicates `sanka.provider` and `sanka.device` decisions.
-The provider-host contract test (8 of 8), the host lifecycle test (20 of 20), and the local debug
-APK build establish the package boundary, narrow permission/origin, injected seams, visible
-consent ticket, stop-on-pause/withdraw behavior, and absence of logging or persisted prompt/output
-or key material. These are host/static checks. Real Android host installation, non-exportable
-Keystore signing, live transport, visible native consent taps, foreground lifecycle, and device
+The provider-host contract test (9 of 9), the host lifecycle test (26 of 26), the adapter
+integration test (4 of 4), the pure-JVM adapter test (24 of 24), and the local debug APK build
+establish the package boundary, narrow permission/origin, injected seams, visible consent
+ticket, transport limits/cancellation, local-only inference, stop-on-pause/withdraw behavior,
+and absence of logging or persisted prompt/output or key material. These are host/static and
+pure-JVM checks. Real Android host installation, non-exportable Keystore signing, the native
+Murakumo `Boundary` binding, visible native consent taps, foreground lifecycle, and device
 acceptance remain open.
 
 ## Buyer through the mailbox (AWAI-3115, stage C1b-4)

@@ -5,7 +5,8 @@
   of the transport, local inference, non-exportable signer, seal-key accessor and device facts.
   `sanka.bridge` and `sanka.provider` retain admission, consent-record, CID, signature, sealing
   and replay decisions."
-  (:require [sanka.bridge :as bridge]))
+  (:require [promesa.core :as p]
+            [sanka.bridge :as bridge]))
 
 (def ^:private config-keys
   #{:origins :bridge :transport :inference :signer :seal-key :device :foreground :consent-ui})
@@ -44,8 +45,10 @@
   (let [{:keys [origins bridge transport inference signer seal-key device foreground consent-ui]} config]
     (when-not (and (sequential? origins) (seq origins)) (refuse :host/origins-invalid))
     (require-functions! bridge bridge-keys :host/bridge-invalid)
-    (when-not (and (exact-map? #{:post! :subscribe!} transport)
-                   (fn? (:post! transport)) (fn? (:subscribe! transport)))
+    (when-not (and (map? transport)
+                   (every? #{:post! :subscribe! :cancel!} (keys transport))
+                   (fn? (:post! transport)) (fn? (:subscribe! transport))
+                   (or (nil? (:cancel! transport)) (fn? (:cancel! transport))))
       (refuse :host/transport-invalid))
     (when-not (and (exact-map? #{:infer} inference) (fn? (:infer inference)))
       (refuse :host/inference-invalid))
@@ -56,12 +59,15 @@
     (require-functions! device device-keys :host/device-invalid)
     (require-functions! foreground foreground-keys :host/foreground-invalid)
     (require-functions! consent-ui consent-ui-keys :host/consent-ui-invalid)
-    (let [state (atom {:phase :idle :offer-json nil :origin nil :consent nil
+    (let [bridge-transport {:post! (:post! transport) :subscribe! (:subscribe! transport)}
+          state (atom {:phase :idle :offer-json nil :origin nil :consent nil
                        :person-chose false :ticket nil :seen (atom #{})})
           ticket-seq (atom 0)
-          boundaries {:transport transport :inference inference :signer signer
+          boundaries {:transport bridge-transport :inference inference :signer signer
                       :seal-private (seal-key)}
-          stop! #((:stop! foreground))
+          stop! #(do
+                   (when-let [cancel! (:cancel! transport)] (cancel!))
+                   ((:stop! foreground)))
           poll-once! (fn []
                        (let [{:keys [phase person-chose offer-json origin consent seen]} @state]
                          (when (and (= phase :offered) person-chose)
@@ -129,3 +135,61 @@
        :pause! pause!
        :withdraw! withdraw!
        :state (fn [] (dissoc @state :seen))})))
+
+(defn bridge-adapters
+  "Expose the exact narrow maps consumed by `sanka.bridge` for native host injection.
+
+  The native provider-host is expected to pass the four `ProviderMailboxTransport` methods,
+  the local inference method, and the injected signer and seal-key callbacks. This function
+  builds the closed function maps the bridge already validates and adapts the provider's
+  sealed reply map to the native port's `(origin topic body)` post shape. It performs no
+  network, model, signer, consent, admission, CID, signature or sealing decision. Signer and
+  seal-key callbacks stay injected and are not created here."
+  [{:keys [post! subscribe! infer sign did seal-private]}]
+  (when-not (and (fn? post!) (fn? subscribe!) (fn? infer)
+                 (or (fn? sign) (map? sign)) (string? did) (some? seal-private))
+    (refuse :host/adapter-invalid))
+  (let [signer (if (map? sign) sign {:did did :sign sign})
+        native-post! post!
+        post! (fn [reply]
+                (let [url (:url reply)
+                      slash (.lastIndexOf url "/")]
+                  (when-not (and (string? url) (pos? slash) (string? (:body reply)))
+                    (refuse :host/reply-invalid))
+                  (native-post! (subs url 0 slash) (subs url (inc slash)) (:body reply))))
+        infer! (fn [request]
+                 (let [input (get request (keyword "prompt"))
+                       max-tokens (get request :max-tokens)
+                       model (get request :model)
+                       engine (get request :engine)
+                       value (infer input max-tokens model engine)
+                       checked (fn [result]
+                                 (let [text (if (map? result) (:text result) (.-text result))
+                                       tokens (if (map? result) (:outputTokens result)
+                                                  (.-outputTokens result))
+                                       started (if (map? result) (:startedAt result)
+                                                   (.-startedAt result))
+                                       finished (if (map? result) (:finishedAt result)
+                                                    (.-finishedAt result))
+                                       actual-engine (if (map? result) (:engine result)
+                                                         (.-engine result))]
+                                   (when-not (and (string? text)
+                                                  (integer? tokens) (<= 0 tokens max-tokens)
+                                                  (integer? started) (integer? finished)
+                                                  (<= started finished)
+                                                  (= engine "llama.cpp")
+                                                  (= actual-engine "llama.cpp"))
+                                     (refuse :host/inference-result))
+                                   {:text text
+                                    :measured {:prompt-tokens 0
+                                               :completion-tokens tokens
+                                               :started-at started
+                                               :finished-at finished}}))]
+                   (if (instance? js/Promise value) (p/then value checked)
+                       (checked value))))]
+    (when-not (and (string? (:did signer)) (fn? (:sign signer)))
+      (refuse :host/adapter-invalid))
+    {:transport {:post! post! :subscribe! subscribe!}
+     :inference {:infer infer!}
+     :signer signer
+     :seal-private seal-private}))

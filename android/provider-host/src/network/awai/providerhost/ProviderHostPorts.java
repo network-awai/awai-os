@@ -7,6 +7,8 @@ final class ProviderHostPorts {
     interface MailboxTransport {
         void subscribe(String origin, String topic, MessageCallback callback, int timeoutMillis);
         void post(String origin, String topic, byte[] sealedBody);
+        /** Pause, withdraw and service stop cancel an active outbound pull. */
+        void cancel();
     }
 
     interface MessageCallback { void onMessage(String ciphertext); }
@@ -16,17 +18,31 @@ final class ProviderHostPorts {
     }
 
     static final class InferenceResult {
-        final String text;
-        final int outputTokens;
-        final long startedAt;
-        final long finishedAt;
+        public final String text;
+        public final int outputTokens;
+        public final long startedAt;
+        public final long finishedAt;
+        public final String engine;
+
+        public String text() { return text; }
+        public int outputTokens() { return outputTokens; }
+        public long startedAt() { return startedAt; }
+        public long finishedAt() { return finishedAt; }
+        public String engine() { return engine; }
 
         InferenceResult(String text, int outputTokens, long startedAt, long finishedAt) {
+            this(text, outputTokens, startedAt, finishedAt, "llama.cpp");
+        }
+
+        InferenceResult(String text, int outputTokens, long startedAt, long finishedAt,
+                        String engine) {
             this.text = text;
             this.outputTokens = outputTokens;
             this.startedAt = startedAt;
             this.finishedAt = finishedAt;
+            this.engine = engine;
         }
+
     }
 
     /** A signer returns a signature and DID only; there is no private-key export method. */
