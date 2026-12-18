@@ -474,6 +474,17 @@ checks can resume later. Automatic reboot requires the same offer in the fresh
 feed and an UpdateEngine completion marker belonging to an automatic update.
 Manual update and restart remain available through Updater.
 
+Updater uses a feed offer only when it carries the Awai release manifest that
+signs it (AWAI-4294, `updater-signed-release-manifest.patch`, applied last). The
+offer's `awai_manifest` must verify with a pinned Ed25519 release key from
+`android/release-signing/keys`, be a PC A/B OTA manifest of that key, and pin
+exactly the offered file name, size and SHA-256. An unsigned or changed offer is
+ignored and logged, so a feed without signed manifests offers nothing. The
+manifest's optional update policy (minimum build, deadline, mandatory) is
+read only from a verified manifest; nothing acts on it yet.
+[`updater-checks/ReleaseManifestVerifierCheck.java`](updater-checks/ReleaseManifestVerifierCheck.java)
+checks the verifier on a plain JVM against a patched checkout.
+
 If power is lost or the PC restarts while UpdateEngine is applying an A/B
 update, Updater issues the same apply again after boot, and UpdateEngine
 continues from its checkpoint (AWAI-4295, `updater-ab-auto-resume.patch`,

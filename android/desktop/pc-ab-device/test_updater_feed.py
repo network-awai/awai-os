@@ -234,7 +234,7 @@ class UpdaterFeedTest(unittest.TestCase):
             self.assertEqual(root.find("./string[@name='updater_server_url']").text, FEED)
             self.assertEqual(root.find("./string[@name='app_name']").text, "Updater")
 
-    def test_configure_release_applies_auto_resume_last(self):
+    def test_configure_release_applies_the_signed_manifest_check_last(self):
         revision = "1445c6104ffb33123d4e449a60e3c054ed5a9ee0"
         chain = [
             "updater-empty-feed-withdrawal.patch",
@@ -244,6 +244,7 @@ class UpdaterFeedTest(unittest.TestCase):
             "updater-pc-default-on.patch",
             "updater-current-local-build.patch",
             "updater-ab-auto-resume.patch",
+            "updater-signed-release-manifest.patch",
         ]
         for present, expected in ((set(), chain), (set(chain[:-1]), chain[-1:]), (set(chain), [])):
             applied = []
