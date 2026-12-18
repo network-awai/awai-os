@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as control from "../src/control.js";
-import { activityRows, classify, cpuPlan, evidenceOnly, postpone, removable, type Worktree } from "../supervisor/supervisor.mts";
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { activityRows, classify, cpuPlan, evidenceOnly, postpone, removable, REMOVE_CHECK, removeOutcome, type Worktree } from "../supervisor/supervisor.mts";
+import { execFileSync, spawnSync } from "node:child_process";
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 
 const disks = (mac: any, gad: any, before: any = null) => [{ id: "mac", freeGiB: mac, before }, { id: "gad", freeGiB: gad, before: null }];
 test("the owner's worktree limits: 20 starts finishing first, over 30 stops new ones", () => {
@@ -12,8 +14,9 @@ test("the owner's worktree limits: 20 starts finishing first, over 30 stops new 
   assert.deepEqual([p.constraint, p.priorities[0], p.admit.newWorktree], ["worktrees", "worktree-finish", false]);
   assert.equal(control.plan({ worktrees: 30, disks: disks(200, 200), queue: [] }).admit.newWorktree, true);
 });
-test("free space: 50 or less cleans up, 30 or less comes before everything, and it does not flap", () => {
-  assert.deepEqual([101, 100, 99, 51, 50, 31, 30, 0].map((f) => control.disk_level(f, null)), ["ok", "ok", "watch", "watch", "low", "low", "urgent", "urgent"]);
+test("free space: 300 GiB is the ideal, 50 or less cleans up, 30 or less comes before everything, and it does not flap", () => {
+  assert.deepEqual([control.limits.freeGiB.ideal, control.limits.freeGiB.min], [300, 30]);
+  assert.deepEqual([301, 300, 299, 100, 51, 50, 31, 30, 0].map((f) => control.disk_level(f, null)), ["ok", "ok", "watch", "watch", "watch", "low", "low", "urgent", "urgent"]);
   assert.equal(control.disk_level(54, "low"), "low"); assert.equal(control.disk_level(55, "low"), "watch");
   const p = control.plan({ worktrees: 148, disks: disks(60, 29), queue: [] });
   assert.deepEqual([p.constraint, p.priorities, p.admit.heavyBuild], ["gad", ["disk-cleanup-now", "worktree-finish", "normal"], false]);
@@ -32,17 +35,54 @@ test("what is closest to done comes first", () => {
 const base = (o: Partial<Worktree>): Worktree => ({ repo: `${homedir()}/github/network-awai/awai-os`, path: `${homedir()}/github/wt/a/b`, head: "h1", branch: "b", locked: false, broken: false, dirty: 0, left: [], ignored: [], ancestor: false, unpushed: 0, idleHours: 48, busy: false, prs: [], ...o });
 const pr = (state: string, head = "h1", o = {}) => ({ number: 1, state, isDraft: false, headRefOid: head, mergeable: "MERGEABLE", ...o });
 const can = (o: Partial<Worktree>) => removable(classify(base(o), []));
-test("only a clean worktree whose head is merged may go", () => {
+test("only a clean worktree whose head is merged may go, when its commits are not all on origin", () => {
+  const can = (o: Partial<Worktree>) => removable(classify(base({ unpushed: 1, ...o }), []));
   assert.equal(can({ prs: [pr("MERGED")] }), true); assert.equal(can({ ancestor: true }), true);
   for (const o of [{ prs: [pr("MERGED", "other")] }, { prs: [pr("CLOSED")] }, { prs: [pr("MERGED"), pr("OPEN", "h2")] }, { prs: [pr("MERGED")], dirty: 1 }, { ancestor: true, dirty: null }, { prs: [pr("MERGED")], ignored: [".env"] },
     { ancestor: true, busy: true }, { ancestor: true, idleHours: 1 }, { ancestor: true, locked: true }, { ancestor: true, broken: true }, { ancestor: true, prs: null },
     { ancestor: true, repo: `${homedir()}/github/someone/else` }, { ancestor: true, path: "/Volumes/X/wt" }, { ancestor: true, path: `${homedir()}/orca/workspaces/a/b` }] as Partial<Worktree>[]) assert.equal(can(o), false, JSON.stringify(o));
   assert.equal(removable(classify(base({ ancestor: true }), [`${homedir()}/github/wt/a`])), false, "keep list");
 });
+test("pushed code is shipped: a clean worktree on a pushed branch may go before its PR merges (owner 2026-12-18)", () => {
+  assert.equal(can({}), true, "pushed, no PR");
+  assert.equal(can({ prs: [pr("OPEN")] }), true, "pushed, PR still open");
+  assert.equal(classify(base({ prs: [pr("OPEN")] }), []).stage, "remove");
+  for (const o of [{ unpushed: 1 }, { unpushed: null }, { dirty: 1 }, { dirty: null }, { branch: "" }, { branch: "", head: "detached" }, { ignored: ["build.log"] },
+    { left: ["src/new.ts"], dirty: 1 }, { left: ["release.p12"], ignored: [], dirty: 0 }, { left: [".env.local"] }, { left: ["keys/id_ed25519"] }, { busy: true }, { prs: null }] as Partial<Worktree>[])
+    assert.equal(can(o), false, JSON.stringify(o));
+  assert.equal(classify(base({ left: ["release.p12"] }), []).hold, "鍵の素材が残っている");
+  assert.equal(classify(base({ unpushed: 2 }), []).stage, "push");
+  assert.equal(classify(base({ dirty: 3 }), []).stage, "commit");
+});
+test("releasing shipped work needs no second copy: no B2 call on the decision or removal path", () => {
+  const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+  for (const f of ["../supervisor/supervisor.mts", "../supervisor/consumers.mts"]) assert.doesNotMatch(src(f).replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, ""), /\bb2\b|backblaze|offload\.mts (upload|release)|\bupload\(/i, f);
+  assert.match(src("../supervisor/supervisor.mts"), /^import \{ SECRET_NAME \} from "\.\/offload\.mts";$/m, "only the key-name rule comes from offload.mts");
+  assert.doesNotMatch(src("../skills/disk-consumers/SKILL.md"), /offload\.mts (upload|release)/);
+});
+test("the removal check on the host: closed on hard links, mounts it cannot read and open files; reports what df saw freed", () => {
+  const t = mkdtempSync(join(tmpdir(), "remove-check-")), old = new Date(Date.now() - 10 * 86400e3);
+  const age = (p: string) => utimesSync(p, old, old);
+  const check = (p: string, env: NodeJS.ProcessEnv = process.env) => spawnSync("/bin/sh", ["-c", REMOVE_CHECK(24), "sh", p], { encoding: "utf8", env });
+  try {
+    const plain = join(t, "out"); mkdirSync(plain); writeFileSync(join(plain, "a.o"), Buffer.alloc(4096)); age(join(plain, "a.o")); age(plain);
+    const linked = join(t, "linked"); mkdirSync(linked); writeFileSync(join(t, "big"), Buffer.alloc(2 << 20)); linkSync(join(t, "big"), join(linked, "big")); age(join(linked, "big")); age(linked);
+    const fresh = join(t, "fresh"); mkdirSync(fresh); writeFileSync(join(fresh, "x"), "x");
+    assert.equal(removeOutcome(check(join(t, "none")).stdout).check, "gone");
+    assert.equal(removeOutcome(check(fresh).stdout).check, "recent");
+    assert.equal(removeOutcome(check(linked).stdout).check, "shared", "a hard-linked file frees nothing while its other name stays");
+    assert.equal(removeOutcome(check(plain, { ...process.env, PATH: "/nonexistent" }).stdout).removed, false, "no mount table or lsof: nothing is called unused");
+    const r = removeOutcome(check(plain).stdout);
+    assert.equal(r.removed, true, JSON.stringify(r)); assert.equal(typeof r.freedBytes, "number"); assert.equal(r.linkedBytes, 0);
+    assert.deepEqual(removeOutcome("removed 100 300 4"), { removed: true, check: "removed", freedBytes: 200 * 1024, linkedBytes: 4096 });
+    assert.deepEqual(removeOutcome("open"), { removed: false, check: "open", freedBytes: null, linkedBytes: null });
+  } finally { rmSync(t, { recursive: true, force: true }); }
+});
 test("evidence may move out; untracked source may not", () => {
   const e = (o: Partial<Worktree>, tracked = 0) => evidenceOnly(classify(base({ ancestor: true, dirty: 1, left: [".agent-output/x.json"], ...o }), []), tracked);
   assert.equal(e({}), true);
-  for (const o of [{ left: ["src/new.ts"] }, { idleHours: 5 }, { busy: true }, { ancestor: false }] as Partial<Worktree>[]) assert.equal(e(o), false, JSON.stringify(o));
+  for (const o of [{ left: ["src/new.ts"] }, { idleHours: 5 }, { busy: true }, { ancestor: false, unpushed: 1 }, { ancestor: false, branch: "" }, { left: [".agent-output/signing.key"] }] as Partial<Worktree>[]) assert.equal(e(o), false, JSON.stringify(o));
+  assert.equal(e({ ancestor: false }), true, "a pushed branch's evidence moves out too, checksummed, on this host");
   assert.equal(e({}, 1), false, "a changed tracked file");
 });
 test("a busy Mac puts the round off, but not when a disk is almost full", () => {

@@ -5,7 +5,7 @@ description: Bring task worktrees, branches and stashes to their end (commit, pu
 
 # worktree-finish
 
-Owner's limits (2026-12-10): worktrees on the Mac and gad together 20 on average, 30 at most; free space on each internal disk 100 GB ideal, 50 on average, 30 at least. Issue AWAI-4393.
+Owner's limits (2026-12-10): worktrees on the Mac and gad together 20 on average, 30 at most; free space on each internal disk 300 GiB ideal (raised 2026-12-18), 50 on average, 30 at least. Issue AWAI-4393. Since 2026-12-18 a worktree whose branch is pushed and that holds nothing uncommitted is released locally without waiting for its PR to merge (`remove` stage); the PR stays open on GitHub.
 
 Node is `/opt/homebrew/opt/node@24/bin/node`. Run from `apps/tanaoroshi` of an up-to-date awai-os checkout.
 

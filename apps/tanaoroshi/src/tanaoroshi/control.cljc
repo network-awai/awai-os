@@ -1,10 +1,10 @@
 (ns tanaoroshi.control
   "The limits the owner set on 2026-12-10 for worktrees and for free space on the internal disks, as a theory-of-constraints
-  controller (AWAI-4392). Pure: it reads measurements and says what comes first. It starts nothing and removes nothing.")
+  controller (AWAI-4392). The owner raised the ideal free space to 300 GiB on 2026-12-18 (Bot item 1324); the 30 GiB floor stays. Pure: it reads measurements and says what comes first. It starts nothing and removes nothing.")
 
 (def limits
   {:worktrees {:mean 20 :max 30}      ; all linked worktrees on all hosts together
-   :freeGiB {:ideal 100 :mean 50 :min 30 :release 55}}) ; each internal disk; release keeps 50 from flapping
+   :freeGiB {:ideal 300 :mean 50 :min 30 :release 55}}) ; each internal disk; release keeps 50 from flapping
 
 (defn worktree-level [n]
   (cond (nil? n) "unknown" (> n 30) "over" (>= n 20) "busy" :else "ok"))
@@ -15,7 +15,7 @@
   (cond (nil? free) "unknown"
         (<= free 30) "urgent"
         (or (<= free 50) (and (< free 55) (or (= before "low") (= before "urgent")))) "low"
-        (< free 100) "watch"
+        (< free (:ideal (:freeGiB limits))) "watch"
         :else "ok"))
 
 (def score {"urgent" 100 "low" 70 "over" 60 "unknown" 50 "busy" 40 "watch" 10 "ok" 0})
@@ -25,11 +25,12 @@
   ["remove" "merge" "finish-pr" "open-pr" "push" "commit" "held"])
 
 (defn stage
-  "w: the measured facts of one worktree. Unknown facts hold it."
+  "w: the measured facts of one worktree. Unknown facts hold it. Shipped is merged, or pushed to GitHub on a branch with
+  nothing left only here (owner 2026-12-18): the local copy may go while its PR stays open."
   [w]
   (cond (or (:hold w) (nil? (:dirty w)) (nil? (:unpushed w))) "held"
         (pos? (:dirty w)) "commit"
-        (:merged w) "remove"
+        (or (:merged w) (:shipped w)) "remove"
         (= (:pr w) "ready") "merge"
         (some? (:pr w)) "finish-pr"
         (pos? (:unpushed w)) "push"

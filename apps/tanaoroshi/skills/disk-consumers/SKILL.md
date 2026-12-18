@@ -7,6 +7,10 @@ description: Find what takes and what is eating disk space on the Mac (internal 
 
 Issue AWAI-4393. Node is `/opt/homebrew/opt/node@24/bin/node`. Run from `apps/tanaoroshi` of an up-to-date awai-os checkout.
 
+## Targets
+
+Each internal disk should have 300 GiB free; that is the ideal (owner decision 2026-12-18, Bot item 1324). 30 GiB free is the hard floor: at 30 GiB or less, cleanup comes before all other work. Under 300 GiB, the rule may remove old, large build output. The levels are in `src/tanaoroshi/control.cljc`.
+
 ## Run
 
 - `node supervisor/supervisor.mts score` looks at every host (about 10 minutes, mostly the Mac's `du`). `--host gad,jacob` looks at a few; the rest of the last snapshot stays.
@@ -24,7 +28,7 @@ Both print JSON. The full snapshot is `~/Library/Application Support/network.ito
 
 ## Decide
 
-`node supervisor/supervisor.mts decide` prints the decision rule's verdict on each consumer (`consumers.mts` `decide`). Add `--apply` to carry out the removals it allows. It is closed on missing data, so whatever is not shown removable stays. Build output (`out`, `target`, `node_modules`, ...) goes after 72 hours idle, or after 14 days when it is 10 GiB or more and its volume is under 100 GiB free. One application's `~/Library/Caches` folder goes after 24 hours. Each removal is checked again on its host first: the folder exists, nothing was written in it within the idle window, no file of 1 MiB or more has another hard link, and no process has a file in it. `du` counts a hard-linked file once in every folder that holds it. On gad, removing an AOSP `out/` that `du` put at 40 GiB freed about 2.6 GiB. Verdicts and outcomes go to `decisions.jsonl`. Worktrees, stashes and branches are only named; `collect` removes them.
+`node supervisor/supervisor.mts decide` prints the decision rule's verdict on each consumer (`consumers.mts` `decide`). Add `--apply` to carry out the removals it allows. It is closed on missing data, so whatever is not shown removable stays. Build output (`out`, `target`, `node_modules`, ...) goes after 72 hours idle, or after 14 days when it is 10 GiB or more and its volume is under 300 GiB free. One application's `~/Library/Caches` folder goes after 24 hours. Each removal is checked again on its host first. The folder must still exist, and nothing in it may have been written within the idle window. No filesystem may be mounted on or under it. No file of 1 MiB or more may have another hard link. No process may have a file or working directory in it. If the host cannot list its mounts or open files (no mount table, no `lsof`), the folder stays. `du` counts a hard-linked file once in every folder that holds it, so `bytes` is not what a removal frees. On gad, removing an AOSP `out/` that `du` put at 40 GiB freed about 2.6 GiB. Each outcome in `decisions.jsonl` therefore records `freedBytes`, the volume's free space after the removal minus before (from `df`). It also records `linkedBytes`, the smaller hard-linked files that stay with their other names. Report `freedBytes`, not `bytes`, as space gained. Worktrees, stashes and branches are only named; `collect` removes them.
 
 ## Remove by hand (safe: true only), in this order
 
@@ -34,10 +38,23 @@ Both print JSON. The full snapshot is `~/Library/Application Support/network.ito
 
 Look at a directory before you delete it. If the rule and what you see disagree, leave it and say so.
 
-## Evidence of merged work: second copy in B2, then release
+## Pushed code is shipped: release the local copy
 
-Evidence (`.agent-output/`) is never deleted while it is the only copy. When its issue's PR is merged, `node supervisor/offload.mts upload <dir> --label NAME --issue KEY --pr URL` copies every file to the owned Backblaze B2 evidence bucket `workspace-cleanup-evidence` (never R2) as `cas/sha256/<aa>/<sha256>`, reads each object's SHA-1 and SHA-256 back, and uploads a manifest `manifests/NAME.tsv` that it downloads and compares byte for byte. Key material (by name: keystores, `.p12`, `.key`, `id_*`, `.env*`, `*secret*`; or by content: a PEM private-key block) and unreadable files are held: they never leave the host and are never deleted. The result is the `EvidenceSecondCopy` object in `latest.json` under `secondCopies`. `release` then deletes only files whose object verified and that have not changed since (size and mtime), and it refuses to run if any upload or the manifest read-back failed. Unmerged or closed-unmerged work: keep.
+The owner decided on 2026-12-18 (Bot item 1324) that code pushed to GitHub may be released locally. Its PR does not have to be merged first, and no second copy (B2 or anywhere else) is needed. Do not upload to or read from B2 for this.
+
+A worktree is shipped when its HEAD is in origin's default branch or is a merged PR's head. It is also shipped when it is on a branch and every commit of HEAD is on origin (`git rev-list --count HEAD --not --remotes=origin` is 0). Shipped alone does not release it. `collect` removes it only when all of the following hold:
+
+- Nothing is uncommitted. Untracked files count as uncommitted, except `node_modules`, `__pycache__`, `.wrangler`, `.pytest_cache`, `.DS_Store` and `*.pyc`.
+- No ignored file is left.
+- No key material is left. This covers keystores, `.p12`, `.key`, `id_*`, `.env*` and `*secret*`.
+- No process runs in it, it is not locked, Git's data is readable, and it has been idle for 6 hours. Its state is checked again just before removal.
+
+The local branch name then goes too; the branch and any open PR stay on GitHub. A detached HEAD outside the default branch is not shipped, even when its commit happens to be on origin. Neither is an unreadable Git state.
+
+Evidence (`.agent-output/`) is never deleted. When it is all that is left in a shipped worktree, `collect` moves it to `~/github/workspaces/worktree-evidence/` with SHA-256 sums checked after the move, then removes the worktree. Key material and unreadable files stay where they are.
+
+On the other hosts the probe calls a folder shipped only when every repository in it has no commit outside the remotes and no detached HEAD outside the default branch. It must also have no change (untracked files count), no stash and no file outside a repository. Anything else is unique work: push it to a branch first (`ship`), or keep it.
 
 ## Never
 
-Evidence (`.agent-output/`), VM images and disks (Lima, Cuttlefish, AVD), model weights, Yataverse CAS blocks and archive catalogs, sessions and agent settings, databases, credentials, user documents, the only copy of anything, a worktree or folder with a running process, the worker slots in gad's `/dev/shm`, Murakumo, Splash or DFlash2 inference and their models, port 8788, or `/Volumes/261201` on jacob (TCC). Never force-push, never `git worktree remove --force`, and never drop a stash another session made unless `safe` shows its tree is in a pushed commit.
+Unpushed commits, uncommitted or untracked work, key material, evidence (`.agent-output/`), VM images and disks (Lima, Cuttlefish, AVD), model weights, Yataverse CAS blocks and archive catalogs, sessions and agent settings, databases, credentials, user documents, the only copy of anything, a worktree or folder with a running process, the worker slots in gad's `/dev/shm`, Murakumo, Splash or DFlash2 inference and their models, port 8788, or `/Volumes/261201` on jacob (TCC). Never force-push, never `git worktree remove --force`, and never drop a stash another session made unless `safe` shows its tree is in a pushed commit.

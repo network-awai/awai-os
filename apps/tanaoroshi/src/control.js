@@ -677,7 +677,7 @@ function number_QMARK_(x) {
   return typeof x == "number";
 }
 
-var limits = { "worktrees": { "mean": 20, "max": 30 }, "freeGiB": { "ideal": 100, "mean": 50, "min": 30, "release": 55 } };
+var limits = { "worktrees": { "mean": 20, "max": 30 }, "freeGiB": { "ideal": 300, "mean": 50, "min": 30, "release": 55 } };
 var worktree_level = function(n) {
   if (n == null) {
     return "unknown";
@@ -704,7 +704,7 @@ var disk_level = function(free, before) {
       if (free <= 50 || free < 55 && (before === "low" || before === "urgent")) {
         return "low";
       } else {
-        if (free < 100) {
+        if (free < get(get(limits, "freeGiB"), "ideal")) {
           return "watch";
         } else {
           return "ok";
@@ -735,7 +735,15 @@ var stage = function(w) {
     if (get(w, "dirty") > 0) {
       return "commit";
     } else {
-      if (truth_(get(w, "merged"))) {
+      if (truth_((() => {
+        const or_3_4 = get(w, "merged");
+        if (truth_(or_3_4)) {
+          return or_3_4;
+        } else {
+          return get(w, "shipped");
+        }
+        ;
+      })())) {
         return "remove";
       } else {
         if (get(w, "pr") === "ready") {
