@@ -639,7 +639,7 @@ def main():
             probe=out/'probe';probe.write_bytes(b'fingerprint')
             fp=apk_key_sign(probe,out/'apk-key.der',out/'probe.sig',capture_output=True).stdout.strip()
         if not re.fullmatch(r'[a-f0-9]{64}',fp):raise SystemExit('signing key could not be read')
-    source=source_identity(ROOT,(out,))
+    build_source=source_identity(ROOT,(out,))
     def build(kind,pkg,activity):
         online_store = kind == 'store' and (bool(pins_online) or closed_qa)
         stage = out / f'{kind}-v{args.version}'
@@ -700,7 +700,7 @@ def main():
             if f'data-setup-engine="{args.setup_engine}"' not in html:raise SystemExit('Home index.html: setup engine flag was not injected')
             (staged_assets/'index.html').write_text(html)
             # codex:AWAI-4497 item 1301: record the build commit inside the APK so the device preflight reads it.
-            (staged_assets/BUILD_IDENTITY_ASSET).write_text(json.dumps(build_identity(pkg,args.version,source),sort_keys=True)+'\n')
+            (staged_assets/BUILD_IDENTITY_ASSET).write_text(json.dumps(build_identity(pkg,args.version,build_source),sort_keys=True)+'\n')
         files=sorted(str(p.relative_to(staged_assets)).replace(os.sep,'/')for p in staged_assets.rglob('*')if p.is_file()and p.name not in ['assets.list','catalog.json','catalog.sig','catalog-key.der','store-root.der','keys.txt','keys.sig']and not str(p.relative_to(staged_assets)).startswith('packages/'))
         (staged_assets/'assets.list').write_text('\n'.join(files)+'\n')
         stage_res = stage/'res'
@@ -758,7 +758,7 @@ def main():
         return apk
     if args.home_only:
         home=build('home','network.awai.home','network.awai.home.HomeActivity')
-        report={'schema':'awai.android.home-build.v1','version':args.version,'publicSignerSha256':fp,'runtime':pins,'artifacts':{home.name:{'sha256':digest(home),'bytes':home.stat().st_size}},'identitySourceSha256':digest(ROOT/'android/client/identity-entry.js'),'identityVerifierSha256':digest(ROOT/'otehon/shell/src/identity/link.js'),'deviceSourceSha256':digest(ROOT/'otehon/shell/src/identity/device.js'),'buildIdentity':build_identity('network.awai.home',args.version,source)}
+        report={'schema':'awai.android.home-build.v1','version':args.version,'publicSignerSha256':fp,'runtime':pins,'artifacts':{home.name:{'sha256':digest(home),'bytes':home.stat().st_size}},'identitySourceSha256':digest(ROOT/'android/client/identity-entry.js'),'identityVerifierSha256':digest(ROOT/'otehon/shell/src/identity/link.js'),'deviceSourceSha256':digest(ROOT/'otehon/shell/src/identity/device.js'),'buildIdentity':build_identity('network.awai.home',args.version,build_source)}
         (out/f'home-build-v{args.version}.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2));return
     if args.unsigned_store_update:
         for name, content in inherited_store_assets.items():
