@@ -38,11 +38,12 @@ import sys
 KEYCHAIN_SERVICE = "awai-release-signing"
 KEYCHAIN_ACCOUNT = "op-service-account"
 DEFAULT_VAULT = "Awai Release Signing (delegated)"
-DAILY_LIMIT = 12  # one new build needs four: the vbmeta, two payload digests and the whole file
+# Owner decision 2026-12-19 (AWAI-4296, item 1329): "じゃあ上限を上げて. 100". Was 12, ceiling 24.
+DAILY_LIMIT = 100  # one new build needs four: the vbmeta, two payload digests and the whole file
 # The OSDK signer-limit policy (osdk/delegation.json, owner decision 2026-12-09) may raise the rolling
 # 24 h limit by writing limit.json into the state directory. It is clamped to this ceiling, which only
 # the owner changes, and falls back to DAILY_LIMIT when missing, expired or malformed.
-HARD_CEILING = 24
+HARD_CEILING = 100
 
 KEYS = {
     "ota-release": {
@@ -81,7 +82,9 @@ KEYS["platform-apk"] = {
     "kinds": ("apk",),
     "certificate_sha256": "f4387023c0e9c3bac91e0d74ae8b9ee72f9b84a6173011030bfe2aea634ac819",
     **_production_keystore("platform (2026-11-28)", "awai-os-platform-release.p12"),
-    "packages": ("org.lineageos.setupwizard",),
+    # AWAI-4296: owner decision 2026-12-19: the platform key may also sign the Updater (org.lineageos.updater),
+    # which installs A/B updates as the system user.
+    "packages": ("org.lineageos.setupwizard", "org.lineageos.updater"),
 }
 KEYS["releasekey-apk"] = {
     "kinds": ("apk",),

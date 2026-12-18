@@ -56,9 +56,10 @@ class RulesTest(unittest.TestCase):
         self.refused("older than build 1796450119", request(build=1796450118), [entry()], NOW, False)
 
     def test_apk_keys_sign_only_their_packages(self):
-        # AWAI-4357: the platform key may sign the setup wizard and nothing else.
+        # AWAI-4357, AWAI-4296: the platform key may sign the setup wizard and the Updater, and nothing else.
         apk = dict(kind="apk", build=7)
         signer.decide(request(key="platform-apk", package="org.lineageos.setupwizard", **apk), [], NOW, False)
+        signer.decide(request(key="platform-apk", package="org.lineageos.updater", **apk), [], NOW, False)
         self.refused("may sign only", request(key="platform-apk", package="com.android.settings", **apk), [], NOW, False)
         self.refused("may sign only", request(key="platform-apk", **apk), [], NOW, False)
         self.refused("may sign only", request(key="releasekey-apk", package="network.awai.home", **apk), [], NOW, False)
@@ -86,7 +87,15 @@ class RulesTest(unittest.TestCase):
         recent = [entry(digest=f"{n:064x}") for n in range(signer.DAILY_LIMIT)]
         self.refused("last 24 hours", request(), recent, NOW, False)
 
+    def test_the_owner_set_limit_and_ceiling_to_100(self):
+        # Owner decision 2026-12-19 (AWAI-4296): 100 signatures per rolling 24 h, ceiling 100.
+        self.assertEqual((signer.DAILY_LIMIT, signer.HARD_CEILING), (100, 100))
+
     def test_an_osdk_limit_raises_the_window_up_to_the_ceiling_only_while_valid(self):
+        # The mechanism, checked with a default below the ceiling (the 2026-12-09 values).
+        for name, value in (("DAILY_LIMIT", 12), ("HARD_CEILING", 24)):
+            self.addCleanup(setattr, signer, name, getattr(signer, name))
+            setattr(signer, name, value)
         with TemporaryDirectory() as d:
             state = Path(d)
             self.assertEqual(signer.effective_limit(state, NOW), signer.DAILY_LIMIT)

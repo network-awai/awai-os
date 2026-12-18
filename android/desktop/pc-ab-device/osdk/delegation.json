@@ -227,7 +227,7 @@
         "write limit.json (policy signer-limit, limit, expires <= 24 h, basis) into the signer state directory"
       ],
       "neverAllows": [
-        "a limit above HARD_CEILING in delegated-sign.py (24; only the owner changes it)",
+        "a limit above HARD_CEILING in delegated-sign.py (100; only the owner changes it)",
         "new keys or kinds",
         "signing outside an allowed RC run",
         "removing the STOP file or editing the ledger"
@@ -235,10 +235,10 @@
       "guards": [
         {
           "id": "ceiling",
-          "text": "the requested limit is at most 24",
+          "text": "the requested limit is at most 100",
           "fact": "requestedLimit",
           "op": "<=",
-          "value": 24
+          "value": 100
         },
         {
           "id": "rc-run",
@@ -281,7 +281,24 @@
         }
       ],
       "onFail": "keep the default limit; report the failed guards and the free times of the window in chat",
-      "review": "each raise is recorded in blockers b-signing-window history with its RC run; an unexplained signature suspends this policy"
+      "review": "each raise is recorded in blockers b-signing-window history with its RC run; an unexplained signature suspends this policy",
+      "ceilingDecisions": [
+        {
+          "at": "2026-12-09T10:00:00Z",
+          "dailyLimit": 12,
+          "hardCeiling": 24,
+          "by": "owner",
+          "quote": "署名の上限を上げるのも osdk で判断して"
+        },
+        {
+          "at": "2026-12-18T23:20:00Z",
+          "dailyLimit": 100,
+          "hardCeiling": 100,
+          "by": "owner",
+          "quote": "じゃあ上限を上げて. 100",
+          "source": "owner in chat via coordinator, 2026-12-19 ~08:20 JST, item 1329 (AWAI-4296)"
+        }
+      ]
     }
   ]
 }

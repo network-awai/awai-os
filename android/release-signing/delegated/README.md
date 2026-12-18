@@ -68,7 +68,7 @@ A request is refused when:
 - the key or the use is not in the table above;
 - the build number is lower than one already signed with that key;
 - no Linear issue is named;
-- 12 signatures were made in the last 24 hours (a new build needs four);
+- 100 signatures were made in the last 24 hours (a new build needs four; owner decision 2026-12-19, was 12);
 - the digest was signed before;
 - the certificate or public key is not the pinned one, or the key in the vault does not match it;
 - a file named `STOP` exists in the state directory;
@@ -138,7 +138,7 @@ versionCode. A key that signs several packages keeps one versionCode counter per
 
 | Key | Certificate (SHA-256, file) | Packages | Items in the delegated vault (copied from `Private`, same titles) |
 | --- | --- | --- | --- |
-| `platform-apk` | `f4387023…ac819`, `platform-apk.x509.pem` (CN=platform, O=Awai OS; LineageSetupWizard and Settings in RC 125) | `org.lineageos.setupwizard` | `Awai OS Production Signing Keystore — platform (2026-11-28)` (`awai-os-platform-release.p12`) and `Awai OS Production Signing Password — platform (2026-11-28)` |
+| `platform-apk` | `f4387023…ac819`, `platform-apk.x509.pem` (CN=platform, O=Awai OS; LineageSetupWizard and Settings in RC 125) | `org.lineageos.setupwizard`, `org.lineageos.updater` (AWAI-4296, owner decision 2026-12-19) | `Awai OS Production Signing Keystore — platform (2026-11-28)` (`awai-os-platform-release.p12`) and `Awai OS Production Signing Password — platform (2026-11-28)` |
 | `releasekey-apk` | `614bd915…8a467`, `releasekey-apk.x509.pem` (CN=releasekey, O=Awai OS; Launcher3QuickStep in RC 125) | `com.android.launcher3` | `Awai OS Production Signing Keystore — releasekey (2026-11-28)` (`awai-os-releasekey-release.p12`) and its Password item |
 | `home-apk` | `c1bb6041…ecfb`, `home-apk.x509.pem` (CN=Awai OS Production Home Release) | `network.awai.home` | `Awai OS Production Signing Keystore — Home APK Release (2026-11-27)` (`awai-home-apk-release.p12`) and its Password item |
 
@@ -148,4 +148,6 @@ The Store release key is not delegated.
 
 Until an item is in the delegated vault, the tool refuses with "1Password did not return …". The service
 account keeps read access to that vault only. The platform key signs code that runs as the system user,
-so its package list stays as narrow as above; widening it is an owner decision.
+so its package list stays as narrow as above; widening it is an owner decision. The owner added
+`org.lineageos.updater` on 2026-12-19 (AWAI-4296): the Updater installs A/B updates and must share the
+platform signature of the image it updates.
