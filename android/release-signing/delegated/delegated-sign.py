@@ -81,7 +81,9 @@ KEYS["platform-apk"] = {
     "kinds": ("apk",),
     "certificate_sha256": "f4387023c0e9c3bac91e0d74ae8b9ee72f9b84a6173011030bfe2aea634ac819",
     **_production_keystore("platform (2026-11-28)", "awai-os-platform-release.p12"),
-    "packages": ("org.lineageos.setupwizard",),
+    # AWAI-4296: owner decision 2026-12-19: the platform key may also sign the Updater (org.lineageos.updater),
+    # which installs A/B updates as the system user.
+    "packages": ("org.lineageos.setupwizard", "org.lineageos.updater"),
 }
 KEYS["releasekey-apk"] = {
     "kinds": ("apk",),

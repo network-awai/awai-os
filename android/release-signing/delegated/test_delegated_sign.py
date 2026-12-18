@@ -56,9 +56,10 @@ class RulesTest(unittest.TestCase):
         self.refused("older than build 1796450119", request(build=1796450118), [entry()], NOW, False)
 
     def test_apk_keys_sign_only_their_packages(self):
-        # AWAI-4357: the platform key may sign the setup wizard and nothing else.
+        # AWAI-4357, AWAI-4296: the platform key may sign the setup wizard and the Updater, and nothing else.
         apk = dict(kind="apk", build=7)
         signer.decide(request(key="platform-apk", package="org.lineageos.setupwizard", **apk), [], NOW, False)
+        signer.decide(request(key="platform-apk", package="org.lineageos.updater", **apk), [], NOW, False)
         self.refused("may sign only", request(key="platform-apk", package="com.android.settings", **apk), [], NOW, False)
         self.refused("may sign only", request(key="platform-apk", **apk), [], NOW, False)
         self.refused("may sign only", request(key="releasekey-apk", package="network.awai.home", **apk), [], NOW, False)
