@@ -20,7 +20,12 @@ is not needed. That key is not part of the delegated signer (AWAI-4298).
 - **Turn on:**
   1. On Ethernet, it records the network as trusted with `allowWirelessDebugging(true, "awai-ethernet:<iface>", "Ethernet <iface>")`. This is the record the system's "always allow on this network" dialog writes. On Wi-Fi, the system dialog asks instead.
   2. It sets `development_settings_enabled=1` and `adb_wifi_enabled=1`.
-  3. It calls `enablePairingByPairingCode()` and shows `adb pair <ip>:<pairing port> <code>` and `adb connect <ip>:<port>`.
+  3. It opens the 30-minute lease and, once adbd's TLS server is up (`getAdbWirelessPort() > 0`), calls
+     `enablePairingByPairingCode()`. The screen shows the 6-digit code, the pairing address, the connect address,
+     and `adb pair <ip>:<pairing port> <code>` and `adb connect <ip>:<port>`.
+- **Opening the screen while a lease is open** (Settings › System › Agent access, or the setup row) starts a new
+  pairing session, and leaving the screen cancels it, like Settings' "Pair device with pairing code" dialog.
+  **New code** starts another session. A successful pairing starts the next one on its own.
 - **Turn off and forget agents:**
   1. Stops pairing.
   2. Unpairs every paired device.
@@ -30,6 +35,21 @@ is not needed. That key is not part of the delegated signer (AWAI-4298).
   Do this before a unit goes to a customer: a paired key is a standing full-shell credential.
 - **Protection against overlays:** the buttons ignore touches while another window covers them, and the
   consent window hides every non-system overlay while it is shown (`setHideOverlayWindows`, AWAI-4477).
+
+## Why the code was missing (AWAI-4349, item 1328)
+
+On the 7735HS (build 1796450132, 2026-12-18) the screen said "On. Agents can pair with the code below." with no
+code, and no `_adb-tls-pairing._tcp` service was advertised. Two causes:
+
+- `enablePairingByPairingCode()` ran right after `adb_wifi_enabled=1`. The framework's pairing thread reads
+  `persist.adb.wifi.guid`, which adbd sets when its TLS server starts. Before that the thread logs
+  "adbwifi guid was not set" and never starts the pairing server. The app now waits for the TLS port
+  (`WIRELESS_DEBUG_STATE_CHANGED_ACTION`, polling every 0.5 s for up to 20 s) before starting the session.
+- The code lived only in the screen that pressed Turn on. Settings opens a new screen, which had none.
+
+Awai Home's setup step 8 also promised a "code below" that it never showed, and its `openAgentAccess` bridge was
+missing from `HostActivity`. The step now says where the code is, offers "Show pairing code", and the Ready row
+opens this screen.
 
 ## Lease and Layer B indicator (AWAI-4477)
 

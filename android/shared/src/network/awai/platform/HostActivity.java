@@ -534,6 +534,15 @@ public abstract class HostActivity extends Activity {
             if(!"home".equals(mode()))return;
             runOnUiThread(()->{ try{ startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)); }catch(Exception e){ message(Strings.get(HostActivity.this, "awai_screensaver_open_failed")); } });
         }
+        /** AWAI-4349 item 1328: open the Agent access consent screen (network.awai.agentaccess), which shows the pairing
+         *  code and addresses. Opening it changes nothing; the person turns access on there. False when it is not installed. */
+        @JavascriptInterface public boolean openAgentAccess(){
+            if(!"home".equals(mode()))return false;
+            Intent i=new Intent().setComponent(new ComponentName("network.awai.agentaccess","network.awai.agentaccess.AgentAccessActivity"));
+            if(getPackageManager().resolveActivity(i,0)==null)return false;
+            runOnUiThread(()->{ try{ startActivity(i); }catch(ActivityNotFoundException e){ message(Strings.get(HostActivity.this, "awai_settings_not_found")); } });
+            return true;
+        }
         @JavascriptInterface public void keepView(String route,String query){keptRoute=route;keptQuery=query;}
         @JavascriptInterface public void keepState(String state){keptState=state!=null&&state.length()<=4096?state:null;}
         @JavascriptInterface public String takeRestoredView(){String v=restoredView;restoredView=null;return v;}
