@@ -339,6 +339,7 @@ export interface SetupCopy {
   // AWAI-4341: Agent access consent copy (verbatim from agent-access strings.xml)
   agentAccessBody: string;
   agentAccessTurnOn: string;
+  agentAccessShowCode: string;
   agentAccessNotNow: string;
   agentAccessStatusOff: string;
   agentAccessStatusOn: string;
@@ -445,9 +446,10 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
       agentAccessBody:
         "Turning this on lets an AI agent on this network control this computer completely: it can install apps, read files and change settings. It uses paired wireless debugging: the agent must enter the code shown here. Turn it off before you hand the computer to someone else. You can change this later in Settings > System > Agent access.",
       agentAccessTurnOn: "Turn on",
+      agentAccessShowCode: "Show pairing code",
       agentAccessNotNow: "Not now",
       agentAccessStatusOff: "Off. No agent can connect.",
-      agentAccessStatusOn: "On. Agents can pair with the code below.",
+      agentAccessStatusOn: "On. The pairing code is on the Agent access screen.",
       agentAccessStatusRequested:
         "Opened the system consent screen. Confirm the pairing code there.",
       agentAccessStatusUnavailable:
@@ -553,9 +555,10 @@ export function getSetupCopy(lang: SetupLang, isPC: boolean): SetupCopy {
     agentAccessBody:
       "オンにすると、このネットワーク上の AI エージェントがこのコンピュータを完全に操作できます。アプリのインストール、ファイルの読み取り、設定の変更もできます。ペア設定した無線デバッグを使うので、エージェントはここに出るコードを入力する必要があります。他の人に渡す前にオフにしてください。あとで 設定 > システム > エージェントのアクセス で変更できます。",
     agentAccessTurnOn: "オンにする",
+    agentAccessShowCode: "ペア設定コードを表示",
     agentAccessNotNow: "今はしない",
     agentAccessStatusOff: "オフ。どのエージェントも接続できません。",
-    agentAccessStatusOn: "オン。下のコードでエージェントをペア設定できます。",
+    agentAccessStatusOn: "オン。ペア設定コードは エージェントのアクセス 画面に表示されます。",
     agentAccessStatusRequested:
       "システムの確認画面を開きました。ペア設定コードはその画面で確認できます。",
     agentAccessStatusUnavailable:

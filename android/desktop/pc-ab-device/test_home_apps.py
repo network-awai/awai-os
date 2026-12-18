@@ -609,6 +609,36 @@ class HomeDefault(unittest.TestCase):
         self.assertIn('Settings.Global.getInt(c.getContentResolver(),"adb_wifi_enabled",0)==1', src)
         self.assertEqual(src.count('o.put("agentAccessEnabled",agentAccessEnabled(c));'), 2)
 
+    def test_setup_opens_agent_access_screen(self):
+        # AWAI-4349 item 1328: step 8 said "code below" with no code, and the Ready row was display-only. Both open
+        # network.awai.agentaccess, which shows the code. Home must see that package (Android 11+ package visibility).
+        host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()
+        body = host[host.index("public boolean openAgentAccess()"):]
+        body = body[:body.index("@JavascriptInterface")]
+        self.assertIn('if(!"home".equals(mode()))return false;', body)
+        self.assertIn('new ComponentName("network.awai.agentaccess","network.awai.agentaccess.AgentAccessActivity")', body)
+        self.assertNotIn("adb_wifi_enabled", body)
+        self.assertIn('<package android:name="network.awai.agentaccess"/>', home_manifest())
+
+    def test_agent_access_starts_pairing_after_tls_is_up(self):
+        # AWAI-4349 item 1328 (7735HS, 2026-12-18): no pairing code and no _adb-tls-pairing service. The session must
+        # start only once adbd's TLS port exists (persist.adb.wifi.guid is set then), and a fresh screen inside a
+        # lease must start its own session instead of relying on the instance that pressed Turn on.
+        src = (Path(__file__).parent / "agent-access/src/network/awai/agentaccess/AgentAccessActivity.java").read_text()
+        turn_on = src[src.index("private void turnOn()"):src.index("private void turnOff()")]
+        self.assertNotIn("enablePairingByPairingCode", turn_on)
+        self.assertIn("requestPairing();", turn_on)
+        start = src[src.index("private void tryStartPairing()"):src.index("private void clearPairing()")]
+        self.assertIn("wirelessDebuggingOn() && connectPort() > 0", start)
+        self.assertIn("AgentLease.active(this)", start)
+        self.assertIn("mAdb.enablePairingByPairingCode();", start)
+        on_start = src[src.index("protected void onStart()"):src.index("protected void onResume()")]
+        self.assertIn("AgentLease.active(this)", on_start)
+        self.assertIn("requestPairing()", on_start)
+        on_stop = src[src.index("protected void onStop()"):src.index("private void turnOn()")]
+        self.assertIn("mAdb.disablePairing()", on_stop)
+        self.assertIn("AdbManager.WIRELESS_DEBUG_STATE_CHANGED_ACTION", src)
+
     def test_bold_text_reaches_the_page(self):
         # AWAI-4358 D40 (tick-50): Android "Bold text" left every Home weight unchanged (h1 500 before and after).
         host = (BUILD_PY.parent / "shared/src/network/awai/platform/HostActivity.java").read_text()

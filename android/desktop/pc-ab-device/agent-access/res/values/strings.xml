@@ -13,9 +13,16 @@
     <string name="status_paired">An agent paired.</string>
     <string name="status_no_network">Connect to Wi-Fi or Ethernet first.</string>
     <string name="status_failed">Could not turn on agent access.</string>
+    <string name="status_on_no_lease">On, with no time limit. Press Turn on to start a 30-minute session and show a pairing code.</string>
+    <string name="pairing_code_label">Pairing code</string>
+    <string name="pairing_starting">Starting pairing…</string>
+    <string name="pairing_address">Pairing address: %1$s</string>
+    <string name="connect_address">Connect address: %1$s</string>
+    <string name="pairing_failed">Pairing did not complete. Press New code to try again.</string>
+    <string name="pairing_unavailable">Pairing could not start. Press New code to try again.</string>
+    <string name="new_code">New code</string>
     <string name="connect_line">adb connect %1$s</string>
     <string name="pair_line">adb pair %1$s %2$s</string>
-    <string name="pair_code_only">Pairing code: %1$s</string>
     <string name="lease_on">Agent access is on</string>
     <string name="lease_remaining">Ends in %1$d min</string>
     <string name="lease_stop">Stop</string>
