@@ -117,11 +117,11 @@ C1b-1 evidence (2026-11-22, same host and tools, [AWAI-3757](https://linear.app/
 | Core changed to ignore the buyer list and the already-run fact, and to accept a reply that names an origin | 4 failures on each, exit 1 |
 | Generator run twice | Same file |
 
-The HPKE seal and open, the mailbox and the signatures are the host's (ADR 0051 D3). The receipt
-verifier (`tools/verify_receipt.lpy`) accepts only Ed25519 `did:key` signers, while the existing
-Android key in `android/sanka` is a Keystore P-256 key. Whether the phone's Keystore can make a
-non-exportable Ed25519 node key, or the verifier should also accept P-256, is decided in C1b-3 on
-a device.
+The HPKE seal and open, the mailbox and the signatures are the host's (ADR 0051 D3). The standalone
+receipt verifier (`tools/verify_receipt.lpy`) accepts the same explicit versioned key-type contract
+as the host provider: version 1 accepts Ed25519 and compressed P-256 `did:key` signers only. The
+existing Android key in `android/sanka` is a Keystore P-256 key; whether that key is non-exportable
+and can sign the protocol on the actual device is still an acceptance gate.
 
 Not done here: no device, network, key, signature or ledger is involved. The mailbox Worker is
 C1b-2 (`deploy/awai-mailbox`), the buyer is C1b-4 (below). The owner-internal provider adapter
@@ -149,11 +149,14 @@ malformed facts are refused by `sanka.device/admit-order`. The signer interface 
 canonical receipt bytes and returns a signature; private key material never enters this adapter.
 
 `host/sanka/wire.cljs` defines the versioned receipt signer contract `key-type-contract`:
-version 1 accepts only Ed25519 and P-256 compressed `did:key` values. P-256 is the key type that
-Android Keystore can keep non-exportable. Unknown multicodecs, wrong keys and tampered signatures
-are refused. This is a host-side interoperability decision; accepting P-256 in the standalone
-`tools/verify_receipt.lpy` verifier and generating/using a non-exportable node key on an actual
-Android device remain explicit acceptance gates.
+version 1 accepts only Ed25519 (multicodec `0xed01`, 32-byte public key) and compressed P-256
+(multicodec `0x8024`, SECP256R1, 33-byte SEC1 compressed point with prefix `0x02` or `0x03`).
+`tools/verify_receipt.lpy` implements the same closed contract: it rejects unknown or non-canonical
+`did:key` values, non-canonical base64url, signatures with the wrong length or key type, wrong
+signers, tampered signatures and changed canonical documents. Ed25519 signatures cover the
+canonical receipt bytes directly. P-256 signatures are IEEE P1363 `r || s` over SHA-256 of those
+bytes, as produced by the host signer. Receipt signatures are not Android Keystore evidence; the
+standalone verifier and the host tests prove interoperability only.
 
 The `network.awai.murakumo` manifest remains without `INTERNET` because its PHI boundary is a
 product rule. The adapter therefore is not wired into that APK. A separate owner-internal Android
@@ -167,21 +170,29 @@ cd dapps/sanka
 nbb -cp src:host:test/host test/host/provider_test.cljs
 bb --classpath src:test test/run_device_cases.clj
 nbb --classpath src:test test/run_device_cases.cljs
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:test basilisp run test/run_device_cases.lpy
 nbb -cp src:host:test/host test/host/hpke_test.cljs
 nbb -cp src:host:test/host test/host/buyer_test.cljs
+PYTHONPATH=src python3 test/verify_receipt_test.py
 node --test ../../deploy/awai-mailbox/test/mailbox.test.mts
 ```
 
-Evidence (2026-12-18, host-side only): provider checks 41 of 41; Babashka and nbb device checks
-154 of 154 each; HPKE RFC 9180 checks 0 failures; buyer checks 25 of 25; mailbox tests 14 of 14.
+Evidence (2026-12-18, host-side only): provider checks 41 of 41; Babashka, nbb and Basilisp device
+checks 154 of 154 each; HPKE RFC 9180 checks 0 failures; buyer checks 25 of 25; standalone verifier
+checks 15 of 15; mailbox tests 14 of 14. The standalone verifier cases cover accepted Ed25519 and
+P-256 receipts, P-256 with different JSON key order, P-256 tampered signatures, wrong signers,
+wrong key types, unknown multicodecs, non-compressed P-256 points, malformed `did:key`, changed
+canonical documents, wrong input hashes, wrong output CIDs, padded or malformed base64url and
+tampered Ed25519 signatures.
 The provider suite covers wrong node key, tampered ciphertext and signature, non-allowlisted buyer,
 duplicate order CID, malformed order CID, expired order, wrong reply origin/topic, every device
 limit, pause and withdraw. Each rejected case records zero model calls and produces no post.
 
 Still open: the Android provider component or host bridge that owns outbound HTTPS without
 weakening the Murakumo PHI rule, a real Keystore P-256 node key and hardware-backed signer test,
-P-256 support in the independent receipt verifier, visible native consent UI/foreground lifecycle,
-and real-device acceptance with negative controls.
+visible native consent UI/foreground lifecycle, and real-device acceptance with negative controls.
+These tests do not establish Android Keystore use, hardware-backed signing, consent UI behavior,
+an end-to-end device run, mailbox deployment, or production routing.
 
 ## Buyer through the mailbox (AWAI-3115, stage C1b-4)
 
@@ -210,7 +221,7 @@ The Murakumo provider service (C1b-3) has to do the same, byte for byte.
 | Plaintext | Canonical JSON of the `awai.compute-order/1` or `awai.compute-result/1` envelope (`sanka.device`) |
 | Receipt `input` | `hmac-sha256:` and the hex HMAC-SHA256 of the prompt's UTF-8 bytes, keyed by the order context's `Export("awai.compute-input/1", 32)`. Only buyer and provider can derive the key |
 | Receipt `output` | `cid-of(canonical({"content": output, "role": "assistant"}))` |
-| Receipt signature | Ed25519 by the node's `did:key` over the canonical receipt without `signature`, as the provider desk signs |
+| Receipt signature | Ed25519 by the node's `did:key` over the canonical receipt without `signature`, or compressed P-256 under the version 1 key-type contract |
 | `x-expires` | The order's `expires-at`, at most one hour ahead |
 
 The buyer refuses before sealing when the offer fails `check-offer`, the order's buyer is not on the
