@@ -1,0 +1,88 @@
+{
+  "schema": "awai-os.kiken-saito-device-preflight.v1",
+  "ok": false,
+  "serial": "127.0.0.1:16521",
+  "preconditionId": "cfv:awai-home-fresh-1302",
+  "vmId": "awai-home-fresh-1302",
+  "preconditionSource": {
+    "repository": "network-awai/network-awai-apex",
+    "kotobaPath": "ontology/domains/awai-vm-cuttlefish-verification.kotoba",
+    "runtimeContractPath": "docs/awai-vm-cuttlefish-verification-osdk/ontology.mts",
+    "apexCommit": "ef271a111d9bd9658ad34cae4781e624ffaa9b42",
+    "sourceSha256": "92c7b10fa720915ef7850d21eec8dd4836113c133ea501ffc5115c7b648c706b",
+    "canonicalCid": "bafyreienvyezll3zqrmqkscjirxjlbahfqrck35cwxv6qytacontkpijoy",
+    "ontologySchemaVersion": "awai.network.awai-vm-cuttlefish-verification.osdk.v1"
+  },
+  "checks": [
+    {
+      "id": "adb-state",
+      "required": "device",
+      "observed": "device",
+      "status": "pass"
+    },
+    {
+      "id": "pin-configured",
+      "required": false,
+      "observed": false,
+      "status": "pass",
+      "detail": "CredentialType NONE; locksettings get-disabled false"
+    },
+    {
+      "id": "user-zero-state",
+      "required": "RUNNING_UNLOCKED",
+      "observed": "RUNNING_UNLOCKED",
+      "status": "pass"
+    },
+    {
+      "id": "adb-proxy-vsock-cid",
+      "required": 44,
+      "observed": 44,
+      "status": "pass",
+      "detail": "from ro.boot.vsock_lights_cid"
+    },
+    {
+      "id": "home-focused",
+      "required": "network.awai.home/network.awai.home.HomeActivity",
+      "observed": "network.awai.home/network.awai.home.HomeActivity",
+      "status": "pass"
+    },
+    {
+      "id": "kiken-snapshot-absent",
+      "required": "absent",
+      "observed": "present",
+      "status": "fail",
+      "detail": "network.awai.home:files/kiken-saito"
+    },
+    {
+      "id": "kiken-apk-main-at-least",
+      "required": "23ecad8f",
+      "observed": "aa6dd3fbecc0e8c58c8e16281d66a421f2ea6860",
+      "status": "pass",
+      "detail": "from the installed APK's build record; 23ecad8f is an ancestor; item 1222: commercial feed allowlist"
+    },
+    {
+      "id": "kiken-reachable-host",
+      "required": "https://yataverse.com",
+      "observed": "reachable",
+      "status": "pass",
+      "detail": "HTTP 200; probed from host"
+    },
+    {
+      "id": "kiken-reachable-host-device",
+      "required": "yataverse.com:443",
+      "observed": "reachable",
+      "status": "pass",
+      "detail": "DNS and TCP connect; probed from the device"
+    }
+  ],
+  "violations": [
+    "kiken-snapshot-absent"
+  ],
+  "guards": {
+    "flashesDevice": false,
+    "wipesDevice": false,
+    "entersCredential": false,
+    "secretsRecorded": false,
+    "screensRecorded": false
+  }
+}

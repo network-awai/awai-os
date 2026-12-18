@@ -48,7 +48,7 @@
         },
         {
           "id": "kiken-saito-device-preflight",
-          "run": "node --test android/tests/kiken-saito/kiken-saito-device-preflight.test.mts"
+          "run": "node --test android/tests/kiken-saito/kiken-saito-device-preflight.test.mts && python3 -I android/tests/build-identity.py"
         },
         {
           "id": "operator-unit",
