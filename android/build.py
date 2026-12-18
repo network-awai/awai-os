@@ -263,6 +263,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
     if kind == 'home':
         perms = '<uses-permission android:name="network.awai.permission.READ_AGENDA"/><uses-permission android:name="android.permission.SET_WALLPAPER"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.INTERNET"/>'
         perms += ('<uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>'
+                  '<permission android:name="network.awai.permission.ACCOUNT_ELIGIBILITY" android:protectionLevel="signature"/>'
                   '<permission android:name="network.awai.permission.HOST_ACCOUNT" android:protectionLevel="signature"/>')
         extra = ('<activity android:name="network.awai.home.AppearanceActivity" android:exported="false" android:label="@string/home_appearance_title"/>'
                  '<activity android:name="network.awai.home.AccountBrokerActivity" android:exported="true" android:excludeFromRecents="true" android:label="@string/home_account_title"/>'
@@ -289,6 +290,10 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
         extra = '<provider android:name="network.itonami.yotei.AgendaProvider" android:authorities="network.itonami.yotei.agenda" android:exported="true" android:readPermission="network.awai.permission.READ_AGENDA" android:writePermission="network.awai.permission.READ_AGENDA"/>'
     if kind == 'torihiki':
         perms = '<uses-permission android:name="android.permission.INTERNET"/>'
+    eligibility_query = ''
+    if kind in ('store', 'torihiki'):
+        perms += '<uses-permission android:name="network.awai.permission.ACCOUNT_ELIGIBILITY"/>'
+        eligibility_query = '<provider android:authorities="network.awai.home.eligibility"/>'
     theme='AwaiHomeTheme' if kind=='home' else 'AwaiTheme'
     appicon = {
         'home': '@drawable/awai_mark',
@@ -387,6 +392,8 @@ def main():
     ap.add_argument('--agent-trace-online', action='store_true', help='Admit the feed-enabled agent trace APK with INTERNET')
     ap.add_argument('--agent-trace-sha256', help='Expected SHA-256 from the source app build receipt')
     ap.add_argument('--bundle-registry-assoc', action='store_true', help='Bundle the pinned release-signed Registry Assoc APK')
+    ap.add_argument('--approved-yotei', action='append', default=[], metavar='SHA256=APK',
+                    help='Pin an already approved offline Yotei APK without changing its signer')
     ap.add_argument('--unsigned-home', action='store_true', help='Build a non-debuggable Home APK for a separate APK signing service')
     ap.add_argument('--setup-engine', choices=['react', 'legacy'], default='react',
                     help='Explicit Home setup implementation: react (agent-home bundle, default) or legacy (setup.js)')

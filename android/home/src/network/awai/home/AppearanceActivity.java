@@ -61,6 +61,8 @@ public final class AppearanceActivity extends Activity {
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(24),dp(16),dp(24),dp(24));scroll.addView(page);frame.addView(scroll,new FrameLayout.LayoutParams(-1,-1));setContentView(frame);
         action(page,str("home_appearance_back"),Kind.TEXT,v->finish());
         text(page,str("home_appearance_title"),28);text(page,str("home_appearance_tagline"),16);
+        AccountPreferences account = new AccountPreferences(this);
+        action(page, AccountPreferences.title(this), v -> account.open(null));
         ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         try(InputStream in=getAssets().open("assets/awai-original-source-wallpaper.png")){image.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}
         page.addView(image,new LinearLayout.LayoutParams(-1,dp(180)));
