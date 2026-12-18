@@ -35,8 +35,12 @@ const devicePattern = /^[A-Za-z0-9_-]{1,64}$/;
 // manifest whose signature it verified, never from the unsigned feed.
 //   minimumBuild: installed builds below this incremental must take the update
 //   deadline:     UTC time after which the update is no longer deferred
-//   mandatory:    the update cannot be switched off in settings
-const policyKeys = ['minimumBuild', 'deadline', 'mandatory'];
+//   mandatory:    the update cannot be switched off in settings, and its restart window is the important one
+//   deferHours:   AWAI-4295, hours the restart may wait after the update is ready (1..720)
+// make-ota always signs deferHours: from the policy file, or else from ota-restart-window.json
+// (normalDeferHours, or importantDeferHours for a mandatory update).
+const policyKeys = ['minimumBuild', 'deadline', 'mandatory', 'deferHours'];
+const restartWindowPath = new URL('./ota-restart-window.json', import.meta.url);
 const deadlinePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 function checkPolicy(policy) {
@@ -49,7 +53,23 @@ function checkPolicy(policy) {
       && new Date(policy.deadline).toISOString().replace('.000Z', 'Z') === policy.deadline, 'deadline must be a UTC time like 2027-01-31T00:00:00Z');
   }
   if ('mandatory' in policy) assert.equal(typeof policy.mandatory, 'boolean', 'mandatory must be true or false');
+  if ('deferHours' in policy) assert(checkHours(policy.deferHours), 'deferHours must be a whole number of hours, 1..720');
   return policy;
+}
+
+function checkHours(hours) {
+  return Number.isInteger(hours) && hours >= 1 && hours <= 720;
+}
+
+async function otaPolicy(policyPath) {
+  const policy = policyPath ? checkPolicy(JSON.parse(await readFile(policyPath, 'utf8'))) : {};
+  if (!('deferHours' in policy)) {
+    const window = JSON.parse(await readFile(restartWindowPath, 'utf8'));
+    assert.deepEqual(Object.keys(window).sort(), ['importantDeferHours', 'normalDeferHours'], 'restart window file fields');
+    assert(checkHours(window.normalDeferHours) && checkHours(window.importantDeferHours), 'restart window hours 1..720');
+    policy.deferHours = policy.mandatory === true ? window.importantDeferHours : window.normalDeferHours;
+  }
+  return checkPolicy(policy);
 }
 
 function checkFilename(filename, kind) {
@@ -104,7 +124,7 @@ async function makePc(imagePath, revision, out, kind = pcKind, device, policyPat
     keyId,
     sourceRevision: revision,
     files: {[filename]: {bytes: image.size, sha256: await sha256(imagePath)}},
-    ...(policyPath ? {policy: checkPolicy(JSON.parse(await readFile(policyPath, 'utf8')))} : {}),
+    ...(kind === otaKind ? {policy: await otaPolicy(policyPath)} : {}),
   };
   await writeFile(out, JSON.stringify(manifest, null, 2) + '\n', {flag: 'wx'});
   console.log(out);

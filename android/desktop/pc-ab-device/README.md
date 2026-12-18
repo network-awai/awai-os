@@ -480,10 +480,31 @@ offer's `awai_manifest` must verify with a pinned Ed25519 release key from
 `android/release-signing/keys`, be a PC A/B OTA manifest of that key, and pin
 exactly the offered file name, size and SHA-256. An unsigned or changed offer is
 ignored and logged, so a feed without signed manifests offers nothing. The
-manifest's optional update policy (minimum build, deadline, mandatory) is
-read only from a verified manifest; nothing acts on it yet.
+manifest's update policy (minimum build, deadline, mandatory, deferHours) is
+read only from a verified manifest. The restart step below uses `mandatory`,
+`deadline` and `deferHours`; `minimumBuild` is not acted on yet.
 [`updater-checks/ReleaseManifestVerifierCheck.java`](updater-checks/ReleaseManifestVerifierCheck.java)
 checks the verifier on a plain JVM against a patched checkout.
+
+When an automatic update is applied and waits for a restart, Updater sets a
+restart deadline (AWAI-4295, `updater-restart-deadline.patch`, applied last).
+A normal update may wait 7 days and a `mandatory` one 72 hours from the moment
+it is ready (decided 2026-12-19). The signed policy's `deferHours` sets the window
+for that release, and an earlier signed `deadline` wins. The defaults are in
+`res/values/awai_restart.xml` (`awai_restart_defer_hours_normal`,
+`awai_restart_defer_hours_important`) and in
+`android/release-signing/ota-restart-window.json`, which `make-ota` signs into
+each OTA manifest. An idle PC still restarts without asking. A PC in use gets a
+notification with **Restart now** and **Later**; **Later** asks again after 24
+hours. A final warning that cannot be dismissed comes 15 minutes before the
+deadline, and at the deadline the PC restarts even while in use. An alarm,
+independent of the follow-up checks and their backoff, wakes Updater for the
+reminder, the warning and the deadline. A restart still needs the same offer in
+a fresh feed, so withdrawing an offer stops it. The **Automatic PC maintenance**
+switch does not stop a `mandatory` update. The install itself still waits for
+the unattended-maintenance conditions above.
+[`updater-checks/RebootScheduleCheck.java`](updater-checks/RebootScheduleCheck.java)
+checks the schedule on a plain JVM against a patched checkout.
 
 If power is lost or the PC restarts while UpdateEngine is applying an A/B
 update, Updater issues the same apply again after boot, and UpdateEngine

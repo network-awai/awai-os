@@ -67,21 +67,29 @@ RELEASE_PATCHES = (
     "updater-current-local-build.patch",
     "updater-ab-auto-resume.patch",
     "updater-signed-release-manifest.patch",
+    "updater-restart-deadline.patch",
+)
+# A configured checkout passes the reverse check of these. The restart-deadline patch edits lines that
+# default-on, ab-auto-resume and signed-release-manifest add, so its passing check proves those too.
+RELEASE_PROOF = (
+    "updater-generic-auto-maintenance.patch",
+    "updater-current-local-build.patch",
+    "updater-restart-deadline.patch",
 )
 
 
 def release_missing(checkout):
     """Return what a release Updater checkout still lacks; empty when configure_release has run on it.
 
-    The patches from default-on onward edit lines the earlier ones add, so their reverse check passing
-    also proves the earlier patches are in.
+    The proof patches (RELEASE_PROOF) edit lines the other patches add, so their reverse check passing
+    also proves the other patches are in.
     """
     git = ["git", "-C", str(checkout)]
     head = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True)
     if head.returncode != 0 or head.stdout.strip() != UPDATER_REVISION:
         return ["Updater source revision"]
     patch_dir = Path(__file__).resolve().parent / "patches"
-    missing = [name for name in RELEASE_PATCHES[RELEASE_PATCHES.index("updater-pc-default-on.patch"):]
+    missing = [name for name in RELEASE_PROOF
                if subprocess.run([*git, "apply", "--unidiff-zero", "--reverse", "--check", str(patch_dir / name)],
                                  capture_output=True).returncode != 0]
     try:
@@ -112,6 +120,12 @@ def configure_release(checkout, url):
     auto_resume = str(patch_dir / "updater-ab-auto-resume.patch")
     # AWAI-4294: use only offers whose signed release manifest pins the offered ZIP; applied last.
     signed_manifest = str(patch_dir / "updater-signed-release-manifest.patch")
+    # AWAI-4295: restart notice, defer and deadline; applied after the signed manifest check.
+    restart_deadline = str(patch_dir / "updater-restart-deadline.patch")
+    if subprocess.run([*apply, "--reverse", "--check", restart_deadline],
+                      capture_output=True).returncode == 0:
+        configure(checkout, url)
+        return
 
     has_default_on = subprocess.run([*apply, "--reverse", "--check", default_on],
                                     capture_output=True).returncode == 0
@@ -121,10 +135,6 @@ def configure_release(checkout, url):
                                      capture_output=True).returncode == 0
     has_signed_manifest = subprocess.run([*apply, "--reverse", "--check", signed_manifest],
                                          capture_output=True).returncode == 0
-    if has_default_on and has_current_build and has_auto_resume and has_signed_manifest:
-        configure(checkout, url)
-        return
-
     pending = []
     if not has_default_on:
         pending = [default_on]
@@ -146,6 +156,7 @@ def configure_release(checkout, url):
         pending.append(auto_resume)
     if not has_signed_manifest:
         pending.append(signed_manifest)
+    pending.append(restart_deadline)
 
     applied = []
     try:

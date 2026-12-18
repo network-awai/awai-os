@@ -72,6 +72,21 @@ public final class ReleaseManifestVerifierCheck {
         check("the signed policy reaches the Updater", policy.verified && policy.policy != null
                 && "1796450130".equals(policy.policy.minimumBuild)
                 && "2027-01-31T00:00:00Z".equals(policy.policy.deadline) && policy.policy.mandatory);
+        check("a policy without deferHours leaves the window to the device", policy.policy.deferHours == null
+                && policy.policy.deadlineMillis() == java.time.Instant.parse("2027-01-31T00:00:00Z").toEpochMilli());
+        String defer = manifest("release-test", ",\n  \"policy\": {\"mandatory\": true, \"deferHours\": 72}");
+        ReleaseManifestVerifier.Result deferred = ReleaseManifestVerifier.verify(
+                b64(defer), sign(release, defer), NAME, SHA, 1234, keys);
+        check("AWAI-4295: a signed deferHours reaches the Updater",
+                deferred.verified && deferred.policy.deferHours == 72 && deferred.policy.mandatory);
+        for (String bad : new String[]{"0", "721", "1.5", "\"72\"", "-1"}) {
+            String m = manifest("release-test", ",\n  \"policy\": {\"deferHours\": " + bad + "}");
+            check("AWAI-4295: deferHours " + bad + " is refused",
+                    !ReleaseManifestVerifier.verify(b64(m), sign(release, m), NAME, SHA, 1234, keys).verified);
+        }
+        String feb30 = manifest("release-test", ",\n  \"policy\": {\"deadline\": \"2027-02-30T00:00:00Z\"}");
+        check("a deadline that is not a real date is refused",
+                !ReleaseManifestVerifier.verify(b64(feb30), sign(release, feb30), NAME, SHA, 1234, keys).verified);
         String unknown = manifest("release-test", ",\n  \"policy\": {\"forceReboot\": true}");
         check("an unknown policy field is refused",
                 !ReleaseManifestVerifier.verify(b64(unknown), sign(release, unknown), NAME, SHA, 1234, keys).verified);
