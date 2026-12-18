@@ -97,7 +97,8 @@ public class AgentAccessActivity extends Activity {
             int status = intent.getIntExtra(AdbManager.WIRELESS_STATUS_EXTRA, -1);
             if (AdbManager.WIRELESS_DEBUG_STATE_CHANGED_ACTION.equals(intent.getAction())) {
                 if (status == AdbManager.WIRELESS_STATUS_CONNECTED) {
-                    tryStartPairing();
+                    // Also after the 20 s wait ran out, e.g. the person answered the Wi-Fi prompt late.
+                    if (mPairingWanted) tryStartPairing(); else startPairingIfIdle();
                 } else if (status == AdbManager.WIRELESS_STATUS_DISCONNECTED) {
                     clearPairing();
                 }
@@ -242,16 +243,24 @@ public class AgentAccessActivity extends Activity {
         super.onStart();
         mVisible = true;
         registerAdbReceiver();
-        // Like Settings' "Pair device with pairing code" dialog: a session runs while this screen is
-        // shown. Only inside a lease the person agreed to on this screen.
-        if (wirelessDebuggingOn() && AgentLease.active(this) && mPairingCode == null) requestPairing();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         LeaseOverlayService.consentVisible(this, true);
+        // Like Settings' "Pair device with pairing code" dialog: a session runs while this screen is
+        // shown. Also when coming back from the system's Wi-Fi prompt.
+        startPairingIfIdle();
         refresh();
+    }
+
+    /** Starts a session when none runs or waits, inside a lease the person agreed to on this screen. */
+    private void startPairingIfIdle() {
+        if (mVisible && !mPairingActive && !mPairingWanted && wirelessDebuggingOn()
+                && AgentLease.active(this)) {
+            requestPairing();
+        }
     }
 
     @Override
