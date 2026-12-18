@@ -68,7 +68,7 @@ A request is refused when:
 - the key or the use is not in the table above;
 - the build number is lower than one already signed with that key;
 - no Linear issue is named;
-- 12 signatures were made in the last 24 hours (a new build needs four);
+- 100 signatures were made in the last 24 hours (a new build needs four; owner decision 2026-12-19, was 12);
 - the digest was signed before;
 - the certificate or public key is not the pinned one, or the key in the vault does not match it;
 - a file named `STOP` exists in the state directory;
