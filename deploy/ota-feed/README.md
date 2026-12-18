@@ -56,6 +56,17 @@ that installation.
    release-signing workflow. Keep the manifest and detached signature with the
    release record.
 
+   To set an update policy (AWAI-4294), pass a JSON file as a fourth argument to
+   `make-ota`. All fields are optional, but the file may not be empty:
+   `minimumBuild` (installed builds below this incremental must update),
+   `deadline` (UTC time like `2027-01-31T00:00:00Z` after which the restart is not
+   deferred) and `mandatory` (`true` or `false`). The policy is signed with the
+   manifest. The publisher copies the exact signed manifest and its signature into
+   the offer as `awai_manifest` and `awai_manifest_signature` (base64). A device reads
+   the policy only from a manifest whose signature it verified with the pinned
+   release key, never from other offer fields. The values of these fields are owner
+   decisions; leave the policy out until they are made.
+
 2. Attach the staged ZIP to a public Awai OS release. For a new release, upload
    to a draft before it is published. Keep published payload names and bytes
    stable and publish a new asset for any new digest.
