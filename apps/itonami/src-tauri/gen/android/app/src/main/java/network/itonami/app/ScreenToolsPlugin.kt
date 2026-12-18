@@ -73,6 +73,13 @@ class ScreenToolsPlugin(activity: Activity) : Plugin(activity) {
             "recents" -> R.string.screen_recents
             "settings" -> R.string.screen_settings
             "accessibility-settings" -> R.string.screen_accessibility
+            "hierarchy" -> {
+                if (!ScreenNavigationService.available()) {
+                    invoke.reject("screen-navigation-unavailable")
+                    return
+                }
+                R.string.screen_hierarchy
+            }
             else -> {
                 invoke.reject("unsupported-screen-operation")
                 return
@@ -100,6 +107,14 @@ class ScreenToolsPlugin(activity: Activity) : Plugin(activity) {
                                     invoke.reject("screen-navigation-unavailable")
                                     return@setPositiveButton
                                 }
+                            }
+                            "hierarchy" -> {
+                                // One snapshot per confirmation; returned only to the local WebView.
+                                ScreenNavigationService.hierarchy { snapshot ->
+                                    if (snapshot == null) invoke.reject("screen-navigation-unavailable")
+                                    else invoke.resolve(JSObject(snapshot.toString()))
+                                }
+                                return@setPositiveButton
                             }
                         }
                         invoke.resolve(ScreenRecordingService.result())

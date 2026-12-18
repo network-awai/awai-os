@@ -9,6 +9,12 @@
  *   3. starts pairing with a code and shows the code, address and pairing port on screen.
  * "Turn off and forget agents" unpairs every paired agent, clears the authorized keys and
  * switches wireless debugging off. adb over TCP 5555 is never touched (it stays closed in user builds).
+ *
+ * AWAI-4477 (ADR-0016 Phase 3): "Turn on" opens a 30-minute lease (AgentLease). The lease ends on
+ * its alarm, on Stop in the Layer B overlay/notification (LeaseOverlayService), or on reboot, and
+ * ending it revokes exactly like "Turn off and forget agents". While this consent screen is shown,
+ * the system hides every non-system overlay (setHideOverlayWindows) and the buttons still ignore
+ * obscured touches.
  */
 package network.awai.agentaccess;
 
@@ -18,7 +24,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.debug.AdbManager;
-import android.debug.FingerprintAndPairDevice;
 import android.debug.IAdbManager;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
@@ -85,6 +90,8 @@ public class AgentAccessActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Tapjacking defense: no non-system overlay (including our own Layer B bar) over consent.
+        getWindow().setHideOverlayWindows(true);
         mAdb = IAdbManager.Stub.asInterface(ServiceManager.getService(ADB_SERVICE));
 
         int pad = (int) (24 * getResources().getDisplayMetrics().density);
@@ -142,8 +149,26 @@ public class AgentAccessActivity extends Activity {
     }
 
     private void refresh() {
-        mStatus.setText(wirelessDebuggingOn() ? R.string.status_on : R.string.status_off);
+        if (wirelessDebuggingOn() && AgentLease.active(this)) {
+            long minutes = (AgentLease.remainingMs(this) + 59_999) / 60_000;
+            mStatus.setText(getString(R.string.status_on) + "\n" + getString(R.string.lease_remaining, minutes));
+        } else {
+            mStatus.setText(wirelessDebuggingOn() ? R.string.status_on : R.string.status_off);
+        }
         showPairing();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        LeaseOverlayService.consentVisible(this, true);
+        refresh();
+    }
+
+    @Override
+    protected void onPause() {
+        LeaseOverlayService.consentVisible(this, false);
+        super.onPause();
     }
 
     private void turnOn() {
@@ -161,6 +186,7 @@ public class AgentAccessActivity extends Activity {
             Settings.Global.putInt(getContentResolver(), ADB_WIFI_ENABLED, 1);
             registerPairingReceiver();
             mAdb.enablePairingByPairingCode();
+            AgentLease.open(this);
             Log.i(TAG, "wireless debugging on, pairing started on " + net.ssid);
         } catch (RemoteException | SecurityException e) {
             Log.e(TAG, "turn on failed", e);
@@ -171,20 +197,9 @@ public class AgentAccessActivity extends Activity {
     }
 
     private void turnOff() {
-        try {
-            mAdb.disablePairing();
-            FingerprintAndPairDevice[] paired = mAdb.getPairedDevices();
-            if (paired != null) {
-                for (FingerprintAndPairDevice d : paired) mAdb.unpairDevice(d.keyFingerprint);
-            }
-            mAdb.clearDebuggingKeys();
-        } catch (RemoteException | SecurityException e) {
-            Log.e(TAG, "revoke failed", e);
-        }
-        Settings.Global.putInt(getContentResolver(), ADB_WIFI_ENABLED, 0);
+        AgentLease.revoke(this, "turned-off");
         mPairingCode = null;
         mPairingPort = 0;
-        Log.i(TAG, "wireless debugging off, agents forgotten");
         refresh();
     }
 

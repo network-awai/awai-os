@@ -56,3 +56,14 @@ capture. It contains no endpoint or credentials. The UI disables voice start
 and offers a local connection recheck when no input is available; text/image
 conversation remains usable. Do not remove the restriction to make a failed
 hardware test green. Synthetic model probes do not qualify a physical input.
+
+## Barge-in: parallel VAD while speaking (AWAI-4477)
+
+`speak` accepts an optional `"bargeIn": true`. Playback then runs with `BargeInMonitor`, which captures
+on its own thread (`VOICE_COMMUNICATION`, platform echo canceller and noise suppressor when available)
+and feeds per-frame RMS values to `VoiceActivityDetector`. On voice onset the track is paused and
+flushed at once and the result reports `bargeIn`, `bargeInStopMs`, `echoCanceller` and
+`noiseSuppressor`. No samples are stored, logged or sent; the monitor only keeps frame energies.
+It uses the same session, consent and physical input checks as `listen`. Without an echo canceller
+the onset threshold is raised. `bargeInStopMs` is the time to stop the track, not acoustic latency.
+Cuttlefish results and their limits: `docs/evidence/awai-4477-manimani-live-android-20261218/`.
