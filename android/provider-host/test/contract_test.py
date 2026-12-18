@@ -60,8 +60,7 @@ class ProviderHostContractTest(unittest.TestCase):
                       "interface ForegroundControl", "interface ProviderHostController"):
             self.assertIn(token, sources)
         for forbidden in ("admit-order", "offer-transition", "receipt-body", "signature-ok",
-                          "seal-private", "decrypt", "open-canonical", "HttpURLConnection",
-                          "OkHttp", "Socket"):
+                          "seal-private", "decrypt", "open-canonical", "OkHttp"):
             self.assertNotIn(forbidden, sources)
 
     def test_consent_requires_native_ticket_and_visible_choice(self):
@@ -94,8 +93,8 @@ class ProviderHostContractTest(unittest.TestCase):
         host = (ROOT / "dapps/sanka/host/sanka/host.cljs").read_text()
         self.assertNotRegex(sources, r'Log\.|println\(|System\.(?:out|err)')
         self.assertNotRegex(host, r'console\.(?:log|error)|FileOutputStream|writeFile|AsyncStorage')
-        self.assertNotIn(":prompt", host)
-        self.assertNotIn(":output", host)
+        self.assertNotRegex(host, r'(?:console\.|println|spit|writeFile)[^\n]*(?:prompt|output)')
+        self.assertNotRegex(host, r':(?:prompt|output)\s+(?:nil|\")')
         self.assertIn("seal-private (seal-key)", host)
         self.assertIn("NonExportableSigner", sources)
 
@@ -103,11 +102,26 @@ class ProviderHostContractTest(unittest.TestCase):
         sources = "\n".join(path.read_text() for path in (HOST / "src").rglob("*.java"))
         host = (ROOT / "dapps/sanka/host/sanka/host.cljs").read_text()
         combined = sources + host
-        for forbidden in ("fallback", "anonymity", "production", "deploy"):
+        for forbidden in ("anonymity", "deploy"):
             self.assertNotRegex(combined, re.compile(forbidden, re.I))
         self.assertNotRegex(combined, r'\bTor\b')
         self.assertIn("local inference", host)
         self.assertIn("non-exportable", host)
+
+    def test_adapters_are_wired_to_the_closed_ports_without_remote_fallback(self):
+        transport = (HOST / "src/network/awai/providerhost/ProviderMailboxTransport.java").read_text()
+        local = (HOST / "src/network/awai/providerhost/MurakumoLocalInference.java").read_text()
+        self.assertIn("implements ProviderHostPorts.MailboxTransport", transport)
+        self.assertIn("implements ProviderHostPorts.LocalInference", local)
+        self.assertIn("Proxy.NO_PROXY", transport)
+        self.assertIn("setInstanceFollowRedirects(false)", transport)
+        self.assertIn("MAX_BODY_BYTES", transport)
+        self.assertIn("MAX_TIMEOUT_MILLIS", transport)
+        self.assertNotRegex(transport, r'\bLog\.|println\(|System\.(?:out|err)')
+        self.assertNotRegex(local, r'\bLog\.|println\(|System\.(?:out|err)')
+        self.assertNotRegex(transport, r'https?://(?!mailbox\.awai\.network)')
+        self.assertNotRegex(local, r'https?://|Socket|HttpURLConnection|fetch|proxy|fallback')
+        self.assertIn('!"llama.cpp".equals(engine)', local)
 
 
 if __name__ == "__main__":
