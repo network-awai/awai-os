@@ -234,6 +234,37 @@ class UpdaterFeedTest(unittest.TestCase):
             self.assertEqual(root.find("./string[@name='updater_server_url']").text, FEED)
             self.assertEqual(root.find("./string[@name='app_name']").text, "Updater")
 
+    def test_configure_release_applies_auto_resume_last(self):
+        revision = "1445c6104ffb33123d4e449a60e3c054ed5a9ee0"
+        chain = [
+            "updater-empty-feed-withdrawal.patch",
+            "updater-serialize-ab-preparation.patch",
+            "updater-pc-maintenance.patch",
+            "updater-generic-auto-maintenance.patch",
+            "updater-pc-default-on.patch",
+            "updater-current-local-build.patch",
+            "updater-ab-auto-resume.patch",
+        ]
+        for present, expected in ((set(), chain), (set(chain[:-1]), chain[-1:]), (set(chain), [])):
+            applied = []
+
+            def run(cmd, **_):
+                name = Path(cmd[-1]).name
+                if "--reverse" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0 if name in present | set(applied) else 1)
+                applied.append(name)
+                return subprocess.CompletedProcess(cmd, 0)
+
+            with self.subTest(present=len(present)), \
+                    patch.object(updater.subprocess, "check_output", return_value=revision + "\n"), \
+                    patch.object(updater.subprocess, "run", side_effect=run), \
+                    patch.object(updater, "configure") as configure:
+                updater.configure_release(Path("Updater"), FEED)
+                self.assertEqual(applied, expected)
+                configure.assert_called_once()
+        for name in chain:
+            self.assertTrue((Path(__file__).with_name("patches") / name).is_file(), name)
+
     def test_rejects_unsafe_or_upstream_feed_values(self):
         for url in (UPSTREAM, "https://lineageos.org./feed", "http://release.example/feed",
                     "https://secret@release.example/feed", "https://release.example/{build}/feed",

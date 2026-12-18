@@ -70,12 +70,16 @@ def configure_release(checkout, url):
     # reverse checks of the earlier patches no longer pass.
     default_on = str(patch_dir / "updater-pc-default-on.patch")
     current_build = str(patch_dir / "updater-current-local-build.patch")
+    # AWAI-4295: resume an A/B apply cut off by a reboot; applied after all the others.
+    auto_resume = str(patch_dir / "updater-ab-auto-resume.patch")
 
     has_default_on = subprocess.run([*apply, "--reverse", "--check", default_on],
                                     capture_output=True).returncode == 0
     has_current_build = subprocess.run([*apply, "--reverse", "--check", current_build],
                                        capture_output=True).returncode == 0
-    if has_default_on and has_current_build:
+    has_auto_resume = subprocess.run([*apply, "--reverse", "--check", auto_resume],
+                                     capture_output=True).returncode == 0
+    if has_default_on and has_current_build and has_auto_resume:
         configure(checkout, url)
         return
 
@@ -96,6 +100,8 @@ def configure_release(checkout, url):
                 ]
     if not has_current_build:
         pending.append(current_build)
+    if not has_auto_resume:
+        pending.append(auto_resume)
 
     applied = []
     try:

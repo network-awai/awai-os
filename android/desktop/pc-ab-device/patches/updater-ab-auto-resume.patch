@@ -1,0 +1,489 @@
+diff --git a/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java b/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
+index d143b02..877baa1 100644
+--- a/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
++++ b/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
+@@ -61,6 +61,11 @@ public class UpdaterReceiver extends BroadcastReceiver {
+                 ((UpdaterApplication) context.getApplicationContext()).getNotificationHelper()
+                         .showUpdateFailedNotification(installTimestamp);
+             }
++
++            if (UpdaterService.hasInterruptedAbInstall(context)) {
++                // AWAI-4295: reconnect so that an apply cut off by the reboot can resume.
++                context.startService(new Intent(context, UpdaterService.class));
++            }
+         }
+     }
+ }
+diff --git a/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java b/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
+index 59f7bfa..3e45d2b 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
++++ b/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
+@@ -7,9 +7,11 @@ package org.lineageos.updater.controller;
+ import android.content.Context;
+ import android.content.SharedPreferences;
+ import android.os.PowerManager;
++import android.os.RecoverySystem;
+ import android.os.ServiceSpecificException;
+ import android.os.UpdateEngine;
+ import android.os.UpdateEngineCallback;
++import android.provider.Settings;
+ import android.text.TextUtils;
+ import android.util.Log;
+ 
+@@ -24,6 +26,7 @@ import org.lineageos.updater.download.SingleRangeHttpFetcher;
+ import org.lineageos.updater.misc.Constants;
+ import org.lineageos.updater.misc.Utils;
+ import org.lineageos.updater.updatescheck.UpdatesCheckWorker;
++import org.lineageos.updater.util.InstallUtils;
+ 
+ import java.io.BufferedReader;
+ import java.io.File;
+@@ -43,6 +46,13 @@ class ABUpdateInstaller {
+ 
+     private static final String PREF_INSTALLING_AB_ID = "installing_ab_id";
+     private static final String PREF_INSTALLING_SUSPENDED_AB_ID = "installing_suspended_ab_id";
++    // AWAI-4295: the boot in which UpdateEngine accepted the apply, and the automatic
++    // resumes made so far for one download id.
++    private static final String PREF_AB_APPLY_BOOT = "awai_ab_apply_boot";
++    private static final String PREF_AB_RESUME_ID = "awai_ab_resume_id";
++    private static final String PREF_AB_RESUME_COUNT = "awai_ab_resume_count";
++    // A feed offer waiting for a fresh feed before it resumes.
++    static final String PREF_AB_RESUME_PENDING = "awai_ab_resume_pending";
+ 
+     private static ABUpdateInstaller sInstance = null;
+ 
+@@ -51,6 +61,7 @@ class ABUpdateInstaller {
+     private final Context mContext;
+     private volatile String mDownloadId;
+     private volatile boolean mPreparing;
++    private volatile boolean mReconnectSnapshot;
+ 
+     private final UpdateEngine mUpdateEngine;
+     private boolean mBound;
+@@ -62,6 +73,11 @@ class ABUpdateInstaller {
+ 
+         @Override
+         public void onStatusUpdate(int status, float percent) {
++            boolean reconnectSnapshot = mReconnectSnapshot;
++            mReconnectSnapshot = false;
++            if (reconnectSnapshot && maybeResumeInterrupted(status)) {
++                return;
++            }
+             // The initial snapshot from bind can be IDLE while a new payload is prepared.
+             if (mDownloadId == null || (mPreparing && status == UpdateEngine.UpdateStatusConstants.IDLE)) {
+                 return;
+@@ -146,6 +162,29 @@ class ABUpdateInstaller {
+         return pref.getString(ABUpdateInstaller.PREF_INSTALLING_SUSPENDED_AB_ID, null) != null;
+     }
+ 
++    static synchronized boolean hasInstallMarker(Context context) {
++        return PreferenceManager.getDefaultSharedPreferences(context)
++                .getString(PREF_INSTALLING_AB_ID, null) != null;
++    }
++
++    static int resumeAttempts(Context context, String downloadId) {
++        SharedPreferences pref = PreferenceManager.getDefaultSharedPreferences(context);
++        return AbResumePolicy.attemptsFor(downloadId, pref.getString(PREF_AB_RESUME_ID, null),
++                pref.getInt(PREF_AB_RESUME_COUNT, 0));
++    }
++
++    static boolean recordResumeAttempt(Context context, String downloadId) {
++        int attempt = resumeAttempts(context, downloadId) + 1;
++        return PreferenceManager.getDefaultSharedPreferences(context).edit()
++                .putString(PREF_AB_RESUME_ID, downloadId)
++                .putInt(PREF_AB_RESUME_COUNT, attempt)
++                .commit();
++    }
++
++    private static int currentBoot(Context context) {
++        return Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
++    }
++
+     static synchronized boolean isWaitingForReboot(Context context, String downloadId) {
+         String waitingId = PreferenceManager.getDefaultSharedPreferences(context)
+                 .getString(Constants.PREF_NEEDS_REBOOT_ID, null);
+@@ -325,6 +364,83 @@ class ABUpdateInstaller {
+         return true;
+     }
+ 
++    // AWAI-4295: the first status after a reconnect in a later boot shows whether the
++    // apply was cut off. Only then is the same apply issued again.
++    private boolean maybeResumeInterrupted(int status) {
++        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
++        String downloadId = prefs.getString(PREF_INSTALLING_AB_ID, null);
++        if (!AbResumePolicy.isInterrupted(true,
++                status == UpdateEngine.UpdateStatusConstants.IDLE, downloadId,
++                isInstallingUpdateSuspended(mContext), mPreparing,
++                prefs.getInt(PREF_AB_APPLY_BOOT, -1), currentBoot(mContext))) {
++            return false;
++        }
++        Log.i(TAG, "An A/B apply was interrupted by a reboot");
++        new Thread(() -> resumeInterrupted(downloadId), "UpdaterAbResume").start();
++        return true;
++    }
++
++    private void resumeInterrupted(String downloadId) {
++        mUpdaterController.awaitStoredUpdates();
++        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
++        synchronized (this) {
++            if (mPreparing || !downloadId.equals(prefs.getString(PREF_INSTALLING_AB_ID, null))) {
++                return;
++            }
++            // Release the marker so that the existing install paths can take it again.
++            installationDone(false);
++        }
++        Update update = mUpdaterController.getUpdate(downloadId);
++        AbResumePolicy.Source source = AbResumePolicy.source(downloadId, Update.LOCAL_ID,
++                PcMaintenance.INSTANCE.isSupported());
++        if (update == null || source == AbResumePolicy.Source.NONE ||
++                !AbResumePolicy.hasAttemptsLeft(resumeAttempts(mContext, downloadId))) {
++            Log.i(TAG, "Not resuming the interrupted A/B apply");
++            return;
++        }
++        if (source == AbResumePolicy.Source.FEED) {
++            // The offer resumes only while a fresh feed still lists it.
++            if (prefs.edit().putString(PREF_AB_RESUME_PENDING, downloadId).commit()) {
++                UpdatesCheckWorker.scheduleInterruptedResume(mContext);
++            }
++            return;
++        }
++        resumeDownloadedPackage(downloadId, null);
++    }
++
++    /**
++     * Issue the apply of a package file again after checking it as a new install would.
++     * expectedSha256 is the feed digest of a downloaded offer, or null for a local package.
++     */
++    void resumeDownloadedPackage(String downloadId, String expectedSha256) {
++        Update update = mUpdaterController.getUpdate(downloadId);
++        File file = update == null ? null : update.getFile();
++        if (file == null || !file.isFile() || !InstallUtils.canInstall(update) ||
++                !verifiesAsOta(file, expectedSha256, update.getFileSize())) {
++            Log.w(TAG, "Interrupted A/B package is blocked or failed verification");
++            return;
++        }
++        if (!recordResumeAttempt(mContext, downloadId)) {
++            return;
++        }
++        Log.i(TAG, "Resuming the interrupted A/B apply");
++        install(downloadId);
++    }
++
++    private static boolean verifiesAsOta(File file, String expectedSha256, long expectedSize) {
++        try {
++            if (expectedSha256 != null && (file.length() != expectedSize ||
++                    !PcPackagePolicy.matchesDigest(file, expectedSha256))) {
++                return false;
++            }
++            RecoverySystem.verifyPackage(file, null, null);
++            return true;
++        } catch (Exception e) {
++            Log.w(TAG, "Package verification failed", e);
++            return false;
++        }
++    }
++
+     private String[] fetchPayloadProperties(String downloadUrl, long offset, long size)
+             throws IOException {
+         SingleRangeHttpFetcher fetcher = new SingleRangeHttpFetcher(downloadUrl);
+@@ -374,7 +490,8 @@ class ABUpdateInstaller {
+         mUpdaterController.notifyUpdateChange(mDownloadId);
+ 
+         SharedPreferences.Editor editor = PreferenceManager.getDefaultSharedPreferences(mContext)
+-                .edit().putString(PREF_INSTALLING_AB_ID, mDownloadId);
++                .edit().putString(PREF_INSTALLING_AB_ID, mDownloadId)
++                .putInt(PREF_AB_APPLY_BOOT, currentBoot(mContext));
+         if (automatic == null) {
+             editor.apply();
+         } else {
+@@ -405,8 +522,10 @@ class ABUpdateInstaller {
+                 .getString(PREF_INSTALLING_AB_ID, null);
+ 
+         // We will get a status notification as soon as we are connected
++        mReconnectSnapshot = true;
+         mBound = mUpdateEngine.bind(mUpdateEngineCallback);
+         if (!mBound) {
++            mReconnectSnapshot = false;
+             Log.e(TAG, "Could not bind");
+             return;
+         }
+@@ -420,6 +539,8 @@ class ABUpdateInstaller {
+                 .edit().putString(Constants.PREF_NEEDS_REBOOT_ID, id).remove(PREF_INSTALLING_AB_ID);
+         if (!needsReboot) {
+             editor.remove(PcMaintenance.OWNED_UPDATE);
++        } else {
++            editor.remove(PREF_AB_RESUME_ID).remove(PREF_AB_RESUME_COUNT);
+         }
+         editor.apply();
+     }
+diff --git a/app/src/main/java/org/lineageos/updater/controller/AbResumePolicy.java b/app/src/main/java/org/lineageos/updater/controller/AbResumePolicy.java
+new file mode 100644
+index 0000000..de2bae7
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/controller/AbResumePolicy.java
+@@ -0,0 +1,57 @@
++// SPDX-License-Identifier: Apache-2.0
++package org.lineageos.updater.controller;
++
++/**
++ * AWAI-4295: decide whether an A/B apply that a power loss or reboot cut off may be handed
++ * to UpdateEngine again. UpdateEngine resumes from its own checkpoint when it receives the
++ * same payload, so the Updater only has to issue the same apply once more.
++ *
++ * Kept free of Android types so the decision can be checked on a plain JVM.
++ */
++final class AbResumePolicy {
++    /** Automatic resumes per download id; a person can still press Install afterwards. */
++    static final int MAX_AUTOMATIC_RESUMES = 3;
++
++    enum Source { NONE, LOCAL_FILE, FEED }
++
++    private AbResumePolicy() {
++    }
++
++    /**
++     * True only for the first UpdateEngine status after the Updater reconnected in a later
++     * boot than the one in which the apply was accepted, with UpdateEngine idle and the
++     * install marker still present. A finished apply removes the marker before the reboot,
++     * so a boot into the old slot after an A/B rollback never matches. An IDLE status in
++     * the same boot means the apply failed and is left to the existing failure handling.
++     */
++    static boolean isInterrupted(boolean reconnectSnapshot, boolean idle, String installingId,
++            boolean suspended, boolean preparing, int applyBoot, int currentBoot) {
++        return reconnectSnapshot && idle && installingId != null && !installingId.isEmpty()
++                && !suspended && !preparing && applyBoot >= 0 && currentBoot > applyBoot;
++    }
++
++    static int attemptsFor(String downloadId, String storedId, int storedCount) {
++        return downloadId != null && downloadId.equals(storedId) ? Math.max(0, storedCount) : 0;
++    }
++
++    static boolean hasAttemptsLeft(int attempts) {
++        return attempts >= 0 && attempts < MAX_AUTOMATIC_RESUMES;
++    }
++
++    /** A local package resumes from its file; a feed offer waits for a fresh feed. */
++    static Source source(String downloadId, String localId, boolean supported) {
++        if (!supported || downloadId == null || downloadId.isEmpty()) {
++            return Source.NONE;
++        }
++        return downloadId.equals(localId) ? Source.LOCAL_FILE : Source.FEED;
++    }
++
++    /**
++     * A feed offer resumes only while the fresh feed still lists it, it is newer than the
++     * running build, its URL passes the PC package policy and no other install block applies.
++     */
++    static boolean canResumeOffer(boolean listedInFreshFeed, boolean newerThanBuild,
++            boolean allowedUrl, boolean installable) {
++        return listedInFreshFeed && newerThanBuild && allowedUrl && installable;
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt b/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
+index 1323d06..b7b2f8b 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
++++ b/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
+@@ -12,6 +12,7 @@ import android.net.NetworkCapabilities
+ import android.os.BatteryManager
+ import android.os.PowerManager
+ import android.provider.Settings
++import android.util.Log
+ import androidx.preference.PreferenceManager
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.currentCoroutineContext
+@@ -96,4 +97,59 @@ object PcMaintenance {
+         }
+         false
+     }
++
++    /**
++     * AWAI-4295: resume a feed offer whose apply a reboot cut off. [offers] is the fresh
++     * feed; an empty or changed feed withdraws the offer. Returns true to retry later.
++     */
++    internal suspend fun resumeInterrupted(
++        application: UpdaterApplication,
++        offers: List<Update>,
++    ): Boolean = withContext(Dispatchers.IO) {
++        val storage = PreferenceManager.getDefaultSharedPreferences(application)
++        val id = storage.getString(ABUpdateInstaller.PREF_AB_RESUME_PENDING, null)
++            ?: return@withContext false
++        val drop = { storage.edit().remove(ABUpdateInstaller.PREF_AB_RESUME_PENDING).commit() }
++
++        val offer = offers.firstOrNull { it.downloadId == id }
++        if (!isSupported || offer == null ||
++            !AbResumePolicy.hasAttemptsLeft(ABUpdateInstaller.resumeAttempts(application, id)) ||
++            !AbResumePolicy.canResumeOffer(
++                true, offer.timestamp > DeviceInfoUtils.buildDateTimestamp,
++                PcPackagePolicy.isAllowed(offer.downloadUrl, offer.downloadId),
++                InstallUtils.canInstall(offer),
++            )
++        ) {
++            Log.i(TAG, "Not resuming the interrupted offer")
++            drop()
++            return@withContext false
++        }
++
++        val prefs = application.userPreferencesRepository
++        if (!prefs.canRunAutomaticPcMaintenance() || !canMaintain(application)) {
++            return@withContext true
++        }
++        val controller = UpdaterController.getInstance(application)
++        controller.awaitStoredUpdates()
++        if (controller.isBusy) return@withContext true
++        val installer = ABUpdateInstaller.getInstance(application, controller, prefs)
++        val context = currentCoroutineContext()
++        val stillAllowed = {
++            context.ensureActive()
++            runBlocking { prefs.canRunAutomaticPcMaintenance() } && canMaintain(application)
++        }
++        drop()
++        val local = controller.getUpdate(id)
++        if (local != null && local.hasFullyDownloadedPackage()) {
++            installer.resumeDownloadedPackage(id, id)
++        } else if (InstallUtils.canStreamUpdate(offer, true) &&
++            offer.payloadPropertiesSize in 1L..65_536L &&
++            ABUpdateInstaller.recordResumeAttempt(application, id)
++        ) {
++            installer.installAutomaticStreaming(offer, stillAllowed)
++        }
++        false
++    }
++
++    private const val TAG = "PcMaintenance"
+ }
+diff --git a/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java b/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java
+index 8626bb3..02756e5 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java
++++ b/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java
+@@ -28,6 +28,8 @@ import java.util.List;
+ import java.util.Map;
+ import java.util.Set;
+ import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.CountDownLatch;
++import java.util.concurrent.TimeUnit;
+ 
+ public class UpdaterController {
+ 
+@@ -52,6 +54,7 @@ public class UpdaterController {
+ 
+     private int mActiveDownloads = 0;
+     private final Set<String> mVerifyingUpdates = new HashSet<>();
++    private final CountDownLatch mStoredUpdatesLoaded = new CountDownLatch(1);
+ 
+     public static synchronized UpdaterController getInstance(Context context) {
+         if (sUpdaterController == null) {
+@@ -73,13 +76,28 @@ public class UpdaterController {
+         mContext = context.getApplicationContext();
+ 
+         new Thread(() -> {
+-            Utils.cleanupDownloadsDir(context, userPreferencesRepository);
+-            for (Update update : mUpdatesLocalDataSource.getUpdates()) {
+-                addUpdate(update, false);
++            try {
++                Utils.cleanupDownloadsDir(context, userPreferencesRepository);
++                for (Update update : mUpdatesLocalDataSource.getUpdates()) {
++                    addUpdate(update, false);
++                }
++            } finally {
++                mStoredUpdatesLoaded.countDown();
+             }
+         }).start();
+     }
+ 
++    // AWAI-4295: a resume after boot needs the updates stored before the reboot.
++    void awaitStoredUpdates() {
++        try {
++            if (!mStoredUpdatesLoaded.await(30, TimeUnit.SECONDS)) {
++                Log.w(TAG, "Stored updates are still loading");
++            }
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++        }
++    }
++
+     private static class DownloadEntry {
+         Update mUpdate;
+         DownloadClient mDownloadClient;
+diff --git a/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java b/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java
+index 58eb810..d47ba06 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java
++++ b/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java
+@@ -247,6 +247,11 @@ public class UpdaterService extends Service {
+         return ABUpdateInstaller.isInstallingUpdate(this) ? START_STICKY : START_NOT_STICKY;
+     }
+ 
++    // AWAI-4295: true while an A/B apply marker survives a reboot.
++    public static boolean hasInterruptedAbInstall(Context context) {
++        return ABUpdateInstaller.hasInstallMarker(context);
++    }
++
+     public UpdaterController getUpdaterController() {
+         return mUpdaterController;
+     }
+diff --git a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
+index b720df5..3d427e8 100644
+--- a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
++++ b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
+@@ -37,17 +37,22 @@ class UpdatesCheckWorker(
+ ) : CoroutineWorker(context, params) {
+     override suspend fun doWork(): Result {
+         val followUp = inputData.getBoolean(MAINTENANCE_FOLLOW_UP, false)
++        val resume = inputData.getBoolean(RESUME_INTERRUPTED, false)
+         return try {
+             val application = applicationContext as UpdaterApplication
+             var offers = emptyList<Update>()
+             val fetchedAt = application.updatesRepository.fetchUpdates { offers = it }
+             if (fetchedAt != null) {
+                 application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
++                if (resume) {
++                    val pending = PcMaintenance.resumeInterrupted(application, offers)
++                    return if (pending && runAttemptCount < 6) Result.retry() else Result.success()
++                }
+                 if (followUp || inputData.getBoolean(PERIODIC, false)) {
+                     val pending = PcMaintenance.run(application, offers, allowNewUpdate = !followUp)
+                     if (followUp && pending && runAttemptCount < 6) return Result.retry()
+                 }
+-            } else if (followUp && runAttemptCount < 6) {
++            } else if ((followUp || resume) && runAttemptCount < 6) {
+                 return Result.retry()
+             }
+             Result.success()
+@@ -55,7 +60,7 @@ class UpdatesCheckWorker(
+             throw e
+         } catch (e: Exception) {
+             Log.e(TAG, "Update check failed", e)
+-            if (followUp && runAttemptCount >= 6) Result.failure() else Result.retry()
++            if ((followUp || resume) && runAttemptCount >= 6) Result.failure() else Result.retry()
+         }
+     }
+ 
+@@ -64,6 +69,7 @@ class UpdatesCheckWorker(
+ 
+         private const val PERIODIC = "periodic"
+         private const val MAINTENANCE_FOLLOW_UP = "maintenance_follow_up"
++        private const val RESUME_INTERRUPTED = "resume_interrupted"
+         private const val WORK_NAME_ONESHOT = "update_check_oneshot"
+         private const val WORK_NAME_PERIODIC = "update_check_periodic"
+ 
+@@ -102,6 +108,21 @@ class UpdatesCheckWorker(
+             )
+         }
+ 
++        // AWAI-4295: check a fresh feed before a feed offer cut off by a reboot resumes.
++        @JvmStatic
++        fun scheduleInterruptedResume(context: Context) {
++            val request = OneTimeWorkRequestBuilder<UpdatesCheckWorker>()
++                .setInputData(workDataOf(RESUME_INTERRUPTED to true))
++                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 20.minutes.toJavaDuration())
++                .setConstraints(networkConstraints)
++                .build()
++            WorkManager.getInstance(context).enqueueUniqueWork(
++                RESUME_INTERRUPTED,
++                ExistingWorkPolicy.REPLACE,
++                request,
++            )
++        }
++
+         @JvmStatic
+         fun schedulePeriodicCheck(context: Context) {
+             CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
