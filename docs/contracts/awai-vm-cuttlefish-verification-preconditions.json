@@ -1,0 +1,29 @@
+{
+  "schema": "awai-os.cuttlefish-verification-precondition-projection.v1",
+  "source": {
+    "repository": "network-awai/network-awai-apex",
+    "kotobaPath": "ontology/domains/awai-vm-cuttlefish-verification.kotoba",
+    "runtimeContractPath": "docs/awai-vm-cuttlefish-verification-osdk/ontology.mts",
+    "apexCommit": "0b52bc653db03aa0f9219269ee7a9719a43c10ec",
+    "sourceSha256": "5399db121a11e91cca147fb945fd6a8a266919e1308e140aa84229e3684b14e1",
+    "canonicalCid": "bafyreieehamhvhfyvudks67wgn6d2ziat6j3gti6g6dembvu65sz2tjyfq",
+    "ontologySchemaVersion": "awai.network.awai-vm-cuttlefish-verification.osdk.v1"
+  },
+  "preconditionsSha256": "5179dd957ac0b53ce2dd6cd6282db972c3b5bd00abd74dcd3987244da58de456",
+  "preconditions": [
+    {
+      "preconditionId": "cfv:awai-home-recovery-1273",
+      "vmId": "awai-home-recovery-1273",
+      "pinConfigured": false,
+      "userZeroState": "RUNNING_UNLOCKED",
+      "adbProxyVsockCid": 43,
+      "kikenBootstrapRequiresAbsentSnapshot": true,
+      "kikenSnapshotPath": "files/kiken-saito",
+      "kikenBootstrapRequiresApkMainAtLeast": "23ecad8f",
+      "kikenApkRequirementRef": "item 1222: commercial feed allowlist",
+      "kikenBootstrapRequiresReachableHost": "https://yataverse.com",
+      "evidenceState": "precondition",
+      "recordedOn": "2026-12-18"
+    }
+  ]
+}
