@@ -60,12 +60,16 @@ that installation.
    `make-ota`. All fields are optional, but the file may not be empty:
    `minimumBuild` (installed builds below this incremental must update),
    `deadline` (UTC time like `2027-01-31T00:00:00Z` after which the restart is not
-   deferred) and `mandatory` (`true` or `false`). The policy is signed with the
-   manifest. The publisher copies the exact signed manifest and its signature into
-   the offer as `awai_manifest` and `awai_manifest_signature` (base64). A device reads
-   the policy only from a manifest whose signature it verified with the pinned
-   release key, never from other offer fields. The values of these fields are owner
-   decisions; leave the policy out until they are made.
+   deferred), `mandatory` (`true` or `false`) and `deferHours` (AWAI-4295: how many
+   hours, 1 to 720, the restart may wait once the update is ready). Every OTA
+   manifest signs `deferHours`: when the policy file leaves it out, `make-ota` takes
+   it from `android/release-signing/ota-restart-window.json` (168 hours for a normal
+   update, 72 for a `mandatory` one; decided 2026-12-19, AWAI-4295). The policy is
+   signed with the manifest. The publisher copies the exact signed manifest and its
+   signature into the offer as `awai_manifest` and `awai_manifest_signature` (base64).
+   A device reads the policy only from a manifest whose signature it verified with
+   the pinned release key, never from other offer fields. `minimumBuild` and
+   `deadline` remain owner decisions per release; leave them out until they are made.
 
 2. Attach the staged ZIP to a public Awai OS release. For a new release, upload
    to a draft before it is published. Keep published payload names and bytes
