@@ -24,7 +24,7 @@ import {
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const projection = loadPreconditionProjection();
-const precondition = selectPrecondition(projection);
+const precondition = selectPrecondition(projection, "cfv:awai-home-recovery-1273");
 
 interface FakeDevice {
   state: string;
@@ -138,6 +138,15 @@ test("projection matches network-awai-apex when AWAI_APEX_DIR is given", async (
   }
   const live = await buildProjectionFromApex(apex, process.env.AWAI_APEX_REF ?? "origin/main");
   assert.deepEqual(compareProjection(projection, live), []);
+});
+
+test("rows are chosen by id; with several rows no id is refused", () => {
+  assert.throws(() => selectPrecondition(projection), /precondition rows: pass --precondition/);
+  const fresh = selectPrecondition(projection, "cfv:awai-home-fresh-1302");
+  assert.equal(fresh.vmId, "awai-home-fresh-1302");
+  assert.equal(fresh.adbProxyVsockCid, 44);
+  assert.equal(selectPrecondition(projection, "awai-home-recovery-1273").adbProxyVsockCid, 43);
+  assert.throws(() => selectPrecondition(projection, "cfv:nope"), /no CuttlefishVerificationPrecondition/);
 });
 
 test("a hand-edited projection is refused", () => {

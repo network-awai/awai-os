@@ -6,18 +6,25 @@ does not hold.
 
 ## Commands
 
-Real-device run (the Cuttlefish on `gad`; adb serial `127.0.0.1:6520` there):
+Real-device run (the Cuttlefish on `gad`; adb serial `127.0.0.1:6520` there).
+Name the precondition row of the instance; with more than one row the
+preflight refuses to guess:
 
 ```
-node scripts/ci/kiken-saito-delta-gate.mts --device 127.0.0.1:6520
-node scripts/ci/kiken-saito-webview157-gate.mts --device 127.0.0.1:6520
-node scripts/ci/sagi-bougyo-v2-gate.mts --device 127.0.0.1:6520
+node scripts/ci/kiken-saito-delta-gate.mts --device 127.0.0.1:6520 --precondition cfv:awai-home-recovery-1273
+node scripts/ci/kiken-saito-webview157-gate.mts --device 127.0.0.1:6520 --precondition cfv:awai-home-recovery-1273
+node scripts/ci/sagi-bougyo-v2-gate.mts --device 127.0.0.1:6520 --precondition cfv:awai-home-recovery-1273
 ```
+
+| Row | Instance |
+| --- | --- |
+| `cfv:awai-home-recovery-1273` | Cuttlefish instance 1, vsock CID 43 |
+| `cfv:awai-home-fresh-1302` | Cuttlefish instance 2 on its own blank userdata, vsock CID 44 (item 1302) |
 
 The preflight alone, printing its JSON result (exit 0 pass, 1 violation, 2 usage):
 
 ```
-node scripts/ci/kiken-saito-device-preflight.mts --device 127.0.0.1:6520
+node scripts/ci/kiken-saito-device-preflight.mts --device 127.0.0.1:6520 --precondition cfv:awai-home-recovery-1273
 ```
 
 Offline unit tests (CI, `.awai/ci.json`) pass `--offline`. A gate run without

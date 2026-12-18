@@ -4,12 +4,12 @@
     "repository": "network-awai/network-awai-apex",
     "kotobaPath": "ontology/domains/awai-vm-cuttlefish-verification.kotoba",
     "runtimeContractPath": "docs/awai-vm-cuttlefish-verification-osdk/ontology.mts",
-    "apexCommit": "0b52bc653db03aa0f9219269ee7a9719a43c10ec",
-    "sourceSha256": "5399db121a11e91cca147fb945fd6a8a266919e1308e140aa84229e3684b14e1",
-    "canonicalCid": "bafyreieehamhvhfyvudks67wgn6d2ziat6j3gti6g6dembvu65sz2tjyfq",
+    "apexCommit": "ef271a111d9bd9658ad34cae4781e624ffaa9b42",
+    "sourceSha256": "92c7b10fa720915ef7850d21eec8dd4836113c133ea501ffc5115c7b648c706b",
+    "canonicalCid": "bafyreienvyezll3zqrmqkscjirxjlbahfqrck35cwxv6qytacontkpijoy",
     "ontologySchemaVersion": "awai.network.awai-vm-cuttlefish-verification.osdk.v1"
   },
-  "preconditionsSha256": "5179dd957ac0b53ce2dd6cd6282db972c3b5bd00abd74dcd3987244da58de456",
+  "preconditionsSha256": "18cdf57332576bb3fa37aa60453b2cb58e39c3d4a5328e5839b2cd8840f0d58f",
   "preconditions": [
     {
       "preconditionId": "cfv:awai-home-recovery-1273",
@@ -17,6 +17,20 @@
       "pinConfigured": false,
       "userZeroState": "RUNNING_UNLOCKED",
       "adbProxyVsockCid": 43,
+      "kikenBootstrapRequiresAbsentSnapshot": true,
+      "kikenSnapshotPath": "files/kiken-saito",
+      "kikenBootstrapRequiresApkMainAtLeast": "23ecad8f",
+      "kikenApkRequirementRef": "item 1222: commercial feed allowlist",
+      "kikenBootstrapRequiresReachableHost": "https://yataverse.com",
+      "evidenceState": "precondition",
+      "recordedOn": "2026-12-18"
+    },
+    {
+      "preconditionId": "cfv:awai-home-fresh-1302",
+      "vmId": "awai-home-fresh-1302",
+      "pinConfigured": false,
+      "userZeroState": "RUNNING_UNLOCKED",
+      "adbProxyVsockCid": 44,
       "kikenBootstrapRequiresAbsentSnapshot": true,
       "kikenSnapshotPath": "files/kiken-saito",
       "kikenBootstrapRequiresApkMainAtLeast": "23ecad8f",
