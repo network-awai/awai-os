@@ -1190,6 +1190,19 @@ test("AWAI-4378 apply-source-patches: plan, validation, all 14 profiles, and dir
     assert.ok(String(last.scriptRel).endsWith(".py"));
   }
 
+  // The agent-access profile must carry every source that the copied app needs.
+  const repoRoot = path.resolve(import.meta.dirname, "../../../..");
+  const agentAccess = seen.find((entry) => entry.input.profile === "agent-access")?.input;
+  assert.ok(agentAccess);
+  const packaged = Object.keys(agentAccess.files as Record<string, string>).sort();
+  const appRoot = path.resolve(import.meta.dirname, "../agent-access");
+  const appFiles = [
+    ...execFileSync("find", [appRoot, "-type", "f"], { encoding: "utf8" }).trim().split("\n")
+      .map((file) => path.relative(repoRoot, file).replaceAll(path.sep, "/")),
+  ].sort();
+  const appRootRel = "android/desktop/pc-ab-device/agent-access/";
+  assert.deepEqual(packaged.filter((file) => file.startsWith(appRootRel)), appFiles);
+
   // Invalid profile and path traversal refused before touching host
   assert.equal(
     (await exec(["--kind", "apply-source-patches", "--param", "profile=nope", "--param", `srcRoot=${WS}/src`], () => assert.fail("must not run"))).state,
@@ -1204,7 +1217,6 @@ test("AWAI-4378 apply-source-patches: plan, validation, all 14 profiles, and dir
   const root = mkdtempSync(path.join(tmpdir(), "apply-step-test-"));
   const dev = path.join(root, "src/device/mainline/generic");
   mkdirSync(dev, { recursive: true });
-  const repoRoot = path.resolve(import.meta.dirname, "../../../..");
   const patchRel = "android/desktop/target-files/mkbootimg-header-version.patch";
   const scriptRel = "android/desktop/target-files/apply.py";
   const patchText = readFileSync(path.join(repoRoot, patchRel), "utf8");
