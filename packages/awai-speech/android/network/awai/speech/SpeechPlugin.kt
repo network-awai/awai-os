@@ -77,7 +77,10 @@ class SpeechPlugin(private val owner:Activity):Plugin(owner){
    begin(invoke);return
   }
   val keys=if(action=="speak")setOf("action","token","text","botId","sessionId")else setOf("action","token","botId","sessionId")
-  if(action !in setOf("listen","speak","probe")||a.keys().asSequence().toSet()!=keys){invoke.reject("unsupported-speech-operation");return}
+  // AWAI-4477: speak may opt in to parallel VAD barge-in; the flag must be literally true.
+  val requested=a.keys().asSequence().toSet()
+  val bargeIn=action=="speak"&&requested==keys+"bargeIn"&&a.opt("bargeIn")==true
+  if(action !in setOf("listen","speak","probe")||(requested!=keys&&!bargeIn)){invoke.reject("unsupported-speech-operation");return}
   val t=a.optString("token")
   try{active(t);require(a.optString("botId")==boundBot&&a.optString("sessionId")==boundSession);if(!owner.hasWindowFocus())throw IllegalStateException("speech-not-foreground");if(action=="speak")require(a.opt("text") is String&&a.getString("text").isNotBlank()&&a.getString("text").length<=512)}catch(_:Exception){invoke.reject("speech-session-or-input-invalid");return}
   if(!busy.compareAndSet(false,true)){invoke.reject("speech-busy");return}
@@ -87,7 +90,12 @@ class SpeechPlugin(private val owner:Activity):Plugin(owner){
     active(t);val e=engine?:throw IllegalStateException("speech-unavailable")
     val out=when(action){
      "listen"->{check(captureInput().first!=null){"microphone-input-unavailable"};check(++listens<=12);val captured=record(t);val samples=captured.samples;active(t);check(captureInput().first!=null){"microphone-input-unavailable"};val asrAt=SystemClock.elapsedRealtime();val text=if(samples.isEmpty())"" else e.recognize(samples,16000);check(captureInput().first!=null){"microphone-input-unavailable"};result().put("text",text).put("capturedSamples",captured.total).put("recognitionSamples",samples.size).put("sampleRate",16000).put("recognitionMs",SystemClock.elapsedRealtime()-asrAt)}
-     "speak"->{check(++speaks<=24);val audio=e.synthesize(a.getString("text"));active(t);val synthesisMs=SystemClock.elapsedRealtime()-started;play(t,audio.samples,audio.sampleRate);result().put("samples",audio.samples.size).put("sampleRate",audio.sampleRate).put("synthesisMs",synthesisMs)}
+     "speak"->{check(++speaks<=24);val audio=e.synthesize(a.getString("text"));active(t);val synthesisMs=SystemClock.elapsedRealtime()-started
+      if(!bargeIn){play(t,audio.samples,audio.sampleRate);result().put("samples",audio.samples.size).put("sampleRate",audio.sampleRate).put("synthesisMs",synthesisMs)}
+      else{val input=captureInput().first?:throw IllegalStateException("microphone-input-unavailable");val monitor=BargeInMonitor(input){token==t&&!cancelled.get()}
+       try{play(t,audio.samples,audio.sampleRate,monitor)}finally{monitor.stop()}
+       val out=result().put("samples",audio.samples.size).put("sampleRate",audio.sampleRate).put("synthesisMs",synthesisMs).put("bargeIn",monitor.bargedIn).put("echoCanceller",monitor.echoCanceller).put("noiseSuppressor",monitor.noiseSuppressor).put("remoteAudio",false)
+       monitor.stopMs?.let{out.put("bargeInStopMs",it)};monitor.failed?.let{out.put("bargeInMonitor",it)};out}}
      else->{check(++speaks<=24&&++listens<=12);val text="こんにちは。音声の確認です。";val audio=e.synthesize(text);val ttsMs=SystemClock.elapsedRealtime()-started;active(t);val asrAt=SystemClock.elapsedRealtime();val recognized=e.recognize(SpeechEngine.resample16k(audio.samples,audio.sampleRate),16000);result().put("syntheticAudio",true).put("microphoneTested",false).put("text",recognized).put("samples",audio.samples.size).put("sampleRate",audio.sampleRate).put("synthesisMs",ttsMs).put("recognitionMs",SystemClock.elapsedRealtime()-asrAt)}
     }
     active(t);out.put("elapsedMs",SystemClock.elapsedRealtime()-started);owner.runOnUiThread{invoke.resolve(out)}
@@ -125,11 +133,11 @@ class SpeechPlugin(private val owner:Activity):Plugin(owner){
    val out=FloatArray(total);var at=0;for(b in chunks){b.copyInto(out,at);at+=b.size};return Capture(out,total)
   }finally{try{rec.stop()}catch(_:Exception){};rec.release();recorder=null}
  }
- private fun play(t:String,samples:FloatArray,rate:Int){
+ private fun play(t:String,samples:FloatArray,rate:Int,monitor:BargeInMonitor?=null){
   val minimum=AudioTrack.getMinBufferSize(rate,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_FLOAT);check(minimum>0)
   val track=AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
    .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
    .setBufferSizeInBytes(maxOf(minimum,rate/5*4)).setTransferMode(AudioTrack.MODE_STREAM).build();player=track
-  try{check(track.state==AudioTrack.STATE_INITIALIZED);track.play();var at=0;while(at<samples.size){active(t);val n=minOf(2048,samples.size-at);val b=FloatArray(n){samples[at+it].coerceIn(-1f,1f)};val written=track.write(b,0,n,AudioTrack.WRITE_NON_BLOCKING);check(written>=0);if(written==0){Thread.sleep(5);continue};at+=written};while(track.playbackHeadPosition.toLong()<samples.size){active(t);Thread.sleep(10)}}finally{try{track.stop()}catch(_:Exception){};track.release();player=null}
+  try{check(track.state==AudioTrack.STATE_INITIALIZED);track.play();monitor?.start(track);var at=0;while(at<samples.size){active(t);if(monitor?.bargedIn==true)return;val n=minOf(2048,samples.size-at);val b=FloatArray(n){samples[at+it].coerceIn(-1f,1f)};val written=track.write(b,0,n,AudioTrack.WRITE_NON_BLOCKING);check(written>=0);if(written==0){Thread.sleep(5);continue};at+=written};while(track.playbackHeadPosition.toLong()<samples.size){active(t);if(monitor?.bargedIn==true)return;Thread.sleep(10)}}finally{try{track.stop()}catch(_:Exception){};track.release();player=null}
  }
 }

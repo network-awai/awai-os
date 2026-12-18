@@ -3,7 +3,7 @@
     <string name="app_name">エージェントのアクセス</string>
     <string name="settings_summary">同じネットワークの AI エージェントにこのコンピュータを操作させる</string>
     <string name="title">エージェントのアクセス</string>
-    <string name="body">オンにすると、このネットワーク上の AI エージェントがこのコンピュータを完全に操作できます。アプリのインストール、ファイルの読み取り、設定の変更もできます。ペア設定した無線デバッグを使うので、エージェントはここに出るコードを入力する必要があります。他の人に渡す前にオフにしてください。あとで 設定 &gt; システム &gt; エージェントのアクセス で変更できます。</string>
+    <string name="body">オンにすると、このネットワーク上の AI エージェントがこのコンピュータを完全に操作できます。アプリのインストール、ファイルの読み取り、設定の変更もできます。ペア設定した無線デバッグを使うので、エージェントはここに出るコードを入力する必要があります。アクセスは 30 分後、停止を押したとき、または再起動したときに終わります。他の人に渡す前にオフにしてください。あとで 設定 &gt; システム &gt; エージェントのアクセス で変更できます。</string>
     <string name="turn_on">オンにする</string>
     <string name="turn_off">オフにしてエージェントを削除</string>
     <string name="not_now">今はしない</string>
@@ -16,4 +16,8 @@
     <string name="connect_line">adb connect %1$s</string>
     <string name="pair_line">adb pair %1$s %2$s</string>
     <string name="pair_code_only">ペア設定コード: %1$s</string>
+    <string name="lease_on">エージェントのアクセス オン</string>
+    <string name="lease_remaining">あと %1$d 分で終了</string>
+    <string name="lease_stop">停止</string>
+    <string name="lease_channel">エージェントのアクセス</string>
 </resources>
