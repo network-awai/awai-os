@@ -124,8 +124,64 @@ non-exportable Ed25519 node key, or the verifier should also accept P-256, is de
 a device.
 
 Not done here: no device, network, key, signature or ledger is involved. The mailbox Worker is
-C1b-2 (`deploy/awai-mailbox`), the buyer is C1b-4 (below); the Murakumo provider service (C1b-3)
-and on-device evidence are the next units of AWAI-3115.
+C1b-2 (`deploy/awai-mailbox`), the buyer is C1b-4 (below). The owner-internal provider adapter
+and its key-type contract are described under **Owner-internal Android provider adapter
+(C1b-3)** below. On-device evidence is still open.
+
+## Owner-internal Android provider adapter (AWAI-3115, C1b-3)
+
+`host/sanka/provider.cljs` is the transport-neutral provider state machine for the owner-internal
+slice. It reuses `sanka.device` for offer/order/receipt decisions, `sanka.wire` for canonical JSON,
+CIDs, HPKE and signatures, and `sanka.buyer` for the existing outbound HTTPS mailbox calls. It
+does not add a transport or a second cryptographic implementation.
+
+| Function | Responsibility |
+| --- | --- |
+| `consent-record` | Produces the visible offer consent record, including origin, topic, buyers, limits, expiry, value class and `prompt` data category |
+| `publish` / `pause` / `withdraw` | Use `sanka.device/offer-transition`; publishing requires explicit `:person-chose` and pause/withdraw stop future polling |
+| `process-message` | Strictly opens canonical ciphertext, checks owner-internal policy, canonical order CID, expiry, reply topic and same-origin reply, allowlisted buyer, device facts, signer key type and duplicate CID before one model call |
+| `murakumo-inference` | Adapts the injected device-local `packages/awai-inference` client; it never imports network I/O or reads a model directly |
+| `poll-once` / `poll` / `start` | Subscribe outbound to the offer's own HTTPS topic, mark accepted CIDs before inference, and post exactly one sealed result to the reply topic on the same origin |
+
+The Android host supplies battery, charging, thermal, metered-network, active-order and daily-count
+facts from Android APIs, a local inference call and a non-exportable node-key signer. Missing or
+malformed facts are refused by `sanka.device/admit-order`. The signer interface receives the
+canonical receipt bytes and returns a signature; private key material never enters this adapter.
+
+`host/sanka/wire.cljs` defines the versioned receipt signer contract `key-type-contract`:
+version 1 accepts only Ed25519 and P-256 compressed `did:key` values. P-256 is the key type that
+Android Keystore can keep non-exportable. Unknown multicodecs, wrong keys and tampered signatures
+are refused. This is a host-side interoperability decision; accepting P-256 in the standalone
+`tools/verify_receipt.lpy` verifier and generating/using a non-exportable node key on an actual
+Android device remain explicit acceptance gates.
+
+The `network.awai.murakumo` manifest remains without `INTERNET` because its PHI boundary is a
+product rule. The adapter therefore is not wired into that APK. A separate owner-internal Android
+provider component (or an explicitly reviewed bridge with the same isolation) must own the
+outbound mailbox connection and the host-side signer and inference adapters. This slice is not
+installed on a device, does not claim Android acceptance, does not use Tor or a hidden service,
+and is not anonymous, IP-hiding or production-qualified.
+
+```bash
+cd dapps/sanka
+nbb -cp src:host:test/host test/host/provider_test.cljs
+bb --classpath src:test test/run_device_cases.clj
+nbb --classpath src:test test/run_device_cases.cljs
+nbb -cp src:host:test/host test/host/hpke_test.cljs
+nbb -cp src:host:test/host test/host/buyer_test.cljs
+node --test ../../deploy/awai-mailbox/test/mailbox.test.mts
+```
+
+Evidence (2026-12-18, host-side only): provider checks 41 of 41; Babashka and nbb device checks
+154 of 154 each; HPKE RFC 9180 checks 0 failures; buyer checks 25 of 25; mailbox tests 14 of 14.
+The provider suite covers wrong node key, tampered ciphertext and signature, non-allowlisted buyer,
+duplicate order CID, malformed order CID, expired order, wrong reply origin/topic, every device
+limit, pause and withdraw. Each rejected case records zero model calls and produces no post.
+
+Still open: the Android provider component or host bridge that owns outbound HTTPS without
+weakening the Murakumo PHI rule, a real Keystore P-256 node key and hardware-backed signer test,
+P-256 support in the independent receipt verifier, visible native consent UI/foreground lifecycle,
+and real-device acceptance with negative controls.
 
 ## Buyer through the mailbox (AWAI-3115, stage C1b-4)
 

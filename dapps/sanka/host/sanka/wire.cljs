@@ -91,14 +91,51 @@
   (let [raw (js/Buffer.from (.-x (.export public-key #js {:format "jwk"})) "base64url")]
     (str "did:key:z" (base58 (js/Buffer.concat #js [(js/Buffer.from #js [0xed 0x01]) raw])))))
 
-(defn- public-of-did [did]
+(defn- public-of-ed25519 [raw]
+  (when (and raw (= 34 (.-length raw)) (= 0xed (aget raw 0)) (= 0x01 (aget raw 1)))
+    (try (crypto/createPublicKey #js {:key #js {:kty "OKP" :crv "Ed25519"
+                                                :x (.toString (.subarray raw 2) "base64url")}
+                                      :format "jwk"})
+         (catch :default _ nil))))
+
+(defn- public-of-p256 [raw]
+  (when (and raw (= 35 (.-length raw)) (= 0x80 (aget raw 0)) (= 0x24 (aget raw 1))
+             (or (= 0x02 (aget raw 2)) (= 0x03 (aget raw 2))))
+    (try (let [der (js/Buffer.concat #js
+                                    [(js/Buffer.from "3039301306072a8648ce3d020106082a8648ce3d030107032200" "hex")
+                                     (.subarray raw 2)])
+               public (crypto/createPublicKey #js {:key der :format "der" :type "spki"})]
+           (when (= "ec" (.-asymmetricKeyType public)) public))
+         (catch :default _ nil))))
+
+(defn public-of-did
+  "The public key for an explicitly supported did:key.  The current contract accepts the
+  Ed25519 key type used by the provider desk and the compressed P-256 key type emitted by
+  Android Keystore adapters.  Other multicodecs are refused, not guessed."
+  [did]
   (when (and (string? did) (str/starts-with? did "did:key:z"))
     (let [raw (unbase58 (subs did 9))]
-      (when (and raw (= 34 (.-length raw)) (= 0xed (aget raw 0)) (= 0x01 (aget raw 1)))
-        (try (crypto/createPublicKey #js {:key #js {:kty "OKP" :crv "Ed25519"
-                                                    :x (.toString (.subarray raw 2) "base64url")}
-                                          :format "jwk"})
-             (catch :default _ nil))))))
+      (or (public-of-ed25519 raw) (public-of-p256 raw)))))
+
+(defn key-type-contract
+  "The closed receipt-signer key-type contract.  It is versioned with the host protocol so an
+  Ed25519-only verifier and a P-256 Android signer cannot silently disagree."
+  []
+  {:version 1
+   :accepted-did-key-types #{:ed25519 :p256}})
+
+(defn p256-key
+  "A fresh P-256 key for tests and host-side interoperability checks.  Android supplies a
+  non-exportable key through a signer adapter; this helper is not an Android custody path."
+  []
+  (let [pair (crypto/generateKeyPairSync "ec" #js {:namedCurve "prime256v1"})
+        jwk (.export (.-publicKey pair) #js {:format "jwk"})
+        x (js/Buffer.from (.-x jwk) "base64url")
+        y (js/Buffer.from (.-y jwk) "base64url")
+        compressed (js/Buffer.concat #js [(js/Buffer.from #js [(+ 2 (bit-and (aget y (dec (.-length y))) 1))]) x])]
+    {:private (.-privateKey pair)
+     :public (.-publicKey pair)
+     :did (str "did:key:z" (base58 (js/Buffer.concat #js [(js/Buffer.from #js [0x80 0x24]) compressed])))}))
 
 (defn ed25519-key
   "A fresh Ed25519 key as {:private KeyObject :did did:key}."
@@ -112,13 +149,54 @@
   (let [doc (assoc (dissoc document :signature) :signer did)]
     (assoc doc :signature (b64u (crypto/sign nil (canonical doc) private)))))
 
+(defn sign-document-with
+  "Sign a canonical document through a non-exportable signer boundary.  `signer` supplies the
+  did and a sign function over the exact canonical bytes, so private material never needs to
+  enter this namespace or be stored in provider evidence."
+  [signer document]
+  (let [doc (assoc (dissoc document :signature) :signer (:did signer))]
+    (let [signature ((:sign signer) (canonical doc))]
+      (when-not (and (some? signature) (pos? (.-length signature)))
+        (throw (ex-info "signer returned no signature" {})))
+      (assoc doc :signature (b64u signature)))))
+
+(defn p256-signer
+  "A test/host signer for the P-256 path.  It exposes only the same did and sign interface as a
+  Keystore-backed signer; the private key is used only in this helper."
+  [key]
+  {:did (:did key)
+   :sign (fn [bytes] (crypto/sign "sha256" bytes #js {:key (:private key) :dsaEncoding "ieee-p1363"}))})
+
+(defn ed25519-signer [key]
+  {:did (:did key)
+   :sign (fn [bytes] (crypto/sign nil bytes (:private key)))})
+
+(defn did-key-type
+  "The key type selected by the allowlisted multicodec, or nil for an unknown key."
+  [did]
+  (when (and (string? did) (str/starts-with? did "did:key:z"))
+    (let [raw (unbase58 (subs did 9))]
+      (cond
+        (and raw (= 34 (.-length raw)) (= 0xed (aget raw 0)) (= 0x01 (aget raw 1))) :ed25519
+        (and raw (= 35 (.-length raw)) (= 0x80 (aget raw 0)) (= 0x24 (aget raw 1))
+             (or (= 0x02 (aget raw 2)) (= 0x03 (aget raw 2)))) :p256
+        :else nil))))
+
 (defn signature-ok?
-  "True when :signature is good for the Ed25519 did:key named in :signer."
+  "True when :signature is good for a did:key in the explicit key-type contract."
   [document]
   (boolean
-   (when-let [public (public-of-did (:signer document))]
-     (try (crypto/verify nil (canonical (dissoc document :signature)) public (unb64u (str (:signature document))))
-          (catch :default _ false)))))
+   (when (contains? (:accepted-did-key-types (key-type-contract)) (did-key-type (:signer document)))
+     (when-let [public (public-of-did (:signer document))]
+     (try
+       (let [sig (unb64u (str (:signature document)))
+             message (canonical (dissoc document :signature))]
+         (case (.-asymmetricKeyType public)
+           "ed25519" (crypto/verify nil message public sig)
+           "ec" (and (= 64 (.-length sig))
+                     (crypto/verify "sha256" message #js {:key public :dsaEncoding "ieee-p1363"} sig))
+           false))
+       (catch :default _ false))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Sealed messages (ADR 0051 D3): base64url of the encapsulated key followed by the ciphertext,
@@ -156,6 +234,22 @@
         (when-let [plain (hpke/open context empty-aad (.subarray bytes 32))]
           (try {:document (from-json (.toString plain "utf8")) :context context}
                (catch :default _ nil)))))))
+
+(defn open-canonical
+  "Open one sealed message only when its plaintext is the canonical JSON form used by the
+  protocol.  Malformed, duplicate-key, non-canonical and non-base64url input all return nil
+  before application code sees it."
+  [private-raw info message]
+  (when (and (string? message) (re-matches #"[A-Za-z0-9_-]+" message))
+    (try
+      (let [bytes (unb64u message)]
+        (when (> (.-length bytes) 32)
+          (let [context (hpke/setup-receiver (.subarray bytes 0 32) private-raw info)]
+            (when-let [plain (hpke/open context empty-aad (.subarray bytes 32))]
+              (let [document (from-json (.toString plain "utf8"))]
+                (when (.equals plain (canonical document))
+                  {:document document :context context}))))))
+      (catch :default _ nil))))
 
 (defn input-key
   "The key of the receipt's keyed input hash. Only the buyer and the provider can derive it."
