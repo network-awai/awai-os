@@ -1,0 +1,11 @@
+{
+  "schema": "awai-governance-core-pin.v1",
+  "source": "https://github.com/com-junkawasaki/west-manifest",
+  "commit": "d735f0580960e1aec2d205caa2d2ad654700b06a",
+  "path": "docs/process-cycle/ontology/oac",
+  "reason": "Shared governance interfaces (governance-core.kotoba, kotoba/oac/v1) that decision-ontology implements (gov/GovernorDecision). west-manifest is private, so this public repo keeps only the hashes; the module is read at run time from a west-manifest checkout and refused unless every file matches.",
+  "files": {
+    "governance-core.kotoba": "445df7bbff93b3fb7051cdfba0beb09fdf3d28319b1dc8ea740a07c034bc9c3d",
+    "generated/governance-core.types.mts": "965911df2c20a26dcf3af36e323888c3ce941568cf02a3be735ba1d2df47e8c1"
+  }
+}

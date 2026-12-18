@@ -1,4 +1,7 @@
 {
+  // RETIRING (AWAI-4280, ADR 0031 decision 1): the live Worker still runs from this file and its
+  // Durable Object until the owner approves the cutover to the node service in deploy/topic-node.
+  // Do not deploy it again; the cutover deletes the Worker and its Durable Object class.
   // relay.awai.network, in the cloud-kotoba account that holds the awai.network zone.
   "name": "network-awai-relay",
   "account_id": "4da88288dc30d9ee257f319d3c33ecf0",

@@ -12,20 +12,32 @@ import { X509Certificate } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const debug = fileURLToPath(new URL("../src-tauri/gen/android/app/src/debug/", import.meta.url));
-const [command, caFile] = process.argv.slice(2);
+const ALLOWED_DEVNET_CA_SUBJECT = /^CN=Awai devnet (support|compute) CA(?: [0-9]+)?$/;
 
-if (command === "remove") {
-  await rm(debug, { recursive: true, force: true });
-  console.log("removed debug devnet trust overlay");
-} else if (command === "install" && caFile) {
-  const pem = await readFile(caFile, "utf8");
+export function validateDevnetCaPem(pem) {
   const cert = new X509Certificate(pem);
-  if (!cert.ca || !/Awai devnet support CA/.test(cert.subject)) throw Error("not an Awai devnet support CA");
-  await mkdir(path.join(debug, "res/raw"), { recursive: true });
-  await mkdir(path.join(debug, "res/xml"), { recursive: true });
-  await writeFile(path.join(debug, "res/raw/awai_devnet_support_ca.pem"), pem);
-  await writeFile(path.join(debug, "res/xml/awai_devnet_nsc.xml"), `<?xml version="1.0" encoding="utf-8"?>
+  if (!cert.ca || !ALLOWED_DEVNET_CA_SUBJECT.test(cert.subject)) {
+    throw Error("not an Awai devnet support/compute CA");
+  }
+  return cert;
+}
+
+const debug = fileURLToPath(new URL("../src-tauri/gen/android/app/src/debug/", import.meta.url));
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
+  const [command, caFile] = process.argv.slice(2);
+
+  if (command === "remove") {
+    await rm(debug, { recursive: true, force: true });
+    console.log("removed debug devnet trust overlay");
+  } else if (command === "install" && caFile) {
+    const pem = await readFile(caFile, "utf8");
+    const cert = validateDevnetCaPem(pem);
+    await mkdir(path.join(debug, "res/raw"), { recursive: true });
+    await mkdir(path.join(debug, "res/xml"), { recursive: true });
+    await writeFile(path.join(debug, "res/raw/awai_devnet_support_ca.pem"), pem);
+    await writeFile(path.join(debug, "res/xml/awai_devnet_nsc.xml"), `<?xml version="1.0" encoding="utf-8"?>
 <!-- Generated for one EN devnet run (AWAI-3170). Debug builds only; not committed. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
@@ -37,14 +49,15 @@ if (command === "remove") {
     </debug-overrides>
 </network-security-config>
 `);
-  await writeFile(path.join(debug, "AndroidManifest.xml"), `<?xml version="1.0" encoding="utf-8"?>
+    await writeFile(path.join(debug, "AndroidManifest.xml"), `<?xml version="1.0" encoding="utf-8"?>
 <!-- Generated for one EN devnet run (AWAI-3170). Debug builds only; not committed. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:networkSecurityConfig="@xml/awai_devnet_nsc" />
 </manifest>
 `);
-  console.log(`installed debug devnet trust overlay for ${cert.subject} (sha256 ${cert.fingerprint256})`);
-} else {
-  console.error("usage: devnet-trust.mjs install CA.pem | remove");
-  process.exit(2);
+    console.log(`installed debug devnet trust overlay for ${cert.subject} (sha256 ${cert.fingerprint256})`);
+  } else {
+    console.error("usage: devnet-trust.mjs install CA.pem | remove");
+    process.exit(2);
+  }
 }

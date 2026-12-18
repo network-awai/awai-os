@@ -87,10 +87,7 @@ JSON record and refuses to overwrite an existing one.
    digests of the GPT head and tail, the ESP and the LUKS header.
    Repeat with `<after.json> <before.json>` after any later step to prove they did not change.
 3. **Read-only audit boot** (`audit` profile) to confirm the NVMe layout without writes.
-4. **Create the image files** by running `create-images.sh` as root on the Desktop,
-   inside a Live session where the OS partition is mounted read-only at
-   `/mnt/awai-2992-root-audit`. It only creates new regular files; it never
-   formats a block device and refuses if `/awai-android-2992` already exists.
+4. **Create the image files** via fleet-ops `create-persistence-images` ([`../pc-ab-device/osdk/README.md`](../pc-ab-device/osdk/README.md); replaces [`create-images.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/persistence/create-images.sh), AWAI-4377; originally run as root on the Desktop inside a Live session where the OS partition was mounted read-only at `/mnt/awai-2992-root-audit`). It only creates new regular files; it never formats a block device and refuses if the output directory already exists.
 5. **Restore the checkpoint into the new images.** *Not scripted in this
    repository*: the restore used a one-time rewrap with private keys. Check
    the staged result with

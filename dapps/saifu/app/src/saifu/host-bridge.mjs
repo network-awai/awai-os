@@ -4,7 +4,7 @@ export function installSaifuGuestBridge(win) {
   let counter = 0;
   let closed = false;
   const pending = new Map();
-  const selector = Object.freeze({ capability: "awai-wallet", service: "optimism-public-rpc", operation: "read-eth-balance" });
+  const selector = Object.freeze({ capability: "awai-wallet", service: "optimism-public-rpc", operation: "balance.read" });
 
   function receive(event) {
     const data = event.data;

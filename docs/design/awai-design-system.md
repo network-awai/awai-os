@@ -6,6 +6,7 @@ This document collects the rules spread across [interface-principles.md](interfa
 
 - **Precedence:** the architecture, authorization and consent contract in the workspace `AGENTS.md` still governs.
 - **Source of truth:** Figma is the source of truth for screen composition, and code is the source of truth for implemented behavior. Report any difference between them; do not silently make one match the other.
+- **React and Storybook:** [awai-storybook-design.md](awai-storybook-design.md) applies these rules to React apps on awai.network and in Itonami, and to the shared `packages/awai-storybook` foundation. It labels each rule as established, proposal or unverified. It records no owner decision.
 
 ## Figma
 

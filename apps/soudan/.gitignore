@@ -11,3 +11,6 @@
 /src-tauri/gen/android/tauri.settings.gradle
 /src-tauri/gen/android/tauri.build.gradle.kts
 /src-tauri/gen/android/local.properties
+
+/ontology.json
+/sdk/

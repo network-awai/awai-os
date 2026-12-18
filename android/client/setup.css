@@ -1,10 +1,10 @@
-@font-face { font-family:'Awai Setup Noto Sans JP'; src:url('assets/setup-noto-jp.woff2') format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:'Awai Setup Noto Sans JP'; src:url('assets/setup-noto-jp.woff2') format('woff2'); font-weight:min(900,calc(100 + var(--awai-font-weight-adjust,0))) 900; font-display:swap; }
 @layer components {
   .setup-page { font-family:'Awai Setup Noto Sans JP','Noto Sans CJK JP',sans-serif; min-block-size:100dvh; position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,520px) minmax(0,520px); align-content:start; justify-content:start; gap:160px; padding:180px max(32px,calc((100vw - 1216px)/2)) 100px; background:var(--background); }
   .setup-background { position:absolute; inset:0; inline-size:100%; block-size:100%; object-fit:cover; opacity:.17; z-index:-1; pointer-events:none; }
   .setup-context { display:flex; flex-direction:column; align-items:start; gap:24px; }
-  .setup-mark { object-fit:contain; mix-blend-mode:multiply; }
-  .setup-context h1 { font-size:44px; line-height:1.5; font-weight:400; white-space:pre-line; }
+  .setup-mark { object-fit:contain; mix-blend-mode:multiply; filter:brightness(1.05) contrast(1.12); -webkit-mask-image:radial-gradient(closest-side circle at 50% 50%,#000 79%,transparent 100%); mask-image:radial-gradient(closest-side circle at 50% 50%,#000 79%,transparent 100%); }
+  .setup-context h1 { font-size:44px; line-height:1.5; font-weight:min(900,calc(400 + var(--awai-font-weight-adjust,0))); white-space:pre-line; }
   .setup-context.welcome h1 { font-size:52px; }
   .setup-subtitle { font-size:20px; line-height:1.5; }
   .setup-panel { display:flex; flex-direction:column; gap:24px; padding:32px; border-radius:28px; background:var(--surface); margin-block-start:16px; }

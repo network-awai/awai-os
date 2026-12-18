@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the AWAI-4094 integration consumed by the shipping virtio build."""
 
+import ast
 from pathlib import Path
 import re
 import subprocess
@@ -17,19 +18,27 @@ def require(condition, message):
 
 
 def check(kit):
-    apply_script = kit / "pc-ab-device/apply.sh"
+    apply_script = kit / "pc-ab-device/apply.py"
     patch = kit / "pc-ab-device/patches" / PATCH
-    require(apply_script.is_file() and patch.is_file(), f"missing {PATCH} or pc-ab-device/apply.sh")
-    subprocess.run(["sh", "-n", apply_script], check=True, capture_output=True)
+    require(apply_script.is_file() and patch.is_file(), f"missing {PATCH} or pc-ab-device/apply.py")
     route = apply_script.read_text()
-    one = re.search(r"^one\(\) \{[^\n]*\n(.*?)^}", route, re.M | re.S)
+    try:
+        tree = ast.parse(route, filename=str(apply_script))
+    except SyntaxError as exc:
+        raise ValueError(f"malformed python apply script: {exc}") from exc
+    has_git_apply = (
+        '["git", "-C", str(repo), "apply", "--check", str(patch)]' in route
+        and '["git", "-C", str(repo), "apply", str(patch)]' in route
+    )
+    wired_entries = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Tuple) and len(node.elts) == 3:
+            if all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.elts):
+                wired_entries.append((node.elts[0].value, node.elts[1].value, node.elts[2].value))
     require(
-        one and all(line in one[1].splitlines() for line in (
-            '  dir="$src/$1"; patch="$here/patches/$2"',
-            '  git -C "$dir" apply --check "$patch"',
-            '  git -C "$dir" apply "$patch"',
-        )) and re.search(rf"^one {PROJECT} {re.escape(PATCH)} '[^'\n]+'$", route, re.M),
-        f"apply.sh must apply {PATCH} in {PROJECT}",
+        has_git_apply
+        and any(proj == PROJECT and p == PATCH and marker for proj, p, marker in wired_entries),
+        f"apply.py must apply {PATCH} in {PROJECT}",
     )
 
     # Have git validate the unified diff, then inspect additions grouped by file.

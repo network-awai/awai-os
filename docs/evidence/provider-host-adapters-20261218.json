@@ -1,0 +1,68 @@
+{
+  "date": "2026-12-18",
+  "scope": "C1b-3 residual gate: host mailbox transport and device-local inference adapters",
+  "package": "network.awai.providerhost",
+  "boundary": "Separate from zero-INTERNET network.awai.murakumo and network.awai.sanka; fixed HTTPS mailbox origin https://mailbox.awai.network",
+  "implementation": {
+    "mailbox_transport": "ProviderMailboxTransport: HTTPS, fixed origin, no proxy/redirect/alternate origin, 32-lowercase-hex topic, 64-byte to 64-KiB base64url body, 30-second poll bound, one outbound pull, cancel disconnects active pull",
+    "local_inference": "MurakumoLocalInference: local-only injected Boundary, llama.cpp only, 8192 prompt bytes, 256 tokens, 65536 output bytes, no endpoint/socket/proxy argument",
+    "bridge_wiring": "sanka.host/bridge-adapters exposes only post!, subscribe!, infer, signer and seal-private; sanka.bridge and sanka.provider retain validation and decisions"
+  },
+  "tests": {
+    "host_adapter_jvm": {"checks": 24, "failures": 0},
+    "host_lifecycle": {"checks": 26, "failures": 0},
+    "adapter_integration": {"checks": 5, "failures": 0},
+    "bridge": {"checks": 36, "failures": 0},
+    "provider": {"checks": 41, "failures": 0},
+    "provider_host_contract": {"tests": 9, "failures": 0},
+    "android_bridge_contract": {"tests": 6, "failures": 0},
+    "device_cases_nbb": {"checks": 154, "failures": 0},
+    "device_cases_babashka": {"checks": 154, "failures": 0},
+    "device_cases_basilisp": {"checks": 154, "failures": 0},
+    "hpke_vectors": {"failures": 0},
+    "buyer": {"checks": 25, "failures": 0},
+    "verify_receipt": {"checks": 15, "failures": 0},
+    "mailbox": {"tests": 14, "failures": 0}
+  },
+  "local_build": {
+    "command": "python3 android/provider-host/build.py",
+    "artifact": ".agent-output/provider-host/provider-host-debug.apk",
+    "bytes": 33252,
+    "sha256": "22f73664fb76bae4c9b81448d9b28feb4226b39fbf87a9836752eb4e58f9f2d3",
+    "acceptance": "local debug build only; no install or device acceptance"
+  },
+  "commands": [
+    "python3 android/provider-host/build.py",
+    "javac --release 8 -encoding UTF-8 -d .agent-output/provider-host/test-classes android/provider-host/src/network/awai/providerhost/ProviderHostConfig.java android/provider-host/src/network/awai/providerhost/ProviderHostPorts.java android/provider-host/src/network/awai/providerhost/ProviderMailboxTransport.java android/provider-host/src/network/awai/providerhost/MurakumoLocalInference.java android/provider-host/test/HostAdapterTest.java",
+    "java -cp .agent-output/provider-host/test-classes network.awai.providerhost.HostAdapterTest",
+    "python3 -m unittest -v android/provider-host/test/contract_test.py",
+    "python3 -m unittest -v dapps/sanka/test/android_bridge_contract_test.py",
+    "nbb -cp src:host:test/host test/host/host_test.cljs",
+    "nbb -cp src:host:test/host test/host/bridge_test.cljs",
+    "nbb -cp src:host:test/host test/host/provider_test.cljs",
+    "nbb -cp src:host:test/host test/host/adapter_test.cljs",
+    "bb --classpath src:test test/run_device_cases.clj",
+    "nbb --classpath src:test test/run_device_cases.cljs",
+    "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:test basilisp run test/run_device_cases.lpy",
+    "nbb -cp src:host:test/host test/host/hpke_test.cljs",
+    "nbb -cp src:host:test/host test/host/buyer_test.cljs",
+    "PYTHONPATH=src python3 test/verify_receipt_test.py",
+    "node --test deploy/awai-mailbox/test/mailbox.test.mts"
+  ],
+  "open_gates": [
+    "non-exportable Android Keystore P-256 node signer",
+    "native Murakumo Activity/Binder Boundary binding and network.awai.providerhost caller pin",
+    "visible native consent tap by a person",
+    "foreground lifecycle and notification acceptance on Cuttlefish or a physical device",
+    "end-to-end sealed order/receipt delivery",
+    "real-device negative controls"
+  ],
+  "non_claims": [
+    "no Android device installation or acceptance",
+    "no Android Keystore hardware-backed signing claim",
+    "no live mailbox connectivity or production routing claim",
+    "no Tor, hidden-service, anonymity, or IP-hiding claim",
+    "no change to zero-INTERNET Murakumo or Sanka manifests",
+    "no deployment, DNS, route, or production cutover"
+  ]
+}

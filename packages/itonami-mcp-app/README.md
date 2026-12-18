@@ -1,0 +1,23 @@
+# Itonami MCP app (pilot, AWAI-4389)
+
+Connects Awai apps (Tauri APK / desktop apps from Itonami Store) to agent hosts. Install this one package into an
+agent; it offers each connected Awai app's operations as MCP tools and its screens as MCP Apps `ui://` resources.
+Owner decision 2026-12-10; design in `docs/otehon/dapp-package-osdk-design-20261210.md` §6.
+
+- `server.mts`: stdio MCP server (protocol 2025-11-25, no dependencies). Loads the apps in `apps.json`.
+- `plugin.json` + `mcp.json` (agent-plugins.org 1.0.0) and `.claude-plugin/plugin.json` (Claude Code; `claude plugin validate` passes).
+- Writes ask the user through MCP elicitation, naming the app, operation and change. A host that cannot ask gets no writes.
+
+```sh
+node --test test/*.test.mts
+claude --plugin-dir packages/itonami-mcp-app   # from the awai-os checkout
+```
+
+Screens are the Awai app's own UI (AWAI-4390): `apps/yotei/operations/screen.mts` inlines Yotei's index.html, app.js,
+styles and Awai UI into one `ui://network.itonami.yotei/app` file and swaps only the Awai Shell host's storage for the
+app-only tools `yotei_get_state` / `yotei_put_state` (each save asks the user). Needs `packages/awai-ui/dist`, like
+Yotei's own build.
+
+Pilot limits: operations run in this process against a separate state file (`$YOTEI_STATE`), not the installed app's
+data; the plugin runs from an awai-os checkout. Next: device bridge (Android provider, desktop IPC) and the consent
+card in the Awai app's own window.

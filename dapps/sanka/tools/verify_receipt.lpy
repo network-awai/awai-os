@@ -13,12 +13,23 @@
            hashlib
            hmac
            json
+           re
            sys
+           [cryptography.hazmat.primitives.hashes :as hashes]
+           [cryptography.hazmat.primitives.asymmetric.ec :as ec]
            [cryptography.hazmat.primitives.asymmetric.ed25519 :as ed25519]))
 
 (def ^:private base58-alphabet "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz")
 (def ^:private cid-prefix (python/bytes #py [0x01 0xa9 0x02 0x12 0x20]))
 (def ^:private ed25519-prefix (python/bytes #py [0xed 0x01]))
+(def ^:private p256-prefix (python/bytes #py [0x80 0x24]))
+(def ^:private key-type-contract
+  "The version 1 receipt signer contract shared with the host provider."
+  {:version 1 :accepted-did-key-types #{:ed25519 :p256}})
+(def ^:private serialization-module
+  (python/__import__ "cryptography.hazmat.primitives.serialization" ** :fromlist #py ["Encoding" "PublicFormat"]))
+(def ^:private encoding (getattr serialization-module "Encoding"))
+(def ^:private public-format (getattr serialization-module "PublicFormat"))
 
 (defn- read-bytes [path]
   (with-open [f (python/open path "rb")]
@@ -49,36 +60,120 @@
     (instance? python/list value) (mapv from-json value)
     :else value))
 
+(defn- base58-encode
+  "The canonical base58btc text for bytes."
+  [data]
+  (let [bytes (vec data)
+        zeros (count (take-while zero? bytes))
+        n (reduce (fn [acc byte] (+ (* acc 256) byte)) 0 bytes)]
+    (str (apply str (repeat zeros "1"))
+         (loop [value n out []]
+           (if (zero? value)
+             (apply str out)
+             (recur (quot value 58)
+                    (cons (get base58-alphabet (mod value 58)) out)))))))
+
 (defn- base58-decode
-  "The bytes of a base58 string, or nil when a character is not in the alphabet."
+  "The bytes of a base58 string, or nil when it is not canonical base58btc."
   [text]
-  (let [digits (map #(.find base58-alphabet %) (seq text))]
-    (when (every? #(>= % 0) digits)
-      (let [n (reduce (fn [acc d] (+ (* acc 58) d)) 0 digits)
-            size (quot (+ (.bit-length n) 7) 8)
-            zeros (count (take-while #(= % "1") (seq text)))]
-        (.join (python/bytes) #py [(python/bytes zeros) (.to-bytes n size "big")])))))
+  (when (and (string? text) (seq text))
+    (let [digits (map #(.find base58-alphabet %) (seq text))]
+      (when (every? #(>= % 0) digits)
+        (let [n (reduce (fn [acc d] (+ (* acc 58) d)) 0 digits)
+              size (quot (+ (.bit-length n) 7) 8)
+              zeros (count (take-while #(= % "1") (seq text)))
+              decoded (.join (python/bytes) #py [(python/bytes zeros) (.to-bytes n size "big")])]
+          (when (= text (base58-encode decoded))
+            decoded))))))
 
 (defn- slice-bytes [data start end]
   (.__getitem__ data (python/slice start end)))
 
+(defn- did-key-type
+  "The explicit did:key type, or nil for an unknown or non-canonical value."
+  [did]
+  (when (and (string? did) (.startswith did "did:key:z"))
+    (let [raw (base58-decode (subs did 9))]
+      (cond
+        (and raw (= 34 (count raw)) (= (slice-bytes raw 0 2) ed25519-prefix)) :ed25519
+        (and raw (= 35 (count raw)) (= (slice-bytes raw 0 2) p256-prefix)
+             (contains? #{2 3} (aget raw 2))) :p256
+        :else nil))))
+
+(defn- p256-public-key
+  "A compressed P-256 point accepted only when it round-trips to the same did:key bytes."
+  [raw]
+  (let [compressed (slice-bytes raw 2 nil)
+        public (.from-encoded-point ec/EllipticCurvePublicKey (ec/SECP256R1) compressed)
+        canonical (.public-bytes public (getattr encoding "X962") (getattr public-format "CompressedPoint"))]
+    (when (and (= 33 (count compressed))
+               (= compressed canonical))
+      public)))
+
+(defn- public-key-of
+  "The public key for an accepted did:key, or nil for every other value."
+  [did]
+  (when (contains? (:accepted-did-key-types key-type-contract) (did-key-type did))
+    (let [raw (base58-decode (subs did 9))]
+      (try
+        (case (did-key-type did)
+          :ed25519 (let [key-bytes (slice-bytes raw 2 nil)]
+                     (when (= 32 (count key-bytes))
+                       (.from-public-bytes ed25519/Ed25519PublicKey key-bytes)))
+          :p256 (p256-public-key raw)
+          nil)
+        (catch python/Exception _ nil)))))
+
+(defn- base64url-bytes
+  "Strict unpadded base64url bytes, or nil for malformed or non-canonical text."
+  [text]
+  (when (and (string? text)
+             (re/fullmatch #"[A-Za-z0-9_-]+" text))
+    (let [padding (.join "" (repeat (mod (- 4 (mod (count text) 4)) 4) "="))
+          decoded (try (base64/urlsafe-b64decode (str text padding))
+                       (catch python/Exception _ nil))]
+      (when (and decoded
+                 (= text (.rstrip (.decode (base64/urlsafe-b64encode decoded) "ascii") "=")))
+        decoded))))
+
+(defn- der-integer
+  "A positive DER INTEGER with a minimal big-endian body, or nil for zero."
+  [raw]
+  (let [body (vec (drop-while zero? raw))]
+    (when (seq body)
+      (let [body (if (>= (first body) 0x80) (cons 0 body) body)]
+        (concat (python/bytes #py [0x02 (count body)]) body)))))
+
+(defn- p256-signature-bytes
+  "An IEEE P1363 P-256 signature (r || s) as a strict DER signature, or nil."
+  [signature]
+  (let [r (der-integer (slice-bytes signature 0 32))
+        s (der-integer (slice-bytes signature 32 nil))]
+    (when (and r s)
+      (let [body (concat r s)]
+        (.join (python/bytes) #py [(python/bytes #py [0x30 (count body)])
+                                    (python/bytes body)])))))
+
 (defn- signature-ok?
-  "True when the document's signature is good for the did:key that names its signer."
+  "True when the document's signature is good for an explicitly accepted did:key."
   [document]
   (try
     (let [signer (.get document "signer")
-          raw (base58-decode (subs signer (count "did:key:z")))
-          key-bytes (slice-bytes raw 2 nil)
+          key-type (did-key-type signer)
+          public (public-key-of signer)
           unsigned (python/dict (remove (fn [[k _]] (= k "signature")) (.items document)))
           sig (.get document "signature")
-          padding (.join "" (repeat (mod (- 4 (mod (count sig) 4)) 4) "="))
-          signature (base64/urlsafe-b64decode (str sig padding))]
-      (and (= (slice-bytes raw 0 2) ed25519-prefix)
-           (= 32 (count key-bytes))
-           (do (.verify (.from-public-bytes ed25519/Ed25519PublicKey key-bytes)
-                        signature
-                        (canonical unsigned))
-               true)))
+          signature (base64url-bytes sig)
+          message (canonical unsigned)]
+      (boolean
+       (when (and public signature
+                  (contains? (:accepted-did-key-types key-type-contract) key-type))
+         (case key-type
+           :ed25519 (do (.verify public signature message) true)
+           :p256 (when-let [der (and (= 64 (count signature)) (p256-signature-bytes signature))]
+                   (let [algorithm (ec/ECDSA (hashes/SHA256))]
+                     (do (.verify public der message algorithm)
+                         true)))))))
     (catch python/Exception _ false)))
 
 (defn- verify
@@ -106,16 +201,16 @@
      :receipt-cid (cid-of (canonical receipt-json))
      :errors (vec
               (concat
-               (:errors checked-order)
-               (:errors checked-receipt)
+               (get checked-order :errors)
+               (get checked-receipt :errors)
                (when-not (signature-ok? receipt-json) ["verify/signature"])
-               (when-not (= expected-input (:input receipt)) ["verify/input"])
-               (when-not (= (cid-of (canonical (.get choice "message"))) (:output receipt))
+               (when-not (= expected-input (get receipt :input)) ["verify/input"])
+               (when-not (= (cid-of (canonical (.get choice "message"))) (get receipt :output))
                  ["verify/output"])))}))
 
 (defn -main [args]
   (let [result (apply verify args)
-        errors (:errors result)]
+        errors (get result :errors)]
     (println (json/dumps (python/dict #py {"ok" (empty? errors)
                                            "errors" (python/list errors)
                                            "order" (:order-cid result)

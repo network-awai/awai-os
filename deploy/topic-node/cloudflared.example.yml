@@ -1,0 +1,14 @@
+# Example Cloudflare Tunnel ingress for the node that runs both topic services (ADR 0031 D1: Tunnel and
+# DNS only, no Durable Objects or R2). The tunnel ID and credentials are created on the owner's approval;
+# none exist yet. Request logging stays off: the services promise that nothing is logged.
+tunnel: <tunnel-id>
+credentials-file: /etc/cloudflared/<tunnel-id>.json
+loglevel: warn
+ingress:
+  - hostname: relay.awai.network
+    service: http://127.0.0.1:8790
+    originRequest:
+      disableChunkedEncoding: false
+  - hostname: mailbox.awai.network
+    service: http://127.0.0.1:8791
+  - service: http_status:404

@@ -1,0 +1,54 @@
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarLauncherStateController.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarLauncherStateController.java
+index 2ae7ea7..f66fed1 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarLauncherStateController.java
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarLauncherStateController.java
+@@ -40,8 +40,9 @@ import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_A
+ import android.animation.Animator;
+ import android.animation.AnimatorListenerAdapter;
+ import android.animation.AnimatorSet;
+ import android.animation.ObjectAnimator;
++import android.os.Build;
+ import android.os.SystemClock;
+ import android.util.Log;
+ import android.view.animation.Interpolator;
+
+@@ -896,17 +897,25 @@ public class TaskbarLauncherStateController {
+         });
+         animatorSet.play(stashAnimator);
+     }
+
+-    private static boolean shouldShowTaskbar(TaskbarActivityContext activityContext,
++    private boolean shouldShowTaskbar(TaskbarActivityContext activityContext,
+             boolean isInLauncher, boolean isInOverview) {
+-        if (activityContext.showDesktopTaskbarForFreeformDisplay()) {
++        if (activityContext.showDesktopTaskbarForFreeformDisplay()
++                || shouldKeepPinnedTaskbarOnHome()) {
+             return true;
+         }
+
+         return !isInLauncher || isInOverview;
+     }
+
++    private boolean shouldKeepPinnedTaskbarOnHome() {
++        // Show the actual taskbar and its Apps button on the Generic PC desktop.
++        return "Generic_x86_64".equals(Build.DEVICE)
++                && mLauncherState == LauncherState.NORMAL
++                && mControllers.taskbarActivityContext.getTaskbarFeatureEvaluator().isPinned();
++    }
++
+     // Returns whether animated float value needs to be changed to evantualy end up in
+     // `targetValue`.
+     private boolean animatedValueRequiresAnimationTo(AnimatedFloat currentAnimatedValue,
+             float targetValue) {
+@@ -1002,9 +1011,10 @@ public class TaskbarLauncherStateController {
+      *
+      * This refers to the intended state - a transition to this state might be in progress.
+      */
+     public boolean isTaskbarAlignedWithHotseat() {
+-        if (mControllers.taskbarActivityContext.showDesktopTaskbarForFreeformDisplay()) {
++        if (mControllers.taskbarActivityContext.showDesktopTaskbarForFreeformDisplay()
++                || shouldKeepPinnedTaskbarOnHome()) {
+             return false;
+         }
+
+         return mLauncherState.isTaskbarAlignedWithHotseat();

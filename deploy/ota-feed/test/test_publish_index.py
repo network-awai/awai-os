@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import struct
+import subprocess
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -96,7 +97,7 @@ class PublishIndexTest(unittest.TestCase):
                     "Content-Length": "128", "ETag": hashlib.sha256(b"y" * 128).hexdigest(),
                 }),
             ]
-            with self.assertRaisesRegex(ValueError, "differs from the signed ZIP"):
+            with self.assertRaisesRegex(ValueError, "differs from the signed artifact"):
                 publisher.verify_asset(url, hashlib.sha256(b"y" * 128).hexdigest(), 128)
 
     def test_rejects_wrong_range_total(self):
@@ -107,6 +108,49 @@ class PublishIndexTest(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "expected byte range"):
                 publisher.verify_asset(url, "a" * 64, 128)
+
+    def test_rejects_wrong_bytes_at_advertised_nonzero_offset(self):
+        url = f"{publisher.RELEASE}/pilot-1/{'a' * 64}.zip"
+        content = b"x" * 100 + b"original"
+        with patch.object(publisher, "build_opener") as opener:
+            transport = opener.return_value.open
+            transport.side_effect = [
+                response(content[:100], 206, {"Content-Range": "bytes 0-99/108"}),
+                response(b"modified", 206, {"Content-Range": "bytes 100-107/108"}),
+            ]
+            with self.assertRaisesRegex(ValueError, "expected byte range"):
+                publisher.verify_asset(url, hashlib.sha256(content).hexdigest(), len(content),
+                                       [(100, b"original")])
+            self.assertEqual(transport.call_count, 2)
+            self.assertEqual(transport.call_args.args[0].get_header("Range"), "bytes=100-107")
+
+    def test_iso_offer_requires_signed_device_pin_and_verified_download(self):
+        digest = hashlib.sha256(b"installer").hexdigest()
+        with TemporaryDirectory() as scratch:
+            iso = Path(scratch) / f"{digest}.iso"
+            iso.write_bytes(b"installer")
+            url = f"{publisher.RELEASE}/pilot-1/{iso.name}"
+            device = "Generic_x86_64"
+            with patch.object(publisher.subprocess, "run") as run, patch.object(publisher, "verify_asset") as asset:
+                verified = {
+                    "device": device, "files": {iso.name: {"bytes": 9, "sha256": digest}},
+                    "manifest": "signed-bytes", "signature": "signature",
+                }
+                run.return_value.returncode = 0
+                run.return_value.stdout = json.dumps(verified)
+                self.assertEqual(publisher.iso_offer(iso, url, digest, "manifest", "signature", device), [
+                    {"url": url, "manifest": "signed-bytes", "signature": "signature"},
+                ])
+                asset.assert_called_once_with(url, digest, 9)
+                asset.reset_mock()
+                with self.assertRaisesRegex(ValueError, "differs from the target device"):
+                    publisher.iso_offer(iso, url, digest, "manifest", "signature", "virtio_x86_64")
+                with self.assertRaisesRegex(ValueError, "exact release asset URL"):
+                    publisher.iso_offer(iso, url + "?x=1", digest, "manifest", "signature", device)
+                run.return_value.returncode = 1
+                with self.assertRaisesRegex(ValueError, "failed verification"):
+                    publisher.iso_offer(iso, url, digest, "manifest", "signature", device)
+                asset.assert_not_called()
 
     def test_publish_then_withdraw_using_verified_index_metadata(self):
         with TemporaryDirectory() as scratch:
@@ -141,10 +185,60 @@ class PublishIndexTest(unittest.TestCase):
                 publisher, "verify_asset",
             ) as verify_asset, patch.object(publisher, "verify_manifest"):
                 publisher.main()
-                verify_asset.assert_called_once_with(url, digest, size)
+                verify_asset.assert_called_once_with(
+                    url, digest, size, [(payload_offset, payload), (properties_offset, properties)],
+                )
             key = "virtio_x86_64/200"
             asset = json.loads(audit.read_text())[key][0]["files"][0]
             self.assertEqual((asset["url"], asset["sha256"], asset["size"]), (url, digest, size))
+
+            # The Generic path must finish actual Android verification before
+            # using the ZIP or contacting the public artifact origin.
+            generic = [*base[:3], "--device", "Generic_x86_64", "--incr", "200"]
+            generic_args = generic + args + ["--sha256", digest]
+            with patch("sys.argv", generic_args), patch.object(publisher, "verify_manifest"), patch.object(
+                publisher, "verify_asset",
+            ) as verify_asset, patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                with self.assertRaises(SystemExit):
+                    publisher.main()
+                self.assertIn("requires the OTA certificate and target-files", stderr.getvalue())
+                verify_asset.assert_not_called()
+
+            generic_args += [
+                "--ota-certificate", "ota.pem", "--ota-certificate-sha256", "1" * 64,
+                "--target-files", "target.zip", "--target-sha256", "2" * 64,
+            ]
+            with patch("sys.argv", generic_args), patch.object(publisher, "verify_manifest"), patch.object(
+                publisher, "verify_asset",
+            ) as verify_asset, patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                with self.assertRaises(SystemExit):
+                    publisher.main()
+                self.assertIn("requires installed target-files", stderr.getvalue())
+                verify_asset.assert_not_called()
+            generic_args += ["--source-target-files", "installed.zip", "--source-sha256", "3" * 64]
+            for invalid in (subprocess.CalledProcessError(1, "AOSP checker"), {"otaSha256": "0" * 64}):
+                with patch("sys.argv", generic_args), patch.object(publisher, "verify_manifest"), patch.object(
+                    publisher, "verify_asset",
+                ) as verify_asset, patch.object(publisher.updater, "verify_ota") as verify_ota, patch(
+                    "sys.stderr", new_callable=io.StringIO,
+                ) as stderr:
+                    if isinstance(invalid, Exception):
+                        verify_ota.side_effect = invalid
+                        expected_error = "AOSP OTA signature verification failed"
+                    else:
+                        verify_ota.return_value = invalid
+                        expected_error = "different ZIP bytes"
+                    with self.assertRaises(SystemExit):
+                        publisher.main()
+                    self.assertIn(expected_error, stderr.getvalue())
+                    verify_ota.assert_called_once_with(
+                        ota, Path("ota.pem"), "1" * 64, Path("target.zip"), "2" * 64,
+                        Path("installed.zip"), "3" * 64, "check_ota_package_signature",
+                        require_streaming=True, require_mainline_generic=True,
+                        installed_build="200", full_ota=True,
+                    )
+                    verify_asset.assert_not_called()
+                    self.assertNotIn("Generic_x86_64/200", json.loads(audit.read_text()))
 
             # A differently named, otherwise valid archive still has to match the signing-record digest.
             fake = ota.rename(root / f"{'0' * 64}.zip")

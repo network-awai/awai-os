@@ -13,6 +13,14 @@ import gtkdrive  # noqa: E402
 
 
 class KeyPolicy(unittest.TestCase):
+    def test_reboot_shortcut_requires_the_exact_chord(self):
+        chord = keys.CTRL | keys.ALT
+        self.assertTrue(keys.reboot_shortcut("Delete", chord))
+        for name, modifiers in (("Delete", keys.CTRL), ("Delete", keys.ALT), ("Delete", 0),
+                                ("Delete", chord | keys.SHIFT), ("Delete", chord | keys.META),
+                                ("BackSpace", chord), ("F2", chord)):
+            self.assertFalse(keys.reboot_shortcut(name, modifiers))
+
     def test_modified_keys_function_keys_and_menu_keys_are_swallowed(self):
         for name in ("t", "n", "l", "w", "o", "F4", "F1", "F5", "F10", "F11", "F12", "Menu", "Print", "Delete", "BackSpace", "Tab", "Left"):
             self.assertTrue(keys.swallow(name, keys.CTRL), f"Ctrl+{name}")

@@ -1,0 +1,5 @@
+<permissions>
+    <privapp-permissions package="network.awai.installer">
+        <permission name="android.permission.INSTALL_PACKAGES" />
+    </privapp-permissions>
+</permissions>

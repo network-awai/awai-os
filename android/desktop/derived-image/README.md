@@ -55,13 +55,15 @@ The inputs are the pinned PC Live ISO (`isoSha256` in
 [artifacts-20261116.json](../netboot/artifacts-20261116.json)) and the APKs from
 `python3 android/build.py --version 15 --skip-cljs --out <dir>`.
 1. Extract `android-Generic_x86_64/` from the ISO.
-2. On Linux, as root, with `erofs-utils` and `attr` installed, run:
+2. From [`../pc-ab-device/osdk`](../pc-ab-device/osdk/README.md), run the fleet-ops operation `build-derived-images` on gad (root, with `erofs-utils` and `attr`):
 
 ```sh
-sudo bash android/desktop/derived-image/build-images.sh <extracted-dir> <apk-dir> <new-output-dir>
+node fleet-ops.mts plan --kind build-derived-images --issue AWAI-4377 \
+  --param base=<extracted-dir> --param apks=<apk-dir> --param out=<new-output-dir>
+node fleet-ops.mts run --operation <id> --approval <reference> --gate <bot-execution-ontology>/gate.mts
 ```
 
-The script:
+It replaces [`build-images.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/derived-image/build-images.sh) (AWAI-4377). The operation:
 - refuses base images that don't match the pinned digests
 - mounts the originals read-only
 - adds the apps and the property, and rebuilds EROFS with a 4 KiB block size, LZ4HC
@@ -74,22 +76,26 @@ Lima VM on the operator Mac: Ubuntu 24.04 arm64, kernel 6.8, erofs-utils 1.7.1.
 
 ## Signing
 
-The Awai release key is an Ed25519 key in macOS Keychain (service
-`network.awai.os.release-signing.v1`, id `release-2026-11`). It is stored
-this-device-only and not synchronised. Its public key is
-[keys/release-2026-11.pub](../../release-signing/keys/release-2026-11.pub). The key
+The Awai release key is an Ed25519 key in the owner's 1Password (see "Signing
+keys live in 1Password" in [AGENTS.md](../../../AGENTS.md)). The 2026-11-17 run
+below used the first key, `release-2026-11`, which was kept in macOS Keychain and
+is no longer available; its public key
+[keys/release-2026-11.pub](../../release-signing/keys/release-2026-11.pub) still
+verifies that run's manifest. The current key is `release-2026-12`
+([keys/release-2026-12.pub](../../release-signing/keys/release-2026-12.pub)), issued in 1Password on 2026-12-06. The key
 signs the release manifest, which pins every image's size and SHA-256, the base
 pins and the derivation inputs. Android's platform, OTA and AVB keys are a separate
 set that the source build will generate.
 
 ```sh
 xcrun swiftc -O android/release-signing/AwaiReleaseSigner.swift -o <signer>
-node android/release-signing/manifest.mjs make <image-dir> <build-report.json> <full-source-revision> <manifest.json>
-<signer> sign release-2026-11 <manifest.json> > <manifest.json>.sig
-node android/release-signing/manifest.mjs verify <manifest.json> <manifest.json>.sig android/release-signing/keys/release-2026-11.pub [image-dir]
+node android/release-signing/manifest.mts make <image-dir> <build-report.json> <full-source-revision> <manifest.json>
+op read "$AWAI_RELEASE_KEY_REF" | <signer> sign <manifest.json> > <manifest.json>.sig
+node android/release-signing/manifest.mts verify <manifest.json> <manifest.json>.sig android/release-signing/keys/release-2026-11.pub [image-dir]
 ```
 
-Verification needs only the public key. On 2026-11-17 these all behaved as expected:
+`AWAI_RELEASE_KEY_REF` is the 1Password secret reference of the private key field; it is not
+recorded in Git. The owner approves the 1Password prompt. Verification needs only the public key. On 2026-11-17 these all behaved as expected:
 - the signed manifest and all 7 image digests verified
 - an edited manifest failed the signature
 - an image with one changed byte failed its digest
@@ -104,7 +110,7 @@ debuggable APK (`:114-117,239-243`). The v15 APKs' signer is not recorded by thi
 repository's evidence: `awai-manifest.json` pins only their bytes and SHA-256, so the
 signer of those files is unverified here (no APK is present in the working tree to run
 `apksigner verify --print-certs`). The release key does not sign the APKs, and neither do
-the base image's platform/AVB keys: `build-images.sh` only adds app files and the vendor
+the base image's platform/AVB keys: `build-derived-images` (then [`build-images.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/derived-image/build-images.sh)) only adds app files and the vendor
 property, and [tree-diff-20261117.json](evidence/tree-diff-20261117.json) records 6 added
 system paths and `build.prop` as the only vendor change, so the base's
 `framework-res.apk` and its platform signature stay untouched.

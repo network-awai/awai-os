@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check build.py --release with a throwaway key (AWAI-3761). The catalog is signed by the development catalog key
-of the key list (AWAI-3775), so ~/.android/awai-store-dev must hold it.
+of the key list (AWAI-3775), which since key list sequence 3 is in the 21mbp host keychain (android/store_keychain.py).
 
 Creates a PKCS12 keystore with a random password in a temporary directory, builds the hosts with it and
 checks every APK: exactly that signer, not the Android debug identity, not debuggable. Then the refusals.
@@ -25,7 +25,7 @@ def main():
         checks.append({'check': name, 'ok': bool(ok)} | ({'detail': detail} if detail and not ok else {}))
 
     def build(out, extra, env):
-        return subprocess.run([sys.executable, str(ROOT / 'android/build.py'), '--version', '1', '--skip-cljs',
+        return subprocess.run([sys.executable, str(ROOT / 'android/build.py'), '--version', '1', '--skip-cljs', '--in-repo-yotei',
                                '--sdk', str(a.sdk), '--java', str(a.java), '--out', str(out), *extra],
                               capture_output=True, text=True, env=env)
 

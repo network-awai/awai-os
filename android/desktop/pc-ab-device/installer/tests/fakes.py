@@ -89,6 +89,9 @@ class World:
         self.world["disks"][name].update(fields)
         self.save()
 
+    def allow_overwrite(self):
+        (self.media / core.OVERWRITE_SETTING).write_bytes(core.OVERWRITE_VALUE)
+
     def request(self, device="nvme0n1", confirmed=True):
         ident = core.confirm_target(self.host, str(self.media), device)
         return {"device": device, "confirmed": confirmed, "identity": ident}

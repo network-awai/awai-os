@@ -18,11 +18,12 @@ struct Batch {llama_batch_ext*p=nullptr;~Batch(){if(p)llama_batch_ext_free(p);}}
 struct Sampler {llama_sampler*p=nullptr;~Sampler(){if(p)llama_sampler_free(p);}};
 void batch(Batch&b,const llama_token*t,int n,int start){llama_batch_ext_clear(b.p);for(int i=0;i<n;i++){auto index=llama_batch_ext_add_token(b.p,0,t[i]);llama_pos pos=start+i;llama_batch_ext_set_pos(b.p,index,&pos);}llama_batch_ext_set_output_logits(b.p,n-1,true);}
 }
-static jboolean doLoad(JNIEnv*env,jstring file){
+static jboolean doLoad(JNIEnv*env,jstring file,jint nGpuLayers){
  std::unique_lock<std::mutex> guard(lock,std::try_to_lock);if(!guard.owns_lock()){fail(env,"busy");return false;}
  if(model){fail(env,"release-required");return false;}
  std::call_once(initialized,[]{llama_log_set([](ggml_log_level,const char*,void*){},nullptr);llama_backend_init();});
- const char*p=env->GetStringUTFChars(file,nullptr);auto params=llama_model_default_params();params.n_gpu_layers=0;
+ const char*p=env->GetStringUTFChars(file,nullptr);auto params=llama_model_default_params();
+ params.n_gpu_layers=nGpuLayers>0?static_cast<int32_t>(nGpuLayers):0;
  model=llama_model_load_from_file(p,params);env->ReleaseStringUTFChars(file,p);
  if(!model){fail(env,"model-load-failed");return false;}return true;
 }
@@ -58,7 +59,10 @@ static jbyteArray doGenerate(JNIEnv*env,jbyteArray raw,jint count){
 // An exception that left a JNI call would end in std::terminate, whose message (the exception's what())
 // goes to logcat and the tombstone. Both entry points therefore turn every exception into a fixed code.
 extern "C" JNIEXPORT jboolean JNICALL Java_network_awai_murakumo_Engine_load(JNIEnv*env,jclass,jstring file){
- try{return doLoad(env,file);}catch(...){fail(env,"model-load-failed");return false;}
+ try{return doLoad(env,file,0);}catch(...){fail(env,"model-load-failed");return false;}
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_network_awai_murakumo_Engine_loadWithGpuLayers(JNIEnv*env,jclass,jstring file,jint nGpuLayers){
+ try{return doLoad(env,file,nGpuLayers);}catch(...){fail(env,"model-load-failed");return false;}
 }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_network_awai_murakumo_Engine_generate(JNIEnv*env,jclass,jbyteArray raw,jint count){
  try{return doGenerate(env,raw,count);}catch(...){fail(env,"inference-failed");return nullptr;}

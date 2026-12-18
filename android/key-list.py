@@ -5,23 +5,27 @@ The root signs the list; the Store pins only the root public key. Each step is s
 root can stay offline: one person prepares the list text and the facts for a sign request, the root
 holder signs that exact text on the signing machine, and anyone checks the result with public keys only.
 
-  export   --keystore K --alias A [--pass-env NAME] --out role.der
+  export   (--keystore K --alias A [--pass-env NAME] | --keychain LABEL) --out role.der
            Writes a key's public key (X.509 SubjectPublicKeyInfo DER) and prints its SHA-256 (the key ID).
   prepare  --sequence N --catalog-key a.der [...] --pointer-key b.der [...] --out keys.txt
            [--lifetime-days D (default 180, at most 190)] [--issued UNIX_SECONDS]
            Writes the list text and prints the facts for a sign request: its SHA-256, sequence, validity
            and the key IDs per role. Refuses a sequence that is not above the published one.
-  sign     --list keys.txt --expected-sha256 X --keystore K --alias A --pass-env NAME --expected-root ID --out-dir D
+  sign     --list keys.txt --expected-sha256 X (--keystore K --alias A --pass-env NAME | --keychain LABEL)
+           --expected-root ID --out-dir D
            Signs exactly that text with the root and writes D/store-root.der, D/keys.txt, D/keys.sig and
            D/keys-envelope.json (the form published at store/latest/keys-envelope.json). Refuses other text
            or another root, and checks the result with android/client/key-list.js before writing.
   verify   --dir D [--now UNIX_SECONDS]
            Checks D with the Store's rules (android/client/key-list.js) and prints the facts.
 
-Key IDs are the SHA-256 of the SubjectPublicKeyInfo. Passwords are read from the named environment
+--keychain names a key in the 21mbp host keychain (android/store_keychain.py; since key list sequence 3 the
+root, catalog and pointer keys live there and never leave it). Key IDs are the SHA-256 of the SubjectPublicKeyInfo. Passwords are read from the named environment
 variable by SignCatalog, never from the command line. No private key is written by this script.
 """
 import argparse, base64, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+
+import store_keychain
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PUBLISHED = ROOT / 'store/latest/keys-envelope.json'
@@ -91,8 +95,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     e = sub.add_parser('export')
-    e.add_argument('--keystore', type=pathlib.Path, required=True)
-    e.add_argument('--alias', required=True)
+    e.add_argument('--keystore', type=pathlib.Path)
+    e.add_argument('--alias')
+    e.add_argument('--keychain', help='label of a key in the host keychain (android/store_keychain.py)')
     e.add_argument('--pass-env')
     e.add_argument('--out', type=pathlib.Path, required=True)
     p = sub.add_parser('prepare')
@@ -106,8 +111,9 @@ def main():
     s = sub.add_parser('sign')
     s.add_argument('--list', type=pathlib.Path, required=True)
     s.add_argument('--expected-sha256', required=True)
-    s.add_argument('--keystore', type=pathlib.Path, required=True)
-    s.add_argument('--alias', required=True)
+    s.add_argument('--keystore', type=pathlib.Path)
+    s.add_argument('--alias')
+    s.add_argument('--keychain', help='label of a key in the host keychain (android/store_keychain.py)')
     s.add_argument('--pass-env')
     s.add_argument('--expected-root', required=True, help='SHA-256 of the root public key (SubjectPublicKeyInfo)')
     s.add_argument('--out-dir', type=pathlib.Path, required=True)
@@ -116,12 +122,20 @@ def main():
     v.add_argument('--now', type=int)
     a = ap.parse_args()
 
+    if a.cmd in ('export', 'sign') and bool(a.keychain) == bool(a.keystore and a.alias):
+        ap.error('give either --keystore and --alias, or --keychain')
+
+    def role_sign(data, key_out, sig_out, t):
+        if a.keychain:
+            store_keychain.sign(a.keychain, data, key_out, sig_out)
+        else:
+            sign_catalog(t, a.keystore, a.alias, pass_env(a.pass_env, ap), data, key_out, sig_out)
+
     if a.cmd == 'export':
-        env = pass_env(a.pass_env, ap)
         with tempfile.TemporaryDirectory() as t:
             t = pathlib.Path(t)
             (t / 'probe').write_bytes(b'public key export')
-            sign_catalog(t, a.keystore, a.alias, env, t / 'probe', t / 'key.der', t / 'probe.sig')
+            role_sign(t / 'probe', t / 'key.der', t / 'probe.sig', t)
             der = (t / 'key.der').read_bytes()
         a.out.write_bytes(der)
         print(json.dumps({'out': str(a.out), 'keyId': sha256(der)}))
@@ -157,12 +171,11 @@ def main():
             sys.exit('the list is not the text named in the sign request; refusing to sign')
         if not re.fullmatch(r'[a-f0-9]{64}', a.expected_root):
             ap.error('--expected-root takes a lowercase SHA-256')
-        env = pass_env(a.pass_env, ap)
         if a.out_dir.exists() and any(a.out_dir.iterdir()):
             sys.exit('--out-dir must be new or empty')
         with tempfile.TemporaryDirectory() as t:
             t = pathlib.Path(t)
-            sign_catalog(t, a.keystore, a.alias, env, a.list, t / 'store-root.der', t / 'keys.sig')
+            role_sign(a.list, t / 'store-root.der', t / 'keys.sig', t)
             root = (t / 'store-root.der').read_bytes()
             if sha256(root) != a.expected_root:
                 sys.exit(f'the keystore holds root {sha256(root)}, not the expected one; refusing to write')

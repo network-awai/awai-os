@@ -1,6 +1,8 @@
 import argparse
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
+import io
+import json
 from pathlib import Path
 import struct
 import subprocess
@@ -8,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 
 spec = spec_from_file_location("updater_feed", Path(__file__).with_name("updater-feed.py"))
@@ -51,6 +53,168 @@ class UpdaterFeedTest(unittest.TestCase):
                                 updater.verify_target_files(*args)
                         else:
                             self.assertEqual(updater.verify_target_files(*args)["targetFilesSha256"], digest)
+
+    def test_signed_target_files_can_check_exact_preinstalled_apk(self):
+        entry = "PRODUCT/app/AwaiStandardItonami/AwaiStandardItonami.apk"
+        apk = b"expected preinstalled bytes"
+        digest = sha256(apk).hexdigest()
+        with TemporaryDirectory() as directory:
+            package = Path(directory) / "target-files.zip"
+            with ZipFile(package, "w") as archive:
+                archive.writestr(entry, apk)
+            with ZipFile(package) as archive:
+                self.assertEqual(updater.verify_standard_apks(archive, [(entry, digest)]), {entry: digest})
+                for pin, error in (
+                    ((entry, "0" * 64), "digest differs"),
+                    ((entry.replace("Itonami", "Gaka"), digest), "expected one preinstalled APK"),
+                    (("DATA/app/AwaiStandardItonami/AwaiStandardItonami.apk", digest), "invalid preinstalled APK path"),
+                ):
+                    with self.subTest(pin=pin), self.assertRaisesRegex(ValueError, error):
+                        updater.verify_standard_apks(archive, [pin])
+                with self.assertRaisesRegex(ValueError, "duplicate"):
+                    updater.verify_standard_apks(archive, [(entry, digest), (entry, digest)])
+
+    def test_mainline_generic_target_build_requires_complete_ab_inputs(self):
+        dynamic = ("use_dynamic_partitions=true\nsuper_metadata_device=super\n"
+                   "dynamic_partition_list=system vendor system_dlkm vendor_dlkm product\n")
+        entries = {
+            "SYSTEM/build.prop": "ro.product.system.device=Generic_x86_64\n",
+            "META/misc_info.txt": "ab_update=true\navb_enable=true\n",
+            "META/ab_partitions.txt": "boot\nvendor_boot\nvbmeta\nsystem\nvendor\nsystem_dlkm\nvendor_dlkm\nproduct\n",
+            "META/dynamic_partitions_info.txt": dynamic,
+            "VENDOR/apex/com.android.hardware.boot.grub.apex": b"apex",
+            "IMAGES/boot.img": b"ANDROID!",
+            "IMAGES/vendor_boot.img": b"VNDRBOOT",
+            "IMAGES/vbmeta.img": b"AVB0",
+            "IMAGES/system.img": b"system",
+            "IMAGES/vendor.img": b"vendor",
+            "IMAGES/system_dlkm.img": b"system_dlkm",
+            "IMAGES/vendor_dlkm.img": b"vendor_dlkm",
+            "IMAGES/product.img": b"product",
+        }
+        cases = (
+            ({}, None),
+            ({"META/misc_info.txt": "ab_update=false\navb_enable=true\n"}, "expected A/B"),
+            ({"META/misc_info.txt": "ab_update=true\navb_enable=false\n"}, "requires AVB"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"] + "userdata\n"},
+             "protected disk partitions"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"] + "awai_ab_metadata\n"},
+             "protected disk partitions"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"] + "userdata_a\n"},
+             "protected disk partitions"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"] + "awai_boot_state\n",
+              "IMAGES/awai_boot_state.img": b"boot-state"},
+             "protected disk partitions"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"] + "awai_boot_state_b\n",
+              "IMAGES/awai_boot_state_b.img": b"boot-state"},
+             "protected disk partitions"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"] + "super\n"},
+             "protected disk partitions"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"].replace("vbmeta\n", "")},
+             "lacks boot, vendor_boot, vbmeta"),
+            ({"META/ab_partitions.txt": entries["META/ab_partitions.txt"].replace("system_dlkm\n", ""),
+              "META/dynamic_partitions_info.txt": dynamic.replace(" system_dlkm", ""),
+              "IMAGES/system_dlkm.img": None},
+             "required logical partition"),
+            ({"META/dynamic_partitions_info.txt": dynamic.replace(" vendor_dlkm", "")},
+             "single-super partition layout"),
+            ({"META/dynamic_partitions_info.txt": dynamic.replace(" product", " product boot")},
+             "single-super partition layout"),
+            ({"VENDOR/apex/com.android.hardware.boot.grub.apex": None}, "requires the GRUB BootControl"),
+            ({"IMAGES/boot.img": b"UPSTREAM"}, "invalid IMAGES/boot.img header"),
+            ({"IMAGES/product.img": None}, "requires one nonempty IMAGES/product.img"),
+            ({"IMAGES/vendor_dlkm.img": None}, "requires one nonempty IMAGES/vendor_dlkm.img"),
+        )
+        with TemporaryDirectory() as directory:
+            package = Path(directory) / "target-files.zip"
+            for changes, error in cases:
+                with self.subTest(error=error):
+                    with ZipFile(package, "w") as archive:
+                        for name, data in (entries | changes).items():
+                            if data is not None:
+                                archive.writestr(name, data)
+                    digest = sha256(package.read_bytes()).hexdigest()
+                    if error:
+                        with self.assertRaisesRegex(ValueError, error):
+                            updater.target_build(package, digest)
+                    else:
+                        self.assertTrue(updater.is_mainline_generic(updater.target_build(package, digest)))
+
+            publisher = b"-----BEGIN CERTIFICATE-----\nYQ==\n-----END CERTIFICATE-----\n"
+            alternate = b"-----BEGIN CERTIFICATE-----\nYg==\n-----END CERTIFICATE-----\n"
+            for certificates, error in (
+                (None, "expected one bounded system OTA certificate archive"),
+                ([alternate], "does not contain the pinned signing certificate"),
+                ([b"x" * 65536, publisher], "invalid size of system OTA certificates"),
+                ([alternate, publisher], None),
+            ):
+                with self.subTest(certificates=error):
+                    with ZipFile(package, "w") as archive:
+                        for name, data in entries.items():
+                            archive.writestr(name, data)
+                        if certificates is not None:
+                            container = io.BytesIO()
+                            with ZipFile(container, "w", compression=ZIP_DEFLATED) as trust:
+                                for i, certificate in enumerate(certificates):
+                                    trust.writestr(f"cert-{i}.x509.pem", certificate)
+                            archive.writestr(updater.SYSTEM_OTA_CERTIFICATES, container.getvalue())
+                    digest = sha256(package.read_bytes()).hexdigest()
+                    pin = sha256(b"a").hexdigest()
+                    if error:
+                        with self.assertRaisesRegex(ValueError, error):
+                            updater.target_build(package, digest, ota_certificate_sha256=pin)
+                    else:
+                        self.assertTrue(updater.is_mainline_generic(
+                            updater.target_build(package, digest, ota_certificate_sha256=pin)))
+
+    def test_mainline_generic_avb_requires_a_verified_digest_for_each_boot_partition(self):
+        partitions = updater.MAINLINE_GENERIC_AVB | {"vbmeta"}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "target-files.zip"
+            key = root / "release-public.pem"
+            not_public = root / "not-public.pem"
+            key.write_bytes(b"-----BEGIN PUBLIC KEY-----\n")
+            not_public.write_bytes(b"invalid test key envelope\n")
+            with ZipFile(package, "w") as archive:
+                for partition in partitions:
+                    archive.writestr(f"IMAGES/{partition}.img", partition.encode())
+            with ZipFile(package) as archive:
+                with self.assertRaisesRegex(ValueError, "public PEM key"):
+                    updater.verify_mainline_generic_avb(archive, partitions, root, not_public, "avbtool")
+                for missing in (None, "system_dlkm", "vendor_dlkm"):
+                    with self.subTest(missing=missing):
+                        records = [{"name": part, "digest": "" if part == missing else "a1"}
+                                   for part in updater.MAINLINE_GENERIC_AVB]
+                        with patch.object(updater.subprocess, "check_output", side_effect=[
+                            "Algorithm:                SHA256_RSA2048\nFlags:                    0\n",
+                            json.dumps({"partitions": records}),
+                        ]), patch.object(updater.subprocess, "run") as verify, patch.dict(
+                            updater.os.environ, {"ANDROID_SECURE_STORAGE_CMD": "test-only"},
+                        ):
+                            if missing:
+                                with self.assertRaisesRegex(ValueError, f"lacks digests for: {missing}"):
+                                    updater.verify_mainline_generic_avb(archive, partitions, root, key, "avbtool")
+                            else:
+                                updater.verify_mainline_generic_avb(archive, partitions, root, key, "avbtool")
+                            self.assertEqual(verify.call_args.args[0], [
+                                "avbtool", "verify_image", "--image", str(root / "vbmeta.img"), "--key", str(key),
+                            ])
+                            self.assertTrue(verify.call_args.kwargs["check"])
+                            self.assertNotIn("ANDROID_SECURE_STORAGE_CMD", verify.call_args.kwargs["env"])
+
+    def test_mainline_generic_feed_rejects_an_ota_with_another_device_identity(self):
+        with TemporaryDirectory() as directory:
+            package = Path(directory) / "update.zip"
+            url = f"https://release.example/files/{package.name}"
+            with ZipFile(package, "w") as archive:
+                archive.writestr("META-INF/com/android/metadata", "ota-type=AB\n"
+                                 "pre-device=virtio_x86_64|Generic_x86_64\npost-timestamp=1800000000\n")
+                archive.writestr("payload.bin", b"fixture")
+                archive.writestr("payload_properties.txt", b"fixture")
+            digest = sha256(package.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "expected OTA device identity Generic_x86_64"):
+                updater.make_index(package, url, digest, "Generic_x86_64", "RELEASE", "24.0", None)
 
     def test_configuration_is_literal_and_idempotent(self):
         with TemporaryDirectory() as directory:
@@ -130,6 +294,61 @@ class UpdaterFeedTest(unittest.TestCase):
                 verify.return_value.stdout = "Whole package signature VERIFIED\n"
                 with self.assertRaisesRegex(ValueError, "both package and payload"):
                     updater.verify_ota(*args, source, source_sha, "checker")
+
+    def test_generic_publication_enforces_installed_root_rollback_index(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            cert = root / "cert.pem"
+            cert.write_text("-----BEGIN CERTIFICATE-----\nYQ==\n-----END CERTIFICATE-----\n")
+            trust = io.BytesIO()
+            with ZipFile(trust, "w") as archive:
+                archive.writestr("ota.pem", cert.read_bytes())
+
+            def target(name, timestamp, index, location=0):
+                package = root / f"{name}-{index}-{location}.zip"
+                vbmeta = bytearray(256)
+                vbmeta[:4] = b"AVB0"
+                struct.pack_into(">QII", vbmeta, 112, index, 0, location)
+                with ZipFile(package, "w") as archive:
+                    archive.writestr("META/misc_info.txt", "ab_update=true\n")
+                    archive.writestr("SYSTEM/build.prop", "ro.product.system.device=Generic_x86_64\n"
+                                     f"ro.build.fingerprint={name}\nro.build.version.incremental={name}\n"
+                                     f"ro.build.date.utc={timestamp}\n")
+                    archive.writestr(updater.SYSTEM_OTA_CERTIFICATES, trust.getvalue())
+                    archive.writestr("IMAGES/vbmeta.img", vbmeta)
+                return package, sha256(package.read_bytes()).hexdigest()
+
+            source = target("old", 10, 5)
+            ota = root / "ota.zip"
+            for full in (True, False):
+                with ZipFile(ota, "w") as archive:
+                    prebuild = "" if full else "pre-build=old\npre-build-incremental=old\n"
+                    archive.writestr("META-INF/com/android/metadata",
+                                     "ota-type=AB\npre-device=Generic_x86_64\n"
+                                     f"{prebuild}post-build=new\npost-build-incremental=new\npost-timestamp=20\n")
+                    archive.writestr("payload.bin", b"fixture")
+                with patch.object(updater, "verify_mainline_generic_ab"), patch.object(updater.subprocess, "run") as verify:
+                    verify.return_value.stdout = "Whole package signature VERIFIED\nPayload signatures VERIFIED\n"
+                    for index, location, installed, error in (
+                        (3, 0, "old", "below installed index 5"),
+                        (5, 1, "old", "location 0"),
+                        (5, 0, "different", "do not match the OTA feed build"),
+                        (5, 0, "old", None),
+                    ):
+                        with self.subTest(full=full, index=index, location=location, installed=installed):
+                            args = (ota, cert, sha256(b"a").hexdigest(), *target("new", 20, index, location),
+                                    *source, "checker")
+                            options = dict(require_mainline_generic=True, installed_build=installed, full_ota=full)
+                            if error:
+                                with self.assertRaisesRegex(ValueError, error):
+                                    updater.verify_ota(*args, **options)
+                                verify.assert_not_called()
+                            else:
+                                receipt = updater.verify_ota(*args, **options)
+                                self.assertTrue(receipt["payloadVerified"])
+                                self.assertEqual((receipt["installedRootAvbRollbackIndex"],
+                                                  receipt["targetRootAvbRollbackIndex"]), (5, 5))
+                                verify.assert_called_once()
 
     def test_index_binds_ota_to_digest_device_and_source(self):
         with TemporaryDirectory() as directory:

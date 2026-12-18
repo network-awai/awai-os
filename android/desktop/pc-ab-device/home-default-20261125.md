@@ -243,7 +243,7 @@ Verified on 2026-11-25 (this change):
   paths: fresh repository with the pinned `device-common.mk`, `git apply --check` clean,
   applied (`awai-apps/{Android.mk,product.mk,verify-apks.sh}`), reverse-check clean
 - `sh -n android/desktop/pc-ab-device/apply.sh`,
-  `bash -n android/desktop/derived-image/build-images.sh`
+  `bash -n` on [`android/desktop/derived-image/build-images.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/derived-image/build-images.sh) (since replaced by fleet-ops `build-derived-images`, AWAI-4377)
 - `python3 android/build.py` remains importable; the generated Home manifest's HOME filter
   has no `android:priority` and the LAUNCHER filter is unchanged
 - `python3 -m unittest test_home_apps` (26 checks, `android/desktop/pc-ab-device`):
@@ -271,7 +271,7 @@ Not verified (no AOSP build, VM or device was run):
 
 ## Procedure for the unverified checks
 
-Use the derived image (`build-images.sh` output) with tmpfs `/data`, or the AWAI-3061
+Use the derived image (fleet-ops `build-derived-images` output; formerly [`build-images.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/derived-image/build-images.sh)) with tmpfs `/data`, or the AWAI-3061
 source build when a reproducible one exists; record which one.
 
 1. **Signing guard (source build).** In the patched checkout, each of these must stop
@@ -290,7 +290,7 @@ source build when a reproducible one exists; record which one.
    --out <dir>`) and the derived image, then confirm the image contains
    `/system/product/app/AwaiHome` and `AwaiStore` and **no** `AwaiYotei`. Pass:
    `adb shell ls /system/product/app` shows exactly the two new directories, and
-   `build-images.sh` reports no missing APK.
+   fleet-ops `build-derived-images` reports no missing APK.
 3. **x86_64 boot.** Boot the image in a QEMU x86_64 VM with tmpfs `/data`. Pass:
    `sys.boot_completed=1`, `pm list packages | grep network.awai` shows
    `network.awai.home` and `network.awai.store`, and no crash entries for either.

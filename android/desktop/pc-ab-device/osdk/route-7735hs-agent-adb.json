@@ -1,0 +1,302 @@
+{
+  "routeId": "route-7735hs-agent-adb",
+  "issueKey": "AWAI-4349",
+  "ownerPenaltyHours": 1,
+  "current": "unit",
+  "goal": "adb-open",
+  "states": {
+    "unit": "A 7735HS unit (609cbf now, or the next fleet unit) that needs an agent adb channel",
+    "setup-done": "setup wizard finished",
+    "wifi-joined": "on Wi-Fi (Android wireless debugging binds to Wi-Fi only, b/373819573)",
+    "devopts-on": "Developer options on (7 taps on the build number: clicks, not keys)",
+    "wd-on": "Wireless debugging on",
+    "wd-endpoint": "the Wi-Fi IP:port and the pairing port are known to the agent",
+    "adb-paired": "gad's adb key is paired with the unit",
+    "adb-open": "adb from gad works (goal)",
+    "factory-125": "a factory raw image of signed 1796450125 is composed and pinned on the fleet server",
+    "factory-prov": "a factory raw image of a fleet-provisioned variant (Agent access in the wizard, wired adb gated by Agent access) is composed and pinned",
+    "pxe-armed": "the unit's MAC is in pxe-hosts.json and the owner's wipe approval names its current disk GUID",
+    "installed-125": "the PXE installer wrote and read back factory-125; first boot reached Android",
+    "installed-prov": "the PXE installer wrote and read back factory-prov; first boot reached Android",
+    "wizard-agent-125": "wizard done on 125 with the Agent access step accepted on screen by the owner",
+    "wizard-agent-prov": "wizard done on the provisioned variant with the Agent access step accepted on screen by the owner",
+    "clicks-work": "Comet mouse clicks register in Android, so owner click steps become agent steps",
+    "pxe-armed-prov": "the unit's MAC is in pxe-hosts.json and the owner's wipe approval names its disk GUID (provisioned image)",
+    "c-setup": "wizard done (clicks work)",
+    "c-wifi": "on Wi-Fi (clicks work)",
+    "c-wd": "wireless debugging on, endpoint read by the agent (clicks work)",
+    "b-wifi": "125 reinstalled, Agent access accepted, on Wi-Fi",
+    "b-wd": "Agent access turned on wireless debugging; endpoint known"
+  },
+  "edges": [
+    {
+      "actionId": "A-comet-setup",
+      "from": "unit",
+      "to": "setup-done",
+      "label": "Setup wizard with GLKVM keys (focus order known)",
+      "costHours": 0.5,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "measured 2026-12-08 02:54Z on 609cbf (route-609cbf comet-setup)"
+    },
+    {
+      "actionId": "A-owner-wifi",
+      "from": "setup-done",
+      "to": "wifi-joined",
+      "label": "Owner picks Wi-Fi and types its password",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "the agent never types Wi-Fi PSKs"
+    },
+    {
+      "actionId": "A-owner-devopts",
+      "from": "wifi-joined",
+      "to": "devopts-on",
+      "label": "Owner taps the build number 7 times",
+      "costHours": 0.05,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "clicks from the Comet do not register (web UI, kvmd HTTP, ws: 2026-12-08)"
+    },
+    {
+      "actionId": "A-owner-wd",
+      "from": "devopts-on",
+      "to": "wd-on",
+      "label": "Owner turns on Wireless debugging",
+      "costHours": 0.05,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "owner did this on 609cbf 2026-12-08 03:21Z"
+    },
+    {
+      "actionId": "A-owner-wd-screen",
+      "from": "wd-on",
+      "to": "wd-endpoint",
+      "label": "Owner opens the Wireless debugging screen; the agent reads IP:port from the Comet video",
+      "costHours": 0.05,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "the launcher takes no keys and clicks fail, so the agent cannot open Settings; mDNS from gad/Mac did not find the unit (2026-12-08 03:23Z)"
+    },
+    {
+      "actionId": "A-owner-pair",
+      "from": "wd-endpoint",
+      "to": "adb-paired",
+      "label": "Owner shows the pairing code and runs adb pair on gad (one-time code stays with the owner)",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "Android 11+ wireless debugging needs pairing; the agent does not handle one-time codes"
+    },
+    {
+      "actionId": "A-agent-connect",
+      "from": "adb-paired",
+      "to": "adb-open",
+      "label": "adb connect from gad; record the port",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "measure with gad nmap/adb"
+    },
+    {
+      "actionId": "C-fix-comet-click",
+      "from": "unit",
+      "to": "clicks-work",
+      "label": "Find why Comet clicks do not register (Android mouse settings, HID descriptor, Relative mode in the web UI) and fix it",
+      "costHours": 1.5,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "outcome unknown; keys work, cursor moves, button events are dropped"
+    },
+    {
+      "actionId": "B-compose-125",
+      "from": "unit",
+      "to": "factory-125",
+      "label": "compose-rc-factory.sh with signed target-files-1796450125 and the fresh-TPM GBL; pin sha256 in the fleet json",
+      "costHours": 1.5,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "inputs on gad (staging target-files-1796450125.zip, 2.96 GB); the 117 image was composed 2026-12-07; gad has 56 GiB free and the raw is 32 GiB, so space must be freed first (forest-storage floor 40 GiB)"
+    },
+    {
+      "actionId": "B-arm-pxe",
+      "from": "factory-125",
+      "to": "pxe-armed",
+      "label": "Owner wipe approval for the unit's current disk GUID; the agent adds the MAC to pxe-hosts.json",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "fleet-server.py: only an approved GUID is written; owner approved 609cbf on 2026-12-07 for 117"
+    },
+    {
+      "actionId": "B-pxe-install",
+      "from": "pxe-armed",
+      "to": "installed-125",
+      "label": "Ctrl+Alt+Del from the Comet; PXE installer writes, reads back, reboots; first boot (TPM)",
+      "costHours": 0.3,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "measured 2026-12-07: fetching 12:22:02 -> done 12:26:23 (4.4 min); PXE-first order is what this uses; TPM first boot with the fresh-TPM GBL is unverified on a unit that already has NV indexes"
+    },
+    {
+      "actionId": "B-wizard-agent",
+      "from": "installed-125",
+      "to": "wizard-agent-125",
+      "label": "Wizard with keys; the owner accepts the Agent access step on screen",
+      "costHours": 0.6,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "125 has AwaiAgentAccess (target-files check); the consent is the owner's"
+    },
+    {
+      "actionId": "P-build-variant",
+      "from": "unit",
+      "to": "factory-prov",
+      "label": "Build a fleet variant: Agent access step in the wizard, wired adb (Ethernet) only while Agent access is on, fleet adb key pinned; sign with release keys (delegated signer); compose",
+      "costHours": 8,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "code + build + sign + compose; changes the user-build adb policy (patch virt-common-user-no-adb-tcp), so an owner decision on security is required"
+    },
+    {
+      "actionId": "P-arm-pxe",
+      "from": "factory-prov",
+      "to": "pxe-armed-prov",
+      "label": "Owner wipe approval for the disk GUID; MAC to pxe-hosts.json",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "same as B-arm-pxe"
+    },
+    {
+      "actionId": "P-pxe-install",
+      "from": "pxe-armed-prov",
+      "to": "installed-prov",
+      "label": "PXE install and first boot",
+      "costHours": 0.3,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "measured 4.4 min write on 2026-12-07"
+    },
+    {
+      "actionId": "P-wizard-agent",
+      "from": "installed-prov",
+      "to": "wizard-agent-prov",
+      "label": "Wizard with keys; owner accepts Agent access on screen",
+      "costHours": 0.6,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "consent is the owner's"
+    },
+    {
+      "actionId": "P-wired-adb",
+      "from": "wizard-agent-prov",
+      "to": "adb-open",
+      "label": "adb connect over Ethernet from gad",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "no Wi-Fi, no pairing code"
+    },
+    {
+      "actionId": "C-setup",
+      "from": "clicks-work",
+      "to": "c-setup",
+      "label": "Wizard by the agent",
+      "costHours": 0.5,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "as A-comet-setup"
+    },
+    {
+      "actionId": "C-wifi",
+      "from": "c-setup",
+      "to": "c-wifi",
+      "label": "Owner Wi-Fi password",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "the agent never types PSKs"
+    },
+    {
+      "actionId": "C-devopts-wd",
+      "from": "c-wifi",
+      "to": "c-wd",
+      "label": "Agent: 7 clicks on the build number, Wireless debugging on, read IP:port",
+      "costHours": 0.2,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "needs clicks"
+    },
+    {
+      "actionId": "C-pair",
+      "from": "c-wd",
+      "to": "adb-paired",
+      "label": "Owner pairing code / adb pair",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "one-time code stays with the owner"
+    },
+    {
+      "actionId": "B-wifi",
+      "from": "wizard-agent-125",
+      "to": "b-wifi",
+      "label": "Owner Wi-Fi password",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "125 Agent access needs Wi-Fi (b/373819573)"
+    },
+    {
+      "actionId": "B-agent-wd",
+      "from": "b-wifi",
+      "to": "b-wd",
+      "label": "Agent access enables wireless debugging; agent reads the endpoint",
+      "costHours": 0.1,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "AwaiAgentAccess design; on 609cbf not yet run"
+    },
+    {
+      "actionId": "B-pair",
+      "from": "b-wd",
+      "to": "adb-paired",
+      "label": "Pairing code (unless Agent access pre-authorizes the agent key: unknown)",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "unknown whether AwaiAgentAccess pairs without a code; the safe estimate keeps the owner step"
+    }
+  ],
+  "notes": [
+    "Costs are hours; measured values cite their source, the rest are estimates. Owner penalty 1 h per owner step (TOC: owner time is the constraint).",
+    "Per unit: A and B repeat their owner steps on every unit or reinstall; P pays the build once and then costs P-arm/P-install/P-wizard/P-wired per unit."
+  ],
+  "computed": {
+    "at": "2026-12-08T03:30Z",
+    "tool": "route.mts plan (Dijkstra), one family at a time with the others marked failed in a copy",
+    "weightedHoursPerUnit": {
+      "A-repeat-by-hand": 5.9,
+      "C-fix-clicks-then-agent": 4.45,
+      "B-reinstall-125-pxe": 6.85,
+      "P-provisioned-variant-first-unit": 12.05
+    },
+    "ownerStepsPerUnit": {
+      "A": 5,
+      "C": 2,
+      "B": 4,
+      "P": 3
+    },
+    "steadyStatePerUnit": {
+      "A": 5.9,
+      "C": 2.95,
+      "B": 5.35,
+      "P": 3.05
+    },
+    "breakEven": "P vs A: 9.05 + 3.05N < 5.90N when N >= 4 units; C beats P per unit (2.95 vs 3.05) if the click fix works (outcome unknown)",
+    "now609cbf": "from wd-on: 2.20 h, owner 2 (open the Wireless debugging screen, pairing code), then adb connect",
+    "best": "C-fix-comet-click first (agent, 1.5 h, unknown outcome); if it fails, the planner falls back to A for 609cbf now and P for 4+ units"
+  }
+}

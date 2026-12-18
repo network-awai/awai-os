@@ -1,0 +1,1100 @@
+{
+ "schema": "awai-vm-ci-replacement-plan.v1",
+ "scope": "codex:AWAI-4352",
+ "generatedAt": "2026-12-16",
+ "source": "gh api inventory of owned 4 orgs (mithril-lang and external orgs excluded)",
+ "lanes": {
+  "done": {
+   "title": "Replaced",
+   "action": "Already moved to `.awai/ci.json` + `awai-repo-ci.mts` (status `awai-vm/<job>`). The hosted file is dispatch-only."
+  },
+  "main-sweep": {
+   "title": "Generator osdk-ci.yml",
+   "action": "Removed by the step-3 default-branch migration (`awai-pr-ci.mts migrate-batch`, branch `bot/awai-ci-plane`). Gated by `awai-vm/osdk-check`."
+  },
+  "repo-ci": {
+   "title": "Repo CI on gad",
+   "action": "Port the job steps to `.awai/ci.json` (image `awai-ci-node24:YYYYMMDD`). Dependency install gets reviewed egress, and steps run with `--network none`. Then set the hosted workflow to `workflow_dispatch` only, or delete it."
+  },
+  "awai-vm-scheduled": {
+   "title": "Scheduled job on gad",
+   "action": "Move cron or bot work to an Awai VM scheduled job with an OSDK receipt in the itonami-vm ledger. Pushes go through a normal-commit PR and never a force push."
+  },
+  "awai-vm-cd": {
+   "title": "CD with Handan deploy-gate",
+   "action": "Move to Awai VM CD under `handan-deploy-policy.mts`: deploy-gate, verified rollback and a live HTTP probe. Provisioning credentials or tokens is `requiresOwner: true` and is not done by agents."
+  },
+  "native-image": {
+   "title": "Native or multi-arch image",
+   "action": "Needs a new allowlisted CI image (for example `awai-ci-native:YYYYMMDD` with rust, nix or arm64) or an Awai OS Cuttlefish lane. Add the image to `ALLOWED_IMAGE_RE` first, then port the job like repo-ci."
+  },
+  "mac-host": {
+   "title": "Mac mini Awai VM host",
+   "action": "These workflows have only macOS or Windows runners. They need a Mac mini Awai VM host executor (headless, with no macOS GUI, Keychain or TCC verification). Until that exists, they stay as dispatch-only comparisons."
+  }
+ },
+ "counts": {
+  "repo-ci": 64,
+  "native-image": 24,
+  "awai-vm-cd": 9,
+  "awai-vm-scheduled": 20,
+  "main-sweep": 6,
+  "done": 2,
+  "mac-host": 5
+ },
+ "workflows": [
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-app",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest",
+    "windows-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-app",
+   "workflow": "leftover-jvm-tests.yml",
+   "runners": [
+    "${{ matrix.os }}"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-app",
+   "workflow": "mobile-bundle.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-cd"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-app",
+   "workflow": "otehon-workspace.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isco-2423",
+   "workflow": "regenerate.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-5820",
+   "workflow": "regenerate.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6202",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6202",
+   "workflow": "regenerate.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6310",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6310",
+   "workflow": "regenerate.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6810",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6810",
+   "workflow": "osdk-parity.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6810",
+   "workflow": "regenerate.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-6910-legalsupport",
+   "workflow": "app.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-7810",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-7810",
+   "workflow": "regenerate.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-7830",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-7830",
+   "workflow": "regenerate.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-8299",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-8299",
+   "workflow": "regenerate.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-9499",
+   "workflow": "app.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-cloud-itonami-isic-9499",
+   "workflow": "osdk-parity.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-dougaka",
+   "workflow": "semantic-studio.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-egov",
+   "workflow": "test.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-fumibako",
+   "workflow": "capture.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-global-collection-dashboard",
+   "workflow": "app-host.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-global-collection-dashboard",
+   "workflow": "app.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-global-energy-datoms",
+   "workflow": "contract.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-global-energy-datoms",
+   "workflow": "upstream-drift.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-global-legislation-datoms",
+   "workflow": "contract.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-gyomu-qa",
+   "workflow": "host-publisher.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-cd"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-gyomu-qa",
+   "workflow": "osdk-ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "main-sweep"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-itonami-agent",
+   "workflow": "cron-store-linux-native.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-itonami-agent",
+   "workflow": "notepad-guest-linux-native.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-itonami-agent",
+   "workflow": "oracle-otehon-cljc.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-itonami-registry",
+   "workflow": "pages.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-cd"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-itonami-registry",
+   "workflow": "validate.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-kokyaku",
+   "workflow": "osdk-conformance.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-kumade",
+   "workflow": "osdk-conformance.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-monya",
+   "workflow": "unit.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-mottai",
+   "workflow": "osdk-conformance.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-syachi",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest",
+    "macos-26"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-tsukuru",
+   "workflow": "test.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-ui-review",
+   "workflow": "live-review.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/app-itonami-ui-review",
+   "workflow": "review.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "cloud-itonami/itonami",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest",
+    "macos-15"
+   ],
+   "lane": "done"
+  },
+  {
+   "repo": "cloud-itonami/itonami-agent",
+   "workflow": "cron-store-linux-native.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "cloud-itonami/itonami-agent",
+   "workflow": "foundry-receipt.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-cd"
+  },
+  {
+   "repo": "cloud-itonami/itonami-agent",
+   "workflow": "macos-headless-fixture.yml",
+   "runners": [
+    "macos-26"
+   ],
+   "lane": "mac-host"
+  },
+  {
+   "repo": "cloud-itonami/itonami-agent",
+   "workflow": "macos-public-funds-receipt.yml",
+   "runners": [
+    "macos-26"
+   ],
+   "lane": "mac-host"
+  },
+  {
+   "repo": "cloud-itonami/itonami-agent",
+   "workflow": "macos-turn-preflight.yml",
+   "runners": [
+    "macos-26"
+   ],
+   "lane": "mac-host"
+  },
+  {
+   "repo": "cloud-itonami/itonami-agent",
+   "workflow": "notepad-guest-linux-native.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "cloud-itonami/itonami-agent",
+   "workflow": "oracle-otehon-cljc.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/itonami-agent",
+   "workflow": "otehon-app.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/itonami-lib",
+   "workflow": "app-host.yml",
+   "runners": [
+    "macos-latest"
+   ],
+   "lane": "mac-host"
+  },
+  {
+   "repo": "cloud-itonami/itonami-lib",
+   "workflow": "app.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "cloud-itonami/itonami-lib",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest",
+    "macos-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "com-junkawasaki/ghosthacker",
+   "workflow": "ghost-egg-checks.yml",
+   "runners": [
+    "ubuntu-24.04"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "com-junkawasaki/ghosthacker",
+   "workflow": "torishima-review.yml",
+   "runners": [
+    "ubuntu-24.04"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "com-junkawasaki/webmaster",
+   "workflow": "deploy.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-cd"
+  },
+  {
+   "repo": "com-junkawasaki/west-manifest",
+   "workflow": "agent-rule-ontology.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "com-junkawasaki/west-manifest",
+   "workflow": "osdk-parity.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "kotoba-lang/aiueos",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "kotoba-lang/amu",
+   "workflow": "mac-selfhost-aiueos.yml",
+   "runners": [
+    "macos-15",
+    "ubuntu-24.04-arm",
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "kotoba-lang/amu",
+   "workflow": "native-checked-definition.yml",
+   "runners": [
+    "${{ matrix.runner }}"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "kotoba-lang/amu",
+   "workflow": "native-checked-source.yml",
+   "runners": [
+    "${{ matrix.runner }}"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "kotoba-lang/amu",
+   "workflow": "native-controller-profile.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "kotoba-lang/amu",
+   "workflow": "native-definition-build.yml",
+   "runners": [
+    "${{ matrix.runner }}"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "kotoba-lang/amu",
+   "workflow": "native-definition-cid.yml",
+   "runners": [
+    "${{ matrix.runner }}"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "kotoba-lang/amu",
+   "workflow": "native-definition-graph.yml",
+   "runners": [
+    "${{ matrix.runner }}"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "kotoba-lang/amu",
+   "workflow": "selfhost-native.yml",
+   "runners": [
+    "ubuntu-latest",
+    "ubuntu-24.04-arm",
+    "${{ matrix.runner }}"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "kotoba-lang/app-itonami-dynamics",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "kotoba-lang/app-itonami-global-legislation-datoms",
+   "workflow": "contract.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "kotoba-lang/app-itonami-kaisha",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "kotoba-lang/kotoba-lang",
+   "workflow": "native-site-linux.yml",
+   "runners": [
+    "ubuntu-24.04"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "kotoba-lang/kotoba-lang",
+   "workflow": "native-site-release-observation.yml",
+   "runners": [
+    "ubuntu-24.04"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "kotoba-lang/kotoba-lang",
+   "workflow": "native-typed.yml",
+   "runners": [
+    "macos-latest"
+   ],
+   "lane": "mac-host"
+  },
+  {
+   "repo": "kotoba-lang/kotobase-peer",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "kotoba-lang/murakumo",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "kotoba-lang/murakumo",
+   "workflow": "leftover-jvm.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "kotoba-lang/murakumo",
+   "workflow": "qwen38-runpod-serverless-image.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-cd"
+  },
+  {
+   "repo": "network-awai/app-deai",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-disclosures",
+   "workflow": "check.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-abaki",
+   "workflow": "market-watch.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "network-awai/app-itonami-adserver",
+   "workflow": "cljk-parse.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-adserver",
+   "workflow": "osdk-ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "main-sweep"
+  },
+  {
+   "repo": "network-awai/app-itonami-bunsho",
+   "workflow": "browser-selfhost.yml",
+   "runners": [
+    "macos-15",
+    "ubuntu-24.04"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "network-awai/app-itonami-cloud-itonami-isic-6810",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-cloud-itonami-isic-6810",
+   "workflow": "regenerate.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "network-awai/app-itonami-comet",
+   "workflow": "test.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-egov",
+   "workflow": "test.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-hakkou",
+   "workflow": "verify.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-hibiki",
+   "workflow": "verify.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-hirameki-etz",
+   "workflow": "verify.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-hyokeisan",
+   "workflow": "browser-selfhost.yml",
+   "runners": [
+    "macos-15",
+    "ubuntu-24.04"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "network-awai/app-itonami-kabi",
+   "workflow": "verify.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-kaisha",
+   "workflow": "test.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-ki",
+   "workflow": "verify.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-kinoko",
+   "workflow": "verify.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-kiyome",
+   "workflow": "verify.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-kobo",
+   "workflow": "verify.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-koke",
+   "workflow": "verify.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-legal-entity-collector",
+   "workflow": "test.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-market",
+   "workflow": "market-data-pages.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-cd"
+  },
+  {
+   "repo": "network-awai/app-itonami-market-android",
+   "workflow": "market-pages.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-cd"
+  },
+  {
+   "repo": "network-awai/app-itonami-training",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-tsukuru",
+   "workflow": "test.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-yataverse",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/app-itonami-zuhyo",
+   "workflow": "browser-selfhost.yml",
+   "runners": [
+    "macos-15",
+    "ubuntu-24.04"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "network-awai/app-mailer",
+   "workflow": "osdk-ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "main-sweep"
+  },
+  {
+   "repo": "network-awai/app-world-dynamics",
+   "workflow": "osdk-ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "main-sweep"
+  },
+  {
+   "repo": "network-awai/app-world-observatory",
+   "workflow": "osdk-ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "main-sweep"
+  },
+  {
+   "repo": "network-awai/awai-format",
+   "workflow": "otehon-format.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/awai-fs",
+   "workflow": "osdk-ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "main-sweep"
+  },
+  {
+   "repo": "network-awai/awai-os",
+   "workflow": "nixos-module.yml",
+   "runners": [
+    "ubuntu-24.04",
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "network-awai/awai-os",
+   "workflow": "otehon-network-update.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "network-awai/awai-os",
+   "workflow": "otehon-storage-reboot.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "network-awai/awai-os",
+   "workflow": "sanka-vm-gate.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "network-awai/cloud-itonami",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/cloud-itonami",
+   "workflow": "deploy.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-cd"
+  },
+  {
+   "repo": "network-awai/cloud-itonami",
+   "workflow": "nudge-scan.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "network-awai/cloud-itonami",
+   "workflow": "ux-quality.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/cloud-murakumo-usb-installer",
+   "workflow": "nixos-module.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "network-awai/itonami-sdk",
+   "workflow": "ci.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/network-awai-apex",
+   "workflow": "awai-fs-readiness.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "network-awai/network-awai-apex",
+   "workflow": "otehon-car.yml",
+   "runners": [
+    "ubuntu-latest",
+    "macos-15"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "network-awai/network-awai-apex",
+   "workflow": "otehon-owner-store.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "native-image"
+  },
+  {
+   "repo": "network-awai/nexus-x402",
+   "workflow": "ad-slot-reconciliation.yml",
+   "runners": [
+    "ubuntu-24.04"
+   ],
+   "lane": "awai-vm-scheduled"
+  },
+  {
+   "repo": "network-awai/nexus-x402",
+   "workflow": "osdk-conformance.yml",
+   "runners": [
+    "ubuntu-24.04"
+   ],
+   "lane": "repo-ci"
+  },
+  {
+   "repo": "network-awai/awai-os",
+   "workflow": "cicscd-toc-osdk.yml",
+   "runners": [
+    "ubuntu-latest"
+   ],
+   "lane": "done"
+  }
+ ]
+}

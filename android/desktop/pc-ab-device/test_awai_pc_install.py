@@ -31,6 +31,16 @@ class InstallPreflightTest(unittest.TestCase):
             with self.subTest(names=names), self.assertRaisesRegex(SystemExit, reason):
                 installer.vbmeta_layout([{"name": name} for name in names])
 
+    def test_boot_state_declares_exact_aligned_extent_or_refuses(self):
+        part = {"name": "awai_boot_state", "start": 2048, "end": 4095}
+        self.assertEqual(installer.boot_state_layout([]), [])
+        self.assertEqual(installer.boot_state_layout([part]),
+                         [("awai_boot_state", "awai_boot_state", None, "8300")])
+        for invalid in ([part, part], [{**part, "start": 2049, "end": 4096}],
+                        [{**part, "end": 4094}]):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(SystemExit, "boot state"):
+                installer.boot_state_layout(invalid)
+
     def test_existing_vbmeta_is_protected_even_with_legacy_source(self):
         with TemporaryDirectory() as folder:
             source = Path(folder) / "source.img"

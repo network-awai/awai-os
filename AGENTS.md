@@ -23,6 +23,107 @@ Home, package discovery, Store catalog and distribution verification. Use
 pinned, signed artifacts for OS integrations that need an app binary. See
 [app ownership](docs/app-ownership.md) for the migration and consumer contract.
 
+## 7735HS standard APK publisher signing (owner decision 2026-12-03)
+
+[AWAI-4094](https://linear.app/kotobalabs/issue/AWAI-4094#comment-5a2cda13-24a1-4f6d-9a24-8f3beb4c028d)
+records approval to create new publisher keys for the first release of these
+five Android packages. Use the following stable key roles in the approved
+1Password release vault. Keep one custody record per role and record the
+certificate and first release version separately for each package.
+
+| Android package | Publisher key role |
+| --- | --- |
+| `network.awai.murakumo` | `Awai Android Publisher — Murakumo IPC` |
+| `network.itonami.app` | `Awai Android Publisher — Murakumo IPC` |
+| `network.awai.gaka` | `Awai Android Publisher — Murakumo IPC` |
+| `network.itonami.dougaka` | `Awai Android Publisher — Murakumo IPC` |
+| `network.awai.drive` | `Awai Android Publisher — network.awai.drive` |
+| `network.itonami.syachi` | `Awai Android Publisher — network.itonami.syachi` |
+
+The four Murakumo IPC packages currently share a signer. The
+[Murakumo Android caller check](apps/murakumo/src-tauri/gen/android/app/src/main/java/network/awai/murakumo/Models.kt)
+requires both an allowlisted package and an Android signature match.
+Verify the same signer for Murakumo Net before enabling its model handoff.
+Use a separate role for Drive. Revisit the shared role only after a
+reviewed per-package certificate policy is implemented and tested.
+
+The owner approved the Syachi role on 2026-12-05
+([AWAI-4282](https://linear.app/kotobalabs/issue/AWAI-4282)). Syachi has its own
+role, separate from Drive and the Murakumo IPC packages. The owner creates the
+key and signs the APK with the release script in the Syachi repository.
+
+Approval precedes key creation. Before signing, look up the exact role and
+check the existing release record. Do not generate a replacement just because
+a lookup failed. After key creation, record the role, public certificate
+SHA-256, package ID and first versionCode under AWAI-4094 and in the shipment
+ontology. Keep private material and 1Password item identifiers out of Git,
+Linear and Ontology. Verify the same app signer in the product APK lock,
+the signed F-Droid index and the final product image.
+
+Awai Store (`network.awai.store`) retains its current production APK signer,
+with certificate SHA-256
+`424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5`.
+Keep app publisher signing separate from the F-Droid repository certificate,
+Awai catalog and pointer keys, the OS APK/APEX signer, the 7735HS OTA signing
+certificate and the 7735HS AVB key.
+
+For later updates, use the recorded signer for the exact Android package.
+
+An APK signed by a different key cannot update an old installation without
+a supported, verified signing lineage. Treat any signer rotation or reinstall
+as a separate decision and verify data retention on the affected device.
+
+## 7735HS production F-Droid repository signing (owner decision 2026-12-03)
+
+Use the dedicated `Awai F-Droid Repository — 7735HS Production` role for the signed
+F-Droid v2 index at `https://ota.awai.network/v1/pc/standard-apps/fdroid/repo/`.
+The approved release vault holds the encrypted repository keystore, with alias
+`repository`. The vault readback verified the public certificate SHA-256
+`c20608ffac16c5aacbdb014586b1b9f406c1ff29b2739c1d1f1085ea8f087e4c`.
+Pin this certificate and exact URL in both the production Store and the OS
+privileged AIDL installer. Compare both APK configurations with the signed
+repository and the final 7735HS target-files before activating the feed.
+
+Keep this key separate from the APK publisher keys, the signed Awai catalog
+and pointer, OS APK/APEX, OTA, AVB, and UEFI signing. Keep private material,
+vault item IDs, and build secrets in the approved release custody.
+Preserve the entry for future updates. Lifecycle changes must be reviewed
+against the pins in installed clients before changing repository trust.
+See [the owner decision](https://linear.app/kotobalabs/issue/AWAI-4261#comment-ea510e8d-1d71-467b-87f4-daee5f0b9694).
+
+## Signing keys live in 1Password (owner decision 2026-12-06)
+
+Every Awai signing key is kept in the owner's 1Password: the release manifest
+key (Ed25519), OTA, AVB, UEFI, APK and APEX, F-Droid repository, catalog and
+pointer keys. Do not create or keep a signing key in macOS Keychain, in a file
+or on a build host. The first release manifest key (`release-2026-11`) existed
+only in one Mac's Keychain and could not be found on 2026-12-06
+([AWAI-4304](https://linear.app/kotobalabs/issue/AWAI-4304)); a release was
+blocked on it.
+
+- **Creation.** Owner approval comes first. Let 1Password generate the key
+  (`op item create --category "SSH Key" --ssh-generate-key Ed25519` for an
+  Ed25519 key), so no tool holds the private key at creation. Then record the
+  role, the public key or certificate SHA-256 and the date in Linear and in
+  the shipment ontology.
+- **Use.** A signing command reads the key from 1Password for that one command
+  and pipes it to the signer (`op read ... | <signer> sign <file>`). Never put a
+  private key in a file, an environment variable, a command argument or a log.
+- **Approval.** The release manifest key and the UEFI keys stay in the owner's
+  vault, so each use needs the owner's own 1Password approval. Only the keys the
+  owner copied into the delegated vault are used without a prompt, inside the
+  rules of [delegated signing](android/release-signing/delegated/README.md).
+- **Lookup failure.** Report it. Do not generate a replacement because a
+  lookup failed; a new key is a new owner decision.
+- **Exception.** The 1Password service-account token for delegated signing is
+  kept in macOS Keychain. It is a credential for reaching 1Password, not a
+  signing key, and the owner types it.
+
+`release-2026-11.pub` stays in the repository so that manifests signed in
+November 2026 can still be verified. New manifests use `release-2026-12`,
+issued in the owner's vault on 2026-12-06 (public key
+`android/release-signing/keys/release-2026-12.pub`).
+
 ## Product OS direction — Android AOSP (owner decision 2026-11-17)
 
 Awai OS uses Android AOSP as its product OS for phones and desktop PCs.
@@ -62,6 +163,25 @@ Kotoba/Amu/AIUEOS Native qualification rules.
   recovery require their own evidence. An APK or RAM Live boot is not a ROM,
   persistent install, encryption qualification or accepted device release.
 
+## UI checks run on Cuttlefish (owner decision 2026-12-11, AWAI-4413)
+
+Run the daily screen and input checks of the Awai apps on Cuttlefish on `gad`,
+at 1920x1080 and 160 dpi, with the WebView of the RC under test. The decision is
+recorded in OSDK: `node emulators.mts use --role ui` in
+`android/desktop/pc-ab-device/osdk`. How to start and reach it, and the measured
+comparison, are in [the research record](docs/research/emulator-comparison-20261211.md).
+
+- Use the Android Emulator only for a check that cannot run on Cuttlefish yet,
+  and name that check in the result. Never report its pass as a Cuttlefish pass.
+- Give check scripts their adb serial (`ANDROID_SERIAL`); do not write
+  `emulator-5554` into new ones.
+- The present Cuttlefish image is AOSP 17 with the Awai apps installed, not Awai
+  OS. It does not qualify system settings, the setup wizard, the built-in Store,
+  Secure Boot, OTA or real hardware.
+- Keep QEMU for booting the release image, and check the PC before shipping.
+- On `gad`, change no host settings, leave other sessions' VMs alone, and delete
+  each run's files in `/dev/shm`: one run can leave 10 to 20 GB there.
+
 ## Deprecated: NixOS install route and Murakumo installer
 
 The NixOS desktop boot/install route, the Murakumo NixOS installer, the native
@@ -92,7 +212,7 @@ installs, wire active code to `archive/`, or re-add their workflows.
 
 For Awai OS and Otehon UI work, follow [the design-first contract](docs/otehon/design-first.md).
 Design affected states in Figma before changing UI code, then compare rendered
-screens and verify on the target Android device or emulator. The earlier
+screens and verify on the target Android device or Cuttlefish. The earlier
 requirement to preserve the Core / Apps / System navigation, Manimani workspace
 and docks, and to implement only within the existing shell, is withdrawn (owner
 decision 2026-11-22, AWAI-3770; see Product OS direction above). The

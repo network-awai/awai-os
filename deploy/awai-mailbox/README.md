@@ -5,9 +5,13 @@ buyer ([ADR 0051](https://github.com/network-awai/network-awai-apex/blob/main/do
 D2, [AWAI-3766](https://linear.app/kotobalabs/issue/AWAI-3766)). The phone and the buyer only connect out to it.
 It is a remote protocol service, apart from any app origin.
 
+**Moving off Durable Objects (2026-12-05, [AWAI-4280](https://linear.app/kotobalabs/issue/AWAI-4280)).** ADR 0031 decision 1
+rules Durable Objects out. `mailbox.mts` keeps the same routes and limits in one process on an Awai node
+behind a Cloudflare Tunnel; see [topic-node](../topic-node/README.md). The live Worker below still runs
+until the owner approves the cutover, and `deploy.sh` no longer deploys it.
+
 **Deployed 2026-11-22** on the owner's approval, from main `8c39e92c`: Worker `network-awai-mailbox`, custom
-domain `mailbox.awai.network`, version `7f120f18-c882-406e-9f66-e85fdadc0f7f`. `deploy.sh` still refuses to run
-unless `AWAI_MAILBOX_DEPLOY_APPROVED=yes` is set, so each later deploy needs its own approval.
+domain `mailbox.awai.network`, version `7f120f18-c882-406e-9f66-e85fdadc0f7f`. That Worker uses a Durable Object (`worker.js`, retiring).
 
 | Route | What it does |
 | --- | --- |
@@ -27,11 +31,12 @@ The same two ntfy routes as `relay.awai.network`, with limits for orders instead
 cannot tell an order from a result and opens neither; `sanka.device` checks what the host opened.
 
 ```bash
-node --test test/mailbox.test.mjs
+node --test test/mailbox.test.mts
 ```
 
-The tests run the Worker in Node with an in-memory Durable Object and mocked timers. `MAILBOX_WORKER=<file>`
-runs them against another worker file.
+The tests run `mailbox.mts` in Node with mocked timers, as it runs on the node. `MAILBOX_MODULE=<file>`
+runs them against another module; the negative controls of 2026-12-05 are in
+[topic-node](../topic-node/README.md). The evidence below is for the Worker of 2026-11-22.
 
 Evidence (2026-11-22, Apple M1 Max, macOS, Node 26.0.0, wrangler 4.103.0):
 

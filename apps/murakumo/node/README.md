@@ -68,3 +68,19 @@ python3 apps/murakumo/test/measure_nodes.py --out DIR --remote '~/github/workspa
 - Each run records load time, the server's own timings, `/usr/bin/time -l` peak memory, the system
   memory and swap delta, and GPU use sampled from IOAccelerator.
 - Results: [`docs/evidence/murakumo-measure-6-20261118/`](../../../docs/evidence/murakumo-measure-6-20261118/summary.json).
+
+## Cross-platform `.mts` reporter and Awai OS 7735HS node (AWAI-4366)
+
+- `usage-reporter.mts`: typed Node 24+ `.mts` implementation compatible with the same
+  `awai.murakumo.device-usage-report.v1` Ed25519 signature contract (`<schema>\n<payload>`),
+  supporting `kind: "mac"`, `"7735hs-awai-os"`, and `"7735hs-linux"` (`/proc/meminfo`, `/proc/stat`,
+  `/sys/class/drm/card0/device/gpu_busy_percent`, `/dev/dri/renderD128` + RADV driver detection,
+  `df -k`, loopback `llama-server` `/health`, `/props`, `/slots`).
+- `murakumo-node-7735hs.mts`: OSDK (`VALIDATE_ONLY` -> `VALIDATE_AND_EXECUTE`) controller for
+  read-only `probe`, `preflight` (RAM, Vulkan `/dev/dri/renderD128` + `/vendor/lib64/hw/vulkan.radeon.so`,
+  and pre-`4332-relocate` 16 GiB vs post-`4332-relocate` ~220 GiB `/data` eligibility), PHI-isolated
+  `serve-plan`, and `health-check`. `network.awai.murakumo` keeps zero `INTERNET` permission.
+- `../scripts/build-native-7735hs.mts`: typed `.mts` driver for the `x86_64-7735hs-vulkan`
+  (Zen 3+ AVX/AVX2/FMA/F16C + Vulkan, NDK `27.0.12077973`) build profile with `--verify-only`
+  deterministic receipts and Qwen4 `llama.cpp >= 74e7f446` prerequisite tracking, leaving
+  `build-native.py` and `native-pins.json` untouched.

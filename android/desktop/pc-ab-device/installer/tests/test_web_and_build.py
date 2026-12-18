@@ -33,6 +33,7 @@ DESIGN_COPY = ["PC に", "インストール", "Awai OS Meiji", "SSD を選ぶ",
                "USB を抜いて、再起動してください", "再起動すると Awai OS が始まります。", "再起動", "入れられる SSD がありません",
                "データを守るため、空の SSD にだけ入れられます。", "この PC を起動した USB", "すでに使われています",
                "空の SSD をつないで「もう一度さがす」を押してください", "この画面からディスクの中身は消せません。", "もう一度さがす",
+               "この SSD の区画とデータがすべて消えます。", "消してインストールする",
                "インストールできませんでした", "SSD への書き込みは始まっていません。SSD は変わっていません。", "最初に戻る",
                "サポート用の番号：", "Enter：", "↑↓：選ぶ", "マウスも使えます", "Esc：", "←→：選ぶ　　Enter：決定　　Esc：やめる"]
 
@@ -164,9 +165,22 @@ class TextFrontEnd(unittest.TestCase):
 
     def test_ineligible_target_refused(self):
         self.w.edit_disk("nvme0n1", children=[{}])
+        for typed in ("INSTALL nvme0n1", "ERASE nvme0n1"):
+            rc, out = self.run_text(str(self.w.dev / "nvme0n1"), typed)
+            self.assertEqual(rc, 1)
+            self.assertIn("already has partitions", out)
+            self.assertIn("Only an explicitly selected blank NVMe is eligible", out)
+            self.assertNotIn("eligible for overwrite", out)
+        self.assertTrue(self.w.target_untouched())
+
+    def test_plain_install_confirmation_does_not_authorize_overwrite(self):
+        self.w.allow_overwrite()
+        self.w.edit_disk("nvme0n1", children=[{}])
         rc, out = self.run_text(str(self.w.dev / "nvme0n1"), "INSTALL nvme0n1")
-        self.assertEqual(rc, 1)
-        self.assertIn("already has partitions", out)
+        self.assertEqual(rc, 0)
+        self.assertIn("existing partitions and data on this SSD will be lost", out)
+        self.assertIn("Cancelled", out)
+        self.assertTrue(self.w.target_untouched())
 
     def test_not_a_whole_nvme_path(self):
         rc, out = self.run_text("/dev/sda")
@@ -241,24 +255,28 @@ class Launcher(unittest.TestCase):
 
     def test_forced_text_mode(self):
         r = self.run_start("--text")
-        self.assertIn("text mode requested", r.stderr)
+        self.assertIn("text mode requested", (self.last_tmp / "work/start.log").read_text())
+        self.assertEqual(r.stderr, "")
         self.assertIn("Offline PC installer", r.stdout)
 
-    def test_missing_x_falls_back_to_text_with_one_line_reason(self):
+    def test_missing_x_falls_back_to_text_with_a_private_reason(self):
         r = self.run_start(tools=())
-        self.assertRegex(r.stderr, r"AWAI INSTALLER: screen installer unavailable \(xinit not found\); using the text installer\.")
-        self.assertEqual(len([l for l in r.stderr.splitlines() if l.startswith("AWAI INSTALLER")]), 1)
+        self.assertIn("xinit not found", (self.last_tmp / "work/start.log").read_text())
+        self.assertEqual(r.stderr, "")
+        self.assertNotIn("xinit", r.stdout)
         self.assertIn("Offline PC installer", r.stdout)
 
     def test_missing_gtk_bindings_fall_back_to_text_with_the_reason(self):
         r = self.run_start(gtk=False)
-        self.assertIn("Python GTK 3 bindings not available", r.stderr)
+        self.assertIn("Python GTK 3 bindings not available", (self.last_tmp / "work/start.log").read_text())
+        self.assertEqual(r.stderr, "")
         self.assertIn("Offline PC installer", r.stdout)
         self.assertFalse((self.last_tmp / "xinit.log").exists(), "X must not be started without the bindings")
 
     def test_a_window_that_keeps_dying_is_restarted_then_the_text_installer_takes_over(self):
         r = self.run_start()
-        self.assertIn("X or the GTK window stopped 3 times", r.stderr)
+        self.assertIn("X or the GTK window stopped 3 times", (self.last_tmp / "work/start.log").read_text())
+        self.assertEqual(r.stderr, "")
         self.assertIn("Offline PC installer", r.stdout)
         calls = (self.last_tmp / "xinit.log").read_text().splitlines()
         self.assertEqual(len(calls), 3, "start.sh restarts the window after each exit")
@@ -378,11 +396,13 @@ class BootMenus(unittest.TestCase):
         names = list(ours)
         self.assertEqual(names[:2], ["Install Awai OS", "Install Awai OS (text)"])
         base = stock["Boot SystemRescue using default options"]
-        self.assertEqual(ours["Install Awai OS"], base)  # default entry = stock default line for line
-        text = dict(base, linux=base["linux"] + " awai.installer=text")
+        quiet = " quiet loglevel=3 systemd.show_status=error rd.systemd.show_status=error"
+        self.assertEqual(ours["Install Awai OS"], dict(base, linux=base["linux"] + quiet))
+        text = dict(base, linux=base["linux"] + " awai.installer=text" + quiet)
         self.assertEqual(ours["Install Awai OS (text)"], text)
         nomodeset = stock["Boot SystemRescue using basic display drivers (nomodeset)"]
-        self.assertEqual(ours["Install Awai OS (basic display, nomodeset)"], nomodeset)
+        self.assertEqual(ours["Install Awai OS (basic display, nomodeset)"],
+                         dict(nomodeset, linux=nomodeset["linux"] + quiet))
         for entry in [e for n, e in ours.items() if n.startswith("Install")]:
             self.assertIn("/sysresccd/boot/x86_64/vmlinuz archisobasedir=sysresccd $archiso_param iomem=relaxed", entry["linux"])
             self.assertEqual(entry["initrd"], base["initrd"])
@@ -408,7 +428,8 @@ class BootMenus(unittest.TestCase):
                                  ("Install Awai OS (basic display, nomodeset)", "", stock["Boot SystemRescue using basic display drivers (nomodeset)"])):
             self.assertEqual(g(ours[name], "linux"), g(src, "linux"))
             self.assertEqual(g(ours[name], "initrd"), g(src, "initrd"))
-            self.assertEqual(g(ours[name], "append"), g(src, "append") + extra)
+            quiet = " quiet loglevel=3 systemd.show_status=error rd.systemd.show_status=error"
+            self.assertEqual(g(ours[name], "append"), g(src, "append") + extra + quiet)
         head = (INSTALLER / "boot" / "sysresccd_head.cfg").read_text()
         self.assertIn("TIMEOUT 50", head)
         self.assertIn("MENU TITLE Awai OS Meiji installer", head)
@@ -513,9 +534,12 @@ class Overlay(unittest.TestCase):
         self.assertEqual((awai / "awai-pc-install.py").read_bytes(), (PC_AB / "awai-pc-install.py").read_bytes())
         self.assertEqual((awai / "install-image.sha256").read_text(), f"{self.sha(self.zst)}  awai-pc-install.img\n")
         self.assertEqual((awai / "archive.sha256").read_text(), f"{self.sha(self.zst)}  awai-pc-install.img.zst\n")
+        for name in ("agent.py", "diagnostics.py"):
+            self.assertEqual((awai / "installer" / name).read_bytes(), (INSTALLER / name).read_bytes())
         for f in ("core.py", "controller.py", "gui.py", "keys.py", "strings.py", "text_installer.py", "start.sh", "xsession.sh", "assets/logo.png", "fonts/NotoSansJP-Regular.ttf", "fonts/NotoSansJP-Medium.ttf", "fonts/NotoSansJP-Bold.ttf", "fonts/OFL.txt"):
             self.assertTrue((awai / "installer" / f).is_file(), f)
-        for f in ("boot/grub/grubsrcd.cfg", "boot/syslinux/sysresccd_head.cfg", "boot/syslinux/sysresccd_sys.cfg"):
+        for f in ("boot/grub/grubsrcd.cfg", "sysresccd/boot/syslinux/sysresccd_head.cfg",
+                  "sysresccd/boot/syslinux/sysresccd_sys.cfg"):
             self.assertEqual((keep / f).read_bytes(), (INSTALLER / "boot" / Path(f).name).read_bytes(), f)
         self.assertIn("/run/archiso/bootmnt/awai/install", (keep / "sysrescue.d" / "700-awai-installer.yaml").read_text())
         self.assertEqual(os.stat(awai / "install").st_mode & 0o111, 0o111)
@@ -526,8 +550,13 @@ class Overlay(unittest.TestCase):
         rc, _ = self.build()
         self.assertEqual(rc, 0)
         args = (self.tmp / "xorriso.args").read_text()
-        for part in ("-overwrite on", "/boot/grub/grubsrcd.cfg", "/boot/syslinux/sysresccd_sys.cfg", "/boot/syslinux/sysresccd_head.cfg", "-indev", "-outdev", "-boot_image any replay", "/awai", "/sysrescue.d/700-awai-installer.yaml", "/awai/awai-pc-install.img.zst", "-commit"):
+        for part in ("-overwrite on", "/boot/grub/grubsrcd.cfg",
+                     "/sysresccd/boot/syslinux/sysresccd_sys.cfg",
+                     "/sysresccd/boot/syslinux/sysresccd_head.cfg", "-indev", "-outdev",
+                     "-boot_image any replay", "/awai", "/sysrescue.d/700-awai-installer.yaml",
+                     "/awai/awai-pc-install.img.zst", "-commit"):
             self.assertIn(part, args)
+        self.assertNotIn(" /boot/syslinux/", args)
 
     def test_does_not_download(self):
         src = (INSTALLER / "build-overlay.py").read_text()

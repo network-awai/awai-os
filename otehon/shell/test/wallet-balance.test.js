@@ -11,7 +11,7 @@ test("balance uses the declared broker operation and fixed Optimism RPC method",
     return { ok: true, json: async () => ({ jsonrpc: "2.0", id: 1, result: "0x14d1120d7b160000" }) };
   } };
   assert.equal(await readWalletBalance(broker, address), "1.5");
-  assert.deepEqual(call.selector, { capability: "awai-wallet", service: "optimism-public-rpc", operation: "read-eth-balance" });
+  assert.deepEqual(call.selector, { capability: "awai-wallet", service: "optimism-public-rpc", operation: "balance.read" });
   assert.equal(call.payload.input, "https://mainnet.optimism.io/");
   assert.deepEqual(JSON.parse(call.payload.init.body), { jsonrpc: "2.0", id: 1, method: "eth_getBalance", params: [address, "latest"] });
 });

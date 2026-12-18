@@ -4,7 +4,7 @@
 Synthetic APKs only (aapt2 from the Android SDK). Set REQUIRE_ANDROID_SDK=1 to fail instead of skip
 when aapt2 or android.jar is missing (CI does). Run: python3 -m unittest apps/murakumo/test/release_check_test.py
 """
-import importlib.util,json,os,pathlib,re,shutil,subprocess,sys,tempfile,unittest,zipfile
+import importlib.util,json,os,pathlib,re,shutil,struct,subprocess,sys,tempfile,unittest,zipfile
 app=pathlib.Path(__file__).resolve().parents[1];repo=app.parents[1]
 def load(name):
  spec=importlib.util.spec_from_file_location(name.replace('-','_'),app/'scripts'/f'{name}.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
@@ -17,10 +17,29 @@ def sdk():
 AAPT2,ANDROID_JAR=sdk()
 need_sdk=unittest.skipUnless(AAPT2 or os.environ.get('REQUIRE_ANDROID_SDK')=='1','Android SDK (aapt2, android.jar) not found')
 
+def elf(machine):
+ """The smallest complete shared object: one executable segment, section headers last."""
+ code=b'\x00'*16;phoff=64;codeoff=phoff+56;shoff=codeoff+len(code)
+ header=b'\x7fELF\x02\x01\x01'+bytes(9)+struct.pack('<HHIQQQIHHHHHH',3,machine,1,0,phoff,shoff,0,64,56,1,64,2,0)
+ segment=struct.pack('<IIQQQQQQ',1,5,0,0,0,shoff,shoff,0x4000)
+ text=struct.pack('<IIQQQQIIQQ',0,1,6,codeoff,codeoff,len(code),0,0,4,0)
+ return header+segment+code+bytes(64)+text
+
+class Elf(unittest.TestCase):
+ def test_complete_library_passes(self):
+  for machine in (183,62):self.assertIsNone(release.elf_problem(elf(machine),machine))
+ def test_library_cut_at_any_byte_fails(self):
+  whole=elf(62)
+  for size in range(len(whole)):self.assertIsNotNone(release.elf_problem(whole[:size],62),size)
+ def test_wrong_kind_fails(self):
+  whole=elf(62);executable=bytearray(whole);executable[16]=2;data_only=bytearray(whole);data_only[68]=4;huge=bytearray(whole);huge[64+32:64+40]=b'\xff'*8
+  for data,word in [(elf(183),'architecture'),(executable,'shared object'),(data_only,'executable'),(huge,'segment')]:
+   self.assertIn(word,release.elf_problem(bytes(data),62))
+
 class Source(unittest.TestCase):
  def copy(self):
   d=pathlib.Path(tempfile.mkdtemp());self.addCleanup(shutil.rmtree,d)
-  for rel in ['src-tauri/gen/android/app/build.gradle.kts','src-tauri/gen/android/app/src/main/AndroidManifest.xml','src-tauri/Cargo.toml','src-tauri/tauri.conf.json','src-tauri/Cargo.lock']:
+  for rel in ['app-descriptor.json','src-tauri/gen/android/app/build.gradle.kts','src-tauri/gen/android/app/src/main/AndroidManifest.xml','src-tauri/Cargo.toml','src-tauri/tauri.conf.json','src-tauri/Cargo.lock']:
    (d/rel).parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(app/rel,d/rel)
   shutil.copytree(app/'src-tauri/gen/android/app/src/main/java',d/'src-tauri/gen/android/app/src/main/java');return d
  def edit(self,d,rel,old,new):
@@ -28,23 +47,38 @@ class Source(unittest.TestCase):
  def test_tree_is_release_only(self):self.assertEqual(release.source_failures(),[])
  def test_negative_controls(self):
   cases=[('src-tauri/gen/android/app/build.gradle.kts','getByName("release") {','getByName("release") {\n            isDebuggable = true','debuggable'),
+   ('src-tauri/gen/android/app/build.gradle.kts','manifestPlaceholders["usesCleartextTraffic"] = "false"','manifestPlaceholders["usesCleartextTraffic"] = "true"','usesCleartextTraffic'),
    ('src-tauri/Cargo.toml','features = []','features = ["devtools"]','devtools'),
    ('src-tauri/tauri.conf.json','"label": "main",','"label": "main", "devtools": true,','devtools'),
    ('src-tauri/gen/android/app/src/main/AndroidManifest.xml','<application','<application android:debuggable="true"','debuggable'),
    ('src-tauri/gen/android/app/src/main/AndroidManifest.xml','android:allowBackup="false"','android:allowBackup="true"','backup'),
    ('src-tauri/gen/android/app/src/main/AndroidManifest.xml','<application','<uses-permission android:name="android.permission.INTERNET" />\n    <application','INTERNET'),
    ('src-tauri/gen/android/app/src/main/java/network/awai/murakumo/MainActivity.kt','enableEdgeToEdge();','android.webkit.WebView.setWebContentsDebuggingEnabled(true);enableEdgeToEdge();','WebView debugging'),
-   ('src-tauri/Cargo.lock','name = "wry"\nversion = "0.57.2"','name = "wry"\nversion = "0.57.3"','reviewed')]
+   ('src-tauri/Cargo.lock','name = "wry"\nversion = "0.57.2"','name = "wry"\nversion = "0.57.3"','reviewed'),
+   ('app-descriptor.json','"workers": [],','"workers": [],\n  "vm": {"id": "vm-1"},','VM metadata'),
+   ('app-descriptor.json','"operations": []','"operations": [{"operation": "x.y"}]','drifted')]
   for rel,old,new,word in cases:
    with self.subTest(rel=rel,word=word):
     d=self.copy();self.edit(d,rel,old,new);f=release.source_failures(d);self.assertTrue(any(word in x for x in f),f)
+ def test_missing_or_drifted_descriptor_fails_closed(self):
+  d=self.copy();(d/'app-descriptor.json').unlink()
+  f=release.source_failures(d);self.assertTrue(any('missing' in x for x in f),f)
+  d2=self.copy();(d2/'dist').mkdir();(d2/'dist/app-descriptor.json').write_text((d2/'app-descriptor.json').read_text())
+  (d2/'dist/descriptor.json').write_text('{"schema":"kotoba.app.client-runtime.v1","operations":[]}')
+  f2=release.source_failures(d2);self.assertTrue(any('dist/descriptor.json: drifted' in x for x in f2),f2)
+  d3=self.copy()
+  fake_repo=pathlib.Path(tempfile.mkdtemp());self.addCleanup(shutil.rmtree,fake_repo)
+  op_dst=fake_repo/'packages/awai-inference-broker/android/src/network/awai/inference/broker/InferenceOperation.java'
+  op_dst.parent.mkdir(parents=True,exist_ok=True)
+  op_dst.write_text('public enum InferenceOperation { MODELS_LIST("inference.models.list"); }')
+  f3=release.source_failures(d3,repo_root=fake_repo);self.assertTrue(any('InferenceOperation.java' in x for x in f3),f3)
 
 @need_sdk
 class Apk(unittest.TestCase):
- def apk(self,attrs='',libs=None):
+ def apk(self,attrs='',libs=None,package='network.awai.murakumo'):
   self.assertIsNotNone(AAPT2,'REQUIRE_ANDROID_SDK=1 but aapt2/android.jar missing')
   d=pathlib.Path(tempfile.mkdtemp());self.addCleanup(shutil.rmtree,d);attrs=attrs or 'android:allowBackup="false"'
-  (d/'M.xml').write_text(f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="network.awai.murakumo"><application android:label="Synthetic" {attrs}/></manifest>')
+  (d/'M.xml').write_text(f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}"><application android:label="Synthetic" {attrs}/></manifest>')
   subprocess.run([str(AAPT2),'link','--manifest',str(d/'M.xml'),'-I',str(ANDROID_JAR),'-o',str(d/'a.apk')],check=True)
   with zipfile.ZipFile(d/'a.apk','a') as z:
    for name,data in (libs or {}).items():z.writestr(name,data)
@@ -58,6 +92,26 @@ class Apk(unittest.TestCase):
    with self.subTest(word=word):f=release.apk_failures(self.apk(attrs,libs),check_pins=False);self.assertTrue(any(word in x for x in f),f)
  def test_apk_without_pinned_native_libraries_fails(self):
   f=release.apk_failures(self.apk());self.assertTrue(any('native pins' in x or 'pinned ABI' in x for x in f),f)
+ def test_desktop_requires_both_architectures_and_app_libraries(self):
+  elf_header=elf
+  arm='lib/arm64-v8a/libmurakumo_app_lib.so'
+  x86='lib/x86_64/libmurakumo_app_lib.so'
+  both={arm:elf_header(183),x86:elf_header(62)}
+  def check(libraries,**kwargs):
+   return release.apk_failures(self.apk(libs=libraries,**kwargs),check_pins=False,
+                               expected_package=release.INFERENCE_PACKAGE,require_desktop=True)
+  self.assertEqual(check(both),[])
+  cases=[
+   ({arm:both[arm]},'exactly arm64-v8a and x86_64'),
+   ({arm:both[arm],x86:both[arm]},'incorrect 64-bit ELF architecture'),
+   ({arm:both[arm],'lib/x86_64/libllama.so':both[x86]},'missing libmurakumo_app_lib.so'),
+   ({**both,'lib/armeabi-v7a/libother.so':both[arm]},'exactly arm64-v8a and x86_64'),
+  ]
+  cases+=[({**both,x86:both[x86][:size]},'x86_64/libmurakumo_app_lib.so: ') for size in (20,64,len(both[x86])-1)]
+  for libraries,error in cases:
+   with self.subTest(error=error,sizes=[len(b) for b in libraries.values()]):
+    self.assertTrue(any(error in failure for failure in check(libraries)))
+  self.assertTrue(any('does not match' in f for f in check(both,package=release.NET_PACKAGE)))
  def test_catalog_with_medical_debug_apk_fails(self):
   d=pathlib.Path(tempfile.mkdtemp());self.addCleanup(shutil.rmtree,d);(d/'packages').mkdir()
   shutil.copyfile(self.apk('android:debuggable="true"'),d/'packages/karute.apk');shutil.copyfile(self.apk('android:debuggable="true"'),d/'packages/yotei.apk')
@@ -66,6 +120,10 @@ class Apk(unittest.TestCase):
   f=release.catalog_failures(raw,d);self.assertTrue(f and all(x.startswith('network.itonami.karute') for x in f),f)
   raw.write_text(json.dumps({'apps':[{'id':'network.awai.murakumo','artifacts':art('packages/missing.apk')}]}))
   self.assertTrue(any('not found' in x for x in release.catalog_failures(raw,d)),'a missing medical APK fails closed')
+  raw.write_text(json.dumps({'apps':[{'id':release.NET_PACKAGE,'artifacts':art('packages/karute.apk')}]}))
+  self.assertTrue(any('does not match' in x for x in release.catalog_failures(raw,d)))
+  raw.write_text(json.dumps({'apps':[{'id':release.NET_PACKAGE,'artifacts':[{'platform':'android','asset':'packages/karute.apk'}]}]}))
+  self.assertTrue(any('Android artifact must be an APK' in x for x in release.catalog_failures(raw,d)))
 
 class NetRelease(unittest.TestCase):
  """Murakumo Net is release-only too (Dev review #430), and carries no native library but its Rust one."""

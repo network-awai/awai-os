@@ -165,6 +165,11 @@ public final class StoreInstrumentation extends Instrumentation {
         refuses(()->Catalog.assetFor("network.itonami.not.listed"),"unlisted network.itonami id with two segments refuses");
         check("packages/aozora.apk".equals(Catalog.assetFor("app.aozora")),"Aozora fixed bundled asset");
         check("online-aozora.apk".equals(Catalog.onlineFileFor("app.aozora")),"Aozora fixed online file");
+        check(Catalog.maxApkBytes("network.itonami.app") == 64 * 1024 * 1024, "legacy Itonami APK budget");
+        check(Catalog.maxFdroidApkBytes("network.itonami.app") == 96 * 1024 * 1024, "F-Droid Itonami APK budget");
+        check(Catalog.maxFdroidApkBytes("network.awai.store") == Catalog.maxApkBytes("network.awai.store"),
+                "F-Droid Store APK budget");
+        refuses(() -> Catalog.maxFdroidApkBytes("app.aozora"), "non-product app cannot use the F-Droid APK budget");
         check(Catalog.maxApkBytes("app.aozora")==64*1024*1024,"Aozora size limit");
         if (catalog.json().contains("\"app.aozora\"")) {
             check(catalog.verifiedApk(c,"app.aozora").length > 0,"Aozora APK bytes and package/signer/version");
@@ -204,6 +209,7 @@ public final class StoreInstrumentation extends Instrumentation {
         check("app-private".equals(StorageProfile.kind("/data/user/0/app/files","tmpfs /data tmpfs rw 0 0\n/dev/block /data/user/0/app ext4 rw 0 0\n")),"longest nested mount wins");
         check("unknown".equals(StorageProfile.kind("/data/user/0/app/files","invalid")),"unknown storage is not durability");
         latestPointer();
+        assertions += network.awai.platform.ClosedStoreFeedChecks.run();
         roles();
         catalogRule();
         result.putString("stream","Awai Android store integrity: "+assertions+" assertions passed\n");finish(-1,result);

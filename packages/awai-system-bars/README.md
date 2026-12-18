@@ -69,4 +69,4 @@ a local display setting.
 
 ## 対象外
 - `apps/dapp-carrier`: web-only, MainActivity無し — バー色の対象自体が無いため対象外。
-- `apps/drive`: awai-os内に正本が無く，正本は `network-awai/app-drive` — 外部repoのためここに未適用。
+- `apps/drive`: awai-os内に正本が無く，正本は `network-awai/app-hozon` — 外部repoのためここに未適用。

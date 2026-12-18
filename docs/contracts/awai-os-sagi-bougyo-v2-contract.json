@@ -1,0 +1,447 @@
+{
+  "contractVersion": "awai-os-sagi-bougyo/v2",
+  "schemaVersion": "sagi-bougyo-hantei/v2",
+  "extendsContract": "awai-os-webview157-kiken-saito/v1",
+  "targetRepo": "network-awai/awai-os",
+  "executionPlane": "awai-vm-android",
+  "egressGovernance": {
+    "defaultEgressMode": "reviewed-hybrid",
+    "supportedModes": [
+      "local-only",
+      "reviewed-hybrid"
+    ],
+    "localOnlyZeroOutboundGuaranteed": true,
+    "defaultTimeoutMs": 2500,
+    "ssrfFailClosedRules": {
+      "httpsOnly": true,
+      "blockedHostsAndCidrs": [
+        "localhost",
+        "127.0.0.0/8",
+        "0.0.0.0/8",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "169.254.0.0/16 (incl. 169.254.169.254)",
+        "100.64.0.0/10",
+        "::1",
+        "fc00::/7",
+        "fe80::/10",
+        "::ffff:0:0/96"
+      ],
+      "blockedDomains": [
+        "*.gftd.*",
+        "gftd.*"
+      ],
+      "blockedPorts": [
+        8788
+      ]
+    },
+    "zeroPiiInvariants": {
+      "fullTextBytesHeld": 0,
+      "piiExcluded": true,
+      "adr0093ZeroSecrets": true,
+      "neverTransmitExternally": [
+        "raw-sms-body",
+        "raw-email-body",
+        "plaintext-contact-list",
+        "plaintext-phone-number",
+        "tokens-cookies-credentials"
+      ]
+    },
+    "reviewedEndpoints": [
+      {
+        "endpointId": "malwarebazaar-apk-api",
+        "endpointUrl": "https://mb-api.abuse.ch/api/v1/",
+        "feedId": "malwarebazaar-apk",
+        "indicatorMode": "sha256-hash",
+        "timeoutMs": 2500
+      },
+      {
+        "endpointId": "yaraify-hash-api",
+        "endpointUrl": "https://yaraify-api.abuse.ch/api/v1/",
+        "feedId": "yaraify",
+        "indicatorMode": "sha256-hash",
+        "timeoutMs": 2500
+      },
+      {
+        "endpointId": "exodus-privacy-metadata",
+        "endpointUrl": "https://reports.exodus-privacy.eu.org/api/search/",
+        "feedId": "exodus-privacy",
+        "indicatorMode": "public-url-metadata",
+        "timeoutMs": 2500
+      },
+      {
+        "endpointId": "cloudflare-doh-atproto",
+        "endpointUrl": "https://cloudflare-dns.com/dns-query",
+        "feedId": "atproto-did-dns",
+        "indicatorMode": "public-domain-dns",
+        "timeoutMs": 2000
+      },
+      {
+        "endpointId": "atproto-well-known-https",
+        "endpointUrl": "https://bsky.app/.well-known/atproto-did",
+        "feedId": "atproto-did-dns",
+        "indicatorMode": "public-domain-dns",
+        "timeoutMs": 2000
+      },
+      {
+        "endpointId": "rel-me-official-https",
+        "endpointUrl": "https://indieweb.org/",
+        "feedId": "rel-me-verify",
+        "indicatorMode": "public-domain-dns",
+        "timeoutMs": 2000
+      },
+      {
+        "endpointId": "chainabuse-public-lookup",
+        "endpointUrl": "https://api.chainabuse.com/v0/reports",
+        "feedId": "chainabuse-public",
+        "indicatorMode": "public-handle-ioc",
+        "timeoutMs": 2500
+      },
+      {
+        "endpointId": "denwa-k-anonymity-prefix-lookup",
+        "endpointUrl": "https://sagi-bougyo.itonami.cloud/v1/denwa/k-anon",
+        "feedId": "mic-jp-numbering",
+        "indicatorMode": "k-anonymity-prefix32",
+        "timeoutMs": 1200
+      }
+    ]
+  },
+  "licenseGovernance": {
+    "deploymentMode": "commercial",
+    "rejectedInCommercialMode": [
+      "google-safe-browsing",
+      "jpnumber-scrape",
+      "koodous-commercial",
+      "openphish-community",
+      "spamhaus-dbl",
+      "spamhaus-zen",
+      "surbl",
+      "telnavi-scrape",
+      "uribl",
+      "virustotal-free-commercial",
+      "whoscall-scrape"
+    ],
+    "scrapingProhibitedAlwaysRejected": [
+      "jpnumber-scrape",
+      "telnavi-scrape",
+      "whoscall-scrape"
+    ],
+    "disabledPaidOptInSlots": [
+      "google-web-risk",
+      "tobila-web-api",
+      "virustotal-enterprise"
+    ],
+    "caaFsaNoNaiveCompanyNameBlock": true
+  },
+  "androidHooks": {
+    "callScreeningService": {
+      "domain": "meiwaku-denwa",
+      "androidHook": "android.telecom.CallScreeningService.onScreenCall(Call.Details)",
+      "tier1LocalBudgetMs": 200,
+      "tier2LookupBudgetMs": 1200,
+      "endToEndHardBudgetMs": 5000,
+      "fallbackOnTimeout": "tier1-local-verdict",
+      "allowedExternalIndicators": [
+        "k-anonymity-prefix32 (8-char lowercase hex SHA-256 of E.164)"
+      ],
+      "prohibitedExternalData": [
+        "plaintext-phone-number",
+        "contact-name",
+        "call-log-history"
+      ]
+    },
+    "smsGuard": {
+      "domain": "meiwaku-sms",
+      "androidHook": "AwaiSmsGuardReceiver / NotificationListenerService (local-first SMS inspection)",
+      "tier1LocalBudgetMs": 150,
+      "tier2LookupBudgetMs": 1500,
+      "endToEndHardBudgetMs": 2500,
+      "fallbackOnTimeout": "tier1-local-verdict",
+      "allowedExternalIndicators": [
+        "k-anonymity-prefix32 (callback phone prefix only)"
+      ],
+      "prohibitedExternalData": [
+        "raw-sms-body",
+        "otp-code",
+        "plaintext-phone-number",
+        "contacts"
+      ]
+    },
+    "apkPreInstallGuard": {
+      "domain": "nise-apuri",
+      "androidHook": "PackageInstaller.SessionCallback / DownloadManager .apk pre-install hook",
+      "tier1LocalBudgetMs": 300,
+      "tier2LookupBudgetMs": 2500,
+      "endToEndHardBudgetMs": 4000,
+      "fallbackOnTimeout": "tier1-local-verdict",
+      "allowedExternalIndicators": [
+        "sha256-hash (APK SHA-256)",
+        "package-id (Exodus Privacy metadata)"
+      ],
+      "prohibitedExternalData": [
+        "raw-apk-binary",
+        "device-imei",
+        "installed-app-inventory"
+      ]
+    },
+    "webView157AdAndRegulatorGuard": {
+      "domain": "nise-koukoku",
+      "androidHook": "WebViewClient.shouldOverrideUrlLoading / shouldInterceptRequest (WebView 157+)",
+      "tier1LocalBudgetMs": 50,
+      "tier2LookupBudgetMs": 1500,
+      "endToEndHardBudgetMs": 2000,
+      "fallbackOnTimeout": "tier1-local-verdict",
+      "allowedExternalIndicators": [
+        "public-url-metadata (query/fragment stripped)"
+      ],
+      "prohibitedExternalData": [
+        "cookies",
+        "auth-headers",
+        "browsing-session-history",
+        "form-inputs"
+      ]
+    },
+    "socialAccountVerifier": {
+      "domain": "nise-akaunto",
+      "androidHook": "AwaiSocialAccountVerifier (WebView 157 profile banner + Share-Sheet check)",
+      "tier1LocalBudgetMs": 100,
+      "tier2LookupBudgetMs": 2000,
+      "endToEndHardBudgetMs": 3000,
+      "fallbackOnTimeout": "tier1-local-verdict",
+      "allowedExternalIndicators": [
+        "public-domain-dns (_atproto.<domain> TXT, /.well-known/atproto-did, rel='me')",
+        "public-handle-ioc (platform + handle)"
+      ],
+      "prohibitedExternalData": [
+        "direct-messages",
+        "session-cookies",
+        "follower-contact-graph"
+      ]
+    },
+    "mailGuard": {
+      "domain": "meiwaku-mail",
+      "androidHook": "Itonami Tayori / Mail client local header & attachment SHA-256 guard",
+      "tier1LocalBudgetMs": 150,
+      "tier2LookupBudgetMs": 2500,
+      "endToEndHardBudgetMs": 3500,
+      "fallbackOnTimeout": "tier1-local-verdict",
+      "allowedExternalIndicators": [
+        "sha256-hash (attachment SHA-256 only)"
+      ],
+      "prohibitedExternalData": [
+        "raw-email-body",
+        "raw-attachment-bytes",
+        "recipient-email-address"
+      ]
+    }
+  },
+  "confirmationPolicyMapping": {
+    "safe": "allow",
+    "caution": "single-warn",
+    "warning": "double-confirm-interstitial",
+    "critical": "double-confirm-interstitial"
+  },
+  "uiRequirements": {
+    "nonDefamatoryJapaneseWording": true,
+    "primaryRecommendedActionJa": "安全な画面に戻る",
+    "secondaryActionsJa": [
+      "詳細を表示",
+      "誤検知を報告",
+      "リスクを理解したうえで続行"
+    ],
+    "mustExposeEgressModeToggle": true,
+    "mustExposeGaibuShokaiReceiptDrawer": true
+  },
+  "jsonSchemas": {
+    "hanteiV2": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://itonami.cloud/schemas/sagi-bougyo-hantei-v2.schema.json",
+      "title": "SagiBougyoHanteiV2",
+      "type": "object",
+      "required": [
+        "domain",
+        "hanteiId",
+        "riskTier",
+        "confirmationMode",
+        "egressMode",
+        "fullTextBytesHeld",
+        "piiExcluded",
+        "signals",
+        "matchedFeeds",
+        "externalReceipts",
+        "evaluatedAt",
+        "hanteiCid"
+      ],
+      "properties": {
+        "domain": {
+          "enum": [
+            "meiwaku-mail",
+            "meiwaku-sms",
+            "meiwaku-denwa",
+            "nise-apuri",
+            "nise-koukoku",
+            "nise-akaunto"
+          ]
+        },
+        "hanteiId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "riskTier": {
+          "enum": [
+            "safe",
+            "caution",
+            "warning",
+            "critical"
+          ]
+        },
+        "confirmationMode": {
+          "enum": [
+            "allow",
+            "single-warn",
+            "double-confirm-interstitial"
+          ]
+        },
+        "egressMode": {
+          "enum": [
+            "local-only",
+            "reviewed-hybrid"
+          ]
+        },
+        "fullTextBytesHeld": {
+          "const": 0
+        },
+        "piiExcluded": {
+          "const": true
+        },
+        "signals": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "matchedFeeds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "externalReceipts": {
+          "type": "array",
+          "items": {
+            "$ref": "gaibu-shokai-receipt-v2.schema.json"
+          }
+        },
+        "evaluatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "hanteiCid": {
+          "type": "string",
+          "pattern": "^(sha256:[0-9a-f]{64}|bafy[a-z2-7]{20,})$"
+        }
+      }
+    },
+    "gaibuShokaiReceiptV2": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://itonami.cloud/schemas/gaibu-shokai-receipt-v2.schema.json",
+      "title": "GaibuShokaiReceiptV2",
+      "type": "object",
+      "required": [
+        "receiptId",
+        "endpointId",
+        "configId",
+        "taishoDomain",
+        "indicatorKind",
+        "indicatorDigest",
+        "egressMode",
+        "kekkaJotai",
+        "httpStatus",
+        "latencyMs",
+        "fullTextBytesHeld",
+        "piiExcluded",
+        "fallbackToLocal",
+        "proposalOnly",
+        "receiptCid",
+        "kirokuNichiji"
+      ],
+      "properties": {
+        "receiptId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endpointId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "configId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "taishoDomain": {
+          "enum": [
+            "meiwaku-mail",
+            "meiwaku-sms",
+            "meiwaku-denwa",
+            "nise-apuri",
+            "nise-koukoku",
+            "nise-akaunto"
+          ]
+        },
+        "indicatorKind": {
+          "type": "string"
+        },
+        "indicatorDigest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "egressMode": {
+          "enum": [
+            "local-only",
+            "reviewed-hybrid"
+          ]
+        },
+        "kekkaJotai": {
+          "enum": [
+            "ok",
+            "skipped-local-only",
+            "fallback-timeout",
+            "fallback-http-error",
+            "blocked-ssrf",
+            "blocked-pii",
+            "blocked-license"
+          ]
+        },
+        "httpStatus": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "latencyMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fullTextBytesHeld": {
+          "const": 0
+        },
+        "piiExcluded": {
+          "const": true
+        },
+        "fallbackToLocal": {
+          "type": "boolean"
+        },
+        "proposalOnly": {
+          "const": true
+        },
+        "receiptCid": {
+          "type": "string",
+          "pattern": "^(sha256:[0-9a-f]{64}|bafy[a-z2-7]{20,})$"
+        },
+        "kirokuNichiji": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

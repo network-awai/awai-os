@@ -1,0 +1,20 @@
+diff --git a/private/property_contexts b/private/property_contexts
+--- a/private/property_contexts
++++ b/private/property_contexts
+@@ -1442,7 +1442,7 @@
+ ro.hardware.camera               u:object_r:exported_default_prop:s0 exact string
+ ro.hardware.consumerir           u:object_r:exported_default_prop:s0 exact string
+ ro.hardware.context_hub          u:object_r:exported_default_prop:s0 exact string
+-ro.hardware.egl                  u:object_r:exported_default_prop:s0 exact string
++ro.hardware.egl                  u:object_r:graphics_config_prop:s0 exact string
+ ro.hardware.fingerprint          u:object_r:exported_default_prop:s0 exact string
+ ro.hardware.flp                  u:object_r:exported_default_prop:s0 exact string
+ ro.hardware.gatekeeper           u:object_r:exported_default_prop:s0 exact string
+@@ -1470,6 +1470,6 @@
+ ro.hardware.vehicle              u:object_r:exported_default_prop:s0 exact string
+ ro.hardware.vibrator             u:object_r:exported_default_prop:s0 exact string
+ ro.hardware.virtual_device       u:object_r:exported_default_prop:s0 exact string
+-ro.hardware.vulkan               u:object_r:exported_default_prop:s0 exact string
++ro.hardware.vulkan               u:object_r:graphics_config_prop:s0 exact string
+ ro.hardware.16kb_cpu_unsupported u:object_r:exported_default_prop:s0 exact bool
+ ro.hardware.16kb_hardware_unsupported u:object_r:exported_default_prop:s0 exact bool

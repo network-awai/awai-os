@@ -9,10 +9,18 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <uses-permission android:name="network.awai.permission.LOCAL_INFERENCE"/>
+    <uses-permission android:name="network.awai.permission.INFERENCE_BROKER"/>
     <uses-permission android:name="network.awai.permission.HOST_ACCOUNT"/>
     <queries>
         <package android:name="network.awai.murakumo"/>
         <package android:name="network.awai.gaka"/>
+        <package android:name="network.awai.inference.broker"/>
+        <intent>
+            <action android:name="network.awai.inference.broker.ACTION_BIND"/>
+        </intent>
+        <intent>
+            <action android:name="network.awai.inference.broker.ACTION_REQUEST_CONSENT"/>
+        </intent>
         <provider android:authorities="network.awai.home.account"/>
     </queries>
 

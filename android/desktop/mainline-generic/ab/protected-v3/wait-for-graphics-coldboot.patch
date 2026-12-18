@@ -1,0 +1,8 @@
+diff --git a/rootdir/init.rc b/rootdir/init.rc
+--- a/rootdir/init.rc
++++ b/rootdir/init.rc
+@@ -82,2 +82,4 @@
++    # Generic selects its graphics APEXes from the coldplugged DRM devices.
++    wait_for_prop ro.cold_boot_done true
+     # Run the init_dev_config service to configure the device.
+     exec_start init_dev_config

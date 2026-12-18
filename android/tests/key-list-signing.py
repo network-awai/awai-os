@@ -97,7 +97,7 @@ def main():
 
         if not skip_build:
             out = t / 'build'
-            base = [sys.executable, ROOT / 'android/build.py', '--version', '1', '--skip-cljs', '--out', out]
+            base = [sys.executable, ROOT / 'android/build.py', '--version', '1', '--skip-cljs', '--in-repo-yotei', '--out', out]
             refused = run(*base, '--key-list', t / 'list', '--catalog-keystore', t / 'other.p12', '--catalog-key-alias', 'other',
                           '--catalog-pass-env', 'AWAI_TEST_KEY_PASS', env=env)
             check('build refuses an unlisted catalog key', refused.returncode != 0 and 'not listed' in refused.stderr + refused.stdout)

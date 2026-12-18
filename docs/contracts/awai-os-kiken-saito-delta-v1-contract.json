@@ -1,0 +1,59 @@
+{
+  "contractVersion": "awai-os-kiken-saito-delta/v1",
+  "deltaSchemaVersion": "kiken-saito-delta/v1",
+  "rpzPolicySchemaVersion": "doh-rpz-policy/v1",
+  "extendsContract": "awai-os-webview157-kiken-saito/v1",
+  "targetConsumers": [
+    "network-awai/awai-os (Android 17 WebView 157)",
+    "extensions/awai-kiken-saito-mv3 (Chrome/Edge/Chromium MV3)",
+    "awai-dns-doh-rpz-resolver"
+  ],
+  "storageInvariant": {
+    "storageBackend": "backblaze-b2",
+    "b2BackedOnly": true,
+    "r2Used": false,
+    "allowedPullOrigin": "https://yataverse.com",
+    "fullTextBytesHeld": 0,
+    "piiExcluded": true
+  },
+  "failClosedVerificationSteps": [
+    "1. Verify base KikenSaitoSnapshotV1 SHA-256 integrity (verifySnapshotIntegrity).",
+    "2. Verify delta.baseSnapshotSha256 === base.snapshotSha256.",
+    "3. Verify delta.deltaSha256 integrity over canonical payload.",
+    "4. Enforce commercial FeedLicensePolicy across activeFeeds, targetFeedFreshness, and all direct-block entries (reject GSB, OpenPhish, Spamhaus DBL, OpenSanctions CC BY-NC, and JPCERT direct blocks).",
+    "5. Reconstruct target snapshot deterministically and verify target.snapshotSha256 === delta.targetSnapshotSha256 before swapping state."
+  ],
+  "rejectedCommercialFeeds": [
+    "google-safe-browsing",
+    "jpnumber-scrape",
+    "koodous-commercial",
+    "openphish-community",
+    "opensanctions-cc-by-nc",
+    "spamhaus-dbl",
+    "spamhaus-zen",
+    "surbl",
+    "telnavi-scrape",
+    "uribl",
+    "virustotal-free-commercial",
+    "whoscall-scrape"
+  ],
+  "historicalCorpusNoDirectBlock": [
+    "jpcert-phishurl-list"
+  ],
+  "sharedHostingExcludedFromDnsRpzCount": 33,
+  "distributionArtifacts": {
+    "targetOrigin": "https://yataverse.com",
+    "deltaId": "delta-20261216-v1",
+    "deltaCid": "bafkreiblkrkftz327z2ayze2swurp6cdmj76t6zhe24oyosn5prdkwepvm",
+    "rpzPolicyCid": "bafkreibdu74q5scyevkbxci4u2rhbd74ygepfclapuolisb7zg5brji2pa",
+    "rpzZoneCid": "bafkreifdxjmcqaadmxyfkdssiowlvlyvdbz3lj35ip6itfoflkukm24pjm",
+    "v1RootCid": "bafyreif6erbc5c4dm7mtx47lyu462dgrhnaimfewqktasayyif5fksif74",
+    "packCid": "bafkreiffmqmjikynv6lavnx63ix64dy7o5hjm4epbyyuf3vfdz774aiiki",
+    "manifestCid": "bafyreidzbzag3ahtjervrem4y36llksnpee2jz7uwluoj724rnt4rnqdhy",
+    "baseSnapshotSha256": "6ec4c9031efb1c41050cc9a3faf15e0c12fa394531615116d26cfa9d61f32b58",
+    "targetSnapshotSha256": "0e1904b9f2a183e93627b26afbf03643d9b841e7faa9a11af51acea5f9e51d8c",
+    "deltaSha256": "fde3bebef11c4d23dda40f400dcc30af1da69d86639e47aeb4e6719ac38e37f4",
+    "rpzPolicySha256": "f655f667edbbc84c581241cc43cd3fde06d893471816db264152f2af381f92b2",
+    "rpzZoneSha256": "a3ba5828000365f0550e5243acbaaf151873b5a77d43fc8995c55aa8a66b8f4b"
+  }
+}

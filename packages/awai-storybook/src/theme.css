@@ -1,0 +1,193 @@
+/*
+ * @awai/storybook theme. Scoped to [data-awai-theme]; no body reset, no remote
+ * fonts, no network. Values mirror src/tokens.ts (checked by test/theme.test.ts).
+ * Variable names match @awai/ui so both packages can share one root.
+ */
+@layer awai.storybook {
+  [data-awai-theme] {
+    --awai-space-xs: 4px;
+    --awai-space-sm: 8px;
+    --awai-space-compact: 12px;
+    --awai-space-md: 16px;
+    --awai-space-lg: 24px;
+    --awai-space-xl: 32px;
+    --awai-space-2xl: 48px;
+    --awai-radius-sm: 8px;
+    --awai-radius-md: 12px;
+    --awai-radius-lg: 16px;
+    --awai-radius-medium: 20px;
+    --awai-radius-large: 28px;
+    --awai-radius-full: 999px;
+    --awai-target: 48px;
+    --awai-focus-width: 3px;
+    --awai-focus-offset: 3px;
+    --awai-font-family: "Noto Sans JP", "Noto Sans CJK JP", system-ui, sans-serif;
+
+    box-sizing: border-box;
+    color: var(--awai-text);
+    background: var(--awai-background);
+    font-family: var(--awai-font-family);
+    font-size: 1rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  [data-awai-theme="light"],
+  [data-awai-theme="hiru"] {
+    color-scheme: light;
+    --awai-background: #ffffff;
+    --awai-surface: #f5f6f8;
+    --awai-text: #182332;
+    --awai-muted: #485c74;
+    --awai-primary: #1e50a2;
+    --awai-onPrimary: #ffffff;
+    --awai-container: #e1eaff;
+    --awai-onContainer: #182332;
+    --awai-border: #d9dee7;
+    --awai-error: #bc002d;
+    --awai-errorContainer: #ffe3e1;
+    --awai-market-up: #0f7a55;
+    --awai-market-down: #bc002d;
+  }
+
+  [data-awai-theme="hiru"] {
+    --awai-background: #eaf7ff;
+    --awai-surface: #dceffc;
+    --awai-text: #102b43;
+    --awai-muted: #355b76;
+    --awai-border: #7a9db7;
+  }
+
+  [data-awai-theme="dark"] {
+    color-scheme: dark;
+    --awai-background: #14110f;
+    --awai-surface: #272422;
+    --awai-text: #ffffff;
+    --awai-muted: #b8b8b7;
+    --awai-primary: #b5cfff;
+    --awai-onPrimary: #182332;
+    --awai-container: #26354e;
+    --awai-onContainer: #ffffff;
+    --awai-border: #4f4d4b;
+    --awai-error: #ffd1cb;
+    --awai-errorContainer: #502a2c;
+    --awai-market-up: #5fd3a4;
+    --awai-market-down: #ff8fa6;
+  }
+
+  /* Map Awai roles onto the OSDK component variables the QA fixture uses. */
+  [data-awai-theme] {
+    --osdk-surface-layer-primary: var(--awai-background);
+    --osdk-typography-color-default-rest: var(--awai-text);
+    --osdk-intent-primary-rest: var(--awai-primary);
+    --osdk-table-header-bg: var(--awai-surface);
+    --osdk-form-control-min-height: var(--awai-target);
+  }
+
+  [data-awai-theme] :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: var(--awai-focus-width) solid var(--awai-primary);
+    outline-offset: var(--awai-focus-offset);
+  }
+
+  .awai-sb-root {
+    min-block-size: 100%;
+    padding: var(--awai-space-md);
+  }
+
+  /* StateNotice */
+  .awai-sb-state {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--awai-space-sm) var(--awai-space-compact);
+    align-items: start;
+    max-inline-size: 40rem;
+    padding: var(--awai-space-md);
+    border: 1px solid var(--awai-border);
+    border-radius: var(--awai-radius-md);
+    background: var(--awai-surface);
+    color: var(--awai-text);
+  }
+  .awai-sb-state[data-state="error"],
+  .awai-sb-state[data-state="denied"] {
+    background: var(--awai-errorContainer);
+    border-color: var(--awai-error);
+  }
+  .awai-sb-state__mark {
+    inline-size: 20px;
+    block-size: 20px;
+    margin-block-start: 2px;
+    border: 2px solid currentColor;
+    border-radius: var(--awai-radius-full);
+  }
+  .awai-sb-state[data-state="loading"] .awai-sb-state__mark {
+    border-inline-end-color: transparent;
+    animation: awai-sb-spin 1.2s linear infinite;
+  }
+  .awai-sb-state[data-state="empty"] .awai-sb-state__mark,
+  .awai-sb-state[data-state="unknown"] .awai-sb-state__mark { border-style: dashed; }
+  .awai-sb-state[data-state="error"] .awai-sb-state__mark,
+  .awai-sb-state[data-state="denied"] .awai-sb-state__mark { color: var(--awai-error); border-radius: 4px; }
+  .awai-sb-state[data-state="stale"] .awai-sb-state__mark { border-style: dotted; }
+  .awai-sb-state__label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--awai-muted);
+  }
+  .awai-sb-state__title { margin: 0; font-size: 1rem; font-weight: 500; }
+  .awai-sb-state__body { margin: 0; color: var(--awai-text); }
+  .awai-sb-state__meta { margin: 0; font-size: 0.875rem; color: var(--awai-muted); }
+  .awai-sb-state__content { display: grid; gap: var(--awai-space-xs); min-inline-size: 0; }
+  .awai-sb-state__action { grid-column: 2; justify-self: start; }
+
+  .awai-sb-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: var(--awai-target);
+    min-inline-size: var(--awai-target);
+    padding: var(--awai-space-compact) var(--awai-space-lg);
+    border: 0;
+    border-radius: var(--awai-radius-full);
+    background: var(--awai-container);
+    color: var(--awai-primary);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  /* DemoChip */
+  .awai-sb-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--awai-space-xs);
+    min-block-size: 24px;
+    padding: 0 var(--awai-space-sm);
+    border: 1px solid var(--awai-border);
+    border-radius: var(--awai-radius-full);
+    background: var(--awai-container);
+    color: var(--awai-onContainer);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  @keyframes awai-sb-spin { to { transform: rotate(360deg); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-awai-theme] *,
+    [data-awai-theme] *::before,
+    [data-awai-theme] *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .awai-sb-state,
+    .awai-sb-chip,
+    .awai-sb-button { border: 1px solid CanvasText; }
+    [data-awai-theme] :focus-visible { outline-color: Highlight; }
+  }
+}

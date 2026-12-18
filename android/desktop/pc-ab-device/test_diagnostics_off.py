@@ -1,7 +1,7 @@
 """AWAI-4093: shipping default for LineageStats diagnostics is off.
 
 Host-only. Parses the Awai vendor patch and asserts it flips exactly the
-provider default to off, touches nothing else, and is wired into apply.sh.
+provider default to off, touches nothing else, and is wired into apply.py.
 SetupWizard's first-setup default is owned by the existing
 scripts/operator/same-build/inputs/setupwizard-awai.patch (same
 LineageSettingsActivity.kt hunk); this suite guards that no second
@@ -61,15 +61,15 @@ class NoSecondSetupWizardPatch(unittest.TestCase):
         # a second patch on the same hunk would collide whichever order lands.
         self.assertFalse((HERE / "patches" / "setupwizard-stats-default-off.patch").exists())
 
-    def test_apply_sh_has_no_setupwizard_block(self):
-        text = (HERE / "apply.sh").read_text()
+    def test_apply_py_has_no_setupwizard_block(self):
+        text = (HERE / "apply.py").read_text()
         self.assertNotIn("setupwizard-stats-default-off.patch", text)
         self.assertNotIn("packages/apps/SetupWizard", text)
 
 
 class ApplyWiring(unittest.TestCase):
-    def test_apply_sh_applies_vendor_patch(self):
-        text = (HERE / "apply.sh").read_text()
+    def test_apply_py_applies_vendor_patch(self):
+        text = (HERE / "apply.py").read_text()
         self.assertIn("vendor-lineage-stats-default-off.patch", text)
 
 

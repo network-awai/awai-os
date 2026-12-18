@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""AWAI-3586: apply the Awai PC A/B patches to a LineageOS source tree.
+
+Usage: apply.py [--check] <source tree root>
+"""
+
+import fnmatch
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+MARKER_GLOBS = ("*.cfg", "*contexts", "*.mk")
+
+VIRTIO_COMMON_PATCHES = (
+    ("device/virt/virtio-common", "virtio-common-awai-pc.patch", "AWAI-3586: label partitions by GPT name"),
+    ("device/virt/virtio-common", "virtio-common-rtw89-8851be.patch", "AWAI-4092: RTL8851BE load order"),
+    ("device/virt/virtio-common", "virtio-common-aw-mesa-sphal.patch", "AWAI-3686: label the Mesa Gallium and RADV DRM dependencies"),
+    ("device/virt/virtio-common", "virtio-common-aw-mesa-drm-labels.patch", "AWAI-3600: label current Mesa DRM dependencies"),
+    ("device/virt/virtio-common", "virtio-common-awai-pc-gpu-sysfs.patch", "AWAI-4090 Awai PC, Ryzen 5 6600H iGPU"),
+    ("device/virt/virtio-common", "virtio-common-awai-apps.patch", "AWAI-4094: preinstall Awai Home and Awai Store"),
+)
+
+LAUNCHER3_PATCHES = (
+    "launcher3-home-priority-fallback.patch",
+    "launcher3-taskbar-single-app-without-recents.patch",
+)
+
+SETTINGS_PATCH = "settings-internet-skip-keyboard.patch"
+
+VIRT_COMMON_PATCHES = (
+    ("device/virt/virt-common", "virt-common-awai-pc.patch", "awai_find_part"),
+    ("device/virt/virt-common", "virt-common-awai-boot-name.patch", "AWAI-3747: use the release name"),
+)
+
+VENDOR_LINEAGE_PATCHES = (
+    "vendor-lineage-no-ota-downgrade.patch",
+    "vendor-lineage-kernel-output-prefix.patch",
+    "vendor-lineage-stats-default-off.patch",
+)
+
+
+def parse_args(argv: list[str]) -> tuple[bool, Path]:
+    check_only = False
+    args = list(argv)
+    if args and args[0] == "--check":
+        check_only = True
+        args = args[1:]
+    if len(args) != 1 or not args[0]:
+        print("usage: apply.py [--check] <source tree root>", file=sys.stderr)
+        sys.exit(2)
+    return check_only, Path(args[0])
+
+
+def git_apply_check(repo: Path, patch: Path, *, reverse: bool = False) -> bool:
+    cmd = ["git", "-C", str(repo), "apply"]
+    if reverse:
+        cmd.append("--reverse")
+    cmd.extend(["--check", str(patch)])
+    return subprocess.run(cmd, capture_output=True).returncode == 0
+
+
+def git_apply(repo: Path, patch: Path) -> None:
+    subprocess.run(["git", "-C", str(repo), "apply", "--check", str(patch)], check=True)
+    subprocess.run(["git", "-C", str(repo), "apply", str(patch)], check=True)
+
+
+def has_marker(project_dir: Path, marker: str) -> bool:
+    marker_bytes = marker.encode("utf-8")
+    for root, dirs, files in os.walk(project_dir):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for name in files:
+            if any(fnmatch.fnmatchcase(name, pattern) for pattern in MARKER_GLOBS):
+                file_path = Path(root) / name
+                try:
+                    if marker_bytes in file_path.read_bytes():
+                        return True
+                except OSError:
+                    continue
+    return False
+
+
+def select_fstab_patch(virtio: Path, patches_dir: Path) -> Path | None:
+    for candidate in ("virtio-userdata.patch", "virtio-userdata-block-checkpoint.patch"):
+        patch = patches_dir / candidate
+        if git_apply_check(virtio, patch, reverse=True):
+            return None
+        if git_apply_check(virtio, patch):
+            return patch
+    print(
+        "virtio-common: unsupported userdata fstab; cannot preserve existing mount options",
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
+
+
+def apply_marked(src: Path, patches_dir: Path, project_rel: str, patch_name: str, marker: str, check_only: bool) -> bool:
+    project_dir = src / project_rel
+    patch = patches_dir / patch_name
+    if not project_dir.is_dir():
+        print(f"no {project_dir}", file=sys.stderr)
+        raise SystemExit(1)
+    if has_marker(project_dir, marker):
+        print(f"{project_rel}: already applied")
+        return False
+    if check_only:
+        proc = subprocess.run(["git", "-C", str(project_dir), "apply", "--check", str(patch)])
+        if proc.returncode != 0:
+            raise SystemExit(proc.returncode)
+        print(f"{project_rel}: pending {patch_name}")
+        return True
+    git_apply(project_dir, patch)
+    print(f"{project_rel}: applied")
+    return True
+
+
+def main(argv: list[str]) -> int:
+    check_only, src = parse_args(argv)
+    here = Path(__file__).resolve().parent
+    patches_dir = here / "patches"
+    virtio = src / "device/virt/virtio-common"
+    checkpoint_patch = patches_dir / "virtio-userdata-ext4-checkpoint.patch"
+    wait_patch = patches_dir / "virtio-userdata-ext4-checkpoint-wait.patch"
+
+    if not virtio.is_dir():
+        print(f"no {virtio}", file=sys.stderr)
+        return 1
+
+    fstab_patch: Path | None = None
+    if git_apply_check(virtio, wait_patch, reverse=True):
+        userdata_wait_applied = True
+    else:
+        userdata_wait_applied = False
+        fstab_patch = select_fstab_patch(virtio, patches_dir)
+
+    awai_pc_pending = False
+    sphal_pending = False
+    for project_rel, patch_name, marker in VIRTIO_COMMON_PATCHES:
+        if check_only and awai_pc_pending and patch_name in (
+            "virtio-common-rtw89-8851be.patch",
+            "virtio-common-aw-mesa-sphal.patch",
+            "virtio-common-aw-mesa-drm-labels.patch",
+        ):
+            print(f"{project_rel}: pending {patch_name} (after virtio-common-awai-pc.patch)")
+            continue
+        if check_only and sphal_pending and patch_name == "virtio-common-aw-mesa-drm-labels.patch":
+            print(f"{project_rel}: pending {patch_name} (after virtio-common-aw-mesa-sphal.patch)")
+            continue
+        changed = apply_marked(src, patches_dir, project_rel, patch_name, marker, check_only)
+        if patch_name == "virtio-common-awai-pc.patch" and changed:
+            awai_pc_pending = True
+        if patch_name == "virtio-common-aw-mesa-sphal.patch" and changed:
+            sphal_pending = True
+
+    # Lower the built-in Launcher3 HOME priority and keep its taskbar functional with Awai Home.
+    launcher3 = src / "packages/apps/Launcher3"
+    if not launcher3.is_dir():
+        print(f"no {launcher3}", file=sys.stderr)
+        return 1
+    for name in LAUNCHER3_PATCHES:
+        patch = patches_dir / name
+        if git_apply_check(launcher3, patch, reverse=True):
+            print(f"packages/apps/Launcher3 {name}: already applied")
+        elif check_only:
+            subprocess.run(["git", "-C", str(launcher3), "apply", "--check", str(patch)], check=True)
+            print(f"packages/apps/Launcher3 {name}: pending")
+        else:
+            git_apply(launcher3, patch)
+            print(f"packages/apps/Launcher3 {name}: applied")
+
+    # Link the expressive Internet setup footer into PC keyboard navigation.
+    settings = src / "packages/apps/Settings"
+    settings_patch = patches_dir / SETTINGS_PATCH
+    if git_apply_check(settings, settings_patch, reverse=True):
+        print("packages/apps/Settings: Internet setup keyboard link already applied")
+    elif check_only:
+        subprocess.run(["git", "-C", str(settings), "apply", "--check", str(settings_patch)], check=True)
+        print("packages/apps/Settings: Internet setup keyboard link pending")
+    else:
+        git_apply(settings, settings_patch)
+        print("packages/apps/Settings: Internet setup keyboard link applied")
+
+    for project_rel, patch_name, marker in VIRT_COMMON_PATCHES:
+        apply_marked(src, patches_dir, project_rel, patch_name, marker, check_only)
+
+    if fstab_patch is not None:
+        if check_only:
+            print(f"virtio-common userdata fstab: pending ({fstab_patch.name})")
+        else:
+            subprocess.run(["git", "-C", str(virtio), "apply", str(fstab_patch)], check=True)
+            print("virtio-common userdata fstab: applied")
+    else:
+        print("virtio-common userdata fstab: already applied")
+
+    if not userdata_wait_applied:
+        if check_only:
+            if fstab_patch is None:
+                if not git_apply_check(virtio, checkpoint_patch, reverse=True):
+                    subprocess.run(["git", "-C", str(virtio), "apply", "--check", str(checkpoint_patch)], check=True)
+                    print("virtio-common ext4 userdata checkpoint: pending")
+                else:
+                    subprocess.run(["git", "-C", str(virtio), "apply", "--check", str(wait_patch)], check=True)
+                    print("virtio-common ext4 userdata checkpoint device wait: pending")
+            else:
+                print("virtio-common ext4 userdata checkpoint: pending (after userdata fstab)")
+        else:
+            # The older fstab selects ext4 on a blank NVMe but has no data checkpoint.
+            if not git_apply_check(virtio, checkpoint_patch, reverse=True):
+                git_apply(virtio, checkpoint_patch)
+                print("virtio-common ext4 userdata checkpoint: enabled")
+            # fs_mgr creates dm-bow before mounting. Wait for its device node to appear.
+            git_apply(virtio, wait_patch)
+            print("virtio-common ext4 userdata checkpoint device wait: enabled")
+
+    # The vendor patches apply only in the source checkout prepared for Awai PC.
+    vendor = src / "vendor/lineage"
+    for name in VENDOR_LINEAGE_PATCHES:
+        patch = patches_dir / name
+        if git_apply_check(vendor, patch, reverse=True):
+            print(f"vendor/lineage {name}: already applied")
+        elif check_only:
+            subprocess.run(["git", "-C", str(vendor), "apply", "--check", str(patch)], check=True)
+            print(f"vendor/lineage {name}: pending")
+        else:
+            git_apply(vendor, patch)
+            print(f"vendor/lineage {name}: applied")
+
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main(sys.argv[1:]))
+    except subprocess.CalledProcessError as exc:
+        raise SystemExit(exc.returncode)

@@ -9,7 +9,7 @@ import {generateKeyPairSync,sign} from 'node:crypto';
 import vm from 'node:vm';
 const runtime=new URL('../../otehon/shell/vendor/kotoba-client-runtime.js',import.meta.url);
 const text=readFileSync(new URL('../client/online.js',import.meta.url),'utf8').replace("'./runtime.js'",JSON.stringify(runtime.href)).replace("'./key-list.js'",JSON.stringify(new URL('../client/key-list.js',import.meta.url).href));
-const {MAX_PINNED_APPS,MAX_PIN_BYTES,validatePins,disclosureFor,onlineRuntime,authenticateCatalog}=await import('data:text/javascript;base64,'+Buffer.from(text).toString('base64'));
+const {MAX_PINNED_APPS,MAX_PIN_BYTES,validatePins,disclosureFor,onlineRuntime,authenticateCatalog,reasonIn,createOnline}=await import('data:text/javascript;base64,'+Buffer.from(text).toString('base64'));
 const {clientRuntimeProblems,clientDisclosureProblems,clientEndpointAllowsRequest}=await import(runtime.href);
 const ctx=vm.createContext({window:{}});vm.runInContext(readFileSync(new URL('../client/generated/domain.js',import.meta.url),'utf8'),ctx);
 const domain=ctx.window.ItonamiDomain, rev='a'.repeat(40);
@@ -272,4 +272,15 @@ test('online-csp.mjs parseStrictJson enforces exact int64 bounds (BigInt), finit
  ]){
   assert.throws(()=>parseStrictJson(raw,{strictRoot:true}),`parseStrictJson must reject ${label}`);
  }
+});
+
+test('AWAI-4358 D102: English users get the refusal reason in English',async()=>{
+ const J=/[\u3040-\u30ff\u4e00-\u9fff]/;
+ const thrown=[...text.matchAll(/throw Error\((['`])((?:(?!\1).)*)\1\)/g)].map(m=>m[2].replace(/\$\{[^}]*\}/g,'x')).filter(m=>J.test(m));
+ assert(new Set(thrown).size>=8);
+ for(const m of thrown){assert(!J.test(reasonIn('en',Error(m)).message),m);assert.equal(reasonIn('ja',Error(m)).message,m);}
+ const broken={raw:1,signature:''};
+ await assert.rejects(authenticateCatalog(broken,null,domain,1,'en'),e=>!J.test(e.message));
+ await assert.rejects(authenticateCatalog(broken,null,domain,1,'ja'),e=>J.test(e.message));
+ assert.throws(()=>createOnline(domain.descriptor,{},'en'),e=>!J.test(e.message));
 });

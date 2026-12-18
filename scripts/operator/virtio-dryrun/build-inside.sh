@@ -42,6 +42,22 @@
 #   KIT_URL                kit tarball URL (required in approved mode)
 #   KIT_SHA256             kit tarball sha256 (required in approved mode)
 #   AWAI_FEED_URL          feed URL (required in every mode; no default)
+#   AWAI_M_JOBS            optional `m -jN` cap (integer 1..64). Unset keeps
+#                          the current bare `m` (Soong default). The gad
+#                          34GiB frame starts at 4; validated before use.
+#   AWAI_RUST_PREPASS_JOBS optional low-parallel Rust pre-pass `-jN`
+#                          (integer 1..64); requires AWAI_RUST_PREPASS_TARGETS.
+#                          Unset means no pre-pass (current single-shot build).
+#   AWAI_RUST_PREPASS_TARGETS
+#                          whitespace-separated Soong module/goal names for
+#                          the pre-pass, confirmed in the source tree on the
+#                          build host (the crosvm Rust scope). Leading `-`
+#                          (options) and shell metacharacters are refused;
+#                          the array reaches `m` without reinterpretation.
+#                          Example values stay desk-level until the host
+#                          confirms them against the tree.
+#   AWAI_CCACHE_STATS=1    print `ccache -s` after the v1 and v2 builds for
+#                          cold/warm hit-rate measurement (default off).
 #   FIRMWARE_GIT           firmware checkout (default <work>/firmware/src)
 #   AWAI_POOL_LABEL        B2 pool label (required in approved mode)
 #   BUILD_WORK_DIR         workspace root (default /root/build)
@@ -96,6 +112,56 @@ if [[ -z ${AWAI_FEED_URL:-} ]]; then
   exit 2
 fi
 
+# Integer 1..64 without depending on arithmetic overflow: at most two
+# digits first (three or more can never be in range), then a bounded
+# range check on the base-10 value.
+valid_jobs() {
+  [[ ${1:-} =~ ^[0-9]{1,2}$ ]] && (( 10#$1 >= 1 && 10#$1 <= 64 ))
+}
+
+# Build parallelism: unset preserves the current bare `m` (Soong
+# default). An explicit integer caps every `m` invocation below and is
+# validated here, before anything executes. The gad 34GiB frame starts
+# at 4 (measured: -j8 cgroup-OOM at Ninja 74%; -j4 resumed to 48%
+# OOM-free with peak 34GiB); other frames keep the default. The value
+# travels as one optional flag word so `run` (which evals `m` with
+# "$*") prints and executes the identical command list.
+M_JOBS_FLAG=""
+if [[ -n ${AWAI_M_JOBS:-} ]]; then
+  valid_jobs "$AWAI_M_JOBS" ||
+    { echo "AWAI4089_REFUSES: AWAI_M_JOBS must be an integer 1..64 (got '${AWAI_M_JOBS:-<unset>}')." >&2; exit 2; }
+  M_JOBS_FLAG="-j$AWAI_M_JOBS"
+fi
+
+# crosvm Rust pre-pass: unset means no pre-pass (current single-shot
+# build). When set, the named targets — confirmed in the source tree on
+# the build host — build once at low parallelism before the full v1
+# build, keeping their rustc peak out of the full-parallel link storm.
+# Kept separate from the C/C++ ccache cold/warm measurement, which
+# varies only the cache state, never this scope.
+PREPASS_TARGETS=()
+if [[ -n ${AWAI_RUST_PREPASS_JOBS:-} ]]; then
+  valid_jobs "$AWAI_RUST_PREPASS_JOBS" ||
+    { echo "AWAI4089_REFUSES: AWAI_RUST_PREPASS_JOBS must be an integer 1..64 (got '${AWAI_RUST_PREPASS_JOBS:-<unset>}')." >&2; exit 2; }
+  # Soong module/goal form only: multiple whitespace-separated targets
+  # are allowed, but nothing starting with `-` (an option) and nothing
+  # carrying shell metacharacters. The input is defined as a single
+  # line: `read` splits on LF, so a multi-line value would otherwise
+  # gain extra targets while looking harmless — newlines (and carriage
+  # returns) are refused outright. A whitespace-only value counts as
+  # missing. `read` may report failure on empty input under `set -e`,
+  # so its status is ignored and the array length decides.
+  [[ ${AWAI_RUST_PREPASS_TARGETS:-} != *$'\n'* && ${AWAI_RUST_PREPASS_TARGETS:-} != *$'\r'* ]] ||
+    { echo "AWAI4089_REFUSES: AWAI_RUST_PREPASS_TARGETS must be a single line." >&2; exit 2; }
+  read -ra PREPASS_TARGETS <<< "${AWAI_RUST_PREPASS_TARGETS:-}" || true
+  (( ${#PREPASS_TARGETS[@]} > 0 )) ||
+    { echo "AWAI4089_REFUSES: AWAI_RUST_PREPASS_TARGETS is required when AWAI_RUST_PREPASS_JOBS is set." >&2; exit 2; }
+  for t in "${PREPASS_TARGETS[@]}"; do
+    [[ $t =~ ^[A-Za-z0-9_][A-Za-z0-9_.:/-]*$ ]] ||
+      { echo "AWAI4089_REFUSES: AWAI_RUST_PREPASS_TARGETS must be whitespace-separated Soong module/goal names (got '$t')." >&2; exit 2; }
+  done
+fi
+
 # Validate the explicit apps mode again inside the worker.
 source "$here/apk-inputs.sh"
 validate_apps_mode build
@@ -121,7 +187,7 @@ if (( APPROVED )); then
 fi
 POOL=${AWAI_POOL_LABEL:-<pool>}
 
-stage() { printf 'AWAI4089_STAGE=%s %s\n' "$1" "$(date -u +%FT%TZ)"; }
+stage() { printf 'AWAI4089_STAGE=%s %s epoch=%s\n' "$1" "$(date -u +%FT%TZ)" "$(date +%s)"; }
 
 # run: print (dry-run with prefix, approved without) and, in approved
 # mode, execute. Steps that must persist in the current shell
@@ -182,6 +248,8 @@ fi
 printf 'AWAI4089_MANIFEST_SHA256_VALIDATED %s %s\n' "$EXPECTED_MANIFEST_SHA256" "$MANIFEST_FILE"
 printf 'AWAI4089_RELEASE_TYPE=%s AWAI4089_DEADLINE_SECONDS=%s AWAI4089_APPROVED=%s\n' \
   "$RELEASE_TYPE" "$DEADLINE" "$APPROVED"
+printf 'AWAI4089_M_JOBS=%s RUST_PREPASS_JOBS=%s CCACHE_STATS=%s\n' \
+  "${AWAI_M_JOBS:-default}" "${AWAI_RUST_PREPASS_JOBS:-off}" "${AWAI_CCACHE_STATS:-0}"
 # One recorded line per run and per dry-run print, naming the chosen mode.
 printf 'AWAI4094_APPS: %s\n' "$APPS_MODE_LOG"
 # A verified APK pair alone cannot produce a shipping build. Check the
@@ -253,14 +321,14 @@ run git -C "$FIRMWARE_GIT" checkout -q FETCH_HEAD
 # Repo's own apply tools, in repo order. The shipping build uses the
 # checked script by path and confirms its product patch reached the tree.
 if [[ $RELEASE_TYPE == user ]]; then
-  run sh "$KIT/pc-ab-device/apply.sh" "$SRC"
+  run python3 "$KIT/pc-ab-device/apply.py" "$SRC"
   run git -C "$SRC/device/virt/virtio-common" apply --reverse --check \
     "$KIT/pc-ab-device/patches/virtio-common-awai-apps.patch" ||
     apk_refuse "the kit's Home/Store integration was not applied to the source tree."
 else
-  run apply.sh "$SRC"
+  run apply.py "$SRC"
 fi
-run apply-shipping-debug-lockdown.sh "$SRC"
+run apply-shipping-debug-lockdown.py "$SRC"
 run pc-firmware.py prepare "$SRC" "$FIRMWARE_GIT"
 run updater-feed.py configure-release "$SRC/packages/apps/Updater" "$AWAI_FEED_URL"
 
@@ -292,7 +360,7 @@ printf 'AWAI4089_PATCH_COUNT=%s\n' "${PCNT:-0}"
 # runs olddefconfig) -> m.
 
 # Lunch + v1 build, saved in two stages (BEFORE v2; failure in v2
-# keeps v1). The target-files go to B2 FIRST so a make-tf-disk.sh
+# keeps v1). The target-files go to B2 FIRST so a make-tf-disk.py
 # failure cannot lose them; the disk image follows separately.
 # ROOMSERVICE_DRYRUN prevents duplicate external projects; ccache
 # matches ab-build.sh (dir is ephemeral per build).
@@ -309,20 +377,43 @@ run export USE_CCACHE=1 CCACHE_EXEC=/usr/bin/ccache CCACHE_DIR="$BUILD_WORK_DIR/
 run source build/envsetup.sh
 run breakfast virtio_x86_64 "$RELEASE_TYPE"
 stage breakfast
-run m target-files-package otatools diskimage-vda
+if (( ${#PREPASS_TARGETS[@]} > 0 )); then
+  stage rust-prepass
+  # Argument array straight into the `m` function: the targets were
+  # validated above, and the shell never re-splits or re-evaluates them
+  # (unlike `run`, which evals `m` with "$*"). The printed line keeps the
+  # same `[dry-run] m ...` shape as every other step.
+  if (( APPROVED )); then
+    printf 'm -j%s %s\n' "$AWAI_RUST_PREPASS_JOBS" "${PREPASS_TARGETS[*]}"
+  else
+    printf '[dry-run] m -j%s %s\n' "$AWAI_RUST_PREPASS_JOBS" "${PREPASS_TARGETS[*]}"
+  fi
+  if (( APPROVED )); then
+    m -j"$AWAI_RUST_PREPASS_JOBS" "${PREPASS_TARGETS[@]}"
+  fi
+fi
+# shellcheck disable=SC2086
+run m $M_JOBS_FLAG target-files-package otatools diskimage-vda
+if [[ ${AWAI_CCACHE_STATS:-} == 1 ]]; then
+  run ccache -s
+fi
 run cp "$TF_V1_SRC" "$UP/v1/virtio-target-files-v1.zip"
 run mkdir -p "$UP/v1-tf"
 run cp "$UP/v1/virtio-target-files-v1.zip" "$UP/v1-tf/virtio-target-files-v1.zip"
 run rclone copy "$UP/v1-tf" art:awai-os-release-artifacts/awai-virtio-g2/${POOL}/v1/
 stage v1-target-files-upload
-run make-tf-disk.sh "$UP/v1/virtio-target-files-v1.zip" "$PRODUCT_OUT/disk-vda.img" "$UP/v1/virtio-install-image.img"
+run make-tf-disk.py "$UP/v1/virtio-target-files-v1.zip" "$PRODUCT_OUT/disk-vda.img" "$UP/v1/virtio-install-image.img"
 run rclone copy "$UP/v1" art:awai-os-release-artifacts/awai-virtio-g2/${POOL}/v1/
 stage v1-upload
 
 # v2 rebuild (BUILD_NUMBER change; precedent ~336s) + real OTA.
 # `env BUILD_NUMBER=... m ...` would NOT work: `env` only finds
 # executables, not the shell function `m`.
-run BUILD_NUMBER=awai-g2-v2 BUILD_DATETIME="$(date +%s)" m target-files-package
+# shellcheck disable=SC2086
+run BUILD_NUMBER=awai-g2-v2 BUILD_DATETIME="$(date +%s)" m $M_JOBS_FLAG target-files-package
+if [[ ${AWAI_CCACHE_STATS:-} == 1 ]]; then
+  run ccache -s
+fi
 stage v2-build
 run cp "$TF_V1_SRC" "$UP/virtio-target-files.zip"
 run ota_from_target_files -k "$TESTKEY" "$TF_V1_SRC" "$UP/virtio-full-ota.zip"

@@ -1,0 +1,2 @@
+{"name":"@itonami/tanaoroshi","version":"0.1.0","private":true,"type":"module","packageManager":"pnpm@10.17.1","engines":{"node":">=24"},
+ "scripts":{"domain":"node scripts/domain.mts","test":"python3 test/test_scan.py && node --test test/*.test.mts","serve":"node scripts/serve.mts"}}

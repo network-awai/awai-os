@@ -1,0 +1,11 @@
+type awai_ab_persist_block_device, dev_type;
+type awai_ab_persist_file, file_type;
+
+allow awai_ab_persist_file self:filesystem associate;
+allow init awai_ab_persist_block_device:blk_file relabelto;
+allow init awai_ab_persist_file:filesystem { mount unmount relabelfrom relabelto };
+
+allow hal_bootctl_default mnt_vendor_file:dir search;
+allow hal_bootctl_default awai_ab_persist_file:dir search;
+# The installer provisions grubenv_abootctrl. Missing state must not reset slots.
+allow hal_bootctl_default awai_ab_persist_file:file rw_file_perms;

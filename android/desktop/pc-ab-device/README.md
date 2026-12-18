@@ -13,7 +13,7 @@ the AMD GPU driver as a module. Without a virtio GPU the image boots in the head
 
 ## Patches
 
-Apply to a synced source tree with `apply.sh <source tree root>`.
+Apply to a synced source tree with `python3 apply.py <source tree root>` (or fleet-ops `apply-source-patches --param profile=pc-ab-device`).
 
 | Patch | Project (revision) | What it changes |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ Apply to a synced source tree with `apply.sh <source tree root>`.
 | `patches/virtio-userdata*.patch` | `device/virt/virtio-common` | Mounts userdata by partition name while preserving the existing ext4 and f2fs mount options. |
 | `patches/virtio-common-awai-apps.patch` | `device/virt/virtio-common` (`9d5c9307`) | Prebuilt `AwaiHome` and `AwaiStore` (`BUILD_PREBUILT`, `PRESIGNED`) and their `PRODUCT_PACKAGES` entries. The product include is fail-closed: missing APK, unset expected signer or a signer mismatch stops the build; `AWAI_WITHOUT_APPS=1` is refused on release builds. Yotei is not added. |
 | `patches/launcher3-home-priority-fallback.patch` | `packages/apps/Launcher3` (`3e0e4f19`) | Lowers the HOME intent filter to `android:priority="-1"` in `AndroidManifest.xml` (Launcher3) and `quickstep/AndroidManifest-launcher.xml` (Launcher3QuickStep), so Awai Home (0, non-privileged) is the unique highest after the setup wizard. |
+| `patches/launcher3-taskbar-single-app-without-recents.patch` | `packages/apps/Launcher3` (`3e0e4f19`) | Starts a single app from the primary taskbar while the Recents view is unavailable, including when Awai Home is the default. App pairs still require Recents. |
 | `patches/virt-common-awai-pc.patch` | `device/virt/virt-common` (`0e62edf1`) | GRUB takes the boot disk from where the `PERSIST` filesystem is, and finds `misc`, `vendor_boot_a/b` and `boot_a/b` by fixed GPT partition GUIDs. `EFI` and `BIOS` leave `AB_OTA_PARTITIONS`, and Android no longer mounts the ESP. `ro.surface_flinger.enable_frame_rate_override=false` is removed (headless mode). |
 
 | `patches/vendor-lineage-no-ota-downgrade.patch` | `vendor/lineage` | Removes LineageOS's opt-in to older A/B payloads on non-`user` builds. |
@@ -30,7 +31,7 @@ products built from that patched checkout. The installed image must report an em
 `adb shell getprop ro.ota.allow_downgrade`. Validate the rejection paths on the Awai PC NVMe
 guest using an older OTA signed with its test key and a current OTA signed with a different test key.
 
-For `virtio-common`, `apply.sh` selects a matching userdata fstab patch before
+For `virtio-common`, `apply.py` selects a matching userdata fstab patch before
 changing any source files. Both variants use the userdata GPT name and enable
 `checkpoint=block` for ext4. Older Awai source trees without the ext4 flag are
 updated on reapplication. F2FS keeps `checkpoint=fs`. The PC kernel must include
@@ -45,6 +46,21 @@ formatted (`mke2fs returned 1`, the device node has no label) and `/dev/block/vd
 The stock GRUB has no search by partition name. It has `probe --part-uuid` and `regexp`, which is what
 the second patch uses. A disk without the fixed GUIDs (the stock `disk-vda.img`) keeps the stock numbers.
 
+## PC AVB metadata build (AWAI-3714)
+
+Apply `python3 apply-pc-avb-build.py <source tree root>` to the dedicated x86_64 A/B checkout.
+For an evaluation build, set the following make inputs before building `target-files-package`:
+
+- `AWAI_PC_AVB_BUILD=true`
+- `AWAI_PC_AVB_KEY_PATH` pointing to an explicit RSA-4096 evaluation key, relative to the Android source tree
+- `AWAI_PC_AVB_ROLLBACK_INDEX` set to the evaluation image's rollback index
+
+This requests AOSP's SHA256_RSA4096 AVB metadata, selects SHA-256 for the PC logical partitions'
+hashtrees, and includes `vbmeta` in the A/B OTA partition list. An unset option keeps the existing
+build settings. Product qualification also requires the production
+signing path, the stock disk's A/B vbmeta layout, verified mounting, and the UEFI trust chain.
+The boot-state reporting path is unchanged.
+
 ## Default home and preinstalled apps (AWAI-4094)
 
 **State: inputs only. Not built, not booted.** Preinstall Home and Store only (Yotei comes
@@ -53,7 +69,7 @@ from the Store) and make Awai Home the home screen on a fresh `/data`.
 **Preinstall (source build).** `patches/virtio-common-awai-apps.patch` adds
 `device/virt/virtio-common/awai-apps/`: `Android.mk` (`BUILD_PREBUILT`, `PRESIGNED`,
 `LOCAL_DEX_PREOPT := false`) for `AwaiHome` and `AwaiStore`, and `product.mk` that adds both to
-`PRODUCT_PACKAGES` under a fail-closed check. `apply.sh` applies it with the other
+`PRODUCT_PACKAGES` under a fail-closed check. `apply.py` applies it with the other
 `virtio-common` patches. The build stops until the operator supplies:
 
 | Input | Meaning |
@@ -90,12 +106,12 @@ Launcher3 fallback and the unrun checks are in
 
 ## Shipping debug lockdown (AWAI-3682)
 
-**State: patches only. Not built, not booted.** `apply.sh` does not call this; run it yourself on the
-dedicated checkout, after `apply.sh`:
+**State: patches only. Not built, not booted.** `apply.py` does not call this; run it yourself on the
+dedicated checkout, after `apply.py`:
 
 ```sh
-apply-shipping-debug-lockdown.sh --check <source tree root>   # changes nothing
-apply-shipping-debug-lockdown.sh <source tree root>
+python3 apply-shipping-debug-lockdown.py --check <source tree root>   # changes nothing
+python3 apply-shipping-debug-lockdown.py <source tree root>
 ```
 
 It checks all three patches first and applies none if one does not match. A second run reports `applied`.
@@ -139,7 +155,7 @@ gpuservice, and others). Apps may never write any `sysfs_type`. Only the generic
 so the label is the fix; no policy rule changes.
 
 Mechanism: `genfscon sysfs` lines in `sepolicy/vendor/genfs_contexts`
-(`patches/virtio-common-awai-pc-gpu-sysfs.patch`, applied by `apply.sh`) that label **only** `uevent`, `vendor`,
+(`patches/virtio-common-awai-pc-gpu-sysfs.patch`, applied by `apply.py`) that label **only** `uevent`, `vendor`,
 `device`, `subsystem_vendor`, `subsystem_device`, `revision`, the `drm` directory and the `uevent` of
 `drm/card0` and `drm/renderD128` as `sysfs_gpu`. `config` is not needed (it is read only when `revision` is
 unreadable). Labelling the whole GPU function, which the first version did, made 648 files readable by every
@@ -237,6 +253,10 @@ GTK cannot start it says why in one line and continues with the text installer o
 | `installer/build-overlay.py` | stock SystemRescue ISO + image -> overlay -> `xorriso`. `--dry-run`; downloads nothing. |
 | `installer/700-awai-installer.yaml` | SystemRescue autorun for tty1 (unchanged content: it still runs `/awai/install`). |
 | `installer/tests/` | tests, fakes, GTK offscreen driver, screenshot and mutation tools. |
+
+**Only blank SSDs are offered.** Erasing a used SSD is off unless the USB's `awai/allow-overwrite` file holds exactly the line
+`erase-used-disks`; nothing here writes that file, and whether to use it is the owner's decision (AWAI-3600). `core.py` reads it
+both when the disk is confirmed and again in the worker before the write. The read-only agent never accepts a used SSD.
 
 How it runs: `start.sh` checks `xinit` and `python3 -c 'import gi; Gtk 3'`, then loops `xinit xsession.sh -- :0 vt1`. `xsession.sh`
 turns off blanking and DPMS (`xset s off`, `s noblank`, `-dpms`) and runs `gui.py`. The window is undecorated and as large as the
@@ -378,7 +398,11 @@ by the bundled face, `keyboard-walkthrough.txt` is the Tab/Enter sequence).
 ### VM run (real SystemRescue 13.03, QEMU/TCG on another host, UEFI, one blank and one used virtual NVMe, keyboard + USB tablet)
 
 The revised screens (Figma rev2) from the shipped overlay; screenshots in `installer/screenshots/vm/`, harness in `installer/tests/vm/`
-(`mkiso.sh`, `runvm.sh WIDTH HEIGHT` with `-device usb-tablet`, `qmp.py` for keys, absolute pointer moves/clicks and screendumps, `cmp.py`).
+(then `mkiso.sh` and `runvm.sh WIDTH HEIGHT` with `-device usb-tablet`, `qmp.py` for keys, absolute pointer moves/clicks and screendumps, `cmp.py`).
+The two shell scripts are replaced by the fleet-ops operation `vm-installer-test` (AWAI-4376, [`osdk/README.md`](osdk/README.md)), which runs the same
+VM on gad under KVM and drives it with `qmp.py` tokens; the last shell versions: [`mkiso.sh`](https://github.com/network-awai/awai-os/blob/fc97bdfd6f66742e50da46fb2dd5fba557308c46/android/desktop/pc-ab-device/installer/tests/vm/mkiso.sh),
+[`runvm.sh`](https://github.com/network-awai/awai-os/blob/fc97bdfd6f66742e50da46fb2dd5fba557308c46/android/desktop/pc-ab-device/installer/tests/vm/runvm.sh). First run on gad (`op-2026-12-09-abc0c99b`, ISO `16b6941782f2…`, 1280x720): the
+installer reached its disk prompt listing both NVMe disks; the used NVMe was unchanged. No install was run.
 Passed on a real X server with no window manager:
 - 1024x768, 1920x1080 and 1080x1920 (portrait, stepper bar) boot straight to the screen, content inside the safe area, nothing cut off;
   the pointer is visible, hover and click work through the tablet (a click selects a card and moves the focus to 内容を確認).
@@ -403,7 +427,7 @@ shared policy in `.cljc`; the live system has no Clojure runtime and nothing her
 
 ## KVM check (2026-11-19)
 
-`kvm/shared-disk-test.sh` on a 64 GiB image with three stand-in partitions (ESP 512 MiB, ext4 24 GiB,
+[`kvm/shared-disk-test.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/shared-disk-test.sh) (removed in AWAI-4384; linked at the last commit that has it) on a 64 GiB image with three stand-in partitions (ESP 512 MiB, ext4 24 GiB,
 8 GiB of random data for LUKS). Their sizes are placeholders: the Desktop's real sizes are not known yet.
 
 - Install: partitions 4 to 14 added, `existingUnchanged: true`
@@ -412,7 +436,7 @@ shared policy in `.cljc`; the live system has no Clojure runtime and nothing her
   `boot_a=(hd0,gpt12) boot_b=(hd0,gpt13) vendor_boot_a=(hd0,gpt10) vendor_boot_b=(hd0,gpt11)`, and
   Android reached `sys.boot_completed=1` on slot `_a`, build `awai-byname-v2`.
 - After a clean shutdown the three stand-in partitions had the same sha256 as before the install.
-- `kvm/nvme-kvm.sh` is the earlier check: the stock layout plus a `userdata` partition on one NVMe disk.
+- [`kvm/nvme-kvm.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/nvme-kvm.sh) is the earlier check: the stock layout plus a `userdata` partition on one NVMe disk.
 
 ## Updater feed in the release build (AWAI-3064)
 
@@ -421,6 +445,10 @@ Configure the pinned LineageOS Updater checkout before building the Awai PC rele
 Updater supports the `{device}`, `{type}`, and `{incr}` placeholders. Keep these
 quoted when passing a template.
 
+Use Mainline Generic (`Generic_x86_64`) for new 7735HS development and releases.
+VirtIO (`virtio_x86_64`) is deprecated for the 7735HS. Its updater support
+remains available for existing installs and historical test fixtures.
+
 ```sh
 AWAI_OTA_FEED='https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json'
 python3 android/desktop/pc-ab-device/updater-feed.py configure-release \
@@ -428,8 +456,13 @@ python3 android/desktop/pc-ab-device/updater-feed.py configure-release \
 git -C "$ANDROID_BUILD_TOP/packages/apps/Updater" diff --check
 ```
 
-On the PC pilot, the Updater preference **Automatic PC maintenance** is off by
-default. Enabling it requires scheduled checks and streaming. The worker uses a
+On the PC pilot, the Updater preference **Automatic PC maintenance** is on by
+default (owner decision 2026-12-06, `updater-pc-default-on.patch`); a user can
+turn it off. A device whose user set it explicitly keeps that setting. The same
+patch posts the "new updates" notification for the first offer a PC sees; the
+upstream code stays silent until an earlier offer is stored. The preference is
+available on A/B `virtio_x86_64` and A/B `Generic_x86_64`
+builds. It requires scheduled checks and streaming. The worker uses a
 fresh offer from the pilot feed. It accepts GitHub release assets named by the
 ZIP SHA-256, commit-pinned raw URLs, and HTTPS package URLs under
 `ota.awai.network/v1/pc/pilot/`. UpdateEngine verifies the streamed A/B payload.
@@ -441,17 +474,22 @@ checks can resume later. Automatic reboot requires the same offer in the fresh
 feed and an UpdateEngine completion marker belonging to an automatic update.
 Manual update and restart remain available through Updater.
 
-Check the final signed A/B target-files against the SHA-256 from the signing
-record. Use Android SDK build-tools `aapt2` on PATH:
+Check the final signed A/B target-files against the SHA-256 and root AVB public
+key from the signing record. Use Android SDK build-tools `aapt2` and the build's
+AOSP `avbtool` on PATH.
 
 ```sh
 python3 android/desktop/pc-ab-device/updater-feed.py verify-target-files \
     "$SIGNED_TARGET_FILES" "$AWAI_OTA_FEED" \
-    --sha256 "$SIGNED_TARGET_FILES_SHA256" --device virtio_x86_64
+    --sha256 "$SIGNED_TARGET_FILES_SHA256" --device Generic_x86_64 \
+    --avb-public-key "$AVB_PUBLIC_KEY_PEM"
 ```
 
 This check reads the actual APK resources, A/B partition set and build
-properties for the selected device. Verify the Android signing certificates
+properties for the selected device. It verifies the root AVB signature and
+the six boot and logical partition digests using the trusted RSA public key.
+Supply a public PEM. This check does not invoke the signing backend or accept
+chained vbmeta images. Verify the Android signing certificates
 as part of the signing workflow. Confirm the installed build contacts the
 expected feed. Use the local signing environment with the build's AOSP releasetools on PATH
 to generate the full OTA and verify it before the output is made available:
@@ -460,13 +498,16 @@ to generate the full OTA and verify it before the output is made available:
 python3 android/desktop/pc-ab-device/updater-feed.py generate-ota \
     "$SIGNED_TARGET_FILES" "$OTA_ZIP" --key "$OTA_KEY_BASENAME" \
     --certificate-sha256 "$OTA_CERTIFICATE_SHA256" \
-    --target-sha256 "$SIGNED_TARGET_FILES_SHA256" --require-streaming > "$OTA_VERIFICATION_RECORD"
+    --target-sha256 "$SIGNED_TARGET_FILES_SHA256" > "$OTA_VERIFICATION_RECORD"
 ```
 
 The key basename refers to the private key and public certificate available
 inside the local signing environment. For a delta, also pass the exact signed
 source target-files and SHA-256 with `--source-target-files` and `--source-sha256`.
-The command makes a new output only after both signature checks pass.
+For Mainline Generic, the command requires the pinned certificate in the
+system OTA trust archive of the destination image and, for a delta, the
+source image before invoking the signer. It makes a new output only after
+both signature checks and streaming verification pass.
 
 Before publishing an already-produced package, use the build's AOSP releasetools on PATH
 to verify the OTA with the public certificate pinned in the signing record:
@@ -513,7 +554,7 @@ eligible cached offers. Keep the signed ZIP for diagnosis and recovery.
 
 ## OTA on the shared disk (2026-11-19)
 
-`kvm/shared-ota.sh` and `kvm/shared-ota2.sh`, results in
+[`kvm/shared-ota.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/shared-ota.sh) and [`kvm/shared-ota2.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/shared-ota2.sh) (removed in AWAI-4384; linked at the last commit that has it), results in
 [evidence/shared-disk-ota-kvm-20261119.json](evidence/shared-disk-ota-kvm-20261119.json). After every
 run the VM was shut down and the three stand-in partitions compared: unchanged each time.
 
@@ -528,7 +569,7 @@ run the VM was shut down and the three stand-in partitions compared: unchanged e
 
 An incremental package checks each source partition against the target-files it was generated from.
 `disk-vda.img` is assembled from `PRODUCT_OUT`, and its `boot.img` is not the `IMAGES/boot.img` of the
-target-files package (`vendor_boot.img` was the same). `make-tf-disk.sh <target_files.zip> <disk-vda.img> <out>`
+target-files package (`vendor_boot.img` was the same). `make-tf-disk.py <target_files.zip> <disk-vda.img> <out>` (or fleet-ops `make-tf-disk`, [`osdk/README.md`](osdk/README.md); replaces [`make-tf-disk.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/make-tf-disk.sh), AWAI-4377)
 writes `IMAGES/boot.img`, `IMAGES/vendor_boot.img` and a `super` built by `build_super_image` into a copy of
 the disk image. Install from that. A release works the same way: sign target-files, then make both the
 install image and the OTA packages from it.
@@ -646,8 +687,10 @@ Checks:
 python3 android/desktop/pc-ab-device/boot-default.py image "$INSTALL_IMAGE"   # ESP grub.cfg + persist grubenv, read only
 python3 android/desktop/pc-ab-device/boot-default.py cfg grub.cfg
 python3 -m unittest discover -s android/desktop/pc-ab-device -p 'test_*.py'
-android/desktop/pc-ab-device/kvm/boot-default-vm.sh "$INSTALL_IMAGE" virtio|amd|amd-saved|amd-stock out/ [patch]
 ```
+
+The VM readback used `kvm/boot-default-vm.sh "$INSTALL_IMAGE" virtio|amd|amd-saved|amd-stock out/ [patch]`,
+removed in AWAI-4384: [`boot-default-vm.sh`](https://github.com/network-awai/awai-os/blob/1f01ecb2c06de24d26957fe1dbe8f942d65339a2/android/desktop/pc-ab-device/kvm/boot-default-vm.sh).
 
 `image` fails on the current release candidate (`cd22c762…`) until it is rebuilt with the patch. VM
 readback on 2026-11-22 (TCG): [evidence/boot-default-vm-20261122](evidence/boot-default-vm-20261122/README.md).
@@ -677,6 +720,14 @@ On the 7735H, after installing an image built with the patch, with no key presse
 A user build has no shell, so steps 2 to 4 need the build's approved debug route (AWAI-3682); otherwise
 record them as not observed.
 
+## Stock disk for the PC AVB evaluation build (AWAI-3715)
+
+Apply `python3 apply-pc-avb-disk.py <source tree root>` alongside the PC AVB build configuration
+(AWAI-3714). With `AWAI_PC_AVB_BUILD=true` on the x86_64 A/B build, `diskimage-vda` depends on
+`vbmeta.img`, reserves two 1 MiB GPT partitions after BIOS, and reads back `vbmeta.img` from each
+slot after writing it. The existing 11 GPT entries keep their positions. These slots hold the root
+vbmeta image. UEFI trust establishment and device acceptance remain in AWAI-3612.
+
 ## Known gaps
 
 - `init.virtio.rc` still creates `by-name` links to `vda1`, `vda7` and so on. On NVMe they point nowhere
@@ -685,3 +736,8 @@ record them as not observed.
 - OVMF skipped the first ESP, which had no loader, and started GRUB from `awai_esp`. Real firmware may
   need a boot entry, or the PXE route may have to chain-load it.
 - No picture without a virtio GPU (headless only), no firmware files in the image, and no release keys.
+- No explicit USB mass-storage settings were found in the inspected product files. `vold` can
+  discover removable media through block uevents when a disk source matches, without a per-device
+  fstab entry. The upstream kernel defconfig, effective kernel configuration, and USB behavior in
+  a built Awai OS image remain unverified. See the
+  [AWAI-4118 static assessment](../../../docs/evidence/awai-4118-usb-media-awai-os-20261125.md).

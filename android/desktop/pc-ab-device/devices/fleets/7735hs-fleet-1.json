@@ -1,0 +1,28 @@
+{
+  "schema": "awai.pc.fleet.v1",
+  "fleetId": "7735hs-fleet-1",
+  "comment": "AWAI-4316: the ~10 7735HS units set up through Comet Q. One installer image for all of them. Owner decision 2026-12-07: the image is RC 1796450117 (v2 AVB key, fresh-TPM GBL signed with db v2), composed by compose-rc-factory.sh from the factory V4 layout. Probe addresses moved to .100-.149 on 2026-12-07: .200-.210 are in use on the factory LAN.",
+  "banner": "AWAI 7735HS FLEET FACTORY 1796450117 RC (AWAI-4316)",
+  "reference": "7735hs-shipment-1",
+  "idPrefix": "7735hs",
+  "server": "http://10.10.10.22:8777",
+  "image": {
+    "url": "http://10.10.10.22:8777/Awai-7735HS-1796450117-Factory-RC.raw.zst",
+    "diskGuid": "DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D",
+    "zstSha256": "da85ce32e7e07093dfc92be9e916a8a3b73f1020fb329804a1c0894fac0bc158",
+    "rawSha256": "912fcca0d1be07738e9d46d65f0c41f74520b7178b97f4b37492abfb7fdde221",
+    "rawBytes": 34359738368
+  },
+  "lanPool": {
+    "network": "10.10.10.",
+    "first": 31,
+    "last": 60,
+    "prefix": 24
+  },
+  "probeAddresses": {
+    "network": "10.10.10.",
+    "first": 100,
+    "count": 50,
+    "prefix": 24
+  }
+}

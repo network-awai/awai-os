@@ -1,0 +1,39 @@
+name: Agent Home
+on:
+  merge_group:
+    types: [checks_requested]
+  pull_request:
+    paths:
+      - 'android/agent-home/**'
+      - 'android/desktop/pc-ab-device/osdk/polyglot/**'
+      - 'android/shared/src/network/awai/osdk/**'
+      - 'android/client/client.js'
+      - '.github/workflows/agent-home.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  agent-home:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: android/agent-home
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - name: Ontology JSON matches home-ontology.mts
+        run: pnpm run compile && git diff --exit-code home-ontology.json
+      - name: Generated Java / Python Home clients match home-ontology.json (codex:awaios-polyglot-osdk)
+        run: node ../desktop/pc-ab-device/osdk/polyglot/generate.mts --check
+      - run: pnpm test
+      - run: pnpm run build

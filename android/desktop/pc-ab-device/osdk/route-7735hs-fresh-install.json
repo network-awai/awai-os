@@ -1,0 +1,207 @@
+{
+  "routeId": "7735hs-fresh-install",
+  "issueKey": "AWAI-4359",
+  "ownerPenaltyHours": 1,
+  "current": "fresh",
+  "goal": "welcome",
+  "states": {
+    "fresh": "Factory-fresh 7735HS, power off. Firmware as read on 609d34 and 609cbf: System Mode Setup, the Secure Boot option Disabled, boot order PXE IPv4, PXE IPv6, UEFI OS. What is on the NVMe is unknown.",
+    "comet-cabled": "A Comet (HDMI and USB) and Ethernet on gad's switch are connected and the unit is on. Its LAN MAC is in the fleet PXE hosts file. The Comet shows the screen and its keyboard reads online.",
+    "local-cabled": "A USB keyboard and a monitor are connected and the prepared USB stick is at hand. No Comet.",
+    "keys-enrolled": "db, KEK and PK (product v1) are written and each read back equal. After the next reset the firmware reports System Mode User.",
+    "secure-boot-on": "The BIOS Secure Boot option is Enabled and reads active: the Security screen, or a fleet server report with setup=0 and secureboot=1.",
+    "db-v2-trusted": "db also holds the db v2 certificate, so EFIs signed with db v2 (the RC installer and the GBL of the RC image) start.",
+    "installed": "The fleet RC factory image is on the NVMe and read back equal (fleet server: readback-verified, done).",
+    "welcome": "The unit starts from the NVMe: GBL passes AVB (green) and the Android setup wizard is on screen."
+  },
+  "edges": [
+    {
+      "actionId": "comet-cable-and-power",
+      "from": "fresh",
+      "to": "comet-cabled",
+      "label": "A person connects the Comet (HDMI, USB), Ethernet to gad's switch and power, and presses the power button. gad: add the unit's LAN MAC to the fleet PXE hosts file as ignore (fleet-ops register-unit)",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "The Comet has no ATX wiring, so the first power-on is by hand. The MAC is read from the firmware's PXE screen or from the ignored DHCPDISCOVER in the fleet dnsmasq log.",
+      "attempts": [
+        {
+          "at": "2026-12-07",
+          "result": "609d34 and 609cbf were both set up this way; the LAN must be on gad's switch (609d34 was first on another switch and gad saw no packets, 2026-12-06)"
+        }
+      ]
+    },
+    {
+      "actionId": "comet-virtual-media-boot",
+      "from": "comet-cabled",
+      "to": "keys-enrolled",
+      "label": "Mount the enrollment image as Comet virtual media and pick it in the F7 boot menu",
+      "costHours": 0.1,
+      "needsOwner": false,
+      "state": "failed",
+      "basis": "worked for the 32 MB Recovery ISO on the first lab unit through a Comet (RM1V2)",
+      "attempts": [
+        {
+          "at": "2026-12-06T15:57Z",
+          "result": "609d34: the Comet's USB media was listed after the NVMe and was not started"
+        },
+        {
+          "at": "2026-12-07",
+          "result": "609d34: the F7 boot menu did not list the Comet's virtual media; PXE was used instead (comet-kvm.mts, stage boot-installer)"
+        }
+      ]
+    },
+    {
+      "actionId": "comet-pxe-enroll-keys",
+      "from": "comet-cabled",
+      "to": "keys-enrolled",
+      "label": "gad: hosts line to tag enroll (pxe-boot-one), restart the unit; the unsigned enrollment UKI checks Setup Mode and the .auth hashes, writes db, KEK, PK, reads each back and restarts; gad: hosts line back to ignore",
+      "costHours": 0.1,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "device-operations.mts enroll-product-keys (verified). The owner chose product-key enrollment for the 7735HS fleet on 2026-12-07 (uefi-keys/README.md); units outside 7735hs-fleet-1 need their own decision.",
+      "attempts": [
+        {
+          "at": "2026-12-07T02:33Z",
+          "result": "609d34: db 894, KEK 896, PK 915 bytes written and read back; SetupMode stayed 1 until the reset"
+        },
+        {
+          "at": "2026-12-07",
+          "result": "609cbf: fleet server reports uefi-enrolled-db, -KEK, -PK, uefi-setup-mode-until-reset, uefi-done"
+        }
+      ]
+    },
+    {
+      "actionId": "comet-bios-secure-boot",
+      "from": "keys-enrolled",
+      "to": "secure-boot-on",
+      "label": "Through the Comet: Delete about every 0.7 s during POST, Security, Secure Boot, set Secure Boot to Enabled, F4 and Enter. Send one key at a time and read the screen after each. Never open or fill Administrator Password",
+      "costHours": 0.1,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "device-operations.mts enter-bios-setup and bios-enable-secure-boot (verified). Enrolling the keys does not turn Secure Boot on; the option ships Disabled.",
+      "attempts": [
+        {
+          "at": "2026-12-06T16:12Z",
+          "result": "609d34: Delete, F2 and F7 every 0.2 s during a restart did not open Setup"
+        },
+        {
+          "at": "2026-12-07T02:49Z",
+          "result": "609d34: Delete every 0.7 s after Ctrl+Alt+Del opened Setup; Secure Boot set to Enabled; GBL then reported AVB green"
+        },
+        {
+          "at": "2026-12-07",
+          "result": "609cbf: fleet server report uefi-state-setup=0-secureboot=1 after the change"
+        }
+      ]
+    },
+    {
+      "actionId": "pxe-append-db-v2",
+      "from": "secure-boot-on",
+      "to": "db-v2-trusted",
+      "label": "gad: pxe-boot-one with append-db-v2.efi (signed with db v1); it appends the KEK-signed db v2 certificate and checks that db holds it",
+      "costHours": 0.05,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "uefi-keys/README.md, db v1 exposure and db v2. product-v1 enrolls db v1 only, and the RC installer and GBL are signed with db v2.",
+      "attempts": [
+        {
+          "at": "2026-12-07",
+          "result": "609cbf: uefi-appended-db; db grew from 915 to 1797 bytes"
+        }
+      ]
+    },
+    {
+      "actionId": "pxe-install-rc",
+      "from": "db-v2-trusted",
+      "to": "installed",
+      "label": "fleet-ops arm-pxe-install (tag installrc), restart; installer-fleet-rc.efi probes the unit, registers it, fetches the RC factory image from gad, writes it and reads it back; a disk that is neither blank nor the fleet's needs fleet-ops approve-wipe first; then disarm-pxe",
+      "costHours": 0.2,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "osdk/README.md kinds arm-pxe-install, approve-wipe, disarm-pxe. NVMe overwrite of shipment units was approved on 2026-12-03 (factory-install-policy). VM time 218 s; the time on a unit was not recorded.",
+      "attempts": [
+        {
+          "at": "2026-12-07",
+          "result": "609cbf: registered, existing-data-not-written, then approved-wipe, fetching, writing, readback-verified, done, rebooting"
+        }
+      ]
+    },
+    {
+      "actionId": "first-boot",
+      "from": "installed",
+      "to": "welcome",
+      "label": "The unit restarts by itself. With the hosts line at ignore the firmware times out on PXE and starts the NVMe; read GBL (AVB green) and the setup wizard on screen. Do not change the boot order afterwards",
+      "costHours": 0.1,
+      "needsOwner": false,
+      "state": "proposed",
+      "basis": "The GBL TPM NV indexes are created at this first boot. On 609cbf a later change to NVMe-first made GBL refuse with SLOT_STORAGE and the order had to be restored (route-609cbf-bios.json, 2026-12-08).",
+      "attempts": [
+        {
+          "at": "2026-12-07",
+          "result": "609cbf: reached the Android setup wizard (seen through the Comet); finished on 2026-12-08 (#751)"
+        }
+      ]
+    },
+    {
+      "actionId": "usb-cable-and-power",
+      "from": "fresh",
+      "to": "local-cabled",
+      "label": "A person connects a USB keyboard, a monitor, the USB stick and power. For the LAN install edges also Ethernet to gad's switch",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "physical access; nothing here needs gad until the image is fetched"
+    },
+    {
+      "actionId": "usb-enroll-keys",
+      "from": "local-cabled",
+      "to": "keys-enrolled",
+      "label": "USB stick (FAT32) with enroll-product-v1.efi as EFI/BOOT/BOOTX64.EFI; power on, F7, choose the stick; the UKI writes db, KEK, PK, reads them back and restarts",
+      "costHours": 0.2,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "inferred, never run from a USB stick. The UKI is the one PXE serves and enroll-autorun.sh uses the network for reports only. Whether F7 opens at a cold power-on is unverified (comet-kvm.mts key-repeat); it opened after a warm restart."
+    },
+    {
+      "actionId": "usb-bios-secure-boot",
+      "from": "keys-enrolled",
+      "to": "secure-boot-on",
+      "label": "With the local keyboard: Delete during POST, Security, Secure Boot, Enabled, F4 and Enter. Do not set Administrator Password",
+      "costHours": 0.1,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "same screens as comet-bios-secure-boot; done by a person at the unit, so nothing reports it unless the unit is on the LAN"
+    },
+    {
+      "actionId": "usb-append-db-v2",
+      "from": "secure-boot-on",
+      "to": "db-v2-trusted",
+      "label": "The same stick with append-db-v2.efi as EFI/BOOT/BOOTX64.EFI; F7, choose the stick",
+      "costHours": 0.2,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "inferred, never run from a USB stick; the file is the db-v1-signed UKI that PXE serves"
+    },
+    {
+      "actionId": "usb-install-rc-over-lan",
+      "from": "db-v2-trusted",
+      "to": "installed",
+      "label": "The stick with installer-fleet-rc.efi as EFI/BOOT/BOOTX64.EFI; F7, choose the stick; the installer fetches the image from gad over Ethernet, as in pxe-install-rc",
+      "costHours": 0.4,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "inferred, never run from a USB stick. Needs Ethernet to gad's switch and the fleet server: the stick only replaces PXE, not the image source."
+    },
+    {
+      "actionId": "usb-install-offline",
+      "from": "db-v2-trusted",
+      "to": "installed",
+      "label": "A db-v2-signed installer that carries the factory image on the stick, with no network",
+      "costHours": 8,
+      "needsOwner": true,
+      "state": "proposed",
+      "basis": "does not exist. installer/ builds an unsigned SystemRescue ISO, which a Secure-Boot-enforcing unit refuses (609d34 refused an unsigned EFI with Secure Boot Violation, 2026-12-07T03:13Z). Needs a build, a db signature (owner approval) and a unit run: secure-boot.mts control fleet-efis-signed. Cost is a prior."
+    }
+  ]
+}

@@ -89,17 +89,17 @@ Notes per app:
 - `apps/dapp-carrier` — web-only dapp carrier (no Android native shell,
   no `MainActivity`); there is no bar color to apply. Nothing to migrate.
 - `apps/drive` — pointer file only; canonical Android source lives in
-  `network-awai/app-drive` (`tauri/src-tauri/gen/android/.../MainActivity.kt`,
+  `network-awai/app-hozon` (`tauri/src-tauri/gen/android/.../MainActivity.kt`,
   still carrying the copied `applySystemBarAppearance`). External repo:
   future work, **not edited from this worktree**.
 
 ## Future work (outside this repo, not edited here)
 
-- `network-awai/app-drive` — adopt `packages/awai-system-bars` (vendored
+- `network-awai/app-hozon` — adopt `packages/awai-system-bars` (vendored
   or via a shared package source) once the library is released from awai-os.
 - `network-awai/app-*` (~50 repos) and the `cloud-itonami` series/cloud
   repos — many carry the same copied `applySystemBarAppearance` (confirmed
-  read-only for app-drive via `gh api`). Each needs its own PR wiring
+  read-only for app-hozon via `gh api`). Each needs its own PR wiring
   `packages/awai-system-bars` in (or a published copy of) its build.
 
 ## Verification (this PR)

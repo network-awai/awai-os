@@ -1,0 +1,167 @@
+{
+  "schema": "awai.pc.device.v1",
+  "deviceId": "lab-6600h-1",
+  "model": {
+    "cpu": "AMD Ryzen 5 6600H",
+    "bios": "AMI Aptio 5.24, SELPV1_FP7RD9ZMM_4800_016, 2026-08-21",
+    "nvmeModel": "YXF800E3-256GT",
+    "lanMac": "0c:47:a9:60:99:4a"
+  },
+  "identity": {
+    "smbiosUuid": "1C969B33-CEAA-7C1F-27AA0C47A960994A",
+    "nvmeWwids": [],
+    "diskBytes": null,
+    "logicalSectorBytes": 512
+  },
+  "gpt": {
+    "diskGuid": "4E75CFE0-5E21-4465-8889-11B0DEEBCD67",
+    "partitions": [
+      {
+        "number": 1,
+        "name": "EFI",
+        "firstLba": 2048,
+        "sectors": 262144,
+        "guid": "622834EC-24EA-4836-8754-89340ED29701",
+        "typeGuid": "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+      },
+      {
+        "number": 2,
+        "name": "super",
+        "firstLba": 264192,
+        "sectors": 25165824,
+        "guid": "F815C365-0909-4162-82BF-9A2C04A3C054",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 3,
+        "name": "misc",
+        "firstLba": 25430016,
+        "sectors": 2048,
+        "guid": "41574149-0000-4D49-8000-000000000001",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 4,
+        "name": "persist",
+        "firstLba": 25432064,
+        "sectors": 131072,
+        "guid": "ED661B26-D4AA-432A-A3D8-FB30D64602A5",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 5,
+        "name": "awai_ab_metadata",
+        "firstLba": 25563136,
+        "sectors": 131072,
+        "guid": "47EDFB22-F1C0-4778-B6B1-D4516686B12F",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 6,
+        "name": "firmware",
+        "firstLba": 25694208,
+        "sectors": 131072,
+        "guid": "55430777-30B7-42B5-BEFB-193C1CF41631",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 7,
+        "name": "vendor_boot_a",
+        "firstLba": 25825280,
+        "sectors": 262144,
+        "guid": "41574149-0000-5642-8000-00000000000A",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 8,
+        "name": "vendor_boot_b",
+        "firstLba": 26087424,
+        "sectors": 262144,
+        "guid": "41574149-0000-5642-8000-00000000000B",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 9,
+        "name": "boot_a",
+        "firstLba": 26349568,
+        "sectors": 262144,
+        "guid": "41574149-0000-424F-8000-00000000000A",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 10,
+        "name": "boot_b",
+        "firstLba": 26611712,
+        "sectors": 262144,
+        "guid": "41574149-0000-424F-8000-00000000000B",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 11,
+        "name": "vbmeta_a",
+        "firstLba": 26873856,
+        "sectors": 2048,
+        "guid": "41D4B046-C4D6-47AE-BDAB-008F4C7949F0",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 12,
+        "name": "vbmeta_b",
+        "firstLba": 26875904,
+        "sectors": 2048,
+        "guid": "61BAC683-5973-48DE-9FA0-3CB393665268",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 13,
+        "name": "userdata",
+        "firstLba": 26877952,
+        "sectors": 33554432,
+        "guid": "C42BD061-D6F4-4882-9FDD-A52D1E2B6F48",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      },
+      {
+        "number": 14,
+        "name": "awai_boot_state",
+        "firstLba": 60432384,
+        "sectors": 2048,
+        "guid": "309E3A64-635C-4E0B-A1E6-B80F0783EE0C",
+        "typeGuid": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+      }
+    ]
+  },
+  "uefiKeys": "undecided",
+  "efiProfiles": {
+    "factory-v2": {
+      "comment": "AWAI-4312 lab 6600H: factory commissioning profile, same partition layout as the 7735HS, own disk GUID, v2 NV indexes.",
+      "enrolled": {
+        "rootIndex": 22020136,
+        "verityIndex": 22020137,
+        "minimumRootValue": 5,
+        "defineFactoryIndexes": true
+      },
+      "factoryEnvironmentFile": "7735hs-factory-grubenv.txt"
+    }
+  },
+  "installers": {
+    "factory-v4-lab": {
+      "comment": "AWAI-4312: the 7735HS factory V4 image, then this unit's own disk GUID. VM-checked 2026-12-06.",
+      "banner": "AWAI LAB 6600H FACTORY 1796368467 V4 (AWAI-4312)",
+      "image": {
+        "url": "http://10.10.10.22:8776/Awai-7735HS-1796368467-Factory-V4.raw.zst",
+        "diskGuid": "DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D",
+        "zstSha256": "d5d7644bdd12bd94defbdf97c7666b7b2440c338230596a3ca00d89b11edb136",
+        "rawSha256": "51c577fd6a26decc1d0fd126052dba4ca719215d80438fe229a735d9111cba22",
+        "rawBytes": 34359738368
+      },
+      "lan": {
+        "address": "10.10.10.252/24"
+      },
+      "reportServer": "http://10.10.10.22:8776",
+      "notes": [
+        "EFI is the factory 7735HS loader; it refuses this disk until the lab EFI is installed."
+      ]
+    }
+  },
+  "status": "Lab unit on Comet Q (AWAI-4312). No OS installed yet; NVMe EUI and disk size not read yet."
+}

@@ -1,0 +1,332 @@
+{
+  "schema": "awai.screen-hierarchy.v1",
+  "viewBox": [
+    0,
+    0,
+    1000,
+    1000
+  ],
+  "windows": [
+    {
+      "id": 12,
+      "type": "system",
+      "layer": 3,
+      "package": "com.android.launcher3",
+      "secure": "not-secure",
+      "nodes": [
+        {
+          "id": 0,
+          "parent": -1,
+          "role": "FrameLayout",
+          "b": [
+            0,
+            891,
+            1000,
+            1000
+          ]
+        },
+        {
+          "id": 1,
+          "parent": 0,
+          "role": "ImageView",
+          "b": [
+            792,
+            953,
+            815,
+            994
+          ],
+          "clickable": true,
+          "desc": "Back",
+          "viewId": "com.android.launcher3:id\/back"
+        },
+        {
+          "id": 2,
+          "parent": 0,
+          "role": "ImageView",
+          "b": [
+            827,
+            953,
+            850,
+            994
+          ],
+          "clickable": true,
+          "desc": "Home",
+          "viewId": "com.android.launcher3:id\/home"
+        },
+        {
+          "id": 3,
+          "parent": 0,
+          "role": "ImageView",
+          "b": [
+            863,
+            953,
+            885,
+            994
+          ],
+          "clickable": true,
+          "desc": "Recents",
+          "viewId": "com.android.launcher3:id\/recent_apps"
+        },
+        {
+          "id": 4,
+          "parent": 0,
+          "role": "FrameLayout",
+          "b": [
+            0,
+            948,
+            1000,
+            1000
+          ],
+          "viewId": "com.android.launcher3:id\/taskbar_view"
+        },
+        {
+          "id": 5,
+          "parent": 4,
+          "role": "TextView",
+          "b": [
+            412,
+            951,
+            437,
+            996
+          ],
+          "clickable": true,
+          "desc": "Apps list"
+        },
+        {
+          "id": 6,
+          "parent": 4,
+          "role": "TextView",
+          "b": [
+            437,
+            951,
+            462,
+            996
+          ],
+          "clickable": true,
+          "desc": "Taskbar Divider",
+          "viewId": "com.android.launcher3:id\/taskbar_divider_container"
+        },
+        {
+          "id": 7,
+          "parent": 4,
+          "role": "TextView",
+          "b": [
+            462,
+            951,
+            487,
+            996
+          ],
+          "clickable": true,
+          "text": "Calendar",
+          "desc": "Calendar"
+        },
+        {
+          "id": 8,
+          "parent": 4,
+          "role": "TextView",
+          "b": [
+            495,
+            951,
+            520,
+            996
+          ],
+          "clickable": true,
+          "text": "Gallery",
+          "desc": "Gallery"
+        },
+        {
+          "id": 9,
+          "parent": 4,
+          "role": "TextView",
+          "b": [
+            529,
+            951,
+            554,
+            996
+          ],
+          "clickable": true,
+          "text": "WebView Browser Tester",
+          "desc": "WebView Browser Tester"
+        },
+        {
+          "id": 10,
+          "parent": 4,
+          "role": "TextView",
+          "b": [
+            562,
+            951,
+            587,
+            996
+          ],
+          "clickable": true,
+          "text": "Camera",
+          "desc": "Camera"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "system",
+      "layer": 2,
+      "package": "com.android.systemui",
+      "secure": "not-secure",
+      "nodes": [
+        {
+          "id": 0,
+          "parent": -1,
+          "role": "FrameLayout",
+          "b": [
+            0,
+            0,
+            1000,
+            22
+          ]
+        },
+        {
+          "id": 1,
+          "parent": 0,
+          "role": "ComposeView",
+          "b": [
+            0,
+            0,
+            1000,
+            22
+          ]
+        },
+        {
+          "id": 2,
+          "parent": 1,
+          "role": "View",
+          "b": [
+            0,
+            0,
+            1000,
+            22
+          ]
+        },
+        {
+          "id": 3,
+          "parent": 2,
+          "role": "View",
+          "b": [
+            0,
+            0,
+            1000,
+            22
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "other",
+      "layer": 1,
+      "package": "com.android.systemui",
+      "secure": "not-secure",
+      "nodes": [
+        {
+          "id": 0,
+          "parent": -1,
+          "role": "LinearLayout",
+          "b": [
+            473,
+            0,
+            526,
+            22
+          ],
+          "viewId": "com.android.systemui:id\/desktop_mode_caption"
+        },
+        {
+          "id": 1,
+          "parent": 0,
+          "role": "View",
+          "b": [
+            473,
+            0,
+            526,
+            22
+          ],
+          "clickable": true,
+          "desc": "App handle",
+          "viewId": "com.android.systemui:id\/caption_handle"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "type": "application",
+      "layer": 0,
+      "package": "network.awai.live4477.harness",
+      "secure": "secure",
+      "nodes": [
+        {
+          "id": 0,
+          "parent": -1,
+          "role": "FrameLayout",
+          "b": [
+            0,
+            0,
+            1000,
+            1000
+          ]
+        },
+        {
+          "id": 1,
+          "parent": 0,
+          "role": "TextView",
+          "b": [
+            25,
+            44,
+            975,
+            79
+          ],
+          "redacted": true
+        },
+        {
+          "id": 2,
+          "parent": 0,
+          "role": "EditText",
+          "b": [
+            25,
+            79,
+            975,
+            122
+          ],
+          "clickable": true,
+          "editable": true,
+          "redacted": true
+        },
+        {
+          "id": 3,
+          "parent": 0,
+          "role": "EditText",
+          "b": [
+            25,
+            122,
+            975,
+            164
+          ],
+          "clickable": true,
+          "editable": true,
+          "redacted": true
+        },
+        {
+          "id": 4,
+          "parent": 0,
+          "role": "TextView",
+          "b": [
+            12,
+            38,
+            69,
+            64
+          ],
+          "redacted": true
+        }
+      ]
+    }
+  ],
+  "nodeCount": 22,
+  "redactedCount": 4,
+  "truncated": false,
+  "egressPermitted": false
+}

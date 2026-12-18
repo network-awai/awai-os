@@ -117,15 +117,137 @@ C1b-1 evidence (2026-11-22, same host and tools, [AWAI-3757](https://linear.app/
 | Core changed to ignore the buyer list and the already-run fact, and to accept a reply that names an origin | 4 failures on each, exit 1 |
 | Generator run twice | Same file |
 
-The HPKE seal and open, the mailbox and the signatures are the host's (ADR 0051 D3). The receipt
-verifier (`tools/verify_receipt.lpy`) accepts only Ed25519 `did:key` signers, while the existing
-Android key in `android/sanka` is a Keystore P-256 key. Whether the phone's Keystore can make a
-non-exportable Ed25519 node key, or the verifier should also accept P-256, is decided in C1b-3 on
-a device.
+The HPKE seal and open, the mailbox and the signatures are the host's (ADR 0051 D3). The standalone
+receipt verifier (`tools/verify_receipt.lpy`) accepts the same explicit versioned key-type contract
+as the host provider: version 1 accepts Ed25519 and compressed P-256 `did:key` signers only. The
+existing Android key in `android/sanka` is a Keystore P-256 key; whether that key is non-exportable
+and can sign the protocol on the actual device is still an acceptance gate.
 
 Not done here: no device, network, key, signature or ledger is involved. The mailbox Worker is
-C1b-2 (`deploy/awai-mailbox`), the buyer is C1b-4 (below); the Murakumo provider service (C1b-3)
-and on-device evidence are the next units of AWAI-3115.
+C1b-2 (`deploy/awai-mailbox`), the buyer is C1b-4 (below). The owner-internal provider adapter
+and its key-type contract are described under **Owner-internal Android provider adapter
+(C1b-3)** below. On-device evidence is still open.
+
+## Owner-internal Android provider adapter (AWAI-3115, C1b-3)
+
+`host/sanka/provider.cljs` is the transport-neutral provider state machine for the owner-internal
+slice. It reuses `sanka.device` for offer/order/receipt decisions, `sanka.wire` for canonical JSON,
+CIDs, HPKE and signatures, and `sanka.buyer` for the existing outbound HTTPS mailbox calls. It
+does not add a transport or a second cryptographic implementation.
+
+| Function | Responsibility |
+| --- | --- |
+| `consent-record` | Produces the visible offer consent record, including origin, topic, buyers, limits, expiry, value class and `prompt` data category |
+| `publish` / `pause` / `withdraw` | Use `sanka.device/offer-transition`; publishing requires explicit `:person-chose` and pause/withdraw stop future polling |
+| `process-message` | Strictly opens canonical ciphertext, checks owner-internal policy, canonical order CID, expiry, reply topic and same-origin reply, allowlisted buyer, device facts, signer key type and duplicate CID before one model call |
+| `murakumo-inference` | Adapts the injected device-local `packages/awai-inference` client; it never imports network I/O or reads a model directly |
+| `poll-once` / `poll` / `start` | Subscribe outbound to the offer's own HTTPS topic, mark accepted CIDs before inference, and post exactly one sealed result to the reply topic on the same origin |
+
+The Android host supplies battery, charging, thermal, metered-network, active-order and daily-count
+facts from Android APIs, a local inference call and a non-exportable node-key signer. Missing or
+malformed facts are refused by `sanka.device/admit-order`. The signer interface receives the
+canonical receipt bytes and returns a signature; private key material never enters this adapter.
+
+`host/sanka/wire.cljs` defines the versioned receipt signer contract `key-type-contract`:
+version 1 accepts only Ed25519 (multicodec `0xed01`, 32-byte public key) and compressed P-256
+(multicodec `0x8024`, SECP256R1, 33-byte SEC1 compressed point with prefix `0x02` or `0x03`).
+`tools/verify_receipt.lpy` implements the same closed contract: it rejects unknown or non-canonical
+`did:key` values, non-canonical base64url, signatures with the wrong length or key type, wrong
+signers, tampered signatures and changed canonical documents. Ed25519 signatures cover the
+canonical receipt bytes directly. P-256 signatures are IEEE P1363 `r || s` over SHA-256 of those
+bytes, as produced by the host signer. Receipt signatures are not Android Keystore evidence; the
+standalone verifier and the host tests prove interoperability only.
+
+The `network.awai.murakumo` manifest remains without `INTERNET` because its PHI boundary is a
+product rule. The adapter therefore is not wired into that APK. A separate owner-internal Android
+provider component (or an explicitly reviewed bridge with the same isolation) must own the
+outbound mailbox connection and the host-side signer and inference adapters. This slice is not
+installed on a device, does not claim Android acceptance, does not use Tor or a hidden service,
+and is not anonymous, IP-hiding or production-qualified.
+
+### Reviewed host bridge boundary
+
+`host/sanka/bridge.cljs` is the minimal host-side seam between the adapter and a future Android
+provider component. It has no Android API, network client, signer implementation or inference
+implementation. A caller supplies closed maps for `:transport` (`:post!`, `:subscribe!`),
+`:inference` (`:infer`), `:signer` (`:did`, `:sign`) and the Offer's host-held `:seal-private`.
+The bridge accepts only a `provider.poll-once/1` request whose Offer origin is in the configured
+allowlist. It decodes the Offer through `sanka.provider/decode-offer`, checks the visible consent
+record, and delegates the complete poll to `sanka.provider/poll-once`; admission, explicit
+person consent, order policy, duplicate CID marking, pause/withdraw, device facts, local inference,
+receipt signing and same-origin sealed reply remain in the existing adapter.
+
+The separate Android host is `android/provider-host/` (`network.awai.providerhost`). It
+keeps the outbound mailbox boundary in its own package, outside `network.awai.murakumo` and
+`network.awai.sanka`; the inference app and confirmation-card app remain without `INTERNET`.
+Its manifest declares only `INTERNET`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` and
+`network.awai.permission.LOCAL_INFERENCE`, fixes the mailbox to
+`https://mailbox.awai.network`, and uses a visible native consent Activity plus a non-exported
+foreground service. `ProviderMailboxTransport` is the fixed-origin HTTPS pull/post adapter with
+no redirects, proxies, alternate origins, logging, or persisted prompt/output. It enforces the
+mailbox's 32-hex topic, 64-byte to 64-KiB ciphertext body, and 30-second poll bound, and
+disconnects an active pull on `cancel()`. `MurakumoLocalInference` is the local-only adapter for
+the existing Murakumo boundary; it accepts only `llama.cpp` and the existing prompt/output/token
+bounds and has no endpoint argument. `host/sanka/host.cljs` injects these adapters, the
+non-exportable signer, seal-key accessor, and foreground controller into the reviewed bridge
+through `bridge-adapters`. The host has no real Keystore signer, device acceptance, Tor,
+anonymous delivery, IP hiding, or production qualification claim.
+
+The native local-inference `Boundary` is not bound yet. `network.awai.providerhost` is absent
+from Murakumo's signature-matched caller allowlist, and the checked-in Binder broker allowlist
+is empty. The later device build must bind the boundary to the existing local Activity contract
+or the independently signed broker, pin the provider-host package and current certificate
+SHA-256 in that selected policy, and qualify the exact device build. No remote inference path is
+permitted.
+
+```bash
+cd dapps/sanka
+nbb -cp src:host:test/host test/host/provider_test.cljs
+nbb -cp src:host:test/host test/host/bridge_test.cljs
+nbb -cp src:host:test/host test/host/host_test.cljs
+nbb -cp src:host:test/host test/host/adapter_test.cljs
+python3 -m unittest -v test/android_bridge_contract_test.py
+bb --classpath src:test test/run_device_cases.clj
+nbb --classpath src:test test/run_device_cases.cljs
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:test basilisp run test/run_device_cases.lpy
+nbb -cp src:host:test/host test/host/hpke_test.cljs
+nbb -cp src:host:test/host test/host/buyer_test.cljs
+PYTHONPATH=src python3 test/verify_receipt_test.py
+node --test ../../deploy/awai-mailbox/test/mailbox.test.mts
+```
+
+Evidence (2026-12-18, host-side only): provider checks 41 of 41; Babashka, nbb and Basilisp device
+checks 154 of 154 each; HPKE RFC 9180 checks 0 failures; buyer checks 25 of 25; standalone verifier
+checks 15 of 15; mailbox tests 14 of 14. The standalone verifier cases cover accepted Ed25519 and
+P-256 receipts, P-256 with different JSON key order, P-256 tampered signatures, wrong signers,
+wrong key types, unknown multicodecs, non-compressed P-256 points, malformed `did:key`, changed
+canonical documents, wrong input hashes, wrong output CIDs, padded or malformed base64url and
+tampered Ed25519 signatures.
+The provider suite covers wrong node key, tampered ciphertext and signature, non-allowlisted buyer,
+duplicate order CID, malformed order CID, expired order, wrong reply origin/topic, every device
+limit, pause and withdraw. Each rejected case records zero model calls and produces no post.
+
+Still open: a real Keystore P-256 node key and hardware-backed signer test, the native Murakumo
+Activity/Binder `Boundary` binding and caller pin, real-device consent/foreground acceptance with
+negative controls, and an end-to-end device run. The host adapter is implemented and host-tested;
+these tests do not establish Android Keystore use, hardware-backed signing, real-device consent
+UI behavior, an end-to-end device run, mailbox deployment, or production routing.
+
+The bridge checks (36 of 36) cover the configured-origin allowlist, outbound-only calls through
+the injected transport, missing explicit consent, changed visible consent, missing inference or
+signer boundaries, malformed requests, expired and duplicate orders, pause and withdraw, one
+inference call, same-origin sealed reply, and absence of prompt/output plaintext in bridge results.
+The Android contract test (5 of 5) statically verifies that `network.awai.murakumo` and
+`network.awai.sanka` retain zero `INTERNET`, the bridge contains no network/logging implementation,
+and the bridge delegates to rather than duplicates `sanka.provider` and `sanka.device` decisions.
+The provider-host contract test (9 of 9), the host lifecycle test (26 of 26), the adapter
+integration test (4 of 4), the pure-JVM adapter test (24 of 24), and the local debug APK build
+establish the package boundary, narrow permission/origin, injected seams, visible consent
+ticket, transport limits/cancellation, local-only inference, stop-on-pause/withdraw behavior,
+and absence of logging or persisted prompt/output or key material. These are host/static and
+pure-JVM checks. Real Android host installation, non-exportable Keystore signing, the native
+Murakumo `Boundary` binding, visible native consent taps, foreground lifecycle, and device
+acceptance remain open.
 
 ## Buyer through the mailbox (AWAI-3115, stage C1b-4)
 
@@ -154,7 +276,7 @@ The Murakumo provider service (C1b-3) has to do the same, byte for byte.
 | Plaintext | Canonical JSON of the `awai.compute-order/1` or `awai.compute-result/1` envelope (`sanka.device`) |
 | Receipt `input` | `hmac-sha256:` and the hex HMAC-SHA256 of the prompt's UTF-8 bytes, keyed by the order context's `Export("awai.compute-input/1", 32)`. Only buyer and provider can derive the key |
 | Receipt `output` | `cid-of(canonical({"content": output, "role": "assistant"}))` |
-| Receipt signature | Ed25519 by the node's `did:key` over the canonical receipt without `signature`, as the provider desk signs |
+| Receipt signature | Ed25519 by the node's `did:key` over the canonical receipt without `signature`, or compressed P-256 under the version 1 key-type contract |
 | `x-expires` | The order's `expires-at`, at most one hour ahead |
 
 The buyer refuses before sealing when the offer fails `check-offer`, the order's buyer is not on the
