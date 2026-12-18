@@ -78,8 +78,11 @@ def verify_manifest(manifest, signature, filename, sha256, size):
     )
     if result.returncode:
         raise ValueError("OTA release manifest signature or format verification failed")
-    if json.loads(result.stdout) != {filename: {"bytes": size, "sha256": sha256}}:
+    verified = json.loads(result.stdout)
+    if verified.get("files") != {filename: {"bytes": size, "sha256": sha256}}:
         raise ValueError("signed OTA manifest differs from the ZIP name, size or signing-record digest")
+    # AWAI-4294: the offer carries the exact signed manifest and its signature for the device to verify.
+    return {"awai_manifest": verified["manifest"], "awai_manifest_signature": verified["signature"]}
 
 
 def verify_generic_ota(args):
@@ -218,13 +221,14 @@ def main():
                 validate_artifact(url, args.artifact.name, args.sha256, size)
                 if args.source_build is not None and args.source_build != args.incr:
                     parser.error("the delta must be offered at its source incremental feed path")
-                verify_manifest(args.manifest, args.manifest_signature, args.artifact.name, args.sha256, size)
+                signed = verify_manifest(args.manifest, args.manifest_signature, args.artifact.name, args.sha256, size)
                 if args.device == updater.MAINLINE_GENERIC_DEVICE:
                     verify_generic_ota(args)
                 offers = updater.make_index(
                     args.artifact, url, args.sha256, args.device, args.release_type,
                     args.version, args.source_build, require_streaming=True,
                 )
+                offers[0].update(signed)
                 published = offers[0]["files"][0]
                 probes = ota_range_probes(args.artifact, published["ota_property_files"], published["size"])
                 verify_asset(url, args.sha256, published["size"], probes)

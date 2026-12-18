@@ -52,9 +52,10 @@ test('PC manifest verification requires authentic metadata and matching image by
   await signManifest(await readFile(manifest));
   const verifiedOta = cli('verify-ota', manifest, signature, publicKeyPath);
   assert.equal(verifiedOta.status, 0, verifiedOta.stderr);
-  assert.deepEqual(JSON.parse(verifiedOta.stdout), {
+  assert.deepEqual(JSON.parse(verifiedOta.stdout).files, {
     'candidate.zip': {bytes:3, sha256:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'},
   });
+  assert.equal(JSON.parse(verifiedOta.stdout).policy, null);
 });
 
 test('historical derived manifest still verifies with the existing public key', () => {
@@ -93,6 +94,43 @@ test('OTA manifest pins a ZIP and requires an authentic OTA manifest', async t =
     path('../desktop/derived-image/evidence/awai-manifest.json.sig'),
     publicKeyPath);
   assert.match(wrongKind.stderr, /PC A\/B OTA manifest required/);
+});
+
+test('OTA manifest signs an optional update policy and returns the signed bytes (AWAI-4294)', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'awai-ota-policy-'));
+  t.after(() => rm(folder, {recursive:true, force:true}));
+  const zip = join(folder, 'test.zip');
+  const policy = join(folder, 'policy.json');
+  const manifest = join(folder, 'ota-manifest.json');
+  const signature = join(folder, 'ota-manifest.sig');
+  const key = join(folder, 'key.pub');
+  await writeFile(zip, 'abc');
+  await writeFile(policy, JSON.stringify({minimumBuild: '1796450130', deadline: '2027-01-31T00:00:00Z', mandatory: true}));
+  const made = cli('make-ota', zip, revision, manifest, policy);
+  assert.equal(made.status, 0, made.stderr);
+  const bytes = await readFile(manifest);
+  assert.deepEqual(JSON.parse(bytes).policy, {minimumBuild: '1796450130', deadline: '2027-01-31T00:00:00Z', mandatory: true});
+  const pair = generateKeyPairSync('ed25519');
+  await writeFile(key, pair.publicKey.export({format: 'der', type: 'spki'}).subarray(-32).toString('base64'));
+  await writeFile(signature, sign(null, bytes, pair.privateKey).toString('base64'));
+  const verified = cli('verify-ota', manifest, signature, key);
+  assert.equal(verified.status, 0, verified.stderr);
+  const out = JSON.parse(verified.stdout);
+  assert.deepEqual(out.policy, {minimumBuild: '1796450130', deadline: '2027-01-31T00:00:00Z', mandatory: true});
+  assert.equal(Buffer.from(out.manifest, 'base64').toString(), bytes.toString());
+  assert.equal(out.signature, (await readFile(signature, 'utf8')).trim());
+
+  for (const [bad, message] of [
+    [{minimumBuild: 1796450130}, /minimumBuild/],
+    [{deadline: '2027-01-31'}, /deadline/],
+    [{deadline: '2027-02-30T00:00:00Z'}, /deadline/],
+    [{mandatory: 'yes'}, /mandatory/],
+    [{forceReboot: true}, /unknown policy field/],
+    [{}, /empty policy/],
+  ]) {
+    await writeFile(policy, JSON.stringify(bad));
+    assert.match(cli('make-ota', zip, revision, join(folder, `bad-${Math.random()}.json`), policy).stderr, message);
+  }
 });
 
 test('installer manifests authenticate the device and exact ISO bytes', async t => {

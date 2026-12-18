@@ -54,10 +54,13 @@ class PublishIndexTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "signature or format"):
                 publisher.verify_manifest("manifest", "signature", name, sha, 123)
             run.return_value.returncode = 0
-            run.return_value.stdout = json.dumps({name: {"bytes": 124, "sha256": sha}})
+            run.return_value.stdout = json.dumps({"files": {name: {"bytes": 124, "sha256": sha}},
+                                                  "policy": None, "manifest": "bWFuaWZlc3Q=", "signature": "c2ln"})
             with self.assertRaisesRegex(ValueError, "signed OTA manifest differs"):
                 publisher.verify_manifest("manifest", "signature", name, sha, 123)
-            publisher.verify_manifest("manifest", "signature", name, sha, 124)
+            # The offer carries the exact signed bytes (AWAI-4294).
+            self.assertEqual(publisher.verify_manifest("manifest", "signature", name, sha, 124),
+                             {"awai_manifest": "bWFuaWZlc3Q=", "awai_manifest_signature": "c2ln"})
 
     def test_follows_asset_redirect_and_preserves_range(self):
         url = f"{publisher.RELEASE}/pilot-1/{'a' * 64}.zip"
