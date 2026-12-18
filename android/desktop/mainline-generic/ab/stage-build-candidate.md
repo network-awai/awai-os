@@ -40,6 +40,25 @@ can read the path to the input file and never handles key bytes.
 ./stage-build-candidate.py check "$LINEAGE_SRC" "$CANDIDATE_CONFIG"
 ```
 
+An A/B OTA build (`--ota-layout`) also needs the release Updater and the
+OTA downgrade guard (AWAI-4297). Pass the release feed URL with
+`--updater-feed` on stage. Stage then runs `updater-feed.py configure-release`
+on `packages/apps/Updater`, which applies every Updater patch and sets the feed,
+and applies `vendor-lineage-no-ota-downgrade.patch` to `vendor/lineage`, so a
+userdebug lab image refuses older OTAs too. `check` with `--ota-layout` stops when any Updater
+patch, the feed URL or the vendor patch is missing. `unstage` leaves both in place.
+These patches are pinned in `android/desktop/manifest/manifest-inputs.sha256`.
+
+```sh
+./stage-build-candidate.py stage "$LINEAGE_SRC" "$CANDIDATE_CONFIG" --ota-layout \
+  --updater-feed "$AWAI_OTA_FEED"
+./stage-build-candidate.py check "$LINEAGE_SRC" "$CANDIDATE_CONFIG" --ota-layout
+```
+
+After signing, run `updater-feed.py verify-target-files` on the signed
+target-files before generating the OTA. `publish-index.py` refuses to publish
+without the signed target-files and its SHA-256.
+
 For a shipment GPU, read the PCI function from that device with
 `readlink -f /sys/class/drm/card0/device`. Pass it with `--gpu-pci-path` during
 stage, check, and unstage. Add `--gpu-drm-node` for each observed DRM node

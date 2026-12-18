@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 from urllib.parse import urlsplit
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape, unescape
 from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
 
@@ -56,8 +56,45 @@ def configure(checkout, url):
         path.write_text(content[:match.start(2)] + replacement + content[match.end(2):], encoding="utf-8")
 
 
+UPDATER_REVISION = "1445c6104ffb33123d4e449a60e3c054ed5a9ee0"
+# Every Updater patch a release carries, in the order configure_release applies them on a pristine checkout.
+RELEASE_PATCHES = (
+    "updater-empty-feed-withdrawal.patch",
+    "updater-serialize-ab-preparation.patch",
+    "updater-pc-maintenance.patch",
+    "updater-generic-auto-maintenance.patch",
+    "updater-pc-default-on.patch",
+    "updater-current-local-build.patch",
+    "updater-ab-auto-resume.patch",
+)
+
+
+def release_missing(checkout):
+    """Return what a release Updater checkout still lacks; empty when configure_release has run on it.
+
+    The patches applied last (default-on, current build, auto-resume) edit lines the earlier ones add, so
+    their reverse check passing also proves the earlier patches are in.
+    """
+    git = ["git", "-C", str(checkout)]
+    head = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True)
+    if head.returncode != 0 or head.stdout.strip() != UPDATER_REVISION:
+        return ["Updater source revision"]
+    patch_dir = Path(__file__).resolve().parent / "patches"
+    missing = [name for name in RELEASE_PATCHES[-3:]
+               if subprocess.run([*git, "apply", "--unidiff-zero", "--reverse", "--check", str(patch_dir / name)],
+                                 capture_output=True).returncode != 0]
+    try:
+        matches = RESOURCE.findall((checkout / STRINGS).read_text(encoding="utf-8"))
+        if len(matches) != 1:
+            raise ValueError
+        feed_url(unescape(matches[0][1]))
+    except (OSError, ValueError, argparse.ArgumentTypeError):
+        missing.append("release feed URL")
+    return missing
+
+
 def configure_release(checkout, url):
-    revision = "1445c6104ffb33123d4e449a60e3c054ed5a9ee0"
+    revision = UPDATER_REVISION
     git = ["git", "-C", str(checkout)]
     actual = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
     if actual != revision:
