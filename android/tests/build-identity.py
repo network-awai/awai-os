@@ -37,8 +37,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check('clean tree: commit is HEAD', clean['sourceCommit'] == head, str(clean))
     check('clean tree: sourceTreeClean true', clean['sourceTreeClean'] is True, str(clean))
 
-    out = repo / '.agent-output/android'
-    out.mkdir(parents=True)
+    scratch = repo / '.agent-output/cljs'
+    scratch.mkdir(parents=True)
+    (scratch / 'main.js').write_text('x\n')
+    check('.agent-output scratch is not source', build.source_identity(repo)['sourceTreeClean'] is True)
+    out = repo / 'build-out'
+    out.mkdir()
     (out / 'home-v1.apk').write_bytes(b'x')
     check('build output inside the checkout is not source', build.source_identity(repo, (out,))['sourceTreeClean'] is True)
     check('without naming it the output counts as untracked', build.source_identity(repo)['sourceTreeClean'] is False)

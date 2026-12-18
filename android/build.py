@@ -233,9 +233,10 @@ def source_identity(root=ROOT, outputs=()):
     """codex:AWAI-4497 item 1301: the commit this build was made from, read from git, never from an operator.
     sourceTreeClean is false when tracked or untracked files differ from that commit (ignored files excepted), so the
     commit alone would not describe the APK; a device preflight refuses such an APK. Outside git both are unknown.
-    `outputs` are this build's own output directories; when they lie inside the checkout they are not source."""
+    `outputs` are this build's own output directories; when they lie inside the checkout they are not source. Neither
+    is .agent-output, the checkout's scratch directory, where the ClojureScript step writes even with another --out."""
     root = pathlib.Path(root).resolve()
-    excludes = []
+    excludes = [':(exclude).agent-output']
     for output in outputs:
         try:
             rel = pathlib.Path(output).resolve().relative_to(root)
