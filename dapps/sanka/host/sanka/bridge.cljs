@@ -146,6 +146,18 @@
   [state]
   (provider/pause state))
 
+(defn publish
+  "Delegate an explicit person's publish choice to the provider adapter.
+
+  The Offer JSON is decoded through the same origin-checked boundary as `poll-once`, so the
+  host never parses or publishes an Offer outside the bridge's allowlist."
+  [{:keys [origins]} offer-json origin state]
+  (let [allowed (allowed-origins origins)
+        _ (checked-origin! allowed origin)
+        _ (when-not (nonempty-string? offer-json) (refuse :bridge/request-invalid))
+        decoded (decode-offer! offer-json origin)]
+    (provider/publish (:offer decoded) state)))
+
 (defn withdraw
   "Delegate final Offer withdrawal to the provider adapter."
   [state]

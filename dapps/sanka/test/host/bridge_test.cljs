@@ -200,6 +200,11 @@
 
 (check "bridge pause delegates to the provider state machine" "paused"
        (:state (bridge/pause {:state "offered"})))
+(let [s (setup :node (wire/p256-key) :buyer (wire/ed25519-key))]
+  (check "bridge publish requires an explicit person choice" :provider/person-did-not-choose
+         (try (bridge/publish {:origins [origin]} (wire/canonical-string (:offer s))
+                              origin {:state "draft" :person-chose false})
+              (catch :default e (:code (ex-data e))))))
 (check "bridge withdraw delegates to the provider state machine" "withdrawn"
        (:state (bridge/withdraw {:state "offered"})))
 

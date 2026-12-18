@@ -177,18 +177,22 @@ record, and delegates the complete poll to `sanka.provider/poll-once`; admission
 person consent, order policy, duplicate CID marking, pause/withdraw, device facts, local inference,
 receipt signing and same-origin sealed reply remain in the existing adapter.
 
-The bridge is a reviewed host boundary, not a new Android package or a permission change. The
-future Android host must live outside `network.awai.murakumo` and outside `network.awai.sanka`;
-the inference app and confirmation-card app remain without `INTERNET`. The future component, if
-implemented, needs its own reviewed manifest for outbound HTTPS to the configured mailbox origin
-and signature-protected IPC for local inference. This change does not add that manifest, an APK,
-a foreground service, a real Keystore signer, or any device claim. It also does not implement Tor,
-anonymous delivery, IP hiding, or production qualification.
+The separate Android host skeleton is `android/provider-host/` (`network.awai.providerhost`). It
+keeps the outbound mailbox boundary in its own package, outside `network.awai.murakumo` and
+`network.awai.sanka`; the inference app and confirmation-card app remain without `INTERNET`.
+Its manifest declares only `INTERNET`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` and
+`network.awai.permission.LOCAL_INFERENCE`, fixes the mailbox to
+`https://mailbox.awai.network`, and uses a visible native consent Activity plus a non-exported
+foreground service. `host/sanka/host.cljs` injects the transport, local inference, non-exportable
+signer, seal-key accessor and foreground controller into the reviewed bridge. The host has no
+real Keystore signer, device acceptance, Tor, anonymous delivery, IP hiding, or production
+qualification claim.
 
 ```bash
 cd dapps/sanka
 nbb -cp src:host:test/host test/host/provider_test.cljs
 nbb -cp src:host:test/host test/host/bridge_test.cljs
+nbb -cp src:host:test/host test/host/host_test.cljs
 python3 -m unittest -v test/android_bridge_contract_test.py
 bb --classpath src:test test/run_device_cases.clj
 nbb --classpath src:test test/run_device_cases.cljs
@@ -210,21 +214,25 @@ The provider suite covers wrong node key, tampered ciphertext and signature, non
 duplicate order CID, malformed order CID, expired order, wrong reply origin/topic, every device
 limit, pause and withdraw. Each rejected case records zero model calls and produces no post.
 
-Still open: the Android provider component or host bridge that owns outbound HTTPS without
-weakening the Murakumo PHI rule, a real Keystore P-256 node key and hardware-backed signer test,
-visible native consent UI/foreground lifecycle, and real-device acceptance with negative controls.
-These tests do not establish Android Keystore use, hardware-backed signing, consent UI behavior,
-an end-to-end device run, mailbox deployment, or production routing.
+Still open: a real Keystore P-256 node key and hardware-backed signer test, a device-local
+inference adapter implementation, live mailbox transport wiring, real-device consent/foreground
+acceptance with negative controls, and an end-to-end device run. These tests do not establish
+Android Keystore use, hardware-backed signing, consent UI behavior, an end-to-end device run,
+mailbox deployment, or production routing.
 
-The bridge checks (35 of 35) cover the configured-origin allowlist, outbound-only calls through
+The bridge checks (36 of 36) cover the configured-origin allowlist, outbound-only calls through
 the injected transport, missing explicit consent, changed visible consent, missing inference or
 signer boundaries, malformed requests, expired and duplicate orders, pause and withdraw, one
 inference call, same-origin sealed reply, and absence of prompt/output plaintext in bridge results.
 The Android contract test (5 of 5) statically verifies that `network.awai.murakumo` and
 `network.awai.sanka` retain zero `INTERNET`, the bridge contains no network/logging implementation,
 and the bridge delegates to rather than duplicates `sanka.provider` and `sanka.device` decisions.
-These are host/static checks. Real Android host packaging, non-exportable Keystore signing, visible
-native consent UI, foreground lifecycle, and device acceptance remain open.
+The provider-host contract test (8 of 8), the host lifecycle test (20 of 20), and the local debug
+APK build establish the package boundary, narrow permission/origin, injected seams, visible
+consent ticket, stop-on-pause/withdraw behavior, and absence of logging or persisted prompt/output
+or key material. These are host/static checks. Real Android host installation, non-exportable
+Keystore signing, live transport, visible native consent taps, foreground lifecycle, and device
+acceptance remain open.
 
 ## Buyer through the mailbox (AWAI-3115, stage C1b-4)
 

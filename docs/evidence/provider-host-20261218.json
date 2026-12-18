@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-18",
+  "scope": "owner-internal Android provider host skeleton",
+  "package": "network.awai.providerhost",
+  "boundary": "Separate from zero-INTERNET network.awai.murakumo and network.awai.sanka; fixed HTTPS mailbox origin https://mailbox.awai.network",
+  "tests": {
+    "host_lifecycle": {"checks": 20, "failures": 0},
+    "bridge": {"checks": 36, "failures": 0},
+    "provider": {"checks": 41, "failures": 0},
+    "provider_host_contract": {"tests": 8, "failures": 0},
+    "android_bridge_contract": {"tests": 6, "failures": 0},
+    "device_cases_nbb": {"checks": 154, "failures": 0},
+    "device_cases_babashka": {"checks": 154, "failures": 0},
+    "device_cases_basilisp": {"checks": 154, "failures": 0}
+  },
+  "local_build": {
+    "command": "python3 android/provider-host/build.py",
+    "artifact": ".agent-output/provider-host/provider-host-debug.apk",
+    "bytes": 20964,
+    "sha256": "1b524fbcbeae74a51a9a00fa298897a485b35b86d735db014174973a3e2ccbe8",
+    "acceptance": "local debug build only; no install or device acceptance"
+  },
+  "open_gates": [
+    "non-exportable Android Keystore P-256 node signer",
+    "device-local inference adapter implementation",
+    "live HTTPS mailbox transport implementation",
+    "visible native consent tap by a person",
+    "foreground lifecycle and notification acceptance on Cuttlefish or a physical device",
+    "end-to-end sealed order/receipt delivery"
+  ]
+}

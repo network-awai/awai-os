@@ -11,6 +11,7 @@ MURAKUMO = ROOT / "apps/murakumo/src-tauri/gen/android/app/src/main/AndroidManif
 SANKA = ROOT / "android/sanka/AndroidManifest.xml"
 BRIDGE = ROOT / "dapps/sanka/host/sanka/bridge.cljs"
 PROVIDER = ROOT / "dapps/sanka/host/sanka/provider.cljs"
+HOST = ROOT / "android/provider-host/AndroidManifest.xml"
 
 
 class ProviderBridgeContractTest(unittest.TestCase):
@@ -49,6 +50,14 @@ class ProviderBridgeContractTest(unittest.TestCase):
         source = BRIDGE.read_text(encoding="utf-8")
         self.assertNotRegex(source, r'admit-order|offer-transition|receipt-body|signature-ok\?')
         self.assertNotRegex(source, r'device/|wire/')
+
+    def test_provider_host_is_a_separate_narrow_package(self):
+        manifest = HOST.read_text(encoding="utf-8")
+        self.assertIn('package="network.awai.providerhost"', manifest)
+        self.assertEqual(manifest.count('android.permission.INTERNET'), 1)
+        self.assertIn('android:allowBackup="false"', manifest)
+        self.assertIn('android:usesCleartextTraffic="false"', manifest)
+        self.assertIn('android:foregroundServiceType="dataSync"', manifest)
 
 
 if __name__ == "__main__":

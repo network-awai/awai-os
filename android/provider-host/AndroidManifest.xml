@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owner-internal Sanka provider host.  This package is intentionally separate from
+     network.awai.murakumo (zero INTERNET) and network.awai.sanka (zero INTERNET).  It has one
+     outbound mailbox boundary and no general-purpose web, storage, or background permissions. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="network.awai.providerhost"
+    android:versionCode="1"
+    android:versionName="0.1.0">
+    <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="37" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="network.awai.permission.LOCAL_INFERENCE" />
+    <queries>
+        <package android:name="network.awai.murakumo" />
+    </queries>
+    <application
+        android:allowBackup="false"
+        android:label="Awai Provider Host"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="false">
+        <activity
+            android:name=".ProviderConsentActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Material.Dialog.Alert">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".ProviderForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <receiver
+            android:name=".ProviderControlReceiver"
+            android:exported="false" />
+    </application>
+</manifest>
