@@ -474,6 +474,27 @@ checks can resume later. Automatic reboot requires the same offer in the fresh
 feed and an UpdateEngine completion marker belonging to an automatic update.
 Manual update and restart remain available through Updater.
 
+If power is lost or the PC restarts while UpdateEngine is applying an A/B
+update, Updater issues the same apply again after boot, and UpdateEngine
+continues from its checkpoint (AWAI-4295, `updater-ab-auto-resume.patch`,
+applied after the other Updater patches). It does this only when the first
+UpdateEngine status after the boot is idle, the install marker is still
+present and the apply started in an earlier boot. A finished apply clears the
+marker before the restart, so a boot into the old slot after an A/B rollback
+does not reinstall. A local package resumes after its signature is checked
+again. A feed offer resumes only if a fresh feed still lists it, it is newer
+than the running build and its URL passes the PC package policy. It also
+waits for the automatic-maintenance conditions above. Updater resumes each
+download at most 3 times. After that, a person can still press Install.
+[`updater-checks/AbResumePolicyCheck.java`](updater-checks/AbResumePolicyCheck.java)
+checks the decision on a plain JVM against a patched checkout:
+
+```sh
+javac -d "$OUT" "$UPDATER/app/src/main/java/org/lineageos/updater/controller/AbResumePolicy.java" \
+    android/desktop/pc-ab-device/updater-checks/AbResumePolicyCheck.java
+java -cp "$OUT" org.lineageos.updater.controller.AbResumePolicyCheck
+```
+
 Check the final signed A/B target-files against the SHA-256 and root AVB public
 key from the signing record. Use Android SDK build-tools `aapt2` and the build's
 AOSP `avbtool` on PATH.
