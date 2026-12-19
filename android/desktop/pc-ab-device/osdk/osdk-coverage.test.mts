@@ -44,6 +44,7 @@ test("command words skip prompts, env, sudo, comments and dependency installs", 
   assert.equal(commandWord("pnpm install"), undefined);
   assert.equal(commandWord("pnpm --dir a/osdk install --frozen-lockfile"), undefined);
   assert.equal(commandWord("pnpm run fleet"), "pnpm");
+  assert.equal(commandWord('ndk="$ANDROID_HOME/ndk/$V"'), undefined, "an assignment alone runs nothing");
 });
 
 test("doc steps: shell fences only, continuations joined, trivial words dropped", () => {
@@ -56,6 +57,8 @@ test("workflow run steps, single line and block", () => {
   const yml = "jobs:\n  a:\n    steps:\n      - run: python3 android/x.py\n      - working-directory: android/desktop/pc-ab-device/osdk\n        run: |\n          pnpm test\n          echo done\n";
   const c = workflowCommands(".github/workflows/w.yml", yml);
   assert.deepEqual(c.map(x => [x.line, x.text, x.workdir]), [[4, "python3 android/x.py", undefined], [7, "pnpm test", OSDK]]);
+  const cont = workflowCommands("w.yml", "      - run: |\n          echo a \\\n            | sudo tee /x\n          make\n");
+  assert.deepEqual(cont.map(x => x.text), ["make"], "the continuation of a trivial line is not a separate command");
 });
 
 test("areas: gate names first, then signing, OTA, device, build; pc-ab-device is not a device op", () => {
@@ -65,6 +68,8 @@ test("areas: gate names first, then signing, OTA, device, build; pc-ab-device is
   assert.equal(areaOf("doc-step", "adb -s X shell getprop"), "device-ops");
   assert.equal(areaOf("script", "android/desktop/pc-ab-device/installer/build-overlay.py"), "build-rc");
   assert.equal(areaOf("ci-step", "anything"), "decisions-gates");
+  assert.equal(areaOf("script", "android/release-signing/delegated/delegated-sign.py"), "signing", "delegated is not a gate word");
+  assert.equal(areaOf("script", "android/desktop/mainline-generic/efi/check_host.py"), "decisions-gates");
 });
 
 test("a script is covered only when an Action module names it and no direct path remains", () => {

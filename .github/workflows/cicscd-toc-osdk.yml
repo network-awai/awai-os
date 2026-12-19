@@ -33,15 +33,12 @@ jobs:
       - name: Enable Magic Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Evaluate Robotnix flake & summary (zero source fetch)
-        run: |
-          nix flake check --no-build ./android/desktop/mainline-generic/robotnix
-          nix eval --json ./android/desktop/mainline-generic/robotnix#summary
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
 
-      - name: Build EFI profiles golden check & 2-layer prebuilt overlay check (< 2 GiB)
-        run: |
-          nix build --no-link ./android/desktop/mainline-generic/robotnix#checks.x86_64-linux.efi-profiles-golden
-          nix build --no-link ./android/desktop/mainline-generic/robotnix#checks.x86_64-linux.prebuilt-overlay-check
+      - name: Robotnix flake check, summary, EFI golden and prebuilt overlay checks through gates.mts (robotnix-eval)
+        run: node android/desktop/pc-ab-device/osdk/gates.mts ci robotnix-eval
 
   murakumo-native-reproduction:
     name: Murakumo Native NDK Pin Reproduction (migrated from legacy murakumo-phi-path)
@@ -52,32 +49,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Android NDK ${{ env.NDK_VERSION }}
         run: |
           ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
-          if [ ! -f "$ndk/source.properties" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
-          fi
+          node android/desktop/pc-ab-device/osdk/gates.mts ci android-ndk-provision --param "sdk=$ANDROID_HOME"
           grep "Pkg.Revision = $NDK_VERSION" "$ndk/source.properties"
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
 
-      - name: Rebuild the text engine from the pinned llama.cpp archive
-        run: python3 apps/murakumo/scripts/build-native.py --out "$RUNNER_TEMP/native" arm64-v8a x86_64
-
-      - name: Rebuild the image engine from the pinned stable-diffusion.cpp archive
-        run: |
-          python3 apps/murakumo/scripts/build-image-native.py arm64-v8a x86_64
-          for abi in arm64-v8a x86_64; do cp "apps/murakumo/src-tauri/gen/android/app/src/main/jniLibs/$abi/libawai_diffusion.so" "$RUNNER_TEMP/native/$abi/"; done
-          cat .agent-output/image-native-arm64-v8a.json .agent-output/image-native-x86_64.json
-
-      - name: Compare with native-pins.json (SHA-256 and forbidden imports)
-        run: python3 apps/murakumo/scripts/verify-native-pins.py --dir "$RUNNER_TEMP/native"
-
-      - name: Pin check negative controls on the rebuilt libraries
-        env:
-          MURAKUMO_NATIVE_DIR: ${{ runner.temp }}/native
-        working-directory: apps/murakumo/test
-        run: python3 -m unittest -v release_check_test.NativePins
+      - name: Rebuild both engines, compare with native-pins.json and run the negative controls through gates.mts
+        run: node android/desktop/pc-ab-device/osdk/gates.mts ci murakumo-native-pins --param "out=$RUNNER_TEMP/native"
 
   otehon-yotei-nix-export:
     name: Otehon Yotei Web and Tauri v3 Nix Export (migrated from legacy otehon-yotei)
@@ -94,8 +78,8 @@ jobs:
 
       - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7
 
-      - name: Run Otehon Yotei full Nix build and delivery export
-        run: node scripts/ci/otehon-yotei.mts --mode full
+      - name: Run Otehon Yotei full Nix build and delivery export through gates.mts
+        run: node android/desktop/pc-ab-device/osdk/gates.mts ci otehon-yotei-full
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

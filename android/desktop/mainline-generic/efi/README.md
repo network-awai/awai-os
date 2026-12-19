@@ -7,7 +7,8 @@ on top of GBL's `5faf20c56ea31105be0e40dbc0c860d0e20e5ed2`.
 
 ```sh
 python3 -I stage_pinned_gbl.py "$GBL_CHECKOUT"
-python3 -I check_host.py "$GBL_CHECKOUT" "$RUSTC" "$TASK_OUTPUT"
+node android/desktop/pc-ab-device/osdk/gates.mts plan efi-check-host -- "$GBL_CHECKOUT" "$RUSTC" "$TASK_OUTPUT"
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run efi-check-host --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 On the factory host these steps, the product build and the VM boot test run as
@@ -159,10 +160,11 @@ Check that the proposed assignments cover the root and all chained rollback
 locations and that every proposed TPM index is free on that machine:
 
 ```sh
-python3 check-nv-index-plan.py --device "$SHIPMENT_DEVICE_ID" \
+node android/desktop/pc-ab-device/osdk/gates.mts plan check-nv-index-plan -- --device "$SHIPMENT_DEVICE_ID" \
   --inventory "$DEVICE_TPM_INVENTORY" --vbmeta-info "$VERIFIED_VBMETA_INFO" \
   --assign "0=$PROPOSED_ROOT_NV_INDEX" \
   --managed-verity-index "$PROPOSED_MANAGED_VERITY_NV_INDEX"
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run check-nv-index-plan --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 Supply another `--assign` for every chained location. Each AVB rollback index

@@ -41,10 +41,12 @@ Build with the existing documented SDK prerequisites:
 
 ```sh
 python3 android/build.py --skip-cljs --version 5
-python3 android/desktop/verify-vm.py --adb /absolute/path/to/adb \
+node android/desktop/pc-ab-device/osdk/gates.mts plan verify-vm -- --adb /absolute/path/to/adb \
   --serial 127.0.0.1:15585
-python3 android/desktop/verify-vm.py --adb /absolute/path/to/adb \
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-vm --receipt <receiptDigest from plan> -- <the same arguments>
+node android/desktop/pc-ab-device/osdk/gates.mts plan verify-vm -- --adb /absolute/path/to/adb \
   --serial 127.0.0.1:15585 --build-report .agent-output/android/build-v5.json --install
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-vm --receipt <receiptDigest from plan> -- <the same arguments>
 python3 -m unittest discover -s android/desktop -p 'test_*.py'
 ```
 
@@ -97,5 +99,6 @@ Read the architecture note for source provenance, boundaries and remaining work.
 Verify a concatenated ISO without modifying it:
 
 ```sh
-python3 android/desktop/verify-pc-image.py /absolute/path/candidate.iso
+node android/desktop/pc-ab-device/osdk/gates.mts plan verify-pc-image -- /absolute/path/candidate.iso
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-pc-image --receipt <receiptDigest from plan> -- <the same arguments>
 ```

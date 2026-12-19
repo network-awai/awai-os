@@ -50,10 +50,11 @@ certificate fingerprints against `PK`, `KEK`, and `db`. This command reads
 efivarfs without changing firmware variables.
 
 ```sh
-python3 android/desktop/pc-ab-device/verify-uefi-enrollment.py \
+node android/desktop/pc-ab-device/osdk/gates.mts plan verify-uefi-enrollment -- \
   --pk-sha256 "$AWAI_UEFI_PK_SHA256" \
   --kek-sha256 "$AWAI_UEFI_KEK_SHA256" \
   --db-sha256 "$AWAI_PRODUCT_EFI_CERT_SHA256"
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-uefi-enrollment --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 Retain the optional `dbx` digest with the device receipt. Confirm firmware

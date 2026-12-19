@@ -17,9 +17,6 @@ jobs:
   web:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: tests/osdk-react-qa
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -27,6 +24,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: corepack enable && pnpm install --frozen-lockfile
-      - run: pnpm run check && pnpm test
-      - run: pnpm run build && pnpm run test:browser
+      - uses: pnpm/action-setup@v4
+      - name: OSDK React QA gate through gates.mts
+        run: node android/desktop/pc-ab-device/osdk/gates.mts ci osdk-react-qa --install
