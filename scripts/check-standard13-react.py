@@ -33,6 +33,7 @@ STANDARD_APPS = [
 OSDK_REACT = "2.101.0"
 OSDK_REACT_COMPONENTS = "0.75.0"
 REACT_MAJOR = "19"
+APP_DIRECTORY_NAMES = {"bunsho": "app-itonami-bunsho"}
 
 
 def read_package(path: pathlib.Path) -> dict:
@@ -123,7 +124,7 @@ def check_app_path(name: str, app: pathlib.Path) -> list[str]:
 
 
 def check_app(name: str, apps_root: pathlib.Path) -> list[str]:
-    return check_app_path(name, apps_root / f"app-{name}")
+    return check_app_path(name, apps_root / APP_DIRECTORY_NAMES.get(name, f"app-{name}"))
 
 
 def main() -> int:

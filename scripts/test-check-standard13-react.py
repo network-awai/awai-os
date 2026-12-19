@@ -10,8 +10,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 GATE = ROOT / "scripts/check-standard13-react.py"
 
 
-def write_app(apps_root: pathlib.Path, name: str) -> pathlib.Path:
-    app = apps_root / f"app-{name}"
+def write_app(apps_root: pathlib.Path, name: str, directory_name: str | None = None) -> pathlib.Path:
+    app = apps_root / (directory_name or f"app-{name}")
     (app / "src").mkdir(parents=True)
     (app / "src" / "App.tsx").write_text("export function App() { return null; }\n")
     (app / "src" / "App.stories.tsx").write_text(
@@ -47,6 +47,13 @@ def main() -> int:
             print(positive.stderr)
             return 1
 
+        write_app(root, "bunsho", directory_name="app-itonami-bunsho")
+        bunsho = run("--apps-root", str(root), "--only", "bunsho")
+        if bunsho.returncode != 0:
+            print(bunsho.stdout)
+            print(bunsho.stderr)
+            return 1
+
         negative_root = root / "negative"
         bad = write_app(negative_root, "shashin")
         package = json.loads((bad / "package.json").read_text())
@@ -73,6 +80,7 @@ def main() -> int:
             print(f"missing negative-control failures: {missing}")
             return 1
         print(positive.stdout.strip())
+        print(bunsho.stdout.strip())
         print(negative.stdout.strip())
     return 0
 
