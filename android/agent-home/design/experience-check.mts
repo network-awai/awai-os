@@ -1,5 +1,6 @@
 // Compare by postcondition, never by presence of a menu or a model's statement.
 export const scenarios = [
+  ["boot-packages","起動前のアプリ検査","対象 ABI と同梱 APK 一式が確定","Home・営・Murakumo の接続先を検査","各 APK の署名・権限・起動先・実行コード・対象 ABI が一致","不一致なら Launcher3 の変更前に停止。適合だけで OS の起動や推論を認定しない"],
   ["boot","起動","専用 VM が停止中","OS を起動","既定 Home に会話入力欄が出る","共有 VM は再起動しない"],
   ["route","推論の接続確認","端末内推論の構成を確認する","接続状況を開いて再確認","両アプリと権限が必要。未導入時に端末内の操作を提示","質問の送信とモデルの自動起動を禁止"],
   ["turn","会話","営の接続先を照合","質問する","応答のモデル、要求 ID、会話が一致","不一致は破棄"],

@@ -11,11 +11,16 @@
 // Read-only recipes are Functions (`build-ops.mts function NAME`); the rest are Actions (`validate` then
 // `execute` with the receipt). `run-tests` runs one named suite of TEST_SUITES.
 
+import {fileURLToPath} from "node:url";
+const apkInspector="android/agent-home/design/session-apk.mts";
+const publisherTable="android/agent-home/design/session-publishers.mts";
+const abi={re:/^(x86_64|arm64-v8a)$/,required:true};
+
 export type RecipeParam = { re: RegExp; required?: boolean; default?: string; doc?: string };
 export type Token = string | { if: string; argv: string[] };
 /** `guarded`: the step runs a repository program (argv[1], after its interpreter) that refuses a direct run;
  * the Action records its guard binding and passes the run receipt (run-guard.mts). */
-export type Step = { argv: Token[]; cwd?: string; env?: Record<string, string>; guarded?: true };
+export type Step = { inputs?: string[]; argv: Token[]; cwd?: string; env?: Record<string, string>; guarded?: true };
 export type Recipe = {
   kind: "action" | "function";
   stage: "source" | "target-files" | "image" | "boot-check" | "installer" | "app" | "vm" | "test";
@@ -122,9 +127,22 @@ export const RECIPES: Record<string, Recipe> = {
     ],
     replaces: ["cp kernel-manifest.xml + repo sync (stage-build-candidate.md)"],
   },
+  "inspect-agent-apk": {
+    kind:"function",stage:"app",
+    params:{buildTools:abs("Android build-tools"),apk:abs("APK"),abi,role:{re:/^(home|agent|model)$/,required:true}},
+    steps:[{argv:["node",apkInspector,"apk","{buildTools}","{abi}","{apk}","{role}"],inputs:[publisherTable]}],
+    replaces:["inspect one Agent Home APK without installing it"],
+  },
+  "inspect-agent-lock": {
+    kind:"function",stage:"app",params:{buildTools:abs("Android build-tools"),lock:abs("APK lock"),abi},
+    steps:[{argv:["node",apkInspector,"lock","{buildTools}","{abi}","{lock}"],inputs:[publisherTable]}],
+    replaces:["verify the Home, Itonami and Murakumo APK route before staging"],
+  },
   "stage-standard-apps": {
     kind: "action", stage: "source", params: { source: abs("Lineage checkout"), buildTools: abs("Android build-tools"), lock: abs("APK lock") },
     steps: [
+      // Before mutating Launcher3. Pure launcher locks keep their existing behavior.
+      { argv: ["node", apkInspector, "stage", "{buildTools}", "x86_64", "{lock}"], inputs: [publisherTable] },
       { argv: ["git", "-C", "{source}/packages/apps/Launcher3", "apply", "android/desktop/pc-ab-device/patches/launcher3-home-priority-fallback.patch"] },
       { argv: ["python3", "android/desktop/mainline-standard-apps/stage-standard-apps.py", "--source-root", "{source}", "--build-tools", "{buildTools}", "--lock", "{lock}"], guarded: true },
       { argv: ["git", "-C", "{source}/device/mainline/generic", "apply", "android/desktop/mainline-standard-apps/mainline-userdebug-standard-apps.patch"] },
@@ -290,6 +308,11 @@ export function expandStep(step: Step, params: Record<string, string>): { argv: 
     }
   };
   push(step.argv);
+  // git -C changes the directory before opening its patch. Resolve only the
+  // fixed repository path already covered by recipeFiles, never a parameter.
+  if(argv[0]==="git" && argv[1]==="-C" && argv[3]==="apply" &&
+     argv[4]===step.argv[4] && /^android\/desktop\/[a-z0-9/-]+\.patch$/.test(argv[4]))
+    argv[4]=fileURLToPath(new URL("../../../../"+argv[4],import.meta.url));
   return { argv, cwd: step.cwd ? sub(step.cwd) : undefined, env: step.env ? Object.fromEntries(Object.entries(step.env).map(([k, v]) => [k, sub(v)])) : undefined, ...(step.guarded ? { guarded: true as const } : {}) };
 }
 
@@ -306,6 +329,6 @@ export function guardedStep(steps: Step[], params: Record<string, string>): { pr
 export function recipeFiles(steps: Step[]): string[] {
   const out = new Set<string>();
   const walk = (tokens: Token[]) => tokens.forEach((t) => (typeof t === "string" ? /^(android|ci|dapps|otehon)\/[A-Za-z0-9._/-]+\.[a-z]+$/.test(t) && out.add(t) : walk(t.argv)));
-  steps.forEach((s) => walk(s.argv));
+  steps.forEach((s) => { walk(s.argv); walk(s.inputs ?? []); });
   return [...out].sort();
 }

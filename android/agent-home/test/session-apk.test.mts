@@ -1,0 +1,125 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {componentIssues} from "../design/session-apk.mts";
+import {publishers} from "../design/session-publishers.mts";
+
+const local="network.awai.permission.LOCAL_INFERENCE";
+const cls=(name:string)=>"  Class descriptor  : 'L"+name.replaceAll(".","/")+";'\n  Access flags      : 0x0011 (PUBLIC FINAL)\n  Superclass        : 'Landroid/app/Activity;'\n";
+const text=(name:string,value:string)=>'A: http://schemas.android.com/apk/res/android:'+name+'(0x01010003)="'+value+'"';
+const agent=`N: android=http://schemas.android.com/apk/res/android (line=1)
+  E: manifest (line=1)
+    A: package="network.itonami.app"
+      E: uses-permission (line=3)
+        ${text("name",local)}
+      E: queries (line=4)
+          E: package (line=5)
+            ${text("name",publishers.home[1])}
+          E: package (line=6)
+            ${text("name",publishers.model[1])}
+      E: application (line=7)
+          E: activity (line=8)
+            ${text("name",".ManimaniTurnActivity")}
+            A: android:exported(0x01010010)=true
+          E: activity (line=10)
+            ${text("name",".MainActivity")}
+            A: android:exported(0x01010010)=true`;
+const code=cls("network.itonami.app.ManimaniTurnActivity");
+
+test("the component belongs to the agent, is callable, offline, and has a real class definition",()=>{
+  const check=(content:string,dex=code)=>componentIssues("agent",content,dex);
+  assert.deepEqual(check(agent),[]);
+  assert.deepEqual(check(agent,code.replace("0x0011","0x0401")),["activity-class"]);
+  assert.deepEqual(check(agent,code.replace("android/app/Activity","java/lang/Object")),["activity-class"]);
+  assert.deepEqual(check(agent,code+code),["duplicate-activity"]);
+  assert.deepEqual(check(agent.replace(".ManimaniTurnActivity","network.itonami.app.ManimaniTurnActivity")),[]);
+  assert.deepEqual(check(agent.replace("network.itonami.app","network.itonami.syachi")),["package"]);
+  assert.deepEqual(check(agent.replace("E: activity ","E: activity-alias ")),["activity"]);
+  assert.deepEqual(check(agent.replace("=true","=false")),["activity-unavailable"]);
+  assert.deepEqual(check(agent.replace("E: application (line=7)","E: application (line=7)\n        A: android:permission=\"hidden\"")),["activity-permission"]);
+  assert.deepEqual(check(agent.replace("E: application (line=7)","E: application (line=7)\n        A: android:debuggable=true")),["debuggable"]);
+  assert.deepEqual(check(agent.replace(local,"other")),["inference-grant-request"]);
+  assert.deepEqual(check(agent.replace("E: queries","E: unrelated")).length,2);
+  assert.ok(check(agent.replace("uses-permission","uses-permission-sdk-23").replace(local,"android.permission.INTERNET")).includes("internet"));
+  assert.deepEqual(check(agent,code.replace("Class descriptor","type reference")),["dex:network.itonami.app.ManimaniTurnActivity"]);
+});
+
+test("the Murakumo entry requires an exact signature permission declaration and activity grant",()=>{
+  const model=`E: manifest (line=1)
+  A: package="network.awai.murakumo"
+    E: permission
+      ${text("name",local)}
+      A: android:protectionLevel=0x00000002
+    E: application
+      E: activity
+        ${text("name",".InferenceRequestActivity")}
+        A: android:exported=true
+        ${text("permission",local)}`;
+  const check=(s:string)=>componentIssues("model",s,cls("network.awai.murakumo.InferenceRequestActivity"));
+  assert.deepEqual(check(model),[]);
+  for(const x of ["1","0x12","@0x7f00001"])
+    assert.deepEqual(check(model.replace("0x00000002",x)),["signature-protection"]);
+  assert.deepEqual(check(model.replace('android:permission(', 'android:unrelated(')),["activity-permission"]);
+});
+
+test("the launcher's MAIN, HOME and DEFAULT must be on the same activity filter",()=>{
+  const doc=`E: manifest
+  A: package="network.awai.home"
+    E: queries
+      E: package
+        ${text("name",publishers.agent[1])}
+      E: package
+        ${text("name",publishers.model[1])}
+    E: application
+      E: activity
+        ${text("name",".HomeActivity")}
+        A: android:exported=true
+        E: intent-filter
+          E: action
+            ${text("name","android.intent.action.MAIN")}
+          E: category
+            ${text("name","android.intent.category.HOME")}
+          E: category
+            ${text("name","android.intent.category.DEFAULT")}`;
+  const dex=["HomeActivity","SessionBridge","ManimaniRoute"].map(k=>cls(publishers.home[1]+"."+k)).join("");
+  assert.deepEqual(componentIssues("home",doc,dex),[]);
+  assert.deepEqual(componentIssues("home",doc.replace("          E: category","        E: intent-filter\n          E: category"),dex),["home-filter"]);
+  assert.deepEqual(componentIssues("home",doc,dex.replace("SessionBridge","Other")),["dex:network.awai.home.SessionBridge"]);
+});
+
+import {mkdtempSync,writeFileSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {inspectLock} from "../design/session-apk.mts";
+test("a launcher-only lock is scoped, never proof of inference. Old or incomplete Itonami cannot opt out",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"session-lock-"));
+  try {
+    const file=join(dir,"lock.json");
+    const check=(app:object,optional=true)=>{
+      writeFileSync(file,JSON.stringify({schema:"awai.desktop.standard-apps.v1",home:{id:"home"},apps:[app]}));
+      return inspectLock(file,"/unused","x86_64",optional);
+    };
+    const store={id:"itonami-store",package:publishers.store[1]};
+    assert.deepEqual(check(store),{scope:"launcher-only",compatible:null,checks:[]});
+    assert.throws(()=>check(store,false),/invalid pin/);
+    for(const entry of [{id:"itonami"},{package:publishers.agent[1]},{package:"network.itonami.syachi"}])
+      assert.throws(()=>check(entry),/invalid pin/);
+  } finally {rmSync(dir,{recursive:true});}
+});
+
+import {packageAssessment} from "../design/experience-packages.mts";
+import {roles} from "../design/session-apk.mts";
+test("package readiness is per ABI and cannot certify boot or real replies",()=>{
+  const observedAt="2026-12-19T18:58:47Z";
+  const checks=roles.map((role,i)=>({role,abi:"x86_64" as const,sha256:String(i).repeat(64),
+    abis:["x86_64"],versionCode:1,issues:[] as string[],compatible:true}));
+  const report={scope:"agent-home",compatible:true,checks};
+  const pass=packageAssessment(report,observedAt);
+  assert.deepEqual(pass.map(r=>r.fixture),["pass","unknown","unknown"]);
+  assert.ok(pass.every(r=>r.product==="unknown"));
+  assert.throws(()=>packageAssessment({...report,checks:checks.slice(1)},observedAt));
+  assert.throws(()=>packageAssessment({...report,checks:[checks[0],checks[1],{...checks[2],abi:"arm64-v8a"}]},observedAt));
+  checks[1].issues.push("activity");
+  assert.throws(()=>packageAssessment(report,observedAt));
+  checks[1].compatible=false;
+  assert.equal(packageAssessment({...report,compatible:false},observedAt)[0].fixture,"fail");
+});

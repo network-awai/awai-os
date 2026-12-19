@@ -292,13 +292,23 @@ test("recipe Actions: fixed argv steps, no shell; the receipt binds the steps an
 test("a guarded recipe step gets the run receipt, and run-guard accepts only that run's program and argv", async () => {
   const steps: RecipeStepRun[] = [];
   const c = ctx({ runStep: (s) => { steps.push(s); return "ok\n"; } });
-  const v = await validate(c, "stage-standard-apps", { source: "/w/src", buildTools: "/w/bt", lock: "/w/lock.json" });
+  const lock=path.join(mkdtempSync(path.join(tmpdir(),"staging-")),"lock.json");
+  writeFileSync(lock,"{}");
+  const v = await validate(c, "stage-standard-apps", { source: "/w/src", buildTools: "/w/bt", lock });
+  assert.equal(v.implementationSha256["standard-apps.lock"],hex("{}"));
+  for(const f of ["session-apk.mts","session-publishers.mts"])
+    assert.ok(v.implementationSha256["android/agent-home/design/"+f]);
   assert.equal(v.decision, "allow-execute");
   const r = await execute(c, v.runId, v.receipt, "AWAI-1336");
   assert.equal(r.state, "done");
-  assert.equal(steps.length, 3);
-  assert.equal(steps[0].env?.AWAI_OSDK_RUN_RECEIPT, undefined, "only the guarded step gets the receipt");
-  const g = steps[1];
+  assert.equal(steps.length, 4);
+  assert.deepEqual(steps[0].argv,["node","android/agent-home/design/session-apk.mts","stage","/w/bt","x86_64",lock]);
+  for (const i of [0,1,3]) assert.equal(steps[i].env?.AWAI_OSDK_RUN_RECEIPT, undefined);
+  for (const i of [1,3]) {
+    assert.equal(path.isAbsolute(steps[i].argv[4]),true);
+    assert.ok(existsSync(steps[i].argv[4]));
+  }
+  const g = steps[2];
   const program = "android/desktop/mainline-standard-apps/stage-standard-apps.py";
   assert.deepEqual(g.argv.slice(0, 2), ["python3", program]);
   assert.equal(g.env?.AWAI_OSDK_RUN_RECEIPT, v.receipt);
@@ -530,4 +540,37 @@ test("remove-build-output: deletes a test tree or zip only when a done run produ
   assert.ok(wrong.reasons.includes("path-not-an-output-of-source-run"));
   const ok = await validate(c, "remove-build-output", { path: `${host}/tree`, sourceRun: "stage-x" }, { runId: "rm-2" });
   assert.equal(ok.decision, "allow-execute", ok.reasons.join());
+});
+
+test("Agent Home staging stops before Launcher3 on changed lock or failed APK inspection", async()=>{
+  const lock=path.join(mkdtempSync(path.join(tmpdir(),"agent-stage-")),"lock.json");
+  const p={source:"/w/src",buildTools:"/w/bt",lock};
+  writeFileSync(lock,"{}");
+  const steps:RecipeStepRun[]=[];
+  const c=ctx({runStep:s=>{steps.push(s);throw Error("incompatible");}});
+  const before=await validate(c,"stage-standard-apps",p);
+  assert.equal(before.decision,"allow-execute");
+  writeFileSync(lock,'{"different":true}');
+  await assert.rejects(execute(c,before.runId,before.receipt,"AWAI-4534"),/missing-or-stale/);
+  assert.equal(steps.length,0);
+  const after=await validate(c,"stage-standard-apps",p);
+  const result=await execute(c,after.runId,after.receipt,"AWAI-4534");
+  assert.equal(result.state,"failed");
+  assert.equal(steps.length,1);
+  assert.equal(steps[0].argv[2],"stage");
+  assert.equal(steps[0].env?.AWAI_OSDK_RUN_RECEIPT,undefined);
+});
+
+test("Agent Home inspection functions constrain role and ABI and never stage", async()=>{
+  const seen:RecipeStepRun[]=[];
+  const c=ctx({runStep:s=>{seen.push(s);return '{"compatible":false}';}});
+  const args=["function","inspect-agent-apk","--param","buildTools=/w/bt","--param","apk=/w/a.apk","--param"];
+  for (const [role,abi] of [["agent","x86_64"],["home","arm64-v8a"],["model","arm64-v8a"]]) {
+    assert.deepEqual(await cli([...args,"role="+role,"--param","abi="+abi],c),{compatible:false});
+    assert.deepEqual(seen.at(-1)?.argv.slice(2),["apk","/w/bt",abi,"/w/a.apk",role]);
+  }
+  await assert.rejects(cli([...args,"role=other","--param","abi=x86_64"],c),/invalid-param:role/);
+  await assert.rejects(cli([...args,"role=agent","--param","abi=any"],c),/invalid-param:abi/);
+  assert.equal(seen.length,3);
+  assert.equal(c.writer.journal.runs().size,0);
 });

@@ -1092,7 +1092,11 @@ export function validateBuildAction(action: string, runId: string, given: Params
   }
   let impl: Record<string, string> = {};
   if (!reasons.length) {
-    try { impl = implementationDigests(spec, params, loadTree); } catch (error) { reasons.push(`implementation-unavailable:${String((error as Error).message).slice(0, 120)}`); }
+    try {
+      impl = implementationDigests(spec, params, loadTree);
+      // A mutable standard-apps lock at the same path must invalidate the receipt.
+      if (action === "stage-standard-apps") impl["standard-apps.lock"] = sha256(readFileSync(params.lock));
+    } catch (error) { reasons.push(`implementation-unavailable:${String((error as Error).message).slice(0, 120)}`); }
   }
   const receipt = reasons.length ? "" : receiptDigest(action, runId, params, impl);
   return { decision: reasons.length ? "fail-closed-block" : "allow-execute", reasons, receipt, params, implementationSha256: impl };
