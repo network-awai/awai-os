@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { areaOf, baselineOf, checkCoverage, commandWord, docCommands, fsTree, isOperationScript, memTree, osdkCoverage, REPO_ROOT, workflowCommands, type CoverageBaseline } from "./osdk-coverage.mts";
+import { isDatedRecord, invocationText, areaOf, baselineOf, checkCoverage, commandWord, docCommands, fsTree, isOperationScript, memTree, osdkCoverage, REPO_ROOT, workflowCommands, type CoverageBaseline } from "./osdk-coverage.mts";
 
 const OSDK = "android/desktop/pc-ab-device/osdk";
 const PY_MAIN = 'import sys\nif __name__ == "__main__":\n    sys.exit(0)\n';
@@ -88,7 +88,7 @@ test("a script is covered only when an Action module names it and no direct path
 
 test("a direct invocation keeps a named script uncovered; a call from a covered script does not", () => {
   const t = tree({
-    "android/desktop/a/apply-wrapped.py": PY_MAIN + "# runs inner.sh\n",
+    "android/desktop/a/apply-wrapped.py": PY_MAIN + "subprocess.run([\"sh\", \"inner.sh\"])\n",
     "android/desktop/a/other.md": "```sh\nbash android/desktop/a/apply-wrapped.py\n```\n",
   });
   const r = osdkCoverage(t);
@@ -96,7 +96,7 @@ test("a direct invocation keeps a named script uncovered; a call from a covered 
   assert.equal(w.covered, false);
   assert.match(w.reason, /other\.md:2/);
   assert.equal(r.items.find(i => i.path === "android/desktop/a/inner.sh")!.covered, false, "its only caller is not covered");
-  const t2 = tree({ "android/desktop/a/apply-wrapped.py": PY_MAIN + "# runs inner.sh\n" });
+  const t2 = tree({ "android/desktop/a/apply-wrapped.py": PY_MAIN + "subprocess.run([\"sh\", \"inner.sh\"])\n" });
   const inner = osdkCoverage(t2).items.find(i => i.path === "android/desktop/a/inner.sh")!;
   assert.equal(inner.covered, true);
   assert.match(inner.reason, /called only by covered scripts/);
@@ -120,4 +120,30 @@ test("check: a drop fails; the target binds once enforced or reached", () => {
 test("the repository holds its committed baseline", () => {
   const b = JSON.parse(readFileSync(new URL("./osdk-coverage-baseline.json", import.meta.url), "utf8")) as CoverageBaseline;
   assert.deepEqual(checkCoverage(osdkCoverage(fsTree(REPO_ROOT)), b), []);
+});
+
+test("comments and module imports are not invocations", () => {
+  assert.equal(invocationText("// runs a.py\n# a.py\n * a.py\nimport { x } from '../a.mjs';\nrun('a.py')"), "run('a.py')");
+});
+
+test("a checker an Action names is not a direct path; scripts that only call each other still need an Action", () => {
+  const base = {
+    "scripts/check-x.py": 'for n in ("android/desktop/a/build-raw.py",): read(n)\n',
+    [`${OSDK}/fleet-builders.mts`]: 'const script = "android/desktop/a/apply-wrapped.py"; const checker = "scripts/check-x.py";\n',
+    "android/desktop/a/README.md": "# A\n",
+    "android/desktop/a/build-raw.py": PY_MAIN,
+  };
+  const r = osdkCoverage(tree(base));
+  assert.match(r.items.find(i => i.path === "android/desktop/a/build-raw.py")!.reason, /no OSDK Action module names it$/);
+  const cyc = osdkCoverage(tree({ ...base, "android/desktop/a/p.sh": "sh q.sh\n", "android/desktop/a/q.sh": "sh p.sh\n" }));
+  assert.equal(cyc.items.find(i => i.path === "android/desktop/a/p.sh")!.covered, false, "no Action reaches the pair");
+  const named = osdkCoverage(tree({ ...base, "android/desktop/a/p.sh": "sh q.sh\n", "android/desktop/a/q.sh": "sh p.sh\n",
+    [`${OSDK}/fleet-builders.mts`]: 'const s = ["android/desktop/a/apply-wrapped.py", "android/desktop/a/p.sh", "android/desktop/a/q.sh"];\n' }));
+  assert.equal(named.items.find(i => i.path === "android/desktop/a/q.sh")!.covered, true, "a bound pair covers each other");
+});
+
+test("dated records are not runbooks", () => {
+  assert.equal(isDatedRecord("android/spikes/nearby-probe/RESULTS-20261117.md"), true);
+  assert.equal(isDatedRecord("docs/otehon/pc-persistent-install-runbook-20261123.md"), false, "a runbook stays an instruction");
+  assert.equal(isDatedRecord("android/desktop/README.md"), false);
 });

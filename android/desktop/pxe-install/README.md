@@ -53,14 +53,14 @@ is replaced; the firmware route (`activate-route.mjs`/`switch-route.mjs`)
 decides which artifact directory is live, and the operator switches it back
 afterward.
 
-- `../persistence/patch-ipxe.mjs <in> install <out> [erase|shared|second] [sectors]`
+- `host-ops.mts` operation `persistence-patch-ipxe` with `-- <in> install <out> [erase|shared|second] [sectors]`
   — same port/blacklist ops as the other modes; appends only a short
   `awai.install.profile/mode/sectors` marker. Image sha/bytes/url pins live
   inside the initrd overlay (`/awai/install.pins`, template
   `../persistence/install.pins.template`), digest-covered by the serve
   manifest's whole-initrd pin — never long cmdline text the embedded
   region cannot grow to hold (the script refuses loudly if it can't fit).
-- `../persistence/serve-install.mjs <dir> <manifest.json>` — same static,
+- `host-ops.mts` operation `persistence-serve-install` with `-- <dir> <manifest.json>` — same static,
   manifest-pinned server as `serve-artifacts.mjs`, plus `install.img`,
   on the same 10.77.0.1:18091.
 - `../persistence/init-install.sh` — BusyBox init with fixed profile `1`.
@@ -87,7 +87,7 @@ afterward.
 ### Operator collection and agent review
 
 Start the existing direct-link collector on `10.77.0.1:18095` before boot,
-with `node ../persistence/collect-boot-log.mjs /absolute/private/boot.log physical installer`
+with `node android/desktop/pc-ab-device/osdk/host-ops.mts plan persistence-collect-boot-log -- /absolute/private/boot.log physical installer` (then `run`)
 from this directory. Use a new output file for each boot.
 For the install profile, the approved target streams `AWAI_INSTALL_EVENT`
 records only, including image verification, the pending local confirmation,

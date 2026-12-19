@@ -36,7 +36,8 @@ export type GateStep =
 
 export interface Gate {
   id: string;
-  kind: "ci" | "verifier" | "payload";
+  /** action: changes state outside the repository (serve, write an image, provision); verifier: read-only. */
+  kind: "ci" | "verifier" | "action" | "payload";
   description: string;
   runsOn: RunsOn;
   /** Repository paths of the programs the gate runs; their SHA-256 goes into the receipt. */
@@ -229,8 +230,8 @@ export function executeGate(req: GateRequest, receiptDigest: string, root = REPO
 }
 
 // ---------- CLI ----------
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const argv = process.argv.slice(2);
+/** The plan / run / ci / list command line over a registry; host-ops.mts reuses it. */
+export function gateCli(registry: Gate[], argv: string[], name: string): void {
   const dd = argv.indexOf("--");
   const own = dd < 0 ? argv : argv.slice(0, dd), passArgs = dd < 0 ? [] : argv.slice(dd + 1);
   const [cmd, gateId] = own;
@@ -244,25 +245,27 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   };
   const req: GateRequest = { gateId, args: passArgs, params, install: own.includes("--install") };
   if (cmd === "list") {
-    for (const g of GATES) console.log(`${g.id.padEnd(32)} ${g.kind.padEnd(9)} ${g.runsOn.padEnd(17)} ${g.ciStep ? `ci:${g.ciStep}` : ""}${g.migratedFrom ? ` from ${g.migratedFrom}` : ""}`);
+    for (const g of registry) console.log(`${g.id.padEnd(32)} ${g.kind.padEnd(9)} ${g.runsOn.padEnd(17)} ${g.ciStep ? `ci:${g.ciStep}` : ""}${g.migratedFrom ? ` from ${g.migratedFrom}` : ""}`);
   } else if (cmd === "plan") {
-    const v = validateGate(req);
+    const v = validateGate(req, REPO_ROOT, registry);
     process.stdout.write(JSON.stringify(v, null, 2) + "\n");
     process.exit(v.ok ? 0 : 2);
   } else if (cmd === "run") {
-    const r = executeGate(req, one("--receipt") ?? "");
+    const r = executeGate(req, one("--receipt") ?? "", REPO_ROOT, registry);
     emit(r);
     process.exit(r.ok ? 0 : r.exitCode || 2);
   } else if (cmd === "ci") {
     if (passArgs.length) { console.error("ci takes no program arguments; use plan and run"); process.exit(2); }
-    const v = validateGate(req);
+    const v = validateGate(req, REPO_ROOT, registry);
     emit(v);
     if (!v.ok) { for (const x of v.reasons) console.error(`gate: ${x}`); process.exit(2); }
-    const r = executeGate(req, v.receiptDigest);
+    const r = executeGate(req, v.receiptDigest, REPO_ROOT, registry);
     emit(r);
     if (!r.ok) for (const x of r.reasons) console.error(`gate: ${x}`);
     process.exit(r.ok ? 0 : r.exitCode || 2);
   } else {
-    console.error("usage: gates.mts list | plan <gate> [-- args] | run <gate> --receipt <digest> [-- args] | ci <gate>"); process.exit(2);
+    console.error(`usage: ${name} list | plan <gate> [-- args] | run <gate> --receipt <digest> [-- args] | ci <gate>`); process.exit(2);
   }
 }
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) gateCli(GATES, process.argv.slice(2), "gates.mts");
