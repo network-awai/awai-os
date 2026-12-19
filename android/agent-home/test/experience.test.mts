@@ -344,3 +344,20 @@ test("same-signer replacements block readiness until both offline peers return",
   assert.ok(!offlineCheck({...replacements.current[1],turns:1}));
   assert.ok(!offlineCheck({...replacements.current[2],probes:0}));
 });
+
+import {checkTransport,transport} from "../design/experience-transport.mts";
+test("cross-process local session requires seven measured turns, independent positions and restored state",()=>{
+  const {run,scenario}=transport;
+  assert.equal(scenario.fixture,"pass");
+  assert.equal(scenario.product,"unknown");
+  assert.equal(scenario.evidence.filter(x=>x.kind==="reference").length,2);
+  for(const pid of [run.home,run.model,0]) assert.ok(!checkTransport({...run,agent:pid}));
+  assert.ok(!checkTransport({...run,turns:run.turns.slice(1)}));
+  for(const change of [{before:"loaded"},{after:"stored"},{tokens:0},{tokens:257},{plan:"NONE"},{engineModel:""},{index:2}])
+    assert.ok(!checkTransport({...run,turns:[{...run.turns[0],...change},...run.turns.slice(1)]}));
+  for(const i of [0,1,2]){
+    const copy=structuredClone(run);
+    copy.trace.gestures[i].observed+=1;
+    assert.ok(!checkTransport(copy));
+  }
+});
