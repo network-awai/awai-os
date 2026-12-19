@@ -209,7 +209,19 @@ Product signing is not a fleet operation (`vm-sign` uses only the VM-only db key
 | `feed-pr` | branch, commit, PR, squash auto-merge | checkout at `origin/main`, only pilot index files and pilot keys changed |
 | `deploy-feed-worker` | `wrangler deploy` of `awai-ota-feed` | clean checkout at `origin/main`, Worker checks pass, owned account, every `deploy/ota-feed` change since the last deploy is a pilot index change; records the rollback version and reads each changed key back live |
 
-Functions (read only): `ledger-status`, `manifest-verify`, `release-asset-readback`, `feed-readback`, `manifest-key-present` (attributes only; the key value is read only inside `sign-ota-manifest` execute).
+| `sign-manifest-owner` | `op read` (owner approves) piped to `AwaiReleaseSigner sign` | manifest and signer present, signature new, the key reference set in the named env var (only its SHA-256 is recorded); `requiresOwner: true`; verifies after |
+| `script` | one entry of `SCRIPT_SPECS` in `script-actions.mts` | fixed program and subcommand; only the flags the script's own `--help` declares (or a fixed list); stated SHA-256 of inputs; outputs new; pilot feed values only; no key material or `op://` reference in an argument; owner gate per spec |
+
+Functions (read only): `ledger-status`, `manifest-verify`, `release-asset-readback`, `feed-readback`, `manifest-key-present` (attributes only; the key value is read only inside `sign-ota-manifest` execute), and `script` for the read-only specs (the verify/check scripts).
+
+`SCRIPT_SPECS` covers the Updater feed and OTA steps (`updater-feed.py`, `lab/ota_cycle.py`; staging, `check-ota-source.py`, `make-tf-disk.py` and `pc-firmware.py` are `build-ops.mts` Actions), the release-signing checks and preparation (`prepare-target-files.py`, `reuse-lz4-ramdisk.py`; the policy and payload verifiers are `gates.mts` work, `manifest.mts`, the signer build, the delegated signer tests, `create-apk-key.py`), the UEFI keys (`uefi-auth.py`, `sign-request.py`, `gen-db-key.py`, `vm-chain-609d34.sh`), the EFI profile (`render-product-profile.py`), the Store (`build.py`, `build-tests.py`, `key-list.py`, `sign-catalog-envelope.py`, `series-catalog.py`, `isco-source-add.py`, `publish-latest-pointer.py`) and the ARM64 VM catalog (`export-orca-catalog.py`, the Awai VM app). Example:
+
+```sh
+node sign-publish.mts validate --action script --spec updater-feed.generate-ota --stdout record.json -- \
+  "$SIGNED_TARGET_FILES" "$OTA_ZIP" --key "$OTA_KEY_BASENAME" \
+  --certificate-sha256 "$OTA_CERTIFICATE_SHA256" --target-sha256 "$SIGNED_TARGET_FILES_SHA256"
+node sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+```
 
 No key material passes through arguments, files, logs or the audit. The delegated ledger, its STOP file and its limits stay in `delegated-sign.py` and are unchanged. There is no customer feed path: every publish Action refuses a device, URL, tag, key or file outside the pilot feed. `pnpm sign-publish`; tests in `sign-publish.test.mts` (no key, network, gh or wrangler).
 

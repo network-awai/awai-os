@@ -30,12 +30,16 @@ Checked on 2026-12-11 with fleet-ops `build-uefi-keys-uki` on gad (AWAI-4377, un
 ## Re-creating the `.auth` files
 
 ```sh
-for v in PK KEK db; do python3 uefi-auth.py request $v certs/7735hs-$v-v1.pem OUT; done
-python3 sign-request.py PK OUT/PK.tosign SHA OUT/PK.p7 OUT/KEK.tosign SHA OUT/KEK.p7   # owner approves in 1Password
-python3 sign-request.py KEK OUT/db.tosign SHA OUT/db.p7                                # owner approves in 1Password
-python3 uefi-auth.py assemble PK certs/7735hs-PK-v1.pem OUT/PK.p7 certs/7735hs-PK-v1.pem OUT/PK.auth
-python3 uefi-auth.py assemble KEK certs/7735hs-KEK-v1.pem OUT/KEK.p7 certs/7735hs-PK-v1.pem OUT/KEK.auth
-python3 uefi-auth.py assemble db certs/7735hs-db-v1.pem OUT/db.p7 certs/7735hs-KEK-v1.pem OUT/db.auth
+# from the repository root; each validate prints RUN_ID and RECEIPT; execute that run before the next step
+export K=android/desktop/pc-ab-device/uefi-keys
+for v in PK KEK db; do node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec uefi-auth.request -- $v $K/certs/7735hs-$v-v1.pem OUT; done
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec sign-request -- PK OUT/PK.tosign SHA OUT/PK.p7 OUT/KEK.tosign SHA OUT/KEK.p7
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$OWNER_APPROVAL"   # owner approves in 1Password
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec sign-request -- KEK OUT/db.tosign SHA OUT/db.p7
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$OWNER_APPROVAL"   # owner approves in 1Password
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec uefi-auth.assemble -- PK $K/certs/7735hs-PK-v1.pem OUT/PK.p7 $K/certs/7735hs-PK-v1.pem OUT/PK.auth
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec uefi-auth.assemble -- KEK $K/certs/7735hs-KEK-v1.pem OUT/KEK.p7 $K/certs/7735hs-PK-v1.pem OUT/KEK.auth
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec uefi-auth.assemble -- db $K/certs/7735hs-db-v1.pem OUT/db.p7 $K/certs/7735hs-KEK-v1.pem OUT/db.auth
 ```
 
 ## What was checked

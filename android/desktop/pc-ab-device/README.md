@@ -455,9 +455,10 @@ VirtIO (`virtio_x86_64`) is deprecated for the 7735HS. Its updater support
 remains available for existing installs and historical test fixtures.
 
 ```sh
-AWAI_OTA_FEED='https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json'
-python3 android/desktop/pc-ab-device/updater-feed.py configure-release \
+export AWAI_OTA_FEED='https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json'
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec updater-feed.configure-release -- \
     "$ANDROID_BUILD_TOP/packages/apps/Updater" "$AWAI_OTA_FEED"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 git -C "$ANDROID_BUILD_TOP/packages/apps/Updater" diff --check
 ```
 
@@ -566,7 +567,7 @@ key from the signing record. Use Android SDK build-tools `aapt2` and the build's
 AOSP `avbtool` on PATH.
 
 ```sh
-python3 android/desktop/pc-ab-device/updater-feed.py verify-target-files \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec updater-feed.verify-target-files -- \
     "$SIGNED_TARGET_FILES" "$AWAI_OTA_FEED" \
     --sha256 "$SIGNED_TARGET_FILES_SHA256" --device Generic_x86_64 \
     --avb-public-key "$AVB_PUBLIC_KEY_PEM"
@@ -582,10 +583,11 @@ expected feed. Use the local signing environment with the build's AOSP releaseto
 to generate the full OTA and verify it before the output is made available:
 
 ```sh
-python3 android/desktop/pc-ab-device/updater-feed.py generate-ota \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec updater-feed.generate-ota --stdout "$OTA_VERIFICATION_RECORD" -- \
     "$SIGNED_TARGET_FILES" "$OTA_ZIP" --key "$OTA_KEY_BASENAME" \
     --certificate-sha256 "$OTA_CERTIFICATE_SHA256" \
-    --target-sha256 "$SIGNED_TARGET_FILES_SHA256" > "$OTA_VERIFICATION_RECORD"
+    --target-sha256 "$SIGNED_TARGET_FILES_SHA256"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 The key basename refers to the private key and public certificate available
@@ -600,10 +602,10 @@ Before publishing an already-produced package, use the build's AOSP releasetools
 to verify the OTA with the public certificate pinned in the signing record:
 
 ```sh
-python3 android/desktop/pc-ab-device/updater-feed.py verify-ota \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec updater-feed.verify-ota --stdout "$OTA_VERIFICATION_RECORD" -- \
     "$OTA_ZIP" "$OTA_CERTIFICATE" "$SIGNED_TARGET_FILES" \
     --certificate-sha256 "$OTA_CERTIFICATE_SHA256" \
-    --target-sha256 "$SIGNED_TARGET_FILES_SHA256" --require-streaming > "$OTA_VERIFICATION_RECORD"
+    --target-sha256 "$SIGNED_TARGET_FILES_SHA256" --require-streaming
 ```
 
 For a delta, also pass `--source-target-files "$SIGNED_SOURCE_TARGET_FILES"`
@@ -613,9 +615,11 @@ build fingerprints and incremental versions. Use the verified OTA SHA-256
 from the record to create the feed JSON:
 
 ```sh
-python3 android/desktop/pc-ab-device/updater-feed.py make-index "$OTA_ZIP" "$OTA_URL" \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec updater-feed.make-index --stdout "$FEED_INDEX" -- \
+    "$OTA_ZIP" "$OTA_URL" \
     --sha256 "$SIGNED_OTA_SHA256" --device "$OTA_DEVICE" \
-    --release-type "$OTA_RELEASE_TYPE" --version "$OTA_VERSION" --require-streaming > "$FEED_INDEX"
+    --release-type "$OTA_RELEASE_TYPE" --version "$OTA_VERSION" --require-streaming
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 Use the OTA target device and the installed build's Lineage release type and

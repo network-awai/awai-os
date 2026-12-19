@@ -10,6 +10,7 @@ import {
   Audit, DELEGATED_KEYS, isPilotKey, PATHS, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus, parseFlags, pilotAssetUrl,
   readLedger, realSys, validate, wholeFileDigest, type Sys,
 } from "./sign-publish.mts";
+import { flagsFromHelp } from "./script-actions.mts";
 
 const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
 const tmp = () => mkdtempSync(join(tmpdir(), "sign-publish-"));
@@ -194,3 +195,46 @@ test("every action has a spec; flags parse to camelCase", () => {
   for (const a of SIGN_PUBLISH_ACTIONS) assert.ok(SPECS[a], a);
   assert.deepEqual(parseFlags(["--artifact-url", "u", "--withdraw", "--incr", "5"]), { artifactUrl: "u", withdraw: "true", incr: "5" });
 });
+
+test("script specs: declared flags only, pilot feed only, hashes, new outputs, no key material", async () => {
+  const dir = tmp(), audit = new Audit(tmp()), sys = fakeSysWithPython();
+  const ctx = { sys, audit, repo: REPO_ROOT };
+  const tf = join(dir, "tf.zip"); writeFileSync(tf, "target-files");
+  const v = (spec: string, args: string[], extra: Record<string, string> = {}) => validate(ctx, "script", { spec, build: "1796450142", args: JSON.stringify(args), ...extra });
+  const customer = await v("updater-feed.configure-release", [dir, "https://ota.awai.network/v1/pc/customer/{device}/{incr}/builds.json"]);
+  assert.ok(customer.reasons.includes("value-not-allowed:#1"), customer.reasons.join());
+  const pilot = await v("updater-feed.configure-release", [dir, "https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json"]);
+  assert.equal(pilot.decision, "allow-validate-only", pilot.reasons.join());
+  const bad = await v("updater-feed.generate-ota", [tf, join(dir, "ota.zip"), "--key", "k", "--target-sha256", "0".repeat(64), "--bogus"]);
+  assert.ok(bad.reasons.includes("flag-not-declared:--bogus"));
+  assert.ok(bad.reasons.includes("sha256-mismatch:#0"));
+  const exists = await v("updater-feed.generate-ota", [tf, tf, "--key", "k", "--target-sha256", sha("target-files")]);
+  assert.ok(exists.reasons.includes("output-exists:#1"));
+  const vault = await v("sign-request", ["PK", "op://Private/item", "0".repeat(64), join(dir, "o.p7")]);
+  assert.ok(vault.reasons.includes("key-material-or-vault-reference-in-argument"));
+  assert.equal(vault.requiresOwner, true);
+  const fn = await v("manifest.verify", [dir]);
+  assert.ok(fn.reasons.some((r) => r.startsWith("spec-is-a-function")));
+  const unknown = await v("no-such-spec", []);
+  assert.ok(unknown.reasons.includes("unknown-script-spec:no-such-spec"));
+});
+
+test("script Action: execute runs the fixed program with the validated arguments once", async () => {
+  const dir = tmp(), audit = new Audit(tmp()), sys = fakeSysWithPython();
+  const ctx = { sys, audit, repo: REPO_ROOT };
+  const v = await validate(ctx, "script", { spec: "updater-feed.configure-release", build: "1796450142", args: JSON.stringify([dir, "https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json"]) });
+  const r = await execute(ctx, v.runId, v.receipt);
+  assert.equal(r.state, "done", r.summary);
+  const call = sys.calls.find((c) => c[0] === "python3" && c.includes("configure-release") && !c.includes("--help"))!;
+  assert.deepEqual(call.slice(-2), [dir, "https://ota.awai.network/v1/pc/pilot/{device}/{incr}/builds.json"]);
+});
+
+test("flagsFromHelp reads argparse arity", () => {
+  const help = "usage: x [-h] --sha256 SHA256 [--expect-apk ZIP_ENTRY SHA256] [--json]\n\noptions:\n  -h, --help            show\n  --sha256 SHA256       SHA-256 from the record\n  --expect-apk ZIP_ENTRY SHA256\n  --json                Print JSON\n";
+  assert.deepEqual([...flagsFromHelp(help)].filter(([k]) => k !== "--help"), [["--sha256", 1], ["--expect-apk", 2], ["--json", 0]]);
+});
+
+/** python3 runs for real only for `--help`; any other python call succeeds without running. */
+function fakeSysWithPython() {
+  return fakeSys({ python: (args) => (args.includes("--help") ? realSys.run("python3", args) : { status: 0, stdout: "", stderr: "" }) });
+}

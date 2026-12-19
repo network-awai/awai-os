@@ -130,18 +130,19 @@ List available ARM64 VM builds from an `awai-vm-arm64-builds/v1` catalog
 (defaults to `https://ota.awai.network/v1/vm/arm64/builds.json`):
 
 ```sh
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --list-catalog \
-  "https://ota.awai.network/v1/vm/arm64/builds.json"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec awai-vm.list-catalog --binary "/path/to/Awai VM.app/Contents/MacOS/AwaiVM" -- \
+  --list-catalog "https://ota.awai.network/v1/vm/arm64/builds.json"
 ```
 
 Prepare and verify a specific version (or the newest build when `--version-id`
 is omitted) from a catalog without launching the GUI:
 
 ```sh
-"/path/to/Awai VM.app/Contents/MacOS/AwaiVM" --prepare-catalog \
-  "https://ota.awai.network/v1/vm/arm64/builds.json" \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec awai-vm.prepare-catalog --binary "/path/to/Awai VM.app/Contents/MacOS/AwaiVM" -- \
+  --prepare-catalog "https://ota.awai.network/v1/vm/arm64/builds.json" \
   --version-id "awai-meiji-arm64-avd-1796540000" \
   --storage "/path/to/storage"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 Prepare and verify an image from a direct URL, manifest, or catalog:

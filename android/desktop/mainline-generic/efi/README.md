@@ -36,10 +36,12 @@ The build operator pins the complete qualification JSON after reviewing those
 results.
 
 ```sh
-python3 render-product-profile.py --qualification "$QUALIFICATION" \
+node ../../pc-ab-device/osdk/sign-publish.mts validate --action script --spec render-product-profile -- \
+    --qualification "$QUALIFICATION" \
     --qualification-sha256 "$QUALIFICATION_SHA256" \
     --nv-plan "$NV_PLAN" --vbmeta-info "$VERIFIED_VBMETA_INFO" \
     --factory-seed "$FACTORY_BOOT_STATE_SEED" --output "$PRODUCT_PROFILE_C"
+node ../../pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 python3 -I stage_pinned_gbl.py "$GBL_CHECKOUT" "$PRODUCT_PROFILE_C" "$PRODUCT_PROFILE_SHA256"
 ```
 
