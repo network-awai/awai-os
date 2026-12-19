@@ -44,8 +44,9 @@ test("every action fleet-ops takes is applied by the server and reads back the s
   await main(["record-artifact", "--artifact", "gbl-test", "--name", "GBL", "--kind", "gbl", "--unsigned-sha256", sha("a")], { writer });
   await main(["record-signing", "--artifact", "gbl-test", "--signed-sha256", sha("b"), "--signer-key", "vm-only", "--approval", "e2e"], { writer });
   await main(["record-image", "--image", "rc-test", "--release", "RC", "--raw-sha256", sha("c"), "--raw-bytes", "1", "--gbl", "gbl-test"], { writer });
-  const operationId = String(await main(["plan", "--kind", "arm-pxe-install", "--unit", "7735hs-609cbf"], { writer }));
-  const result = await main(["run", "--operation", operationId, "--approval", "e2e"], { writer, gate, runner: (_p, input) => ({ ok: true, after: input.line }) });
+  // PXE kinds now run only for a device-ops DeviceActionRun (codex:device-ops-ontology); this e2e uses a read-only kind.
+  const operationId = String(await main(["plan", "--kind", "sync-install-steps", "--unit", "7735hs-609cbf"], { writer }));
+  const result = await main(["run", "--operation", operationId, "--approval", "e2e"], { writer, gate, runner: () => ({ ok: true, events: [], installSteps: [] }) });
   assert.equal((result as { state: string }).state, "done");
 
   const lines = writer.journal.lines();

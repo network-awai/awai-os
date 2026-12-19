@@ -1,0 +1,164 @@
+// Device operations ontology (awai-device-ops; codex:device-ops-ontology, AWAI-4332 / AWAI-4296 follow-up, Orca item 1335).
+//
+// Owner directive 2026-12-19: every device debug step, command and operation runs only through Ontology SDK
+// Actions and Functions. This ontology holds the 7735HS / Awai OS PC devices, the control paths an agent has
+// into each one (and what disables them), the human steps an operation needs (each with the completion signal
+// the agent watches for) and one DeviceActionRun per VALIDATE_ONLY / VALIDATE_AND_EXECUTE run of a device
+// Action. device-ops.mts is the executor and holds the Functions; fleet-ops.mts runs the PXE operations only
+// for a DeviceActionRun that was admitted here. The canonical rule is com-junkawasaki/west-manifest
+// docs/process-cycle/ontology/device-operations-policy.mts.
+//
+// Serial numbers are stored only as sha256 (as in device-inventory-ontology.mts). No secret, screen content,
+// network name or personal data is stored. Nothing here approves anything by itself.
+// Self-contained: only @osdk/maker is imported.
+import { defineCreateObjectAction, defineModifyObjectAction, defineObject } from "@osdk/maker";
+
+const string = { type: "string" } as const;
+const timestamp = { type: "timestamp" } as const;
+const boolean = { type: "boolean" } as const;
+
+/** Agent control paths into a device (device-operations-policy.mts CONTROL_PATH_KINDS). */
+export const CONTROL_PATH_KINDS = ["wifi-adb", "wired-adb", "comet-hid", "comet-atx", "pxe"];
+/** Signals an agent can observe that prove a HumanStep is complete. */
+export const HUMAN_STEP_SIGNALS = ["dhcp-lease", "fleet-server-event", "adb-mdns", "adb-device", "pxe-tftp", "comet-frame"];
+/** The device Actions. Each runs VALIDATE_ONLY first and VALIDATE_AND_EXECUTE only with the matching receipt. */
+export const DEVICE_ACTION_NAMES = [
+  "arm-pxe-relocate",
+  "disarm-pxe",
+  "reboot-device",
+  "relocate-userdata",
+  "readback-device",
+  "trigger-ota-check",
+  "adb-connect",
+];
+/** The read-only Functions. */
+export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess"];
+
+export const device = defineObject({
+  apiName: "Device",
+  displayName: "Device",
+  pluralDisplayName: "Devices",
+  description: "One owned Awai OS PC, linked to its FleetUnit (unitId).",
+  primaryKeyPropertyApiName: "deviceId",
+  titlePropertyApiName: "deviceId",
+  properties: {
+    deviceId: string,
+    unitId: string,
+    model: string,
+    serialSha256: string,
+    abi: string,
+    build: string,
+    /** user | userdebug | eng */
+    buildType: string,
+    /** a | b: the active slot last read back. */
+    slot: string,
+    wiredMac: string,
+    /** UPDATE_STATUS_IDLE | UPDATE_STATUS_UPDATED_NEED_REBOOT | ...: update_engine status last read back. */
+    updateEngineStatus: string,
+    /** JSON: the OTA restart window the device last reported (open, opensAt, closesAt). */
+    otaWindow: string,
+    readbackAt: timestamp,
+    notes: string,
+  },
+});
+
+export const controlPath = defineObject({
+  apiName: "ControlPath",
+  displayName: "Control Path",
+  pluralDisplayName: "Control Paths",
+  description: "One way an agent can act on a device, whether a Function confirmed it, and what disables it.",
+  primaryKeyPropertyApiName: "pathId",
+  titlePropertyApiName: "pathId",
+  properties: {
+    /** <deviceId>.<kind> */
+    pathId: string,
+    deviceId: string,
+    /** wifi-adb | wired-adb | comet-hid | comet-atx | pxe */
+    kind: string,
+    /** confirmed | unavailable | unknown */
+    availability: string,
+    /** observed | hypothesis: whether the disabling facts were seen or are assumed. */
+    evidence: string,
+    /** JSON: what disables this path (for example "ethernet-plugged" for wifi-adb on a user build). */
+    disabledBy: string,
+    /** What it takes to bring the path back, as a HumanStep id or an Action name. */
+    restoredBy: string,
+    endpoint: string,
+    observedAt: timestamp,
+  },
+});
+
+export const humanStep = defineObject({
+  apiName: "HumanStep",
+  displayName: "Human Step",
+  pluralDisplayName: "Human Steps",
+  description: "One thing the owner does by hand for a device operation, told only after the previous step's completion signal arrived.",
+  primaryKeyPropertyApiName: "stepId",
+  titlePropertyApiName: "instruction",
+  properties: {
+    /** <runId>.<name> */
+    stepId: string,
+    runId: string,
+    deviceId: string,
+    /** The exact words the owner reads. */
+    instruction: string,
+    precondition: string,
+    /** dhcp-lease | fleet-server-event | adb-mdns | adb-device | pxe-tftp | comet-frame */
+    completionSignalKind: string,
+    completionSignalMatch: string,
+    /** "Do not do X until <signal>". */
+    doNot: string,
+    doNotUntil: string,
+    /** JSON: step ids whose signals must have arrived first. */
+    after: string,
+    restoresControl: string,
+    /** pending | shown | complete */
+    state: string,
+    shownAt: timestamp,
+    completedAt: timestamp,
+  },
+});
+
+export const deviceActionRun = defineObject({
+  apiName: "DeviceActionRun",
+  displayName: "Device Action Run",
+  pluralDisplayName: "Device Action Runs",
+  description: "One VALIDATE_ONLY or VALIDATE_AND_EXECUTE run of a device Action, with its decision, receipt and audit evidence.",
+  primaryKeyPropertyApiName: "runId",
+  titlePropertyApiName: "runId",
+  properties: {
+    runId: string,
+    deviceId: string,
+    /** One of DEVICE_ACTION_NAMES. */
+    actionName: string,
+    /** VALIDATE_ONLY | VALIDATE_AND_EXECUTE */
+    mode: string,
+    /** allow-validate-only | allow-execute | fail-closed-block */
+    decision: string,
+    /** JSON: fail-closed reasons. */
+    reasons: string,
+    validateReceiptDigest: string,
+    /** JSON: control paths the agent keeps after the action. */
+    remainingControlPaths: string,
+    /** The FleetOperation this run planned, when it is a PXE operation. */
+    fleetOperationId: string,
+    /** validated | executing | done | failed | refused */
+    state: string,
+    resultSummary: string,
+    evidenceSha256: string,
+    policyVersion: string,
+    issueKey: string,
+    requiresOwner: boolean,
+    at: timestamp,
+    updatedAt: timestamp,
+  },
+});
+
+export const registerDevice = defineCreateObjectAction({ objectType: device, apiName: "register-device", displayName: "Register device", primaryKeyOption: "userInput" });
+export const updateDevice = defineModifyObjectAction({ objectType: device, apiName: "update-device", displayName: "Update device" });
+export const recordControlPath = defineCreateObjectAction({ objectType: controlPath, apiName: "record-control-path", displayName: "Record control path", primaryKeyOption: "userInput" });
+export const updateControlPath = defineModifyObjectAction({ objectType: controlPath, apiName: "update-control-path", displayName: "Update control path" });
+export const recordHumanStep = defineCreateObjectAction({ objectType: humanStep, apiName: "record-human-step", displayName: "Record human step", primaryKeyOption: "userInput" });
+export const advanceHumanStep = defineModifyObjectAction({ objectType: humanStep, apiName: "advance-human-step", displayName: "Advance human step" });
+export const recordDeviceActionRun = defineCreateObjectAction({ objectType: deviceActionRun, apiName: "record-device-action-run", displayName: "Record device action run", primaryKeyOption: "userInput" });
+export const completeDeviceActionRun = defineModifyObjectAction({ objectType: deviceActionRun, apiName: "complete-device-action-run", displayName: "Complete device action run" });

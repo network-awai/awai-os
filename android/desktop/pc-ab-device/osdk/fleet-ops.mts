@@ -19,7 +19,10 @@
 //                   --gbl ARTIFACT [--source R] [--issue KEY]
 //   plan            --kind KIND [--unit ID] [--artifact ID] [--image ID] [--param key=value ...] [--issue KEY]
 //                   [--by WHO]                                 prints the new operationId
-//   run             --operation ID --approval REF [--gate PATH/gate.mts] [--dry-run]
+//   run             --operation ID --approval REF [--gate PATH/gate.mts] [--dry-run] [--device-action-run ID]
+//                   arm-pxe-install, arm-pxe-relocate and disarm-pxe change a device's next boot: they run only for a
+//                   DeviceActionRun that device-ops.mts admitted (owner directive 2026-12-19, codex:device-ops-ontology);
+//                   use `node device-ops.mts validate|execute` instead of planning them by hand
 //   record-boot     --subject unit|vm (--unit ID | --vm-run R) --boot-index N --boot-path P --serial FILE
 //                   [--gbl ARTIFACT] [--image ID] [--issue KEY]
 //   show            [FleetUnit|EfiArtifact|FactoryImage|FleetOperation|...]   the journal's current objects
@@ -139,9 +142,28 @@ const PRIMARY: Record<string, [string, string]> = {
   "apply-fleet-operation-transition": ["FleetOperationTransition", "transitionId"],
   "record-fleet-install-step": ["FleetInstallStep", "stepId"],
   "record-boot-observation": ["BootObservation", "observationId"],
+  // awai-device-ops (device-ops-ontology.mts, codex:device-ops-ontology): mirrored to that ontology.
+  "register-device": ["Device", "deviceId"],
+  "update-device": ["Device", "deviceId"],
+  "record-control-path": ["ControlPath", "pathId"],
+  "update-control-path": ["ControlPath", "pathId"],
+  "record-human-step": ["HumanStep", "stepId"],
+  "advance-human-step": ["HumanStep", "stepId"],
+  "record-device-action-run": ["DeviceActionRun", "runId"],
+  "complete-device-action-run": ["DeviceActionRun", "runId"],
 };
 const CREATES = new Set(["register-fleet-unit", "record-efi-artifact", "record-factory-image", "plan-fleet-operation",
-  "apply-fleet-operation-transition", "record-fleet-install-step", "record-boot-observation"]);
+  "apply-fleet-operation-transition", "record-fleet-install-step", "record-boot-observation",
+  "register-device", "record-control-path", "record-human-step", "record-device-action-run"]);
+/** The ontology whose Actions these are (device-ops-ontology.mts). */
+export const DEVICE_OPS_ONTOLOGY = "awai-device-ops";
+const DEVICE_OPS_ACTIONS = new Set(["register-device", "update-device", "record-control-path", "update-control-path",
+  "record-human-step", "advance-human-step", "record-device-action-run", "complete-device-action-run"]);
+/**
+ * Fleet operation kinds that change a device's next boot. Owner directive 2026-12-19: they run only for a
+ * DeviceActionRun admitted by device-ops.mts (VALIDATE_AND_EXECUTE with its control-path and human-step checks).
+ */
+export const DEVICE_GUARDED_KINDS = ["arm-pxe-install", "arm-pxe-relocate", "disarm-pxe"] as const;
 
 export class Journal {
   readonly file: string;
@@ -190,7 +212,10 @@ function apply(store: Map<string, Map<string, Record<string, unknown>>>, action:
 export type Writer = { journal: Journal; mirror: (action: string, params: Record<string, unknown>) => Promise<string> };
 
 /** Modify actions take the object's primary key as objectToModifyParameter. */
-const MODIFY_KEY: Record<string, string> = { "update-fleet-unit": "unitId", "record-efi-signing": "artifactId" };
+const MODIFY_KEY: Record<string, string> = {
+  "update-fleet-unit": "unitId", "record-efi-signing": "artifactId",
+  "update-device": "deviceId", "update-control-path": "pathId", "advance-human-step": "stepId", "complete-device-action-run": "runId",
+};
 
 /** The journal's parameters as the ontology's action expects them. */
 export function osdkParams(action: string, params: Record<string, unknown>): Record<string, unknown> {
@@ -201,7 +226,7 @@ export function osdkParams(action: string, params: Record<string, unknown>): Rec
 }
 
 export async function osdkMirror(action: string, params: Record<string, unknown>): Promise<string> {
-  const route = await osdkRoute(ONTOLOGY);
+  const route = await osdkRoute(DEVICE_OPS_ACTIONS.has(action) ? DEVICE_OPS_ONTOLOGY : ONTOLOGY);
   if (route.route !== "osdk") return `local:${route.reason}`;
   const outcome = await applyActionChecked(route.client, { type: "action", apiName: action }, osdkParams(action, params));
   console.error(summarizeOutcome(outcome));
@@ -1119,6 +1144,8 @@ export function parseBoot(lines: string[]) {
 
 export type RunContext = {
   writer: Writer; runner: HostRunner; gate?: Gate; dryRun?: boolean;
+  /** The admitted DeviceActionRun a DEVICE_GUARDED_KINDS operation runs for (device-ops.mts). */
+  deviceActionRunId?: string;
   efiTree?: (rev: string) => Buffer; installerTree?: (rev: string) => Buffer;
   loadFiles?: (relPaths: readonly string[], rev?: string) => { files: Record<string, string>; filesSha256: Record<string, string> };
 };
@@ -1370,12 +1397,28 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
   }
 }
 
+/**
+ * A PXE operation that changes a device's next boot runs only for a DeviceActionRun of device-ops.mts that was
+ * admitted for VALIDATE_AND_EXECUTE (decision allow-execute, state executing) and planned exactly this operation.
+ */
+function deviceActionRefusal(ctx: RunContext, operationId: string): void {
+  if (!ctx.deviceActionRunId) {
+    throw new FleetError("DEVICE_ACTION_REQUIRED", "this operation changes a device's next boot: run it through device-ops.mts (validate, then execute)");
+  }
+  const run = ctx.writer.journal.objects().get("DeviceActionRun")?.get(ctx.deviceActionRunId);
+  if (!run) throw new FleetError("DEVICE_ACTION_REQUIRED", `DeviceActionRun ${ctx.deviceActionRunId} is not recorded`);
+  if (run.decision !== "allow-execute" || run.mode !== "VALIDATE_AND_EXECUTE" || run.state !== "executing" || run.fleetOperationId !== operationId) {
+    throw new FleetError("DEVICE_ACTION_REQUIRED", `DeviceActionRun ${ctx.deviceActionRunId} does not admit ${operationId}`);
+  }
+}
+
 /** admitted -> running -> done|failed, under a gate admission. A refusal before admission moves it to refused. */
 export async function runOperation(ctx: RunContext, operationId: string, approvalRef: string) {
   need(approvalRef, RE.text, "--approval");
   const op = ctx.writer.journal.objects().get("FleetOperation")?.get(operationId);
   if (!op) throw new FleetError("NOT_FOUND", `FleetOperation ${operationId}`);
   if (op.state !== "planned") throw new FleetError("NOT_PLANNED", `${operationId} is ${op.state}`);
+  if ((DEVICE_GUARDED_KINDS as readonly string[]).includes(String(op.kind))) deviceActionRefusal(ctx, operationId);
   if (ctx.dryRun) return { operationId, state: "planned", summary: `dry run: would admit and run ${op.kind}` };
   if (!ctx.gate) throw new FleetError("GATE_REQUIRED", "run needs --gate (bot-execution gate.mts)");
   let admission: { admissionId: string; leaseId?: string };
@@ -1476,7 +1519,8 @@ export async function main(argv: string[], deps: { writer?: Writer; runner?: Hos
     }
     case "run": {
       const gatePath = flags.gate ?? process.env.AWAI_FLEET_GATE;
-      return runOperation({ writer, runner: deps.runner ?? sshRunner(), gate: deps.gate ?? (gatePath ? gateCli(gatePath) : undefined), dryRun: Boolean(flags["dry-run"]) },
+      return runOperation({ writer, runner: deps.runner ?? sshRunner(), gate: deps.gate ?? (gatePath ? gateCli(gatePath) : undefined), dryRun: Boolean(flags["dry-run"]),
+        deviceActionRunId: opt(flags["device-action-run"], RE.id, "--device-action-run") },
         need(flags.operation, /^op-[0-9-]+-[0-9a-f]{8}$/, "--operation"), need(flags.approval, RE.text, "--approval"));
     }
     case "record-boot": {

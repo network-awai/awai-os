@@ -12,6 +12,7 @@
     "polyglot": "node polyglot/generate.mts",
     "polyglot:check": "node polyglot/generate.mts --check",
     "fleet": "node fleet-ops.mts",
+    "device-ops": "node device-ops.mts",
     "test:e2e": "node --test --test-concurrency=1 fleet-ops.e2e.test.mts",
     "serve": "node local-server.mts",
     "decide": "node decide.mts",

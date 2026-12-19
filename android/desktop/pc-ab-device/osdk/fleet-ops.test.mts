@@ -17,7 +17,7 @@ import {
   UEFI_KEYS_UKI_BASE_DEFAULT, VM_INSTALLER_STEP, VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_SIGN_STEP,
   VM_STEP, VM_UEFI_STEP, WIPE_PROGRAM, escalationRefusal, main, osdkParams, parseBoot, runOperation,
   shellQuote, splitVmBoots, transition,
-  type Gate, type HostRunner, type Writer,
+  act, type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
 
 const writer = (): Writer & { mirrored: string[] } => {
@@ -36,6 +36,16 @@ const gate = (log: string[], refuse = false): Gate => ({
 });
 
 const UNIT = ["register-unit", "--unit", "7735hs-609cbf", "--mac", "0c:47:a9:60:9c:bf", "--pxe-address", "10.77.0.31"];
+
+/** A DeviceActionRun admitted for VALIDATE_AND_EXECUTE of one PXE operation (what device-ops.mts records). */
+async function admitted(w: Writer, operationId: string, runId = `run-${operationId.slice(-8)}`): Promise<string[]> {
+  await act(w, "record-device-action-run", {
+    runId, deviceId: "7735hs-609cbf", actionName: "arm-pxe-relocate", mode: "VALIDATE_AND_EXECUTE", decision: "allow-execute",
+    reasons: "[]", validateReceiptDigest: "d".repeat(64), remainingControlPaths: "[\"pxe\"]", fleetOperationId: operationId,
+    state: "executing", policyVersion: "2026-12-19.1", requiresOwner: false, at: new Date().toISOString(),
+  });
+  return ["--device-action-run", runId];
+}
 
 async function rejects(promise: Promise<unknown>, code: string) {
   await assert.rejects(promise, (error: unknown) => error instanceof FleetError && error.code === code);
@@ -76,7 +86,9 @@ test("run arms PXE under a gate admission and walks planned -> admitted -> runni
     return { ok: true, before: "0c:47:a9:60:9c:bf,ignore", after: input.line, fleetUnit: { unitId: input.unitId, pxeState: "installrc" } };
   };
   const log: string[] = [];
-  const result = await main(["run", "--operation", operationId, "--approval", "standing fleet approval"], { writer: w, runner, gate: gate(log) });
+  await rejects(main(["run", "--operation", operationId, "--approval", "standing fleet approval"], { writer: w, runner, gate: gate(log) }), "DEVICE_ACTION_REQUIRED");
+  assert.deepEqual(calls, []);
+  const result = await main(["run", "--operation", operationId, "--approval", "standing fleet approval", ...await admitted(w, operationId)], { writer: w, runner, gate: gate(log) });
   assert.deepEqual(result, { operationId, state: "done", summary: "pxe line now 0c:47:a9:60:9c:bf,set:installrc,10.77.0.31" });
   assert.equal(calls[0][0], PXE_PROGRAM);
   assert.equal(calls[0][1].line, "0c:47:a9:60:9c:bf,set:installrc,10.77.0.31");
@@ -102,7 +114,7 @@ test("arm-pxe-relocate points the unit at the userdata relocate installer (AWAI-
     calls.push([program, input]);
     return { ok: true, before: "0c:47:a9:60:9c:bf,set:inet,10.77.0.31", after: input.line, fleetUnit: { unitId: input.unitId, pxeState: "relocate" } };
   };
-  const result = await main(["run", "--operation", operationId, "--approval", "standing fleet approval"], { writer: w, runner, gate: gate([]) });
+  const result = await main(["run", "--operation", operationId, "--approval", "standing fleet approval", ...await admitted(w, operationId)], { writer: w, runner, gate: gate([]) });
   assert.deepEqual(result, { operationId, state: "done", summary: "pxe line now 0c:47:a9:60:9c:bf,set:relocate,10.77.0.31" });
   assert.equal(calls[0][0], PXE_PROGRAM);
   assert.match(PXE_PROGRAM, /set:\(installrc\|relocate\)/);
@@ -114,7 +126,7 @@ test("a gate refusal moves the operation to refused without touching the host", 
   await main(UNIT, { writer: w });
   const operationId = String(await main(["plan", "--kind", "disarm-pxe", "--unit", "7735hs-609cbf"], { writer: w }));
   let ran = false;
-  await rejects(main(["run", "--operation", operationId, "--approval", "x"], { writer: w, runner: () => ((ran = true), {}), gate: gate([], true) }), "GATE_REFUSED");
+  await rejects(main(["run", "--operation", operationId, "--approval", "x", ...await admitted(w, operationId)], { writer: w, runner: () => ((ran = true), {}), gate: gate([], true) }), "GATE_REFUSED");
   assert.equal(ran, false);
   assert.equal(w.journal.objects().get("FleetOperation")?.get(operationId)?.state, "refused");
 });

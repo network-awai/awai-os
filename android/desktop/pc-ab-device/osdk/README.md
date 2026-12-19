@@ -8,6 +8,25 @@ pnpm compile                      # ontology.mts -> ontology.json
 ONTOLOGY_OSDK_MODE=off pnpm test
 ```
 
+## Device operations only through Actions and Functions (codex:device-ops-ontology)
+
+Owner directive 2026-12-19: device debug steps, commands and operations run only through Ontology SDK Actions and Functions. The canonical rule is `com-junkawasaki/west-manifest` `docs/process-cycle/ontology/device-operations-policy.mts`. `device-ops-ontology.mts` (`awai-device-ops`) holds `Device`, `ControlPath`, `HumanStep` and `DeviceActionRun`; `device-ops.mts` is its executor.
+
+```bash
+node device-ops.mts seed                                           # device-ops.json facts (serial as sha256 only)
+node device-ops.mts function control-paths-available --device 7735hs-609cbf
+node device-ops.mts validate --action relocate-userdata --device 7735hs-609cbf --issue AWAI-4332   # VALIDATE_ONLY
+node device-ops.mts execute --run RUN_ID --receipt DIGEST --approval REF --gate PATH/gate.mts         # VALIDATE_AND_EXECUTE
+node device-ops.mts human-next --run RUN_ID                         # the one step to tell the owner, or the signal awaited
+```
+
+- Actions: `arm-pxe-relocate`, `disarm-pxe`, `reboot-device`, `relocate-userdata`, `readback-device`, `trigger-ota-check`, `adb-connect`. Validation checks a fresh (30 min) readback, `update_engine` idle where it matters, the OTA window for `trigger-ota-check`, and a confirmed control path. Execute needs the receipt digest of the validate run; any change of facts or plan needs a new validate run.
+- An Action that removes the agent's last control path (for example the Ethernet plug of `relocate-userdata`, which stops Wireless debugging on a user build) carries the `HumanStep` that restores it; without one it is refused.
+- `arm-pxe-install`, `arm-pxe-relocate` and `disarm-pxe` in `fleet-ops.mts run` now need `--device-action-run` naming a `DeviceActionRun` admitted for exactly that operation (`DEVICE_ACTION_REQUIRED` otherwise).
+- `human-next` shows one step at a time. A step completes only on its own signal observed after it was shown: `dhcp-lease` (fleet dnsmasq lease, read only), `fleet-server-event` (events.jsonl, by event time), `adb-mdns` (the adb-tls service whose serial hashes to the device's `serialSha256`). For the relocate, the cable stays in until the fleet server reports `done`; the TFTP load is not a completion signal.
+- Functions: `device-state`, `control-paths-available`, `fleet-server-events`, `ship-os-assess`.
+- Open: `trigger-ota-check` has no admitted device command yet and fails; `update_engine` status is read from `sys.awai.update_engine.status`, and while the updater does not publish it the status is `unknown` and Actions that need an idle update_engine fail closed.
+
 ## How a change is made
 
 1. `fleet-ops.mts` checks the action locally: primary keys, argument patterns, the operation state machine (`planned → admitted → running → done|failed`, `refused`), sequence numbers.
