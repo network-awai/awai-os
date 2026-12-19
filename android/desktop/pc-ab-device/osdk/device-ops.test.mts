@@ -10,7 +10,7 @@ import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
   UPDATER_CHECK_WORKER, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, deviceState, execute, factsOf, humanNext,
-  mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseUiNodes, parseWorkDiagnostics, updaterInstall, updaterUiStep, workDelayed, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, updaterInstall, updaterUiStep, workDelayed, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -314,6 +314,13 @@ test("trigger-ota-check picks only the single enqueued periodic UpdatesCheckWork
   ].join("\n");
   assert.deepEqual(parseSchedulerJobs(nsDump), [{ id: 19, namespace: "androidx.work.systemjobscheduler" }]);
   assert.deepEqual(parseSchedulerJobIds(nsDump), [19]);
+  const earliestDump = [
+    "  JOB androidx.work.systemjobscheduler:u0a105/24: d5f1dc7 #UpdatesCheckWorker#@androidx.work.systemjobscheduler@org.lineageos.updater/androidx.work.impl.background.systemjob.SystemJobService",
+    "    Run time: earliest=+15h31m32s796ms, latest=none, original latest=none",
+    "  JOB #u0a137/8: 20b8835 com.android.permissioncontroller/.Svc",
+    "    Run time: earliest=+1h, latest=none",
+  ].join("\n");
+  assert.deepEqual(parseJobEarliest(earliestDump), { "24": "+15h31m32s796ms" });
   assert.equal(pickUpdaterCheckJob(rows.filter((r) => r.id !== id1)).ok, false);
   assert.equal(pickUpdaterCheckJob([...rows, { ...rows[0], id: id3.replace("3333", "4444"), jobId: "12" }]).ok, false);
   assert.equal(pickUpdaterCheckJob([]).ok, false);
@@ -536,41 +543,68 @@ test("parsers: kvmd events, dumpsys user, adb mDNS endpoint", () => {
   assert.equal(mdnsEndpoint(MDNS, sha("OTHER")), undefined);
 });
 
-test("updater-install drives the Updater's own screen: check, the single offer, OK, then Reboot only when pending", () => {
+test("updater-install picks the single feed-offer row of the expected size, never the stale local row", () => {
   const xml = `<hierarchy><node text="アップデートを確認" content-desc="" bounds="[100,200][300,260]" /><node text="" content-desc="" bounds="[0,0][10,10]" /><node text="A &amp; B" content-desc="" bounds="[0,0][20,20]" /></hierarchy>`;
   assert.deepEqual(parseUiNodes(xml), [{ text: "アップデートを確認", desc: "", x: 200, y: 230 }, { text: "A & B", desc: "", x: 10, y: 10 }]);
-  const n = (text: string, x = 1, y = 1): UiNode => ({ text, desc: "", x, y });
-  const s0 = { checked: false, reboot: true };
-  assert.equal(updaterUiStep([n("Check for updates")], s0).kind, "tap");
-  assert.equal(updaterUiStep([n("Check for updates")], { ...s0, checked: true }).kind, "wait");
-  assert.deepEqual(updaterUiStep([n("ダウンロード", 5, 6)], s0), { kind: "tap", node: n("ダウンロード", 5, 6), why: "action ダウンロード" });
-  assert.equal(updaterUiStep([n("Install"), n("Install")], s0).kind, "fail");
+  assert.equal(sizeMatches("アップデートのサイズ: 1.3 GB", 1318883615), true);
+  assert.equal(sizeMatches("Update size: 1.32 GB", 1318883615), true);
+  assert.equal(sizeMatches("アップデートのサイズ: 1.4 GB", 1318883615), false);
+  assert.equal(sizeMatches("アップデートのサイズ: 980 MB", 1318883615), false);
+  const n = (text: string, x = 1, y = 1, desc = ""): UiNode => ({ text, desc, x, y });
+  const s0 = { checked: true, reboot: true };
   assert.equal(updaterUiStep([n("OK"), n("キャンセル")], s0).kind, "tap");
   assert.equal(updaterUiStep([n("Pause"), n("Cancel")], s0).kind, "wait");
   assert.equal(updaterUiStep([n("インストールエラー")], s0).kind, "fail");
   assert.equal(updaterUiStep([n("再起動")], s0).kind, "wait"); // a Reboot button alone is not "pending reboot"
   assert.equal(updaterUiStep([n("保留中の再起動を更新"), n("再起動")], s0).kind, "tap");
-  assert.equal(updaterUiStep([n("保留中の再起動を更新"), n("再起動")], { ...s0, reboot: false }).kind, "wait");
+  assert.equal(rowSource([n("LineageOS ダウンロードで表示")]), "remote");
+  assert.equal(rowSource([n("アップデートのエクスポート"), n("削除")]), "local");
+  assert.equal(rowSource([n("x")]), "unknown");
 
-  const screens: UiNode[][] = [
-    [n("アップデートを確認", 10, 10)], [], [n("ダウンロード", 20, 20)], [n("一時停止")], [n("インストール", 30, 30)],
-    [n("アップデートを適用"), n("OK", 40, 40), n("キャンセル")], [n("システムアップデートをインストール中")],
-    [n("保留中の再起動を更新"), n("再起動", 50, 50)],
-  ];
-  const taps: string[] = [];
-  let i = 0;
-  const port = {
-    updaterOpen: () => ({ ok: true, detail: "open" }), uiNodes: () => screens[Math.min(i++, screens.length - 1)],
-    tap: (_e: string, x: number, y: number) => { taps.push(`${x},${y}`); }, sleep: () => {},
-  } as unknown as DevicePort;
-  const r = updaterInstall(port, "10.0.0.1:5555");
-  assert.equal(r.ok, true);
-  assert.deepEqual(taps, ["10,10", "20,20", "30,30", "40,40", "50,50"]);
-  const locked = updaterInstall({ ...port, updaterOpen: () => ({ ok: false, detail: "keyguard true" }) } as DevicePort, "10.0.0.1:5555");
+  // The 7735HS on 2026-12-19: two collapsed rows (the 140 feed offer and a stale local import), one behind "See 1 more".
+  const collapsed = [n("アップデートを確認", 1440, 120), n("12月5日", 1070, 223), n("LineageOS 24.0", 1095, 246), n("See 1 more", 1058, 294)];
+  const listed = [n("12月5日", 1070, 223), n("LineageOS 24.0", 1095, 246), n("12月5日", 1070, 323), n("LineageOS 24.0", 1095, 346)];
+  const row = (top: number, size: string) => [n(`アップデートのサイズ: ${size}`, 1100, top + 60), n("インストール", 1060, top + 120), n("", 1800, top + 120, "その他のオプション")];
+  const open1 = [n("12月5日", 1070, 223), n("LineageOS 24.0", 1095, 246), ...row(246, "1.3 GB"), n("12月5日", 1070, 523), n("LineageOS 24.0", 1095, 546)];
+  const openBoth = (first: string, second: string) => [n("12月5日", 1070, 223), n("LineageOS 24.0", 1095, 246), ...row(246, first), n("12月5日", 1070, 523), n("LineageOS 24.0", 1095, 546), ...row(546, second)];
+  const run = (first: string, second: string, menus: string[][]) => {
+    const taps: string[] = [];
+    let state = "collapsed", menu = -1;
+    const screen = (): UiNode[] => {
+      if (state === "menu") return menus[menu].map((t) => n(t, 1700, 500));
+      return ({ collapsed, listed, open1, both: openBoth(first, second), dialog: [n("アップデートを適用"), n("OK", 1300, 700), n("キャンセル", 1100, 700)], installing: [n("システムアップデートをインストール中")], pending: [n("保留中の再起動を更新"), n("再起動", 1060, 366)] } as Record<string, UiNode[]>)[state];
+    };
+    const port = {
+      updaterOpen: () => ({ ok: true, detail: "open" }), uiNodes: screen, sleep: () => {},
+      back: () => { taps.push("BACK"); state = "both"; },
+      tap: (_e: string, x: number, y: number) => {
+        taps.push(`${x},${y}`);
+        if (state === "collapsed" && y === 294) state = "listed";
+        else if (state === "listed" && y === 246) state = "open1";
+        else if (state === "open1" && y === 546) state = "both";
+        else if (state === "both" && x === 1800) { menu += 1; state = "menu"; }
+        else if (state === "both" && x === 1060) state = "dialog";
+        else if (state === "dialog" && x === 1300) state = "installing";
+        else if (state === "pending") state = "rebooting";
+      },
+    } as unknown as DevicePort;
+    let polls = 0;
+    const wrapped = { ...port, uiNodes: () => { if (state === "installing" && ++polls > 2) state = "pending"; return screen(); } } as DevicePort;
+    return { r: updaterInstall(wrapped, "10.0.0.1:5555", 1318883615, { taps: 24, steps: 20, stepMs: 0, settleMs: 0 }), taps };
+  };
+  const remote = ["LineageOS ダウンロードで表示"], local = ["アップデートのエクスポート", "削除"];
+  const second = run("1.3 GB", "1.3 GB", [local, remote]);
+  assert.equal(second.r.ok, true, second.r.summary);
+  assert.deepEqual(second.taps, ["1440,120", "1058,294", "1095,246", "1095,546", "1800,366", "BACK", "1800,666", "BACK", "1060,666", "1300,700", "1060,366"]);
+  const both = run("1.3 GB", "1.3 GB", [remote, remote]);
+  assert.equal(both.r.ok, false);
+  assert.match(both.r.summary, /2 rows are a feed offer/);
+  assert.ok(!both.taps.includes("1060,366") && !both.taps.includes("1060,666"));
+  const wrongSize = run("1.3 GB", "1.1 GB", [local, remote]);
+  assert.equal(wrongSize.r.ok, false);
+  assert.ok((wrongSize.r.evidence as { screen?: string[] }).screen?.length);
+  const locked = updaterInstall({ updaterOpen: () => ({ ok: false, detail: "keyguard true" }) } as unknown as DevicePort, "10.0.0.1:5555", 1);
   assert.equal(locked.ok, false);
-  let j = 0;
-  const stuck = updaterInstall({ ...port, uiNodes: () => (j++ ? [] : [n("Check for updates")]) } as DevicePort, "10.0.0.1:5555", { taps: 3, steps: 50, stepMs: 1, checkAgainSteps: 5 });
-  assert.equal(stuck.ok, false);
 });
 
 test("trigger-ota-check sees WorkManager delaying the periodic check instead of running it", () => {
@@ -584,7 +618,8 @@ test("updater-install needs user 0 unlocked, an idle update_engine and the OTA w
   const locked = await setup({ "wifi-adb": "confirmed" }, { otaWindow: JSON.stringify({ open: true }), userState: "RUNNING_LOCKED" });
   assert.ok(validateAction("updater-install", "u1", factsOf(locked, DEVICE), at(1), "VALIDATE_ONLY").reasons.includes("user-not-unlocked:RUNNING_LOCKED"));
   const w = await setup({ "wifi-adb": "confirmed" }, { otaWindow: JSON.stringify({ open: true }), userState: "RUNNING_UNLOCKED" });
-  const v = validateAction("updater-install", "u2", factsOf(w, DEVICE), at(1), "VALIDATE_ONLY");
+  assert.ok(validateAction("updater-install", "u2", factsOf(w, DEVICE), at(1), "VALIDATE_ONLY").reasons.includes("expect-bytes-required"));
+  const v = validateAction("updater-install", "u2", factsOf(w, DEVICE), at(1), "VALIDATE_ONLY", undefined, { expectBytes: 1318883615 });
   assert.equal(v.decision, "allow-validate-only");
   assert.deepEqual(v.humanSteps.map((h) => h.stepId), ["u2.wireless-debugging-on"]);
 });

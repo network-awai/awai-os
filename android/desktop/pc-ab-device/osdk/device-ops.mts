@@ -93,7 +93,7 @@ export type DeviceFacts = {
   controlPaths: ControlPathFact[];
 };
 /** Parameters of a Comet action: the procedure it belongs to, and keys, a text or a credential reference. */
-export type ActionParams = { procedure?: string; keys?: string; text?: string; credentialRef?: string; parentRunId?: string; via?: "adb" | "comet" };
+export type ActionParams = { procedure?: string; keys?: string; text?: string; credentialRef?: string; parentRunId?: string; via?: "adb" | "comet"; expectBytes?: number };
 
 type Spec = {
   effect: "state-changing" | "read-only";
@@ -311,6 +311,8 @@ export function validateAction(action: string, runId: string, f: DeviceFacts, no
   if (spec.effect === "state-changing" && !spec.comet && !spec.adb && !fresh(f.readbackAt, now)) reasons.push("stale-or-missing-readback");
   if (spec.comet) reasons.push(...cometProblems(action, spec, f, params));
   if (spec.adb) reasons.push(...adbProblems(spec, f, params));
+  if (action === "updater-install" && !(Number.isSafeInteger(params.expectBytes) && Number(params.expectBytes) > 0)) reasons.push("expect-bytes-required");
+  if (params.expectBytes !== undefined && action !== "updater-install") reasons.push("expect-bytes-not-allowed");
   if (params.via !== undefined && !(action === "unlock-device" && (params.via === "adb" || params.via === "comet"))) reasons.push(`via-not-allowed:${params.via}`);
   if (spec.updateEngine === "idle" && f.updateEngineStatus !== "UPDATE_STATUS_IDLE") reasons.push(`update-engine-not-idle:${f.updateEngineStatus}`);
   if (spec.updateEngine === "idle-or-need-reboot" && !["UPDATE_STATUS_IDLE", "UPDATE_STATUS_UPDATED_NEED_REBOOT"].includes(f.updateEngineStatus)) {
@@ -355,6 +357,8 @@ export type DevicePort = {
   updaterOpen(endpoint: string): { ok: boolean; detail: string };
   uiNodes(endpoint: string): UiNode[];
   tap(endpoint: string, x: number, y: number): void;
+  /** Closes the Updater's overflow menu (KEYCODE_BACK only). */
+  back(endpoint: string): void;
   sleep(ms: number): void;
   /** `dumpsys user` state of user 0 (RUNNING_LOCKED, RUNNING_UNLOCKED, ...), read only. */
   userState(endpoint: string): { ok: boolean; state: string; detail: string };
@@ -454,7 +458,20 @@ export function workDelayed(log: string, since: number): boolean {
   return log.split("\n").some((l) => Number(/^\s*(\d+)\./.exec(l)?.[1] ?? 0) >= since && l.includes(`Delaying execution for ${UPDATER_CHECK_WORKER}`));
 }
 
-export type UpdaterJobs = { ok: boolean; rows: WorkRow[]; scheduledJobIds: number[]; scheduledJobs?: Array<{ id: number; namespace?: string }>; detail: string };
+export type UpdaterJobs = { ok: boolean; rows: WorkRow[]; scheduledJobIds: number[]; scheduledJobs?: Array<{ id: number; namespace?: string }>; earliest?: Record<string, string>; detail: string };
+
+/** `dumpsys jobscheduler <pkg>`: each Updater job's "Run time: earliest=..." (relative to the dump time). */
+export function parseJobEarliest(text: string, pkg = UPDATER_PACKAGE): Record<string, string> {
+  const out: Record<string, string> = {};
+  let cur: string | undefined;
+  for (const line of text.split("\n")) {
+    const j = /^\s*JOB (?:#|[A-Za-z0-9_.-]+:)u\d+a\d+\/(\d+):/.exec(line);
+    if (j) { cur = line.includes(`${pkg}/`) ? j[1] : undefined; continue; }
+    const r = /^\s*Run time: earliest=(\S+)/.exec(line);
+    if (r && cur && !(cur in out)) out[cur] = r[1].replace(/,$/, "");
+  }
+  return out;
+}
 
 /**
  * `dumpsys jobscheduler`: the jobs JobScheduler holds for the Updater package, with their namespace. WorkManager 2.10+
@@ -500,6 +517,12 @@ export const UPDATER_UI = {
   ok: ["OK"],
   reboot: ["Reboot", "再起動"],
   pending: ["Update pending reboot", "保留中の再起動を更新"],
+  seeMore: /^See \d+ more$/,
+  summary: /^LineageOS \d+(\.\d+)?( • .*)?$/,
+  size: /^(?:Update size|アップデートのサイズ)[:：]\s*([\d.,]+)\s*(B|kB|KB|MB|GB)$/,
+  more: ["More options", "その他のオプション"],
+  remote: /^(?:View on .+ Downloads|.+ ダウンロードで表示)$/,
+  local: ["Delete", "削除", "Export update", "アップデートのエクスポート"],
   error: ["Install error", "インストールエラー", "The update check failed. Try again later.", "アップデートの確認に失敗しました。後でもう一度お試しください。"],
 } as const;
 
@@ -598,7 +621,7 @@ export const adbPort: DevicePort = {
     const rows = parseWorkDiagnostics(recent);
     const dump = sh("dumpsys", "jobscheduler", UPDATER_PACKAGE);
     const scheduledJobs = parseSchedulerJobs(dump), scheduledJobIds = parseSchedulerJobIds(dump);
-    return { ok: true, rows, scheduledJobIds, scheduledJobs, detail: `${rows.length} work rows, scheduled updater jobs ${scheduledJobIds.join(",") || "none"}` };
+    return { ok: true, rows, scheduledJobIds, scheduledJobs, earliest: parseJobEarliest(dump), detail: `${rows.length} work rows, scheduled updater jobs ${scheduledJobIds.join(",") || "none"}` };
   },
   updaterOpen(endpoint) {
     if (!RE.endpoint.test(endpoint)) return { ok: false, detail: "endpoint" };
@@ -619,6 +642,10 @@ export const adbPort: DevicePort = {
   tap(endpoint, x, y) {
     if (!RE.endpoint.test(endpoint) || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x > 10000 || y > 10000) throw new FleetError("INVALID_ARGUMENT", "tap");
     adb(["-s", endpoint, "shell", "input", "tap", String(x), String(y)]);
+  },
+  back(endpoint) {
+    if (!RE.endpoint.test(endpoint)) throw new FleetError("INVALID_ARGUMENT", "back");
+    adb(["-s", endpoint, "shell", "input", "keyevent", "KEYCODE_BACK"]);
   },
   sleep(ms) {
     pause(ms);
@@ -793,7 +820,7 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
     }
     case "updater-install": {
       const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
-      return updaterInstall(ctx.port, endpoint);
+      return updaterInstall(ctx.port, endpoint, Number(params.expectBytes));
     }
     case "trigger-ota-check": {
       // A hand-started run of the Updater's own periodic check: download, install and restart follow its unattended path.
@@ -1016,34 +1043,115 @@ async function enableWirelessDebugging(ctx: DeviceOpsContext, f: DeviceFacts, ru
   return { ok: false, summary: "adb mDNS does not list the device: navigate Settings > System > Developer options > Wireless debugging with comet-key (procedure enable-wireless-debugging), then run again", evidence: { mdns: false, wake: w.runId } };
 }
 
+/** "アップデートのサイズ: 1.3 GB" matches `bytes` within the shown precision (formatShortFileSize, SI units). */
+export function sizeMatches(text: string, bytes: number): boolean {
+  const m = UPDATER_UI.size.exec(text.trim());
+  if (!m) return false;
+  const unit = { B: 1, kB: 1e3, KB: 1e3, MB: 1e6, GB: 1e9 }[m[2] as "B"]!;
+  const num = m[1].replace(",", ".");
+  const decimals = num.includes(".") ? num.split(".")[1].length : 0;
+  return Math.abs(Number(num) * unit - bytes) <= (0.5 * 10 ** -decimals) * unit + 1;
+}
+
+export type UpdaterRow = { install: UiNode; size?: string; more?: UiNode };
+
+/** Expanded rows on screen: each Install button with the size text above it and the overflow button on its line. */
+export function updaterRows(nodes: UiNode[]): UpdaterRow[] {
+  const is = (n: UiNode, list: readonly string[]) => list.includes(n.text) || list.includes(n.desc);
+  const installs = nodes.filter((n) => is(n, ["Install", "インストール"])).sort((a, b) => a.y - b.y);
+  const sizes = nodes.filter((n) => UPDATER_UI.size.test(n.text.trim()));
+  const mores = nodes.filter((n) => is(n, UPDATER_UI.more));
+  return installs.map((install, k) => {
+    const prev = k ? installs[k - 1].y : -1;
+    const size = sizes.filter((z) => z.y < install.y && z.y > prev).sort((a, b) => b.y - a.y)[0];
+    const more = mores.filter((m) => Math.abs(m.y - install.y) <= 40).sort((a, b) => Math.abs(a.y - install.y) - Math.abs(b.y - install.y))[0];
+    return { install, size: size?.text, more };
+  });
+}
+
+/** The overflow menu says where a row comes from: a feed offer can be viewed on Downloads, a local import deleted. */
+export function rowSource(menu: UiNode[]): "remote" | "local" | "unknown" {
+  if (menu.some((n) => UPDATER_UI.remote.test(n.text))) return "remote";
+  if (menu.some((n) => (UPDATER_UI.local as readonly string[]).includes(n.text))) return "local";
+  return "unknown";
+}
+
+const screenTexts = (nodes: UiNode[]) => nodes.map((n) => n.text || n.desc).filter(Boolean).slice(0, 60);
+
 /**
- * updater-install: a hand-started install through the Updater's own screen. It checks for updates, presses the single
- * offer's Download / Install (and Resume), confirms the Updater's dialog, waits for "pending reboot" and presses the
- * Updater's Reboot button. At most 16 taps and 75 minutes; any error text, a second offer or no progress fails it.
+ * updater-install: a hand-started install through the Updater's own screen (AWAI-4332).
+ *   1. check for updates; open "See N more"; open every row (tap its "LineageOS x" summary once);
+ *   2. for each row with an Install button, read its size and open its overflow menu only to read its source
+ *      (BACK closes it): a feed offer lists "View on ... Downloads", a local import lists Delete;
+ *   3. install only the single row that is a feed offer and whose shown size fits `expectBytes`; otherwise fail
+ *      closed with the screen texts. Then the Updater's OK, "pending reboot" and its Reboot button.
+ * Never taps Delete, Cancel, Pause or a menu item. At most 24 taps; any Updater error text fails it.
  */
-export function updaterInstall(port: DevicePort, endpoint: string, limits = { taps: 16, steps: 450, stepMs: 10_000, checkAgainSteps: 18 }) {
+export function updaterInstall(port: DevicePort, endpoint: string, expectBytes: number, limits = { taps: 24, steps: 450, stepMs: 10_000, settleMs: 3000 }) {
   const opened = port.updaterOpen(endpoint);
   if (!opened.ok) return { ok: false, summary: `updater-install: ${opened.detail}`, evidence: { opened } };
   const trail: string[] = [];
-  const state = { checked: false, reboot: true };
-  let taps = 0, sinceCheck = 0;
-  for (let i = 0; i < limits.steps; i += 1) {
-    const d = updaterUiStep(port.uiNodes(endpoint), state);
-    const last = trail.at(-1);
-    const line = d.kind === "tap" ? `tap ${d.why}` : `${d.kind} ${d.why}`;
-    if (line !== last) trail.push(line);
-    if (d.kind === "fail") return { ok: false, summary: `updater-install: ${d.why}`, evidence: { trail } };
-    if (d.kind === "tap") {
-      if ((taps += 1) > limits.taps) return { ok: false, summary: "updater-install: too many taps", evidence: { trail } };
-      port.tap(endpoint, d.node.x, d.node.y);
-      if (d.why === "check for updates") { state.checked = true; sinceCheck = 0; }
-      if (d.why.startsWith("reboot")) return { ok: true, summary: `updater-install: installed and restarting (${trail.join(" > ")})`, evidence: { trail } };
-    } else if (state.checked && (sinceCheck += 1) > limits.checkAgainSteps && d.why === "progress") {
-      state.checked = false; // nothing appeared after a check: allow one more check
+  let taps = 0;
+  const tap = (n: UiNode, why: string) => {
+    if ((taps += 1) > limits.taps) throw new FleetError("TOO_MANY_TAPS", why);
+    trail.push(`tap ${why}`);
+    port.tap(endpoint, n.x, n.y);
+    port.sleep(limits.settleMs);
+  };
+  const fail = (why: string, nodes: UiNode[]) => ({ ok: false, summary: `updater-install: ${why}`, evidence: { trail, screen: screenTexts(nodes) } });
+  const errorOn = (nodes: UiNode[]) => nodes.find((n) => (UPDATER_UI.error as readonly string[]).includes(n.text));
+  try {
+    // 1. check, then open the list and each row
+    let nodes = port.uiNodes(endpoint);
+    const check = nodes.find((n) => (UPDATER_UI.check as readonly string[]).includes(n.text));
+    if (check) { tap(check, "check for updates"); port.sleep(limits.stepMs * 2); nodes = port.uiNodes(endpoint); }
+    if (errorOn(nodes)) return fail(`updater error: ${errorOn(nodes)!.text}`, nodes);
+    const seeMore = nodes.find((n) => UPDATER_UI.seeMore.test(n.text));
+    if (seeMore) { tap(seeMore, seeMore.text); nodes = port.uiNodes(endpoint); }
+    const rowCount = nodes.filter((n) => UPDATER_UI.summary.test(n.text)).length;
+    for (let k = 0; k < rowCount; k += 1) {
+      const rows = nodes.filter((n) => UPDATER_UI.summary.test(n.text)).sort((a, b) => a.y - b.y);
+      if (rows.length !== rowCount) return fail(`row count changed while opening rows (${rowCount} -> ${rows.length})`, nodes);
+      tap(rows[k], `open row ${k + 1}/${rowCount}`);
+      nodes = port.uiNodes(endpoint);
     }
-    port.sleep(d.kind === "tap" ? 3000 : limits.stepMs);
+    // 2. size and source of each row
+    const found = updaterRows(nodes);
+    const judged: Array<{ size?: string; source: string; fits: boolean }> = [];
+    for (let k = 0; k < found.length; k += 1) {
+      const row = updaterRows(nodes)[k];
+      if (!row?.more) { judged.push({ size: row?.size, source: "unknown", fits: false }); continue; }
+      tap(row.more, `read source of row ${k + 1}`);
+      const menu = port.uiNodes(endpoint);
+      port.back(endpoint);
+      port.sleep(limits.settleMs);
+      nodes = port.uiNodes(endpoint);
+      judged.push({ size: row.size, source: rowSource(menu), fits: row.size ? sizeMatches(row.size, expectBytes) : false });
+    }
+    trail.push(`rows ${JSON.stringify(judged)}`);
+    const pick = judged.map((j, k) => ({ ...j, k })).filter((j) => j.source === "remote" && j.fits);
+    if (pick.length !== 1) return fail(`${pick.length} rows are a feed offer of ${expectBytes} B (rows: ${JSON.stringify(judged)})`, nodes);
+    const chosen = updaterRows(nodes)[pick[0].k];
+    if (!chosen || updaterRows(nodes).length !== found.length) return fail("rows moved after reading their sources", nodes);
+    tap(chosen.install, `install row ${pick[0].k + 1}`);
+    // 3. the Updater's dialog, progress, pending reboot, Reboot
+    for (let i = 0; i < limits.steps; i += 1) {
+      nodes = port.uiNodes(endpoint);
+      const d = updaterUiStep(nodes, { checked: true, reboot: true });
+      if (d.kind === "fail") return fail(d.why, nodes);
+      if (d.kind === "tap" && (d.why.startsWith("confirm") || d.why.startsWith("reboot"))) {
+        tap(d.node, d.why);
+        if (d.why.startsWith("reboot")) return { ok: true, summary: `updater-install: installed and restarting (${trail.join(" > ")})`, evidence: { trail } };
+        continue;
+      }
+      const last = trail.at(-1);
+      if (last !== `wait ${d.why}`) trail.push(`wait ${d.why}`);
+      port.sleep(limits.stepMs);
+    }
+    return fail("no pending reboot within the limit", nodes);
+  } catch (e) {
+    return { ok: false, summary: `updater-install: ${(e as Error).message}`, evidence: { trail } };
   }
-  return { ok: false, summary: "updater-install: no pending reboot within the limit", evidence: { trail } };
 }
 
 // ------------------------------------------------------------------------------------------- human steps
@@ -1165,6 +1273,7 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       const params: ActionParams = {};
       for (const k of ["procedure", "keys", "text", "credential-ref"] as const) if (flags[k] !== undefined) params[k === "credential-ref" ? "credentialRef" : k] = flags[k];
       if (flags.via !== undefined) params.via = flags.via as ActionParams["via"];
+      if (flags["expect-bytes"] !== undefined) params.expectBytes = /^\d{1,13}$/.test(flags["expect-bytes"]) ? Number(flags["expect-bytes"]) : -1;
       return validate(ctx, id(flags.action, "--action"), id(flags.device, "--device"), { issueKey: flags.issue, runId: flags.run, params });
     }
     case "execute": return execute(ctx, id(flags.run, "--run"), String(flags.receipt ?? ""), String(flags.approval ?? ""));
