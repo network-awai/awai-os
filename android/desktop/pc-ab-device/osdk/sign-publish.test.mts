@@ -433,3 +433,15 @@ test("dirtyPaths keeps the first path whole when its status starts with a space"
   const sys = { run: () => ({ status: 0, stdout: " M deploy/ota-feed/indexes/indexes.json\n M deploy/ota-feed/src/indexes.js\nR  a -> b\n?? new.txt\n", stderr: "" }) } as never;
   assert.deepEqual(dirtyPaths(sys, "."), ["deploy/ota-feed/indexes/indexes.json", "deploy/ota-feed/src/indexes.js", "b", "new.txt"]);
 });
+
+test("deploy gate counts only Worker bundle files outside the pilot index", async () => {
+  const { bundleChangesOutsidePilotIndex } = await import("./sign-publish.mts");
+  // 2026-12-19: docs, a script and a test changed since the last deploy; none of them is deployed
+  assert.deepEqual(bundleChangesOutsidePilotIndex([
+    "deploy/ota-feed/README.md", "deploy/ota-feed/scripts/publish-index.py", "deploy/ota-feed/test/test_publish_index.py",
+    "deploy/ota-feed/indexes/indexes.json", "deploy/ota-feed/src/indexes.js",
+  ]), []);
+  assert.deepEqual(bundleChangesOutsidePilotIndex([
+    "deploy/ota-feed/src/worker.js", "deploy/ota-feed/src/report.js", "deploy/ota-feed/wrangler.jsonc", "deploy/ota-feed/src/indexes.js",
+  ]), ["deploy/ota-feed/src/worker.js", "deploy/ota-feed/src/report.js", "deploy/ota-feed/wrangler.jsonc"]);
+});
