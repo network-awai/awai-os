@@ -30,16 +30,18 @@ item out keeps vbmeta signing on the owner's own approval; the tool then refuses
    - OTA: `Awai OS OTA v0.1 — ota-release Keystore` and `Awai OS OTA v0.1 — ota-release Password`
    - AVB (optional): the document `Awai OS 7735HS Production AVB v2`
 3. On 1password.com, create a service account with **read** access to that vault only. Copy the token.
-4. Store the token in the macOS Keychain. The command asks for the value twice without showing it:
+4. Store the token in the macOS Keychain. This is the owner's own step (a HumanStep: an agent never runs it);
+   the command asks for the value twice without showing it:
 
-   ```sh
+   ```text
    security add-generic-password -s awai-release-signing -a op-service-account -T /usr/bin/security -w
    ```
 
-5. Check: `tokenInKeychain` should be `true`.
+5. Check: `tokenInKeychain` should be `true`. The OSDK Function reads the ledger state (chain, STOP, 24 h count,
+   limit, newest build per key) as `delegated-sign.py check` does; a test keeps the two in step.
 
    ```sh
-   python3 android/release-signing/delegated/delegated-sign.py check --state ~/github/workspaces/claude/awai-signing-ledger
+   node android/desktop/pc-ab-device/osdk/sign-publish.mts function ledger-status
    ```
 
 The token is typed by the owner. An agent does not create the service account, read the token, or
@@ -47,19 +49,31 @@ change Keychain settings.
 
 ## Signing
 
+Signing runs only through the Ontology SDK Actions of
+[`sign-publish.mts`](../../desktop/pc-ab-device/osdk/sign-publish.mts) (codex:osdk-sign-publish, item 1336).
+`delegated-sign.py sign` is their implementation; do not call it directly. `validate` (VALIDATE_ONLY) checks
+the ledger chain, the STOP file, the 24 h limit, that the key and use are delegated, that the build is not
+older than one already signed, that the digest was not signed before and that the output does not exist, and
+prints a receipt. `execute` (VALIDATE_AND_EXECUTE) re-checks the same facts, requires that receipt within
+30 minutes, runs `delegated-sign.py sign` once and reads the new ledger line back. The rules below stay in
+`delegated-sign.py` and are not changed by the Actions.
+
+A new build is admitted first (`sign-build`: room for its signatures in the limit, a build newer than any
+signed with `avb-release` and `ota-release`); each signature then names that run with `--parent-run-id`.
+
 ```sh
-python3 android/release-signing/delegated/delegated-sign.py sign \
-  --state ~/github/workspaces/claude/awai-signing-ledger \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action sign-build --build 1796450142 --issue AWAI-4296 [--slots 4]
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action delegated-sign --parent-run-id "$BUILD_RUN" \
   --key ota-release --kind ota-payload --digest requests/0.digest \
-  --build 1796450120 --issue AWAI-4296 --cert ota-release.x509.pem --out requests/0.sig
+  --build 1796450142 --issue AWAI-4296 --cert ota-release.x509.pem --out requests/0.sig
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
-For the vbmeta, call it from the avbtool signing helper with `--key avb-release --kind vbmeta`
-and `--cert avb-release-v2-public.pem`; the digest is the SHA-256 inside the PKCS#1 block avbtool
-passes to the helper.
-
-For `--kind ota-whole-file` pass `--artifact OTA.zip` instead of `--digest`: the digest is computed
-from the archive here, so the ledger names the file that was signed.
+For the vbmeta use `--key avb-release --kind vbmeta` and `--cert avb-release-v2-public.pem`; the digest is the
+SHA-256 inside the PKCS#1 block avbtool passes to its signing helper. For `--kind ota-whole-file` pass
+`--artifact OTA.zip` instead of `--digest`: the digest is computed from the archive, so the ledger names the
+file that was signed. For an APK pass `--kind apk --artifact unsigned.apk` and the versionCode as `--build`.
 
 ## Rules
 

@@ -1,0 +1,196 @@
+// Tests for sign-publish.mts (codex:osdk-sign-publish, item 1336). No key, no 1Password, no network, no gh/wrangler:
+// those calls go to a fake port; the ledger and audit live in temp directories.
+import assert from "node:assert/strict";
+import { createHash, generateKeyPairSync } from "node:crypto";
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, appendFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import {
+  Audit, DELEGATED_KEYS, isPilotKey, PATHS, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus, parseFlags, pilotAssetUrl,
+  readLedger, realSys, validate, wholeFileDigest, type Sys,
+} from "./sign-publish.mts";
+
+const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
+const tmp = () => mkdtempSync(join(tmpdir(), "sign-publish-"));
+
+function ledgerLine(state: string, fields: Record<string, unknown>) {
+  const path = join(state, "ledger.jsonl");
+  const lines = existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean) : [];
+  const previous = lines.length ? sha(lines.at(-1)!) : "0".repeat(64);
+  const entry = { n: lines.length + 1, previous, ...fields };
+  appendFileSync(path, JSON.stringify(entry) + "\n");
+  return entry;
+}
+
+/** A port: real git/node for the repository, fakes for python (signer), gh, wrangler and the Keychain. */
+function fakeSys(opts: { now?: () => string; python?: (args: string[]) => { status: number; stdout: string; stderr: string }; keyPem?: string; keychain?: boolean } = {}): Sys & { calls: string[][] } {
+  const calls: string[][] = [];
+  return {
+    calls,
+    run(cmd, args, o) {
+      calls.push([cmd, ...args]);
+      if (cmd === "python3" || cmd.startsWith("python")) return opts.python ? opts.python(args) : { status: 1, stdout: "", stderr: "no python in tests" };
+      if (cmd === "/usr/bin/security") return { status: opts.keychain === false ? 44 : 0, stdout: "", stderr: "" };
+      if (cmd === "gh") return { status: 1, stdout: "", stderr: "release not found" };
+      if (cmd === "git" || cmd === process.execPath) return realSys.run(cmd, args, o);
+      return { status: 127, stdout: "", stderr: `unexpected ${cmd}` };
+    },
+    async fetch() { return { status: 200, headers: { "cache-control": "no-store" }, body: "[]" }; },
+    now: opts.now ?? (() => new Date().toISOString()),
+    readManifestKey: () => opts.keyPem ?? "",
+  };
+}
+
+test("the delegated key table matches delegated-sign.py check", () => {
+  const state = tmp();
+  const r = realSys.run("python3", ["-I", join(REPO_ROOT, PATHS.delegatedSign), "check", "--state", state]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).delegatedKeys, DELEGATED_KEYS);
+});
+
+test("ledger reading follows delegated-sign.py: chain, 24 h window, newest build, STOP", () => {
+  const state = tmp(), now = "2026-12-19T12:00:00.000Z";
+  ledgerLine(state, { key: "ota-release", kind: "ota-payload", build: 10, issue: "AWAI-1", digest: "aa", time: "2026-12-18T00:00:00+00:00" });
+  ledgerLine(state, { key: "avb-release", kind: "vbmeta", build: 11, issue: "AWAI-1", digest: "bb", time: "2026-12-19T11:00:00+00:00" });
+  const s = ledgerStatus(state, now);
+  assert.equal(s.chainOk, true);
+  assert.equal(s.entries, 2);
+  assert.equal(s.signedInLast24h, 1);
+  assert.equal(s.newestBuild["ota-release"], 10);
+  assert.equal(s.stopped, false);
+  // python agrees on the same ledger
+  const py = JSON.parse(realSys.run("python3", ["-I", join(REPO_ROOT, PATHS.delegatedSign), "check", "--state", state]).stdout);
+  assert.equal(py.ledgerEntries, 2);
+  // an edited line breaks the chain
+  const path = join(state, "ledger.jsonl");
+  writeFileSync(path, readFileSync(path, "utf8").replace('"bb"', '"bc"'));
+  ledgerLine(state, { key: "ota-release", kind: "ota-payload", build: 12, issue: "AWAI-1", digest: "cc", time: "2026-12-19T11:30:00+00:00" });
+  writeFileSync(path, readFileSync(path, "utf8").replace('"aa"', '"ab"'));
+  assert.equal(readLedger(state).chainOk, false);
+});
+
+test("sign-build admits only a new build with room in the limit", async () => {
+  const state = tmp(), audit = new Audit(tmp()), sys = fakeSys();
+  ledgerLine(state, { key: "ota-release", kind: "ota-whole-file", build: 1796450141, issue: "AWAI-4296", digest: "dd", time: new Date().toISOString() });
+  const ctx = { sys, audit, repo: REPO_ROOT };
+  const old = await validate(ctx, "sign-build", { build: "1796450141", state }, { issueKey: "AWAI-4296" });
+  assert.equal(old.decision, "fail-closed-block");
+  assert.ok(old.reasons.some((r) => r.startsWith("build-not-new:ota-release")));
+  const ok = await validate(ctx, "sign-build", { build: "1796450142", state }, { issueKey: "AWAI-4296" });
+  assert.equal(ok.decision, "allow-validate-only", ok.reasons.join());
+  writeFileSync(join(state, "STOP"), "");
+  const stopped = await validate(ctx, "sign-build", { build: "1796450142", state }, { issueKey: "AWAI-4296" });
+  assert.ok(stopped.reasons.includes("ledger-stopped"));
+  // the first, unstopped receipt is now stale: the STOP file changed the bound facts
+  await assert.rejects(execute(ctx, ok.runId, ok.receipt), /ledger-stopped|validate-receipt-missing-or-stale/);
+});
+
+test("delegated-sign: execute needs the validate receipt, runs the signer once and reads its ledger line back", async () => {
+  const state = tmp(), work = tmp(), audit = new Audit(tmp());
+  const digest = Buffer.alloc(32, 7), digestPath = join(work, "0.digest"), out = join(work, "0.sig");
+  writeFileSync(digestPath, digest);
+  const python = (args: string[]) => {
+    // the stand-in signer appends the ledger line first, then the signature, as delegated-sign.py does
+    const g = (k: string) => args[args.indexOf(k) + 1];
+    ledgerLine(state, { key: g("--key"), kind: g("--kind"), build: Number(g("--build")), issue: g("--issue"), digest: readFileSync(g("--digest")).toString("hex"), time: new Date().toISOString(), signature_sha256: "ee".repeat(32) });
+    writeFileSync(g("--out"), Buffer.alloc(512, 1));
+    return { status: 0, stdout: "signed", stderr: "" };
+  };
+  const sys = fakeSys({ python });
+  const ctx = { sys, audit, repo: REPO_ROOT };
+  const params = { key: "ota-release", kind: "ota-payload", build: "1796450142", cert: join(REPO_ROOT, "android/release-signing/delegated/platform-apk.x509.pem"), digest: digestPath, out, state };
+  const v = await validate(ctx, "delegated-sign", params, { issueKey: "AWAI-4296" });
+  assert.equal(v.decision, "allow-validate-only", v.reasons.join());
+  await assert.rejects(execute(ctx, v.runId, "0".repeat(64)), /validate-receipt-missing-or-stale/);
+  const v2 = await validate(ctx, "delegated-sign", params, { issueKey: "AWAI-4296", runId: "delegated-sign.second" });
+  const r = await execute(ctx, v2.runId, v2.receipt);
+  assert.equal(r.state, "done", r.summary);
+  assert.equal((r.result as { ledgerLine: number }).ledgerLine, 1);
+  assert.ok(sys.calls.some((c) => c[0] === "python3" && c.includes("sign") && c.includes("--state")));
+  // a second signature of the same digest is refused before the signer runs
+  const again = await validate(ctx, "delegated-sign", { ...params, out: join(work, "1.sig") }, { issueKey: "AWAI-4296" });
+  assert.ok(again.reasons.includes("digest-already-signed"));
+  // the audit chain holds and records the artifact
+  const lines = audit.lines();
+  assert.ok(lines.some((l) => l.action === "record-signed-artifact" && l.object.kind === "payload-sig"));
+  assert.equal(audit.run(v2.runId)?.state, "done");
+});
+
+test("a receipt older than 30 minutes is refused", async () => {
+  let t = Date.parse("2026-12-19T00:00:00Z");
+  const state = tmp(), audit = new Audit(tmp());
+  const sys = fakeSys({ now: () => new Date(t).toISOString() });
+  ledgerLine(state, { key: "ota-release", kind: "ota-payload", build: 1, issue: "AWAI-1", digest: "aa", time: new Date(t).toISOString() });
+  const ctx = { sys, audit, repo: REPO_ROOT };
+  const v = await validate(ctx, "sign-build", { build: "2", state }, { issueKey: "AWAI-1" });
+  t += 31 * 60_000;
+  await assert.rejects(execute(ctx, v.runId, v.receipt), /receipt-older-than-30-minutes/);
+});
+
+test("whole-file digest equals SHA-256 of the ZIP without its comment length", () => {
+  const dir = tmp(), zip = join(dir, "a.zip");
+  const body = Buffer.from("payload bytes");
+  const eocd = Buffer.alloc(22); eocd.writeUInt32LE(0x06054b50, 0);
+  const all = Buffer.concat([body, eocd]);
+  writeFileSync(zip, all);
+  assert.equal(wholeFileDigest(zip), sha(all.subarray(0, all.length - 2)));
+});
+
+test("sign-ota-manifest refuses a Keychain key that is not release-2026-12 and writes no signature", async () => {
+  const dir = tmp(), audit = new Audit(tmp());
+  const name = "a".repeat(64) + ".zip";
+  const manifest = join(dir, "ota-manifest.json");
+  writeFileSync(manifest, JSON.stringify({ schema: "awai.os.release-manifest.v1", kind: "pc-ab-ota", keyId: "release-2026-12", files: { [name]: { bytes: 1, sha256: "a".repeat(64) } } }));
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const sys = fakeSys({ keyPem: privateKey.export({ format: "pem", type: "pkcs8" }).toString() });
+  const ctx = { sys, audit, repo: REPO_ROOT };
+  const v = await validate(ctx, "sign-ota-manifest", { manifest, build: "1796450142" });
+  assert.equal(v.decision, "allow-validate-only", v.reasons.join());
+  const r = await execute(ctx, v.runId, v.receipt);
+  assert.equal(r.state, "failed");
+  assert.match(r.summary, /does not match release-2026-12/);
+  assert.equal(existsSync(manifest + ".sig"), false);
+  const missing = await validate({ ...ctx, sys: fakeSys({ keychain: false }) }, "sign-ota-manifest", { manifest, build: "1796450142" });
+  assert.ok(missing.reasons.includes("manifest-key-not-in-keychain"));
+});
+
+test("sign-efi is owner-gated: execute without an approval reference is refused", async () => {
+  const dir = tmp(), audit = new Audit(tmp());
+  const efi = join(dir, "in.efi"); writeFileSync(efi, "efi");
+  const signer = join(dir, "osslsigncode"); writeFileSync(signer, "");
+  const ctx = { sys: fakeSys(), audit, repo: REPO_ROOT };
+  const v = await validate(ctx, "sign-efi", { osslsigncode: signer, input: efi, inputSha256: sha("efi"), out: join(dir, "out.efi"), build: "1796450142" }, { issueKey: "AWAI-4316" });
+  assert.equal(v.decision, "allow-validate-only", v.reasons.join());
+  assert.equal(v.requiresOwner, true);
+  assert.equal(v.humanSteps[0].completionSignal.kind, "file-appears");
+  await assert.rejects(execute(ctx, v.runId, v.receipt), /owner-approval-ref-required/);
+});
+
+test("pilot only: devices, URLs, tags", async () => {
+  assert.deepEqual(pilotAssetUrl(`https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450140-os-ota/${"d".repeat(64)}.zip`), { tag: "awai-meiji-7735hs-1796450140-os-ota", name: `${"d".repeat(64)}.zip` });
+  assert.equal(pilotAssetUrl(`https://github.com/other/awai-os/releases/download/awai-meiji-7735hs-1796450140-os-ota/${"d".repeat(64)}.zip`), undefined);
+  assert.equal(pilotAssetUrl(`https://github.com/network-awai/awai-os/releases/download/v1.0/${"d".repeat(64)}.zip`), undefined);
+  const ctx = { sys: fakeSys(), audit: new Audit(tmp()), repo: REPO_ROOT };
+  const v = await validate(ctx, "publish-index", { device: "customer_x86_64", incr: "1796450140", build: "1796450142", withdraw: "true" });
+  assert.ok(v.reasons.includes("device-not-pilot:customer_x86_64"));
+  const dir = tmp(); const asset = join(dir, "x.zip"); writeFileSync(asset, "x");
+  const u = await validate(ctx, "upload-release-asset", { tag: "awai-stable-1796450142", asset, build: "1796450142" });
+  assert.ok(u.reasons.includes("tag-not-pilot-os-ota"));
+});
+
+test("pilot index keys", () => {
+  assert.equal(isPilotKey("Generic_x86_64/1796450141"), true);
+  assert.equal(isPilotKey("iso:Generic_x86_64"), true);
+  assert.equal(isPilotKey("virtio_x86_64/1"), false);
+  assert.equal(isPilotKey("iso:other"), false);
+});
+
+test("diffKeys names the changed index keys", () => {
+  assert.deepEqual(diffKeys({ a: [1], b: [2] }, { a: [1], b: [3], c: [] }), ["b", "c"]);
+});
+
+test("every action has a spec; flags parse to camelCase", () => {
+  for (const a of SIGN_PUBLISH_ACTIONS) assert.ok(SPECS[a], a);
+  assert.deepEqual(parseFlags(["--artifact-url", "u", "--withdraw", "--incr", "5"]), { artifactUrl: "u", withdraw: "true", incr: "5" });
+});
