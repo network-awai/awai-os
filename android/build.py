@@ -415,7 +415,7 @@ def main():
     ap.add_argument('--release', action='store_true', help='non-debuggable APKs signed by --keystore; refuses the Android debug identity')
     # AWAI-3775: the Store trusts a root and a root-signed key list; the catalog is signed by a listed catalog key,
     # not by the APK key. Without --key-list the Store pins the APK key for both, as before.
-    ap.add_argument('--key-list', type=pathlib.Path, help='directory with store-root.der, keys.txt and keys.sig (android/key-list.py sign)')
+    ap.add_argument('--key-list', type=pathlib.Path, help='directory with store-root.der, keys.txt and keys.sig (the key-list.sign script spec of android/desktop/pc-ab-device/osdk/sign-publish.mts)')
     ap.add_argument('--catalog-keychain', help='label of a catalog key in the host keychain listed in --key-list '
                     '(default without --catalog-keystore: the published catalog key, android/store_keychain.py)')
     ap.add_argument('--catalog-keystore', type=pathlib.Path, help='keystore of a catalog key listed in --key-list (test lists)')
@@ -542,7 +542,8 @@ def main():
                 ap.error('--catalog-pass-env takes the name of a set environment variable')
             if args.catalog_keystore.resolve()==key.resolve() and args.catalog_key_alias==args.key_alias:
                 ap.error('the catalog key must not be the APK signing key')
-        key_list=json.loads(run(['python3',ROOT/'android/key-list.py','verify','--dir',args.key_list],capture_output=True).stdout)
+        # The key list is verified through the OSDK Function key-list.verify (item 1336), which returns the verifier stdout.
+        key_list=json.loads(run(['node',ROOT/'android/desktop/pc-ab-device/osdk/sign-publish.mts','function','script','--spec','key-list.verify','--','--dir',args.key_list],capture_output=True).stdout)
         if closed_qa:
             development_root = digest(ROOT/'store/keys/store-root.der')
             if key_list['root'] != args.closed_qa_root_sha256 or key_list['root'] in (development_root, PRODUCTION_STORE_ROOT):
