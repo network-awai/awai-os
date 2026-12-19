@@ -9,29 +9,29 @@
       "ratio": "1"
     },
     "build-rc": {
-      "covered": 223,
-      "denominator": 229,
-      "ratio": "0.974"
+      "covered": 210,
+      "denominator": 240,
+      "ratio": "0.875"
     },
     "signing": {
-      "covered": 88,
+      "covered": 86,
       "denominator": 88,
-      "ratio": "1"
+      "ratio": "0.977"
     },
     "ota-publish": {
-      "covered": 8,
+      "covered": 7,
       "denominator": 8,
-      "ratio": "1"
+      "ratio": "0.875"
     },
     "device-ops": {
-      "covered": 32,
-      "denominator": 32,
+      "covered": 38,
+      "denominator": 38,
       "ratio": "1"
     },
     "script-wrapping": {
-      "covered": 120,
+      "covered": 104,
       "denominator": 123,
-      "ratio": "0.976"
+      "ratio": "0.846"
     }
   }
 }

@@ -12,8 +12,7 @@
 //            `__main__` block, a .mjs that reads process.argv. Tests, test fixtures and library modules are
 //            not operations.
 //   doc-step every command line in a shell code block of a runbook or README: android/**/*.md and
-//            docs/**/*runbook*.md (docs/evidence and dated records such as RESULTS-20261117.md are records,
-//            and archive/ is not an install path).
+//            docs/**/*runbook*.md (docs/evidence is a record and archive/ is not an install path).
 //   ci-step  every command line of a CI gate: .awai/ci.json steps and .github/workflows run steps.
 //
 // Covered:
@@ -239,25 +238,12 @@ export function viaOsdk(c: Cmd, ix: OsdkIndex): boolean {
 }
 
 // ---------- the Function ----------
-/** A dated record (RESULTS-20261117.md, *-20261125.md) records what was run; like docs/evidence it is not rewritten. A runbook stays an instruction even when dated. */
-export const isDatedRecord = (p: string) => !/runbook/i.test(base(p)) && /(^|[-_])20\d{6}([-_.]|$)/.test(base(p).replace(/\.md$/, ""));
-
-/** A program's text without comment-only lines and module imports, which name a file without running it. */
-export function invocationText(text: string): string {
-  return text.split("\n").filter(l => {
-    const t = l.trim();
-    if (/^(#|\/\/|\*|\/\*)/.test(t)) return false;
-    if (/^(import|export)\b[^;]*\bfrom\s*["'][^"']+["']/.test(t) || /^import\s*["'][^"']+["']/.test(t)) return false;
-    return true;
-  }).join("\n");
-}
-
 const tokenRe = (name: string) => new RegExp(`(^|[\\s"'\`(/=,:\\[])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w.-])`);
 const ratio = (n: number, d: number) => (d === 0 ? "unknown" : (Math.round((n / d) * 1000) / 1000).toString());
 
 export function osdkCoverage(t: Tree): CoverageReport {
   const ix = osdkIndex(t);
-  const docs = t.files.filter(f => f.endsWith(".md") && !isDatedRecord(f) && (f.startsWith("android/") || (f.startsWith("docs/") && /runbook/i.test(base(f)))));
+  const docs = t.files.filter(f => f.endsWith(".md") && (f.startsWith("android/") || (f.startsWith("docs/") && /runbook/i.test(base(f)))));
   const docCmds = docs.flatMap(f => docCommands(f, t.read(f)));
   const ciCmds = [
     ...(t.files.includes(".awai/ci.json") ? ciJsonCommands(".awai/ci.json", t.read(".awai/ci.json")) : []),
@@ -270,12 +256,11 @@ export function osdkCoverage(t: Tree): CoverageReport {
   const keyOf = (s: string) => (names.get(base(s)) === 1 ? base(s) : s);
   // Programs that could invoke a script directly: any code outside osdk/ that is not a test.
   const programs = t.files.filter(f => /\.(py|sh|mjs|mts|ts|js|cjs|bash|mk)$|(^|\/)(Makefile|Justfile)$/.test(f) && !f.startsWith(`${OSDK_DIR}/`) && !isTestPath(f));
-  // A mention in a comment or a module import is not an invocation of the script's program.
-  const programText = new Map(programs.map(f => [f, invocationText(t.read(f))]));
+  const programText = new Map(programs.map(f => [f, t.read(f)]));
   const actionText = ix.actionModules.map(f => t.read(f)).join("\n");
 
   const items: CoverageItem[] = [];
-  // A script called only by covered scripts is an implementation detail of their Action.
+  // A script called only by covered scripts is an implementation detail of their Action: solve as a fixpoint.
   const facts = scripts.map(s => {
     const key = keyOf(s), re = tokenRe(key);
     const bound = re.test(actionText) || actionText.includes(s);
@@ -284,32 +269,21 @@ export function osdkCoverage(t: Tree): CoverageReport {
     for (const [f, text] of programText) if (f !== s && base(f) !== base(s) && re.test(text)) callers.push(f);
     return { s, bound, steps, callers };
   });
-  // A program outside the denominator that an Action module names (a gate's own checker, for example) is
-  // reached only through that Action, so its mentions are not direct paths. They do not grant coverage either:
-  // a mention cannot be told from an invocation, so the script still needs its own Action or a covered caller.
-  const inDenominator = new Set(scripts);
-  const boundOutside = (f: string) => !inDenominator.has(f) && actionText.includes(f);
-  // Greatest fixpoint: drop a candidate while any caller is outside the set, then keep only the scripts an
-  // Action reaches (bound, or called by a kept script), so scripts that only call each other still need an Action.
-  const bySrc = new Map(facts.map(f => [f.s, f]));
-  const cand = new Set(facts.filter(f => !f.steps.length && (f.bound || f.callers.length)).map(f => f.s));
+  const coveredSet = new Set<string>();
   for (let changed = true; changed;) {
     changed = false;
-    for (const s of [...cand]) if (bySrc.get(s)!.callers.some(c => !cand.has(c) && !boundOutside(c))) { cand.delete(s); changed = true; }
-  }
-  const coveredSet = new Set([...cand].filter(s => bySrc.get(s)!.bound));
-  for (let changed = true; changed;) {
-    changed = false;
-    for (const s of cand) if (!coveredSet.has(s) && bySrc.get(s)!.callers.some(c => coveredSet.has(c))) { coveredSet.add(s); changed = true; }
+    for (const f of facts) {
+      if (coveredSet.has(f.s) || f.steps.length) continue;
+      const open = f.callers.filter(c => !coveredSet.has(c));
+      if (!open.length && (f.bound || f.callers.length)) { coveredSet.add(f.s); changed = true; }
+    }
   }
   const list = (xs: string[]) => `${xs.slice(0, 3).join(", ")}${xs.length > 3 ? ` (+${xs.length - 3})` : ""}`;
   for (const f of facts) {
     const covered = coveredSet.has(f.s);
-    const openCallers = f.callers.filter(c => !coveredSet.has(c) && !boundOutside(c));
-    const direct = [...f.steps, ...openCallers];
+    const direct = [...f.steps, ...f.callers.filter(c => !coveredSet.has(c))];
     const reason = covered ? (f.bound ? "named by an OSDK Action module; no direct invocation path" : `called only by covered scripts: ${list(f.callers)}`)
-      : !direct.length ? (f.bound ? "named by an OSDK Action module, but only scripts no Action reaches call it" : "no OSDK Action module names it")
-      : !f.bound && !openCallers.length ? `no OSDK Action module names it; direct: ${list(f.steps)}`
+      : !f.bound && !f.callers.length ? `no OSDK Action module names it${f.steps.length ? `; direct: ${list(f.steps)}` : ""}`
       : `direct invocation path remains: ${list(direct)}${f.bound ? "" : "; no OSDK Action module names it"}`;
     items.push({ id: `script:${f.s}`, kind: "script", area: areaOf("script", f.s), path: f.s, covered, reason });
   }
