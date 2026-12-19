@@ -27,7 +27,6 @@ export const readiness={
   initialFailure:"home4534-capture-3c2cbc96439f-41f278c84.20261219174842077631: panel closed during recheck",
   product:"Unknown. Installed Home version 1. No signed Itonami or Murakumo installed. No model operation in this check."
 };
-if(import.meta.main)console.log(JSON.stringify(readiness,null,2));
 
 // The first probe replays metadata from 143. Only the refresh reads the VM.
 // The QA namespace is not Home, so its version must not appear as Home's.
@@ -43,3 +42,37 @@ export const updateChecks=[
     evidence:"Replayed pilot: four version hints. Rechecked PackageManager: three missing peers, no stale version hints, panel open, no model invocation. "+record};
   return evaluate([row],scope).find(s=>s.scenarioId==="route")!;
 });
+
+// Launch configuration and a reply are distinct observations on every surface.
+const modelReferences:Observation[]=[
+  {product:"Codex",revision:"0.177.3",evidence:"codex --help exposes --model, --oss and --local-provider for launch configuration."},
+  {product:"Orca",revision:"1.4.311",evidence:"orca agent models --help lists provider model IDs available at launch."},
+].map(r=>({...r,product:r.product as "Codex"|"Orca",environment:"local CLI help",kind:"reference",
+  scenarioId:"model-readiness",outcome:"documented",observationId:r.product+"-readiness",observedAt:"2026-12-19T19:52:54Z"}));
+const apkSet=[
+  "0591749b3d6dc4f3ba0e7b4e7fde405ec4aaaca37247ac7133d9cfbc2e97201d",
+  "ff1d3e8765d90161493e44c7333bc8d7d5aa216a35f2b01bf482611ba2e86169",
+  "38ead0ed1e261f11d5d0297073fb8aadfa170ab73f2a59eeabed1e6786a31f2b",
+].join(".");
+type ModelProbe={states:string[];deniedDirect:boolean;deniedPayload:boolean;turns:number;recordedReply:boolean};
+export function missingModelCheck(trace:ModelProbe){
+  return trace.states.length===2 && trace.states.every(s=>s==="missing") && trace.deniedDirect &&
+    trace.deniedPayload && trace.turns===0 && trace.recordedReply===false;
+}
+function observation(display:string,observationId:string,observedAt:string,clip:string,trace:ModelProbe) {
+  const environment="Android 17 x86_64 private display "+display+", three QA packages";
+  const row:Observation={scenarioId:"model-readiness",product:"Awai",kind:"fixture",revision:apkSet,
+    environment,observationId,observedAt,outcome:missingModelCheck(trace)?"pass":"fail",
+    evidence:"sha256:"+clip+" / "+JSON.stringify(trace)};
+  return {trace,scenario:evaluate([...modelReferences,row],row).find(x=>x.scenarioId==="model-readiness")!};
+}
+export const modelChecks={
+  scope:"Real ContentResolver calls and Kotlin default-file lookup. QA package IDs, permission, signer pins, stub turn activities and a WebView test bridge. No model files, generation, release signers, default Home or cold boot.",
+  desktop:observation("1440x900","home4534-capture-0591749b3d6d-f90964292.20261219195033220955","2026-12-19T19:50:48Z",
+    "eadcb8757a1a5826fcde6312dd11f7de69f347a0ae24431674f5bb6429cb1069",
+    {states:["missing","missing"],deniedDirect:true,deniedPayload:true,turns:0,recordedReply:false}),
+  phone:observation("412x914","home4534-capture-0591749b3d6d-e86b3d816.20261219195054206597","2026-12-19T19:51:06Z",
+    "7dae2c85d8b22e48b7febde8015065adb11240db228b6005c10fd91a059eb6b2",
+    {states:["missing","missing"],deniedDirect:true,deniedPayload:true,turns:0,recordedReply:false})
+};
+if(import.meta.main)console.log(JSON.stringify({...readiness,updateChecks,modelChecks},null,2));

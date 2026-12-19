@@ -99,6 +99,24 @@ export function componentIssues(role:Role,tree:string,dex:string) {
     // Android must be able to instantiate this public, concrete Activity.
     if((entry.flags & 0x401)!==1 || base!=="android.app.Activity") issues.push("activity-class");
   }
+  if(role==="agent" || role==="model"){
+    const authority=pkg+(role==="agent"?".manimani.readiness":".engine");
+    const suffix=role==="agent"?".ManimaniReadinessProvider":".InferenceStatusProvider";
+    const name=pkg+suffix;
+    const providers=children(app,"provider").filter(c=>attr(c,"authorities")?.split(";").includes(authority));
+    const p=providers[0];
+    const expected=role==="model"?permission:undefined;
+    if(providers.length!==1 || attr(p,"authorities")!==authority ||
+        ![suffix,name].includes(attr(p,"name")??"") || !enabled(p) || attr(p,"exported")!=="true" ||
+        ![undefined,"false"].includes(attr(p,"grantUriPermissions")) ||
+        (attr(p,"permission")??attr(app,"permission"))!==expected ||
+        ["readPermission","writePermission"].some(k=>attr(p,k)!==undefined && attr(p,k)!==expected) ||
+        children(p,"grant-uri-permission").length || children(p,"path-permission").length)
+      issues.push("readiness-provider:"+authority);
+    const impl=declarations.get(name);
+    if(!impl || (impl.flags & 0x401)!==1 || impl.parent!=="android.content.ContentProvider" || duplicates.has(name))
+      issues.push("readiness-class:"+name);
+  }
   if(role==="store"){
     for(const [suffix,name] of [[".mcp","network.awai.platform.StorePagesProvider"],
                                [".mcp.screen","network.awai.platform.ScreenProvider"]]){
@@ -147,10 +165,11 @@ const resultFields=["requestId","modelId","outputTokens","engine"];
 const inference=["awai.inference.request.v1","awai.inference.result.v1","awai.inference.failure.v1",...resultFields];
 const receipt=["awai.manimani.reply.v1","awai.manimani.failure.v1","reason",...resultFields];
 const request="awai.manimani.turn.v1";
+const readiness=["manimani-readiness-v1","state"];
 const turnProtocol:Record<Role,Record<string,string[]>>={
-  home:{SessionBridge:[request,"requestId"],ManimaniReceipt:receipt},
-  agent:{ManimaniTurnActivity:[request,...inference,...receipt]},
-  model:{InferenceRequestActivity:inference},
+  home:{ManimaniRoute:readiness,SessionBridge:[request,"requestId"],ManimaniReceipt:receipt},
+  agent:{ManimaniTurnActivity:[request,...inference,...receipt],ManimaniReadinessProvider:readiness},
+  model:{InferenceRequestActivity:inference,InferenceStatusProvider:readiness},
   store:{},
 };
 
@@ -169,7 +188,7 @@ export async function protocolIssues(role:Role,lines:AsyncIterable<string>|Itera
       seen.add(name);
       current=classes.get(name);
     } else if(current?.size && line.includes("const-string")) {
-      const use=/^[\da-f]+: [\da-f ]+\|[\da-f]+: const-string(?:\/jumbo)? v\d+, "([a-zA-Z0-9.]+)" \/\/ string@[\da-f]+$/i.exec(line);
+      const use=/^[\da-f]+: [\da-f ]+\|[\da-f]+: const-string(?:\/jumbo)? v\d+, "([a-zA-Z0-9.-]+)" \/\/ string@[\da-f]+$/i.exec(line);
       if(use) current.delete(use[1]);
     }
   }

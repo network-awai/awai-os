@@ -29,7 +29,15 @@ export function updates(r:Route) {
 }
 const states=["available","missing","disabled","untrusted","unavailable","unknown"] as const;
 type Status=typeof states[number];
+export type ModelState="loaded"|"stored"|"missing"|"unknown";
+export function readModelState(raw:unknown):ModelState {
+  return raw==="loaded" || raw==="stored" || raw==="missing" ? raw : "unknown";
+}
+export const modelStateName:Record<ModelState,string>={
+  loaded:"読み込み済み",stored:"ファイルあり・未読込",missing:"標準モデルが未設定",unknown:"未確認"
+};
 export type Route=Partial<Codes> & {
+  modelState?:ModelState;
   itonami:Status; murakumo:Status; store:Status;
   grant:"granted"|"denied"|"untrusted"|"unknown";
 };
@@ -48,7 +56,7 @@ export function inspect(port?:DevicePort):Route {
 export const canRequest=(r:Route)=>r.itonami==="available" && r.murakumo==="available" && r.grant==="granted";
 export function routeRow(s:Session,route:Route=unknown) {
   const last=s.steps.findLast(r=>["plan","turn","context"].includes(r.operation));
-  return {sessionId:s.sessionId,...route,...versions(route),lastResult:last?.inference ? describeResult(last.inference) : "",request:canRequest(route)?"available":"offline",
+  return {sessionId:s.sessionId,...route,...versions(route),modelState:canRequest(route)?readModelState(route.modelState):"unknown",lastResult:last?.inference ? describeResult(last.inference) : "",request:canRequest(route)?"available":"offline",
     lastReply:last?.state==="done"?"received":last?.state==="pending"?"waiting":last?"unavailable":"none"};
 }
 export const statusName:Record<Status,string>={
@@ -57,6 +65,12 @@ export const statusName:Record<Status,string>={
 };
 export function guidance(route:Route){
   const providers=[route.itonami,route.murakumo];
+  if (canRequest(route) && route.modelState==="missing")
+    return "Murakumo で標準モデルを取り込むか、別のモデルを読み込んでください。準備後に再確認できます。";
+  if (canRequest(route) && route.modelState==="stored")
+    return "標準モデルのファイルがあります。生成を許可すると、端末でファイルを検証して読み込みます。";
+  if (canRequest(route) && route.modelState==="loaded")
+    return "モデルは端末に読み込まれています。質問を送る前に内容を確認できます。";
   if (canRequest(route)) return "端末で質問を確認してから推論を始めます。モデルが未設定の場合は Murakumo で準備してください。";
   if (providers.includes("untrusted") || route.grant==="untrusted")
     return "署名または権限の発行元を確認できません。管理元の配布版を確認してください。";

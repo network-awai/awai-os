@@ -84,6 +84,23 @@ public final class ManimaniRoute {
         return "available".equals(app) && "available".equals(engine) && "granted".equals(grant);
     }
 
+    /** Worker thread only. A read-only observation, independent of turn authorization. */
+    public static String modelReadiness(Context context) {
+        String authority = APP + ".manimani.readiness";
+        try {
+            if (!inspect(context).requestable()) return "unknown";
+            android.content.pm.ProviderInfo p = context.getPackageManager().resolveContentProvider(authority, 0);
+            if (p == null || !p.enabled || !p.exported || !APP.equals(p.packageName)
+                    || !(APP+".ManimaniReadinessProvider").equals(p.name) || p.grantUriPermissions) return "unknown";
+            android.os.Bundle reply = context.getContentResolver().call(
+                android.net.Uri.parse("content://"+authority), "manimani-readiness-v1", null, null);
+            if (reply == null || reply.size() != 1 || !inspect(context).requestable()) return "unknown";
+            String state = reply.getString("state");
+            if ("stored".equals(state) || "loaded".equals(state) || "missing".equals(state)) return state;
+        } catch (RuntimeException unavailable) { /* Older or unavailable provider. */ }
+        return "unknown";
+    }
+
     public String json() {
         try {
             return new JSONObject().put("itonami", app).put("murakumo", engine)

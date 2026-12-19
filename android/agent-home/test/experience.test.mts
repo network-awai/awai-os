@@ -209,3 +209,15 @@ test("OS relay matches the Android source in cloud-itonami/itonami aea8f846",()=
   assert.equal(createHash("sha256").update(readFileSync(activity)).digest("hex"),
     "f0b65ad7208068d629b8d80fe1c7a07b7d8d2ad4fd4361cd2b805489b91db469");
 });
+
+import {modelChecks,missingModelCheck} from "../design/experience-route.mts";
+test("a missing model must survive recheck with no prompts, replies or bypassing the relay",()=>{
+  for(const {trace,scenario} of [modelChecks.desktop,modelChecks.phone]){
+    assert.equal(scenario.fixture,"pass");
+    assert.equal(scenario.product,"unknown");
+    assert.deepEqual(scenario.evidence.filter(e=>e.kind==="reference").map(e=>e.product),["Codex","Orca"]);
+    for(const change of [{states:["missing"]},{states:["missing","unknown"]},{deniedDirect:false},
+      {deniedPayload:false},{turns:1},{recordedReply:true}])
+      assert.equal(missingModelCheck({...trace,...change}),false);
+  }
+});

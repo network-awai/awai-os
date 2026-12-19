@@ -899,3 +899,23 @@ test("denial, expiry, switching away and back, stale tabs and malformed document
     assert.ok(!s.steps.some(x=>x.state==="executing" || x.state==="pending"));
   }
 });
+
+import {readModelState,guidance} from "../src/inference.ts";
+test("readiness is advisory, scoped to a valid route and separate from any model receipt",async()=>{
+  const session=create("cold");
+  for(const raw of [undefined,null,"busy","loading","download","qwen3",{state:"loaded"}])
+    assert.equal(readModelState(raw),"unknown");
+  assert.equal(readRoute({...installed,modelState:"loaded"}).modelState,undefined);
+  for(const [state,expected] of [["loaded","読み込まれています"],["stored","ファイルがあります"],["missing","取り込むか"]] as const){
+    const route={...installed,modelState:state};
+    const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[session],{route}).fetch);
+    const record=(await client(HomeInferenceRoute).fetchPage()).data[0];
+    assert.deepEqual([record.modelState,record.lastReply,record.lastResult],[state,"none",""]);
+    assert.ok(guidance(route).includes(expected));
+    assert.equal(routeRow(session,{...route,grant:"denied"}).modelState,"unknown");
+    assert.equal(routeRow(session,{...route,murakumo:"missing"}).modelState,"unknown");
+    assert.equal(canRequest({...route,itonami:"untrusted"}),false);
+  }
+  assert.equal(session.steps.length,0);
+  assert.equal(snapshot(session).includes("modelState"),false);
+});

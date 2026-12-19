@@ -6,6 +6,8 @@ import {publishers} from "../design/session-publishers.mts";
 const local="network.awai.permission.LOCAL_INFERENCE";
 const cls=(name:string)=>"  Class descriptor  : 'L"+name.replaceAll(".","/")+";'\n  Access flags      : 0x0011 (PUBLIC FINAL)\n  Superclass        : 'Landroid/app/Activity;'\n";
 const text=(name:string,value:string)=>'A: http://schemas.android.com/apk/res/android:'+name+'(0x01010003)="'+value+'"';
+const readyClass=(name:string)=>cls(name).replace("android/app/Activity","android/content/ContentProvider");
+const agentProvider=readyClass("network.itonami.app.ManimaniReadinessProvider");
 const agent=`N: android=http://schemas.android.com/apk/res/android (line=1)
   E: manifest (line=1)
     A: package="network.itonami.app"
@@ -22,20 +24,24 @@ const agent=`N: android=http://schemas.android.com/apk/res/android (line=1)
             A: android:exported(0x01010010)=true
           E: activity (line=10)
             ${text("name",".MainActivity")}
-            A: android:exported(0x01010010)=true`;
-const code=cls("network.itonami.app.ManimaniTurnActivity");
+            A: android:exported(0x01010010)=true
+          E: provider
+            A: android:name=".ManimaniReadinessProvider"
+            A: android:authorities="network.itonami.app.manimani.readiness"
+            A: android:exported=true`;
+const code=cls("network.itonami.app.ManimaniTurnActivity")+agentProvider;
 
 test("the component belongs to the agent, is callable, offline, and has a real class definition",()=>{
   const check=(content:string,dex=code)=>componentIssues("agent",content,dex);
   assert.deepEqual(check(agent),[]);
   assert.deepEqual(check(agent,code.replace("0x0011","0x0401")),["activity-class"]);
   assert.deepEqual(check(agent,code.replace("android/app/Activity","java/lang/Object")),["activity-class"]);
-  assert.deepEqual(check(agent,code+code),["duplicate-activity"]);
+  assert.deepEqual(check(agent,code+code.replace(agentProvider,"")),["duplicate-activity"]);
   assert.deepEqual(check(agent.replace(".ManimaniTurnActivity","network.itonami.app.ManimaniTurnActivity")),[]);
   assert.deepEqual(check(agent.replace("network.itonami.app","network.itonami.syachi")),["package"]);
   assert.deepEqual(check(agent.replace("E: activity ","E: activity-alias ")),["activity"]);
   assert.deepEqual(check(agent.replace("=true","=false")),["activity-unavailable"]);
-  assert.deepEqual(check(agent.replace("E: application (line=7)","E: application (line=7)\n        A: android:permission=\"hidden\"")),["activity-permission"]);
+  assert.deepEqual(check(agent.replace("E: application (line=7)","E: application (line=7)\n        A: android:permission=\"hidden\"")),["activity-permission","readiness-provider:network.itonami.app.manimani.readiness"]);
   assert.deepEqual(check(agent.replace("E: application (line=7)","E: application (line=7)\n        A: android:debuggable=true")),["debuggable"]);
   assert.deepEqual(check(agent.replace(local,"other")),["inference-grant-request"]);
   assert.deepEqual(check(agent.replace("E: queries","E: unrelated")).length,2);
@@ -53,8 +59,13 @@ test("the Murakumo entry requires an exact signature permission declaration and 
       E: activity
         ${text("name",".InferenceRequestActivity")}
         A: android:exported=true
+        ${text("permission",local)}
+      E: provider
+        A: android:name=".InferenceStatusProvider"
+        A: android:authorities="network.awai.murakumo.engine"
+        A: android:exported=true
         ${text("permission",local)}`;
-  const check=(s:string)=>componentIssues("model",s,cls("network.awai.murakumo.InferenceRequestActivity"));
+  const check=(s:string)=>componentIssues("model",s,cls("network.awai.murakumo.InferenceRequestActivity")+readyClass("network.awai.murakumo.InferenceStatusProvider"));
   assert.deepEqual(check(model),[]);
   for(const x of ["1","0x12","@0x7f00001"])
     assert.deepEqual(check(model.replace("0x00000002",x)),["signature-protection"]);
@@ -196,7 +207,7 @@ const old=["awai.manimani.turn.v1","awai.inference.request.v1","awai.inference.r
   "awai.manimani.reply.v1","engine","outputTokens","requestId"];
 const added=["awai.inference.failure.v1","modelId","awai.manimani.failure.v1","reason"];
 test("the old relay drops four fields even when a bundled helper exercises them",async()=>{
-  const legacy=[declaration(relay),...old.map(literal)];
+  const legacy=[declaration("network/itonami/app/ManimaniReadinessProvider"),literal("manimani-readiness-v1"),literal("state"),declaration(relay),...old.map(literal)];
   const helper=[declaration(relay+"Tests"),...added.map(literal)];
   const expected=added.map(key=>"protocol:"+relay+":"+key);
   assert.deepEqual(await protocolIssues("agent",[...legacy,...helper]),expected);
@@ -210,10 +221,19 @@ test("Home and engine markers belong to their own protocol boundary",async()=>{
   const receipt=declaration("network/awai/home/ManimaniReceipt");
   const engine=declaration("network/awai/murakumo/InferenceRequestActivity");
   const all=[...old,...added].map(literal);
-  assert.deepEqual(await protocolIssues("home",[home,...all,receipt,...all]),[]);
+  const markers=[literal("manimani-readiness-v1"),literal("state")];
+  assert.deepEqual(await protocolIssues("home",[home,...all,receipt,...all,declaration("network/awai/home/ManimaniRoute"),...markers]),[]);
   assert.ok((await protocolIssues("home",[home,...all,receipt])).some(s=>s.endsWith("ManimaniReceipt:modelId")));
-  assert.deepEqual(await protocolIssues("model",[engine,...all]),[]);
+  assert.deepEqual(await protocolIssues("model",[engine,...all,declaration("network/awai/murakumo/InferenceStatusProvider"),...markers]),[]);
   assert.ok((await protocolIssues("model",[engine,...old.map(literal),...added,receipt,...all]))
     .some(s=>s.endsWith("InferenceRequestActivity:modelId")));
   assert.deepEqual(await protocolIssues("store",[]),[]);
+});
+
+test("the readiness provider must be the exact class and authority and have no URI grant",()=>{
+  for(const tree of [agent.replace(".manimani.readiness",".other"),agent.replace(".ManimaniReadinessProvider",".Other"),
+    agent+"\n            A: android:grantUriPermissions=true",agent+"\n            A: android:permission=\"private\""])
+    assert.ok(componentIssues("agent",tree,code).includes("readiness-provider:network.itonami.app.manimani.readiness"));
+  for(const replacement of ["",agentProvider+agentProvider,agentProvider.replace("android/content/ContentProvider","java/lang/Object")])
+    assert.ok(componentIssues("agent",agent,code.replace(agentProvider,replacement)).includes("readiness-class:network.itonami.app.ManimaniReadinessProvider"));
 });

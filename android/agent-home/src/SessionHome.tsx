@@ -1,5 +1,5 @@
 import {InferenceStatus} from "./InferenceStatus.tsx";
-import {inspect, canRequest, routeRow, describeResult} from "./inference.ts";
+import {readModelState, type Route, type ModelState, inspect, canRequest, routeRow, describeResult} from "./inference.ts";
 import {ContextPicker, Quotes} from "./ContextPicker.tsx";
 import {contextBundle, preview, compareAnswer, type QuestionBundle, type Citation} from "./context.ts";
 import {fetchDocument,webIntent} from "./web.ts";
@@ -33,6 +33,7 @@ import {
 declare global {
   interface Window {
     AwaiSession?: DevicePort;
+    awaiModelState?: (id:string, state:unknown)=>void;
     awaiLaunchResult?: (id:string, pkg:string, state:string)=>void;
     awaiScreenResult?: (id: string, raw: string | null) => void;
     AwaiAppPages?: { supportsScreen?(name: string): boolean; scroll(name:string,id:string,tool:string):void; supports(name: string): boolean; read(name: string, id: string): void };
@@ -160,7 +161,27 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const device = window.AwaiSession;
   const monitoring = useLauncherWatch(s.saved);
   const [probe, setProbe]=useState(0);
-  const route=useMemo(()=>inspect(device),[device,snapshot,probe]);
+  const capabilities=useMemo(()=>inspect(device),[device,snapshot,probe]);
+  const [observed,setObserved]=useState<{source:Route;modelState:ModelState}>();
+  useEffect(()=>{
+    if (!device?.checkModel || !canRequest(capabilities) || document.hidden) return;
+    const id=crypto.randomUUID();
+    const finish=(token:string,state:unknown)=>{
+      if (token!==id || window.awaiModelState!==finish) return;
+      cleanup();
+      if (!document.hidden) setObserved({source:capabilities,modelState:readModelState(state)});
+    };
+    const timeout=setTimeout(()=>finish(id,"unknown"),5000);
+    function cleanup(){
+      clearTimeout(timeout);
+      if (window.awaiModelState===finish) delete window.awaiModelState;
+    }
+    window.awaiModelState=finish;
+    try {device.checkModel(id);} catch {finish(id,"unknown");}
+    return cleanup;
+  },[device,capabilities]);
+  const route=useMemo(()=>observed?.source===capabilities ?
+    {...capabilities,modelState:observed.modelState} : capabilities,[capabilities,observed]);
   const turnAvailable=canRequest(route);
   const recheck=()=>setProbe(n=>n+1);
   useEffect(()=>{

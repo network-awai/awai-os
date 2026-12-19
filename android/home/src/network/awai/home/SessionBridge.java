@@ -33,6 +33,24 @@ public final class SessionBridge {
     @JavascriptInterface public String inferenceRoute() {
         return ManimaniRoute.inspect(owner).json();
     }
+    private final ExecutorService probes=Executors.newSingleThreadExecutor();
+    private volatile String latestProbe;
+    @JavascriptInterface public void checkModel(String id) {
+        if (id==null || !id.matches("[a-f0-9-]{36}")) return;
+        owner.runOnUiThread(()->{
+            if (!local() || !owner.hasWindowFocus()) return;
+            latestProbe=id;
+            probes.execute(()->{
+                if (!id.equals(latestProbe)) return;
+                String state=ManimaniRoute.modelReadiness(owner);
+                owner.runOnUiThread(()->{
+                    if (id.equals(latestProbe) && local() && owner.hasWindowFocus())
+                        view.evaluateJavascript("window.awaiModelState?.("+JSONObject.quote(id)+","+
+                            JSONObject.quote(state)+")",null);
+                });
+            });
+        });
+    }
     private Intent turn() {
         return new Intent("awai.manimani.turn.v1").setClassName(ITONAMI,ITONAMI+".ManimaniTurnActivity");
     }
@@ -136,5 +154,5 @@ public final class SessionBridge {
         if (pending!=null) post(pending,text,details);
         pending=null; bytes=null; code=0;
     }
-    void close() { destroyed=true; pending=null; bytes=null;io.shutdownNow();view.removeJavascriptInterface("AwaiSession"); }
+    void close() { destroyed=true; latestProbe=null; probes.shutdownNow(); pending=null; bytes=null;io.shutdownNow();view.removeJavascriptInterface("AwaiSession"); }
 }

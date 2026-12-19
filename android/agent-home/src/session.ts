@@ -449,6 +449,7 @@ export type DeviceOperation = "context" | "plan" | "open" | "save" | "turn";
 export type DevicePort = {
   launchApp?(id: string, pkg: string): void;
   inferenceRoute?(): string;
+  checkModel?(id:string):void;
   supportsTurn(): boolean;
   request(id: string, op: DeviceOperation, input: string): void;
 };

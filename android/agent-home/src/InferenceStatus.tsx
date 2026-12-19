@@ -1,6 +1,6 @@
 import {useOsdkObjects} from "@osdk/react";
 import {HomeInferenceRoute} from "./ontology.ts";
-import {guidance,statusName,updates,type Route} from "./inference.ts";
+import {guidance,modelStateName,statusName,updates,type Route} from "./inference.ts";
 
 export function InferenceStatus({sessionId,recheck,store,settings,model,busy}:{
   sessionId:string; recheck:()=>void; store:()=>void; settings:()=>void;
@@ -15,9 +15,11 @@ export function InferenceStatus({sessionId,recheck,store,settings,model,busy}:{
     {query.error && <button type="button" onClick={recheck}>再確認</button>}
   </details>;
   const available=route.request==="available";
-  const status=available ? route.lastReply==="received" ? "この会話で応答を確認" :
+  const modelState=route.modelState ?? "unknown";
+  const status=available ? modelState==="missing" ? "標準モデルが未設定" : route.lastReply==="received" ? "この会話で応答を確認" :
     route.lastReply==="waiting" ? "応答待ち" : route.lastReply==="unavailable" ?
-    "前回の応答なし" : "質問可能 · モデル未確認" : "端末内ガイド";
+    "前回の応答なし" : modelState==="loaded" ? "モデル読み込み済み" :
+    modelState==="stored" ? "初回の生成時に読み込み" : "モデル未確認" : "端末内ガイド";
   const older=updates(route);
   const label=(name:string,code?:string)=>code ? name+" · v"+code : name;
   const disabled=route.itonami==="disabled" || route.murakumo==="disabled";
@@ -28,6 +30,7 @@ export function InferenceStatus({sessionId,recheck,store,settings,model,busy}:{
       {route.homeCode && <><dt>Home</dt><dd>v{route.homeCode}</dd></>}
       <dt>{label("営",route.agentCode)}</dt><dd>{statusName[route.itonami]}</dd>
       <dt>{label("Murakumo",route.modelCode)}</dt><dd>{statusName[route.murakumo]}</dd>
+      {available && <><dt>端末の言語モデル</dt><dd>{modelStateName[modelState]}</dd></>}
       <dt>端末内推論の権限</dt><dd>{route.grant==="granted"?"確認済み":route.grant==="denied"?"未付与":route.grant==="untrusted"?"発行元が不一致":"未確認"}</dd>
       <dt>{label("Awai Store",route.storeCode)}</dt><dd>{statusName[route.store]}</dd>
     </dl>
