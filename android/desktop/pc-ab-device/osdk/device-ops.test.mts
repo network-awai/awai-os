@@ -39,6 +39,10 @@ const port = (log: string[], mdns: string[] = []): DevicePort => ({
   }),
   triggerOtaCheck: (e) => (log.push(`ota ${e}`), { ok: true, detail: "hand-started job 7: Running job [FORCED]", jobId: 7 }),
   mdnsServices: () => mdns,
+  userState: () => ({ ok: true, state: "RUNNING_UNLOCKED", detail: "user 0 RUNNING_UNLOCKED" }),
+  windowState: () => ({ ok: true, keyguardShowing: true, screenOn: true, detail: "keyguard true screen true" }),
+  inputKey: (e, k) => (log.push(`keyevent ${k}`), { ok: true, detail: `keyevent ${k}` }),
+  inputText: (e, v) => (log.push(`input text ${v}`), { ok: true, detail: "input text (credential value withheld)" }),
 });
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -96,7 +100,8 @@ test("the seed holds the 2026-12-19 control-path facts and no raw serial", () =>
   const byKind = Object.fromEntries(d.controlPaths.map((p) => [p.kind, p]));
   assert.ok(byKind["wifi-adb"].disabledBy.some((x) => x.startsWith("ethernet-plugged")));
   assert.equal(byKind["comet-atx"].availability, "unavailable");
-  assert.equal(byKind["comet-hid"].availability, "unavailable");
+  assert.equal(byKind["comet-hid"].availability, "unknown");
+  assert.ok(byKind["comet-hid"].disabledBy.some((x) => x.includes("usb_touch")));
   assert.equal(byKind["wired-adb"].availability, "unavailable");
 });
 
@@ -285,4 +290,221 @@ test("trigger-ota-check picks only the single enqueued periodic UpdatesCheckWork
   assert.equal(pickUpdaterCheckJob(rows.filter((r) => r.id !== id1)).ok, false);
   assert.equal(pickUpdaterCheckJob([...rows, { ...rows[0], id: id3.replace("3333", "4444"), jobId: "12" }]).ok, false);
   assert.equal(pickUpdaterCheckJob([]).ok, false);
+});
+
+// ---------------------------------------------------------------------------------------- Comet Q (HID keyboard)
+
+import { COMET_Q, parseEvents, parseWarmSnapshot, type CometBackend } from "./comet.mts";
+import { mdnsEndpoint, parseWindowState } from "./device-ops.mts";
+
+const fakeComet = (log: string[], hid = true): CometBackend => ({
+  info: () => ({ reachable: true, hidOnline: hid, keyboardOnline: hid, atxEnabled: false, detail: hid ? "hid online" : "hid offline" }),
+  snapshot: (file) => (log.push(`snap ${path.basename(file)}`), sha(file)),
+  key: (k) => void log.push(`key ${k}`),
+  type: (t) => void log.push(`type ${t}`),
+});
+const MDNS = [`adb-${SERIAL}-AbCdEf\t_adb-tls-connect._tcp\t192.168.1.35:40153`];
+
+async function cometSetup() {
+  const w = await setup({ "comet-hid": "confirmed", "wifi-adb": "confirmed" });
+  return w;
+}
+const cctx = (w: Writer, log: string[], over: Partial<DevicePort> = {}, hid = true) => ({
+  writer: w, runner: pxeRunner([]), port: { ...port([], MDNS), ...over }, gate: gate(), now: () => at(1),
+  comet: fakeComet(log, hid), evidenceDir: "/tmp/device-ops-test-evidence", sleep: () => {},
+});
+
+test("Comet actions: target, procedure and allowlist are checked at VALIDATE_ONLY", async () => {
+  const w = await cometSetup();
+  const f = factsOf(w, DEVICE);
+  const ok = (a: string, p: object) => validateAction(a, "c1", f, at(1), "VALIDATE_ONLY", undefined, p);
+  assert.equal(ok("comet-key", { procedure: "unlock-device", keys: "Space,Enter" }).decision, "allow-validate-only");
+  assert.ok(ok("comet-key", { procedure: "unlock-device", keys: "ControlLeft+AltLeft+Delete" }).reasons.includes("key-not-allowed:ControlLeft+AltLeft+Delete"));
+  assert.ok(ok("comet-key", { procedure: "factory-reset", keys: "Enter" }).reasons.includes("unknown-procedure:factory-reset"));
+  assert.ok(ok("comet-key", { keys: "Enter" }).reasons.includes("unknown-procedure:"));
+  assert.ok(ok("comet-type", { procedure: "unlock-device", text: "adb shell rm -rf /data" }).reasons.includes("text-not-allowed"));
+  assert.equal(ok("comet-type", { procedure: "unlock-device", credentialRef: "7735hs-609cbf.test-pin" }).decision, "allow-validate-only");
+  assert.ok(ok("comet-type", { procedure: "unlock-device", credentialRef: "other.pin" }).reasons.includes("credential-not-allowed:other.pin"));
+  assert.ok(ok("comet-type", { procedure: "unlock-device", credentialRef: "7735hs-609cbf.test-pin", text: "0000" }).reasons.includes("text-and-credential"));
+  // only the device Comet Q is wired to
+  assert.ok(validateAction("comet-key", "c1", { ...f, deviceId: "other-pc" }, at(1), "VALIDATE_ONLY", undefined, { procedure: "unlock-device", keys: "Enter" }).reasons.includes("comet-target-mismatch:other-pc"));
+  // comet-hid must have been confirmed by comet-info within 30 minutes
+  assert.ok(validateAction("comet-key", "c1", f, at(45), "VALIDATE_ONLY", undefined, { procedure: "unlock-device", keys: "Enter" }).reasons.includes("stale-control-path:comet-hid"));
+  // the receipt binds the parameters
+  const v = await validate(cctx(w, []), "comet-key", DEVICE, { runId: "k1", params: { procedure: "unlock-device", keys: "Enter" } });
+  assert.notEqual(v.receipt, ok("comet-key", { procedure: "unlock-device", keys: "Escape" }).receipt);
+  assert.equal(COMET_Q.targetDeviceId, DEVICE);
+});
+
+test("unlock-device: wake, PIN by reference, Enter, then user 0 RUNNING_UNLOCKED; snapshots before and after each step", async () => {
+  const w = await cometSetup();
+  const log: string[] = [];
+  let unlocked = false;
+  const ctx = cctx(w, log, { userState: () => ({ ok: true, state: unlocked ? "RUNNING_UNLOCKED" : "RUNNING_LOCKED", detail: "" }) });
+  const realKey = ctx.comet.key;
+  ctx.comet.key = (k) => { realKey(k); if (k === "Enter" && log.includes("type 0000")) unlocked = true; };
+  const v = await validate(ctx, "unlock-device", DEVICE, { runId: "unlock-1", params: { via: "comet" } });
+  assert.equal(v.decision, "allow-validate-only");
+  const r = await execute(ctx, "unlock-1", v.receipt, "owner directive 2026-12-19");
+  assert.equal(r.state, "done");
+  assert.match(r.summary, /RUNNING_LOCKED -> RUNNING_UNLOCKED/);
+  assert.deepEqual(log.filter((l) => !l.startsWith("snap")), ["key ShiftLeft", "key Space", "type 0000", "key Enter"]);
+  assert.equal(log.filter((l) => l.startsWith("snap")).length, 8);
+  assert.equal(deviceState(w, DEVICE).device.userState, "RUNNING_UNLOCKED");
+  const children = deviceState(w, DEVICE).runs.filter((x) => String(x.runId).startsWith("unlock-1."));
+  assert.equal(children.length, 4);
+  assert.ok(children.every((c) => c.state === "done" && /^[0-9a-f]{64}$/.test(String(c.evidenceSha256))));
+  // the PIN value never enters the journal: only its reference
+  const journal = readFileSync(w.journal.file, "utf8");
+  assert.ok(journal.includes("7735hs-609cbf.test-pin"));
+  assert.ok(!/"(text|keys|sent)":"0000"/.test(journal) && !journal.includes("credential 0000"));
+});
+
+test("unlock-device sends nothing when already unlocked, and stops when HID is offline", async () => {
+  const w = await cometSetup();
+  const log: string[] = [];
+  const v = await validate(cctx(w, log), "unlock-device", DEVICE, { runId: "u2" });
+  assert.equal((await execute(cctx(w, log), "u2", v.receipt, "x")).summary, "user 0 already RUNNING_UNLOCKED; nothing sent");
+  assert.deepEqual(log, []);
+  const w2 = await cometSetup();
+  const log2: string[] = [];
+  const locked = { userState: () => ({ ok: true, state: "RUNNING_LOCKED", detail: "" }) };
+  const v2 = await validate(cctx(w2, log2, locked, false), "unlock-device", DEVICE, { runId: "u3", params: { via: "comet" } });
+  const r2 = await execute(cctx(w2, log2, locked, false), "u3", v2.receipt, "x");
+  assert.equal(r2.state, "failed");
+  assert.match(r2.summary, /comet not ready/);
+  assert.deepEqual(log2, []);
+});
+
+test("enable-wireless-debugging does not touch the device when adb mDNS already lists it", async () => {
+  const w = await cometSetup();
+  const log: string[] = [];
+  const connects: string[] = [];
+  const ctx = cctx(w, log, { adbConnect: (e) => (connects.push(e), { ok: true, detail: `connected to ${e}` }) });
+  const v = await validate(ctx, "enable-wireless-debugging", DEVICE, { runId: "ewd" });
+  const r = await execute(ctx, "ewd", v.receipt, "x");
+  assert.equal(r.state, "done");
+  assert.deepEqual(log, []);
+  assert.deepEqual(connects, ["192.168.1.35:40153"]);
+  const w2 = await cometSetup();
+  const log2: string[] = [];
+  const ctx2 = cctx(w2, log2, { mdnsServices: () => [] });
+  const v2 = await validate(ctx2, "enable-wireless-debugging", DEVICE, { runId: "ewd2" });
+  const r2 = await execute(ctx2, "ewd2", v2.receipt, "x");
+  assert.equal(r2.state, "failed");
+  assert.deepEqual(log2.filter((l) => !l.startsWith("snap")), ["key ShiftLeft"]);
+});
+
+test("a snapshot the Comet cannot take (display asleep) is recorded, not fatal", async () => {
+  const w = await cometSetup();
+  const log: string[] = [];
+  const ctx = cctx(w, log);
+  ctx.comet.snapshot = () => { throw new Error("streamer offline: no video client"); };
+  const v = await validate(ctx, "comet-wake", DEVICE, { runId: "wk", params: { procedure: "unlock-device" } });
+  const r = await execute(ctx, "wk", v.receipt, "x");
+  assert.equal(r.state, "done");
+  assert.match(r.summary, /snapshot before unavailable after unavailable/);
+  assert.deepEqual(log, ["key ShiftLeft"]);
+});
+
+test("Comet keys and text are sent only after a live frame; nothing is sent blind", async () => {
+  const w = await cometSetup();
+  const log: string[] = [];
+  const ctx = cctx(w, log);
+  ctx.comet.snapshot = () => { throw new Error("no video signal"); };
+  const v = await validate(ctx, "comet-key", DEVICE, { runId: "blind", params: { procedure: "unlock-device", keys: "Enter" } });
+  const r = await execute(ctx, "blind", v.receipt, "x");
+  assert.equal(r.state, "failed");
+  assert.match(r.summary, /no live frame before comet-key; nothing sent/);
+  assert.deepEqual(log, []);
+});
+
+test("adb input actions: procedure, keycode allowlist and credential reference are checked at VALIDATE_ONLY", async () => {
+  const w = await cometSetup();
+  const f = factsOf(w, DEVICE);
+  const ok = (a: string, p: object) => validateAction(a, "a1", f, at(1), "VALIDATE_ONLY", undefined, p);
+  assert.equal(ok("adb-key", { procedure: "unlock-device", keys: "KEYCODE_WAKEUP" }).decision, "allow-validate-only");
+  assert.ok(ok("adb-key", { procedure: "unlock-device", keys: "KEYCODE_POWER" }).reasons.includes("key-not-allowed:KEYCODE_POWER"));
+  assert.ok(ok("adb-key", { keys: "KEYCODE_ENTER" }).reasons.includes("unknown-procedure:"));
+  assert.ok(ok("adb-type", { procedure: "unlock-device", text: "rm -rf /data" }).reasons.includes("free-text-not-allowed"));
+  assert.equal(ok("adb-type", { procedure: "unlock-device", credentialRef: "7735hs-609cbf.test-pin" }).decision, "allow-validate-only");
+  assert.ok(ok("adb-type", { procedure: "unlock-device", credentialRef: "other.pin" }).reasons.includes("credential-not-allowed:other.pin"));
+  assert.ok(ok("unlock-device", { via: "ssh" }).reasons.includes("via-not-allowed:ssh"));
+  assert.ok(ok("adb-key", { procedure: "unlock-device", keys: "KEYCODE_ENTER", via: "adb" }).reasons.includes("via-not-allowed:adb"));
+  // no adb path, no adb input
+  const w2 = await setup({ "comet-hid": "confirmed", "wifi-adb": "unavailable" });
+  assert.ok(validateAction("adb-key", "a2", factsOf(w2, DEVICE), at(1), "VALIDATE_ONLY", undefined, { procedure: "unlock-device", keys: "KEYCODE_WAKEUP" }).reasons.includes("no-control-path:wifi-adb|wired-adb"));
+});
+
+test("unlock-device prefers adb when adb is connected: window-state check, WAKEUP, MENU, PIN by reference, ENTER", async () => {
+  const w = await cometSetup();
+  const log: string[] = [];
+  const adbLog: string[] = [];
+  let unlocked = false;
+  const ctx = cctx(w, log, {
+    ...port(adbLog, MDNS),
+    userState: () => ({ ok: true, state: unlocked ? "RUNNING_UNLOCKED" : "RUNNING_LOCKED", detail: "" }),
+    inputKey: (e, k) => { adbLog.push(`${e} keyevent ${k}`); if (k === "KEYCODE_ENTER" && adbLog.some((l) => l.endsWith("text 0000"))) unlocked = true; return { ok: true, detail: k }; },
+    inputText: (e, v) => (adbLog.push(`${e} text ${v}`), { ok: true, detail: "input text (credential value withheld)" }),
+  });
+  const v = await validate(ctx, "unlock-device", DEVICE, { runId: "ua" });
+  assert.equal(v.decision, "allow-validate-only");
+  const r = await execute(ctx, "ua", v.receipt, "coordinator 2026-12-19");
+  assert.equal(r.state, "done");
+  assert.match(r.summary, /via adb: user 0 RUNNING_LOCKED -> RUNNING_UNLOCKED/);
+  assert.deepEqual(adbLog, ["192.168.1.35:40153 keyevent KEYCODE_WAKEUP", "192.168.1.35:40153 keyevent KEYCODE_MENU", "192.168.1.35:40153 text 0000", "192.168.1.35:40153 keyevent KEYCODE_ENTER"]);
+  assert.deepEqual(log, []); // no Comet keys
+  const children = deviceState(w, DEVICE).runs.filter((x) => String(x.runId).startsWith("ua."));
+  assert.deepEqual(children.map((c) => c.actionName), ["adb-key", "adb-key", "adb-type", "adb-key"]);
+  const journal = readFileSync(w.journal.file, "utf8");
+  assert.ok(!journal.includes("text 0000") && !/"(text|keys|sent)":"0000"/.test(journal));
+});
+
+test("unlock-device over adb sends no PIN when the screen is not on with the keyguard showing after the wake", async () => {
+  const w = await cometSetup();
+  const adbLog: string[] = [];
+  const ctx = cctx(w, [], {
+    ...port(adbLog, MDNS),
+    userState: () => ({ ok: true, state: "RUNNING_LOCKED", detail: "" }),
+    windowState: () => ({ ok: true, keyguardShowing: true, screenOn: false, detail: "keyguard true screen false" }),
+  });
+  const v = await validate(ctx, "unlock-device", DEVICE, { runId: "ub" });
+  const r = await execute(ctx, "ub", v.receipt, "x");
+  assert.equal(r.state, "failed");
+  assert.match(r.summary, /after wake: keyguard true screen false; PIN not sent/);
+  assert.deepEqual(adbLog, ["keyevent KEYCODE_WAKEUP"]);
+  // no keyguard at all: nothing is sent
+  const w2 = await cometSetup();
+  const adbLog2: string[] = [];
+  const ctx2 = cctx(w2, [], { ...port(adbLog2, MDNS), userState: () => ({ ok: true, state: "RUNNING_LOCKED", detail: "" }), windowState: () => ({ ok: true, keyguardShowing: false, screenOn: true, detail: "keyguard false screen true" }) });
+  const v2 = await validate(ctx2, "unlock-device", DEVICE, { runId: "uc" });
+  assert.match((await execute(ctx2, "uc", v2.receipt, "x")).summary, /no keyguard showing/);
+  assert.deepEqual(adbLog2, []);
+});
+
+test("parsers: warm-snapshot report (stream client held; frame or the reason there is none)", () => {
+  assert.deepEqual(parseWarmSnapshot('noise\n{"warm": true, "frames": [{"file": "a.jpg", "sha256": "ab", "bytes": 9}]}'), { warm: true, sha256: "ab", error: undefined });
+  assert.deepEqual(parseWarmSnapshot('{"warm": true, "frames": [{"file": "a.jpg", "error": "UnavailableError: no video signal"}]}'), { warm: true, sha256: undefined, error: "UnavailableError: no video signal" });
+  assert.equal(parseWarmSnapshot("").error, "no warm-snapshot report");
+});
+
+test("parsers: dumpsys window keyguard and screen state", () => {
+  assert.deepEqual(parseWindowState("  KeyguardController:\n    mKeyguardShowing=true\n  mAwake=true\n"), { keyguardShowing: true, screenOn: true });
+  assert.deepEqual(parseWindowState("mShowingLockscreen=false mScreenOnFully=false"), { keyguardShowing: false, screenOn: false });
+  assert.deepEqual(parseWindowState("nothing"), { keyguardShowing: "unknown", screenOn: "unknown" });
+});
+
+test("parsers: kvmd events, dumpsys user, adb mDNS endpoint", () => {
+  const ev = [
+    JSON.stringify({ event_type: "hid", event: { enabled: true, online: true, connected: true, keyboard: { online: true }, mouse: { online: true } } }),
+    JSON.stringify({ event_type: "atx", event: { enabled: false } }),
+  ].join("\n");
+  assert.deepEqual({ ...parseEvents(ev), detail: "" }, { reachable: true, hidOnline: true, keyboardOnline: true, atxEnabled: false, detail: "" });
+  assert.equal(parseEvents("not json").reachable, false);
+  assert.equal(parseEvents(JSON.stringify({ event_type: "hid", event: { online: true, keyboard: { online: false } } })).keyboardOnline, false);
+  const dumpsys = "Users:\n  UserInfo{0:Owner:c13} running\n    State: RUNNING_LOCKED\n  UserInfo{10:Guest:404}\n    State: -1\n";
+  assert.equal(parseUserState(dumpsys), "RUNNING_LOCKED");
+  assert.equal(parseUserState("nothing"), "unknown");
+  assert.equal(mdnsEndpoint(MDNS, sha(SERIAL)), "192.168.1.35:40153");
+  assert.equal(mdnsEndpoint(MDNS, sha("OTHER")), undefined);
 });

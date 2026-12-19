@@ -33,6 +33,7 @@ import {
   runOperation, sshRunner, type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
 import { rank, type ShipProfile } from "./ship-os.mts";
+import { COMET_PROCEDURES, COMET_Q, keyAllowed, launcherBackend, textAllowed, type CometBackend } from "./comet.mts";
 
 export { DEVICE_OPS_ONTOLOGY };
 
@@ -50,9 +51,22 @@ export const HUMAN_STEP_SIGNALS = ["dhcp-lease", "fleet-server-event", "adb-mdns
 export type HumanStepSignal = (typeof HUMAN_STEP_SIGNALS)[number];
 export const DEVICE_ACTION_NAMES = [
   "arm-pxe-relocate", "disarm-pxe", "reboot-device", "relocate-userdata", "readback-device", "trigger-ota-check", "adb-connect",
+  "comet-wake", "comet-key", "comet-type", "adb-key", "adb-type", "unlock-device", "enable-wireless-debugging",
 ] as const;
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
-export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess"] as const;
+export const DEVICE_FUNCTION_NAMES = [
+  "device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns",
+] as const;
+
+/**
+ * Owner-approved test credentials, referenced by id. Records, receipts and logs carry the reference only; the value is
+ * read here at the moment comet-type sends it. 7735hs-609cbf.test-pin: the lock-screen test PIN of this unit
+ * (owner approval 2026-12-19; a test unit credential, not a production secret).
+ */
+export const TEST_CREDENTIALS: Record<string, { deviceId: string; kind: "test-pin"; procedures: string[]; approvedBy: string; approvedOn: string }> = {
+  "7735hs-609cbf.test-pin": { deviceId: "7735hs-609cbf", kind: "test-pin", procedures: ["unlock-device", "enable-wireless-debugging"], approvedBy: "owner", approvedOn: "2026-12-19" },
+};
+const TEST_CREDENTIAL_VALUES: Record<string, string> = { "7735hs-609cbf.test-pin": "0000" };
 /** The fleet server's event step that ends the relocate installer run (the cable may come out only after it). */
 export const RELOCATE_DONE_STEP = "done";
 
@@ -76,6 +90,8 @@ export type DeviceFacts = {
   userState: string;
   controlPaths: ControlPathFact[];
 };
+/** Parameters of a Comet action: the procedure it belongs to, and keys, a text or a credential reference. */
+export type ActionParams = { procedure?: string; keys?: string; text?: string; credentialRef?: string; parentRunId?: string; via?: "adb" | "comet" };
 
 type Spec = {
   effect: "state-changing" | "read-only";
@@ -87,6 +103,10 @@ type Spec = {
   otaWindow: "open" | "any";
   fleetKind?: "arm-pxe-relocate" | "disarm-pxe";
   plan?: (f: DeviceFacts, runId: string) => HumanStep[];
+  /** Comet Q HID action: no adb readback needed; target, procedure and allowlist checked instead. */
+  comet?: "wake" | "key" | "type" | "procedure";
+  /** adb input action: allowlisted keycodes or a credential reference under a named procedure. */
+  adb?: "key" | "type";
 };
 
 /**
@@ -142,6 +162,13 @@ export const DEVICE_ACTIONS: Record<DeviceActionName, Spec> = {
   "trigger-ota-check": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "open" },
   "readback-device": { effect: "read-only", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "any", otaWindow: "any" },
   "adb-connect": { effect: "read-only", needs: [], removes: [], updateEngine: "any", otaWindow: "any" },
+  "comet-wake": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "wake" },
+  "comet-key": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "key" },
+  "comet-type": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "type" },
+  "adb-key": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "any", otaWindow: "any", adb: "key" },
+  "adb-type": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "any", otaWindow: "any", adb: "type" },
+  "unlock-device": { effect: "state-changing", needs: ["wifi-adb", "wired-adb", "comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "procedure" },
+  "enable-wireless-debugging": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "procedure" },
 };
 
 // ------------------------------------------------------------------------------------------------ Functions
@@ -222,12 +249,52 @@ function humanStepProblems(steps: HumanStep[]): string[] {
  * The receipt binds the action, device, run, the facts it was validated on and the human plan. Execute must
  * present the same digest; a changed fact or plan needs a new VALIDATE_ONLY run.
  */
-export function receiptDigest(action: DeviceActionName, runId: string, f: DeviceFacts, steps: HumanStep[]): string {
-  return sha256({ policy: DEVICE_OPS_POLICY, action, runId, facts: f, steps });
+export function receiptDigest(action: DeviceActionName, runId: string, f: DeviceFacts, steps: HumanStep[], params: ActionParams = {}): string {
+  return sha256({ policy: DEVICE_OPS_POLICY, action, runId, facts: f, steps, params });
+}
+
+/** Comet checks: the device is the one Comet Q is wired to, and every key / text / credential is in the procedure. */
+function cometProblems(action: string, spec: Spec, f: DeviceFacts, p: ActionParams): string[] {
+  const out: string[] = [];
+  if (f.deviceId !== COMET_Q.targetDeviceId) out.push(`comet-target-mismatch:${f.deviceId}`);
+  const procedure = spec.comet === "procedure" ? action : p.procedure ?? "";
+  if (!COMET_PROCEDURES[procedure]) out.push(`unknown-procedure:${procedure}`);
+  if (spec.comet === "key") {
+    const keys = (p.keys ?? "").split(",").filter(Boolean);
+    if (!keys.length) out.push("no-keys");
+    for (const k of keys) if (!keyAllowed(procedure, k)) out.push(`key-not-allowed:${k}`);
+  }
+  if (spec.comet === "type") {
+    if (p.credentialRef !== undefined) {
+      const c = TEST_CREDENTIALS[p.credentialRef];
+      if (!c || c.deviceId !== f.deviceId || !c.procedures.includes(procedure)) out.push(`credential-not-allowed:${p.credentialRef}`);
+      if (p.text !== undefined) out.push("text-and-credential");
+    } else if (!textAllowed(procedure, p.text ?? "")) out.push("text-not-allowed");
+  }
+  return out;
+}
+
+function adbProblems(spec: Spec, f: DeviceFacts, p: ActionParams): string[] {
+  const out: string[] = [];
+  const procedure = p.procedure ?? "";
+  const allowed = ADB_PROCEDURES[procedure];
+  if (!allowed) out.push(`unknown-procedure:${procedure}`);
+  if (p.text !== undefined) out.push("free-text-not-allowed");
+  if (spec.adb === "key") {
+    const keys = (p.keys ?? "").split(",").filter(Boolean);
+    if (!keys.length) out.push("no-keys");
+    for (const k of keys) if (!allowed?.keys.includes(k as AdbKey)) out.push(`key-not-allowed:${k}`);
+    if (p.credentialRef !== undefined) out.push("credential-on-key-action");
+  } else {
+    const c = p.credentialRef === undefined ? undefined : TEST_CREDENTIALS[p.credentialRef];
+    if (!c || c.deviceId !== f.deviceId || !c.procedures.includes(procedure)) out.push(`credential-not-allowed:${p.credentialRef ?? ""}`);
+    if (p.keys !== undefined) out.push("keys-on-type-action");
+  }
+  return out;
 }
 
 /** VALIDATE_ONLY / VALIDATE_AND_EXECUTE checks of one device Action (device-operations-policy.mts rules 1-3 + device preconditions). */
-export function validateAction(action: string, runId: string, f: DeviceFacts, now: string, mode: "VALIDATE_ONLY" | "VALIDATE_AND_EXECUTE", receipt?: string): Validation {
+export function validateAction(action: string, runId: string, f: DeviceFacts, now: string, mode: "VALIDATE_ONLY" | "VALIDATE_AND_EXECUTE", receipt?: string, params: ActionParams = {}): Validation {
   const reasons: string[] = [];
   const spec = DEVICE_ACTIONS[action as DeviceActionName];
   if (!spec) {
@@ -237,7 +304,10 @@ export function validateAction(action: string, runId: string, f: DeviceFacts, no
   const paths = controlPathsAvailable(f.controlPaths, now);
   for (const k of paths.stale) reasons.push(`stale-control-path:${k}`);
   if (spec.needs.length && !spec.needs.some((k) => paths.available.includes(k))) reasons.push(`no-control-path:${spec.needs.join("|")}`);
-  if (spec.effect === "state-changing" && !fresh(f.readbackAt, now)) reasons.push("stale-or-missing-readback");
+  if (spec.effect === "state-changing" && !spec.comet && !spec.adb && !fresh(f.readbackAt, now)) reasons.push("stale-or-missing-readback");
+  if (spec.comet) reasons.push(...cometProblems(action, spec, f, params));
+  if (spec.adb) reasons.push(...adbProblems(spec, f, params));
+  if (params.via !== undefined && !(action === "unlock-device" && (params.via === "adb" || params.via === "comet"))) reasons.push(`via-not-allowed:${params.via}`);
   if (spec.updateEngine === "idle" && f.updateEngineStatus !== "UPDATE_STATUS_IDLE") reasons.push(`update-engine-not-idle:${f.updateEngineStatus}`);
   if (spec.updateEngine === "idle-or-need-reboot" && !["UPDATE_STATUS_IDLE", "UPDATE_STATUS_UPDATED_NEED_REBOOT"].includes(f.updateEngineStatus)) {
     reasons.push(`update-engine-busy:${f.updateEngineStatus}`);
@@ -254,7 +324,7 @@ export function validateAction(action: string, runId: string, f: DeviceFacts, no
   reasons.push(...humanStepProblems(steps));
   if (spec.effect === "state-changing" && !agentPathRemains && !steps.some((s) => s.restoresControl)) reasons.push("control-path-loss-without-restore-step");
 
-  const digest = receiptDigest(action as DeviceActionName, runId, f, steps);
+  const digest = receiptDigest(action as DeviceActionName, runId, f, steps, params);
   if (mode === "VALIDATE_AND_EXECUTE" && receipt !== digest) reasons.push("validate-receipt-missing-or-stale");
   const decision = reasons.length ? "fail-closed-block" : mode === "VALIDATE_ONLY" ? "allow-validate-only" : "allow-execute";
   return { decision, reasons, receipt: digest, remainingControlPaths: remaining, humanSteps: steps, requiresOwner: false, policyVersion: DEVICE_OPS_POLICY.version };
@@ -275,6 +345,14 @@ export type DevicePort = {
   triggerOtaCheck(endpoint: string): { ok: boolean; detail: string; jobId?: number; workSpecId?: string };
   /** adb mDNS service names currently seen (read only). */
   mdnsServices(): string[];
+  /** `dumpsys user` state of user 0 (RUNNING_LOCKED, RUNNING_UNLOCKED, ...), read only. */
+  userState(endpoint: string): { ok: boolean; state: string; detail: string };
+  /** `dumpsys window` keyguard and screen state, read only. */
+  windowState(endpoint: string): WindowState;
+  /** `input keyevent` with one allowlisted keycode (ADB_INPUT_KEYS). */
+  inputKey(endpoint: string, keycode: AdbKey): { ok: boolean; detail: string };
+  /** `input text` with a digits-only value (used only for a TestCredential value; never logged). */
+  inputText(endpoint: string, value: string): { ok: boolean; detail: string };
 };
 
 
@@ -359,6 +437,28 @@ const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(
 
 const adb = (args: string[], timeout = 30_000) => execFileSync("adb", args, { encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
 
+export type WindowState = { ok: boolean; keyguardShowing: boolean | "unknown"; screenOn: boolean | "unknown"; detail: string };
+
+/** Keycodes the adb input Actions may send, per procedure. Nothing else reaches `input keyevent`. */
+export const ADB_INPUT_KEYS = ["KEYCODE_WAKEUP", "KEYCODE_MENU", "KEYCODE_ENTER"] as const;
+export type AdbKey = typeof ADB_INPUT_KEYS[number];
+export const ADB_PROCEDURES: Record<string, { keys: readonly AdbKey[]; purpose: string }> = {
+  "unlock-device": { keys: ["KEYCODE_WAKEUP", "KEYCODE_MENU", "KEYCODE_ENTER"], purpose: "wake, show the PIN pad, type the test PIN by reference, Enter" },
+};
+
+/** Keyguard and screen state from `dumpsys window` (field names vary across releases; unknown when none match). */
+export function parseWindowState(text: string): Omit<WindowState, "ok" | "detail"> {
+  const flag = (res: RegExp[]) => {
+    for (const re of res) { const m = re.exec(text); if (m) return m[1] === "true" || m[1] === "ON"; }
+    return "unknown" as const;
+  };
+  return {
+    keyguardShowing: flag([/mKeyguardShowing=(true|false)/, /isKeyguardShowing=(true|false)/, /mShowingLockscreen=(true|false)/, /keyguardShowing=(true|false)/]),
+    screenOn: flag([/mScreenOnFully=(true|false)/, /mScreenOn=(true|false)/, /mAwake=(true|false)/, /screenState=SCREEN_STATE_(ON|OFF)/, /mDisplayEnabled=(true|false)/]),
+  };
+}
+
+
 /** The real port: fixed adb argument lists only (no shell strings). */
 export const adbPort: DevicePort = {
   adbConnect(endpoint) {
@@ -410,7 +510,36 @@ export const adbPort: DevicePort = {
   mdnsServices() {
     return adb(["mdns", "services"]).split("\n").map((l) => l.trim()).filter(Boolean);
   },
+  userState(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return { ok: false, state: "unknown", detail: "endpoint" };
+    const state = parseUserState(adb(["-s", endpoint, "shell", "dumpsys", "user"]));
+    return { ok: state !== "unknown", state, detail: `user 0 ${state}` };
+  },
+  windowState(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return { ok: false, keyguardShowing: "unknown", screenOn: "unknown", detail: "endpoint" };
+    const w = parseWindowState(adb(["-s", endpoint, "shell", "dumpsys", "window"], 60_000));
+    return { ok: w.keyguardShowing !== "unknown" && w.screenOn !== "unknown", ...w, detail: `keyguard ${w.keyguardShowing} screen ${w.screenOn}` };
+  },
+  inputKey(endpoint, keycode) {
+    if (!RE.endpoint.test(endpoint) || !ADB_INPUT_KEYS.includes(keycode)) return { ok: false, detail: "endpoint or keycode" };
+    adb(["-s", endpoint, "shell", "input", "keyevent", keycode]);
+    return { ok: true, detail: `keyevent ${keycode}` };
+  },
+  inputText(endpoint, value) {
+    if (!RE.endpoint.test(endpoint) || !/^[0-9]{4,16}$/.test(value)) return { ok: false, detail: "endpoint or value shape" };
+    adb(["-s", endpoint, "shell", "input", "text", value]);
+    return { ok: true, detail: "input text (credential value withheld)" };
+  },
 };
+
+/** The wifi-adb endpoint adb mDNS advertises for this device (serial compared by sha256 only). */
+export function mdnsEndpoint(lines: string[], serialSha256: string): string | undefined {
+  for (const l of lines) {
+    const m = /^adb-([A-Za-z0-9]+)-\S*\s+_adb-tls-connect\._tcp\.?\s+(\S+)/.exec(l.trim());
+    if (m && sha256(m[1]) === serialSha256 && RE.endpoint.test(m[2])) return m[2];
+  }
+  return undefined;
+}
 
 /** Read-only: the fleet dnsmasq's lease for one MAC (dhcp-lease signal). */
 export const LEASE_PROGRAM = String.raw`
@@ -429,17 +558,25 @@ print(json.dumps({"ok": True, "leases": [{"expires": r[0], "address": r[2]} for 
 
 // ------------------------------------------------------------------------------------------------- Actions
 
-export type DeviceOpsContext = { writer: Writer; runner: HostRunner; port: DevicePort; gate?: Gate; now?: () => string };
+export type DeviceOpsContext = {
+  writer: Writer; runner: HostRunner; port: DevicePort; gate?: Gate; now?: () => string;
+  /** Comet Q backend (kvm-pilot-keychain.py) and where its snapshots go. */
+  comet?: CometBackend; evidenceDir?: string;
+  /** Waits between HID steps (tests pass a no-op). */
+  sleep?: (ms: number) => void;
+};
 
 const nowOf = (ctx: DeviceOpsContext) => (ctx.now ?? (() => new Date().toISOString()))();
 
 /** VALIDATE_ONLY: records the run (validated or refused) and returns its receipt. */
-export async function validate(ctx: DeviceOpsContext, action: string, deviceId: string, opts: { runId?: string; issueKey?: string } = {}) {
+export async function validate(ctx: DeviceOpsContext, action: string, deviceId: string, opts: { runId?: string; issueKey?: string; params?: ActionParams } = {}) {
   const now = nowOf(ctx);
-  const runId = opts.runId ?? `${action}.${deviceId}.${now.replace(/[^0-9]/g, "").slice(0, 14)}`;
+  const runId = opts.runId ?? `${action}.${deviceId}.${now.replace(/[^0-9]/g, "").slice(0, 14)}${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
   const facts = factsOf(ctx.writer, deviceId);
-  const v = validateAction(action, runId, facts, now, "VALIDATE_ONLY");
+  const params = opts.params ?? {};
+  const v = validateAction(action, runId, facts, now, "VALIDATE_ONLY", undefined, params);
   await act(ctx.writer, "record-device-action-run", {
+    parametersJson: JSON.stringify(params),
     runId, deviceId, actionName: action, mode: "VALIDATE_ONLY", decision: v.decision, reasons: JSON.stringify(v.reasons),
     validateReceiptDigest: v.receipt, remainingControlPaths: JSON.stringify(v.remainingControlPaths),
     state: v.decision === "fail-closed-block" ? "refused" : "validated", policyVersion: v.policyVersion, issueKey: opts.issueKey,
@@ -461,7 +598,8 @@ export async function execute(ctx: DeviceOpsContext, runId: string, receipt: str
   if (!RE.text.test(approvalRef)) throw new FleetError("INVALID_ARGUMENT", "--approval");
   const action = String(run.actionName) as DeviceActionName, deviceId = String(run.deviceId);
   const facts = factsOf(ctx.writer, deviceId);
-  const v = validateAction(action, runId, facts, now, "VALIDATE_AND_EXECUTE", receipt);
+  const params = JSON.parse(String(run.parametersJson ?? "{}")) as ActionParams;
+  const v = validateAction(action, runId, facts, now, "VALIDATE_AND_EXECUTE", receipt, params);
   const complete = (fields: Record<string, unknown>) => act(ctx.writer, "complete-device-action-run", { runId, updatedAt: nowOf(ctx), ...fields });
   if (v.decision !== "allow-execute") {
     await complete({ mode: "VALIDATE_AND_EXECUTE", decision: v.decision, reasons: JSON.stringify(v.reasons), state: "refused" });
@@ -482,7 +620,7 @@ export async function execute(ctx: DeviceOpsContext, runId: string, receipt: str
   }
   let result: { ok: boolean; summary: string; evidence: unknown };
   try {
-    result = await perform(ctx, action, facts, fleetOperationId, runId, approvalRef);
+    result = await perform(ctx, action, facts, fleetOperationId, runId, approvalRef, params);
   } catch (error) {
     result = { ok: false, summary: (error as Error).message.slice(0, 300), evidence: (error as Error).message };
   }
@@ -496,9 +634,20 @@ function endpointOf(f: DeviceFacts, kinds: ControlPathKind[]): string {
   return p.endpoint;
 }
 
-async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: DeviceFacts, fleetOperationId: string | undefined, runId: string, approvalRef: string) {
+async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: DeviceFacts, fleetOperationId: string | undefined, runId: string, approvalRef: string, params: ActionParams = {}) {
   const now = nowOf(ctx);
   switch (action) {
+    case "comet-wake":
+    case "comet-key":
+    case "comet-type":
+      return cometStep(ctx, action, runId, params);
+    case "adb-key":
+    case "adb-type":
+      return adbStep(ctx, action, f, params);
+    case "unlock-device":
+      return unlockDevice(ctx, f, runId, approvalRef, params);
+    case "enable-wireless-debugging":
+      return enableWirelessDebugging(ctx, f, runId, approvalRef);
     case "arm-pxe-relocate":
     case "relocate-userdata":
     case "disarm-pxe": {
@@ -534,13 +683,200 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
     }
     case "adb-connect": {
       const path = f.controlPaths.find((c) => c.kind === "wifi-adb");
-      const endpoint = path?.endpoint;
+      // the endpoint adb mDNS advertises for this serial wins over a recorded one (the port changes per session)
+      const endpoint = mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256) ?? path?.endpoint;
       if (!endpoint) return { ok: false, summary: "no wifi-adb endpoint recorded (network-check or adb mDNS first)", evidence: {} };
       const r = ctx.port.adbConnect(endpoint);
-      await act(ctx.writer, "update-control-path", { pathId: `${f.deviceId}.wifi-adb`, availability: r.ok ? "confirmed" : "unavailable", evidence: "observed", observedAt: now });
+      await act(ctx.writer, "update-control-path", { pathId: `${f.deviceId}.wifi-adb`, availability: r.ok ? "confirmed" : "unavailable", evidence: "observed", endpoint, observedAt: now });
       return { ok: r.ok, summary: r.detail, evidence: r };
     }
   }
+}
+
+// ------------------------------------------------------------------------------------------ Comet Q
+
+const cometOf = (ctx: DeviceOpsContext) => ctx.comet ?? launcherBackend;
+const snapFile = (ctx: DeviceOpsContext, runId: string, tag: string) =>
+  `${ctx.evidenceDir ?? "/tmp/awai-device-ops-evidence"}/${runId}.${tag}.jpg`;
+
+/** Function comet-info: Comet reachable, HID online, keyboard online; records the comet-hid observation. */
+export async function cometInfo(ctx: DeviceOpsContext, deviceId: string, record = true) {
+  const info = cometOf(ctx).info();
+  const ok = info.reachable && info.hidOnline && info.keyboardOnline;
+  if (record && deviceId === COMET_Q.targetDeviceId) {
+    await act(ctx.writer, "update-control-path", { pathId: `${deviceId}.comet-hid`, availability: ok ? "confirmed" : "unavailable", evidence: "observed", endpoint: COMET_Q.host, observedAt: nowOf(ctx) });
+  }
+  return { ...info, deviceId, target: COMET_Q.targetDeviceId, keyboard: COMET_Q.keyboard, mouse: COMET_Q.mouse, atx: COMET_Q.atx };
+}
+
+/** Function comet-snapshot: one frame of the target's screen, saved to a file; returns its path and SHA-256. */
+export function cometSnapshot(ctx: DeviceOpsContext, tag: string) {
+  const file = snapFile(ctx, "snapshot", `${tag}.${nowOf(ctx).replace(/[^0-9]/g, "")}`);
+  return { file, sha256: cometOf(ctx).snapshot(file) };
+}
+
+/**
+ * comet-wake / comet-key / comet-type: live HID check, snapshot before, send, snapshot after. The receipt names
+ * keys and allowlisted text; a credential appears only as its reference.
+ */
+async function cometStep(ctx: DeviceOpsContext, action: "comet-wake" | "comet-key" | "comet-type", runId: string, p: ActionParams) {
+  const comet = cometOf(ctx);
+  const info = comet.info();
+  if (!info.reachable || !info.hidOnline || !info.keyboardOnline) return { ok: false, summary: `comet not ready: ${info.detail}`, evidence: info };
+  const before = trySnap(comet, snapFile(ctx, runId, "before"));
+  // keys and text go only to a screen a live frame shows; only the wake key may be sent blind
+  if (action !== "comet-wake" && !before.sha256) return { ok: false, summary: `no live frame before ${action}; nothing sent (${before.error ?? "no frame"})`, evidence: { action, before, hid: info.detail } };
+  let sent: string;
+  if (action === "comet-wake") { comet.key("ShiftLeft"); sent = "key ShiftLeft (wake)"; }
+  else if (action === "comet-key") {
+    const keys = (p.keys ?? "").split(",").filter(Boolean);
+    for (const k of keys) { comet.key(k); (ctx.sleep ?? sleepSync)(400); }
+    sent = `keys ${keys.join(",")}`;
+  } else if (p.credentialRef) {
+    const value = TEST_CREDENTIAL_VALUES[p.credentialRef];
+    if (value === undefined) return { ok: false, summary: `no value for ${p.credentialRef}`, evidence: {} };
+    comet.type(value); sent = `credential ${p.credentialRef}`;
+  } else { comet.type(String(p.text)); sent = `text ${JSON.stringify(p.text)}`; }
+  (ctx.sleep ?? sleepSync)(1200);
+  const after = trySnap(comet, snapFile(ctx, runId, "after"));
+  const evidence = { action, procedure: p.procedure, parentRunId: p.parentRunId, sent, before, after, hid: info.detail };
+  const tag = (x: { sha256?: string }) => x.sha256 ? x.sha256.slice(0, 12) : "unavailable";
+  return { ok: true, summary: `${sent}; snapshot before ${tag(before)} after ${tag(after)}`, evidence };
+}
+
+/**
+ * A snapshot for the receipt. The GL-RMQ1 encoder runs only while a video client is attached and gives no frame
+ * while the target's display sleeps, so a failed snapshot is recorded with its reason instead of stopping the step;
+ * completion is always judged by the procedure's own signal (for unlock-device: dumpsys user), never by a frame.
+ */
+function trySnap(comet: CometBackend, file: string): { file: string; sha256?: string; error?: string } {
+  try { return { file, sha256: comet.snapshot(file) }; } catch (error) { return { file, error: (error as Error).message.slice(0, 200) }; }
+}
+
+function sleepSync(ms: number) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
+
+/** One child Action of a procedure: VALIDATE_ONLY, then VALIDATE_AND_EXECUTE with its receipt. */
+async function child(ctx: DeviceOpsContext, parentRunId: string, n: number, action: DeviceActionName, deviceId: string, params: ActionParams, approvalRef: string) {
+  const v = await validate(ctx, action, deviceId, { runId: `${parentRunId}.${n}-${action}`, params: { ...params, parentRunId } });
+  if (v.decision !== "allow-validate-only") throw new FleetError("DEVICE_ACTION_REFUSED", `${action}: ${v.reasons.join(", ")}`);
+  const r = await execute(ctx, v.runId, v.receipt, approvalRef);
+  if (r.state !== "done") throw new FleetError("DEVICE_ACTION_FAILED", `${action}: ${r.summary}`);
+  return r;
+}
+
+/** Function user-state: `dumpsys user` over wifi-adb (endpoint from adb mDNS for this serial, else the recorded one). */
+export function userState(ctx: DeviceOpsContext, f: DeviceFacts) {
+  const endpoint = mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256) ?? f.controlPaths.find((c) => c.kind === "wifi-adb")?.endpoint;
+  if (!endpoint) return { ok: false, state: "unknown", detail: "no wifi-adb endpoint" };
+  return ctx.port.userState(endpoint);
+}
+
+/** The adb endpoint for input and readbacks: adb mDNS for this serial, else the confirmed wifi-adb / wired-adb path. */
+function adbEndpoint(ctx: DeviceOpsContext, f: DeviceFacts): string | undefined {
+  return mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256)
+    ?? f.controlPaths.find((c) => (c.kind === "wifi-adb" || c.kind === "wired-adb") && c.availability === "confirmed" && c.endpoint)?.endpoint;
+}
+
+/** Function window-state: `dumpsys window` keyguard and screen state over adb (read only). */
+export function windowState(ctx: DeviceOpsContext, f: DeviceFacts): WindowState {
+  const endpoint = adbEndpoint(ctx, f);
+  if (!endpoint) return { ok: false, keyguardShowing: "unknown", screenOn: "unknown", detail: "no adb endpoint" };
+  return ctx.port.windowState(endpoint);
+}
+
+/**
+ * adb-key / adb-type: window state before, one allowlisted keycode list or a credential by reference, window state
+ * after. The receipt and the journal carry keycodes and the credential reference only, never its value.
+ */
+async function adbStep(ctx: DeviceOpsContext, action: "adb-key" | "adb-type", f: DeviceFacts, p: ActionParams) {
+  const endpoint = adbEndpoint(ctx, f);
+  if (!endpoint) return { ok: false, summary: "no adb endpoint", evidence: {} };
+  const before = ctx.port.windowState(endpoint);
+  let sent: string;
+  if (action === "adb-key") {
+    const keys = (p.keys ?? "").split(",").filter(Boolean) as AdbKey[];
+    for (const k of keys) {
+      const r = ctx.port.inputKey(endpoint, k);
+      if (!r.ok) return { ok: false, summary: `keyevent ${k} refused: ${r.detail}`, evidence: { before } };
+      (ctx.sleep ?? sleepSync)(500);
+    }
+    sent = `keyevent ${keys.join(",")}`;
+  } else {
+    const value = TEST_CREDENTIAL_VALUES[String(p.credentialRef)];
+    if (value === undefined) return { ok: false, summary: `no value for ${p.credentialRef}`, evidence: {} };
+    const r = ctx.port.inputText(endpoint, value);
+    if (!r.ok) return { ok: false, summary: `input text refused: ${r.detail}`, evidence: { before } };
+    sent = `credential ${p.credentialRef}`;
+  }
+  (ctx.sleep ?? sleepSync)(800);
+  const after = ctx.port.windowState(endpoint);
+  const evidence = { action, procedure: p.procedure, parentRunId: p.parentRunId, endpoint, sent, before, after };
+  return { ok: true, summary: `${sent}; window before ${before.detail} after ${after.detail}`, evidence };
+}
+
+/**
+ * unlock-device: wake, show the PIN entry, type the test PIN by reference, Enter. One PIN attempt per run (no blind
+ * retries that could lock the unit out). Completion signal: user 0 RUNNING_UNLOCKED read through user-state.
+ * Already unlocked means nothing is sent. The screen is left idle afterwards.
+ *
+ * The adb path is preferred whenever an adb path is confirmed; it is checked first with window-state (keyguard
+ * showing, screen on after the wake). The Comet path sends keys only to a screen a live frame shows (cometStep).
+ */
+async function unlockDevice(ctx: DeviceOpsContext, f: DeviceFacts, runId: string, approvalRef: string, params: ActionParams = {}) {
+  const first = userState(ctx, f);
+  if (first.state === "RUNNING_UNLOCKED") return { ok: true, summary: "user 0 already RUNNING_UNLOCKED; nothing sent", evidence: first };
+  const adbUp = controlPathsAvailable(f.controlPaths, nowOf(ctx)).available.some((k) => k === "wifi-adb" || k === "wired-adb") && Boolean(adbEndpoint(ctx, f));
+  const via = params.via ?? (adbUp ? "adb" : "comet");
+  const p = { procedure: "unlock-device" };
+  const credentialRef = `${f.deviceId}.test-pin`;
+  let steps: { runId: string }[];
+  let window: WindowState | undefined;
+  if (via === "adb") {
+    if (!adbUp) return { ok: false, summary: "via adb but no confirmed adb path; nothing sent", evidence: { first } };
+    const w0 = windowState(ctx, f);
+    if (w0.keyguardShowing === false) return { ok: false, summary: `user 0 ${first.state} but no keyguard showing (${w0.detail}); nothing sent`, evidence: { first, window: w0 } };
+    const wake = await child(ctx, runId, 1, "adb-key", f.deviceId, { ...p, keys: "KEYCODE_WAKEUP" }, approvalRef);
+    window = windowState(ctx, f);
+    if (window.screenOn !== true || window.keyguardShowing !== true) {
+      return { ok: false, summary: `after wake: ${window.detail}; PIN not sent`, evidence: { first, before: w0, window, steps: [wake.runId] } };
+    }
+    steps = [
+      wake,
+      await child(ctx, runId, 2, "adb-key", f.deviceId, { ...p, keys: "KEYCODE_MENU" }, approvalRef),
+      await child(ctx, runId, 3, "adb-type", f.deviceId, { ...p, credentialRef }, approvalRef),
+      await child(ctx, runId, 4, "adb-key", f.deviceId, { ...p, keys: "KEYCODE_ENTER" }, approvalRef),
+    ];
+  } else {
+    steps = [
+      await child(ctx, runId, 1, "comet-wake", f.deviceId, p, approvalRef),
+      await child(ctx, runId, 2, "comet-key", f.deviceId, { ...p, keys: "Space" }, approvalRef),
+      await child(ctx, runId, 3, "comet-type", f.deviceId, { ...p, credentialRef }, approvalRef),
+      await child(ctx, runId, 4, "comet-key", f.deviceId, { ...p, keys: "Enter" }, approvalRef),
+    ];
+  }
+  let last = first;
+  for (let i = 0; i < 15; i += 1) {
+    (ctx.sleep ?? sleepSync)(2000);
+    last = userState(ctx, f);
+    if (last.state === "RUNNING_UNLOCKED") break;
+  }
+  await act(ctx.writer, "update-device", { deviceId: f.deviceId, userState: last.state, readbackAt: nowOf(ctx) });
+  return { ok: last.state === "RUNNING_UNLOCKED", summary: `via ${via}: user 0 ${first.state} -> ${last.state}`, evidence: { via, before: first, after: last, window, steps: steps.map((s) => s.runId) } };
+}
+
+/**
+ * enable-wireless-debugging: done without touching anything when adb mDNS already lists the device; otherwise wake and
+ * leave the run failed with the next step named: navigate with comet-key under this procedure (keyboard only), then
+ * run it again. Completion signal: the adb-tls mDNS service for the serial, then adb-connect.
+ */
+async function enableWirelessDebugging(ctx: DeviceOpsContext, f: DeviceFacts, runId: string, approvalRef: string) {
+  const seen = mdnsSeesDevice(ctx.port.mdnsServices(), f.serialSha256);
+  if (seen) {
+    const c = await child(ctx, runId, 1, "adb-connect", f.deviceId, {}, approvalRef);
+    return { ok: true, summary: `adb mDNS lists the device; ${c.summary}`, evidence: { mdns: true, connect: c.runId } };
+  }
+  const w = await child(ctx, runId, 1, "comet-wake", f.deviceId, { procedure: "enable-wireless-debugging" }, approvalRef);
+  return { ok: false, summary: "adb mDNS does not list the device: navigate Settings > System > Developer options > Wireless debugging with comet-key (procedure enable-wireless-debugging), then run again", evidence: { mdns: false, wake: w.runId } };
 }
 
 // ------------------------------------------------------------------------------------------- human steps
@@ -619,6 +955,7 @@ export async function humanNext(ctx: DeviceOpsContext, runId: string, signals: S
 
 export type DeviceSeed = {
   device: Record<string, unknown> & { deviceId: string };
+  testCredentials?: Array<{ credentialRef: string; deviceId: string; kind: string; procedures: string[]; approvedBy: string; approvedOn: string; valueSource: string }>;
   controlPaths: Array<{ kind: ControlPathKind; availability: ControlPathFact["availability"]; evidence: "observed" | "hypothesis"; disabledBy: string[]; restoredBy: string; observedAt: string; endpoint?: string }>;
 };
 
@@ -631,6 +968,10 @@ export async function seed(writer: Writer, data: DeviceSeed[]) {
       const pathId = `${d.device.deviceId}.${p.kind}`;
       if (o.get("ControlPath")?.has(pathId)) continue;
       await act(writer, "record-control-path", { pathId, deviceId: d.device.deviceId, kind: p.kind, availability: p.availability, evidence: p.evidence, disabledBy: JSON.stringify(p.disabledBy), restoredBy: p.restoredBy, endpoint: p.endpoint, observedAt: p.observedAt });
+    }
+    for (const c of d.testCredentials ?? []) {
+      if (o.get("TestCredential")?.has(c.credentialRef)) continue;
+      await act(writer, "record-test-credential", { ...c, procedures: JSON.stringify(c.procedures) });
     }
   }
 }
@@ -649,10 +990,16 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
   const ctx: DeviceOpsContext = {
     writer, runner: deps.runner ?? sshRunner(), port: deps.port ?? adbPort,
     gate: deps.gate ?? (gatePath ? gateCli(gatePath) : undefined), now: deps.now,
+    comet: deps.comet, evidenceDir: flags.evidence ?? deps.evidenceDir ?? (historyDir ? `${historyDir}/evidence` : undefined), sleep: deps.sleep,
   };
   const id = (v: string | undefined, name: string) => { if (!v || !RE.id.test(v)) throw new FleetError("INVALID_ARGUMENT", name); return v; };
   switch (command) {
-    case "validate": return validate(ctx, id(flags.action, "--action"), id(flags.device, "--device"), { issueKey: flags.issue, runId: flags.run });
+    case "validate": {
+      const params: ActionParams = {};
+      for (const k of ["procedure", "keys", "text", "credential-ref"] as const) if (flags[k] !== undefined) params[k === "credential-ref" ? "credentialRef" : k] = flags[k];
+      if (flags.via !== undefined) params.via = flags.via as ActionParams["via"];
+      return validate(ctx, id(flags.action, "--action"), id(flags.device, "--device"), { issueKey: flags.issue, runId: flags.run, params });
+    }
     case "execute": return execute(ctx, id(flags.run, "--run"), String(flags.receipt ?? ""), String(flags.approval ?? ""));
     case "human-next": return humanNext(ctx, id(flags.run, "--run"), liveSignals(ctx));
     case "seed": return seed(writer, JSON.parse(readFileSync(new URL("./device-ops.json", import.meta.url), "utf8")).devices);
@@ -663,6 +1010,14 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (name === "device-state") return deviceState(writer, deviceId);
       if (name === "control-paths-available") return controlPathsAvailable(factsOf(writer, deviceId).controlPaths, nowOf(ctx));
       if (name === "fleet-server-events") return fleetServerEvents(ctx.runner, factsOf(writer, deviceId).unitId);
+      if (name === "comet-info") return cometInfo(ctx, deviceId);
+      if (name === "comet-snapshot") return cometSnapshot(ctx, deviceId);
+      if (name === "user-state") return userState(ctx, factsOf(writer, deviceId));
+      if (name === "window-state") return windowState(ctx, factsOf(writer, deviceId));
+      if (name === "adb-mdns") {
+        const f = factsOf(writer, deviceId);
+        return { seen: mdnsSeesDevice(ctx.port.mdnsServices(), f.serialSha256), endpoint: mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256) };
+      }
       throw new FleetError("UNKNOWN_FUNCTION", String(name));
     }
     default:

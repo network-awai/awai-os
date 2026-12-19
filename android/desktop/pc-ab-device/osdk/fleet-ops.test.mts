@@ -51,6 +51,15 @@ async function rejects(promise: Promise<unknown>, code: string) {
   await assert.rejects(promise, (error: unknown) => error instanceof FleetError && error.code === code);
 }
 
+test("the fold skips rows of actions this build does not know (a newer writer shares the journal)", () => {
+  const j = new Journal(mkdtempSync(path.join(tmpdir(), "fleet-fold-")));
+  j.append("register-fleet-unit", { unitId: "u1", mac: "0c:47:a9:00:00:01" }, "local:test");
+  j.append("record-something-newer", { someId: "x", value: 1 }, "local:test");
+  const o = j.objects();
+  assert.equal(o.get("FleetUnit")?.get("u1")?.mac, "0c:47:a9:00:00:01");
+  assert.equal(j.lines().length, 2);
+});
+
 test("register, refuse a duplicate, update, and fold the journal", async () => {
   const w = writer();
   await main(UNIT, { writer: w });
