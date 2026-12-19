@@ -40,3 +40,53 @@ export function restore(raw: string | null, id: string): Session | null {
     return s;
   } catch { return null; }
 }
+
+export type SavedRef = { savedId:string; revision:string };
+export type SavedEntry = SavedRef & {title:string; savedAt:string; tabCount:number};
+export type Vault = {
+  summaries(): string | null;
+  open(id:string, revision:string): string | null;
+  put(id:string, revision:string, data:string): string | null;
+  remove(id:string, revision:string): boolean;
+};
+
+function isRef(value: any): value is SavedRef {
+  return typeof value?.savedId === "string" && value.savedId.length > 0 &&
+    typeof value.revision === "string" && value.revision.length > 0;
+}
+
+// Keep protected content out of the SDK. Timestamp and count come from the vault,
+// never from a conversation title or an inferred number of assets.
+export function catalog(raw: string | null): SavedEntry[] | null {
+  if (!raw) return null;
+  try {
+    const values = JSON.parse(raw);
+    if (!Array.isArray(values)) return null;
+    const entries: SavedEntry[] = [];
+    const seen = new Set<string>();
+    for (const value of values) {
+      const {title, savedAt, tabCount} = value;
+      if (!isRef(value) || seen.has(value.savedId) || typeof title !== "string" ||
+          !Number.isSafeInteger(savedAt) || !Number.isSafeInteger(tabCount) || tabCount < 0) return null;
+      seen.add(value.savedId);
+      entries.push({savedId:value.savedId,revision:value.revision,title,tabCount,
+        savedAt:new Date(savedAt).toISOString()});
+    }
+    return entries.sort((a,b)=>b.savedAt.localeCompare(a.savedAt));
+  } catch { return null; }
+}
+export function storeSession(vault:Vault, session:Session, title:string, expected?:SavedRef) {
+  const name = title.trim();
+  if (!name || name.length>80) return false;
+  try {
+    const raw = vault.put(expected?.savedId ?? "", expected?.revision ?? "", snapshot({...session,title:name}));
+    if (!raw) return false;
+    const ref = JSON.parse(raw);
+    if (!isRef(ref) || (expected && (ref.savedId!==expected.savedId || ref.revision===expected.revision))) return false;
+    session.saved = {savedId:ref.savedId,revision:ref.revision};
+    session.title = name;
+    return true;
+  } catch { return false; }
+}
+export const matchesTitle = (title:string, query:string) =>
+  title.normalize("NFKC").toLowerCase().includes(query.normalize("NFKC").trim().toLowerCase());

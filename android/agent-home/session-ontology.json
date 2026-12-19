@@ -3317,6 +3317,36 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "savedId": {
+              "apiName": "savedId",
+              "displayMetadata": {
+                "displayName": "SavedId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "title",
@@ -3356,6 +3386,10 @@
                   "lifetime": {
                     "type": "column",
                     "column": "lifetime"
+                  },
+                  "savedId": {
+                    "type": "column",
+                    "column": "savedId"
                   }
                 }
               }
@@ -4154,6 +4188,224 @@
           "type": "v2",
           "v2": {}
         }
+      },
+      "HomeSavedSession": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "A revision of a local Android user's saved conversation. Content remains in the encrypted vault.",
+            "displayName": "Saved session",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Saved sessions",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "savedId"
+          ],
+          "propertyTypes": {
+            "savedId": {
+              "apiName": "savedId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "title": {
+              "apiName": "title",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "revision": {
+              "apiName": "revision",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "savedAt": {
+              "apiName": "savedAt",
+              "displayMetadata": {
+                "displayName": "SavedAt",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "timestamp",
+                "timestamp": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "tabCount": {
+              "apiName": "tabCount",
+              "displayMetadata": {
+                "displayName": "TabCount",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "title",
+          "apiName": "HomeSavedSession",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "HomeSavedSession",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "HomeSavedSession",
+                "propertyMapping": {
+                  "savedId": {
+                    "type": "column",
+                    "column": "savedId"
+                  },
+                  "title": {
+                    "type": "column",
+                    "column": "title"
+                  },
+                  "revision": {
+                    "type": "column",
+                    "column": "revision"
+                  },
+                  "savedAt": {
+                    "type": "column",
+                    "column": "savedAt"
+                  },
+                  "tabCount": {
+                    "type": "column",
+                    "column": "tabCount"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
       }
     },
     "sharedPropertyTypes": {},
@@ -4580,6 +4832,60 @@
             }
           },
           "id": "session-capabilities",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "saved-session-reopens": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "savedSource",
+                "displayMetadata": {
+                  "displayName": "SavedSource",
+                  "pluralDisplayName": "SavedSources",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "HomeSession",
+              "objectTypeRidOneSide": "HomeSavedSession",
+              "oneToManyLinkMetadata": {
+                "apiName": "reopenedSessions",
+                "displayMetadata": {
+                  "displayName": "ReopenedSessions",
+                  "pluralDisplayName": "ReopenedSessions",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "savedId",
+                    "object": "HomeSavedSession"
+                  },
+                  "to": {
+                    "apiName": "savedId",
+                    "object": "HomeSession"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "saved-session-reopens",
           "status": {
             "type": "active",
             "active": {}
@@ -8502,6 +8808,10 @@
                       "title": {
                         "type": "parameterId",
                         "parameterId": "title"
+                      },
+                      "savedId": {
+                        "type": "parameterId",
+                        "parameterId": "savedId"
                       }
                     },
                     "structFieldValues": {}
@@ -8608,6 +8918,34 @@
                     }
                   },
                   "conditionalOverrides": []
+                },
+                "savedId": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
                 }
               },
               "sectionValidations": {}
@@ -8645,7 +8983,8 @@
             "parameterOrdering": [
               "sessionId",
               "botId",
-              "title"
+              "title",
+              "savedId"
             ],
             "formContentOrdering": [],
             "parameters": {
@@ -8681,6 +9020,18 @@
                 },
                 "displayMetadata": {
                   "displayName": "SessionId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "savedId": {
+                "id": "savedId",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "SavedId",
                   "description": "",
                   "typeClasses": []
                 }

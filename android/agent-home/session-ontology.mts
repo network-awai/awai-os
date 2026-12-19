@@ -11,7 +11,7 @@ export const session = defineObject({
   description: "One conversation workspace in the current unlocked WebView. A new launch starts on Manimani.",
   primaryKeyPropertyApiName: "sessionId",
   titlePropertyApiName: "title",
-  properties: { sessionId: string, botId: string, title: string, state: string, lifetime: string },
+  properties: { sessionId: string, botId: string, title: string, state: string, lifetime: string, savedId: { type: "string", nullable: true } },
 });
 export const resource = defineObject({
   apiName: "HomeSessionResource",
@@ -80,4 +80,22 @@ export const capabilities = defineLink({
   one: { object: session, metadata: { apiName: "capabilities" } },
   toMany: { object: capability, metadata: { apiName: "session" } },
   manyForeignKeyProperty: "sessionId",
+});
+
+// Metadata is projected only while browsing explicitly saved conversations.
+// A saved id identifies a snapshot. It is never a live session or an execution grant.
+export const saved = defineObject({
+  apiName: "HomeSavedSession", displayName: "Saved session", pluralDisplayName: "Saved sessions",
+  description: "A revision of a local Android user's saved conversation. Content remains in the encrypted vault.",
+  primaryKeyPropertyApiName: "savedId", titlePropertyApiName: "title",
+  properties: {
+    savedId: string, title: string, revision: string,
+    savedAt: { type: "timestamp" }, tabCount: { type: "integer" },
+  },
+});
+export const reopened = defineLink({
+  apiName: "saved-session-reopens",
+  one: { object: saved, metadata: { apiName: "reopenedSessions" } },
+  toMany: { object: session, metadata: { apiName: "savedSource" } },
+  manyForeignKeyProperty: "savedId",
 });

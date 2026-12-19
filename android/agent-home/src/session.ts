@@ -29,6 +29,7 @@ export type Session = {
   draft: string;
   selected?: string;
   watching: boolean;
+  saved?: import('./snapshot.ts').SavedRef;
 };
 export const create = (id: string, botId = "manimani"): Session => ({
   sessionId: id,
@@ -107,6 +108,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       botId: s.botId,
       title: s.title,
       lifetime: "webview",
+      ...(s.saved ? {savedId:s.saved.savedId} : {}),
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
     })),
     HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, ...ref }) => ref)),
@@ -232,7 +234,7 @@ export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
 export function ask(s: Session, prompt: string, apps: App[], agenda: string[], chosen?: App) {
   const text = prompt.trim().slice(0, 1500);
   if (!text) return;
-  if (!s.turns.some((t) => t.by === "me")) s.title = Array.from(text).slice(0, 28).join("");
+  if (!s.saved && !s.turns.some((t) => t.by === "me")) s.title = Array.from(text).slice(0, 28).join("");
   s.turns.push({ by: "me", text });
   s.draft = "";
   const say = (text: string, ref?: string) => { s.turns.push({ by: "assistant", text, ref }); };

@@ -6,7 +6,7 @@ const instruction = "Manimani として次の依頼を一つの操作に分類�
 export const planPrompt = (input: string) => instruction + "\n" + input.trim();
 export function beginPlan(s: Session, input: string) {
   const text = input.trim();
-  if (!s.turns.some((t) => t.by === "me")) s.title = Array.from(text).slice(0, 28).join("");
+  if (!s.saved && !s.turns.some((t) => t.by === "me")) s.title = Array.from(text).slice(0, 28).join("");
   s.turns.push({ by: "me", text });
   s.draft = "";
 }

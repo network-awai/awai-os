@@ -21,7 +21,7 @@ import {
   type Session,
 } from "./session.ts";
 
-// Volatile while the unlocked Home renderer lives. No cross-origin, native or web storage.
+// This live book is volatile. A separate explicit native snapshot never carries grants.
 // Host refresh and the Android Apps page can remount the React root.
 declare global {
   interface Window {
@@ -71,7 +71,7 @@ function History({ onSelect, selected }: { onSelect: (id: string) => void; selec
         <button key={s.sessionId} aria-current={selected === s.sessionId} onClick={() => onSelect(s.sessionId)}>
           <span>{s.title}</span>
           <small>
-            {s.state === "needs-you" ? "確認待ち" : "Manimani"} ·{" "}
+            {s.state === "needs-you" ? "確認待ち" : s.savedId ? "保存あり" : "Manimani"} ·{" "}
             {files.filter((f) => f.sessionId === s.sessionId).length} 件
           </small>
         </button>
@@ -386,13 +386,21 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           />{" "}
           変更時に一覧をまとめる
         </label>
-        <SavedConversation key={s.sessionId} session={s} busy={busy} reopen={raw => {
-          const restored = restore(raw, "home-" + book.next++);
-          if (!restored) return false;
-          book.items.push(restored);
-          select(restored.sessionId);
-          return true;
-        }} />
+        <SavedConversation key={s.sessionId} session={s} busy={busy} changed={refresh}
+          forget={id => {
+            for (const item of book.items) if (item.saved?.savedId === id) delete item.saved;
+            refresh();
+          }}
+          reopen={(ref,raw) => {
+            const live = book.items.find(item => item.saved?.savedId === ref.savedId);
+            if (live) { select(live.sessionId); return true; }
+            const restored = restore(raw, "home-" + book.next++);
+            if (!restored) return false;
+            restored.saved = {savedId:ref.savedId, revision:ref.revision};
+            book.items.push(restored);
+            select(restored.sessionId);
+            return true;
+          }} />
         <small>保存していない会話は Home の終了時に消えます</small>
       </aside>
       {page === "apps" ? (

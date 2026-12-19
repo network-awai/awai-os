@@ -28,3 +28,4 @@ export const HomeSession = def("HomeSession", "sessionId");
 export const HomeSessionResource = def("HomeSessionResource", "resourceId");
 export const HomeSessionStep = def("HomeSessionStep", "stepId");
 export const HomeSessionCapability = def("HomeSessionCapability", "capabilityId");
+export const HomeSavedSession = def("HomeSavedSession", "savedId");

@@ -232,3 +232,46 @@ test("encrypted store payload omits imported files and grants, restore creates f
  assert.equal(restore(null,"invalid"),null);
  assert.equal(restore('{"version":1,"assets":[{"kind":"app"}],"turns":[],"title":"a"}',"a"),null);
 });
+
+import {catalog, matchesTitle, storeSession, type Vault} from "../src/snapshot.ts";
+import {HomeSavedSession} from "../src/ontology.ts";
+test("saved conversation index orders by time, normalizes search and exposes only metadata in OSDK", async()=>{
+  const a={savedId:"legacy",revision:"legacy",title:"Ａｗａｉ 一覧",savedAt:1,tabCount:2,content:"private-body"};
+  const b={...a,savedId:"two",revision:"v2",title:"読書ノート",savedAt:2};
+  for (const raw of [null,"{}",JSON.stringify([a,a]),JSON.stringify([{...b,tabCount:-1}])])
+    assert.equal(catalog(raw),null);
+  const entries=catalog(JSON.stringify([a,b]))!;
+  assert.deepEqual(entries.map(e=>e.savedId),["two","legacy"]);
+  assert.ok(matchesTitle(a.title," awai "));
+  assert.ok(!matchesTitle(b.title,"awai"));
+  assert.ok(!JSON.stringify(entries).includes("private-body"));
+  const engine=new HomeEngine({},[],{},entries);
+  const client=createClient(HOME_OSDK_URL, HOME_ONTOLOGY_RID, async()=>"local",undefined,engine.fetch);
+  const rows=(await client(HomeSavedSession).fetchPage()).data;
+  assert.deepEqual(rows.map(e=>e.$primaryKey),["two","legacy"]);
+  assert.ok(!JSON.stringify(rows).includes("private-body"));
+});
+test("failed save or stale revision cannot relabel the live session or change the other conversation",()=>{
+  const a=create("a"), b=create("b");
+  let updated=false;
+  const vault:Vault={
+    open:()=>null, remove:()=>false, summaries:()=>null,
+    put(id,revision,raw){
+      assert.equal(restore(raw,"check")?.title,id?"メモ":"読書");
+      if(!id && !revision)return JSON.stringify({savedId:"id",revision:"first"});
+      if(id==="id" && revision==="first" && !updated){ updated=true; return JSON.stringify({savedId:"id",revision:"second"}); }
+      return null;
+    }
+  };
+  assert.equal(storeSession(vault,a," "),false);
+  assert.ok(storeSession(vault,a," 読書 "));
+  const old=a.saved;
+  assert.ok(storeSession(vault,a,"メモ",old));
+  assert.equal(storeSession(vault,a,"メモ",old),false);
+  assert.equal(storeSession({...vault,put:()=>null},a,"失敗",a.saved),false);
+  assert.deepEqual(a.saved,{savedId:"id",revision:"second"});
+  assert.equal(a.title,"メモ");
+  assert.equal(b.saved,undefined);
+  assert.equal(project([a,b]).HomeSession[0].savedId,"id");
+  assert.equal(project([a,b]).HomeSession[1].savedId,undefined);
+});

@@ -17,10 +17,16 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** One explicit snapshot per Android user. No grant, history of commands or automatic restore. */
+import java.util.UUID;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Explicit conversation snapshots for the current Android user. No grant, history of commands or automatic restore. */
 public final class SessionVault {
     private static final String KEY = "awai.home.snapshot.v1";
     private static final int LIMIT = 262144;
+    private static final int CATALOG_LIMIT = 4 * 1024 * 1024;
+    private static final Object LOCK = new Object();
     private final Context app;
     private final AtomicFile file;
     public SessionVault(Context context) {
@@ -45,46 +51,123 @@ public final class SessionVault {
         kg.init(builder.build());
         return kg.generateKey();
     }
-    @JavascriptInterface public synchronized boolean exists() { return unlocked() && file.getBaseFile().exists(); }
-    @JavascriptInterface public synchronized boolean save(String text, boolean replace) {
-        if (!unlocked() || text == null || text.length() > LIMIT || (exists() && !replace)) return false;
-        FileOutputStream out = null;
+    // The original key and file name are retained to open v1 snapshots in place.
+    // Reading the catalog never rewrites v1 or replaces an unreadable store.
+    private JSONObject read() throws Exception {
+        if (!unlocked()) throw new IllegalStateException();
+        if (!file.getBaseFile().exists()) return new JSONObject();
+        if (file.getBaseFile().length() > CATALOG_LIMIT + 28) throw new IllegalStateException();
+        byte[] bytes = file.readFully();
+        if (bytes.length < 28 || bytes.length > CATALOG_LIMIT + 28) throw new IllegalStateException();
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.DECRYPT_MODE, key(false), new GCMParameterSpec(128, Arrays.copyOf(bytes, 12)));
+        JSONObject data = new JSONObject(new String(c.doFinal(bytes,12,bytes.length-12), StandardCharsets.UTF_8));
+        if (!unlocked()) throw new IllegalStateException();
+        if (data.getInt("version") == 1) {
+            JSONObject legacy = new JSONObject().put("revision","legacy")
+                .put("savedAt",file.getBaseFile().lastModified()).put("content",data);
+            return new JSONObject().put("legacy",legacy);
+        }
+        if (data.getInt("version") != 2) throw new IllegalStateException();
+        return data.getJSONObject("entries");
+    }
+
+    private boolean write(JSONObject entries) throws Exception {
+        byte[] clear = new JSONObject().put("version",2).put("entries",entries)
+            .toString().getBytes(StandardCharsets.UTF_8);
+        if (clear.length > CATALOG_LIMIT || !unlocked()) return false;
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.ENCRYPT_MODE, key(true));
+        byte[] enc = c.doFinal(clear), iv = c.getIV();
+        if (iv.length != 12 || !unlocked()) return false;
+        FileOutputStream out = file.startWrite();
         try {
-            byte[] clear = text.getBytes(StandardCharsets.UTF_8);
-            if (clear.length > LIMIT) return false;
-            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.ENCRYPT_MODE, key(true));
-            byte[] enc = c.doFinal(clear), iv = c.getIV();
-            if (iv.length != 12 || !unlocked()) return false;
-            out = file.startWrite();
-            out.write(iv); out.write(enc);
+            out.write(iv);
+            out.write(enc);
             file.finishWrite(out);
-            out = null;
-            return text.equals(load());
-        } catch (Exception e) {
-            if (out != null) file.failWrite(out);
-            return false;
+        } catch (Exception failure) {
+            file.failWrite(out);
+            throw failure;
+        }
+        return true;
+    }
+
+    private static JSONObject find(JSONObject entries, String id, String revision) throws Exception {
+        JSONObject current = entries.getJSONObject(id);
+        if (!current.getString("revision").equals(revision)) throw new IllegalStateException();
+        return current;
+    }
+
+    // Only the saved-list UI reads summaries. No prompt, body, step or grant is returned here.
+    @JavascriptInterface public String summaries() {
+        synchronized (LOCK) {
+            try {
+                JSONObject entries = read();
+                JSONArray result = new JSONArray();
+                for (java.util.Iterator<String> ids = entries.keys(); ids.hasNext();) {
+                    String id = ids.next();
+                    JSONObject entry = entries.getJSONObject(id);
+                    JSONObject content = entry.getJSONObject("content");
+                    result.put(new JSONObject().put("savedId",id).put("revision",entry.getString("revision"))
+                        .put("title",content.getString("title")).put("savedAt",entry.getLong("savedAt"))
+                        .put("tabCount",content.getJSONArray("assets").length()));
+                }
+                return unlocked() ? result.toString() : null;
+            } catch (Exception refused) { return null; }
         }
     }
-    @JavascriptInterface public synchronized String load() {
-        if (!unlocked() || file.getBaseFile().length() > LIMIT + 28) return null;
-        try {
-            byte[] bytes = file.readFully();
-            if (bytes.length < 28 || bytes.length > LIMIT + 28) return null;
-            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.DECRYPT_MODE, key(false), new GCMParameterSpec(128, Arrays.copyOf(bytes, 12)));
-            String text = new String(c.doFinal(bytes, 12, bytes.length - 12), StandardCharsets.UTF_8);
-            return unlocked() ? text : null;
-        } catch (Exception e) { return null; }
+
+    @JavascriptInterface public String open(String id, String revision) {
+        synchronized (LOCK) {
+            try {
+                JSONObject entry = find(read(),id,revision);
+                return unlocked() ? entry.getJSONObject("content").toString() : null;
+            } catch (Exception refused) { return null; }
+        }
     }
-    @JavascriptInterface public synchronized boolean forget() {
-        if (!unlocked()) return false;
-        try {
-            file.delete();
-            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-            ks.load(null);
-            ks.deleteEntry(KEY);
-            return !file.getBaseFile().exists() && !ks.containsAlias(KEY);
-        } catch (Exception unavailable) { return false; }
+
+    // Empty id creates a new entry. A stale edit cannot resurrect a deleted entry.
+    @JavascriptInterface public String put(String id, String expected, String text) {
+        synchronized (LOCK) {
+            try {
+                if (id == null || expected == null || text == null || text.length() > LIMIT
+                    || text.getBytes(StandardCharsets.UTF_8).length > LIMIT) return null;
+                JSONObject data = new JSONObject(text);
+                if (data.getInt("version") != 1 || data.getString("title").length() > 256 ||
+                    !data.has("selected") || data.optJSONArray("assets") == null || data.optJSONArray("turns") == null)
+                    return null;
+                JSONObject entries = read();
+                if (id.isEmpty()) {
+                    if (!expected.isEmpty()) return null;
+                    id = UUID.randomUUID().toString();
+                } else {
+                    find(entries,id,expected);
+                }
+                String revision = UUID.randomUUID().toString();
+                entries.put(id,new JSONObject().put("revision",revision)
+                    .put("savedAt",System.currentTimeMillis()).put("content",data));
+                if (!write(entries)) return null;
+                find(read(),id,revision);
+                return new JSONObject().put("savedId",id).put("revision",revision).toString();
+            } catch (Exception refused) { return null; }
+        }
+    }
+
+    @JavascriptInterface public boolean remove(String id, String expected) {
+        synchronized (LOCK) {
+            try {
+                JSONObject entries = read();
+                find(entries,id,expected);
+                entries.remove(id);
+                if (entries.length() > 0) return write(entries) && !read().has(id);
+                if (!unlocked()) return false;
+                file.delete();
+                if (file.getBaseFile().exists()) return false;
+                KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+                ks.load(null);
+                ks.deleteEntry(KEY);
+                return !ks.containsAlias(KEY);
+            } catch (Exception refused) { return false; }
+        }
     }
 }
