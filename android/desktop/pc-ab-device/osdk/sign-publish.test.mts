@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
-  Audit, DELEGATED_KEYS, bootGateReasons, fleetBootObservations, isPilotKey, isRehearsalBuild, PATHS, REHEARSAL, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus,
+  Audit, DELEGATED_KEYS, bootGateReasons, fleetBootObservations, unshippableReasons, isPilotKey, isRehearsalBuild, PATHS, REHEARSAL, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus,
   parseFlags, parseVbmeta, pilotAssetUrl, readLedger, realSys, validate, wholeFileDigest, type Sys,
 } from "./sign-publish.mts";
 import { flagsFromHelp } from "./script-actions.mts";
@@ -146,13 +146,13 @@ test("sign-ota-manifest refuses a Keychain key that is not release-2026-12 and w
   const { privateKey } = generateKeyPairSync("ed25519");
   const sys = fakeSys({ keyPem: privateKey.export({ format: "pem", type: "pkcs8" }).toString() });
   const ctx = { sys, audit, repo: REPO_ROOT };
-  const v = await validate(ctx, "sign-ota-manifest", { manifest, build: "1796450142" });
+  const v = await validate(ctx, "sign-ota-manifest", { manifest, build: "1796450143" });
   assert.equal(v.decision, "allow-validate-only", v.reasons.join());
   const r = await execute(ctx, v.runId, v.receipt);
   assert.equal(r.state, "failed");
   assert.match(r.summary, /does not match release-2026-12/);
   assert.equal(existsSync(manifest + ".sig"), false);
-  const missing = await validate({ ...ctx, sys: fakeSys({ keychain: false }) }, "sign-ota-manifest", { manifest, build: "1796450142" });
+  const missing = await validate({ ...ctx, sys: fakeSys({ keychain: false }) }, "sign-ota-manifest", { manifest, build: "1796450143" });
   assert.ok(missing.reasons.includes("manifest-key-not-in-keychain"));
 });
 
@@ -161,7 +161,7 @@ test("sign-efi is owner-gated: execute without an approval reference is refused"
   const efi = join(dir, "in.efi"); writeFileSync(efi, "efi");
   const signer = join(dir, "osslsigncode"); writeFileSync(signer, "");
   const ctx = { sys: fakeSys(), audit, repo: REPO_ROOT };
-  const v = await validate(ctx, "sign-efi", { osslsigncode: signer, input: efi, inputSha256: sha("efi"), out: join(dir, "out.efi"), build: "1796450142" }, { issueKey: "AWAI-4316" });
+  const v = await validate(ctx, "sign-efi", { osslsigncode: signer, input: efi, inputSha256: sha("efi"), out: join(dir, "out.efi"), build: "1796450143" }, { issueKey: "AWAI-4316" });
   assert.equal(v.decision, "allow-validate-only", v.reasons.join());
   assert.equal(v.requiresOwner, true);
   assert.equal(v.humanSteps[0].completionSignal.kind, "file-appears");
@@ -471,4 +471,11 @@ test("boot gate: an OTA offer needs a VM boot of its target-files that reached b
   assert.ok(offer.reasons.includes("no-vm-boot-completed-for-target-files"), offer.reasons.join());
   const withdraw = await validate(ctx, "publish-index", { device: "Generic_x86_64", incr: "1796450143", build: "1796450143", withdraw: "true" });
   assert.ok(!withdraw.reasons.some((r) => r.includes("boot")), withdraw.reasons.join());
+});
+
+test("unshippable builds: 1796450140 to 1796450142 get no manifest, asset or offer (AWAI-4332)", () => {
+  for (const b of ["1796450140", "1796450141", "1796450142"]) assert.deepEqual(unshippableReasons(b), [`build-unshippable:${b}`]);
+  assert.deepEqual(unshippableReasons("1796450138"), []);
+  assert.deepEqual(unshippableReasons("1796450143"), []);
+  assert.deepEqual(unshippableReasons(undefined), []);
 });
