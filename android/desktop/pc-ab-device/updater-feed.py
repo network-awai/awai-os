@@ -68,13 +68,15 @@ RELEASE_PATCHES = (
     "updater-ab-auto-resume.patch",
     "updater-signed-release-manifest.patch",
     "updater-restart-deadline.patch",
+    "updater-unattended.patch",
 )
-# A configured checkout passes the reverse check of these. The restart-deadline patch edits lines that
-# default-on, ab-auto-resume and signed-release-manifest add, so its passing check proves those too.
+# A configured checkout passes the reverse check of these. The unattended patch edits lines that
+# restart-deadline adds, which in turn edits lines that default-on, ab-auto-resume and
+# signed-release-manifest add, so its passing check proves those too.
 RELEASE_PROOF = (
     "updater-generic-auto-maintenance.patch",
     "updater-current-local-build.patch",
-    "updater-restart-deadline.patch",
+    "updater-unattended.patch",
 )
 
 
@@ -102,31 +104,19 @@ def release_missing(checkout):
     return missing
 
 
-def configure_release(checkout, url):
-    revision = UPDATER_REVISION
-    git = ["git", "-C", str(checkout)]
-    actual = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
-    if actual != revision:
-        raise ValueError("unexpected Updater source revision")
-    patch_dir = Path(__file__).resolve().parent / "patches"
-    apply = [*git, "apply", "--unidiff-zero"]
+
+def configure_release_chain(apply, patch_dir, restart_deadline, unattended):
+    """The patches a checkout without the restart deadline still needs, in order."""
     generic = str(patch_dir / "updater-generic-auto-maintenance.patch")
     maintenance = str(patch_dir / "updater-pc-maintenance.patch")
-    # Applied last: it edits lines the maintenance patch adds, so once it is in, the
-    # reverse checks of the earlier patches no longer pass.
+    # Applied after the maintenance patch: it edits lines that patch adds, so once it is in,
+    # the reverse checks of the earlier patches no longer pass.
     default_on = str(patch_dir / "updater-pc-default-on.patch")
     current_build = str(patch_dir / "updater-current-local-build.patch")
-    # AWAI-4295: resume an A/B apply cut off by a reboot; applied after all the others.
+    # AWAI-4295: resume an A/B apply cut off by a reboot.
     auto_resume = str(patch_dir / "updater-ab-auto-resume.patch")
-    # AWAI-4294: use only offers whose signed release manifest pins the offered ZIP; applied last.
+    # AWAI-4294: use only offers whose signed release manifest pins the offered ZIP.
     signed_manifest = str(patch_dir / "updater-signed-release-manifest.patch")
-    # AWAI-4295: restart notice, defer and deadline; applied after the signed manifest check.
-    restart_deadline = str(patch_dir / "updater-restart-deadline.patch")
-    if subprocess.run([*apply, "--reverse", "--check", restart_deadline],
-                      capture_output=True).returncode == 0:
-        configure(checkout, url)
-        return
-
     has_default_on = subprocess.run([*apply, "--reverse", "--check", default_on],
                                     capture_output=True).returncode == 0
     has_current_build = subprocess.run([*apply, "--reverse", "--check", current_build],
@@ -157,6 +147,32 @@ def configure_release(checkout, url):
     if not has_signed_manifest:
         pending.append(signed_manifest)
     pending.append(restart_deadline)
+    pending.append(unattended)
+    return pending
+
+
+def configure_release(checkout, url):
+    revision = UPDATER_REVISION
+    git = ["git", "-C", str(checkout)]
+    actual = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+    if actual != revision:
+        raise ValueError("unexpected Updater source revision")
+    patch_dir = Path(__file__).resolve().parent / "patches"
+    apply = [*git, "apply", "--unidiff-zero"]
+    # AWAI-4295: restart notice, defer and deadline; applied after the signed manifest check.
+    restart_deadline = str(patch_dir / "updater-restart-deadline.patch")
+    # AWAI-4296: unattended updates (power-save allowlist, expedited resume, exact restart timer,
+    # no failure notice for an interrupted apply); applied after the restart deadline.
+    unattended = str(patch_dir / "updater-unattended.patch")
+    if subprocess.run([*apply, "--reverse", "--check", unattended],
+                      capture_output=True).returncode == 0:
+        configure(checkout, url)
+        return
+    if subprocess.run([*apply, "--reverse", "--check", restart_deadline],
+                      capture_output=True).returncode == 0:
+        pending = [unattended]
+    else:
+        pending = configure_release_chain(apply, patch_dir, restart_deadline, unattended)
 
     applied = []
     try:

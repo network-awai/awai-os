@@ -527,6 +527,35 @@ javac -d "$OUT" "$UPDATER/app/src/main/java/org/lineageos/updater/controller/AbR
 java -cp "$OUT" org.lineageos.updater.controller.AbResumePolicyCheck
 ```
 
+`updater-unattended.patch` (AWAI-4296, applied last) removes the waits that
+test 6 on the 7735HS found:
+
+- **Scheduling.** The Updater installs a sysconfig file,
+  `system_ext/etc/sysconfig/sysconfig_awai_updater.xml`, that puts it on the
+  power-save allowlist. JobScheduler then runs its DEFAULT-priority jobs when
+  they are due: the periodic check, the follow-up, the resume and the restart
+  check. Without it, each job also waited in the flexibility window (up to
+  about 40 minutes in test 6). The jobs also run in Doze. The resume and the
+  restart check are also expedited work.
+- **Restart timer.** The restart alarm is exact (`setExactAndAllowWhileIdle`;
+  the Updater holds `SCHEDULE_EXACT_ALARM` through its platform signature), so
+  the final warning comes 15 minutes before the deadline. Before, the alarm
+  could fire up to one hour late.
+- **Failure notice.** An apply cut off by a reboot no longer posts "update
+  failed" at boot, because it will resume. A resumed or applied update clears an
+  earlier failure notice.
+- **Streaming switch.** Automatic PC maintenance no longer depends on the
+  streaming switch. The maintenance worker always streams; the switch affects
+  only manual installs. Before, turning streaming off silently stopped
+  maintenance while its switch still showed on.
+
+The resume still starts after the first unlock, not before. Its state is in
+credential-encrypted storage, which stays locked until the first unlock: the
+resume marker and attempts (SharedPreferences), the stored offer (Room), the
+preferences (DataStore) and WorkManager's database. Resuming before unlock
+would move update state out of the user's FBE key and need a data migration.
+That is a separate decision. After the unlock the resume runs at once.
+
 Check the final signed A/B target-files against the SHA-256 and root AVB public
 key from the signing record. Use Android SDK build-tools `aapt2` and the build's
 AOSP `avbtool` on PATH.

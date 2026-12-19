@@ -1,0 +1,209 @@
+diff --git a/app/Android.bp b/app/Android.bp
+index 2cbfcf9..82e86e5 100644
+--- a/app/Android.bp
++++ b/app/Android.bp
+@@ -89,10 +89,20 @@ android_app {
+     },
+ 
+     required: [
+-        "default-permissions_org.lineageos.updater"
++        "default-permissions_org.lineageos.updater",
++        "sysconfig_awai_updater",
+     ],
+ }
+ 
++// AWAI-4296: power-save allowlist for the updater.
++prebuilt_etc {
++    name: "sysconfig_awai_updater",
++    system_ext_specific: true,
++    sub_dir: "sysconfig",
++    src: "sysconfig_awai_updater.xml",
++    filename_from_src: true,
++}
++
+ prebuilt_etc {
+     name: "default-permissions_org.lineageos.updater",
+     system_ext_specific: true,
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 1cfa4d1..67e004b 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -16,6 +16,7 @@
+     <uses-permission android:name="android.permission.REBOOT" />
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+     <uses-permission android:name="android.permission.RECOVERY" />
++    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+     <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND" />
+     <uses-permission android:name="android.permission.WAKE_LOCK" />
+     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+diff --git a/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java b/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
+index f8fff66..2b6253b 100644
+--- a/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
++++ b/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
+@@ -71,8 +71,10 @@ public class UpdaterReceiver extends BroadcastReceiver {
+                 context.startService(cleanupIntent);
+             }
+ 
++            // AWAI-4296: an A/B apply cut off by the reboot resumes; it has not failed.
+             if (!pref.getBoolean(Constants.PREF_INSTALL_NOTIFIED, false)
+-                    && !isUpdateSuccessful(context)) {
++                    && !isUpdateSuccessful(context)
++                    && !UpdaterService.hasInterruptedAbInstall(context)) {
+                 pref.edit().putBoolean(Constants.PREF_INSTALL_NOTIFIED, true).apply();
+                 long installTimestamp = pref.getLong(Constants.PREF_INSTALL_NEW_TIMESTAMP, 0);
+                 ((UpdaterApplication) context.getApplicationContext()).getNotificationHelper()
+diff --git a/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java b/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
+index 3e45d2b..e388b3a 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
++++ b/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
+@@ -376,6 +376,8 @@ class ABUpdateInstaller {
+             return false;
+         }
+         Log.i(TAG, "An A/B apply was interrupted by a reboot");
++        ((UpdaterApplication) mContext.getApplicationContext()).getNotificationHelper()
++                .cancelUpdateFailedNotification();
+         new Thread(() -> resumeInterrupted(downloadId), "UpdaterAbResume").start();
+         return true;
+     }
+diff --git a/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt b/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
+index 7b4cf07..df0b2cf 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
++++ b/app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt
+@@ -151,6 +151,7 @@ object PcMaintenance {
+         val remindAt = storage.getLong(RESTART_REMIND_AT, now)
+         val idle = canMaintain(application)
+         val notifications = application.notificationHelper
++        notifications.cancelUpdateFailedNotification()
+         val prefs = application.userPreferencesRepository
+         when (RebootSchedule.decide(now, deadline, remindAt, warning, idle)) {
+             RebootSchedule.Action.REBOOT -> {
+@@ -177,7 +178,14 @@ object PcMaintenance {
+     /** The restart timer, independent of the follow-up checks and their backoff. */
+     private fun setRestartAlarm(context: Context, at: Long) {
+         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, restartAlarm(context))
++        // AWAI-4296: exact, so the final warning is not late. Updater holds SCHEDULE_EXACT_ALARM
++        // (platform signature) and is on the power-save allowlist, which also exempts it.
++        if (alarms.canScheduleExactAlarms()) {
++            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, restartAlarm(context))
++        } else {
++            Log.w(TAG, "Exact alarms not allowed; the restart timer may be late")
++            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, restartAlarm(context))
++        }
+     }
+ 
+     private fun restartAlarm(context: Context) = PendingIntent.getBroadcast(
+diff --git a/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt b/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
+index e6a1838..d73c760 100644
+--- a/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
++++ b/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
+@@ -54,9 +54,10 @@ class UserPreferencesRepository(context: Context) {
+     }
+ 
+     suspend fun canRunAutomaticPcMaintenance(): Boolean = userPreferencesFlow.map {
++        // AWAI-4296: the maintenance worker always streams, so the streaming switch (manual
++        // installs) does not turn it off.
+         it[UserPreferencesKeys.AUTOMATIC_PC_MAINTENANCE] != false &&
+-                it[UserPreferencesKeys.PERIODIC_CHECK_ENABLED] != false &&
+-                it[UserPreferencesKeys.STREAM_UPDATES] != false
++                it[UserPreferencesKeys.PERIODIC_CHECK_ENABLED] != false
+     }.first()
+ 
+     suspend fun setAutomaticPcMaintenance(enabled: Boolean) {
+diff --git a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
+index 4a8d106..dc0fc76 100644
+--- a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
++++ b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
+@@ -162,6 +162,11 @@ class NotificationHelper(context: Context) {
+         notificationManager.notify(ID_RESTART, builder.build())
+     }
+ 
++    /** AWAI-4296: the update is resuming or applied, so an earlier failure notice is stale. */
++    fun cancelUpdateFailedNotification() {
++        notificationManager.cancel(ID_INSTALL_ERROR)
++    }
++
+     fun cancelRestartNotification() {
+         notificationManager.cancel(ID_RESTART)
+     }
+diff --git a/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt b/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
+index e4731bc..f9f6128 100644
+--- a/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
++++ b/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
+@@ -98,7 +98,7 @@ private fun PreferencesContent(
+                 override val summary = { summaryText }
+                 override val checked = { automaticPcMaintenance }
+                 override val changeable = {
+-                    automaticPcMaintenance || (periodicCheckEnabled && streamUpdates)
++                    automaticPcMaintenance || periodicCheckEnabled
+                 }
+                 override val onCheckedChange: (Boolean) -> Unit = { value ->
+                     coroutineScope.launch { repository.setAutomaticPcMaintenance(value) }
+diff --git a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
+index 1cdb80b..c6767a2 100644
+--- a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
++++ b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
+@@ -14,6 +14,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
+ import androidx.work.ExistingWorkPolicy
+ import androidx.work.NetworkType
+ import androidx.work.OneTimeWorkRequestBuilder
++import androidx.work.OutOfQuotaPolicy
+ import androidx.work.PeriodicWorkRequestBuilder
+ import androidx.work.WorkManager
+ import androidx.work.WorkerParameters
+@@ -120,6 +121,7 @@ class UpdatesCheckWorker(
+         fun scheduleInterruptedResume(context: Context) {
+             val request = OneTimeWorkRequestBuilder<UpdatesCheckWorker>()
+                 .setInputData(workDataOf(RESUME_INTERRUPTED to true))
++                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 20.minutes.toJavaDuration())
+                 .setConstraints(networkConstraints)
+                 .build()
+@@ -135,6 +137,7 @@ class UpdatesCheckWorker(
+         fun scheduleRestartCheck(context: Context) {
+             val request = OneTimeWorkRequestBuilder<UpdatesCheckWorker>()
+                 .setInputData(workDataOf(RESTART_CHECK to true))
++                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10.minutes.toJavaDuration())
+                 .setConstraints(networkConstraints)
+                 .build()
+diff --git a/app/src/main/res/values-ja/strings.xml b/app/src/main/res/values-ja/strings.xml
+index 9328873..a90f68a 100644
+--- a/app/src/main/res/values-ja/strings.xml
++++ b/app/src/main/res/values-ja/strings.xml
+@@ -131,5 +131,5 @@
+     <string name="local_update_import_failure">ローカルアップデートのインポートに失敗しました</string>
+     <string name="local_update_name">ローカルアップデート</string>
+     <string name="menu_automatic_pc_maintenance">PC の自動メンテナンス</string>
+-    <string name="menu_automatic_pc_maintenance_summary">従量制でない回線と外部電源を使い、画面が消えている間に Awai の更新と再起動を行います。定期確認とストリーミング更新が必要です。</string>
++    <string name="menu_automatic_pc_maintenance_summary">従量制でない回線と外部電源を使い、画面が消えている間に Awai の更新と再起動を行います。定期確認が必要です。</string>
+ </resources>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 6695666..ca14d48 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -192,5 +192,5 @@
+     <string name="local_update_import_failure">Failed to import local update</string>
+     <string name="local_update_name">Local update</string>
+     <string name="menu_automatic_pc_maintenance">Automatic PC maintenance</string>
+-    <string name="menu_automatic_pc_maintenance_summary">Apply Awai updates over an unmetered connection on external power, and restart while the screen is off. Requires scheduled checks and streaming updates.</string>
++    <string name="menu_automatic_pc_maintenance_summary">Apply Awai updates over an unmetered connection on external power, and restart while the screen is off. Requires scheduled checks.</string>
+ </resources>
+diff --git a/app/sysconfig_awai_updater.xml b/app/sysconfig_awai_updater.xml
+new file mode 100644
+index 0000000..40d855f
+--- /dev/null
++++ b/app/sysconfig_awai_updater.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The Awai Network Project
++     SPDX-License-Identifier: Apache-2.0
++
++     AWAI-4296: the system updater runs its checks, the resume of an interrupted apply and the
++     restart timer when due. On the power-save allowlist its jobs are not held in the
++     JobScheduler flexibility window or by Doze, and its restart alarm is exact.
++-->
++<config>
++    <allow-in-power-save package="org.lineageos.updater" />
++</config>
