@@ -69,6 +69,7 @@ RELEASE_PATCHES = (
     "updater-signed-release-manifest.patch",
     "updater-restart-deadline.patch",
     "updater-unattended.patch",
+    "updater-boot-report.patch",
 )
 # A configured checkout passes the reverse check of these. The unattended patch edits lines that
 # restart-deadline adds, which in turn edits lines that default-on, ab-auto-resume and
@@ -77,6 +78,8 @@ RELEASE_PROOF = (
     "updater-generic-auto-maintenance.patch",
     "updater-current-local-build.patch",
     "updater-unattended.patch",
+    # Adds new files and lines of its own; its reverse check proves only itself.
+    "updater-boot-report.patch",
 )
 
 
@@ -164,15 +167,20 @@ def configure_release(checkout, url):
     # AWAI-4296: unattended updates (power-save allowlist, expedited resume, exact restart timer,
     # no failure notice for an interrupted apply); applied after the restart deadline.
     unattended = str(patch_dir / "updater-unattended.patch")
-    if subprocess.run([*apply, "--reverse", "--check", unattended],
+    # AWAI-4332: one boot report per boot, sent before the first unlock; applied last.
+    boot_report = str(patch_dir / "updater-boot-report.patch")
+    if subprocess.run([*apply, "--reverse", "--check", boot_report],
                       capture_output=True).returncode == 0:
         configure(checkout, url)
         return
-    if subprocess.run([*apply, "--reverse", "--check", restart_deadline],
+    if subprocess.run([*apply, "--reverse", "--check", unattended],
                       capture_output=True).returncode == 0:
-        pending = [unattended]
+        pending = [boot_report]
+    elif subprocess.run([*apply, "--reverse", "--check", restart_deadline],
+                        capture_output=True).returncode == 0:
+        pending = [unattended, boot_report]
     else:
-        pending = configure_release_chain(apply, patch_dir, restart_deadline, unattended)
+        pending = [*configure_release_chain(apply, patch_dir, restart_deadline, unattended), boot_report]
 
     applied = []
     try:

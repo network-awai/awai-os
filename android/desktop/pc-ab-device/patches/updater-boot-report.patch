@@ -1,0 +1,274 @@
+diff --git a/app/org.lineageos.updater.xml b/app/org.lineageos.updater.xml
+index 0d3ced7..5be2b39 100644
+--- a/app/org.lineageos.updater.xml
++++ b/app/org.lineageos.updater.xml
+@@ -7,6 +7,7 @@
+     <privapp-permissions package="org.lineageos.updater">
+         <permission name="android.permission.ACCESS_CACHE_FILESYSTEM"/>
+         <permission name="android.permission.MANAGE_USERS" />
++        <permission name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
+         <permission name="android.permission.REBOOT"/>
+         <permission name="android.permission.RECOVERY"/>
+         <permission name="android.permission.SCHEDULE_EXACT_ALARM"/>
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 67e004b..52d96e4 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -13,6 +13,7 @@
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+     <uses-permission android:name="android.permission.INTERNET" />
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
++    <uses-permission android:name="android.permission.READ_PRIVILEGED_PHONE_STATE" />
+     <uses-permission android:name="android.permission.REBOOT" />
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+     <uses-permission android:name="android.permission.RECOVERY" />
+@@ -72,6 +73,22 @@
+                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
+             </intent-filter>
+         </receiver>
++
++        <!-- AWAI-4332: boot report before the first unlock (device-encrypted storage only) -->
++        <receiver
++            android:name=".bootreport.BootReportReceiver"
++            android:directBootAware="true"
++            android:exported="false">
++            <intent-filter>
++                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
++                <action android:name="android.intent.action.BOOT_COMPLETED"/>
++            </intent-filter>
++        </receiver>
++        <service
++            android:name=".bootreport.BootReportJobService"
++            android:directBootAware="true"
++            android:exported="false"
++            android:permission="android.permission.BIND_JOB_SERVICE" />
+     </application>
+ 
+ </manifest>
+diff --git a/app/src/main/java/org/lineageos/updater/bootreport/BootReport.java b/app/src/main/java/org/lineageos/updater/bootreport/BootReport.java
+new file mode 100644
+index 0000000..3b2b870
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/bootreport/BootReport.java
+@@ -0,0 +1,116 @@
++/*
++ * SPDX-FileCopyrightText: The Awai Network Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.updater.bootreport;
++
++import android.content.Context;
++import android.os.Build;
++import android.os.StatFs;
++import android.os.SystemProperties;
++import android.os.UserManager;
++import android.provider.Settings;
++
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.io.IOException;
++import java.io.OutputStream;
++import java.net.URL;
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++
++import javax.net.ssl.HttpsURLConnection;
++
++/**
++ * AWAI-4332: one report per boot of the build, slot, verified boot state and /data size, sent over
++ * HTTPS to the owned OTA feed. It runs before the first unlock (device-encrypted storage only), so an
++ * unattended OTA restart can be read back without adb. It sends no key, credential, account or user
++ * data; the serial number leaves the device only as its SHA-256.
++ */
++public final class BootReport {
++    static final String URL = "https://ota.awai.network/v1/report";
++    static final String SCHEMA = "awai.boot-report.v1";
++    static final int JOB_ID = 4332;
++    private static final String PREFS = "awai_boot_report";
++    private static final String PREF_SENT_BOOT = "sent_boot_count";
++
++    private BootReport() {
++    }
++
++    static Context deviceProtected(Context context) {
++        return context.createDeviceProtectedStorageContext();
++    }
++
++    static int bootCount(Context context) {
++        return Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
++    }
++
++    static boolean sentThisBoot(Context context) {
++        int boot = bootCount(context);
++        return boot >= 0 && deviceProtected(context).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++                .getInt(PREF_SENT_BOOT, -1) == boot;
++    }
++
++    static void markSent(Context context) {
++        deviceProtected(context).getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++                .putInt(PREF_SENT_BOOT, bootCount(context)).apply();
++    }
++
++    static String sha256(String value) {
++        try {
++            byte[] digest = MessageDigest.getInstance("SHA-256")
++                    .digest(value.getBytes(StandardCharsets.UTF_8));
++            StringBuilder out = new StringBuilder(64);
++            for (byte b : digest) {
++                out.append(String.format("%02x", b));
++            }
++            return out.toString();
++        } catch (NoSuchAlgorithmException e) {
++            throw new IllegalStateException(e);
++        }
++    }
++
++    static JSONObject payload(Context context) throws JSONException {
++        // Same filesystem as /data; the app's own device-protected directory is always readable.
++        StatFs data = new StatFs(deviceProtected(context).getDataDir().getPath());
++        String slot = SystemProperties.get("ro.boot.slot_suffix", "");
++        return new JSONObject()
++                .put("schema", SCHEMA)
++                .put("serialSha256", sha256(Build.getSerial()))
++                .put("build", SystemProperties.get("ro.build.version.incremental", ""))
++                .put("slot", slot.startsWith("_") ? slot.substring(1) : slot)
++                .put("vbstate", SystemProperties.get("ro.boot.verifiedbootstate", ""))
++                .put("dataKiB", data.getTotalBytes() / 1024)
++                .put("bootCount", bootCount(context))
++                .put("userUnlocked", context.getSystemService(UserManager.class).isUserUnlocked());
++    }
++
++    /** The HTTP status, or -1 when the request did not complete. */
++    static int send(JSONObject body) {
++        HttpsURLConnection connection = null;
++        try {
++            byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
++            connection = (HttpsURLConnection) new URL(URL).openConnection();
++            connection.setConnectTimeout(15_000);
++            connection.setReadTimeout(15_000);
++            connection.setUseCaches(false);
++            connection.setInstanceFollowRedirects(false);
++            connection.setDoOutput(true);
++            connection.setRequestMethod("POST");
++            connection.setRequestProperty("Content-Type", "application/json");
++            connection.setFixedLengthStreamingMode(bytes.length);
++            try (OutputStream out = connection.getOutputStream()) {
++                out.write(bytes);
++            }
++            return connection.getResponseCode();
++        } catch (IOException e) {
++            return -1;
++        } finally {
++            if (connection != null) {
++                connection.disconnect();
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/bootreport/BootReportJobService.java b/app/src/main/java/org/lineageos/updater/bootreport/BootReportJobService.java
+new file mode 100644
+index 0000000..864f82f
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/bootreport/BootReportJobService.java
+@@ -0,0 +1,54 @@
++/*
++ * SPDX-FileCopyrightText: The Awai Network Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.updater.bootreport;
++
++import android.app.job.JobParameters;
++import android.app.job.JobService;
++import android.util.Log;
++
++import org.json.JSONException;
++
++/**
++ * AWAI-4332: sends the boot report. A refused report (4xx) is not retried; a network failure or a
++ * server error is retried by JobScheduler with exponential backoff.
++ */
++public class BootReportJobService extends JobService {
++    private static final String TAG = "AwaiBootReport";
++    private volatile Thread worker;
++
++    @Override
++    public boolean onStartJob(JobParameters params) {
++        worker = new Thread(() -> {
++            boolean retry;
++            try {
++                if (BootReport.sentThisBoot(this)) {
++                    retry = false;
++                } else {
++                    int status = BootReport.send(BootReport.payload(this));
++                    Log.i(TAG, "boot report: HTTP " + status);
++                    if (status >= 200 && status < 300) {
++                        BootReport.markSent(this);
++                    }
++                    retry = status < 0 || status >= 500;
++                }
++            } catch (JSONException | RuntimeException e) {
++                Log.w(TAG, "boot report not built: " + e.getClass().getSimpleName());
++                retry = false;
++            }
++            jobFinished(params, retry);
++        }, "awai-boot-report");
++        worker.start();
++        return true;
++    }
++
++    @Override
++    public boolean onStopJob(JobParameters params) {
++        Thread running = worker;
++        if (running != null) {
++            running.interrupt();
++        }
++        return true;
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/updater/bootreport/BootReportReceiver.java b/app/src/main/java/org/lineageos/updater/bootreport/BootReportReceiver.java
+new file mode 100644
+index 0000000..9cb6a89
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/bootreport/BootReportReceiver.java
+@@ -0,0 +1,39 @@
++/*
++ * SPDX-FileCopyrightText: The Awai Network Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.updater.bootreport;
++
++import android.app.job.JobInfo;
++import android.app.job.JobScheduler;
++import android.content.BroadcastReceiver;
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++
++/**
++ * AWAI-4332: schedules the boot report at LOCKED_BOOT_COMPLETED, before the first unlock, and again at
++ * BOOT_COMPLETED in case the first attempt could not finish; the report is sent once per boot.
++ */
++public class BootReportReceiver extends BroadcastReceiver {
++    @Override
++    public void onReceive(Context context, Intent intent) {
++        String action = intent.getAction();
++        if (!Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)
++                && !Intent.ACTION_BOOT_COMPLETED.equals(action)) {
++            return;
++        }
++        if (BootReport.sentThisBoot(context)) {
++            return;
++        }
++        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
++        if (scheduler.getPendingJob(BootReport.JOB_ID) != null) {
++            return;
++        }
++        scheduler.schedule(new JobInfo.Builder(BootReport.JOB_ID,
++                new ComponentName(context, BootReportJobService.class))
++                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
++                .setBackoffCriteria(30_000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
++                .build());
++    }
++}

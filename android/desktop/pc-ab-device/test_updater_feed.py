@@ -5,6 +5,7 @@ import io
 import json
 import re
 from pathlib import Path
+import re
 import struct
 import subprocess
 from tempfile import TemporaryDirectory
@@ -235,7 +236,7 @@ class UpdaterFeedTest(unittest.TestCase):
             self.assertEqual(root.find("./string[@name='updater_server_url']").text, FEED)
             self.assertEqual(root.find("./string[@name='app_name']").text, "Updater")
 
-    def test_configure_release_applies_the_unattended_patch_last(self):
+    def test_configure_release_applies_the_boot_report_patch_last(self):
         revision = "1445c6104ffb33123d4e449a60e3c054ed5a9ee0"
         chain = [
             "updater-empty-feed-withdrawal.patch",
@@ -248,10 +249,12 @@ class UpdaterFeedTest(unittest.TestCase):
             "updater-signed-release-manifest.patch",
             "updater-restart-deadline.patch",
             "updater-unattended.patch",
+            "updater-boot-report.patch",
         ]
         self.assertEqual(list(updater.RELEASE_PATCHES), chain)
         for present, expected in ((set(), chain), (set(chain[:-1]), chain[-1:]),
-                                  (set(chain[:-2]), chain[-2:]), (set(chain), [])):
+                                  (set(chain[:-2]), chain[-2:]), (set(chain[:-3]), chain[-3:]),
+                                  (set(chain), [])):
             applied = []
 
             def run(cmd, **_):
@@ -333,6 +336,25 @@ class UpdaterFeedTest(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "framework-res"):
             updater.check_privapp(["SYSTEM/system_ext/priv-app/Updater/Updater.apk"], files.__getitem__,
                                   [{"ro.control_privapp_permissions": "enforce"}], "aapt2")
+
+    def test_boot_report_patch_runs_before_unlock_and_sends_no_identity(self):
+        text = (Path(__file__).with_name("patches") / "updater-boot-report.patch").read_text()
+        self.assertNotIn("\n-", text.replace("\n--- ", "\n"), "the patch only adds lines")
+        added = "\n".join(line[1:] for line in text.splitlines()
+                          if line.startswith("+") and not line.startswith("+++"))
+        self.assertIn('"https://ota.awai.network/v1/report"', added)
+        self.assertEqual(added.count('android:directBootAware="true"'), 2)
+        self.assertIn("android.intent.action.LOCKED_BOOT_COMPLETED", added)
+        self.assertIn("createDeviceProtectedStorageContext()", added)
+        self.assertNotIn("getDefaultSharedPreferences", added)
+        self.assertNotIn("WorkManager", added)
+        # The serial number leaves the device only as its SHA-256.
+        self.assertIn('.put("serialSha256", sha256(Build.getSerial()))', added)
+        keys = re.findall(r'\.put\("([A-Za-z0-9]+)"', added)
+        self.assertEqual(keys, ["schema", "serialSha256", "build", "slot", "vbstate", "dataKiB", "bootCount",
+                                "userUnlocked"])
+        self.assertIn('<permission name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>', added)
+        self.assertIn('android:permission="android.permission.BIND_JOB_SERVICE"', added)
 
     def test_unattended_patch_allowlists_the_updater_and_keeps_its_fixes(self):
         text = (Path(__file__).with_name("patches") / "updater-unattended.patch").read_text()

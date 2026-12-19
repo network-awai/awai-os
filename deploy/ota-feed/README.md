@@ -268,6 +268,19 @@ Use `deploy/ota-feed/scripts/publish-vm-builds.py` to update both
    curl -fsS -D- "https://ota.awai.network/v1/vm/arm64/builds.json"
    ```
 
+## Boot reports
+
+`POST /v1/report` (AWAI-4332) stores the boot report that the Awai PC Updater
+sends once per boot (`updater-boot-report.patch`). Only units listed in
+`src/report.js` (SHA-256 of `ro.serialno` mapped to the unit id) are stored, in
+the `BOOT_REPORTS` KV namespace as `boot/<unit>/<receivedAt>`. Each report
+expires after 90 days. The Worker keeps no IP address and no headers, and it
+does not store the serial hash. An unknown unit gets 404, and a malformed or
+larger-than-512-byte body is refused. Reports are not authenticated: treat one
+as the unit's unverified claim. Cross-check it with a readback before it counts
+as acceptance evidence. There is no public read path; the owner reads reports
+with `wrangler kv key list --binding BOOT_REPORTS --remote --prefix boot/<unit>/`.
+
 ## Deploy record and rollback
 
 Production deploy of 2026-11-24 (measured). Worker `awai-ota-feed` in
