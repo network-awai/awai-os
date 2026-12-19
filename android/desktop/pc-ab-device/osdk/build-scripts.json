@@ -1,0 +1,529 @@
+{
+  "schema": "awai.osdk.build-scripts.v1",
+  "scope": "codex:osdk-build",
+  "item": 1336,
+  "observedAt": "2026-12-19",
+  "scripts": [
+    {
+      "path": "android/desktop/pc-ab-device/apply-agent-access.py",
+      "disposition": "fleet-operation",
+      "before": "action",
+      "reason": "source patch; fleet-builders SOURCE_PATCH_PROFILES runs it (already wrapped, AWAI-4377); README invocation switched to the Action",
+      "reachedBy": "action:apply-source-patches (fleet apply-source-patches)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/apply-pc-avb-build.py",
+      "disposition": "fleet-operation",
+      "before": "action",
+      "reason": "source patch; fleet-builders SOURCE_PATCH_PROFILES runs it (already wrapped, AWAI-4377); README invocation switched to the Action",
+      "reachedBy": "action:apply-source-patches (fleet apply-source-patches)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/apply-pc-avb-disk.py",
+      "disposition": "fleet-operation",
+      "before": "action",
+      "reason": "source patch; fleet-builders SOURCE_PATCH_PROFILES runs it (already wrapped, AWAI-4377); README invocation switched to the Action",
+      "reachedBy": "action:apply-source-patches (fleet apply-source-patches)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/apply-shipping-debug-lockdown.py",
+      "disposition": "fleet-operation",
+      "before": "action",
+      "reason": "source patch; fleet-builders SOURCE_PATCH_PROFILES runs it (already wrapped, AWAI-4377); README invocation switched to the Action",
+      "reachedBy": "action:apply-source-patches (fleet apply-source-patches)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/apply.py",
+      "disposition": "fleet-operation",
+      "before": "action",
+      "reason": "source patch; fleet-builders SOURCE_PATCH_PROFILES runs it (already wrapped, AWAI-4377); README invocation switched to the Action",
+      "reachedBy": "action:apply-source-patches (fleet apply-source-patches)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/awai-pc-install.py",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "partition writer used by the installer and plan-ab-migration.py; writes a unit's disk, so running it against a device belongs to device-ops",
+      "ownerScope": "device-ops worker (codex:device-ops-ontology)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/boot-default.py",
+      "disposition": "function",
+      "before": "direct",
+      "reason": "read-only GRUB default check of a cfg, grubenv or disk image",
+      "reachedBy": "function:boot-default"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/check-ota-source.py",
+      "disposition": "function",
+      "before": "direct",
+      "reason": "read-only comparison of an install image slot with source target-files",
+      "reachedBy": "function:check-ota-source"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/devices/fleets/golden/7735hs-fleet-1.autorun.sh",
+      "disposition": "generated",
+      "before": "not-an-operation",
+      "reason": "output of the gen-installer-autorun Action (golden file); runs in the installer initrd"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/devices/golden/lab-6600h-1.factory-v4-lab.autorun.sh",
+      "disposition": "generated",
+      "before": "not-an-operation",
+      "reason": "output of the gen-installer-autorun Action (golden file); runs in the installer initrd"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/gen-device-json.py",
+      "disposition": "action",
+      "before": "direct",
+      "reason": "writes a unit's device file from its probe",
+      "reachedBy": "action:gen-device-json"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/gen-efi-profile.py",
+      "disposition": "action",
+      "before": "direct",
+      "reason": "writes the GBL EFI backend profile .c; robotnix efi-profiles.nix also evaluates it at build time",
+      "reachedBy": "action:gen-efi-profile"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/gen-installer-autorun.py",
+      "disposition": "action",
+      "before": "direct",
+      "reason": "writes the factory installer /autorun.sh (device or fleet)",
+      "reachedBy": "action:gen-installer-autorun"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/gpu-sysfs-trial.py",
+      "disposition": "other-scope",
+      "before": "direct",
+      "reason": "boots a debug ramdisk on a device to try the GPU sysfs label",
+      "ownerScope": "device-ops worker (codex:device-ops-ontology)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/install-product-efi.py",
+      "disposition": "shipped-helper",
+      "before": "action",
+      "reason": "called by make-tf-disk.py inside the make-tf-disk step",
+      "reachedBy": "action:make-tf-disk (fleet make-tf-disk)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/agent.py",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "part of the installer USB payload (runs on the PC being installed); built by build-installer-usb and checked by installer-vm-check"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/build-overlay.py",
+      "disposition": "action",
+      "before": "direct",
+      "reason": "assembles the installer USB ISO from a stock SystemRescue ISO and the pinned image",
+      "reachedBy": "action:build-installer-usb"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/controller.py",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "part of the installer USB payload (runs on the PC being installed); built by build-installer-usb and checked by installer-vm-check"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/core.py",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "part of the installer USB payload (runs on the PC being installed); built by build-installer-usb and checked by installer-vm-check"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/diagnostics.py",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "part of the installer USB payload (runs on the PC being installed); built by build-installer-usb and checked by installer-vm-check"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/font/build_font.py",
+      "disposition": "retired",
+      "before": "direct",
+      "reason": "development tool that made the bundled NotoSansJP subsets once (2026-12). The fonts are committed and build-overlay.py checks glyph coverage; a font change is a reviewed source change, not a build operation. Kept as the record of how the subsets were made, not run by any path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/glyphs.py",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "part of the installer USB payload (runs on the PC being installed); built by build-installer-usb and checked by installer-vm-check"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/gui.py",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "part of the installer USB payload (runs on the PC being installed); built by build-installer-usb and checked by installer-vm-check"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/keys.py",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "part of the installer USB payload (runs on the PC being installed); built by build-installer-usb and checked by installer-vm-check"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/start.sh",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "tty1 / xinit entry of the installer USB payload; not run on a build host (no new .sh)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/strings.py",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "part of the installer USB payload (runs on the PC being installed); built by build-installer-usb and checked by installer-vm-check"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/fake_tool.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/fakes.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/gtkdrive.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/layoutcheck.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/mutations.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/shots.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/test_agent.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/test_controller.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/test_core.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/test_gui.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/test_layout.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/test_web_and_build.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/vm/cmp.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/vm/qmp.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/tests/worker_entry.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/text_installer.py",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "part of the installer USB payload (runs on the PC being installed); built by build-installer-usb and checked by installer-vm-check"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/installer/xsession.sh",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "tty1 / xinit entry of the installer USB payload; not run on a build host (no new .sh)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/kvm/con.py",
+      "disposition": "retired",
+      "before": "direct",
+      "reason": "AWAI-3586 helper that typed one command into a guest serial console socket. The fleet VM steps (vm-boot-test, vm-installer-test, vm-live-iso-check) capture serial output themselves and a console that takes arbitrary commands is not an Action; removed"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/lab/fleet-server.py",
+      "disposition": "other-scope",
+      "before": "direct",
+      "reason": "factory LAN server the PXE device operations depend on",
+      "ownerScope": "device-ops worker (codex:device-ops-ontology)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/lab/misc-recovery/autorun.sh",
+      "disposition": "on-device",
+      "before": "action",
+      "reason": "payload of the misc recovery UKI (built by fleet build-misc-recovery); clears misc on the unit, which is device-ops' to run",
+      "reachedBy": "action:build-misc-recovery",
+      "ownerScope": "device-ops worker (codex:device-ops-ontology)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/lab/misc-recovery/clear-misc.sh",
+      "disposition": "on-device",
+      "before": "action",
+      "reason": "payload of the misc recovery UKI; runs on the unit",
+      "reachedBy": "action:build-misc-recovery",
+      "ownerScope": "device-ops worker (codex:device-ops-ontology)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/lab/misc-recovery/rebuild-uki.py",
+      "disposition": "action",
+      "before": "direct",
+      "reason": "replaces the .initrd of an unsigned UKI; installer UKIs (e.g. installer-relocate-userdata.efi) were rebuilt by hand; also shipped by fleet build-misc-recovery",
+      "reachedBy": "action:rebuild-uki (+ fleet build-misc-recovery)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/lab/ota_cycle.py",
+      "disposition": "other-scope",
+      "before": "direct",
+      "reason": "OTA cycle on a lab device over wireless adb (device-ops trigger-ota-check / readback-device)",
+      "ownerScope": "device-ops worker (codex:device-ops-ontology)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/make-tf-disk.py",
+      "disposition": "fleet-operation",
+      "before": "action",
+      "reason": "disk assembly from target-files; fleet-builders MAKE_TF_DISK_STEP ships it digest-pinned",
+      "reachedBy": "action:make-tf-disk (fleet make-tf-disk)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/patches/axml_home_priority.py",
+      "disposition": "action",
+      "before": "direct",
+      "reason": "patches a compiled AndroidManifest HOME priority for a staged APK",
+      "reachedBy": "action:axml-home-priority"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/pc-firmware.py",
+      "disposition": "action",
+      "before": "direct",
+      "reason": "prepare: Action pc-firmware-prepare; verify: Function pc-firmware-verify; stage-build-candidate ships it for --pc-firmware",
+      "reachedBy": "action:pc-firmware-prepare + function:pc-firmware-verify"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/probe-unit.sh",
+      "disposition": "on-device",
+      "before": "not-an-operation",
+      "reason": "runs inside the factory installer initrd on the unit (/bin/probe-unit.sh); its output feeds gen-device-json"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/relocate_userdata.py",
+      "disposition": "other-scope",
+      "before": "action",
+      "reason": "moves p13 userdata on a unit disk or image; fleet relocate-userdata runs it for a DeviceActionRun",
+      "reachedBy": "fleet relocate-userdata",
+      "ownerScope": "device-ops worker (codex:device-ops-ontology)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/run-python-test.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "Bazel py_test runner (BUILD.bazel); tests are not operations"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_awai_pc_install.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_boot_default.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_check_ota_source.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_collect_ota_readback.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_diagnostics_off.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_fleet_server.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_gen_device_json.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_gen_efi_profile.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_gen_installer_autorun.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_gpu_sysfs.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_home_apps.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_relocate_userdata.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_rtw8851be.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_uefi_auth.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_updater_feed.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_userdata_grow.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_verify_uefi_enrollment.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/uefi-keys/append-autorun.sh",
+      "disposition": "other-scope",
+      "before": "action",
+      "reason": "payload of the key append UKI (fleet build-uefi-keys-uki); signing keys and their Actions belong to the signing/publish path",
+      "ownerScope": "signing-publish worker"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/uefi-keys/enroll-autorun.sh",
+      "disposition": "other-scope",
+      "before": "action",
+      "reason": "payload of the key enrollment UKI (fleet build-uefi-keys-uki); signing keys and their Actions belong to the signing/publish path",
+      "ownerScope": "signing-publish worker"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/uefi-keys/gen-db-key.py",
+      "disposition": "other-scope",
+      "before": "direct",
+      "reason": "creates a UEFI db key in 1Password; signing keys and their Actions belong to the signing/publish path",
+      "ownerScope": "signing-publish worker"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/uefi-keys/sign-efi.py",
+      "disposition": "other-scope",
+      "before": "direct",
+      "reason": "signs an EFI with the product db key; signing keys and their Actions belong to the signing/publish path",
+      "ownerScope": "signing-publish worker"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/uefi-keys/sign-request.py",
+      "disposition": "other-scope",
+      "before": "direct",
+      "reason": "signs UEFI authenticated-variable requests; signing keys and their Actions belong to the signing/publish path",
+      "ownerScope": "signing-publish worker"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/uefi-keys/uefi-auth.py",
+      "disposition": "other-scope",
+      "before": "direct",
+      "reason": "builds UEFI authenticated variables; signing keys and their Actions belong to the signing/publish path",
+      "ownerScope": "signing-publish worker"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/uefi-keys/vm-chain-609d34.sh",
+      "disposition": "other-scope",
+      "before": "direct",
+      "reason": "VM rehearsal of the 609d34 key recovery chain; signing keys and their Actions belong to the signing/publish path",
+      "ownerScope": "signing-publish worker"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/updater-feed.py",
+      "disposition": "shipped-helper",
+      "before": "direct",
+      "reason": "configure-release runs inside stage-build-candidate (pilot feed only from build-ops); verify-target-files after signing belongs to the signing/publish path",
+      "reachedBy": "action:stage-build-candidate"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/verify-uefi-enrollment.py",
+      "disposition": "other-scope",
+      "before": "direct",
+      "reason": "reads a unit's efivarfs for the enrolled Secure Boot pins",
+      "ownerScope": "device-ops worker (codex:device-ops-ontology)"
+    }
+  ]
+}

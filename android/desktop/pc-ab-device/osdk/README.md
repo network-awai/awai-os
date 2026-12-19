@@ -60,6 +60,43 @@ node maturity.mts osdk-coverage --check osdk-coverage-baseline.json
   `enforceTarget: true` holds every area at 0.95. After covering more, raise the baseline with
   `--write-baseline osdk-coverage-baseline.json`; it keeps `enforceTarget`.
 
+## Build and RC Actions (build-ops.mts)
+
+`build-ops.mts` (ontology `awai-build-ops`, `build-ops-ontology.mts`; scope codex:osdk-build, item 1336) is the
+only way to run the build and RC path: source staging and patching, the Soong build on gad (agent workspaces or
+the Extreme scratch mounts `/mnt/awai-*`), the RC target-files derivation, `add_img_to_target_files`, disk and
+factory image composition, QEMU / Cuttlefish boot checks, installer UKI and USB builds, and the device-file
+generators. Every Action is VALIDATE_ONLY first (a `BuildActionRun` with a receipt digest over the action, the run,
+the parameters, the implementation digests and the policy version), then VALIDATE_AND_EXECUTE with that receipt
+within 30 minutes and an approval reference; the run ends with an evidence SHA-256.
+
+```sh
+node build-ops.mts actions                                   # the Actions, their parameters and what each replaces
+node build-ops.mts validate --action stage-target-files --param previousTargetFiles=/home/gad/github/workspaces/... \
+  --param previousSha256=... --param tree=/home/gad/github/workspaces/.../rc-tree --param incremental=1796450141 \
+  --param replacements='[{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/github/workspaces/.../X.apk","sha256":"..."}]'
+node build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+node build-ops.mts function coverage                         # before/after of every .py / .sh under pc-ab-device
+```
+
+- Implementations. A hosted Action (`source-build`, `stage-build-candidate`, `stage-target-files`,
+  `add-img-to-target-files`, `cuttlefish-boot-check`, `rebuild-uki`, `build-installer-usb`) sends a fixed Python
+  step, and for repo code a `git archive` of a pinned 40-character `repoRev` checked by SHA-256, to the build host
+  through fleet-ops' `HOSTED_PROGRAM` (transient systemd unit, no shell). A fleet Action (`make-tf-disk`,
+  `compose-rc-factory`, `qemu-boot-check`, `installer-vm-check`, `apply-source-patches`, ...) plans and runs the
+  fleet-ops kind of the same name. A local Action (`gen-device-json`, `gen-installer-autorun`, `gen-efi-profile`,
+  `axml-home-priority`, `pc-firmware-prepare`) runs one repo script with `python3 -I` and validated arguments.
+- Refused: any parameter that names key material (`op://`, `.pk8`, keystores) or a block device, an Updater feed
+  outside `https://ota.awai.network/v1/pc/pilot/`, an unknown parameter, `..` in a path, and an execute whose
+  receipt is stale (parameters, script or pinned tree changed) or older than 30 minutes. Nothing here signs,
+  publishes or touches a device: signing stays with the delegated signer (ledger, STOP file and limits
+  unchanged), device operations with `device-ops.mts`.
+- `build-scripts.json` classifies every `.py` / `.sh` under `android/desktop/pc-ab-device` (action, function,
+  fleet operation, shipped helper, on-device payload, generated, test, retired, other scope) with how it was reached
+  before 2026-12-19; `build-ops.test.mts` fails when a new script is not listed or a doc runs a wrapped script
+  directly. `kvm/con.py` is retired (removed).
+- History: `--history DIR` or `AWAI_BUILD_HISTORY`; fleet Actions also need `AWAI_FLEET_HISTORY`.
+
 ## How a change is made
 
 1. `fleet-ops.mts` checks the action locally: primary keys, argument patterns, the operation state machine (`planned → admitted → running → done|failed`, `refused`), sequence numbers.
