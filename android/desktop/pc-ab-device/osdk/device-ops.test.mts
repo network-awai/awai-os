@@ -653,3 +653,20 @@ test("a stale path the action does not need does not block it: adb-connect refre
   assert.ok(!validateAction("adb-connect", "a1", f, at(45), "VALIDATE_ONLY").reasons.some((r) => r.startsWith("stale-control-path")));
   assert.ok(validateAction("readback-device", "a2", f, at(45), "VALIDATE_ONLY").reasons.includes("stale-control-path:wifi-adb"));
 });
+
+test("boot-reports: newest reports of the unit from BOOT_REPORTS, read only (AWAI-4332)", async () => {
+  const { bootReports } = await import("./device-ops.mts");
+  const store: Record<string, string> = {
+    "boot/7735hs-609cbf/2026-12-20T00:40:00.000Z": JSON.stringify({ unit: "7735hs-609cbf", build: "1796450143", slot: "b", vbstate: "green", dataKiB: 1, bootCount: 2, userUnlocked: false, receivedAt: "2026-12-20T00:40:00.000Z" }),
+    "boot/7735hs-609cbf/2026-12-19T23:00:00.000Z": JSON.stringify({ unit: "7735hs-609cbf", build: "1796450138", slot: "a", receivedAt: "2026-12-19T23:00:00.000Z" }),
+    "boot/other/2026-12-20T00:00:00.000Z": "{}",
+  };
+  const kv = { list: (p: string) => Object.keys(store).filter((k) => k.startsWith(p)), get: (k: string) => store[k] };
+  const r = bootReports(kv, "7735hs-609cbf");
+  assert.equal(r.total, 2);
+  assert.equal((r.latest as Record<string, unknown>).build, "1796450143");
+  assert.deepEqual(r.reports.map((x) => x.key), ["boot/7735hs-609cbf/2026-12-19T23:00:00.000Z", "boot/7735hs-609cbf/2026-12-20T00:40:00.000Z"]);
+  assert.equal(bootReports(kv, "7735hs-609cbf", 1).reports.length, 1);
+  assert.equal(bootReports({ list: () => [], get: () => undefined }, "7735hs-609cbf").latest, null);
+  assert.throws(() => bootReports(kv, "../x"));
+});

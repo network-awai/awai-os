@@ -57,7 +57,7 @@ export const DEVICE_ACTION_NAMES = [
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
   "device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns",
-  "updater-jobs",
+  "updater-jobs", "boot-reports",
 ] as const;
 
 /**
@@ -335,6 +335,44 @@ export function validateAction(action: string, runId: string, f: DeviceFacts, no
   if (mode === "VALIDATE_AND_EXECUTE" && receipt !== digest) reasons.push("validate-receipt-missing-or-stale");
   const decision = reasons.length ? "fail-closed-block" : mode === "VALIDATE_ONLY" ? "allow-validate-only" : "allow-execute";
   return { decision, reasons, receipt: digest, remainingControlPaths: remaining, humanSteps: steps, requiresOwner: false, policyVersion: DEVICE_OPS_POLICY.version };
+}
+
+// --------------------------------------------------------------------------------------------- boot reports
+
+/** The feed Worker's BOOT_REPORTS KV namespace (deploy/ota-feed/wrangler.jsonc) and its Cloudflare account. */
+export const BOOT_REPORTS_KV = { namespaceId: "f608dfb6787841f1a47dbe7c323db59b", account: "4da88288dc30d9ee257f319d3c33ecf0" } as const;
+export type KvReader = { list(prefix: string): string[]; get(key: string): string | undefined };
+
+/** wrangler kv key list / get on BOOT_REPORTS only, remote, fixed argument lists (no shell). */
+export function wranglerKv(bin = process.env.AWAI_WRANGLER || "wrangler"): KvReader {
+  const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: BOOT_REPORTS_KV.account };
+  const run = (args: string[]) => execFileSync(bin, ["kv", "key", ...args, "--namespace-id", BOOT_REPORTS_KV.namespaceId, "--remote"],
+    { env, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  return {
+    list(prefix) {
+      const out = run(["list", "--prefix", prefix]);
+      const rows = JSON.parse(out.slice(out.indexOf("["))) as { name: string }[];
+      return rows.map((r) => r.name);
+    },
+    get(key) {
+      try { return run(["get", key]); } catch { return undefined; }
+    },
+  };
+}
+
+/**
+ * Function boot-reports (AWAI-4332): the newest reports the unit sent to POST /v1/report, read only. A report is an
+ * unauthenticated claim of the unit (build, slot, verified boot state, /data size, boot count, unlocked), not proof.
+ */
+export function bootReports(kv: KvReader, unitId: string, limit = 5) {
+  if (!RE.id.test(unitId)) throw new FleetError("INVALID_ARGUMENT", "unit");
+  const prefix = `boot/${unitId}/`;
+  const keys = kv.list(prefix).filter((k) => k.startsWith(prefix)).sort();
+  const reports = keys.slice(-limit).map((key) => {
+    const text = kv.get(key);
+    try { return { key, ...(JSON.parse(String(text)) as Record<string, unknown>) }; } catch { return { key, error: "unreadable" }; }
+  });
+  return { unit: unitId, total: keys.length, reports, latest: reports.at(-1) ?? null };
 }
 
 // --------------------------------------------------------------------------------------------- device port
@@ -738,6 +776,8 @@ print(json.dumps({"ok": True, "leases": [{"expires": r[0], "address": r[2]} for 
 
 export type DeviceOpsContext = {
   writer: Writer; runner: HostRunner; port: DevicePort; gate?: Gate; now?: () => string;
+  /** Read-only access to the boot reports the feed Worker stores (AWAI-4332); tests pass a fake. */
+  kv?: KvReader;
   /** Comet Q backend (kvm-pilot-keychain.py) and where its snapshots go. */
   comet?: CometBackend; evidenceDir?: string;
   /** Waits between HID steps (tests pass a no-op). */
@@ -1290,7 +1330,7 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
   const ctx: DeviceOpsContext = {
     writer, runner: deps.runner ?? sshRunner(), port: deps.port ?? adbPort,
     gate: deps.gate ?? (gatePath ? gateCli(gatePath) : undefined), now: deps.now,
-    comet: deps.comet, evidenceDir: flags.evidence ?? deps.evidenceDir ?? (historyDir ? `${historyDir}/evidence` : undefined), sleep: deps.sleep,
+    comet: deps.comet, kv: deps.kv, evidenceDir: flags.evidence ?? deps.evidenceDir ?? (historyDir ? `${historyDir}/evidence` : undefined), sleep: deps.sleep,
   };
   const id = (v: string | undefined, name: string) => { if (!v || !RE.id.test(v)) throw new FleetError("INVALID_ARGUMENT", name); return v; };
   switch (command) {
@@ -1320,6 +1360,7 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
         // work-spec ids are shortened: the report needs the worker, the job id, the state and the unique name only
         return { ...j, rows: j.rows.map((r) => ({ ...r, id: r.id.slice(0, 8) })) };
       }
+      if (name === "boot-reports") return bootReports(ctx.kv ?? wranglerKv(), deviceId, flags.limit && /^\d{1,2}$/.test(flags.limit) ? Number(flags.limit) : 5);
       if (name === "adb-mdns") {
         const f = factsOf(writer, deviceId);
         return { seen: mdnsSeesDevice(ctx.port.mdnsServices(), f.serialSha256), endpoint: mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256) };
