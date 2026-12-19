@@ -7954,6 +7954,160 @@
           "type": "v2",
           "v2": {}
         }
+      },
+      "HomeBrowserTarget": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "Selected session browser and optional one-based document page for local follow-up. Does not attach text or grant access.",
+            "displayName": "Browser target",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Browser targets",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "browserId"
+          ],
+          "propertyTypes": {
+            "sessionId": {
+              "apiName": "sessionId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "browserId": {
+              "apiName": "browserId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "page": {
+              "apiName": "page",
+              "displayMetadata": {
+                "displayName": "Page",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "browserId",
+          "apiName": "HomeBrowserTarget",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "HomeBrowserTarget",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "HomeBrowserTarget",
+                "propertyMapping": {
+                  "sessionId": {
+                    "type": "column",
+                    "column": "sessionId"
+                  },
+                  "browserId": {
+                    "type": "column",
+                    "column": "browserId"
+                  },
+                  "page": {
+                    "type": "column",
+                    "column": "page"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
       }
     },
     "sharedPropertyTypes": {},
@@ -9082,6 +9236,60 @@
             }
           },
           "id": "memo-source-revisions",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "session-browser-targets": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "session",
+                "displayMetadata": {
+                  "displayName": "Session",
+                  "pluralDisplayName": "Sessions",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "HomeBrowserTarget",
+              "objectTypeRidOneSide": "HomeSession",
+              "oneToManyLinkMetadata": {
+                "apiName": "browserTargets",
+                "displayMetadata": {
+                  "displayName": "BrowserTargets",
+                  "pluralDisplayName": "BrowserTargets",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "sessionId",
+                    "object": "HomeSession"
+                  },
+                  "to": {
+                    "apiName": "sessionId",
+                    "object": "HomeBrowserTarget"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "session-browser-targets",
           "status": {
             "type": "active",
             "active": {}

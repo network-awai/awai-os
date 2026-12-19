@@ -1307,3 +1307,51 @@ test("legacy snapshots cannot guess a memo source and edits to another session a
   assert.equal(project([s,a]).HomeSourceRevision.length,0);
   assert.equal(s.assets.length,3);
 });
+
+import {browserTarget,matchesBrowser} from "../src/session.ts";
+import {HomeBrowserTarget} from "../src/ontology.ts";
+test("return to the composer keeps the exact local page without sending a quote or a second read",async()=>{
+  const {s,approve}=prepareMemo();
+  assert.ok(approve()!(pages,s,apps));
+  assert.equal(browserTarget(s),undefined); // the file is open
+  s.selected=s.assets[1].resourceId;
+  const target=browserTarget(s);
+  assert.deepEqual(target,{sessionId:s.sessionId,browserId:s.selected,page:2});
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  assert.deepEqual((await client(HomeBrowserTarget).fetchPage()).data.map(a=>[a.sessionId,a.browserId,a.page]),
+    [[s.sessionId,s.assets[1].resourceId,2]]);
+  const history=s.steps.length;
+  const prompt="前のページに戻って";
+  assert.doesNotMatch(planPrompt(prompt),/private-|network.itonami/);
+  assert.ok(matchesBrowser(s,target));
+  assert.equal(applyPlan(s,s,s.selected,prompt,"PREV",apps),"chat");
+  assert.equal(matchesBrowser(s,target),false);
+  assert.equal(browserTarget(s)?.page,1);
+  assert.equal(applyPlan(s,s,s.selected,"次のページに進んで","NEXT",apps),"chat");
+  assert.equal(applyPlan(s,s,s.selected,"今のページを保存して","SAVE",apps),"chat");
+  assert.deepEqual(s.steps.slice(history).map(r=>r.operation),["browse","browse","write"]);
+  assert.equal(s.assets.at(-1)?.body,s.assets[2].body);
+  assert.equal(s.assets.length,4);
+  assert.deepEqual(s.citations,[]);
+  assert.deepEqual(project([s]).HomeBrowserTarget,[]);
+  assert.equal(matchesBrowser(s,target),false);
+  s.selected=s.assets[1].resourceId;
+  const other=restore(snapshot(s),"other")!;
+  assert.equal(matchesBrowser(other,target),false);
+  s.assets[1].body="inconsistent";
+  assert.equal(browserTarget(s),undefined);
+});
+test("follow-up cannot drift to another tab of the same website or another session",()=>{
+  const s=create("w");
+  const page={url:indexURL,title:"公開文書",text:"private-contents",links:[{title:"次",url:quickURL}],truncated:false};
+  assert.ok(requestDocument(s,indexURL)(s,page));
+  const first=browserTarget(s);
+  assert.ok(first && matchesBrowser(s,first));
+  assert.equal(first.page,undefined);
+  assert.ok(requestDocument(s,indexURL)(s,page));
+  assert.equal(matchesBrowser(s,first),false);
+  assert.equal(matchesBrowser(create("x"),browserTarget(s)),false);
+  assert.doesNotMatch(JSON.stringify(project([s]).HomeBrowserTarget),/private-|https|公開文書/);
+  s.selected=undefined;
+  assert.equal(browserTarget(s),undefined);
+});

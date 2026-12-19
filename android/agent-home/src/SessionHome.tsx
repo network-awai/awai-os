@@ -11,14 +11,14 @@ import {watchRow,readWatch} from "./watch.ts";
 import { SavedConversation } from "./SavedConversation.tsx";
 import { restore } from "./snapshot.ts";
 import { applyPlan, beginPlan, preparePlan } from "./manimani.ts";
-import { useEffect, useRef, useState, useMemo, type TouchEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useMemo, type TouchEvent } from "react";
 import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
 import { AgentHome, type HomeActions } from "./AgentHome.tsx";
 import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID, type HostSnapshot } from "./engine.ts";
 import { HomeWebSource, HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeSessionCapability, HomeAgendaEvent } from "./ontology.ts";
 import {
-  requestDocument, requestPageNote, leavePageNotes, requestLaunch, blockedApp, readAfterBlock, create,
+  browserTarget, matchesBrowser, requestDocument, requestPageNote, leavePageNotes, requestLaunch, blockedApp, readAfterBlock, create,
   answer,
   ask, changeQuestion,
   appsFor,
@@ -192,6 +192,18 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const [draft, setDraft] = useState(book.items[0].draft);
   const s = book.items[0],
     asset = s.assets.find((a) => a.resourceId === s.selected);
+  const target=browserTarget(s);
+  // Coming back to the same page does not revive an abandoned request.
+  // Invalidate on commit, including switches away and unmount of this Home.
+  const selectionVersion=useRef(0);
+  useLayoutEffect(()=>()=>{
+    selectionVersion.current++;
+  },[s,asset,target?.page,page]);
+  const [collapsed,collapse]=useState<ReturnType<typeof browserTarget>>();
+  const folded=matchesBrowser(s,collapsed);
+  useEffect(()=>{
+    if (collapsed && !folded) collapse(undefined);
+  },[collapsed,folded]);
   const refresh = () => render((i) => i + 1);
   const device = window.AwaiSession;
   const monitoring = useLauncherWatch(s.saved);
@@ -323,6 +335,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     if (!device || busy) return;
     setBusy(true);
     const selected = s.selected;
+    const requestedPage=browserTarget(s);
+    const requestedVersion=selectionVersion.current;
     const plan=op==="plan" && !review ? preparePlan(input,latestApps.current,screenApps) : undefined;
     const request = deviceRequest(s, op, input, (id) => {
       if (review) device.request(id, "turn", input);
@@ -361,7 +375,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       }
       if (plan && request.record.state === "done" && value !== null) {
         value=plan.resolve(value,latestApps.current);
-        if (/^(WEB|LINK)( |$)/.test(value.trim())) {
+        if (requestedPage && (requestedVersion!==selectionVersion.current ||
+            book.items[0]!==s || !matchesBrowser(s,requestedPage))) {
+          request.record.state="expired";
+          s.turns.push({by:"assistant",text:"対象のページが変わったため、操作を見送りました。"});
+        } else if (/^(WEB|LINK)( |$)/.test(value.trim())) {
           const url=webIntent(input,value.trim(),asset?.web?.links);
           if (url && book.items[0]===s && s.selected===selected) {
             clearTimeout(timeout);
@@ -424,6 +442,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }, [s.sessionId, s.turns.length, page, reportId]);
   function close() {
     navigation.current?.abort();
+    collapse(undefined);
     s.selected = undefined;
     setLog(false);
     setMenu(false);
@@ -469,7 +488,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     const next = id ? book.items.find((a) => a.sessionId === id) : create("home-" + book.next++);
     if (!next) return;
     if (next!==s && s.review?.status==="requested") s.review.status="stale";
-    if (next!==s) {leavePageNotes(s);navigation.current?.abort();setAttached([]);}
+    if (next!==s) {collapse(undefined);leavePageNotes(s);navigation.current?.abort();setAttached([]);}
     if (next !== s)
       for (const r of s.steps) if (r.state === "pending") answer(s, r.stepId, false, apps, actions.launch);
     // A restored full-width tab must not hide a new report. Its tab is still available.
@@ -539,7 +558,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const blocked = blockedApp(s,apps);
   const compared = asset?.origin ? s.turns.findLastIndex(t=>t.priorMemo &&
     t.ref===asset.origin?.browserId && t.page===asset.origin?.page) : -1;
-  const showSource = () => { setLog(false); refresh(); };
+  const showSource = () => { collapse(undefined); setLog(false); refresh(); };
   const provider = apps.find((a) => a.appId === "network.itonami.app");
   return (
     <div className="ms" onTouchStart={(e) => (start.current = e.touches[0].clientX)} onTouchEnd={swipe}>
@@ -685,6 +704,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                             onClick={() => {
                               if (busy || !openTurnResource(s,book.items[0],i)) return;
                               navigation.current?.abort();
+                              collapse(undefined);
                               setLog(false);
                               refresh();
                             }}
@@ -789,6 +809,18 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 </div>
               </div>
               <footer>
+                {folded && asset && target && (
+                  <div className="ms-follow">
+                    <button type="button" onClick={()=>collapse(undefined)}>
+                      <I k="web" />
+                      <span>{resourceTitle(s,asset)}</span>
+                      {target.page && <b>{target.page}ページ</b>}
+                    </button>
+                    <button type="button" aria-label="ページの選択を解除" onClick={()=>{close();composer.current?.focus();}}>
+                      <I k="close" />
+                    </button>
+                  </div>
+                )}
                 {s.assets.length > 0 && (
                   <div className="ms-tabs">
                     {s.assets.map((a) => (
@@ -797,6 +829,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         aria-pressed={asset === a}
                         onClick={() => {
                           if (s.selected!==a.resourceId) navigation.current?.abort();
+                          collapse(undefined);
                           s.selected = a.resourceId;
                           setLog(false);
                           refresh();
@@ -883,13 +916,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 <small role="status">
                   {busy
                     ? navigation.current ? "文書の取得を確認中です…" : "営に依頼中です…"
-                    : citation ? "選んだ引用と質問のみ · 回答からの操作なし" : turnAvailable
+                    : citation ? "選んだ引用と質問のみ · 回答からの操作なし"
+                    : folded && turnAvailable ? "操作対象を選択中 · 本文を渡すには「引用」" : turnAvailable
                     ? "営 · 質問ごとに端末で確認します"
                     : "端末内の操作のみ · 営の会話サービスは未接続"}
                 </small>
               </footer>
             </section>
-            {(log || asset) && (
+            {(log || (asset && !folded)) && (
               <article>
                 <header>
                   <strong>
@@ -902,6 +936,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       : "ブラウザ"}
                   </strong>
                   <div />
+                  {!log && target && <button type="button" className="ms-continue" disabled={busy}
+                    onClick={()=>{
+                      if (busy || s!==book.items[0] || !matchesBrowser(s,target)) return;
+                      collapse(target);
+                      composer.current?.focus();
+                    }}>
+                    <I k="chat"/>会話で続ける
+                  </button>}
                   <button aria-label="パネルを閉じる" onClick={close}>
                     <I k="close" />
                   </button>
@@ -947,9 +989,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                             ) : asset.document ? (
                               <>
                                 <div className="ms-paging">
-                                  <button disabled={!asset.document.index} onClick={() => {pageBy(s,-1);refresh();}}>前へ</button>
+                                  <button disabled={busy || !asset.document.index} onClick={() => {pageBy(s,-1);refresh();}}>前へ</button>
                                   {asset.document.index + 1} / {asset.document.pages.length}
-                                  <button disabled={asset.document.index + 1 >= asset.document.pages.length} onClick={() => {pageBy(s,1);refresh();}}>次へ</button>
+                                  <button disabled={busy || asset.document.index + 1 >= asset.document.pages.length} onClick={() => {pageBy(s,1);refresh();}}>次へ</button>
                                 </div>
                                 <pre>{asset.body}</pre>
                               </>

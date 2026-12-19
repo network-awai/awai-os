@@ -135,6 +135,10 @@ export function project(sessions: Session[], ports: Providers = {}) {
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
     })),
     HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, origin, ...ref }) => ref)),
+    HomeBrowserTarget:sessions.flatMap(s=>{
+      const target=browserTarget(s);
+      return target ? [target] : [];
+    }),
     HomeMemoOrigin: sessions.flatMap(s=>s.assets.flatMap(a=>a.origin && memoSource(s,a)
       ? [{sessionId:s.sessionId,fileId:a.resourceId,...a.origin}] : [])),
     HomeSourceRevision: sessions.flatMap(s=>s.turns.flatMap(t=>{
@@ -703,4 +707,23 @@ export function requestDocument(s:Session,url:string) {
     s.turns.push(checkedRead(s,{by:"assistant",text:site.label+" の文書を開きました。",ref}));
     return true;
   };
+}
+
+// A local operation target is distinct from a quote. Selection never authorizes
+// another provider read or inserts resource text into a model prompt.
+export function browserTarget(s:Session) {
+  const a=s.assets.find(a=>a.sessionId===s.sessionId && a.resourceId===s.selected && a.kind==="browser");
+  if (!a || (!a.document && !a.web)) return;
+  const ids={sessionId:s.sessionId,browserId:a.resourceId};
+  if (a.document) {
+    const {index,pages}=a.document;
+    const page=pages[index];
+    if (!Number.isInteger(index) || !page || page.title!==a.title || page.body!==a.body) return;
+    return {...ids,page:index+1};
+  }
+  return {...ids,page:undefined};
+}
+export function matchesBrowser(s:Session,target:ReturnType<typeof browserTarget>) {
+  const now=browserTarget(s);
+  return !!now && !!target && target.sessionId===now.sessionId && target.browserId===now.browserId && target.page===now.page;
 }

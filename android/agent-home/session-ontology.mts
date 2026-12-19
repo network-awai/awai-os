@@ -271,3 +271,16 @@ export const sourceRevisions=defineLink({
   toMany:{object:sourceRevision,metadata:{apiName:"memo"}},
   manyForeignKeyProperty:"fileId",
 });
+
+export const browserTarget=defineObject({
+  apiName:"HomeBrowserTarget",displayName:"Browser target",pluralDisplayName:"Browser targets",
+  description:"Selected session browser and optional one-based document page for local follow-up. Does not attach text or grant access.",
+  primaryKeyPropertyApiName:"browserId",titlePropertyApiName:"browserId",
+  properties:{sessionId:string,browserId:string,page:{type:"integer",nullable:true}},
+});
+export const browserTargets=defineLink({
+  apiName:"session-browser-targets",
+  one:{object:session,metadata:{apiName:"browserTargets"}},
+  toMany:{object:browserTarget,metadata:{apiName:"session"}},
+  manyForeignKeyProperty:"sessionId",
+});

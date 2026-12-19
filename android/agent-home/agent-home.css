@@ -374,3 +374,16 @@
 .ms .ms-route button{color:var(--blue);background:var(--tint);margin:0 8px 14px 0}
 
 .ms-line .ms-origin{display:block;color:var(--hint);font-size:14px;line-height:1.6;margin-block:6px;overflow-wrap:anywhere}
+
+/* On compact Home the browser covers the composer. Keep the page as a
+   visible local operation target until the user opens or clears it. */
+.ms .ms-continue{display:none}
+@media(max-width:1199px){
+  .ms article header .ms-continue{display:inline-flex;color:var(--blue);background:var(--tint);padding-inline:12px}
+}
+.ms .ms-follow{display:flex;align-items:center;gap:4px;margin-bottom:10px;border-radius:15px;background:var(--tint);color:var(--blue)}
+.ms .ms-follow button{min-width:44px;min-height:44px;font-size:14px;padding:8px 10px}
+.ms .ms-follow button:first-child{justify-content:flex-start;flex:1;min-width:0}
+.ms .ms-follow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms .ms-follow b{flex:none}
+.ms .ms-follow+.ms-tabs{display:none}

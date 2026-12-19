@@ -320,3 +320,18 @@ test("the page comparison keeps old and new reads distinct and restores without 
       assert.equal(checkDocumentComparison({...trace,...change}),false);
   }
 });
+
+import {movements,checkMovement,reopenRuns,checkReopen} from "../design/experience-browser-followup.mts";
+test("phone follow-up retains the same local browser, wide Home stays split, reselection cancels a late save",()=>{
+  assert.deepEqual(movements.map(x=>x.trace.layout),["compact","wide"]);
+  for(const {trace,result} of movements) {
+    assert.equal(result.fixture,"pass");
+    assert.equal(result.product,"unknown");
+    assert.deepEqual(result.evidence.map(x=>x.kind),["reference","reference","fixture"]);
+    for(const change of [{pages:[2,2,2]},{tabCounts:[3,4,4,5]},{savedPageMatches:false},{commands:["SAVE"]},
+      {composerAvailable:[true,false,true]},{targets:[2,1]}]) assert.equal(checkMovement({...trace,...change}),false);
+  }
+  assert.deepEqual(reopenRuns.map(x=>checkReopen(x.trace)),[false,true]);
+  for (const change of [{cleared:false},{reopened:false},{command:"NONE"},{stopped:false},{after:4}])
+    assert.equal(checkReopen({...reopenRuns[1].trace,...change}),false);
+});
