@@ -57,6 +57,16 @@ export const device = defineObject({
     updateEngineStatus: string,
     /** JSON: the OTA restart window the device last reported (open, opensAt, closesAt). */
     otaWindow: string,
+    /** Where updateEngineStatus came from: "property" (sys.awai.update_engine.status) or "indirect:<what was read>". */
+    updateEngineSource: string,
+    /** green | yellow | orange: ro.boot.verifiedbootstate last read back. */
+    verifiedBootState: string,
+    /** RUNNING_LOCKED | RUNNING_UNLOCKED | ...: user 0 state; the Updater runs only after the first unlock. */
+    userState: string,
+    /** The block device /dev/block/by-name/userdata points to (for example nvme0n1p13). */
+    userdataBlock: string,
+    /** df -k /data total, KiB (decimal string). */
+    dataSizeKib: string,
     readbackAt: timestamp,
     notes: string,
   },
