@@ -190,7 +190,11 @@ export class Journal {
 }
 
 function apply(store: Map<string, Map<string, Record<string, unknown>>>, action: string, params: Record<string, unknown>) {
-  const [type, key] = PRIMARY[action];
+  // A row written by a newer executor (an action this build does not know) is kept in the journal and left out of
+  // the fold, so an older reader never fails on a journal shared with a newer writer.
+  const primary = PRIMARY[action];
+  if (!primary) return;
+  const [type, key] = primary;
   const table = store.get(type) ?? new Map();
   store.set(type, table);
   const id = String(params[key === "transitionId" ? "transitionId" : key]);
