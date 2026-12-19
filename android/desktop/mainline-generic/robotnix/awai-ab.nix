@@ -77,6 +77,13 @@ let
     lib.optional (cfg.slotGroupBytes != null) "--ota-layout"
     ++ lib.optional (cfg.standardApps != null) "--standard-apps";
 
+  # stage-build-candidate.py reads ../../pc-ab-device/userdata-grow (AWAI-4332); keep that layout.
+  stageTool = pkgs.runCommand "awai-ab-stage-tool" { } ''
+    mkdir -p $out/mainline-generic $out/pc-ab-device
+    cp -r ${ab} $out/mainline-generic/ab
+    cp -r ${desktop + "/pc-ab-device/userdata-grow"} $out/pc-ab-device/userdata-grow
+  '';
+
   staging =
     pkgs.runCommand "awai-ab-staging-${cfg.device}"
       {
@@ -102,8 +109,8 @@ let
           chmod -R u+w $src/device/mainline/generic/awai-standard-apps
         ''}
         python3 ${desktop + "/mainline-bootanimation"}/apply-bootanimation.py $src
-        python3 ${ab}/stage-build-candidate.py stage $src ${candidateConfig} ${toString stageFlags}
-        python3 ${ab}/stage-build-candidate.py check $src ${candidateConfig} ${toString stageFlags}
+        python3 ${stageTool}/mainline-generic/ab/stage-build-candidate.py stage $src ${candidateConfig} ${toString stageFlags}
+        python3 ${stageTool}/mainline-generic/ab/stage-build-candidate.py check $src ${candidateConfig} ${toString stageFlags}
 
         # Keep the changed and added files only.
         ${lib.concatStrings (
