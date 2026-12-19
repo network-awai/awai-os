@@ -49,6 +49,8 @@ export const PATHS = {
   signEfi: "android/desktop/pc-ab-device/uefi-keys/sign-efi.py",
   efiCerts: "android/desktop/pc-ab-device/uefi-keys/certs",
   publishIndex: "deploy/ota-feed/scripts/publish-index.py",
+  /** publish-index.py imports this module (verify_ota, validate_stream_ranges, make_index); the recipe pins it. */
+  updaterFeed: "android/desktop/pc-ab-device/updater-feed.py",
   wrangler: "deploy/ota-feed/wrangler.jsonc",
   feedTests: "deploy/ota-feed/test",
 } as const;
@@ -575,7 +577,10 @@ export const SPECS: Record<ActionName, Spec> = {
       if (iso ? p.incr : !RE.build.test(p.incr || "")) reasons.push(iso ? "iso-takes-no-incr" : "incr");
       const dirty = dirtyPaths(ctx.sys, ctx.repo);
       if (dirty.length) reasons.push(`worktree-dirty:${dirty.slice(0, 5).join(",")}`);
-      const bound: Record<string, unknown> = { withdraw, head: gitOut(ctx.sys, ctx.repo, "rev-parse", "HEAD"), indexSha256: fileSha256(join(ctx.repo, PILOT.files[0])) };
+      const bound: Record<string, unknown> = { withdraw, head: gitOut(ctx.sys, ctx.repo, "rev-parse", "HEAD"), indexSha256: fileSha256(join(ctx.repo, PILOT.files[0])),
+        // The programs this run executes: publish-index.py and the updater-feed.py module it loads.
+        programs: Object.fromEntries([PATHS.publishIndex, PATHS.updaterFeed, PATHS.manifest].map((f) => [f, existsSync(join(ctx.repo, f)) ? fileSha256(join(ctx.repo, f)) : "missing"])) };
+      for (const f of [PATHS.publishIndex, PATHS.updaterFeed]) if (!existsSync(join(ctx.repo, f))) reasons.push(`program-missing:${basename(f)}`);
       if (!withdraw) {
         const ext = iso ? "iso" : "zip";
         reasons.push(...need(p, iso ? ["asset", "artifactUrl", "sha256", "manifest", "manifestSignature"]
