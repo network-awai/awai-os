@@ -22,6 +22,10 @@
 #   DRY_RUN=1 RELEASE_TYPE=userdebug AWAI_WITHOUT_APPS=1 \
 #     AWAI_VKE_NODE_POOL=awai-pc-release-012345abcdef bash virtio-job.sh > job.json
 set -euo pipefail
+# Runs only inside its OSDK Action (host-ops.mts virtio-dryrun-job, item 1336): run-guard.mts checks the
+# executing run's receipt, this file's SHA-256 and these arguments, and refuses (64) otherwise.
+"${AWAI_OSDK_NODE:-node}" "$(dirname "$0")/../../../android/desktop/pc-ab-device/osdk/run-guard.mts" check \
+  --program scripts/operator/virtio-dryrun/virtio-job.sh --file "$0" -- "$@" || exit 64
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
 

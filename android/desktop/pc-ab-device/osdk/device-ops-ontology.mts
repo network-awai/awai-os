@@ -66,9 +66,11 @@ export const DEVICE_PROCEDURE_NAMES = [
   "nearby-probe-op",
   "nearby-probe-uninstall",
   "qa-device-run",
+  "installer-diagnostics-verify",
   "fleet-server-status",
   "unit-device-json",
   "probe-unit-tree",
+  "installer-console-diagnostics",
   "fleet-server-start",
 ];
 

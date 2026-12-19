@@ -151,3 +151,13 @@ test("the committed exclusions manifest matches its rules", () => {
   assert.deepEqual(r.exclusionErrors, []);
   assert.ok(r.exclusions.length > 0);
 });
+
+test("a program outside android/ is an Action-only caller only when it carries the run-guard check", () => {
+  const kit = "scripts/operator/kit/make-kit.sh";
+  const mod = { [`${OSDK}/fleet-builders.mts`]: `const script = "android/desktop/a/apply-wrapped.py";\nconst kit = "${kit}";\nconst child = "android/desktop/a/inner-op.py";\n` };
+  const child = { "android/desktop/a/inner-op.py": PY_MAIN };
+  const plain = osdkCoverage(tree({ ...mod, ...child, [kit]: "#!/bin/sh\npython3 android/desktop/a/inner-op.py\n" }));
+  assert.equal(plain.items.find(i => i.path === "android/desktop/a/inner-op.py")!.covered, false, "an unguarded outside caller stays a direct path");
+  const guarded = osdkCoverage(tree({ ...mod, ...child, [kit]: '#!/bin/sh\n"${AWAI_OSDK_NODE:-node}" android/desktop/pc-ab-device/osdk/run-guard.mts check --program ' + kit + ' --file "$0" -- "$@" || exit 64\npython3 android/desktop/a/inner-op.py\n' }));
+  assert.equal(guarded.items.find(i => i.path === "android/desktop/a/inner-op.py")!.covered, true);
+});

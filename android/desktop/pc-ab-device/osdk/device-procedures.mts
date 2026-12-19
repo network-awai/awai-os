@@ -26,7 +26,7 @@
 //     and update_engine idle, so it never runs while an OTA is being applied;
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, openSync, readFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEVICE_OPS_POLICY, MAX_FACT_AGE_MS, controlPathsAvailable, factsOf } from "./device-ops.mts";
@@ -63,6 +63,8 @@ export function classOf(serial: string): TargetClass {
 
 /** detachedLog: start the process detached (a server), its output to this new file; the step returns its pid. */
 export type Step = { cmd: string; args: string[]; env?: Record<string, string>; timeoutMs?: number; expect?: RegExp; detachedLog?: string };
+/** A step only a person at the unit can do (device-operations-policy HumanStep): exact instruction, precondition, completion signal. */
+export type HumanStep = { stepId: string; instruction: string; commands: string[]; precondition: string; doNotUntilSignal: string; completionSignal: { kind: "file-appears"; match: string } };
 type Param = { re: RegExp; required?: boolean; allowed?: readonly string[] };
 export type Target = { class: TargetClass; serial?: string; deviceId?: string };
 export type Procedure = {
@@ -87,7 +89,60 @@ const SCRIPTS = {
   fleetServer: "android/desktop/pc-ab-device/lab/fleet-server.py",
   deviceJson: "android/desktop/pc-ab-device/gen-device-json.py",
   probeUnit: "android/desktop/pc-ab-device/probe-unit.sh",
+  installerAgent: "android/desktop/pc-ab-device/installer/agent.py",
+  installerCore: "android/desktop/pc-ab-device/installer/core.py",
+  installerDiagnostics: "android/desktop/pc-ab-device/installer/diagnostics.py",
 } as const;
+
+/**
+ * The USB installer's own inspection tool, run on the unit at its maintenance console. The live installer is not
+ * Android (no adb), runs no network service, and the Comet Q KVM is fixed to another unit, so no agent control path
+ * reaches it: the procedure gives the exact console commands as a HumanStep and continues when its completion
+ * signal (the exported diagnostics.json on the support volume, mounted on this host) appears.
+ */
+export const INSTALLER_CONSOLE = {
+  agent: "/run/archiso/bootmnt/awai/installer/agent.py",
+  supportDir: "/mnt/approved-support",
+  commands: (device: string) => [
+    "installer=/run/archiso/bootmnt/awai/installer/agent.py",
+    'python3 "$installer" targets',
+    `python3 "$installer" review ${device}`,
+    "umask 077",
+    'python3 "$installer" export > /mnt/approved-support/diagnostics.json',
+  ],
+} as const;
+
+/** Checks an exported diagnostics.json with agent.py's own event filter: every event must survive it unchanged. */
+export const INSTALLER_DIAGNOSTICS_CHECK_PY = String.raw`
+import json, os, sys, tempfile
+path, installer = sys.argv[1], sys.argv[2]
+sys.path.insert(0, installer)
+import agent
+with open(path, encoding="utf-8") as f:
+    doc = json.load(f)
+problems = []
+if not isinstance(doc, dict) or doc.get("schema") != "awai.installer.diagnostics.v1":
+    problems.append("schema")
+    doc = doc if isinstance(doc, dict) else {}
+for key, kind in (("status", dict), ("events", list), ("dropped", bool), ("available", bool)):
+    if not isinstance(doc.get(key), kind):
+        problems.append("field:" + key)
+rows = doc.get("events") if isinstance(doc.get("events"), list) else []
+fd, tmp = tempfile.mkstemp()
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        for row in rows:
+            out.write(json.dumps(row) + chr(10))
+    kept = agent.events(tmp)["events"]
+finally:
+    os.unlink(tmp)
+if kept != rows[-agent.MAX_LINES:]:
+    problems.append("events-outside-agent-schema")
+status = doc.get("status") or {}
+print(json.dumps({"ok": not problems, "problems": problems, "events": len(rows), "lastStage": rows[-1]["stage"] if rows else None,
+                  "source": status.get("source"), "state": (status.get("state") or {}).get("state")}))
+sys.exit(1 if problems else 0)
+`;
 
 /**
  * The PXE installer autorun scripts. The fleet server renders them (gen-installer-autorun.py) and serves them to a
@@ -238,6 +293,12 @@ export const PROCEDURES: Record<string, Procedure> = {
         ...(p["boot-route"] ? [`--boot-route=${p["boot-route"]}`] : []), ...(p["boot-manifest"] ? [`--boot-manifest=${p["boot-manifest"]}`] : [])],
     }],
   },
+  "installer-diagnostics-verify": {
+    effect: "read-only", targets: ["host"], purpose: "Check an exported installer diagnostics.json (support volume mounted on this host) with agent.py's own event filter",
+    scripts: [SCRIPTS.installerAgent, SCRIPTS.installerCore, SCRIPTS.installerDiagnostics],
+    params: { file: { re: RE.absPath, required: true } },
+    steps: (p) => [{ cmd: "python3", args: ["-I", "-c", INSTALLER_DIAGNOSTICS_CHECK_PY, p.file, "android/desktop/pc-ab-device/installer"], timeoutMs: 60_000 }],
+  },
   "fleet-server-status": {
     effect: "read-only", targets: ["host"], purpose: "Every fleet unit with its last step, from the fleet server's /status (read only)",
     params: { listen: { re: RE.hostPort, required: true } },
@@ -253,6 +314,33 @@ export const PROCEDURES: Record<string, Procedure> = {
     effect: "read-only", targets: ["host"], purpose: "probe-unit.sh against a captured sysfs/proc tree (PROBE_ROOT); on a unit it runs from the installer autorun", scripts: [SCRIPTS.probeUnit],
     params: { "probe-root": { re: RE.absPath, required: true }, disk: { re: /^(nvme\d+n\d+|sd[a-z])$/ } },
     steps: (p) => [{ cmd: "sh", args: [SCRIPTS.probeUnit], env: { PROBE_ROOT: p["probe-root"], ...(p.disk ? { PROBE_DISK: p.disk } : {}) }, timeoutMs: 60_000 }],
+  },
+  "installer-console-diagnostics": {
+    effect: "state-changing", targets: ["host"],
+    purpose: "Installer targets, review and diagnostics export on the unit's live USB installer console (HumanStep), then the exported file checked on this host",
+    scripts: [SCRIPTS.installerAgent, SCRIPTS.installerCore, SCRIPTS.installerDiagnostics],
+    params: {
+      "target-disk": { re: /^nvme\d+n\d+$/, required: true },
+      "support-mount": { re: RE.absPath, required: true },
+      "wait-minutes": { re: /^\d{1,3}$/ },
+    },
+    check: (p) => (p["wait-minutes"] && (Number(p["wait-minutes"]) < 1 || Number(p["wait-minutes"]) > 240) ? ["wait-minutes-1-to-240"] : []),
+    steps: (p) => {
+      const file = `${p["support-mount"].replace(/\/$/, "")}/diagnostics.json`;
+      const human: HumanStep = {
+        stepId: "installer-console-diagnostics",
+        instruction: `At the unit's live USB installer maintenance console, run these commands exactly, then unmount the support volume and mount it on this host at ${p["support-mount"]}.`,
+        commands: [...INSTALLER_CONSOLE.commands(p["target-disk"])],
+        precondition: `The unit is booted from the Awai USB installer, the approved empty support volume is mounted at ${INSTALLER_CONSOLE.supportDir}, and nothing is confirmed on the installer.`,
+        doNotUntilSignal: "Do not confirm the install on the installer until this run has checked the exported diagnostics.",
+        completionSignal: { kind: "file-appears", match: file },
+      };
+      return [
+        { cmd: "human-step", args: [JSON.stringify(human)] },
+        { cmd: "await-file", args: [file, String(Number(p["wait-minutes"] ?? "120") * 60_000)] },
+        { cmd: "python3", args: ["-I", "-c", INSTALLER_DIAGNOSTICS_CHECK_PY, file, "android/desktop/pc-ab-device/installer"], timeoutMs: 60_000 },
+      ];
+    },
   },
   "fleet-server-start": {
     effect: "state-changing", targets: ["host"], purpose: "Start the factory LAN fleet server (lab/fleet-server.py) detached on this host; it writes only its --state directory",
@@ -283,6 +371,18 @@ export type ProcedurePort = {
   readFile(repoPath: string): string | undefined;
   /** Starts a detached process (a server) with its output in a new log file; returns its pid. */
   spawnDetached(step: Step): { ok: boolean; pid?: number; detail: string };
+  /** Shows a HumanStep to the operator (stderr). */
+  announce?(human: HumanStep): void;
+  /** Waits until a regular file exists at an absolute path; false on timeout. */
+  waitForFile?(file: string, timeoutMs: number): boolean;
+};
+
+const sleepMs = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const defaultWaitForFile = (file: string, timeoutMs: number) => {
+  for (const end = Date.now() + timeoutMs; Date.now() <= end; sleepMs(5_000)) {
+    try { if (statSync(file).isFile()) return true; } catch { /* not yet */ }
+  }
+  return false;
 };
 
 export const realPort = (root = REPO_ROOT): ProcedurePort => ({
@@ -317,6 +417,15 @@ function runStep(port: ProcedurePort, step: Step): StepResult {
     const text = port.readFile(step.args[0]);
     if (text === undefined) return { ok: false, status: 1, stdout: "", stderr: `missing ${step.args[0]}` };
     return { ok: true, status: 0, stdout: JSON.stringify({ path: step.args[0], sha256: sha256(text), bytes: Buffer.byteLength(text), generated: /Do not edit; change the (fleet|device) file and regenerate/.test(text) }), stderr: "" };
+  }
+  if (step.cmd === "human-step") {
+    const human = JSON.parse(step.args[0]) as HumanStep;
+    (port.announce ?? ((h: HumanStep) => console.error(`HumanStep ${h.stepId}: ${h.instruction}\n  precondition: ${h.precondition}\n  ${h.commands.join("\n  ")}\n  ${h.doNotUntilSignal}\n  signal: ${h.completionSignal.kind} ${h.completionSignal.match}`)))(human);
+    return { ok: true, status: 0, stdout: step.args[0], stderr: "" };
+  }
+  if (step.cmd === "await-file") {
+    const ok = (port.waitForFile ?? defaultWaitForFile)(step.args[0], Number(step.args[1]));
+    return ok ? { ok: true, status: 0, stdout: `signal: ${step.args[0]}`, stderr: "" } : { ok: false, status: 1, stdout: "", stderr: `no ${step.args[0]} within ${Math.round(Number(step.args[1]) / 60_000)} minutes` };
   }
   if (step.cmd === "sha256-check") {
     const got = port.sha256File(step.args[0]);

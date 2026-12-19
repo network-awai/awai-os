@@ -13,8 +13,11 @@
 #   9 again           NVMe boot again: expect the enrolled path, kernel handoff
 # Variable store: product PK v1, KEK v1, db v1, plus a VM-only db key that stands in for db v2 and signs every EFI here.
 # Deviation from the unit: the unit commissioned V4 under db v1 only and appended db v2 later; here the VM key is in db from the start.
-# Usage: vm-chain-609d34.sh
+# Usage: only through its OSDK Action (sign-publish.mts validate --action script --spec vm-chain-609d34); run
+# directly, the guard below exits 64 (run-guard.mts: receipt, journal, program SHA-256 and argv).
 set -euo pipefail
+"${AWAI_OSDK_NODE:-node}" "$(dirname "$0")/../osdk/run-guard.mts" check \
+  --program android/desktop/pc-ab-device/uefi-keys/vm-chain-609d34.sh --file "$0" -- "$@" || exit 64
 c=/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output
 w=/home/gad/github/workspaces/claude/awai-4316-uefi-enroll
 g=$w/gbl-v4p-v2key

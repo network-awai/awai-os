@@ -38,6 +38,8 @@ export type ScriptSpec = {
   stdout?: boolean;
   cwd?: "repo" | "script";
   note: string;
+  /** The program carries the run-guard.mts check: the Action records a guard binding and starts it with the run receipt. */
+  guarded?: boolean;
 };
 
 /** The pilot feed URL template the Updater is built with (deploy/ota-feed). Customer feeds are refused. */
@@ -77,7 +79,7 @@ export const SCRIPT_SPECS: ScriptSpec[] = [
   { id: "uefi-auth.check", script: `${UK}/uefi-auth.py`, run: "python3", sub: ["check"], effect: "function", flags: [], positional: [4, 4], values: { "#0": /^(PK|KEK|db|dbx)$/ }, inputs: ["#1", "#2", "#3"], note: "Re-derive and verify an .auth file" },
   { id: "sign-request", script: `${UK}/sign-request.py`, run: "python3", effect: "action", requiresOwner: true, flags: [], positional: [4, 7], values: { "#0": /^(PK|KEK)$/ }, inputs: ["#1"], hashes: [["#1", "#2"], ["#4", "#5"]], outputs: ["#3", "#6"], note: "Sign UEFI requests with PK or KEK (owner approves in 1Password)" },
   { id: "gen-db-key", script: `${UK}/gen-db-key.py`, run: "python3", effect: "action", requiresOwner: true, flags: [], positional: [1, 1], values: { "#0": /^v[3-9]$/ }, note: "Create a new db key in 1Password (owner approves); writes only the certificate" },
-  { id: "vm-chain-609d34", script: `${UK}/vm-chain-609d34.sh`, run: "bash", effect: "action", flags: [], positional: [0, 0], note: "VM rehearsal of the 609d34 recovery chain on gad (VM-only key)" },
+  { id: "vm-chain-609d34", script: `${UK}/vm-chain-609d34.sh`, run: "bash", effect: "action", flags: [], positional: [0, 0], guarded: true, note: "VM rehearsal of the 609d34 recovery chain on gad (VM-only key)" },
 
   // ---- EFI profile (mainline-generic/efi)
   { id: "render-product-profile", script: "android/desktop/mainline-generic/efi/render-product-profile.py", run: "python3", effect: "action", flags: "help", inputs: ["--qualification", "--nv-plan", "--vbmeta-info", "--factory-seed"], hashes: [["--qualification", "--qualification-sha256"]], outputs: ["--output"], note: "Render the product boot profile" },

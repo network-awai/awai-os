@@ -2,7 +2,8 @@
 // VALIDATE_AND_EXECUTE receipts bound to scripts and device facts, DeviceActionRun audit rows, and the fleet server
 // procedures. Fakes only: nothing here reaches adb, a device, the network or an OSDK server.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -232,4 +233,55 @@ test("AWAI-4477 acceptance helpers: accessibility and RECORD_AUDIO are fixed Act
   assert.deepEqual(calls[4].args, ["-s", "emulator-5554", "shell", "settings", "get", "secure", "enabled_accessibility_services"]);
   const mic = runFunction({ port: fakePort(calls) }, "record-audio-state", "emulator-5554", undefined, {});
   assert.equal(mic.ok, true);
+});
+
+test("installer-console-diagnostics: a HumanStep with the exact console commands, then the signal, then the agent.py check", async () => {
+  const w = writer();
+  const calls: Step[] = [];
+  const shown: unknown[] = [];
+  const waited: string[] = [];
+  const port: ProcedurePort = {
+    ...fakePort(calls, () => '{"ok": true, "problems": []}'),
+    announce: (h) => shown.push(h),
+    waitForFile: (f, ms) => (waited.push(`${f}:${ms}`), true),
+  };
+  const ctx = { writer: w, port, now: () => T0 };
+  const params = { "target-disk": "nvme1n1", "support-mount": "/Volumes/awai-support", "wait-minutes": "30" };
+  const v = await validate(ctx, "installer-console-diagnostics", undefined, undefined, params, { runId: "diag-1" });
+  assert.equal(v.decision, "allow-validate-only", v.reasons.join(","));
+  const human = JSON.parse(v.steps[0].args[0]);
+  assert.equal(v.steps[0].cmd, "human-step");
+  assert.deepEqual(human.commands, [
+    "installer=/run/archiso/bootmnt/awai/installer/agent.py", 'python3 "$installer" targets', 'python3 "$installer" review nvme1n1',
+    "umask 077", 'python3 "$installer" export > /mnt/approved-support/diagnostics.json',
+  ]);
+  assert.deepEqual(human.completionSignal, { kind: "file-appears", match: "/Volumes/awai-support/diagnostics.json" });
+  assert.ok(Object.keys(v.scripts).includes("android/desktop/pc-ab-device/installer/agent.py"), "the receipt binds agent.py");
+  const r = await execute(ctx, "diag-1", v.receipt, "AWAI-1336");
+  assert.equal(r.state, "done");
+  assert.equal(shown.length, 1);
+  assert.deepEqual(waited, ["/Volumes/awai-support/diagnostics.json:1800000"]);
+  assert.equal(calls[0].args[3], "/Volumes/awai-support/diagnostics.json");
+  // No signal: the run fails and the check never runs.
+  const calls2: Step[] = [];
+  const ctx2 = { writer: w, port: { ...fakePort(calls2), announce: () => {}, waitForFile: () => false }, now: () => T0 };
+  const v2 = await validate(ctx2, "installer-console-diagnostics", undefined, undefined, params, { runId: "diag-2" });
+  assert.equal((await execute(ctx2, "diag-2", v2.receipt, "AWAI-1336")).state, "failed");
+  assert.equal(calls2.length, 0);
+  // A device name outside nvme*n* and a target serial are refused.
+  assert.equal((await validate(ctx, "installer-console-diagnostics", undefined, undefined, { ...params, "target-disk": "sda" }, { runId: "diag-3" })).decision, "fail-closed-block");
+  assert.equal((await validate(ctx, "installer-console-diagnostics", "emulator-5554", undefined, params, { runId: "diag-4" })).decision, "fail-closed-block");
+});
+
+test("installer-diagnostics-verify checks an export with agent.py's own event filter", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "installer-diag-"));
+  const schema = execFileSync("python3", ["-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import diagnostics; print(diagnostics.SCHEMA)", path.join(REPO_ROOT, "android/desktop/pc-ab-device/installer")], { encoding: "utf8" }).trim();
+  const good = path.join(dir, "good.json"), bad = path.join(dir, "bad.json");
+  writeFileSync(good, JSON.stringify({ schema: "awai.installer.diagnostics.v1", status: { source: "local-installer", state: { state: "idle" } }, events: [{ schema, medium: "usb", at: 5, stage: "started" }], dropped: false, available: true }));
+  writeFileSync(bad, JSON.stringify({ schema: "awai.installer.diagnostics.v1", status: {}, events: [{ schema: "x", stage: "started", serial: "S123" }], dropped: false, available: true }));
+  const ctx = { port: realPort() };
+  assert.equal(runFunction(ctx, "installer-diagnostics-verify", undefined, undefined, { file: good }).ok, true);
+  const r = runFunction(ctx, "installer-diagnostics-verify", undefined, undefined, { file: bad });
+  assert.equal(r.ok, false);
+  assert.match(r.results[0].stdout, /events-outside-agent-schema/);
 });
