@@ -3,6 +3,7 @@ export const scenarios = [
   ["boot","起動","専用 VM が停止中","OS を起動","既定 Home に会話入力欄が出る","共有 VM は再起動しない"],
   ["turn","会話","営の接続先を照合","質問する","応答のモデル、要求 ID、会話が一致","不一致は破棄"],
   ["resume","再開","会話にメモとページがある","保存し、プロセス終了後に再開","ページとメモを復元し権限を引き継がない","保存の選択がないときは書き込まない"],
+  ["multi-resume","会話の切替","旧版の会話 A にメモがある","B を保存して再起動し、名前で検索","B のページとメモが復元され、B を削除して再起動後も A のメモが開く","古い版での参照・更新・削除を拒否"],
   ["app","アプリ内の操作","署名一致・対象が一意","アプリの文書を開く","別パッケージの応答を検証して表示","署名不一致・期限切れ・拒否"],
   ["launch","Android 起動","他のアプリがインストール済み","起動を許可","対象 Activity の前面表示を確認","起動依頼だけで成功にしない"],
   ["browse","ページ移動","読み込み済みの文書","次のページへ","同じタブでページ番号と内容が変わる","タブ切替後は操作しない"],
@@ -18,20 +19,29 @@ export type Observation = {
   kind:"reference"|"fixture"|"product"; outcome:"pass"|"fail"|"blocked"|"documented";
   evidence:string; observedAt:string; observationId:string; latencyMs?:number;
 };
-export function evaluate(rows:Observation[]) {
+export type BuildScope = Pick<Observation,"environment"|"revision">;
+export function evaluate(rows:Observation[],scope?:BuildScope) {
+  if (scope && (!scope.revision.trim() || !scope.environment.trim())) throw Error("Incomplete scope");
   const ids=new Set<string>();
   for(const r of rows){
-    if (!r.observationId || ids.has(r.observationId) || !r.evidence.trim() || !r.revision ||
+    if (!r.observationId || ids.has(r.observationId) || !r.evidence.trim() || !r.revision.trim() || !r.environment.trim() ||
+        !["Awai","Codex","Orca"].includes(r.product) ||
+        !["reference","fixture","product"].includes(r.kind) ||
+        !["pass","fail","blocked","documented"].includes(r.outcome) ||
         !Number.isFinite(Date.parse(r.observedAt)) || !scenarios.some(s=>s[0]===r.scenarioId) ||
         (r.latencyMs!=null && (!Number.isFinite(r.latencyMs) || r.latencyMs<0)) ||
         (r.kind==="reference")!==(r.outcome==="documented")) throw Error("Invalid observation");
     ids.add(r.observationId);
   }
   return scenarios.map(([scenarioId,title,precondition,intent,postcondition,stopCondition])=>{
-    const evidence=rows.filter(r=>r.scenarioId===scenarioId);
+    const evidence=rows.filter(r=>r.scenarioId===scenarioId && (!scope || r.kind==="reference" ||
+      (r.environment===scope.environment && r.revision===scope.revision)));
     const latest=(kind:Observation["kind"])=>evidence
       .filter(r=>r.product==="Awai" && r.kind===kind)
-      .sort((a,b)=>Date.parse(b.observedAt)-Date.parse(a.observedAt))[0]?.outcome??"unknown";
+      .sort((a,b)=>Date.parse(b.observedAt)-Date.parse(a.observedAt) ||
+        // When clocks tie, a simultaneous failure cannot be hidden by input order.
+        Number(a.outcome==="pass")-Number(b.outcome==="pass") ||
+        Number(b.outcome==="fail")-Number(a.outcome==="fail"))[0]?.outcome??"unknown";
     return {scenarioId,title,precondition,intent,postcondition,stopCondition,
       fixture:latest("fixture"),product:latest("product"),evidence};
   });

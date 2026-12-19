@@ -25,3 +25,25 @@ test("December evidence distinguishes rendered pages from Android Activity launc
   assert.equal(status("boot").product,"blocked");
   assert.equal(baseline.scenarios.filter(s=>s.product==="pass").length,0);
 });
+
+import {sessions} from "../design/experience-sessions.mts";
+test("keep a specific revision and display isolated while preserving comparison references",()=>{
+  const [desktop,phone]=sessions.comparisons;
+  const desktopResume=desktop.scenarios.find(s=>s.scenarioId==="multi-resume")!;
+  assert.equal(desktopResume.fixture,"pass");
+  assert.deepEqual(desktopResume.evidence.filter(r=>r.kind==="reference").map(r=>r.product),["Codex","Orca"]);
+  assert.equal(phone.scenarios.find(s=>s.scenarioId==="multi-resume")!.fixture,"unknown");
+  assert.equal(desktop.scenarios.find(s=>s.scenarioId==="screen")!.fixture,"unknown");
+  assert.equal(sessions.outstanding.find(r=>r.scenarioId==="launch")!.outcome,"fail");
+  for(const result of sessions.comparisons){
+    assert.equal(result.coverage[1].passed,0);
+    for(const c of result.coverage)assert.equal(c.total,c.passed+c.failed+c.blocked+c.unknown);
+  }
+});
+test("same-time failure dominates a pass in either order, invalid scopes cannot broaden the query",()=>{
+  const failed:Observation={...row,observationId:"failed",outcome:"fail"};
+  for(const list of [[row,failed],[failed,row]])
+    assert.equal(evaluate(list,row).find(s=>s.scenarioId==="turn")!.fixture,"fail");
+  assert.throws(()=>evaluate([row],{environment:"",revision:"test"}));
+  assert.throws(()=>evaluate([{...row,environment:" "}]));
+});
