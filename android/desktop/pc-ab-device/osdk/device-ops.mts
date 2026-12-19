@@ -1,0 +1,560 @@
+// device-ops.mts: the Actions and Functions of the awai-device-ops ontology (device-ops-ontology.mts).
+//
+// Owner directive 2026-12-19 (codex:device-ops-ontology, Orca item 1335, AWAI-4332 / AWAI-4296 follow-up):
+//   "全ての操作を ontology sdk の action, function のみで、debug, command などを進めるようにして."
+// The canonical rule is com-junkawasaki/west-manifest docs/process-cycle/ontology/device-operations-policy.mts
+// (DEVICE_OPS_POLICY below names its version). What it means here:
+//   - every device operation is one of DEVICE_ACTIONS, run VALIDATE_ONLY first and VALIDATE_AND_EXECUTE only with
+//     the receipt digest the validate run returned; every read is one of the Functions; nothing here runs an ad-hoc
+//     adb / ssh / KVM command line, and fleet-ops.mts refuses PXE operations without an admitted DeviceActionRun;
+//   - an Action that removes the agent's last control path is refused unless another path is confirmed within
+//     30 minutes or its plan holds the HumanStep that restores control;
+//   - a human step is a HumanStep object with the exact instruction, a precondition, the completion signal the
+//     agent watches for and its do-not-until ordering; `human-next` tells the owner one step at a time, and only
+//     once the previous step's signal has arrived.
+//
+// Observed 2026-12-19 (facts, not blame): Ethernet on the 7735HS user build stopped Wireless debugging and left no
+// control path; Comet Q had atx.enabled=false and its HID needs an interactive grant; the PXE /data move cable
+// was pulled after the TFTP load but before the fleet server reported done, so the move had to be redone.
+//
+//   node device-ops.mts validate --action NAME --device ID [--issue KEY]          VALIDATE_ONLY, prints the receipt
+//   node device-ops.mts execute  --action NAME --device ID --receipt DIGEST --approval REF [--gate PATH] [--issue KEY]
+//   node device-ops.mts human-next --run RUN_ID                                    the next HumanStep, or what it waits for
+//   node device-ops.mts function NAME --device ID                                  device-state | control-paths-available
+//                                                                                  | fleet-server-events | ship-os-assess --in P
+//   node device-ops.mts seed                                                       registers the device facts of device-ops.json
+// History: --history DIR or AWAI_FLEET_HISTORY (the fleet-ops journal; device objects mirror to awai-device-ops).
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import {
+  DEVICE_OPS_ONTOLOGY, EVENTS_PROGRAM, FleetError, Journal, LIVE, act, gateCli, main as fleetMain, osdkMirror,
+  runOperation, sshRunner, type Gate, type HostRunner, type Writer,
+} from "./fleet-ops.mts";
+import { rank, type ShipProfile } from "./ship-os.mts";
+
+export { DEVICE_OPS_ONTOLOGY };
+
+/** The canonical policy this executor implements. */
+export const DEVICE_OPS_POLICY = {
+  scope: "codex:device-ops-ontology",
+  version: "2026-12-19.1",
+  source: "com-junkawasaki/west-manifest docs/process-cycle/ontology/device-operations-policy.mts",
+} as const;
+export const MAX_FACT_AGE_MS = 30 * 60_000;
+
+export const CONTROL_PATH_KINDS = ["wifi-adb", "wired-adb", "comet-hid", "comet-atx", "pxe"] as const;
+export type ControlPathKind = (typeof CONTROL_PATH_KINDS)[number];
+export const HUMAN_STEP_SIGNALS = ["dhcp-lease", "fleet-server-event", "adb-mdns", "adb-device", "pxe-tftp", "comet-frame"] as const;
+export type HumanStepSignal = (typeof HUMAN_STEP_SIGNALS)[number];
+export const DEVICE_ACTION_NAMES = [
+  "arm-pxe-relocate", "disarm-pxe", "reboot-device", "relocate-userdata", "readback-device", "trigger-ota-check", "adb-connect",
+] as const;
+export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
+export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess"] as const;
+/** The fleet server's event step that ends the relocate installer run (the cable may come out only after it). */
+export const RELOCATE_DONE_STEP = "done";
+
+const sha256 = (v: unknown) => createHash("sha256").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex");
+const RE = { id: /^[a-z0-9][a-z0-9._-]{0,79}$/, sha256: /^[0-9a-f]{64}$/, endpoint: /^(\d{1,3}\.){3}\d{1,3}:\d{1,5}$/, text: /^[^\n\r]{1,500}$/ };
+
+// ----------------------------------------------------------------------------------------------- facts and types
+
+export type ControlPathFact = { kind: ControlPathKind; availability: "confirmed" | "unavailable" | "unknown"; observedAt: string; endpoint?: string };
+export type HumanStep = {
+  stepId: string; instruction: string; precondition: string;
+  completionSignal: { kind: HumanStepSignal; match: string };
+  doNotUntil?: { doNot: string; until: HumanStepSignal };
+  after: string[]; restoresControl?: ControlPathKind;
+};
+/** What the Functions read before an Action is validated. */
+export type DeviceFacts = {
+  deviceId: string; unitId: string; wiredMac: string; buildType: string; serialSha256: string;
+  updateEngineStatus: string; otaWindowOpen: boolean | "unknown"; readbackAt: string;
+  controlPaths: ControlPathFact[];
+};
+
+type Spec = {
+  effect: "state-changing" | "read-only";
+  /** The action needs one of these paths confirmed. */
+  needs: ControlPathKind[];
+  /** Paths the action (or the human steps it asks for) disables. */
+  removes: ControlPathKind[];
+  updateEngine: "idle" | "idle-or-need-reboot" | "any";
+  otaWindow: "open" | "any";
+  fleetKind?: "arm-pxe-relocate" | "disarm-pxe";
+  plan?: (f: DeviceFacts, runId: string) => HumanStep[];
+};
+
+/**
+ * The relocate flow (AWAI-4332): the cable stays in from the restart until the fleet server reports done.
+ * The 2026-12-19 failure was a cable pulled after the TFTP load; the TFTP load is not a completion signal.
+ */
+export function relocatePlan(f: DeviceFacts, runId: string): HumanStep[] {
+  return [
+    {
+      stepId: `${runId}.cable-in`,
+      instruction: "Plug the LAN cable into the 7735HS Ethernet port. Do not restart the PC yet.",
+      precondition: "The agent armed the unit's PXE line for relocate (this run is executing).",
+      completionSignal: { kind: "dhcp-lease", match: f.wiredMac },
+      doNotUntil: { doNot: "restart the PC", until: "dhcp-lease" },
+      after: [],
+    },
+    {
+      stepId: `${runId}.restart`,
+      instruction: "Restart the 7735HS. Keep the LAN cable plugged in until the agent tells you the next step (about 3 minutes).",
+      precondition: "The fleet server holds a DHCP lease for the unit's wired MAC.",
+      completionSignal: { kind: "fleet-server-event", match: RELOCATE_DONE_STEP },
+      doNotUntil: { doNot: "unplug the LAN cable", until: "fleet-server-event" },
+      after: [`${runId}.cable-in`],
+    },
+    {
+      stepId: `${runId}.cable-out`,
+      instruction: "Unplug the LAN cable. When Awai OS is up, open Settings > System > Developer options > Wireless debugging and turn it on.",
+      precondition: `The fleet server reported '${RELOCATE_DONE_STEP}' for the unit.`,
+      completionSignal: { kind: "adb-mdns", match: f.deviceId },
+      after: [`${runId}.restart`],
+      restoresControl: "wifi-adb",
+    },
+  ];
+}
+
+/** After a reboot without another path, Wireless debugging is turned on again by hand (hypothesis: it may stay on). */
+export function wirelessDebuggingPlan(f: DeviceFacts, runId: string): HumanStep[] {
+  return [{
+    stepId: `${runId}.wireless-debugging-on`,
+    instruction: "When Awai OS is up, open Settings > System > Developer options > Wireless debugging and turn it on. Leave the LAN cable unplugged.",
+    precondition: "The PC finished booting to the home screen.",
+    completionSignal: { kind: "adb-mdns", match: f.deviceId },
+    after: [],
+    restoresControl: "wifi-adb",
+  }];
+}
+
+export const DEVICE_ACTIONS: Record<DeviceActionName, Spec> = {
+  "arm-pxe-relocate": { effect: "state-changing", needs: ["pxe"], removes: [], updateEngine: "idle", otaWindow: "any", fleetKind: "arm-pxe-relocate" },
+  "disarm-pxe": { effect: "state-changing", needs: ["pxe"], removes: [], updateEngine: "any", otaWindow: "any", fleetKind: "disarm-pxe" },
+  "relocate-userdata": { effect: "state-changing", needs: ["pxe"], removes: ["wifi-adb"], updateEngine: "idle", otaWindow: "any", fleetKind: "arm-pxe-relocate", plan: relocatePlan },
+  "reboot-device": { effect: "state-changing", needs: ["wifi-adb", "wired-adb", "comet-atx"], removes: ["wifi-adb"], updateEngine: "idle-or-need-reboot", otaWindow: "any", plan: wirelessDebuggingPlan },
+  "trigger-ota-check": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "idle", otaWindow: "open" },
+  "readback-device": { effect: "read-only", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "any", otaWindow: "any" },
+  "adb-connect": { effect: "read-only", needs: [], removes: [], updateEngine: "any", otaWindow: "any" },
+};
+
+// ------------------------------------------------------------------------------------------------ Functions
+
+const fresh = (at: string, now: string) => {
+  const a = Date.parse(at), n = Date.parse(now);
+  return Number.isFinite(a) && Number.isFinite(n) && a <= n && n - a <= MAX_FACT_AGE_MS;
+};
+
+/** Function control-paths-available: the paths a Function confirmed within 30 minutes. */
+export function controlPathsAvailable(paths: ControlPathFact[], now: string): { available: ControlPathKind[]; stale: ControlPathKind[]; unavailable: ControlPathKind[] } {
+  const available: ControlPathKind[] = [], stale: ControlPathKind[] = [], unavailable: ControlPathKind[] = [];
+  for (const p of paths) {
+    if (p.availability !== "confirmed") unavailable.push(p.kind);
+    else if (fresh(p.observedAt, now)) available.push(p.kind);
+    else stale.push(p.kind);
+  }
+  return { available, stale, unavailable };
+}
+
+/** Function device-state: the device, its control paths, its open runs and human steps, from the journal. */
+export function deviceState(writer: Writer, deviceId: string) {
+  const o = writer.journal.objects();
+  const device = o.get("Device")?.get(deviceId);
+  if (!device) throw new FleetError("NOT_FOUND", `Device ${deviceId}`);
+  const rows = (t: string) => [...(o.get(t)?.values() ?? [])].filter((r) => r.deviceId === deviceId);
+  return { device, controlPaths: rows("ControlPath"), runs: rows("DeviceActionRun"), humanSteps: rows("HumanStep") };
+}
+
+/** Function fleet-server-events: the fleet server's events for the unit (EVENTS_PROGRAM, read only). */
+export function fleetServerEvents(runner: HostRunner, unitId: string, operationId = "device-ops-read") {
+  const r = runner(EVENTS_PROGRAM, { live: LIVE, unit: unitId, operationId }, 60_000);
+  if (!r.ok) throw new FleetError("HOST_REFUSED", String(r.error ?? "events"));
+  return (r.events ?? []) as Array<{ step: string; sender: string; time: string }>;
+}
+
+/** Function ship-os-assess: ship-os.mts ranking of a ship profile. */
+export function shipOsAssess(profile: ShipProfile) {
+  return rank(profile);
+}
+
+/** The facts the Functions build from the journal (Device + ControlPath rows). */
+export function factsOf(writer: Writer, deviceId: string): DeviceFacts {
+  const s = deviceState(writer, deviceId);
+  const d = s.device;
+  let otaWindowOpen: boolean | "unknown" = "unknown";
+  try { const w = JSON.parse(String(d.otaWindow ?? "")); if (typeof w.open === "boolean") otaWindowOpen = w.open; } catch { /* unknown */ }
+  return {
+    deviceId, unitId: String(d.unitId ?? ""), wiredMac: String(d.wiredMac ?? ""), buildType: String(d.buildType ?? ""), serialSha256: String(d.serialSha256 ?? ""),
+    updateEngineStatus: String(d.updateEngineStatus ?? "unknown"), otaWindowOpen, readbackAt: String(d.readbackAt ?? ""),
+    controlPaths: s.controlPaths.map((p) => ({ kind: p.kind as ControlPathKind, availability: p.availability as ControlPathFact["availability"], observedAt: String(p.observedAt ?? ""), endpoint: p.endpoint ? String(p.endpoint) : undefined })),
+  };
+}
+
+// --------------------------------------------------------------------------------------------- validation
+
+export type Validation = {
+  decision: "allow-validate-only" | "allow-execute" | "fail-closed-block";
+  reasons: string[]; receipt: string; remainingControlPaths: ControlPathKind[]; humanSteps: HumanStep[];
+  requiresOwner: false; policyVersion: string;
+};
+
+function humanStepProblems(steps: HumanStep[]): string[] {
+  const out: string[] = [];
+  const ids = new Set(steps.map((s) => s.stepId));
+  for (const s of steps) {
+    if (!RE.id.test(s.stepId)) out.push(`human-step-id:${s.stepId}`);
+    if (!s.instruction.trim()) out.push(`human-step-no-instruction:${s.stepId}`);
+    if (!s.precondition.trim()) out.push(`human-step-no-precondition:${s.stepId}`);
+    if (!(HUMAN_STEP_SIGNALS as readonly string[]).includes(s.completionSignal.kind) || !s.completionSignal.match.trim()) out.push(`human-step-no-completion-signal:${s.stepId}`);
+    for (const a of s.after) if (!ids.has(a)) out.push(`human-step-unknown-after:${s.stepId}->${a}`);
+  }
+  return out;
+}
+
+/**
+ * The receipt binds the action, device, run, the facts it was validated on and the human plan. Execute must
+ * present the same digest; a changed fact or plan needs a new VALIDATE_ONLY run.
+ */
+export function receiptDigest(action: DeviceActionName, runId: string, f: DeviceFacts, steps: HumanStep[]): string {
+  return sha256({ policy: DEVICE_OPS_POLICY, action, runId, facts: f, steps });
+}
+
+/** VALIDATE_ONLY / VALIDATE_AND_EXECUTE checks of one device Action (device-operations-policy.mts rules 1-3 + device preconditions). */
+export function validateAction(action: string, runId: string, f: DeviceFacts, now: string, mode: "VALIDATE_ONLY" | "VALIDATE_AND_EXECUTE", receipt?: string): Validation {
+  const reasons: string[] = [];
+  const spec = DEVICE_ACTIONS[action as DeviceActionName];
+  if (!spec) {
+    return { decision: "fail-closed-block", reasons: [`unknown-action:${action}`], receipt: "", remainingControlPaths: [], humanSteps: [], requiresOwner: false, policyVersion: DEVICE_OPS_POLICY.version };
+  }
+  if (!RE.id.test(runId)) reasons.push("run-id");
+  const paths = controlPathsAvailable(f.controlPaths, now);
+  for (const k of paths.stale) reasons.push(`stale-control-path:${k}`);
+  if (spec.needs.length && !spec.needs.some((k) => paths.available.includes(k))) reasons.push(`no-control-path:${spec.needs.join("|")}`);
+  if (spec.effect === "state-changing" && !fresh(f.readbackAt, now)) reasons.push("stale-or-missing-readback");
+  if (spec.updateEngine === "idle" && f.updateEngineStatus !== "UPDATE_STATUS_IDLE") reasons.push(`update-engine-not-idle:${f.updateEngineStatus}`);
+  if (spec.updateEngine === "idle-or-need-reboot" && !["UPDATE_STATUS_IDLE", "UPDATE_STATUS_UPDATED_NEED_REBOOT"].includes(f.updateEngineStatus)) {
+    reasons.push(`update-engine-busy:${f.updateEngineStatus}`);
+  }
+  if (spec.otaWindow === "open" && f.otaWindowOpen !== true) reasons.push(`ota-window-not-open:${f.otaWindowOpen}`);
+  if (spec.fleetKind && !RE.id.test(f.unitId)) reasons.push("no-fleet-unit");
+
+  const remaining = paths.available.filter((k) => !spec.removes.includes(k));
+  // A plan is needed only when no agent path survives; a confirmed wired adb or ATX path means no human step.
+  const agentPathRemains = remaining.some((k) => k !== "pxe");
+  const steps = spec.plan && !agentPathRemains ? spec.plan(f, runId) : [];
+  reasons.push(...humanStepProblems(steps));
+  if (spec.effect === "state-changing" && !agentPathRemains && !steps.some((s) => s.restoresControl)) reasons.push("control-path-loss-without-restore-step");
+
+  const digest = receiptDigest(action as DeviceActionName, runId, f, steps);
+  if (mode === "VALIDATE_AND_EXECUTE" && receipt !== digest) reasons.push("validate-receipt-missing-or-stale");
+  const decision = reasons.length ? "fail-closed-block" : mode === "VALIDATE_ONLY" ? "allow-validate-only" : "allow-execute";
+  return { decision, reasons, receipt: digest, remainingControlPaths: remaining, humanSteps: steps, requiresOwner: false, policyVersion: DEVICE_OPS_POLICY.version };
+}
+
+// --------------------------------------------------------------------------------------------- device port
+
+/**
+ * The device-side calls an Action may make. Each method is one fixed command with validated arguments; nothing
+ * outside these methods talks to a device. Tests pass a fake.
+ */
+export type DevicePort = {
+  adbConnect(endpoint: string): { ok: boolean; detail: string };
+  reboot(endpoint: string): { ok: boolean; detail: string };
+  /** getprop readback; serial is returned only as sha256. */
+  readback(endpoint: string): { ok: boolean; build?: string; buildType?: string; abi?: string; slot?: string; serialSha256?: string; updateEngineStatus?: string; detail: string };
+  triggerOtaCheck(endpoint: string): { ok: boolean; detail: string };
+  /** adb mDNS service names currently seen (read only). */
+  mdnsServices(): string[];
+};
+
+const adb = (args: string[], timeout = 30_000) => execFileSync("adb", args, { encoding: "utf8", timeout });
+
+/** The real port: fixed adb argument lists only (no shell strings). */
+export const adbPort: DevicePort = {
+  adbConnect(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return { ok: false, detail: "endpoint" };
+    const out = adb(["connect", endpoint]);
+    return { ok: /connected to/.test(out), detail: out.trim().slice(0, 200) };
+  },
+  reboot(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return { ok: false, detail: "endpoint" };
+    adb(["-s", endpoint, "reboot"]);
+    return { ok: true, detail: "adb reboot sent" };
+  },
+  readback(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return { ok: false, detail: "endpoint" };
+    const prop = (name: string) => adb(["-s", endpoint, "shell", "getprop", name]).trim();
+    const serial = prop("ro.serialno");
+    // update_engine has no shell-readable status on a user build; the Awai updater publishes it as a property.
+    // Without it the status stays unknown and every Action that needs an idle update_engine fails closed.
+    const status = prop("sys.awai.update_engine.status") || "unknown";
+    return {
+      ok: true, build: prop("ro.build.fingerprint"), buildType: prop("ro.build.type"), abi: prop("ro.product.cpu.abi"),
+      slot: prop("ro.boot.slot_suffix").replace(/^_/, ""), serialSha256: serial ? sha256(serial) : undefined, updateEngineStatus: status, detail: "getprop",
+    };
+  },
+  triggerOtaCheck() {
+    // No admitted device command starts an update check yet; refuse rather than guess an intent.
+    return { ok: false, detail: "trigger-ota-check has no admitted device command yet (Awai updater check intent pending)" };
+  },
+  mdnsServices() {
+    return adb(["mdns", "services"]).split("\n").map((l) => l.trim()).filter(Boolean);
+  },
+};
+
+/** Read-only: the fleet dnsmasq's lease for one MAC (dhcp-lease signal). */
+export const LEASE_PROGRAM = String.raw`
+import json, os, re, sys
+a = json.load(sys.stdin)
+mac = a["mac"]; assert re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac)
+conf = os.path.join(a["live"], "pxe", "dnsmasq.conf")
+lease = None
+for line in open(conf):
+    if line.startswith("dhcp-leasefile="): lease = line.split("=", 1)[1].strip()
+if not lease or not os.path.exists(lease):
+    print(json.dumps({"ok": False, "error": "no-leasefile"})); sys.exit(0)
+rows = [l.split() for l in open(lease) if len(l.split()) >= 3 and l.split()[1].lower() == mac]
+print(json.dumps({"ok": True, "leases": [{"expires": r[0], "address": r[2]} for r in rows]}))
+`;
+
+// ------------------------------------------------------------------------------------------------- Actions
+
+export type DeviceOpsContext = { writer: Writer; runner: HostRunner; port: DevicePort; gate?: Gate; now?: () => string };
+
+const nowOf = (ctx: DeviceOpsContext) => (ctx.now ?? (() => new Date().toISOString()))();
+
+/** VALIDATE_ONLY: records the run (validated or refused) and returns its receipt. */
+export async function validate(ctx: DeviceOpsContext, action: string, deviceId: string, opts: { runId?: string; issueKey?: string } = {}) {
+  const now = nowOf(ctx);
+  const runId = opts.runId ?? `${action}.${deviceId}.${now.replace(/[^0-9]/g, "").slice(0, 14)}`;
+  const facts = factsOf(ctx.writer, deviceId);
+  const v = validateAction(action, runId, facts, now, "VALIDATE_ONLY");
+  await act(ctx.writer, "record-device-action-run", {
+    runId, deviceId, actionName: action, mode: "VALIDATE_ONLY", decision: v.decision, reasons: JSON.stringify(v.reasons),
+    validateReceiptDigest: v.receipt, remainingControlPaths: JSON.stringify(v.remainingControlPaths),
+    state: v.decision === "fail-closed-block" ? "refused" : "validated", policyVersion: v.policyVersion, issueKey: opts.issueKey,
+    requiresOwner: false, at: now, updatedAt: now,
+  });
+  return { runId, ...v };
+}
+
+/**
+ * VALIDATE_AND_EXECUTE: re-validates on the same facts with the receipt, then runs the action and completes the
+ * run with its evidence SHA-256. PXE actions go through fleet-ops (gate admission + receipt) for this run only.
+ */
+export async function execute(ctx: DeviceOpsContext, runId: string, receipt: string, approvalRef: string) {
+  const now = nowOf(ctx);
+  const run = ctx.writer.journal.objects().get("DeviceActionRun")?.get(runId);
+  if (!run) throw new FleetError("NOT_FOUND", `DeviceActionRun ${runId}`);
+  if (run.state !== "validated" || run.mode !== "VALIDATE_ONLY") throw new FleetError("NOT_VALIDATED", `${runId} is ${run.state}`);
+  if (!RE.sha256.test(receipt)) throw new FleetError("INVALID_ARGUMENT", "--receipt");
+  if (!RE.text.test(approvalRef)) throw new FleetError("INVALID_ARGUMENT", "--approval");
+  const action = String(run.actionName) as DeviceActionName, deviceId = String(run.deviceId);
+  const facts = factsOf(ctx.writer, deviceId);
+  const v = validateAction(action, runId, facts, now, "VALIDATE_AND_EXECUTE", receipt);
+  const complete = (fields: Record<string, unknown>) => act(ctx.writer, "complete-device-action-run", { runId, updatedAt: nowOf(ctx), ...fields });
+  if (v.decision !== "allow-execute") {
+    await complete({ mode: "VALIDATE_AND_EXECUTE", decision: v.decision, reasons: JSON.stringify(v.reasons), state: "refused" });
+    throw new FleetError("DEVICE_ACTION_REFUSED", v.reasons.join(", "));
+  }
+  const spec = DEVICE_ACTIONS[action];
+  let fleetOperationId: string | undefined;
+  if (spec.fleetKind) {
+    fleetOperationId = String(await fleetMain(["plan", "--kind", spec.fleetKind, "--unit", facts.unitId, ...(run.issueKey ? ["--issue", String(run.issueKey)] : []), "--by", "device-ops"], { writer: ctx.writer }));
+  }
+  await complete({ mode: "VALIDATE_AND_EXECUTE", decision: "allow-execute", state: "executing", fleetOperationId });
+  for (const s of v.humanSteps) {
+    await act(ctx.writer, "record-human-step", {
+      stepId: s.stepId, runId, deviceId, instruction: s.instruction, precondition: s.precondition,
+      completionSignalKind: s.completionSignal.kind, completionSignalMatch: s.completionSignal.match,
+      doNot: s.doNotUntil?.doNot, doNotUntil: s.doNotUntil?.until, after: JSON.stringify(s.after), restoresControl: s.restoresControl, state: "pending",
+    });
+  }
+  let result: { ok: boolean; summary: string; evidence: unknown };
+  try {
+    result = await perform(ctx, action, facts, fleetOperationId, runId, approvalRef);
+  } catch (error) {
+    result = { ok: false, summary: (error as Error).message.slice(0, 300), evidence: (error as Error).message };
+  }
+  await complete({ state: result.ok ? "done" : "failed", resultSummary: result.summary.slice(0, 1000), evidenceSha256: sha256(result.evidence) });
+  return { runId, state: result.ok ? "done" : "failed", summary: result.summary, fleetOperationId, humanSteps: v.humanSteps.map((s) => s.stepId) };
+}
+
+function endpointOf(f: DeviceFacts, kinds: ControlPathKind[]): string {
+  const p = f.controlPaths.find((c) => kinds.includes(c.kind) && c.availability === "confirmed" && c.endpoint);
+  if (!p?.endpoint) throw new FleetError("NO_ENDPOINT", `no confirmed ${kinds.join("|")} endpoint`);
+  return p.endpoint;
+}
+
+async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: DeviceFacts, fleetOperationId: string | undefined, runId: string, approvalRef: string) {
+  const now = nowOf(ctx);
+  switch (action) {
+    case "arm-pxe-relocate":
+    case "relocate-userdata":
+    case "disarm-pxe": {
+      const r = await runOperation({ writer: ctx.writer, runner: ctx.runner, gate: ctx.gate, deviceActionRunId: runId }, fleetOperationId!, approvalRef);
+      return { ok: r.state === "done", summary: r.summary, evidence: r };
+    }
+    case "reboot-device": {
+      const r = ctx.port.reboot(endpointOf(f, ["wired-adb", "wifi-adb"]));
+      return { ok: r.ok, summary: r.detail, evidence: r };
+    }
+    case "trigger-ota-check": {
+      const r = ctx.port.triggerOtaCheck(endpointOf(f, ["wired-adb", "wifi-adb"]));
+      return { ok: r.ok, summary: r.detail, evidence: r };
+    }
+    case "readback-device": {
+      const r = ctx.port.readback(endpointOf(f, ["wired-adb", "wifi-adb"]));
+      if (r.ok) {
+        await act(ctx.writer, "update-device", {
+          deviceId: f.deviceId, build: r.build, buildType: r.buildType, abi: r.abi, slot: r.slot, serialSha256: r.serialSha256,
+          updateEngineStatus: r.updateEngineStatus ?? "unknown", readbackAt: now,
+        });
+      }
+      return { ok: r.ok, summary: r.ok ? `readback ${r.build} slot ${r.slot} update_engine ${r.updateEngineStatus}` : r.detail, evidence: { ...r } };
+    }
+    case "adb-connect": {
+      const path = f.controlPaths.find((c) => c.kind === "wifi-adb");
+      const endpoint = path?.endpoint;
+      if (!endpoint) return { ok: false, summary: "no wifi-adb endpoint recorded (network-check or adb mDNS first)", evidence: {} };
+      const r = ctx.port.adbConnect(endpoint);
+      await act(ctx.writer, "update-control-path", { pathId: `${f.deviceId}.wifi-adb`, availability: r.ok ? "confirmed" : "unavailable", evidence: "observed", observedAt: now });
+      return { ok: r.ok, summary: r.detail, evidence: r };
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------- human steps
+
+export type ObservedSignal = { kind: HumanStepSignal; match: string; observedAt: string };
+
+/**
+ * Whether adb mDNS lists this device's Wireless debugging service. The service name is "adb-<serial>-<suffix>";
+ * the serial is compared by sha256 only and never stored or printed.
+ */
+export function mdnsSeesDevice(lines: string[], serialSha256: string): boolean {
+  if (!RE.sha256.test(serialSha256)) return false;
+  return lines.some((l) => {
+    const m = /^adb-([A-Za-z0-9]+)-\S*\s+_adb-tls-(connect|pairing)\._tcp/.exec(l.trim());
+    return Boolean(m && m[2] === "connect" && sha256(m[1]) === serialSha256);
+  });
+}
+export type SignalSource = (kinds: HumanStepSignal[], f: DeviceFacts) => ObservedSignal[];
+
+/** The signals the agent can observe for a device through Functions (fleet events, DHCP lease, adb mDNS). */
+export function liveSignals(ctx: DeviceOpsContext): SignalSource {
+  return (kinds, f) => {
+    const now = nowOf(ctx), out: ObservedSignal[] = [];
+    if (kinds.includes("fleet-server-event")) {
+      // the event's own time, so an event from an earlier attempt never completes a step shown later
+      for (const e of fleetServerEvents(ctx.runner, f.unitId)) {
+        const at = Date.parse(String(e.time).replace(/([+-]\d\d)(\d\d)$/, "$1:$2"));
+        if (Number.isFinite(at)) out.push({ kind: "fleet-server-event", match: String(e.step), observedAt: new Date(at).toISOString() });
+      }
+    }
+    if (kinds.includes("dhcp-lease")) {
+      const r = ctx.runner(LEASE_PROGRAM, { live: LIVE, mac: f.wiredMac }, 30_000);
+      if (r.ok && Array.isArray(r.leases) && r.leases.length) out.push({ kind: "dhcp-lease", match: f.wiredMac, observedAt: now });
+    }
+    if (kinds.includes("adb-mdns") && mdnsSeesDevice(ctx.port.mdnsServices(), f.serialSha256)) out.push({ kind: "adb-mdns", match: f.deviceId, observedAt: now });
+    return out;
+  };
+}
+
+/**
+ * Function + Action human-next: marks steps whose signal arrived complete, then returns the one step the agent may
+ * tell the owner now (and marks it shown), or the signal it is still waiting for. Never two steps at once.
+ */
+export async function humanNext(ctx: DeviceOpsContext, runId: string, signals: SignalSource) {
+  const o = ctx.writer.journal.objects();
+  const run = o.get("DeviceActionRun")?.get(runId);
+  if (!run) throw new FleetError("NOT_FOUND", `DeviceActionRun ${runId}`);
+  const rows = [...(o.get("HumanStep")?.values() ?? [])].filter((s) => s.runId === runId);
+  if (!rows.length) return { state: "complete" as const, runId };
+  const facts = factsOf(ctx.writer, String(run.deviceId));
+  const steps = rows.map((r) => ({ ...r, after: JSON.parse(String(r.after ?? "[]")) as string[] }));
+  const seen = signals([...new Set(steps.map((s) => s.completionSignalKind as HumanStepSignal))], facts);
+  const now = nowOf(ctx);
+  // a step completes only on its own signal, and only after it was shown (no early completion from stale events)
+  for (const s of steps) {
+    const shownAt = Date.parse(String(s.shownAt ?? ""));
+    if (s.state === "shown" && seen.some((g) => g.kind === s.completionSignalKind && g.match === s.completionSignalMatch && Date.parse(g.observedAt) >= shownAt)) {
+      await act(ctx.writer, "advance-human-step", { stepId: s.stepId, state: "complete", completedAt: now });
+      s.state = "complete";
+    }
+  }
+  const done = new Set(steps.filter((s) => s.state === "complete").map((s) => s.stepId));
+  const waiting = steps.find((s) => s.state === "shown");
+  if (waiting) return { state: "waiting" as const, runId, stepId: waiting.stepId, waitingFor: { kind: waiting.completionSignalKind, match: waiting.completionSignalMatch } };
+  const next = steps.find((s) => s.state === "pending" && s.after.every((a) => done.has(a)));
+  if (!next) return { state: steps.every((s) => s.state === "complete") ? "complete" as const : "blocked" as const, runId };
+  await act(ctx.writer, "advance-human-step", { stepId: next.stepId, state: "shown", shownAt: now });
+  return {
+    state: "tell-owner" as const, runId, stepId: next.stepId, instruction: String(next.instruction), precondition: String(next.precondition),
+    doNot: next.doNot ? `Do not ${next.doNot} until the agent sees ${next.doNotUntil}.` : undefined,
+    waitingFor: { kind: next.completionSignalKind, match: next.completionSignalMatch },
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ seed data
+
+export type DeviceSeed = {
+  device: Record<string, unknown> & { deviceId: string };
+  controlPaths: Array<{ kind: ControlPathKind; availability: ControlPathFact["availability"]; evidence: "observed" | "hypothesis"; disabledBy: string[]; restoredBy: string; observedAt: string; endpoint?: string }>;
+};
+
+/** Registers device-ops.json's device and control-path facts (once; later changes go through the Actions). */
+export async function seed(writer: Writer, data: DeviceSeed[]) {
+  const o = writer.journal.objects();
+  for (const d of data) {
+    if (!o.get("Device")?.has(d.device.deviceId)) await act(writer, "register-device", d.device);
+    for (const p of d.controlPaths) {
+      const pathId = `${d.device.deviceId}.${p.kind}`;
+      if (o.get("ControlPath")?.has(pathId)) continue;
+      await act(writer, "record-control-path", { pathId, deviceId: d.device.deviceId, kind: p.kind, availability: p.availability, evidence: p.evidence, disabledBy: JSON.stringify(p.disabledBy), restoredBy: p.restoredBy, endpoint: p.endpoint, observedAt: p.observedAt });
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------- CLI
+
+export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) {
+  const [command, ...rest] = argv;
+  const flags: Record<string, string> = {};
+  const positional: string[] = [];
+  for (let i = 0; i < rest.length; i += 1) rest[i].startsWith("--") ? (flags[rest[i].slice(2)] = rest[++i] ?? "") : positional.push(rest[i]);
+  const historyDir = flags.history ?? process.env.AWAI_FLEET_HISTORY;
+  const writer = deps.writer ?? { journal: new Journal(String(historyDir ?? "")), mirror: osdkMirror };
+  if (!deps.writer && !/^\/.+/.test(String(historyDir ?? ""))) throw new FleetError("INVALID_ARGUMENT", "--history or AWAI_FLEET_HISTORY (absolute path)");
+  const gatePath = flags.gate ?? process.env.AWAI_FLEET_GATE;
+  const ctx: DeviceOpsContext = {
+    writer, runner: deps.runner ?? sshRunner(), port: deps.port ?? adbPort,
+    gate: deps.gate ?? (gatePath ? gateCli(gatePath) : undefined), now: deps.now,
+  };
+  const id = (v: string | undefined, name: string) => { if (!v || !RE.id.test(v)) throw new FleetError("INVALID_ARGUMENT", name); return v; };
+  switch (command) {
+    case "validate": return validate(ctx, id(flags.action, "--action"), id(flags.device, "--device"), { issueKey: flags.issue, runId: flags.run });
+    case "execute": return execute(ctx, id(flags.run, "--run"), String(flags.receipt ?? ""), String(flags.approval ?? ""));
+    case "human-next": return humanNext(ctx, id(flags.run, "--run"), liveSignals(ctx));
+    case "seed": return seed(writer, JSON.parse(readFileSync(new URL("./device-ops.json", import.meta.url), "utf8")).devices);
+    case "function": {
+      const name = positional[0];
+      if (name === "ship-os-assess") return shipOsAssess(JSON.parse(readFileSync(String(flags.in), "utf8")));
+      const deviceId = id(flags.device, "--device");
+      if (name === "device-state") return deviceState(writer, deviceId);
+      if (name === "control-paths-available") return controlPathsAvailable(factsOf(writer, deviceId).controlPaths, nowOf(ctx));
+      if (name === "fleet-server-events") return fleetServerEvents(ctx.runner, factsOf(writer, deviceId).unitId);
+      throw new FleetError("UNKNOWN_FUNCTION", String(name));
+    }
+    default:
+      throw new FleetError("UNKNOWN_COMMAND", `${command}: validate | execute | human-next | function | seed`);
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  cli(process.argv.slice(2)).then((r) => console.log(JSON.stringify(r, null, 2)), (e) => { console.error(String((e as Error).message)); process.exit(1); });
+}

@@ -1,0 +1,65 @@
+{
+  "schema": "awai-device-ops/1",
+  "policy": "com-junkawasaki/west-manifest docs/process-cycle/ontology/device-operations-policy.mts 2026-12-19.1 (codex:device-ops-ontology)",
+  "note": "Seed facts for `node device-ops.mts seed`. Serial stored only as sha256. Availability here is what was observed on 2026-12-19; agents refresh it through the Functions before any Action (facts older than 30 minutes do not count).",
+  "devices": [
+    {
+      "device": {
+        "deviceId": "7735hs-609cbf",
+        "unitId": "7735hs-609cbf",
+        "model": "7735HS mini PC (Awai OS)",
+        "serialSha256": "e8fc7e1ae6fe960be4f43b7681bd8ebad061a08fc8adc271e8d8bbc457f837dd",
+        "abi": "x86_64",
+        "build": "unknown",
+        "buildType": "user",
+        "slot": "unknown",
+        "wiredMac": "0c:47:a9:60:9c:bf",
+        "updateEngineStatus": "unknown",
+        "otaWindow": "{\"open\":\"unknown\"}",
+        "notes": "Awai OS user build. adb on the wired LAN (10.10.10.x) is not open on a user build."
+      },
+      "controlPaths": [
+        {
+          "kind": "wifi-adb",
+          "availability": "unknown",
+          "evidence": "observed",
+          "disabledBy": ["ethernet-plugged: on the user build Ethernet becomes the default network and Android stops Wireless debugging (adb-tls mDNS gone), observed 2026-12-19", "reboot: Wireless debugging may need turning on again after a reboot (hypothesis)"],
+          "restoredBy": "human-step:wireless-debugging-on (signal adb-mdns), then action adb-connect",
+          "observedAt": "2026-12-19T06:00:00Z"
+        },
+        {
+          "kind": "wired-adb",
+          "availability": "unavailable",
+          "evidence": "observed",
+          "disabledBy": ["user-build: adbd does not listen on the wired LAN (10.10.10.x)"],
+          "restoredBy": "none on a user build",
+          "observedAt": "2026-12-19T06:00:00Z"
+        },
+        {
+          "kind": "comet-hid",
+          "availability": "unavailable",
+          "evidence": "observed",
+          "disabledBy": ["interactive-grant: the Comet Q GL-RMQ1 HID keyboard needs an approval the agent session cannot show"],
+          "restoredBy": "human-step:comet-hid-grant (owner approves HID in an interactive session)",
+          "observedAt": "2026-12-19T06:00:00Z"
+        },
+        {
+          "kind": "comet-atx",
+          "availability": "unavailable",
+          "evidence": "observed",
+          "disabledBy": ["atx.enabled=false on the Comet Q GL-RMQ1: no power or reset control"],
+          "restoredBy": "none until an ATX board is fitted",
+          "observedAt": "2026-12-19T06:00:00Z"
+        },
+        {
+          "kind": "pxe",
+          "availability": "unknown",
+          "evidence": "observed",
+          "disabledBy": ["cable-out: PXE needs the LAN cable from the restart until the fleet server reports done (about 3 minutes)", "fleet-dnsmasq-down"],
+          "restoredBy": "human-step:cable-in (signal dhcp-lease)",
+          "observedAt": "2026-12-19T06:00:00Z"
+        }
+      ]
+    }
+  ]
+}
