@@ -116,7 +116,7 @@ export const GATES: Gate[] = [
   { id: "sanka-vm", kind: "ci", runsOn: "nix-kvm-host", migratedFrom: ".github/workflows/sanka-vm-gate.yml", description: "Sanka VM gate (Nix and /dev/kvm; writes result/evidence.json)", programs: ["scripts/ci/sanka-vm-gate.sh"], steps: [{ argv: ["bash", "scripts/ci/sanka-vm-gate.sh"] }] },
   { id: "system-bars", kind: "ci", runsOn: "awai-ci", migratedFrom: ".github/workflows/system-bars.yml", description: "System bars unit tests and duplication, wiring and theme gate", guarded: true,
     // check-system-bars.py reads these build scripts (it never runs them); they are pinned here with it.
-    programs: ["packages/awai-system-bars/test/run_tests.py", "scripts/check-system-bars.py", "android/sanka/build.py", "android/shirohan/build.py"],
+    programs: ["packages/awai-system-bars/test/run_tests.py", "scripts/check-system-bars.py", "android/build.py", "android/sanka/build.py", "android/shirohan/build.py"],
     steps: [{ argv: py("packages/awai-system-bars/test/run_tests.py"), env: { PYTHONPATH: "" } }, { argv: py("scripts/check-system-bars.py") }] },
 
   // ---------- CI runner preparation (fixed host setup a gate needs on a GitHub-hosted runner) ----------

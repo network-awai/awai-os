@@ -34,7 +34,8 @@ import { applyActionChecked, osdkRoute, summarizeOutcome } from "./osdk-client.m
 import {
   FleetError, HOSTED_PROGRAM, gateCli, hostedInput, main as fleetMain, sshRunner, type Gate, type HostRunner,
 } from "./fleet-ops.mts";
-import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, recipeFiles, type Step } from "./build-recipes.mts";
+import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, guardedStep, recipeFiles, type Step } from "./build-recipes.mts";
+import { guardBinding, guardEnv } from "./run-guard.mts";
 
 export const BUILD_OPS_ONTOLOGY = "awai-build-ops";
 export const BUILD_OPS_POLICY = { scope: "codex:osdk-build", version: "2026-12-19.1", item: 1336 } as const;
@@ -1002,10 +1003,12 @@ export async function execute(ctx: BuildOpsContext, runId: string, receipt: stri
     await complete({ mode: "VALIDATE_AND_EXECUTE", decision: "fail-closed-block", reasons: JSON.stringify(reasons), state: "refused", approvalRef });
     throw new FleetError("BUILD_ACTION_REFUSED", reasons.join(", "));
   }
-  await complete({ mode: "VALIDATE_AND_EXECUTE", decision: "allow-execute", state: "executing", approvalRef });
+  const spec = BUILD_ACTIONS[action];
+  const guarded = spec.impl.kind === "recipe" ? guardedStep(spec.impl.steps, v.params) : undefined;
+  await complete({ mode: "VALIDATE_AND_EXECUTE", decision: "allow-execute", state: "executing", approvalRef, guard: guarded ? guardBinding(guarded.program, guarded.argv) : undefined });
   let result: { ok: boolean; summary: string; evidence: unknown; fleetOperationId?: string };
   try {
-    result = await perform(ctx, action, v.params, runId, approvalRef);
+    result = await perform(ctx, action, v.params, runId, approvalRef, guarded ? guardEnv(receipt, ctx.writer.journal.file) : undefined);
   } catch (error) {
     result = { ok: false, summary: String((error as Error).message).slice(0, 300), evidence: String((error as Error).message) };
   }
@@ -1016,7 +1019,7 @@ export async function execute(ctx: BuildOpsContext, runId: string, receipt: stri
 const defaultRunLocal = (script: string, argv: string[]) =>
   execFileSync("python3", ["-I", repo(script), ...argv], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 3600_000 });
 
-export type RecipeStepRun = { argv: string[]; cwd?: string; env?: Record<string, string> };
+export type RecipeStepRun = { argv: string[]; cwd?: string; env?: Record<string, string>; guarded?: true };
 /** Runs one expanded step from the repo root (or its cwd): no shell; stderr goes to the operator's terminal. */
 const defaultRunStep = (step: RecipeStepRun) =>
   execFileSync(step.argv[0], step.argv.slice(1), {
@@ -1025,12 +1028,13 @@ const defaultRunStep = (step: RecipeStepRun) =>
   });
 
 /** Runs a recipe's steps in order and stops at the first failure. */
-export function runRecipe(ctx: BuildOpsContext, steps: Step[], params: Params) {
+export function runRecipe(ctx: BuildOpsContext, steps: Step[], params: Params, guard?: Record<string, string>) {
   const run = ctx.runStep ?? defaultRunStep;
   const done: Array<{ argv0: string; stdoutSha256: string }> = [];
   let last = "";
   for (const step of steps) {
     const expanded = expandStep(step, params);
+    if (expanded.guarded && guard) expanded.env = { ...(expanded.env ?? {}), ...guard };
     try { last = run(expanded); } catch (error) {
       return { ok: false, done, failed: expanded.argv.slice(0, 3).join(" "), error: String((error as Error).message).slice(0, 600), stdout: last };
     }
@@ -1039,7 +1043,7 @@ export function runRecipe(ctx: BuildOpsContext, steps: Step[], params: Params) {
   return { ok: true, done, stdout: last };
 }
 
-async function perform(ctx: BuildOpsContext, action: string, params: Params, runId: string, approvalRef: string) {
+async function perform(ctx: BuildOpsContext, action: string, params: Params, runId: string, approvalRef: string, guard?: Record<string, string>) {
   const spec = BUILD_ACTIONS[action];
   const impl = spec.impl;
   if (impl.kind === "hosted") {
@@ -1064,7 +1068,7 @@ async function perform(ctx: BuildOpsContext, action: string, params: Params, run
     return { ok: r?.state === "done", summary: String(r?.summary ?? r?.state ?? "no result"), evidence: r, fleetOperationId: operationId };
   }
   if (impl.kind === "recipe") {
-    const r = runRecipe(ctx, impl.steps, params);
+    const r = runRecipe(ctx, impl.steps, params, guard);
     return { ok: r.ok, summary: r.ok ? `${action} ok (${r.done.length} steps)` : `${action} failed at ${r.failed}: ${r.error}`, evidence: { ...r, stdout: r.stdout.slice(-600) } };
   }
   const run = ctx.runLocal ?? defaultRunLocal;

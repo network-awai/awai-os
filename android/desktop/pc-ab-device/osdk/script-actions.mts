@@ -40,6 +40,8 @@ export type ScriptSpec = {
   note: string;
   /** The program carries the run-guard.mts check: the Action records a guard binding and starts it with the run receipt. */
   guarded?: boolean;
+  /** Repository programs the script starts itself; their SHA-256 goes into the receipt with the script's. */
+  runs?: string[];
 };
 
 /** The pilot feed URL template the Updater is built with (deploy/ota-feed). Customer feeds are refused. */
@@ -85,7 +87,8 @@ export const SCRIPT_SPECS: ScriptSpec[] = [
   { id: "render-product-profile", script: "android/desktop/mainline-generic/efi/render-product-profile.py", run: "python3", effect: "action", flags: "help", inputs: ["--qualification", "--nv-plan", "--vbmeta-info", "--factory-seed"], hashes: [["--qualification", "--qualification-sha256"]], outputs: ["--output"], note: "Render the product boot profile" },
 
   // ---- Store builds, key list, catalog and pointer
-  { id: "store.build", script: "android/build.py", run: "python3", effect: "action", flags: "help", hashes: [["--unsigned-store-update", "--store-base-sha256"]], note: "Build Store / Home APKs (keystore passwords only by env name)" },
+  { id: "store.build", script: "android/build.py", run: "python3", effect: "action", flags: "help", hashes: [["--unsigned-store-update", "--store-base-sha256"]], guarded: true,
+    runs: ["android/build-identity.mts", "android/agent-home/build.mts", "android/online-csp.mts"], note: "Build Store / Home APKs (keystore passwords only by env name)" },
   { id: "store.build-tests", script: "android/build-tests.py", run: "python3", effect: "action", flags: "help", note: "Build the Store instrumentation tests" },
   { id: "key-list.export", script: "android/key-list.py", run: "python3", sub: ["export"], effect: "action", flags: "help", require: ["--out"], outputs: ["--out"], note: "Export a public key of the Store key list" },
   { id: "key-list.prepare", script: "android/key-list.py", run: "python3", sub: ["prepare"], effect: "action", flags: "help", require: ["--out"], outputs: ["--out"], note: "Prepare the Store key list text" },

@@ -16,7 +16,7 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {verifyKeyList, authentic, CATALOG, POINTER} from '../../android/client/key-list.js';
-import {loadOnlineCatalogApkLimits, loadOnlineCatalogAssets, parseStrictJson, validateStrictPins} from '../../android/online-csp.mjs';
+import {loadOnlineCatalogApkLimits, loadOnlineCatalogAssets, parseStrictJson, validateStrictPins} from '../../android/online-csp.mts';
 import {releaseFiles, releaseSigners, requireReleasePath, verifyReleaseApk} from './release-input.mjs';
 
 export const DEV_SIGNER = '2507930b6c21b3c1cd0655527227dba75772096eff85e887bfcce2fb25b49b29';

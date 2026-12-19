@@ -62,7 +62,9 @@ export type ItemKind = "script" | "doc-step" | "ci-step";
 export interface CoverageItem { id: string; kind: ItemKind; area: CoverageArea; path: string; line?: number; text?: string; covered: boolean; reason: string }
 export interface AreaResult { area: CoverageArea; covered: number; denominator: number; ratio: string; basis: string }
 export interface CoverageExclusion { path: string; rule: ExclusionRule }
-export interface CoverageReport { schema: typeof OSDK_COVERAGE_SCHEMA; target: number; areas: AreaResult[]; items: CoverageItem[]; exclusions: CoverageExclusion[]; exclusionErrors: string[] }
+/** One line of a program that names another program without running it (a comment, a module import). */
+export interface LineExclusion { path: string; line: number; rule: LineRule; names: string }
+export interface CoverageReport { schema: typeof OSDK_COVERAGE_SCHEMA; target: number; areas: AreaResult[]; items: CoverageItem[]; exclusions: CoverageExclusion[]; lineExclusions: LineExclusion[]; exclusionErrors: string[] }
 
 // ---------- tree ----------
 const SKIP_DIRS = new Set([".git", "node_modules", "archive", ".agent-output", "out", "dist", "build", ".gradle", ".next", "target", ".pnpm-store"]);
@@ -103,12 +105,49 @@ export const EXCLUSION_RULES = {
 } as const;
 export type ExclusionRule = keyof typeof EXCLUSION_RULES;
 
+const RUNS_A_PROCESS = /\b(subprocess|Popen|os\.system|os\.exec\w*|execFile\w*|spawn\w*|child_process|execvp?)\b/;
+/**
+ * Line rules: the listed line names `names` but cannot run it. Checked every run against the file as it is now.
+ *   comment-mention  the line is a comment (#, //, /* or a * continuation);
+ *   module-import    an ES `import ... from "<relative path>"` of that module, or a Python spec_from_file_location
+ *                    load (the file loads it with exec_module and never starts a process with it).
+ */
+export const LINE_RULES = {
+  "comment-mention": (_p: string, lines: string[], n: number, names: string) => {
+    const l = lines[n - 1] ?? "";
+    return l.includes(names) && /^\s*(#|\/\/|\/\*|\*)/.test(l);
+  },
+  "module-import": (p: string, lines: string[], n: number, names: string) => {
+    const l = lines[n - 1] ?? "";
+    if (!l.includes(path.posix.basename(names))) return false;
+    const es = /^\s*import\s.+\sfrom\s+["']([^"']+)["'];?\s*$/.exec(l);
+    if (es) return path.posix.normalize(path.posix.join(path.posix.dirname(p), es[1])) === names;
+    const text = lines.join("\n");
+    if (!p.endsWith(".py") || !text.includes(names) || !/spec_from_file_location\(/.test(text) || !/\.exec_module\(/.test(text)) return false;
+    // The name the path is assigned to (on this line or up to three lines before), never used to start a process.
+    const v = lines.slice(Math.max(0, n - 4), n).map(x => /^\s*(\w+)\s*=/.exec(x)?.[1]).filter(Boolean).pop();
+    return !lines.some(x => RUNS_A_PROCESS.test(x) && (x.includes(path.posix.basename(names)) || (v !== undefined && new RegExp(`\\b${v}\\b`).test(x))));
+  },
+} as const;
+export type LineRule = keyof typeof LINE_RULES;
+
 /** The listed exclusions whose rule matches their file, and an error for every entry that does not. */
-export function loadExclusions(t: Tree): { exclusions: CoverageExclusion[]; errors: string[] } {
-  if (!t.files.includes(EXCLUSIONS_FILE)) return { exclusions: [], errors: [] };
-  const errors: string[] = [], exclusions: CoverageExclusion[] = [];
-  let doc: { exclusions?: { path?: unknown; rule?: unknown }[] };
-  try { doc = JSON.parse(t.read(EXCLUSIONS_FILE)); } catch { return { exclusions: [], errors: [`${EXCLUSIONS_FILE}: not JSON`] }; }
+export function loadExclusions(t: Tree): { exclusions: CoverageExclusion[]; lineExclusions: LineExclusion[]; errors: string[] } {
+  if (!t.files.includes(EXCLUSIONS_FILE)) return { exclusions: [], lineExclusions: [], errors: [] };
+  const errors: string[] = [], exclusions: CoverageExclusion[] = [], lineExclusions: LineExclusion[] = [];
+  let doc: { exclusions?: { path?: unknown; rule?: unknown }[]; lines?: { path?: unknown; line?: unknown; rule?: unknown; names?: unknown }[] };
+  try { doc = JSON.parse(t.read(EXCLUSIONS_FILE)); } catch { return { exclusions: [], lineExclusions: [], errors: [`${EXCLUSIONS_FILE}: not JSON`] }; }
+  const seenLine = new Set<string>();
+  for (const e of doc.lines ?? []) {
+    const p = String(e?.path ?? ""), n = Number(e?.line), rule = String(e?.rule ?? ""), names = String(e?.names ?? "");
+    const id = `${p}:${n}`;
+    if (seenLine.has(id)) { errors.push(`${id}: listed twice`); continue; }
+    seenLine.add(id);
+    if (!(rule in LINE_RULES)) { errors.push(`${id}: unknown rule ${rule}`); continue; }
+    if (!t.files.includes(p) || !t.files.includes(names)) { errors.push(`${id}: ${p} or ${names} is not in the tree`); continue; }
+    if (!Number.isInteger(n) || !LINE_RULES[rule as LineRule](p, t.read(p).split("\n"), n, names)) { errors.push(`${id}: does not match ${rule} for ${names}`); continue; }
+    lineExclusions.push({ path: p, line: n, rule: rule as LineRule, names });
+  }
   const seen = new Set<string>();
   for (const e of doc.exclusions ?? []) {
     const p = String(e?.path ?? ""), rule = String(e?.rule ?? "");
@@ -119,7 +158,7 @@ export function loadExclusions(t: Tree): { exclusions: CoverageExclusion[]; erro
     if (!EXCLUSION_RULES[rule as ExclusionRule](p, t.read(p))) { errors.push(`${p}: does not match ${rule}`); continue; }
     exclusions.push({ path: p, rule: rule as ExclusionRule });
   }
-  return { exclusions, errors };
+  return { exclusions, lineExclusions, errors };
 }
 const isTestPath = (p: string) => /(^|\/)(tests?|__tests__|fixtures?|testdata)\//.test(p) || /(^|[._-])test([._-]|s?\.)|_test\.|\.test\./.test(base(p));
 
@@ -297,7 +336,7 @@ const tokenRe = (name: string) => new RegExp(`(^|[\\s"'\`(/=,:\\[])${name.replac
 const ratio = (n: number, d: number) => (d === 0 ? "unknown" : (Math.round((n / d) * 1000) / 1000).toString());
 
 export function osdkCoverage(tIn: Tree): CoverageReport {
-  const { exclusions, errors: exclusionErrors } = loadExclusions(tIn);
+  const { exclusions, lineExclusions, errors: exclusionErrors } = loadExclusions(tIn);
   const excluded = new Set(exclusions.map(e => e.path));
   const t: Tree = { files: tIn.files.filter(f => !excluded.has(f)), read: tIn.read };
   const ix = osdkIndex(t);
@@ -314,7 +353,13 @@ export function osdkCoverage(tIn: Tree): CoverageReport {
   const keyOf = (s: string) => (names.get(base(s)) === 1 ? base(s) : s);
   // Programs that could invoke a script directly: any code outside osdk/ that is not a test.
   const programs = t.files.filter(f => /\.(py|sh|mjs|mts|ts|js|cjs|bash|mk)$|(^|\/)(Makefile|Justfile)$/.test(f) && !f.startsWith(`${OSDK_DIR}/`) && !isTestPath(f));
-  const programText = new Map(programs.map(f => [f, t.read(f)]));
+  // A listed line that names a program without running it is blank when callers are worked out.
+  const blank = new Map<string, Set<number>>();
+  for (const e of lineExclusions) blank.set(e.path, (blank.get(e.path) ?? new Set()).add(e.line));
+  const callerText = (f: string) => { const b = blank.get(f), text = t.read(f); return b ? text.split("\n").map((l, i) => (b.has(i + 1) ? "" : l)).join("\n") : text; };
+  const programText = new Map(programs.map(f => [f, callerText(f)]));
+  // A program whose interpreter exists only in the device initrd (#!/awai/...) never runs on a host.
+  const initrdOnly = (f: string) => /^#!\/awai\//.test(t.read(f));
   const moduleTexts = ix.actionModules.map(f => t.read(f));
   const actionText = moduleTexts.join("\n");
   const scriptSet = new Set(scripts);
@@ -351,7 +396,7 @@ export function osdkCoverage(tIn: Tree): CoverageReport {
   let wrapped = new Set<string>();
   // A caller is not a direct path when it is covered, or run only inside an Action whose module also names the child.
   const indirect = (caller: string, child: string) =>
-    coveredSet.has(caller) || (wrapped.has(caller) && parentOf.get(caller)!.mods.some(m => namedBy(m, child, keyOf(child)) || m.includes(child)));
+    coveredSet.has(caller) || initrdOnly(caller) || (wrapped.has(caller) && parentOf.get(caller)!.mods.some(m => namedBy(m, child, keyOf(child)) || m.includes(child)));
   for (let changed = true; changed;) {
     changed = false;
     // Run only inside an Action: the largest set of parents with no step outside OSDK whose callers are all covered
@@ -372,8 +417,9 @@ export function osdkCoverage(tIn: Tree): CoverageReport {
   for (const f of facts) {
     const covered = coveredSet.has(f.s);
     const direct = [...f.steps, ...f.callers.filter(c => !indirect(c, f.s))];
-    const viaParent = f.callers.filter(c => !coveredSet.has(c));
-    const reason = covered ? (f.bound ? `named by an OSDK Action module; no direct invocation path${viaParent.length ? `; called inside an Action by ${list(viaParent)}` : ""}` : `called only by covered scripts: ${list(f.callers)}`)
+    const viaParent = f.callers.filter(c => !coveredSet.has(c) && !initrdOnly(c));
+    const inInitrd = f.callers.filter(c => initrdOnly(c));
+    const reason = covered ? (f.bound ? `named by an OSDK Action module; no direct invocation path${viaParent.length ? `; called inside an Action by ${list(viaParent)}` : ""}${inInitrd.length ? `; called only inside the device initrd by ${list(inInitrd)} (cannot run on a host)` : ""}` : `called only by covered scripts: ${list(f.callers)}`)
       : !f.bound && !f.callers.length ? `no OSDK Action module names it${f.steps.length ? `; direct: ${list(f.steps)}` : ""}`
       : `direct invocation path remains: ${list(direct)}${f.bound ? "" : "; no OSDK Action module names it"}`;
     items.push({ id: `script:${f.s}`, kind: "script", area: areaOf("script", f.s), path: f.s, covered, reason });
@@ -398,7 +444,7 @@ export function osdkCoverage(tIn: Tree): CoverageReport {
     const cov = inArea.filter(it => it.covered).length;
     return { area, covered: cov, denominator: inArea.length, ratio: ratio(cov, inArea.length), basis: AREA_BASIS[area] };
   });
-  return { schema: OSDK_COVERAGE_SCHEMA, target: OSDK_COVERAGE_TARGET, areas, items, exclusions, exclusionErrors };
+  return { schema: OSDK_COVERAGE_SCHEMA, target: OSDK_COVERAGE_TARGET, areas, items, exclusions, lineExclusions, exclusionErrors };
 }
 
 // ---------- CI check ----------

@@ -13,7 +13,9 @@
 
 export type RecipeParam = { re: RegExp; required?: boolean; default?: string; doc?: string };
 export type Token = string | { if: string; argv: string[] };
-export type Step = { argv: Token[]; cwd?: string; env?: Record<string, string> };
+/** `guarded`: the step runs a repository program (argv[1], after its interpreter) that refuses a direct run;
+ * the Action records its guard binding and passes the run receipt (run-guard.mts). */
+export type Step = { argv: Token[]; cwd?: string; env?: Record<string, string>; guarded?: true };
 export type Recipe = {
   kind: "action" | "function";
   stage: "source" | "target-files" | "image" | "boot-check" | "installer" | "app" | "vm" | "test";
@@ -124,7 +126,7 @@ export const RECIPES: Record<string, Recipe> = {
     kind: "action", stage: "source", params: { source: abs("Lineage checkout"), buildTools: abs("Android build-tools"), lock: abs("APK lock") },
     steps: [
       { argv: ["git", "-C", "{source}/packages/apps/Launcher3", "apply", "android/desktop/pc-ab-device/patches/launcher3-home-priority-fallback.patch"] },
-      { argv: ["python3", "android/desktop/mainline-standard-apps/stage-standard-apps.py", "--source-root", "{source}", "--build-tools", "{buildTools}", "--lock", "{lock}"] },
+      { argv: ["python3", "android/desktop/mainline-standard-apps/stage-standard-apps.py", "--source-root", "{source}", "--build-tools", "{buildTools}", "--lock", "{lock}"], guarded: true },
       { argv: ["git", "-C", "{source}/device/mainline/generic", "apply", "android/desktop/mainline-standard-apps/mainline-userdebug-standard-apps.patch"] },
     ],
     replaces: ["git apply + stage-standard-apps.py + git apply (mainline-standard-apps README)"],
@@ -271,7 +273,7 @@ export const TEST_SUITES: Record<string, { params?: Record<string, RecipeParam>;
 };
 
 /** Expand one step: placeholders, optional groups and {...args}. Throws on a missing or unsafe value. */
-export function expandStep(step: Step, params: Record<string, string>): { argv: string[]; cwd?: string; env?: Record<string, string> } {
+export function expandStep(step: Step, params: Record<string, string>): { argv: string[]; cwd?: string; env?: Record<string, string>; guarded?: true } {
   const sub = (t: string) => t.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (_, k: string) => {
     if (params[k] === undefined) throw new Error(`missing-param:${k}`);
     return params[k];
@@ -288,7 +290,16 @@ export function expandStep(step: Step, params: Record<string, string>): { argv: 
     }
   };
   push(step.argv);
-  return { argv, cwd: step.cwd ? sub(step.cwd) : undefined, env: step.env ? Object.fromEntries(Object.entries(step.env).map(([k, v]) => [k, sub(v)])) : undefined };
+  return { argv, cwd: step.cwd ? sub(step.cwd) : undefined, env: step.env ? Object.fromEntries(Object.entries(step.env).map(([k, v]) => [k, sub(v)])) : undefined, ...(step.guarded ? { guarded: true as const } : {}) };
+}
+
+/** The guard binding input of a recipe's guarded step: the program after its interpreter and its arguments. At most one per recipe. */
+export function guardedStep(steps: Step[], params: Record<string, string>): { program: string; argv: string[] } | undefined {
+  const g = steps.filter((s) => s.guarded);
+  if (g.length > 1) throw new Error("recipe-has-more-than-one-guarded-step");
+  if (!g.length) return undefined;
+  const { argv } = expandStep(g[0], params);
+  return { program: argv[1], argv: argv.slice(2) };
 }
 
 /** Repo files a recipe names (their digests go into the receipt). */
