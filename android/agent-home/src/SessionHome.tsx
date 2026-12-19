@@ -1,3 +1,5 @@
+import { SavedConversation } from "./SavedConversation.tsx";
+import { restore } from "./snapshot.ts";
 import { applyPlan, beginPlan, planPrompt } from "./manimani.ts";
 import { useEffect, useRef, useState, useMemo, type TouchEvent } from "react";
 import { createClient } from "@osdk/client";
@@ -384,7 +386,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           />{" "}
           変更時に一覧をまとめる
         </label>
-        <small>履歴は Home の終了時に消えます</small>
+        <SavedConversation key={s.sessionId} session={s} busy={busy} reopen={raw => {
+          const restored = restore(raw, "home-" + book.next++);
+          if (!restored) return false;
+          book.items.push(restored);
+          select(restored.sessionId);
+          return true;
+        }} />
+        <small>保存していない会話は Home の終了時に消えます</small>
       </aside>
       {page === "apps" ? (
         <div className="ms-apps">

@@ -210,3 +210,25 @@ test("cross-package, oversized or late content never mounts",()=>{
     assert.equal(s.steps.at(-1)!.state,"failed");
   }
 });
+
+import {snapshot,restore} from "../src/snapshot.ts";
+test("encrypted store payload omits imported files and grants, restore creates fresh handles",()=>{
+ const a=create("before");
+ deviceRequest(a,"open","",()=>{});
+ const f=deviceRequest(a,"open","",()=>{});
+ f.resolve(f.id,"private-document");
+ const r=ask(a,launch,apps,[])!;
+ requestPages(a,r.stepId,apps)!(pages,a);
+ pageBy(a,1);
+ ask(a,launch,apps,[]);
+ const raw=snapshot(a);
+ for(const secret of ["private-document","expiresAt","pending","before-r"])assert.ok(!raw.includes(secret));
+ const b=restore(raw,"after")!;
+ assert.equal(b.assets.length,1);
+ assert.equal(b.assets[0].body,"private-next");
+ assert.equal(b.assets[0].resourceId,"after-r0");
+ assert.equal(b.steps.length,0);
+ assert.equal(b.watching,false);
+ assert.equal(restore(null,"invalid"),null);
+ assert.equal(restore('{"version":1,"assets":[{"kind":"app"}],"turns":[],"title":"a"}',"a"),null);
+});

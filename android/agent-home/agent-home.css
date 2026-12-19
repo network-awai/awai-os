@@ -301,3 +301,8 @@
 .ms .ms-read-pages{background:var(--blue);color:var(--onPrimary,white)}
 .ms-paging{display:flex;align-items:center;justify-content:space-between;margin:12px 0}
 .ms-paging button:disabled{opacity:.55}
+.ms-vault summary{cursor:pointer;color:var(--blue);padding:12px 0;font-weight:600}
+.ms-vault[open]{margin-bottom:10px}
+.ms-vault button{font-size:14px}
+.ms-vault[open]~small{margin-bottom:8px}
+.ms>aside:has(.ms-vault[open]) .ms-history{min-height:80px}

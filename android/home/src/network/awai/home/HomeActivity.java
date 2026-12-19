@@ -11,6 +11,7 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
         view.addJavascriptInterface(session, "AwaiSession");
         pages = new AppPages(this, view, ORIGIN + "/awai/index.html");
         view.addJavascriptInterface(pages, "AwaiAppPages");
+        view.addJavascriptInterface(new SessionVault(this), "AwaiHomeVault");
     }
     @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
         if (session == null || !session.receive(request, result, data)) super.onActivityResult(request, result, data);
