@@ -919,3 +919,20 @@ test("readiness is advisory, scoped to a valid route and separate from any model
   assert.equal(session.steps.length,0);
   assert.equal(snapshot(session).includes("modelState"),false);
 });
+
+test("a literal placeholder or copied prompt example cannot choose an Android app",()=>{
+  const input="AwaiReader の2ページ目をメモにして";
+  const reader={label:"AwaiReader",appId:"network.awai.reader4534"};
+  const prompt=planPrompt(input);
+  assert.ok(prompt.endsWith(input));
+  assert.doesNotMatch(prompt,/NOTE 半角数字 アプリ名|NOTE 2 AwaiReader/);
+  for(const reply of ["NOTE 2 アプリ名","NOTE 7 BookShelf","NOTE 5 旅行案内","NOTE 3 AwaiReader","NOTE 2 AwaiReader"]){
+    const s=create("note");
+    beginPlan(s,input);
+    const result=applyPlan(s,s,undefined,input,reply,[reader],new Set(),new Set([reader.appId]));
+    const matched=reply==="NOTE 2 AwaiReader";
+    assert.equal(result,matched?"review":"ignored");
+    assert.equal(s.steps.length,matched?1:0);
+    assert.equal(s.assets.length,0);
+  }
+});

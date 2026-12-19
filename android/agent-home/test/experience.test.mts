@@ -221,3 +221,25 @@ test("a missing model must survive recheck with no prompts, replies or bypassing
       assert.equal(missingModelCheck({...trace,...change}),false);
   }
 });
+
+import {checkLocalPlan,localGeneration} from "../design/experience-local.mts";
+test("Android local generation separates model output, exact plan, reviewed effect and product evidence",()=>{
+  const {first,desktop,phone}=localGeneration;
+  assert.equal(first.trace.after,"loaded");
+  assert.equal(first.plan.fixture,"fail");
+  assert.equal(first.note.fixture,"fail");
+  assert.equal(first.trace.tabsAfter,0);
+  for(const {trace,plan,note} of [desktop,phone]){
+    for(const result of [plan,note]){
+      assert.equal(result.fixture,"pass");
+      assert.equal(result.product,"unknown");
+      assert.deepEqual(result.evidence.filter(r=>r.kind==="reference").map(r=>r.product),["Codex","Orca"]);
+    }
+    for(const change of [{model:"other"},{engine:"remote"},{after:"stored"},{tokens:0},{tokens:257},
+      {internetPermission:true},{modelPlan:first.trace.modelPlan},{requests:2}])
+      assert.equal(checkLocalPlan({...trace,...change}),false);
+    const pending={...trace,confirmations:0,tabsAfter:0};
+    assert.equal(checkLocalPlan(pending),true);
+    assert.equal(checkNote(pending),false);
+  }
+});

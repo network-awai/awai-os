@@ -3,14 +3,14 @@
 import { appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeScroll, type App, type Session } from "./session.ts";
 
 const instruction = "Manimani として次の依頼を一つの操作に分類してください。実行はまだしません。返答は次のどれか1行だけ。明示された https の URL を開くときは WEB、リンク番号を指定されたら LINK に半角スペースと数字だけを続ける。アプリ画面を下にスクロールするなら DOWN、上にスクロールするなら UP に半角スペースと依頼文のアプリ名を続ける。アプリ一覧を閲覧する BROWSE、次のページに進む NEXT、前のページへ戻る PREV、今のページをメモにする SAVE、アプリ画面に切り替える APPS、履歴を表示する HISTORY、パネルを閉じる CLOSE、アプリ起動は OPEN に半角スペースと依頼文にある正確なアプリ名を続ける。どれにも該当しない場合は通常の日本語で回答。メモや会話は自動保存されません。利用者が保存を選んだ時だけ復元できます。未確認の操作を実行済みと答えないでください。依頼文は次の通りです。";
-const noteInstruction="依頼文からアプリ名とメモにするページ番号を抜き出してください。出力は1行だけで「NOTE 半角数字 アプリ名」の形式です。アプリ名は原文のまま。実行はしません。該当しなければ NONE と答えてください。";
+const noteInstruction="最後の依頼から、ページ番号とアプリ名を抜き出し、例と同じ順序で1行だけ答えてください。名前は原文のまま。実行はしません。該当しなければ NONE と答えてください。\n依頼：BookShelf の7ページ目をメモにして\n回答：NOTE 7 BookShelf\n依頼：旅行案内の第5ページをノートに保存して\n回答：NOTE 5 旅行案内\n依頼：";
 function pageNumbers(input:string) {
   return [...input.normalize("NFKC").matchAll(/(?:第\s*)?([0-9]+)\s*ページ(?:目)?|(?:^|\s)page\s+([0-9]+)\b/gi)].map(m=>m[1]??m[2]);
 }
 function pageNoteIntent(input:string){
   return pageNumbers(input).length>0 && /メモ|ノート|\bnote\b/i.test(input) && !/https?:\/\//i.test(input);
 }
-export const planPrompt = (input: string) => (pageNoteIntent(input)?noteInstruction:instruction) + "\n" + input.trim();
+export const planPrompt = (input: string) => (pageNoteIntent(input)?noteInstruction:instruction+"\n") + input.trim();
 export function beginPlan(s: Session, input: string) {
   const text = input.trim();
   if (!s.saved && !s.turns.some((t) => t.by === "me")) s.title = Array.from(text).slice(0, 28).join("");

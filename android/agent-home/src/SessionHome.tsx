@@ -305,6 +305,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (uses[0] && bundle?.expected && value && value.length<=65000)
         value=compareAnswer(uses[0],bundle.expected,value);
       if (!request.resolve(id, value, metadata)) return;
+      // First generation can load the stored model. Refresh the advisory status
+      // independently, never infer a current loaded state from an earlier reply.
+      if (request.record.inference && device?.checkModel) recheck();
       if (op==="context" && request.record.state==="done" && bundle) {
         const answer=s.turns.at(-1);
         if (answer?.by==="assistant") answer.quotes=bundle.quotes;
