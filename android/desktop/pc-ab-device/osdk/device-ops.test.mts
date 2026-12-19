@@ -10,7 +10,7 @@ import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
   UPDATER_CHECK_WORKER, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, deviceState, execute, factsOf, humanNext,
-  mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseSchedulerJobIds, parseWorkDiagnostics, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseWorkDiagnostics, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -302,6 +302,14 @@ test("trigger-ota-check picks only the single enqueued periodic UpdatesCheckWork
   ].join("\n");
   assert.deepEqual(parseSchedulerJobIds(dump), [7, 9]);
   assert.deepEqual(parseSchedulerJobIds("JobStatus{1 #u0a99/4 org.lineageos.updaterx/.Svc}"), []);
+  // 2026-12-19 on 138: WorkManager 2.10+ schedules in a JobScheduler namespace; `run` needs -n for it.
+  const nsDump = [
+    "  JOB androidx.work.systemjobscheduler:u0a105/19: 8cf0c45 #UpdatesCheckWorker#@androidx.work.systemjobscheduler@org.lineageos.updater/androidx.work.impl.background.systemjob.SystemJobService",
+    "    u0a105 tag=*job*r/#UpdatesCheckWorker#@androidx.work.systemjobscheduler@org.lineageos.updater/androidx.work.impl.background.systemjob.SystemJobService",
+    "    JobStatus{20b8835 #u0a137/8 com.android.permissioncontroller/.permission.service.v34.SafetyLabelChangesJobService u=0}",
+  ].join("\n");
+  assert.deepEqual(parseSchedulerJobs(nsDump), [{ id: 19, namespace: "androidx.work.systemjobscheduler" }]);
+  assert.deepEqual(parseSchedulerJobIds(nsDump), [19]);
   assert.equal(pickUpdaterCheckJob(rows.filter((r) => r.id !== id1)).ok, false);
   assert.equal(pickUpdaterCheckJob([...rows, { ...rows[0], id: id3.replace("3333", "4444"), jobId: "12" }]).ok, false);
   assert.equal(pickUpdaterCheckJob([]).ok, false);

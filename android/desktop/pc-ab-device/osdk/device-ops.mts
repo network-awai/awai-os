@@ -441,14 +441,26 @@ export function pickUpdaterCheckJob(rows: WorkRow[], scheduled?: number[]): { ok
   return { ok: true, jobId: Number(hits[0].jobId), workSpecId: hits[0].id };
 }
 
-export type UpdaterJobs = { ok: boolean; rows: WorkRow[]; scheduledJobIds: number[]; detail: string };
+export type UpdaterJobs = { ok: boolean; rows: WorkRow[]; scheduledJobIds: number[]; scheduledJobs?: Array<{ id: number; namespace?: string }>; detail: string };
 
-/** `dumpsys jobscheduler`: the job ids JobScheduler holds for the Updater package. */
-export function parseSchedulerJobIds(text: string, pkg = UPDATER_PACKAGE): number[] {
-  const ids = new Set<number>();
+/**
+ * `dumpsys jobscheduler`: the jobs JobScheduler holds for the Updater package, with their namespace. WorkManager 2.10+
+ * schedules in the namespace androidx.work.systemjobscheduler ("JOB androidx.work.systemjobscheduler:u0a105/19: ..."),
+ * and `cmd jobscheduler run` finds such a job only with `-n <namespace>` (observed on 138, 2026-12-19).
+ */
+export function parseSchedulerJobs(text: string, pkg = UPDATER_PACKAGE): Array<{ id: number; namespace?: string }> {
+  const jobs = new Map<string, { id: number; namespace?: string }>();
   const esc = pkg.replace(/\./g, "\\.");
-  for (const m of text.matchAll(new RegExp(`#u\\d+a\\d+/(\\d+):? +(?:\\S+ +)?${esc}/`, "g"))) ids.add(Number(m[1]));
-  return [...ids].sort((a, b) => a - b);
+  const re = new RegExp(`(?:JOB |JobStatus\\{\\S+ )(?:#|([A-Za-z0-9_.-]+):)u\\d+a\\d+/(\\d+):? +(?:\\S+ +)?\\S*?${esc}/`, "g");
+  for (const m of text.matchAll(re)) {
+    const job = { id: Number(m[2]), ...(m[1] ? { namespace: m[1] } : {}) };
+    jobs.set(`${job.namespace ?? ""}/${job.id}`, job);
+  }
+  return [...jobs.values()].sort((a, b) => a.id - b.id);
+}
+
+export function parseSchedulerJobIds(text: string, pkg = UPDATER_PACKAGE): number[] {
+  return [...new Set(parseSchedulerJobs(text, pkg).map((j) => j.id))].sort((a, b) => a - b);
 }
 
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -521,15 +533,18 @@ export const adbPort: DevicePort = {
     const log = sh("logcat", "-d", "-v", "epoch", "-s", "WM-DiagnosticsWrkr:*");
     const recent = log.split("\n").filter((l) => Number(/^\s*(\d+)\./.exec(l)?.[1] ?? 0) >= Number(since)).join("\n");
     const rows = parseWorkDiagnostics(recent);
-    const scheduledJobIds = parseSchedulerJobIds(sh("dumpsys", "jobscheduler", UPDATER_PACKAGE));
-    return { ok: true, rows, scheduledJobIds, detail: `${rows.length} work rows, scheduled updater jobs ${scheduledJobIds.join(",") || "none"}` };
+    const dump = sh("dumpsys", "jobscheduler", UPDATER_PACKAGE);
+    const scheduledJobs = parseSchedulerJobs(dump), scheduledJobIds = parseSchedulerJobIds(dump);
+    return { ok: true, rows, scheduledJobIds, scheduledJobs, detail: `${rows.length} work rows, scheduled updater jobs ${scheduledJobIds.join(",") || "none"}` };
   },
   triggerOtaCheck(endpoint) {
     const jobs = adbPort.updaterJobs(endpoint);
     if (!jobs.ok) return { ok: false, detail: jobs.detail };
     const pick = pickUpdaterCheckJob(jobs.rows, jobs.scheduledJobIds);
     if (!pick.ok) return { ok: false, detail: pick.detail };
-    const out = adb(["-s", endpoint, "shell", "cmd", "jobscheduler", "run", "-f", "-u", "0", UPDATER_PACKAGE, String(pick.jobId)]).trim();
+    const ns = jobs.scheduledJobs?.find((j) => j.id === pick.jobId)?.namespace;
+    if (ns !== undefined && !/^[A-Za-z0-9_.-]{1,80}$/.test(ns)) return { ok: false, detail: "job namespace" };
+    const out = adb(["-s", endpoint, "shell", "cmd", "jobscheduler", "run", "-f", "-u", "0", ...(ns ? ["-n", ns] : []), UPDATER_PACKAGE, String(pick.jobId)]).trim();
     return { ok: /Running job/i.test(out), detail: `hand-started ${UPDATER_CHECK_WORKER} job ${pick.jobId}: ${out.slice(0, 160)}`, jobId: pick.jobId, workSpecId: pick.workSpecId };
   },
   mdnsServices() {
