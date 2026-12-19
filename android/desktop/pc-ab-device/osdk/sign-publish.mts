@@ -10,7 +10,8 @@
 //   sign-ota-manifest             release-2026-12 Ed25519 key from the 21mbp Keychain (owner decision 2026-12-19, item 1329)
 //   sign-efi                      android/desktop/pc-ab-device/uefi-keys/sign-efi.py (owner approves the 1Password prompt)
 //   upload-release-asset          gh release create / upload, prerelease, network-awai/awai-os only
-//   publish-index                 deploy/ota-feed/scripts/publish-index.py (pilot feed files only)
+//   publish-index                 deploy/ota-feed/scripts/publish-index.py (pilot feed files only); an offer needs a fleet
+//                                 BootObservation (AWAI_FLEET_HISTORY) of its target-files with bootCompleted (AWAI-4332)
 //   feed-pr                       the pilot index PR, squash merge
 //   deploy-feed-worker            wrangler deploy of awai-ota-feed from merged main, then live readback
 //
@@ -392,7 +393,50 @@ export const defaultAuditDir = () => process.env.AWAI_SIGN_PUBLISH_AUDIT || join
 
 // --------------------------------------------------------------------------------------------- actions
 
-export type Ctx = { sys: Sys; audit: Audit; repo: string };
+export type Ctx = {
+  sys: Sys; audit: Audit; repo: string;
+  /** BootObservation rows of the fleet journal (AWAI_FLEET_HISTORY); publish-index needs one for the offered build. */
+  bootObservations?: Record<string, unknown>[];
+};
+
+/** The BootObservation rows of a fleet-ops journal (record-boot-observation lines of actions.jsonl), folded by id. */
+export function fleetBootObservations(historyDir: string): Record<string, unknown>[] {
+  const file = join(historyDir, "actions.jsonl");
+  if (!existsSync(file)) return [];
+  const rows = new Map<string, Record<string, unknown>>();
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    const row = JSON.parse(line) as { action?: string; params?: Record<string, unknown> };
+    if (row.action !== "record-boot-observation" || !row.params) continue;
+    const id = String(row.params.observationId);
+    rows.set(id, { ...(rows.get(id) ?? {}), ...row.params });
+  }
+  return [...rows.values()];
+}
+
+/**
+ * The boot gate (AWAI-4332): an OTA offer needs a VM boot of the same target-files that reached sys.boot_completed.
+ * Builds 1796450140 to 1796450142 passed every other check and never finished booting on the unit.
+ */
+export function bootGateReasons(ctx: Ctx, targetSha256: string): { reasons: string[]; observationId?: string } {
+  if (!ctx.bootObservations) return { reasons: ["boot-test-history-unavailable"] };
+  const passed = ctx.bootObservations.filter((o) => o.subject === "vm" && o.targetFilesSha256 === targetSha256 && o.bootCompleted === true);
+  if (!passed.length) return { reasons: ["no-vm-boot-completed-for-target-files"] };
+  return { reasons: [], observationId: String(passed.at(-1)?.observationId) };
+}
+/**
+ * Builds that must never get a release manifest, a release asset or a feed offer again (AWAI-4332, coordinator
+ * decision 2026-12-19): their Updater requests SCHEDULE_EXACT_ALARM without a privapp allowlist entry, so
+ * system_server crash-loops and the unit never finishes booting. Their signatures stay in the chained ledger (ledger
+ * lines are never edited); this list is the record that they are unshippable. They may still be an OTA source or be
+ * withdrawn.
+ */
+export const UNSHIPPABLE: Record<string, string> = {
+  "1796450140": "privapp boot loop (AWAI-4332)",
+  "1796450141": "privapp boot loop (AWAI-4332)",
+  "1796450142": "privapp boot loop (AWAI-4332)",
+};
+export const unshippableReasons = (build: string | undefined) => (build && UNSHIPPABLE[build] ? [`build-unshippable:${build}`] : []);
 /** The arguments publish-index.py gets after its path; the guard binding and the run use the same list. */
 function publishIndexArgs(p: Record<string, string>): string[] {
   const args: string[] = [];
@@ -552,6 +596,7 @@ export const SPECS: Record<ActionName, Spec> = {
       if (!exists) reasons.push("asset-missing");
       else if (basename(p.asset) !== `${assetSha256}.zip`) reasons.push("asset-name-not-sha256.zip");
       if (size > ASSET_MAX_BYTES) reasons.push("asset-over-2GiB");
+      reasons.push(...unshippableReasons(p.build));
       if (!RE.rev.test(p.revision)) reasons.push("revision-not-40-hex");
       else if (!isAncestor(ctx.sys, ctx.repo, p.revision, "origin/main")) reasons.push("revision-not-on-origin-main");
       if (existsSync(p.out)) reasons.push("out-exists");
@@ -586,6 +631,7 @@ export const SPECS: Record<ActionName, Spec> = {
     gather(ctx, p) {
       const reasons: string[] = [];
       const sig = `${p.manifest}.sig`, pub = join(REPO_ROOT, PATHS.releasePub);
+      reasons.push(...unshippableReasons(p.build));
       let manifestSha256 = "";
       if (!existsSync(p.manifest)) reasons.push("manifest-missing");
       else {
@@ -674,6 +720,7 @@ export const SPECS: Record<ActionName, Spec> = {
       const name = basename(p.asset);
       if (exists && !(name === `${assetSha256}.zip` || name === "ota-manifest.json" || name === "ota-manifest.json.sig")) reasons.push("asset-name");
       if (size > ASSET_MAX_BYTES) reasons.push("asset-over-2GiB");
+      reasons.push(...unshippableReasons(p.build), ...unshippableReasons(m?.[1]));
       reasons.push(...publishRehearsalReasons(ctx, { builds: [p.build, m?.[1] ?? ""], sha256s: [assetSha256], manifests: name === "ota-manifest.json" ? [p.asset] : [] }));
       const release = releaseView(ctx.sys, p.tag);
       if (release.exists) {
@@ -729,6 +776,7 @@ export const SPECS: Record<ActionName, Spec> = {
       for (const f of [PATHS.publishIndex, PATHS.updaterFeed]) if (!existsSync(join(ctx.repo, f))) reasons.push(`program-missing:${basename(f)}`);
       if (!withdraw) {
         const ext = iso ? "iso" : "zip";
+        reasons.push(...unshippableReasons(p.build));
         reasons.push(...need(p, iso ? ["asset", "artifactUrl", "sha256", "manifest", "manifestSignature"]
           : ["asset", "artifactUrl", "sha256", "manifest", "manifestSignature", "otaCertificate", "otaCertificateSha256", "targetFiles", "targetSha256", "sourceTargetFiles", "sourceSha256", "releaseType", "version"]));
         const u = pilotAssetUrl(p.artifactUrl || "");
@@ -744,6 +792,11 @@ export const SPECS: Record<ActionName, Spec> = {
         for (const [f, h] of [["targetFiles", "targetSha256"], ["sourceTargetFiles", "sourceSha256"]] as const) {
           if (p[f] && !existsSync(p[f])) reasons.push(`${f}-missing`);
           else if (p[f] && p.verifyInputs !== "false" && fileSha256(p[f]) !== p[h]) reasons.push(`${f}-sha256-mismatch`);
+        }
+        if (!iso) {
+          const boot = bootGateReasons(ctx, p.targetSha256 || "");
+          reasons.push(...boot.reasons);
+          bound.bootObservationId = boot.observationId ?? null;
         }
       }
       bound.key = iso ? `iso:${p.device}` : `${p.device}/${p.incr}`;
@@ -1200,7 +1253,9 @@ export async function main(argv: string[], sys: Sys = realSys) {
   const [cmd, ...rest] = argv;
   const f = parseFlags(rest);
   const audit = new Audit(f.audit || defaultAuditDir());
-  const ctx: Ctx = { sys, audit, repo: f.repo ? resolve(f.repo) : REPO_ROOT };
+  const fleetHistory = process.env.AWAI_FLEET_HISTORY;
+  const ctx: Ctx = { sys, audit, repo: f.repo ? resolve(f.repo) : REPO_ROOT,
+    ...(fleetHistory && /^\/.+/.test(fleetHistory) ? { bootObservations: fleetBootObservations(fleetHistory) } : {}) };
   const { audit: _a, repo: _r, action, runId, issue, run, receipt, approval, ...params } = f;
   const print = (v: unknown) => console.log(JSON.stringify(v, null, 2));
   switch (cmd) {

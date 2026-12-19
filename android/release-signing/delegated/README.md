@@ -92,6 +92,17 @@ A request is refused when:
 The ledger line is written before the signature file. Each line carries the key, use, build,
 issue, session, digest, signature hash and the hash of the line before it.
 
+### Unshippable builds
+
+Ledger lines are never edited, so a signed build that must not ship is recorded outside the ledger, in
+`UNSHIPPABLE` in [`sign-publish.mts`](../../desktop/pc-ab-device/osdk/sign-publish.mts). For those builds the
+make-ota-manifest, sign-ota-manifest, upload-release-asset and publish-index Actions refuse to run
+(`build-unshippable:<build>`). A withdrawal and an OTA from such a build are still allowed.
+
+| Builds | Reason |
+| --- | --- |
+| 1796450140, 1796450141, 1796450142 | Privapp boot loop (AWAI-4332): the Updater requests `SCHEDULE_EXACT_ALARM` without a privapp allowlist entry, so system_server crash-loops and the unit never finishes booting. Their GitHub releases are marked withdrawn. |
+
 ## Rehearsal builds (owner decision 2026-12-19, item 1341)
 
 A rehearsal build is signed with the production AVB key (`avb-release`) in its own ledger stream. Its build number

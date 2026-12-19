@@ -250,6 +250,14 @@ export const bootObservation = defineObject({
     returnedToFirmware: boolean,
     /** How often the GBL started in this boot; more than one means firmware started it again. */
     gblStarts: integer,
+    /** An android VM boot: init processed sys.boot_completed=1 (AWAI-4332). Unset for GBL-only boots. */
+    bootCompleted: boolean,
+    /** An android VM boot: seconds until boot_completed, or until the time limit. */
+    bootSeconds: integer,
+    /** An android VM boot: the first system_server fatal line found in guest memory, if any. */
+    bootFailure: string,
+    /** The target-files ZIP written onto the VM disk for this boot (vm-boot-test targetFiles). */
+    targetFilesSha256: string,
     pcr4Sha256: string,
     pcr7Sha256: string,
     pcr13Sha256: string,

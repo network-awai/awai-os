@@ -160,7 +160,7 @@ the host never runs them, and `plan` reports their digests.
 | `disarm-pxe` | the same line becomes `<mac>,ignore` |
 | `approve-wipe` | adds a wipe approval only when the fleet server's own probe of the unit read exactly the given disk GUID |
 | `sync-install-steps` | read only: copies the unit's fleet-server events as `FleetInstallStep` rows, once each |
-| `vm-boot-test` | copies the raw image, puts the VM-signed `--artifact` on the copy's ESP, boots it under OVMF (Secure Boot, VM-only PK/KEK) and a fresh swtpm once per word of `sequence` (`disk`, `pxe`, or `swap`, which places `swapArtifact` instead), removes the copy, and records one `BootObservation` per boot, including `returnedToFirmware` and `gblStarts` |
+| `vm-boot-test` | copies the raw image, puts the VM-signed `--artifact` on the copy's ESP, boots it under OVMF (Secure Boot, VM-only PK/KEK) and a fresh swtpm once per word of `sequence` (`disk`, `pxe`, `android`, or `swap`, which places `swapArtifact` instead), removes the copy, and records one `BootObservation` per boot, including `returnedToFirmware` and `gblStarts`. With `targetFiles`, `targetSha256`, `vbmeta` and `vbmetaSha256` it first writes that build onto both slots of the copy. An `android` boot puts a virtio GPU at the 7735HS iGPU PCI path, so the vendor graphics HALs start as on the unit. It passes only when guest memory shows init processing `sys.boot_completed=1`, and it records `bootCompleted`, `bootSeconds`, `bootFailure` and `targetFilesSha256` (AWAI-4332) |
 | `gbl-build` | as user gad: unpacks the `android/desktop/mainline-generic/efi` tree of `efiRev` (sent by `git archive`), stages it into the pinned GBL with `stage_pinned_gbl.py` (with `profile` and `profileSha256` for a product backend), runs `check_host.py` and the bazel product build, stores the EFI under its SHA-256 and records the `EfiArtifact` |
 | `vm-sign` | signs the `--artifact` EFI with the VM-only db key (`sbsign`, `sbverify`) into the new artifact `as`, recorded with signer key `vm-only` |
 | `vm-uefi-keys-test` | OVMF boots of UEFI key UKIs from a USB stick, each checked against an expected verdict (`runs`: printed `AWAI_UEFI done`; `refused`; `starts`). `scenario=enroll` (`uki`, optional `signed`): empty store, enroll, the same UKI refused, the signed EFI starts. `scenario=append` (`dbUki`, `dbxUki`, `v2`, `v1`): product PK/KEK/db v1 plus a VM-only db key that signs the two UKIs; v2 refused, db append, v2 and v1 start, dbx append, v1 refused, v2 starts. Replaces `uefi-keys/vm-enroll.sh` and `vm-append.sh` (AWAI-4375) |
@@ -190,6 +190,10 @@ node fleet-ops.mts plan --kind gbl-build --artifact gbl-v4p-<rev> --issue AWAI-4
   --param profile=<host path of v4-profile.c> --param profileSha256=<sha256>
 node fleet-ops.mts plan --kind vm-sign --artifact gbl-v4p-<rev> --param as=gbl-v4p-<rev>-vm
 node fleet-ops.mts plan --kind vm-boot-test --artifact gbl-v4p-<rev>-vm --param raw=<host path of the RC raw> --param sequence="pxe disk pxe disk"
+# Before any OTA offer: boot the build to sys.boot_completed (AWAI-4332).
+node fleet-ops.mts plan --kind vm-boot-test --param raw=<host path of the RC raw> --param sequence=android --param secs=900 \
+  --param targetFiles=<host path of the target-files ZIP> --param targetSha256=<its SHA-256> \
+  --param vbmeta=<host path of the signed product vbmeta> --param vbmetaSha256=<its SHA-256>
 node fleet-ops.mts run --operation <id> --approval <reference> --gate <bot-execution-ontology>/gate.mts   # for each
 ```
 
@@ -225,7 +229,7 @@ Product signing is not a fleet operation (`vm-sign` uses only the VM-only db key
 | `sign-ota-manifest` | Ed25519 with `release-2026-12` from the Keychain | manifest kind and key id, one `<sha256>.zip` file, signature new, Keychain item present; refuses a key that does not match `release-2026-12.pub`; `verify-ota` after |
 | `sign-efi` | `sign-efi.py` (owner approves 1Password) | input SHA-256, key version, output new; `requiresOwner: true`, a HumanStep, `--approval` needed |
 | `upload-release-asset` | `gh release create/upload`, prerelease | pilot tag `awai-meiji-*-<build>-os-ota`, `<sha256>.zip` or the manifest files, under 2 GiB, no name with other bytes; reads the asset back |
-| `publish-index` | `publish-index.py` (OTA or `--iso`, offer or `--withdraw`) | pilot device, pilot release-asset URL, manifest signature, input hashes, clean checkout; keeps the result only if the two index files and the one key changed |
+| `publish-index` | `publish-index.py` (OTA or `--iso`, offer or `--withdraw`) | pilot device, pilot release-asset URL, manifest signature, input hashes, clean checkout; an OTA offer also needs a fleet `BootObservation` (from `AWAI_FLEET_HISTORY`) of a `vm-boot-test` `android` boot of the same target-files with `bootCompleted` (AWAI-4332); keeps the result only if the two index files and the one key changed |
 | `feed-pr` | branch, commit, PR, squash auto-merge | checkout at `origin/main`, only pilot index files and pilot keys changed |
 | `deploy-feed-worker` | `wrangler deploy` of `awai-ota-feed` | clean checkout at `origin/main`, Worker checks pass, owned account, every `deploy/ota-feed` change since the last deploy is a pilot index change; records the rollback version and reads each changed key back live |
 
