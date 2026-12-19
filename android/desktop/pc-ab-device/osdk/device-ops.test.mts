@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
-  UPDATER_CHECK_WORKER, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, deviceState, execute, factsOf, humanNext,
+  UPDATER_CHECK_WORKER, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, updaterServiceForeground, deviceState, execute, factsOf, humanNext,
   mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseJobEarliest, parseUiNodes, parseWorkDiagnostics, rowSource, sizeMatches, updaterInstall, updaterUiStep, workDelayed, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
@@ -278,6 +278,10 @@ test("readback parsers, the derived update_engine status and the OTA blackout", 
   assert.equal(deriveUpdateEngine({ published: "", updaterServiceRunning: true, updaterNotifications: 0 }).status, "unknown");
   assert.equal(deriveUpdateEngine({ published: "", updaterServiceRunning: false, updaterNotifications: 1 }).status, "unknown");
   assert.equal(deriveUpdateEngine({ published: "", updaterServiceRunning: false, updaterNotifications: 0 }).status, "UPDATE_STATUS_IDLE");
+  const started = "  * ServiceRecord{2816f0e u0 org.lineageos.updater/.controller.UpdaterService c:org.lineageos.updater}\n    createdFromFg=true\n    startRequested=true delayedStop=false\n";
+  assert.equal(updaterServiceForeground(started), false); // the Updater screen alone (2026-12-19)
+  assert.equal(updaterServiceForeground(`${started}    isForeground=true foregroundId=1\n`), true);
+  assert.equal(updaterServiceForeground("  (nothing)\n"), false);
   assert.equal(otaWindowOpenAt("2026-12-19T08:30:00Z"), true);
   assert.equal(otaWindowOpenAt("2026-12-19T23:20:00Z"), false);
   assert.equal(otaWindowOpenAt("2026-12-20T00:20:00Z"), false);
