@@ -181,7 +181,10 @@ const gitOut = (sys: Sys, cwd: string, ...args: string[]) => { const r = git(sys
 const isAncestor = (sys: Sys, cwd: string, rev: string, of: string) => git(sys, cwd, "merge-base", "--is-ancestor", rev, of).status === 0;
 /** Paths git reports as changed or untracked (porcelain v1). */
 export function dirtyPaths(sys: Sys, cwd: string): string[] {
-  return gitOut(sys, cwd, "status", "--porcelain", "--untracked-files=all").split("\n").filter(Boolean).map((l) => l.slice(3).replace(/^.* -> /, ""));
+  // Untrimmed: each porcelain line starts with a two-column status (" M path"); trimming the output would cut the
+  // first path's first character.
+  const r = git(sys, cwd, "status", "--porcelain", "--untracked-files=all");
+  return (r.status === 0 ? r.stdout : "").split("\n").filter((l) => l.trim()).map((l) => l.slice(3).replace(/^.* -> /, ""));
 }
 const str = (v: unknown) => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
 const abs = (p: string, base = process.cwd()) => (p ? resolve(base, p) : "");

@@ -427,3 +427,9 @@ test("rehearsal: make-ota-manifest marks a rehearsal build's manifest and verify
   assert.equal(ver.status, 0, ver.stderr);
   assert.equal(JSON.parse(ver.stdout).rehearsal, true);
 });
+
+test("dirtyPaths keeps the first path whole when its status starts with a space", async () => {
+  const { dirtyPaths } = await import("./sign-publish.mts");
+  const sys = { run: () => ({ status: 0, stdout: " M deploy/ota-feed/indexes/indexes.json\n M deploy/ota-feed/src/indexes.js\nR  a -> b\n?? new.txt\n", stderr: "" }) } as never;
+  assert.deepEqual(dirtyPaths(sys, "."), ["deploy/ota-feed/indexes/indexes.json", "deploy/ota-feed/src/indexes.js", "b", "new.txt"]);
+});
