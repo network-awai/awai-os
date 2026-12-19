@@ -29,6 +29,32 @@ node device-ops.mts human-next --run RUN_ID                         # the one st
 - `update_engine` has no shell-readable status on a user build. `sys.awai.update_engine.status` is used when the Updater publishes it. Otherwise the status is derived and `updateEngineSource` says so (`indirect:...`). It is `UPDATE_STATUS_IDLE` only when the Updater runs no service and has posted no notification. Download, install and "restart to finish" each post one. Anything else is `unknown`, and Actions that need an idle update_engine fail closed.
 - `trigger-ota-check` force-runs the Updater's own periodic `UpdatesCheckWorker` job once, as a hand-started run (`cmd jobscheduler run -f`). Download, install and restart then follow the same unattended path as the daily run. The job id comes from WorkManager's diagnostics broadcast. Exactly one enqueued periodic check job must exist, otherwise the action is refused, and the follow-up work is never forced. The action needs user 0 `RUNNING_UNLOCKED`, because the Updater keeps its schedule in credential-encrypted storage and has no job before the first unlock after a boot.
 
+## OSDK coverage (item 1336, codex:osdk-coverage)
+
+`osdk-coverage.mts` is a read-only Function that measures, per area, how much of Awai OS development is
+reachable solely through an OSDK Action or Function. It reads the source tree and runs nothing.
+
+```sh
+node maturity.mts osdk-coverage                    # per-area numbers
+node maturity.mts osdk-coverage --items            # and every uncovered path with the reason
+node maturity.mts osdk-coverage --objects          # OsdkCoverageArea / OsdkCoverageItem objects
+node maturity.mts osdk-coverage --check osdk-coverage-baseline.json
+```
+
+- Denominators. `script-wrapping`: every operation script under `android/` (each `.sh`, a `.py` with a
+  `__main__` block, a `.mjs` that reads `process.argv`; tests and libraries excluded). `decisions-gates`:
+  every `.awai/ci.json` step and `.github/workflows` run command, and scripts named as gates. `signing`,
+  `ota-publish`, `device-ops` and `build-rc`: operation scripts and the command lines in shell code blocks
+  of `android/**/*.md` and `docs/**/*runbook*.md`, each in one area (`AREA_BASIS` has the exact rule).
+- Covered. A script counts when an Action module (an osdk `.mts` with `VALIDATE_ONLY`, or one it imports)
+  names it and no doc block, CI step, workflow or non-test program outside osdk/ invokes it directly; a
+  script called only by covered scripts counts as part of their Action. A runbook or CI command counts when
+  it enters through an osdk program, an osdk package script or the osdk workdir.
+- CI. The `osdk-coverage` step of `.awai/ci.json` fails when any area falls below
+  `osdk-coverage-baseline.json`, and holds an area at 0.95 once its baseline reaches it. Setting
+  `enforceTarget: true` holds every area at 0.95. After covering more, raise the baseline with
+  `--write-baseline osdk-coverage-baseline.json`; it keeps `enforceTarget`.
+
 ## How a change is made
 
 1. `fleet-ops.mts` checks the action locally: primary keys, argument patterns, the operation state machine (`planned → admitted → running → done|failed`, `refused`), sequence numbers.

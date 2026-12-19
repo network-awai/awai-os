@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { areaOf, baselineOf, checkCoverage, commandWord, docCommands, fsTree, isOperationScript, memTree, osdkCoverage, REPO_ROOT, workflowCommands, type CoverageBaseline } from "./osdk-coverage.mts";
+
+const OSDK = "android/desktop/pc-ab-device/osdk";
+const PY_MAIN = 'import sys\nif __name__ == "__main__":\n    sys.exit(0)\n';
+
+function tree(extra: Record<string, string> = {}) {
+  return memTree({
+    [`${OSDK}/package.json`]: JSON.stringify({ scripts: { fleet: "node fleet-ops.mts" } }),
+    [`${OSDK}/fleet-ops.mts`]: 'import { x } from "./fleet-builders.mts";\nconst MODES = ["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"];\n',
+    [`${OSDK}/fleet-builders.mts`]: 'const script = "android/desktop/a/apply-wrapped.py";\n',
+    "android/desktop/a/apply-wrapped.py": PY_MAIN,
+    "android/desktop/a/helper-lib.py": "def f():\n    return 1\n",
+    "android/desktop/a/build-raw.py": PY_MAIN,
+    "android/desktop/a/sign-thing.sh": "#!/bin/sh\n",
+    "android/desktop/a/inner.sh": "#!/bin/sh\n",
+    "android/tests/check-x.py": PY_MAIN,
+    "android/desktop/a/README.md": [
+      "# A", "```sh", "cd android/desktop/a", "python3 android/desktop/a/build-raw.py --out x \\", "  --more y",
+      "node android/desktop/pc-ab-device/osdk/fleet-ops.mts plan --kind x", "# a comment", "pnpm install", "```",
+      "```text", "python3 not-a-command.py", "```",
+    ].join("\n"),
+    ...extra,
+  });
+}
+
+test("operation scripts: .sh, .py with __main__, .mjs reading argv; tests and libraries are not", () => {
+  assert.equal(isOperationScript("android/a/x.sh", ""), true);
+  assert.equal(isOperationScript("android/a/x.py", PY_MAIN), true);
+  assert.equal(isOperationScript("android/a/x.py", "def f(): pass\n"), false);
+  assert.equal(isOperationScript("android/a/x.mjs", "console.log(process.argv)"), true);
+  assert.equal(isOperationScript("android/a/x.mjs", "export const a = 1"), false);
+  assert.equal(isOperationScript("android/tests/x.py", PY_MAIN), false);
+  assert.equal(isOperationScript("android/a/x.test.mjs", "process.argv"), false);
+  assert.equal(isOperationScript("scripts/x.sh", ""), false, "only android/");
+});
+
+test("command words skip prompts, env, sudo, comments and dependency installs", () => {
+  assert.equal(commandWord("$ FOO=1 sudo python3 x.py"), "python3");
+  assert.equal(commandWord("# comment"), undefined);
+  assert.equal(commandWord("CONFIG_X=m   # note"), undefined);
+  assert.equal(commandWord("pnpm install"), undefined);
+  assert.equal(commandWord("pnpm --dir a/osdk install --frozen-lockfile"), undefined);
+  assert.equal(commandWord("pnpm run fleet"), "pnpm");
+});
+
+test("doc steps: shell fences only, continuations joined, trivial words dropped", () => {
+  const cmds = docCommands("android/desktop/a/README.md", tree().read("android/desktop/a/README.md"));
+  assert.deepEqual(cmds.map(c => c.line), [4, 6]);
+  assert.match(cmds[0].text, /--more y$/);
+});
+
+test("workflow run steps, single line and block", () => {
+  const yml = "jobs:\n  a:\n    steps:\n      - run: python3 android/x.py\n      - working-directory: android/desktop/pc-ab-device/osdk\n        run: |\n          pnpm test\n          echo done\n";
+  const c = workflowCommands(".github/workflows/w.yml", yml);
+  assert.deepEqual(c.map(x => [x.line, x.text, x.workdir]), [[4, "python3 android/x.py", undefined], [7, "pnpm test", OSDK]]);
+});
+
+test("areas: gate names first, then signing, OTA, device, build; pc-ab-device is not a device op", () => {
+  assert.equal(areaOf("script", "android/release-signing/verify-x.py"), "decisions-gates");
+  assert.equal(areaOf("script", "android/desktop/a/sign-thing.sh"), "signing");
+  assert.equal(areaOf("doc-step", "python3 android/publish-latest-pointer.py"), "ota-publish");
+  assert.equal(areaOf("doc-step", "adb -s X shell getprop"), "device-ops");
+  assert.equal(areaOf("script", "android/desktop/pc-ab-device/installer/build-overlay.py"), "build-rc");
+  assert.equal(areaOf("ci-step", "anything"), "decisions-gates");
+});
+
+test("a script is covered only when an Action module names it and no direct path remains", () => {
+  const r = osdkCoverage(tree());
+  const by = (p: string) => r.items.find(i => i.path === p && i.kind === "script")!;
+  assert.equal(by("android/desktop/a/apply-wrapped.py").covered, true, "named by fleet-builders, imported by a VALIDATE_ONLY module");
+  assert.equal(by("android/desktop/a/build-raw.py").covered, false);
+  assert.match(by("android/desktop/a/build-raw.py").reason, /README\.md:4/);
+  assert.equal(r.items.some(i => i.path === "android/desktop/a/helper-lib.py"), false, "library");
+  assert.equal(r.items.some(i => i.path === "android/tests/check-x.py"), false, "test");
+  const docs = r.items.filter(i => i.kind === "doc-step");
+  assert.deepEqual(docs.map(d => d.covered), [false, true]);
+  const sw = r.areas.find(a => a.area === "script-wrapping")!;
+  assert.deepEqual([sw.covered, sw.denominator], [1, 4]);
+});
+
+test("a direct invocation keeps a named script uncovered; a call from a covered script does not", () => {
+  const t = tree({
+    "android/desktop/a/apply-wrapped.py": PY_MAIN + "# runs inner.sh\n",
+    "android/desktop/a/other.md": "```sh\nbash android/desktop/a/apply-wrapped.py\n```\n",
+  });
+  const r = osdkCoverage(t);
+  const w = r.items.find(i => i.path === "android/desktop/a/apply-wrapped.py")!;
+  assert.equal(w.covered, false);
+  assert.match(w.reason, /other\.md:2/);
+  assert.equal(r.items.find(i => i.path === "android/desktop/a/inner.sh")!.covered, false, "its only caller is not covered");
+  const t2 = tree({ "android/desktop/a/apply-wrapped.py": PY_MAIN + "# runs inner.sh\n" });
+  const inner = osdkCoverage(t2).items.find(i => i.path === "android/desktop/a/inner.sh")!;
+  assert.equal(inner.covered, true);
+  assert.match(inner.reason, /called only by covered scripts/);
+});
+
+test("the same tree gives the same report", () => {
+  assert.deepEqual(osdkCoverage(tree()), osdkCoverage(tree()));
+});
+
+test("check: a drop fails; the target binds once enforced or reached", () => {
+  const r = osdkCoverage(tree());
+  const b = baselineOf(r);
+  assert.deepEqual(checkCoverage(r, b), []);
+  const worse = osdkCoverage(tree({ "android/desktop/a/new-op.sh": "#!/bin/sh\n" }));
+  assert.ok(checkCoverage(worse, b).some(f => f.startsWith("script-wrapping:") && f.includes("dropped")));
+  assert.ok(checkCoverage(r, { ...b, enforceTarget: true }).some(f => f.includes("below the target")));
+  const reached: CoverageBaseline = { ...b, areas: { ...b.areas, "script-wrapping": { covered: 19, denominator: 20, ratio: "0.95" } } };
+  assert.ok(checkCoverage(r, reached).some(f => f.startsWith("script-wrapping:") && f.includes("target")));
+});
+
+test("the repository holds its committed baseline", () => {
+  const b = JSON.parse(readFileSync(new URL("./osdk-coverage-baseline.json", import.meta.url), "utf8")) as CoverageBaseline;
+  assert.deepEqual(checkCoverage(osdkCoverage(fsTree(REPO_ROOT)), b), []);
+});

@@ -232,3 +232,58 @@ export const recordMaturityAssessment = defineCreateObjectAction({
   objectType: maturityAssessment, apiName: "record-maturity-assessment", displayName: "Record Maturity Assessment",
   description: "Record a rolled-up maturity score with its basis.", primaryKeyOption: "userInput",
 });
+
+// ---------- OSDK coverage (item 1336, codex:osdk-coverage) ----------
+// osdk-coverage.mts is the read-only Function; `node maturity.mts osdk-coverage` emits these objects.
+
+/** The areas OSDK coverage is measured in; each one's denominator is AREA_BASIS in osdk-coverage.mts. */
+export const OSDK_COVERAGE_AREAS = ["decisions-gates", "build-rc", "signing", "ota-publish", "device-ops", "script-wrapping"] as const;
+
+export const osdkCoverageArea = defineObject({
+  apiName: "OsdkCoverageArea",
+  displayName: "OSDK Coverage Area",
+  pluralDisplayName: "OSDK Coverage Areas",
+  description: "Share of one development area reachable solely through an OSDK Action or Function, measured from the source tree.",
+  primaryKeyPropertyApiName: "coverageId",
+  titlePropertyApiName: "area",
+  properties: {
+    coverageId: string,
+    /** One of OSDK_COVERAGE_AREAS. */
+    area: string,
+    covered: long,
+    denominator: long,
+    /** 0..1 or "unknown" (empty denominator). */
+    ratio: string,
+    target: double,
+    /** What the denominator counts, in words. */
+    basis: string,
+    commit: string,
+    measuredAt: timestamp,
+  },
+});
+
+export const osdkCoverageItem = defineObject({
+  apiName: "OsdkCoverageItem",
+  displayName: "OSDK Coverage Item",
+  pluralDisplayName: "OSDK Coverage Items",
+  description: "A script, runbook step or CI gate command that is not yet reachable solely through an OSDK Action or Function.",
+  primaryKeyPropertyApiName: "itemId",
+  titlePropertyApiName: "path",
+  properties: {
+    itemId: string,
+    area: string,
+    /** script | doc-step | ci-step */
+    kind: string,
+    path: string,
+    line: long,
+    text: string,
+    covered: boolean,
+    reason: string,
+    measuredAt: timestamp,
+  },
+});
+
+export const recordOsdkCoverageArea = defineCreateObjectAction({
+  objectType: osdkCoverageArea, apiName: "record-osdk-coverage-area", displayName: "Record OSDK Coverage Area",
+  description: "Record one measured OSDK coverage area with its denominator basis.", primaryKeyOption: "userInput",
+});
