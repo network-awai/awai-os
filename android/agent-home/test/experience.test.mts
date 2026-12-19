@@ -151,3 +151,15 @@ test("reading in the conversation after a refusal does not establish foreground 
   assert.equal(launchReport.scope.find(s=>s.scenarioId==="launch-recovery")?.fixture,"pass");
   assert.ok(launchReport.scope.every(s=>s.product==="unknown"));
 });
+
+import {comparisonReport,checkPair} from "../design/experience-comparison.mts";
+test("two sources need correct order, visibility, exact result and zero actions on both surfaces",()=>{
+  for(const {trace,scenario} of [comparisonReport.phone,comparisonReport.desktop]){
+    assert.equal(scenario.fixture,"pass");
+    assert.equal(scenario.product,"unknown");
+    assert.equal(scenario.evidence.filter(e=>e.kind==="reference").length,2);
+    for (const change of [{slots:["browser","file"]},{previewVisible:false},{answerVisible:false},
+      {approvedInputMatched:false},{answer:"15:30 → 13:00"},{automaticActions:1},{tabs:4}])
+      assert.equal(checkPair({...trace,...change}).pass,false);
+  }
+});

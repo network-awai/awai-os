@@ -1,7 +1,7 @@
 import {InferenceStatus} from "./InferenceStatus.tsx";
 import {inspect, canRequest, routeRow} from "./inference.ts";
-import {ContextPicker} from "./ContextPicker.tsx";
-import {contextQuestion, compareAnswer, type CaseReference, type Citation, type ContextUse} from "./context.ts";
+import {ContextPicker, Quotes} from "./ContextPicker.tsx";
+import {contextBundle, preview, compareAnswer, type QuestionBundle, type Citation} from "./context.ts";
 import {fetchDocument,webIntent} from "./web.ts";
 import {WatchReport,useLauncherWatch} from "./LauncherWatch.tsx";
 import {watchRow,readWatch} from "./watch.ts";
@@ -149,7 +149,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     [menu, setMenu] = useState(false),
     [page, setPage] = useState("chat"),
     [log, setLog] = useState(false);
-  const [citation,setCitation] = useState<Citation>();
+  const [attached,setAttached] = useState<Citation[]>([]);
+  const citation=attached.length>0;
   const composer=useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(book.items[0].draft);
   const s = book.items[0],
@@ -260,7 +261,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       }
     }
   }
-  function native(op: DeviceOperation, input = "", use?:Omit<ContextUse,"stepId">, expected?:CaseReference) {
+  function native(op: DeviceOperation, input = "", bundle?:QuestionBundle) {
     if (!device || busy) return;
     setBusy(true);
     const selected = s.selected;
@@ -268,8 +269,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (op === "plan") device.request(id, "turn", planPrompt(input));
       else device.request(id, op, input);
     });
-    const citationUse=op==="context" && use ? {...use,stepId:request.record.stepId} : undefined;
-    if (citationUse) s.citations.push(citationUse);
+    const uses=op==="context" && bundle ? bundle.uses.map(use=>({...use,stepId:request.record.stepId})) : [];
+    s.citations.push(...uses);
     if (request.record.state !== "pending") {
       setBusy(false);
       refresh();
@@ -278,8 +279,13 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     const timeout = window.setTimeout(() => receive(request.id, null), 180000);
     function receive(id: string, value: string | null) {
       if (id!==request.id || request.record.state!=="pending") return;
-      if (citationUse && expected && value && value.length<=65000) value=compareAnswer(citationUse,expected,value);
+      if (uses[0] && bundle?.expected && value && value.length<=65000)
+        value=compareAnswer(uses[0],bundle.expected,value);
       if (!request.resolve(id, value)) return;
+      if (op==="context" && request.record.state==="done" && bundle) {
+        const answer=s.turns.at(-1);
+        if (answer?.by==="assistant") answer.quotes=bundle.quotes;
+      }
       if (op === "plan" && request.record.state === "done" && value !== null) {
         if (/^(WEB|LINK)( |$)/.test(value.trim())) {
           const url=webIntent(input,value.trim(),asset?.web?.links);
@@ -381,7 +387,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   function select(id?: string) {
     const next = id ? book.items.find((a) => a.sessionId === id) : create("home-" + book.next++);
     if (!next) return;
-    if (next!==s) {navigation.current?.abort();setCitation(undefined);}
+    if (next!==s) {navigation.current?.abort();setAttached([]);}
     if (next !== s)
       for (const r of s.steps) if (r.state === "pending") answer(s, r.stepId, false, apps, actions.launch);
     // A restored full-width tab must not hide a new report. Its tab is still available.
@@ -445,7 +451,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }, Math.max(0, Math.min(...pending.map(r => r.expiresAt ?? Date.now())) - Date.now()) + 20);
     return () => clearTimeout(id);
   }, [s.sessionId, pending.length]);
-  const quoted = citation && contextQuestion(s,citation,draft.trim() || "?");
+  const quoted = citation && contextBundle(s,attached,draft.trim() || "?");
   const stale = !!citation && (!turnAvailable || !quoted);
   const model=apps.find(a=>a.appId==="network.awai.murakumo");
   const blocked = blockedApp(s,apps);
@@ -577,6 +583,13 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <div key={i} className={"ms-line " + t.by}>
                         {t.by === "assistant" && <strong>Manimani</strong>}
                         <p>{t.text}</p>
+                        {t.quotes && <details className="ms-evidence" onToggle={e=>{
+                          const panel=e.currentTarget;
+                          if (panel.open) panel.scrollIntoView({block:"nearest",inline:"nearest"});
+                        }}>
+                          <summary>この回答に添えた資料 · {t.quotes.length} 件</summary>
+                          <Quotes items={t.quotes}/>
+                        </details>}
                         {a && (
                           <button
                             className="ms-ref"
@@ -688,10 +701,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   </div>
                 )}
                 {citation && <div className="ms-quote" role="status">
-                  <div><b>{citation.label} · {citation.excerpt ? "先頭 1,200 文字" : "今回のみ"}</b>
-                    <span>{stale ? "引用元が変わったか、質問が長すぎます。引用を選び直すか質問を短くしてください。" : citation.text}</span>
+                  <div>
+                    {preview(attached).map(c=><b key={c.slot}>{c.slot}　{c.label}{c.excerpt?" · 抜粋":""}</b>)}
+                    <span>{stale ? "資料の選び直し、または質問を短くしてください。" : "今回のみ · 引用ボタンで内容を確認"}</span>
                   </div>
-                  <button type="button" aria-label="引用を外す" onClick={()=>setCitation(undefined)}><I k="close"/></button>
+                  <button type="button" aria-label="引用を外す" onClick={()=>setAttached([])}><I k="close"/></button>
                 </div>}
                 <form
                   onSubmit={(e) => {
@@ -699,11 +713,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     if (busy || !loaded || !draft.trim()) return;
                     if (citation) {
                       if (!turnAvailable || book.items[0]!==s) return;
-                      const payload=contextQuestion(s,citation,draft);
+                      const payload=contextBundle(s,attached,draft);
                       if (!payload) return;
                       beginPlan(s,draft);
-                      native("context",payload.prompt,payload.use,payload.expected);
-                      setCitation(undefined);
+                      native("context",payload.prompt,payload);
+                      setAttached([]);
                       setDraft("");
                       setLog(false);
                       refresh();
@@ -740,7 +754,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   )}
                   {turnAvailable && (s.assets.some(a=>a.kind!=="app") || s.turns.some(t=>t.by==="me")) &&
                     <ContextPicker key={s.sessionId} session={s} disabled={busy}
-                      choose={c=>{setCitation(c);composer.current?.focus();}}/>}
+                      draft={draft} attached={attached} choose={c=>{setAttached(c);composer.current?.focus();}}/>}
                   <input
                     ref={composer}
                     value={draft}
@@ -790,7 +804,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     </OsdkProvider>
                     {s.steps.map((r) => (
                       <div className="ms-record" key={r.stepId}>
-                        {ops[r.operation]}{s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId}>{({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
+                        {ops[r.operation]}{s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}　{({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
                         <small>
                           {r.operation === "observe" ? "端末内" : r.target} · {states[r.state]}
                         </small>

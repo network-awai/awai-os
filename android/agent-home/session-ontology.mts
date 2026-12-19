@@ -155,8 +155,8 @@ export const effects = defineLink({
 export const contextUse = defineObject({
   apiName: "HomeContextUse", displayName: "Context Use", pluralDisplayName: "Context Uses",
   description: "User selected source for a single answer-only request. Transient metadata, no body or permission.",
-  primaryKeyPropertyApiName: "stepId", titlePropertyApiName: "kind",
-  properties: {stepId:string,sessionId:string,kind:string,sourceId:string,excerpt:string,comparison:string},
+  primaryKeyPropertyApiName: "useId", titlePropertyApiName: "kind",
+  properties: {useId:string,stepId:string,sessionId:string,slot:string,kind:string,sourceId:string,excerpt:string,comparison:string},
 });
 export const citations = defineLink({
   apiName: "session-context-uses",

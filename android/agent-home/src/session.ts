@@ -21,7 +21,11 @@ type Request = {
   target: string;
   state: string;
 };
-export type Turn = { by: "me" | "assistant"; text: string; ref?: string };
+export type Turn = {
+  by: "me" | "assistant"; text: string; ref?: string;
+  // Exact local excerpts for the answer inspector. Never projected, replayed or saved.
+  quotes?: import("./context.ts").SubmittedQuote[];
+};
 export type Session = {
   sessionId: string;
   title: string;
@@ -121,7 +125,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
     })),
     HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, ...ref }) => ref)),
     HomeInferenceRoute: sessions.map(s=>routeRow(s,ports.route)),
-    HomeContextUse: sessions.flatMap(s => s.citations.map(use => ({...use}))),
+    HomeContextUse: sessions.flatMap(s => s.citations.map(use => ({...use,useId:use.stepId+"-"+use.slot}))),
     HomeLaunchObservation: sessions.flatMap(s=>s.steps.filter(r=>r.operation==="launch" &&
       !["pending","read-requested"].includes(r.state)).map(r=>({
       stepId:r.stepId,sessionId:r.sessionId,packageId:r.target,state:r.state,

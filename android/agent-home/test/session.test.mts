@@ -696,3 +696,58 @@ test("a cooperating approved calendar can acknowledge visibility once without se
     sessionId:"calendar",stepId:"calendar-s0",packageId:"network.itonami.yotei",state:"foreground",foregroundEvidence:"signed-target",
   });
 });
+
+import {contextBundle,preview} from "../src/context.ts";
+function twoSources() {
+  const s=create("comparison");
+  browse(s,apps);
+  s.assets[0].body="通知 15:30";
+  const file=deviceRequest(s,"open","",()=>{});
+  file.resolve(file.id,"旧版 13:00");
+  s.turns.push({by:"me",text:"別の質問は含めない"});
+  return {s,selection:sources(s).slice(0,2)};
+}
+test("two ordered excerpts belong to one step, with separate OSDK keys and no content in metadata",async()=>{
+  const {s,selection}=twoSources();
+  const pair=contextBundle(s,selection,"開始時刻は？")!;
+  assert.deepEqual(JSON.parse(pair.prompt.split("\n")[1]),{資料A:"旧版 13:00",資料B:"通知 15:30",質問:"開始時刻は？"});
+  assert.ok(!pair.prompt.includes("別の質問"));
+  assert.deepEqual(pair.quotes,preview(selection));
+  const r=deviceRequest(s,"context",pair.prompt,()=>{});
+  s.citations.push(...pair.uses.map(use=>({...use,stepId:r.record.stepId})));
+  assert.ok(r.resolve(r.id,"OPEN ストア"));
+  assert.equal(s.turns.at(-1)?.text,"OPEN ストア");
+  s.turns.at(-1)!.quotes=pair.quotes;
+  assert.ok(!snapshot(s).includes("旧版 13:00"));
+  assert.equal(s.steps.filter(r=>r.operation==="launch").length,0);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const rows=(await client(HomeContextUse).fetchPage()).data;
+  assert.deepEqual(rows.map(row=>[row.slot,row.kind,row.stepId]),[["A","file",r.record.stepId],["B","browser",r.record.stepId]]);
+  assert.equal(new Set(rows.map(row=>row.useId)).size,2);
+  assert.ok(!JSON.stringify(rows).includes("13:00"));
+  assert.equal(restore(snapshot(s),"again")!.turns.at(-1)?.quotes,undefined);
+});
+test("comparison fails closed for stale, duplicate, excessive and cross-session attachments",()=>{
+  const {s,selection:[a,b]}=twoSources();
+  for (const items of [[],[a,a],[a,b,a],[a,twoSources().selection[1]]])
+    assert.equal(contextBundle(s,items,"比較"),null);
+  assert.equal(contextBundle(s,[a,b]," "),null);
+  assert.equal(contextBundle(s,[a,b],"🌏".repeat(1700)),null);
+  s.selected=b.id;
+  assert.equal(contextBundle(s,[a,b],"比較"),null);
+  s.selected=a.id;
+  s.assets[0].body="変更後";
+  assert.equal(contextBundle(s,[a,b],"比較"),null);
+});
+test("long paired data matches the two visible excerpts and removing B requires the single-source preview",()=>{
+  const {s}=twoSources();
+  s.assets[0].body="字".repeat(900)+"末尾";
+  s.assets[1].body="📗".repeat(950)+"終わり";
+  const [a,b]=sources(s);
+  const pair=contextBundle(s,[a,b],"違いは？")!;
+  assert.ok(new TextEncoder().encode(pair.prompt).length<=6144);
+  assert.deepEqual(pair.quotes.map(q=>[Array.from(q.text).length,q.excerpt]),[[800,true],[800,true]]);
+  assert.ok(!pair.prompt.includes("末尾")&&!pair.prompt.includes("終わり"));
+  assert.ok(contextBundle(s,[a],"質問")!.prompt.includes("終わり"));
+  assert.equal(contextBundle(s,[a,b],"長い質問".repeat(120)),null);
+});

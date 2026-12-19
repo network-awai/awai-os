@@ -329,7 +329,7 @@
 .ms .ms-sites button:hover{background:var(--tint)}
 .ms-sites small{margin-top:4px}
 
-/* A single, inspectable context source. Dialog content scrolls on narrow displays. */
+/* Inspectable question sources. Dialog content scrolls on narrow displays. */
 .ms form .ms-cite{background:var(--tint);color:var(--blue);white-space:nowrap;padding-inline:12px}
 .ms .ms-picker{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:24px;width:min(560px,94vw);max-height:86dvh;padding:22px;overflow:auto;text-align:start}
 .ms-picker::backdrop{background:#10223e66}
@@ -340,7 +340,24 @@
 .ms-sources b,.ms-sources span,.ms-quote span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .ms-sources b,.ms-quote b{font-size:14px;color:var(--blue)}
 .ms-sources span,.ms-quote span{font-size:14px;color:var(--hint)}
-.ms .ms-picker pre{max-height:22dvh;overflow:auto;line-height:1.55;margin-block:6px;background:var(--fog)}
+.ms-preview{max-height:27dvh;overflow:auto}
+.ms-evidence[open] .ms-excerpts{max-height:36dvh;overflow:auto}
+.ms-evidence{scroll-margin-block:12px}
+.ms-excerpts:has(section+section){grid-template-columns:repeat(2,minmax(0,1fr))}
+.ms-excerpts section+section{border-inline-start-color:#34896c}
+.ms .ms-excerpts section pre{font-size:14px;padding:10px;line-height:1.45}
+@media(max-width:370px){.ms-excerpts:has(section+section){grid-template-columns:1fr}}
+.ms-excerpts{display:grid;gap:10px;min-width:0;margin-block:10px}
+.ms-excerpts section{border-inline-start:3px solid var(--blue);padding-inline-start:12px;min-width:0;overflow-wrap:anywhere}
+.ms-excerpts b,.ms-excerpts small{font-size:14px;display:block}
+.ms .ms-excerpts pre{color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;margin-block:6px;background:var(--fog);font:inherit}
+.ms-evidence{font-size:14px;max-width:100%;min-width:0}
+.ms-evidence summary{padding-block:10px;color:var(--blue);cursor:pointer}
+.ms .ms-sources button:disabled{opacity:.55}
+.ms-quote b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-quote div{min-width:0}
+.ms-choices{flex-wrap:wrap}
+@media(max-height:540px){.ms .ms-picker{padding:14px}.ms-sources{max-height:36dvh}}
 .ms-choices,.ms-quote{display:flex;align-items:center;gap:10px;justify-content:end;margin-top:14px}
 .ms-choices .ms-attach{background:var(--blue);color:var(--onPrimary,white)}
 .ms-choices .ms-attach:disabled{opacity:.5}

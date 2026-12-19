@@ -5489,9 +5489,39 @@
             "visibility": "NORMAL"
           },
           "primaryKeys": [
-            "stepId"
+            "useId"
           ],
           "propertyTypes": {
+            "useId": {
+              "apiName": "useId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "stepId": {
               "apiName": "stepId",
               "displayMetadata": {
@@ -5524,6 +5554,36 @@
             },
             "sessionId": {
               "apiName": "sessionId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "slot": {
+              "apiName": "slot",
               "displayMetadata": {
                 "displayName": "SessionId",
                 "visibility": "NORMAL"
@@ -5691,6 +5751,10 @@
               "datasetV2": {
                 "datasetRid": "HomeContextUse",
                 "propertyMapping": {
+                  "useId": {
+                    "type": "column",
+                    "column": "useId"
+                  },
                   "stepId": {
                     "type": "column",
                     "column": "stepId"
@@ -5698,6 +5762,10 @@
                   "sessionId": {
                     "type": "column",
                     "column": "sessionId"
+                  },
+                  "slot": {
+                    "type": "column",
+                    "column": "slot"
                   },
                   "kind": {
                     "type": "column",
