@@ -550,9 +550,11 @@ export type UiDecision = { kind: "tap"; node: UiNode; why: string } | { kind: "w
  */
 export function updaterUiStep(nodes: UiNode[], s: { checked: boolean; reboot: boolean }): UiDecision {
   const has = (list: readonly string[]) => nodes.filter((n) => list.includes(n.text) || list.includes(n.desc));
-  const err = has(UPDATER_UI.error);
+  // A row shows its state after its version: "LineageOS 24.0 • 保留中の再起動を更新" (observed 2026-12-19).
+  const status = (list: readonly string[]) => nodes.filter((n) => list.includes(n.text) || list.some((t) => n.text.endsWith(` • ${t}`)));
+  const err = status(UPDATER_UI.error);
   if (err.length) return { kind: "fail", why: `updater error: ${err[0].text || err[0].desc}` };
-  if (has(UPDATER_UI.pending).length) {
+  if (status(UPDATER_UI.pending).length) {
     const r = has(UPDATER_UI.reboot);
     if (r.length === 1) return s.reboot ? { kind: "tap", node: r[0], why: "reboot (Updater button)" } : { kind: "wait", why: "pending reboot" };
     return { kind: "wait", why: "pending reboot, no single Reboot button yet" };
@@ -1117,8 +1119,15 @@ export function updaterInstall(port: DevicePort, endpoint: string, expectBytes: 
   const fail = (why: string, nodes: UiNode[]) => ({ ok: false, summary: `updater-install: ${why}`, evidence: { trail, screen: screenTexts(nodes) } });
   const errorOn = (nodes: UiNode[]) => nodes.find((n) => (UPDATER_UI.error as readonly string[]).includes(n.text));
   try {
-    // 1. check, then open the list and each row
+    // 0. an update already applied and waiting for the restart: only the Updater's Reboot is left
     let nodes = port.uiNodes(endpoint);
+    const first = updaterUiStep(nodes, { checked: true, reboot: true });
+    if (first.kind === "tap" && first.why.startsWith("reboot")) {
+      tap(first.node, first.why);
+      return { ok: true, summary: `updater-install: already pending reboot; restarting (${trail.join(" > ")})`, evidence: { trail } };
+    }
+    if (first.kind === "fail") return fail(first.why, nodes);
+    // 1. check, then open the list and each row
     const check = nodes.find((n) => (UPDATER_UI.check as readonly string[]).includes(n.text));
     if (check) { tap(check, "check for updates"); port.sleep(limits.stepMs * 2); nodes = port.uiNodes(endpoint); }
     if (errorOn(nodes)) return fail(`updater error: ${errorOn(nodes)!.text}`, nodes);

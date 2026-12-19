@@ -566,6 +566,15 @@ test("updater-install picks the single feed-offer row of the expected size, neve
   assert.equal(updaterUiStep([n("インストールエラー")], s0).kind, "fail");
   assert.equal(updaterUiStep([n("再起動")], s0).kind, "wait"); // a Reboot button alone is not "pending reboot"
   assert.equal(updaterUiStep([n("保留中の再起動を更新"), n("再起動")], s0).kind, "tap");
+  // 2026-12-19 on the 7735HS: the state is a suffix of the row summary, beside the stale local row
+  const pendingScreen = [n("LineageOS 24.0 • 保留中の再起動を更新"), n("アップデートのサイズ: 1.3 GB"), n("再起動", 1030, 395), n("", 1864, 395, "その他のオプション"), n("LineageOS ローカルアップデート • ダウンロードが完了しました")];
+  assert.deepEqual(updaterUiStep(pendingScreen, s0), { kind: "tap", node: n("再起動", 1030, 395), why: "reboot (Updater button)" });
+  assert.equal(updaterUiStep([n("LineageOS 24.0 • インストールエラー")], s0).kind, "fail");
+  const rebootTaps: string[] = [];
+  const pendingPort = { updaterOpen: () => ({ ok: true, detail: "open" }), uiNodes: () => pendingScreen, sleep: () => {}, back: () => {}, tap: (_e: string, x: number, y: number) => { rebootTaps.push(`${x},${y}`); } } as unknown as DevicePort;
+  const pr = updaterInstall(pendingPort, "10.0.0.1:5555", 1318883615, { taps: 24, steps: 5, stepMs: 0, settleMs: 0 });
+  assert.equal(pr.ok, true);
+  assert.deepEqual(rebootTaps, ["1030,395"]);
   assert.equal(rowSource([n("LineageOS ダウンロードで表示")]), "remote");
   assert.equal(rowSource([n("アップデートのエクスポート"), n("削除")]), "local");
   assert.equal(rowSource([n("x")]), "unknown");
