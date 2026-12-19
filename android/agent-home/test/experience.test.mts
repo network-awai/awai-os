@@ -409,3 +409,18 @@ test("inventory alone cannot pass provider discovery or prove a competing produc
     {confirmed:false},{returnedBy:"wrong"},{pageCount:0},{pageCount:13}])
     assert.equal(assessDiscovery({...observed,...change}),"fail");
 });
+
+import {assessModelRead,modelReadReport} from "../design/experience-model-read.mts";
+test("read needs generation, a separate approval, correct provider and same-session evidence",()=>{
+  const {scenario,observed,journey,input}=modelReadReport;
+  assert.equal(scenario.fixture,"pass");
+  assert.equal(scenario.product,"unknown");
+  assert.notEqual(input,journey.input);
+  assert.equal(assessModelRead({generatedTokens:1}),"blocked");
+  assert.equal(assessModelRead({...observed,confirmation:undefined}),"blocked");
+  for(const change of [{generatedTokens:0},{generatedTokens:NaN},{bridge:"wrong"},{engine:"wrong"},
+    {confirmation:"wrong"},{selected:"wrong"},{returnedBy:"wrong"},{pages:0},{otherSessionTabs:1},
+    {afterCancelPages:1},{afterDeclinePages:1},{beforeApprovalPages:1},{approvedOnce:false},
+    {originalPage:1},{launched:true},{originalTabs:1}])
+    assert.equal(assessModelRead({...observed,...change}),"fail");
+});

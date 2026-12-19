@@ -1579,3 +1579,83 @@ test("tool questions answer from the current chat and exact reads cannot launch 
   assert.equal(s.steps.at(-1)?.operation,"page-request");
   assert.ok(!s.steps.some(r=>r.operation==="launch" || r.operation==="read-pages"));
 });
+
+import {prepareReadPlan} from "../src/manimani.ts";
+const oneReadable=new Set([reader.appId]);
+const classification={outcome:"generated",engine:"llama.cpp",model:"qwen3-0.6b",tokens:2};
+function readProposal(input="このアプリの資料を読んで",reply="READ",metadata:unknown=classification){
+  const s=create("private-session");
+  browse(s,[reader],reader.appId);
+  const plan=prepareReadPlan(s,input,[reader],oneReadable)!;
+  beginPlan(s,input);
+  const request=deviceRequest(s,"plan",input,()=>{});
+  const stepId=request.record.stepId;
+  request.resolve(request.id,reply,metadata);
+  return {s,plan,stepId,finish:()=>plan.finish(s,true,stepId,reply,[reader],oneReadable)};
+}
+test("Manimani uses an alias and links one generated proposal to a separate verified page read",async()=>{
+  for(const text of ["このアプリの資料を読んで","AwaiReader のページを読んで","network.awai.readerのページを読み込んでください"]){
+    const {s,plan,stepId,finish}=readProposal(text);
+    assert.doesNotMatch(plan.prompt,/private-session|AwaiReader|network\.awai/);
+    assert.match(plan.prompt,/対象アプリ/);
+    assert.ok(finish());
+    assert.ok(!finish());
+    assert.equal(s.turns.filter(t=>t.by==="me").length,1);
+    assert.equal(s.turns[0].text,text);
+    assert.match(s.turns.at(-1)!.generatedBy!,/qwen3-0.6b/);
+    assert.deepEqual(s.steps.map(r=>r.operation),["browse","plan","page-request"]);
+    const proposal=s.steps.at(-1)!;
+    assert.equal(proposal.inferenceStepId,stepId);
+    assert.equal(proposal.readStepId,undefined);
+    assert.equal(proposal.resultBrowserId,undefined);
+    assert.equal(requestLaunch(s,s,proposal.stepId,[reader]),undefined);
+    const result=requestDirectRead(s,s,proposal.stepId,reader.appId,[reader],oneReadable)!;
+    assert.equal(proposal.readStepId,s.steps.at(-1)!.stepId);
+    assert.equal(proposal.resultBrowserId,undefined);
+    assert.ok(result(JSON.stringify({uri:"ui://"+reader.appId+"/pages",pages:[{title:"doc",body:"private excerpt"}]}),s,[reader]));
+    assert.equal(proposal.resultBrowserId,s.selected);
+    const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+    const row=(await api(HomeToolProposal).fetchPage()).data[0];
+    assert.equal(row.inferenceStepId,(await api(HomeInferenceResult).fetchPage()).data[0].stepId);
+    assert.equal(row.browserId,s.selected);
+    assert.equal(row.readStepId,s.steps.at(-1)!.stepId);
+    assert.doesNotMatch(JSON.stringify(row),/private excerpt|AwaiReader|対象アプリ/);
+  }
+});
+test("a wrong operation, missing generation receipt, changed provider or stale selection never yields an app request",()=>{
+  for(const reply of ["OPEN","NONE","READ\nOPEN","READ other","SAVE","read"]){
+    const {s,finish}=readProposal(undefined,reply);
+    assert.ok(!finish());
+    assert.equal(project([s]).HomeToolProposal.length,0);
+  }
+  for(const metadata of [null,{}, {...classification,tokens:0},{...classification,engine:"invalid"}])
+    assert.ok(!readProposal(undefined,"READ",metadata).finish());
+  for(const kind of ["switch","reselect","stale","capability","ambiguous","renamed","identity","removed"]){
+    const {s,plan,stepId,finish}=readProposal();
+    const now=kind==="renamed"?[{...reader,label:"new"}]:kind==="identity"?[{...reader,appId:"a.other"}]:
+      kind==="ambiguous"?[reader,reader]:kind==="removed"?[]:[reader];
+    assert.ok(!plan.finish(kind==="switch"?create("other"):s,kind!=="reselect",kind==="stale"?"fake":stepId,"READ",
+      now,kind==="capability"?new Set():oneReadable));
+    assert.ok(!finish());
+    assert.equal(project([s]).HomeToolProposal.length,0);
+  }
+  const s=create("a");
+  assert.ok(!prepareReadPlan(s,"このアプリの資料を読んで",[reader],oneReadable));
+  assert.ok(!prepareReadPlan(s,"AwaiReaderの資料を読んで",[reader,{...reader,appId:"b.reader"}],oneReadable));
+  for(const text of ["AwaiReaderの資料を読まないで","AwaiReaderの資料を読んで送って","AwaiReaderの資料を読んで？"])
+    assert.ok(!prepareReadPlan(s,text,[reader],oneReadable));
+});
+test("decline and invalid provider response leave a proposal without a result tab",()=>{
+  for(const cancel of [true,false]){
+    const {s,finish}=readProposal();
+    assert.ok(finish());
+    const id=s.steps.at(-1)!.stepId;
+    if(cancel) assert.ok(answer(s,id,false,[reader],()=>assert.fail()));
+    else assert.equal(requestDirectRead(s,s,id,reader.appId,[reader],oneReadable)!("{}",s,[reader]),false);
+    assert.equal(requestDirectRead(s,s,id,reader.appId,[reader],oneReadable),undefined);
+    const row=project([s]).HomeToolProposal[0];
+    assert.ok(!("browserId" in row));
+    assert.equal("readStepId" in row,!cancel);
+    assert.equal(s.assets.length,1);
+  }
+});

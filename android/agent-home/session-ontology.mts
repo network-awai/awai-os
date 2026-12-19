@@ -17,7 +17,8 @@ export const toolProposal = defineObject({
   apiName:"HomeToolProposal",displayName:"App tool proposal",pluralDisplayName:"App tool proposals",
   primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"toolId",
   description:"One provider operation proposed from the session's HomeAppTool catalog. A read proposal cannot launch. A request alone proves neither a delivered page nor a moved screen.",
-  properties:{stepId:string,sessionId:string,appId:string,toolId:string,state:string}
+  properties:{stepId:string,sessionId:string,appId:string,toolId:string,state:string,
+    inferenceStepId:{type:"string",nullable:true},readStepId:{type:"string",nullable:true},browserId:{type:"string",nullable:true}}
 });
 export const toolProposals=defineLink({
   apiName:"session-tool-proposals",

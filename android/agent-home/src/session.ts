@@ -19,6 +19,9 @@ export type Asset = {
 type ScreenEffect = {stepId:string; sessionId:string; target:string; tool:string; before:string; after:string; height:string};
 type Request = {
   toolLabel?:string;
+  inferenceStepId?:string;
+  readStepId?:string;
+  resultBrowserId?:string;
   note?: {page:number; label:string; selected?:string; browser?:string; file?:string};
   inference?: InferenceResult;
   expiresAt?: number;
@@ -118,9 +121,12 @@ export function project(sessions: Session[], ports: Providers = {}) {
     }]:[])),
     HomeToolProposal:sessions.flatMap(s=>s.steps.flatMap(r=>r.toolLabel===undefined ? [] : [{
       stepId:r.stepId,sessionId:s.sessionId,appId:r.target,state:r.state,
+      ...(r.inferenceStepId?{inferenceStepId:r.inferenceStepId}:{}),
+      ...(r.readStepId?{readStepId:r.readStepId}:{}),
+      ...(r.resultBrowserId?{browserId:r.resultBrowserId}:{}),
       toolId:(r.operation==="page-request"?"read_pages":r.operation)+"."+r.target
     }])),
-    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({inference,note,toolLabel,...r}) => r)),
+    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({inference,note,toolLabel,inferenceStepId,readStepId,resultBrowserId,...r}) => r)),
   };
 }
 function step(s: Session, operation: string, target: string, state = "done") {
@@ -270,8 +276,14 @@ export function ask(s: Session, prompt: string, apps: App[], agenda: string[], c
   return false;
 }
 // A direct read never creates a launch step. Keep proposal and approval distinct.
-export function proposeTool(s:Session,active:Session,apps:App[],support:AppSupport,app:App,operation:ProviderTool) {
+export function proposeTool(s:Session,active:Session,apps:App[],support:AppSupport,app:App,operation:ProviderTool,inferenceStepId?:string) {
   if (!["read_pages","scroll_up","scroll_down"].includes(operation) || s!==active || s.steps.some(r=>r.state==="pending")) return false;
+  if (inferenceStepId!==undefined) {
+    const previous=s.steps.at(-1);
+    if (operation!=="read_pages" || !previous || previous.stepId!==inferenceStepId ||
+        previous.sessionId!==s.sessionId || previous.operation!=="plan" || previous.state!=="done" ||
+        previous.inference?.outcome!=="generated") return false;
+  }
   const packet=launcherRpc(s,apps,{jsonrpc:"2.0",id:s.steps.length,method:"tools/call",
     params:{name:toolName(app,operation),arguments:{}}},support);
   const proposal="result" in packet ? packet.result.structuredContent : undefined;
@@ -280,8 +292,24 @@ export function proposeTool(s:Session,active:Session,apps:App[],support:AppSuppo
   const r=step(s,operation==="read_pages"?"page-request":operation,app.appId,"pending");
   r.toolLabel=app.label;
   r.expiresAt=Date.now()+(operation==="read_pages"?120000:30000);
-  s.turns.push({by:"me",text:app.label+" · "+appToolLabels[operation]});
+  if (inferenceStepId!==undefined) r.inferenceStepId=inferenceStepId;
+  else s.turns.push({by:"me",text:app.label+" · "+appToolLabels[operation]});
   return true;
+}
+
+// Resolve "this app" only against the selected app detail in this session.
+export function readIntent(s:Session,input:string,apps:App[]) {
+  const text=input.trim();
+  if (text.length>300 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text)) return;
+  const match=/^(.+?)\s*(の(?:ページ|資料)を(?:この会話で|会話で)?(?:読んで|読み込んで)(?:ください)?[。！!]?)$/.exec(text);
+  if (!match) return;
+  const target=match[1], selected=appsFor(apps);
+  const tab=s.assets.find(a=>a.sessionId===s.sessionId && a.resourceId===s.selected && a.kind==="browser");
+  const contextual=target==="このアプリ";
+  const candidates=contextual
+    ? selected.filter(a=>tab?.source==="awai://apps/"+a.appId && tab.title===a.label)
+    : selected.filter(a=>a.label===target || a.appId===target);
+  return {candidates,contextual,masked:"対象アプリ"+match[2]};
 }
 
 // Exact requests about the local catalog can be answered without sending
@@ -290,10 +318,10 @@ export function askTools(s:Session,active:Session,prompt:string,apps:App[],suppo
   const text=prompt.trim();
   if (active!==s || !text || text.length>300) return false;
   const query=/^(?:この)?(?:会話で)?(読める|スクロールできる)アプリ(?:は|を教えて|を見せて)?[？?。]?$/.exec(text);
-  const read=/^([^\r\n]+?)\s*のページを(?:この会話で|会話で)?(?:読んで|読み込んで)[。！!]?$/.exec(text);
+  const read=readIntent(s,text,apps);
   if (!query && !read) return false;
   const selected=appsFor(apps);
-  const matches=read ? selected.filter(a=>a.label===read[1] || a.appId===read[1]) : [];
+  const matches=read?.candidates??[];
   const title=!s.saved && !s.turns.some(t=>t.by==="me");
   if (title) s.title=Array.from(text).slice(0,28).join("");
   s.draft="";
@@ -313,7 +341,8 @@ export function askTools(s:Session,active:Session,prompt:string,apps:App[],suppo
     const ref=found.length ? browse(s,selected,found.length===1?found[0].appId:undefined) : undefined;
     s.turns.push(assistantTurn(s,message,ref));
   } else {
-    const message=matches.length>1?"同じ名前のアプリがあります。アプリ一覧から選んでください。":
+    const message=read?.contextual && !matches.length?"アプリ一覧から対象のアプリの詳細を開いてください。":
+      matches.length>1?"同じ名前のアプリがあります。アプリ一覧から選んでください。":
       matches.length===1 && support.pages.has(matches[0].appId)?"先に確認待ちの操作を完了してください。":
       "このアプリのページは会話で読み込めません。アプリは起動していません。";
     s.turns.push({by:"assistant",text:message});
@@ -536,7 +565,7 @@ export function requestDirectRead(s:Session,active:Session,id:string,target:stri
   };
   if (!pages.has(target) || !matches(apps)) return;
   r.state="read-requested";
-  const finish=readSnapshot(s,target);
+  const finish=readSnapshot(s,target,r);
   return (raw:string|null,current:Session,latest:App[])=>finish(matches(latest)?raw:null,current);
 }
 
@@ -648,8 +677,9 @@ export function requestPageNote(s:Session, active:Session, id:string, target:str
   };
 }
 
-function readSnapshot(s:Session,target:string) {
+function readSnapshot(s:Session,target:string,proposal?:Request) {
   const read = step(s, "read-pages", target, "pending");
+  if(proposal) proposal.readStepId=read.stepId;
   const selected = s.selected;
   return (raw: string | null, active: Session) => {
     if (read.state !== "pending") return false;
@@ -660,6 +690,7 @@ function readSnapshot(s:Session,target:string) {
       const ref = add(s, "browser", pages[0].title, doc.uri, pages[0].body);
       s.assets.at(-1)!.document = { pages, index: 0 };
       read.state = "done";
+      if(proposal) proposal.resultBrowserId=ref;
       s.turns.push(checkedRead(s,{by:"assistant", text:"アプリから " + pages.length + " ページを読み込みました。", ref,page:1}));
       return true;
     } catch {

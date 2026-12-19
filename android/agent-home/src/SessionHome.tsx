@@ -14,6 +14,7 @@ import { applyPlan, beginPlan, preparePlan } from "./manimani.ts";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo, type TouchEvent } from "react";
 import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
+import {prepareReadPlan} from "./manimani.ts";
 import {appToolLabels, type ProviderTool} from "./app-tools.ts";
 import { AgentHome, type HomeActions } from "./AgentHome.tsx";
 import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID, type HostSnapshot } from "./engine.ts";
@@ -246,6 +247,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const pagesPort = window.AwaiAppPages;
   const pageApps = new Set(catalog.filter(t=>t.name==="read_pages."+t.appId).map(t=>t.appId));
   const screenApps = new Set(catalog.filter(t=>t.name==="scroll_down."+t.appId).map(t=>t.appId));
+  const latestReadable=useRef(pageApps);
+  latestReadable.current=pageApps;
   function suggest(app:App, operation:ProviderTool) {
     if (busy || !proposeTool(s,book.items[0],apps,{pages:pageApps,screen:screenApps},app,operation)) return;
     if (matchMedia("(max-width:1199px)").matches) s.selected=undefined;
@@ -339,15 +342,16 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       }
     }
   }
-  function native(op: DeviceOperation, input = "", bundle?:QuestionBundle, review?:Review) {
+  function native(op: DeviceOperation, input = "", bundle?:QuestionBundle, review?:Review, readPlan?:ReturnType<typeof prepareReadPlan>) {
     if (!device || busy) return;
     setBusy(true);
     const selected = s.selected;
     const requestedPage=browserTarget(s);
     const requestedVersion=selectionVersion.current;
-    const plan=op==="plan" && !review ? preparePlan(input,latestApps.current,screenApps) : undefined;
+    const plan=op==="plan" && !readPlan && !review ? preparePlan(input,latestApps.current,screenApps) : undefined;
     const request = deviceRequest(s, op, input, (id) => {
       if (review) device.request(id, "turn", input);
+      else if (readPlan) device.request(id,"turn",readPlan.prompt);
       else if (plan) device.request(id, "turn", plan.prompt);
       else device.request(id, op, input);
     });
@@ -380,6 +384,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (review) {
         if (request.record.state!=="done") review.status="cancelled";
         else finishReview(s,book.items[0],review,liveSchedule.current,request.record.stepId,value,request.record.inference);
+      }
+      if (readPlan && request.record.state==="done" && value!==null) {
+        const proposed=readPlan.finish(book.items[0],requestedVersion===selectionVersion.current,
+          request.record.stepId,value,latestApps.current,latestReadable.current);
+        if (proposed && matchMedia("(max-width:1199px)").matches) s.selected=undefined;
       }
       if (plan && request.record.state === "done" && value !== null) {
         value=plan.resolve(value,latestApps.current);
@@ -897,6 +906,15 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       beginPlan(s,draft);
                       native("context",payload.prompt,payload);
                       setAttached([]);
+                      setDraft("");
+                      setLog(false);
+                      refresh();
+                      return;
+                    }
+                    const readPlan=turnAvailable ? prepareReadPlan(s,draft,apps,pageApps) : undefined;
+                    if (readPlan) {
+                      beginPlan(s,draft);
+                      native("plan",draft,undefined,undefined,readPlan);
                       setDraft("");
                       setLog(false);
                       refresh();

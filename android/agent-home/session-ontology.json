@@ -3577,6 +3577,96 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "inferenceStepId": {
+              "apiName": "inferenceStepId",
+              "displayMetadata": {
+                "displayName": "InferenceStepId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "readStepId": {
+              "apiName": "readStepId",
+              "displayMetadata": {
+                "displayName": "ReadStepId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "browserId": {
+              "apiName": "browserId",
+              "displayMetadata": {
+                "displayName": "BrowserId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "toolId",
@@ -3616,6 +3706,18 @@
                   "state": {
                     "type": "column",
                     "column": "state"
+                  },
+                  "inferenceStepId": {
+                    "type": "column",
+                    "column": "inferenceStepId"
+                  },
+                  "readStepId": {
+                    "type": "column",
+                    "column": "readStepId"
+                  },
+                  "browserId": {
+                    "type": "column",
+                    "column": "browserId"
                   }
                 }
               }

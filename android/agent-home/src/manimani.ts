@@ -1,8 +1,45 @@
 // A plan is a one-turn proposal. Only Home resolves package IDs. No prompt, file,
 // history, agenda, screenshot, or application list is concatenated into another turn.
-import { assistantTurn, appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeScroll, type App, type Session } from "./session.ts";
+import { readIntent, proposeTool, assistantTurn, appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeScroll, type App, type Session } from "./session.ts";
 
 import { scopedPrompt, agrees, refusesAction } from "../design/turn-policy.mts";
+import {describeResult} from "./inference.ts";
+
+// The model sees the requested operation on an alias. Only this closure can
+// bind that proposal to the current local provider. Generation grants no read.
+export function prepareReadPlan(s:Session,input:string,apps:App[],pages:ReadonlySet<string>) {
+  const intent=readIntent(s,input,apps);
+  if (!intent || intent.candidates.length!==1 || s.steps.some(r=>r.state==="pending")) return;
+  const {appId,label}=intent.candidates[0];
+  if (!pages.has(appId)) return;
+  const selected=s.selected, index=s.steps.length;
+  const prompt=[
+    "最後の依頼を分類し、READ（ページの読み込み）、OPEN（アプリ起動）、NONE（それ以外）のどれか1語だけ答えてください。操作は実行しません。",
+    "依頼：対象アプリを起動して","回答：OPEN",
+    "依頼：対象アプリの資料を読み込んで","回答：READ",
+    "依頼：対象アプリの使い方は？","回答：NONE",
+    "依頼：対象アプリのページを会話で読んで","回答：READ",
+    "依頼："+intent.masked,"回答："
+  ].join("\n");
+  let consumed=false;
+  return {prompt,finish(active:Session,unchanged:boolean,stepId:string,answer:string,
+      current:App[],readable:ReadonlySet<string>) {
+    if(consumed) return false;
+    consumed=true;
+    const turn=s.steps[index], latest=readIntent(s,input,current)?.candidates;
+    const reject=(text:string)=>{s.turns.push({by:"assistant",text});return false;};
+    if (s!==active || !unchanged || selected!==s.selected || latest?.length!==1 ||
+        latest[0].appId!==appId || latest[0].label!==label || !readable.has(appId))
+      return reject("会話、タブ、またはアプリの状態が変わったため、読み込みを見送りました。");
+    if (answer.trim()!=="READ" || !turn || turn.stepId!==stepId ||
+        turn.inference?.outcome!=="generated" || turn.inference.tokens<1 ||
+        !proposeTool(s,active,current,{pages:readable,screen:new Set()},latest[0],"read_pages",stepId))
+      return reject("読み込みの提案を確認できませんでした。アプリの詳細から「会話で読む」を選べます。");
+    s.turns.push({by:"assistant",text:label+" のページをこの会話に読み込めます。",
+      generatedBy:describeResult(turn.inference)});
+    return true;
+  }};
+}
 const noteInstruction="最後の依頼から、ページ番号とアプリ名を抜き出し、例と同じ順序で1行だけ答えてください。名前は原文のまま。実行はしません。該当しなければ NONE と答えてください。\n依頼：BookShelf の7ページ目をメモにして\n回答：NOTE 7 BookShelf\n依頼：旅行案内の第5ページをノートに保存して\n回答：NOTE 5 旅行案内\n依頼：";
 function pageNumbers(input:string) {
   return [...input.normalize("NFKC").matchAll(/(?:第\s*)?([0-9]+)\s*ページ(?:目)?|(?:^|\s)page\s+([0-9]+)\b/gi)].map(m=>m[1]??m[2]);
