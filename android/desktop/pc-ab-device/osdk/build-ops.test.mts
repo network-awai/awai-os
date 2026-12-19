@@ -1,0 +1,245 @@
+// Tests for build-ops.mts (codex:osdk-build, Orca item 1336). Fakes only: no build host, no device, no key.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import {
+  ADD_IMG_STEP, BUILD_ACTIONS, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, trackedScripts, validate, type BuildOpsContext,
+} from "./build-ops.mts";
+import { HOSTED_PROGRAM } from "./fleet-ops.mts";
+
+const hex = (b: string | Buffer) => createHash("sha256").update(b).digest("hex");
+const REV = "0".repeat(40);
+const T0 = "2026-12-19T09:00:00.000Z";
+
+function ctx(overrides: Partial<BuildOpsContext> = {}): BuildOpsContext & { calls: unknown[] } {
+  const dir = mkdtempSync(path.join(tmpdir(), "build-ops-"));
+  const calls: unknown[] = [];
+  let clock = Date.parse(T0);
+  return {
+    calls,
+    writer: { journal: new BuildJournal(dir), mirror: async () => "local:test" },
+    runner: (program, input, timeoutMs) => { calls.push({ program, input, timeoutMs }); return { ok: true, outSha256: "a".repeat(64) }; },
+    now: () => new Date((clock += 1000)).toISOString(),
+    loadTree: (rev, paths) => Buffer.from(`tree ${rev} ${paths.join(",")}`),
+    runLocal: (script, argv) => { calls.push({ script, argv }); return "generated\n"; },
+    writeFile: (file, data) => calls.push({ file, data }),
+    fleet: async (argv) => { calls.push({ fleet: argv }); return argv[0] === "plan" ? "op-2026-12-19-0123abcd" : { state: "done", summary: "fleet ok" }; },
+    ...overrides,
+  };
+}
+
+test("every .py / .sh under pc-ab-device is classified, and every operation script is reached through OSDK", () => {
+  const rows = loadCatalog();
+  const tracked = trackedScripts();
+  const listed = new Set(rows.map((r) => r.path));
+  assert.deepEqual(tracked.filter((p) => !listed.has(p)), [], "build-scripts.json must list every tracked script (add a new script there)");
+  // A listed path that is gone from git must be a retired (removed) script.
+  assert.deepEqual(rows.filter((r) => !tracked.includes(r.path) && r.disposition !== "retired").map((r) => r.path), []);
+  const cov = coverage(rows);
+  assert.deepEqual(cov.direct, []);
+  assert.ok(cov.afterPct >= 95, `coverage ${cov.afterPct}%`);
+  for (const r of rows.filter((x) => x.disposition === "action" || x.disposition === "function")) {
+    for (const name of [...String(r.reachedBy).matchAll(/(action|function):([a-z0-9-]+)/g)].map((m) => m[2])) {
+      assert.ok(BUILD_ACTIONS[name] || BUILD_FUNCTIONS[name], `${r.path}: ${name} is not an Action or Function`);
+    }
+  }
+  for (const r of rows.filter((x) => x.disposition === "other-scope")) assert.ok(r.ownerScope, `${r.path} needs its owner`);
+  for (const r of rows.filter((x) => x.disposition === "retired")) assert.ok(r.reason.length > 40, `${r.path} needs a reason`);
+});
+
+test("docs switched: no direct invocation of a wrapped build script", () => {
+  const docs = execFileSync("git", ["-C", REPO_ROOT, "ls-files", "--", "android/desktop/*.md", "android/desktop/**/*.md"], { encoding: "utf8" })
+    .split("\n").filter((f) => f && !f.includes("/evidence/") && !/-20\d{6}\.md$/.test(f));
+  const wrapped = /^\s*(python3? +\S*|\.\/)(gen-device-json|gen-installer-autorun|gen-efi-profile|build-overlay|rebuild-uki|check-ota-source|boot-default|pc-firmware|make-tf-disk|axml_home_priority|apply[a-z-]*|stage-build-candidate)\.py\b/;
+  const hits: string[] = [];
+  for (const f of docs) readFileSync(path.join(REPO_ROOT, f), "utf8").split("\n").forEach((l, i) => { if (wrapped.test(l)) hits.push(`${f}:${i + 1}: ${l.trim()}`); });
+  assert.deepEqual(hits, []);
+});
+
+test("hosted step programs are valid Python", () => {
+  for (const [name, program] of Object.entries(BUILD_HOST_PROGRAMS)) {
+    execFileSync("python3", ["-I", "-c", "import ast, sys; ast.parse(sys.stdin.read())"], { input: program });
+    assert.ok(program.includes("finish("), name);
+  }
+});
+
+test("validate then execute a local Action: receipt binds parameters and script digest", async () => {
+  const c = ctx();
+  const params = { mode: "fleet", input: "android/desktop/pc-ab-device/devices/fleets/7735hs-fleet-1.json", out: "android/desktop/pc-ab-device/devices/fleets/golden/x.autorun.sh" };
+  const v = await validate(c, "gen-installer-autorun", params, { runId: "gia-1", issueKey: "AWAI-4316" });
+  assert.equal(v.decision, "allow-execute");
+  assert.match(v.receipt, /^[0-9a-f]{64}$/);
+  assert.ok(v.implementationSha256["android/desktop/pc-ab-device/gen-installer-autorun.py"]);
+  await assert.rejects(execute(c, "gia-1", "f".repeat(64), "orca:1336"), /validate-receipt-missing-or-stale/);
+  // A refused execute ends the run; validate again for a new receipt.
+  const v2 = await validate(c, "gen-installer-autorun", params, { runId: "gia-2" });
+  const r = await execute(c, "gia-2", v2.receipt, "orca:1336");
+  assert.equal(r.state, "done");
+  assert.deepEqual((c.calls[0] as { argv: string[] }).argv, ["--fleet", path.join(REPO_ROOT, params.input)]);
+  assert.equal((c.calls[1] as { file: string }).file, path.join(REPO_ROOT, params.out));
+  const run = c.writer.journal.runs().get("gia-2")!;
+  assert.equal(run.state, "done");
+  assert.match(String(run.evidenceSha256), /^[0-9a-f]{64}$/);
+  assert.equal(c.writer.journal.runs().get("gia-1")!.state, "refused");
+});
+
+test("a receipt older than 30 minutes is refused", async () => {
+  let t = Date.parse(T0);
+  const c = ctx({ now: () => new Date(t).toISOString() });
+  const v = await validate(c, "boot-default-missing", {}, { runId: "x-1" }).catch((e) => e);
+  assert.equal((v as { decision: string }).decision, "fail-closed-block");
+  const ok = await validate(c, "axml-home-priority", { input: "/tmp/in/AndroidManifest.xml", out: "/tmp/out/AndroidManifest.xml" }, { runId: "ax-1" });
+  t += MAX_RECEIPT_AGE_MS + 1000;
+  await assert.rejects(execute(c, "ax-1", ok.receipt, "orca:1336"), /validate-receipt-expired/);
+});
+
+test("fail closed: key material, block devices, non-pilot feeds, unknown parameters", async () => {
+  const c = ctx();
+  const cases: Array<[string, Record<string, string>, RegExp]> = [
+    ["axml-home-priority", { input: "/tmp/release.pk8", out: "/tmp/o" }, /forbidden-value:input/],
+    ["make-tf-disk", { targetFiles: "/home/gad/github/workspaces/x/tf.zip", stockDisk: "/dev/nvme0n1" }, /forbidden-value:stockDisk/],
+    ["stage-build-candidate", { repoRev: REV, source: "/home/gad/github/workspaces/x/src", config: "/home/gad/github/workspaces/x/c.mk", mode: "stage", updaterFeed: "https://ota.awai.network/v1/pc/stable/Generic_x86_64/" }, /invalid-param:updaterFeed/],
+    ["source-build", { source: "/home/gad/github/workspaces/x/src", sign: "true" }, /unknown-param:sign/],
+    ["source-build", { source: "/srv/elsewhere/src" }, /invalid-param:source/],
+    ["stage-target-files", { previousTargetFiles: "/home/gad/github/workspaces/x/a.zip", previousSha256: "a".repeat(64), tree: "/home/gad/github/workspaces/x/t", replacements: JSON.stringify([{ entry: "META/misc_info.txt", source: "/home/gad/github/workspaces/x/m", sha256: "b".repeat(64) }]) }, /invalid-param:replacements/],
+    ["rebuild-uki", { repoRev: REV, base: "/home/gad/github/workspaces/x/../../etc/b.efi", baseSha256: "a".repeat(64), initrd: "/home/gad/github/workspaces/x/i", initrdSha256: "a".repeat(64), out: "/home/gad/github/workspaces/x/o.efi" }, /dotdot:base/],
+  ];
+  let n = 0;
+  for (const [action, params, re] of cases) {
+    const v = await validate(c, action, params, { runId: `bad-${(n += 1)}` });
+    assert.equal(v.decision, "fail-closed-block", action);
+    assert.match(v.reasons.join(","), re, action);
+    await assert.rejects(execute(c, `bad-${n}`, "a".repeat(64), "orca:1336"), /NOT_VALIDATED|is refused/);
+  }
+  await assert.rejects(execute(c, "bad-1", "a".repeat(64), "op://vault/item"), /NOT_VALIDATED|is refused|approval/);
+});
+
+test("hosted Action: runs HOSTED_PROGRAM with the pinned tree; a different tree makes the receipt stale", async () => {
+  let treeText = "tree-v1";
+  const c = ctx({ loadTree: () => Buffer.from(treeText) });
+  const params = { repoRev: REV, base: "/home/gad/github/workspaces/claude/u/base.efi", baseSha256: "a".repeat(64), initrd: "/home/gad/github/workspaces/claude/u/initrd", initrdSha256: "b".repeat(64), out: "/home/gad/github/workspaces/claude/u/out.efi" };
+  const v = await validate(c, "rebuild-uki", params, { runId: "uki-1" });
+  const r = await execute(c, "uki-1", v.receipt, "orca:1336");
+  assert.equal(r.state, "done");
+  const call = c.calls[0] as { program: string; input: { workdir: string; user: string; input: Record<string, unknown> } };
+  assert.equal(call.program, HOSTED_PROGRAM);
+  assert.match(call.input.workdir, /\/awai-fleet-ops\/op-[0-9-]+-[0-9a-f]{8}$/);
+  assert.equal(call.input.user, "gad");
+  assert.equal(call.input.input.treeSha256, hex("tree-v1"));
+  assert.equal(call.input.input.testMode, undefined);
+  const v2 = await validate(c, "rebuild-uki", params, { runId: "uki-2" });
+  treeText = "tree-v2";
+  await assert.rejects(execute(c, "uki-2", v2.receipt, "orca:1336"), /validate-receipt-missing-or-stale/);
+});
+
+test("fleet Action: plans and runs the fleet-ops kind, artifact as a flag", async () => {
+  const c = ctx();
+  const v = await validate(c, "qemu-boot-check", { raw: "/home/gad/github/workspaces/claude/r/disk.raw", sequence: "disk", artifact: "gbl-140" }, { runId: "qemu-1" });
+  const r = await execute(c, "qemu-1", v.receipt, "orca:1336");
+  assert.equal(r.state, "done");
+  assert.equal(r.fleetOperationId, "op-2026-12-19-0123abcd");
+  const [plan, run] = c.calls as Array<{ fleet: string[] }>;
+  assert.deepEqual(plan.fleet.slice(0, 5), ["plan", "--kind", "vm-boot-test", "--artifact", "gbl-140"]);
+  assert.ok(plan.fleet.includes("raw=/home/gad/github/workspaces/claude/r/disk.raw"));
+  assert.deepEqual(run.fleet.slice(0, 3), ["run", "--operation", "op-2026-12-19-0123abcd"]);
+});
+
+test("Functions: coverage and the action list need no history; unknown Function refused", async () => {
+  const cov = (await cli(["function", "coverage"], { writer: ctx().writer })) as ReturnType<typeof coverage>;
+  assert.ok(cov.afterPct >= 95 && cov.beforePct < cov.afterPct);
+  const list = (await cli(["actions"])) as Record<string, { replaces: string[] }>;
+  assert.ok(list["stage-target-files"].replaces[0].includes("stage1NN.py"));
+  await assert.rejects(cli(["function", "nope"], { writer: ctx().writer }), /nope/);
+});
+
+// ------------------------------------------------------------------------------- hosted steps, run locally
+
+function runStep(program: string, input: Record<string, unknown>) {
+  const dir = mkdtempSync(path.join(tmpdir(), "build-step-"));
+  const step = path.join(dir, "step.py"), given = path.join(dir, "input.json"), out = path.join(dir, "result.json");
+  writeFileSync(step, program);
+  writeFileSync(given, JSON.stringify({ workdir: dir, testMode: true, ...input }));
+  execFileSync("python3", ["-I", step, given, out], { timeout: 60_000 });
+  return JSON.parse(readFileSync(out, "utf8")) as Record<string, unknown>;
+}
+
+function zipOf(file: string, entries: Record<string, string>) {
+  execFileSync("python3", ["-I", "-c", `
+import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    for k, v in json.loads(sys.argv[2]).items(): z.writestr(k, v)
+`, file, JSON.stringify(entries)]);
+}
+
+test("stage-target-files and add-img-to-target-files: derive an RC tree, rebuild images, pack", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "rc-"));
+  const prev = path.join(dir, "prev.zip");
+  zipOf(prev, {
+    "SYSTEM/build.prop": "ro.build.version.incremental=1796450139\nro.build.fingerprint=a/b/c:16/X/1796450139:user/release-keys\nro.other=1796450139\n",
+    "VENDOR/build.prop": "ro.vendor.build.fingerprint=a/b/c:16/X/1796450139:user/release-keys\n",
+    "PRODUCT/app/Home/Home.apk": "old-apk",
+    "META/misc_info.txt": "x=1\n",
+    "IMAGES/system.img": "stale",
+  });
+  const apk = path.join(dir, "Home.apk");
+  writeFileSync(apk, "new-apk");
+  const tree = path.join(dir, "tree");
+  const staged = runStep(STAGE_TARGET_FILES_STEP, {
+    previousTargetFiles: prev, previousSha256: hex(readFileSync(prev)), tree, incremental: "1796450140",
+    replacements: [{ entry: "PRODUCT/app/Home/Home.apk", source: apk, sha256: hex("new-apk") }],
+  });
+  assert.equal(staged.ok, true, String(staged.error));
+  assert.equal(readFileSync(path.join(tree, "PRODUCT/app/Home/Home.apk"), "utf8"), "new-apk");
+  const sys = readFileSync(path.join(tree, "SYSTEM/build.prop"), "utf8");
+  assert.match(sys, /incremental=1796450140/);
+  assert.match(sys, /:16\/X\/1796450140:user/);
+  assert.match(sys, /ro\.other=1796450139/, "only build identity keys change");
+  assert.match(readFileSync(path.join(tree, "VENDOR/build.prop"), "utf8"), /1796450140/);
+
+  const again = runStep(STAGE_TARGET_FILES_STEP, { previousTargetFiles: prev, previousSha256: hex(readFileSync(prev)), tree, replacements: [] });
+  assert.equal(again.ok, false);
+  const lower = runStep(STAGE_TARGET_FILES_STEP, { previousTargetFiles: prev, previousSha256: hex(readFileSync(prev)), tree: path.join(dir, "t2"), incremental: "1", replacements: [] });
+  assert.match(String(lower.error), /larger number/);
+
+  const otatools = path.join(dir, "otatools");
+  mkdirSync(path.join(otatools, "bin"), { recursive: true });
+  const tool = path.join(otatools, "bin/add_img_to_target_files");
+  writeFileSync(tool, `#!/usr/bin/env python3
+import os, shutil, sys
+t = sys.argv[-1]; shutil.rmtree(os.path.join(t, "IMAGES"), ignore_errors=True); os.makedirs(os.path.join(t, "IMAGES"))
+open(os.path.join(t, "IMAGES/system.img"), "w").write(open(os.path.join(t, "PRODUCT/app/Home/Home.apk")).read())
+`);
+  chmodSync(tool, 0o755);
+  const outZip = path.join(dir, "rc140-target_files.zip");
+  const packed = runStep(ADD_IMG_STEP, { tree, otatools, outZip });
+  assert.equal(packed.ok, true, String(packed.error ?? packed.logTail));
+  assert.equal((packed.images as Record<string, string>)["system.img"], hex("new-apk"));
+  assert.equal(packed.outZipSha256, hex(readFileSync(outZip)));
+  const repack = runStep(ADD_IMG_STEP, { tree, otatools, outZip });
+  assert.match(String(repack.error), /already exists/);
+});
+
+test("cuttlefish-boot-check: boots, stops and removes its runtime directory", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cvd-"));
+  const host = path.join(dir, "host");
+  mkdirSync(path.join(host, "bin"), { recursive: true });
+  writeFileSync(path.join(host, "bin/launch_cvd"), `#!/usr/bin/env python3
+import os
+d = os.path.join(os.environ["HOME"], "cuttlefish/instances/cvd-1/logs"); os.makedirs(d)
+open(os.path.join(d, "launcher.log"), "w").write("VIRTUAL_DEVICE_BOOT_COMPLETED\\n")
+`);
+  writeFileSync(path.join(host, "bin/stop_cvd"), "#!/usr/bin/env python3\n");
+  chmodSync(path.join(host, "bin/launch_cvd"), 0o755);
+  chmodSync(path.join(host, "bin/stop_cvd"), 0o755);
+  const shm = path.join(dir, "shm");
+  mkdirSync(shm);
+  const r = runStep(CUTTLEFISH_BOOT_STEP, { hostPackage: host, images: dir, runTag: "t1", timeoutSec: 30, shmRoot: shm, flags: ["--daemon"] });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.runtimeRemoved, true);
+  assert.equal(existsSync(path.join(shm, "awai-build-t1")), false);
+});

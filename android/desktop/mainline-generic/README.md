@@ -5,18 +5,20 @@ in an isolated source checkout for the 7735HS. Apply the Launcher3 taskbar
 default and the Awai SetupWizard changes before building the Generic x86_64
 development target.
 
+Each patch is a profile of the `apply-source-patches` Action (codex:osdk-build); the `apply-*.py`
+scripts are its implementation and are not run directly. Validate, then execute with the receipt:
+
 ```sh
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-taskbar-default.py "$LINEAGE_SRC"
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-setupwizard-welcome.py "$LINEAGE_SRC"
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-graphics-mapper-labels.py "$LINEAGE_SRC"
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-swcodec-seccomp.py "$LINEAGE_SRC"
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-wifi-sta-overlay.py "$LINEAGE_SRC"
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-gralloc-keep-stdio.py "$LINEAGE_SRC"
-cd "$LINEAGE_SRC"
-source build/envsetup.sh
-lunch lineage_Generic_x86_64-userdebug
-m Launcher3QuickStep LineageSetupWizard
+for p in taskbar-default setupwizard-welcome graphics-mapper-labels swcodec-seccomp wifi-sta-overlay gralloc-keep-stdio; do
+  node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action apply-source-patches --param profile=$p --param srcRoot="$LINEAGE_SRC"
+  node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+done
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action source-build --param source="$LINEAGE_SRC" --param product=lineage_Generic_x86_64 --param variant=userdebug
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
+
+`source-build` runs Soong (`target-files-package otatools`) on the build host; a module-only build such as
+`m Launcher3QuickStep LineageSetupWizard` is part of that build.
 
 Build the image from that same checkout so the rebuilt Launcher3 is included.
 Launcher3's **Always show Taskbar** preference starts enabled for profiles
@@ -58,8 +60,8 @@ device check is still to be done; it needs a new image.
 The navigation uses the agent-first sidebar and separate workspace pattern in
 [Orca's renderer](https://github.com/stablyai/orca/tree/5dc5548b4570b276f231d81fbb51f8f7a066e40d/src/renderer/src/components/bots).
 
-To opt into this pilot, run `python3 ./apply-itonami-launcher.py "$LINEAGE_SRC"`
-from this directory before building `Launcher3QuickStep`. The script
+To opt into this pilot, run the `apply-source-patches` Action with `--param profile=itonami-launcher`
+(`build-ops.mts`, as above) before building `Launcher3QuickStep`. The script
 expects the same pinned Generic device and Launcher3 sources as the taskbar
 default patch. It applies the Quickstep UI and label while preserving the
 package ID and Home role routing. The script also applies

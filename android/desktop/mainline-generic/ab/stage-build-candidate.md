@@ -35,9 +35,15 @@ BOARD_AVB_ROLLBACK_INDEX := <candidate rollback index>
 Configure signing in the authorized build environment. The stage script
 can read the path to the input file and never handles key bytes.
 
+Staging runs only through the `stage-build-candidate` Action (codex:osdk-build). It ships this directory from
+a pinned awai-os commit (`repoRev`, checked by SHA-256) to the build host and runs `stage-build-candidate.py`
+there; the script is the Action's implementation and is not run directly. Validate, then execute with the receipt:
+
 ```sh
-./stage-build-candidate.py stage "$LINEAGE_SRC" "$CANDIDATE_CONFIG"
-./stage-build-candidate.py check "$LINEAGE_SRC" "$CANDIDATE_CONFIG"
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action stage-build-candidate --param repoRev="$AWAI_OS_REV" \
+  --param source="$LINEAGE_SRC" --param config="$CANDIDATE_CONFIG" --param mode=stage
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+# the same with --param mode=check
 ```
 
 An A/B OTA build (`--ota-layout`) also needs the release Updater and the
@@ -50,10 +56,14 @@ patch, the feed URL or the vendor patch is missing. `unstage` leaves both in pla
 These patches are pinned in `android/desktop/manifest/manifest-inputs.sha256`.
 
 ```sh
-./stage-build-candidate.py stage "$LINEAGE_SRC" "$CANDIDATE_CONFIG" --ota-layout \
-  --updater-feed "$AWAI_OTA_FEED"
-./stage-build-candidate.py check "$LINEAGE_SRC" "$CANDIDATE_CONFIG" --ota-layout
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action stage-build-candidate --param repoRev="$AWAI_OS_REV" \
+  --param source="$LINEAGE_SRC" --param config="$CANDIDATE_CONFIG" --param mode=stage \
+  --param otaLayout=true --param updaterFeed="$AWAI_OTA_FEED"
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+# then --param mode=check --param otaLayout=true
 ```
+
+The Action accepts only a feed under `https://ota.awai.network/v1/pc/pilot/`; the customer feed is refused.
 
 After signing, run `updater-feed.py verify-target-files` on the signed
 target-files before generating the OTA. `publish-index.py` refuses to publish
@@ -61,17 +71,17 @@ without the signed target-files and its SHA-256.
 
 For a shipment GPU, read the PCI function from that device with
 `readlink -f /sys/class/drm/card0/device`. Pass it with `--gpu-pci-path` during
-stage, check, and unstage. Add `--gpu-drm-node` for each observed DRM node
+stage, check, and unstage (Action parameter `gpuPciPath`). Add `--gpu-drm-node` for each observed DRM node
 when the names differ from `card0` and `renderD128`. The staged SELinux labels
 cover the GPU attributes Mesa uses for identification. Record the device evidence
 used for the input with the candidate.
 
-For a Radeon and Realtek shipment build, pass `--pc-firmware "$LINUX_FIRMWARE_SRC"`
+For a Radeon and Realtek shipment build, pass `--param pcFirmware="$LINUX_FIRMWARE_SRC"`
 on stage, check, and unstage. The source must contain the Linux firmware revision
 pinned by `android/desktop/pc-ab-device/pc-firmware.py`. The Generic A/B product
 installs these inputs in the AVB-protected vendor image. Verify the staged
-target-files using `pc-firmware.py verify --generic "$TARGET_FILES" "$LINUX_FIRMWARE_SRC"`
-before signing.
+target-files with the `pc-firmware-verify` Function (`build-ops.mts function pc-firmware-verify
+--param targetFiles=... --param firmware=... --param generic=true`) before signing.
 
 The script adds the separate `lineage_Generic_x86_64_awai_ab` product while
 retaining the `Generic_x86_64` Android device identity. Its BoardConfig
@@ -94,14 +104,16 @@ In a complete build checkout, use the candidate lunch with a separate
 `PRODUCT_BUILD_VENDOR_BOOT_IMAGE`, `PRODUCT_BUILD_INIT_BOOT_IMAGE`,
 `BOARD_BOOT_HEADER_VERSION`, and `BOARD_AVB_ENABLE` to check for
 `true`, `true`, `false`, `4` and `true`, respectively, before
-building `bootimage vendorbootimage`. This product config stages the boot
+building `bootimage vendorbootimage`. The full build is the `source-build` Action. This product config stages the boot
 slice. Dynamic-partition geometry, A/B OTA packages, trusted UEFI
 activation and device migration require their corresponding integration.
 
 To undo staging, pass the same config path:
 
 ```sh
-./stage-build-candidate.py unstage "$LINEAGE_SRC" "$CANDIDATE_CONFIG"
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action stage-build-candidate --param repoRev="$AWAI_OS_REV" \
+  --param source="$LINEAGE_SRC" --param config="$CANDIDATE_CONFIG" --param mode=unstage
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 The script checks all managed files before applying changes. It leaves

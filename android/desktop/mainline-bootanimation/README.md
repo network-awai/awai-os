@@ -14,8 +14,11 @@ From this checkout, run the following after syncing the
 `lineage_Generic_x86_64`.
 
 ```bash
-python3 android/desktop/mainline-bootanimation/apply-bootanimation.py "$AOSP_ROOT"
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action apply-source-patches --param profile=bootanimation --param srcRoot="$AOSP_ROOT"
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
+
+`apply-bootanimation.py` is the implementation of that profile; it is not run directly.
 
 The patch inherits an Awai product fragment in the Generic x86_64 product
 only. Its Android Make input declares the archive as a product file, so the

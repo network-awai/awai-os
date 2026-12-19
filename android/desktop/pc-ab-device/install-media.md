@@ -6,15 +6,17 @@ SHA-256 from the build record. On the Linux build host, with the matching
 Android host tools, run:
 
 ```sh
-AWAI_ANDROID_ROOT="$ANDROID_ROOT" \
-AWAI_ANDROID_HOST_OUT="$ANDROID_HOST_OUT" \
-AWAI_TARGET_FILES_SHA256="$SIGNED_TARGET_FILES_SHA256" \
-AWAI_STOCK_DISK_SHA256="$STOCK_DISK_SHA256" \
-python3 android/desktop/pc-ab-device/make-tf-disk.py \
-  "$SIGNED_TARGET_FILES" "$STOCK_DISK" "$INSTALL_IMAGE" > "$ASSEMBLY_LOG"
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action make-tf-disk \
+  --param targetFiles="$SIGNED_TARGET_FILES" --param targetFilesSha256="$SIGNED_TARGET_FILES_SHA256" \
+  --param stockDisk="$STOCK_DISK" --param stockDiskSha256="$STOCK_DISK_SHA256" \
+  --param output="$INSTALL_IMAGE" --param androidRoot="$ANDROID_ROOT" --param androidHostOut="$ANDROID_HOST_OUT"
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
-On gad, invoke the same builder through fleet-ops `make-tf-disk` ([`osdk/README.md`](osdk/README.md); replaces [`make-tf-disk.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/make-tf-disk.sh), AWAI-4377).
+The Action runs fleet-ops `make-tf-disk` on gad, which ships `make-tf-disk.py` (with `install-product-efi.py`)
+digest-pinned and records every partition and output SHA-256 ([`osdk/README.md`](osdk/README.md); replaces
+[`make-tf-disk.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/make-tf-disk.sh), AWAI-4377).
+`make-tf-disk.py` is not run directly.
 
 Set `ANDROID_HOST_OUT` to this build's host output directory
 (`$OUT_DIR/host/linux-x86`) or to the verified extraction of its
@@ -156,12 +158,14 @@ the slot explicitly and supply a matching Android host `lpunpack` plus a
 private scratch directory for logical partition extraction.
 
 ```sh
-python3 android/desktop/pc-ab-device/check-ota-source.py \
-  --disk "$INSTALL_IMAGE" --disk-sha256 "$INSTALL_IMAGE_SHA256" \
-  --target-files "$SOURCE_TARGET_FILES" --target-sha256 "$SOURCE_TARGET_FILES_SHA256" \
-  --slot a --scratch "$SCRATCH" \
-  --lpunpack "$ANDROID_HOST_OUT/bin/lpunpack" --lpunpack-sha256 "$LPUNPACK_SHA256"
+node android/desktop/pc-ab-device/osdk/build-ops.mts function check-ota-source \
+  --param disk="$INSTALL_IMAGE" --param diskSha256="$INSTALL_IMAGE_SHA256" \
+  --param targetFiles="$SOURCE_TARGET_FILES" --param targetSha256="$SOURCE_TARGET_FILES_SHA256" \
+  --param slot=a --param scratch="$SCRATCH" \
+  --param lpunpack="$ANDROID_HOST_OUT/bin/lpunpack" --param lpunpackSha256="$LPUNPACK_SHA256"
 ```
+
+`check-ota-source.py` is the implementation of this read-only Function.
 
 The command compares every entry in `META/ab_partitions.txt`. For a physical
 slot partition, it reads the byte count declared by the target-files image
@@ -169,8 +173,8 @@ from the start of the partition. For a logical partition, it checks the full
 raw image from the selected super metadata slot. A physical mismatch skips
 logical extraction and blocks the source parity check. The verifier stages
 super as a sparse file and extracts one logical partition at a time. Use
-`--reserve-bytes` to leave the release filesystem's operating reserve available
-while allocating scratch. For example, use `--reserve-bytes 37580963840` on a
+`--param reserveBytes=` to leave the release filesystem's operating reserve available
+while allocating scratch. For example, use `--param reserveBytes=37580963840` on a
 release filesystem with a 35 GiB reserve. Keep the JSON beside the OTA
 qualification record. Source parity establishes
 the file input for subsequent signed incremental apply and recovery tests.
