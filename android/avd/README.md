@@ -74,7 +74,8 @@ result in a private task folder:
 
 ```sh
 umask 077
-python3 android/avd/export-orca-catalog.py --host jacob > jacob-orca-catalog.json
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec avd.export-orca-catalog --stdout jacob-orca-catalog.json -- \
+  --host jacob
 ```
 
 In an Itonami build from this source, open Soshiki and choose the file under

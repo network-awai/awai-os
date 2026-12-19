@@ -31,8 +31,12 @@ cd android/client
 clojure -M:build
 cd ../..
 node --test android/tests/domain.test.mjs
-python3 android/build.py --version 1 --skip-cljs
-python3 android/build-tests.py --version 1
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
+  --version 1 --skip-cljs
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build-tests -- \
+  --version 1
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 Account linking also requires the owning shell’s lockfile-pinned npm dependencies: run `npm ci` inside `otehon/shell` before building. `android/build-identity.mjs` bundles the existing awai.link.v1 verifier, device-key custody and QR renderer; the canonical runtime stays an external, digest-checked module. `--home-only` builds Home without rebuilding Store/Yotei.
@@ -42,9 +46,11 @@ Account linking also requires the owning shell’s lockfile-pinned npm dependenc
 The Store bundles Yotei from [network-awai/app-yotei](https://github.com/network-awai/app-yotei). A full or `--store-only` build needs both APKs:
 
 ```sh
-python3 android/build.py --version 3 --skip-cljs \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
+  --version 3 --skip-cljs \
   --yotei-apk <app-yotei network.awai.yotei APK> \
   --yotei-handover-apk <app-yotei AWAI_PACKAGE_ROLE=legacy network.itonami.yotei APK>
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 The catalog lists `network.awai.yotei` (`packages/awai-yotei.apk`) and the final `network.itonami.yotei` handover build (`packages/yotei.apk`), which moves an existing install's data to the new ID. Each APK must have exactly the expected package, the development identity as its only signer, no `INTERNET` permission, the package-handover wiring for its role (`network.awai.permission.PACKAGE_HANDOVER`, `<package>.agenda`, and for the old ID `network.itonami.yotei.handover`), and at most 40 MiB. The listed version is read from the APK. The in-repo `android/yotei` build is now only the closed-QA fixture and an explicit development fallback (`--in-repo-yotei`).
@@ -57,8 +63,10 @@ By default `build.py` signs the APKs and the catalog with the local Android debu
 
 ```sh
 export STORE_KS_PASS=...   # set it without echoing; the value is never put on a command line or in a report
-python3 android/build.py --version 1 --skip-cljs --release \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
+  --version 1 --skip-cljs --release \
   --keystore /path/to/keystore.p12 --key-alias <alias> --keystore-pass-env STORE_KS_PASS
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 `--release` builds non-debuggable APKs (`signing: release-key`, `debuggable: false`) and refuses the Android debug identity, a missing password variable, an APK whose single signer is not the given key, and a debuggable result. The keystore may be JKS or PKCS12; the keystore and the key use the same password. `python3 android/tests/release-signing.py` checks all of this with a throwaway key (about two minutes; nothing is installed or published).
@@ -74,8 +82,10 @@ Build outputs, signed APKs, public fingerprint/digests and tool logs stay in `.a
 Build the test APK against the exact online QA Store classes, using `--target-classes` when the online build uses a separate class directory. The aligned output can be signed by the same approved QA identity as the target Store.
 
 ```sh
-python3 android/build-tests.py --target-classes /path/to/store-classes-online \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build-tests -- \
+  --target-classes /path/to/store-classes-online \
   --out /path/to/qa-output --unsigned
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 Install the matched QA Store and signed test APK on an approved disposable guest with its network disconnected. Verify the SDK version on that serial, then run the test with the matching API argument.
@@ -90,9 +100,11 @@ The test requires a debuggable online Store with no standing approval or pending
 For the AWAI-3653 closed-feed Store, build against its exact `classes-online` directory:
 
 ```sh
-python3 android/build-tests.py --target-package network.awai.store.qa \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build-tests -- \
+  --target-package network.awai.store.qa \
   --target-classes "$QA_STORE_OUTPUT/store-v$QA_VERSION/classes-online" \
   --out "$QA_TEST_OUTPUT" --unsigned
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 Sign the aligned test APK with the approved QA Store APK identity. Its separate instrumentation package is `network.awai.tests.store.qa`. Use `network.awai.tests.store.qa/network.awai.tests.StoreSchedulerInstrumentation` as the component in the disconnected-guest command above.
@@ -103,10 +115,12 @@ For a Store code update that carries forward the existing catalog, build from
 the exact previous signed Store APK and the pins in its release record:
 
 ```sh
-python3 android/build.py --version "$STORE_VERSION" --out "$STORE_BUILD_DIR" \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
+  --version "$STORE_VERSION" --out "$STORE_BUILD_DIR" \
   --unsigned-store-update "$SIGNED_STORE_BASE" \
   --store-base-sha256 "$STORE_BASE_SHA256" \
   --store-base-signer-sha256 "$STORE_SIGNER_SHA256"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 This produces one aligned, non-debuggable Store APK and a digest receipt.
@@ -124,12 +138,14 @@ The Store-only build can target the debuggable `network.awai.store.qa` package w
 Build into an empty output directory with the approved QA APK signer, catalog signer, verified key-list directory, independent QA root SPKI SHA-256 and DER HTTPS CA certificate. The feed uses the same `/network-awai/awai-os/main/store/latest/` key-list and pointer paths and revision-pinned `/network-awai/awai-os/<revision>/store/distribution/` layout as the regular verifier.
 
 ```sh
-python3 android/build.py --store-only --store-package network.awai.store.qa \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
+  --store-only --store-package network.awai.store.qa \
   --out "$QA_OUT" --version 16 \
   --keystore "$QA_APK_KEYSTORE" --key-alias "$QA_APK_ALIAS" --keystore-pass-env QA_APK_PASS \
   --key-list "$QA_KEY_LIST" --catalog-keystore "$QA_CATALOG_KEYSTORE" \
   --catalog-key-alias "$QA_CATALOG_ALIAS" --catalog-pass-env QA_CATALOG_PASS \
   --closed-qa-root-sha256 "$QA_ROOT_SHA256" --closed-qa-tls-ca "$QA_TLS_CA_DER"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 The bundle contains Yotei as the update fixture. Supply a higher-version Yotei APK signed by the same QA APK signer. Sign the key list, latest pointer and catalog with their QA keys. For `publish-latest-pointer.py`, pass explicit QA pins, key list, pointer signer and the output path inside the closed feed tree. Use QA URLs in every pin. The WebView's manual online pins remain disabled. A mismatched key, signature, origin, expired pointer or rollback fails the updater checks. The build receipt records the closed origin and HTTPS CA digest.

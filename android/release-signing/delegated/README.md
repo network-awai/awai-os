@@ -113,7 +113,7 @@ issue, session, digest, signature hash and the hash of the line before it.
 ## Tests
 
 ```sh
-python3 -m unittest android/release-signing/delegated/test_delegated_sign.py
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec delegated-sign.tests
 ```
 
 No key and no 1Password access are needed: the signing path runs with a throwaway key.
@@ -129,9 +129,10 @@ The script stores the key as a PEM document in both vaults, the owner's `Private
 or the certificate already exists.
 
 ```sh
-python3 android/release-signing/delegated/create-apk-key.py \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec create-apk-key -- \
   --cert-out android/release-signing/delegated/agent-access-apk.x509.pem \
   --vault Private --vault "Awai Release Signing (delegated)"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$OWNER_APPROVAL"   # owner approves in 1Password
 ```
 
 After that, pin the printed `certificate_sha256` in `KEYS["agent-access-apk"]` and commit the certificate.

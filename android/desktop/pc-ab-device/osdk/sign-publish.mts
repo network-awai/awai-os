@@ -31,6 +31,7 @@ import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, 
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
 
 export const SIGN_PUBLISH_POLICY = {
   scope: "codex:osdk-sign-publish",
@@ -83,10 +84,10 @@ export const EFI_KEYS = { v2: "7735hs-db-v2.pem" } as const;
 
 export const SIGN_PUBLISH_ACTIONS = [
   "sign-build", "delegated-sign", "make-ota-manifest", "sign-ota-manifest", "sign-efi",
-  "upload-release-asset", "publish-index", "feed-pr", "deploy-feed-worker",
+  "upload-release-asset", "publish-index", "feed-pr", "deploy-feed-worker", "script", "sign-manifest-owner",
 ] as const;
 export type ActionName = (typeof SIGN_PUBLISH_ACTIONS)[number];
-export const SIGN_PUBLISH_FUNCTIONS = ["ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "manifest-key-present"] as const;
+export const SIGN_PUBLISH_FUNCTIONS = ["ledger-status", "manifest-verify", "release-asset-readback", "feed-readback", "manifest-key-present", "script"] as const;
 
 /** A pilot index key: <device>/<incr> or iso:<device>, device in PILOT.devices. */
 export const isPilotKey = (k: string) => PILOT.devices.some((d) => k.startsWith(`${d}/`) || k === `iso:${d}`);
@@ -302,6 +303,8 @@ type Gathered = { bound: Record<string, unknown>; live: Record<string, unknown>;
 type Executed = { ok: boolean; summary: string; result: unknown; artifacts?: Omit<ArtifactRow, "producedByRunId" | "pilotOnly" | "at">[] };
 type Spec = {
   requiresOwner: boolean;
+  /** Per-run owner gate (the script Action takes it from the script spec). */
+  ownerFor?(p: Record<string, string>): boolean;
   required: string[];
   gather(ctx: Ctx, p: Record<string, string>): Gathered | Promise<Gathered>;
   execute(ctx: Ctx, p: Record<string, string>, g: Gathered, run: RunRow): Executed | Promise<Executed>;
@@ -709,7 +712,156 @@ export const SPECS: Record<ActionName, Spec> = {
       };
     },
   },
+  // ---- a release manifest signed with a key in the owner's vault: `op read` (owner approves) piped to the signer
+  "sign-manifest-owner": {
+    requiresOwner: true,
+    required: ["manifest", "signer", "keyRefEnv", "publicKey", "build"],
+    gather(_ctx, p) {
+      const reasons: string[] = [];
+      if (!/^[A-Z][A-Z0-9_]{2,63}$/.test(p.keyRefEnv)) reasons.push("key-ref-env-name");
+      else if (!/^op:\/\//.test(process.env[p.keyRefEnv] ?? "")) reasons.push("key-ref-env-not-set-to-a-1password-reference");
+      if (!existsSync(p.signer)) reasons.push("signer-missing");
+      if (!existsSync(p.publicKey)) reasons.push("public-key-missing");
+      if (!existsSync(p.manifest)) reasons.push("manifest-missing");
+      if (existsSync(`${p.manifest}.sig`)) reasons.push("signature-exists");
+      return {
+        build: p.build, reasons,
+        humanSteps: [{ stepId: "approve-1password", instruction: `Approve the 1Password prompt to sign ${basename(p.manifest)} with the release key.`, precondition: "The agent started this run's VALIDATE_AND_EXECUTE with your approval reference.", completionSignal: { kind: "file-appears", match: `${p.manifest}.sig` } }],
+        // the reference itself is never recorded: only its SHA-256
+        bound: { manifestSha256: existsSync(p.manifest) ? fileSha256(p.manifest) : "", signerSha256: existsSync(p.signer) ? fileSha256(p.signer) : "", keyRefSha256: sha256(process.env[p.keyRefEnv] ?? ""), publicKey: existsSync(p.publicKey) ? readFileSync(p.publicKey, "utf8").trim() : "" },
+        live: {},
+      };
+    },
+    execute(ctx, p) {
+      const key = ctx.sys.run("op", ["read", process.env[p.keyRefEnv] ?? ""], { timeoutMs: 300_000 });
+      if (key.status !== 0 || !key.stdout) return { ok: false, summary: "1Password did not return the key (not approved or not signed in)", result: { exit: key.status } };
+      const sig = ctx.sys.run(p.signer, ["sign", p.manifest], { input: key.stdout });
+      if (sig.status !== 0) return { ok: false, summary: `signer failed: ${sig.stderr.trim().slice(0, 200)}`, result: { exit: sig.status } };
+      const sigPath = `${p.manifest}.sig`;
+      writeFileSync(sigPath, sig.stdout, { flag: "wx" });
+      const v = ctx.sys.run(p.signer, ["verify", p.publicKey, p.manifest, sigPath]);
+      const ok = v.status === 0 && /signatureVerified: true/.test(v.stdout);
+      const sigSha256 = fileSha256(sigPath);
+      return {
+        ok, summary: ok ? "manifest signed with the owner's release key; signature verifies" : "signature does not verify against the public key",
+        result: { signatureSha256: sigSha256 },
+        artifacts: ok ? [{ sha256: sigSha256, name: basename(sigPath), size: statSync(sigPath).size, kind: "ota-manifest-sig", build: p.build, keyRole: "release-owner-vault" }] : [],
+      };
+    },
+  },
+
+  // ---- one script of SCRIPT_SPECS (script-actions.mts): fixed program, allowed flags, hashes, new outputs, owner gate
+  script: {
+    requiresOwner: false,
+    ownerFor: (p) => Boolean(specById(p.spec)?.requiresOwner),
+    required: ["spec"],
+    gather(ctx, p) { return gatherScript(ctx, p, "action"); },
+    execute(ctx, p, g) { const { stdout: _s, ...out } = runScript(ctx, p, g); return out; },
+  },
 };
+
+// --------------------------------------------------------------------------------------------- script specs
+
+type ScriptPlan = { spec: ScriptSpec; args: string[]; env: Record<string, string>; parsed: ParsedArgs; cmd: string; argv: string[]; cwd: string };
+
+function scriptPlan(ctx: Ctx, p: Record<string, string>): { plan?: ScriptPlan; reasons: string[] } {
+  const spec = specById(p.spec);
+  if (!spec) return { reasons: [`unknown-script-spec:${p.spec}`] };
+  const reasons: string[] = [];
+  let args: string[] = [], env: Record<string, string> = {};
+  try { args = JSON.parse(p.args || "[]"); env = JSON.parse(p.env || "{}"); } catch { return { reasons: ["args-or-env-not-json"] }; }
+  const prog = programArgv(spec, ctx.repo, p.binary);
+  if (spec.run === "exec" && !spec.program) {
+    if (!p.binary || !existsSync(p.binary) || basename(p.binary) !== "AwaiVM") reasons.push("binary:AwaiVM");
+  }
+  let allowed: Map<string, number>;
+  if (spec.flags === "help") {
+    const h = ctx.sys.run(prog.cmd, [...prog.args, "--help"], { cwd: prog.cwd, timeoutMs: 60_000 });
+    allowed = flagsFromHelp(h.stdout + "\n" + h.stderr);
+    allowed.delete("--help");
+    if (h.status !== 0 || !/usage:/i.test(h.stdout + h.stderr)) reasons.push("script-help-unreadable");
+  } else allowed = fixedFlags(spec.flags);
+  const parsed = parseArgs(args, allowed);
+  for (const u of parsed.unknown) reasons.push(`flag-not-declared:${u}`);
+  for (const f of spec.forbid ?? []) if (parsed.flags.has(f)) reasons.push(`flag-forbidden:${f}`);
+  for (const f of spec.require ?? []) if (!parsed.flags.has(f)) reasons.push(`flag-required:${f}`);
+  if (spec.positional) {
+    const [lo, hi] = spec.positional;
+    if (parsed.positional.length < lo || parsed.positional.length > hi) reasons.push(`positional:${parsed.positional.length} not ${lo}-${hi}`);
+  }
+  for (const name of Object.keys(env)) if (!(spec.env ?? []).includes(name)) reasons.push(`env-not-allowed:${name}`);
+  for (const v of [...args, ...Object.values(env)]) if (SECRET_MARKERS.some((re) => re.test(v))) reasons.push("key-material-or-vault-reference-in-argument");
+  for (const [ref, re] of Object.entries(spec.values ?? {})) {
+    const vals = ref.startsWith("--") ? parsed.flags.get(ref) ?? [] : [refValue(ref, parsed, env)].filter((x): x is string => x !== undefined);
+    for (const v of vals) if (!re.test(v)) reasons.push(`value-not-allowed:${ref}`);
+  }
+  for (const ref of spec.inputs ?? []) { const v = refValue(ref, parsed, env); if (v !== undefined && !existsSync(v)) reasons.push(`input-missing:${ref}`); }
+  for (const ref of spec.outputs ?? []) { const v = refValue(ref, parsed, env); if (v !== undefined && existsSync(v)) reasons.push(`output-exists:${ref}`); }
+  if (p.stdout) { if (!spec.stdout) reasons.push("stdout-not-allowed"); else if (existsSync(p.stdout)) reasons.push("stdout-exists"); }
+  if (spec.id === "gen-db-key") {
+    const v = parsed.positional[0];
+    if (v && existsSync(join(ctx.repo, "android/desktop/pc-ab-device/uefi-keys/certs", `7735hs-db-${v}.pem`))) reasons.push("db-certificate-exists");
+  }
+  return { plan: { spec, args, env, parsed, cmd: prog.cmd, argv: [...prog.args, ...args], cwd: prog.cwd }, reasons };
+}
+
+function gatherScript(ctx: Ctx, p: Record<string, string>, want: "action" | "function"): Gathered {
+  const { plan, reasons } = scriptPlan(ctx, p);
+  if (!plan) return { build: p.build || "", reasons, bound: {}, live: {} };
+  if (plan.spec.effect !== want) reasons.push(want === "action" ? "spec-is-a-function:use function script" : "spec-is-an-action:use validate --action script");
+  const hashed: Record<string, string> = {};
+  for (const [fileRef, shaRef] of plan.spec.hashes ?? []) {
+    const f = refValue(fileRef, plan.parsed, plan.env), h = refValue(shaRef, plan.parsed, plan.env);
+    if (f === undefined && h === undefined) continue;
+    if (!f || !h || !RE.sha256.test(h)) { reasons.push(`hash-pair-incomplete:${fileRef}`); continue; }
+    if (!existsSync(f) || statSync(f).isDirectory()) { reasons.push(`hash-input-missing:${fileRef}`); continue; }
+    const actual = fileSha256(f);
+    if (actual !== h) reasons.push(`sha256-mismatch:${fileRef}`);
+    hashed[fileRef] = actual;
+  }
+  const inputs: Record<string, unknown> = {};
+  for (const ref of plan.spec.inputs ?? []) {
+    const v = refValue(ref, plan.parsed, plan.env);
+    if (v && existsSync(v)) { const st = statSync(v); inputs[ref] = { size: st.size, mtimeMs: st.mtimeMs }; }
+  }
+  return {
+    build: p.build || "", reasons,
+    humanSteps: plan.spec.requiresOwner ? [{
+      stepId: "approve-1password", instruction: `Approve the 1Password prompt that ${basename(plan.spec.script)} opens (${plan.spec.note}).`,
+      precondition: "The agent started this run's VALIDATE_AND_EXECUTE with your approval reference.",
+      completionSignal: { kind: "file-appears", match: refValue((plan.spec.outputs ?? [])[0] ?? "", plan.parsed, plan.env) ?? `${plan.spec.id} exit` },
+    }] : [],
+    bound: { spec: plan.spec.id, script: plan.spec.script, argv: plan.argv, env: plan.env, hashed, inputs, stdout: p.stdout || "" },
+    live: {},
+  };
+}
+
+function runScript(ctx: Ctx, p: Record<string, string>, g: Gathered): Executed & { stdout?: string } {
+  const { plan } = scriptPlan(ctx, p);
+  if (!plan) return { ok: false, summary: "script spec vanished", result: {} };
+  const r = ctx.sys.run(plan.cmd, plan.argv, { cwd: plan.cwd, env: plan.env, timeoutMs: 6 * 3_600_000 });
+  if (p.stdout) writeFileSync(p.stdout, r.stdout, { flag: "wx" });
+  const outputs: Record<string, string> = {};
+  for (const ref of plan.spec.outputs ?? []) {
+    const v = refValue(ref, plan.parsed, plan.env);
+    if (v && existsSync(v) && statSync(v).isFile()) outputs[ref] = fileSha256(v);
+  }
+  const ok = r.status === 0;
+  const redact = (t: string) => t.replace(/-----BEGIN[\s\S]*?-----END[^-]*-----/g, "[redacted]");
+  return {
+    ok, stdout: p.stdout ? undefined : r.stdout, summary: ok ? `${plan.spec.id} ok` : `${plan.spec.id} exit ${r.status}: ${redact(r.stderr || r.stdout).trim().slice(-300)}`,
+    result: { spec: plan.spec.id, exit: r.status, stdoutSha256: sha256(r.stdout), stdoutFile: p.stdout || undefined, outputs, stderrTail: redact(r.stderr).trim().slice(-300), bound: g.bound.spec },
+    artifacts: Object.entries(outputs).map(([ref, h]) => ({ sha256: h, name: basename(refValue(ref, plan.parsed, plan.env)!), size: statSync(refValue(ref, plan.parsed, plan.env)!).size, kind: `script:${plan.spec.id}`, build: p.build || "" })),
+  };
+}
+
+/** Function script: the same checks as the Action, then the read-only script runs once and its output is returned. */
+export function scriptFunction(ctx: Ctx, p: Record<string, string>) {
+  const g = gatherScript(ctx, p, "function");
+  if (g.reasons.length) return { ok: false, reasons: g.reasons };
+  const out = runScript(ctx, p, g);
+  return { ok: out.ok, summary: out.summary, result: out.result, stdout: out.stdout };
+}
 
 // --------------------------------------------------------------------------------------------- functions
 
@@ -787,11 +939,23 @@ export function receiptDigest(action: string, runId: string, params: Record<stri
 function normalize(action: ActionName, raw: Record<string, string>): Record<string, string> {
   const p: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw)) p[k] = str(v);
-  for (const k of ["state", "cert", "digest", "artifact", "out", "asset", "policy", "manifest", "manifestSignature", "otaCertificate", "targetFiles", "sourceTargetFiles", "notesFile", "osslsigncode", "input", "toolsDir", "checker"]) {
+  if (action === "script" && p.args) p.args = JSON.stringify(resolveArgPaths(JSON.parse(p.args)));
+  for (const k of ["signer", "publicKey", "state", "cert", "digest", "artifact", "out", "asset", "policy", "manifest", "manifestSignature", "otaCertificate", "targetFiles", "sourceTargetFiles", "notesFile", "osslsigncode", "input", "toolsDir", "checker", "stdout", "binary"]) {
     if (p[k] && !(k === "checker" && !p[k].includes("/"))) p[k] = abs(p[k]);
   }
   if (action === "delegated-sign" || action === "sign-build") p.state = p.state || DEFAULT_LEDGER_STATE;
   return p;
+}
+
+/** Relative paths among script arguments become absolute (the script may run in another directory). */
+export function resolveArgPaths(args: string[], cwd = process.cwd()): string[] {
+  return args.map((a) => {
+    if (a.startsWith("-") && !a.includes("=")) return a;
+    const [pre, v] = a.startsWith("--") ? [a.slice(0, a.indexOf("=") + 1), a.slice(a.indexOf("=") + 1)] : ["", a];
+    if (!v || v.startsWith("/") || /\s/.test(v) || /^[a-z]+:\/\//i.test(v)) return a;
+    const r = resolve(cwd, v);
+    return existsSync(r) || (v.includes("/") && existsSync(dirname(r))) ? pre + r : a;
+  });
 }
 
 export type Validation = { runId: string; action: ActionName; decision: RunRow["decision"]; reasons: string[]; receipt: string; requiresOwner: boolean; humanSteps: HumanStep[]; policyVersion: string; facts: Record<string, unknown> };
@@ -815,13 +979,14 @@ export async function validate(ctx: Ctx, action: string, rawParams: Record<strin
   const humanSteps = g.humanSteps ?? [];
   const receipt = receiptDigest(a, runId, params, g.bound, humanSteps);
   const decision = reasons.length ? "fail-closed-block" : "allow-validate-only";
+  const owner = spec.ownerFor ? spec.ownerFor(params) : spec.requiresOwner;
   const row: RunRow = {
     runId, actionName: a, build: g.build, mode: "VALIDATE_ONLY", decision, reasons, params, facts: { ...g.bound, live: g.live }, validateReceiptDigest: receipt,
     parentRunId: params.parentRunId || undefined, state: decision === "fail-closed-block" ? "refused" : "validated", policyVersion: SIGN_PUBLISH_POLICY.version,
-    issueKey: issue || undefined, requiresOwner: spec.requiresOwner, humanSteps, at: now, updatedAt: now,
+    issueKey: issue || undefined, requiresOwner: owner, humanSteps, at: now, updatedAt: now,
   };
   ctx.audit.append("record-sign-publish-run", row as unknown as Record<string, unknown>);
-  return { runId, action: a, decision, reasons, receipt, requiresOwner: spec.requiresOwner, humanSteps, policyVersion: SIGN_PUBLISH_POLICY.version, facts: row.facts };
+  return { runId, action: a, decision, reasons, receipt, requiresOwner: owner, humanSteps, policyVersion: SIGN_PUBLISH_POLICY.version, facts: row.facts };
 }
 
 /** VALIDATE_AND_EXECUTE: re-gathers the facts, requires the same receipt within 30 minutes, then runs the Action once. */
@@ -835,7 +1000,7 @@ export async function execute(ctx: Ctx, runId: string, receipt: string, approval
   const complete = (fields: Partial<RunRow>) => ctx.audit.append("complete-sign-publish-run", { runId, updatedAt: ctx.sys.now(), ...fields });
   const reasons: string[] = [];
   if (Date.parse(now) - Date.parse(run.at) > MAX_RECEIPT_AGE_MS) reasons.push("receipt-older-than-30-minutes");
-  if (spec.requiresOwner && !(approvalRef && RE.text.test(approvalRef))) reasons.push("owner-approval-ref-required");
+  if (run.requiresOwner && !(approvalRef && RE.text.test(approvalRef))) reasons.push("owner-approval-ref-required");
   if (approvalRef && !RE.text.test(approvalRef)) reasons.push("approval-ref");
   const g = await spec.gather(ctx, run.params);
   reasons.push(...g.reasons);
@@ -857,13 +1022,18 @@ export async function execute(ctx: Ctx, runId: string, receipt: string, approval
 
 export function parseFlags(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {};
+  const dd = argv.indexOf("--");
+  if (dd >= 0) { out.args = JSON.stringify(argv.slice(dd + 1)); argv = argv.slice(0, dd); }
+  const env: Record<string, string> = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a === "--env" && argv[i + 1]?.includes("=")) { const kv = argv[++i]; env[kv.slice(0, kv.indexOf("="))] = kv.slice(kv.indexOf("=") + 1); continue; }
     if (!a.startsWith("--")) continue;
     const k = a.slice(2).replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
     const v = argv[i + 1] !== undefined && !argv[i + 1].startsWith("--") ? argv[++i] : "true";
     out[k] = v;
   }
+  if (Object.keys(env).length) out.env = JSON.stringify(env);
   return out;
 }
 
@@ -897,8 +1067,16 @@ export async function main(argv: string[], sys: Sys = realSys) {
         : name === "release-asset-readback" ? releaseAssetReadback(sys, params.tag, params.name)
         : name === "feed-readback" ? await feedReadback(ctx, params.device, params.incr)
         : name === "manifest-key-present" ? { keyId: MANIFEST_KEY.keyId, present: manifestKeyPresent(sys) }
+        : name === "script" ? scriptFunction(ctx, normalize("script", params))
         : undefined;
       if (r === undefined) throw new SignPublishError("USAGE", `function ${SIGN_PUBLISH_FUNCTIONS.join(" | ")}`);
+      if (name === "script") {
+        const o = r as { ok: boolean; stdout?: string };
+        if (o.stdout) process.stdout.write(o.stdout);
+        console.error(JSON.stringify({ ...o, stdout: undefined }));
+        process.exitCode = o.ok ? 0 : 1;
+        return r;
+      }
       print(r);
       return r;
     }

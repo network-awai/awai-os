@@ -8,7 +8,7 @@ come from a trusted copy of this repository, independently of the download.
 Install Node.js and place the downloaded image in the specified directory.
 
 ```sh
-node android/release-signing/manifest.mts verify-pc \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec manifest.verify-pc -- \
   ./download/manifest.json ./download/manifest.sig \
   android/release-signing/keys/release-2026-11.pub ./download
 ```
@@ -20,8 +20,9 @@ bundle before installing it.
 For release preparation, record the qualified image and full source revision:
 
 ```sh
-node android/release-signing/manifest.mts make-pc \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec manifest.make-pc -- \
   ./candidate/awai-os-pc.iso "$source_revision" ./candidate/manifest.json
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 Sign the manifest bytes using the existing Ed25519 release-signing workflow.
@@ -79,9 +80,10 @@ Run the keyless preparation on the build host and use the unsigned SHA-256 from
 the build record. The host needs Python 3 and Info-ZIP `zip`.
 
 ```sh
-python3 android/release-signing/prepare-target-files.py \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec prepare-target-files -- \
     "$UNSIGNED_TARGET_FILES" "$PREPARED_TARGET_FILES" \
     --source-sha256 "$UNSIGNED_TARGET_FILES_SHA256"
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 The script adds the `avbtool` selector if it is absent so that releasetools can
