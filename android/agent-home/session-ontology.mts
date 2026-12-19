@@ -105,9 +105,9 @@ export const reopened = defineLink({
 export const watch = defineObject({
   apiName:"HomeLauncherWatch", displayName:"Launcher watch", pluralDisplayName:"Launcher watches",
   primaryKeyPropertyApiName:"watchId", titlePropertyApiName:"status",
-  description:"Opt-in Android periodic job, unlocked user only. Acknowledge one report or revoke by watch ID. No remote inference.",
+  description:"Opt-in Android periodic job, unlocked user only. Separate per-chat opt-in for package events while resident. eventMode off/listening/unavailable. reportSource none/periodic/package-event. Acknowledge one report or revoke by watch ID. No remote inference.",
   properties:{watchId:string,savedId:string,status:string,checkedAt:{type:"timestamp"},
-    pendingChanges:{type:"integer"},scope:string}
+    pendingChanges:{type:"integer"},scope:string,eventMode:string,reportSource:string}
 });
 export const subscriptions = defineLink({
   apiName:"saved-session-watches",

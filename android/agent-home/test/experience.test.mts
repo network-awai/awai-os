@@ -385,3 +385,15 @@ test("dedicated Android QA retains comparison references without claiming releas
   assert.equal(web.fixture,"unknown");
   assert.deepEqual(web.evidence.map(r=>r.product),["Codex","Orca"]);
 });
+
+import {packageEvents} from "../design/experience-package-events.mts";
+test("a resident package-event capture does not promote periodic or product acceptance",()=>{
+  assert.equal(packageEvents.trigger,"package-event");
+  assert.equal(packageEvents.forcedJobs,0);
+  assert.equal(packageEvents.scenario.fixture,"pass");
+  assert.equal(packageEvents.scenario.product,"unknown");
+  assert.equal(outcome(packageEvents.trace.slice(0,-1)),"blocked");
+  assert.equal(proactive.scheduler,"forced");
+  assert.notEqual(packageEvents.revision,proactive.revision);
+  assert.deepEqual(packageEvents.scenario.evidence.filter(r=>r.kind==="reference").map(r=>r.product),["Codex","Orca"]);
+});

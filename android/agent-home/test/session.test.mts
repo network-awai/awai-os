@@ -290,6 +290,23 @@ test("launcher watch accepts only a bounded disjoint delta and distinguishes loc
   for(const changed of [["org.private.app"],["https://app.invalid/"],[null],["a".repeat(256)],Array(1025).fill("a")])
     assert.equal(readWatch(JSON.stringify({...notice,report:{...notice.report,changed}})),null);
 });
+test("package events require a distinct new subscription and cannot extend a periodic watch",()=>{
+  const ref={savedId:"saved-b",revision:"r2"}, calls:string[][]=[];
+  const port:WatchPort={hasUpdates:()=>true,watchState:()=>null,changeWatch(...args){calls.push(args);return true;}};
+  assert.ok(!change(port,ref,null,"start-events"));
+  assert.ok(!change(port,ref,notice,"start-events"));
+  assert.ok(change(port,ref,false,"start-events"));
+  assert.deepEqual(calls,[["saved-b","r2","start-events",""]]);
+  const report={...notice.report!,trigger:"package-event" as const};
+  const live={...notice,events:true,listening:true,report};
+  assert.deepEqual(readWatch(JSON.stringify(live)),live);
+  for(const x of [{...notice,report},{...live,events:false},{...live,listening:1},{...live,report:{...report,trigger:"push"}}])
+    assert.equal(readWatch(JSON.stringify(x)),null);
+  assert.equal(watchRow(ref,notice).eventMode,"off");
+  assert.equal(watchRow(ref,notice).reportSource,"periodic");
+  assert.equal(watchRow(ref,{...live,listening:false}).eventMode,"unavailable");
+  assert.equal(watchRow(ref,{...live,report:undefined}).reportSource,"none");
+});
 test("a report can only be acknowledged by report ID, only a watch can be stopped",()=>{
   const ref={savedId:"saved-a",revision:"r1"}, events:string[][]=[];
   const port:WatchPort={hasUpdates:()=>true,watchState:()=>null,changeWatch(...args){events.push(args);return true;}};
@@ -307,12 +324,14 @@ test("a report can only be acknowledged by report ID, only a watch can be stoppe
 test("SDK projects only counts and saved destination, never package IDs or a second session grant",async()=>{
   const a=create("a"),b=create("b");
   a.saved={savedId:"a1",revision:"1"};
-  const rows=[watchRow(a.saved,notice)];
+  const rows=[watchRow(a.saved,{...notice,events:true,listening:true,report:{...notice.report!,trigger:"package-event"}})];
   const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,
     new HomeEngine({},[a,b],{background:true},[],rows).fetch);
   const data=(await client(HomeLauncherWatch).fetchPage()).data;
   assert.equal(data.length,1);
   assert.equal(data[0].pendingChanges,1);
+  assert.equal(data[0].eventMode,"listening");
+  assert.equal(data[0].reportSource,"package-event");
   assert.equal(data[0].savedId,"a1");
   assert.ok(!JSON.stringify(data).includes("org.private.app"));
   const capabilities=(await client(HomeSessionCapability).fetchPage()).data;
@@ -1106,6 +1125,37 @@ test("a time-only change yields one local diff and a count-only SDK row without 
   ask(saved,"何が変わった？",[],[]);
   assert.equal(saved.selected,saved.assets[1].resourceId);
   assert.equal(restore(snapshot(s).replace('"kind":"file"','"kind":"browser"'),"bad"),null);
+});
+test("resuming foreground comparison after restore keeps the existing greeting and resets the baseline",()=>{
+  const s=create("one");
+  observe(s,apps,[]);
+  const next=restore(snapshot(s),"restored")!;
+  next.watching=true;
+  observe(next,apps,[]);
+  assert.equal(next.turns.length,1);
+  observe(next,[],[]);
+  assert.equal(next.changes.length,1);
+});
+test("pending launcher reports remove only same-direction duplicates in this conversation",()=>{
+  const s=create("here"), other=create("there");
+  const a={appId:"org.a",label:"Alpha"}, b={appId:"org.b",label:"Beta"};
+  const c={appId:"org.c",label:"Gamma"};
+  const pending={added:[b.appId],removed:[a.appId]};
+  for (const item of [s,other]) observe(item,[a],[meeting]);
+  observe(s,[b],[meeting],pending);
+  observe(s,[b],[meeting]); // acknowledgment must not replay the change
+  assert.equal(s.changes.length,0);
+  observe(other,[b],[meeting]);
+  assert.equal(other.changes[0].appCount,2);
+  observe(s,[a],[meeting],pending);
+  assert.equal(s.changes[0].appCount,2); // opposite direction
+  observe(s,[b,c],[moved],pending);
+  assert.equal(s.changes[1].appCount,1);
+  assert.equal(s.changes[1].agendaCount,1);
+  assert.match(s.assets[1].body,/Gamma/);
+  assert.doesNotMatch(s.assets[1].body,/Alpha|Beta/);
+  observe(s,[{...b,label:"Renamed"},c],[moved],pending);
+  assert.match(s.assets[2].body,/Beta → Renamed/);
 });
 test("app availability and schedule changes combine without implied uninstalls, launches or repeat noise",()=>{
   const s=create("a");

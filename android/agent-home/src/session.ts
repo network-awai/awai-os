@@ -191,7 +191,7 @@ function add(s: Session, kind: Asset["kind"], title: string, source: string, bod
   s.selected = resourceId;
   return resourceId;
 }
-export function observe(s: Session, apps: App[], agenda: EventRow[]) {
+export function observe(s: Session, apps: App[], agenda: EventRow[], pending?: import("./changes.ts").PendingApps) {
   if (!s.watching) return;
   const now = baseline(appsFor(apps), agenda);
   if (!now) return;
@@ -199,14 +199,13 @@ export function observe(s: Session, apps: App[], agenda: EventRow[]) {
   s.baseline = now;
   if (!before) {
     step(s, "observe", "home");
-    s.turns.push({
-      by: "assistant",
-      text: agenda.length ? "次の予定は " + describeEvent(agenda[0]) + "です。"
-        : "この端末のアプリ一覧には" + now.apps.size + " 件あります。一覧をメモにまとめたり、アプリを探したりできます。",
-    });
+    const text = agenda.length ? "次の予定は " + describeEvent(agenda[0]) + "です。"
+      : "この端末のアプリ一覧には" + now.apps.size + " 件あります。一覧をメモにまとめたり、アプリを探したりできます。";
+    const last = s.turns.at(-1);
+    if (last?.by !== "assistant" || last.text !== text) s.turns.push({by:"assistant",text});
     return;
   }
-  const difference = changes(before, now);
+  const difference = changes(before, now, pending);
   if (!difference) return;
   step(s, "observe", "home");
   const previous = s.selected;

@@ -23,7 +23,9 @@ export function baseline(apps: {appId:string;label:string}[], events: EventRow[]
   return {apps: new Map(apps.map(a => [a.appId, a.label])), events: rows};
 }
 
-export function changes(before: Baseline, now: Baseline) {
+export type PendingApps = {added:readonly string[]; removed:readonly string[]};
+export function changes(before: Baseline, now: Baseline, pending?: PendingApps) {
+  const added=new Set(pending?.added), removed=new Set(pending?.removed);
   const agenda: string[] = [], apps: string[] = [];
   for (const [id, event] of now.events) {
     const old = before.events.get(id);
@@ -43,11 +45,13 @@ export function changes(before: Baseline, now: Baseline) {
     if (!now.events.has(id)) agenda.push("予定一覧から外れました　" + describeEvent(event));
   for (const [id, name] of now.apps) {
     const old = before.apps.get(id);
-    if (old === undefined) apps.push("利用可能になりました　" + display(name));
+    if (old === undefined) {
+      if (!added.has(id)) apps.push("利用可能になりました　" + display(name));
+    }
     else if (old !== name) apps.push("アプリ名の変更　" + display(old) + " → " + display(name));
   }
   for (const [id, name] of before.apps)
-    if (!now.apps.has(id)) apps.push("アプリ一覧から外れました　" + display(name));
+    if (!now.apps.has(id) && !removed.has(id)) apps.push("アプリ一覧から外れました　" + display(name));
   const items = [...agenda, ...apps];
   if (!items.length) return;
   const title = (agenda.length ? apps.length ? "予定とアプリ" : "予定" : "アプリ") + "の変更";

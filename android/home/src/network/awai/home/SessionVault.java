@@ -94,10 +94,13 @@ public final class SessionVault {
 
     // The periodic worker and every UI mutation use the same lock. A stopped or deleted
     // watch cannot be recreated by an in-flight check.
-    void checkWatches() {
+    void checkWatches(android.content.BroadcastReceiver source) {
         synchronized (LOCK) {
             try {
+                if (source!=null && !LauncherWatchJob.listening(source)) return;
                 JSONObject entries=read();
+                boolean listening=LauncherWatchJob.reconcile(app,entries);
+                if (source!=null && !listening) return;
                 if (!LauncherWatchJob.needed(entries)) {
                     LauncherWatchJob.cancelIfUnused(app,entries);
                     return;
@@ -107,7 +110,8 @@ public final class SessionVault {
                 long now=System.currentTimeMillis();
                 for (java.util.Iterator<String> ids=entries.keys(); ids.hasNext();) {
                     JSONObject watch=entries.getJSONObject(ids.next()).optJSONObject("watch");
-                    if (watch!=null) LauncherWatchJob.check(watch,current,now);
+                    if (watch!=null && (source==null || LauncherWatchJob.events(watch)))
+                        LauncherWatchJob.check(watch,current,now,source==null?"periodic":"package-event");
                 }
                 if (!Thread.currentThread().isInterrupted() && unlocked()) write(entries);
             } catch (Exception unavailable) { /* keep last good sample, retry at next interval */ }
@@ -119,6 +123,7 @@ public final class SessionVault {
         synchronized (LOCK) {
             try {
                 JSONObject entries=read();
+                LauncherWatchJob.reconcile(app,entries);
                 for (java.util.Iterator<String> ids=entries.keys(); ids.hasNext();) {
                     JSONObject watch=entries.getJSONObject(ids.next()).optJSONObject("watch");
                     if (watch!=null && watch.has("report")) return unlocked();
@@ -131,9 +136,12 @@ public final class SessionVault {
     @JavascriptInterface public String watchState(String id,String revision) {
         synchronized (LOCK) {
             try {
-                JSONObject watch=find(read(),id,revision).optJSONObject("watch");
+                JSONObject entries=read();
+                JSONObject watch=find(entries,id,revision).optJSONObject("watch");
                 if (watch==null) return "{}";
                 JSONObject state=new JSONObject().put("id",watch.getString("id"))
+                    .put("events",LauncherWatchJob.events(watch))
+                    .put("listening",LauncherWatchJob.events(watch) && LauncherWatchJob.reconcile(app,entries))
                     .put("scheduled",LauncherWatchJob.scheduled(app)).put("checkedAt",watch.getLong("checkedAt"))
                     .put("report",watch.optJSONObject("report"));
                 return unlocked() ? state.toString() : null;
@@ -148,8 +156,9 @@ public final class SessionVault {
                 entries=read();
                 JSONObject entry=find(entries,id,revision);
                 JSONObject watch=entry.optJSONObject("watch");
-                if ("start".equals(operation) && watch==null && "".equals(expected)) {
-                    JSONObject initial=LauncherWatchJob.start(app);
+                boolean events="start-events".equals(operation);
+                if ((events || "start".equals(operation)) && watch==null && "".equals(expected)) {
+                    JSONObject initial=LauncherWatchJob.start(app,events);
                     if (!LauncherWatchJob.schedule(app)) return false;
                     entry.put("watch",initial);
                 } else if ("stop".equals(operation) && watch!=null && watch.getString("id").equals(expected)) {

@@ -435,7 +435,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   useEffect(() => {
     if (ready && book.items[0] === s) {
       const n = s.turns.length;
-      observe(s, apps, schedule);
+      // Resume can deliver a new app list before React commits the vault state.
+      // Match only pending additions/removals from this saved revision.
+      const watch=s.saved && s.watching ? monitoring.reload() : undefined;
+      observe(s, apps, schedule, watch ? watch.report : undefined);
       if (n !== s.turns.length) refresh();
     }
   }, [signature]);

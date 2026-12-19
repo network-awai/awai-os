@@ -4444,7 +4444,7 @@
       "HomeLauncherWatch": {
         "objectType": {
           "displayMetadata": {
-            "description": "Opt-in Android periodic job, unlocked user only. Acknowledge one report or revoke by watch ID. No remote inference.",
+            "description": "Opt-in Android periodic job, unlocked user only. Separate per-chat opt-in for package events while resident. eventMode off/listening/unavailable. reportSource none/periodic/package-event. Acknowledge one report or revoke by watch ID. No remote inference.",
             "displayName": "Launcher watch",
             "icon": {
               "type": "blueprint",
@@ -4631,6 +4631,66 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "eventMode": {
+              "apiName": "eventMode",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "reportSource": {
+              "apiName": "reportSource",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "status",
@@ -4674,6 +4734,14 @@
                   "scope": {
                     "type": "column",
                     "column": "scope"
+                  },
+                  "eventMode": {
+                    "type": "column",
+                    "column": "eventMode"
+                  },
+                  "reportSource": {
+                    "type": "column",
+                    "column": "reportSource"
                   }
                 }
               }

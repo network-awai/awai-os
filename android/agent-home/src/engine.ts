@@ -174,8 +174,8 @@ export class HomeEngine {
   constructor(snapshot: HostSnapshot, sessions: Session[] = [], ports: Providers = {}, saved: import("./snapshot.ts").SavedEntry[] = [],
     watches: ReturnType<typeof import("./watch.ts").watchRow>[] = []) {
     this.#rows = { ...rowsFromSnapshot(snapshot), ...project(sessions, ports),
-      HomeLauncherWatch: watches.map(({watchId,savedId,status,checkedAt,scope,pendingChanges})=>
-        ({watchId,savedId,status,checkedAt,scope,pendingChanges})),
+      HomeLauncherWatch: watches.map(({watchId,savedId,status,checkedAt,scope,pendingChanges,eventMode,reportSource})=>
+        ({watchId,savedId,status,checkedAt,scope,pendingChanges,eventMode,reportSource})),
       HomeSavedSession: saved.map(({savedId, revision, title, savedAt, tabCount, updateState}) =>
         ({savedId, revision, title, savedAt, tabCount, updateState})) };
   }
