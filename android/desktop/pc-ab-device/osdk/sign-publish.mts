@@ -31,6 +31,7 @@ import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, 
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { guardBinding, guardEnv } from "./run-guard.mts";
 import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
 
 export const SIGN_PUBLISH_POLICY = {
@@ -301,6 +302,21 @@ export const defaultAuditDir = () => process.env.AWAI_SIGN_PUBLISH_AUDIT || join
 // --------------------------------------------------------------------------------------------- actions
 
 export type Ctx = { sys: Sys; audit: Audit; repo: string };
+/** The arguments publish-index.py gets after its path; the guard binding and the run use the same list. */
+function publishIndexArgs(p: Record<string, string>): string[] {
+  const args: string[] = [];
+  const iso = p.iso === "true";
+  if (p.withdraw === "true") args.push(...(iso ? ["--iso"] : []), "--withdraw", "--device", p.device, ...(iso ? [] : ["--incr", p.incr]));
+  else if (iso) args.push(p.asset, "--iso", "--device", p.device, "--artifact-url", p.artifactUrl, "--sha256", p.sha256, "--manifest", p.manifest, "--manifest-signature", p.manifestSignature);
+  else {
+    args.push(p.asset, "--artifact-url", p.artifactUrl, "--sha256", p.sha256, "--manifest", p.manifest, "--manifest-signature", p.manifestSignature,
+      "--ota-certificate", p.otaCertificate, "--ota-certificate-sha256", p.otaCertificateSha256, "--target-files", p.targetFiles, "--target-sha256", p.targetSha256,
+      "--source-target-files", p.sourceTargetFiles, "--source-sha256", p.sourceSha256, "--device", p.device, "--incr", p.incr,
+      "--release-type", p.releaseType, "--version", p.version, ...(p.checker ? ["--checker", p.checker] : []), ...(p.sourceBuild ? ["--source-build", p.sourceBuild] : []));
+  }
+  return args;
+}
+
 type Gathered = { bound: Record<string, unknown>; live: Record<string, unknown>; reasons: string[]; humanSteps?: HumanStep[]; build: string };
 type Executed = { ok: boolean; summary: string; result: unknown; artifacts?: Omit<ArtifactRow, "producedByRunId" | "pilotOnly" | "at">[] };
 type Spec = {
@@ -601,20 +617,13 @@ export const SPECS: Record<ActionName, Spec> = {
         }
       }
       bound.key = iso ? `iso:${p.device}` : `${p.device}/${p.incr}`;
+      if (existsSync(join(ctx.repo, PATHS.publishIndex))) bound.guard = guardBinding(PATHS.publishIndex, publishIndexArgs(p), ctx.repo);
       return { build: p.build, reasons, bound, live: {} };
     },
-    execute(ctx, p, g) {
-      const args = [join(ctx.repo, PATHS.publishIndex)];
-      const iso = p.iso === "true";
-      if (g.bound.withdraw) args.push(...(iso ? ["--iso"] : []), "--withdraw", "--device", p.device, ...(iso ? [] : ["--incr", p.incr]));
-      else if (iso) args.push(p.asset, "--iso", "--device", p.device, "--artifact-url", p.artifactUrl, "--sha256", p.sha256, "--manifest", p.manifest, "--manifest-signature", p.manifestSignature);
-      else {
-        args.push(p.asset, "--artifact-url", p.artifactUrl, "--sha256", p.sha256, "--manifest", p.manifest, "--manifest-signature", p.manifestSignature,
-          "--ota-certificate", p.otaCertificate, "--ota-certificate-sha256", p.otaCertificateSha256, "--target-files", p.targetFiles, "--target-sha256", p.targetSha256,
-          "--source-target-files", p.sourceTargetFiles, "--source-sha256", p.sourceSha256, "--device", p.device, "--incr", p.incr,
-          "--release-type", p.releaseType, "--version", p.version, ...(p.checker ? ["--checker", p.checker] : []), ...(p.sourceBuild ? ["--source-build", p.sourceBuild] : []));
-      }
-      const env: Record<string, string> = {};
+    execute(ctx, p, g, run) {
+      const args = [join(ctx.repo, PATHS.publishIndex), ...publishIndexArgs(p)];
+      // publish-index.py checks this run's guard binding itself (run-guard.mts) and exits 64 outside it.
+      const env: Record<string, string> = guardEnv(run.validateReceiptDigest, ctx.audit.file);
       if (p.toolsDir) { env.PATH = `${p.toolsDir}/bin:${process.env.PATH}`; env.LD_LIBRARY_PATH = `${p.toolsDir}/lib64`; }
       const r = ctx.sys.run(p.python || "python3.11", args, { cwd: ctx.repo, env, timeoutMs: 3_600_000 });
       const changed = dirtyPaths(ctx.sys, ctx.repo);
@@ -761,7 +770,7 @@ export const SPECS: Record<ActionName, Spec> = {
     ownerFor: (p) => Boolean(specById(p.spec)?.requiresOwner),
     required: ["spec"],
     gather(ctx, p) { return gatherScript(ctx, p, "action"); },
-    execute(ctx, p, g) { const { stdout: _s, ...out } = runScript(ctx, p, g); return out; },
+    execute(ctx, p, g, run) { const { stdout: _s, ...out } = runScript(ctx, p, g, run); return out; },
   },
 };
 
@@ -836,15 +845,20 @@ function gatherScript(ctx: Ctx, p: Record<string, string>, want: "action" | "fun
       precondition: "The agent started this run's VALIDATE_AND_EXECUTE with your approval reference.",
       completionSignal: { kind: "file-appears", match: refValue((plan.spec.outputs ?? [])[0] ?? "", plan.parsed, plan.env) ?? `${plan.spec.id} exit` },
     }] : [],
-    bound: { spec: plan.spec.id, script: plan.spec.script, argv: plan.argv, env: plan.env, hashed, inputs, stdout: p.stdout || "" },
+    bound: {
+      spec: plan.spec.id, script: plan.spec.script, argv: plan.argv, env: plan.env, hashed, inputs, stdout: p.stdout || "",
+      // A guarded program checks this binding itself (run-guard.mts) and exits 64 outside this run.
+      ...(plan.spec.guarded ? { guard: guardBinding(plan.spec.script, [...(plan.spec.sub ?? []), ...plan.args], ctx.repo) } : {}),
+    },
     live: {},
   };
 }
 
-function runScript(ctx: Ctx, p: Record<string, string>, g: Gathered): Executed & { stdout?: string } {
+function runScript(ctx: Ctx, p: Record<string, string>, g: Gathered, run?: RunRow): Executed & { stdout?: string } {
   const { plan } = scriptPlan(ctx, p);
   if (!plan) return { ok: false, summary: "script spec vanished", result: {} };
-  const r = ctx.sys.run(plan.cmd, plan.argv, { cwd: plan.cwd, env: plan.env, timeoutMs: 6 * 3_600_000 });
+  const env = plan.spec.guarded && run ? { ...plan.env, ...guardEnv(run.validateReceiptDigest, ctx.audit.file) } : plan.env;
+  const r = ctx.sys.run(plan.cmd, plan.argv, { cwd: plan.cwd, env, timeoutMs: 6 * 3_600_000 });
   if (p.stdout) writeFileSync(p.stdout, r.stdout, { flag: "wx" });
   const outputs: Record<string, string> = {};
   for (const ref of plan.spec.outputs ?? []) {

@@ -180,6 +180,8 @@ test("pilot only: devices, URLs, tags", async () => {
   for (const f of ["deploy/ota-feed/scripts/publish-index.py", "android/desktop/pc-ab-device/updater-feed.py", "android/release-signing/manifest.mts"]) {
     assert.equal(programs[f], createHash("sha256").update(readFileSync(join(REPO_ROOT, f))).digest("hex"), f);
   }
+  // publish-index.py runs only inside this run: the receipt binds its path, SHA-256 and exact arguments.
+  assert.deepEqual(v.facts.guard, { program: "deploy/ota-feed/scripts/publish-index.py", programSha256: programs["deploy/ota-feed/scripts/publish-index.py"], argv: ["--withdraw", "--device", "customer_x86_64", "--incr", "1796450140"] });
   const dir = tmp(); const asset = join(dir, "x.zip"); writeFileSync(asset, "x");
   const u = await validate(ctx, "upload-release-asset", { tag: "awai-stable-1796450142", asset, build: "1796450142" });
   assert.ok(u.reasons.includes("tag-not-pilot-os-ota"));

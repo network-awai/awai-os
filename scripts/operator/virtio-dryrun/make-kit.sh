@@ -25,6 +25,10 @@
 # when they land.
 # Prints the tar's SHA-256 (the value the Job compares with KIT_SHA256).
 set -euo pipefail
+# Runs only inside its OSDK Action (host-ops.mts virtio-dryrun-*, item 1336): run-guard.mts checks the
+# executing run's receipt, this file's SHA-256 and these arguments, and refuses (64) otherwise.
+"${AWAI_OSDK_NODE:-node}" "$(dirname "$0")/../../../android/desktop/pc-ab-device/osdk/run-guard.mts" check \
+  --program scripts/operator/virtio-dryrun/make-kit.sh --file "$0" -- "$@" || exit 64
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../.." && pwd)

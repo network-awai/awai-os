@@ -98,15 +98,25 @@ Choose a collection path before the restart:
   [PXE operator instructions](../pxe-install/README.md). Serial can also be
   enabled in a lab boot configuration.
 
-On the live USB installer:
+On the live USB installer, the console steps run as one device-procedures
+Action. Validate it, then execute it with the receipt; it prints the exact
+console commands as a HumanStep, waits for `diagnostics.json` to appear on the
+support volume mounted on the operator host, and checks the export with
+`agent.py`'s own event schema:
 
 ```sh
-installer=/run/archiso/bootmnt/awai/installer/agent.py
-python3 "$installer" targets
-python3 "$installer" review nvme1n1
-umask 077
-python3 "$installer" export > /mnt/approved-support/diagnostics.json
+cd android/desktop/pc-ab-device/osdk
+node device-procedures.mts validate --procedure installer-console-diagnostics --target-disk nvme1n1 \
+  --support-mount /Volumes/awai-support --issue <AWAI-ID> --history /absolute/path/history
+node device-procedures.mts execute --run <run> --receipt <digest> --approval <ref> --history /absolute/path/history
 ```
+
+The console commands it shows are: set `installer` to the `agent.py` on the
+boot media, run its `targets` and `review` commands for the chosen NVMe
+device, set `umask 077`, and run its `export` command into `diagnostics.json`
+on the approved support volume. Do not move the support volume to the host
+until the export has finished. To check an export that is already on the host,
+run the Function `node device-procedures.mts function installer-diagnostics-verify --file /absolute/path/diagnostics.json`.
 
 `review` reports the target checks and identifies the media pins. Image
 verification and the fresh disk checks are performed by the installer before

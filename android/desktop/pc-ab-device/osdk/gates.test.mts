@@ -97,3 +97,18 @@ test("every .awai/ci.json step that names a gate names a registered ci gate", ()
     if (m) assert.ok(ids.has(m[1]), `${s.id} -> ${m[1]}`);
   }
 });
+
+test("a guarded gate gives its program a run row and the guard environment; the program refuses outside the run", () => {
+  const f = fixture();
+  try {
+    const guard = path.join(REPO_ROOT, "android/desktop/pc-ab-device/osdk/run-guard.mts");
+    writeFileSync(path.join(f.root, "t/kit.sh"), `set -euo pipefail\n"\${AWAI_OSDK_NODE:-node}" "${guard}" check --program t/kit.sh --file "$0" -- "$@" || exit 64\n[ "$1" = ok ]\n`);
+    const gates: Gate[] = [...f.gates, { id: "kit", kind: "action", runsOn: "gad", passthrough: true, guarded: true, description: "", programs: ["t/kit.sh"], steps: [{ argv: ["bash", "t/kit.sh"] }] }];
+    const v = validateGate({ gateId: "kit", args: ["ok"] }, f.root, gates);
+    assert.deepEqual([executeGate({ gateId: "kit", args: ["ok"] }, v.receiptDigest, f.root, gates).exitCode], [0]);
+    // Without the guarded flag the same program refuses: no run row, no receipt in its environment.
+    const bare = gates.map(g => (g.id === "kit" ? { ...g, guarded: false } : g));
+    const r = executeGate({ gateId: "kit", args: ["ok"] }, validateGate({ gateId: "kit", args: ["ok"] }, f.root, bare).receiptDigest, f.root, bare);
+    assert.deepEqual([r.ok, r.exitCode], [false, 64]);
+  } finally { f.done(); }
+});

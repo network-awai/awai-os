@@ -65,6 +65,10 @@
 # Usage:
 #   DRY_RUN=1 RELEASE_TYPE=userdebug AWAI_FEED_URL=.. AWAI_WITHOUT_APPS=1 bash build-inside.sh
 set -euo pipefail
+# Runs only inside its OSDK Action (host-ops.mts virtio-dryrun-*, item 1336): run-guard.mts checks the
+# executing run's receipt, this file's SHA-256 and these arguments, and refuses (64) otherwise.
+"${AWAI_OSDK_NODE:-node}" "$(dirname "$0")/../../../android/desktop/pc-ab-device/osdk/run-guard.mts" check \
+  --program scripts/operator/virtio-dryrun/build-inside.sh --file "$0" -- "$@" || exit 64
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
 BUILD_WORK_DIR=${BUILD_WORK_DIR:-/root/build}

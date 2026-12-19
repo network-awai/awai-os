@@ -16,6 +16,13 @@ import { pathToFileURL } from "node:url";
 import { gateCli, type Gate } from "./gates.mts";
 
 const P = "android/desktop/persistence", N = "android/desktop/netboot";
+// The pc-ab-device tools the virtio Job kit carries (make-kit.sh) and the Job runs (build-inside.sh, make-tf-disk.py):
+// their digests go into the receipt, and the guarded kit scripts start them only inside these Actions.
+const VIRTIO_KIT_TOOLS = [
+  "android/desktop/pc-ab-device/apply.py", "android/desktop/pc-ab-device/apply-shipping-debug-lockdown.py", "android/desktop/pc-ab-device/pc-firmware.py",
+  "android/desktop/pc-ab-device/updater-feed.py", "android/desktop/pc-ab-device/make-tf-disk.py", "android/desktop/pc-ab-device/install-product-efi.py",
+  "android/release-signing/prepare-target-files.py",
+];
 const nodeOp = (id: string, kind: "action" | "verifier", runsOn: Gate["runsOn"], program: string, description: string): Gate =>
   ({ id, kind, runsOn, passthrough: true, description, programs: [program], steps: [{ argv: ["node", program] }] });
 
@@ -42,11 +49,11 @@ export const HOST_OPS: Gate[] = [
   { id: "systemui-pin-recovery", kind: "action", runsOn: "lab-lan-host", passthrough: true, description: "Add or remove only the admitted SystemUI PIN RRO on a device in Recovery over adb (no format, flash, userdata or auth writes): --serial S --apk F --action add|remove", programs: ["android/systemui-pin/recovery.py"], steps: [{ argv: ["python3", "-I", "android/systemui-pin/recovery.py"] }] },
   // AWAI-4089 virtio dry-run Job kit (scripts/operator/virtio-dryrun); environment variables such as DRY_RUN and
   // RELEASE_TYPE pass through to the run, and each script keeps its own approval gate and dry-run default.
-  { id: "virtio-dryrun-make-kit", kind: "action", runsOn: "gad", passthrough: true, description: "Build the Job kit tarball from one commit with git archive: <commit> [output.tar.gz]", programs: ["scripts/operator/virtio-dryrun/make-kit.sh"], steps: [{ argv: ["bash", "scripts/operator/virtio-dryrun/make-kit.sh"] }] },
-  { id: "virtio-dryrun-build-inside", kind: "action", runsOn: "gad", passthrough: true, description: "lineage_virtio_x86_64 Job build procedure (prints the plan with DRY_RUN=1)", programs: ["scripts/operator/virtio-dryrun/build-inside.sh"], steps: [{ argv: ["bash", "scripts/operator/virtio-dryrun/build-inside.sh"] }] },
-  { id: "virtio-dryrun-job", kind: "action", runsOn: "gad", passthrough: true, description: "Render the VKE Job definition to stdout (prints only with DRY_RUN=1)", programs: ["scripts/operator/virtio-dryrun/virtio-job.sh"], steps: [{ argv: ["bash", "scripts/operator/virtio-dryrun/virtio-job.sh"] }] },
+  { id: "virtio-dryrun-make-kit", kind: "action", runsOn: "gad", passthrough: true, guarded: true, description: "Build the Job kit tarball from one commit with git archive: <commit> [output.tar.gz]", programs: ["scripts/operator/virtio-dryrun/make-kit.sh", ...VIRTIO_KIT_TOOLS], steps: [{ argv: ["bash", "scripts/operator/virtio-dryrun/make-kit.sh"] }] },
+  { id: "virtio-dryrun-build-inside", kind: "action", runsOn: "gad", passthrough: true, guarded: true, description: "lineage_virtio_x86_64 Job build procedure (prints the plan with DRY_RUN=1)", programs: ["scripts/operator/virtio-dryrun/build-inside.sh", ...VIRTIO_KIT_TOOLS], steps: [{ argv: ["bash", "scripts/operator/virtio-dryrun/build-inside.sh"] }] },
+  { id: "virtio-dryrun-job", kind: "action", runsOn: "gad", passthrough: true, guarded: true, description: "Render the VKE Job definition to stdout (prints only with DRY_RUN=1)", programs: ["scripts/operator/virtio-dryrun/virtio-job.sh"], steps: [{ argv: ["bash", "scripts/operator/virtio-dryrun/virtio-job.sh"] }] },
   // PXE install disk plan
-  { id: "pxe-install-generate-disk-plan", kind: "action", runsOn: "gad", passthrough: true, description: "Generate the PXE install disk plan from the recorded GPT", programs: ["android/desktop/pxe-install/generate-disk-plan.py"], steps: [{ argv: ["python3", "android/desktop/pxe-install/generate-disk-plan.py"] }] },
+  { id: "pxe-install-generate-disk-plan", kind: "action", runsOn: "gad", passthrough: true, description: "Generate the PXE install disk plan from the recorded GPT", programs: ["android/desktop/pxe-install/generate-disk-plan.py", "android/desktop/pc-ab-device/awai-pc-install.py"], steps: [{ argv: ["python3", "android/desktop/pxe-install/generate-disk-plan.py"] }] },
   // initrd payloads (never run on the host)
   { id: "netboot-initrd", kind: "payload", runsOn: "device-initrd", description: "BusyBox /init of the LAN netboot (read-only NBD export, temporary userdata)", programs: [`${N}/init.sh`], steps: [] },
   { id: "persistence-install-initrd", kind: "payload", runsOn: "device-initrd", description: "BusyBox /init of the PXE install profile and its bounded boot-log stream", programs: [`${P}/init-install.sh`, `${P}/stream-boot-log.sh`], steps: [] },
