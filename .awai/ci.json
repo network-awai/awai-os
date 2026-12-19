@@ -31,6 +31,11 @@
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
+          "id": "osdk-coverage",
+          "run": "node --test osdk-coverage.test.mts && node maturity.mts osdk-coverage --check osdk-coverage-baseline.json",
+          "workdir": "android/desktop/pc-ab-device/osdk"
+        },
+        {
           "id": "android-qa-scope",
           "run": "node scripts/ci/android-qa-scope.mts"
         },
