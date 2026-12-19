@@ -1,0 +1,4 @@
+{
+  "$schema": "https://schema.tauri.app/config/3",
+  "identifier": "network.awai.template"
+}

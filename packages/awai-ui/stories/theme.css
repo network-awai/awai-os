@@ -1,0 +1,7 @@
+/* Storybook uses the packaged @awai/ui tokens; JSON remains the source of truth. */
+.awai-storybook-root { color-scheme: light; }
+.awai-storybook-root[data-awai-theme="dark"] { color-scheme: dark; }
+.awai-storybook-root[data-awai-theme="hiru"] { color-scheme: light; }
+.awai-storybook-surface { background: var(--awai-background); color: var(--awai-text); }
+.awai-storybook-state { display: flex; flex-direction: column; gap: 12px; }
+.awai-storybook-state__label { font-size: .875rem; font-weight: 600; }
