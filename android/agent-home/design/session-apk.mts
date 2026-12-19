@@ -103,6 +103,29 @@ export function componentIssues(role:Role,tree:string,dex:string) {
   return issues;
 }
 
+// Release baseline, not an observation of the current installed state. The
+// pilot predates the session bridge, the turn activity and correlated failures.
+// op-2026-12-19-5a459ead, SYSTEM/build.prop ro.build.version.incremental=1796450143.
+export const pilot143 = {
+  incremental: "1796450143",
+  targetFilesSha256: "d3ce66d297b3294b6d2cb187adae7fb40632dbe0180c790824e28732745a3cc0",
+  packages: {
+    home:  {versionCode:24,   sha256:"a5982fe8e065cdb086d6dff2d64b9c3bacd8556e1eb059ec7c804ecf085afd63"},
+    agent: {versionCode:1004, sha256:"9ae3ae5a1ecc07197927fa685b37f9d80f0fd05f89f1882bc8d5a7923a5e9771"},
+    model: {versionCode:1000, sha256:"92203413174d7a24aed93cf6471c468936e40d7759ea58e12cff7b3c610fcd36"},
+  },
+} as const;
+
+// Applies to both ABIs. Updating a session build must advance all three roles
+// past this pilot, without assuming that a version number proves the IPC route.
+export function upgradeIssues(role:Role,versionCode:number,digest:string) {
+  const prior=pilot143.packages[role];
+  if (!Number.isSafeInteger(versionCode) || versionCode<1 || versionCode>2_100_000_000)
+    return ["invalid-version-code"];
+  if(digest===prior.sha256) return ["pilot-apk:"+pilot143.incremental];
+  return versionCode<=prior.versionCode ? ["requires-version-above:"+prior.versionCode] : [];
+}
+
 export function inspectApk(role:Role,apk:string,tools:string,abi:Abi){
   if(!roles.includes(role) || !["x86_64","arm64-v8a"].includes(abi)) throw Error("unknown role or ABI");
   if(!isAbsolute(apk) || !isAbsolute(tools) || !statSync(apk).isFile()) throw Error("absolute paths required");
@@ -114,6 +137,7 @@ export function inspectApk(role:Role,apk:string,tools:string,abi:Abi){
   const issues=componentIssues(role,xml,run("dexdump","-n",apk));
   const v=/^package: name='([^']+)' versionCode='(\d+)'/m.exec(badging);
   if(!v || v[1]!==publishers[role][1] || Number(v[2])<1 || /^package: .*\bsplit='/m.test(badging)) issues.push("package-version");
+  if(v) issues.push(...upgradeIssues(role,Number(v[2]),digest));
   const abis=Array.from((/^native-code:(.*)$/m.exec(badging)?.[1]??"").matchAll(/'([^']+)'/g),m=>m[1]);
   if((abis.length || role!=="home") && !abis.includes(abi)) issues.push("abi");
   try {

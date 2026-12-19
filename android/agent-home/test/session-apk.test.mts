@@ -107,12 +107,22 @@ test("a launcher-only lock is scoped, never proof of inference. Old or incomplet
 });
 
 import {packageAssessment} from "../design/experience-packages.mts";
-import {roles} from "../design/session-apk.mts";
+import {roles, pilot143, upgradeIssues} from "../design/session-apk.mts";
 test("package readiness is per ABI and cannot certify boot or real replies",()=>{
   const observedAt="2026-12-19T18:58:47Z";
   const checks=roles.map((role,i)=>({role,abi:"x86_64" as const,sha256:String(i).repeat(64),
-    abis:["x86_64"],versionCode:1,issues:[] as string[],compatible:true}));
+    abis:["x86_64"],versionCode:pilot143.packages[role].versionCode+1,issues:[] as string[],compatible:true}));
   const report={scope:"agent-home",compatible:true,checks};
+  for(const abi of ["x86_64","arm64-v8a"] as const){
+    const candidate=checks.map(c=>({...c,abi,abis:[abi]}));
+    const assessed=()=>packageAssessment({...report,checks:candidate},observedAt);
+    assert.equal(assessed()[0].fixture,"pass");
+    for(const c of candidate){
+      c.versionCode--;
+      assert.throws(assessed,/inconsistent/);
+      c.versionCode++;
+    }
+  }
   const pass=packageAssessment(report,observedAt);
   assert.deepEqual(pass.map(r=>r.fixture),["pass","unknown","unknown"]);
   assert.ok(pass.every(r=>r.product==="unknown"));
@@ -122,4 +132,14 @@ test("package readiness is per ABI and cannot certify boot or real replies",()=>
   assert.throws(()=>packageAssessment(report,observedAt));
   checks[1].compatible=false;
   assert.equal(packageAssessment({...report,compatible:false},observedAt)[0].fixture,"fail");
+});
+
+test("session preflight identifies pilot APKs, repacks, downgrades and invalid versions",()=>{
+  for(const role of roles){
+    const {versionCode:v,sha256}=pilot143.packages[role];
+    assert.deepEqual(upgradeIssues(role,v,sha256),["pilot-apk:1796450143"]);
+    for(const code of [v-1,v]) assert.deepEqual(upgradeIssues(role,code,"a".repeat(64)),["requires-version-above:"+v]);
+    for(const code of [0,NaN,1.5,2_100_000_001]) assert.deepEqual(upgradeIssues(role,code,sha256),["invalid-version-code"]);
+    assert.deepEqual(upgradeIssues(role,v+1,"b".repeat(64)),[]);
+  }
 });
