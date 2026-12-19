@@ -50,7 +50,8 @@ Android API level. Verify the archive digest against the Linux build receipt
 before extracting it. Pass the extracted `arm64-v8a` directory to the verifier.
 
 ```sh
-python3 android/avd/verify-on-mac.py /absolute/path/to/arm64-v8a .agent-output/mac-avd
+node android/desktop/pc-ab-device/osdk/gates.mts plan verify-on-mac -- /absolute/path/to/arm64-v8a .agent-output/mac-avd
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-on-mac --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 The verifier starts a fresh AVD with snapshots disabled and 3072 MiB of guest RAM

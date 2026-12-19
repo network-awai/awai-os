@@ -97,6 +97,28 @@ node build-ops.mts function coverage                         # before/after of e
   directly. `kvm/con.py` is retired (removed).
 - History: `--history DIR` or `AWAI_BUILD_HISTORY`; fleet Actions also need `AWAI_FLEET_HISTORY`.
 
+## Gates: every check through one Action (item 1336, decisions-gates)
+
+`gates.mts` holds every CI gate, verifier and audit program as a gate with a fixed program list.
+`.awai/ci.json` steps and the GitHub workflows call `node gates.mts ci <gate>`; runbooks call a verifier
+with `plan`, then `run` with the receipt digest `plan` printed:
+
+```sh
+node gates.mts list
+node gates.mts plan verify-pc-image -- /absolute/path/candidate.iso         # VALIDATE_ONLY: argv and program digests
+node gates.mts run verify-pc-image --receipt <receiptDigest> -- /absolute/path/candidate.iso   # VALIDATE_AND_EXECUTE
+node gates.mts ci bengoshi                                                  # both phases, fixed gates only
+```
+
+- No shell: each step runs with execFile semantics. A verifier passes its own arguments after `--`;
+  a `ci` gate takes none, and named parameters must match the gate's pattern.
+- The receipt binds the gate, the resolved argv and the SHA-256 of each program, so a changed program
+  or other arguments need a new `plan`. Receipts go to stderr (`--ledger FILE` appends them as JSONL).
+- Payload gates (`persistence-*-initrd`) are programs that run inside a device initrd. The host never
+  runs them; `plan` reports their digests for the image that carries them.
+- `runsOn` says where a gate can run. Gates for a Nix, KVM or Android SDK host run on demand there;
+  GitHub Actions is disabled for this repository, so the workflows only record the same gate calls.
+
 ## How a change is made
 
 1. `fleet-ops.mts` checks the action locally: primary keys, argument patterns, the operation state machine (`planned → admitted → running → done|failed`, `refused`), sequence numbers.

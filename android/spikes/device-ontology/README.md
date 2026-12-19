@@ -27,7 +27,8 @@ curl -fsS "$sdk/test/WrongType.java" -o .agent-output/sdk/WrongType.java
 ```
 
 ```sh
-bash android/spikes/device-ontology/check.sh "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platforms/android-36/android.jar"
+node android/desktop/pc-ab-device/osdk/gates.mts plan device-ontology-check -- "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platforms/android-36/android.jar"
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run device-ontology-check --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 試作内のネイティブ入口は、実 `HostActivity` のパッケージ ID と mode、および現在のプロセスユーザーを使って認可する。許可されたときだけ明示対象の PackageManager を 1 回読む。Yotei の Provider、APK 起動、外部ネットワーク、状態書き込みへの呼び出しはない。既存の APK ソース収集範囲の外に置き、外部から到達できる IPC や WebView メソッドは追加していない。
@@ -39,7 +40,8 @@ JVM の同じ認可入口で、Home の許可（64-bit の版）、Store の拒�
 [Kotoba Draft #1386](https://github.com/kotoba-lang/kotoba/pull/1386) の [fixture 固定コミット](https://github.com/kotoba-lang/kotoba/tree/ebd59f3b500e36069f82f60e649ed0d05228f16c/examples/device-app-ontology) を使用。schema は `device-app-ontology/schema/v0.1`、fixture は `device-app-ontology/fixture/v0.1`。6 ファイルの正確なバイト列を [SHA-256 一覧](fixture-sha256.txt) と照合する。原本を手元に用意した後、照会ランナーはディスク上の合成 JSON だけを読む。
 
 ```sh
-python3 -I android/spikes/device-ontology/check-fixture.py .agent-output/kotoba-fixture
+node android/desktop/pc-ab-device/osdk/gates.mts plan device-ontology-fixture -- .agent-output/kotoba-fixture
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run device-ontology-fixture --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 合成スナップショットの照会結果は、全レコード・順序・出典を含め manifest の期待値と比較した。4 個の snapshot/source CID はバイト列から再計算した。

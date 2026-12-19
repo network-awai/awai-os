@@ -87,7 +87,8 @@ export function isOperationScript(p: string, text: string): boolean {
   return false;
 }
 
-const GATE_RE = /(gate|check|verify|policy|audit|lint|validate)/i;
+/** A gate word as its own part of the file name (so "delegated" is not "gate"). */
+const GATE_RE = /(^|[-_.])(gate|check|verify|policy|audit|lint|validate)([-_.]|$)/i;
 const SIGN_RE = /(sign|\bkeys?\b|[-_]keys?[-_.]|avb|vbmeta|\bcert|keystore|apksigner|\bop read\b)/i;
 const OTA_RE = /(\bota\b|ota[-_]|publish|\bfeed\b|pointer|catalog|fdroid|release-run|wrangler|\bb2 )/i;
 const DEVICE_RE = /(\badb\b|fastboot|\bssh\b|\bscp\b|qmp|\bkvm\b|qemu|cuttlefish|launch_cvd|\bcvd\b|\bflash|\bdd\b|efibootmgr|virsh|scrcpy|\bdevices?\b|[-_]device[-_.]|\bunit\b)/i;
@@ -118,6 +119,8 @@ export function commandWord(line: string): string | undefined {
     if (!m) break;
     s = s.slice(m[0].length);
   }
+  // A line that only assigns a variable runs nothing.
+  if (/^[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s*(?:#.*)?$/.test(s)) return undefined;
   const w = s.match(/^\S+/)?.[0];
   if (!w || w.startsWith("#")) return undefined;
   // Installing the package's own dependencies is setup, not an operation.
@@ -131,7 +134,7 @@ export interface Cmd { path: string; line: number; text: string; workdir?: strin
 export function docCommands(p: string, md: string): Cmd[] {
   const out: Cmd[] = [];
   const home = p.startsWith(`${OSDK_DIR}/`) ? OSDK_DIR : undefined;
-  let fence: string | undefined, lang = "", cont: Cmd | undefined, workdir = home;
+  let fence: string | undefined, lang = "", cont: Cmd | undefined, workdir = home, skipCont = false;
   md.split("\n").forEach((raw, i) => {
     const f = raw.match(/^\s*(```+|~~~+)\s*([\w-]*)/);
     if (f && (!fence || raw.trim().startsWith(fence))) {
@@ -142,8 +145,9 @@ export function docCommands(p: string, md: string): Cmd[] {
     const cd = raw.trim().replace(/^[$%>]\s+/, "").match(/^cd\s+(\S+)/);
     if (cd) workdir = /pc-ab-device\/osdk\/?$/.test(cd[1]) ? OSDK_DIR : undefined;
     if (cont) { cont.text += " " + raw.trim().replace(/\\$/, ""); if (!/\\\s*$/.test(raw)) cont = undefined; return; }
+    if (skipCont) { if (!/\\\s*$/.test(raw)) skipCont = false; return; }
     const w = commandWord(raw);
-    if (!w || TRIVIAL.has(w)) return;
+    if (!w || TRIVIAL.has(w)) { if (/\\\s*$/.test(raw)) skipCont = true; return; }
     if (lang === "console" && !/^\s*[$%#]\s/.test(raw)) return; // console output, not a command
     const c: Cmd = { path: p, line: i + 1, text: raw.trim().replace(/\\$/, "").trim(), workdir, doc: true };
     out.push(c);
@@ -178,14 +182,15 @@ export function workflowCommands(p: string, yml: string): Cmd[] {
     const push = (t: string, n: number) => { const w = commandWord(t); if (w && !TRIVIAL.has(w)) out.push({ path: p, line: n + 1, text: t.trim(), workdir }); };
     if (/^[|>][-+]?\s*$/.test(m[2])) {
       const ind = m[1].length;
-      let cont: Cmd | undefined;
+      let cont: Cmd | undefined, skip = false;
       for (let k = i + 1; k < lines.length; k++) {
         const l = lines[k];
         if (l.trim() && l.search(/\S/) <= ind) break;
         if (cont) { cont.text += " " + l.trim().replace(/\\$/, ""); if (!/\\\s*$/.test(l)) cont = undefined; continue; }
+        if (skip) { if (!/\\\s*$/.test(l)) skip = false; continue; }
         const before = out.length;
         push(l.replace(/\\\s*$/, ""), k);
-        if (out.length > before && /\\\s*$/.test(l)) cont = out[out.length - 1];
+        if (/\\\s*$/.test(l)) { if (out.length > before) cont = out[out.length - 1]; else skip = true; }
       }
     } else push(m[2], i);
     workdir = undefined;
