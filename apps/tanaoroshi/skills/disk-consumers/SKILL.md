@@ -9,7 +9,7 @@ Issue AWAI-4393. Node is `/opt/homebrew/opt/node@24/bin/node`. Run from `apps/ta
 
 ## Where things belong
 
-Every consumer carries a `zone` from the placement rules (`supervisor/placement.mts` `FOLDER_ZONES`, the same rules the worktree-finish skill lists). Task worktrees go to `~/github/wt/<agent>/<task>` on a Mac and to `/home/gad/github/workspaces/<agent>/<task>` on gad; VM images and build output belong inside the owning task folder, not at a host root; evidence goes to `~/github/workspaces/worktree-evidence/<repo>/<task>`. `~/orca/workspaces` and `/home/gad/workspaces` are legacy zones and `/home/gad/awai-desktop-*` is protected. `node supervisor/placement.mts classify <host> <path> [kind]` says the zone and verdict of one path, and `node supervisor/placement.mts report` the migrate candidates. The operations `placement`, `classify-consumer` and `decide-consumer` (`operations/tanaoroshi.mts`) give the same answers to the Itonami app; use them, not a script of your own. Create and remove worktrees only with `placement.mts create` and `supervisor.mts finish` or `collect`.
+Every consumer carries a `zone` from the placement rules (`supervisor/placement.mts` `FOLDER_ZONES`, the same rules the worktree-finish skill lists). Task worktrees go to `~/github/wt/<agent>/<task>` on a Mac and to `/home/gad/github/workspaces/<agent>/<task>` on gad; VM images and build output belong inside the owning task folder, not at a host root; evidence goes to `~/github/workspaces/worktree-evidence/<repo>/<task>`. `~/orca/workspaces` and `/home/gad/workspaces` are legacy zones and `/home/gad/awai-desktop-*` is protected. `node supervisor/placement.mts classify <host> <path> [kind]` says the zone and verdict of one path, and `node supervisor/placement.mts report` the migrate candidates. The operations `placement`, `shipPlan`, `shipState`, `cleanupPlan`, `classify-consumer` and `decide-consumer` (`operations/tanaoroshi.mts`) give the same answers to the Itonami app; use them, not a script of your own. Create, push, open a PR for and finish worktrees only through `create-worktree`, `push-worktree-branch`, `open-worktree-pr` and `finish-worktree`/`collect`; never run `git push`, `gh pr create` or `gh pr merge` by hand.
 
 ## Targets
 
@@ -36,7 +36,7 @@ Both print JSON. The full snapshot is `~/Library/Application Support/network.ito
 
 ## Remove by hand (safe: true only), in this order
 
-1. Worktrees, stashes and branches: `node supervisor/supervisor.mts collect --apply`, then the worktree-finish skill. Run `git fetch --prune` and a dry run of `git worktree prune` first. Never prune metadata of a worktree on a volume that is not mounted.
+1. Worktrees, stashes and branches: `node supervisor/supervisor.mts collect --apply`, then the worktree-finish skill. Use `cleanupPlan` to see which finished worktrees `finish-worktree` may consider; the supervisor refreshes facts before each removal. Never prune metadata of a worktree on a volume that is not mounted.
 2. Regenerable caches and build output: `pnpm store prune`, `brew cleanup`, `npm cache clean --force`, `nix-collect-garbage` (without `-d`), `docker builder prune -f`, Xcode DerivedData, and `~/Library/Caches` of apps that are not running.
 3. `~/.gitlibs/libs/<lib>/<sha>`: first check that every commit is in its mirror (`git -C <gitdir without /worktrees/...> cat-file -e <sha>^{commit}`), that no process has it open, and that `git status` is clean. Then remove it, run `git worktree prune` in each mirror, and delete the `.cpcache` folders that name it.
 
@@ -57,7 +57,7 @@ The local branch name then goes too; the branch and any open PR stay on GitHub. 
 
 Evidence (`.agent-output/`) is never deleted. When it is all that is left in a shipped worktree, `collect` moves it to `~/github/workspaces/worktree-evidence/` with SHA-256 sums checked after the move, then removes the worktree. Key material and unreadable files stay where they are.
 
-On the other hosts the probe calls a folder shipped only when every repository in it has no commit outside the remotes and no detached HEAD outside the default branch. It must also have no change (untracked files count), no stash and no file outside a repository. Anything else is unique work: push it to a branch first (`ship`), or keep it.
+On the other hosts the probe calls a folder shipped only when every repository in it has no commit outside the remotes and no detached HEAD outside the default branch. It must also have no change (untracked files count), no stash and no file outside a repository. Anything else is unique work: push it through `push-worktree-branch`, or keep it.
 
 ## Never
 
