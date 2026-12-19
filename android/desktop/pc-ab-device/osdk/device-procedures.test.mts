@@ -1,6 +1,6 @@
 // Tests of device-procedures.mts (codex:osdk-device-ops): target classes, parameter allowlists, VALIDATE_ONLY ->
-// VALIDATE_AND_EXECUTE receipts bound to scripts and device facts, DeviceActionRun audit rows, and the capture-device
-// guard. Fakes only: nothing here reaches adb, a device, the network or an OSDK server.
+// VALIDATE_AND_EXECUTE receipts bound to scripts and device facts, DeviceActionRun audit rows, and the fleet server
+// procedures. Fakes only: nothing here reaches adb, a device, the network or an OSDK server.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { seed, type DeviceSeed } from "./device-ops.mts";
 import {
-  DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, admittedRun, classOf, cli, execute, realPort, runFunction, validate,
+  DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, classOf, cli, execute, realPort, runFunction, validate,
   type ProcedurePort, type Step,
 } from "./device-procedures.mts";
 import { FleetError, Journal, act, main as fleetMain, type Writer } from "./fleet-ops.mts";
@@ -26,6 +26,7 @@ const fakePort = (calls: Step[], out: (s: Step) => string = () => "", scripts: R
   run: (s) => (calls.push(s), { ok: true, status: 0, stdout: out(s), stderr: "" }),
   sha256File: (p) => scripts[p] ?? "a".repeat(64),
   readFile: (p) => (p.endsWith(".sh") ? "# Do not edit; change the fleet file and regenerate.\n" : undefined),
+  spawnDetached: (st) => (calls.push(st), { ok: true, pid: 4242, detail: "started pid 4242" }),
 });
 
 async function withDevice(device: Record<string, unknown> = {}, adb: "confirmed" | "unavailable" = "confirmed") {
@@ -140,10 +141,10 @@ test("targets and parameters fail closed", async () => {
   await refused("device-ontology-probe-run", "127.0.0.1:6520", {}, /target-class-not-allowed:local-vm/);
   await refused("store-scheduler-instrumentation", "emulator-5554", { api: "33; reboot" }, /param:api/);
   await refused("nearby-probe-op", "emulator-5554", { op: "wipe" }, /param-not-allowed:op=wipe/);
-  await refused("verify-vm-install", "emulator-5554", { "build-report": "../../etc/passwd" }, /param:build-report/);
+  await refused("qa-device-run", "emulator-5574", { mode: "owned-emulator", manifest: "../../etc/passwd", model: "/q.gguf" }, /param:manifest/);
   await refused("qa-device-run", "emulator-5574", { mode: "physical-6600h", manifest: "/m.json", model: "/q.gguf" }, /physical-6600h-needs-device/);
   await refused("store-install-permission", "emulator-5554", { extra: "1" }, /unknown-param:extra/);
-  await refused("device-ontology-check", "emulator-5554", {}, /target-class-not-allowed:emulator/);
+  await refused("device-ontology-probe-build", "emulator-5554", {}, /target-class-not-allowed:emulator/);
   await refused("home-role", "emulator-5554", {}, /read-only-procedure-is-a-function/);
   await refused("no-such", "emulator-5554", {}, /unknown-procedure/);
 });
@@ -162,28 +163,6 @@ test("a state-changing procedure on a device refuses while update_engine is not 
   await assert.rejects(execute({ ...ctx, writer: ok, history: ok.dir }, v2.runId, v2.receipt, "owner:test"), /validate-receipt-missing-or-stale/);
 });
 
-test("capture-device is handed the executing run and receipt, and admittedRun accepts only that", async () => {
-  const w = await withDevice();
-  const calls: Step[] = [];
-  const port = fakePort(calls);
-  port.run = (s) => {
-    calls.push(s);
-    assert.equal(admittedRun(String(s.env?.AWAI_FLEET_HISTORY), String(s.env?.AWAI_DEVICE_PROCEDURE_RUN), String(s.env?.AWAI_DEVICE_PROCEDURE_RECEIPT), "capture-device-checkpoint"), true);
-    return { ok: true, status: 0, stdout: "{}", stderr: "" };
-  };
-  const ctx = { writer: w, port, now: () => at(5), history: w.dir };
-  const v = await validate(ctx, "capture-device-checkpoint", ENDPOINT, DEVICE, { keychain: "/opt/kc", out: "/tmp/new-out" }, { runId: "cap-1" });
-  assert.equal(v.decision, "allow-validate-only");
-  assert.equal(admittedRun(w.dir, "cap-1", v.receipt, "capture-device-checkpoint"), false); // validated, not executing
-  const r = await execute(ctx, "cap-1", v.receipt, "owner:test");
-  assert.equal(r.state, "done");
-  assert.equal(calls[0].args[0], "android/desktop/persistence/capture-device.mjs");
-  assert.equal(admittedRun(w.dir, "cap-1", v.receipt, "capture-device-checkpoint"), false); // done, no longer executing
-  // the script's own guard (inline, same journal rule) is present
-  const script = readFileSync(path.join(REPO_ROOT, "android/desktop/persistence/capture-device.mjs"), "utf8");
-  assert.match(script, /AWAI_DEVICE_PROCEDURE_RECEIPT/);
-  assert.match(script, /procedure:capture-device-checkpoint/);
-});
 
 test("CLI: list, and execute without a history refuses", async () => {
   const list = (await cli(["list"], { port: fakePort([]) })) as Array<{ name: string; kind: string }>;
@@ -194,4 +173,35 @@ test("CLI: list, and execute without a history refuses", async () => {
   try {
     await assert.rejects(cli(["validate", "--procedure", "store-install-permission", "--serial", "emulator-5554"], { port: fakePort([]) }), (e: unknown) => e instanceof FleetError && /history/.test((e as Error).message));
   } finally { if (saved !== undefined) process.env.AWAI_FLEET_HISTORY = saved; }
+});
+
+test("fleet server: start is an Action (detached, fixed argv, no shell); status, device file and probe are Functions", async () => {
+  const w = writer();
+  const calls: Step[] = [];
+  const ctx = { writer: w, port: fakePort(calls, () => "{}"), now: () => at(0), history: w.dir };
+  const p = { fleet: "android/desktop/pc-ab-device/devices/fleets/7735hs-fleet-1.json", state: "/srv/fleet/state", images: "/srv/fleet/images", listen: "10.10.10.22:8777", log: "/srv/fleet/server.log" };
+  const v = await validate(ctx, "fleet-server-start", undefined, undefined, p, { runId: "fleet-1" });
+  assert.equal(v.decision, "allow-validate-only");
+  assert.deepEqual(Object.keys(v.scripts).sort(), ["android/desktop/pc-ab-device/gen-device-json.py", "android/desktop/pc-ab-device/lab/fleet-server.py"]);
+  const r = await execute(ctx, "fleet-1", v.receipt, "owner:test");
+  assert.equal(r.state, "done");
+  assert.equal(calls[0].detachedLog, "/srv/fleet/server.log");
+  assert.deepEqual(calls[0].args.slice(0, 3), ["-I", "android/desktop/pc-ab-device/lab/fleet-server.py", p.fleet]);
+  const bad = await validate(ctx, "fleet-server-start", undefined, undefined, { ...p, fleet: "/etc/fleet.json", "pxe-pid": "/run/d.pid" });
+  assert.match(bad.reasons.join(","), /param:fleet/);
+  const bad2 = await validate(ctx, "fleet-server-start", undefined, undefined, { ...p, "pxe-pid": "/run/d.pid" });
+  assert.match(bad2.reasons.join(","), /pxe-pid-needs-pxe-hosts/);
+
+  const st = runFunction({ port: fakePort(calls, () => "[]") }, "fleet-server-status", undefined, undefined, { listen: "10.10.10.22:8777" });
+  assert.equal(st.ok, true);
+  assert.deepEqual(calls[calls.length - 1].args, ["-fsS", "--max-time", "10", "http://10.10.10.22:8777/status"]);
+  assert.throws(() => runFunction({ port: fakePort([]) }, "fleet-server-status", undefined, undefined, { listen: "evil.example:80" }), /param:listen/);
+
+  runFunction({ port: fakePort(calls) }, "unit-device-json", undefined, undefined, { probe: "/tmp/u.probe.json", id: "7735hs-new", reference: "android/desktop/pc-ab-device/devices/7735hs-609cbf.json" });
+  assert.equal(calls[calls.length - 1].args[1], "android/desktop/pc-ab-device/gen-device-json.py");
+  assert.throws(() => runFunction({ port: fakePort([]) }, "unit-device-json", undefined, undefined, { probe: "/tmp/u.json", id: "x1", reference: "android/desktop/pc-ab-device/devices/a.json", lan: "10.10.10.31/24" }), /installer-from-and-lan-go-together/);
+
+  runFunction({ port: fakePort(calls) }, "probe-unit-tree", undefined, undefined, { "probe-root": "/tmp/fake-tree" });
+  assert.deepEqual(calls[calls.length - 1].env, { PROBE_ROOT: "/tmp/fake-tree" });
+  assert.throws(() => runFunction({ port: fakePort([]) }, "probe-unit-tree", undefined, undefined, {}), /missing-param:probe-root/);
 });

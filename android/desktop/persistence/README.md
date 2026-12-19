@@ -91,8 +91,8 @@ JSON record and refuses to overwrite an existing one.
 5. **Restore the checkpoint into the new images.** *Not scripted in this
    repository*: the restore used a one-time rewrap with private keys. Check
    the staged result with
-   `node android/desktop/persistence/verify-staged.mjs <state-before.json> <out.json>`
-   (peer markers and encrypted-file digests only). The restore also writes the
+   `node android/desktop/pc-ab-device/osdk/gates.mts plan persistence-verify-staged -- <state-before.json> <out.json>`,
+   then `run` with its receipt (peer markers and encrypted-file digests only). The restore also writes the
    `restore-complete.v1` marker naming the checkpoint; `verify-images.sh`
    refuses to boot unless it matches the pinned text exactly.
 6. **Build and serve the artifacts.**
@@ -110,13 +110,14 @@ JSON record and refuses to overwrite an existing one.
    `node android/desktop/persistence/collect-boot-log.mjs <log>`. Watch
    `http://10.77.0.2:18092/` for the boot stage.
 8. **Accept.**
-   - `state-audit.mjs 10.77.0.2:5555 <first.json>` records the mounts and the
+   - The `persistence-state-audit` gate with `-- 10.77.0.2:5555 <first.json>`
+     (`gates.mts plan`, then `run` with its receipt) records the mounts and the
      preview apps' peer identities and WNFS file digests.
-   - Reboot, then run `state-audit.mjs 10.77.0.2:5555 <second.json> <first.json>`.
+   - Reboot, then run the same gate with `-- 10.77.0.2:5555 <second.json> <first.json>`.
      It requires a new boot ID, persistent ext4 `/data` and `/metadata`, and
      unchanged identities and files.
-   - `verify-native-peers.mjs <first.json> <playwright-module> <out.json>`
-     checks each app's real native peer identity.
+   - The `persistence-verify-native-peers` gate with
+     `-- <first.json> <playwright-module> <out.json>` checks each app's real native peer identity.
    - Repeat the disk witness against the first record.
 
 ## Recovery and rollback
@@ -176,7 +177,8 @@ checks the existing NVMe guard limits and uses the observed 512-byte sector
 count to capture both ends of the disk. With `awai.disk_audit_report=1` it
 serves the audit report from RAM on the isolated direct LAN.
 
-Run `python3 collect-gpt-audit.py http://10.77.0.2:18092 audit.json` from the
+Run `node android/desktop/pc-ab-device/osdk/gates.mts plan persistence-gpt-audit -- http://10.77.0.2:18092 audit.json`,
+then `run` with its receipt, from the
 operator workstation. The collector checks the reported disk size against
 both GPT headers and validates both GPT CRCs, both partition arrays, and the
 pre/post capture hashes. The output includes partition bounds and free LBA

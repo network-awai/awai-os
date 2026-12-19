@@ -26,15 +26,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Allow this job to use KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
-            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+        run: node android/desktop/pc-ab-device/osdk/gates.mts ci runner-kvm-access
       - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
-      - name: Check (same script you can run on a Nix + KVM host)
-        run: bash scripts/ci/sanka-vm-gate.sh
+      - name: Sanka VM gate through gates.mts (the same gate runs on a Nix + KVM host)
+        run: node android/desktop/pc-ab-device/osdk/gates.mts ci sanka-vm
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

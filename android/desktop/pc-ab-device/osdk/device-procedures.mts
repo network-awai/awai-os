@@ -10,6 +10,8 @@
 //                                node device-procedures.mts execute  --run RUN_ID --receipt DIGEST --approval REF
 //   Catalog                      node device-procedures.mts list
 //
+// Gate scripts (verify-vm.py, the device-ontology check.sh / check-fixture.py) run through gates.mts (decisions-gates).
+//
 // Rules (device-operations-policy.mts, same version as device-ops.mts):
 //   - a procedure is a fixed list of argument vectors (no shell strings); its parameters are checked against fixed
 //     patterns and allowlists before anything runs;
@@ -22,11 +24,9 @@
 //     VMs; any other serial is a registered Device (--device) whose wifi-adb or wired-adb path a Function confirmed
 //     within 30 minutes at exactly that endpoint. A state-changing procedure on a Device also needs a fresh readback
 //     and update_engine idle, so it never runs while an OTA is being applied;
-//   - scripts that act on a device by themselves (capture-device.mjs) refuse to run without the executing run and
-//     receipt this module hands them.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEVICE_OPS_POLICY, MAX_FACT_AGE_MS, controlPathsAvailable, factsOf } from "./device-ops.mts";
@@ -46,6 +46,10 @@ const RE = {
   emulator: /^emulator-\d{4,5}$/,
   localVm: /^(127\.0\.0\.1|localhost):\d{1,5}$/,
   text: /^[^\n\r]{1,500}$/,
+  absPath: /^\/(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9_./+@-]{1,400}$/,
+  hostPort: /^(\d{1,3}\.){3}\d{1,3}:\d{1,5}$/,
+  fleetFile: /^android\/desktop\/pc-ab-device\/devices\/fleets\/[a-z0-9][a-z0-9-]{0,62}\.json$/,
+  deviceFile: /^android\/desktop\/pc-ab-device\/devices\/[a-z0-9][a-z0-9-]{0,62}\.json$/,
   /** Repository-relative or absolute path without `..` segments or shell metacharacters. */
   path: /^(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9_./+@-]{1,400}$/,
 };
@@ -57,7 +61,8 @@ export function classOf(serial: string): TargetClass {
   return "device";
 }
 
-export type Step = { cmd: string; args: string[]; env?: Record<string, string>; timeoutMs?: number; expect?: RegExp };
+/** detachedLog: start the process detached (a server), its output to this new file; the step returns its pid. */
+export type Step = { cmd: string; args: string[]; env?: Record<string, string>; timeoutMs?: number; expect?: RegExp; detachedLog?: string };
 type Param = { re: RegExp; required?: boolean; allowed?: readonly string[] };
 export type Target = { class: TargetClass; serial?: string; deviceId?: string };
 export type Procedure = {
@@ -77,12 +82,11 @@ const instrumentOk = /INSTRUMENTATION_CODE: -1/;
 const pathParam = (required = true): Param => ({ re: RE.path, required });
 
 const SCRIPTS = {
-  verifyVm: "android/desktop/verify-vm.py",
-  ontologyCheck: "android/spikes/device-ontology/check.sh",
-  ontologyFixture: "android/spikes/device-ontology/check-fixture.py",
   ontologyProbeBuild: "android/spikes/device-ontology/build-android-probe.py",
   qaDevice: "android/test/run-qa-device.mjs",
-  captureDevice: "android/desktop/persistence/capture-device.mjs",
+  fleetServer: "android/desktop/pc-ab-device/lab/fleet-server.py",
+  deviceJson: "android/desktop/pc-ab-device/gen-device-json.py",
+  probeUnit: "android/desktop/pc-ab-device/probe-unit.sh",
 } as const;
 
 /**
@@ -131,19 +135,9 @@ export const PROCEDURES: Record<string, Procedure> = {
     effect: "read-only", targets: ANY_ADB, purpose: "Agent access LeaseOverlayService state (no keys, codes or addresses)",
     steps: (_p, t) => [adbS(t, "shell", "dumpsys", "activity", "service", "network.awai.agentaccess/.LeaseOverlayService")],
   },
-  "verify-vm": {
-    effect: "read-only", targets: VMS, purpose: "Inspect an explicit Android VM (verify-vm.py without --install)", scripts: [SCRIPTS.verifyVm],
-    params: { adb: { re: RE.path } },
-    steps: (p, t) => [{ cmd: "python3", args: [SCRIPTS.verifyVm, "--adb", p.adb ?? "adb", "--serial", String(t.serial)], timeoutMs: 300_000 }],
-  },
   "nearby-probe-log": {
     effect: "read-only", targets: ANY_ADB, purpose: "The nearby probe's AwaiProbe log lines (logcat dump, not a stream)",
     steps: (_p, t) => [adbS(t, "logcat", "-d", "-s", "AwaiProbe:I")],
-  },
-  "device-ontology-fixture-check": {
-    effect: "read-only", targets: ["host"], purpose: "Offline Kotoba device-app-ontology v0.1 fixture check", scripts: [SCRIPTS.ontologyFixture],
-    params: { dir: pathParam() },
-    steps: (p) => [{ cmd: "python3", args: ["-I", SCRIPTS.ontologyFixture, p.dir], timeoutMs: 120_000 }],
   },
   "installer-autorun": {
     effect: "read-only", targets: ["host"], purpose: "One fleet installer autorun script (path, SHA-256, generated header); the PXE Actions serve it",
@@ -157,11 +151,6 @@ export const PROCEDURES: Record<string, Procedure> = {
     params: { api: { re: /^\d{2}$/, required: true } },
     steps: (p, t) => [{ ...adbS(t, "shell", "am", "instrument", "-w", "-e", "disposable", "true", "-e", "api", p.api, "network.awai.tests/.StoreSchedulerInstrumentation"), timeoutMs: 600_000, expect: instrumentOk }],
   },
-  "verify-vm-install": {
-    effect: "state-changing", targets: VMS, purpose: "verify-vm.py --install: install this task's verified APKs on an explicit Android VM", scripts: [SCRIPTS.verifyVm],
-    params: { adb: { re: RE.path }, "build-report": pathParam() },
-    steps: (p, t) => [{ cmd: "python3", args: [SCRIPTS.verifyVm, "--adb", p.adb ?? "adb", "--serial", String(t.serial), "--build-report", p["build-report"], "--install"], timeoutMs: 900_000 }],
-  },
   "store-install-permission": {
     effect: "state-changing", targets: ANY_ADB, purpose: "Allow REQUEST_INSTALL_PACKAGES for network.awai.store (runbook §7 step 1)",
     steps: (_p, t) => [adbS(t, "shell", "appops", "set", "network.awai.store", "REQUEST_INSTALL_PACKAGES", "allow")],
@@ -172,11 +161,6 @@ export const PROCEDURES: Record<string, Procedure> = {
       { cmd: "curl", args: ["-fsS", "--proto", "=https", "--create-dirs", `${DEVICE_ONTOLOGY_SDK.base}/${f.from}`, "-o", f.to], timeoutMs: 120_000 },
       ...("sha256" in f ? [{ cmd: "sha256-check", args: [f.to, f.sha256] }] : []),
     ]),
-  },
-  "device-ontology-check": {
-    effect: "state-changing", targets: ["host"], purpose: "JVM authorization check of the device-ontology spike, and with an android.jar the SDK 36 compile", scripts: [SCRIPTS.ontologyCheck],
-    params: { "android-jar": pathParam(false) },
-    steps: (p) => [{ cmd: "bash", args: [SCRIPTS.ontologyCheck, ...(p["android-jar"] ? [p["android-jar"]] : [])], timeoutMs: 600_000 }],
   },
   "device-ontology-probe-build": {
     effect: "state-changing", targets: ["host"], purpose: "Build the Home and Yotei fixture probe APKs into .agent-output/ontology-probe", scripts: [SCRIPTS.ontologyProbeBuild],
@@ -224,12 +208,34 @@ export const PROCEDURES: Record<string, Procedure> = {
         ...(p["boot-route"] ? [`--boot-route=${p["boot-route"]}`] : []), ...(p["boot-manifest"] ? [`--boot-manifest=${p["boot-manifest"]}`] : [])],
     }],
   },
-  "capture-device-checkpoint": {
-    effect: "state-changing", targets: ["device"], purpose: "Encrypted /data + /metadata checkpoint of the fixed 6600H desktop (framework stopped and restarted)", scripts: [SCRIPTS.captureDevice],
-    params: { keychain: pathParam(), out: pathParam() },
-    steps: (p, t, run) => [{
-      cmd: "node", timeoutMs: 1_200_000, args: [SCRIPTS.captureDevice, String(t.serial), p.keychain, p.out],
-      env: run ? { AWAI_DEVICE_PROCEDURE_RUN: run.runId, AWAI_DEVICE_PROCEDURE_RECEIPT: run.receipt, AWAI_FLEET_HISTORY: run.history } : {},
+  "fleet-server-status": {
+    effect: "read-only", targets: ["host"], purpose: "Every fleet unit with its last step, from the fleet server's /status (read only)",
+    params: { listen: { re: RE.hostPort, required: true } },
+    steps: (p) => [{ cmd: "curl", args: ["-fsS", "--max-time", "10", `http://${p.listen}/status`], timeoutMs: 20_000 }],
+  },
+  "unit-device-json": {
+    effect: "read-only", targets: ["host"], purpose: "Render a new unit's device file from its probe (gen-device-json.py, printed for review; writes nothing)", scripts: [SCRIPTS.deviceJson],
+    params: { probe: pathParam(), id: { re: RE.id, required: true }, reference: { re: RE.deviceFile, required: true }, "installer-from": { re: /^android\/desktop\/pc-ab-device\/devices\/[a-z0-9-]{1,63}\.json:[a-z0-9-]{1,63}$/ }, lan: { re: /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/ } },
+    check: (p) => (!!p["installer-from"] !== !!p.lan ? ["installer-from-and-lan-go-together"] : []),
+    steps: (p) => [{ cmd: "python3", args: ["-I", SCRIPTS.deviceJson, p.probe, "--id", p.id, "--reference", p.reference, ...(p["installer-from"] ? ["--installer-from", p["installer-from"], "--lan", p.lan] : [])], timeoutMs: 60_000 }],
+  },
+  "probe-unit-tree": {
+    effect: "read-only", targets: ["host"], purpose: "probe-unit.sh against a captured sysfs/proc tree (PROBE_ROOT); on a unit it runs from the installer autorun", scripts: [SCRIPTS.probeUnit],
+    params: { "probe-root": { re: RE.absPath, required: true }, disk: { re: /^(nvme\d+n\d+|sd[a-z])$/ } },
+    steps: (p) => [{ cmd: "sh", args: [SCRIPTS.probeUnit], env: { PROBE_ROOT: p["probe-root"], ...(p.disk ? { PROBE_DISK: p.disk } : {}) }, timeoutMs: 60_000 }],
+  },
+  "fleet-server-start": {
+    effect: "state-changing", targets: ["host"], purpose: "Start the factory LAN fleet server (lab/fleet-server.py) detached on this host; it writes only its --state directory",
+    scripts: [SCRIPTS.fleetServer, SCRIPTS.deviceJson],
+    params: {
+      fleet: { re: RE.fleetFile, required: true }, state: { re: RE.absPath, required: true }, images: { re: RE.absPath, required: true },
+      listen: { re: RE.hostPort, required: true }, "pxe-hosts": { re: RE.absPath }, "pxe-pid": { re: RE.absPath }, log: { re: RE.absPath, required: true },
+    },
+    check: (p) => (p["pxe-pid"] && !p["pxe-hosts"] ? ["pxe-pid-needs-pxe-hosts"] : []),
+    steps: (p) => [{
+      cmd: "python3", detachedLog: p.log,
+      args: ["-I", SCRIPTS.fleetServer, p.fleet, "--state", p.state, "--images", p.images, "--listen", p.listen,
+        ...(p["pxe-hosts"] ? ["--pxe-hosts", p["pxe-hosts"]] : []), ...(p["pxe-pid"] ? ["--pxe-pid", p["pxe-pid"]] : [])],
     }],
   },
 };
@@ -245,6 +251,8 @@ export type ProcedurePort = {
   /** SHA-256 of a repository file, or undefined when it is missing. */
   sha256File(repoPath: string): string | undefined;
   readFile(repoPath: string): string | undefined;
+  /** Starts a detached process (a server) with its output in a new log file; returns its pid. */
+  spawnDetached(step: Step): { ok: boolean; pid?: number; detail: string };
 };
 
 export const realPort = (root = REPO_ROOT): ProcedurePort => ({
@@ -262,6 +270,15 @@ export const realPort = (root = REPO_ROOT): ProcedurePort => ({
   },
   sha256File(p) { try { return createHash("sha256").update(readFileSync(path.join(root, p))).digest("hex"); } catch { return undefined; } },
   readFile(p) { try { return readFileSync(path.join(root, p), "utf8"); } catch { return undefined; } },
+  spawnDetached(step) {
+    let fd: number;
+    try { fd = openSync(String(step.detachedLog), "wx", 0o600); } catch (e) { return { ok: false, detail: `log: ${(e as Error).message}` }; }
+    try {
+      const child = spawn(step.cmd, step.args, { cwd: root, detached: true, stdio: ["ignore", fd, fd], env: { ...process.env, ...(step.env ?? {}) } });
+      child.unref();
+      return child.pid ? { ok: true, pid: child.pid, detail: `started pid ${child.pid}, log ${step.detachedLog}` } : { ok: false, detail: "no pid" };
+    } finally { closeSync(fd); }
+  },
 });
 
 /** In-process steps: file reads and hash checks need no process. */
@@ -274,6 +291,10 @@ function runStep(port: ProcedurePort, step: Step): StepResult {
   if (step.cmd === "sha256-check") {
     const got = port.sha256File(step.args[0]);
     return got === step.args[1] ? { ok: true, status: 0, stdout: `${got}  ${step.args[0]}`, stderr: "" } : { ok: false, status: 1, stdout: "", stderr: `sha256 mismatch ${step.args[0]}: ${got ?? "missing"}` };
+  }
+  if (step.detachedLog) {
+    const d = port.spawnDetached(step);
+    return { ok: d.ok, status: d.ok ? 0 : 1, stdout: d.ok ? JSON.stringify({ pid: d.pid, log: step.detachedLog }) : "", stderr: d.ok ? "" : d.detail };
   }
   const r = port.run(step);
   if (r.ok && step.expect && !step.expect.test(r.stdout)) return { ...r, ok: false, stderr: `expected ${step.expect} in the output` };
@@ -434,12 +455,6 @@ export async function execute(ctx: ProcedureContext, runId: string, receipt: str
   return { runId, state: ok ? "done" : "failed", summary, results };
 }
 
-/** Read by scripts that act on a device by themselves: the run must be executing with exactly this receipt. */
-export function admittedRun(history: string, runId: string, receipt: string, name: string): boolean {
-  if (!history || !RE.id.test(runId) || !RE.sha256.test(receipt)) return false;
-  const run = new Journal(history).objects().get("DeviceActionRun")?.get(runId);
-  return !!run && run.actionName === procedureActionName(name) && run.state === "executing" && run.validateReceiptDigest === receipt;
-}
 
 // ------------------------------------------------------------------------------------------------------- CLI
 

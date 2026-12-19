@@ -19,7 +19,7 @@ Kotoba の共有候補 v0.1 は固定スナップショットでの Device → I
 
 [Kotoba #1387 の固定版](https://github.com/kotoba-lang/kotoba/pull/1387) から生成済み Java を 1 ファイル用意する。配布 head は `5bde88fac1b1127baffc46d318828e8b8e8c9373`、[生成元](https://github.com/kotoba-lang/kotoba/tree/488e699af72bb9d01721dd3327393dd01242d802/examples/device-app-ontology/sdk) は `488e699af72bb9d01721dd3327393dd01242d802`。バイト列を SHA-256 `f245f2435b8de93f9142675245abc0a22b6dd635eedc30e6f110809fedf297ff` で検証する。取得手順と実行手順は分かれており、検証と照会はローカルで完結する。
 
-取得は OSDK Action `device-ontology-sdk-fetch`（固定 head `5bde88fa` の `examples/device-app-ontology/sdk` から `DeviceAppClient.java` と `WrongType.java` を HTTPS のみで `.agent-output/sdk/` へ取得し、前者の SHA-256 を照合）、照合は Action `device-ontology-check`。
+取得は OSDK Action `device-ontology-sdk-fetch`（固定 head `5bde88fa` の `examples/device-app-ontology/sdk` から `DeviceAppClient.java` と `WrongType.java` を HTTPS のみで `.agent-output/sdk/` へ取得し、前者の SHA-256 を照合）、照合は gates.mts の `device-ontology-check`。
 
 ```sh
 node android/desktop/pc-ab-device/osdk/device-procedures.mts validate --procedure device-ontology-sdk-fetch
@@ -27,8 +27,8 @@ node android/desktop/pc-ab-device/osdk/device-procedures.mts execute --run "$RUN
 ```
 
 ```sh
-node android/desktop/pc-ab-device/osdk/device-procedures.mts validate --procedure device-ontology-check --android-jar "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platforms/android-36/android.jar"
-node android/desktop/pc-ab-device/osdk/device-procedures.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$APPROVAL_REF"
+node android/desktop/pc-ab-device/osdk/gates.mts plan device-ontology-check -- "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platforms/android-36/android.jar"
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run device-ontology-check --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 試作内のネイティブ入口は、実 `HostActivity` のパッケージ ID と mode、および現在のプロセスユーザーを使って認可する。許可されたときだけ明示対象の PackageManager を 1 回読む。Yotei の Provider、APK 起動、外部ネットワーク、状態書き込みへの呼び出しはない。既存の APK ソース収集範囲の外に置き、外部から到達できる IPC や WebView メソッドは追加していない。
@@ -40,7 +40,8 @@ JVM の同じ認可入口で、Home の許可（64-bit の版）、Store の拒�
 [Kotoba Draft #1386](https://github.com/kotoba-lang/kotoba/pull/1386) の [fixture 固定コミット](https://github.com/kotoba-lang/kotoba/tree/ebd59f3b500e36069f82f60e649ed0d05228f16c/examples/device-app-ontology) を使用。schema は `device-app-ontology/schema/v0.1`、fixture は `device-app-ontology/fixture/v0.1`。6 ファイルの正確なバイト列を [SHA-256 一覧](fixture-sha256.txt) と照合する。原本を手元に用意した後、照会ランナーはディスク上の合成 JSON だけを読む。
 
 ```sh
-node android/desktop/pc-ab-device/osdk/device-procedures.mts function device-ontology-fixture-check --dir .agent-output/kotoba-fixture
+node android/desktop/pc-ab-device/osdk/gates.mts plan device-ontology-fixture -- .agent-output/kotoba-fixture
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run device-ontology-fixture --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 合成スナップショットの照会結果は、全レコード・順序・出典を含め manifest の期待値と比較した。4 個の snapshot/source CID はバイト列から再計算した。
