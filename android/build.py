@@ -316,7 +316,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
             extra += '<provider android:name="network.awai.platform.ScreenProvider" android:authorities="network.awai.store.mcp.screen" android:exported="true"/>'
     if kind == 'home':
         # AWAI-4349 item 1328: setup's Agent access step and its summary row open the consent screen.
-        query_packages = (*query_packages, 'network.awai.agentaccess')
+        query_packages = (*query_packages, 'network.awai.agentaccess', 'network.itonami.app', 'network.awai.murakumo')
     listed=''.join(f'<package android:name="{p}"/>' for p in query_packages if p not in known)
     application = ' android:name="network.awai.platform.StoreOnlineApplication"' if kind == 'store' and online else ''
     if pkg == CLOSED_QA_PACKAGE:

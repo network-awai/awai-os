@@ -108,3 +108,11 @@ test("context runs are fixture observations, with independent model errors on bo
     assert.deepEqual(r.scenario.evidence.filter(e=>e.kind==="reference").map(e=>e.product),["Codex","Orca"]);
   }
 });
+
+import {readiness} from "../design/experience-route.mts";
+test("Home route agrees with Android package inspection and records no inference receipt",()=>{
+  assert.ok(readiness.probes.every(p=>p.agrees));
+  assert.deepEqual(readiness.probes.map(p=>p.requestable),[false,true,false,false]);
+  assert.equal(readiness.display.fixture,"pass");
+  assert.equal(readiness.display.product,"unknown");
+});

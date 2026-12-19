@@ -347,3 +347,11 @@
 .ms-quote{margin:0 0 8px;padding:6px 6px 6px 16px;border-inline-start:3px solid var(--blue);background:var(--tint);border-radius:4px 14px 14px 4px}
 .ms-quote div{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;flex:1;overflow-wrap:anywhere}
 .ms-quote button{flex:none}
+.ms .ms-bot i{background:var(--hint)}
+.ms .ms-bot i[data-reply=received]{background:#34896c}
+.ms-route{margin-block:14px;padding:0 15px;border:1px solid var(--line);border-radius:16px;background:var(--fog)}
+.ms-route summary{cursor:pointer;padding-block:14px;color:var(--blue);font-weight:600;line-height:1.6}
+.ms-route dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;margin-block:2px 14px}
+.ms-route dd{margin:0;text-align:end;overflow-wrap:anywhere;font-weight:600}
+.ms .ms-route p{font-size:15px;color:var(--hint)}
+.ms .ms-route button{color:var(--blue);background:var(--tint);margin:0 8px 14px 0}

@@ -536,3 +536,39 @@ test("a compact view can explicitly reselect a tab after closing the preview wit
   assert.equal(sources(other).length,0);
   assert.equal(contextQuestion(other,dismissed,"質問"),null);
 });
+
+import {inspect,canRequest,routeRow,type Route} from "../src/inference.ts";
+import {HomeInferenceRoute} from "../src/ontology.ts";
+const installed:Route={itonami:"available",murakumo:"available",grant:"granted",store:"missing"};
+function readRoute(value:unknown) {
+  return inspect({supportsTurn:()=>true,inferenceRoute:()=>JSON.stringify(value),request:()=>assert.fail()});
+}
+test("incomplete packages and identity mismatches never enable inference",()=>{
+  assert.equal(canRequest(readRoute(installed)),true);
+  for(const state of ["missing","disabled","untrusted","unavailable","unknown","other",null]) {
+    for(const key of ["itonami","murakumo","grant"])
+      assert.equal(canRequest(readRoute({...installed,[key]:state})),false);
+  }
+  for(const grant of ["untrusted","unknown","denied","signature",true])
+    assert.equal(canRequest(readRoute({...installed,grant})),false);
+  assert.equal(canRequest(inspect({supportsTurn:()=>true,request:()=>assert.fail()})),false);
+  assert.equal(canRequest(readRoute({...installed,untrusted:"x".repeat(512)})),false);
+});
+test("a package probe alone is not a model receipt, and replies cannot move to another session", async()=>{
+  const a=create("A"),b=create("B");
+  assert.equal(routeRow(a,installed).lastReply,"none");
+  const req=deviceRequest(a,"turn","",()=>{});
+  assert.equal(routeRow(a,installed).lastReply,"waiting");
+  req.resolve(req.id,"private-answer");
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[a,b],{route:installed}).fetch);
+  const rows=(await client(HomeInferenceRoute).fetchPage()).data;
+  assert.deepEqual(rows.map(r=>[r.sessionId,r.request,r.lastReply]),[["A","available","received"],["B","available","none"]]);
+  assert.equal(JSON.stringify(rows).includes("private-answer"),false);
+  const blocked={...installed,grant:"denied" as const};
+  assert.equal(routeRow(a,blocked).request,"offline");
+  assert.equal(project([a],{route:blocked}).HomeSessionCapability.find(r=>r.operation==="turn")?.readiness,"offline");
+  const failed=deviceRequest(a,"plan","",()=>{});
+  failed.resolve(failed.id,null);
+  assert.equal(routeRow(a,installed).lastReply,"unavailable");
+  assert.equal(routeRow(restore(snapshot(a),"copy")!,installed).lastReply,"none");
+});

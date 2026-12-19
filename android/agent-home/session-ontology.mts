@@ -151,3 +151,16 @@ export const citations = defineLink({
   toMany: { object: contextUse, metadata: { apiName: "session" } },
   manyForeignKeyProperty: "sessionId",
 });
+
+export const inferenceRoute=defineObject({
+  apiName:"HomeInferenceRoute",displayName:"Inference Route",pluralDisplayName:"Inference Routes",
+  description:"Local Android component inspection and latest session reply. Package presence is not a model observation.",
+  primaryKeyPropertyApiName:"sessionId",titlePropertyApiName:"request",
+  properties:{sessionId:string,itonami:string,murakumo:string,grant:string,store:string,request:string,lastReply:string},
+});
+export const inferenceRoutes=defineLink({
+  apiName:"session-inference-routes",
+  one:{object:session,metadata:{apiName:"inferenceRoutes"}},
+  toMany:{object:inferenceRoute,metadata:{apiName:"session"}},
+  manyForeignKeyProperty:"sessionId",
+});

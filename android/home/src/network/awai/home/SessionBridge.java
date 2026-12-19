@@ -3,7 +3,6 @@ package network.awai.home;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -17,7 +16,7 @@ import org.json.JSONObject;
 
 /** Only the packaged Home document. No ambient file access, arbitrary destinations or durable URI grants. */
 public final class SessionBridge {
-    private static final String ITONAMI="network.itonami.app";
+    private static final String ITONAMI=ManimaniRoute.APP;
     private static final int TURN=4534, OPEN=4535, SAVE=4536;
     private final Activity owner;
     private final WebView view;
@@ -29,11 +28,10 @@ public final class SessionBridge {
     SessionBridge(Activity owner,WebView view) { this.owner=owner; this.view=view; }
 
     private boolean trusted() {
-        try {
-            PackageManager pm=owner.getPackageManager();
-            return pm.checkSignatures(owner.getPackageName(),ITONAMI)==PackageManager.SIGNATURE_MATCH &&
-                turn().resolveActivityInfo(pm,0)!=null;
-        } catch(RuntimeException e) { return false; }
+        return ManimaniRoute.inspect(owner).requestable();
+    }
+    @JavascriptInterface public String inferenceRoute() {
+        return ManimaniRoute.inspect(owner).json();
     }
     private Intent turn() {
         return new Intent("awai.manimani.turn.v1").setClassName(ITONAMI,ITONAMI+".ManimaniTurnActivity");

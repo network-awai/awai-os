@@ -1,3 +1,4 @@
+import {routeRow,canRequest,type Route} from "./inference.ts";
 // The local assistant has no network, shell or arbitrary-intent capability. Its observations
 // are bounded to the launcher snapshot. An Itonami provider owns any free-form inference.
 export type App = { appId: string; label: string; paused?: string; icon?: string };
@@ -118,6 +119,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
     })),
     HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, ...ref }) => ref)),
+    HomeInferenceRoute: sessions.map(s=>routeRow(s,ports.route)),
     HomeContextUse: sessions.flatMap(s => s.citations.map(use => ({...use}))),
     HomeScreenEffect: sessions.flatMap(s => s.effects.map(effect => ({...effect}))),
     HomeSessionStep: sessions.flatMap((s) => s.steps.map((r) => ({ ...r }))),
@@ -376,6 +378,7 @@ export function answer(s: Session, id: string, allow: boolean, apps: App[], laun
 // excluded from the SDK step journal. The callback captures its originating session.
 export type DeviceOperation = "context" | "plan" | "open" | "save" | "turn";
 export type DevicePort = {
+  inferenceRoute?(): string;
   supportsTurn(): boolean;
   request(id: string, op: DeviceOperation, input: string): void;
 };
@@ -401,7 +404,7 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
   return { id, resolve, record };
 }
 
-export type Providers = { documents?: boolean; itonami?: boolean; launcher?: boolean; pages?: boolean; background?: boolean; screen?:boolean; web?:boolean };
+export type Providers = { documents?: boolean; route?:Route; launcher?: boolean; pages?: boolean; background?: boolean; screen?:boolean; web?:boolean };
 function capabilities(s: Session, ports: Providers) {
   const rows = [
     ["home", "会話・画面の切り替え", "Awai Home", "local", "local", "webview"],
@@ -410,7 +413,7 @@ function capabilities(s: Session, ports: Providers) {
     ["observe", "アプリと予定の変更を通知", "Awai Home", s.watching ? "local" : "paused", "session-toggle", "foreground"],
     ["launch", "アプリの起動依頼", "Android", ports.launcher ? "request" : "offline", "each-operation", "single-use"],
     ["documents", "ファイルの読み書き", "Android", ports.documents ? "request" : "offline", "system-picker", "single-use"],
-    ["turn", "質問を送る", "営 · Manimani", ports.itonami ? "request" : "offline", "each-operation", "single-use"],
+    ["turn", "質問を送る", "営 · Manimani", ports.route && canRequest(ports.route) ? "request" : "offline", "each-operation", "single-use"],
     ["app-tools", "アプリのページを読む", "MCP", ports.pages ? "request" : "offline", "each-operation", "single-use"],
     ["screen", "表示中の対応アプリをスクロール", "MCP", ports.screen ? "request" : "offline", "each-operation", "single-use"],
     ["web", "公開文書のリンクを開く", "ブラウザ", ports.web ? "request" : "offline", "each-operation", "single-use"],

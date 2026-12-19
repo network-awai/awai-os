@@ -1,3 +1,5 @@
+import {InferenceStatus} from "./InferenceStatus.tsx";
+import {inspect, canRequest, routeRow} from "./inference.ts";
 import {ContextPicker} from "./ContextPicker.tsx";
 import {contextQuestion, compareAnswer, type CaseReference, type Citation, type ContextUse} from "./context.ts";
 import {fetchDocument,webIntent} from "./web.ts";
@@ -152,7 +154,16 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const refresh = () => render((i) => i + 1);
   const device = window.AwaiSession;
   const monitoring = useLauncherWatch(s.saved);
-  const turnAvailable = device?.supportsTurn() === true;
+  const [probe, setProbe]=useState(0);
+  const route=useMemo(()=>inspect(device),[device,snapshot,probe]);
+  const turnAvailable=canRequest(route);
+  const recheck=()=>setProbe(n=>n+1);
+  useEffect(()=>{
+    const visible=()=>{if (!document.hidden) recheck();};
+    document.addEventListener("visibilitychange",visible);
+    window.addEventListener("focus",visible);
+    return ()=>{document.removeEventListener("visibilitychange",visible);window.removeEventListener("focus",visible);};
+  },[]);
   const latestApps = useRef(apps);
   latestApps.current = apps;
   const [busy, setBusy] = useState(false);
@@ -277,10 +288,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         async () => "local",
         undefined,
         new HomeEngine({}, book.items, {
-          documents: !!device, itonami: turnAvailable, launcher: apps.length > 0, web: true, screen: screenApps.size > 0, pages: pageApps.size > 0, background: monitoring.available,
+          documents: !!device, route, launcher: apps.length > 0, web: true, screen: screenApps.size > 0, pages: pageApps.size > 0, background: monitoring.available,
         },[],s.saved && monitoring.watch?[watchRow(s.saved,monitoring.watch)]:[]).fetch
       ),
-    [rev, device, turnAvailable, apps.length, screenApps.size, pageApps.size, monitoring.available, monitoring.watch]
+    [rev, device, route, apps.length, screenApps.size, pageApps.size, monitoring.available, monitoring.watch]
   );
   const end = useRef<HTMLDivElement>(null),
     start = useRef(0);
@@ -409,6 +420,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }, [s.sessionId, pending.length]);
   const quoted = citation && contextQuestion(s,citation,draft.trim() || "?");
   const stale = !!citation && (!turnAvailable || !quoted);
+  const model=apps.find(a=>a.appId==="network.awai.murakumo");
   const provider = apps.find((a) => a.appId === "network.itonami.app");
   return (
     <div className="ms" onTouchStart={(e) => (start.current = e.touches[0].clientX)} onTouchEnd={swipe}>
@@ -449,7 +461,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           <span>
             Manimani<small>{turnAvailable ? "営 · Manimani" : "営 · 端末内ガイド"}</small>
           </span>
-          <i />
+          <i data-reply={turnAvailable ? routeRow(s,route).lastReply : "offline"} />
         </button>
         <h3>セッション</h3>
         <button className="ms-new" onClick={() => select()}>
@@ -519,6 +531,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <I k="spark" />
                   </div>
                   <h1>{s.turns.some((t) => t.by === "me") ? s.title : "今日は何をしましょう？"}</h1>
+                  {device && <OsdkProvider client={sessions}>
+                    <InferenceStatus sessionId={s.sessionId} busy={busy} recheck={recheck}
+                      store={actions.openStore} settings={actions.openSettings}
+                      model={model ? ()=>send("Murakumo を開いて",model) : undefined}/>
+                  </OsdkProvider>}
                   {query.error || tools.error ? (
                     <p role="alert">
                       アプリを読み込めません。<button onClick={() => go("apps")}>アプリ一覧へ</button>
@@ -696,7 +713,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       setDraft(s.draft);
                     }}
                     aria-label="メッセージ"
-                    placeholder={citation?"引用について質問":"Manimani に頼む"}
+                    placeholder={citation?"引用について質問":turnAvailable?"Manimani に頼む":"アプリや予定を調べる"}
                   />
                   <button disabled={!draft.trim() || !loaded || busy || stale} aria-label="送信">
                     <I k="arrow" />
