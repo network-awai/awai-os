@@ -281,9 +281,11 @@ def relocate_userdata(w):
     count = (USERDATA_OLD[1] - USERDATA_OLD[0] + 1) // 2048
     w("    report userdata-copying\n")
     w(f"    dd if=\"$disk\" of=\"$disk\" bs=1M skip={old_mib} seek={new_mib} count={count} conv=notrunc,fsync\n")
-    w("    sync\n    echo 3 >/proc/sys/vm/drop_caches\n")
-    w(f"    a=$(dd if=\"$disk\" bs=1M skip={old_mib} count={count} 2>/dev/null | sha256sum)\n")
-    w(f"    b=$(dd if=\"$disk\" bs=1M skip={new_mib} count={count} 2>/dev/null | sha256sum)\n")
+    # The installer initrd mounts /proc read-only, so the page cache cannot be dropped: read back with
+    # O_DIRECT instead, so the comparison sees what is on the disk (found in the QEMU run of 2026-12-19).
+    w("    sync\n")
+    w(f"    a=$(dd if=\"$disk\" bs=1M skip={old_mib} count={count} iflag=direct 2>/dev/null | sha256sum)\n")
+    w(f"    b=$(dd if=\"$disk\" bs=1M skip={new_mib} count={count} iflag=direct 2>/dev/null | sha256sum)\n")
     w("    test \"${a%% *}\" = \"${b%% *}\" || { report userdata-copy-mismatch; echo USERDATA_COPY_MISMATCH; exit 1; }\n")
     w("    report \"userdata-copied-${a%% *}\"\n")
     w(f"    sgdisk -d 13 -n \"13:{USERDATA_NEW_START}:$end\" -t \"13:$type\" -u \"13:$guid\" -c 13:userdata \"$disk\"\n")
@@ -294,15 +296,56 @@ def relocate_userdata(w):
     w("}\n")
 
 
+def rollback_userdata(w):
+    """Emit rollback_userdata(): point p13 back at its old 16 GiB range (the rollback of relocate_userdata()).
+
+    Runs only when the fleet server's answer says "userdata=rollback" with the SHA-256 the unit reported when it
+    copied userdata. The old range must still hash to it, so /data returns exactly as it was when it was moved;
+    anything written after the move stays behind in the new range. A p13 already at the old place is left alone.
+    Needs part_field(), $disk, $userdata_sha and report()."""
+    old_mib = USERDATA_OLD[0] // 2048
+    count = (USERDATA_OLD[1] - USERDATA_OLD[0] + 1) // 2048
+    w("rollback_userdata() {\n")
+    w("    case \"$userdata_sha\" in [0-9a-f]*) ;; *) report userdata-rollback-no-sha; echo USERDATA_ROLLBACK_REFUSED; exit 1 ;; esac\n")
+    w("    p13=$(sgdisk -i 13 \"$disk\")\n    p14=$(sgdisk -i 14 \"$disk\")\n")
+    w("    printf '%s\\n' \"$p13\" | grep -Fxq \"Partition name: 'userdata'\" || { report userdata-missing; echo USERDATA_LAYOUT_UNEXPECTED; exit 1; }\n")
+    w(f"    if [ \"$(part_field \"$p13\" 'First sector')\" = {USERDATA_OLD[0]} ]; then\n")
+    w("        report userdata-not-relocated; return 0\n    fi\n")
+    w(f"    test \"$(part_field \"$p13\" 'First sector')\" = {USERDATA_NEW_START} ||\n")
+    w("        { report userdata-layout-unexpected; echo USERDATA_LAYOUT_UNEXPECTED; exit 1; }\n")
+    w("    printf '%s\\n' \"$p14\" | grep -Fxq \"Partition name: 'awai_boot_state'\" &&\n")
+    w(f"        test \"$(part_field \"$p14\" 'First sector')\" = {AWAI_BOOT_STATE[0]} && test \"$(part_field \"$p14\" 'Last sector')\" = {AWAI_BOOT_STATE[1]} ||\n")
+    w("        { report boot-state-layout-unexpected; echo USERDATA_LAYOUT_UNEXPECTED; exit 1; }\n")
+    w("    if sgdisk -p \"$disk\" | awk '$1 ~ /^[0-9]+$/ && $1 > 14 {found=1} END {exit !found}'; then\n")
+    w("        report userdata-extra-partitions; echo USERDATA_LAYOUT_UNEXPECTED; exit 1\n    fi\n")
+    w("    type=$(part_field \"$p13\" 'Partition GUID code')\n    guid=$(part_field \"$p13\" 'Partition unique GUID')\n")
+    w("    report userdata-rollback-checking\n")
+    w(f"    a=$(dd if=\"$disk\" bs=1M skip={old_mib} count={count} iflag=direct 2>/dev/null | sha256sum)\n")
+    w("    test \"${a%% *}\" = \"$userdata_sha\" || { report userdata-rollback-old-range-changed; echo USERDATA_ROLLBACK_REFUSED; exit 1; }\n")
+    w(f"    sgdisk -d 13 -n \"13:{USERDATA_OLD[0]}:{USERDATA_OLD[1]}\" -t \"13:$type\" -u \"13:$guid\" -c 13:userdata \"$disk\"\n")
+    w("    p13=$(sgdisk -i 13 \"$disk\")\n")
+    w(f"    test \"$(part_field \"$p13\" 'First sector')\" = {USERDATA_OLD[0]} && test \"$(part_field \"$p13\" 'Last sector')\" = {USERDATA_OLD[1]} &&\n")
+    w("        test \"$(part_field \"$p13\" 'Partition unique GUID')\" = \"$guid\" || { report userdata-gpt-mismatch; echo USERDATA_GPT_MISMATCH; exit 1; }\n")
+    w("    report userdata-rolled-back\n")
+    w("}\n")
+
+
 def relocate_installed(w):
-    """AWAI-4332 one-time step for installed units: keep the data, move userdata, write no image."""
+    """AWAI-4332 one-time step for installed units: keep the data, move userdata, write no image.
+
+    When the fleet server answers "userdata=rollback" (see lab/fleet-server.py), the same installer points p13
+    back at its old range instead (rollback_userdata())."""
     w("if awk -v disk=\"$disk\" '$1 ~ (\"^\" disk \"p?[0-9]*$\") {found=1} END {exit !found}' /proc/mounts /proc/swaps; then\n")
     w("    report mounted-refused; exit 1\nfi\n")
     w("sgdisk -p \"$disk\" | grep -Fxq \"Disk identifier (GUID): $device_guid\" || { report not-a-fleet-disk; echo NOT_A_FLEET_DISK; exit 1; }\n")
     relocate_userdata(w)
-    w("relocate_userdata\nsgdisk -v \"$disk\"\n")
+    rollback_userdata(w)
+    w("userdata_mode=$(sed -n 's/^userdata=\\(rollback\\)$/\\1/p' /run/plan)\n")
+    w("userdata_sha=$(sed -n 's/^userdata_sha256=\\([0-9a-f]\\{64\\}\\)$/\\1/p' /run/plan)\n")
+    w("if [ \"$userdata_mode\" = rollback ]; then rollback_userdata; else relocate_userdata; fi\n")
+    w("sgdisk -v \"$disk\"\n")
     w("sgdisk -p \"$disk\" | grep -Fx \"Disk identifier (GUID): $device_guid\"\n")
-    w("sync\nreport done\necho AWAI_USERDATA_RELOCATED\n")
+    w("sync\nreport done\necho \"AWAI_USERDATA_${userdata_mode:-relocate}_DONE\"\n")
 
 
 def write_disk(w, url, raw_bytes, set_guid, approved_wipe=False, relocate=False):

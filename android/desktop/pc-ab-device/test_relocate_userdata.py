@@ -337,10 +337,9 @@ class RelocateUserdataIntegrationTests(unittest.TestCase):
         spec.loader.exec_module(gen)
         out: list[str] = []
         gen.relocate_userdata(out.append)
-        # Test-only: keep the sparse image sparse (GNU dd conv=sparse) and leave the host page cache alone.
-        func = "".join(out).replace("/proc/sys/vm/drop_caches", "/dev/null").replace(
-            "conv=notrunc,fsync", "conv=notrunc,fsync,sparse"
-        )
+        # Test-only: keep the sparse image sparse (GNU dd conv=sparse). The read-backs use iflag=direct, so the
+        # image must sit on a filesystem with O_DIRECT (not tmpfs).
+        func = "".join(out).replace("conv=notrunc,fsync", "conv=notrunc,fsync,sparse")
         self.assertIn("conv=notrunc,fsync,sparse", func)
         img = self.dir / "shell256.raw"
         p14_sha, p13_guid = _create_factory_sparse_disk(img)
@@ -386,6 +385,31 @@ class RelocateUserdataIntegrationTests(unittest.TestCase):
         self.assertEqual(back["userdata"]["start"], ru.OLD_P13_START)
         self.assertEqual(ru.read_snapshot(REAL_SGDISK, str(img))["details"][13]["partGuid"], p13_guid)
         self.assertEqual(ru.read_range_sha256(str(img), ru.OLD_P13_START, ru.OLD_P13_SECTORS), old_sha)
+
+        # The installer's own rollback (fleet server answer "userdata=rollback"): move again, refuse a hash the
+        # old range does not have, then point p13 back and leave an already rolled back disk alone.
+        rb: list[str] = []
+        gen.rollback_userdata(rb.append)
+        base = script.replace("relocate_userdata\nrelocate_userdata\n", "") + "".join(rb)
+        run = lambda tail: subprocess.run(["bash", "-c", base + tail], capture_output=True, text=True, env=env)
+        proc = run("relocate_userdata\n")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(ru.read_snapshot(REAL_SGDISK, str(img))["details"][13]["start"], ru.NEW_P13_START)
+        proc = run(f"userdata_sha={'0' * 64}\nrollback_userdata\n")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("REPORT userdata-rollback-old-range-changed", proc.stdout)
+        self.assertEqual(ru.read_snapshot(REAL_SGDISK, str(img))["details"][13]["start"], ru.NEW_P13_START)
+        proc = run("userdata_sha=\nrollback_userdata\n")
+        self.assertIn("REPORT userdata-rollback-no-sha", proc.stdout)
+        proc = run(f"userdata_sha={old_sha}\nrollback_userdata\nrollback_userdata\n")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("REPORT userdata-rolled-back", proc.stdout)
+        self.assertIn("REPORT userdata-not-relocated", proc.stdout)
+        snap = ru.read_snapshot(REAL_SGDISK, str(img))
+        self.assertEqual((snap["details"][13]["start"], snap["details"][13]["end"], snap["details"][13]["partGuid"]),
+                         (ru.OLD_P13_START, ru.OLD_P13_END, p13_guid))
+        self.assertEqual(ru.read_range_sha256(str(img), ru.OLD_P13_START, ru.OLD_P13_SECTORS), old_sha)
+        self.assertEqual(ru.read_range_sha256(str(img), ru.P14_START, ru.P14_SECTORS), p14_sha)
 
     def test_copy_range_refuses_overlap(self) -> None:
         img = self.dir / "overlap.raw"

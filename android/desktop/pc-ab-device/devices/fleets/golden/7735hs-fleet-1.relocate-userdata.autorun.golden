@@ -94,9 +94,8 @@ relocate_userdata() {
     report userdata-copying
     dd if="$disk" of="$disk" bs=1M skip=13124 seek=29509 count=16384 conv=notrunc,fsync
     sync
-    echo 3 >/proc/sys/vm/drop_caches
-    a=$(dd if="$disk" bs=1M skip=13124 count=16384 2>/dev/null | sha256sum)
-    b=$(dd if="$disk" bs=1M skip=29509 count=16384 2>/dev/null | sha256sum)
+    a=$(dd if="$disk" bs=1M skip=13124 count=16384 iflag=direct 2>/dev/null | sha256sum)
+    b=$(dd if="$disk" bs=1M skip=29509 count=16384 iflag=direct 2>/dev/null | sha256sum)
     test "${a%% *}" = "${b%% *}" || { report userdata-copy-mismatch; echo USERDATA_COPY_MISMATCH; exit 1; }
     report "userdata-copied-${a%% *}"
     sgdisk -d 13 -n "13:60434432:$end" -t "13:$type" -u "13:$guid" -c 13:userdata "$disk"
@@ -105,12 +104,41 @@ relocate_userdata() {
         test "$(part_field "$p13" 'Partition unique GUID')" = "$guid" || { report userdata-gpt-mismatch; echo USERDATA_GPT_MISMATCH; exit 1; }
     report "userdata-relocated-$end"
 }
-relocate_userdata
+rollback_userdata() {
+    case "$userdata_sha" in [0-9a-f]*) ;; *) report userdata-rollback-no-sha; echo USERDATA_ROLLBACK_REFUSED; exit 1 ;; esac
+    p13=$(sgdisk -i 13 "$disk")
+    p14=$(sgdisk -i 14 "$disk")
+    printf '%s\n' "$p13" | grep -Fxq "Partition name: 'userdata'" || { report userdata-missing; echo USERDATA_LAYOUT_UNEXPECTED; exit 1; }
+    if [ "$(part_field "$p13" 'First sector')" = 26877952 ]; then
+        report userdata-not-relocated; return 0
+    fi
+    test "$(part_field "$p13" 'First sector')" = 60434432 ||
+        { report userdata-layout-unexpected; echo USERDATA_LAYOUT_UNEXPECTED; exit 1; }
+    printf '%s\n' "$p14" | grep -Fxq "Partition name: 'awai_boot_state'" &&
+        test "$(part_field "$p14" 'First sector')" = 60432384 && test "$(part_field "$p14" 'Last sector')" = 60434431 ||
+        { report boot-state-layout-unexpected; echo USERDATA_LAYOUT_UNEXPECTED; exit 1; }
+    if sgdisk -p "$disk" | awk '$1 ~ /^[0-9]+$/ && $1 > 14 {found=1} END {exit !found}'; then
+        report userdata-extra-partitions; echo USERDATA_LAYOUT_UNEXPECTED; exit 1
+    fi
+    type=$(part_field "$p13" 'Partition GUID code')
+    guid=$(part_field "$p13" 'Partition unique GUID')
+    report userdata-rollback-checking
+    a=$(dd if="$disk" bs=1M skip=13124 count=16384 iflag=direct 2>/dev/null | sha256sum)
+    test "${a%% *}" = "$userdata_sha" || { report userdata-rollback-old-range-changed; echo USERDATA_ROLLBACK_REFUSED; exit 1; }
+    sgdisk -d 13 -n "13:26877952:60432383" -t "13:$type" -u "13:$guid" -c 13:userdata "$disk"
+    p13=$(sgdisk -i 13 "$disk")
+    test "$(part_field "$p13" 'First sector')" = 26877952 && test "$(part_field "$p13" 'Last sector')" = 60432383 &&
+        test "$(part_field "$p13" 'Partition unique GUID')" = "$guid" || { report userdata-gpt-mismatch; echo USERDATA_GPT_MISMATCH; exit 1; }
+    report userdata-rolled-back
+}
+userdata_mode=$(sed -n 's/^userdata=\(rollback\)$/\1/p' /run/plan)
+userdata_sha=$(sed -n 's/^userdata_sha256=\([0-9a-f]\{64\}\)$/\1/p' /run/plan)
+if [ "$userdata_mode" = rollback ]; then rollback_userdata; else relocate_userdata; fi
 sgdisk -v "$disk"
 sgdisk -p "$disk" | grep -Fx "Disk identifier (GUID): $device_guid"
 sync
 report done
-echo AWAI_USERDATA_RELOCATED
+echo "AWAI_USERDATA_${userdata_mode:-relocate}_DONE"
 report rebooting
 sleep 5
 reboot -f

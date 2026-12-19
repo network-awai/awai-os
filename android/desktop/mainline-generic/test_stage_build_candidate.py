@@ -81,6 +81,22 @@ class StageBuildCandidateTest(unittest.TestCase):
 
 
 
+    def test_both_candidates_ship_the_userdata_grow_step(self):
+        # AWAI-4332: the 7735HS releases are this product, not virtio_x86_64.
+        grow = HERE.parent / "pc-ab-device/userdata-grow"
+        for protected_boot in (False, True):
+            _, files, _ = staged(protected_boot)
+            board = files["device/mainline/generic/Generic_x86_64/BoardConfig.mk"].decode()
+            product = files["device/mainline/generic/Generic_x86_64/lineage_Generic_x86_64_awai_ab.mk"].decode()
+            block = board[board.index("ifeq ($(TARGET_PRODUCT),lineage_Generic_x86_64_awai_ab)"):]
+            self.assertIn("BOARD_VENDOR_SEPOLICY_DIRS += device/mainline/generic/awai-userdata-grow/sepolicy\n", block)
+            self.assertIn("PRODUCT_PACKAGES += awai_userdata_grow\n", product)
+            shipped = {path.removeprefix("device/mainline/generic/awai-userdata-grow/"): content
+                       for path, content in files.items() if "/awai-userdata-grow/" in path}
+            expected = {str(f.relative_to(grow)): f.read_bytes() for f in grow.rglob("*") if f.is_file()}
+            self.assertEqual(shipped, expected)
+
+
 class OtaReleaseGateTest(unittest.TestCase):
     """AWAI-4297: an A/B OTA build stops when the release Updater or the no-downgrade patch is missing."""
 

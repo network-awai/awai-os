@@ -29,6 +29,10 @@ UPDATER = "packages/apps/Updater"
 VENDOR_LINEAGE = "vendor/lineage"
 NO_DOWNGRADE = PC_AB / "patches/vendor-lineage-no-ota-downgrade.patch"
 DYNAMIC_MOUNT = "services/generic_init/dynamic_mount_handler.cpp"
+# AWAI-4332: grow /data to the size of its partition after a one-time move of p13 behind p14.
+USERDATA_GROW = PC_AB / "userdata-grow"
+USERDATA_GROW_FILES = ["Android.bp", "awai_userdata_grow.c", "awai_userdata_grow.rc", "sepolicy/awai_userdata_grow.te",
+                       "sepolicy/file_contexts", "sepolicy/property_contexts"]
 
 
 def git(repo, *args):
@@ -113,10 +117,12 @@ def changes(source, config, action, ota_layout, standard_apps=False, update_inst
     board = original(device, GENERIC, boards)
     product_list = original(device, GENERIC, products)
     product_file = device / f"Generic_x86_64/{PRODUCT}.mk"
-    board_extra = product_extra = ""
+    grow = f"{DEVICE}/awai-userdata-grow"
+    board_extra = f"BOARD_VENDOR_SEPOLICY_DIRS += {grow}/sepolicy\n"
+    product_extra = "PRODUCT_PACKAGES += awai_userdata_grow\n"
     if ota_layout:
-        board_extra = f"include {fragments}/dynamic-super-board.mk\n"
-        product_extra = f"include {fragments}/dynamic-super-product.mk\n"
+        board_extra += f"include {fragments}/dynamic-super-board.mk\n"
+        product_extra += f"include {fragments}/dynamic-super-product.mk\n"
     if standard_apps:
         product_extra += f"$(call inherit-product, {STANDARD_APPS_PRODUCT})\n"
     if update_installer:
@@ -168,6 +174,9 @@ PRODUCT_DEVICE := Generic_x86_64
                  "init.awai_ab_persist.rc", "sepolicy/awai_ab_persist.te", "sepolicy/file_contexts",
                  "sepolicy/service_contexts"]:
         yield device / "awai-ab" / name, None, candidate_file(name, protected_boot).read_bytes()
+
+    for name in USERDATA_GROW_FILES:
+        yield device / "awai-userdata-grow" / name, None, (USERDATA_GROW / name).read_bytes()
 
     policy = device / "awai-ab" / "sepolicy"
     gpu_identity = (HERE / "sepolicy/awai_gpu_identity.te").read_bytes() if gpu_labels is not None else None

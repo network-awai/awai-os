@@ -8274,6 +8274,7 @@
                             "stringList": {
                               "strings": [
                                 "arm-pxe-install",
+                                "arm-pxe-relocate",
                                 "disarm-pxe",
                                 "approve-wipe",
                                 "sync-install-steps",

@@ -27,6 +27,8 @@
 // Operation kinds and what `run` does on the factory host (ssh alias AWAI_FLEET_HOST, default "gad"), with
 // fixed scripts and validated arguments only:
 //   arm-pxe-install    the unit's existing PXE hosts line -> "<mac>,set:installrc,<address>", dnsmasq re-reads it
+//   arm-pxe-relocate   the same line -> "<mac>,set:relocate,<address>": the next PXE start runs the userdata relocate
+//                      installer (installer-relocate-userdata.efi, AWAI-4332), which keeps /data and writes no image
 //   disarm-pxe         the same line -> "<mac>,ignore" (the unit then boots from its disk)
 //   approve-wipe       param diskGuid (and decision): adds the approval only when the fleet server's own probe of
 //                      the unit read exactly that disk GUID
@@ -69,7 +71,7 @@ export const ONTOLOGY = "awai-7735hs-fleet";
 
 // The same values as ontology.mts, which only @osdk/maker can load; fleet-ops.test.mts checks that they agree.
 export const FLEET_OPERATION_KINDS = [
-  "arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check",
+  "arm-pxe-install", "arm-pxe-relocate", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check",
   "gbl-build", "vm-sign", "vm-uefi-keys-test", "vm-live-iso-check", "vm-misc-recovery-test", "vm-installer-test",
   ...BUILDER_OPERATION_KINDS,
 ] as const;
@@ -291,8 +293,9 @@ import json, os, re, shutil, signal, sys, time
 a = json.load(sys.stdin)
 hosts, mac, line = a["hosts"], a["mac"], a["line"]
 assert re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac)
-assert re.fullmatch(re.escape(mac) + r"(,set:installrc,(\d{1,3}\.){3}\d{1,3}|,ignore)", line)
-unit = osdk.FleetUnit(unit_id=a["unitId"], pxe_state="ignore" if line.endswith(",ignore") else "installrc")
+tagged = re.fullmatch(re.escape(mac) + r"(?:,set:(installrc|relocate),(?:\d{1,3}\.){3}\d{1,3}|,ignore)", line)
+assert tagged
+unit = osdk.FleetUnit(unit_id=a["unitId"], pxe_state=tagged.group(1) or "ignore")
 problems = validated("update_fleet_unit", object_to_modify_parameter=unit.unit_id, pxe_state=unit.pxe_state)
 if problems:
     print(json.dumps({"ok": False, "error": "AWAI_OSDK_INVALID", "problems": problems})); sys.exit(0)
@@ -1190,10 +1193,12 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
   const unitId = op.unitId ? need(String(op.unitId), RE.id, "unitId") : undefined;
   switch (op.kind) {
     case "arm-pxe-install":
+    case "arm-pxe-relocate":
     case "disarm-pxe": {
       const unit = unitOf(ctx.writer, unitId!);
       const mac = need(String(unit.wiredMac ?? ""), RE.mac, "the unit's wiredMac");
-      const line = op.kind === "disarm-pxe" ? `${mac},ignore` : `${mac},set:installrc,${need(String(unit.pxeAddress ?? ""), RE.ipv4, "the unit's pxeAddress")}`;
+      const tag = op.kind === "arm-pxe-relocate" ? "relocate" : "installrc";
+      const line = op.kind === "disarm-pxe" ? `${mac},ignore` : `${mac},set:${tag},${need(String(unit.pxeAddress ?? ""), RE.ipv4, "the unit's pxeAddress")}`;
       const result = ctx.runner(PXE_PROGRAM, { hosts: PXE_HOSTS, mac, line, unitId }, 60_000);
       if (result.ok) {
         const typed = typedRow(result, "fleetUnit", { unitId });
@@ -1418,7 +1423,7 @@ function parseArgs(argv: string[]) {
 const UNIT_FIELDS: Array<[string, string, RegExp]> = [
   ["fleet", "fleetId", RE.id], ["smbios-uuid", "smbiosUuid", /^[0-9A-Fa-f-]{36}$/], ["disk-eui", "diskEui", /^[A-Za-z0-9.:_-]{1,80}$/],
   ["disk-model", "diskModel", RE.text], ["lan", "lanAddress", /^[0-9./]{7,18}$/], ["pxe-address", "pxeAddress", RE.ipv4],
-  ["keys", "secureBootKeys", /^(setup-mode|product-v1|product-v1\+db-v2|other)$/], ["pxe-state", "pxeState", /^(none|enroll|dbappend|installrc|ignore)$/],
+  ["keys", "secureBootKeys", /^(setup-mode|product-v1|product-v1\+db-v2|other)$/], ["pxe-state", "pxeState", /^(none|enroll|dbappend|installrc|relocate|ignore)$/],
   ["boot-order", "bootOrder", RE.text], ["notes", "notes", RE.text], ["image", "installedImageId", RE.id],
 ];
 

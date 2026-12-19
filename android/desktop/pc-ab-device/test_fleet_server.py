@@ -57,16 +57,23 @@ class FleetInstallerTest(unittest.TestCase):
         for shell in ("bash", "dash"):
             if shutil.which(shell):
                 subprocess.run([shell, "-n", str(golden)], check=True)
-        for absent in ("wget -T 35", "zstd -dc", "bs=4M", "approved-wipe", "mke2fs", "drop_caches >"):
+        for absent in ("wget -T 35", "zstd -dc", "bs=4M", "approved-wipe", "mke2fs", "drop_caches", "/proc/sys"):
             self.assertNotIn(absent, script)
         self.assertIn('grep -Fxq "Disk identifier (GUID): $device_guid" || { report not-a-fleet-disk;', script)
         copy = script.index("dd if=\"$disk\" of=\"$disk\" bs=1M skip=13124 seek=29509 count=16384 conv=notrunc,fsync")
         verify = script.index('test "${a%% *}" = "${b%% *}"')
+        # The initrd mounts /proc read-only: read-backs bypass the page cache instead of dropping it.
+        self.assertEqual(script.count("iflag=direct 2>/dev/null | sha256sum)"), 3)
         move = script.index('sgdisk -d 13 -n "13:60434432:$end"')
         self.assertLess(copy, verify)
         self.assertLess(verify, move)
         self.assertIn("report userdata-already-relocated; return 0", script)
-        self.assertTrue(script.endswith("report done\necho AWAI_USERDATA_RELOCATED\nreport rebooting\nsleep 5\nreboot -f\n"))
+        self.assertTrue(script.endswith('report done\necho "AWAI_USERDATA_${userdata_mode:-relocate}_DONE"\nreport rebooting\nsleep 5\nreboot -f\n'))
+        # The same installer rolls back only on the fleet server's answer, after hashing the old range.
+        choose = script.index('if [ "$userdata_mode" = rollback ]; then rollback_userdata; else relocate_userdata; fi')
+        self.assertLess(script.index("userdata_mode=$(sed -n 's/^userdata=\\(rollback\\)$/\\1/p' /run/plan)"), choose)
+        check = script.index('test "${a%% *}" = "$userdata_sha" || { report userdata-rollback-old-range-changed;')
+        self.assertLess(check, script.index('sgdisk -d 13 -n "13:26877952:60432383"'))
 
     def test_install_can_relocate_userdata_after_the_readback(self):
         fleet = json.loads(FLEET_FILE.read_text())
@@ -197,6 +204,31 @@ class FleetServerTest(unittest.TestCase):
         self.assertEqual(self.post(raw), (200, f"id=7735hs-610001\naddress=10.10.10.31/24\nwipe={guid.upper()}\n"))
         approvals.unlink()
         self.assertEqual(self.post(raw)[1], "id=7735hs-610001\naddress=10.10.10.31/24\n")
+
+    def test_userdata_rollback_needs_an_approval_and_the_reported_copy(self):
+        # AWAI-4332: the relocate installer rolls back only on this answer, and checks the old range against the hash.
+        _, probe = units.probe()
+        fleet_guid = json.loads(FLEET_FILE.read_text())["image"]["diskGuid"]
+        probe["disk"]["diskGuid"] = fleet_guid
+        raw = json.dumps(probe).encode()
+        plain = "id=7735hs-610001\naddress=10.10.10.31/24\n"
+        self.assertEqual(self.post(raw), (200, plain))
+        rollbacks = Path(self.tmp.name) / "state" / "userdata-rollbacks.json"
+        approval = {"unit": "7735hs-610001", "diskGuid": fleet_guid, "decision": "owner, item 1329, 2026-12-19"}
+        rollbacks.write_text(json.dumps([approval]))
+        self.assertEqual(self.post(raw)[1], plain)  # no userdata-copied step reported yet
+        sha = "ab" * 32
+        self.get(f"/report/userdata-copied-{sha}?unit=7735hs-610001")
+        self.assertEqual(self.post(raw)[1], plain + f"userdata=rollback\nuserdata_sha256={sha}\n")
+        for wrong in ({**approval, "unit": "7735hs-999999"}, {**approval, "diskGuid": "1111AAAA-2222-4333-8444-555566667777"},
+                      {k: v for k, v in approval.items() if k != "decision"}):
+            rollbacks.write_text(json.dumps([wrong]))
+            self.assertEqual(self.post(raw)[1], plain)
+        rollbacks.write_text(json.dumps([approval]))
+        other = dict(probe, disk=dict(probe["disk"], diskGuid="1111AAAA-2222-4333-8444-555566667777"))
+        self.assertEqual(self.post(json.dumps(other).encode())[1], plain)  # not the fleet disk
+        rollbacks.unlink()
+        self.assertEqual(self.post(raw)[1], plain)
 
     def test_pxe_hosts_ignore_a_unit_once_it_is_done(self):
         root = Path(self.tmp.name)

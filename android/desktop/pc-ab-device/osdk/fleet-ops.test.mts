@@ -93,6 +93,22 @@ test("run arms PXE under a gate admission and walks planned -> admitted -> runni
   await rejects(main(["run", "--operation", operationId, "--approval", "again"], { writer: w, runner, gate: gate([]) }), "NOT_PLANNED");
 });
 
+test("arm-pxe-relocate points the unit at the userdata relocate installer (AWAI-4332)", async () => {
+  const w = writer();
+  await main(UNIT, { writer: w });
+  const operationId = String(await main(["plan", "--kind", "arm-pxe-relocate", "--unit", "7735hs-609cbf", "--issue", "AWAI-4332"], { writer: w }));
+  const calls: Array<[string, Record<string, unknown>]> = [];
+  const runner: HostRunner = (program, input) => {
+    calls.push([program, input]);
+    return { ok: true, before: "0c:47:a9:60:9c:bf,set:inet,10.77.0.31", after: input.line, fleetUnit: { unitId: input.unitId, pxeState: "relocate" } };
+  };
+  const result = await main(["run", "--operation", operationId, "--approval", "standing fleet approval"], { writer: w, runner, gate: gate([]) });
+  assert.deepEqual(result, { operationId, state: "done", summary: "pxe line now 0c:47:a9:60:9c:bf,set:relocate,10.77.0.31" });
+  assert.equal(calls[0][0], PXE_PROGRAM);
+  assert.match(PXE_PROGRAM, /set:\(installrc\|relocate\)/);
+  assert.equal(w.journal.objects().get("FleetUnit")?.get("7735hs-609cbf")?.pxeState, "relocate");
+});
+
 test("a gate refusal moves the operation to refused without touching the host", async () => {
   const w = writer();
   await main(UNIT, { writer: w });

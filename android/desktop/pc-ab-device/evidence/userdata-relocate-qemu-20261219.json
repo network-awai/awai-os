@@ -1,0 +1,62 @@
+{
+  "schema": "awai.evidence.v1",
+  "issue": "AWAI-4332",
+  "title": "Generic A/B build with awai_userdata_grow, and the userdata move and rollback in QEMU on the 7735HS layout",
+  "measuredAt": "2026-12-19T03:20:00Z/2026-12-19T04:28:00Z",
+  "host": "gad (KVM), files on the Extreme scratch (scratch/awai-4332), removed afterwards; nothing in /dev/shm",
+  "build": {
+    "product": "lineage_Generic_x86_64_awai_ab, user, cp2a; QA keys (not a release)",
+    "source": "awai-os 267ac3e9 android/desktop staged by mainline-generic/ab/stage-build-candidate.py --ota-layout (gate check passed), incremental over the AWAI-4297 overlay",
+    "targetFilesSha256": "51c71376393ba9924ce5cb98c0577089214da9bd3bc65b6fbca7b75cf1f6b058",
+    "growBinarySha256": "da2c1259859565d1dda99fd592f5b54d756e18c0879cdbabe54b13c359aa5112",
+    "checks": [
+      "VENDOR/bin/awai_userdata_grow and VENDOR/etc/init/awai_userdata_grow.rc in the target-files",
+      "vendor_sepolicy.cil has the domain, its exec type, the property type and allowx ioctl dir 0x6610; the neverallow checks of the build passed",
+      "vendor_file_contexts and vendor_property_contexts carry the binary and vendor.awai.userdata_grow.result"
+    ]
+  },
+  "vm": {
+    "firmware": "OVMF_CODE_4M.secboot.fd with Secure Boot on: VM-only PK/KEK, db = the product db v2 certificate (+ a VM-only db certificate for the VM-signed installer)",
+    "tpm": "swtpm, fresh per disk",
+    "disk": "RC 1796450117 factory raw (sha256 912fcca0...) on a 256060514304-byte NVMe disk, eui64 of 609cbf, CPU model-id set to the 7735HS for the installer",
+    "limits": [
+      "No Radeon in QEMU: Android never reaches sys.boot_completed, so the grow step itself does not run and no slot is marked successful.",
+      "vold block checkpointing therefore rolls back each boot's /data writes, and the system DE key ID differs on every boot even without a move (control: installer disk I1 0fa257cc -> I2 2a53dc0b with no layout change). The boots show that the copied ciphertext mounts at its new and its old offset; they cannot show data written after the copy.",
+      "The GBL allows 3 tries of an unconfirmed slot, so each disk was used for at most 3 Android boots."
+    ]
+  },
+  "runs": [
+    {
+      "name": "relocate_userdata.py on the image",
+      "steps": [
+        {"step": "A-before", "result": "AVB green, first boot encryptFstab (in-place metadata encryption), /data mounted, misc BCB empty"},
+        {"step": "--copy", "result": "p13 26877952..60432383 -> 60434432..500117503 (209.66 GiB), disk GUID DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D and p14 sha256 efb2d1422b96 unchanged"},
+        {"step": "B-after-copy", "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"},
+        {"step": "--rollback GPT backup", "result": "p13 back at 26877952..60432383"},
+        {"step": "C-after-rollback", "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"}
+      ]
+    },
+    {
+      "name": "installer UKI (VM-signed copy of unsigned c19908eb) through the fleet server (guestfwd 10.10.10.22:8777)",
+      "uki": {
+        "unsignedSha256": "c19908ebd453057c44ee8d94dd513617030ea7e2355ed474b95f845c2fd0cc89",
+        "autorunSha256": "cf3f3d6f7276d074188eb25f9deb64f5a2114c5db8a2bd310a8e30fa6835768a",
+        "initrdSha256": "2bb93799ecacbb4c03442003864419066b74315c6b3624d5c803f4848e0b9e1d",
+        "baseUkiSha256": "feda14f6a1c4f3b13700ff4beda936b700f38ad8cd172d1fd9c6b57031a349f3"
+      },
+      "steps": [
+        {"step": "J1-before", "result": "AVB green, encryptFstab, init_user0 status 0, misc BCB empty"},
+        {"step": "installer move", "result": "events userdata-copying, userdata-copied-f9613903e5862cae4a4b7c744ec04723a3c49919848fea8c847428ee1d24eaf2, userdata-relocated-500117503, done; p13 60434432..500117503, p14 60432384..60434431"},
+        {"step": "J2-after-move", "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"},
+        {"step": "rollback approval", "result": "state/userdata-rollbacks.json lists the unit, the fleet disk GUID and a decision"},
+        {"step": "installer rollback", "result": "events userdata-rollback-offered, userdata-rollback-checking, userdata-rolled-back, done; p13 26877952..60432383"},
+        {"step": "J3-after-rollback", "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"}
+      ]
+    }
+  ],
+  "fixedOnTheWay": [
+    "The first installer run (unsigned d9979c7e, never signed) stopped with rc 1 after the copy: the initrd mounts /proc read-only, so the drop_caches write failed. The read-backs now use dd iflag=direct and there is no /proc write.",
+    "The Generic A/B product (the 7735HS release) did not get the grow step from #1245, which wired it only into the deprecated virtio build; stage-build-candidate.py now stages it in both profiles."
+  ],
+  "notQualified": "Any 7735HS. The grow step running after sys.boot_completed on Awai OS."
+}
