@@ -421,7 +421,7 @@ import json, os, pwd, re, subprocess, sys
 a = json.load(sys.stdin)
 w = a["workdir"]
 assert re.fullmatch(r"/home/gad/github/workspaces/claude/awai-fleet-ops/op-[0-9-]+-[0-9a-f]{8}", w)
-assert re.fullmatch(r"awai-fleet-op-[0-9a-f]{12}", a["unit"]) and a["user"] in ("root", "gad")
+assert re.fullmatch(r"awai-fleet-op-[0-9a-f]{12}", a["unit"]) and a["user"] in ("root", "gad", "gad-cvd")
 store = "/home/gad/github/workspaces/claude/awai-fleet-ops/efi"
 os.makedirs(w, exist_ok=True); os.makedirs(store, exist_ok=True)
 step, given, result = os.path.join(w, "step.py"), os.path.join(w, "input.json"), os.path.join(w, "result.json")
@@ -429,13 +429,18 @@ open(step, "w").write(a["program"])
 json.dump(dict(a["input"], workdir=w, store=store), open(given, "w"))
 if os.path.exists(result): os.remove(result)
 cmd = ["systemd-run", "--unit=" + a["unit"], "--collect", "--wait", "--quiet", "--property=WorkingDirectory=" + w]
-if a["user"] == "gad":
+if a["user"] in ("gad", "gad-cvd"):
     user = pwd.getpwnam("gad")
     for top in (w, store):
         os.chown(top, user.pw_uid, user.pw_gid)
     for root, dirs, files in os.walk(w):
         for name in dirs + files: os.lchown(os.path.join(root, name), user.pw_uid, user.pw_gid)
     cmd += ["--uid=gad", "--gid=gad", "--setenv=HOME=/home/gad", "--setenv=PATH=/home/gad/.cargo/bin:/usr/local/bin:/usr/bin:/bin"]
+    if a["user"] == "gad-cvd":
+        # Cuttlefish's host check needs these groups; this unit gets them, the gad account is not changed.
+        # and its own /var/tmp/cvd: another session's instance database is neither read nor written.
+        cvdtmp = os.path.join(w, "cvdtmp"); os.makedirs(cvdtmp, exist_ok=True); os.chown(cvdtmp, user.pw_uid, user.pw_gid)
+        cmd += ["--property=SupplementaryGroups=kvm render cvdnetwork video", "--property=BindPaths=" + cvdtmp + ":/var/tmp/cvd"]
 done = subprocess.run(cmd + ["/usr/bin/python3", "-I", step, given, result], capture_output=True, text=True)
 out = json.load(open(result)) if os.path.exists(result) else {"ok": False, "error": "the step wrote no result", "stderr": done.stderr[-2000:]}
 out["unitRc"] = done.returncode
@@ -1059,7 +1064,7 @@ export function gitInstallerTree(rev: string): Buffer {
 }
 
 /** Program, input, user and unit name for one hosted step of an operation. */
-export function hostedInput(operationId: string, program: string, user: "root" | "gad", input: Record<string, unknown>) {
+export function hostedInput(operationId: string, program: string, user: "root" | "gad" | "gad-cvd", input: Record<string, unknown>) {
   return { program, user, input, workdir: `${OPS_ROOT}/${operationId}`, unit: `awai-fleet-op-${sha256(operationId).slice(0, 12)}` };
 }
 

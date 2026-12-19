@@ -78,7 +78,7 @@ const FORBIDDEN_VALUE = /(op:\/\/|\.pk8$|\.p12$|\.jks$|\.keystore$|private[-_]?k
 
 /** Shared prelude of the hosted steps: input, result, path check, digests, pinned git tree. */
 const PRELUDE_PY = String.raw`
-import base64, glob, hashlib, io, json, os, re, shutil, subprocess, sys, tarfile, time, zipfile
+import base64, glob, hashlib, io, json, os, re, shutil, socket, subprocess, sys, tarfile, time, zipfile
 a = json.load(open(sys.argv[1])); result = sys.argv[2]
 w = a["workdir"]
 allow_any = bool(a.get("testMode"))
@@ -158,7 +158,9 @@ except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
 /**
  * stage-target-files (as gad): the RC derivation (the stage1NN.py scripts of RC 129-140): unpack the previous RC's
  * unsigned target-files (pinned by SHA-256) into a new tree, replace existing APK entries with pinned APKs, and
- * optionally raise the build incremental in every build.prop. Adds no entry, removes none, signs nothing.
+ * optionally raise the build incremental in every build.prop. Adds no entry and signs nothing. IMAGES/ is left out:
+ * those images were built from the previous build.props, and add-img-to-target-files rebuilds them (it refuses a tree
+ * that already has IMAGES/).
  */
 export const STAGE_TARGET_FILES_STEP = PRELUDE_PY + String.raw`
 ENTRY = r"(SYSTEM|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
@@ -182,7 +184,9 @@ try:
         for name in z.namelist():
             if name.startswith("/") or ".." in name.split("/"):
                 raise ValueError("unsafe entry in previous target-files: " + name)
-        z.extractall(tree)
+        kept = [n for n in z.namelist() if not n.startswith("IMAGES/")]
+        z.extractall(tree, members=kept)
+        images_dropped = len(z.namelist()) - len(kept)
     replaced = []
     for r in reps:
         dst = os.path.join(tree, r["entry"])
@@ -209,7 +213,7 @@ try:
             if out != lines:
                 open(prop, "w", encoding="utf-8").write("\n".join(out)); changed.append(os.path.relpath(prop, tree))
         incremental = {"from": old, "to": new, "propFiles": changed}
-    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "replaced": replaced, "incremental": incremental})
+    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "imagesDropped": images_dropped, "replaced": replaced, "incremental": incremental})
 except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
@@ -273,6 +277,16 @@ try:
     shm = a.get("shmRoot", "/dev/shm")
     if shm != "/dev/shm" and not allow_any:
         raise ValueError("runtime must be under /dev/shm")
+    if a.get("runtimeRoot"):
+        shm = host_path(a["runtimeRoot"], "runtimeRoot")
+    inst = int(a["baseInstanceNum"])
+    if not 1 <= inst <= 99:
+        raise ValueError("baseInstanceNum out of range")
+    # Never share an instance with another session's Cuttlefish: its adb port (6520 + N - 1) must be free.
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", 6519 + inst)) == 0:
+            raise ValueError("instance %d is in use (adb port %d listens)" % (inst, 6519 + inst))
+    flags = [*flags, "--base_instance_num=%d" % inst]
     run = os.path.join(shm, "awai-build-" + a["runTag"])
     if os.path.exists(run):
         run = None
@@ -286,7 +300,7 @@ try:
     except subprocess.TimeoutExpired:
         rc, tail = -1, "timeout after %d s" % secs
     log = ""
-    for p in glob.glob(os.path.join(run, "cuttlefish*/instances/cvd-1/logs/launcher.log")) + [os.path.join(w, "launch.log")]:
+    for p in glob.glob(os.path.join(run, "cuttlefish*/instances/cvd-*/logs/launcher.log")) + [os.path.join(w, "launch.log")]:
         if os.path.isfile(p):
             log += open(p, encoding="utf-8", errors="replace").read()
     booted = "VIRTUAL_DEVICE_BOOT_COMPLETED" in log
@@ -395,7 +409,7 @@ export const BUILD_HOST_PROGRAMS = {
 type ParamSpec = { re: RegExp; required?: boolean; default?: string; doc?: string };
 type Params = Record<string, string>;
 type Impl =
-  | { kind: "hosted"; step: string; user: "gad" | "root"; timeoutMs: number; tree?: readonly string[]; input: (p: Params) => Record<string, unknown> }
+  | { kind: "hosted"; step: string; user: "gad" | "root" | "gad-cvd"; timeoutMs: number; tree?: readonly string[]; input: (p: Params) => Record<string, unknown> }
   | { kind: "fleet"; fleetKind: string }
   | { kind: "local"; script: string; argv: (p: Params) => string[]; stdoutTo?: string }
   | { kind: "recipe"; steps: Step[] };
@@ -493,7 +507,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     params: {
       previousTargetFiles: host("the previous RC's unsigned target-files zip"), previousSha256: digest("its SHA-256"),
       tree: host("new staging tree (must not exist)"),
-      replacements: { re: /^\[.{2,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
+      replacements: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
       incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
     },
     impl: {
@@ -513,10 +527,13 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     params: {
       hostPackage: host("Cuttlefish host package (bin/launch_cvd)"), images: host("images directory"),
       runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
+      baseInstanceNum: { re: /^([1-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (adb port 6520 + N - 1 must not listen); never another session's" },
+      runtimeRoot: host("parent of the runtime directory on the scratch disk (default /dev/shm)", false),
     },
     impl: {
-      kind: "hosted", step: CUTTLEFISH_BOOT_STEP, user: "gad", timeoutMs: 3600_000,
-      input: (p) => ({ hostPackage: p.hostPackage, images: p.images, runTag: p.runTag, timeoutSec: Number(p.timeoutSec), flags: [...CUTTLEFISH_FLAGS] }),
+      kind: "hosted", step: CUTTLEFISH_BOOT_STEP, user: "gad-cvd", timeoutMs: 3600_000,
+      input: (p) => ({ hostPackage: p.hostPackage, images: p.images, runTag: p.runTag, timeoutSec: Number(p.timeoutSec), baseInstanceNum: p.baseInstanceNum,
+        runtimeRoot: p.runtimeRoot, flags: [...CUTTLEFISH_FLAGS] }),
     },
     replaces: ["the gad `cycle` / `stop` scratch scripts of AWAI-4413"],
   },

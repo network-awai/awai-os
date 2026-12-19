@@ -112,3 +112,15 @@ test("a guarded gate gives its program a run row and the guard environment; the 
     assert.deepEqual([r.ok, r.exitCode], [false, 64]);
   } finally { f.done(); }
 });
+
+test("each step of a guarded gate is bound to its own program (one run row per step)", () => {
+  const f = fixture();
+  try {
+    const guard = path.join(REPO_ROOT, "android/desktop/pc-ab-device/osdk/run-guard.mts");
+    for (const n of ["one", "two"]) writeFileSync(path.join(f.root, `t/${n}.sh`), `"\${AWAI_OSDK_NODE:-node}" "${guard}" check --program t/${n}.sh --file "$0" -- "$@" || exit 64\n`);
+    const gates: Gate[] = [...f.gates, { id: "two-steps", kind: "ci", runsOn: "awai-ci", guarded: true, description: "", programs: ["t/one.sh", "t/two.sh"], steps: [{ argv: ["bash", "t/one.sh"] }, { argv: ["bash", "t/two.sh"] }] }];
+    const v = validateGate({ gateId: "two-steps" }, f.root, gates);
+    const r = executeGate({ gateId: "two-steps" }, v.receiptDigest, f.root, gates);
+    assert.deepEqual([r.ok, r.exitCode], [true, 0], r.reasons.join(","));
+  } finally { f.done(); }
+});

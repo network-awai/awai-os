@@ -1,7 +1,7 @@
 {
   "schema": "awai.osdk-coverage-baseline.v1",
   "target": 0.95,
-  "enforceTarget": false,
+  "enforceTarget": true,
   "areas": {
     "decisions-gates": {
       "covered": 50,
@@ -9,9 +9,9 @@
       "ratio": "1"
     },
     "build-rc": {
-      "covered": 235,
+      "covered": 237,
       "denominator": 243,
-      "ratio": "0.967"
+      "ratio": "0.975"
     },
     "signing": {
       "covered": 68,
@@ -29,9 +29,9 @@
       "ratio": "1"
     },
     "script-wrapping": {
-      "covered": 115,
+      "covered": 117,
       "denominator": 123,
-      "ratio": "0.935"
+      "ratio": "0.951"
     }
   }
 }
