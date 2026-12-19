@@ -220,7 +220,7 @@ Product signing is not a fleet operation (`vm-sign` uses only the VM-only db key
 | Action | Implementation | Validate checks |
 | --- | --- | --- |
 | `sign-build` | admission of one build's delegated signatures | ledger chain, STOP, room for `--slots` in the 24 h limit, build newer than any signed with `avb-release` and `ota-release` |
-| `delegated-sign` | `delegated-sign.py sign` (apk, vbmeta, ota-payload, ota-whole-file) | ledger chain, STOP, limit, key and use delegated, build not older, digest not signed before, output new; reads the new ledger line back |
+| `delegated-sign` | `delegated-sign.py sign` (apk, vbmeta, ota-payload, ota-whole-file; `--stream rehearsal`: vbmeta-image only, item 1341) | ledger chain, STOP, limit, key and use delegated, build not older, digest not signed before, output new; reads the new ledger line back |
 | `make-ota-manifest` | `manifest.mts make-ota` | asset named `<sha256>.zip` with that hash, under 2 GiB, revision on `origin/main`, output new |
 | `sign-ota-manifest` | Ed25519 with `release-2026-12` from the Keychain | manifest kind and key id, one `<sha256>.zip` file, signature new, Keychain item present; refuses a key that does not match `release-2026-12.pub`; `verify-ota` after |
 | `sign-efi` | `sign-efi.py` (owner approves 1Password) | input SHA-256, key version, output new; `requiresOwner: true`, a HumanStep, `--approval` needed |

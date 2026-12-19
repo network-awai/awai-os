@@ -80,7 +80,8 @@ file that was signed. For an APK pass `--kind apk --artifact unsigned.apk` and t
 A request is refused when:
 
 - the key or the use is not in the table above;
-- the build number is lower than one already signed with that key;
+- the build number is lower than one already signed with that key in the same stream (production or rehearsal);
+- a production OTA or vbmeta build number is in the rehearsal range, or a rehearsal request is anything but the above;
 - no Linear issue is named;
 - 100 signatures were made in the last 24 hours (a new build needs four; owner decision 2026-12-19, was 12);
 - the digest was signed before;
@@ -90,6 +91,47 @@ A request is refused when:
 
 The ledger line is written before the signature file. Each line carries the key, use, build,
 issue, session, digest, signature hash and the hash of the line before it.
+
+## Rehearsal builds (owner decision 2026-12-19, item 1341)
+
+A rehearsal build is signed with the production AVB key (`avb-release`) in its own ledger stream. Its build number
+is in the reserved range **1796450900 to 1796450999**. The rules:
+
+- **A separate stream.** Rehearsal lines carry `"stream": "rehearsal"`; lines without it are production. Each stream
+  has its own newest-build counter, so a rehearsal signature never makes a real RC (1796450142 and up) count as
+  older. The production stream refuses any OTA or vbmeta build number in the rehearsal range.
+- **Only a whole vbmeta image.** The rehearsal stream signs `--kind vbmeta-image` with `avb-release` and nothing
+  else: no OTA payload, no whole file, no APK. The signer reads the image, computes the digest itself, and writes
+  the image with the hash and signature in place.
+- **The rollback index stays at the production value.** `--reference` names a production vbmeta image. Its digest
+  must be a production `avb-release` `vbmeta` line in the ledger. The rehearsal image must not have a higher
+  rollback index than the reference, must use rollback location 0, and must carry the same public key. Production
+  rollback indexes only rise, so the rehearsal cannot raise a device's rollback floor.
+- **Never published.** `make-ota-manifest` marks a rehearsal build's manifest `"rehearsal": true`, and
+  `verify-ota` reports the field. `upload-release-asset`, `publish-index`, `feed-pr` and `deploy-feed-worker`
+  refuse a rehearsal build number, a marked manifest, or bytes the audit recorded as a rehearsal artifact. Those
+  Actions publish only to the pilot feed, and the customer feed is never configured from here. `publish-index.py`
+  also refuses a marked manifest, or a `verify-ota` result that does not state the field.
+- **Unchanged:** the STOP file, the shared 24 h limit (100), the chained ledger, the pinned public key, and the key
+  staying in 1Password. Only the key role and public-key fingerprint are recorded.
+
+The gad path, all through Actions:
+
+```sh
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action add-img-to-target-files \
+  --param tree=... --param otatools=... --param outZip=... \
+  --param vbmeta=rehearsal-placeholder --param rollbackIndex=5 --param vbmetaOut=/path/placeholder-vbmeta.img
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action sign-build --stream rehearsal --build 1796450901 --issue AWAI-1336
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action delegated-sign --stream rehearsal --parent-run-id "$BUILD_RUN" \
+  --key avb-release --kind vbmeta-image --artifact placeholder-vbmeta.img --reference product-vbmeta-1796450139.img \
+  --build 1796450901 --issue AWAI-1336 --cert android/release-signing/delegated/avb-release-v2-public.pem --out signed-vbmeta.img
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action pack-target-files \
+  --param tree=... --param outZip=... --param signedVbmeta=signed-vbmeta.img --param signedVbmetaSha256=...
+```
+
+`add-img-to-target-files` with `vbmeta=rehearsal-placeholder` gives avbtool the committed production public key
+(`avb-release-v2-public.pem`) and a helper that returns 512 zero bytes, so no key is read or made on gad. It restores
+`META/misc_info.txt` afterwards. `pack-target-files` accepts only the signed form of the placeholder in that tree.
 
 ## Stopping and revoking
 

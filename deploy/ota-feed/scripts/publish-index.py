@@ -79,6 +79,9 @@ def verify_manifest(manifest, signature, filename, sha256, size):
     if result.returncode:
         raise ValueError("OTA release manifest signature or format verification failed")
     verified = json.loads(result.stdout)
+    # codex:rehearsal-signing (item 1341): a rehearsal build never goes on a feed, pilot or customer.
+    if verified.get("rehearsal") is not False:
+        raise ValueError("the release manifest is marked as a rehearsal build; rehearsal builds are never published")
     if verified.get("files") != {filename: {"bytes": size, "sha256": sha256}}:
         raise ValueError("signed OTA manifest differs from the ZIP name, size or signing-record digest")
     # AWAI-4294: the offer carries the exact signed manifest and its signature for the device to verify.

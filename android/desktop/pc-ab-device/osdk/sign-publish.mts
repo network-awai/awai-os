@@ -36,7 +36,8 @@ import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, pro
 
 export const SIGN_PUBLISH_POLICY = {
   scope: "codex:osdk-sign-publish",
-  version: "2026-12-19.1",
+  /** .2: the rehearsal stream and the publish refusal of rehearsal artifacts (codex:rehearsal-signing, item 1341). */
+  version: "2026-12-19.2",
   source: "android/desktop/pc-ab-device/osdk/sign-publish.mts (item 1336)",
 } as const;
 export const MAX_RECEIPT_AGE_MS = 30 * 60_000;
@@ -80,6 +81,15 @@ export const DELEGATED_KEYS: Record<string, readonly string[]> = {
   "releasekey-apk": ["apk"],
   "home-apk": ["apk"],
 };
+/**
+ * Owner decision 2026-12-19 (codex:rehearsal-signing, item 1341): rehearsal builds are signed with the production AVB
+ * key in their own ledger stream, numbered in this reserved range (delegated-sign.py REHEARSAL_BUILDS). The production
+ * stream never signs a build in it, a rehearsal signature never moves the production counter, the rehearsal vbmeta
+ * keeps the rollback index at the production value, and no publish Action puts a rehearsal artifact on a feed.
+ */
+export const REHEARSAL = { builds: [1796450900, 1796450999] as const, uses: { "avb-release": ["vbmeta-image"] } as Record<string, readonly string[]> };
+export const isRehearsalBuild = (b: string | number) => { const n = Number(b); return Number.isInteger(n) && n >= REHEARSAL.builds[0] && n <= REHEARSAL.builds[1]; };
+export const STREAMS = ["production", "rehearsal"] as const;
 export const DEFAULT_LEDGER_STATE = join(homedir(), "github/workspaces/claude/awai-signing-ledger");
 /** The release-2026-12 manifest key in the 21mbp login Keychain (service, account); only the reference is recorded. */
 export const MANIFEST_KEY = { keyId: "release-2026-12", service: "awai-ota-release-2026-12", account: "manifest-ed25519-pem-b64" } as const;
@@ -178,10 +188,17 @@ const abs = (p: string, base = process.cwd()) => (p ? resolve(base, p) : "");
 
 // --------------------------------------------------------------------------------------------- ledger (read only)
 
-export type LedgerEntry = { n: number; previous: string; key: string; kind: string; build: number; issue: string; digest: string; time: string; package?: string; artifact_sha256?: string | null; signature_sha256?: string };
+export type LedgerEntry = {
+  n: number; previous: string; key: string; kind: string; build: number; issue: string; digest: string; time: string; package?: string; artifact_sha256?: string | null; signature_sha256?: string;
+  /** Absent on production lines (every line before item 1341). */
+  stream?: "rehearsal"; rollback_index?: number; reference_digest?: string; output_sha256?: string;
+};
+export const streamOf = (e: LedgerEntry) => e.stream ?? "production";
 export type LedgerStatus = {
   state: string; entries: number; chainOk: boolean; chainError?: string; tipSha256: string; stopped: boolean;
   signedInLast24h: number; effectiveLimit: number; hardCeiling: number; newestBuild: Record<string, number | null>;
+  /** The rehearsal stream's own counter (item 1341); newestBuild counts the production stream only. */
+  newestRehearsalBuild: Record<string, number | null>;
 };
 export const DAILY_LIMIT = 100, HARD_CEILING = 100;
 
@@ -224,14 +241,76 @@ export function ledgerStatus(state: string, now: string): LedgerStatus & { ledge
   const dayAgo = Date.parse(now) - 24 * 3600e3;
   const newestBuild: Record<string, number | null> = {};
   for (const k of Object.keys(DELEGATED_KEYS)) {
-    const b = l.entries.filter((e) => e.key === k).map((e) => e.build);
+    const b = l.entries.filter((e) => e.key === k && streamOf(e) === "production").map((e) => e.build);
     newestBuild[k] = b.length ? Math.max(...b) : null;
+  }
+  const newestRehearsalBuild: Record<string, number | null> = {};
+  for (const k of Object.keys(REHEARSAL.uses)) {
+    const b = l.entries.filter((e) => e.key === k && streamOf(e) === "rehearsal").map((e) => e.build);
+    newestRehearsalBuild[k] = b.length ? Math.max(...b) : null;
   }
   return {
     state, entries: l.entries.length, chainOk: l.chainOk, chainError: l.chainError, tipSha256: l.tipSha256,
     stopped: existsSync(join(state, "STOP")), signedInLast24h: l.entries.filter((e) => Date.parse(e.time) > dayAgo).length,
-    effectiveLimit: effectiveLimit(state, now), hardCeiling: HARD_CEILING, newestBuild, ledger: l.entries,
+    effectiveLimit: effectiveLimit(state, now), hardCeiling: HARD_CEILING, newestBuild, newestRehearsalBuild, ledger: l.entries,
   };
+}
+
+/** delegated-sign.py parse_vbmeta: the AVB header facts of a SHA256_RSA4096 vbmeta image and its signed digest. */
+export function parseVbmeta(data: Buffer): { digest: string; rollbackIndex: number; rollbackLocation: number; publicKeySha256: string } | { error: string } {
+  if (data.length < 256 || data.subarray(0, 4).toString("latin1") !== "AVB0") return { error: "not-a-vbmeta-image" };
+  const u64 = (o: number) => Number(data.readBigUInt64BE(o));
+  const auth = u64(12), aux = u64(20), alg = data.readUInt32BE(28);
+  const [hashOff, hashSize, sigOff, sigSize, keyOff, keySize] = [32, 40, 48, 56, 64, 72].map(u64);
+  if (alg !== 2 || hashSize !== 32 || sigSize !== 512) return { error: "vbmeta-not-sha256-rsa4096" };
+  if (256 + auth + aux > data.length || hashOff + hashSize > auth || sigOff + sigSize > auth) return { error: "vbmeta-blocks-do-not-fit" };
+  const auxBlock = data.subarray(256 + auth, 256 + auth + aux);
+  if (!keySize || keyOff + keySize > aux) return { error: "vbmeta-no-public-key" };
+  return {
+    digest: sha256(Buffer.concat([data.subarray(0, 256), auxBlock])), rollbackIndex: u64(112), rollbackLocation: data.readUInt32BE(124),
+    publicKeySha256: sha256(auxBlock.subarray(keyOff, keyOff + keySize)),
+  };
+}
+
+/** delegated-sign.py check_rehearsal_rollback, plus the rest of the rehearsal rules, from the files themselves. */
+export function rehearsalReasons(s: LedgerStatus & { ledger: LedgerEntry[] }, p: Record<string, string>): { reasons: string[]; facts: Record<string, unknown> } {
+  const reasons: string[] = [];
+  if (!REHEARSAL.uses[p.key]?.includes(p.kind)) reasons.push(`not-a-rehearsal-use:${p.key}/${p.kind}`);
+  if (!isRehearsalBuild(p.build)) reasons.push(`rehearsal-build-out-of-range:${REHEARSAL.builds.join("-")}`);
+  if ((s.newestRehearsalBuild[p.key] ?? 0) > Number(p.build)) reasons.push(`build-older:${s.newestRehearsalBuild[p.key]}>${p.build}`);
+  if (!p.artifact || p.digest || !p.reference) { reasons.push("rehearsal-takes-artifact-and-reference"); return { reasons, facts: {} }; }
+  if (!existsSync(p.artifact) || !existsSync(p.reference)) { reasons.push("input-missing"); return { reasons, facts: {} }; }
+  const image = parseVbmeta(readFileSync(p.artifact)), ref = parseVbmeta(readFileSync(p.reference));
+  if ("error" in image) { reasons.push(`artifact:${image.error}`); return { reasons, facts: {} }; }
+  if ("error" in ref) { reasons.push(`reference:${ref.error}`); return { reasons, facts: {} }; }
+  const production = s.ledger.filter((e) => streamOf(e) === "production" && e.key === "avb-release" && e.kind === "vbmeta");
+  const refEntry = production.find((e) => e.digest === ref.digest);
+  if (!refEntry) reasons.push("reference-not-signed-by-production-stream");
+  if (image.rollbackLocation !== 0 || ref.rollbackLocation !== 0) reasons.push("rollback-location-not-0");
+  if (image.rollbackIndex > ref.rollbackIndex) reasons.push(`rollback-index-above-production:${image.rollbackIndex}>${ref.rollbackIndex}`);
+  if (image.publicKeySha256 !== ref.publicKeySha256) reasons.push("public-key-differs-from-reference");
+  if (s.ledger.some((e) => e.key === p.key && e.digest === image.digest)) reasons.push("digest-already-signed");
+  return {
+    reasons,
+    facts: { requestDigest: image.digest, rollbackIndex: image.rollbackIndex, referenceDigest: ref.digest, referenceRollbackIndex: ref.rollbackIndex, referenceBuild: refEntry?.build ?? null },
+  };
+}
+
+/**
+ * The publish refusal (item 1341): a build in the rehearsal range, a manifest marked "rehearsal", or bytes the audit
+ * recorded as a rehearsal artifact never go on a feed, pilot or customer.
+ */
+export function publishRehearsalReasons(ctx: Ctx, opts: { builds?: string[]; sha256s?: string[]; manifests?: string[]; indexKeys?: string[] }): string[] {
+  const out: string[] = [];
+  for (const b of opts.builds ?? []) if (b && isRehearsalBuild(b)) out.push(`rehearsal-build-never-published:${b}`);
+  for (const k of opts.indexKeys ?? []) { const incr = k.split("/")[1]; if (incr && isRehearsalBuild(incr)) out.push(`rehearsal-index-key:${k}`); }
+  const marked = new Set(ctx.audit.lines().filter((l) => l.action === "record-signed-artifact" && l.object.rehearsal === true).map((l) => String(l.object.sha256)));
+  for (const h of opts.sha256s ?? []) if (h && marked.has(h)) out.push(`rehearsal-artifact-never-published:${h.slice(0, 12)}`);
+  for (const m of opts.manifests ?? []) {
+    if (!m || !existsSync(m)) continue;
+    try { if (JSON.parse(readFileSync(m, "utf8")).rehearsal !== undefined) out.push("manifest-marked-rehearsal"); } catch { /* not JSON: other checks refuse it */ }
+  }
+  return out;
 }
 
 function ledgerReasons(s: LedgerStatus, slots: number): string[] {
@@ -254,7 +333,7 @@ export type RunRow = {
   policyVersion: string; issueKey?: string; requiresOwner: boolean; approvalRef?: string; humanSteps?: HumanStep[]; at: string; updatedAt: string;
 };
 export type HumanStep = { stepId: string; instruction: string; precondition: string; completionSignal: { kind: "file-appears"; match: string }; doNotUntil?: { doNot: string; until: string } };
-export type ArtifactRow = { sha256: string; name: string; size: number; kind: string; build: string; keyRole?: string; ledgerLine?: number; url?: string; producedByRunId: string; pilotOnly: true; at: string };
+export type ArtifactRow = { sha256: string; name: string; size: number; kind: string; build: string; keyRole?: string; ledgerLine?: number; url?: string; producedByRunId: string; pilotOnly: true; at: string; rehearsal?: true };
 
 /** Append-only, hash-chained like the signing ledger; each line is one ontology Action applied to one object. */
 export class Audit {
@@ -341,6 +420,7 @@ function delegatedArgs(p: Record<string, string>): string[] {
     "-I", join(REPO_ROOT, PATHS.delegatedSign), "sign", "--state", p.state, "--key", p.key, "--kind", p.kind, "--build", p.build,
     "--issue", p.issue, "--cert", p.cert, ...(p.digest ? ["--digest", p.digest] : []), ...(p.artifact ? ["--artifact", p.artifact] : []),
     "--out", p.out, "--session", p.session || "sign-publish",
+    ...(p.stream === "rehearsal" ? ["--stream", "rehearsal", "--reference", p.reference] : []),
   ];
 }
 
@@ -351,15 +431,19 @@ export const SPECS: Record<ActionName, Spec> = {
     required: ["build", "issue"],
     gather(ctx, p) {
       const s = ledgerStatus(p.state || DEFAULT_LEDGER_STATE, ctx.sys.now());
-      const slots = Number(p.slots || 4), keys = (p.keys || "avb-release,ota-release").split(",");
+      const stream = p.stream || "production", rehearsal = stream === "rehearsal";
+      const slots = Number(p.slots || (rehearsal ? 1 : 4)), keys = (p.keys || (rehearsal ? "avb-release" : "avb-release,ota-release")).split(",");
       const reasons = [...ledgerReasons(s, slots)];
+      if (!(STREAMS as readonly string[]).includes(stream)) reasons.push(`stream:${stream}`);
       if (!RE.build.test(p.build)) reasons.push("build");
+      if (rehearsal !== isRehearsalBuild(p.build)) reasons.push(rehearsal ? `rehearsal-build-out-of-range:${REHEARSAL.builds.join("-")}` : "production-build-in-rehearsal-range");
       if (!Number.isInteger(slots) || slots < 1 || slots > 8) reasons.push("slots:1-8");
+      const newest = rehearsal ? s.newestRehearsalBuild : s.newestBuild;
       for (const k of keys) {
-        if (!DELEGATED_KEYS[k]) reasons.push(`not-delegated:${k}`);
-        else if ((s.newestBuild[k] ?? 0) >= Number(p.build)) reasons.push(`build-not-new:${k}:${s.newestBuild[k]}>=${p.build}`);
+        if (!DELEGATED_KEYS[k] || (rehearsal && !REHEARSAL.uses[k])) reasons.push(`not-delegated:${k}${rehearsal ? ":rehearsal" : ""}`);
+        else if ((newest[k] ?? 0) >= Number(p.build)) reasons.push(`build-not-new:${k}:${newest[k]}>=${p.build}`);
       }
-      return { build: p.build, reasons, bound: { ledger: ledgerBound(s), slots, keys }, live: { signedInLast24h: s.signedInLast24h } };
+      return { build: p.build, reasons, bound: { ledger: ledgerBound(s), slots, keys, stream }, live: { signedInLast24h: s.signedInLast24h } };
     },
     execute(_ctx, p, g) {
       // An admission: each signature then runs as its own delegated-sign Action with --parent-run-id this run.
@@ -375,6 +459,25 @@ export const SPECS: Record<ActionName, Spec> = {
       const state = p.state || DEFAULT_LEDGER_STATE;
       const s = ledgerStatus(state, ctx.sys.now());
       const reasons = [...ledgerReasons(s, 1)];
+      if (p.stream === "rehearsal") {
+        // item 1341: the rehearsal stream signs only a whole vbmeta image, in its own range and counter.
+        const r = rehearsalReasons(s, p);
+        reasons.push(...r.reasons);
+        if (!RE.build.test(p.build)) reasons.push("build");
+        if (existsSync(p.out)) reasons.push("out-exists");
+        if (!existsSync(p.cert)) reasons.push("cert-missing");
+        if (p.parentRunId) {
+          const parent = ctx.audit.run(p.parentRunId);
+          if (!parent || parent.actionName !== "sign-build" || parent.state !== "done" || parent.build !== p.build || parent.params.stream !== "rehearsal") reasons.push("parent-sign-build-not-admitted");
+        }
+        return {
+          build: p.build, reasons,
+          bound: { ledger: ledgerBound(s), stream: "rehearsal", ...r.facts, inputSha256: p.artifact && existsSync(p.artifact) ? fileSha256(p.artifact) : "", referenceSha256: p.reference && existsSync(p.reference) ? fileSha256(p.reference) : "", certSha256: existsSync(p.cert) ? pemSha256(p.cert) : "" },
+          live: { signedInLast24h: s.signedInLast24h },
+        };
+      }
+      if (p.stream && p.stream !== "production") reasons.push(`stream:${p.stream}`);
+      if (p.kind !== "apk" && isRehearsalBuild(p.build)) reasons.push("production-build-in-rehearsal-range");
       if (!DELEGATED_KEYS[p.key]?.includes(p.kind)) reasons.push(`not-delegated:${p.key}/${p.kind}`);
       if (!RE.build.test(p.build)) reasons.push("build");
       if (existsSync(p.out)) reasons.push("out-exists");
@@ -394,7 +497,7 @@ export const SPECS: Record<ActionName, Spec> = {
       if (requestDigest && s.ledger.some((e) => e.key === p.key && e.kind === p.kind && e.digest === requestDigest)) reasons.push("digest-already-signed");
       if (p.parentRunId) {
         const parent = ctx.audit.run(p.parentRunId);
-        if (!parent || parent.actionName !== "sign-build" || parent.state !== "done" || parent.build !== p.build) reasons.push("parent-sign-build-not-admitted");
+        if (!parent || parent.actionName !== "sign-build" || parent.state !== "done" || parent.build !== p.build || (parent.params.stream || "production") !== "production") reasons.push("parent-sign-build-not-admitted");
       }
       return {
         build: p.build, reasons,
@@ -407,8 +510,17 @@ export const SPECS: Record<ActionName, Spec> = {
       const r = ctx.sys.run("python3", delegatedArgs({ ...p, state: p.state || DEFAULT_LEDGER_STATE }), { cwd: REPO_ROOT });
       const after = readLedger(p.state || DEFAULT_LEDGER_STATE);
       const line = after.entries[before];
-      const ok = r.status === 0 && after.chainOk && after.entries.length === before + 1 && line?.digest === g.bound.requestDigest && existsSync(p.out);
+      const rehearsal = p.stream === "rehearsal";
+      const ok = r.status === 0 && after.chainOk && after.entries.length === before + 1 && line?.digest === g.bound.requestDigest && existsSync(p.out)
+        && (rehearsal ? line?.stream === "rehearsal" && line?.rollback_index === g.bound.rollbackIndex : line?.stream === undefined);
       const outSha256 = existsSync(p.out) ? fileSha256(p.out) : "";
+      if (rehearsal) {
+        return {
+          ok, summary: ok ? `signed ledger #${line.n} rehearsal ${p.key} vbmeta-image build ${p.build} rollback ${line.rollback_index}` : `delegated-sign failed: ${(r.stderr || r.stdout).trim().slice(0, 300)}`,
+          result: { ledgerLine: line?.n, stream: "rehearsal", rollbackIndex: line?.rollback_index, signatureSha256: line?.signature_sha256, outSha256, exit: r.status },
+          artifacts: ok ? [{ sha256: outSha256, name: basename(p.out), size: statSync(p.out).size, kind: "vbmeta-image", build: p.build, keyRole: p.key, ledgerLine: line.n, rehearsal: true as const }] : [],
+        };
+      }
       return {
         ok, summary: ok ? `signed ledger #${line.n} ${p.key} ${p.kind} build ${p.build}` : `delegated-sign failed: ${(r.stderr || r.stdout).trim().slice(0, 300)}`,
         result: { ledgerLine: line?.n, signatureSha256: line?.signature_sha256, outSha256, exit: r.status },
@@ -432,20 +544,25 @@ export const SPECS: Record<ActionName, Spec> = {
       else if (!isAncestor(ctx.sys, ctx.repo, p.revision, "origin/main")) reasons.push("revision-not-on-origin-main");
       if (existsSync(p.out)) reasons.push("out-exists");
       if (p.policy && !existsSync(p.policy)) reasons.push("policy-missing");
-      return { build: p.build, reasons, bound: { assetSha256, size, policySha256: p.policy && existsSync(p.policy) ? fileSha256(p.policy) : "" }, live: {} };
+      // item 1341: a rehearsal build's manifest is always marked, and only a rehearsal build's is.
+      const rehearsal = isRehearsalBuild(p.build) || p.rehearsal === "true";
+      if (rehearsal && !isRehearsalBuild(p.build)) reasons.push("rehearsal-build-out-of-range");
+      return { build: p.build, reasons, bound: { assetSha256, size, rehearsal, policySha256: p.policy && existsSync(p.policy) ? fileSha256(p.policy) : "" }, live: {} };
     },
     execute(ctx, p, g) {
-      const r = ctx.sys.run(process.execPath, [join(REPO_ROOT, PATHS.manifest), "make-ota", p.asset, p.revision, p.out, ...(p.policy ? [p.policy] : [])], { cwd: REPO_ROOT });
+      const rehearsal = g.bound.rehearsal === true;
+      const r = ctx.sys.run(process.execPath, [join(REPO_ROOT, PATHS.manifest), rehearsal ? "make-ota-rehearsal" : "make-ota", p.asset, p.revision, p.out, ...(p.policy ? [p.policy] : [])], { cwd: REPO_ROOT });
       let ok = r.status === 0 && existsSync(p.out), manifestSha256 = "";
       if (ok) {
         const m = JSON.parse(readFileSync(p.out, "utf8"));
         const f = m.files?.[basename(p.asset)];
-        ok = m.kind === "pc-ab-ota" && m.keyId === MANIFEST_KEY.keyId && m.sourceRevision === p.revision && f?.sha256 === g.bound.assetSha256 && f?.bytes === g.bound.size;
+        ok = m.kind === "pc-ab-ota" && m.keyId === MANIFEST_KEY.keyId && m.sourceRevision === p.revision && f?.sha256 === g.bound.assetSha256 && f?.bytes === g.bound.size
+          && (rehearsal ? m.rehearsal === true : m.rehearsal === undefined);
         manifestSha256 = fileSha256(p.out);
       }
       return {
         ok, summary: ok ? `manifest ${manifestSha256.slice(0, 16)} for ${basename(p.asset)}` : `make-ota failed: ${(r.stderr || "manifest content").trim().slice(0, 300)}`,
-        result: { manifestSha256 }, artifacts: ok ? [{ sha256: manifestSha256, name: basename(p.out), size: statSync(p.out).size, kind: "ota-manifest", build: p.build }] : [],
+        result: { manifestSha256, rehearsal }, artifacts: ok ? [{ sha256: manifestSha256, name: basename(p.out), size: statSync(p.out).size, kind: "ota-manifest", build: p.build, ...(rehearsal ? { rehearsal: true as const } : {}) }] : [],
       };
     },
   },
@@ -545,6 +662,7 @@ export const SPECS: Record<ActionName, Spec> = {
       const name = basename(p.asset);
       if (exists && !(name === `${assetSha256}.zip` || name === "ota-manifest.json" || name === "ota-manifest.json.sig")) reasons.push("asset-name");
       if (size > ASSET_MAX_BYTES) reasons.push("asset-over-2GiB");
+      reasons.push(...publishRehearsalReasons(ctx, { builds: [p.build, m?.[1] ?? ""], sha256s: [assetSha256], manifests: name === "ota-manifest.json" ? [p.asset] : [] }));
       const release = releaseView(ctx.sys, p.tag);
       if (release.exists) {
         if (!release.isPrerelease) reasons.push("release-not-prerelease");
@@ -617,6 +735,7 @@ export const SPECS: Record<ActionName, Spec> = {
         }
       }
       bound.key = iso ? `iso:${p.device}` : `${p.device}/${p.incr}`;
+      reasons.push(...publishRehearsalReasons(ctx, { builds: [p.build, p.incr, p.sourceBuild], sha256s: [p.sha256, p.targetSha256, p.sourceSha256], manifests: [p.manifest] }));
       if (existsSync(join(ctx.repo, PATHS.publishIndex))) bound.guard = guardBinding(PATHS.publishIndex, publishIndexArgs(p), ctx.repo);
       return { build: p.build, reasons, bound, live: {} };
     },
@@ -659,6 +778,7 @@ export const SPECS: Record<ActionName, Spec> = {
       const keys = changedIndexKeys(ctx.sys, ctx.repo);
       const off = keys.filter((k) => !isPilotKey(k));
       if (off.length) reasons.push(`index-keys-not-pilot:${off.join(",")}`);
+      reasons.push(...publishRehearsalReasons(ctx, { builds: [p.build, p.incr], indexKeys: keys, sha256s: indexSha256s(join(ctx.repo, PILOT.files[0]), keys) }));
       if (gitOut(ctx.sys, ctx.repo, "ls-remote", "--heads", "origin", p.branch)) reasons.push("branch-exists-on-origin");
       return { build: p.build, reasons, bound: { head, changed, keys, indexSha256: fileSha256(join(ctx.repo, PILOT.files[0])) }, live: {} };
     },
@@ -707,6 +827,7 @@ export const SPECS: Record<ActionName, Spec> = {
       if (since && !keys.length) reasons.push("no-pilot-index-change-since-last-deploy");
       const off = keys.filter((k) => !isPilotKey(k));
       if (off.length) reasons.push(`index-keys-not-pilot:${off.join(",")}`);
+      reasons.push(...publishRehearsalReasons(ctx, { builds: [p.build], indexKeys: keys, sha256s: indexSha256s(join(ctx.repo, PILOT.files[0]), keys) }));
       return { build: p.build, reasons, bound: { head, since, changed, account, keys }, live: {} };
     },
     async execute(ctx, _p, g) {
@@ -930,6 +1051,12 @@ function pilotKeysBetween(sys: Sys, repo: string, since: string, head: string): 
   const a = gitOut(sys, repo, "show", `${since}:${PILOT.files[0]}`), b = gitOut(sys, repo, "show", `${head}:${PILOT.files[0]}`);
   return b ? diffKeys(a ? JSON.parse(a) : {}, JSON.parse(b)) : [];
 }
+/** Every 64-hex value under the given keys of an index file (the offered ZIP and target pins). */
+export function indexSha256s(file: string, keys: string[]): string[] {
+  if (!existsSync(file)) return [];
+  const idx = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+  return keys.flatMap((k) => JSON.stringify(idx[k] ?? null).match(/[0-9a-f]{64}/g) ?? []);
+}
 export function diffKeys(a: Record<string, unknown>, b: Record<string, unknown>): string[] {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort();
 }
@@ -960,7 +1087,7 @@ function normalize(action: ActionName, raw: Record<string, string>): Record<stri
   const p: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw)) p[k] = str(v);
   if (action === "script" && p.args) p.args = JSON.stringify(resolveArgPaths(JSON.parse(p.args)));
-  for (const k of ["signer", "publicKey", "state", "cert", "digest", "artifact", "out", "asset", "policy", "manifest", "manifestSignature", "otaCertificate", "targetFiles", "sourceTargetFiles", "notesFile", "osslsigncode", "input", "toolsDir", "checker", "stdout", "binary"]) {
+  for (const k of ["signer", "publicKey", "state", "cert", "digest", "artifact", "reference", "out", "asset", "policy", "manifest", "manifestSignature", "otaCertificate", "targetFiles", "sourceTargetFiles", "notesFile", "osslsigncode", "input", "toolsDir", "checker", "stdout", "binary"]) {
     if (p[k] && !(k === "checker" && !p[k].includes("/"))) p[k] = abs(p[k]);
   }
   if (action === "delegated-sign" || action === "sign-build") p.state = p.state || DEFAULT_LEDGER_STATE;
