@@ -218,3 +218,16 @@ export const pageReferences=defineLink({
   toMany:{object:pageReference,metadata:{apiName:"resource"}},
   manyForeignKeyProperty:"resourceId",
 });
+
+export const foregroundChange = defineObject({
+  apiName:"HomeForegroundChange",displayName:"Foreground change",pluralDisplayName:"Foreground changes",
+  description:"One local comparison between Home snapshots in a live session. Counts and the resulting note reference only. No app names, calendar details or executable actions.",
+  primaryKeyPropertyApiName:"resourceId",titlePropertyApiName:"resourceId",
+  properties:{resourceId:string,sessionId:string,agendaCount:{type:"integer"},appCount:{type:"integer"}},
+});
+export const foregroundChanges = defineLink({
+  apiName:"session-foreground-changes",
+  one:{object:session,metadata:{apiName:"foregroundChanges"}},
+  toMany:{object:foregroundChange,metadata:{apiName:"session"}},
+  manyForeignKeyProperty:"sessionId",
+});

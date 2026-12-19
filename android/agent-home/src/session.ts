@@ -1,3 +1,4 @@
+import {changeSource, baseline, changes, describeEvent, type Baseline, type EventRow} from "./changes.ts";
 import {routeRow,canRequest,readInference,resultRow,describeResult,type InferenceResult,type Route} from "./inference.ts";
 // The local assistant has no network, shell or arbitrary-intent capability. Its observations
 // are bounded to the launcher snapshot. An Itonami provider owns any free-form inference.
@@ -41,6 +42,8 @@ export type Session = {
   draft: string;
   selected?: string;
   watching: boolean;
+  baseline?: Baseline;
+  changes: {resourceId:string;agendaCount:number;appCount:number}[];
   saved?: import('./snapshot.ts').SavedRef;
 };
 export const create = (id: string, botId = "manimani"): Session => ({
@@ -54,6 +57,7 @@ export const create = (id: string, botId = "manimani"): Session => ({
   citations: [],
   draft: "",
   watching: true,
+  changes: [],
 });
 export const appsFor = (apps: App[]) =>
   apps.filter(
@@ -127,6 +131,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
     })),
     HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, ...ref }) => ref)),
+    HomeForegroundChange: sessions.flatMap(s=>s.changes.map(row=>({...row,sessionId:s.sessionId}))),
     HomePageReference:sessions.flatMap(s=>s.turns.flatMap((t,i)=>{
       const link=turnResource(s,i);
       return link?.page ? [{referenceId:s.sessionId+"-p"+i,sessionId:s.sessionId,
@@ -166,52 +171,30 @@ function add(s: Session, kind: Asset["kind"], title: string, source: string, bod
   s.selected = resourceId;
   return resourceId;
 }
-export function observe(s: Session, apps: App[], agenda: string[]) {
-  if (!s.watching || s.steps.findLast((r) => r.operation === "observe")?.target === fingerprint(apps, agenda))
+export function observe(s: Session, apps: App[], agenda: EventRow[]) {
+  if (!s.watching) return;
+  const now = baseline(appsFor(apps), agenda);
+  if (!now) return;
+  const before = s.baseline;
+  s.baseline = now;
+  if (!before) {
+    step(s, "observe", "home");
+    s.turns.push({
+      by: "assistant",
+      text: agenda.length ? "次の予定は " + describeEvent(agenda[0]) + "です。"
+        : "この端末のアプリ一覧には" + now.apps.size + " 件あります。一覧をメモにまとめたり、アプリを探したりできます。",
+    });
     return;
-  const first = !s.steps.some((r) => r.operation === "observe");
-  step(s, "observe", fingerprint(apps, agenda));
-  const n = appsFor(apps).length;
-  const previous = s.selected;
-  const ref = first
-    ? undefined
-    : add(
-        s,
-        "file",
-        "端末の更新.md",
-        "awai://apps",
-        [
-          "# 更新された一覧",
-          ...appsFor(apps).map((a) => "- " + a.label),
-          ...agenda.map((t) => "- 予定 · " + t),
-        ].join("\n")
-      );
-  if (ref) {
-    s.selected = previous;
-    step(s, "write", "端末の更新.md");
   }
-  s.turns.push({
-    by: "assistant",
-    ref,
-    text:
-      (first ? "この端末のアプリ一覧には" : "アプリや予定に変更があります。今の一覧には") +
-      n +
-      " 件あります。" +
-      (agenda.length
-        ? "次の予定は「" + agenda[0] + "」です。"
-        : "一覧をメモにまとめたり、アプリを探したりできます。"),
-  });
-}
-function fingerprint(apps: App[], agenda: string[]) {
-  let h = 0;
-  for (const c of JSON.stringify([
-    appsFor(apps)
-      .map((a) => a.appId)
-      .sort(),
-    agenda,
-  ]))
-    h = (Math.imul(31, h) + c.charCodeAt(0)) | 0;
-  return String(h);
+  const difference = changes(before, now);
+  if (!difference) return;
+  step(s, "observe", "home");
+  const previous = s.selected;
+  const resourceId = add(s, "file", difference.title, changeSource, difference.body);
+  s.selected = previous;
+  step(s, "write", difference.title);
+  s.changes.push({resourceId, agendaCount:difference.agendaCount, appCount:difference.appCount});
+  s.turns.push({by: "assistant", text: difference.text, ref: resourceId, generatedBy:"Home の変更 · 端末内"});
 }
 export function browse(s: Session, apps: App[], appId?: string) {
   const list = appsFor(apps),
@@ -268,6 +251,7 @@ export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
     return request;
 }
 
+export const changeQuestion = (text:string) => /^(何が変わった|変わったところを教えて|最新の変更を見せて)[？?。]?$/.test(text.trim());
 export function ask(s: Session, prompt: string, apps: App[], agenda: string[], chosen?: App) {
   const text = prompt.trim().slice(0, 1500);
   if (!text) return;
@@ -276,6 +260,12 @@ export function ask(s: Session, prompt: string, apps: App[], agenda: string[], c
   s.draft = "";
   const say = (text: string, ref?: string) => { s.turns.push(assistantTurn(s,text,ref)); };
   const list = appsFor(apps);
+  if (!chosen && changeQuestion(text)) {
+    const last = s.assets.findLast(a => a.kind === "file" && a.source === changeSource && a.sessionId === s.sessionId);
+    if (!last) return say("この会話では、まだ変更を記録していません。");
+    s.selected = last.resourceId;
+    return say("この会話で直近に確認した変更を開きました。", last.resourceId);
+  }
   if (!chosen && /^(最初|先頭|[0-9]+番目)のアプリを(調べて|表示|見せて)/.test(text)) {
     const index = Number(text.match(/^[0-9]+/)?.[0] ?? 1) - 1;
     const item = list[index];

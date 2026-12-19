@@ -282,3 +282,15 @@ test("reading an existing session and rejecting an unknown ID is distinct from r
    {visited:[3,3,3,2]},{counts:[2,3,2,2,2]},{noteMarker:""},{newApprovalPending:true}])
    assert.equal(checkReference({...trace,...change}),false);
 });
+
+import {checkChanges,checkpoints,foregroundRuns} from "../design/experience-changes.mts";
+test("a foreground change must be timely, deduplicated, additive and leave selection under user control",()=>{
+  assert.deepEqual(foregroundRuns.map(r=>[r.fixture,r.product]),[["pass","unknown"],["pass","unknown"]]);
+  for (const [stage,change] of [
+    ["move",{signal:"initial"}],["quiet",{answers:3}],["previous",{selected:null}],
+    ["added",{appCount:0}],["added",{selected:"アプリの変更.md"}],
+    ["question",{tabs:3}],["question",{selected:"予定の変更.md"}]
+  ] as const) {
+    assert.equal(checkChanges({...checkpoints,[stage]:{...checkpoints[stage],...change}}),false);
+  }
+});

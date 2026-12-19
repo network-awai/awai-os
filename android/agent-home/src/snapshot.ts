@@ -1,3 +1,4 @@
+import {changeSource} from "./changes.ts";
 import {siteFor,linkTarget} from "./web.ts";
 import { turnResource, create, type Session, type Asset, type Turn } from "./session.ts";
 
@@ -23,8 +24,9 @@ export function restore(raw: string | null, id: string): Session | null {
     s.title = data.title;
     s.watching = false;
     for (const a of data.assets as Asset[]) {
+      const changeNote = a.kind === "file" && a.source === changeSource;
       if (!["browser", "file"].includes(a.kind) || typeof a.title !== "string" || typeof a.body !== "string"
-          || typeof a.source !== "string" || (!siteFor(a.source) && !/^(awai:\/\/apps(?:\/[\w.]+)?|ui:\/\/[\w.]+\/pages)$/.test(a.source))) return null;
+          || typeof a.source !== "string" || (!changeNote && !siteFor(a.source) && !/^(awai:\/\/apps(?:\/[\w.]+)?|ui:\/\/[\w.]+\/pages)$/.test(a.source))) return null;
       const web=a.web;
       if (web && (a.kind!=="browser" || !siteFor(a.source) || a.document || typeof web.truncated!=="boolean" ||
           !Array.isArray(web.links) || web.links.length>32 || !web.links.every(l=>l && typeof l.title==="string" &&

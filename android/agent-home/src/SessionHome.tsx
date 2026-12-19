@@ -1,3 +1,4 @@
+import {changeSource, describeEvent} from "./changes.ts";
 import {InferenceStatus} from "./InferenceStatus.tsx";
 import {readModelState, type Route, type ModelState, inspect, canRequest, routeRow, describeResult} from "./inference.ts";
 import {ContextPicker, Quotes} from "./ContextPicker.tsx";
@@ -17,7 +18,7 @@ import { HomeWebSource, HomeApp, HomePage, HomeSession, HomeSessionResource, Hom
 import {
   requestDocument, requestPageNote, leavePageNotes, requestLaunch, blockedApp, readAfterBlock, create,
   answer,
-  ask,
+  ask, changeQuestion,
   appsFor,
   observe,
   browse,
@@ -142,9 +143,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     tools = useOsdkObjects(HomeAppTool),
     sites = row(useOsdkObjects(HomeWebSource)),
     pages = row(useOsdkObjects(HomePage));
-  const agenda = [...row(useOsdkObjects(HomeAgendaEvent))]
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .map((a) => a.title);
+  const events = useOsdkObjects(HomeAgendaEvent);
+  const schedule = row(events).map(({eventId, title, at}) => ({eventId, title, at}))
+    .sort((a, b) => a.at.localeCompare(b.at) || a.eventId.localeCompare(b.eventId));
+  const agenda = schedule.map(describeEvent);
   const permitted = new Set(row(tools).map((a) => a.appId));
   const apps = appsFor((row(query) as App[]).filter((a) => permitted.has(a.appId)));
   const [rev, render] = useState(0),
@@ -363,11 +365,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const end = useRef<HTMLDivElement>(null),
     start = useRef(0);
   const loaded = query.data !== undefined && tools.data !== undefined;
-  const signature = JSON.stringify([loaded, apps.map((a) => a.appId), agenda, s.sessionId, s.watching]);
+  // Wait for all three object sets before comparing. A pending agenda query
+  // is not an empty calendar. Defer changes during a device turn.
+  const ready = loaded && events.data !== undefined && !events.error && !query.error && !tools.error && !busy;
+  const signature = JSON.stringify([ready, apps.map(a => [a.appId, a.label]), schedule, s.sessionId, s.watching]);
   useEffect(() => {
-    if (loaded) {
+    if (ready && book.items[0] === s) {
       const n = s.turns.length;
-      observe(s, apps, agenda);
+      observe(s, apps, schedule);
       if (n !== s.turns.length) refresh();
     }
   }, [signature]);
@@ -593,7 +598,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           </header>
           <div className="ms-body">
             <section className="ms-thread">
-              <div className="ms-scroll" role="log" aria-label="会話">
+              <div className="ms-scroll" role="log" aria-label="会話" aria-live="polite" aria-relevant="additions">
                 <div className="ms-inner">
                   <div className="ms-mark">
                     <I k="spark" />
@@ -766,6 +771,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       refresh();
                       return;
                     }
+                    if (changeQuestion(draft)) { send(draft); return; }
                     const urlInput=/https?:\/\//i.test(draft);
                     const linkInput=!!asset?.web && /(?:リンク|link)\s*[0-9０-９]/i.test(draft);
                     const local=webIntent(draft,urlInput?"WEB":"LINK "+draft.normalize("NFKC").match(/(?:リンク|link)\s*(\d+)/i)?.[1],asset?.web?.links);
@@ -857,7 +863,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   </>
                   : asset && (
                       <>
-                        <small className="ms-uri">{asset.source}</small>
+                        <small className="ms-uri">{asset.source === changeSource ? "Awai Home · 表示中に確認した変更" : asset.source}</small>
                         <h2>{asset.title}</h2>
                         {asset.kind === "browser" ? (
                           <>
