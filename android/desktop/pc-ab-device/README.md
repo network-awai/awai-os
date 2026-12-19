@@ -875,7 +875,17 @@ ran. Record: [evidence/userdata-grow-cuttlefish-20261219.json](evidence/userdata
 Tests: `test_userdata_grow.py` (patch content, policy, service; on Linux it compiles the tool and, as
 root, grows a loop-mounted ext4), `test_relocate_userdata.py` (copy, read-back, rollback, and the
 installer's shell step on a 256 GB sparse image), `test_fleet_server.py` (installer scripts).
-Not yet run: an Android build with the patch, and any 7735HS.
+On gad (2026-12-19): the Generic A/B product (`lineage_Generic_x86_64_awai_ab`, user) built from
+source with the grow step staged by `stage-build-candidate.py`; the target-files carry the binary, its init
+file and the policy, and the neverallow checks passed. In QEMU (OVMF Secure Boot with the product db, swtpm,
+the RC 1796450117 factory raw on a 256060514304-byte disk): `relocate_userdata.py --copy` and `--rollback`,
+and the installer UKI's move and rollback (through the fleet server's `userdata=rollback` answer), each
+followed by an Android boot with AVB green, `/data` mounted from the moved or restored partition
+(`mountFstab`, `init_user0` status 0) and an empty misc BCB. QEMU never reaches `sys.boot_completed`, so
+the grow step itself does not run there, and vold's checkpoint rolls back each boot's `/data` writes (no
+slot is marked successful); the boots show the copied ciphertext mounting, not data written after it.
+Record: [evidence/userdata-relocate-qemu-20261219.json](evidence/userdata-relocate-qemu-20261219.json).
+Not yet run: any 7735HS.
 
 ## Known gaps
 
