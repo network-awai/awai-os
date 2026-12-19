@@ -31,17 +31,20 @@ const IDLE_HOURS = 6;
 const state = () => join(process.env.TANAOROSHI_HOME ?? join(HOME, "Library/Application Support/network.itonami.tanaoroshi"), "supervisor");
 
 type Run = { ok: boolean; out: string };
+export type RunFn = (cmd: string, args: string[], ms?: number) => Promise<Run>;
 const run = (cmd: string, args: string[], ms = 60000): Promise<Run> => new Promise((done) =>
   execFile(cmd, args, { timeout: ms, maxBuffer: 64 << 20, encoding: "utf8" }, (e, out) => done({ ok: !e, out: String(out ?? "").trimEnd() })));
 const git = (dir: string, ...a: string[]) => run("git", ["--no-optional-locks", "-C", dir, ...a]);
+/** The command runner used by the ship executors and tests. */
+export const runCommand = run;
 async function pool<T, R>(xs: T[], n: number, f: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = []; let i = 0;
   await Promise.all(Array.from({ length: n }, async () => { while (i < xs.length) { const k = i++; out[k] = await f(xs[k]); } }));
   return out;
 }
 
-export type Pr = { number: number; state: string; isDraft: boolean; headRefOid: string; mergeable: string };
-export type Worktree = { repo: string; path: string; head: string; branch: string; locked: boolean; broken: boolean; dirty: number | null; left: string[]; ignored: string[]; ancestor: boolean;
+export type Pr = { number: number; state: string; isDraft: boolean; headRefOid: string; mergeable: string; url?: string; mergedAt?: string | null };
+export type Worktree = { repo: string; repoSlug?: string | null; path: string; head: string; branch: string; locked: boolean; broken: boolean; dirty: number | null; left: string[]; ignored: string[]; ancestor: boolean;
   unpushed: number | null; idleHours: number; busy: boolean; prs: Pr[] | null; hold?: string; pr?: string | null; merged?: boolean; shipped?: boolean; stage?: string };
 
 /** Why this worktree must stay whatever its Git state, or undefined. */
@@ -115,13 +118,49 @@ async function inspect(w: Worktree, cwds: string[], commands: string): Promise<W
   const times = [w.path, join(gitdir, "index"), join(gitdir, "logs/HEAD")].map((p) => { try { return statSync(p).mtimeMs; } catch { return 0; } });
   w.idleHours = Math.max(0, (Date.now() - Math.max(...times)) / 3.6e6);
   let real = w.path; try { real = realpathSync(w.path); } catch {}
-  w.busy = cwds.some((c) => [w.path, real].some((p) => c === p || c.startsWith(p + "/"))) || [w.path, real].some((p) => commands.split(p).slice(1).some((rest) => !/^[\w.-]/.test(rest)));
+  w.busy = cwds.some((c) => [w.path, real].some((p) => c === p || c.startsWith(p + "/"))) || [w.path, real].some((p) => {
+    const needle = new RegExp(`(^|[\\s'"=])${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[\\s'"\\/])`);
+    return commands.split("\n").some((line) => needle.test(line));
+  });
   if (w.branch && ORGS.includes(w.repo.replace(FOREST + "/", "").split("/")[0])) {
     const slug = (await git(w.repo, "remote", "get-url", "origin")).out.match(/github\.com[:/]+([^/]+\/[^/]+?)(\.git)?$/)?.[1];
-    const r = slug ? await run("gh", ["pr", "list", "-R", slug, "--head", w.branch, "--state", "all", "--json", "number,state,isDraft,headRefOid,mergeable"]) : { ok: false, out: "" };
-    w.prs = r.ok ? JSON.parse(r.out) : null;
+    w.repoSlug = slug ?? null;
+    w.prs = slug ? await listPrs(slug, w.branch) : null;
   }
   return w;
+}
+
+/** Read PRs for one exact head branch. An error is unknown (null), never an empty list. */
+export async function listPrs(slug: string, branch: string, runner: RunFn = run): Promise<Pr[] | null> {
+  const r = await runner("gh", ["pr", "list", "-R", slug, "--head", branch, "--state", "all", "--json", "number,state,isDraft,headRefOid,mergeable,url,mergedAt"]);
+  if (!r.ok || !r.out.trim()) return null;
+  try { const rows = JSON.parse(r.out); return Array.isArray(rows) ? rows : null; } catch { return null; }
+}
+
+/** The exact remote branch state. An ls-remote failure is unknown, never absent. */
+export async function remoteBranchState(repo: string, branch: string, runner: RunFn = run): Promise<{ known: boolean; exists: boolean; head: string | null }> {
+  const r = await runner("git", ["--no-optional-locks", "-C", repo, "ls-remote", "--heads", "origin", `refs/heads/${branch}`]);
+  if (!r.ok) return { known: false, exists: false, head: null };
+  const sha = r.out.trim().split(/\s+/)[0] ?? "";
+  return /^[0-9a-f]{40}$/.test(sha) ? { known: true, exists: true, head: sha } : { known: true, exists: false, head: null };
+}
+
+/** The exact remote branch head, or null when absent or unknown. Never guesses from a local ref. */
+export async function remoteHead(repo: string, branch: string, runner: RunFn = run): Promise<string | null> {
+  return (await remoteBranchState(repo, branch, runner)).head;
+}
+
+/** Repository slug from origin (owner/repo), or null when it is not an owned GitHub repository. */
+export async function repoSlugOf(repo: string, runner: RunFn = run): Promise<string | null> {
+  const r = await runner("git", ["--no-optional-locks", "-C", repo, "remote", "get-url", "origin"]);
+  const slug = r.ok ? r.out.trim().match(/github\.com[:/]+([^/]+\/[^/]+?)(?:\.git)?$/)?.[1] ?? null : null;
+  return slug && ORGS.includes(slug.split("/")[0]) ? slug : null;
+}
+
+/** A fresh inspection of one linked worktree, with the same facts and hold rules as measure/finish. */
+export async function inspectWorktree(path: string): Promise<Worktree | null> {
+  const [w] = (await worktrees(path)).list;
+  return w ?? null;
 }
 
 async function worktrees(only?: string): Promise<{ list: Worktree[]; stashes: number }> {
@@ -138,9 +177,42 @@ async function worktrees(only?: string): Promise<{ list: Worktree[]; stashes: nu
     }
   });
   await pool([...new Set(list.map((w) => w.repo))].filter((r) => ORGS.includes(r.replace(FOREST + "/", "").split("/")[0])), 6, (r) => run("git", ["-C", r, "fetch", "-q", "origin"], 120000));
-  const cwds = (await run("lsof", ["-Fn"])).out.split("\n").filter((l) => l.startsWith("n/")).map((l) => l.slice(1));
+  // The probe itself and the shells/agents that launched it are not worktree users. Excluding this ancestry prevents a
+  // ship/finish action invoked from inside a worktree from marking that worktree busy merely because its path is in argv.
+  const psRows = (await run("ps", ["-axww", "-o", "pid=,ppid=,command="])).out.split("\n").flatMap((line) => {
+    const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line); return m ? [{ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] }] : [];
+  });
+  const parent = new Map(psRows.map((x) => [x.pid, x.ppid])), own = new Set<number>();
+  for (let p = process.pid; p && !own.has(p); p = parent.get(p) ?? 0) own.add(p);
+  // This Codex host's REPL and command helper are part of the caller, not another worktree user. Exclude only those
+  // helpers; arbitrary children of the session (builds, editors, servers) remain visible to the running-process check.
+  let actor = 0;
+  for (let p = parent.get(process.pid) ?? 0; p; p = parent.get(p) ?? 0) {
+    const row = psRows.find((x) => x.pid === p);
+    const exe = row?.command.trim().split(/\s+/)[0] ?? "";
+    if (!actor && /(?:codex|mcodex)/.test(exe)) actor = p;
+  }
+  const children = new Map<number, number[]>();
+  for (const x of psRows) children.set(x.ppid, [...(children.get(x.ppid) ?? []), x.pid]);
+  if (actor) {
+    const stack = [actor];
+    while (stack.length) {
+      const p = stack.pop()!;
+      for (const c of children.get(p) ?? []) {
+        const row = psRows.find((x) => x.pid === c), exe = row?.command.trim().split(/\s+/)[0] ?? "";
+        if (/(?:node_repl|codex-code-mode-host)/.test(exe)) { own.add(c); stack.push(c); }
+      }
+    }
+  }
+  // `ps` and `lsof` are children of this probe; their own command lines and open files do not count as users.
+  const ps = psRows.filter((x) => !own.has(x.pid) && !own.has(x.ppid)).map((x) => x.command).join("\n");
+  const cwds: string[] = []; let openPid = 0;
+  for (const line of (await run("lsof", ["-nP", "-Fpn"])).out.split("\n")) {
+    if (line.startsWith("p")) openPid = Number(line.slice(1));
+    else if (line.startsWith("n/") && parent.has(openPid) && !own.has(openPid) && !own.has(parent.get(openPid) ?? 0)) cwds.push(line.slice(1));
+  }
   // A path in a running command, its environment or a launch agent is in use too. Only matched here, never stored.
-  const ps = (await run("ps", ["-Eaxww", "-o", "command="])).out, agents = (await run("sh", ["-c", "cat ~/Library/LaunchAgents/*.plist 2>/dev/null"])).out;
+  const agents = (await run("sh", ["-c", "cat ~/Library/LaunchAgents/*.plist 2>/dev/null"])).out;
   // With no list of running processes nothing can be called idle.
   const keepFile = join(state(), "keep.txt"), keep = existsSync(keepFile) ? readFileSync(keepFile, "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")) : [];
   list = (await pool(list, 6, (w) => inspect(w, cwds, ps + "\n" + agents))).map((w) => classify(w, cwds.length && ps ? keep : [w.path]));
@@ -292,13 +364,32 @@ async function collect(apply: boolean, seen?: Worktree[]) {
  *  with checksums and records the WorktreeRemoval in removed.jsonl. */
 export async function finish(path: string, mode: placement.Mode) {
   const at = new Date().toISOString(), [w] = (await worktrees(path)).list;
-  if (!w) return { at, path, mode, ok: false, refusals: ["not-a-linked-worktree"], removed: false };
+  if (!w) {
+    const refused = { at, path, mode, ok: false, refusals: ["not-a-linked-worktree"], removed: false };
+    if (mode === "VALIDATE_AND_EXECUTE") {
+      mkdirSync(state(), { recursive: true });
+      appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ ...refused, host: "mac", repository: "", branch: "", head: "", zoneId: "", evidenceSums: "" }) + "\n", { mode: 0o600 });
+    }
+    return refused;
+  }
   const v = finishVerdict(w), tracked = await git(w.path, "status", "--porcelain", "-uno");
   const evidence = !v.ok && !w.broken && w.left.length > 0 && evidenceOnly(w, tracked.ok ? tracked.out.split("\n").filter(Boolean).length : -1);
   const base = { at, path, mode, zone: placement.classifyPlacement("mac", path, "worktree").zoneId, stage: w.stage, ok: v.ok || evidence, refusals: evidence ? [] : v.refusals, evidenceOnly: evidence };
-  if (mode !== "VALIDATE_AND_EXECUTE" || !base.ok) return { ...base, removed: false };
+  if (mode !== "VALIDATE_AND_EXECUTE" || !base.ok) {
+    const refused = { ...base, removed: false };
+    if (mode === "VALIDATE_AND_EXECUTE") {
+      mkdirSync(state(), { recursive: true });
+      appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ ...refused, host: "mac", repository: w.repo.replace(FOREST + "/", ""), branch: w.branch, head: w.head, zoneId: base.zone, evidenceSums: "" }) + "\n", { mode: 0o600 });
+    }
+    return refused;
+  }
   const [r] = await collect(true, [w]);
-  return { ...base, ...(r ?? { removed: false, why: "collect skipped it" }) };
+  const result = { ...base, ...(r ?? { removed: false, why: "collect skipped it" }) };
+  if (!r) {
+    mkdirSync(state(), { recursive: true });
+    appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ ...result, host: "mac", repository: w.repo.replace(FOREST + "/", ""), branch: w.branch, head: w.head, zoneId: base.zone, evidenceSums: "" }) + "\n", { mode: 0o600 });
+  }
+  return result;
 }
 
 /** Run the probe on a host: locally with sh, or over SSH with the script on standard input. */

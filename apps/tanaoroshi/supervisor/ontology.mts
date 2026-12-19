@@ -7,6 +7,7 @@
 import { defineCreateObjectAction, defineLink, defineObject } from "@osdk/maker";
 
 const string = { type: "string" } as const, timestamp = { type: "timestamp" } as const, integer = { type: "integer" } as const, double = { type: "double" } as const, boolean = { type: "boolean" } as const;
+const nullable = { noNulls: false, noEmptyCollections: false } as const;
 
 export const supervisionReading = defineObject({
   apiName: "SupervisionReading", displayName: "Supervision Reading", pluralDisplayName: "Supervision Readings",
@@ -113,6 +114,18 @@ export const worktreeCreation = defineObject({
     outcome: string },
 });
 
+export const worktreeShip = defineObject({
+  apiName: "WorktreeShip", displayName: "Worktree Ship", pluralDisplayName: "Worktree Ships",
+  description: "One push-worktree-branch or open-worktree-pr attempt for one worktree: fresh checks, remote readback, PR identity, and the audit outcome.",
+  primaryKeyPropertyApiName: "shipId", titlePropertyApiName: "path",
+  properties: { shipId: string, readingId: string, placementId: string, at: timestamp, host: string, repository: string, branch: string, head: string, path: string, zoneId: string,
+    /** VALIDATE_ONLY | VALIDATE_AND_EXECUTE */
+    mode: string, valid: boolean, failures: string, warnings: string, remoteBranch: string,
+    prNumber: { ...integer, nullability: nullable }, prUrl: { ...string, nullability: nullable }, prState: string, mergedAt: { ...timestamp, nullability: nullable },
+    /** planned | refused | executing | pushed | opened | reused | failed */
+    outcome: string, auditedAt: timestamp },
+});
+
 export const activityReading = defineObject({
   apiName: "ActivityReading", displayName: "Activity Reading", pluralDisplayName: "Activity Readings",
   description: "What the Mac's CPU, memory, disk, network and energy were doing over a few seconds, from the counters behind Activity Monitor, and the resource that limits it.",
@@ -210,9 +223,13 @@ const link = (apiName: string, object: any, many: string, one = supervisionReadi
 export const readingDisks = link("supervision-reading-disks", diskReading, "disks");
 export const readingWorktrees = link("supervision-reading-worktrees", supervisedWorktree, "worktreeItems");
 export const readingPlacements = link("supervision-reading-placements", worktreePlacement, "placements");
+export const readingShips = link("supervision-reading-ships", worktreeShip, "ships");
 export const zonePlacements = defineLink({
   apiName: "folder-zone-placements", one: { object: folderZone, metadata: { apiName: "folderZone", displayName: "Folder Zone", pluralDisplayName: "Folder Zones", visibility: "NORMAL" } },
   toMany: { object: worktreePlacement, metadata: { apiName: "placements", displayName: "Placements", pluralDisplayName: "Placements", visibility: "NORMAL" } }, manyForeignKeyProperty: "zoneId" } as never);
+export const placementShips = defineLink({
+  apiName: "worktree-placement-ships", one: { object: worktreePlacement, metadata: { apiName: "placement", displayName: "Placement", pluralDisplayName: "Placements", visibility: "NORMAL" } },
+  toMany: { object: worktreeShip, metadata: { apiName: "ships", displayName: "Ships", pluralDisplayName: "Ships", visibility: "NORMAL" } }, manyForeignKeyProperty: "placementId" } as never);
 
 const record = (objectType: any, apiName: string, displayName: string) => defineCreateObjectAction({ objectType, apiName, displayName, description: `${displayName}. Adds a record only.`, primaryKeyOption: "userInput" });
 export const recordReading = record(supervisionReading, "record-supervision-reading", "Record Supervision Reading");
@@ -227,8 +244,13 @@ export const recordSecondCopy = record(evidenceSecondCopy, "record-evidence-seco
 export const recordZone = record(folderZone, "record-folder-zone", "Record Folder Zone");
 export const recordPlacement = record(worktreePlacement, "record-worktree-placement", "Record Worktree Placement");
 export const recordCreation = record(worktreeCreation, "record-worktree-creation", "Record Worktree Creation");
+export const recordShip = record(worktreeShip, "record-worktree-ship", "Record Worktree Ship");
 /** The development lifecycle. Each adds its record; the git work is done only by the executor named in the description. */
 export const createWorktree = defineCreateObjectAction({ objectType: worktreeCreation, apiName: "create-worktree", displayName: "Create Worktree", primaryKeyOption: "userInput",
   description: "createWorktree (placement.mts planCreateWorktree). VALIDATE_ONLY by default: owned org, canonical path, worktree limit (30 at most), disk floor (30 GiB), no secret path; records the plan. git worktree add runs only in a separate VALIDATE_AND_EXECUTE run (placement.mts create --execute) that validates again with fresh facts and is audited." });
 export const finishWorktree = defineCreateObjectAction({ objectType: worktreeRemoval, apiName: "finish-worktree", displayName: "Finish Worktree", primaryKeyOption: "userInput",
   description: "finishWorktree (supervisor.mts finish). Rechecks shipped, clean, idle, no running process and no key material; VALIDATE_ONLY records the refusals; VALIDATE_AND_EXECUTE removes the worktree through collect, moving evidence with SHA-256 sums to ~/github/workspaces/worktree-evidence/<repo>/<task>." });
+export const pushWorktreeBranch = defineCreateObjectAction({ objectType: worktreeShip, apiName: "push-worktree-branch", displayName: "Push Worktree Branch", primaryKeyOption: "userInput",
+  description: "executeShip push (ship.mts). VALIDATE_ONLY by default: rechecks owned org, canonical zone, clean tracked state, no secret paths in the commit range, non-detached non-default branch, remote branch state and no running process; records the plan and runs nothing. VALIDATE_AND_EXECUTE revalidates with fresh facts, pushes exactly that branch, verifies the remote ref equals head, and audits before and after in worktree-ships.jsonl." });
+export const openWorktreePr = defineCreateObjectAction({ objectType: worktreeShip, apiName: "open-worktree-pr", displayName: "Open Worktree PR", primaryKeyOption: "userInput",
+  description: "executeShip open-pr (ship.mts). VALIDATE_ONLY by default. VALIDATE_AND_EXECUTE requires the branch already on origin at the recorded head, reuses an existing open PR for that head, creates at most one PR, verifies headRefOid equals head, and records number, url, state and head in worktree-ships.jsonl." });

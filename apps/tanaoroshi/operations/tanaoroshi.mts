@@ -9,6 +9,7 @@ import * as domain from "../src/domain.js";
 import { buildScreen } from "./screen.mts";
 import * as dc from "../supervisor/consumers.mts";
 import * as placement from "../supervisor/placement.mts";
+import { spawnSync } from "node:child_process";
 
 export const app = { appId: "network.itonami.tanaoroshi", title: "Tanaoroshi", version: "0.1.0",
   description: "Inventory of disks: where every file and directory came from, and the evidence. Stays on this device." };
@@ -115,6 +116,9 @@ export const operations = [
   { ...read, name: "create-worktree", title: "新しい worktree を作れるか確かめる（VALIDATE_ONLY）",
     input: obj({ host: text(80), org: text(80), repo: text(100), branch: text(200), agent: text(80), task: text(80) }, ["org", "repo", "branch", "agent", "task"]) },
   { ...read, name: "finish-check", title: "worktree を片付けられるか見る", input: obj({ path: text(4096) }, ["path"]) },
+  { ...read, name: "shipPlan", title: "worktree の push・PR・finish の判定を見る", input: obj({ path: text(4096), action: text(20) }, ["path"]) },
+  { ...read, name: "shipState", title: "branch と PR の状態を見る", input: obj({ path: text(4096) }, ["path"]) },
+  { ...read, name: "cleanupPlan", title: "finish-worktree に進める worktree を見る", input: obj({}) },
   { ...read, name: "classify-consumer", title: "ディスクを使うものの種類と置き場所を見る", input: obj({ host: text(80), path: text(4096) }, ["path"]) },
   { ...read, name: "decide-consumer", title: "ディスクを使うものの判定を見る", input: obj({ id: text(4200) }, ["id"]) },
   { ...read, name: "list", title: "フォルダーの中を見る", input: obj({ volume: text(200), path: text(4096) }, ["volume"]) },
@@ -220,6 +224,26 @@ function placementCall(name: string, a: any): { text: string; structured: any } 
     const q = (r?.queue ?? []).find((x: any) => x.path === path) ?? (r?.heldFor ?? []).find((x: any) => x.path === path) ?? null;
     return { text: q ? `${q.path}: ${q.stage}${q.hold ? `（${q.hold}）` : ""}。片付けは node supervisor/supervisor.mts finish <path> で確かめ直してから --execute。` : "最新の測定にこの worktree はありません。",
       structured: { entry: q, at: r?.at ?? null, zone: placement.classifyPlacement("mac", String(a.path), "worktree") } };
+  }
+  if (name === "shipPlan") {
+    const r = supervisorFile("latest.json"), q = (r?.queue ?? []).find((x: any) => x.path === String(a.path).replace(homedir(), "~")) ?? (r?.heldFor ?? []).find((x: any) => x.path === String(a.path).replace(homedir(), "~")) ?? null;
+    if (!q) return { text: "最新の測定にこの worktree はありません。", structured: { entry: null, at: r?.at ?? null, action: String(a.action ?? "push") } };
+    let live: any = null;
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, "../supervisor/ship.mts"), "plan", String(a.path), "--action", String(a.action ?? "push")], { encoding: "utf8", timeout: 120000 });
+    try { live = JSON.parse(result.stdout || ""); } catch { live = null; }
+    return { text: live ? `${live.path}: ${live.decision}${live.failures?.length ? `（${live.failures.join("、")}）` : ""}` : "shipPlan を確認できません。", structured: live ?? { entry: q, at: r?.at ?? null, action: String(a.action ?? "push") } };
+  }
+  if (name === "shipState") {
+    const r = supervisorFile("latest.json"), q = (r?.queue ?? []).find((x: any) => x.path === String(a.path).replace(homedir(), "~")) ?? (r?.heldFor ?? []).find((x: any) => x.path === String(a.path).replace(homedir(), "~")) ?? null;
+    if (!q) return { text: "最新の測定にこの worktree はありません。", structured: { entry: null, at: r?.at ?? null } };
+    let live: any = null;
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, "../supervisor/ship.mts"), "state", String(a.path)], { encoding: "utf8", timeout: 120000 });
+    try { live = JSON.parse(result.stdout || ""); } catch { live = null; }
+    return { text: live ? `${String(a.path)}: ${live.prState}${live.prNumber ? ` #${live.prNumber}` : ""}` : "shipState を確認できません。", structured: live ?? { entry: q, at: r?.at ?? null } };
+  }
+  if (name === "cleanupPlan") {
+    const r = supervisorFile("latest.json"), items = [...(r?.queue ?? []), ...(r?.heldFor ?? [])].filter((x: any) => x.stage === "remove" || x.stage === "merge" || x.stage === "finish-pr");
+    return { text: `${items.length} 件が finish-worktree の確認に進めます。`, structured: { at: r?.at ?? null, candidates: items } };
   }
   if (name === "classify-consumer") {
     const host = String(a.host ?? "mac"), path = String(a.path), c = dc.classify(path);
