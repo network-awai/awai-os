@@ -222,18 +222,18 @@ export const INDEXES = {
   ],
   "Generic_x86_64/1796450138": [
     {
-      "awai_manifest": "ewogICJzY2hlbWEiOiAiYXdhaS5vcy5yZWxlYXNlLW1hbmlmZXN0LnYxIiwKICAia2luZCI6ICJwYy1hYi1vdGEiLAogICJ0YXJnZXQiOiAicGMteDg2XzY0IiwKICAia2V5SWQiOiAicmVsZWFzZS0yMDI2LTEyIiwKICAic291cmNlUmV2aXNpb24iOiAiN2IxZTMyZTk4NmNhNmJhZmQzZDYzMmVhYjIxY2RiZmVjOWQzMzUzOSIsCiAgImZpbGVzIjogewogICAgImRmNjRlNDE3MWM5NjdkZjc0N2NlY2JmYzAyYzY0N2ViMmRlMjk3YWFkN2FjYzAzNTNlYmE5M2JmZGJjNmY5Y2YuemlwIjogewogICAgICAiYnl0ZXMiOiAxMzE4ODc3MzQzLAogICAgICAic2hhMjU2IjogImRmNjRlNDE3MWM5NjdkZjc0N2NlY2JmYzAyYzY0N2ViMmRlMjk3YWFkN2FjYzAzNTNlYmE5M2JmZGJjNmY5Y2YiCiAgICB9CiAgfSwKICAicG9saWN5IjogewogICAgImRlZmVySG91cnMiOiAxNjgKICB9Cn0K",
-      "awai_manifest_signature": "oI2WW8O7ZMe+b1SlDm3vA0AYyxiEfkGx6CdKgb2Rp8VtwpDdT45WR4jG3ycZyKP+zPEqtl4ck8+ra6UGz4tfCA==",
-      "datetime": 1796450139,
+      "awai_manifest": "ewogICJzY2hlbWEiOiAiYXdhaS5vcy5yZWxlYXNlLW1hbmlmZXN0LnYxIiwKICAia2luZCI6ICJwYy1hYi1vdGEiLAogICJ0YXJnZXQiOiAicGMteDg2XzY0IiwKICAia2V5SWQiOiAicmVsZWFzZS0yMDI2LTEyIiwKICAic291cmNlUmV2aXNpb24iOiAiNGExM2E0ZDZhODEzMDJkYTNhN2Q0YmE1ZDQ2YjY0MGIyZjQ0ZjJiZSIsCiAgImZpbGVzIjogewogICAgImQ2YWRlOGFjM2U0ODcwMGRhMjM4NWY1N2UyYmMxNDQzOWY4YmZjNTViMmIxMmViNTZkNmQwODllN2UxMWQwYTAuemlwIjogewogICAgICAiYnl0ZXMiOiAxMzE4ODgzNjE1LAogICAgICAic2hhMjU2IjogImQ2YWRlOGFjM2U0ODcwMGRhMjM4NWY1N2UyYmMxNDQzOWY4YmZjNTViMmIxMmViNTZkNmQwODllN2UxMWQwYTAiCiAgICB9CiAgfSwKICAicG9saWN5IjogewogICAgImRlZmVySG91cnMiOiAxNjgKICB9Cn0K",
+      "awai_manifest_signature": "8Gy5KQ1wj2jZCw6OPu3aHM7OhlrQeKTFt7UouPb7+vEtGRCjvE8d6BwUs7R2uCEPmywCiWykAL1cjQF2sKSzDw==",
+      "datetime": 1796450140,
       "files": [
         {
-          "filename": "df64e4171c967df747cecbfc02c647eb2de297aad7acc0353eba93bfdbc6f9cf.zip",
+          "filename": "d6ade8ac3e48700da2385f57e2bc14439f8bfc55b2b12eb56d6d089e7e11d0a0.zip",
           "os_patch_level": "2026-11-01",
           "os_sdk_level": 37,
-          "ota_property_files": "payload_metadata.bin:4707:60255,payload.bin:4707:1318868363,payload_properties.txt:1318873128:155,apex_info.pb:2086:1894,care_map.pb:4027:633,metadata:69:711,metadata.pb:848:1190                        ",
-          "sha256": "df64e4171c967df747cecbfc02c647eb2de297aad7acc0353eba93bfdbc6f9cf",
-          "size": 1318877343,
-          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450139-os-ota/df64e4171c967df747cecbfc02c647eb2de297aad7acc0353eba93bfdbc6f9cf.zip"
+          "ota_property_files": "payload_metadata.bin:4707:60255,payload.bin:4707:1318874635,payload_properties.txt:1318879400:155,apex_info.pb:2086:1894,care_map.pb:4027:633,metadata:69:711,metadata.pb:848:1190                        ",
+          "sha256": "d6ade8ac3e48700da2385f57e2bc14439f8bfc55b2b12eb56d6d089e7e11d0a0",
+          "size": 1318883615,
+          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450140-os-ota/d6ade8ac3e48700da2385f57e2bc14439f8bfc55b2b12eb56d6d089e7e11d0a0.zip"
         }
       ],
       "type": "UNOFFICIAL",
