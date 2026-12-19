@@ -20,6 +20,7 @@ Apply to a synced source tree with `python3 apply.py <source tree root>` (or fle
 | `patches/virtio-common-awai-pc.patch` | `device/virt/virtio-common` (`e6f2a7d2`) | SELinux labels for `/dev/block/by-name/{super,misc,userdata,persist,metadata,boot_[ab],vendor_boot_[ab]}`, kernel config fragment `awai-pc.config`, and Intel NIC modules in the boot-time load list. |
 | `patches/virtio-userdata*.patch` | `device/virt/virtio-common` | Mounts userdata by partition name while preserving the existing ext4 and f2fs mount options. |
 | `patches/virtio-common-awai-apps.patch` | `device/virt/virtio-common` (`9d5c9307`) | Prebuilt `AwaiHome` and `AwaiStore` (`BUILD_PREBUILT`, `PRESIGNED`) and their `PRODUCT_PACKAGES` entries. The product include is fail-closed: missing APK, unset expected signer or a signer mismatch stops the build; `AWAI_WITHOUT_APPS=1` is refused on release builds. Yotei is not added. |
+| `patches/virtio-common-awai-userdata-grow.patch` | `device/virt/virtio-common` (`9d5c930`) | AWAI-4332: the vendor step `awai_userdata_grow` (sources in `userdata-grow/`), its init service and SELinux policy. See "/data on the whole disk". |
 | `patches/launcher3-home-priority-fallback.patch` | `packages/apps/Launcher3` (`3e0e4f19`) | Lowers the HOME intent filter to `android:priority="-1"` in `AndroidManifest.xml` (Launcher3) and `quickstep/AndroidManifest-launcher.xml` (Launcher3QuickStep), so Awai Home (0, non-privileged) is the unique highest after the setup wizard. |
 | `patches/launcher3-taskbar-single-app-without-recents.patch` | `packages/apps/Launcher3` (`3e0e4f19`) | Starts a single app from the primary taskbar while the Recents view is unavailable, including when Awai Home is the default. App pairs still require Recents. |
 | `patches/virt-common-awai-pc.patch` | `device/virt/virt-common` (`0e62edf1`) | GRUB takes the boot disk from where the `PERSIST` filesystem is, and finds `misc`, `vendor_boot_a/b` and `boot_a/b` by fixed GPT partition GUIDs. `EFI` and `BIOS` leave `AB_OTA_PARTITIONS`, and Android no longer mounts the ESP. `ro.surface_flinger.enable_frame_rate_override=false` is removed (headless mode). |
@@ -809,6 +810,65 @@ Apply `python3 apply-pc-avb-disk.py <source tree root>` alongside the PC AVB bui
 `vbmeta.img`, reserves two 1 MiB GPT partitions after BIOS, and reads back `vbmeta.img` from each
 slot after writing it. The existing 11 GPT entries keep their positions. These slots hold the root
 vbmeta image. UEFI trust establishment and device acceptance remain in AWAI-3612.
+
+## /data on the whole disk (AWAI-4332)
+
+On the 7735HS factory layout, p13 `userdata` is 16 GiB at LBA 26877952. p14 `awai_boot_state` follows
+it at LBA 60432384, and the GBL has that position compiled in, so p13 cannot grow where it is. About
+220 GB of a 256 GB disk stay unused. The fix has two parts. Neither changes the GBL, p14, the PCRs,
+the TPM state or the metadata key.
+
+**1. The build grows the filesystem (`awai_userdata_grow`, OTA).** `patches/virtio-common-awai-userdata-grow.patch`
+adds a vendor binary, an init service and its policy. After `sys.boot_completed=1`, and again after
+`vold.checkpoint_committed=1`, it grows the mounted ext4 `/data` online (`EXT4_IOC_RESIZE_FS`) to the
+size of the device under it. With metadata encryption that device is the dm-default-key mapping of the
+whole partition. It does nothing while a block checkpoint is pending (a dm-bow below `/data` whose
+`bow/state` is not 2), so an OTA can still roll back. It never formats, never repartitions and never
+opens the block device. The kernel never shrinks and never grows past the device. The result is in
+`vendor.awai.userdata_grow.result`: `grown:…`, `full:…`, `skip:…` or `error:…`. On the 16 GiB layout it
+reports `full` and changes nothing.
+
+**2. The partition moves behind p14, keeping its content (once per unit).** `relocate_userdata.py --copy`
+(images) and the installer step `relocate_userdata()` in `gen-installer-autorun.py` (units, busybox):
+
+1. check the exact factory layout (p13 `userdata` 26877952..60432383, p14 `awai_boot_state`
+   60432384..60434431, nothing after p14), else stop;
+2. move the backup GPT to the disk end (`sgdisk -e`);
+3. copy the 16 GiB byte for byte to LBA 60434432 and read the copy back against the source;
+4. only then recreate p13 from LBA 60434432 to the last 1 MiB boundary, with the same type GUID,
+   unique GUID and name.
+
+The old range is not cleared. A stop before step 4 leaves the old layout in use. The dm-default-key
+IVs count from the start of the partition, so the copied ciphertext stays readable. On the next boot
+`/data` mounts with its old 16 GiB, and part 1 grows it to the partition (about 209 GiB on the
+YXF800E3-256GT).
+
+**Rollback.** `relocate_userdata.py --rollback [GPT_BACKUP] DISK` points p13 back at the old range
+(from the saved GPT, or by recreating the entry with the same GUIDs). `/data` returns as it was when
+it was moved; anything written after the move is not carried back. Part 1 needs no rollback: an OTA
+to an older build leaves the grown filesystem, which mounts on any build.
+
+**Where it runs.**
+
+| Case | What happens |
+| --- | --- |
+| Installed unit, OTA to a build with part 1 | `full` on the 16 GiB layout; no change |
+| Installed unit, then the one-time installer step | `gen-installer-autorun.py --fleet-relocate-userdata FLEET.json` (golden `devices/fleets/golden/7735hs-fleet-1.relocate-userdata.autorun.golden`) moves p13 and restarts; `/data` keeps its data and grows on that boot |
+| Fresh install | the fleet image sets `"relocateUserdata": "copy"`; the installer moves p13 right after the readback; `/data` grows on the first boot |
+
+The installer step is new code in a signed installer UKI, so it needs the owner's db signature, and
+a unit runs it only under the fleet's installer approval. Without part 1 in the build, a moved p13 keeps
+a 16 GiB `/data` on the larger partition (no regression).
+
+**Checked.** On gad Cuttlefish (AOSP 17, metadata encryption, `checkpoint=block`): a 2 GiB ext4 on a
+4 GiB userdata partition was encrypted in place, kept its size across a reboot (negative control), and
+grew online to 4 GiB with a 64 MiB marker unchanged. The next boot's e2fsck reported it clean with
+1048576 blocks. With an uncommitted checkpoint (`bow/state=1`) the step skipped; after the commit it
+ran. Record: [evidence/userdata-grow-cuttlefish-20261219.json](evidence/userdata-grow-cuttlefish-20261219.json).
+Tests: `test_userdata_grow.py` (patch content, policy, service; on Linux it compiles the tool and, as
+root, grows a loop-mounted ext4), `test_relocate_userdata.py` (copy, read-back, rollback, and the
+installer's shell step on a 256 GB sparse image), `test_fleet_server.py` (installer scripts).
+Not yet run: an Android build with the patch, and any 7735HS.
 
 ## Known gaps
 

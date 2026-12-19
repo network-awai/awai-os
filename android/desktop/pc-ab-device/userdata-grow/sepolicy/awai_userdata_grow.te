@@ -1,0 +1,24 @@
+# AWAI-4332: grow the mounted ext4 /data to the size of its partition.
+type awai_userdata_grow, domain;
+type awai_userdata_grow_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(awai_userdata_grow)
+
+vendor_restricted_prop(vendor_awai_userdata_grow_prop)
+set_prop(awai_userdata_grow, vendor_awai_userdata_grow_prop)
+
+# EXT4_IOC_RESIZE_FS needs CAP_SYS_RESOURCE.
+allow awai_userdata_grow self:capability sys_resource;
+
+# stat and statfs of /data and /data/vendor, and the resize ioctl on /data/vendor.
+allow awai_userdata_grow labeledfs:filesystem getattr;
+allow awai_userdata_grow vendor_data_file:dir { getattr open read search ioctl };
+allowxperm awai_userdata_grow vendor_data_file:dir ioctl 0x6610;
+
+# Size and dm-bow checkpoint state of the device under /data:
+# /sys/dev/block/MAJ:MIN -> /sys/devices/virtual/block/dm-N.
+allow awai_userdata_grow sysfs:dir search;
+allow awai_userdata_grow sysfs:lnk_file read;
+allow awai_userdata_grow sysfs_dm:dir r_dir_perms;
+allow awai_userdata_grow sysfs_dm:file r_file_perms;
+allow awai_userdata_grow sysfs_dm:lnk_file read;

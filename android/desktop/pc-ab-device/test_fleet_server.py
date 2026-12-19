@@ -48,6 +48,39 @@ class FleetInstallerTest(unittest.TestCase):
         self.assertIn("[0-9A-F]\\{8\\}-", script)
         self.assertTrue(script.endswith("report done\necho AWAI_FACTORY_WRITTEN\nreport rebooting\nsleep 5\nreboot -f\n"))
 
+    def test_relocate_userdata_golden_writes_no_image_and_copies_before_the_gpt_changes(self):
+        """AWAI-4332: the one-time step for installed units keeps /data and writes no image."""
+        fleet = json.loads(FLEET_FILE.read_text())
+        golden = HERE / "devices" / "fleets" / "golden" / "7735hs-fleet-1.relocate-userdata.autorun.golden"
+        script = autorun.render_fleet(fleet, mode="relocate-userdata")
+        self.assertEqual(script, golden.read_text())
+        for shell in ("bash", "dash"):
+            if shutil.which(shell):
+                subprocess.run([shell, "-n", str(golden)], check=True)
+        for absent in ("wget -T 35", "zstd -dc", "bs=4M", "approved-wipe", "mke2fs", "drop_caches >"):
+            self.assertNotIn(absent, script)
+        self.assertIn('grep -Fxq "Disk identifier (GUID): $device_guid" || { report not-a-fleet-disk;', script)
+        copy = script.index("dd if=\"$disk\" of=\"$disk\" bs=1M skip=13124 seek=29509 count=16384 conv=notrunc,fsync")
+        verify = script.index('test "${a%% *}" = "${b%% *}"')
+        move = script.index('sgdisk -d 13 -n "13:60434432:$end"')
+        self.assertLess(copy, verify)
+        self.assertLess(verify, move)
+        self.assertIn("report userdata-already-relocated; return 0", script)
+        self.assertTrue(script.endswith("report done\necho AWAI_USERDATA_RELOCATED\nreport rebooting\nsleep 5\nreboot -f\n"))
+
+    def test_install_can_relocate_userdata_after_the_readback(self):
+        fleet = json.loads(FLEET_FILE.read_text())
+        self.assertNotIn("relocate_userdata", autorun.render_fleet(fleet))
+        fleet["image"]["relocateUserdata"] = "copy"
+        script = autorun.render_fleet(fleet)
+        self.assertLess(script.index("report readback-verified"), script.index("\nrelocate_userdata\n"))
+        self.assertLess(script.index("\nrelocate_userdata\n"), script.index('sgdisk -v "$disk"'))
+        fleet["image"]["relocateUserdata"] = "format"
+        with self.assertRaises(SystemExit):
+            autorun.render_fleet(fleet)
+        with self.assertRaises(SystemExit):
+            autorun.render_fleet(json.loads(FLEET_FILE.read_text()), mode="wipe")
+
     def test_overlapping_pools_are_refused(self):
         fleet = json.loads(FLEET_FILE.read_text())
         fleet["lanPool"]["last"] = 210
