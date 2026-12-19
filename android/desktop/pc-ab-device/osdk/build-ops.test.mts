@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, trackedScripts, validate, type BuildOpsContext,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -327,4 +327,37 @@ test("build-installer-usb ships and records every installer payload file", () =>
   const overlay = readFileSync(path.join(REPO_ROOT, "android/desktop/pc-ab-device/installer/build-overlay.py"), "utf8");
   const files = JSON.parse(overlay.match(/INSTALLER_FILES = (\[[^\]]*\])/)![1].replace(/'/g, '"')) as string[];
   for (const f of files) assert.ok(INSTALLER_PAYLOAD.includes(`android/desktop/pc-ab-device/installer/${f}`), f);
+});
+
+test("source-build-overlay: validated layers and binds; the build runs in the merged tree and reports the target-files", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "ovl-"));
+  const src = path.join(dir, "src");
+  mkdirSync(path.join(src, "build/soong"), { recursive: true });
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
+import os
+d = os.path.join(os.environ["OUT_DIR"], "target/product/Generic_x86_64/obj/PACKAGING/target_files_intermediates"); os.makedirs(d)
+open(os.path.join(d, os.environ["TARGET_PRODUCT"] + "-target_files.zip"), "w").write("tf")
+`);
+  chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
+  const input = { lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "layer"), hide: ["vendor/motorola"], binds: [{ target: ".awai-qa-inputs", source: dir }],
+    product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab", minFreeGiB: 0, stopBelowGiB: 0 };
+  const r = runStep(SOURCE_BUILD_OVERLAY_STEP, input);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.targetFilesSha256, hex("tf"));
+  assert.equal(runStep(SOURCE_BUILD_OVERLAY_STEP, input).error, "layerRoot already exists");
+  assert.match(String(runStep(SOURCE_BUILD_OVERLAY_STEP, { ...input, layerRoot: path.join(dir, "l2"), hide: ["../etc"] }).error), /invalid hide or bind target/);
+  const busy = path.join(dir, "busy"); mkdirSync(busy); writeFileSync(path.join(busy, "f"), "");
+  assert.match(String(runStep(SOURCE_BUILD_OVERLAY_STEP, { ...input, layerRoot: path.join(dir, "l4"), mergedAt: busy }).error), /mergedAt must be an existing, empty directory/);
+  // A floor above the disk's free space stops the build.
+  writeFileSync(path.join(src, "build/soong/soong_ui.bash"), "#!/usr/bin/env python3\nimport time\ntime.sleep(30)\n");
+  const full = runStep(SOURCE_BUILD_OVERLAY_STEP, { ...input, layerRoot: path.join(dir, "l3"), stopBelowGiB: 999999 });
+  assert.deepEqual([full.ok, full.stoppedForSpace], [false, true]);
+  // The Action: the shared source only, lists of paths and targets checked before any receipt.
+  const c = ctx();
+  const base = { lowerSource: "/home/gad/awai-desktop-e0b6e768/src", layerRoot: "/home/gad/github/workspaces/x/layer",
+    lowerLayers: "/home/gad/github/workspaces/a/upper", hide: "vendor/motorola", binds: ".awai-qa-inputs=/home/gad/github/workspaces/a/inputs" };
+  assert.equal((await validate(c, "source-build-overlay", base)).decision, "allow-execute");
+  for (const bad of [{ lowerSource: "/home/gad/github/workspaces/x/src" }, { hide: "vendor/../etc" }, { binds: ".awai-qa-inputs=/etc" }, { lowerLayers: "/srv/x" }]) {
+    assert.equal((await validate(c, "source-build-overlay", { ...base, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
+  }
 });

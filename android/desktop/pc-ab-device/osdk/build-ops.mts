@@ -156,6 +156,139 @@ except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
 `;
 
 /**
+ * source-build-overlay (as root, then gad): the AWAI-4297 build arrangement. In a private mount namespace of this
+ * unit only, the shared source is bound read-only and becomes the lowest layer of an overlay; earlier builds' upper
+ * layers can sit above it, read-only too. This run's upper and work directories live on the scratch disk. Listed
+ * directories are hidden behind empty ones, input directories are bound read-only into the tree, and an unpacked
+ * host-tool root can be layered read-only over /usr/bin and two library directories (pkgconf and python3-mako for
+ * Mesa). Nothing outside the namespace changes. Soong then runs as gad: target-files-package and otatools.
+ */
+export const SOURCE_BUILD_OVERLAY_STEP = PRELUDE_PY + String.raw`
+SHARED_SOURCE = r"/home/gad/awai-desktop-[0-9a-f]{8}/src"
+HOST_DIRS = ("/usr/bin", "/usr/lib/x86_64-linux-gnu", "/usr/lib/python3/dist-packages")
+LUNCH_BUILD = 'set -e; source build/envsetup.sh >/dev/null; lunch "$1" $2 "$3"; exec build/soong/soong_ui.bash --make-mode "$4" target-files-package otatools'
+def rel_ok(r):
+    return isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*", r) and not {".", ".."} & set(r.split("/"))
+def mnt(*args):
+    subprocess.run(["mount", *args], check=True, capture_output=True)
+try:
+    src = a["lowerSource"]
+    if not allow_any and not re.fullmatch(SHARED_SOURCE, src):
+        raise ValueError("lowerSource is not a shared source tree")
+    if not os.path.isfile(os.path.join(src, "build/soong/soong_ui.bash")):
+        raise ValueError("lowerSource has no Soong entrypoint")
+    lowers = [host_path(x, "lowerLayers") for x in a.get("lowerLayers", [])]
+    for x in lowers:
+        if not os.path.isdir(x):
+            raise ValueError("lower layer missing: " + x)
+        # A layer another build writes to right now (its overlay's upperdir, in any mount namespace) is never a lower.
+        for mi in glob.glob("/proc/[0-9]*/mountinfo"):
+            try:
+                if ("upperdir=" + x.rstrip("/") + ",") in open(mi).read():
+                    raise ValueError("lower layer is in use as another overlay's upper layer: " + x)
+            except OSError:
+                pass
+    root = host_path(a["layerRoot"], "layerRoot")
+    if os.path.exists(root):
+        raise ValueError("layerRoot already exists")
+    hide = a.get("hide", [])
+    binds = a.get("binds", [])
+    if not all(rel_ok(h) for h in hide) or not all(rel_ok(b.get("target")) for b in binds):
+        raise ValueError("invalid hide or bind target")
+    bind_src = [host_path(b["source"], "bind source") for b in binds]
+    tools = host_path(a["hostTools"], "hostTools") if a.get("hostTools") else None
+    product, variant, jobs = a["product"], a["variant"], int(a["jobs"])
+    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64"):
+        raise ValueError("product not allowlisted")
+    if variant not in ("user", "userdebug") or not 1 <= jobs <= 64 or not re.fullmatch(r"out[a-z0-9_]{0,30}", a["outDirName"]):
+        raise ValueError("variant, jobs or outDirName out of range")
+    free = shutil.disk_usage(os.path.dirname(root)).free
+    if free < int(a["minFreeGiB"]) * 2**30:
+        raise ValueError("only %d GiB free on the scratch disk" % (free >> 30))
+    upper, work, merged, home, empty = (os.path.join(root, d) for d in ("upper", "work", "source", "home", "empty"))
+    for d in (upper, work, merged, home, empty):
+        os.makedirs(d)
+    if a.get("mergedAt"):
+        # The earlier build's out/ names its tree by absolute path: mount this tree there, inside the namespace only.
+        at = host_path(a["mergedAt"], "mergedAt")
+        if not os.path.isdir(at) or os.listdir(at) or os.path.ismount(at):
+            raise ValueError("mergedAt must be an existing, empty directory that is not a mount point")
+        merged = at
+    if allow_any:
+        merged = src  # tests: no namespace and no mounts; the fake tree is built in place
+    else:
+        # Everything below happens in this unit's own mount namespace; it ends with the unit.
+        os.unshare(os.CLONE_NEWNS)
+        mnt("--make-rprivate", "/")
+        mnt("--bind", src, src); mnt("-o", "remount,bind,ro", src)
+        for x in lowers:
+            mnt("--bind", x, x); mnt("-o", "remount,bind,ro", x)
+        # lowerLayers are listed topmost first; the shared source is the bottom layer.
+        # redirect_dir=on: Soong renames directories that come from a lower layer.
+        mnt("-t", "overlay", "overlay", "-o", "lowerdir=%s,upperdir=%s,workdir=%s,redirect_dir=on" % (":".join([*lowers, src]), upper, work), merged)
+        for h in hide:
+            if os.path.isdir(os.path.join(merged, h)):
+                mnt("--bind", empty, os.path.join(merged, h))
+        for b, bs in zip(binds, bind_src):
+            t = os.path.join(merged, b["target"]); os.makedirs(t, exist_ok=True)
+            mnt("--bind", bs, t); mnt("-o", "remount,bind,ro", t)
+        if tools:
+            for d in HOST_DIRS:
+                if os.path.isdir(tools + d):
+                    mnt("-t", "overlay", "overlay", "-o", "ro,lowerdir=%s%s:%s" % (tools, d, d), d)
+        gad = __import__("pwd").getpwnam("gad")
+        for d in (root, upper, work, merged, home, empty, w):
+            os.chown(d, gad.pw_uid, gad.pw_gid)
+    env = dict(PATH="/usr/bin:/bin", HOME=home, USER="gad", TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, OUT_DIR=a["outDirName"],
+               GOMAXPROCS="8", GOMEMLIMIT="24GiB", PYTHONDONTWRITEBYTECODE="1",
+               GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
+    if a.get("targetRelease"):
+        env["TARGET_RELEASE"] = a["targetRelease"]
+    # Reusing an earlier out/ needs the same executor and compiler wrapper it was built with, or every action reruns.
+    if a.get("soongNinja"):
+        env["SOONG_NINJA"] = "ninja"
+    if a.get("ccache") and os.path.exists("/usr/bin/ccache"):
+        env["USE_CCACHE"] = "1"; env["CCACHE_EXEC"] = "/usr/bin/ccache"
+    as_gad = {} if allow_any else {"user": "gad", "group": "gad", "extra_groups": []}
+    started = time.time()
+    # The scratch disk is shared: stop the build when its free space falls under the floor.
+    floor, stopped = int(a.get("stopBelowGiB", 20)) * 2**30, False
+    log = os.path.join(w, "build.log")
+    with open(log, "w") as lf:
+        # As AWAI-4297 did: envsetup and lunch (Lineage's product setup) before Soong. The script is fixed; the
+        # validated product, release, variant and job count are its positional arguments, never interpolated.
+        argv = ["bash", "-c", LUNCH_BUILD, "build", product, a.get("targetRelease") or "", variant, "-j%d" % jobs]
+        if allow_any:
+            argv = [os.path.join(merged, "build/soong/soong_ui.bash"), "--make-mode", "-j%d" % jobs, "target-files-package", "otatools"]
+        proc = subprocess.Popen(argv,
+                                cwd=merged, env=env, stdout=lf, stderr=subprocess.STDOUT, start_new_session=True, **as_gad)
+        while proc.poll() is None:
+            time.sleep(0.2 if allow_any else 30)
+            if shutil.disk_usage(root).free < floor:
+                stopped = True
+                os.killpg(proc.pid, 15)
+                try:
+                    proc.wait(timeout=120)
+                except subprocess.TimeoutExpired:
+                    os.killpg(proc.pid, 9); proc.wait()
+    rc = proc.returncode
+    with open(log, "rb") as f:
+        f.seek(max(0, os.path.getsize(log) - 2000)); tail = f.read().decode("utf-8", "replace")
+    out = {"ok": rc == 0 and not stopped, "soongRc": rc, "stoppedForSpace": stopped, "seconds": int(time.time() - started), "logTail": tail[-800:]}
+    found = sorted(glob.glob(os.path.join(merged, a["outDirName"], "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
+    if rc == 0 and found:
+        tf = found[-1]
+        out.update({"targetFiles": os.path.relpath(tf, merged), "targetFilesSha256": sha256_file(tf), "targetFilesBytes": os.path.getsize(tf),
+                    "targetFilesWritten": os.path.exists(os.path.join(upper, os.path.relpath(tf, merged)))})
+    elif rc == 0:
+        out.update({"ok": False, "error": "no target-files zip"})
+    out["upperBytes"] = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(upper) for f in fs if os.path.isfile(os.path.join(r, f)))
+    finish(out)
+except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+    finish({"ok": False, "error": " ".join(x for x in (str(exc), (getattr(exc, "stderr", b"") or b"").decode("utf-8", "replace")) if x)[-2000:]})
+`;
+
+/**
  * stage-target-files (as gad): the RC derivation (the stage1NN.py scripts of RC 129-140): unpack the previous RC's
  * unsigned target-files (pinned by SHA-256) into a new tree, replace existing APK entries with pinned APKs, and
  * optionally raise the build incremental in every build.prop. Adds no entry and signs nothing. IMAGES/ is left out:
@@ -401,7 +534,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`);
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, CUTTLEFISH_BOOT_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, CUTTLEFISH_BOOT_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -422,6 +555,11 @@ export type BuildActionSpec = {
   replaces: string[];
 };
 
+const HOST_PATH_SRC = String.raw`(?:/home/gad/github/workspaces|/mnt/awai-[a-z0-9-]+)/[A-Za-z0-9._/-]+`;
+const REL_SRC = String.raw`(?!\.\.?(?:/|$))[A-Za-z0-9._-]+(?:/(?!\.\.?(?:/|$))[A-Za-z0-9._-]+)*`;
+/** A comma-separated list of 1 to 8 items, each matching `item`. */
+const LIST = (item: string) => new RegExp(`^${item}(?:,${item}){0,7}$`);
+const split = (v?: string) => (v ? v.split(",") : []);
 const host = (doc: string, required = true): ParamSpec => ({ re: RE.hostPath, required, doc });
 const digest = (doc: string, required = true): ParamSpec => ({ re: RE.sha256, required, doc });
 const flag = (doc: string): ParamSpec => ({ re: RE.bool, default: "false", doc });
@@ -501,6 +639,33 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({ source: p.source, product: p.product, variant: p.variant, jobs: Number(p.jobs), buildNumber: p.buildNumber, targetRelease: p.targetRelease, outDir: p.outDir }),
     },
     replaces: ["m target-files-package otatools (typed in a shell on gad)"],
+  },
+  "source-build-overlay": {
+    effect: "state-changing", stage: "source",
+    params: {
+      lowerSource: { re: /^\/home\/gad\/awai-desktop-[0-9a-f]{8}\/src$/, required: true, doc: "shared source tree: bound read-only, the overlay's bottom layer" },
+      lowerLayers: { re: LIST(HOST_PATH_SRC), doc: "read-only upper layers of earlier builds, topmost first (comma-separated)" },
+      layerRoot: host("new directory on the scratch disk for this run's upper, work and merged tree"),
+      hide: { re: LIST(REL_SRC), doc: "tree directories shown empty in the namespace (comma-separated)" },
+      binds: { re: LIST(`${REL_SRC}=${HOST_PATH_SRC}`), doc: "read-only input directories, target=source (comma-separated)" },
+      hostTools: host("unpacked host-tool root layered read-only over /usr/bin and two library directories", false),
+      soongNinja: flag("SOONG_NINJA=ninja, as the earlier build whose out/ is reused"), ccache: flag("USE_CCACHE with /usr/bin/ccache"),
+      mergedAt: host("existing empty directory to mount the tree at, in the namespace only (the path an earlier build's out/ names)", false),
+      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab" },
+      variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "16" },
+      targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDirName: { re: /^out[a-z0-9_]{0,30}$/, default: "out" },
+      minFreeGiB: { re: /^\d{1,4}$/, default: "40" }, stopBelowGiB: { re: /^\d{1,4}$/, default: "20", doc: "stop the build when the scratch disk has less free" },
+    },
+    impl: {
+      kind: "hosted", step: SOURCE_BUILD_OVERLAY_STEP, user: "root", timeoutMs: 12 * 3600_000,
+      input: (p) => ({
+        lowerSource: p.lowerSource, lowerLayers: split(p.lowerLayers), layerRoot: p.layerRoot, hide: split(p.hide),
+        binds: split(p.binds).map((b) => ({ target: b.slice(0, b.indexOf("=")), source: b.slice(b.indexOf("=") + 1) })),
+        hostTools: p.hostTools, mergedAt: p.mergedAt, soongNinja: truthy(p.soongNinja), ccache: truthy(p.ccache), product: p.product, variant: p.variant, jobs: Number(p.jobs), targetRelease: p.targetRelease,
+        outDirName: p.outDirName, minFreeGiB: Number(p.minFreeGiB), stopBelowGiB: Number(p.stopBelowGiB),
+      }),
+    },
+    replaces: ["build_full.py / build_updater139.py (AWAI-4297 root overlay builds on gad, run by hand)"],
   },
   "stage-target-files": {
     effect: "state-changing", stage: "target-files",
