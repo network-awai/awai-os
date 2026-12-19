@@ -19,7 +19,7 @@ export type ShipDecision = "push" | "open-pr" | "finish" | "held";
 export type ShipFacts = {
   path: string; repoPath: string; host: string; repository: string; org: string; repo: string; branch: string; head: string; zoneId: string;
   dirty: number | null; dirtyFiles: string[]; secretFiles: string[]; detached: boolean; defaultBranch: boolean; defaultBranchName: string;
-  remoteKnown: boolean; remoteExists: boolean; remoteHead: string | null; prState: string; prNumber: number | null;
+  remoteKnown: boolean; remoteExists: boolean; remoteHead: string | null; remoteAncestor: boolean | null; prState: string; prNumber: number | null;
   prUrl: string; prHead: string; mergedAt: string; running: boolean; idleHours: number | null;
   finishRefusals: string[]; finishEvidenceOnly: boolean; failures: string[]; warnings: string[];
 };
@@ -71,7 +71,7 @@ export function shipPlan(f: ShipFacts, action: ShipAction = "push", mode: placem
   if (!f.head || !/^[0-9a-f]{40}$/.test(f.head)) fail("head-unknown");
   if (action === "push") {
     if (f.prState === "unknown") fail("pr-state-unknown");
-    if (f.remoteKnown && f.remoteExists && f.remoteHead !== f.head) fail(`head-drift: remote ${f.remoteHead ?? "unknown"} != local ${f.head}`);
+    if (f.remoteKnown && f.remoteExists && f.remoteHead !== f.head && f.remoteAncestor !== true) fail(`head-drift: remote ${f.remoteHead ?? "unknown"} != local ${f.head}`);
   } else {
     if (!f.remoteKnown || !f.remoteExists || f.remoteHead !== f.head) fail(`branch-not-on-origin: ${f.remoteHead ?? "absent"} != ${f.head}`);
     if (f.prState === "unknown") fail("pr-state-unknown");
@@ -119,13 +119,16 @@ export async function inspectShipFacts(path: string, runner: supervisor.RunFn = 
   const failures: string[] = [], warnings: string[] = [];
   const w = await supervisor.inspectWorktree(path);
   if (!w) return { path, repoPath: "", host: "mac", repository: "", org: "", repo: "", branch: "", head: "", zoneId: placement.classifyPlacement("mac", path, "worktree").zoneId,
-    dirty: null, dirtyFiles: [], secretFiles: [], detached: true, defaultBranch: false, defaultBranchName: "", remoteKnown: false, remoteExists: false, remoteHead: null,
+    dirty: null, dirtyFiles: [], secretFiles: [], detached: true, defaultBranch: false, defaultBranchName: "", remoteKnown: false, remoteExists: false, remoteHead: null, remoteAncestor: null,
     prState: "unknown", prNumber: null, prUrl: "", prHead: "", mergedAt: "", running: false, idleHours: null, finishRefusals: ["not-a-linked-worktree"],
     finishEvidenceOnly: false, failures: ["not-a-linked-worktree"], warnings };
   const repo = w.repo.replace(FOREST + "/", ""), [org, ...rest] = repo.split("/"), name = rest.join("/");
   const status = await runner("git", ["--no-optional-locks", "-C", w.path, "status", "--porcelain", "--no-renames", "-untracked-files=all"]);
   const dirtyFiles = status.ok ? status.out.split("\n").filter(Boolean).map((l) => l.slice(3).trim()).filter(Boolean) : [];
   const remote = w.branch ? await supervisor.remoteBranchState(w.repo, w.branch, runner) : { known: true, exists: false, head: null };
+  const remoteAncestor = remote.exists && remote.head && remote.head !== w.head
+    ? (await runner("git", ["--no-optional-locks", "-C", w.path, "merge-base", "--is-ancestor", remote.head, w.head])).ok
+    : null;
   const slug = await supervisor.repoSlugOf(w.repo, runner);
   const prs = slug && w.branch ? await supervisor.listPrs(slug, w.branch, runner) : null;
   const exact = prs?.find((p) => p.headRefOid === w.head) ?? null;
@@ -144,7 +147,7 @@ export async function inspectShipFacts(path: string, runner: supervisor.RunFn = 
   const finish = supervisor.finishVerdict(w);
   return { path: w.path, repoPath: w.repo, host: "mac", repository: slug ?? repo, org: org ?? "", repo: name, branch: w.branch, head: w.head,
     zoneId: placement.classifyPlacement("mac", w.path, "worktree").zoneId, dirty: w.dirty, dirtyFiles, secretFiles: [...new Set(secretFiles)],
-    detached: !w.branch, defaultBranch: isDefaultName(w.branch, defaultBranch), defaultBranchName: defaultBranch, remoteKnown: remote.known, remoteExists: remote.exists, remoteHead: remote.head,
+    detached: !w.branch, defaultBranch: isDefaultName(w.branch, defaultBranch), defaultBranchName: defaultBranch, remoteKnown: remote.known, remoteExists: remote.exists, remoteHead: remote.head, remoteAncestor,
     prState, prNumber: chosen?.number ?? null, prUrl: chosen?.url ?? "", prHead: chosen?.headRefOid ?? "", mergedAt: chosen?.mergedAt ?? "",
     running: w.busy, idleHours: w.idleHours, finishRefusals: finish.refusals, finishEvidenceOnly: false, failures, warnings };
 }

@@ -8,7 +8,7 @@ import { finishVerdict, junkPaths, type Worktree } from "../supervisor/superviso
 
 const H = "/Users/a", HEAD = "a".repeat(40), OTHER = "b".repeat(40);
 const facts = (o: Partial<ShipFacts> = {}): ShipFacts => ({ path: `${H}/github/wt/codex/task`, repoPath: `${H}/github/network-awai/awai-os`, host: "mac", repository: "network-awai/awai-os", org: "network-awai", repo: "awai-os", branch: "codex/task", head: HEAD,
-  zoneId: "mac/task-worktree", dirty: 0, dirtyFiles: [], secretFiles: [], detached: false, defaultBranch: false, defaultBranchName: "main", remoteKnown: true, remoteExists: false, remoteHead: null,
+  zoneId: "mac/task-worktree", dirty: 0, dirtyFiles: [], secretFiles: [], detached: false, defaultBranch: false, defaultBranchName: "main", remoteKnown: true, remoteExists: false, remoteHead: null, remoteAncestor: null,
   prState: "none", prNumber: null, prUrl: "", prHead: "", mergedAt: "", running: false, idleHours: 72, finishRefusals: [], finishEvidenceOnly: false, failures: [], warnings: [], ...o });
 
 test("shipPlan is VALIDATE_ONLY by default and accepts a clean owned branch", () => {
@@ -32,6 +32,7 @@ test("push refuses dirty, detached, default branch, secret-named files and forei
 
 test("shipPlan refuses remote head drift and open-pr refuses a branch not on origin at the recorded head", () => {
   assert.ok(shipPlan(facts({ remoteExists: true, remoteHead: OTHER })).failures.some((x) => x.startsWith("head-drift")));
+  assert.equal(shipPlan(facts({ remoteExists: true, remoteHead: OTHER, remoteAncestor: true })).valid, true, "a normal fast-forward push may update an existing branch");
   assert.ok(shipPlan(facts(), "open-pr").failures.some((x) => x.startsWith("branch-not-on-origin")));
   assert.ok(shipPlan(facts({ remoteExists: true, remoteHead: HEAD, prState: "open", prHead: OTHER }), "open-pr").failures.some((x) => x.startsWith("pr-head-drift")));
   assert.ok(shipPlan(facts({ prState: "unknown" }), "open-pr").failures.includes("pr-state-unknown"));
