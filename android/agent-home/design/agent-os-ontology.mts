@@ -1,6 +1,6 @@
 // Awai Home as an agent-OS home: design ontology (AWAI-4385, under AWAI-3770). Status: PROPOSAL.
 //
-// This file is design, not implementation. Home's build (build.mts, src/) does not import it, and RC 130 does
+// AWAI-4534 imports this schema through session-ontology.mts. A type alone implies no provider. RC 130 does
 // not contain it. It maps the Figma design of the fixed pages (AWAI-3773, file umqCqP5KSjLWh9fhCI1HaN, page
 // 908:216, nodes 917:89 / 917:138 / 917:200 / 917:260 / 917:330) and the responsibility split in
 // docs/otehon/home-itonami-manimani-responsibilities-20261122.md onto OSDK object, action and link types.
@@ -32,7 +32,7 @@ const timestamp = { type: "timestamp" } as const;
  *   (running / waiting / needs you), always visible; choosing a bot makes it the conversation partner.
  * The breakpoint is 840dp (start of Android's expanded window size class); that number is this design's reading of
  * "responsive に", not part of the owner's words. The user cannot remove a page, and no other app can replace it
- * (responsibilities §3.5). Waits on decision 10 (Home-drawn or an embedded surface from 営) for `surface`.
+ * (responsibilities §3.5). Decision 10 selects an embedded surface after a prototype (AWAI-3770, Dec 11).
  */
 export const page = defineObject({
   apiName: "HomePage",
@@ -53,7 +53,7 @@ export const page = defineObject({
     isDefault: string,
     /** Package that draws the page: network.awai.home or network.itonami.app. */
     providerAppId: string,
-    /** home-drawn | embedded | unknown. Waits on decision 10. */
+    /** home-drawn | embedded | unknown. Show not-connected until the provider attaches. */
     surface: string,
     /** ready | not-connected | unknown. not-connected: the provider is not running; swiping away still works. */
     status: string,

@@ -212,3 +212,87 @@
   .ah-setup[data-motion-reduced="true"],
   .ah-setup[data-motion-reduced="true"] * { transition:none; animation:none; }
 }
+
+/* Session-first Home. Scope styles to the mounted workspace, never to setup or Store. */
+.ms{--ink:var(--text,#152338);--hint:var(--muted,#54637a);--blue:var(--primary,#204fa4);--paper:var(--surface,#fff);--tint:color-mix(in srgb,var(--blue) 9%,var(--paper));--fog:color-mix(in srgb,var(--blue) 3%,var(--paper));--line:color-mix(in srgb,var(--ink) 13%,var(--paper));position:fixed;inset:0;display:grid;grid-template-columns:84px clamp(235px,19vw,316px) minmax(0,1fr);isolation:isolate;overflow:hidden;background:var(--paper);color:var(--ink);font:16px/1.6 "Noto Sans JP",sans-serif;letter-spacing:.01em;text-align:start}
+.ms *{box-sizing:border-box;min-inline-size:0}
+.ms :is(button,input){font:inherit;color:inherit;letter-spacing:inherit}
+.ms button{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:14px;cursor:pointer;min-height:46px;padding:9px 15px;background:transparent;font-weight:550;line-height:1.45;box-shadow:none;white-space:normal}
+.ms svg{flex:none}
+.ms button:hover,.ms button[aria-current=true],.ms button[aria-pressed=true]{background:var(--tint);color:var(--blue)}
+.ms :focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+.ms small{display:block;font-size:13px;color:var(--hint);font-weight:400}
+.ms>nav,.ms>aside,.ms main,.ms-thread{display:flex;flex-direction:column;min-height:0}
+.ms>nav,.ms>aside{border-right:1px solid var(--line);background:var(--fog);padding:24px 16px;gap:10px;overflow:auto}
+.ms>nav{align-items:center;padding:20px 9px;background:color-mix(in srgb,var(--blue) 6%,var(--paper))}
+.ms>nav strong{font-size:30px;color:var(--blue);margin-bottom:20px}
+.ms>nav button{flex-direction:column;font-size:14px;gap:5px;width:100%;padding:12px 6px}
+.ms .ms-settings{margin-top:auto}
+.ms h3{font-size:13px;color:var(--hint);letter-spacing:.08em;margin:14px 6px 3px}
+.ms>aside button,.ms .ms-item{justify-content:start;text-align:left;width:100%}
+.ms .ms-bot,.ms .ms-save,.ms .ms-item b{color:var(--blue);background:var(--tint)}
+.ms .ms-bot b,.ms .ms-item b{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%}
+.ms .ms-bot b{background:var(--blue);color:var(--onPrimary,white)}
+.ms .ms-bot i{width:8px;height:8px;border-radius:50%;background:#34896c;margin-left:auto}
+.ms .ms-new{background:var(--blue);color:var(--onPrimary,white);margin-bottom:7px}
+.ms-history{flex:1;overflow:auto}
+.ms-history button{display:block;margin:4px 0;background:transparent}
+.ms-history span,.ms-item span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.ms>aside label{font-size:14px;display:flex;align-items:center;gap:6px;min-height:44px}
+.ms>aside input{accent-color:var(--blue);width:19px;height:19px}
+.ms header{display:flex;align-items:center;gap:14px;padding:12px 26px;border-bottom:1px solid var(--line);background:var(--paper);flex:none}
+.ms header strong{font-size:20px}
+.ms header span{color:var(--blue);background:var(--tint);font-size:13px;border-radius:20px;padding:3px 12px}
+.ms header div{flex:1}
+.ms header button{font-size:14px;padding:8px;color:var(--hint)}
+.ms-body{display:flex;min-height:0;flex:1;position:relative}
+.ms-thread{flex:1}
+.ms-scroll{overflow:auto;overscroll-behavior:contain;flex:1}
+.ms-inner,.ms footer{width:min(100%,920px);margin-inline:auto;padding:32px clamp(22px,3vw,52px)}
+.ms-inner{padding-top:clamp(32px,7vh,95px)}
+.ms-mark{display:grid;place-items:center;background:var(--tint);color:var(--blue);border-radius:18px;width:58px;height:58px}
+.ms-mark svg{width:35px;height:35px}
+.ms h1{margin:18px 0 32px;font-size:clamp(24px,2.1vw,36px);letter-spacing:-.025em;line-height:1.45;overflow-wrap:anywhere}
+.ms-line{margin:20px 0;overflow-wrap:anywhere}
+.ms-line strong{color:var(--blue);font-size:15px}
+.ms p{margin:6px 0 12px;white-space:pre-wrap;font-size:17px;line-height:1.85}
+.ms .me{display:flex;justify-content:end}
+.ms .me p{background:var(--tint);max-width:88%;border-radius:20px 20px 4px 20px;padding:10px 19px}
+.ms-chips,.ms-tabs{display:flex;flex-wrap:wrap;gap:9px}
+.ms-chips button,.ms-tab,.ms .ms-ref,.ms-tabs button{border:1px solid var(--line);font-size:15px}
+.ms .ms-ref,.ms-chips svg{color:var(--blue)}
+.ms .ms-tabs{flex-wrap:nowrap;overflow:auto;padding:5px 0 14px}
+.ms-tabs button{white-space:nowrap;flex:none;font-size:14px}
+.ms footer{padding-block:14px 20px}
+.ms footer small{text-align:center;margin-top:10px}
+.ms form{display:flex;align-items:center;background:var(--fog);border-radius:23px;padding:12px;border:1px solid var(--line);box-shadow:0 6px 28px #19345c0c}
+.ms form input{flex:1;background:none;border:none;padding:8px 12px;font-size:17px}
+.ms form button,.ms-confirm button:last-child{background:var(--blue);color:var(--onPrimary,white);border-radius:25px}
+.ms form button:disabled{background:var(--tint);color:var(--blue)}
+.ms article{width:clamp(335px,30vw,575px);border-left:1px solid var(--line);overflow:auto;background:var(--fog);padding:0 22px 30px;overflow-wrap:anywhere}
+.ms article header{background:var(--fog);padding:13px 0;position:sticky;top:0}
+.ms .ms-uri,.ms pre,.ms-record{background:var(--paper);padding:14px;border:1px solid var(--line);border-radius:14px;margin:14px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ms pre{line-height:2;font-size:15px}
+.ms .ms-item{background:var(--paper);margin-top:8px;padding:14px}
+.ms-confirm{padding:18px;border:1px solid var(--blue);border-radius:20px}
+.ms .ms-mobile{display:none}
+.ms-apps{overflow:auto;grid-column:2/-1;background:var(--paper);z-index:1}
+.ms:has(.ms-apps)>aside{display:none}
+@media(max-width:1199px){.ms article{position:absolute;inset:0 0 0 auto;width:min(100%,440px);box-shadow:-8px 0 24px #122d5610}}
+@media(max-width:839px){
+.ms{display:flex;flex-direction:column-reverse}
+.ms>nav{flex-direction:row;justify-content:space-evenly;flex:none;padding:4px;gap:0}
+.ms>nav button,.ms .ms-mobile{display:flex;width:auto;padding:8px 16px;flex-direction:row}
+.ms>nav strong,.ms>aside,.ms header span{display:none}
+.ms>aside.ms-open{display:flex;position:absolute;inset:0 0 60px;z-index:3}
+.ms main,.ms-apps{flex:1}
+.ms article{width:100%}
+.ms header{padding:6px 12px;gap:4px}
+.ms header strong{font-size:17px}
+.ms-inner,.ms footer{padding:16px}
+.ms footer small{font-size:11px}
+.ms .ms-settings{margin:0}
+.ms form{padding:6px}
+.ms article header{padding-top:6px}
+.ms .ms-apps .ah-dock{bottom:64px}
+}

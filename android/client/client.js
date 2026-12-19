@@ -497,7 +497,7 @@ window.awaiRefresh=()=>{const focused=document.activeElement;try{render();if(nat
 window.awaiGoHome=()=>navigate('home');
 // AWAI-4358 D67: system Back on Torihiki's Chart or Account tab closed the app; it returns to the start tab (Trade)
 // first, as Android's navigation principles ask for top-level destinations.
-window.awaiBack=()=>{if(mode==='home'&&setup.back())return true;const dialog=document.querySelector('dialog[open]');if(dialog){dialog.close();return true;}if(mode==='torihiki'&&torihikiState.view){torihikiState.view=null;render();return true;}if(mode==='torihiki'&&torihikiState.tab&&torihikiState.tab!=='trade'){torihikiState.tab='trade';render();return true;}if(route==='home'||(mode==='store'&&route==='discover')||(mode==='yotei'&&route==='yotei')||(mode==='torihiki'&&route==='torihiki'))return false;navigate(mode==='home'?'home':mode==='yotei'?'yotei':mode==='torihiki'?'torihiki':'discover');return true;};
+window.awaiBack=()=>{if(mode==='home'&&route==='home'&&window.awaiSessionBack?.())return true;if(mode==='home'&&setup.back())return true;const dialog=document.querySelector('dialog[open]');if(dialog){dialog.close();return true;}if(mode==='torihiki'&&torihikiState.view){torihikiState.view=null;render();return true;}if(mode==='torihiki'&&torihikiState.tab&&torihikiState.tab!=='trade'){torihikiState.tab='trade';render();return true;}if(route==='home'||(mode==='store'&&route==='discover')||(mode==='yotei'&&route==='yotei')||(mode==='torihiki'&&route==='torihiki'))return false;navigate(mode==='home'?'home':mode==='yotei'?'yotei':mode==='torihiki'?'torihiki':'discover');return true;};
 async function bootstrap(){
   if(!host){
     try{
