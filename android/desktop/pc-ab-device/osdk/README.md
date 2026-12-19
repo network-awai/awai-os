@@ -5,7 +5,8 @@
 ```bash
 pnpm install
 pnpm compile                      # ontology.mts -> ontology.json
-ONTOLOGY_OSDK_MODE=off pnpm test
+export ONTOLOGY_OSDK_MODE=off
+pnpm test
 ```
 
 ## Device operations only through Actions and Functions (codex:device-ops-ontology)
@@ -28,6 +29,8 @@ node device-ops.mts human-next --run RUN_ID                         # the one st
 - `readback-device` reads the build, slot, verified boot state, user 0 state, the block device behind `by-name/userdata` and `df -k /data`. The shell cannot read a partition's start and size on a user build (`/sys/block` and `/proc/partitions` are denied), so the p13 range comes from the fleet server's `userdata-relocated-<last LBA>` event and the grown `/data` size. It also records `otaWindow`, which is closed from 23:20 to 01:20 UTC, 1 hour either side of the scheduled daily check.
 - `update_engine` has no shell-readable status on a user build. `sys.awai.update_engine.status` is used when the Updater publishes it. Otherwise the status is derived and `updateEngineSource` says so (`indirect:...`). It is `UPDATE_STATUS_IDLE` only when the Updater runs no service and has posted no notification. Download, install and "restart to finish" each post one. Anything else is `unknown`, and Actions that need an idle update_engine fail closed.
 - `trigger-ota-check` force-runs the Updater's own periodic `UpdatesCheckWorker` job once, as a hand-started run (`cmd jobscheduler run -f`). Download, install and restart then follow the same unattended path as the daily run. The job id comes from WorkManager's diagnostics broadcast. Exactly one enqueued periodic check job must exist, otherwise the action is refused, and the follow-up work is never forced. The action needs user 0 `RUNNING_UNLOCKED`, because the Updater keeps its schedule in credential-encrypted storage and has no job before the first unlock after a boot.
+  On 138 (2026-12-19) WorkManager answered the forced run with "Delaying execution ... before schedule": a periodic work is not run before its schedule, so the action now reads the WorkManager log after the run and fails in that case.
+- `updater-install` is a hand-started install through the Updater's own screen: wake (refused while the keyguard shows), open `UpdatesActivity`, **Check for updates**, then Download / Install / Resume on the single offer, the Updater's **OK**, wait for "Update pending reboot", then the Updater's **Reboot**. It matches the Updater's English and Japanese strings, never presses Cancel, Pause or Delete, fails on an install or check error or a second offer, and stops after 16 taps or 75 minutes. It needs user 0 unlocked, an idle update_engine and the OTA window, and plans the Wireless debugging step for after the restart.
 
 - Comet Q (`comet.mts`, GL-RMQ1 at `glkvm.local`, wired to `7735hs-609cbf`): keyboard reliable, mouse `usb_touch` with an offset (never used), ATX not wired. Backend: `kvm-pilot-keychain.py` (Keychain credentials, no 1Password, no MCP HID gate; output with credential-shaped text is withheld). Functions `comet-info` (kvmd hid / atx events; records the `comet-hid` observation) and `comet-snapshot`; Actions `comet-wake`, `comet-key`, `comet-type`, validated for target, procedure and allowlist (`COMET_PROCEDURES`), each with a snapshot before and after in its receipt (recorded as unavailable when the GL encoder gives no frame, for example while the display sleeps).
 - Procedures built from those Actions: `unlock-device` (wake, Space, the test PIN by `TestCredential` reference `7735hs-609cbf.test-pin`, Enter; one PIN attempt; completion `user-state` = `RUNNING_UNLOCKED` over Wi-Fi adb) and `enable-wireless-debugging` (does nothing when adb mDNS already lists the serial and only runs `adb-connect`; otherwise wakes and asks for keyboard navigation under the procedure). Functions `user-state` (`dumpsys user`) and `adb-mdns` (endpoint for the serial, compared by SHA-256).
@@ -86,6 +89,14 @@ node build-ops.mts function coverage                         # before/after of e
   `compose-rc-factory`, `qemu-boot-check`, `installer-vm-check`, `apply-source-patches`, ...) plans and runs the
   fleet-ops kind of the same name. A local Action (`gen-device-json`, `gen-installer-autorun`, `gen-efi-profile`,
   `axml-home-priority`, `pc-firmware-prepare`) runs one repo script with `python3 -I` and validated arguments.
+- Recipes (`build-recipes.mts`) are the README command blocks of the build area as Actions and Functions:
+  app builders (Store / Home builds are the `sign-publish.mts` spec `store.build`), Lineage source sync, the EFI
+  pieces, the Awai VM launcher, `awai-pc-install` on an image file; a signing argument is refused. Each is a fixed list of argv steps with `{param}` values and an `args` JSON array of plain
+  arguments, run in order without a shell; the receipt binds the steps and the SHA-256 of every repo file they
+  name. `function run-tests --param suite=NAME` runs one named test suite (`pc-ab-device`, `installer`,
+  `provider-host`, `android-domain`, ...).
+- `build-installer-usb` checks that every on-device installer file (`INSTALLER_PAYLOAD`: `start.sh`, `gui.py`,
+  `core.py`, ...) is in the shipped tree and records its SHA-256; the unit runs them from the medium.
 - Refused: any parameter that names key material (`op://`, `.pk8`, keystores) or a block device, an Updater feed
   outside `https://ota.awai.network/v1/pc/pilot/`, an unknown parameter, `..` in a path, and an execute whose
   receipt is stale (parameters, script or pinned tree changed) or older than 30 minutes. Nothing here signs,
@@ -177,9 +188,10 @@ node fleet-ops.mts run --operation <id> --approval <reference> --gate <bot-execu
 Until the resident Yataverse server carries `awai-7735hs-fleet` (AWAI-4331), run it on a local loopback server. `local-server.mts` starts Yataverse's own server (`src/osdk/server.mts`) with this folder's `ontology.json`, through Yataverse's maker IR loader, on 127.0.0.1 only, with no synthetic rows:
 
 ```bash
-AWAI_FLEET_YATAVERSE=<app-itonami-yataverse checkout with node_modules> pnpm serve --data <absolute dir> --port 8790
+export AWAI_FLEET_YATAVERSE=<app-itonami-yataverse checkout with node_modules>
+pnpm serve --data <absolute dir> --port 8790
 YATAVERSE_OSDK_URL=http://127.0.0.1:8790 YATAVERSE_OSDK_TOKEN="$(cat <dir>/token)" ONTOLOGY_OSDK_MODE=require node fleet-ops.mts ...
-AWAI_FLEET_YATAVERSE=<checkout> pnpm test:e2e
+pnpm test:e2e                     # AWAI_FLEET_YATAVERSE as above
 ```
 
 The token is `YATAVERSE_OSDK_TOKEN`, or one generated into `<dir>/token` (mode 0600) on the first start. It is never printed. `fleet-ops.e2e.test.mts` checks two things through `@osdk/client`:
@@ -207,7 +219,19 @@ Product signing is not a fleet operation (`vm-sign` uses only the VM-only db key
 | `feed-pr` | branch, commit, PR, squash auto-merge | checkout at `origin/main`, only pilot index files and pilot keys changed |
 | `deploy-feed-worker` | `wrangler deploy` of `awai-ota-feed` | clean checkout at `origin/main`, Worker checks pass, owned account, every `deploy/ota-feed` change since the last deploy is a pilot index change; records the rollback version and reads each changed key back live |
 
-Functions (read only): `ledger-status`, `manifest-verify`, `release-asset-readback`, `feed-readback`, `manifest-key-present` (attributes only; the key value is read only inside `sign-ota-manifest` execute).
+| `sign-manifest-owner` | `op read` (owner approves) piped to `AwaiReleaseSigner sign` | manifest and signer present, signature new, the key reference set in the named env var (only its SHA-256 is recorded); `requiresOwner: true`; verifies after |
+| `script` | one entry of `SCRIPT_SPECS` in `script-actions.mts` | fixed program and subcommand; only the flags the script's own `--help` declares (or a fixed list); stated SHA-256 of inputs; outputs new; pilot feed values only; no key material or `op://` reference in an argument; owner gate per spec |
+
+Functions (read only): `ledger-status`, `manifest-verify`, `release-asset-readback`, `feed-readback`, `manifest-key-present` (attributes only; the key value is read only inside `sign-ota-manifest` execute), and `script` for the read-only specs (the verify/check scripts).
+
+`SCRIPT_SPECS` covers the Updater feed and OTA steps (`updater-feed.py`, `lab/ota_cycle.py`; staging, `check-ota-source.py`, `make-tf-disk.py` and `pc-firmware.py` are `build-ops.mts` Actions), the release-signing checks and preparation (`prepare-target-files.py`, `reuse-lz4-ramdisk.py`; the policy and payload verifiers are `gates.mts` work, `manifest.mts`, the signer build, the delegated signer tests, `create-apk-key.py`), the UEFI keys (`uefi-auth.py`, `sign-request.py`, `gen-db-key.py`, `vm-chain-609d34.sh`), the EFI profile (`render-product-profile.py`), the Store (`build.py`, `build-tests.py`, `key-list.py`, `sign-catalog-envelope.py`, `series-catalog.py`, `isco-source-add.py`, `publish-latest-pointer.py`) and the ARM64 VM catalog (`export-orca-catalog.py`, the Awai VM app). Example:
+
+```sh
+node sign-publish.mts validate --action script --spec updater-feed.generate-ota --stdout record.json -- \
+  "$SIGNED_TARGET_FILES" "$OTA_ZIP" --key "$OTA_KEY_BASENAME" \
+  --certificate-sha256 "$OTA_CERTIFICATE_SHA256" --target-sha256 "$SIGNED_TARGET_FILES_SHA256"
+node sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+```
 
 No key material passes through arguments, files, logs or the audit. The delegated ledger, its STOP file and its limits stay in `delegated-sign.py` and are unchanged. There is no customer feed path: every publish Action refuses a device, URL, tag, key or file outside the pilot feed. `pnpm sign-publish`; tests in `sign-publish.test.mts` (no key, network, gh or wrangler).
 

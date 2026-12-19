@@ -6,7 +6,7 @@
 // { if: "name", argv: [...] } is used only when that parameter is set. Steps run with execFileSync: no shell,
 // no pipes, no globbing; a step that needs a pipe is written as a fixed Python program instead. Nothing here
 // signs, publishes or reads a key: a parameter naming key material or a block device is refused by build-ops,
-// and release builds with a keystore go through the signing Actions (sign-publish.mts), not android-build.
+// and Store / Home APK builds (android/build.py) are the sign-publish.mts script specs store.build*.
 //
 // Read-only recipes are Functions (`build-ops.mts function NAME`); the rest are Actions (`validate` then
 // `execute` with the receipt). `run-tests` runs one named suite of TEST_SUITES.
@@ -43,17 +43,7 @@ print(json.dumps({"entry": entry, "sha256": hashlib.sha256(data).hexdigest(), "b
 `;
 
 export const RECIPES: Record<string, Recipe> = {
-  // ------------------------------------------------------------------ Store / Home APK builds (android/)
-  "android-build": {
-    kind: "action", stage: "app", params: { args: ARGS },
-    steps: [{ argv: ["python3", "android/build.py", "{...args}"] }],
-    replaces: ["python3 android/build.py (development builds; release builds with a keystore are a signing Action)"],
-  },
-  "android-build-tests": {
-    kind: "action", stage: "app", params: { args: ARGS },
-    steps: [{ argv: ["python3", "android/build-tests.py", "{...args}"] }],
-    replaces: ["python3 android/build-tests.py"],
-  },
+  // ------------------------------------------------------------------ app builds (android/build.py is sign-publish store.build)
   "store-client-cljs": {
     kind: "action", stage: "app", params: {},
     steps: [{ argv: ["clojure", "-M:build"], cwd: "android/client" }],
@@ -93,15 +83,6 @@ export const RECIPES: Record<string, Recipe> = {
     kind: "action", stage: "app", params: { out: abs("output binary") },
     steps: [{ argv: ["swiftc", "-O", "-o", "{out}", "android/store-keychain/AwaiStoreKeychain.swift"] }],
     replaces: ["swiftc -O -o ... android/store-keychain/AwaiStoreKeychain.swift (compiles only; reads no key)"],
-  },
-  "fetch-device-ontology-sdk": {
-    kind: "action", stage: "app", params: { sdk: https("SDK base URL"), out: abs("output directory") },
-    steps: [
-      { argv: ["mkdir", "-p", "{out}"] },
-      { argv: ["curl", "-fsS", "{sdk}/generated/java/org/kotoba/deviceapp/v01/DeviceAppClient.java", "-o", "{out}/DeviceAppClient.java"] },
-      { argv: ["curl", "-fsS", "{sdk}/test/WrongType.java", "-o", "{out}/WrongType.java"] },
-    ],
-    replaces: ["curl of the device-ontology spike SDK files"],
   },
   "prepare-qa": {
     kind: "action", stage: "test", params: { target: { re: /^(aarch64|x86_64)$/, required: true } },
@@ -162,13 +143,6 @@ export const RECIPES: Record<string, Recipe> = {
     kind: "action", stage: "image", params: { gblCheckout: abs("GBL checkout"), profile: abs("product profile .c", false), profileSha256: { re: /^[0-9a-f]{64}$/ } },
     steps: [{ argv: ["python3", "-I", `${EFI}/stage_pinned_gbl.py`, "{gblCheckout}", { if: "profile", argv: ["{profile}", "{profileSha256}"] }] }],
     replaces: ["python3 -I stage_pinned_gbl.py (efi README)"],
-  },
-  "render-product-profile": {
-    kind: "action", stage: "image",
-    params: { qualification: abs(), qualificationSha256: sha(), nvPlan: abs(), vbmetaInfo: abs(), factorySeed: abs(), output: abs() },
-    steps: [{ argv: ["python3", `${EFI}/render-product-profile.py`, "--qualification", "{qualification}", "--qualification-sha256", "{qualificationSha256}",
-      "--nv-plan", "{nvPlan}", "--vbmeta-info", "{vbmetaInfo}", "--factory-seed", "{factorySeed}", "--output", "{output}"] }],
-    replaces: ["python3 render-product-profile.py (efi README)"],
   },
   "build-tcg2-probe": {
     kind: "action", stage: "image", params: { gblCheckout: abs("GBL checkout"), out: abs("task output directory") },

@@ -40,9 +40,9 @@ Use an explicit SDK Android 15+ x86_64 emulator. Do not reuse an owner's profile
 Build with the existing documented SDK prerequisites:
 
 ```sh
-node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action android-build \
-  --param 'args=["--skip-cljs","--version","5"]'
-node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
+  --skip-cljs --version 5
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 node android/desktop/pc-ab-device/osdk/gates.mts plan verify-vm -- --adb /absolute/path/to/adb \
   --serial 127.0.0.1:15585
 # then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-vm --receipt <receiptDigest from plan> -- <the same arguments>

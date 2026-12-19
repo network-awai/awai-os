@@ -141,7 +141,7 @@ ZIP_ENTRY SHA256` pair for each APK to the existing `verify-target-files`
 command. For example:
 
 ```sh
-python3 android/desktop/pc-ab-device/updater-feed.py verify-target-files \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec updater-feed.verify-target-files -- \
     "$SIGNED_TARGET_FILES" "$AWAI_OTA_FEED" \
     --sha256 "$SIGNED_TARGET_FILES_SHA256" --device "$GENERIC_OTA_DEVICE" \
     --avb-public-key "$AVB_PUBLIC_KEY_PEM" \

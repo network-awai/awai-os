@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, BUILD_ACTIONS, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, trackedScripts, validate, type BuildOpsContext,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -258,13 +258,12 @@ test("recipe Actions: fixed argv steps, no shell; the receipt binds the steps an
   assert.equal(link.argv[0], "lld-link");
   assert.ok(link.argv.includes("/out:/w/out/BOOTX64.EFI"));
   // Optional groups and {...args}: args are plain strings only, never a signing argument.
-  const a = await validate(ctx(), "android-build", { args: JSON.stringify(["--target", "home"]) });
+  const a = await validate(ctx(), "shirohan-build", { args: JSON.stringify(["--out", ".agent-output/shirohan-build"]) });
   assert.equal(a.decision, "allow-execute");
   for (const bad of [["--keystore", "/x"], ["--storepass=x"], ["$(id)"], ["../../etc"], ["a;b"], ["/dev/sda"]]) {
-    const b = await validate(ctx(), "android-build", { args: JSON.stringify(bad) });
+    const b = await validate(ctx(), "shirohan-build", { args: JSON.stringify(bad) });
     assert.equal(b.decision, "fail-closed-block", JSON.stringify(bad));
   }
-  assert.equal((await validate(ctx(), "fetch-device-ontology-sdk", { sdk: "http://x.example/", out: "/w" })).decision, "fail-closed-block");
 });
 
 test("a failing recipe step stops the run and records failed", async () => {
@@ -295,4 +294,15 @@ test("target-files-entry program reads one entry", () => {
   const out = JSON.parse(execFileSync("python3", ["-I", "-c", TARGET_FILES_ENTRY_PY, zip, "SYSTEM/build.prop", "ro.b"], { encoding: "utf8" }));
   assert.deepEqual(out.lines, ["ro.b=2"]);
   assert.equal(out.sha256, hex("ro.a=1\nro.b=2\n"));
+});
+
+test("build-installer-usb ships and records every installer payload file", () => {
+  for (const f of INSTALLER_PAYLOAD) assert.ok(existsSync(path.join(REPO_ROOT, f)), f);
+  const spec = BUILD_ACTIONS["build-installer-usb"];
+  assert.equal(spec.impl.kind, "hosted");
+  if (spec.impl.kind === "hosted") assert.deepEqual(spec.impl.input({ dryRun: "true" }).payload, INSTALLER_PAYLOAD);
+  // Every on-device entry point build-overlay.py copies is in the payload list.
+  const overlay = readFileSync(path.join(REPO_ROOT, "android/desktop/pc-ab-device/installer/build-overlay.py"), "utf8");
+  const files = JSON.parse(overlay.match(/INSTALLER_FILES = (\[[^\]]*\])/)![1].replace(/'/g, '"')) as string[];
+  for (const f of files) assert.ok(INSTALLER_PAYLOAD.includes(`android/desktop/pc-ab-device/installer/${f}`), f);
 });

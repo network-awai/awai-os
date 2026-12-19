@@ -10,7 +10,7 @@ import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
   UPDATER_CHECK_WORKER, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, deviceState, execute, factsOf, humanNext,
-  mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseWorkDiagnostics, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseSchedulerJobIds, parseSchedulerJobs, parseUiNodes, parseWorkDiagnostics, updaterInstall, updaterUiStep, workDelayed, type UiNode, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -40,6 +40,10 @@ const port = (log: string[], mdns: string[] = []): DevicePort => ({
   triggerOtaCheck: (e) => (log.push(`ota ${e}`), { ok: true, detail: "hand-started job 7: Running job [FORCED]", jobId: 7 }),
   mdnsServices: () => mdns,
   updaterJobs: () => ({ ok: true, rows: [], scheduledJobIds: [], detail: "none" }),
+  updaterOpen: () => ({ ok: true, detail: "open" }),
+  uiNodes: () => [],
+  tap: () => {},
+  sleep: () => {},
   userState: () => ({ ok: true, state: "RUNNING_UNLOCKED", detail: "user 0 RUNNING_UNLOCKED" }),
   windowState: () => ({ ok: true, keyguardShowing: true, screenOn: true, detail: "keyguard true screen true" }),
   inputKey: (e, k) => (log.push(`keyevent ${k}`), { ok: true, detail: `keyevent ${k}` }),
@@ -530,4 +534,57 @@ test("parsers: kvmd events, dumpsys user, adb mDNS endpoint", () => {
   assert.equal(parseUserState("nothing"), "unknown");
   assert.equal(mdnsEndpoint(MDNS, sha(SERIAL)), "192.168.1.35:40153");
   assert.equal(mdnsEndpoint(MDNS, sha("OTHER")), undefined);
+});
+
+test("updater-install drives the Updater's own screen: check, the single offer, OK, then Reboot only when pending", () => {
+  const xml = `<hierarchy><node text="アップデートを確認" content-desc="" bounds="[100,200][300,260]" /><node text="" content-desc="" bounds="[0,0][10,10]" /><node text="A &amp; B" content-desc="" bounds="[0,0][20,20]" /></hierarchy>`;
+  assert.deepEqual(parseUiNodes(xml), [{ text: "アップデートを確認", desc: "", x: 200, y: 230 }, { text: "A & B", desc: "", x: 10, y: 10 }]);
+  const n = (text: string, x = 1, y = 1): UiNode => ({ text, desc: "", x, y });
+  const s0 = { checked: false, reboot: true };
+  assert.equal(updaterUiStep([n("Check for updates")], s0).kind, "tap");
+  assert.equal(updaterUiStep([n("Check for updates")], { ...s0, checked: true }).kind, "wait");
+  assert.deepEqual(updaterUiStep([n("ダウンロード", 5, 6)], s0), { kind: "tap", node: n("ダウンロード", 5, 6), why: "action ダウンロード" });
+  assert.equal(updaterUiStep([n("Install"), n("Install")], s0).kind, "fail");
+  assert.equal(updaterUiStep([n("OK"), n("キャンセル")], s0).kind, "tap");
+  assert.equal(updaterUiStep([n("Pause"), n("Cancel")], s0).kind, "wait");
+  assert.equal(updaterUiStep([n("インストールエラー")], s0).kind, "fail");
+  assert.equal(updaterUiStep([n("再起動")], s0).kind, "wait"); // a Reboot button alone is not "pending reboot"
+  assert.equal(updaterUiStep([n("保留中の再起動を更新"), n("再起動")], s0).kind, "tap");
+  assert.equal(updaterUiStep([n("保留中の再起動を更新"), n("再起動")], { ...s0, reboot: false }).kind, "wait");
+
+  const screens: UiNode[][] = [
+    [n("アップデートを確認", 10, 10)], [], [n("ダウンロード", 20, 20)], [n("一時停止")], [n("インストール", 30, 30)],
+    [n("アップデートを適用"), n("OK", 40, 40), n("キャンセル")], [n("システムアップデートをインストール中")],
+    [n("保留中の再起動を更新"), n("再起動", 50, 50)],
+  ];
+  const taps: string[] = [];
+  let i = 0;
+  const port = {
+    updaterOpen: () => ({ ok: true, detail: "open" }), uiNodes: () => screens[Math.min(i++, screens.length - 1)],
+    tap: (_e: string, x: number, y: number) => { taps.push(`${x},${y}`); }, sleep: () => {},
+  } as unknown as DevicePort;
+  const r = updaterInstall(port, "10.0.0.1:5555");
+  assert.equal(r.ok, true);
+  assert.deepEqual(taps, ["10,10", "20,20", "30,30", "40,40", "50,50"]);
+  const locked = updaterInstall({ ...port, updaterOpen: () => ({ ok: false, detail: "keyguard true" }) } as DevicePort, "10.0.0.1:5555");
+  assert.equal(locked.ok, false);
+  let j = 0;
+  const stuck = updaterInstall({ ...port, uiNodes: () => (j++ ? [] : [n("Check for updates")]) } as DevicePort, "10.0.0.1:5555", { taps: 3, steps: 50, stepMs: 1, checkAgainSteps: 5 });
+  assert.equal(stuck.ok, false);
+});
+
+test("trigger-ota-check sees WorkManager delaying the periodic check instead of running it", () => {
+  const log = "1797000100.900  2973  2990 D WM-WorkerWrapper: Delaying execution for org.lineageos.updater.updatescheck.UpdatesCheckWorker because it is being executed before schedule.";
+  assert.equal(workDelayed(log, 1797000100), true);
+  assert.equal(workDelayed(log, 1797000200), false);
+  assert.equal(workDelayed("1797000100.9 1 1 D WM-WorkerWrapper: Worker result SUCCESS for Work", 1797000000), false);
+});
+
+test("updater-install needs user 0 unlocked, an idle update_engine and the OTA window, and plans the wireless-debugging step", async () => {
+  const locked = await setup({ "wifi-adb": "confirmed" }, { otaWindow: JSON.stringify({ open: true }), userState: "RUNNING_LOCKED" });
+  assert.ok(validateAction("updater-install", "u1", factsOf(locked, DEVICE), at(1), "VALIDATE_ONLY").reasons.includes("user-not-unlocked:RUNNING_LOCKED"));
+  const w = await setup({ "wifi-adb": "confirmed" }, { otaWindow: JSON.stringify({ open: true }), userState: "RUNNING_UNLOCKED" });
+  const v = validateAction("updater-install", "u2", factsOf(w, DEVICE), at(1), "VALIDATE_ONLY");
+  assert.equal(v.decision, "allow-validate-only");
+  assert.deepEqual(v.humanSteps.map((h) => h.stepId), ["u2.wireless-debugging-on"]);
 });

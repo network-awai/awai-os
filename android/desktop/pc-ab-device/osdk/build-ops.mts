@@ -328,6 +328,12 @@ try:
     if os.path.exists(out):
         raise ValueError("out already exists")
     repo = os.path.join(w, "repo"); unpack_tree(repo)
+    payload = {}
+    for rel in a["payload"]:
+        f = os.path.join(repo, rel)
+        if not os.path.isfile(f):
+            raise ValueError("installer payload file missing: " + rel)
+        payload[rel] = sha256_file(f)
     argv = [sys.executable, "-I", os.path.join(repo, "android/desktop/pc-ab-device/installer/build-overlay.py"),
             "--stock-iso", iso, "--stock-iso-sha256", a["stockIsoSha256"], "--image-zst", image,
             "--archive-sha256", a["archiveSha256"], "--image-sha256", a["imageSha256"], "--out", out]
@@ -336,7 +342,7 @@ try:
     rc, tail = logged(argv, os.path.join(w, "build-overlay.log"))
     if rc:
         finish({"ok": False, "error": "build-overlay.py exited %d" % rc, "logTail": tail})
-    res = {"ok": True, "dryRun": bool(a.get("dryRun")), "logTail": tail[-600:]}
+    res = {"ok": True, "dryRun": bool(a.get("dryRun")), "payload": payload, "logTail": tail[-600:]}
     if not a.get("dryRun"):
         res.update(out=out, outSha256=sha256_file(out), outBytes=os.path.getsize(out))
     finish(res)
@@ -368,6 +374,17 @@ try:
 except (OSError, ValueError, KeyError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
+
+/**
+ * The on-device installer payload that build-overlay.py puts on the install medium. These files run on the unit from
+ * the medium (start.sh -> xsession.sh -> gui.py, or text_installer.py; both drive core.py through controller.py), so
+ * OSDK reaches them only through build-installer-usb: the hosted step checks each one is in the shipped tree and
+ * records its SHA-256 in the run's evidence.
+ */
+export const INSTALLER_PAYLOAD = [
+  "start.sh", "xsession.sh", "gui.py", "text_installer.py", "controller.py", "core.py", "diagnostics.py", "glyphs.py",
+  "keys.py", "strings.py", "agent.py",
+].map((f) => `android/desktop/pc-ab-device/installer/${f}`);
 
 export const BUILD_HOST_PROGRAMS = {
   SOURCE_BUILD_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, CUTTLEFISH_BOOT_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
@@ -523,7 +540,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     },
     impl: {
       kind: "hosted", step: INSTALLER_USB_STEP, user: "gad", timeoutMs: 2 * 3600_000, tree: ["android/desktop/pc-ab-device/installer"],
-      input: (p) => ({ stockIso: p.stockIso, stockIsoSha256: p.stockIsoSha256, imageZst: p.imageZst, archiveSha256: p.archiveSha256, imageSha256: p.imageSha256, out: p.out, dryRun: truthy(p.dryRun) }),
+      input: (p) => ({ stockIso: p.stockIso, stockIsoSha256: p.stockIsoSha256, imageZst: p.imageZst, archiveSha256: p.archiveSha256, imageSha256: p.imageSha256, out: p.out, dryRun: truthy(p.dryRun), payload: INSTALLER_PAYLOAD }),
     },
     replaces: ["installer/build-overlay.py (run by hand)"],
   },

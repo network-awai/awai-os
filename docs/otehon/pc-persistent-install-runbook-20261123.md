@@ -126,8 +126,11 @@ feed の index 配置と publish は §6 の担当。
 
 1. Store のインストール権限を設定する。
 
+   OSDK Action `store-install-permission`（`appops set network.awai.store REQUEST_INSTALL_PACKAGES allow`）。実機では `--device` に登録済み端末を指定し、OTA 適用中（update_engine が idle でない）は拒否される。
+
    ```sh
-   adb shell appops set network.awai.store REQUEST_INSTALL_PACKAGES allow
+   node android/desktop/pc-ab-device/osdk/device-procedures.mts validate --procedure store-install-permission --serial "$SERIAL" --device "$DEVICE_ID"
+   node android/desktop/pc-ab-device/osdk/device-procedures.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$APPROVAL_REF"
    ```
 
 2. dapp を **Store の画面から**インストールする。Store は自らのインストールが成功したときに `installed-ops-<id>` を記録する。`adb install -i network.awai.store` で設定できるのは installer of record だけで、`INTERNET` 権限を持つアプリはこの記録が無いと `operations-unknown` になる（`AutoInstall.java:171–175`）。

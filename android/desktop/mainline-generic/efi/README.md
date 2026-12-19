@@ -38,13 +38,12 @@ The build operator pins the complete qualification JSON after reviewing those
 results.
 
 ```sh
-node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action render-product-profile \
-  --param qualification=/abs/qualification.json \
-  --param qualificationSha256=QUALIFICATION_SHA256 \
-  --param nvPlan=/abs/nv-plan.json \
-  --param vbmetaInfo=/abs/verified-vbmeta-info \
-  --param factorySeed=/abs/factory-boot-state-seed \
-  --param output=/abs/product-profile.c
+node ../../pc-ab-device/osdk/sign-publish.mts validate --action script --spec render-product-profile -- \
+    --qualification "$QUALIFICATION" \
+    --qualification-sha256 "$QUALIFICATION_SHA256" \
+    --nv-plan "$NV_PLAN" --vbmeta-info "$VERIFIED_VBMETA_INFO" \
+    --factory-seed "$FACTORY_BOOT_STATE_SEED" --output "$PRODUCT_PROFILE_C"
+node ../../pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action stage-pinned-gbl \
   --param gblCheckout=/abs/gbl \
   --param profile=/abs/product-profile.c \
