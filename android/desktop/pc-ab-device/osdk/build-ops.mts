@@ -1,0 +1,908 @@
+// build-ops.mts: the Actions and Functions of the awai-build-ops ontology (build-ops-ontology.mts).
+//
+// Owner request 2026-12-19 (codex:osdk-build, Orca item 1336): Ontology SDK use in Awai OS development at 95% or
+// more in every area. For the build and RC path:
+//   - every operation is one of BUILD_ACTIONS: VALIDATE_ONLY first, which records a BuildActionRun and prints its
+//     receipt digest; VALIDATE_AND_EXECUTE only with that receipt, within 30 minutes, on the same parameters and
+//     the same implementation digests (the receipt binds them), and with an approval reference;
+//   - reads are Functions; they change nothing and record nothing;
+//   - the Python that does the work stays as the Action's implementation. A hosted Action sends its program (and,
+//     where it needs repo files, a git tree of a pinned 40-character revision, checked by SHA-256) to the build host
+//     and runs it as a transient systemd unit (fleet-ops.mts HOSTED_PROGRAM, no shell). A fleet Action plans and
+//     runs the existing fleet-ops operation kind. A local Action runs one fixed repo script with python3 -I and
+//     validated arguments, never a shell;
+//   - nothing here signs, reads a key, publishes, or targets a device. A parameter that names key material, a feed
+//     other than pilot, or a block device is refused. Signing stays with the delegated signer (its ledger, STOP
+//     file and limits unchanged); device operations stay with device-ops.mts.
+//
+//   node build-ops.mts validate --action NAME [--param key=value ...] [--issue KEY] [--run ID]   VALIDATE_ONLY
+//   node build-ops.mts execute  --run ID --receipt DIGEST --approval REF [--gate PATH]           VALIDATE_AND_EXECUTE
+//   node build-ops.mts function NAME [--param key=value ...]    script-catalog | coverage | build-run-state --param run=ID
+//                                                               | check-ota-source | boot-default | pc-firmware-verify
+//   node build-ops.mts actions                                  the Actions, their parameters and what they replace
+// History: --history DIR or AWAI_BUILD_HISTORY (actions.jsonl). Fleet Actions also need AWAI_FLEET_HISTORY.
+// Build host: AWAI_FLEET_HOST (default gad), as for fleet-ops.mts.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { applyActionChecked, osdkRoute, summarizeOutcome } from "./osdk-client.mts";
+import {
+  FleetError, HOSTED_PROGRAM, gateCli, hostedInput, main as fleetMain, sshRunner, type Gate, type HostRunner,
+} from "./fleet-ops.mts";
+
+export const BUILD_OPS_ONTOLOGY = "awai-build-ops";
+export const BUILD_OPS_POLICY = { scope: "codex:osdk-build", version: "2026-12-19.1", item: 1336 } as const;
+export const MAX_RECEIPT_AGE_MS = 30 * 60_000;
+/** The only Updater feed a build may carry (pilot). The customer feed is never configured from here. */
+export const PILOT_FEED_PREFIX = "https://ota.awai.network/v1/pc/pilot/";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PC_AB = path.resolve(HERE, "..");
+export const REPO_ROOT = path.resolve(HERE, "../../../..");
+
+const sha256 = (v: unknown) => createHash("sha256").update(typeof v === "string" || Buffer.isBuffer(v) ? v : JSON.stringify(v)).digest("hex");
+const canonical = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(canonical) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])])) : v;
+
+export const RE = {
+  id: /^[a-z0-9][a-z0-9._-]{0,99}$/,
+  sha256: /^[0-9a-f]{64}$/,
+  rev: /^[0-9a-f]{40}$/,
+  issue: /^[A-Z]+-\d+$/,
+  text: /^[^\n\r]{1,500}$/,
+  /** Build roots on the build host: the agent workspaces and the Extreme scratch mounts. */
+  hostPath: /^(\/home\/gad\/github\/workspaces|\/mnt\/awai-[a-z0-9-]+)\/[A-Za-z0-9._/-]+$/,
+  /** A file in this repository (relative to the repo root). */
+  repoPath: /^android\/desktop\/[A-Za-z0-9._/-]+$/,
+  /** An absolute local file path (no shell metacharacters). */
+  localPath: /^\/[A-Za-z0-9._/ -]+$/,
+  label: /^[a-z0-9-]{1,40}$/,
+  int: /^\d{1,6}$/,
+  bool: /^(true|false)$/,
+};
+
+/** An APK entry of a target-files tree that stage-target-files may replace. */
+export const APK_ENTRY = /^(SYSTEM|SYSTEM_EXT|PRODUCT|VENDOR)\/(app|priv-app)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/;
+/** Values that may never be an Action parameter: key material, vault paths, raw block devices. */
+const FORBIDDEN_VALUE = /(op:\/\/|\.pk8$|\.p12$|\.jks$|\.keystore$|private[-_]?key|\/dev\/(sd|nvme|mmcblk|disk|vd|loop))/i;
+
+// ------------------------------------------------------------------------------------------- hosted programs
+
+/** Shared prelude of the hosted steps: input, result, path check, digests, pinned git tree. */
+const PRELUDE_PY = String.raw`
+import base64, glob, hashlib, io, json, os, re, shutil, subprocess, sys, tarfile, time, zipfile
+a = json.load(open(sys.argv[1])); result = sys.argv[2]
+w = a["workdir"]
+allow_any = bool(a.get("testMode"))
+def finish(out):
+    json.dump(out, open(result, "w")); sys.exit(0)
+def host_path(p, name):
+    if not isinstance(p, str) or not p.startswith("/") or ".." in p.split("/"):
+        raise ValueError("invalid path for " + name)
+    if not allow_any and not re.fullmatch(r"(/home/gad/github/workspaces|/mnt/awai-[a-z0-9-]+)/[A-Za-z0-9._/-]+", p):
+        raise ValueError("path outside the build roots for " + name)
+    return p
+def sha256_file(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+def unpack_tree(dest):
+    raw = base64.b64decode(a["tree"])
+    if hashlib.sha256(raw).hexdigest() != a["treeSha256"]:
+        raise ValueError("tree digest mismatch")
+    shutil.rmtree(dest, ignore_errors=True)
+    with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
+        archive.extractall(dest, filter="data")
+def logged(argv, log, **kw):
+    with open(log, "w") as out:
+        p = subprocess.run(argv, stdout=out, stderr=subprocess.STDOUT, **kw)
+    with open(log, "rb") as f:
+        f.seek(max(0, os.path.getsize(log) - 2000)); tail = f.read().decode("utf-8", "replace")
+    return p.returncode, tail
+`;
+
+/**
+ * source-build (as gad): Soong target-files-package and otatools for one allowlisted product in an already staged
+ * Repo checkout (stage-build-candidate first). Records the target-files digest and its build properties.
+ */
+export const SOURCE_BUILD_STEP = PRELUDE_PY + String.raw`
+try:
+    src = host_path(a["source"], "source")
+    product, variant, jobs = a["product"], a["variant"], int(a["jobs"])
+    if product not in ("lineage_Generic_x86_64_awai_ab", "lineage_Generic_x86_64", "lineage_virtio_x86_64"):
+        raise ValueError("product not allowlisted")
+    if variant not in ("user", "userdebug") or not 1 <= jobs <= 64:
+        raise ValueError("variant or jobs out of range")
+    soong = os.path.join(src, "build/soong/soong_ui.bash")
+    if not os.path.isfile(soong):
+        raise ValueError("missing Soong entrypoint")
+    env = dict(os.environ, TARGET_PRODUCT=product, TARGET_BUILD_VARIANT=variant, ROOMSERVICE_DRYRUN="true", USE_CCACHE="1")
+    if os.path.exists("/usr/bin/ccache"):
+        env["CCACHE_EXEC"] = "/usr/bin/ccache"
+    for key, name in (("buildNumber", "BUILD_NUMBER"), ("targetRelease", "TARGET_RELEASE")):
+        if a.get(key):
+            env[name] = a[key]
+    out_dir = os.path.join(src, "out")
+    if a.get("outDir"):
+        out_dir = env["OUT_DIR"] = host_path(a["outDir"], "outDir")
+    started = time.time()
+    rc, tail = logged([soong, "--make-mode", "-j%d" % jobs, "target-files-package", "otatools"], os.path.join(w, "build.log"), cwd=src, env=env)
+    if rc:
+        finish({"ok": False, "error": "soong exited %d" % rc, "logTail": tail})
+    found = sorted(glob.glob(os.path.join(out_dir, "target/product/*/obj/PACKAGING/target_files_intermediates/" + product + "-target_files*.zip")), key=os.path.getmtime)
+    if not found:
+        finish({"ok": False, "error": "no target-files zip", "logTail": tail})
+    tf = found[-1]
+    props = {}
+    with zipfile.ZipFile(tf) as z:
+        for line in z.read("SYSTEM/build.prop").decode("utf-8", "replace").splitlines():
+            k = line.split("=", 1)[0]
+            if k in ("ro.build.fingerprint", "ro.build.version.incremental", "ro.build.type", "ro.build.date.utc"):
+                props[k] = line.split("=", 1)[1]
+    finish({"ok": True, "targetFiles": tf, "targetFilesSha256": sha256_file(tf), "targetFilesBytes": os.path.getsize(tf),
+            "props": props, "seconds": int(time.time() - started), "logTail": tail[-600:]})
+except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
+/**
+ * stage-target-files (as gad): the RC derivation (the stage1NN.py scripts of RC 129-140): unpack the previous RC's
+ * unsigned target-files (pinned by SHA-256) into a new tree, replace existing APK entries with pinned APKs, and
+ * optionally raise the build incremental in every build.prop. Adds no entry, removes none, signs nothing.
+ */
+export const STAGE_TARGET_FILES_STEP = PRELUDE_PY + String.raw`
+ENTRY = r"(SYSTEM|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
+PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id)"
+try:
+    prev = host_path(a["previousTargetFiles"], "previousTargetFiles")
+    if sha256_file(prev) != a["previousSha256"]:
+        raise ValueError("previous target-files digest mismatch")
+    tree = host_path(a["tree"], "tree")
+    if os.path.exists(tree):
+        raise ValueError("tree already exists")
+    if not os.path.isdir(os.path.dirname(tree)):
+        raise ValueError("tree parent missing")
+    reps = a.get("replacements", [])
+    for r in reps:
+        if not re.fullmatch(ENTRY, r["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", r["sha256"]):
+            raise ValueError("invalid replacement " + str(r.get("entry")))
+        if sha256_file(host_path(r["source"], "replacement source")) != r["sha256"]:
+            raise ValueError("replacement digest mismatch: " + r["entry"])
+    with zipfile.ZipFile(prev) as z:
+        for name in z.namelist():
+            if name.startswith("/") or ".." in name.split("/"):
+                raise ValueError("unsafe entry in previous target-files: " + name)
+        z.extractall(tree)
+    replaced = []
+    for r in reps:
+        dst = os.path.join(tree, r["entry"])
+        if not os.path.isfile(dst):
+            raise ValueError("entry not in previous target-files: " + r["entry"])
+        before = sha256_file(dst)
+        shutil.copyfile(r["source"], dst)
+        if sha256_file(dst) != r["sha256"]:
+            raise ValueError("copy digest mismatch: " + r["entry"])
+        replaced.append({"entry": r["entry"], "before": before, "after": r["sha256"]})
+    incremental = None
+    if a.get("incremental"):
+        new = a["incremental"]
+        old = None
+        for line in open(os.path.join(tree, "SYSTEM/build.prop"), encoding="utf-8"):
+            if line.startswith("ro.build.version.incremental="):
+                old = line.strip().split("=", 1)[1]
+        if not (old and old.isdigit() and new.isdigit() and int(new) > int(old)):
+            raise ValueError("the new incremental must be a larger number than %s" % old)
+        changed = []
+        for prop in sorted(glob.glob(os.path.join(tree, "*/build.prop")) + glob.glob(os.path.join(tree, "*/etc/build.prop"))):
+            lines = open(prop, encoding="utf-8").read().split("\n")
+            out = [l.replace(old, new) if re.match(PROP_KEY + "=", l) else l for l in lines]
+            if out != lines:
+                open(prop, "w", encoding="utf-8").write("\n".join(out)); changed.append(os.path.relpath(prop, tree))
+        incremental = {"from": old, "to": new, "propFiles": changed}
+    finish({"ok": True, "tree": tree, "entries": sum(len(f) for _, _, f in os.walk(tree)), "replaced": replaced, "incremental": incremental})
+except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
+/**
+ * add-img-to-target-files (as gad): runs otatools' add_img_to_target_files on a staged tree (it rebuilds IMAGES/),
+ * then packs the tree into a new target-files zip (sorted, fixed timestamps; images stored) and records digests.
+ */
+export const ADD_IMG_STEP = PRELUDE_PY + String.raw`
+try:
+    tree = host_path(a["tree"], "tree")
+    if not os.path.isfile(os.path.join(tree, "META/misc_info.txt")):
+        raise ValueError("tree has no META/misc_info.txt")
+    otatools = host_path(a["otatools"], "otatools")
+    tool = os.path.join(otatools, "bin/add_img_to_target_files")
+    if not os.path.isfile(tool):
+        raise ValueError("otatools has no bin/add_img_to_target_files")
+    out_zip = host_path(a["outZip"], "outZip")
+    if os.path.exists(out_zip):
+        raise ValueError("outZip already exists")
+    env = dict(os.environ, PATH=os.path.join(otatools, "bin") + ":" + os.environ.get("PATH", "/usr/bin:/bin"))
+    rc, tail = logged([tool, tree], os.path.join(w, "add_img.log"), env=env)
+    if rc:
+        finish({"ok": False, "error": "add_img_to_target_files exited %d" % rc, "logTail": tail})
+    images = {os.path.basename(p): sha256_file(p) for p in sorted(glob.glob(os.path.join(tree, "IMAGES/*.img")))}
+    tmp = out_zip + ".partial"
+    with zipfile.ZipFile(tmp, "w", allowZip64=True) as z:
+        for root, dirs, files in os.walk(tree):
+            dirs.sort()
+            for name in sorted(files):
+                full = os.path.join(root, name); rel = os.path.relpath(full, tree)
+                info = zipfile.ZipInfo(rel, date_time=(2009, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_STORED if rel.startswith("IMAGES/") else zipfile.ZIP_DEFLATED
+                info.external_attr = (os.stat(full).st_mode & 0xFFFF) << 16
+                with open(full, "rb") as src, z.open(info, "w", force_zip64=True) as dst:
+                    shutil.copyfileobj(src, dst, 1 << 20)
+    os.replace(tmp, out_zip)
+    finish({"ok": True, "outZip": out_zip, "outZipSha256": sha256_file(out_zip), "outZipBytes": os.path.getsize(out_zip), "images": images, "logTail": tail[-600:]})
+except (OSError, ValueError, KeyError) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
+/** The Cuttlefish settings of the UI decision (AWAI-4413, emulators.mts use --role ui). */
+export const CUTTLEFISH_FLAGS = [
+  "--daemon", "--report_anonymous_usage_stats=n", "--vm_manager=crosvm", "--enable_sandbox=false",
+  "--gpu_mode=gfxstream_guest_angle", "--x_res=1920", "--y_res=1080", "--dpi=160",
+] as const;
+
+/**
+ * cuttlefish-boot-check (as gad): one launch_cvd of the given images in a fresh /dev/shm runtime directory, waits for
+ * VIRTUAL_DEVICE_BOOT_COMPLETED (or FAILED), then stop_cvd and removes the runtime directory (10-20 GB per run).
+ */
+export const CUTTLEFISH_BOOT_STEP = PRELUDE_PY + String.raw`
+flags = a["flags"]
+run = None
+try:
+    host = host_path(a["hostPackage"], "hostPackage")
+    images = host_path(a["images"], "images")
+    if not re.fullmatch(r"[a-z0-9-]{1,40}", a["runTag"]):
+        raise ValueError("invalid runTag")
+    shm = a.get("shmRoot", "/dev/shm")
+    if shm != "/dev/shm" and not allow_any:
+        raise ValueError("runtime must be under /dev/shm")
+    run = os.path.join(shm, "awai-build-" + a["runTag"])
+    if os.path.exists(run):
+        run = None
+        raise ValueError("runtime directory already exists")
+    os.makedirs(run)
+    env = dict(os.environ, HOME=run, ANDROID_HOST_OUT=host, ANDROID_PRODUCT_OUT=images)
+    secs = int(a["timeoutSec"])
+    try:
+        rc, tail = logged([os.path.join(host, "bin/launch_cvd"), *flags, "--system_image_dir=" + images], os.path.join(w, "launch.log"),
+                          cwd=run, env=env, timeout=secs)
+    except subprocess.TimeoutExpired:
+        rc, tail = -1, "timeout after %d s" % secs
+    log = ""
+    for p in glob.glob(os.path.join(run, "cuttlefish*/instances/cvd-1/logs/launcher.log")) + [os.path.join(w, "launch.log")]:
+        if os.path.isfile(p):
+            log += open(p, encoding="utf-8", errors="replace").read()
+    booted = "VIRTUAL_DEVICE_BOOT_COMPLETED" in log
+    failed = "VIRTUAL_DEVICE_BOOT_FAILED" in log
+    out = {"ok": rc == 0 and booted and not failed, "launchRc": rc, "booted": booted, "bootFailed": failed, "logTail": tail[-1200:]}
+except (OSError, ValueError, KeyError) as exc:
+    out = {"ok": False, "error": str(exc)[-2000:]}
+finally:
+    if run:
+        stop = os.path.join(a.get("hostPackage", ""), "bin/stop_cvd")
+        if os.path.isfile(stop):
+            subprocess.run([stop], env=dict(os.environ, HOME=run), capture_output=True, timeout=300)
+        shutil.rmtree(run, ignore_errors=True)
+out["runtimeRemoved"] = not run or not os.path.exists(run)
+finish(out)
+`;
+
+/** rebuild-uki (as gad): lab/misc-recovery/rebuild-uki.py from the pinned tree on pinned inputs; unsigned output. */
+export const REBUILD_UKI_STEP = PRELUDE_PY + String.raw`
+try:
+    base = host_path(a["base"], "base"); initrd = host_path(a["initrd"], "initrd"); out = host_path(a["out"], "out")
+    if sha256_file(base) != a["baseSha256"] or sha256_file(initrd) != a["initrdSha256"]:
+        raise ValueError("input digest mismatch")
+    if os.path.exists(out):
+        raise ValueError("out already exists")
+    repo = os.path.join(w, "repo"); unpack_tree(repo)
+    p = subprocess.run([sys.executable, "-I", os.path.join(repo, "android/desktop/pc-ab-device/lab/misc-recovery/rebuild-uki.py"), base, initrd, out], capture_output=True, text=True)
+    if p.returncode:
+        finish({"ok": False, "error": (p.stdout + p.stderr)[-2000:]})
+    finish({"ok": True, "out": out, "outSha256": sha256_file(out), "outBytes": os.path.getsize(out), "signed": False})
+except (OSError, ValueError, KeyError) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
+/** build-installer-usb (as gad): installer/build-overlay.py from the pinned tree (stock ISO + pinned image -> USB ISO). */
+export const INSTALLER_USB_STEP = PRELUDE_PY + String.raw`
+try:
+    iso = host_path(a["stockIso"], "stockIso"); image = host_path(a["imageZst"], "imageZst"); out = host_path(a["out"], "out")
+    if os.path.exists(out):
+        raise ValueError("out already exists")
+    repo = os.path.join(w, "repo"); unpack_tree(repo)
+    argv = [sys.executable, "-I", os.path.join(repo, "android/desktop/pc-ab-device/installer/build-overlay.py"),
+            "--stock-iso", iso, "--stock-iso-sha256", a["stockIsoSha256"], "--image-zst", image,
+            "--archive-sha256", a["archiveSha256"], "--image-sha256", a["imageSha256"], "--out", out]
+    if a.get("dryRun"):
+        argv.append("--dry-run")
+    rc, tail = logged(argv, os.path.join(w, "build-overlay.log"))
+    if rc:
+        finish({"ok": False, "error": "build-overlay.py exited %d" % rc, "logTail": tail})
+    res = {"ok": True, "dryRun": bool(a.get("dryRun")), "logTail": tail[-600:]}
+    if not a.get("dryRun"):
+        res.update(out=out, outSha256=sha256_file(out), outBytes=os.path.getsize(out))
+    finish(res)
+except (OSError, ValueError, KeyError) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
+/** stage-build-candidate (as gad): mainline-generic/ab/stage-build-candidate.py stage|check|unstage from the pinned tree. */
+export const STAGE_BUILD_CANDIDATE_STEP = PRELUDE_PY + String.raw`
+try:
+    src = host_path(a["source"], "source"); config = host_path(a["config"], "config")
+    if a["mode"] not in ("stage", "check", "unstage"):
+        raise ValueError("mode must be stage, check or unstage")
+    repo = os.path.join(w, "repo"); unpack_tree(repo)
+    argv = [sys.executable, "-I", os.path.join(repo, "android/desktop/mainline-generic/ab/stage-build-candidate.py"), a["mode"], src, config]
+    for flag in ("otaLayout", "standardApps", "updateInstaller", "protectedBoot"):
+        if a.get(flag):
+            argv.append("--" + re.sub(r"([A-Z])", lambda m: "-" + m.group(1).lower(), flag))
+    if a.get("updaterFeed"):
+        if not a["updaterFeed"].startswith("https://ota.awai.network/v1/pc/pilot/"):
+            raise ValueError("only the pilot feed")
+        argv += ["--updater-feed", a["updaterFeed"]]
+    if a.get("pcFirmware"):
+        argv += ["--pc-firmware", host_path(a["pcFirmware"], "pcFirmware")]
+    if a.get("gpuPciPath"):
+        argv += ["--gpu-pci-path", a["gpuPciPath"]]
+    rc, tail = logged(argv, os.path.join(w, "stage.log"))
+    finish({"ok": rc == 0, "mode": a["mode"], "rc": rc, "logTail": tail[-1500:]})
+except (OSError, ValueError, KeyError) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
+export const BUILD_HOST_PROGRAMS = {
+  SOURCE_BUILD_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, CUTTLEFISH_BOOT_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+};
+
+// ---------------------------------------------------------------------------------------------- the Actions
+
+type ParamSpec = { re: RegExp; required?: boolean; default?: string; doc?: string };
+type Params = Record<string, string>;
+type Impl =
+  | { kind: "hosted"; step: string; user: "gad" | "root"; timeoutMs: number; tree?: readonly string[]; input: (p: Params) => Record<string, unknown> }
+  | { kind: "fleet"; fleetKind: string }
+  | { kind: "local"; script: string; argv: (p: Params) => string[]; stdoutTo?: string };
+export type BuildActionSpec = {
+  effect: "state-changing" | "read-only";
+  stage: "source" | "target-files" | "image" | "boot-check" | "installer" | "device-file";
+  params: Record<string, ParamSpec>;
+  impl: Impl;
+  /** What it replaces: scripts or command lines that were run directly before 2026-12-19. */
+  replaces: string[];
+};
+
+const host = (doc: string, required = true): ParamSpec => ({ re: RE.hostPath, required, doc });
+const digest = (doc: string, required = true): ParamSpec => ({ re: RE.sha256, required, doc });
+const flag = (doc: string): ParamSpec => ({ re: RE.bool, default: "false", doc });
+const repoFile = (doc: string, required = true): ParamSpec => ({ re: RE.repoPath, required, doc });
+const local = (doc: string, required = true): ParamSpec => ({ re: RE.localPath, required, doc });
+const truthy = (v: string | undefined) => v === "true";
+/** Pass-through parameters of a fleet operation (fleet-ops.mts validates each one again). */
+const fleetParam = (doc: string, required = false): ParamSpec => ({ re: /^[^\n\r]{1,1000}$/, required, doc });
+/** Device files the generators write: only under pc-ab-device/devices/. */
+const DEVICE_OUT = /^android\/desktop\/pc-ab-device\/devices\/[A-Za-z0-9._/-]+$/;
+
+const MAINLINE_TREE = ["android/desktop/mainline-generic", "android/desktop/pc-ab-device", "android/desktop/manifest"] as const;
+
+/** A fleet-ops operation kind as a build Action: its parameters pass through (fleet-ops validates each one again). */
+function fleetAction(fleetKind: string, stage: BuildActionSpec["stage"], effect: BuildActionSpec["effect"], required: string[], optional: string[], replaces: string[], artifact: "none" | "optional" | "required" = "none"): BuildActionSpec {
+  const params: Record<string, ParamSpec> = {};
+  for (const k of required) params[k] = fleetParam("", true);
+  for (const k of [...optional, "repoRev"]) params[k] ??= fleetParam("");
+  if (artifact !== "none") params.artifact = { re: RE.id, required: artifact === "required", doc: "EfiArtifact (passed as --artifact)" };
+  return { effect, stage, params, impl: { kind: "fleet", fleetKind }, replaces };
+}
+
+/** The fleet-ops kinds on the build and RC path (fleet-builders.mts and fleet-ops.mts hold their host programs). */
+export const FLEET_BUILD_ACTIONS: Record<string, BuildActionSpec> = {
+  "apply-source-patches": fleetAction("apply-source-patches", "source", "state-changing", ["profile", "srcRoot"], ["checkOnly"],
+    ["apply.py", "apply-agent-access.py", "apply-pc-avb-build.py", "apply-pc-avb-disk.py", "apply-shipping-debug-lockdown.py (run by hand)"]),
+  "stage-brave-apk": fleetAction("stage-brave-apk", "source", "state-changing", ["apk", "lineageRoot"], ["buildTools"], ["mainline-generic/brave/stage.sh (retired, AWAI-4377)"]),
+  "stage-setupwizard-apk": fleetAction("stage-setupwizard-apk", "target-files", "state-changing", ["apk", "apkSha256", "targetFilesDir"], ["toolsBin"], ["mainline-generic/stage-setupwizard.sh (retired, AWAI-4377)"]),
+  "ota-reference-build": fleetAction("ota-reference-build", "source", "state-changing", ["mode", "buildRoot"], ["jobs", "variant", "buildNumber", "targetRelease", "wrongKey"], ["ota-reference-check/{ab-build,ab-ota}.sh (retired, AWAI-4377)"]),
+  "make-tf-disk": fleetAction("make-tf-disk", "image", "state-changing", ["targetFiles", "stockDisk"],
+    ["output", "androidRoot", "androidHostOut", "targetFilesSha256", "stockDiskSha256", "protectedPc", "productEfi", "productEfiSha256", "productEfiCert", "productEfiCertSha256", "bootStateSeed", "bootStateSeedSha256"],
+    ["make-tf-disk.py", "install-product-efi.py (run by hand)"]),
+  "compose-rc-factory": fleetAction("compose-rc-factory", "image", "state-changing", ["gbl", "gblSha256"], ["v4", "rec", "out", "minFreeGb"], ["compose-rc-factory.sh (retired, AWAI-4377)"]),
+  "build-derived-images": fleetAction("build-derived-images", "image", "state-changing", ["base", "apks"], ["out"], ["derived-image/build-images.sh (retired, AWAI-4377)"]),
+  "create-persistence-images": fleetAction("create-persistence-images", "image", "state-changing", ["sourceDir", "outDir"], ["userdataBytes", "metadataBytes", "cacheBytes", "minFreeKb"], ["persistence/create-images.sh (retired, AWAI-4377)"]),
+  "gbl-build": fleetAction("gbl-build", "image", "state-changing", ["efiRev"], ["profile", "profileSha256"], ["bazel product build of the GBL (typed in a shell on gad)"], "required"),
+  "ab-packaging-check": fleetAction("ab-packaging-check", "boot-check", "read-only", ["profile", "check"], ["lineageRoot", "hardwareRoot", "out", "sharedPersistHeader"], ["ab/check-*.sh (retired, AWAI-4377)"]),
+  "qemu-boot-check": fleetAction("vm-boot-test", "boot-check", "read-only", ["raw"], ["cert", "sequence", "label", "secs", "swapArtifact"], ["qemu-system-x86_64 boots of a disk copy (typed in a shell on gad)"], "optional"),
+  "installer-vm-check": fleetAction("vm-installer-test", "boot-check", "read-only", ["installerRev"], ["iso", "overlay", "actions", "compare", "secs", "size", "vga"], ["installer/tests/vm/qmp.py and cmp.py (run by hand)"]),
+  "live-iso-check": fleetAction("vm-live-iso-check", "boot-check", "read-only", ["dir"], ["gpu", "secs"], ["QEMU live ISO boot (typed in a shell on gad)"]),
+  "misc-recovery-vm-check": fleetAction("vm-misc-recovery-test", "boot-check", "read-only", [], ["minFreeGb"], ["lab/misc-recovery VM rehearsal (typed in a shell on gad)"]),
+  "build-misc-recovery": fleetAction("build-misc-recovery", "installer", "state-changing", ["baseEfi", "espTemplate", "ramBase"], ["out"], ["lab/misc-recovery/build.sh (retired, AWAI-4377)"]),
+};
+
+export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
+  ...FLEET_BUILD_ACTIONS,
+  "stage-build-candidate": {
+    effect: "state-changing", stage: "source",
+    params: {
+      repoRev: { re: RE.rev, required: true, doc: "awai-os commit whose mainline-generic tree is staged" },
+      source: host("private pinned Repo checkout on the build host"), config: host("candidate board inputs file"),
+      mode: { re: /^(stage|check|unstage)$/, required: true },
+      otaLayout: flag("A/B OTA layout"), standardApps: flag("standard apps"), updateInstaller: flag("update installer"),
+      protectedBoot: flag("protected boot"),
+      updaterFeed: { re: /^https:\/\/ota\.awai\.network\/v1\/pc\/pilot\/[A-Za-z0-9._/-]*$/, doc: "pilot feed only" },
+      pcFirmware: host("Linux firmware source", false), gpuPciPath: { re: /^\/devices\/pci[0-9a-f:./]+$/ },
+    },
+    impl: {
+      kind: "hosted", step: STAGE_BUILD_CANDIDATE_STEP, user: "gad", timeoutMs: 3600_000, tree: MAINLINE_TREE,
+      input: (p) => ({
+        source: p.source, config: p.config, mode: p.mode, otaLayout: truthy(p.otaLayout), standardApps: truthy(p.standardApps),
+        updateInstaller: truthy(p.updateInstaller), protectedBoot: truthy(p.protectedBoot), updaterFeed: p.updaterFeed, pcFirmware: p.pcFirmware, gpuPciPath: p.gpuPciPath,
+      }),
+    },
+    replaces: ["android/desktop/mainline-generic/ab/stage-build-candidate.py (run by hand)"],
+  },
+  "source-build": {
+    effect: "state-changing", stage: "source",
+    params: {
+      source: host("staged Repo checkout (gad workspaces or the Extreme scratch mount)"),
+      product: { re: /^(lineage_Generic_x86_64_awai_ab|lineage_Generic_x86_64|lineage_virtio_x86_64)$/, default: "lineage_Generic_x86_64_awai_ab" },
+      variant: { re: /^(user|userdebug)$/, default: "user" }, jobs: { re: /^([1-9]|[1-5][0-9]|6[0-4])$/, default: "32" },
+      buildNumber: { re: /^[0-9]{1,12}$/ }, targetRelease: { re: /^[a-z0-9_]{1,20}$/ }, outDir: host("OUT_DIR on the scratch disk", false),
+    },
+    impl: {
+      kind: "hosted", step: SOURCE_BUILD_STEP, user: "gad", timeoutMs: 12 * 3600_000,
+      input: (p) => ({ source: p.source, product: p.product, variant: p.variant, jobs: Number(p.jobs), buildNumber: p.buildNumber, targetRelease: p.targetRelease, outDir: p.outDir }),
+    },
+    replaces: ["m target-files-package otatools (typed in a shell on gad)"],
+  },
+  "stage-target-files": {
+    effect: "state-changing", stage: "target-files",
+    params: {
+      previousTargetFiles: host("the previous RC's unsigned target-files zip"), previousSha256: digest("its SHA-256"),
+      tree: host("new staging tree (must not exist)"),
+      replacements: { re: /^\[.{2,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
+      incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
+    },
+    impl: {
+      kind: "hosted", step: STAGE_TARGET_FILES_STEP, user: "gad", timeoutMs: 2 * 3600_000,
+      input: (p) => ({ previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256, tree: p.tree, replacements: JSON.parse(p.replacements), incremental: p.incremental }),
+    },
+    replaces: ["stage1NN.py (per-RC scratch scripts on gad, RC 129-140)"],
+  },
+  "add-img-to-target-files": {
+    effect: "state-changing", stage: "target-files",
+    params: { tree: host("staged tree"), otatools: host("otatools directory (bin/add_img_to_target_files)"), outZip: host("new target-files zip") },
+    impl: { kind: "hosted", step: ADD_IMG_STEP, user: "gad", timeoutMs: 4 * 3600_000, input: (p) => ({ tree: p.tree, otatools: p.otatools, outZip: p.outZip }) },
+    replaces: ["add_img_to_target_files (typed in a shell on gad)"],
+  },
+  "cuttlefish-boot-check": {
+    effect: "read-only", stage: "boot-check",
+    params: {
+      hostPackage: host("Cuttlefish host package (bin/launch_cvd)"), images: host("images directory"),
+      runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
+    },
+    impl: {
+      kind: "hosted", step: CUTTLEFISH_BOOT_STEP, user: "gad", timeoutMs: 3600_000,
+      input: (p) => ({ hostPackage: p.hostPackage, images: p.images, runTag: p.runTag, timeoutSec: Number(p.timeoutSec), flags: [...CUTTLEFISH_FLAGS] }),
+    },
+    replaces: ["the gad `cycle` / `stop` scratch scripts of AWAI-4413"],
+  },
+  "rebuild-uki": {
+    effect: "state-changing", stage: "installer",
+    params: {
+      repoRev: { re: RE.rev, required: true }, base: host("unsigned base UKI"), baseSha256: digest(""), initrd: host("new initrd"), initrdSha256: digest(""),
+      out: host("new unsigned UKI (must not exist)"),
+    },
+    impl: {
+      kind: "hosted", step: REBUILD_UKI_STEP, user: "gad", timeoutMs: 600_000, tree: ["android/desktop/pc-ab-device/lab/misc-recovery"],
+      input: (p) => ({ base: p.base, baseSha256: p.baseSha256, initrd: p.initrd, initrdSha256: p.initrdSha256, out: p.out }),
+    },
+    replaces: ["lab/misc-recovery/rebuild-uki.py (run by hand for the installer UKIs, e.g. installer-relocate-userdata.efi)"],
+  },
+  "build-installer-usb": {
+    effect: "state-changing", stage: "installer",
+    params: {
+      repoRev: { re: RE.rev, required: true }, stockIso: host(""), stockIsoSha256: digest(""), imageZst: host(""),
+      archiveSha256: digest(""), imageSha256: digest(""), out: host("new ISO (must not exist)"), dryRun: flag("checks only"),
+    },
+    impl: {
+      kind: "hosted", step: INSTALLER_USB_STEP, user: "gad", timeoutMs: 2 * 3600_000, tree: ["android/desktop/pc-ab-device/installer"],
+      input: (p) => ({ stockIso: p.stockIso, stockIsoSha256: p.stockIsoSha256, imageZst: p.imageZst, archiveSha256: p.archiveSha256, imageSha256: p.imageSha256, out: p.out, dryRun: truthy(p.dryRun) }),
+    },
+    replaces: ["installer/build-overlay.py (run by hand)"],
+  },
+  "gen-device-json": {
+    effect: "state-changing", stage: "device-file",
+    params: {
+      probe: local("awai.pc.probe.v1 file"), id: { re: RE.id, required: true }, reference: repoFile("reference device file"),
+      installerFrom: { re: /^android\/desktop\/pc-ab-device\/devices\/[A-Za-z0-9._/-]+\.json:[A-Za-z0-9._-]+$/ },
+      lan: { re: /^10\.10\.10\.\d{1,3}\/24$/ }, out: { re: DEVICE_OUT, required: true },
+    },
+    impl: {
+      kind: "local", script: "android/desktop/pc-ab-device/gen-device-json.py", stdoutTo: "out",
+      argv: (p) => [p.probe, "--id", p.id, "--reference", repo(p.reference), ...(p.installerFrom ? ["--installer-from", repo(p.installerFrom)] : []), ...(p.lan ? ["--lan", p.lan] : [])],
+    },
+    replaces: ["gen-device-json.py (run by hand)"],
+  },
+  "gen-installer-autorun": {
+    effect: "state-changing", stage: "device-file",
+    params: {
+      mode: { re: /^(device|fleet|fleet-relocate-userdata)$/, required: true }, input: repoFile("device or fleet file"),
+      installer: { re: /^[A-Za-z0-9._-]{1,60}$/, doc: "installer name (mode device)" }, out: { re: DEVICE_OUT, required: true },
+    },
+    impl: {
+      kind: "local", script: "android/desktop/pc-ab-device/gen-installer-autorun.py", stdoutTo: "out",
+      argv: (p) => (p.mode === "device" ? [repo(p.input), need(p.installer, /./, "param installer")] : [`--${p.mode}`, repo(p.input)]),
+    },
+    replaces: ["gen-installer-autorun.py (run by hand)"],
+  },
+  "gen-efi-profile": {
+    effect: "state-changing", stage: "device-file",
+    params: { device: repoFile("device file"), profile: { re: /^[A-Za-z0-9._-]{1,60}$/, required: true }, out: { re: /^android\/desktop\/[A-Za-z0-9._/-]+\.c$/, required: true, doc: "repo path of the profile .c" } },
+    impl: { kind: "local", script: "android/desktop/pc-ab-device/gen-efi-profile.py", stdoutTo: "out", argv: (p) => [repo(p.device), p.profile] },
+    replaces: ["gen-efi-profile.py (run by hand)"],
+  },
+  "axml-home-priority": {
+    effect: "state-changing", stage: "target-files",
+    params: { input: local("compiled AndroidManifest.xml"), out: local("patched output (must not exist)") },
+    impl: { kind: "local", script: "android/desktop/pc-ab-device/patches/axml_home_priority.py", argv: (p) => [p.input, p.out] },
+    replaces: ["patches/axml_home_priority.py (run by hand)"],
+  },
+  "pc-firmware-prepare": {
+    effect: "state-changing", stage: "source",
+    params: { source: local("Repo checkout"), firmware: local("Linux firmware source") },
+    impl: { kind: "local", script: "android/desktop/pc-ab-device/pc-firmware.py", argv: (p) => ["prepare", p.source, p.firmware] },
+    replaces: ["pc-firmware.py prepare (run by hand)"],
+  },
+};
+export const BUILD_ACTION_NAMES = Object.keys(BUILD_ACTIONS);
+
+/** Read-only Functions. The local ones run one fixed script and print its JSON; they record nothing. */
+export const BUILD_FUNCTIONS: Record<string, { params: Record<string, ParamSpec>; script?: string; argv?: (p: Params) => string[]; replaces: string[] }> = {
+  "script-catalog": { params: {}, replaces: [] },
+  coverage: { params: {}, replaces: [] },
+  "build-run-state": { params: { run: { re: RE.id, required: true } }, replaces: [] },
+  "check-ota-source": {
+    params: {
+      disk: local(""), targetFiles: local(""), scratch: local(""), lpunpack: local(""), diskSha256: digest(""), targetSha256: digest(""),
+      lpunpackSha256: digest(""), slot: { re: /^(a|b)$/, required: true }, reserveBytes: { re: /^\d{1,15}$/, default: "0" },
+    },
+    script: "android/desktop/pc-ab-device/check-ota-source.py",
+    argv: (p) => ["--disk", p.disk, "--target-files", p.targetFiles, "--scratch", p.scratch, "--lpunpack", p.lpunpack, "--disk-sha256", p.diskSha256,
+      "--target-sha256", p.targetSha256, "--lpunpack-sha256", p.lpunpackSha256, "--slot", p.slot, "--reserve-bytes", p.reserveBytes],
+    replaces: ["check-ota-source.py (run by hand)"],
+  },
+  "boot-default": {
+    params: { mode: { re: /^(cfg|env|image)$/, required: true }, input: local("") },
+    script: "android/desktop/pc-ab-device/boot-default.py", argv: (p) => [p.mode, p.input], replaces: ["boot-default.py (run by hand)"],
+  },
+  "pc-firmware-verify": {
+    params: { targetFiles: local(""), firmware: local(""), generic: flag("") },
+    script: "android/desktop/pc-ab-device/pc-firmware.py",
+    argv: (p) => ["verify", p.targetFiles, p.firmware, ...(truthy(p.generic) ? ["--generic"] : [])], replaces: ["pc-firmware.py verify (run by hand)"],
+  },
+};
+
+function need(v: string | undefined, re: RegExp, name: string): string {
+  if (v === undefined || !re.test(v)) throw new FleetError("INVALID_ARGUMENT", name);
+  return v;
+}
+const repo = (rel: string) => path.join(REPO_ROOT, rel);
+
+// ------------------------------------------------------------------------------------------- validation
+
+/** Defaults filled in, then every parameter checked. Returns the parameters and the refusal reasons. */
+export function checkParams(specs: Record<string, ParamSpec>, given: Params): { params: Params; reasons: string[] } {
+  const reasons: string[] = [];
+  const params: Params = {};
+  for (const key of Object.keys(given)) if (!specs[key]) reasons.push(`unknown-param:${key}`);
+  for (const [key, spec] of Object.entries(specs)) {
+    const value = given[key] ?? spec.default;
+    if (value === undefined) {
+      if (spec.required) reasons.push(`missing-param:${key}`);
+      continue;
+    }
+    if (!spec.re.test(value)) reasons.push(`invalid-param:${key}`);
+    else if (FORBIDDEN_VALUE.test(value)) reasons.push(`forbidden-value:${key}`);
+    else if (value.split("/").includes("..")) reasons.push(`dotdot:${key}`);
+    params[key] = value;
+  }
+  if (params.channel !== undefined && params.channel !== "pilot") reasons.push("pilot-channel-only");
+  if (params.replacements) {
+    try {
+      const reps = JSON.parse(params.replacements) as Array<Record<string, string>>;
+      if (!Array.isArray(reps) || reps.length > 32) reasons.push("invalid-param:replacements");
+      else for (const r of reps) {
+        if (!r || !APK_ENTRY.test(String(r.entry)) || !RE.hostPath.test(String(r.source)) || !RE.sha256.test(String(r.sha256)) || FORBIDDEN_VALUE.test(String(r.source))) {
+          reasons.push("invalid-param:replacements"); break;
+        }
+      }
+    } catch { reasons.push("invalid-param:replacements"); }
+  }
+  return { params, reasons };
+}
+
+/** The code an Action runs, by digest: the local script file, or the git tree of repoRev shipped to the host. */
+export function implementationDigests(spec: BuildActionSpec, params: Params, loadTree = gitTree): Record<string, string> {
+  const impl = spec.impl;
+  if (impl.kind === "local") return { [impl.script]: sha256(readFileSync(repo(impl.script))) };
+  if (impl.kind === "fleet") {
+    return { [`fleet-ops:${impl.fleetKind}`]: sha256(Buffer.concat(["fleet-ops.mts", "fleet-builders.mts"].map((f) => readFileSync(path.join(HERE, f))))) };
+  }
+  const out: Record<string, string> = { program: sha256(impl.step) };
+  if (impl.tree) out[`tree@${params.repoRev}`] = sha256(loadTree(params.repoRev, impl.tree));
+  return out;
+}
+
+export function gitTree(rev: string, paths: readonly string[]): Buffer {
+  return execFileSync("git", ["-C", REPO_ROOT, "archive", "--format=tar", need(rev, RE.rev, "repoRev"), "--", ...paths], { maxBuffer: 512 * 1024 * 1024 });
+}
+
+export function receiptDigest(action: string, runId: string, params: Params, impl: Record<string, string>): string {
+  return sha256(canonical({ action, runId, params, impl, policy: BUILD_OPS_POLICY.version }));
+}
+
+export type BuildValidation = { decision: "allow-execute" | "fail-closed-block"; reasons: string[]; receipt: string; params: Params; implementationSha256: Record<string, string> };
+
+export function validateBuildAction(action: string, runId: string, given: Params, loadTree = gitTree): BuildValidation {
+  const spec = BUILD_ACTIONS[action];
+  if (!spec) return { decision: "fail-closed-block", reasons: [`unknown-action:${action}`], receipt: "", params: {}, implementationSha256: {} };
+  const { params, reasons } = checkParams(spec.params, given);
+  let impl: Record<string, string> = {};
+  if (!reasons.length) {
+    try { impl = implementationDigests(spec, params, loadTree); } catch (error) { reasons.push(`implementation-unavailable:${String((error as Error).message).slice(0, 120)}`); }
+  }
+  const receipt = reasons.length ? "" : receiptDigest(action, runId, params, impl);
+  return { decision: reasons.length ? "fail-closed-block" : "allow-execute", reasons, receipt, params, implementationSha256: impl };
+}
+
+// ------------------------------------------------------------------------------------------- journal
+
+export type BuildJournalLine = { seq: number; at: string; action: string; params: Record<string, unknown>; mirror: string };
+
+/** Append-only journal of BuildActionRun rows (authoritative), mirrored to the loopback OSDK server when it is set. */
+export class BuildJournal {
+  readonly file: string;
+  constructor(dir: string) {
+    mkdirSync(dir, { recursive: true });
+    this.file = path.join(dir, "actions.jsonl");
+  }
+  lines(): BuildJournalLine[] {
+    return existsSync(this.file) ? readFileSync(this.file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as BuildJournalLine) : [];
+  }
+  runs(): Map<string, Record<string, unknown>> {
+    const out = new Map<string, Record<string, unknown>>();
+    for (const l of this.lines()) {
+      if (l.action === "record-build-action-run" || l.action === "complete-build-action-run") {
+        const id = String(l.params.runId);
+        out.set(id, { ...(out.get(id) ?? {}), ...l.params });
+      }
+    }
+    return out;
+  }
+  append(action: string, params: Record<string, unknown>, mirror: string) {
+    appendFileSync(this.file, `${JSON.stringify({ seq: this.lines().length + 1, at: new Date().toISOString(), action, params, mirror })}\n`);
+  }
+}
+
+export type BuildWriter = { journal: BuildJournal; mirror: (action: string, params: Record<string, unknown>) => Promise<string> };
+
+export async function buildMirror(action: string, params: Record<string, unknown>): Promise<string> {
+  const route = await osdkRoute(BUILD_OPS_ONTOLOGY);
+  if (route.route !== "osdk") return `local:${route.reason}`;
+  const body = action === "complete-build-action-run" ? (({ runId, ...rest }) => ({ objectToModifyParameter: runId, ...rest }))(params) : params;
+  const outcome = await applyActionChecked(route.client, { type: "action", apiName: action }, body);
+  console.error(summarizeOutcome(outcome));
+  return outcome.status === "applied" ? "osdk:applied" : `osdk:${outcome.status}`;
+}
+
+async function record(writer: BuildWriter, action: "record-build-action-run" | "complete-build-action-run", params: Record<string, unknown>) {
+  const runs = writer.journal.runs();
+  const id = String(params.runId);
+  if (action === "record-build-action-run" && runs.has(id)) throw new FleetError("ALREADY_EXISTS", `BuildActionRun ${id}`);
+  if (action === "complete-build-action-run" && !runs.has(id)) throw new FleetError("NOT_FOUND", `BuildActionRun ${id}`);
+  const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
+  writer.journal.append(action, clean, await writer.mirror(action, clean));
+}
+
+// --------------------------------------------------------------------------------------- validate / execute
+
+export type BuildOpsContext = {
+  writer: BuildWriter;
+  runner: HostRunner;
+  gate?: Gate;
+  now?: () => string;
+  loadTree?: (rev: string, paths: readonly string[]) => Buffer;
+  /** Runs a local script: python3 -I with the given arguments; returns stdout. */
+  runLocal?: (script: string, argv: string[]) => string;
+  /** fleet-ops main with this run's fleet writer (AWAI_FLEET_HISTORY). */
+  fleet?: (argv: string[]) => Promise<unknown>;
+  writeFile?: (file: string, data: string) => void;
+};
+
+const nowOf = (ctx: BuildOpsContext) => (ctx.now ?? (() => new Date().toISOString()))();
+
+/** VALIDATE_ONLY: records the run (validated or refused) and returns its receipt. */
+export async function validate(ctx: BuildOpsContext, action: string, given: Params, opts: { runId?: string; issueKey?: string } = {}) {
+  const now = nowOf(ctx);
+  const runId = opts.runId ?? `${action}.${now.replace(/[^0-9]/g, "").slice(0, 14)}`;
+  if (!RE.id.test(runId)) throw new FleetError("INVALID_ARGUMENT", "--run");
+  if (opts.issueKey !== undefined && !RE.issue.test(opts.issueKey)) throw new FleetError("INVALID_ARGUMENT", "--issue");
+  const v = validateBuildAction(action, runId, given, ctx.loadTree);
+  const spec = BUILD_ACTIONS[action];
+  await record(ctx.writer, "record-build-action-run", {
+    runId, actionName: action, mode: "VALIDATE_ONLY", decision: v.decision, reasons: JSON.stringify(v.reasons), validateReceiptDigest: v.receipt,
+    parametersJson: JSON.stringify(v.params), implementation: spec?.impl.kind ?? "unknown", implementationSha256: JSON.stringify(v.implementationSha256),
+    state: v.decision === "allow-execute" ? "validated" : "refused", policyVersion: BUILD_OPS_POLICY.version, issueKey: opts.issueKey,
+    requiresOwner: false, at: now, updatedAt: now,
+  });
+  return { runId, decision: v.decision, reasons: v.reasons, receipt: v.receipt, implementationSha256: v.implementationSha256 };
+}
+
+/** VALIDATE_AND_EXECUTE: re-validates the recorded parameters, checks the receipt and its age, runs, records the evidence. */
+export async function execute(ctx: BuildOpsContext, runId: string, receipt: string, approvalRef: string) {
+  const now = nowOf(ctx);
+  const run = ctx.writer.journal.runs().get(runId);
+  if (!run) throw new FleetError("NOT_FOUND", `BuildActionRun ${runId}`);
+  if (run.state !== "validated" || run.mode !== "VALIDATE_ONLY") throw new FleetError("NOT_VALIDATED", `${runId} is ${String(run.state)}`);
+  if (!RE.sha256.test(receipt)) throw new FleetError("INVALID_ARGUMENT", "--receipt");
+  if (!RE.text.test(approvalRef) || /op:\/\//.test(approvalRef)) throw new FleetError("INVALID_ARGUMENT", "--approval (a reference, never a vault path)");
+  const action = String(run.actionName);
+  const v = validateBuildAction(action, runId, JSON.parse(String(run.parametersJson)) as Params, ctx.loadTree);
+  const reasons = [...v.reasons];
+  if (v.receipt !== receipt) reasons.push("validate-receipt-missing-or-stale");
+  const age = Date.parse(now) - Date.parse(String(run.at));
+  if (!(age >= 0 && age <= MAX_RECEIPT_AGE_MS)) reasons.push("validate-receipt-expired");
+  const complete = (fields: Record<string, unknown>) => record(ctx.writer, "complete-build-action-run", { runId, updatedAt: nowOf(ctx), ...fields });
+  if (reasons.length) {
+    await complete({ mode: "VALIDATE_AND_EXECUTE", decision: "fail-closed-block", reasons: JSON.stringify(reasons), state: "refused", approvalRef });
+    throw new FleetError("BUILD_ACTION_REFUSED", reasons.join(", "));
+  }
+  await complete({ mode: "VALIDATE_AND_EXECUTE", decision: "allow-execute", state: "executing", approvalRef });
+  let result: { ok: boolean; summary: string; evidence: unknown; fleetOperationId?: string };
+  try {
+    result = await perform(ctx, action, v.params, runId, approvalRef);
+  } catch (error) {
+    result = { ok: false, summary: String((error as Error).message).slice(0, 300), evidence: String((error as Error).message) };
+  }
+  await complete({ state: result.ok ? "done" : "failed", resultSummary: result.summary.slice(0, 1000), evidenceSha256: sha256(canonical(result.evidence)), fleetOperationId: result.fleetOperationId });
+  return { runId, state: result.ok ? "done" : "failed", summary: result.summary, evidence: result.evidence, fleetOperationId: result.fleetOperationId };
+}
+
+const defaultRunLocal = (script: string, argv: string[]) =>
+  execFileSync("python3", ["-I", repo(script), ...argv], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 3600_000 });
+
+async function perform(ctx: BuildOpsContext, action: string, params: Params, runId: string, approvalRef: string) {
+  const spec = BUILD_ACTIONS[action];
+  const impl = spec.impl;
+  if (impl.kind === "hosted") {
+    const input: Record<string, unknown> = Object.fromEntries(Object.entries(impl.input(params)).filter(([, v]) => v !== undefined));
+    if (impl.tree) {
+      const tree = (ctx.loadTree ?? gitTree)(params.repoRev, impl.tree);
+      input.tree = tree.toString("base64");
+      input.treeSha256 = sha256(tree);
+    }
+    // The hosted workdir follows fleet-ops' operation id shape, so HOSTED_PROGRAM accepts it.
+    const operationId = `op-${nowOf(ctx).slice(0, 10)}-${sha256(runId).slice(0, 8)}`;
+    const res = ctx.runner(HOSTED_PROGRAM, hostedInput(operationId, impl.step, impl.user, input), impl.timeoutMs);
+    const { tree: _t, ...shown } = res as Record<string, unknown>;
+    return { ok: Boolean(res.ok), summary: res.ok ? `${action} ok` + digestNote(res) : `${action} failed: ${String(res.error ?? res.logTail ?? "").slice(0, 400)}`, evidence: shown };
+  }
+  if (impl.kind === "fleet") {
+    const fleet = ctx.fleet ?? ((argv: string[]) => fleetMain(argv, { runner: ctx.runner, gate: ctx.gate }));
+    const { artifact, ...rest } = params;
+    const flags = [...(artifact ? ["--artifact", artifact] : []), ...Object.entries(rest).flatMap(([k, v]) => ["--param", `${k}=${v}`])];
+    const operationId = String(await fleet(["plan", "--kind", impl.fleetKind, ...flags, "--by", `build-ops:${runId}`]));
+    const r = (await fleet(["run", "--operation", operationId, "--approval", `build-ops:${runId}:${approvalRef}`])) as Record<string, unknown>;
+    return { ok: r?.state === "done", summary: String(r?.summary ?? r?.state ?? "no result"), evidence: r, fleetOperationId: operationId };
+  }
+  const run = ctx.runLocal ?? defaultRunLocal;
+  const stdout = run(impl.script, impl.argv(params));
+  if (impl.stdoutTo) {
+    const target = repo(params[impl.stdoutTo]);
+    (ctx.writeFile ?? ((f: string, d: string) => { mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, d); }))(target, stdout);
+    return { ok: true, summary: `${action} wrote ${params[impl.stdoutTo]} (sha256 ${sha256(stdout).slice(0, 12)})`, evidence: { out: params[impl.stdoutTo], sha256: sha256(stdout), bytes: Buffer.byteLength(stdout) } };
+  }
+  return { ok: true, summary: `${action} ok`, evidence: { stdoutSha256: sha256(stdout), stdoutTail: stdout.slice(-600) } };
+}
+
+function digestNote(res: Record<string, unknown>): string {
+  for (const key of ["targetFilesSha256", "outZipSha256", "outSha256"]) if (typeof res[key] === "string") return `: ${key} ${String(res[key]).slice(0, 12)}`;
+  return "";
+}
+
+// ---------------------------------------------------------------------------------------------- Functions
+
+export type ScriptRow = { path: string; disposition: string; reachedBy?: string; ownerScope?: string; before: string; reason: string };
+export const SCRIPT_CATALOG_FILE = path.join(HERE, "build-scripts.json");
+
+export function loadCatalog(file = SCRIPT_CATALOG_FILE): ScriptRow[] {
+  return (JSON.parse(readFileSync(file, "utf8")) as { scripts: ScriptRow[] }).scripts;
+}
+
+/** Every .py / .sh under android/desktop/pc-ab-device outside osdk/, from git. */
+export function trackedScripts(): string[] {
+  return execFileSync("git", ["-C", REPO_ROOT, "ls-files", "--", "android/desktop/pc-ab-device"], { encoding: "utf8" })
+    .split("\n").filter((p) => /\.(py|sh)$/.test(p) && !p.startsWith("android/desktop/pc-ab-device/osdk/")).sort();
+}
+
+/**
+ * Function coverage: operation scripts (everything that is run as a step, not tests, libraries, on-device payloads or
+ * generated files) reached through an Action, Function or fleet operation, before and after.
+ */
+export function coverage(rows: ScriptRow[]) {
+  const ops = rows.filter((r) => !["test", "library", "on-device", "generated", "retired", "other-scope"].includes(r.disposition));
+  const viaOsdk = (r: ScriptRow) => ["action", "function", "fleet-operation", "shipped-helper"].includes(r.disposition);
+  const before = ops.filter((r) => r.before === "action").length;
+  const after = ops.filter(viaOsdk).length;
+  return {
+    operationScripts: ops.length, beforeViaOsdk: before, afterViaOsdk: after,
+    beforePct: ops.length ? Math.round((1000 * before) / ops.length) / 10 : 100, afterPct: ops.length ? Math.round((1000 * after) / ops.length) / 10 : 100,
+    retired: rows.filter((r) => r.disposition === "retired").map((r) => r.path),
+    otherScope: rows.filter((r) => r.disposition === "other-scope").map((r) => `${r.path} (${r.ownerScope})`),
+    direct: ops.filter((r) => !viaOsdk(r)).map((r) => r.path),
+  };
+}
+
+export async function runFunction(ctx: BuildOpsContext, name: string, given: Params) {
+  const fn = BUILD_FUNCTIONS[name];
+  if (!fn) throw new FleetError("UNKNOWN_FUNCTION", name);
+  const { params, reasons } = checkParams(fn.params, given);
+  if (reasons.length) throw new FleetError("INVALID_ARGUMENT", reasons.join(", "));
+  if (name === "script-catalog") return loadCatalog();
+  if (name === "coverage") return coverage(loadCatalog());
+  if (name === "build-run-state") return ctx.writer.journal.runs().get(params.run) ?? null;
+  const stdout = (ctx.runLocal ?? defaultRunLocal)(fn.script!, fn.argv!(params));
+  try { return JSON.parse(stdout); } catch { return { stdout: stdout.slice(-4000) }; }
+}
+
+// ---------------------------------------------------------------------------------------------------- CLI
+
+function parseArgs(argv: string[]) {
+  const flags: Record<string, string> = {}, params: Params = {}, positional: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--param") {
+      const [k, ...v] = (argv[++i] ?? "").split("=");
+      if (!/^[a-zA-Z][a-zA-Z0-9]{0,40}$/.test(k) || !v.length) throw new FleetError("INVALID_ARGUMENT", "--param key=value");
+      params[k] = v.join("=");
+    } else if (arg.startsWith("--")) flags[arg.slice(2)] = argv[++i] ?? "";
+    else positional.push(arg);
+  }
+  return { flags, params, positional };
+}
+
+export async function cli(argv: string[], deps: Partial<BuildOpsContext> = {}) {
+  const [command, ...rest] = argv;
+  const { flags, params, positional } = parseArgs(rest);
+  if (command === "actions") {
+    return Object.fromEntries(Object.entries(BUILD_ACTIONS).map(([k, s]) => [k, { effect: s.effect, stage: s.stage, implementation: s.impl.kind, params: Object.keys(s.params), replaces: s.replaces }]));
+  }
+  const historyDir = flags.history ?? process.env.AWAI_BUILD_HISTORY;
+  if (!deps.writer && !/^\/.+/.test(String(historyDir ?? ""))) throw new FleetError("INVALID_ARGUMENT", "--history or AWAI_BUILD_HISTORY (absolute path)");
+  const writer = deps.writer ?? { journal: new BuildJournal(String(historyDir)), mirror: buildMirror };
+  const gatePath = flags.gate ?? process.env.AWAI_FLEET_GATE;
+  const ctx: BuildOpsContext = {
+    writer, runner: deps.runner ?? sshRunner(), gate: deps.gate ?? (gatePath ? gateCli(gatePath) : undefined), now: deps.now, loadTree: deps.loadTree,
+    runLocal: deps.runLocal, fleet: deps.fleet, writeFile: deps.writeFile,
+  };
+  switch (command) {
+    case "validate": return validate(ctx, need(flags.action, RE.id, "--action"), params, { runId: flags.run, issueKey: flags.issue });
+    case "execute": return execute(ctx, need(flags.run, RE.id, "--run"), String(flags.receipt ?? ""), String(flags.approval ?? ""));
+    case "function": return runFunction(ctx, String(positional[0] ?? ""), params);
+    default: throw new FleetError("USAGE", `${command}: validate | execute | function | actions`);
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  cli(process.argv.slice(2)).then((r) => console.log(JSON.stringify(r, null, 2)), (e) => { console.error(String((e as Error).message)); process.exit(1); });
+}

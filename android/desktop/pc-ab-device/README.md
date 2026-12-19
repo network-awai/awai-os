@@ -13,7 +13,9 @@ the AMD GPU driver as a module. Without a virtio GPU the image boots in the head
 
 ## Patches
 
-Apply to a synced source tree with `python3 apply.py <source tree root>` (or fleet-ops `apply-source-patches --param profile=pc-ab-device`).
+Apply to a synced source tree with the `apply-source-patches` Action, profile `pc-ab-device`
+(`build-ops.mts validate --action apply-source-patches --param profile=pc-ab-device --param srcRoot=<tree>`, then
+`execute` with the receipt; [`osdk/README.md`](osdk/README.md#build-and-rc-actions-build-opsmts)). `apply.py` is its implementation.
 
 | Patch | Project (revision) | What it changes |
 | --- | --- | --- |
@@ -49,7 +51,7 @@ the second patch uses. A disk without the fixed GUIDs (the stock `disk-vda.img`)
 
 ## PC AVB metadata build (AWAI-3714)
 
-Apply `python3 apply-pc-avb-build.py <source tree root>` to the dedicated x86_64 A/B checkout.
+Apply the `apply-source-patches` Action, profile `pc-avb-build` (implementation `apply-pc-avb-build.py`), to the dedicated x86_64 A/B checkout.
 For an evaluation build, set the following make inputs before building `target-files-package`:
 
 - `AWAI_PC_AVB_BUILD=true`
@@ -107,12 +109,14 @@ Launcher3 fallback and the unrun checks are in
 
 ## Shipping debug lockdown (AWAI-3682)
 
-**State: patches only. Not built, not booted.** `apply.py` does not call this; run it yourself on the
-dedicated checkout, after `apply.py`:
+**State: patches only. Not built, not booted.** The `pc-ab-device` profile does not include this; run the
+`shipping-debug-lockdown` profile on the dedicated checkout after it (implementation `apply-shipping-debug-lockdown.py`):
 
 ```sh
-python3 apply-shipping-debug-lockdown.py --check <source tree root>   # changes nothing
-python3 apply-shipping-debug-lockdown.py <source tree root>
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action apply-source-patches --param profile=shipping-debug-lockdown --param srcRoot=<tree> --param checkOnly=1   # changes nothing
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action apply-source-patches --param profile=shipping-debug-lockdown --param srcRoot=<tree>
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 It checks all three patches first and applies none if one does not match. A second run reports `applied`.
@@ -251,7 +255,7 @@ GTK cannot start it says why in one line and continues with the text installer o
 | `installer/fonts/`, `assets/` | bundled Noto Sans JP subset (3 static weights, OFL) and the Awai mark. |
 | `installer/text_installer.py` | the text front end (English, on `core.py`). |
 | `installer/start.sh`, `xsession.sh`, `awai-install` | tty1 entry and restart loop, the xinit session, the `/awai/install` shim. |
-| `installer/build-overlay.py` | stock SystemRescue ISO + image -> overlay -> `xorriso`. `--dry-run`; downloads nothing. |
+| `installer/build-overlay.py` | stock SystemRescue ISO + image -> overlay -> `xorriso`. `--dry-run`; downloads nothing. Run only by the `build-installer-usb` Action (`build-ops.mts`). |
 | `installer/700-awai-installer.yaml` | SystemRescue autorun for tty1 (unchanged content: it still runs `/awai/install`). |
 | `installer/tests/` | tests, fakes, GTK offscreen driver, screenshot and mutation tools. |
 
@@ -652,7 +656,7 @@ run the VM was shut down and the three stand-in partitions compared: unchanged e
 
 An incremental package checks each source partition against the target-files it was generated from.
 `disk-vda.img` is assembled from `PRODUCT_OUT`, and its `boot.img` is not the `IMAGES/boot.img` of the
-target-files package (`vendor_boot.img` was the same). `make-tf-disk.py <target_files.zip> <disk-vda.img> <out>` (or fleet-ops `make-tf-disk`, [`osdk/README.md`](osdk/README.md); replaces [`make-tf-disk.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/make-tf-disk.sh), AWAI-4377)
+target-files package (`vendor_boot.img` was the same). The `make-tf-disk` Action (`build-ops.mts`, which runs fleet-ops `make-tf-disk` with `make-tf-disk.py` as its implementation; [`osdk/README.md`](osdk/README.md); replaces [`make-tf-disk.sh`](https://github.com/network-awai/awai-os/blob/e73d317ad071e94b0190bec1f328483884d06c90/android/desktop/pc-ab-device/make-tf-disk.sh), AWAI-4377)
 writes `IMAGES/boot.img`, `IMAGES/vendor_boot.img` and a `super` built by `build_super_image` into a copy of
 the disk image. Install from that. A release works the same way: sign target-files, then make both the
 install image and the OTA packages from it.
@@ -696,8 +700,9 @@ render range applies the same test. Removing the property (the platform default 
 monitor mode slightly above 60 Hz would hit the same abort.
 
 While SurfaceFlinger crash-loops there is no adb, because the network comes up with the framework.
-`serial_console_function=console` in `grubenv` gives a shell on the serial port; `kvm/con.py` sends one
-command to it.
+`serial_console_function=console` in `grubenv` gives a shell on the serial port. (`kvm/con.py`, which typed one
+command into that socket, was retired on 2026-12-19: the fleet VM steps capture the serial log themselves, and a
+console that takes arbitrary commands is not an Action.)
 
 Build `awai-byname-v6`, shared disk, Intel `e1000e` NIC, no virtio GPU (`-vga none -device ramfb`),
 headless entry ([evidence/headless-kvm-20261119.json](evidence/headless-kvm-20261119.json)):
@@ -767,8 +772,8 @@ Limits:
 Checks:
 
 ```sh
-python3 android/desktop/pc-ab-device/boot-default.py image "$INSTALL_IMAGE"   # ESP grub.cfg + persist grubenv, read only
-python3 android/desktop/pc-ab-device/boot-default.py cfg grub.cfg
+node android/desktop/pc-ab-device/osdk/build-ops.mts function boot-default --param mode=image --param input="$INSTALL_IMAGE"   # ESP grub.cfg + persist grubenv, read only
+node android/desktop/pc-ab-device/osdk/build-ops.mts function boot-default --param mode=cfg --param input="$PWD/grub.cfg"
 python3 -m unittest discover -s android/desktop/pc-ab-device -p 'test_*.py'
 ```
 
@@ -805,7 +810,7 @@ record them as not observed.
 
 ## Stock disk for the PC AVB evaluation build (AWAI-3715)
 
-Apply `python3 apply-pc-avb-disk.py <source tree root>` alongside the PC AVB build configuration
+Apply the `apply-source-patches` Action, profile `pc-avb-disk` (implementation `apply-pc-avb-disk.py`), alongside the PC AVB build configuration
 (AWAI-3714). With `AWAI_PC_AVB_BUILD=true` on the x86_64 A/B build, `diskimage-vda` depends on
 `vbmeta.img`, reserves two 1 MiB GPT partitions after BIOS, and reads back `vbmeta.img` from each
 slot after writing it. The existing 11 GPT entries keep their positions. These slots hold the root
@@ -859,7 +864,7 @@ to an older build leaves the grown filesystem, which mounts on any build.
 | Case | What happens |
 | --- | --- |
 | Installed unit, OTA to a build with part 1 | `full` on the 16 GiB layout; no change |
-| Installed unit, then the one-time installer step | `gen-installer-autorun.py --fleet-relocate-userdata FLEET.json` (golden `devices/fleets/golden/7735hs-fleet-1.relocate-userdata.autorun.golden`) moves p13 and restarts; `/data` keeps its data and grows on that boot |
+| Installed unit, then the one-time installer step | the `gen-installer-autorun` Action (`mode=fleet-relocate-userdata`) (golden `devices/fleets/golden/7735hs-fleet-1.relocate-userdata.autorun.golden`) moves p13 and restarts; `/data` keeps its data and grows on that boot |
 | Fresh install | the fleet image sets `"relocateUserdata": "copy"`; the installer moves p13 right after the readback; `/data` grows on the first boot |
 
 The installer step is new code in a signed installer UKI, so it needs the owner's db signature, and

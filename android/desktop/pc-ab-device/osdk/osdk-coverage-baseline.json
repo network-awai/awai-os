@@ -4,19 +4,19 @@
   "enforceTarget": false,
   "areas": {
     "decisions-gates": {
-      "covered": 10,
+      "covered": 8,
       "denominator": 66,
-      "ratio": "0.152"
+      "ratio": "0.121"
     },
     "build-rc": {
       "covered": 38,
-      "denominator": 229,
-      "ratio": "0.166"
+      "denominator": 231,
+      "ratio": "0.165"
     },
     "signing": {
-      "covered": 9,
-      "denominator": 53,
-      "ratio": "0.17"
+      "covered": 14,
+      "denominator": 55,
+      "ratio": "0.255"
     },
     "ota-publish": {
       "covered": 0,
@@ -29,9 +29,9 @@
       "ratio": "0.95"
     },
     "script-wrapping": {
-      "covered": 15,
+      "covered": 9,
       "denominator": 123,
-      "ratio": "0.122"
+      "ratio": "0.073"
     }
   }
 }

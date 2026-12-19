@@ -56,6 +56,7 @@ export const DEVICE_ACTION_NAMES = [
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
   "device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns",
+  "updater-jobs",
 ] as const;
 
 /**
@@ -345,6 +346,8 @@ export type DevicePort = {
   triggerOtaCheck(endpoint: string): { ok: boolean; detail: string; jobId?: number; workSpecId?: string };
   /** adb mDNS service names currently seen (read only). */
   mdnsServices(): string[];
+  /** The Updater's WorkManager rows and the job ids JobScheduler holds for the Updater, read only. */
+  updaterJobs(endpoint: string): UpdaterJobs;
   /** `dumpsys user` state of user 0 (RUNNING_LOCKED, RUNNING_UNLOCKED, ...), read only. */
   userState(endpoint: string): { ok: boolean; state: string; detail: string };
   /** `dumpsys window` keyguard and screen state, read only. */
@@ -425,12 +428,39 @@ export function parseWorkDiagnostics(text: string): WorkRow[] {
 }
 
 /** The single enqueued periodic UpdatesCheckWorker job; anything else (none, several, no job id) is refused. */
-export function pickUpdaterCheckJob(rows: WorkRow[]): { ok: true; jobId: number; workSpecId: string } | { ok: false; detail: string } {
+export function pickUpdaterCheckJob(rows: WorkRow[], scheduled?: number[]): { ok: true; jobId: number; workSpecId: string } | { ok: false; detail: string } {
   const byId = new Map<string, WorkRow>();
   for (const r of rows) byId.set(r.id, r);
   const hits = [...byId.values()].filter((r) => r.className === UPDATER_CHECK_WORKER && r.state === "ENQUEUED" && r.uniqueName !== UPDATER_FOLLOW_UP_WORK && /^\d+$/.test(r.jobId));
   if (hits.length !== 1) return { ok: false, detail: `expected one enqueued periodic ${UPDATER_CHECK_WORKER} job, found ${hits.length}` };
+  // WorkManager keeps the job id in its own database; JobScheduler may not hold it (2026-12-19: job 19 on 138 was not
+  // scheduled). Forcing an id JobScheduler does not hold fails, so the id must be among the scheduled ones.
+  if (scheduled && !scheduled.includes(Number(hits[0].jobId))) {
+    return { ok: false, detail: `${UPDATER_CHECK_WORKER} job ${hits[0].jobId} is not scheduled in JobScheduler (scheduled updater jobs: ${scheduled.join(",") || "none"})` };
+  }
   return { ok: true, jobId: Number(hits[0].jobId), workSpecId: hits[0].id };
+}
+
+export type UpdaterJobs = { ok: boolean; rows: WorkRow[]; scheduledJobIds: number[]; scheduledJobs?: Array<{ id: number; namespace?: string }>; detail: string };
+
+/**
+ * `dumpsys jobscheduler`: the jobs JobScheduler holds for the Updater package, with their namespace. WorkManager 2.10+
+ * schedules in the namespace androidx.work.systemjobscheduler ("JOB androidx.work.systemjobscheduler:u0a105/19: ..."),
+ * and `cmd jobscheduler run` finds such a job only with `-n <namespace>` (observed on 138, 2026-12-19).
+ */
+export function parseSchedulerJobs(text: string, pkg = UPDATER_PACKAGE): Array<{ id: number; namespace?: string }> {
+  const jobs = new Map<string, { id: number; namespace?: string }>();
+  const esc = pkg.replace(/\./g, "\\.");
+  const re = new RegExp(`(?:JOB |JobStatus\\{\\S+ )(?:#|([A-Za-z0-9_.-]+):)u\\d+a\\d+/(\\d+):? +(?:\\S+ +)?\\S*?${esc}/`, "g");
+  for (const m of text.matchAll(re)) {
+    const job = { id: Number(m[2]), ...(m[1] ? { namespace: m[1] } : {}) };
+    jobs.set(`${job.namespace ?? ""}/${job.id}`, job);
+  }
+  return [...jobs.values()].sort((a, b) => a.id - b.id);
+}
+
+export function parseSchedulerJobIds(text: string, pkg = UPDATER_PACKAGE): number[] {
+  return [...new Set(parseSchedulerJobs(text, pkg).map((j) => j.id))].sort((a, b) => a - b);
 }
 
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -492,19 +522,29 @@ export const adbPort: DevicePort = {
       dataSizeKib: parseDfKib(sh("df", "-k", "/data")), detail: "getprop, dumpsys, df",
     };
   },
-  triggerOtaCheck(endpoint) {
-    if (!RE.endpoint.test(endpoint)) return { ok: false, detail: "endpoint" };
+  updaterJobs(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return { ok: false, rows: [], scheduledJobIds: [], detail: "endpoint" };
     const sh = (...args: string[]) => adb(["-s", endpoint, "shell", ...args]);
     const since = sh("date", "+%s").trim();
-    if (!/^\d+$/.test(since)) return { ok: false, detail: "device clock" };
+    if (!/^\d+$/.test(since)) return { ok: false, rows: [], scheduledJobIds: [], detail: "device clock" };
     // WorkManager prints its work rows (worker class, JobScheduler id, state, unique name) on this broadcast.
     sh("am", "broadcast", "-a", "androidx.work.diagnostics.REQUEST_DIAGNOSTICS", "-p", UPDATER_PACKAGE);
     pause(4000);
     const log = sh("logcat", "-d", "-v", "epoch", "-s", "WM-DiagnosticsWrkr:*");
     const recent = log.split("\n").filter((l) => Number(/^\s*(\d+)\./.exec(l)?.[1] ?? 0) >= Number(since)).join("\n");
-    const pick = pickUpdaterCheckJob(parseWorkDiagnostics(recent));
+    const rows = parseWorkDiagnostics(recent);
+    const dump = sh("dumpsys", "jobscheduler", UPDATER_PACKAGE);
+    const scheduledJobs = parseSchedulerJobs(dump), scheduledJobIds = parseSchedulerJobIds(dump);
+    return { ok: true, rows, scheduledJobIds, scheduledJobs, detail: `${rows.length} work rows, scheduled updater jobs ${scheduledJobIds.join(",") || "none"}` };
+  },
+  triggerOtaCheck(endpoint) {
+    const jobs = adbPort.updaterJobs(endpoint);
+    if (!jobs.ok) return { ok: false, detail: jobs.detail };
+    const pick = pickUpdaterCheckJob(jobs.rows, jobs.scheduledJobIds);
     if (!pick.ok) return { ok: false, detail: pick.detail };
-    const out = sh("cmd", "jobscheduler", "run", "-f", "-u", "0", UPDATER_PACKAGE, String(pick.jobId)).trim();
+    const ns = jobs.scheduledJobs?.find((j) => j.id === pick.jobId)?.namespace;
+    if (ns !== undefined && !/^[A-Za-z0-9_.-]{1,80}$/.test(ns)) return { ok: false, detail: "job namespace" };
+    const out = adb(["-s", endpoint, "shell", "cmd", "jobscheduler", "run", "-f", "-u", "0", ...(ns ? ["-n", ns] : []), UPDATER_PACKAGE, String(pick.jobId)]).trim();
     return { ok: /Running job/i.test(out), detail: `hand-started ${UPDATER_CHECK_WORKER} job ${pick.jobId}: ${out.slice(0, 160)}`, jobId: pick.jobId, workSpecId: pick.workSpecId };
   },
   mdnsServices() {
@@ -1014,6 +1054,11 @@ export async function cli(argv: string[], deps: Partial<DeviceOpsContext> = {}) 
       if (name === "comet-snapshot") return cometSnapshot(ctx, deviceId);
       if (name === "user-state") return userState(ctx, factsOf(writer, deviceId));
       if (name === "window-state") return windowState(ctx, factsOf(writer, deviceId));
+      if (name === "updater-jobs") {
+        const j = ctx.port.updaterJobs(endpointOf(factsOf(writer, deviceId), ["wired-adb", "wifi-adb"]));
+        // work-spec ids are shortened: the report needs the worker, the job id, the state and the unique name only
+        return { ...j, rows: j.rows.map((r) => ({ ...r, id: r.id.slice(0, 8) })) };
+      }
       if (name === "adb-mdns") {
         const f = factsOf(writer, deviceId);
         return { seen: mdnsSeesDevice(ctx.port.mdnsServices(), f.serialSha256), endpoint: mdnsEndpoint(ctx.port.mdnsServices(), f.serialSha256) };

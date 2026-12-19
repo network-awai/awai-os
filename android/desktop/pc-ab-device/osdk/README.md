@@ -60,6 +60,43 @@ node maturity.mts osdk-coverage --check osdk-coverage-baseline.json
   `enforceTarget: true` holds every area at 0.95. After covering more, raise the baseline with
   `--write-baseline osdk-coverage-baseline.json`; it keeps `enforceTarget`.
 
+## Build and RC Actions (build-ops.mts)
+
+`build-ops.mts` (ontology `awai-build-ops`, `build-ops-ontology.mts`; scope codex:osdk-build, item 1336) is the
+only way to run the build and RC path: source staging and patching, the Soong build on gad (agent workspaces or
+the Extreme scratch mounts `/mnt/awai-*`), the RC target-files derivation, `add_img_to_target_files`, disk and
+factory image composition, QEMU / Cuttlefish boot checks, installer UKI and USB builds, and the device-file
+generators. Every Action is VALIDATE_ONLY first (a `BuildActionRun` with a receipt digest over the action, the run,
+the parameters, the implementation digests and the policy version), then VALIDATE_AND_EXECUTE with that receipt
+within 30 minutes and an approval reference; the run ends with an evidence SHA-256.
+
+```sh
+node build-ops.mts actions                                   # the Actions, their parameters and what each replaces
+node build-ops.mts validate --action stage-target-files --param previousTargetFiles=/home/gad/github/workspaces/... \
+  --param previousSha256=... --param tree=/home/gad/github/workspaces/.../rc-tree --param incremental=1796450141 \
+  --param replacements='[{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/github/workspaces/.../X.apk","sha256":"..."}]'
+node build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+node build-ops.mts function coverage                         # before/after of every .py / .sh under pc-ab-device
+```
+
+- Implementations. A hosted Action (`source-build`, `stage-build-candidate`, `stage-target-files`,
+  `add-img-to-target-files`, `cuttlefish-boot-check`, `rebuild-uki`, `build-installer-usb`) sends a fixed Python
+  step, and for repo code a `git archive` of a pinned 40-character `repoRev` checked by SHA-256, to the build host
+  through fleet-ops' `HOSTED_PROGRAM` (transient systemd unit, no shell). A fleet Action (`make-tf-disk`,
+  `compose-rc-factory`, `qemu-boot-check`, `installer-vm-check`, `apply-source-patches`, ...) plans and runs the
+  fleet-ops kind of the same name. A local Action (`gen-device-json`, `gen-installer-autorun`, `gen-efi-profile`,
+  `axml-home-priority`, `pc-firmware-prepare`) runs one repo script with `python3 -I` and validated arguments.
+- Refused: any parameter that names key material (`op://`, `.pk8`, keystores) or a block device, an Updater feed
+  outside `https://ota.awai.network/v1/pc/pilot/`, an unknown parameter, `..` in a path, and an execute whose
+  receipt is stale (parameters, script or pinned tree changed) or older than 30 minutes. Nothing here signs,
+  publishes or touches a device: signing stays with the delegated signer (ledger, STOP file and limits
+  unchanged), device operations with `device-ops.mts`.
+- `build-scripts.json` classifies every `.py` / `.sh` under `android/desktop/pc-ab-device` (action, function,
+  fleet operation, shipped helper, on-device payload, generated, test, retired, other scope) with how it was reached
+  before 2026-12-19; `build-ops.test.mts` fails when a new script is not listed or a doc runs a wrapped script
+  directly. `kvm/con.py` is retired (removed).
+- History: `--history DIR` or `AWAI_BUILD_HISTORY`; fleet Actions also need `AWAI_FLEET_HISTORY`.
+
 ## How a change is made
 
 1. `fleet-ops.mts` checks the action locally: primary keys, argument patterns, the operation state machine (`planned → admitted → running → done|failed`, `refused`), sequence numbers.
@@ -130,7 +167,27 @@ The token is `YATAVERSE_OSDK_TOKEN`, or one generated into `<dir>/token` (mode 0
 
 ## Signing stays outside
 
-Product signing is not an operation (`vm-sign` uses only the VM-only db key, for OVMF). `sign-efi.py` signs under the owner's 1Password approval, as before. `record-signing` then records the signed hash, the key and an approval reference. It refuses `op://` paths, so vault paths never enter the ledger.
+Product signing is not a fleet operation (`vm-sign` uses only the VM-only db key, for OVMF). It runs through the `sign-efi` Action of `sign-publish.mts` (below): the owner still approves the 1Password prompt. `record-signing` then records the signed hash, the key and an approval reference in the fleet journal. It refuses `op://` paths, so vault paths never enter the ledger.
+
+## Signing and OTA publish (awai-sign-publish, item 1336)
+
+`sign-publish-ontology.mts` defines SignPublishRun and SignedArtifact; `sign-publish.mts` holds the Actions and Functions. Each Action runs `validate` (VALIDATE_ONLY, prints a receipt) and then `execute --run RUN_ID --receipt DIGEST` (VALIDATE_AND_EXECUTE: the same facts, the same receipt, within 30 minutes). Runs and artifacts are appended to a hash-chained audit (`--audit DIR`, `AWAI_SIGN_PUBLISH_AUDIT`, default `~/github/workspaces/claude/awai-sign-publish-audit/runs.jsonl`) as `record-sign-publish-run`, `complete-sign-publish-run` and `record-signed-artifact`.
+
+| Action | Implementation | Validate checks |
+| --- | --- | --- |
+| `sign-build` | admission of one build's delegated signatures | ledger chain, STOP, room for `--slots` in the 24 h limit, build newer than any signed with `avb-release` and `ota-release` |
+| `delegated-sign` | `delegated-sign.py sign` (apk, vbmeta, ota-payload, ota-whole-file) | ledger chain, STOP, limit, key and use delegated, build not older, digest not signed before, output new; reads the new ledger line back |
+| `make-ota-manifest` | `manifest.mts make-ota` | asset named `<sha256>.zip` with that hash, under 2 GiB, revision on `origin/main`, output new |
+| `sign-ota-manifest` | Ed25519 with `release-2026-12` from the Keychain | manifest kind and key id, one `<sha256>.zip` file, signature new, Keychain item present; refuses a key that does not match `release-2026-12.pub`; `verify-ota` after |
+| `sign-efi` | `sign-efi.py` (owner approves 1Password) | input SHA-256, key version, output new; `requiresOwner: true`, a HumanStep, `--approval` needed |
+| `upload-release-asset` | `gh release create/upload`, prerelease | pilot tag `awai-meiji-*-<build>-os-ota`, `<sha256>.zip` or the manifest files, under 2 GiB, no name with other bytes; reads the asset back |
+| `publish-index` | `publish-index.py` (OTA or `--iso`, offer or `--withdraw`) | pilot device, pilot release-asset URL, manifest signature, input hashes, clean checkout; keeps the result only if the two index files and the one key changed |
+| `feed-pr` | branch, commit, PR, squash auto-merge | checkout at `origin/main`, only pilot index files and pilot keys changed |
+| `deploy-feed-worker` | `wrangler deploy` of `awai-ota-feed` | clean checkout at `origin/main`, Worker checks pass, owned account, every `deploy/ota-feed` change since the last deploy is a pilot index change; records the rollback version and reads each changed key back live |
+
+Functions (read only): `ledger-status`, `manifest-verify`, `release-asset-readback`, `feed-readback`, `manifest-key-present` (attributes only; the key value is read only inside `sign-ota-manifest` execute).
+
+No key material passes through arguments, files, logs or the audit. The delegated ledger, its STOP file and its limits stay in `delegated-sign.py` and are unchanged. There is no customer feed path: every publish Action refuses a device, URL, tag, key or file outside the pilot feed. `pnpm sign-publish`; tests in `sign-publish.test.mts` (no key, network, gh or wrangler).
 
 ## Why actions record and do not trigger
 
