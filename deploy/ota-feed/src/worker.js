@@ -2,6 +2,7 @@ import { INDEXES } from "./indexes.js";
 import { VM_ARM64_BUILDS } from "./vm-arm64-builds.js";
 import { FDROID_RELEASE } from "./fdroid-release.js";
 import { FDROID_PREFIX, serveFdroid } from "./fdroid.js";
+import { REPORT_PATH, handleReport } from "./report.js";
 
 const INDEX = /^\/v1\/pc\/pilot\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9._-]{1,128})\/builds\.json$/;
 const ISO_INDEX = /^\/v1\/pc\/pilot\/([A-Za-z0-9_-]{1,64})\/iso\.json$/;
@@ -13,7 +14,8 @@ const JSON_HEADERS = {
 };
 
 export default {
-  fetch(request) {
+  fetch(request, env) {
+    if (new URL(request.url).pathname === REPORT_PATH) return handleReport(request, env);
     const head = request.method === "HEAD";
     if (!head && request.method !== "GET") {
       return new Response('{"error":"method-not-allowed"}', {
