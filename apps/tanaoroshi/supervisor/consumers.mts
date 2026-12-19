@@ -15,6 +15,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { classifyPlacement, isTaskFolder } from "./placement.mts";
 
 export type Kind = "worktree" | "stash" | "branch" | "cache" | "build" | "vm" | "model" | "cas" | "evidence" | "session" | "database" | "user" | "system" | "other";
 export type Volume = { id: string; host: string; mount: string; sizeGiB: number; freeGiB: number };
@@ -35,7 +36,7 @@ export type Snapshot = { at: string; hosts: { host: string; reachable: boolean; 
 const GiB = 1024 ** 3;
 
 /** The path rules, first match wins. A protected kind always scores 0 and is never safe. */
-export const RULES: { re: RegExp; kind: Kind; regenerable: boolean; protectedBy?: string; basis: string }[] = [
+export const RULES: { re: { test(path: string): boolean }; kind: Kind; regenerable: boolean; protectedBy?: string; basis: string }[] = [
   { re: /\/\.agent-output(\/|$)/, kind: "evidence", regenerable: false, protectedBy: "AGENTS.md: preserve evidence in .agent-output", basis: "evidence" },
   { re: /(\/\.lima|\/\.orbstack|\/\.android\/avd|\/Library\/Android|\/cuttlefish|\/vm[-._]|\/vm-qa|\/awai-pxe|\/\.awaivol|\/run\/qemu|\.(qcow2|img|raw|vmdk|iso)$)/i, kind: "vm", regenerable: false, protectedBy: "owner: VM images and disks stay", basis: "VM image or disk" },
   { re: /(MurakumoInference|\/\.ollama|\/huggingface|\/models?(\/|$)|\.(gguf|safetensors)$|\/ComfyUI|\/cpt-clj|lora)/i, kind: "model", regenerable: false, protectedBy: "owner: model weights stay", basis: "model weights" },
@@ -46,7 +47,8 @@ export const RULES: { re: RegExp; kind: Kind; regenerable: boolean; protectedBy?
   { re: /\/\.gitlibs\/libs(\/|$)/, kind: "cache", regenerable: true, basis: "tools.deps checkouts; regenerable when each commit is in ~/.gitlibs/_repos (check before removal)" },
   { re: /(\/Library\/pnpm\/store|\/\.local\/share\/pnpm|\/\.npm(\/|$)|\/\.cargo\/registry|\/Library\/Caches(\/|$)|\/\.cache(\/|$)|\/DerivedData|\/nix\/store|\/\.gradle\/caches|\/\.cpcache)/, kind: "cache", regenerable: true, basis: "package-manager or application cache" },
   { re: /\/(target|node_modules|\.next|\.wrangler|out|build-work)$/, kind: "build", regenerable: true, basis: "build output" },
-  { re: /\/github\/(wt|workspaces)\/[^/]+\/[^/]+$/, kind: "worktree", regenerable: false, basis: "task worktree or workspace" },
+  // The task-folder level of a canonical worktree or workspace zone (placement.mts FOLDER_ZONES).
+  { re: { test: isTaskFolder }, kind: "worktree", regenerable: false, basis: "task worktree or workspace" },
   { re: /^\/(opt|usr|Applications|System|private\/var|var\/log|root\/\.(rustup|nvm))/, kind: "system", regenerable: false, protectedBy: "installed software", basis: "system or toolchain" },
 ];
 
@@ -158,13 +160,11 @@ export function decideImage(host: string, volume: string, img: Image, now: numbe
 
 /** Canonical zone ids and inventory decisions: network-awai/network-awai-apex#458 (ontology/domains/handan-work.kotoba). */
 export type Zone = "canonical-checkout" | "task-worktree" | "workspace" | "evidence" | "cache" | "build-output" | "vm-build-image" | "archive" | "model" | "personal" | "agent-state" | "app-data" | "system" | "container" | "misplaced";
-export function zoneOf(c: { kind: Kind; path: string }): Zone {
+export function zoneOf(c: { kind: Kind; path: string; host?: string }): Zone {
   const byKind: Partial<Record<Kind, Zone>> = { evidence: "evidence", cache: "cache", build: "build-output", vm: "vm-build-image", model: "model", cas: "archive", session: "agent-state", database: "app-data", user: "personal", system: "system" };
   if (byKind[c.kind]) return byKind[c.kind]!;
-  if (/\/github\/wt\/[^/]+\/[^/]+/.test(c.path)) return "task-worktree";
-  if (/\/github\/workspaces\//.test(c.path)) return "workspace";
-  if (/\/github\/[^/]+\/[^/]+(#|$)/.test(c.path)) return "canonical-checkout";
-  return "misplaced";
+  // Where it lies: the placement zones (placement.mts), one source for every caller. Stash and branch ids end in #...
+  return classifyPlacement(c.host ?? "", c.path.replace(/#.*$/, "")).zone;
 }
 /** remove is the apex Inventory decision release. */
 export const inventoryDecision = (a: Decision["action"] | "remove" | "keep") => (a === "remove" ? "release" : a);
