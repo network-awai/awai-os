@@ -52,6 +52,7 @@ export type HumanStepSignal = (typeof HUMAN_STEP_SIGNALS)[number];
 export const DEVICE_ACTION_NAMES = [
   "arm-pxe-relocate", "disarm-pxe", "reboot-device", "relocate-userdata", "readback-device", "trigger-ota-check", "adb-connect",
   "comet-wake", "comet-key", "comet-type", "adb-key", "adb-type", "unlock-device", "enable-wireless-debugging",
+  "updater-install",
 ] as const;
 export type DeviceActionName = (typeof DEVICE_ACTION_NAMES)[number];
 export const DEVICE_FUNCTION_NAMES = [
@@ -170,6 +171,8 @@ export const DEVICE_ACTIONS: Record<DeviceActionName, Spec> = {
   "adb-type": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: [], updateEngine: "any", otaWindow: "any", adb: "type" },
   "unlock-device": { effect: "state-changing", needs: ["wifi-adb", "wired-adb", "comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "procedure" },
   "enable-wireless-debugging": { effect: "state-changing", needs: ["comet-hid"], removes: [], updateEngine: "any", otaWindow: "any", comet: "procedure" },
+  // The Updater's own screen: check, Download/Install on the single offer, OK, then its Reboot button (AWAI-4332).
+  "updater-install": { effect: "state-changing", needs: ["wifi-adb", "wired-adb"], removes: ["wifi-adb"], updateEngine: "idle", otaWindow: "open", plan: wirelessDebuggingPlan },
 };
 
 // ------------------------------------------------------------------------------------------------ Functions
@@ -315,7 +318,7 @@ export function validateAction(action: string, runId: string, f: DeviceFacts, no
   }
   if (spec.otaWindow === "open" && f.otaWindowOpen !== true) reasons.push(`ota-window-not-open:${f.otaWindowOpen}`);
   // The Updater's WorkManager schedule lives in credential-encrypted storage: before the first unlock it has no job to run.
-  if (action === "trigger-ota-check" && f.userState !== "RUNNING_UNLOCKED") reasons.push(`user-not-unlocked:${f.userState}`);
+  if ((action === "trigger-ota-check" || action === "updater-install") && f.userState !== "RUNNING_UNLOCKED") reasons.push(`user-not-unlocked:${f.userState}`);
   if (spec.fleetKind && !RE.id.test(f.unitId)) reasons.push("no-fleet-unit");
 
   const remaining = paths.available.filter((k) => !spec.removes.includes(k));
@@ -348,6 +351,11 @@ export type DevicePort = {
   mdnsServices(): string[];
   /** The Updater's WorkManager rows and the job ids JobScheduler holds for the Updater, read only. */
   updaterJobs(endpoint: string): UpdaterJobs;
+  /** updater-install: wake and open the Updater, dump its screen (uiautomator), tap a node centre, wait. */
+  updaterOpen(endpoint: string): { ok: boolean; detail: string };
+  uiNodes(endpoint: string): UiNode[];
+  tap(endpoint: string, x: number, y: number): void;
+  sleep(ms: number): void;
   /** `dumpsys user` state of user 0 (RUNNING_LOCKED, RUNNING_UNLOCKED, ...), read only. */
   userState(endpoint: string): { ok: boolean; state: string; detail: string };
   /** `dumpsys window` keyguard and screen state, read only. */
@@ -441,6 +449,11 @@ export function pickUpdaterCheckJob(rows: WorkRow[], scheduled?: number[]): { ok
   return { ok: true, jobId: Number(hits[0].jobId), workSpecId: hits[0].id };
 }
 
+/** WM-WorkerWrapper log since `since` (epoch s): did WorkManager delay the Updater check instead of running it? */
+export function workDelayed(log: string, since: number): boolean {
+  return log.split("\n").some((l) => Number(/^\s*(\d+)\./.exec(l)?.[1] ?? 0) >= since && l.includes(`Delaying execution for ${UPDATER_CHECK_WORKER}`));
+}
+
 export type UpdaterJobs = { ok: boolean; rows: WorkRow[]; scheduledJobIds: number[]; scheduledJobs?: Array<{ id: number; namespace?: string }>; detail: string };
 
 /**
@@ -464,6 +477,56 @@ export function parseSchedulerJobIds(text: string, pkg = UPDATER_PACKAGE): numbe
 }
 
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+export type UiNode = { text: string; desc: string; x: number; y: number };
+
+/** uiautomator XML: the nodes with a text or description and their centre. Screen text stays in memory. */
+export function parseUiNodes(xml: string): UiNode[] {
+  const out: UiNode[] = [];
+  const unescape = (v: string) => v.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'");
+  for (const tag of xml.match(/<node [^>]*>/g) ?? []) {
+    const attr = Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], unescape(m[2])]));
+    const b = /^\[(\d+),(\d+)\]\[(\d+),(\d+)\]$/.exec(attr.bounds ?? "");
+    if (!b || (!attr.text && !attr["content-desc"])) continue;
+    out.push({ text: attr.text ?? "", desc: attr["content-desc"] ?? "", x: (Number(b[1]) + Number(b[3])) >> 1, y: (Number(b[2]) + Number(b[4])) >> 1 });
+  }
+  return out;
+}
+
+/** The Updater's own strings (values and values-ja of packages/apps/Updater; android ok is "OK" in both). */
+export const UPDATER_UI = {
+  check: ["Check for updates", "アップデートを確認"],
+  act: ["Download", "Install", "Resume", "ダウンロード", "インストール", "再開"],
+  ok: ["OK"],
+  reboot: ["Reboot", "再起動"],
+  pending: ["Update pending reboot", "保留中の再起動を更新"],
+  error: ["Install error", "インストールエラー", "The update check failed. Try again later.", "アップデートの確認に失敗しました。後でもう一度お試しください。"],
+} as const;
+
+export type UiDecision = { kind: "tap"; node: UiNode; why: string } | { kind: "wait"; why: string } | { kind: "fail"; why: string };
+
+/**
+ * One step of updater-install from the current screen. Never taps Cancel, Pause or Delete; taps an action button only
+ * when exactly one is on screen (the single offer); taps Reboot only once the Updater says the update is pending reboot.
+ */
+export function updaterUiStep(nodes: UiNode[], s: { checked: boolean; reboot: boolean }): UiDecision {
+  const has = (list: readonly string[]) => nodes.filter((n) => list.includes(n.text) || list.includes(n.desc));
+  const err = has(UPDATER_UI.error);
+  if (err.length) return { kind: "fail", why: `updater error: ${err[0].text || err[0].desc}` };
+  if (has(UPDATER_UI.pending).length) {
+    const r = has(UPDATER_UI.reboot);
+    if (r.length === 1) return s.reboot ? { kind: "tap", node: r[0], why: "reboot (Updater button)" } : { kind: "wait", why: "pending reboot" };
+    return { kind: "wait", why: "pending reboot, no single Reboot button yet" };
+  }
+  const ok = has(UPDATER_UI.ok);
+  if (ok.length === 1) return { kind: "tap", node: ok[0], why: "confirm the Updater's dialog" };
+  const act = has(UPDATER_UI.act);
+  if (act.length === 1) return { kind: "tap", node: act[0], why: `action ${act[0].text || act[0].desc}` };
+  if (act.length > 1) return { kind: "fail", why: `${act.length} action buttons: more than one offer on screen` };
+  const check = has(UPDATER_UI.check);
+  if (check.length === 1 && !s.checked) return { kind: "tap", node: check[0], why: "check for updates" };
+  return { kind: "wait", why: "progress" };
+}
 
 const adb = (args: string[], timeout = 30_000) => execFileSync("adb", args, { encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
 
@@ -537,6 +600,29 @@ export const adbPort: DevicePort = {
     const scheduledJobs = parseSchedulerJobs(dump), scheduledJobIds = parseSchedulerJobIds(dump);
     return { ok: true, rows, scheduledJobIds, scheduledJobs, detail: `${rows.length} work rows, scheduled updater jobs ${scheduledJobIds.join(",") || "none"}` };
   },
+  updaterOpen(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return { ok: false, detail: "endpoint" };
+    adb(["-s", endpoint, "shell", "input", "keyevent", "KEYCODE_WAKEUP"]);
+    const w = parseWindowState(adb(["-s", endpoint, "shell", "dumpsys", "window"]));
+    if (w.keyguardShowing !== false) return { ok: false, detail: `keyguard ${w.keyguardShowing}` };
+    adb(["-s", endpoint, "shell", "am", "start", "-n", `${UPDATER_PACKAGE}/.UpdatesActivity`]);
+    return { ok: true, detail: "Updater open" };
+  },
+  uiNodes(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return [];
+    const file = "/data/local/tmp/awai-updater-ui.xml";
+    adb(["-s", endpoint, "shell", "uiautomator", "dump", file]);
+    const xml = adb(["-s", endpoint, "shell", "cat", file]);
+    adb(["-s", endpoint, "shell", "rm", "-f", file]);
+    return parseUiNodes(xml);
+  },
+  tap(endpoint, x, y) {
+    if (!RE.endpoint.test(endpoint) || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x > 10000 || y > 10000) throw new FleetError("INVALID_ARGUMENT", "tap");
+    adb(["-s", endpoint, "shell", "input", "tap", String(x), String(y)]);
+  },
+  sleep(ms) {
+    pause(ms);
+  },
   triggerOtaCheck(endpoint) {
     const jobs = adbPort.updaterJobs(endpoint);
     if (!jobs.ok) return { ok: false, detail: jobs.detail };
@@ -544,7 +630,14 @@ export const adbPort: DevicePort = {
     if (!pick.ok) return { ok: false, detail: pick.detail };
     const ns = jobs.scheduledJobs?.find((j) => j.id === pick.jobId)?.namespace;
     if (ns !== undefined && !/^[A-Za-z0-9_.-]{1,80}$/.test(ns)) return { ok: false, detail: "job namespace" };
+    const since = adb(["-s", endpoint, "shell", "date", "+%s"]).trim();
     const out = adb(["-s", endpoint, "shell", "cmd", "jobscheduler", "run", "-f", "-u", "0", ...(ns ? ["-n", ns] : []), UPDATER_PACKAGE, String(pick.jobId)]).trim();
+    pause(3000);
+    // WorkManager does not run a periodic work before its schedule: the forced job then only reschedules (2026-12-19).
+    const wm = adb(["-s", endpoint, "shell", "logcat", "-d", "-v", "epoch", "-s", "WM-WorkerWrapper:*"]);
+    if (workDelayed(wm, Number(since))) {
+      return { ok: false, detail: `job ${pick.jobId} ran but WorkManager delayed ${UPDATER_CHECK_WORKER} (periodic work is not run before its schedule)`, jobId: pick.jobId, workSpecId: pick.workSpecId };
+    }
     return { ok: /Running job/i.test(out), detail: `hand-started ${UPDATER_CHECK_WORKER} job ${pick.jobId}: ${out.slice(0, 160)}`, jobId: pick.jobId, workSpecId: pick.workSpecId };
   },
   mdnsServices() {
@@ -697,6 +790,10 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
     case "reboot-device": {
       const r = ctx.port.reboot(endpointOf(f, ["wired-adb", "wifi-adb"]));
       return { ok: r.ok, summary: r.detail, evidence: r };
+    }
+    case "updater-install": {
+      const endpoint = endpointOf(f, ["wired-adb", "wifi-adb"]);
+      return updaterInstall(ctx.port, endpoint);
     }
     case "trigger-ota-check": {
       // A hand-started run of the Updater's own periodic check: download, install and restart follow its unattended path.
@@ -917,6 +1014,36 @@ async function enableWirelessDebugging(ctx: DeviceOpsContext, f: DeviceFacts, ru
   }
   const w = await child(ctx, runId, 1, "comet-wake", f.deviceId, { procedure: "enable-wireless-debugging" }, approvalRef);
   return { ok: false, summary: "adb mDNS does not list the device: navigate Settings > System > Developer options > Wireless debugging with comet-key (procedure enable-wireless-debugging), then run again", evidence: { mdns: false, wake: w.runId } };
+}
+
+/**
+ * updater-install: a hand-started install through the Updater's own screen. It checks for updates, presses the single
+ * offer's Download / Install (and Resume), confirms the Updater's dialog, waits for "pending reboot" and presses the
+ * Updater's Reboot button. At most 16 taps and 75 minutes; any error text, a second offer or no progress fails it.
+ */
+export function updaterInstall(port: DevicePort, endpoint: string, limits = { taps: 16, steps: 450, stepMs: 10_000, checkAgainSteps: 18 }) {
+  const opened = port.updaterOpen(endpoint);
+  if (!opened.ok) return { ok: false, summary: `updater-install: ${opened.detail}`, evidence: { opened } };
+  const trail: string[] = [];
+  const state = { checked: false, reboot: true };
+  let taps = 0, sinceCheck = 0;
+  for (let i = 0; i < limits.steps; i += 1) {
+    const d = updaterUiStep(port.uiNodes(endpoint), state);
+    const last = trail.at(-1);
+    const line = d.kind === "tap" ? `tap ${d.why}` : `${d.kind} ${d.why}`;
+    if (line !== last) trail.push(line);
+    if (d.kind === "fail") return { ok: false, summary: `updater-install: ${d.why}`, evidence: { trail } };
+    if (d.kind === "tap") {
+      if ((taps += 1) > limits.taps) return { ok: false, summary: "updater-install: too many taps", evidence: { trail } };
+      port.tap(endpoint, d.node.x, d.node.y);
+      if (d.why === "check for updates") { state.checked = true; sinceCheck = 0; }
+      if (d.why.startsWith("reboot")) return { ok: true, summary: `updater-install: installed and restarting (${trail.join(" > ")})`, evidence: { trail } };
+    } else if (state.checked && (sinceCheck += 1) > limits.checkAgainSteps && d.why === "progress") {
+      state.checked = false; // nothing appeared after a check: allow one more check
+    }
+    port.sleep(d.kind === "tap" ? 3000 : limits.stepMs);
+  }
+  return { ok: false, summary: "updater-install: no pending reboot within the limit", evidence: { trail } };
 }
 
 // ------------------------------------------------------------------------------------------- human steps
