@@ -199,6 +199,102 @@ def verify_apk(apk, url, aapt2):
         raise ValueError("built Updater default feed does not match the configured release URL")
 
 
+PRIVILEGED = 0x10
+PERMISSION_NAME = re.compile(r':name\(0x01010003\)="([^"]+)"')
+PROTECTION_LEVEL = re.compile(r':protectionLevel\(0x01010009\)=(?:\(type 0x[0-9a-f]+\))?0x([0-9a-f]+)')
+# Only the platform package ("android", framework-res) has its privileged permissions enforced against the
+# allowlist; permissions other packages define (lineageos.permission.*) are not checked by system_server.
+FRAMEWORK_RES = re.compile(r"SYSTEM/framework/framework-res\.apk")
+PRIV_APP = re.compile(r"(?:SYSTEM|SYSTEM_EXT|PRODUCT)/(?:[^/]+/)*priv-app/[^/]+/[^/]+\.apk")
+PERMISSION_FILE = re.compile(r"(?:SYSTEM|SYSTEM_EXT|PRODUCT|VENDOR)/(?:[^/]+/)*etc/permissions/[^/]+\.xml")
+
+
+def privileged_permissions(apk, aapt2):
+    """Names of the permissions an APK defines with the privileged protection flag."""
+    tree = subprocess.run([aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", str(apk)],
+                          capture_output=True, text=True, check=True).stdout
+    found = set()
+    for element in re.split(r"\n\s*E: ", tree):
+        if not element.startswith("permission ("):
+            continue
+        name, level = PERMISSION_NAME.search(element), PROTECTION_LEVEL.search(element)
+        if name and level and int(level.group(1), 16) & PRIVILEGED:
+            found.add(name.group(1))
+    return found
+
+
+def privapp_decisions(xml_files):
+    """Per package, the permissions a privapp-permissions file grants or denies."""
+    decided = {}
+    for text in xml_files:
+        for block in re.finditer(r'<privapp-permissions\s+package="([^"]+)"\s*>(.*?)</privapp-permissions>', text, re.S):
+            names = re.findall(r'<(?:deny-)?permission\s+name="([^"]+)"', block.group(2))
+            decided.setdefault(block.group(1), set()).update(names)
+    return decided
+
+
+def privapp_violations(names, read, stage, aapt2):
+    """Privileged permissions a priv-app requests without an allowlist decision.
+
+    With ro.control_privapp_permissions=enforce, system_server throws IllegalStateException at boot for
+    each of these, zygote restarts it and the device never leaves the boot animation (AWAI-4332, build
+    1796450140: the Updater requested SCHEDULE_EXACT_ALARM). Platform signing does not exempt the app.
+    """
+    def extract(name):
+        path = Path(stage) / "privapp" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(read(name))
+        return path
+
+    framework = sorted(n for n in names if FRAMEWORK_RES.fullmatch(n))
+    if not framework:
+        raise ValueError("target-files have no SYSTEM/framework/framework-res.apk to read permission levels from")
+    privileged = set()
+    for name in framework:
+        privileged |= privileged_permissions(extract(name), aapt2)
+    decided = privapp_decisions(read(n).decode("utf-8") for n in sorted(names) if PERMISSION_FILE.fullmatch(n))
+    violations = {}
+    for name in sorted(n for n in names if PRIV_APP.fullmatch(n)):
+        apk = extract(name)
+        listing = subprocess.run([aapt2, "dump", "permissions", str(apk)], capture_output=True, text=True,
+                                 check=True).stdout
+        package = re.search(r"^package: (\S+)$", listing, re.M)
+        if not package:
+            raise ValueError(f"cannot read the package name of {name}")
+        requested = set(re.findall(r"^uses-permission: name='([^']+)'", listing, re.M))
+        missing = sorted((requested & privileged) - decided.get(package.group(1), set()))
+        if missing:
+            violations[package.group(1)] = missing
+    return violations
+
+
+def check_privapp(names, read, props, aapt2):
+    """Raise unless every privileged permission of every priv-app is allowlisted (when enforced)."""
+    if {p.get("ro.control_privapp_permissions") for p in props} - {None} != {"enforce"}:
+        return False
+    with tempfile.TemporaryDirectory() as stage:
+        violations = privapp_violations(names, read, stage, aapt2)
+    if violations:
+        detail = "; ".join(f"{package}: {', '.join(missing)}" for package, missing in sorted(violations.items()))
+        raise ValueError(f"privileged permissions not in the privapp allowlist (system_server fails at boot): {detail}")
+    return True
+
+
+def check_privapp_path(target_files, aapt2):
+    """check-privapp: the same check on a target-files ZIP or an extracted target-files directory."""
+    def run(names, read):
+        props = [properties(read(n).decode("utf-8")) for n in names if n.endswith("/build.prop")]
+        with tempfile.TemporaryDirectory() as stage:
+            violations = privapp_violations(names, read, stage, aapt2)
+        enforce = {p.get("ro.control_privapp_permissions") for p in props} - {None}
+        return {"enforce": sorted(enforce), "violations": violations}
+    if target_files.is_dir():
+        names = [p.relative_to(target_files).as_posix() for p in target_files.rglob("*") if p.is_file()]
+        return run(names, lambda name: (target_files / name).read_bytes())
+    with ZipFile(target_files) as archive:
+        return run(archive.namelist(), archive.read)
+
+
 def verified_sha256(file, expected, label="ZIP"):
     digest = hashlib.sha256()
     for chunk in iter(lambda: file.read(1024 * 1024), b""):
@@ -371,8 +467,9 @@ def verify_target_files(package, expected_sha256, url, device, aapt2, expected_a
             if not re.search(r"\bresource \S+ layout/awai_welcome_activity\b",
                              apk_resources(apk_paths["LineageSetupWizard"], aapt2)):
                 raise ValueError("built SetupWizard does not include Awai Welcome")
+            privapp = check_privapp(archive.namelist(), archive.read, props, aapt2)
     result = {"targetFilesSha256": expected_sha256, "device": device,
-              "feed": url, "abPartitions": sorted(partitions), "welcome": True}
+              "feed": url, "abPartitions": sorted(partitions), "welcome": True, "privappAllowlistChecked": privapp}
     if standard_apks:
         result["standardApkSha256"] = standard_apks
     if device == MAINLINE_GENERIC_DEVICE:
@@ -677,6 +774,9 @@ def main():
     generate.add_argument("--source-sha256")
     generate.add_argument("--checker", default="check_ota_package_signature")
     generate.add_argument("--generator", default="ota_from_target_files")
+    privapp = subcommands.add_parser("check-privapp", help="check the privapp allowlist of target-files (zip or extracted)")
+    privapp.add_argument("target_files", type=Path)
+    privapp.add_argument("--aapt2", default="aapt2")
     index = subcommands.add_parser("make-index")
     index.add_argument("ota_zip", type=Path)
     index.add_argument("artifact_url", type=feed_url)
@@ -705,6 +805,8 @@ def main():
                 args.target_files, args.target_sha256, args.source_target_files,
                 args.source_sha256, args.checker, require_streaming=args.require_streaming,
             ), indent=2))
+        elif args.command == "check-privapp":
+            print(json.dumps(check_privapp_path(args.target_files, args.aapt2), indent=2))
         elif args.command == "generate-ota":
             print(json.dumps(generate_ota(args), indent=2))
         else:

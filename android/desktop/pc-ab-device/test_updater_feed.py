@@ -3,6 +3,7 @@ from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 import io
 import json
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -270,6 +271,69 @@ class UpdaterFeedTest(unittest.TestCase):
         for name in chain:
             self.assertTrue((Path(__file__).with_name("patches") / name).is_file(), name)
 
+    def test_every_permission_a_release_patch_adds_is_allowlisted_or_not_privileged(self):
+        # Permissions the Updater patches may add without a privapp entry: none of them is privileged.
+        not_privileged = {"android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.INTERNET",
+                          "android.permission.ACCESS_NETWORK_STATE", "android.permission.WAKE_LOCK",
+                          "android.permission.POST_NOTIFICATIONS", "android.permission.FOREGROUND_SERVICE"}
+        requested, allowlisted = set(), set()
+        for name in updater.RELEASE_PATCHES:
+            text = (Path(__file__).with_name("patches") / name).read_text()
+            for line in text.splitlines():
+                if line.startswith("+") and not line.startswith("+++"):
+                    requested.update(re.findall(r'<uses-permission android:name="([^"]+)"', line))
+                    allowlisted.update(re.findall(r'<permission name="([^"]+)"', line))
+        self.assertIn("android.permission.SCHEDULE_EXACT_ALARM", requested)
+        self.assertEqual(requested - not_privileged - allowlisted, set())
+
+    def test_privapp_check_finds_privileged_permissions_missing_from_the_allowlist(self):
+        framework = """N: android=http://schemas.android.com/apk/res/android
+  E: manifest (line=2)
+    E: permission (line=10)
+      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.SCHEDULE_EXACT_ALARM" (Raw: "android.permission.SCHEDULE_EXACT_ALARM")
+      A: http://schemas.android.com/apk/res/android:protectionLevel(0x01010009)=0x00000052
+    E: permission (line=20)
+      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.INTERNET" (Raw: "android.permission.INTERNET")
+      A: http://schemas.android.com/apk/res/android:protectionLevel(0x01010009)=0x00000000
+    E: permission (line=30)
+      A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.REBOOT" (Raw: "android.permission.REBOOT")
+      A: http://schemas.android.com/apk/res/android:protectionLevel(0x01010009)=0x00000012
+"""
+        listing = ("package: org.lineageos.updater\nuses-permission: name='android.permission.INTERNET'\n"
+                   "uses-permission: name='android.permission.REBOOT'\n"
+                   "uses-permission: name='android.permission.SCHEDULE_EXACT_ALARM'\n")
+        allow = ('<permissions><privapp-permissions package="org.lineageos.updater">'
+                 '<permission name="android.permission.REBOOT"/>{extra}</privapp-permissions></permissions>')
+
+        def aapt2(cmd, **_):
+            out = framework if cmd[2] == "xmltree" else listing
+            return subprocess.CompletedProcess(cmd, 0, stdout=out)
+
+        for extra, enforce, expected in (
+            ("", "enforce", "org.lineageos.updater: android.permission.SCHEDULE_EXACT_ALARM"),
+            ('<permission name="android.permission.SCHEDULE_EXACT_ALARM"/>', "enforce", None),
+            ('<deny-permission name="android.permission.SCHEDULE_EXACT_ALARM"/>', "enforce", None),
+            ("", "log", None),
+        ):
+            files = {
+                "SYSTEM/framework/framework-res.apk": b"framework",
+                "SYSTEM/framework/org.lineageos.platform-res.apk": b"lineage",
+                "SYSTEM/system_ext/priv-app/Updater/Updater.apk": b"updater",
+                "SYSTEM/system_ext/etc/permissions/Updater.xml": allow.format(extra=extra).encode(),
+            }
+            props = [{"ro.control_privapp_permissions": enforce}, {}]
+            with self.subTest(extra=extra, enforce=enforce), patch.object(updater.subprocess, "run", side_effect=aapt2):
+                if expected:
+                    with self.assertRaisesRegex(ValueError, expected):
+                        updater.check_privapp(list(files), files.__getitem__, props, "aapt2")
+                else:
+                    self.assertEqual(updater.check_privapp(list(files), files.__getitem__, props, "aapt2"),
+                                     enforce == "enforce")
+        with patch.object(updater.subprocess, "run", side_effect=aapt2), \
+                self.assertRaisesRegex(ValueError, "framework-res"):
+            updater.check_privapp(["SYSTEM/system_ext/priv-app/Updater/Updater.apk"], files.__getitem__,
+                                  [{"ro.control_privapp_permissions": "enforce"}], "aapt2")
+
     def test_unattended_patch_allowlists_the_updater_and_keeps_its_fixes(self):
         text = (Path(__file__).with_name("patches") / "updater-unattended.patch").read_text()
         added = "\n".join(line[1:] for line in text.splitlines()
@@ -280,7 +344,9 @@ class UpdaterFeedTest(unittest.TestCase):
         self.assertIn('"sysconfig_awai_updater",', added)
         # Exact restart timer, expedited resume and restart check.
         self.assertIn("setExactAndAllowWhileIdle", added)
-        self.assertIn("android.permission.SCHEDULE_EXACT_ALARM", added)
+        self.assertIn('<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />', added)
+        # A privileged permission needs its privapp allowlist entry, or system_server fails at boot (AWAI-4332).
+        self.assertIn('<permission name="android.permission.SCHEDULE_EXACT_ALARM"/>', added)
         self.assertEqual(added.count("setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)"), 2)
         # No failure notice for an interrupted apply; a resumed or applied update clears it.
         self.assertIn("!UpdaterService.hasInterruptedAbInstall(context)", added)

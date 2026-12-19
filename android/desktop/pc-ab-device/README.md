@@ -555,10 +555,17 @@ test 6 on the 7735HS found:
   check. Without it, each job also waited in the flexibility window (up to
   about 40 minutes in test 6). The jobs also run in Doze. The resume and the
   restart check are also expedited work.
-- **Restart timer.** The restart alarm is exact (`setExactAndAllowWhileIdle`;
-  the Updater holds `SCHEDULE_EXACT_ALARM` through its platform signature), so
-  the final warning comes 15 minutes before the deadline. Before, the alarm
-  could fire up to one hour late.
+- **Restart timer.** The restart alarm is exact (`setExactAndAllowWhileIdle`),
+  so the final warning comes 15 minutes before the deadline. Before, the alarm
+  could fire up to one hour late. `SCHEDULE_EXACT_ALARM` is a privileged
+  permission, so the patch also lists it in the Updater's privapp allowlist
+  (`org.lineageos.updater.xml`). The platform signature does not exempt it:
+  builds 1796450140 to 1796450142 lacked that entry, and with
+  `ro.control_privapp_permissions=enforce` their system_server stopped at boot
+  and the device stayed on the boot animation (AWAI-4332).
+  `updater-feed.py verify-target-files` now fails when any priv-app requests a
+  privileged framework permission its allowlist does not decide;
+  `updater-feed.py check-privapp TARGET_FILES` runs the same check alone.
 - **Failure notice.** An apply cut off by a reboot no longer posts "update
   failed" at boot, because it will resume. A resumed or applied update clears an
   earlier failure notice.
