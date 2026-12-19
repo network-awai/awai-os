@@ -43,6 +43,7 @@ const violations: readonly (readonly [rule: string, file: string, line: string])
   ['android-log', K + 'Models.kt', ' fun leak(p:String){Log.i("Awai",p)}'],
   ['print', K + 'InferencePlugin.kt', ' fun leak(e:Exception){e.printStackTrace()}'],
   ['print', K + 'Models.kt', ' fun leak(p:String){println(p)}'],
+  ['print', 'android/home/src/network/awai/review/ManimaniReview.java', 'System.out.println(payload);'],
   ['network', K + 'Models.kt', 'import java.net.URL'],
   ['network', K + 'ImageModels.kt', ' val client=okhttp3.OkHttpClient()'],
   [
@@ -177,6 +178,8 @@ test('PHI callers get no prompt text on screen and no image modality', () => {
     /\(if\(phi\)"健康の情報を含む \$\{[^}]+\} 文字のテキスト（内容はこの画面に出しません）" else prompt\.take\(240\)\)/,
     'PHI callers see length and category only',
   );
+  assert.ok(src.includes('if(itonamiTurn && !phi) network.awai.review.ManimaniReview.model(prompt)'));
+  assert.equal(src.split('ManimaniReview.model(').length, 2, 'only Itonami may receive the full review');
   assert.ok(src.indexOf('if(phi&&modality') < src.indexOf('AlertDialog.Builder'), 'refusal precedes the dialog');
 });
 

@@ -1369,3 +1369,17 @@ test("follow-up cannot drift to another tab of the same website or another sessi
   s.selected=undefined;
   assert.equal(browserTarget(s),undefined);
 });
+
+import {readFileSync} from "node:fs";
+import {reviewFile,reviewSamples,reviewSource,quoteSample} from "../design/turn-review.mts";
+test("native confirmation uses the current planner, quote and scheduling templates",()=>{
+  assert.equal(readFileSync(reviewFile,"utf8"),reviewSource());
+  assert.equal(reviewSamples.length,8);
+  for (const n of [1,2] as const) {
+    const payload=JSON.parse(quoteSample(n,"どこですか？").split("\n")[1]);
+    assert.deepEqual(Object.keys(payload),n===1?["引用","質問"]:["資料A","資料B","質問"]);
+    assert.equal(payload.質問,"どこですか？");
+  }
+  const prompt=planPrompt("資料の2ページ目をメモにして");
+  assert.ok(prompt.lastIndexOf("資料の2ページ目")>prompt.indexOf("例"));
+});

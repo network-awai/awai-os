@@ -31,6 +31,8 @@ export const FILES: readonly string[] = [
   K + 'ErrorCodes.kt',
   K + 'InferencePlugin.kt',
   K + 'InferenceRequestActivity.kt',
+  'android/home/src/network/awai/review/ManimaniReview.java',
+  'android/home/src/network/awai/review/ManimaniTemplates.java',
   K + 'InferenceStatusProvider.kt',
   K + 'Models.kt',
   K + 'RunningJob.kt',
@@ -71,6 +73,7 @@ export const NOT_ON_PATH_DIRS: Readonly<Record<string, string>> = {
 /** Every source file in these directories must be in FILES or NOT_ON_PATH, so a new file cannot skip the lint. */
 export const DIRS: readonly string[] = [
   K,
+  'android/home/src/network/awai/review/',
   'apps/murakumo/native/',
   'packages/awai-inference/',
   'apps/murakumo/src-tauri/src/',

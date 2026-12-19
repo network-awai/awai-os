@@ -361,3 +361,12 @@ test("cross-process local session requires seven measured turns, independent pos
     assert.ok(!checkTransport(copy));
   }
 });
+
+import {checkReview,reviewReport} from "../design/experience-review.mts";
+test("a missing request, truncated payload or ambiguous quote fails native review evidence",()=>{
+  const {trace,scenario}=reviewReport;
+  assert.equal(scenario.fixture,"pass");
+  assert.equal(scenario.product,"unknown");
+  for (const change of [{samples:0},{requestFirst:10},{exact:10},{malformed:false},{old240:12}])
+    assert.ok(!checkReview({...trace,...change}));
+});
