@@ -4,8 +4,11 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import fcntl
 import struct
 import subprocess
+import threading
+import time
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -400,6 +403,35 @@ class SignTest(unittest.TestCase):
         with self.assertRaisesRegex(signer.Refused, "only in the rehearsal stream"):
             signer.sign(self.args(key="avb-release", kind="vbmeta-image", artifact=digest), now=NOW,
                         key_loader=lambda key: self.key)
+
+    def test_a_second_signer_waits_for_the_ledger_lock(self):
+        # Item 1341: the production and rehearsal streams share one ledger; a signer holds the lock from read to append.
+        digest = self.root / "payload.digest"
+        digest.write_bytes(sha256(b"payload").digest())
+        self.state.mkdir()
+        holder = open(self.state / "ledger.lock", "a")
+        fcntl.flock(holder.fileno(), fcntl.LOCK_EX)
+        done = []
+        worker = threading.Thread(target=lambda: done.append(
+            signer.sign(self.args(digest=digest), now=NOW, key_loader=lambda key: self.key)))
+        worker.start()
+        time.sleep(0.5)
+        self.assertEqual((done, signer.read_ledger(self.state)), ([], []))  # blocked before reading the ledger
+        fcntl.flock(holder.fileno(), fcntl.LOCK_UN)
+        holder.close()
+        worker.join(30)
+        self.assertEqual(len(done), 1)
+        self.assertEqual(len(signer.read_ledger(self.state)), 1)
+
+    def test_an_append_on_a_ledger_that_changed_after_reading_is_refused(self):
+        self.state.mkdir()
+        stale = signer.read_ledger(self.state)
+        signer.append_ledger(self.state, stale, {"key": "ota-release", "kind": "ota-payload", "build": 1, "issue": "AWAI-1",
+                                                 "digest": "aa", "time": NOW.isoformat()})
+        with self.assertRaisesRegex(signer.Refused, "changed after it was read"):
+            signer.append_ledger(self.state, stale, {"key": "ota-release", "kind": "ota-payload", "build": 2,
+                                                     "issue": "AWAI-1", "digest": "bb", "time": NOW.isoformat()})
+        self.assertEqual(len(signer.read_ledger(self.state)), 1)
 
     def test_a_key_that_does_not_match_the_certificate_is_refused(self):
         other = subprocess.run(["openssl", "genrsa", "2048"], capture_output=True, check=True).stdout

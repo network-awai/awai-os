@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, AVB_RELEASE_PUBLIC_KEY, PACK_TARGET_FILES_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, AVB_RELEASE_PUBLIC_KEY, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -499,4 +499,35 @@ test("rehearsal: add-img validation needs rollbackIndex and a new vbmetaOut, and
   const sent = JSON.stringify((c.calls[0] as { input: { input: Record<string, unknown> } }).input.input);
   assert.match(sent, /BEGIN PUBLIC KEY/);
   assert.doesNotMatch(sent, /PRIVATE KEY-----/);
+});
+
+// ---------------------------------------------------------------- remove-build-output (item 1341)
+
+test("remove-build-output: deletes a test tree or zip only when a done run produced it and the zip digest matches", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "rm-"));
+  const tree = path.join(dir, "tree"); mkdirSync(path.join(tree, "META"), { recursive: true });
+  writeFileSync(path.join(tree, "META/misc_info.txt"), "x=1\n");
+  const zip = path.join(dir, "tf.zip"); writeFileSync(zip, "zip bytes");
+  assert.match(String(runStep(REMOVE_BUILD_OUTPUT_STEP, { path: zip, sha256: "0".repeat(64) }).error), /SHA-256 differs/);
+  assert.equal(existsSync(zip), true);
+  const z = runStep(REMOVE_BUILD_OUTPUT_STEP, { path: zip, sha256: hex("zip bytes") });
+  assert.equal(z.ok, true, String(z.error));
+  assert.equal(existsSync(zip), false);
+  const other = path.join(dir, "other"); mkdirSync(other);
+  assert.match(String(runStep(REMOVE_BUILD_OUTPUT_STEP, { path: other }).error), /not a target-files tree/);
+  const t = runStep(REMOVE_BUILD_OUTPUT_STEP, { path: tree });
+  assert.equal(t.ok, true, String(t.error));
+  assert.equal(existsSync(tree), false);
+
+  const host = "/home/gad/github/workspaces/claude/r";
+  const c = ctx();
+  await validate(c, "pack-target-files", { tree: `${host}/tree`, outZip: `${host}/tf.zip`, signedVbmeta: zip.replace("tf.zip", "missing"), signedVbmetaSha256: "a".repeat(64) }, { runId: "pack-x" });
+  const notDone = await validate(c, "remove-build-output", { path: `${host}/tf.zip`, sourceRun: "pack-x", sha256: "a".repeat(64) }, { runId: "rm-0" });
+  assert.ok(notDone.reasons.includes("source-run-not-done"));
+  const v = await validate(c, "stage-target-files", { previousTargetFiles: `${host}/p.zip`, previousSha256: "b".repeat(64), tree: `${host}/tree` }, { runId: "stage-x" });
+  await execute(c, "stage-x", v.receipt, "orca:1341");
+  const wrong = await validate(c, "remove-build-output", { path: `${host}/elsewhere`, sourceRun: "stage-x" }, { runId: "rm-1" });
+  assert.ok(wrong.reasons.includes("path-not-an-output-of-source-run"));
+  const ok = await validate(c, "remove-build-output", { path: `${host}/tree`, sourceRun: "stage-x" }, { runId: "rm-2" });
+  assert.equal(ok.decision, "allow-execute", ok.reasons.join());
 });

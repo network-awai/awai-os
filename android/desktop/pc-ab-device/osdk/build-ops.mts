@@ -508,6 +508,43 @@ except (OSError, ValueError, KeyError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
 
+/**
+ * remove-build-output (as gad): deletes one test-build output (a staged tree or a target-files zip) that a done
+ * build-ops run produced, after its receipts and SHA-256 are recorded (test builds are deleted after their tests).
+ * Refuses a path outside the build roots, a mount point or a path with a mount inside, and a file whose SHA-256
+ * differs from the recorded one.
+ */
+export const REMOVE_BUILD_OUTPUT_STEP = PRELUDE_PY + String.raw`
+try:
+    target = host_path(a["path"], "path").rstrip("/")
+    if not os.path.lexists(target):
+        raise ValueError("path does not exist")
+    if os.path.islink(target):
+        raise ValueError("path is a symlink")
+    mounts = [l.split()[1] for l in open("/proc/mounts")] if os.path.exists("/proc/mounts") else []
+    if any(m == target or m.startswith(target + "/") for m in mounts):
+        raise ValueError("a mount point is at or under the path")
+    if os.path.isdir(target):
+        if a.get("sha256"):
+            raise ValueError("sha256 applies to a file, not a directory")
+        if not os.path.isfile(os.path.join(target, "META/misc_info.txt")):
+            raise ValueError("not a target-files tree (no META/misc_info.txt)")
+        freed = sum(os.lstat(os.path.join(r, f)).st_size for r, _, fs in os.walk(target) for f in fs)
+        shutil.rmtree(target)
+        kind = "tree"
+    else:
+        if not target.endswith(".zip"):
+            raise ValueError("only a .zip file or a target-files tree")
+        if not a.get("sha256") or sha256_file(target) != a["sha256"]:
+            raise ValueError("the file SHA-256 differs from the recorded one")
+        freed = os.path.getsize(target)
+        os.unlink(target)
+        kind = "zip"
+    finish({"ok": not os.path.lexists(target), "path": target, "kind": kind, "bytesFreed": freed, "sha256": a.get("sha256")})
+except (OSError, ValueError, KeyError) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
 /** The Cuttlefish settings of the UI decision (AWAI-4413, emulators.mts use --role ui). */
 export const CUTTLEFISH_FLAGS = [
   "--daemon", "--report_anonymous_usage_stats=n", "--vm_manager=crosvm", "--enable_sandbox=false",
@@ -653,7 +690,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`);
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, CUTTLEFISH_BOOT_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, CUTTLEFISH_BOOT_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -830,6 +867,15 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({ tree: p.tree, outZip: p.outZip, signedVbmeta: readFileSync(p.signedVbmeta).toString("base64"), signedVbmetaSha256: p.signedVbmetaSha256 }),
     },
     replaces: ["putting a signed vbmeta.img back into a target-files tree and zipping it (typed in a shell on gad)"],
+  },
+  "remove-build-output": {
+    effect: "state-changing", stage: "target-files",
+    params: {
+      path: host("a tree or target-files zip that sourceRun produced"), sourceRun: { re: RE.id, required: true, doc: "the done build-ops run whose tree/outZip parameter is path" },
+      sha256: digest("the zip's SHA-256 from sourceRun's evidence (zip only)", false),
+    },
+    impl: { kind: "hosted", step: REMOVE_BUILD_OUTPUT_STEP, user: "gad", timeoutMs: 3600_000, input: (p) => ({ path: p.path, sha256: p.sha256 }) },
+    replaces: ["rm -rf of test-build trees and zips on gad scratch (typed in a shell)"],
   },
   "cuttlefish-boot-check": {
     effect: "read-only", stage: "boot-check",
@@ -1052,6 +1098,17 @@ export function validateBuildAction(action: string, runId: string, given: Params
   return { decision: reasons.length ? "fail-closed-block" : "allow-execute", reasons, receipt, params, implementationSha256: impl };
 }
 
+/** remove-build-output: the path must be the tree or outZip of a done build-ops run in the journal. */
+export function sourceRunReasons(journal: BuildJournal, action: string, params: Params): string[] {
+  if (action !== "remove-build-output" || !params.sourceRun) return [];
+  const src = journal.runs().get(params.sourceRun);
+  if (!src || src.state !== "done") return ["source-run-not-done"];
+  const sp = JSON.parse(String(src.parametersJson ?? "{}")) as Params;
+  if (![sp.tree, sp.outZip].includes(params.path)) return ["path-not-an-output-of-source-run"];
+  if (params.path === sp.outZip && !params.sha256) return ["zip-needs-sha256"];
+  return [];
+}
+
 // ------------------------------------------------------------------------------------------- journal
 
 export type BuildJournalLine = { seq: number; at: string; action: string; params: Record<string, unknown>; mirror: string };
@@ -1127,6 +1184,8 @@ export async function validate(ctx: BuildOpsContext, action: string, given: Para
   if (!RE.id.test(runId)) throw new FleetError("INVALID_ARGUMENT", "--run");
   if (opts.issueKey !== undefined && !RE.issue.test(opts.issueKey)) throw new FleetError("INVALID_ARGUMENT", "--issue");
   const v = validateBuildAction(action, runId, given, ctx.loadTree);
+  const extra = sourceRunReasons(ctx.writer.journal, action, v.params);
+  if (extra.length) Object.assign(v, { decision: "fail-closed-block", reasons: [...v.reasons, ...extra], receipt: "" });
   const spec = BUILD_ACTIONS[action];
   await record(ctx.writer, "record-build-action-run", {
     runId, actionName: action, mode: "VALIDATE_ONLY", decision: v.decision, reasons: JSON.stringify(v.reasons), validateReceiptDigest: v.receipt,
@@ -1147,7 +1206,7 @@ export async function execute(ctx: BuildOpsContext, runId: string, receipt: stri
   if (!RE.text.test(approvalRef) || /op:\/\//.test(approvalRef)) throw new FleetError("INVALID_ARGUMENT", "--approval (a reference, never a vault path)");
   const action = String(run.actionName);
   const v = validateBuildAction(action, runId, JSON.parse(String(run.parametersJson)) as Params, ctx.loadTree);
-  const reasons = [...v.reasons];
+  const reasons = [...v.reasons, ...sourceRunReasons(ctx.writer.journal, action, v.params)];
   if (v.receipt !== receipt) reasons.push("validate-receipt-missing-or-stale");
   const age = Date.parse(now) - Date.parse(String(run.at));
   if (!(age >= 0 && age <= MAX_RECEIPT_AGE_MS)) reasons.push("validate-receipt-expired");

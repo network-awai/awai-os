@@ -32,6 +32,8 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 import argparse
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -143,11 +145,26 @@ def read_ledger(state):
     return entries
 
 
+@contextlib.contextmanager
+def ledger_lock(state):
+    """An exclusive lock on state/ledger.lock, held from reading the ledger to appending the new line, so two
+    signers (production and rehearsal streams, or two sessions) never decide on the same ledger and interleave."""
+    with open(Path(state) / "ledger.lock", "a") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
 def append_ledger(state, entries, fields):
     path = state / "ledger.jsonl"
+    lines = path.read_bytes().splitlines() if path.exists() else []
+    if len(lines) != len(entries):
+        raise Refused("The ledger changed after it was read. Nothing was appended; run the request again.")
     previous = "0" * 64
     if entries:
-        previous = sha256(path.read_bytes().splitlines()[-1]).hexdigest()
+        previous = sha256(lines[-1]).hexdigest()
     entry = {"n": len(entries) + 1, "previous": previous, **fields}
     line = json.dumps(entry, sort_keys=True, ensure_ascii=False).encode() + b"\n"
     with path.open("ab") as ledger:
@@ -390,6 +407,11 @@ def sign_apk(key, apk, certificate, private_key, out):
 def sign(args, now=None, key_loader=load_private_key):
     state = Path(args.state)
     state.mkdir(parents=True, exist_ok=True)
+    with ledger_lock(state):
+        return sign_locked(args, state, now, key_loader)
+
+
+def sign_locked(args, state, now, key_loader):
     out = Path(args.out)
     if out.exists():
         raise Refused("The output path already exists.")
