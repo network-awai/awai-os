@@ -424,7 +424,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       ),
     [rev, device, route, apps.length, screenApps.size, pageApps.size, monitoring.available, monitoring.watch]
   );
-  const end = useRef<HTMLDivElement>(null),
+  const transcript = useRef<HTMLDivElement>(null),
+    position = useRef<{session: Session; top: number; turns: number} | null>(null),
     start = useRef(0);
   const loaded = query.data !== undefined && tools.data !== undefined;
   // Wait for all three object sets before comparing. A pending agenda query
@@ -438,10 +439,26 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (n !== s.turns.length) refresh();
     }
   }, [signature]);
+  const pending = s.steps.filter((r) => r.state === "pending" && (r.operation === "launch" || r.note || isScroll(r)));
   const reportId = monitoring.watch && monitoring.watch.report?.reportId;
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
-  }, [s.sessionId, s.turns.length, page, reportId]);
+  // The Android host detaches and reattaches the same React tree on resume.
+  // Restore only this thread's scroll box. A new turn still reveals its confirmation.
+  function rememberScroll(node: HTMLDivElement) {
+    if (node.isConnected && node.clientHeight)
+      position.current = {session:s, top:node.scrollTop, turns:s.turns.length};
+  }
+  useLayoutEffect(() => {
+    const node = transcript.current;
+    const prior = position.current;
+    if (node && prior?.session === s && prior.turns === s.turns.length) node.scrollTop = prior.top;
+  }, [actions, s]);
+  useLayoutEffect(() => {
+    const node = transcript.current;
+    if (!node) return;
+    node.scrollTop = node.scrollHeight;
+    rememberScroll(node);
+  // A scroll proposal adds a step without adding an assistant message.
+  }, [s, s.turns.length, page, reportId, pending.at(-1)?.stepId]);
   function close() {
     navigation.current?.abort();
     collapse(undefined);
@@ -544,7 +561,6 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }
   }
 
-  const pending = s.steps.filter((r) => r.state === "pending" && (r.operation === "launch" || r.note || isScroll(r)));
   useEffect(() => {
     if (!pending.length) return;
     const id = setTimeout(() => {
@@ -553,7 +569,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       refresh();
     }, Math.max(0, Math.min(...pending.map(r => r.expiresAt ?? Date.now())) - Date.now()) + 20);
     return () => clearTimeout(id);
-  }, [s.sessionId, pending.length]);
+  }, [s.sessionId, pending.length, pending.at(-1)?.stepId]);
   const quoted = citation && contextBundle(s,attached,draft.trim() || "?");
   const stale = !!citation && (!turnAvailable || !quoted);
   const model=apps.find(a=>a.appId==="network.awai.murakumo");
@@ -666,7 +682,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           </header>
           <div className="ms-body">
             <section className="ms-thread">
-              <div className="ms-scroll" role="log" aria-label="会話" aria-live="polite" aria-relevant="additions">
+              <div className="ms-scroll" ref={transcript} onScroll={event=>rememberScroll(event.currentTarget)}
+                role="log" aria-label="会話" aria-live="polite" aria-relevant="additions">
                 <div className="ms-inner">
                   <div className="ms-mark">
                     <I k="spark" />
@@ -807,7 +824,6 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       ))}
                     </div>
                   ))}
-                  <div ref={end} />
                 </div>
               </div>
               <footer>

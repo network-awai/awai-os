@@ -370,3 +370,18 @@ test("a missing request, truncated payload or ambiguous quote fails native revie
   for (const change of [{samples:0},{requestFirst:10},{exact:10},{malformed:false},{old240:12}])
     assert.ok(!checkReview({...trace,...change}));
 });
+
+import {bootReport,checkLaunchTrace} from "../design/experience-boot.mts";
+test("dedicated Android QA retains comparison references without claiming release acceptance",()=>{
+  const {trace,scenarios}=bootReport;
+  assert.deepEqual(checkLaunchTrace(trace),{booted:true,opened:true,moved:true});
+  assert.equal(checkLaunchTrace({...trace,after:trace.before}).booted,false);
+  assert.equal(checkLaunchTrace({...trace,foreground:""}).opened,false);
+  assert.equal(checkLaunchTrace({...trace,promptVisibleWithoutScroll:false}).moved,false);
+  assert.equal(checkLaunchTrace({...trace,offsets:[0,307,307]}).moved,false);
+  assert.ok(scenarios.every(s=>s.product==="unknown"));
+  assert.equal(scenarios.find(s=>s.scenarioId==="launch")?.fixture,"pass");
+  const web=scenarios.find(s=>s.scenarioId==="web")!;
+  assert.equal(web.fixture,"unknown");
+  assert.deepEqual(web.evidence.map(r=>r.product),["Codex","Orca"]);
+});
