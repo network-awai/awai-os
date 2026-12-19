@@ -6848,6 +6848,194 @@
           "type": "v2",
           "v2": {}
         }
+      },
+      "HomePageReference": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "One-based page of a session-local app document when an answer was posted. No message content, text excerpt, external access or tool permission.",
+            "displayName": "Message page reference",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Message page references",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "referenceId"
+          ],
+          "propertyTypes": {
+            "referenceId": {
+              "apiName": "referenceId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "sessionId": {
+              "apiName": "sessionId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "resourceId": {
+              "apiName": "resourceId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "page": {
+              "apiName": "page",
+              "displayMetadata": {
+                "displayName": "Page",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "referenceId",
+          "apiName": "HomePageReference",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "HomePageReference",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "HomePageReference",
+                "propertyMapping": {
+                  "referenceId": {
+                    "type": "column",
+                    "column": "referenceId"
+                  },
+                  "sessionId": {
+                    "type": "column",
+                    "column": "sessionId"
+                  },
+                  "resourceId": {
+                    "type": "column",
+                    "column": "resourceId"
+                  },
+                  "page": {
+                    "type": "column",
+                    "column": "page"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
       }
     },
     "sharedPropertyTypes": {},
@@ -7706,6 +7894,60 @@
             }
           },
           "id": "session-page-notes",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "resource-page-references": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "resource",
+                "displayMetadata": {
+                  "displayName": "Resource",
+                  "pluralDisplayName": "Resources",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "HomePageReference",
+              "objectTypeRidOneSide": "HomeSessionResource",
+              "oneToManyLinkMetadata": {
+                "apiName": "pageReferences",
+                "displayMetadata": {
+                  "displayName": "PageReferences",
+                  "pluralDisplayName": "PageReferences",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "resourceId",
+                    "object": "HomeSessionResource"
+                  },
+                  "to": {
+                    "apiName": "resourceId",
+                    "object": "HomePageReference"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "resource-page-references",
           "status": {
             "type": "active",
             "active": {}

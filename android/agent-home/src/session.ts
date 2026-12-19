@@ -24,7 +24,7 @@ type Request = {
   state: string;
 };
 export type Turn = {
-  by: "me" | "assistant"; text: string; ref?: string;
+  by: "me" | "assistant"; text: string; ref?: string; page?: number;
   // Exact local excerpts for the answer inspector. Never projected, replayed or saved.
   generatedBy?: string;
   quotes?: import("./context.ts").SubmittedQuote[];
@@ -127,6 +127,11 @@ export function project(sessions: Session[], ports: Providers = {}) {
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
     })),
     HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, ...ref }) => ref)),
+    HomePageReference:sessions.flatMap(s=>s.turns.flatMap((t,i)=>{
+      const link=turnResource(s,i);
+      return link?.page ? [{referenceId:s.sessionId+"-p"+i,sessionId:s.sessionId,
+        resourceId:link.resourceId,page:link.page}] : [];
+    })),
     HomeInferenceRoute: sessions.map(s=>routeRow(s,ports.route)),
     HomeContextUse: sessions.flatMap(s => s.citations.map(use => ({...use,useId:use.stepId+"-"+use.slot}))),
     HomeLaunchObservation: sessions.flatMap(s=>s.steps.filter(r=>r.operation==="launch" &&
@@ -244,7 +249,7 @@ export function save(s: Session, apps: App[]) {
   );
 }
 export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
-    const say = (text: string, ref?: string) => { s.turns.push({ by: "assistant", text, ref }); };
+    const say = (text: string, ref?: string) => { s.turns.push(assistantTurn(s,text,ref)); };
     const r = launcherRpc(s, apps, {
       jsonrpc: "2.0",
       id: s.steps.length,
@@ -269,7 +274,7 @@ export function ask(s: Session, prompt: string, apps: App[], agenda: string[], c
   if (!s.saved && !s.turns.some((t) => t.by === "me")) s.title = Array.from(text).slice(0, 28).join("");
   s.turns.push({ by: "me", text });
   s.draft = "";
-  const say = (text: string, ref?: string) => { s.turns.push({ by: "assistant", text, ref }); };
+  const say = (text: string, ref?: string) => { s.turns.push(assistantTurn(s,text,ref)); };
   const list = appsFor(apps);
   if (!chosen && /^(最初|先頭|[0-9]+番目)のアプリを(調べて|表示|見せて)/.test(text)) {
     const index = Number(text.match(/^[0-9]+/)?.[0] ?? 1) - 1;
@@ -607,7 +612,7 @@ export function requestPageNote(s:Session, active:Session, id:string, target:str
     s.assets.at(-1)!.document={pages:doc.pages,index};
     note.file=save(s,[]);
     r.state="done";
-    s.turns.push({by:"assistant",text:note.label+" の "+note.page+" ページ目を開きました。",ref:note.browser},
+    s.turns.push({by:"assistant",text:note.label+" の "+note.page+" ページ目を開きました。",ref:note.browser,page:note.page},
       {by:"assistant",text:"このページのメモを作成しました。",ref:note.file});
     return true;
   };
@@ -625,7 +630,7 @@ function readSnapshot(s:Session,target:string) {
       const ref = add(s, "browser", pages[0].title, doc.uri, pages[0].body);
       s.assets.at(-1)!.document = { pages, index: 0 };
       read.state = "done";
-      s.turns.push({by:"assistant", text:"アプリから " + pages.length + " ページを読み込みました。", ref});
+      s.turns.push({by:"assistant", text:"アプリから " + pages.length + " ページを読み込みました。", ref,page:1});
       return true;
     } catch {
       s.turns.push({by:"assistant", text:"ページを取得できなかったか、会話が変わりました。"});
@@ -633,11 +638,41 @@ function readSnapshot(s:Session,target:string) {
     }
   };
 }
+// A reference points into an immutable page list, even as the tab moves.
+export function assistantTurn(s:Session,text:string,ref?:string):Turn {
+  const doc=ref ? s.assets.find(a=>a.sessionId===s.sessionId && a.resourceId===ref)?.document : undefined;
+  return {by:"assistant",text,ref,...(doc ? {page:doc.index+1} : {})};
+}
+export function turnResource(s:Session,index:number) {
+  const turn=s.turns[index];
+  if (!turn?.ref || turn.by!=="assistant") return;
+  const a=s.assets.find(a=>a.sessionId===s.sessionId && a.resourceId===turn.ref);
+  if (!a) return;
+  const page=turn.page;
+  const pinned=page===undefined ? undefined : a.document?.pages[page-1];
+  if (page!==undefined && (!Number.isInteger(page) || a.kind!=="browser" || !pinned)) return;
+  // Old snapshots only identified a tab. Never invent a historical page for them.
+  const title=pinned ? pinned.title+" · "+page+"ページ" : a.document ? "文書タブを開く" : a.title;
+  return {resourceId:a.resourceId,kind:a.kind,title,page};
+}
+export function openTurnResource(s:Session,active:Session,index:number) {
+  if (s!==active) return false;
+  const link=turnResource(s,index);
+  if (!link) return false;
+  if (link.page!==undefined) return showPage(s,link.resourceId,link.page-1);
+  s.selected=link.resourceId;
+  return true;
+}
 export function pageBy(s: Session, offset: 1 | -1) {
   const a = s.assets.find(a => a.resourceId === s.selected && a.kind === "browser");
+  return a?.document ? showPage(s,a.resourceId,a.document.index+offset) : false;
+}
+function showPage(s:Session,resourceId:string,index:number) {
+  const a=s.assets.find(a=>a.sessionId===s.sessionId && a.resourceId===resourceId && a.kind==="browser");
   if (!a?.document) return false;
-  const doc = a.document, index = doc.index + offset, page = doc.pages[index];
+  const doc=a.document,page=doc.pages[index];
   if (!page) return false;
+  s.selected=resourceId;
   doc.index = index;
   a.title = page.title;
   a.body = page.body;

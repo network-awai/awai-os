@@ -264,3 +264,21 @@ test("a single local session requires the note, page round trip, observed effect
     assert.equal(checkLocalSession(copy),false);
   }
 });
+
+import {continuity,exactLookup,checkReference} from "../design/experience-continuity.mts";
+test("reading an existing session and rejecting an unknown ID is distinct from restoring exact page links",()=>{
+ const {lookup,desktop,trace}=continuity;
+ assert.deepEqual(lookup.evidence.map(r=>[r.product,r.kind,r.outcome]),[
+   ["Orca","product","pass"],["Codex","product","pass"],["Awai","fixture","pass"]]);
+ assert.equal(lookup.product,"unknown");
+ assert.equal(desktop.product,"unknown");
+ assert.equal(desktop.fixture,"pass");
+ assert.equal(desktop.evidence.length,1);
+ assert.deepEqual(continuity.phone.evidence.map(r=>r.outcome),["blocked","pass","pass"]);
+ assert.equal(continuity.phone.product,"unknown");
+ for(const field of ["sameSession","hasHistory","missingRejected"])
+   assert.equal(exactLookup({sameSession:true,hasHistory:true,missingRejected:true,[field]:false}),false);
+ for(const change of [{processChanged:false},{sourceRemoved:false},{approved:false},{labels:[3,3]},
+   {visited:[3,3,3,2]},{counts:[2,3,2,2,2]},{noteMarker:""},{newApprovalPending:true}])
+   assert.equal(checkReference({...trace,...change}),false);
+});

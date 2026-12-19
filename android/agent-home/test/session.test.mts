@@ -993,3 +993,59 @@ test("the two measured Japanese command sets reduce to 12 distinct model prompts
   assert.equal(prompts[1],prompts[8]);
   assert.equal(prompts[2],prompts[9]);
 });
+
+import {openTurnResource,turnResource} from "../src/session.ts";
+import {HomePageReference} from "../src/ontology.ts";
+test("answer references keep their original document pages across navigation, rebinding and another save",async()=>{
+  const {s,approve}=prepareMemo();
+  assert.equal(approve()!(pages,s,apps),true);
+  const second=s.turns.findIndex(t=>t.page===2);
+  const file=second+1;
+  assert.equal(openTurnResource(s,s,second),true);
+  assert.equal(applyPlan(s,s,s.selected,"前のページに戻って","PREV",apps),"chat");
+  const first=s.turns.length-1;
+  assert.equal(s.turns[first].page,1);
+  assert.equal(turnResource(s,second)?.title,"次 · 2ページ");
+  const restored=restore(snapshot(s),"reopen")!;
+  assert.equal(restored.steps.length,0);
+  assert.equal(restored.assets.length,2);
+  assert.equal(restored.assets[0].document?.index,0);
+  assert.equal(openTurnResource(restored,s,second),false);
+  assert.equal(restored.assets[0].document?.index,0);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[restored]).fetch);
+  const rows=(await client(HomePageReference).fetchPage()).data;
+  assert.deepEqual(rows.map(r=>[r.sessionId,r.resourceId,r.page]),[["reopen","reopen-r0",2],["reopen","reopen-r0",1]]);
+  assert.ok(!JSON.stringify(rows).includes("private-"));
+  for (const i of [second,first,file,second]) assert.equal(openTurnResource(restored,restored,i),true);
+  assert.equal(restored.assets[0].body,"private-next");
+  assert.equal(restored.assets.length,2);
+  assert.deepEqual(restored.steps.map(step=>step.operation),["browse","browse","browse"]);
+  const again=restore(snapshot(restored),"again")!;
+  assert.equal(turnResource(again,first)?.page,1);
+  assert.equal(turnResource(again,second)?.resourceId,"again-r0");
+  assert.equal(again.steps.length,0);
+  assert.equal(openTurnResource(again,again,first),true);
+  assert.equal(again.assets[0].document?.index,0);
+});
+test("legacy document references open the existing tab without guessing a page and invalid references fail closed",()=>{
+  const s=create("tabs");
+  const launchStep=ask(s,launch,apps,[])!;
+  requestPages(s,launchStep.stepId,apps)!(pages,s);
+  const original=s.turns.length-1;
+  assert.equal(s.turns[original].page,1);
+  pageBy(s,1);
+  const raw=JSON.parse(snapshot(s));
+  for (const change of [{page:0},{page:-1},{page:null},{page:"1"},{page:3},{page:1.5},{index:-1},{by:"me"}]){
+    const broken=structuredClone(raw);
+    Object.assign(broken.turns[original],change);
+    assert.equal(restore(JSON.stringify(broken),"invalid"),null);
+  }
+  delete raw.turns[original].page;
+  const legacy=restore(JSON.stringify(raw),"legacy")!;
+  assert.equal(turnResource(legacy,original)?.title,"文書タブを開く");
+  assert.equal(openTurnResource(legacy,legacy,original),true);
+  assert.equal(legacy.assets[0].document?.index,1);
+  assert.equal(project([legacy]).HomePageReference.length,0);
+  legacy.assets[0].sessionId="foreign";
+  assert.equal(openTurnResource(legacy,legacy,original),false);
+});

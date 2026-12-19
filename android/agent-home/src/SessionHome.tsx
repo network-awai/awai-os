@@ -21,7 +21,7 @@ import {
   appsFor,
   observe,
   browse,
-  deviceRequest, pageBy, requestPages, requestScroll, isScroll,
+  deviceRequest, turnResource, openTurnResource, pageBy, requestPages, requestScroll, isScroll,
   type DeviceOperation,
   type DevicePort,
   type App,
@@ -612,7 +612,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <p>端末を確認しています…</p>
                   ) : null}
                   {s.turns.map((t, i) => {
-                    const a = s.assets.find((a) => a.resourceId === t.ref);
+                    const a = turnResource(s,i);
                     return (
                       <div key={i} className={"ms-line " + t.by}>
                         {t.by === "assistant" && <strong>Manimani</strong>}
@@ -627,10 +627,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         </details>}
                         {a && (
                           <button
-                            className="ms-ref"
+                            type="button" className="ms-ref" disabled={busy}
                             onClick={() => {
+                              if (busy || !openTurnResource(s,book.items[0],i)) return;
                               navigation.current?.abort();
-                              s.selected = a.resourceId;
                               setLog(false);
                               refresh();
                             }}

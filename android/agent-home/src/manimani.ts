@@ -1,6 +1,6 @@
 // A plan is a one-turn proposal. Only Home resolves package IDs. No prompt, file,
 // history, agenda, screenshot, or application list is concatenated into another turn.
-import { appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeScroll, type App, type Session } from "./session.ts";
+import { assistantTurn, appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeScroll, type App, type Session } from "./session.ts";
 
 import { scopedPrompt, agrees, refusesAction } from "../design/turn-policy.mts";
 const noteInstruction="最後の依頼から、ページ番号とアプリ名を抜き出し、例と同じ順序で1行だけ答えてください。名前は原文のまま。実行はしません。該当しなければ NONE と答えてください。\n依頼：BookShelf の7ページ目をメモにして\n回答：NOTE 7 BookShelf\n依頼：旅行案内の第5ページをノートに保存して\n回答：NOTE 5 旅行案内\n依頼：";
@@ -50,7 +50,7 @@ export function applyPlan(
   s: Session, active: Session, selected: string | undefined, input: string, result: string, apps: App[], screens: ReadonlySet<string> = new Set(),
   readable: ReadonlySet<string> = new Set()
 ): "apps" | "history" | "chat" | "pending" | "review" | "ignored" {
-  const say = (text: string, ref?: string) => s.turns.push({ by: "assistant", text, ref });
+  const say = (text: string, ref?: string) => s.turns.push(assistantTurn(s,text,ref));
   if (active !== s || selected !== s.selected) {
     say("会話またはタブが変わったため、操作を見送りました。");
     return "ignored";

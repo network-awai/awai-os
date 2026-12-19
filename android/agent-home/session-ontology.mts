@@ -205,3 +205,16 @@ export const pageNotes=defineLink({
   toMany:{object:pageNote,metadata:{apiName:"session"}},
   manyForeignKeyProperty:"sessionId",
 });
+
+export const pageReference=defineObject({
+  apiName:"HomePageReference",displayName:"Message page reference",pluralDisplayName:"Message page references",
+  description:"One-based page of a session-local app document when an answer was posted. No message content, text excerpt, external access or tool permission.",
+  primaryKeyPropertyApiName:"referenceId",titlePropertyApiName:"referenceId",
+  properties:{referenceId:string,sessionId:string,resourceId:string,page:{type:"integer"}},
+});
+export const pageReferences=defineLink({
+  apiName:"resource-page-references",
+  one:{object:resource,metadata:{apiName:"pageReferences"}},
+  toMany:{object:pageReference,metadata:{apiName:"resource"}},
+  manyForeignKeyProperty:"resourceId",
+});

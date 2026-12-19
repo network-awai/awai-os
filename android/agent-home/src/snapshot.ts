@@ -1,5 +1,5 @@
 import {siteFor,linkTarget} from "./web.ts";
-import { create, type Session, type Asset, type Turn } from "./session.ts";
+import { turnResource, create, type Session, type Asset, type Turn } from "./session.ts";
 
 // This module only accepts the native vault's authenticated output. It never takes
 // imported file content. References are rebound. No request, capability or grant survives.
@@ -8,7 +8,7 @@ export function snapshot(s: Session) {
   const index = (ref?: string) => assets.findIndex(a => a.resourceId === ref);
   return JSON.stringify({
     version: 1, title: s.title, selected: index(s.selected),
-    turns: s.turns.map(({by, text, ref}) => ({ by, text, index: index(ref) })),
+    turns: s.turns.map(({by, text, ref, page}) => ({ by, text, index: index(ref), page })),
     assets: assets.map(({kind, title, source, body, document, web}) => ({kind, title, source, body, document, web})),
   });
 }
@@ -40,7 +40,8 @@ export function restore(raw: string | null, id: string): Session | null {
     const ref = (i:number) => Number.isInteger(i) ? s.assets[i]?.resourceId : undefined;
     for (const t of data.turns as (Turn & {index:number})[]) {
       if (!["me","assistant"].includes(t.by) || typeof t.text !== "string") return null;
-      s.turns.push({by:t.by,text:t.text,ref:ref(t.index)});
+      s.turns.push({by:t.by,text:t.text,ref:ref(t.index),...(t.page===undefined?{}:{page:t.page})});
+      if (t.page!==undefined && !turnResource(s,s.turns.length-1)) return null;
     }
     s.selected = ref(data.selected);
     return s;
