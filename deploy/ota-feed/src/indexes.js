@@ -220,6 +220,25 @@ export const INDEXES = {
       "version": "24.0"
     }
   ],
-  "Generic_x86_64/1796450138": [],
+  "Generic_x86_64/1796450138": [
+    {
+      "awai_manifest": "ewogICJzY2hlbWEiOiAiYXdhaS5vcy5yZWxlYXNlLW1hbmlmZXN0LnYxIiwKICAia2luZCI6ICJwYy1hYi1vdGEiLAogICJ0YXJnZXQiOiAicGMteDg2XzY0IiwKICAia2V5SWQiOiAicmVsZWFzZS0yMDI2LTEyIiwKICAic291cmNlUmV2aXNpb24iOiAiZWQzNjkyZjg4YjEyMWQ5ZTAwNzA5MDcyMTAwYmZmODcyYWExMmIwNyIsCiAgImZpbGVzIjogewogICAgImY2Nzc1NjU1NTViMmRlMzVjMGNhODNkNWQxNGMyMWNkZDFkYjEwMzdiZjc5MGNkOWMxOTI3ZTc2NDM2ZjNhNGUuemlwIjogewogICAgICAiYnl0ZXMiOiAxMzE4ODg0ODUxLAogICAgICAic2hhMjU2IjogImY2Nzc1NjU1NTViMmRlMzVjMGNhODNkNWQxNGMyMWNkZDFkYjEwMzdiZjc5MGNkOWMxOTI3ZTc2NDM2ZjNhNGUiCiAgICB9CiAgfSwKICAicG9saWN5IjogewogICAgImRlZmVySG91cnMiOiAxNjgKICB9Cn0K",
+      "awai_manifest_signature": "EgdEC02Ya6v3UZX4+EdVI6HC8TgKcJRaxY8uxgobw12yMBHvTgLZPGp+5rk2KAXi4YOt6p4UkLY+rGBIf1IlAA==",
+      "datetime": 1796450143,
+      "files": [
+        {
+          "filename": "f677565555b2de35c0ca83d5d14c21cdd1db1037bf790cd9c1927e76436f3a4e.zip",
+          "os_patch_level": "2026-11-01",
+          "os_sdk_level": 37,
+          "ota_property_files": "payload_metadata.bin:4707:60255,payload.bin:4707:1318875871,payload_properties.txt:1318880636:155,apex_info.pb:2086:1894,care_map.pb:4027:633,metadata:69:711,metadata.pb:848:1190                        ",
+          "sha256": "f677565555b2de35c0ca83d5d14c21cdd1db1037bf790cd9c1927e76436f3a4e",
+          "size": 1318884851,
+          "url": "https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450143-os-ota/f677565555b2de35c0ca83d5d14c21cdd1db1037bf790cd9c1927e76436f3a4e.zip"
+        }
+      ],
+      "type": "UNOFFICIAL",
+      "version": "24.0"
+    }
+  ],
   "Generic_x86_64/1796450140": []
 };
