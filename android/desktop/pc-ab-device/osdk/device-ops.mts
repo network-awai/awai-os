@@ -426,9 +426,17 @@ export function countUpdaterNotifications(text: string): number {
  * source says so: idle only when the Updater runs no service (UpdaterService drives update_engine) and has no
  * notification posted (download, install, "restart to finish" all post one). Anything else stays unknown.
  */
+/**
+ * `dumpsys activity services org.lineageos.updater`: UpdaterService drives update_engine only as a foreground service;
+ * the Updater screen also starts it, not in the foreground (2026-12-19 on 138), which says nothing about update_engine.
+ */
+export function updaterServiceForeground(dump: string): boolean {
+  return /ServiceRecord\{[^}]*UpdaterService/.test(dump) && /isForeground=true/.test(dump);
+}
+
 export function deriveUpdateEngine(r: { published: string; updaterServiceRunning: boolean; updaterNotifications: number }): { status: string; source: string } {
   if (r.published) return { status: r.published, source: "property" };
-  if (r.updaterServiceRunning) return { status: "unknown", source: "indirect:updater-service-running" };
+  if (r.updaterServiceRunning) return { status: "unknown", source: "indirect:updater-service-foreground" };
   if (r.updaterNotifications > 0) return { status: "unknown", source: `indirect:updater-notifications=${r.updaterNotifications}` };
   return { status: "UPDATE_STATUS_IDLE", source: "indirect:no-updater-service,no-updater-notification" };
 }
@@ -603,7 +611,7 @@ export const adbPort: DevicePort = {
     const services = sh("dumpsys", "activity", "services", UPDATER_PACKAGE);
     const ue = deriveUpdateEngine({
       published: prop("sys.awai.update_engine.status"),
-      updaterServiceRunning: /ServiceRecord\{/.test(services),
+      updaterServiceRunning: updaterServiceForeground(services),
       updaterNotifications: countUpdaterNotifications(sh("dumpsys", "notification")),
     });
     return {
