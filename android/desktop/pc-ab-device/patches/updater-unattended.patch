@@ -24,6 +24,17 @@ index 2cbfcf9..82e86e5 100644
  prebuilt_etc {
      name: "default-permissions_org.lineageos.updater",
      system_ext_specific: true,
+diff --git a/app/org.lineageos.updater.xml b/app/org.lineageos.updater.xml
+--- a/app/org.lineageos.updater.xml
++++ b/app/org.lineageos.updater.xml
+@@ -9,6 +9,7 @@
+         <permission name="android.permission.MANAGE_USERS" />
+         <permission name="android.permission.REBOOT"/>
+         <permission name="android.permission.RECOVERY"/>
++        <permission name="android.permission.SCHEDULE_EXACT_ALARM"/>
+         <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>
+         <permission name="android.permission.WRITE_SECURE_SETTINGS"/>
+     </privapp-permissions>
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
 index 1cfa4d1..67e004b 100644
 --- a/app/src/main/AndroidManifest.xml
