@@ -23,7 +23,10 @@
           "kind": "wifi-adb",
           "availability": "unknown",
           "evidence": "observed",
-          "disabledBy": ["ethernet-plugged: on the user build Ethernet becomes the default network and Android stops Wireless debugging (adb-tls mDNS gone), observed 2026-12-19", "reboot: Wireless debugging may need turning on again after a reboot (hypothesis)"],
+          "disabledBy": [
+            "ethernet-plugged: on the user build Ethernet becomes the default network and Android stops Wireless debugging (adb-tls mDNS gone), observed 2026-12-19",
+            "reboot: Wireless debugging may need turning on again after a reboot (hypothesis)"
+          ],
           "restoredBy": "human-step:wireless-debugging-on (signal adb-mdns), then action adb-connect",
           "observedAt": "2026-12-19T06:00:00Z"
         },
@@ -31,23 +34,32 @@
           "kind": "wired-adb",
           "availability": "unavailable",
           "evidence": "observed",
-          "disabledBy": ["user-build: adbd does not listen on the wired LAN (10.10.10.x)"],
+          "disabledBy": [
+            "user-build: adbd does not listen on the wired LAN (10.10.10.x)"
+          ],
           "restoredBy": "none on a user build",
           "observedAt": "2026-12-19T06:00:00Z"
         },
         {
           "kind": "comet-hid",
-          "availability": "unavailable",
+          "availability": "unknown",
           "evidence": "observed",
-          "disabledBy": ["interactive-grant: the Comet Q GL-RMQ1 HID keyboard needs an approval the agent session cannot show"],
-          "restoredBy": "human-step:comet-hid-grant (owner approves HID in an interactive session)",
-          "observedAt": "2026-12-19T06:00:00Z"
+          "disabledBy": [
+            "comet-unreachable (glkvm.local)",
+            "hid-offline or keyboard offline in the kvmd hid event",
+            "mouse: usb_touch with an offset, so pointer input is never used (keyboard only)"
+          ],
+          "restoredBy": "function comet-info (kvm-pilot-keychain.py, Keychain credentials, no MCP HID gate); keyboard observed reliable 2026-12-19",
+          "observedAt": "2026-12-19T06:00:00Z",
+          "endpoint": "glkvm.local"
         },
         {
           "kind": "comet-atx",
           "availability": "unavailable",
           "evidence": "observed",
-          "disabledBy": ["atx.enabled=false on the Comet Q GL-RMQ1: no power or reset control"],
+          "disabledBy": [
+            "not wired: atx.enabled=false on the Comet Q GL-RMQ1, no power or reset control"
+          ],
           "restoredBy": "none until an ATX board is fitted",
           "observedAt": "2026-12-19T06:00:00Z"
         },
@@ -55,9 +67,26 @@
           "kind": "pxe",
           "availability": "unknown",
           "evidence": "observed",
-          "disabledBy": ["cable-out: PXE needs the LAN cable from the restart until the fleet server reports done (about 3 minutes)", "fleet-dnsmasq-down"],
+          "disabledBy": [
+            "cable-out: PXE needs the LAN cable from the restart until the fleet server reports done (about 3 minutes)",
+            "fleet-dnsmasq-down"
+          ],
           "restoredBy": "human-step:cable-in (signal dhcp-lease)",
           "observedAt": "2026-12-19T06:00:00Z"
+        }
+      ],
+      "testCredentials": [
+        {
+          "credentialRef": "7735hs-609cbf.test-pin",
+          "deviceId": "7735hs-609cbf",
+          "kind": "test-pin",
+          "procedures": [
+            "unlock-device",
+            "enable-wireless-debugging"
+          ],
+          "approvedBy": "owner",
+          "approvedOn": "2026-12-19",
+          "valueSource": "device-ops.mts TEST_CREDENTIAL_VALUES (owner-approved test PIN of a test unit; read only at send time)"
         }
       ]
     }

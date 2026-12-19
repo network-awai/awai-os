@@ -30,9 +30,16 @@ export const DEVICE_ACTION_NAMES = [
   "readback-device",
   "trigger-ota-check",
   "adb-connect",
+  "comet-wake",
+  "comet-key",
+  "comet-type",
+  "adb-key",
+  "adb-type",
+  "unlock-device",
+  "enable-wireless-debugging",
 ];
 /** The read-only Functions. */
-export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess"];
+export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns"];
 
 export const device = defineObject({
   apiName: "Device",
@@ -68,6 +75,8 @@ export const device = defineObject({
     /** df -k /data total, KiB (decimal string). */
     dataSizeKib: string,
     readbackAt: timestamp,
+    /** user 0 state from `dumpsys user` (RUNNING_LOCKED, RUNNING_UNLOCKED, ...). */
+    userState: string,
     notes: string,
   },
 });
@@ -156,11 +165,34 @@ export const deviceActionRun = defineObject({
     state: string,
     resultSummary: string,
     evidenceSha256: string,
+    /** JSON: procedure, keys, allowlisted text or a credential reference (never a credential value). */
+    parametersJson: string,
     policyVersion: string,
     issueKey: string,
     requiresOwner: boolean,
     at: timestamp,
     updatedAt: timestamp,
+  },
+});
+
+export const testCredential = defineObject({
+  apiName: "TestCredential",
+  displayName: "Test Credential",
+  pluralDisplayName: "Test Credentials",
+  description: "An owner-approved test credential of a device (for example a lock-screen test PIN), held by reference only. The value is never stored here, in receipts or in logs.",
+  primaryKeyPropertyApiName: "credentialRef",
+  titlePropertyApiName: "credentialRef",
+  properties: {
+    credentialRef: string,
+    deviceId: string,
+    /** test-pin */
+    kind: string,
+    /** JSON: procedures that may type it. */
+    procedures: string,
+    approvedBy: string,
+    approvedOn: string,
+    /** Where the executor reads the value at send time. */
+    valueSource: string,
   },
 });
 
@@ -172,3 +204,4 @@ export const recordHumanStep = defineCreateObjectAction({ objectType: humanStep,
 export const advanceHumanStep = defineModifyObjectAction({ objectType: humanStep, apiName: "advance-human-step", displayName: "Advance human step" });
 export const recordDeviceActionRun = defineCreateObjectAction({ objectType: deviceActionRun, apiName: "record-device-action-run", displayName: "Record device action run", primaryKeyOption: "userInput" });
 export const completeDeviceActionRun = defineModifyObjectAction({ objectType: deviceActionRun, apiName: "complete-device-action-run", displayName: "Complete device action run" });
+export const recordTestCredential = defineCreateObjectAction({ objectType: testCredential, apiName: "record-test-credential", displayName: "Record test credential", primaryKeyOption: "userInput" });

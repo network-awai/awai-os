@@ -151,14 +151,15 @@ const PRIMARY: Record<string, [string, string]> = {
   "advance-human-step": ["HumanStep", "stepId"],
   "record-device-action-run": ["DeviceActionRun", "runId"],
   "complete-device-action-run": ["DeviceActionRun", "runId"],
+  "record-test-credential": ["TestCredential", "credentialRef"],
 };
 const CREATES = new Set(["register-fleet-unit", "record-efi-artifact", "record-factory-image", "plan-fleet-operation",
   "apply-fleet-operation-transition", "record-fleet-install-step", "record-boot-observation",
-  "register-device", "record-control-path", "record-human-step", "record-device-action-run"]);
+  "register-device", "record-control-path", "record-human-step", "record-device-action-run", "record-test-credential"]);
 /** The ontology whose Actions these are (device-ops-ontology.mts). */
 export const DEVICE_OPS_ONTOLOGY = "awai-device-ops";
 const DEVICE_OPS_ACTIONS = new Set(["register-device", "update-device", "record-control-path", "update-control-path",
-  "record-human-step", "advance-human-step", "record-device-action-run", "complete-device-action-run"]);
+  "record-human-step", "advance-human-step", "record-device-action-run", "complete-device-action-run", "record-test-credential"]);
 /**
  * Fleet operation kinds that change a device's next boot. Owner directive 2026-12-19: they run only for a
  * DeviceActionRun admitted by device-ops.mts (VALIDATE_AND_EXECUTE with its control-path and human-step checks).
