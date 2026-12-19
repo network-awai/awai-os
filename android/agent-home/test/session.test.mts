@@ -183,3 +183,30 @@ test("no late turn, extra line, changed target or ambiguous label can dispatch",
   assert.equal(applyPlan(a,a,undefined,launch,"OPEN 予定\nBROWSE",apps),"ignored");
   assert.equal(a.steps.length,0);
 });
+
+import {requestPages, pageBy} from "../src/session.ts";
+const pages = JSON.stringify({uri:"ui://network.itonami.yotei/pages",pages:[
+  {title:"目次",body:"private-intro"},{title:"次",body:"private-next"}
+]});
+test("one approval loads a bounded signed APK snapshot, then NEXT and SAVE operate locally",()=>{
+  const s = create("read");
+  const r = ask(s,launch,apps,[])!;
+  const receive = requestPages(s,r.stepId,apps)!;
+  assert.ok(receive(pages,s));
+  assert.equal(receive(pages,s),false);
+  assert.equal(answer(s,r.stepId,true,apps,()=>assert.fail()),false);
+  assert.equal(applyPlan(s,s,s.selected,"次へ","NEXT",apps),"chat");
+  assert.equal(s.assets.at(-1)?.body,"private-next");
+  assert.equal(pageBy(s,1),false);
+  assert.equal(applyPlan(s,s,s.selected,"保存","SAVE",apps),"chat");
+  assert.match(s.assets.at(-1)!.body,/private-next/);
+  assert.ok(!JSON.stringify(project([s])).includes("private-"));
+});
+test("cross-package, oversized or late content never mounts",()=>{
+  for (const raw of [null,pages.replace("yotei","other"),"x".repeat(65537),pages]){
+    const s=create("read"),r=ask(s,launch,apps,[])!;
+    assert.equal(requestPages(s,r.stepId,apps)!(raw,raw===pages?create("other"):s),false);
+    assert.equal(s.assets.length,1);
+    assert.equal(s.steps.at(-1)!.state,"failed");
+  }
+});

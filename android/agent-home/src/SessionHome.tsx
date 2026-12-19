@@ -12,7 +12,7 @@ import {
   appsFor,
   observe,
   browse,
-  deviceRequest,
+  deviceRequest, pageBy, requestPages,
   type DeviceOperation,
   type DevicePort,
   type App,
@@ -24,6 +24,8 @@ import {
 declare global {
   interface Window {
     AwaiSession?: DevicePort;
+    AwaiAppPages?: { supports(name: string): boolean; read(name: string, id: string): void };
+    awaiPageResult?: (id: string, raw: string | null) => void;
     awaiSessionResult?: (id: string, value: string | null) => void;
   }
 }
@@ -98,6 +100,7 @@ function AvailableOperations({ sessionId }: { sessionId: string }) {
   );
 }
 const states: Record<string, string> = {
+  "read-requested": "ページの読み込みを依頼",
   pending: "確認待ち",
   expired: "期限切れ",
   denied: "取りやめ",
@@ -107,6 +110,7 @@ const states: Record<string, string> = {
   unavailable: "利用不可",
 };
 const ops: Record<string, string> = {
+  "read-pages": "アプリから読み込み",
   observe: "アプリと予定の確認",
   open: "文書を開く",
   save: "ファイルを書き出す",
@@ -139,6 +143,28 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const latestApps = useRef(apps);
   latestApps.current = apps;
   const [busy, setBusy] = useState(false);
+  const pagesPort = window.AwaiAppPages;
+  const pageApps = useMemo(() => new Set(apps.filter(a => pagesPort?.supports(a.appId)).map(a => a.appId)),
+    [pagesPort, query.data, tools.data]);
+  function readPages(stepId: string, target: string) {
+    if (!pagesPort || busy || !pageApps.has(target)) return;
+    const resolve = requestPages(s, stepId, apps);
+    if (!resolve) { refresh(); return; }
+    setBusy(true);
+    const id = crypto.randomUUID();
+    const timer = setTimeout(() => receive(id, null), 12000);
+    function receive(token: string, raw: string | null) {
+      if (id !== token) return;
+      clearTimeout(timer);
+      delete window.awaiPageResult;
+      resolve!(raw, book.items[0]);
+      setBusy(false);
+      refresh();
+    }
+    window.awaiPageResult = receive;
+    try { pagesPort.read(target, id); } catch { receive(id, null); }
+    refresh();
+  }
   function native(op: DeviceOperation, input = "") {
     if (!device || busy) return;
     setBusy(true);
@@ -179,10 +205,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         async () => "local",
         undefined,
         new HomeEngine({}, book.items, {
-          documents: !!device, itonami: turnAvailable, launcher: apps.length > 0,
+          documents: !!device, itonami: turnAvailable, launcher: apps.length > 0, pages: pageApps.size > 0,
         }).fetch
       ),
-    [rev, device, turnAvailable, apps.length]
+    [rev, device, turnAvailable, apps.length, pageApps.size]
   );
   const end = useRef<HTMLDivElement>(null),
     start = useRef(0);
@@ -439,6 +465,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     <div key={r.stepId} className="ms-confirm">
                       <strong>このアプリを開きますか？</strong>
                       <p>{r.target} · 今回のみ</p>
+                      {pageApps.has(r.target) && (
+                        <button disabled={busy} className="ms-read-pages" onClick={() => readPages(r.stepId, r.target)}>
+                          会話内で読む（今回のみ）
+                        </button>
+                      )}
                       {[false, true].map((allow) => (
                         <button
                           key={String(allow)}
@@ -561,7 +592,16 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                               <I k="file" />
                               メモに保存
                             </button>
-                            {asset.source === "awai://apps" ? (
+                            {asset.document ? (
+                              <>
+                                <div className="ms-paging">
+                                  <button disabled={!asset.document.index} onClick={() => {pageBy(s,-1);refresh();}}>前へ</button>
+                                  {asset.document.index + 1} / {asset.document.pages.length}
+                                  <button disabled={asset.document.index + 1 >= asset.document.pages.length} onClick={() => {pageBy(s,1);refresh();}}>次へ</button>
+                                </div>
+                                <pre>{asset.body}</pre>
+                              </>
+                            ) : asset.source === "awai://apps" ? (
                               apps.map((a) => (
                                 <button
                                   className="ms-item"

@@ -298,3 +298,6 @@
 }
 .ms-capabilities summary{cursor:pointer;padding:14px 0;color:var(--blue);font-weight:600}
 .ms-capabilities[open]{margin-bottom:16px}
+.ms .ms-read-pages{background:var(--blue);color:var(--onPrimary,white)}
+.ms-paging{display:flex;align-items:center;justify-content:space-between;margin:12px 0}
+.ms-paging button:disabled{opacity:.55}

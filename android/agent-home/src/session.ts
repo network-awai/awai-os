@@ -8,6 +8,7 @@ export type Asset = {
   title: string;
   source: string;
   body: string;
+  document?: { pages: {title: string; body: string}[]; index: number };
 };
 type Request = {
   expiresAt?: number;
@@ -108,7 +109,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       lifetime: "webview",
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
     })),
-    HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, ...ref }) => ref)),
+    HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, ...ref }) => ref)),
     HomeSessionStep: sessions.flatMap((s) => s.steps.map((r) => ({ ...r }))),
   };
 }
@@ -340,7 +341,7 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
   return { id, resolve, record };
 }
 
-export type Providers = { documents?: boolean; itonami?: boolean; launcher?: boolean };
+export type Providers = { documents?: boolean; itonami?: boolean; launcher?: boolean; pages?: boolean };
 function capabilities(s: Session, ports: Providers) {
   const rows = [
     ["home", "会話・画面の切り替え", "Awai Home", "local", "local", "webview"],
@@ -350,7 +351,7 @@ function capabilities(s: Session, ports: Providers) {
     ["launch", "アプリの起動依頼", "Android", ports.launcher ? "request" : "offline", "each-operation", "single-use"],
     ["documents", "ファイルの読み書き", "Android", ports.documents ? "request" : "offline", "system-picker", "single-use"],
     ["turn", "質問を送る", "営 · Manimani", ports.itonami ? "request" : "offline", "each-operation", "single-use"],
-    ["app-tools", "アプリ内の操作", "MCP Apps", "offline", "each-operation", "single-use"],
+    ["app-tools", "アプリのページを読む", "MCP", ports.pages ? "request" : "offline", "each-operation", "single-use"],
     ["screen", "ほかの画面の操作", "営", "offline", "each-operation", "single-use"],
     ["web", "ウェブの閲覧", "ブラウザ", "offline", "each-operation", "single-use"],
     ["background", "バックグラウンドでの情報収集", "Manimani", "offline", "each-operation", "single-use"],
@@ -359,4 +360,50 @@ function capabilities(s: Session, ports: Providers) {
     capabilityId: s.sessionId + ":" + operation, sessionId: s.sessionId, operation,
     title, provider, readiness, consent, lifetime,
   }));
+}
+
+// A pages permission reads one bounded document. Following a link in the
+// returned snapshot never invokes the provider again.
+export function requestPages(s: Session, id: string, apps: App[]) {
+  const r = s.steps.find(x => x.stepId === id && x.sessionId === s.sessionId && x.operation === "launch" && x.state === "pending");
+  if (!r) return;
+  r.state = "expired";
+  if (!r.expiresAt || r.expiresAt <= Date.now()) return;
+  r.state = "unavailable";
+  if (!appsFor(apps).some(a => a.appId === r.target)) return;
+  r.state = "read-requested";
+  const read = step(s, "read-pages", r.target, "pending");
+  const selected = s.selected;
+  return (raw: string | null, active: Session) => {
+    if (read.state !== "pending") return false;
+    read.state = "failed";
+    try {
+      if (!raw || raw.length > 65536 || active !== s || s.selected !== selected) throw Error();
+      const doc = JSON.parse(raw);
+      if (doc.uri !== "ui://" + r.target + "/pages" || !Array.isArray(doc.pages) ||
+          doc.pages.length < 1 || doc.pages.length > 12 || !doc.pages.every((p: Record<string, unknown>) =>
+            p && typeof p.title === "string" && p.title.length > 0 && p.title.length <= 80 &&
+            typeof p.body === "string" && p.body.length <= 8192)) throw Error();
+      const pages = doc.pages.map(({title, body}: {title: string; body: string}) => ({title, body}));
+      const ref = add(s, "browser", pages[0].title, doc.uri, pages[0].body);
+      s.assets.at(-1)!.document = { pages, index: 0 };
+      read.state = "done";
+      s.turns.push({by:"assistant", text:"アプリから " + pages.length + " ページを読み込みました。", ref});
+      return true;
+    } catch {
+      s.turns.push({by:"assistant", text:"ページを取得できなかったか、会話が変わりました。"});
+      return false;
+    }
+  };
+}
+export function pageBy(s: Session, offset: 1 | -1) {
+  const a = s.assets.find(a => a.resourceId === s.selected && a.kind === "browser");
+  if (!a?.document) return false;
+  const doc = a.document, index = doc.index + offset, page = doc.pages[index];
+  if (!page) return false;
+  doc.index = index;
+  a.title = page.title;
+  a.body = page.body;
+  step(s, "browse", a.source + "#" + (index+1));
+  return true;
 }

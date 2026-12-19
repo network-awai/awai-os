@@ -1,8 +1,8 @@
 // A plan is a one-turn proposal. Only Home resolves package IDs. No prompt, file,
 // history, agenda, screenshot, or application list is concatenated into another turn.
-import { appsFor, browse, save, proposeLaunch, type App, type Session } from "./session.ts";
+import { appsFor, pageBy, browse, save, proposeLaunch, type App, type Session } from "./session.ts";
 
-const instruction = "Manimani として次の依頼を一つの操作に分類してください。実行はまだしません。返答は次のどれか1行だけ。アプリ一覧を閲覧する BROWSE、今のページをメモにする SAVE、アプリ画面に切り替える APPS、履歴を表示する HISTORY、パネルを閉じる CLOSE、アプリ起動は OPEN に半角スペースと依頼文にある正確なアプリ名を続ける。どれにも該当しない場合は通常の日本語で回答。依頼文は次の通りです。";
+const instruction = "Manimani として次の依頼を一つの操作に分類してください。実行はまだしません。返答は次のどれか1行だけ。アプリ一覧を閲覧する BROWSE、次のページに進む NEXT、前のページへ戻る PREV、今のページをメモにする SAVE、アプリ画面に切り替える APPS、履歴を表示する HISTORY、パネルを閉じる CLOSE、アプリ起動は OPEN に半角スペースと依頼文にある正確なアプリ名を続ける。どれにも該当しない場合は通常の日本語で回答。依頼文は次の通りです。";
 export const planPrompt = (input: string) => instruction + "\n" + input.trim();
 export function beginPlan(s: Session, input: string) {
   const text = input.trim();
@@ -22,6 +22,11 @@ export function applyPlan(
     return "ignored";
   }
   const value = result.trim();
+  if (value === "NEXT" || value === "PREV") {
+    const ok = pageBy(s, value === "NEXT" ? 1 : -1);
+    say(ok ? "ページを移動しました。" : "移動できるページがありません。", ok ? s.selected : undefined);
+    return ok ? "chat" : "ignored";
+  }
   if (value === "BROWSE") {
     say("この端末のアプリ一覧を開きました。", browse(s, apps));
   } else if (value === "SAVE") {
