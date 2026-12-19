@@ -74,6 +74,7 @@ public abstract class HostActivity extends Activity {
     private android.os.LocaleList shownLocales;
     protected volatile boolean installing;
     protected abstract String mode();
+    protected void attachSessionInterface(WebView view) {}
     protected boolean requiresAccountPreferences(String action, int stage, boolean pc) { return false; }
     protected void showAccountPreferences(Runnable afterSave) {}
     @Override public void onCreate(Bundle saved) {
@@ -167,6 +168,7 @@ public abstract class HostActivity extends Activity {
         }
         startKikenSaitoDeltaPull();
         web.addJavascriptInterface(new Bridge(), "AwaiHost");
+        attachSessionInterface(web);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {

@@ -4,10 +4,28 @@ import { OsdkProvider, useOsdkObjects } from "@osdk/react";
 import { AgentHome, type HomeActions } from "./AgentHome.tsx";
 import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID, type HostSnapshot } from "./engine.ts";
 import { HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeAgendaEvent } from "./ontology.ts";
-import { create, answer, ask, appsFor, observe, browse, save, type App, type Session } from "./session.ts";
+import {
+  create,
+  answer,
+  ask,
+  appsFor,
+  observe,
+  browse,
+  deviceRequest,
+  type DeviceOperation,
+  type DevicePort,
+  type App,
+  type Session,
+} from "./session.ts";
 
 // Volatile while the unlocked Home renderer lives. No cross-origin, native or web storage.
 // Host refresh and the Android Apps page can remount the React root.
+declare global {
+  interface Window {
+    AwaiSession?: DevicePort;
+    awaiSessionResult?: (id: string, value: string | null) => void;
+  }
+}
 const book = { items: [create("home-1")], next: 2 };
 const row = (q: any) => (q.data ?? []) as Record<string, string>[];
 const paths = {
@@ -58,6 +76,7 @@ function History({ onSelect, selected }: { onSelect: (id: string) => void; selec
 }
 const states: Record<string, string> = {
   pending: "確認待ち",
+  expired: "期限切れ",
   denied: "取りやめ",
   failed: "失敗",
   dispatched: "起動を依頼",
@@ -66,6 +85,9 @@ const states: Record<string, string> = {
 };
 const ops: Record<string, string> = {
   observe: "アプリと予定の確認",
+  open: "文書を開く",
+  save: "ファイルを書き出す",
+  turn: "営に質問",
   browse: "ページを表示",
   write: "メモ作成",
   launch: "アプリ起動",
@@ -75,7 +97,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const query = useOsdkObjects(HomeApp),
     tools = useOsdkObjects(HomeAppTool),
     pages = row(useOsdkObjects(HomePage));
-  const agenda = row(useOsdkObjects(HomeAgendaEvent))
+  const agenda = [...row(useOsdkObjects(HomeAgendaEvent))]
     .sort((a, b) => a.at.localeCompare(b.at))
     .map((a) => a.title);
   const permitted = new Set(row(tools).map((a) => a.appId));
@@ -88,6 +110,29 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const s = book.items[0],
     asset = s.assets.find((a) => a.resourceId === s.selected);
   const refresh = () => render((i) => i + 1);
+  const device = window.AwaiSession;
+  const turnAvailable = device?.supportsTurn() === true;
+  const [busy, setBusy] = useState(false);
+  function native(op: DeviceOperation, input = "") {
+    if (!device || busy) return;
+    setBusy(true);
+    const request = deviceRequest(s, op, input, (id) => device.request(id, op, input));
+    if (request.record.state !== "pending") {
+      setBusy(false);
+      refresh();
+      return;
+    }
+    const timeout = window.setTimeout(() => receive(request.id, null), 180000);
+    function receive(id: string, value: string | null) {
+      if (!request.resolve(id, value)) return;
+      clearTimeout(timeout);
+      delete window.awaiSessionResult;
+      setBusy(false);
+      refresh();
+    }
+    window.awaiSessionResult = receive;
+    refresh();
+  }
   const sessions = useMemo(
     () =>
       createClient(
@@ -127,23 +172,26 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   useEffect(() => {
     const w = window as any;
     const back = () => {
+      if (page === "apps") {
+        go("chat");
+        return true;
+      }
       if (menu || log || asset) {
         close();
         return true;
       }
-      if (page !== "chat") {
-        go("chat");
-        return true;
-      }
+
       return false;
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") back();
     };
     w.awaiSessionBack = back;
+    w.awaiSessionHome = () => go("chat");
     window.addEventListener("keydown", key);
     return () => {
       delete w.awaiSessionBack;
+      delete w.awaiSessionHome;
       window.removeEventListener("keydown", key);
     };
   });
@@ -158,14 +206,30 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     refresh();
   }
   function send(text: string, app?: App) {
-    if (!text.trim()) return;
+    if (!text.trim() || busy) return;
+    if (!app && /^(アプリ画面|アプリの画面|ホームのアプリ)を(開いて|表示)/.test(text.trim())) {
+      s.turns.push({ by: "me", text }, { by: "assistant", text: "アプリ画面を表示しました。" });
+      s.draft = "";
+      setDraft("");
+      go("apps");
+      refresh();
+      return;
+    }
     const result = ask(s, text, apps, agenda, app);
-    if (result === false)
+    if (result === false && turnAvailable) native("turn", text.trim());
+    else if (result === false)
       s.turns.push({
         by: "assistant",
         text: "営の会話サービスに接続していません。端末内ではアプリの検索・起動、予定の確認、メモの作成ができます。",
       });
     setDraft("");
+    if (
+      result &&
+      typeof result === "object" &&
+      result.state === "pending" &&
+      matchMedia("(max-width:1199px)").matches
+    )
+      s.selected = undefined;
     setLog(false);
     refresh();
   }
@@ -180,8 +244,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       else go("apps");
     }
   }
-  const selected = log || !!asset;
-  const pending = s.steps.filter((r) => r.state === "pending");
+
+  const pending = s.steps.filter((r) => r.state === "pending" && r.operation === "launch");
+  useEffect(() => {
+    if (!pending.length) return;
+    const id = setTimeout(() => {
+      for (const r of pending)
+        if (r.expiresAt && r.expiresAt <= Date.now()) answer(s, r.stepId, false, apps, actions.launch);
+      refresh();
+    }, Math.max(0, (pending[0].expiresAt ?? Date.now()) - Date.now()) + 20);
+    return () => clearTimeout(id);
+  }, [s.sessionId, pending.length]);
   const provider = apps.find((a) => a.appId === "network.itonami.app");
   return (
     <div className="ms" onTouchStart={(e) => (start.current = e.touches[0].clientX)} onTouchEnd={swipe}>
@@ -243,7 +316,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
               refresh();
             }}
           />{" "}
-          端末内の変化を知らせる
+          変更時に一覧をまとめる
         </label>
         <small>履歴は Home の終了時に消えます</small>
       </aside>
@@ -367,6 +440,16 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     send(draft);
                   }}
                 >
+                  {device && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => native("open")}
+                      aria-label="端末のテキストファイルを開く"
+                    >
+                      <I k="plus" />
+                    </button>
+                  )}
                   <input
                     value={draft}
                     enterKeyHint="send"
@@ -378,14 +461,20 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     aria-label="メッセージ"
                     placeholder="Manimani に頼む"
                   />
-                  <button disabled={!draft.trim() || !loaded} aria-label="送信">
+                  <button disabled={!draft.trim() || !loaded || busy} aria-label="送信">
                     <I k="arrow" />
                   </button>
                 </form>
-                <small>端末内の操作のみ · 営の会話サービスは未接続</small>
+                <small role="status">
+                  {busy
+                    ? "Android での確認を待っています…"
+                    : turnAvailable
+                    ? "営 · 質問ごとに端末で確認します"
+                    : "端末内の操作のみ · 営の会話サービスは未接続"}
+                </small>
               </footer>
             </section>
-            {selected && (
+            {(log || asset) && (
               <article>
                 <header>
                   <strong>
@@ -454,7 +543,18 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                             )}
                           </>
                         ) : (
-                          <pre>{asset.body}</pre>
+                          <>
+                            {asset.kind === "file" && device && (
+                              <button
+                                className="ms-save"
+                                disabled={busy}
+                                onClick={() => native("save", asset.body)}
+                              >
+                                端末に書き出す
+                              </button>
+                            )}
+                            <pre>{asset.body}</pre>
+                          </>
                         )}
                       </>
                     )}

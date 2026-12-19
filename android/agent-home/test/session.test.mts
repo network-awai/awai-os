@@ -9,7 +9,7 @@ const apps = [{ label: "予定", appId: "network.itonami.yotei" }],
 test("local operation approval is session scoped and single-use", () => {
   const a = create("a"),
     b = create("b");
-  const id = ask(a, launch, apps, [])!.stepId;
+  ask(a, launch, apps, []); const id = a.steps[0].stepId;
   const log: string[] = [];
   for (const [s, ok] of [
     [b, false],
@@ -26,7 +26,7 @@ test("local operation approval is session scoped and single-use", () => {
 test("refusals, uninstalled and paused apps cannot launch", () => {
   for (const list of [apps, [], [{ ...apps[0], paused: "true" }]]) {
     const s = create("a");
-    const id = ask(s, launch, apps, [])!.stepId;
+    ask(s, launch, apps, []); const id = s.steps[0].stepId;
     let calls = 0;
     answer(s, id, list !== apps, list, () => calls++);
     assert.equal(calls, 0);
@@ -66,4 +66,64 @@ test("SDK session and file projections carry no messages or file contents", asyn
     [HomeAppTool, 1],
   ] as const)
     assert.equal((await client(obj).fetchPage()).data.length, n);
+});
+
+import { deviceRequest } from "../src/session.ts";
+test("late Android delivery stays with its owner and a reply never dispatches another tool", () => {
+  const a = create("a"),
+    b = create("b");
+  const r = deviceRequest(a, "turn", "private-turn", () => {});
+  assert.equal(r.resolve("foreign", "not ours"), false);
+  assert.ok(r.resolve(r.id, "予定を開いて"));
+  assert.equal(a.steps.length, 1);
+  assert.equal(b.turns.length, 0);
+  assert.equal(r.resolve(r.id, "duplicate"), false);
+  const file = deviceRequest(a, "open", "", () => {});
+  file.resolve(file.id, "private-file");
+  assert.equal(a.assets[0].body, "private-file");
+  assert.equal(b.assets.length, 0);
+  assert.ok(!JSON.stringify(project([a, b])).includes("private-"));
+});
+test("refused document and malformed export do not report success", () => {
+  const s = create("session");
+  const r = deviceRequest(s, "save", "only here", () => {});
+  r.resolve(r.id, "bad");
+  assert.equal(r.record.state, "unavailable");
+  assert.equal(
+    deviceRequest(s, "open", "", () => {
+      throw Error();
+    }).record.state,
+    "unavailable"
+  );
+  assert.equal(s.assets.length, 0);
+});
+test("expired app requests cannot launch and changes create a local note without stealing focus", () => {
+  const s = create("a");
+  observe(s, apps, []);
+  ask(s, launch, apps, []);
+  const req = s.steps.find((x) => x.operation === "launch")!;
+  req.expiresAt = 1;
+  let n = 0;
+  assert.equal(
+    answer(s, req.stepId, true, apps, () => n++),
+    false
+  );
+  assert.equal(n, 0);
+  const selected = s.selected;
+  observe(s, [], []);
+  observe(s, apps, []);
+  assert.equal(s.assets.filter((a) => a.kind === "file").length, 2);
+  assert.equal(s.selected, selected);
+});
+test("browser history never resolves pages from a different conversation", () => {
+  const s = create("a"),
+    b = create("b");
+  ask(s, "アプリ一覧", apps, []);
+  const id = s.selected;
+  ask(s, "先頭のアプリを調べて", apps, []);
+  assert.notEqual(s.selected, id);
+  ask(s, "前のページ", apps, []);
+  assert.equal(s.selected, id);
+  ask(b, "前のページ", apps, []);
+  assert.equal(b.selected, undefined);
 });

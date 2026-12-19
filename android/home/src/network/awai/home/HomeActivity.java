@@ -4,6 +4,18 @@ import org.json.JSONObject;
 
 public final class HomeActivity extends network.awai.platform.HostActivity {
     private AccountPreferences preferences;
+    private SessionBridge session;
+    @Override protected void attachSessionInterface(android.webkit.WebView view) {
+        session = new SessionBridge(this, view);
+        view.addJavascriptInterface(session, "AwaiSession");
+    }
+    @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
+        if (session == null || !session.receive(request, result, data)) super.onActivityResult(request, result, data);
+    }
+    @Override protected void onDestroy() {
+        if (session != null) session.close();
+        super.onDestroy();
+    }
 
     @Override protected String mode(){return "home";}
 

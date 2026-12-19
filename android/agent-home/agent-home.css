@@ -214,7 +214,7 @@
 }
 
 /* Session-first Home. Scope styles to the mounted workspace, never to setup or Store. */
-.ms{--ink:var(--text,#152338);--hint:var(--muted,#54637a);--blue:var(--primary,#204fa4);--paper:var(--surface,#fff);--tint:color-mix(in srgb,var(--blue) 9%,var(--paper));--fog:color-mix(in srgb,var(--blue) 3%,var(--paper));--line:color-mix(in srgb,var(--ink) 13%,var(--paper));position:fixed;inset:0;display:grid;grid-template-columns:84px clamp(235px,19vw,316px) minmax(0,1fr);isolation:isolate;overflow:hidden;background:var(--paper);color:var(--ink);font:16px/1.6 "Noto Sans JP",sans-serif;letter-spacing:.01em;text-align:start}
+.ms{--ink:var(--text,#152338);--hint:var(--muted,#54637a);--blue:var(--primary,#204fa4);--paper:var(--background,#fff);--tint:color-mix(in srgb,var(--blue) 9%,var(--paper));--fog:color-mix(in srgb,var(--blue) 3%,var(--paper));--line:color-mix(in srgb,var(--ink) 13%,var(--paper));position:fixed;inset:0;display:grid;grid-template-columns:84px clamp(235px,19vw,316px) minmax(0,1fr);isolation:isolate;overflow:hidden;background:var(--paper);color:var(--ink);font:16px/1.6 "Noto Sans JP",sans-serif;letter-spacing:.01em;text-align:start}
 .ms *{box-sizing:border-box;min-inline-size:0}
 .ms :is(button,input){font:inherit;color:inherit;letter-spacing:inherit}
 .ms button{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:14px;cursor:pointer;min-height:46px;padding:9px 15px;background:transparent;font-weight:550;line-height:1.45;box-shadow:none;white-space:normal}
@@ -265,7 +265,7 @@
 .ms-tabs button{white-space:nowrap;flex:none;font-size:14px}
 .ms footer{padding-block:14px 20px}
 .ms footer small{text-align:center;margin-top:10px}
-.ms form{display:flex;align-items:center;background:var(--fog);border-radius:23px;padding:12px;border:1px solid var(--line);box-shadow:0 6px 28px #19345c0c}
+.ms form{display:flex;flex-direction:row;gap:6px;align-items:center;background:var(--fog);border-radius:23px;padding:12px;border:1px solid var(--line);box-shadow:0 6px 28px #19345c0c}
 .ms form input{flex:1;background:none;border:none;padding:8px 12px;font-size:17px}
 .ms form button,.ms-confirm button:last-child{background:var(--blue);color:var(--onPrimary,white);border-radius:25px}
 .ms form button:disabled{background:var(--tint);color:var(--blue)}

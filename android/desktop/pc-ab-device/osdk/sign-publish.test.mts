@@ -503,3 +503,17 @@ test("workerProbe: the boot report route must answer a GET with 405 and allow: P
   assert.equal((await workerProbe(old, probe)).matches, false);
   assert.equal((await workerProbe(live, probe)).url, "https://ota.awai.network/v1/report");
 });
+
+test("home.build-unsigned fixes the guarded Home arguments without invoking help outside the action", async () => {
+  const sys = fakeSys();
+  const ctx = {sys, audit:new Audit(tmp()), repo:REPO_ROOT};
+  const check = (args:string[])=>validate(ctx,"script",{spec:"home.build-unsigned",build:"1796450143",args:JSON.stringify(args)});
+  const args=["--unsigned-home","--skip-cljs","--version","26"];
+  const valid=await check(args);
+  assert.equal(valid.decision,"allow-validate-only",valid.reasons.join(","));
+  assert.deepEqual((valid.facts.guard as {argv:string[]}).argv,args);
+  for(const bad of [args.slice(1),[...args,"--release"],[...args,"--java","/tmp"],[...args,"--out","/tmp"],[...args,"extra"],[...args.slice(0,-1),"-1"]]){
+    assert.equal((await check(bad)).decision,"fail-closed-block");
+  }
+  assert.equal(sys.calls.some(c=>c.includes("--help")),false);
+});

@@ -1,0 +1,120 @@
+package network.awai.home;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import android.view.WindowManager;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
+
+/** Only the packaged Home document. No ambient file access, arbitrary destinations or durable URI grants. */
+public final class SessionBridge {
+    private static final String ITONAMI="network.itonami.app";
+    private static final int TURN=4534, OPEN=4535, SAVE=4536;
+    private final Activity owner;
+    private final WebView view;
+    private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private String pending, bytes;
+    private int code;
+    private boolean destroyed;
+    private static final String ORIGIN="https://appassets.androidplatform.net";
+    SessionBridge(Activity owner,WebView view) { this.owner=owner; this.view=view; }
+
+    private boolean trusted() {
+        try {
+            PackageManager pm=owner.getPackageManager();
+            return pm.checkSignatures(owner.getPackageName(),ITONAMI)==PackageManager.SIGNATURE_MATCH &&
+                turn().resolveActivityInfo(pm,0)!=null;
+        } catch(RuntimeException e) { return false; }
+    }
+    private Intent turn() {
+        return new Intent("awai.manimani.turn.v1").setClassName(ITONAMI,ITONAMI+".ManimaniTurnActivity");
+    }
+    private boolean local() {
+        return !destroyed && !owner.isFinishing() && (ORIGIN+"/awai/index.html").equals(view.getUrl());
+    }
+    @JavascriptInterface public boolean supportsTurn() { return trusted(); }
+    @JavascriptInterface public void request(String id,String operation,String input) {
+        if (id==null || !id.matches("[a-f0-9-]{36}") || input==null || input.length()>65536) return;
+        owner.runOnUiThread(()->{
+            if (!local()) return;
+            if (!owner.hasWindowFocus()) { post(id,null); return; }
+            if (pending!=null) { post(id,null); return; }
+            pending=id;
+            try {
+                if ("turn".equals(operation) && trusted() && !input.trim().isEmpty() &&
+                    input.getBytes(StandardCharsets.UTF_8).length<=6144) {
+                    code=TURN;
+                    AlertDialog dialog=new AlertDialog.Builder(owner).setTitle("営の Manimani に渡しますか？")
+                        .setMessage("今回の質問だけを端末内で処理します。履歴やファイルは渡しません。\n\n"+input)
+                        .setNegativeButton("やめる",(d,w)->finish(null)).setOnCancelListener(d->finish(null))
+                        .setPositiveButton("今回のみ",(d,w)->{
+                            if (!local() || !id.equals(pending) || !trusted()) { finish(null); return; }
+                            try { owner.startActivityForResult(turn().putExtra("requestId",id).putExtra("prompt",input),TURN); }
+                            catch(RuntimeException unavailable) { finish(null); }
+                        }).create();
+                    dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    dialog.show();
+                } else if ("open".equals(operation) || "save".equals(operation)) {
+                    code="open".equals(operation)?OPEN:SAVE;
+                    Intent f=new Intent(code==OPEN?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType(code==OPEN?"text/*":"text/markdown")
+                        .putExtra(Intent.EXTRA_LOCAL_ONLY,true);
+                    if(code==SAVE){bytes=input; f.putExtra(Intent.EXTRA_TITLE,"Awai.md");}
+                    owner.startActivityForResult(f,code);
+                } else finish(null);
+            } catch(RuntimeException unavailable) { finish(null); }
+        });
+    }
+    boolean receive(int request,int result,Intent data) {
+        if (pending==null || request!=code) return false;
+        try {
+            if(result!=Activity.RESULT_OK || data==null){ finish(null);return true; }
+            if(code==TURN){
+                String reply=data.getStringExtra("text");
+                finish(trusted() && "awai.manimani.reply.v1".equals(data.getAction()) &&
+                    pending.equals(data.getStringExtra("requestId")) && reply!=null &&
+                    reply.getBytes(StandardCharsets.UTF_8).length<=65536 ? reply : null);
+                return true;
+            }
+            final Uri uri=data.getData();
+            if(uri==null || !"content".equals(uri.getScheme())) { finish(null);return true; }
+            final String write=bytes;
+            io.execute(()->{
+                try {
+                    if(write==null) {
+                        byte[] buf=new byte[65537]; int total=0;
+                        try(InputStream in=owner.getContentResolver().openInputStream(uri)){
+                            while(total<buf.length){int n=in.read(buf,total,buf.length-total);if(n<=0)break;total+=n;}
+                        }
+                        final String text=total<buf.length?new String(buf,0,total,StandardCharsets.UTF_8):null;
+                        owner.runOnUiThread(()->finish(text));
+                    } else {
+                        try(OutputStream out=owner.getContentResolver().openOutputStream(uri,"wt")){
+                            out.write(write.getBytes(StandardCharsets.UTF_8));
+                        }
+                        owner.runOnUiThread(()->finish("saved"));
+                    }
+                } catch(Exception failure){owner.runOnUiThread(()->finish(null));}
+            });
+        } catch(RuntimeException invalid){ finish(null); }
+        return true;
+    }
+    private void post(String id,String text) {
+        if (local()) view.evaluateJavascript("window.awaiSessionResult?.("+JSONObject.quote(id)+","+
+            (text==null?"null":JSONObject.quote(text))+")",null);
+    }
+    private void finish(String text) {
+        if (pending!=null) post(pending,text);
+        pending=null; bytes=null; code=0;
+    }
+    void close() { destroyed=true; pending=null; bytes=null;io.shutdownNow();view.removeJavascriptInterface("AwaiSession"); }
+}
