@@ -7,10 +7,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, BUILD_ACTIONS, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, trackedScripts, validate, type BuildOpsContext,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
+import { TARGET_FILES_ENTRY_PY } from "./build-recipes.mts";
 
 const hex = (b: string | Buffer) => createHash("sha256").update(b).digest("hex");
 const REV = "0".repeat(40);
@@ -242,4 +243,66 @@ open(os.path.join(d, "launcher.log"), "w").write("VIRTUAL_DEVICE_BOOT_COMPLETED\
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.runtimeRemoved, true);
   assert.equal(existsSync(path.join(shm, "awai-build-t1")), false);
+});
+
+test("recipe Actions: fixed argv steps, no shell; the receipt binds the steps and the scripts they name", async () => {
+  const steps: unknown[] = [];
+  const c = ctx({ runStep: (s) => { steps.push(s); return "built\n"; } });
+  const v = await validate(c, "build-tcg2-probe", { gblCheckout: "/w/gbl", out: "/w/out" });
+  assert.equal(v.decision, "allow-execute");
+  assert.ok(v.implementationSha256.steps && v.implementationSha256["android/desktop/mainline-generic/efi/tcg2-probe.c"]);
+  const r = await execute(c, v.runId, v.receipt, "AWAI-1336");
+  assert.equal(r.state, "done");
+  assert.equal(steps.length, 5);
+  const link = steps[4] as { argv: string[] };
+  assert.equal(link.argv[0], "lld-link");
+  assert.ok(link.argv.includes("/out:/w/out/BOOTX64.EFI"));
+  // Optional groups and {...args}: args are plain strings only, never a signing argument.
+  const a = await validate(ctx(), "shirohan-build", { args: JSON.stringify(["--out", ".agent-output/shirohan-build"]) });
+  assert.equal(a.decision, "allow-execute");
+  for (const bad of [["--keystore", "/x"], ["--storepass=x"], ["$(id)"], ["../../etc"], ["a;b"], ["/dev/sda"]]) {
+    const b = await validate(ctx(), "shirohan-build", { args: JSON.stringify(bad) });
+    assert.equal(b.decision, "fail-closed-block", JSON.stringify(bad));
+  }
+});
+
+test("a failing recipe step stops the run and records failed", async () => {
+  let n = 0;
+  const c = ctx({ runStep: () => { n += 1; if (n === 2) throw new Error("exit 1"); return "ok"; } });
+  const v = await validate(c, "lineage-source-sync", { source: "/w/src" });
+  const r = await execute(c, v.runId, v.receipt, "AWAI-1336");
+  assert.equal(r.state, "failed");
+  assert.equal(n, 2);
+});
+
+test("run-tests and recipe Functions run read-only steps and record nothing", async () => {
+  const seen: string[][] = [];
+  const c = ctx({ runStep: (s) => { seen.push(s.argv); return s.argv.includes("-c") ? '{"sha256":"x"}' : "ok\n"; } });
+  const deps = { writer: c.writer, runStep: c.runStep, runner: c.runner };
+  assert.deepEqual(await cli(["function", "run-tests", "--param", "suite=bootanimation"], deps), { ok: true, steps: 1, stdoutTail: "ok\n" });
+  assert.equal(seen[0][0], "python3");
+  await assert.rejects(cli(["function", "run-tests", "--param", "suite=nope"], deps), /INVALID_ARGUMENT|suite/);
+  await assert.rejects(cli(["function", "run-tests", "--param", "suite=installer-shots"], deps), /missing-param:out/);
+  assert.deepEqual(await cli(["function", "target-files-entry", "--param", "targetFiles=/w/tf.zip", "--param", "entry=SYSTEM/build.prop"], deps), { sha256: "x" });
+  assert.equal(c.writer.journal.lines().length, 0);
+});
+
+test("target-files-entry program reads one entry", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "tf-entry-"));
+  const zip = path.join(dir, "tf.zip");
+  execFileSync("python3", ["-I", "-c", "import sys,zipfile\nwith zipfile.ZipFile(sys.argv[1],'w') as z: z.writestr('SYSTEM/build.prop','ro.a=1\\nro.b=2\\n')", zip]);
+  const out = JSON.parse(execFileSync("python3", ["-I", "-c", TARGET_FILES_ENTRY_PY, zip, "SYSTEM/build.prop", "ro.b"], { encoding: "utf8" }));
+  assert.deepEqual(out.lines, ["ro.b=2"]);
+  assert.equal(out.sha256, hex("ro.a=1\nro.b=2\n"));
+});
+
+test("build-installer-usb ships and records every installer payload file", () => {
+  for (const f of INSTALLER_PAYLOAD) assert.ok(existsSync(path.join(REPO_ROOT, f)), f);
+  const spec = BUILD_ACTIONS["build-installer-usb"];
+  assert.equal(spec.impl.kind, "hosted");
+  if (spec.impl.kind === "hosted") assert.deepEqual(spec.impl.input({ dryRun: "true" }).payload, INSTALLER_PAYLOAD);
+  // Every on-device entry point build-overlay.py copies is in the payload list.
+  const overlay = readFileSync(path.join(REPO_ROOT, "android/desktop/pc-ab-device/installer/build-overlay.py"), "utf8");
+  const files = JSON.parse(overlay.match(/INSTALLER_FILES = (\[[^\]]*\])/)![1].replace(/'/g, '"')) as string[];
+  for (const f of files) assert.ok(INSTALLER_PAYLOAD.includes(`android/desktop/pc-ab-device/installer/${f}`), f);
 });

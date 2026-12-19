@@ -3,7 +3,7 @@
 `m target-files-package` is the input for release signing (`sign_target_files_apks`) and for OTA packages.
 On `lineage_Generic_x86_64` it failed while packing `vendor_boot`:
 
-```
+```text
 mkbootimg: ValueError: --vendor_boot not compatible with given header version
 ```
 

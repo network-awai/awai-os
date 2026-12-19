@@ -5,16 +5,20 @@ AOSP API 35 arm64 system image, Android SDK, Node, and the owning shell's locked
 `npm ci` dependencies:
 
 ```sh
-node --test android/test/emulator-scope.test.mjs
-npm run test:inference --prefix otehon/shell
-node android/test/run-auth-emulator.mjs --apk=/absolute/path/to/itonami-arm64.apk
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=android-test
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action auth-emulator-run \
+  --param 'args=["--apk=/absolute/path/to/itonami-arm64.apk"]'
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 To include the actual local inference UI (no human authentication), supply the
 previously built provider APK and public pinned GGUF already present locally:
 
 ```sh
-node android/test/run-auth-emulator.mjs --apk=/absolute/itonami-arm64.apk --provider=/absolute/murakumo-arm64.apk --model=/absolute/Qwen3-0.6B-Q8_0.gguf
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action auth-emulator-run \
+  --param 'args=["--apk=/absolute/itonami-arm64.apk","--provider=/absolute/murakumo-arm64.apk","--model=/absolute/Qwen3-0.6B-Q8_0.gguf"]'
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 This seeds only the public model fixture into the disposable provider's private
@@ -75,10 +79,13 @@ Actions stays disabled. The bounded Android lane runs on a reviewed Mac using
 its already installed SDK35 image, NDK27, JDK21, Rust, Python, Clojure and Node:
 
 ```sh
-JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
-ANDROID_HOME=/Users/junkawasaki/Library/Android/sdk \
-ANDROID_NDK_HOME=/Users/junkawasaki/Library/Android/sdk/ndk/27.0.12077973 \
-node ci/android/run.mjs --revision=FULL_EXPECTED_COMMIT --model=/absolute/Qwen3-0.6B-Q8_0.gguf
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action android-lane-run \
+  --param revision=FULL_EXPECTED_COMMIT \
+  --param model=/absolute/Qwen3-0.6B-Q8_0.gguf \
+  --param javaHome=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
+  --param androidHome=/Users/junkawasaki/Library/Android/sdk \
+  --param ndkHome=/Users/junkawasaki/Library/Android/sdk/ndk/27.0.12077973
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 The controller refuses an incorrect revision or dirty source. It installs locked

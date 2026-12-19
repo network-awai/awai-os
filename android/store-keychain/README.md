@@ -19,8 +19,10 @@ with them goes through `evaluateKeystoreSignedRelease`.
 Build the signer once, to a fixed path. The keychain's access list names the program that created the keys,
 so a rebuilt binary has to be approved again on the host:
 
-```
-swiftc -O -o ~/.local/libexec/awai-store-keychain android/store-keychain/AwaiStoreKeychain.swift
+```sh
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action build-store-keychain \
+  --param out=$HOME/.local/libexec/awai-store-keychain
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 | Task | Command |

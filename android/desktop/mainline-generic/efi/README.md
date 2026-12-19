@@ -6,7 +6,9 @@ Boot Services registrar, whole-disk GPT reader and EFI protocol tables
 on top of GBL's `5faf20c56ea31105be0e40dbc0c860d0e20e5ed2`.
 
 ```sh
-python3 -I stage_pinned_gbl.py "$GBL_CHECKOUT"
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action stage-pinned-gbl \
+  --param gblCheckout=/abs/gbl
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 node android/desktop/pc-ab-device/osdk/gates.mts plan efi-check-host -- "$GBL_CHECKOUT" "$RUSTC" "$TASK_OUTPUT"
 # then: node android/desktop/pc-ab-device/osdk/gates.mts run efi-check-host --receipt <receiptDigest from plan> -- <the same arguments>
 ```
@@ -42,7 +44,11 @@ node ../../pc-ab-device/osdk/sign-publish.mts validate --action script --spec re
     --nv-plan "$NV_PLAN" --vbmeta-info "$VERIFIED_VBMETA_INFO" \
     --factory-seed "$FACTORY_BOOT_STATE_SEED" --output "$PRODUCT_PROFILE_C"
 node ../../pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
-python3 -I stage_pinned_gbl.py "$GBL_CHECKOUT" "$PRODUCT_PROFILE_C" "$PRODUCT_PROFILE_SHA256"
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action stage-pinned-gbl \
+  --param gblCheckout=/abs/gbl \
+  --param profile=/abs/product-profile.c \
+  --param profileSha256=PRODUCT_PROFILE_SHA256
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 Record the generated C digest before staging. Use the collision-checked TPM
@@ -119,18 +125,11 @@ keeps the result on the console until reboot.
 Build with Clang, LLD and the headers from the pinned GBL checkout.
 
 ```sh
-gbl="$GBL_CHECKOUT/gbl"
-for source in tcg2-probe.c tpm-nv-rollback.c tpm-nv-tcg2.c "$gbl/efi/awai/gbl-efi-boot-services.c"; do
-  name=${source##*/}
-  clang --target=x86_64-unknown-windows -std=c2x -ffreestanding \
-    -fno-stack-protector -O2 -Wall -Wextra -Werror \
-    -I "$gbl/libefi_types/include" -I "$gbl/efi/awai" \
-    -c "$source" -o "$TASK_OUTPUT/${name%.c}.obj"
-done
-lld-link /subsystem:efi_application /entry:efi_main /nodefaultlib \
-  /out:"$TASK_OUTPUT/BOOTX64.EFI" "$TASK_OUTPUT/tcg2-probe.obj" \
-  "$TASK_OUTPUT/tpm-nv-rollback.obj" "$TASK_OUTPUT/tpm-nv-tcg2.obj" \
-  "$TASK_OUTPUT/gbl-efi-boot-services.obj"
+# compiles the three probe sources and GBL's boot-services shim with clang, then links BOOTX64.EFI with lld-link
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action build-tcg2-probe \
+  --param gblCheckout=/abs/gbl \
+  --param out=/abs/task-output
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 For an isolated QEMU check, put the resulting file in a disposable FAT
@@ -465,9 +464,11 @@ the firmware and Android BootControl read the same bytes. The seeder creates
 a new 1 MiB raw image and refuses to overwrite an existing image.
 
 ```sh
-cc -std=c11 -Wall -Wextra -Werror -I "$GBL_CHECKOUT/gbl/efi/awai" \
-  boot-state-record.c seed-boot-state.c -o "$TASK_OUTPUT/seed-boot-state"
-"$TASK_OUTPUT/seed-boot-state" "$FACTORY_GRUBENV" "$TASK_OUTPUT/awai_boot_state.img"
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action seed-boot-state \
+  --param gblCheckout=/abs/gbl \
+  --param out=/abs/task-output \
+  --param factoryGrubenv=/abs/factory-grubenv
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 Record the seed's SHA-256 and supply the seed and digest to the

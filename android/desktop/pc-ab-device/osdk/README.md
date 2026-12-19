@@ -5,7 +5,8 @@
 ```bash
 pnpm install
 pnpm compile                      # ontology.mts -> ontology.json
-ONTOLOGY_OSDK_MODE=off pnpm test
+export ONTOLOGY_OSDK_MODE=off
+pnpm test
 ```
 
 ## Device operations only through Actions and Functions (codex:device-ops-ontology)
@@ -88,6 +89,14 @@ node build-ops.mts function coverage                         # before/after of e
   `compose-rc-factory`, `qemu-boot-check`, `installer-vm-check`, `apply-source-patches`, ...) plans and runs the
   fleet-ops kind of the same name. A local Action (`gen-device-json`, `gen-installer-autorun`, `gen-efi-profile`,
   `axml-home-priority`, `pc-firmware-prepare`) runs one repo script with `python3 -I` and validated arguments.
+- Recipes (`build-recipes.mts`) are the README command blocks of the build area as Actions and Functions:
+  app builders (Store / Home builds are the `sign-publish.mts` spec `store.build`), Lineage source sync, the EFI
+  pieces, the Awai VM launcher, `awai-pc-install` on an image file; a signing argument is refused. Each is a fixed list of argv steps with `{param}` values and an `args` JSON array of plain
+  arguments, run in order without a shell; the receipt binds the steps and the SHA-256 of every repo file they
+  name. `function run-tests --param suite=NAME` runs one named test suite (`pc-ab-device`, `installer`,
+  `provider-host`, `android-domain`, ...).
+- `build-installer-usb` checks that every on-device installer file (`INSTALLER_PAYLOAD`: `start.sh`, `gui.py`,
+  `core.py`, ...) is in the shipped tree and records its SHA-256; the unit runs them from the medium.
 - Refused: any parameter that names key material (`op://`, `.pk8`, keystores) or a block device, an Updater feed
   outside `https://ota.awai.network/v1/pc/pilot/`, an unknown parameter, `..` in a path, and an execute whose
   receipt is stale (parameters, script or pinned tree changed) or older than 30 minutes. Nothing here signs,
@@ -179,9 +188,10 @@ node fleet-ops.mts run --operation <id> --approval <reference> --gate <bot-execu
 Until the resident Yataverse server carries `awai-7735hs-fleet` (AWAI-4331), run it on a local loopback server. `local-server.mts` starts Yataverse's own server (`src/osdk/server.mts`) with this folder's `ontology.json`, through Yataverse's maker IR loader, on 127.0.0.1 only, with no synthetic rows:
 
 ```bash
-AWAI_FLEET_YATAVERSE=<app-itonami-yataverse checkout with node_modules> pnpm serve --data <absolute dir> --port 8790
+export AWAI_FLEET_YATAVERSE=<app-itonami-yataverse checkout with node_modules>
+pnpm serve --data <absolute dir> --port 8790
 YATAVERSE_OSDK_URL=http://127.0.0.1:8790 YATAVERSE_OSDK_TOKEN="$(cat <dir>/token)" ONTOLOGY_OSDK_MODE=require node fleet-ops.mts ...
-AWAI_FLEET_YATAVERSE=<checkout> pnpm test:e2e
+pnpm test:e2e                     # AWAI_FLEET_YATAVERSE as above
 ```
 
 The token is `YATAVERSE_OSDK_TOKEN`, or one generated into `<dir>/token` (mode 0600) on the first start. It is never printed. `fleet-ops.e2e.test.mts` checks two things through `@osdk/client`:

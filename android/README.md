@@ -26,11 +26,10 @@ To run Awai OS on an emulator, a PC or a phone, start with [BOOT.md](BOOT.md).
 Installed macOS SDK prerequisites: platform37.0, build-tools36.1.0, OpenJDK27.0.1, Clojure CLI1.12.5.1654. The shared compiler dependencies are pinned in `client/deps.edn` (Clojure1.12.1/ClojureScript1.12.145). Local Babashka1.12.218 tests are additional evidence, not a fallback.
 
 ```sh
-bb -cp android/contracts/src:android/contracts/test -m itonami.store.domain-test
-cd android/client
-clojure -M:build
-cd ../..
-node --test android/tests/domain.test.mjs
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=android-domain
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action store-client-cljs
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec store.build -- \
   --version 1 --skip-cljs
 node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"

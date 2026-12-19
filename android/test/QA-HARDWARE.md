@@ -18,8 +18,11 @@ the exact production device-key/verifier modules inside the verified QA process.
 Prepare native libraries/UI from the owning source as for normal builds, then:
 
 ```sh
-node android/test/prepare-qa.mjs --target=aarch64
-node android/test/prepare-qa.mjs --target=x86_64
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action prepare-qa \
+  --param target=aarch64
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action prepare-qa \
+  --param target=x86_64
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 Each prints a `QA_MANIFEST` path. JDK21, Android SDK/NDK27 and installed locked
