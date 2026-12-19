@@ -130,6 +130,16 @@ node gates.mts ci bengoshi                                                  # bo
 - `runsOn` says where a gate can run. Gates for a Nix, KVM or Android SDK host run on demand there;
   GitHub Actions is disabled for this repository, so the workflows only record the same gate calls.
 
+## Host operations (host-ops.mts, item 1336, script-wrapping)
+
+`host-ops.mts` reaches the operator programs of the persistence and PXE install route
+(`android/desktop/persistence`), the LAN netboot, and a few repository and SDK tools that no other
+module owns, with the same engine as `gates.mts`: `plan <op> -- <program arguments>` (VALIDATE_ONLY,
+receipt over the argv and the program digests), then `run <op> --receipt <digest> -- <same arguments>`.
+`list` shows each operation, whether it is an action or a read-only verifier, and where it runs. The
+initrd programs (`netboot/init.sh`, `init-install.sh`, `stream-boot-log.sh`) are payload operations:
+the host never runs them, and `plan` reports their digests.
+
 ## How a change is made
 
 1. `fleet-ops.mts` checks the action locally: primary keys, argument patterns, the operation state machine (`planned → admitted → running → done|failed`, `refused`), sequence numbers.

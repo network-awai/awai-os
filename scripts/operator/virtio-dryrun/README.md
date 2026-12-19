@@ -91,10 +91,15 @@ mode, source and pins and record the mode before building.
 ## Render the Job
 
 ```sh
+# host-ops.mts: plan prints the receipt digest; run needs it. The environment passes through to the script.
+H=android/desktop/pc-ab-device/osdk/host-ops.mts
+node "$H" plan virtio-dryrun-build-inside
+node "$H" plan virtio-dryrun-job
+
 # dry-run (prints only); apps mode is required
 DRY_RUN=1 RELEASE_TYPE=userdebug AWAI_WITHOUT_APPS=1 \
   AWAI_FEED_URL=https://feed.example/ota.json \
-  bash scripts/operator/virtio-dryrun/build-inside.sh
+  node "$H" run virtio-dryrun-build-inside --receipt "$BUILD_INSIDE_RECEIPT"
 
 DRY_RUN=1 RELEASE_TYPE=user \
   AWAI_VKE_NODE_POOL="$POOL" AWAI_POOL_LABEL="$RUN_LABEL" \
@@ -103,11 +108,11 @@ DRY_RUN=1 RELEASE_TYPE=user \
   AWAI_HOME_APK_SHA256="$HOME_FILE_SHA256" AWAI_STORE_APK_SHA256="$STORE_FILE_SHA256" \
   AWAI_HOME_EXPECTED_SIGNER_SHA256="$HOME_CERT_SHA256" \
   AWAI_STORE_EXPECTED_SIGNER_SHA256="$STORE_CERT_SHA256" \
-  bash scripts/operator/virtio-dryrun/virtio-job.sh > /tmp/job.json
+  node "$H" run virtio-dryrun-job --receipt "$JOB_RECEIPT" > /tmp/job.json
 ```
 
-`KIT_URL`/`KIT_SHA256`: kit tarball built by
-`scripts/operator/virtio-dryrun/make-kit.sh <commit>` (`git archive`).
+`KIT_URL`/`KIT_SHA256`: kit tarball built by the `virtio-dryrun-make-kit`
+operation of `host-ops.mts` (`plan virtio-dryrun-make-kit -- <commit>`, then `run`; `git archive`).
 Contents: `scripts/operator/virtio-dryrun/`,
 `android/desktop/manifest/pinned-manifest.xml`, `pc-ab-device/patches/`
 (all repo patches) and the five apply tools (`apply.py`,
