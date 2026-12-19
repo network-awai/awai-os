@@ -47,3 +47,16 @@ test("same-time failure dominates a pass in either order, invalid scopes cannot 
   assert.throws(()=>evaluate([row],{environment:"",revision:"test"}));
   assert.throws(()=>evaluate([{...row,environment:" "}]));
 });
+
+import {outcome,proactive} from "../design/experience-proactive.mts";
+test("a forced job alone, an incomplete stop check or duplicate receipt cannot pass proactive acceptance",()=>{
+  const {trace,scenario}=proactive;
+  assert.equal(outcome(trace.slice(0,3)),"blocked");
+  assert.equal(outcome(trace.slice(0,-1)),"blocked");
+  assert.equal(outcome(trace.map(s=>({...s,verified:s.stage!=="scoped-report"}))),"fail");
+  assert.throws(()=>outcome(trace.map((s,i)=>i===4?{...s,run:trace[2].run}:s)));
+  assert.throws(()=>outcome(trace.slice(1)));
+  assert.equal(scenario.fixture,"pass");
+  assert.equal(scenario.product,"unknown");
+  assert.deepEqual(scenario.evidence.filter(r=>r.kind==="reference").map(r=>r.product),["Codex","Orca"]);
+});
