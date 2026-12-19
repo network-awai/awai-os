@@ -135,6 +135,21 @@ export const PROCEDURES: Record<string, Procedure> = {
     effect: "read-only", targets: ANY_ADB, purpose: "Agent access LeaseOverlayService state (no keys, codes or addresses)",
     steps: (_p, t) => [adbS(t, "shell", "dumpsys", "activity", "service", "network.awai.agentaccess/.LeaseOverlayService")],
   },
+  "accessibility-state": {
+    effect: "read-only", targets: ANY_ADB, purpose: "Enabled accessibility services and the accessibility master switch (readback for enable-accessibility-service)",
+    steps: (_p, t) => [
+      adbS(t, "shell", "settings", "get", "secure", "enabled_accessibility_services"),
+      adbS(t, "shell", "settings", "get", "secure", "accessibility_enabled"),
+      adbS(t, "shell", "dumpsys", "accessibility"),
+    ],
+  },
+  "record-audio-state": {
+    effect: "read-only", targets: ANY_ADB, purpose: "RECORD_AUDIO runtime permission and app-op state of network.itonami.app (readback for grant-record-audio)",
+    steps: (_p, t) => [
+      adbS(t, "shell", "dumpsys", "package", "network.itonami.app"),
+      adbS(t, "shell", "cmd", "appops", "get", "network.itonami.app", "RECORD_AUDIO"),
+    ],
+  },
   "nearby-probe-log": {
     effect: "read-only", targets: ANY_ADB, purpose: "The nearby probe's AwaiProbe log lines (logcat dump, not a stream)",
     steps: (_p, t) => [adbS(t, "logcat", "-d", "-s", "AwaiProbe:I")],
@@ -154,6 +169,21 @@ export const PROCEDURES: Record<string, Procedure> = {
   "store-install-permission": {
     effect: "state-changing", targets: ANY_ADB, purpose: "Allow REQUEST_INSTALL_PACKAGES for network.awai.store (runbook §7 step 1)",
     steps: (_p, t) => [adbS(t, "shell", "appops", "set", "network.awai.store", "REQUEST_INSTALL_PACKAGES", "allow")],
+  },
+  "enable-accessibility-service": {
+    effect: "state-changing", targets: ANY_ADB, purpose: "Enable exactly this accessibility service (AWAI-4477: network.itonami.app/.ScreenNavigationService on the 7735HS)",
+    params: { service: { re: /^[a-z0-9.]+\/[A-Za-z0-9_.$]+$/, required: true, allowed: ["network.itonami.app/.ScreenNavigationService"] } },
+    steps: (p, t) => [
+      adbS(t, "shell", "settings", "put", "secure", "enabled_accessibility_services", p.service),
+      adbS(t, "shell", "settings", "put", "secure", "accessibility_enabled", "1"),
+    ],
+  },
+  "grant-record-audio": {
+    effect: "state-changing", targets: ANY_ADB, purpose: "Grant RECORD_AUDIO to network.itonami.app and set its RECORD_AUDIO app-op to allow (AWAI-4477 real-microphone acceptance)",
+    steps: (_p, t) => [
+      adbS(t, "shell", "pm", "grant", "network.itonami.app", "android.permission.RECORD_AUDIO"),
+      adbS(t, "shell", "cmd", "appops", "set", "network.itonami.app", "RECORD_AUDIO", "allow"),
+    ],
   },
   "device-ontology-sdk-fetch": {
     effect: "state-changing", targets: ["host"], purpose: "Fetch the pinned Kotoba DeviceAppClient and WrongType sources into .agent-output/sdk and check the client's SHA-256",

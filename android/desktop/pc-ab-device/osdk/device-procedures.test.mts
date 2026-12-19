@@ -205,3 +205,31 @@ test("fleet server: start is an Action (detached, fixed argv, no shell); status,
   assert.deepEqual(calls[calls.length - 1].env, { PROBE_ROOT: "/tmp/fake-tree" });
   assert.throws(() => runFunction({ port: fakePort([]) }, "probe-unit-tree", undefined, undefined, {}), /missing-param:probe-root/);
 });
+
+test("AWAI-4477 acceptance helpers: accessibility and RECORD_AUDIO are fixed Actions with readback Functions", async () => {
+  const w = writer();
+  const calls: Step[] = [];
+  const ctx = { writer: w, port: fakePort(calls), now: () => at(0), history: w.dir };
+  const service = "network.itonami.app/.ScreenNavigationService";
+  const v = await validate(ctx, "enable-accessibility-service", "emulator-5554", undefined, { service }, { runId: "acc-1" });
+  assert.equal(v.decision, "allow-validate-only");
+  const done = await execute(ctx, "acc-1", v.receipt, "owner:item-1317");
+  assert.equal(done.state, "done");
+  assert.deepEqual(calls[0].args, ["-s", "emulator-5554", "shell", "settings", "put", "secure", "enabled_accessibility_services", service]);
+  assert.deepEqual(calls[1].args, ["-s", "emulator-5554", "shell", "settings", "put", "secure", "accessibility_enabled", "1"]);
+  const bad = await validate(ctx, "enable-accessibility-service", "emulator-5554", undefined, { service: "com.evil/.X" });
+  assert.match(bad.reasons.join(","), /param-not-allowed:service/);
+
+  const v2 = await validate(ctx, "grant-record-audio", "emulator-5554", undefined, {}, { runId: "mic-1" });
+  assert.equal(v2.decision, "allow-validate-only");
+  const done2 = await execute(ctx, "mic-1", v2.receipt, "owner:item-1317");
+  assert.equal(done2.state, "done");
+  assert.deepEqual(calls[2].args, ["-s", "emulator-5554", "shell", "pm", "grant", "network.itonami.app", "android.permission.RECORD_AUDIO"]);
+  assert.deepEqual(calls[3].args, ["-s", "emulator-5554", "shell", "cmd", "appops", "set", "network.itonami.app", "RECORD_AUDIO", "allow"]);
+
+  const st = runFunction({ port: fakePort(calls) }, "accessibility-state", "emulator-5554", undefined, {});
+  assert.equal(st.ok, true);
+  assert.deepEqual(calls[4].args, ["-s", "emulator-5554", "shell", "settings", "get", "secure", "enabled_accessibility_services"]);
+  const mic = runFunction({ port: fakePort(calls) }, "record-audio-state", "emulator-5554", undefined, {});
+  assert.equal(mic.ok, true);
+});
