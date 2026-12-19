@@ -6524,6 +6524,296 @@
           "type": "v2",
           "v2": {}
         }
+      },
+      "HomePageNote": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "One reviewed app read, page selection and volatile Markdown note. Completed rows link both resources. No prompt, content or durable grant.",
+            "displayName": "App page note",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "App page notes",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "stepId"
+          ],
+          "propertyTypes": {
+            "stepId": {
+              "apiName": "stepId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "sessionId": {
+              "apiName": "sessionId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "packageId": {
+              "apiName": "packageId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "page": {
+              "apiName": "page",
+              "displayMetadata": {
+                "displayName": "Page",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "state": {
+              "apiName": "state",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "browserId": {
+              "apiName": "browserId",
+              "displayMetadata": {
+                "displayName": "BrowserId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "fileId": {
+              "apiName": "fileId",
+              "displayMetadata": {
+                "displayName": "FileId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "packageId",
+          "apiName": "HomePageNote",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "HomePageNote",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "HomePageNote",
+                "propertyMapping": {
+                  "stepId": {
+                    "type": "column",
+                    "column": "stepId"
+                  },
+                  "sessionId": {
+                    "type": "column",
+                    "column": "sessionId"
+                  },
+                  "packageId": {
+                    "type": "column",
+                    "column": "packageId"
+                  },
+                  "page": {
+                    "type": "column",
+                    "column": "page"
+                  },
+                  "state": {
+                    "type": "column",
+                    "column": "state"
+                  },
+                  "browserId": {
+                    "type": "column",
+                    "column": "browserId"
+                  },
+                  "fileId": {
+                    "type": "column",
+                    "column": "fileId"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
       }
     },
     "sharedPropertyTypes": {},
@@ -7328,6 +7618,60 @@
             }
           },
           "id": "session-inference-results",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "session-page-notes": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "session",
+                "displayMetadata": {
+                  "displayName": "Session",
+                  "pluralDisplayName": "Sessions",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "HomePageNote",
+              "objectTypeRidOneSide": "HomeSession",
+              "oneToManyLinkMetadata": {
+                "apiName": "pageNotes",
+                "displayMetadata": {
+                  "displayName": "PageNotes",
+                  "pluralDisplayName": "PageNotes",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "sessionId",
+                    "object": "HomeSession"
+                  },
+                  "to": {
+                    "apiName": "sessionId",
+                    "object": "HomePageNote"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "session-page-notes",
           "status": {
             "type": "active",
             "active": {}

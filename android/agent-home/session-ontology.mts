@@ -191,3 +191,17 @@ export const inferenceResults=defineLink({
   toMany:{object:inferenceResult,metadata:{apiName:"session"}},
   manyForeignKeyProperty:"sessionId",
 });
+
+export const pageNote=defineObject({
+  apiName:"HomePageNote",displayName:"App page note",pluralDisplayName:"App page notes",
+  description:"One reviewed app read, page selection and volatile Markdown note. Completed rows link both resources. No prompt, content or durable grant.",
+  primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"packageId",
+  properties:{stepId:string,sessionId:string,packageId:string,page:{type:"integer"},state:string,
+    browserId:{type:"string",nullable:true},fileId:{type:"string",nullable:true}},
+});
+export const pageNotes=defineLink({
+  apiName:"session-page-notes",
+  one:{object:session,metadata:{apiName:"pageNotes"}},
+  toMany:{object:pageNote,metadata:{apiName:"session"}},
+  manyForeignKeyProperty:"sessionId",
+});

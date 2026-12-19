@@ -1,9 +1,16 @@
 // A plan is a one-turn proposal. Only Home resolves package IDs. No prompt, file,
 // history, agenda, screenshot, or application list is concatenated into another turn.
-import { appsFor, pageBy, browse, save, proposeLaunch, proposeScroll, type App, type Session } from "./session.ts";
+import { appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeScroll, type App, type Session } from "./session.ts";
 
 const instruction = "Manimani として次の依頼を一つの操作に分類してください。実行はまだしません。返答は次のどれか1行だけ。明示された https の URL を開くときは WEB、リンク番号を指定されたら LINK に半角スペースと数字だけを続ける。アプリ画面を下にスクロールするなら DOWN、上にスクロールするなら UP に半角スペースと依頼文のアプリ名を続ける。アプリ一覧を閲覧する BROWSE、次のページに進む NEXT、前のページへ戻る PREV、今のページをメモにする SAVE、アプリ画面に切り替える APPS、履歴を表示する HISTORY、パネルを閉じる CLOSE、アプリ起動は OPEN に半角スペースと依頼文にある正確なアプリ名を続ける。どれにも該当しない場合は通常の日本語で回答。メモや会話は自動保存されません。利用者が保存を選んだ時だけ復元できます。未確認の操作を実行済みと答えないでください。依頼文は次の通りです。";
-export const planPrompt = (input: string) => instruction + "\n" + input.trim();
+const noteInstruction="依頼文からアプリ名とメモにするページ番号を抜き出してください。出力は1行だけで「NOTE 半角数字 アプリ名」の形式です。アプリ名は原文のまま。実行はしません。該当しなければ NONE と答えてください。";
+function pageNumbers(input:string) {
+  return [...input.normalize("NFKC").matchAll(/(?:第\s*)?([0-9]+)\s*ページ(?:目)?|(?:^|\s)page\s+([0-9]+)\b/gi)].map(m=>m[1]??m[2]);
+}
+function pageNoteIntent(input:string){
+  return pageNumbers(input).length>0 && /メモ|ノート|\bnote\b/i.test(input) && !/https?:\/\//i.test(input);
+}
+export const planPrompt = (input: string) => (pageNoteIntent(input)?noteInstruction:instruction) + "\n" + input.trim();
 export function beginPlan(s: Session, input: string) {
   const text = input.trim();
   if (!s.saved && !s.turns.some((t) => t.by === "me")) s.title = Array.from(text).slice(0, 28).join("");
@@ -14,14 +21,34 @@ export function beginPlan(s: Session, input: string) {
 // Resolve only in the originating foreground session, against the observed tab.
 // Never infer an approval from the answer, even if the model says it has one.
 export function applyPlan(
-  s: Session, active: Session, selected: string | undefined, input: string, result: string, apps: App[], screens: ReadonlySet<string> = new Set()
-): "apps" | "history" | "chat" | "pending" | "ignored" {
+  s: Session, active: Session, selected: string | undefined, input: string, result: string, apps: App[], screens: ReadonlySet<string> = new Set(),
+  readable: ReadonlySet<string> = new Set()
+): "apps" | "history" | "chat" | "pending" | "review" | "ignored" {
   const say = (text: string, ref?: string) => s.turns.push({ by: "assistant", text, ref });
   if (active !== s || selected !== s.selected) {
     say("会話またはタブが変わったため、操作を見送りました。");
     return "ignored";
   }
   const value = result.trim();
+  if (pageNoteIntent(input) || /^NOTE\b/.test(value)) {
+    const parsed=/^NOTE ([1-9]|1[0-2]) ([^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]{1,100})$/u.exec(value);
+    const pages=pageNumbers(input);
+    const candidates=appsFor(apps).filter(a=>a.label && input.includes(a.label));
+    const app=candidates[0];
+    if (!pageNoteIntent(input) || !parsed || pages.length!==1 || parsed[1]!==pages[0] ||
+        /しない|しなく|せず|やめ|不要|禁止|ないで|せん|don't|do not|cancel/i.test(input) ||
+        candidates.length!==1 || app.label!==parsed[2]) {
+      say("対象を特定できませんでした。アプリ名とメモにするページ番号を一つずつ指定してください。");
+      return "ignored";
+    }
+    if(!readable.has(app.appId)){
+      say(app.label+" は会話内のページ読み取りに対応していません。");
+      return "ignored";
+    }
+    proposePageNote(s,app,Number(parsed[1]));
+    return "review";
+  }
+
   if (/^(DOWN|UP)( |$)/.test(value)) {
     const down = value.startsWith("DOWN");
     const matches = appsFor(apps).filter(a => a.label && input.includes(a.label));

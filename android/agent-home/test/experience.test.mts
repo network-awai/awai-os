@@ -183,3 +183,20 @@ test("replayed pilot versions and a live missing-peer check do not establish an 
     assert.equal(result.evidence.length,1);
   }
 });
+
+import {checkNote,pageNoteReport} from "../design/experience-note.mts";
+test("one prompt keeps the review and produces the expected page note on both private displays",()=>{
+  const {desktop,phone,before}=pageNoteReport;
+  assert.deepEqual(before.operations,["OPEN","NEXT","SAVE"]);
+  for(const {scenario,result} of [desktop,phone]) {
+    assert.equal(scenario.fixture,"pass");
+    assert.equal(scenario.product,"unknown");
+    assert.equal(result.requests,before.requests-2);
+    assert.equal(result.confirmations,before.confirmations);
+    assert.deepEqual(scenario.evidence.filter(r=>r.kind==="reference").map(r=>r.product),["Codex","Orca"]);
+    for(const change of [{tabsBefore:1},{tabsAfter:2},{confirmations:0},{pageMarker:"HomeSession"},{browserPage:1}])
+      assert.equal(checkNote({...result,...change}),false);
+  }
+  assert.equal(desktop.result.browserPage,2);
+  assert.equal(phone.result.browserPage,undefined);
+});

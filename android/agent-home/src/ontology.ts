@@ -37,3 +37,5 @@ export const HomeContextUse = def("HomeContextUse", "useId");
 export const HomeInferenceRoute = def("HomeInferenceRoute", "sessionId");
 
 export const HomeInferenceResult = def("HomeInferenceResult", "stepId");
+
+export const HomePageNote = def("HomePageNote", "stepId");

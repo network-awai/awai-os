@@ -14,6 +14,7 @@ export type Asset = {
 };
 type ScreenEffect = {stepId:string; sessionId:string; target:string; tool:string; before:string; after:string; height:string};
 type Request = {
+  note?: {page:number; label:string; selected?:string; browser?:string; file?:string};
   inference?: InferenceResult;
   expiresAt?: number;
   stepId: string;
@@ -136,7 +137,11 @@ export function project(sessions: Session[], ports: Providers = {}) {
     HomeScreenEffect: sessions.flatMap(s => s.effects.map(effect => ({...effect}))),
     HomeInferenceResult: sessions.flatMap(s=>s.steps.flatMap(r=>r.inference ?
       [{stepId:r.stepId,sessionId:s.sessionId,...resultRow(r.inference)}] : [])),
-    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({inference,...r}) => r)),
+    HomePageNote:sessions.flatMap(s=>s.steps.flatMap(r=>r.note?[{
+      stepId:r.stepId,sessionId:s.sessionId,packageId:r.target,page:r.note.page,state:r.state,
+      ...(r.note.browser?{browserId:r.note.browser,fileId:r.note.file}:{})
+    }]:[])),
+    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({inference,note,...r}) => r)),
   };
 }
 function step(s: Session, operation: string, target: string, state = "done") {
@@ -351,9 +356,15 @@ export function requestScroll(s: Session, id: string, apps: App[], active: Sessi
 // Approvals expire on session change. Explicitly target the exact step, never the latest request.
 export function answer(s: Session, id: string, allow: boolean, apps: App[], launch: (id: string) => void) {
   const r = s.steps.find(
-    (r) => r.stepId === id && r.sessionId === s.sessionId && (r.operation === "launch" || isScroll(r)) && r.state === "pending"
+    (r) => r.stepId === id && r.sessionId === s.sessionId && (r.operation === "launch" || r.operation==="page-note" || isScroll(r)) && r.state === "pending"
   );
   if (!r) return false;
+  if (r.note) {
+    if(allow) return false;
+    r.state=!r.expiresAt || Date.now()>=r.expiresAt?"expired":"denied";
+    s.turns.push({by:"assistant",text:r.state==="expired"?"メモ作成の確認期限が切れました。":"メモの作成を取りやめました。"});
+    return true;
+  }
   if (isScroll(r)) {
     if (allow) return false;
     const expired = !r.expiresAt || Date.now() >= r.expiresAt;
@@ -521,6 +532,86 @@ export function readAfterBlock(s:Session, active:Session, id:string, target:stri
   if (launch?.stepId!==id || launch.target!==target) return;
   return readSnapshot(s,target);
 }
+function decodePages(raw:string|null,target:string){
+  if(!raw || raw.length>65536) throw Error();
+  const doc = JSON.parse(raw);
+  if (doc.uri !== "ui://" + target + "/pages" || !Array.isArray(doc.pages) ||
+      doc.pages.length < 1 || doc.pages.length > 12 || !doc.pages.every((p: Record<string, unknown>) =>
+        p && typeof p.title === "string" && p.title.length > 0 && p.title.length <= 80 &&
+        typeof p.body === "string" && p.body.length <= 8192)) throw Error();
+  const pages = doc.pages.map(({title, body}: {title: string; body: string}) => ({title, body}));
+  return {uri:doc.uri as string,pages:pages as {title:string;body:string}[]};
+}
+
+// One approved MCP read. Selection and Markdown creation are local, bounded
+// operations over that exact response. No launch, filesystem grant or second RPC.
+export function proposePageNote(s:Session, app:App, page:number) {
+  if (!Number.isSafeInteger(page) || page<1 || page>12) return;
+  const r=step(s,"page-note",app.appId,"pending");
+  r.expiresAt=Date.now()+120000;
+  r.note={page,label:app.label,selected:s.selected};
+  s.turns.push({by:"assistant",text:app.label+" の "+page+" ページ目を読み、この会話にメモを作れます。"});
+  return r;
+}
+
+export function leavePageNotes(s:Session){
+  for(const r of s.steps) if(r.note && (r.state==="pending" || r.state==="executing")){
+    r.state="expired";
+    s.turns.push({by:"assistant",text:"会話を切り替えたため、メモの作成を中止しました。"});
+  }
+}
+
+export function requestPageNote(s:Session, active:Session, id:string, target:string, apps:App[]) {
+  const r=s.steps.find(x=>x.stepId===id && x.sessionId===s.sessionId && x.operation==="page-note" &&
+    x.target===target && x.state==="pending");
+  if(!r?.note || active!==s) return;
+  const note=r.note;
+  const matches=(available:App[])=>appsFor(available).filter(a=>a.label===note.label);
+  const sameApp=(available:App[])=>{
+    const found=matches(available);
+    return found.length===1 && found[0].appId===target;
+  };
+  const stop=(state:string,text:string)=>{
+    r.state=state;
+    s.turns.push({by:"assistant",text});
+    return false;
+  };
+  if (!r.expiresAt || r.expiresAt<=Date.now() || note.selected!==s.selected || !sameApp(apps)) {
+    stop("expired","確認期限が切れたか、対象が変わりました。もう一度依頼してください。");
+    return;
+  }
+  r.state="executing";
+  const read=step(s,"read-pages",target,"executing");
+  const deadline=Date.now()+12000;
+  return (raw:string|null,current:Session,available:App[])=>{
+    if(read.state!=="executing") return false;
+    read.state="expired";
+    if(r.state!=="executing") return false;
+    if(current!==s || s.selected!==note.selected || !sameApp(available) || Date.now()>=deadline)
+      return stop("expired","時間切れか対象が変わったため、メモは作成しませんでした。");
+    let doc;
+    try { doc=decodePages(raw,target); }
+    catch {
+      read.state="failed";
+      return stop("failed","ページの内容を確認できなかったため、メモは作成しませんでした。");
+    }
+    read.state="done";
+    const index=note.page-1, page=doc.pages[index];
+    if (!page || !page.body.trim())
+      return stop("unavailable",note.page+" ページ目に読める本文がありません。メモは作成しませんでした。");
+    const app=s.assets.find(a=>a.sessionId===s.sessionId && a.kind==="app" && a.body===target && a.title===note.label);
+    if(!app) add(s,"app",note.label,uri,target);
+    step(s,"browse",doc.uri+"#"+note.page);
+    note.browser=add(s,"browser",page.title,doc.uri,page.body);
+    s.assets.at(-1)!.document={pages:doc.pages,index};
+    note.file=save(s,[]);
+    r.state="done";
+    s.turns.push({by:"assistant",text:note.label+" の "+note.page+" ページ目を開きました。",ref:note.browser},
+      {by:"assistant",text:"このページのメモを作成しました。",ref:note.file});
+    return true;
+  };
+}
+
 function readSnapshot(s:Session,target:string) {
   const read = step(s, "read-pages", target, "pending");
   const selected = s.selected;
@@ -529,12 +620,7 @@ function readSnapshot(s:Session,target:string) {
     read.state = "failed";
     try {
       if (!raw || raw.length > 65536 || active !== s || s.selected !== selected) throw Error();
-      const doc = JSON.parse(raw);
-      if (doc.uri !== "ui://" + target + "/pages" || !Array.isArray(doc.pages) ||
-          doc.pages.length < 1 || doc.pages.length > 12 || !doc.pages.every((p: Record<string, unknown>) =>
-            p && typeof p.title === "string" && p.title.length > 0 && p.title.length <= 80 &&
-            typeof p.body === "string" && p.body.length <= 8192)) throw Error();
-      const pages = doc.pages.map(({title, body}: {title: string; body: string}) => ({title, body}));
+      const doc=decodePages(raw,target),pages=doc.pages;
       const ref = add(s, "browser", pages[0].title, doc.uri, pages[0].body);
       s.assets.at(-1)!.document = { pages, index: 0 };
       read.state = "done";

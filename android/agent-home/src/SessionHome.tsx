@@ -15,7 +15,7 @@ import { AgentHome, type HomeActions } from "./AgentHome.tsx";
 import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID, type HostSnapshot } from "./engine.ts";
 import { HomeWebSource, HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeSessionCapability, HomeAgendaEvent } from "./ontology.ts";
 import {
-  requestDocument, requestLaunch, blockedApp, readAfterBlock, create,
+  requestDocument, requestPageNote, leavePageNotes, requestLaunch, blockedApp, readAfterBlock, create,
   answer,
   ask,
   appsFor,
@@ -123,6 +123,7 @@ const states: Record<string, string> = {
   unavailable: "利用不可",
 };
 const ops: Record<string, string> = {
+  "page-note": "指定ページのメモ作成",
   "read-pages": "アプリから読み込み",
   web:"Web 文書の取得",
   observe: "アプリと予定の確認",
@@ -218,9 +219,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     window.addEventListener("awai-launch-change",refresh);
     return ()=>window.removeEventListener("awai-launch-change",refresh);
   },[]);
-  function readPages(stepId: string, target: string, afterBlock=false) {
+  function readPages(stepId: string, target: string, mode:"launch"|"blocked"|"note"="launch") {
     if (!pagesPort || busy || !pageApps.has(target) || book.items[0]!==s) return;
-    const resolve = afterBlock ? readAfterBlock(s,book.items[0],stepId,target,latestApps.current)
+    const resolve = mode==="note" ? requestPageNote(s,book.items[0],stepId,target,latestApps.current)
+      : mode==="blocked" ? readAfterBlock(s,book.items[0],stepId,target,latestApps.current)
       : requestPages(s, stepId, latestApps.current);
     if (!resolve) { refresh(); return; }
     setBusy(true);
@@ -230,7 +232,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (id !== token) return;
       clearTimeout(timer);
       delete window.awaiPageResult;
-      resolve!(raw, book.items[0]);
+      resolve!(raw, book.items[0], latestApps.current);
       setBusy(false);
       refresh();
     }
@@ -298,7 +300,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           s.turns.push({by:"assistant",text:"指定の文書やリンクを確認できません。Web の一覧から選んでください。"});
         } else {
           const previous=s.turns.length;
-          const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current, screenApps);
+          const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current, screenApps, pageApps);
           const reply=s.turns[previous];
           const evidence=request.record.inference;
           if (evidence && reply?.by==="assistant" && reply.text===value.trim()) reply.generatedBy=describeResult(evidence);
@@ -391,7 +393,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   function select(id?: string) {
     const next = id ? book.items.find((a) => a.sessionId === id) : create("home-" + book.next++);
     if (!next) return;
-    if (next!==s) {navigation.current?.abort();setAttached([]);}
+    if (next!==s) {leavePageNotes(s);navigation.current?.abort();setAttached([]);}
     if (next !== s)
       for (const r of s.steps) if (r.state === "pending") answer(s, r.stepId, false, apps, actions.launch);
     // A restored full-width tab must not hide a new report. Its tab is still available.
@@ -445,7 +447,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }
   }
 
-  const pending = s.steps.filter((r) => r.state === "pending" && (r.operation === "launch" || isScroll(r)));
+  const pending = s.steps.filter((r) => r.state === "pending" && (r.operation === "launch" || r.note || isScroll(r)));
   useEffect(() => {
     if (!pending.length) return;
     const id = setTimeout(() => {
@@ -647,10 +649,18 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <strong>この会話でページを読みますか？</strong>
                       <p>{blocked.target} · アプリを起動せずに、今回だけ読み込みます。</p>
                       <button type="button" className="ms-read-after-block" disabled={busy}
-                        onClick={()=>readPages(blocked.stepId,blocked.target,true)}>会話内で読む（今回のみ）</button>
+                        onClick={()=>readPages(blocked.stepId,blocked.target,"blocked")}>会話内で読む（今回のみ）</button>
                     </div>
                   )}
-                  {pending.map((r) => isScroll(r) ? (
+                  {pending.map((r) => r.note ? (
+                    <div key={r.stepId} className="ms-confirm">
+                      <strong>{r.note.label} の {r.note.page} ページ目をメモにしますか？</strong>
+                      <p>{r.target} から今回だけ文書を読み、指定ページとメモをこの会話に開きます。会話の内容は渡しません。</p>
+                      <button type="button" onClick={() => {answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
+                      <button type="button" className="ms-read-note" disabled={busy || !pageApps.has(r.target)}
+                        onClick={()=>readPages(r.stepId,r.target,"note")}>読み取ってメモを作る</button>
+                    </div>
+                  ) : isScroll(r) ? (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{apps.find(a => a.appId === r.target)?.label} を{r.operation === "scroll_down" ? "下" : "上"}にスクロールしますか？</strong>
                       <p>{r.target} · 表示中の一覧だけを動かし、移動量を確認します。</p>

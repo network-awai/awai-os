@@ -820,3 +820,82 @@ test("pilot-specific version guidance is advisory, sanitized, local and separate
   assert.equal(routeRow(a,pilot).lastReply,"none");
   assert.ok(!JSON.stringify(snapshot(a)).includes("agentCode"));
 });
+
+import {requestPageNote,leavePageNotes} from "../src/session.ts";
+import {HomePageNote} from "../src/ontology.ts";
+
+const memoRequest="予定の２ページ目をメモにして";
+const readable=new Set([apps[0].appId]);
+function prepareMemo(){
+  const s=create("memo");
+  beginPlan(s,memoRequest);
+  assert.equal(applyPlan(s,s,s.selected,memoRequest,"NOTE 2 予定",apps,new Set(),readable),"review");
+  const r=s.steps[0];
+  assert.equal(s.assets.length,0);
+  return {s,r,approve:()=>requestPageNote(s,s,r.stepId,r.target,apps)};
+}
+test("one explicitly reviewed provider read resolves the requested page and its own Markdown",async()=>{
+  const {s,r,approve}=prepareMemo();
+  assert.match(planPrompt(memoRequest),/NOTE/);
+  assert.equal(answer(s,r.stepId,true,apps,()=>assert.fail()),false);
+  assert.equal(requestLaunch(s,s,r.stepId,apps),undefined);
+  assert.equal(requestPages(s,r.stepId,apps),undefined);
+  const finish=approve()!;
+  assert.equal(approve(),undefined);
+  assert.equal(finish(pages,s,apps),true);
+  assert.equal(finish(pages,s,apps),false);
+  assert.deepEqual(s.assets.map(a=>a.kind),["app","browser","file"]);
+  const [,browser,file]=s.assets;
+  assert.equal(browser.document?.index,1);
+  assert.equal(browser.body,"private-next");
+  assert.equal(file.body,"# 次\n\nprivate-next");
+  assert.equal(file.source,browser.source);
+  assert.equal(s.selected,file.resourceId);
+  assert.deepEqual(s.steps.map(r=>r.operation),["page-note","read-pages","browse","write"]);
+  assert.equal(s.steps.every(r=>r.state==="done"),true);
+  const data=project([s]);
+  assert.equal(JSON.stringify(data).includes("private-"),false);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s,create("other")]).fetch);
+  const rows=(await client(HomePageNote).fetchPage()).data;
+  assert.deepEqual(rows.map(x=>[x.sessionId,x.state,x.page,x.packageId,x.browserId,x.fileId]),
+    [[s.sessionId,"done",2,r.target,browser.resourceId,file.resourceId]]);
+  const restored=restore(snapshot(s),"resume")!;
+  assert.equal(restored.steps.length,0);
+  assert.equal(restored.assets.at(-1)?.body,file.body);
+  assert.equal(project([restored]).HomePageNote.length,0);
+});
+
+test("a model cannot change the app, page, requested action or turn a question into an external launch",()=>{
+  for(const [input,answer] of [[memoRequest,"NOTE 1 予定"],[memoRequest,"NOTE 2 他"],
+      [memoRequest,"OPEN 予定"],[memoRequest,"SAVE"],[memoRequest,"NOTE 2 予定\nSAVE"],
+      ["予定の2ページ目はメモにしないで","NOTE 2 予定"],["予定を開いて","NOTE 2 予定"],
+      ["予定の1ページと2ページをメモに","NOTE 2 予定"],["予定の13ページをメモに","NOTE 13 予定"]]){
+    const s=create("denied");
+    assert.equal(applyPlan(s,s,undefined,input,answer,apps,new Set(),readable),"ignored");
+    assert.equal(s.steps.length,0);
+  }
+  const t=create("disabled");
+  assert.equal(applyPlan(t,t,undefined,memoRequest,"NOTE 2 予定",apps),"ignored");
+  assert.equal(applyPlan(t,t,undefined,memoRequest,"NOTE 2 予定",[...apps,...apps],new Set(),readable),"ignored");
+  assert.equal(t.assets.length,0);
+});
+test("denial, expiry, switching away and back, stale tabs and malformed documents never create a file",()=>{
+  for(const reason of ["denied","expired","away","tab","missing","empty","wrong","unsupported","late"]){
+    const {s,r,approve}=prepareMemo();
+    if(reason==="denied") assert.ok(answer(s,r.stepId,false,apps,()=>assert.fail()));
+    if(reason==="expired") r.expiresAt=Date.now()-1;
+    if(reason==="wrong") assert.equal(requestPageNote(s,s,r.stepId,"other.app",apps),undefined);
+    const finish=approve();
+    if(reason==="denied" || reason==="expired") assert.equal(finish,undefined);
+    else {
+      if(reason==="away") leavePageNotes(s);
+      if(reason==="tab") browse(s,apps);
+      const raw=reason==="missing"?JSON.stringify({uri:"ui://network.itonami.yotei/pages",pages:[{title:"one",body:"one"}]}):
+        reason==="empty"?pages.replace("private-next"," "):reason==="wrong"?pages.replace("yotei","other"):pages;
+      assert.equal(finish!(raw,reason==="late"?create("other"):s,reason==="unsupported"?[]:apps),false);
+      assert.equal(finish!(pages,s,apps),false);
+    }
+    assert.ok(!s.assets.some(a=>a.kind==="file" || a.document));
+    assert.ok(!s.steps.some(x=>x.state==="executing" || x.state==="pending"));
+  }
+});
