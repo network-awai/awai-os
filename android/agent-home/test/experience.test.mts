@@ -163,3 +163,13 @@ test("two sources need correct order, visibility, exact result and zero actions 
       assert.equal(checkPair({...trace,...change}).pass,false);
   }
 });
+
+import {resultReport} from "../design/experience-results.mts";
+test("Android Intent cases and reference interfaces cannot pass product inference",()=>{
+  for (const row of [resultReport.desktop,resultReport.phone]) {
+    assert.equal(row.fixture,"pass");
+    assert.equal(row.product,"unknown");
+    assert.deepEqual(row.evidence.map(r=>r.kind),["reference","reference","fixture"]);
+    assert.equal(row.evidence.some(r=>r.scenarioId==="turn"),false);
+  }
+});

@@ -169,11 +169,24 @@ export const inferenceRoute=defineObject({
   apiName:"HomeInferenceRoute",displayName:"Inference Route",pluralDisplayName:"Inference Routes",
   description:"Local Android component inspection and latest session reply. Package presence is not a model observation.",
   primaryKeyPropertyApiName:"sessionId",titlePropertyApiName:"request",
-  properties:{sessionId:string,itonami:string,murakumo:string,grant:string,store:string,request:string,lastReply:string},
+  properties:{sessionId:string,itonami:string,murakumo:string,grant:string,store:string,request:string,lastReply:string,lastResult:string},
 });
 export const inferenceRoutes=defineLink({
   apiName:"session-inference-routes",
   one:{object:session,metadata:{apiName:"inferenceRoutes"}},
   toMany:{object:inferenceRoute,metadata:{apiName:"session"}},
+  manyForeignKeyProperty:"sessionId",
+});
+
+export const inferenceResult=defineObject({
+  apiName:"HomeInferenceResult",displayName:"Inference Result",pluralDisplayName:"Inference Results",
+  description:"Session step with a correlated local generation result or fixed reason. No prompts, raw errors or historic guesses.",
+  primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"outcome",
+  properties:{stepId:string,sessionId:string,outcome:string,model:string,engine:string,outputTokens:string},
+});
+export const inferenceResults=defineLink({
+  apiName:"session-inference-results",
+  one:{object:session,metadata:{apiName:"inferenceResults"}},
+  toMany:{object:inferenceResult,metadata:{apiName:"session"}},
   manyForeignKeyProperty:"sessionId",
 });

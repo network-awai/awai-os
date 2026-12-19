@@ -372,3 +372,5 @@
 .ms-route dd{margin:0;text-align:end;overflow-wrap:anywhere;font-weight:600}
 .ms .ms-route p{font-size:15px;color:var(--hint)}
 .ms .ms-route button{color:var(--blue);background:var(--tint);margin:0 8px 14px 0}
+
+.ms-line .ms-origin{display:block;color:var(--hint);font-size:14px;line-height:1.6;margin-block:6px;overflow-wrap:anywhere}

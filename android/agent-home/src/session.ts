@@ -1,4 +1,4 @@
-import {routeRow,canRequest,type Route} from "./inference.ts";
+import {routeRow,canRequest,readInference,resultRow,describeResult,type InferenceResult,type Route} from "./inference.ts";
 // The local assistant has no network, shell or arbitrary-intent capability. Its observations
 // are bounded to the launcher snapshot. An Itonami provider owns any free-form inference.
 export type App = { appId: string; label: string; paused?: string; icon?: string };
@@ -14,6 +14,7 @@ export type Asset = {
 };
 type ScreenEffect = {stepId:string; sessionId:string; target:string; tool:string; before:string; after:string; height:string};
 type Request = {
+  inference?: InferenceResult;
   expiresAt?: number;
   stepId: string;
   sessionId: string;
@@ -24,6 +25,7 @@ type Request = {
 export type Turn = {
   by: "me" | "assistant"; text: string; ref?: string;
   // Exact local excerpts for the answer inspector. Never projected, replayed or saved.
+  generatedBy?: string;
   quotes?: import("./context.ts").SubmittedQuote[];
 };
 export type Session = {
@@ -132,7 +134,9 @@ export function project(sessions: Session[], ports: Providers = {}) {
       foregroundEvidence:r.state==="foreground" && reportsVisibility(r.target) ? "signed-target" : "none",
     }))),
     HomeScreenEffect: sessions.flatMap(s => s.effects.map(effect => ({...effect}))),
-    HomeSessionStep: sessions.flatMap((s) => s.steps.map((r) => ({ ...r }))),
+    HomeInferenceResult: sessions.flatMap(s=>s.steps.flatMap(r=>r.inference ?
+      [{stepId:r.stepId,sessionId:s.sessionId,...resultRow(r.inference)}] : [])),
+    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({inference,...r}) => r)),
   };
 }
 function step(s: Session, operation: string, target: string, state = "done") {
@@ -440,15 +444,23 @@ export type DevicePort = {
 export function deviceRequest(s: Session, op: DeviceOperation, input: string, invoke: (id: string) => void) {
   const id = crypto.randomUUID();
   const record = step(s, op, (op === "turn" || op === "plan" || op === "context") ? "network.itonami.app" : "Android Documents", "pending");
-  function resolve(requestId: string, value: string | null) {
+  function resolve(requestId: string, value: string | null, metadata?:unknown) {
     if (requestId !== id || record.state !== "pending") return false;
-    const ok = typeof value === "string" && value.length <= 65536 && (op !== "save" || value === "saved");
+    const inference=op==="turn" || op==="plan" || op==="context";
+    const receipt=inference ? readInference(metadata,value) : undefined;
+    const ok = typeof value === "string" && value.length <= 65536 && (op !== "save" || value === "saved")
+      && (!inference || (value.trim().length>0 && (metadata==null || receipt?.outcome==="generated")));
+    if (receipt && (ok || receipt.outcome!=="generated")) record.inference=receipt;
     record.state = ok ? "done" : "unavailable";
-    if (!ok) s.turns.push({ by: "assistant", text: "処理が中止されたか、利用できませんでした。" });
+    if (!ok) s.turns.push({ by: "assistant", text: record.inference ? describeResult(record.inference) : "処理が中止されたか、利用できませんでした。" });
     else if (op === "open") {
       const ref = add(s, "file", "読み込んだ文書.txt", "Android Documents", value);
       s.turns.push({ by: "assistant", text: "この会話にテキストを読み込みました。", ref });
-    } else if (op !== "plan") s.turns.push({ by: "assistant", text: (op === "turn" || op === "context") ? value : "指定された保存先に書き出しました。" });
+    } else if (op !== "plan") {
+      const reply:Turn={by:"assistant",text:inference ? value : "指定された保存先に書き出しました。"};
+      if (receipt) reply.generatedBy=describeResult(receipt);
+      s.turns.push(reply);
+    }
     return true;
   }
   try {

@@ -22,6 +22,7 @@ class InferenceRequestActivity:Activity(){
  private var ownsJob=false
  private var imageJob=false
  private var requestId=""
+ private var itonamiTurn=false
  private var backCallback:OnBackInvokedCallback?=null
  private val resultSet=java.util.concurrent.atomic.AtomicBoolean(false)
  override fun onCreate(saved:Bundle?){super.onCreate(saved)
@@ -31,6 +32,7 @@ class InferenceRequestActivity:Activity(){
   val prompt=intent.getStringExtra("prompt")?:"";val tokens=intent.getIntExtra("maxTokens",128);val modality=intent.getStringExtra("modality")
   requestId=intent.getStringExtra("requestId")?:""
   if(!requestId.matches(Regex("[a-f0-9-]{36}"))||intent.getStringExtra("schema")!="awai.inference.request.v1"||modality !in setOf("text","image")||prompt.isBlank()||prompt.toByteArray(Charsets.UTF_8).size>8192||tokens !in 1..256){finishWith("invalid-request");return}
+  itonamiTurn=caller=="network.itonami.app" && modality=="text"
   val phi=caller in Models.phiCallers
   if(phi&&modality!="text"){finishWith("unsupported-modality");return}
   imageJob=modality=="image"
@@ -60,8 +62,11 @@ class InferenceRequestActivity:Activity(){
         .putExtra("modality","image").putExtra("engine","stable-diffusion.cpp").putExtra("image",image.toString())
       }else{
        if (caller == "network.itonami.app") Models.prepareItonamiTextRequest(this, requestId)
+       // Capture on the same serialized job as generation, never from a later status probe.
+       val modelId=if(itonamiTurn) Models.loadedId else null
        val text=Models.generate(prompt,tokens)
        Intent().putExtra("modality","text").putExtra("engine","llama.cpp").putExtra("text",text).putExtra("outputTokens",Engine.tokens())
+        .apply { if(modelId!=null) putExtra("modelId",modelId) }
       }
       data.putExtra("schema","awai.inference.result.v1").putExtra("requestId",requestId)
      }
@@ -85,7 +90,11 @@ class InferenceRequestActivity:Activity(){
   )
  }
  private fun secure(w:android.view.Window){w.setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE)}
- private fun finishWith(code:String){if(!resultSet.compareAndSet(false,true))return;check(code in ErrorCodes.ALL);setResult(RESULT_CANCELED,Intent().putExtra("error",code));finish()}
+ private fun finishWith(code:String){if(!resultSet.compareAndSet(false,true))return;check(code in ErrorCodes.ALL)
+  val data=Intent().putExtra("error",code)
+  if(itonamiTurn) data.putExtra("schema","awai.inference.failure.v1").putExtra("requestId",requestId)
+  setResult(RESULT_CANCELED,data);finish()
+ }
  private fun finishOk(result:Intent){if(!resultSet.compareAndSet(false,true))return;setResult(RESULT_OK,result);finish()}
  override fun onDestroy(){
   backCallback?.let{onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)}

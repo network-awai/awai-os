@@ -1,5 +1,5 @@
 import {InferenceStatus} from "./InferenceStatus.tsx";
-import {inspect, canRequest, routeRow} from "./inference.ts";
+import {inspect, canRequest, routeRow, describeResult} from "./inference.ts";
 import {ContextPicker, Quotes} from "./ContextPicker.tsx";
 import {contextBundle, preview, compareAnswer, type QuestionBundle, type Citation} from "./context.ts";
 import {fetchDocument,webIntent} from "./web.ts";
@@ -37,7 +37,7 @@ declare global {
     awaiScreenResult?: (id: string, raw: string | null) => void;
     AwaiAppPages?: { supportsScreen?(name: string): boolean; scroll(name:string,id:string,tool:string):void; supports(name: string): boolean; read(name: string, id: string): void };
     awaiPageResult?: (id: string, raw: string | null) => void;
-    awaiSessionResult?: (id: string, value: string | null) => void;
+    awaiSessionResult?: (id: string, value: string | null, metadata?:unknown) => void;
   }
 }
 const book = { items: [create("home-1")], next: 2 };
@@ -276,12 +276,12 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       refresh();
       return;
     }
-    const timeout = window.setTimeout(() => receive(request.id, null), 180000);
-    function receive(id: string, value: string | null) {
+    const timeout = window.setTimeout(() => receive(request.id, null, {outcome:"timeout"}), 180000);
+    function receive(id: string, value: string | null, metadata?:unknown) {
       if (id!==request.id || request.record.state!=="pending") return;
       if (uses[0] && bundle?.expected && value && value.length<=65000)
         value=compareAnswer(uses[0],bundle.expected,value);
-      if (!request.resolve(id, value)) return;
+      if (!request.resolve(id, value, metadata)) return;
       if (op==="context" && request.record.state==="done" && bundle) {
         const answer=s.turns.at(-1);
         if (answer?.by==="assistant") answer.quotes=bundle.quotes;
@@ -297,7 +297,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           }
           s.turns.push({by:"assistant",text:"指定の文書やリンクを確認できません。Web の一覧から選んでください。"});
         } else {
+          const previous=s.turns.length;
           const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current, screenApps);
+          const reply=s.turns[previous];
+          const evidence=request.record.inference;
+          if (evidence && reply?.by==="assistant" && reply.text===value.trim()) reply.generatedBy=describeResult(evidence);
           if (route !== "ignored") {
             go(route === "apps" ? "apps" : "chat");
             setLog(route === "history");
@@ -583,6 +587,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <div key={i} className={"ms-line " + t.by}>
                         {t.by === "assistant" && <strong>Manimani</strong>}
                         <p>{t.text}</p>
+                        {t.generatedBy && <small className="ms-origin">{t.generatedBy}</small>}
                         {t.quotes && <details className="ms-evidence" onToggle={e=>{
                           const panel=e.currentTarget;
                           if (panel.open) panel.scrollIntoView({block:"nearest",inline:"nearest"});
@@ -805,6 +810,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     {s.steps.map((r) => (
                       <div className="ms-record" key={r.stepId}>
                         {ops[r.operation]}{s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}　{({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
+                        {r.inference && <small>{describeResult(r.inference)}</small>}
                         <small>
                           {r.operation === "observe" ? "端末内" : r.target} · {states[r.state]}
                         </small>

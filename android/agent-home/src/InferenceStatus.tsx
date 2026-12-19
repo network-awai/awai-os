@@ -8,7 +8,7 @@ export function InferenceStatus({sessionId,recheck,store,settings,model,busy}:{
 }){
   const query=useOsdkObjects(HomeInferenceRoute);
   const route=query.data?.find(r=>r.sessionId===sessionId) as unknown as
-    (Route & {lastReply:string; request:string}) | undefined;
+    (Route & {lastReply:string; lastResult:string; request:string}) | undefined;
   // Preserve the native details node and its open state while the SDK rebinds.
   if (!route) return <details className="ms-route">
     <summary>Manimani の接続状況　{query.error ? "取得できません" : "確認中…"}</summary>
@@ -22,6 +22,7 @@ export function InferenceStatus({sessionId,recheck,store,settings,model,busy}:{
   return <details className="ms-route">
     <summary>Manimani の接続状況　{status}</summary>
     <dl>
+      {route.lastResult && <><dt>前回の結果</dt><dd>{route.lastResult}</dd></>}
       <dt>営</dt><dd>{statusName[route.itonami]}</dd>
       <dt>Murakumo</dt><dd>{statusName[route.murakumo]}</dd>
       <dt>端末内推論の権限</dt><dd>{route.grant==="granted"?"確認済み":route.grant==="denied"?"未付与":route.grant==="untrusted"?"発行元が不一致":"未確認"}</dd>

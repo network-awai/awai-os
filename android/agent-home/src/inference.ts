@@ -21,7 +21,7 @@ export function inspect(port?:DevicePort):Route {
 export const canRequest=(r:Route)=>r.itonami==="available" && r.murakumo==="available" && r.grant==="granted";
 export function routeRow(s:Session,route:Route=unknown) {
   const last=s.steps.findLast(r=>["plan","turn","context"].includes(r.operation));
-  return {sessionId:s.sessionId,...route,request:canRequest(route)?"available":"offline",
+  return {sessionId:s.sessionId,...route,lastResult:last?.inference ? describeResult(last.inference) : "",request:canRequest(route)?"available":"offline",
     lastReply:last?.state==="done"?"received":last?.state==="pending"?"waiting":last?"unavailable":"none"};
 }
 export const statusName:Record<Status,string>={
@@ -39,4 +39,37 @@ export function guidance(route:Route){
   if (providers.includes("unavailable") || route.grant==="denied")
     return "対応するバージョンの営と Murakumo が必要です。アプリの更新を確認してください。";
   return "接続状況を再確認してください。端末内ガイドはそのまま使えます。";
+}
+
+export const recovery = {
+  "not-sent":"質問を送信しませんでした。",
+  "cancelled":"Murakumo で生成をキャンセルしました。",
+  "model-needed":"端末にモデルが用意されていません。Murakumo でモデルを取り込むか、取り込み済みのモデルを読み込んでください。",
+  "model-failed":"モデルを読み込めませんでした。Murakumo でモデルのファイルを確認してください。",
+  "too-long":"モデルの入力上限を超えました。質問や引用を短くしてください。",
+  "busy":"Murakumo は別の処理中です。少し待ってからもう一度お試しください。",
+  "timeout":"応答を時間内に確認できませんでした。自動で再送はしません。",
+} as const;
+type Outcome=keyof typeof recovery;
+export type InferenceResult = {outcome:Outcome} |
+  {outcome:"generated"; model:string; engine:"llama.cpp"; tokens:number};
+
+// The callback ID is matched before this is called. Metadata arrives through the native
+// bridge separately from generated text. Never interpret a model's answer as a receipt.
+export function readInference(raw:unknown, value:string|null):InferenceResult|undefined {
+  if (typeof raw!=="object" || !raw) return;
+  const {outcome,model,engine,tokens}=raw as Record<string,unknown>;
+  if (typeof outcome!=="string") return;
+  if (value===null && Object.hasOwn(recovery,outcome)) return {outcome:outcome as Outcome};
+  if (value?.trim() && outcome==="generated" && engine==="llama.cpp" &&
+      typeof model==="string" && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(model) &&
+      typeof tokens==="number" && Number.isInteger(tokens) && tokens>=0 && tokens<=256)
+    return {outcome,engine,model,tokens};
+}
+export function resultRow(result:InferenceResult) {
+  return result.outcome==="generated" ? {outcome:result.outcome,model:result.model,engine:result.engine,outputTokens:String(result.tokens)}
+    : {outcome:result.outcome,model:"",engine:"",outputTokens:""};
+}
+export function describeResult(result:InferenceResult) {
+  return result.outcome==="generated" ? result.model+" · "+result.engine+" · 出力 "+result.tokens+" トークン" : recovery[result.outcome];
 }

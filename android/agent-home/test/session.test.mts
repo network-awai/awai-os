@@ -751,3 +751,48 @@ test("long paired data matches the two visible excerpts and removing B requires 
   assert.ok(contextBundle(s,[a],"質問")!.prompt.includes("終わり"));
   assert.equal(contextBundle(s,[a,b],"長い質問".repeat(120)),null);
 });
+
+import {HomeInferenceResult} from "../src/ontology.ts";
+import {recovery} from "../src/inference.ts";
+const localResult={outcome:"generated",model:"qwen3-0.6b-q8_0",engine:"llama.cpp",tokens:31};
+test("only the returning native turn identifies its model, with no bodies, request IDs or saved claims",async()=>{
+  const a=create("one"), b=create("two");
+  const pending=deviceRequest(a,"context","sensitive-input",()=>{});
+  assert.equal(pending.resolve("other","no",localResult),false);
+  assert.equal(pending.resolve(pending.id,"sensitive-answer",{...localResult,debug:"secret"}),true);
+  assert.equal(pending.resolve(pending.id,null,{outcome:"cancelled"}),false);
+  assert.match(a.turns.at(-1)!.generatedBy!,/qwen3-0.6b-q8_0/);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[a,b],{route:installed}).fetch);
+  const rows=(await client(HomeInferenceResult).fetchPage()).data;
+  assert.equal(rows.length,1);
+  assert.deepEqual([rows[0].sessionId,rows[0].stepId,rows[0].model,rows[0].engine,rows[0].outputTokens],
+    ["one",pending.record.stepId,localResult.model,"llama.cpp","31"]);
+  const projected=JSON.stringify(project([a,b],{}));
+  for(const text of ["sensitive-input","sensitive-answer","secret",pending.id]) assert.ok(!projected.includes(text));
+  assert.equal(snapshot(a).includes("qwen3"),false);
+  assert.equal(routeRow(b).lastResult,"");
+  const older=deviceRequest(a,"turn","",()=>{});
+  older.resolve(older.id,JSON.stringify(localResult));
+  assert.equal(routeRow(a).lastResult,"");
+  assert.equal(a.turns.at(-1)!.generatedBy,undefined);
+});
+test("a failed request cannot dispatch a command, replay, or be mistaken for a generated reply",()=>{
+  for(const [outcome,text] of Object.entries(recovery)){
+    const s=create("A");let calls=0;
+    const r=deviceRequest(s,"plan","",()=>calls++);
+    r.resolve(r.id,null,{outcome,leak:"private"});
+    assert.equal(r.record.state,"unavailable");
+    assert.equal(s.turns[0].text,text);
+    assert.equal(calls,1);
+    assert.equal(r.resolve(r.id,"OPEN Example",localResult),false);
+    assert.equal(routeRow(s).lastResult,text);
+    assert.deepEqual(project([s],{}).HomeInferenceResult[0],{sessionId:"A",stepId:"A-s0",outcome,engine:"",model:"",outputTokens:""});
+  }
+  for(const extra of [{tokens:257},{tokens:0.5},{tokens:-1},{tokens:"3"},{engine:"remote"},{model:"bad key"},
+    {model:"x".repeat(65)},{outcome:"cancelled"},{outcome:"__proto__"}]){
+    const s=create("A"),r=deviceRequest(s,"plan","",()=>{});
+    r.resolve(r.id,"OPEN Example",{...localResult,...extra});
+    assert.equal(r.record.state,"unavailable");
+    assert.equal(project([s],{}).HomeInferenceResult.length,0);
+  }
+});

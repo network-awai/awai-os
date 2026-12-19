@@ -70,7 +70,7 @@ public final class SessionBridge {
                         .setMessage((citation
                             ? "今回の質問と選んだ引用だけを端末内で処理します。回答から操作は実行しません。"
                             : "今回の質問だけを端末内で処理します。履歴やファイルは渡しません。")+"\n\n"+input)
-                        .setNegativeButton("やめる",(d,w)->finish(null)).setOnCancelListener(d->finish(null))
+                        .setNegativeButton("やめる",(d,w)->decline()).setOnCancelListener(d->decline())
                         .setPositiveButton("今回のみ",(d,w)->{
                             if (!local() || !id.equals(pending) || !trusted()) { finish(null); return; }
                             try { owner.startActivityForResult(turn().putExtra("requestId",id).putExtra("prompt",input),TURN); }
@@ -92,14 +92,13 @@ public final class SessionBridge {
     boolean receive(int request,int result,Intent data) {
         if (pending==null || request!=code) return false;
         try {
-            if(result!=Activity.RESULT_OK || data==null){ finish(null);return true; }
-            if(code==TURN){
-                String reply=data.getStringExtra("text");
-                finish(trusted() && "awai.manimani.reply.v1".equals(data.getAction()) &&
-                    pending.equals(data.getStringExtra("requestId")) && reply!=null &&
-                    reply.getBytes(StandardCharsets.UTF_8).length<=65536 ? reply : null);
+            if(code==TURN) {
+                ManimaniReceipt receipt=trusted()?ManimaniReceipt.decode(pending,result,data):null;
+                if(receipt==null) finish(null);
+                else finish(receipt.text,receipt.details);
                 return true;
             }
+            if(result!=Activity.RESULT_OK || data==null){ finish(null);return true; }
             final Uri uri=data.getData();
             if(uri==null || !"content".equals(uri.getScheme())) { finish(null);return true; }
             final String write=bytes;
@@ -123,12 +122,18 @@ public final class SessionBridge {
         } catch(RuntimeException invalid){ finish(null); }
         return true;
     }
-    private void post(String id,String text) {
-        if (local()) view.evaluateJavascript("window.awaiSessionResult?.("+JSONObject.quote(id)+","+
-            (text==null?"null":JSONObject.quote(text))+")",null);
+    private void decline() {
+        try { finish(null,new JSONObject().put("outcome","not-sent")); }
+        catch (org.json.JSONException invalid) { finish(null); }
     }
-    private void finish(String text) {
-        if (pending!=null) post(pending,text);
+    private void post(String id,String text) { post(id,text,null); }
+    private void post(String id,String text,JSONObject details) {
+        if (local()) view.evaluateJavascript("window.awaiSessionResult?.("+JSONObject.quote(id)+","+
+            (text==null?"null":JSONObject.quote(text))+","+(details==null?"null":details.toString())+")",null);
+    }
+    private void finish(String text) { finish(text,null); }
+    private void finish(String text,JSONObject details) {
+        if (pending!=null) post(pending,text,details);
         pending=null; bytes=null; code=0;
     }
     void close() { destroyed=true; pending=null; bytes=null;io.shutdownNow();view.removeJavascriptInterface("AwaiSession"); }
