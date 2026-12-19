@@ -50,11 +50,14 @@ public final class SessionBridge {
             if (pending!=null) { post(id,null); return; }
             pending=id;
             try {
-                if ("turn".equals(operation) && trusted() && !input.trim().isEmpty() &&
+                boolean citation = "context".equals(operation);
+                if (("turn".equals(operation) || citation) && trusted() && !input.trim().isEmpty() &&
                     input.getBytes(StandardCharsets.UTF_8).length<=6144) {
                     code=TURN;
                     AlertDialog dialog=new AlertDialog.Builder(owner).setTitle("営の Manimani に渡しますか？")
-                        .setMessage("今回の質問だけを端末内で処理します。履歴やファイルは渡しません。\n\n"+input)
+                        .setMessage((citation
+                            ? "今回の質問と選んだ引用だけを端末内で処理します。回答から操作は実行しません。"
+                            : "今回の質問だけを端末内で処理します。履歴やファイルは渡しません。")+"\n\n"+input)
                         .setNegativeButton("やめる",(d,w)->finish(null)).setOnCancelListener(d->finish(null))
                         .setPositiveButton("今回のみ",(d,w)->{
                             if (!local() || !id.equals(pending) || !trusted()) { finish(null); return; }

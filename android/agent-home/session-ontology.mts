@@ -138,3 +138,16 @@ export const effects = defineLink({
   toMany: { object: screenEffect, metadata: { apiName: "session" } },
   manyForeignKeyProperty: "sessionId",
 });
+
+export const contextUse = defineObject({
+  apiName: "HomeContextUse", displayName: "Context Use", pluralDisplayName: "Context Uses",
+  description: "User selected source for a single answer-only request. Transient metadata, no body or permission.",
+  primaryKeyPropertyApiName: "stepId", titlePropertyApiName: "kind",
+  properties: {stepId:string,sessionId:string,kind:string,sourceId:string,excerpt:string,comparison:string},
+});
+export const citations = defineLink({
+  apiName: "session-context-uses",
+  one: { object: session, metadata: { apiName: "contextUses" } },
+  toMany: { object: contextUse, metadata: { apiName: "session" } },
+  manyForeignKeyProperty: "sessionId",
+});

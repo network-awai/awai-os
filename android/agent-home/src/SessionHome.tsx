@@ -1,3 +1,5 @@
+import {ContextPicker} from "./ContextPicker.tsx";
+import {contextQuestion, compareAnswer, type CaseReference, type Citation, type ContextUse} from "./context.ts";
 import {fetchDocument,webIntent} from "./web.ts";
 import {WatchReport,useLauncherWatch} from "./LauncherWatch.tsx";
 import {watchRow,readWatch} from "./watch.ts";
@@ -121,7 +123,7 @@ const ops: Record<string, string> = {
   observe: "アプリと予定の確認",
   open: "文書を開く",
   save: "ファイルを書き出す",
-  turn: "営に質問",
+  turn: "営に質問", context:"引用して質問",
   plan: "Manimani に操作を依頼",
   browse: "ページを表示",
   write: "メモ作成",
@@ -142,6 +144,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     [menu, setMenu] = useState(false),
     [page, setPage] = useState("chat"),
     [log, setLog] = useState(false);
+  const [citation,setCitation] = useState<Citation>();
+  const composer=useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(book.items[0].draft);
   const s = book.items[0],
     asset = s.assets.find((a) => a.resourceId === s.selected);
@@ -218,7 +222,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       }
     }
   }
-  function native(op: DeviceOperation, input = "") {
+  function native(op: DeviceOperation, input = "", use?:Omit<ContextUse,"stepId">, expected?:CaseReference) {
     if (!device || busy) return;
     setBusy(true);
     const selected = s.selected;
@@ -226,6 +230,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (op === "plan") device.request(id, "turn", planPrompt(input));
       else device.request(id, op, input);
     });
+    const citationUse=op==="context" && use ? {...use,stepId:request.record.stepId} : undefined;
+    if (citationUse) s.citations.push(citationUse);
     if (request.record.state !== "pending") {
       setBusy(false);
       refresh();
@@ -233,6 +239,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }
     const timeout = window.setTimeout(() => receive(request.id, null), 180000);
     function receive(id: string, value: string | null) {
+      if (id!==request.id || request.record.state!=="pending") return;
+      if (citationUse && expected && value && value.length<=65000) value=compareAnswer(citationUse,expected,value);
       if (!request.resolve(id, value)) return;
       if (op === "plan" && request.record.state === "done" && value !== null) {
         if (/^(WEB|LINK)( |$)/.test(value.trim())) {
@@ -305,6 +313,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   useEffect(() => {
     const w = window as any;
     const back = () => {
+      if (document.querySelector(".ms-picker[open]")) {
+        document.querySelector<HTMLDialogElement>(".ms-picker[open]")?.close();
+        return true;
+      }
       if (page === "apps") {
         go("chat");
         return true;
@@ -331,7 +343,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   function select(id?: string) {
     const next = id ? book.items.find((a) => a.sessionId === id) : create("home-" + book.next++);
     if (!next) return;
-    if (next!==s) navigation.current?.abort();
+    if (next!==s) {navigation.current?.abort();setCitation(undefined);}
     if (next !== s)
       for (const r of s.steps) if (r.state === "pending") answer(s, r.stepId, false, apps, actions.launch);
     // A restored full-width tab must not hide a new report. Its tab is still available.
@@ -395,6 +407,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }, Math.max(0, Math.min(...pending.map(r => r.expiresAt ?? Date.now())) - Date.now()) + 20);
     return () => clearTimeout(id);
   }, [s.sessionId, pending.length]);
+  const quoted = citation && contextQuestion(s,citation,draft.trim() || "?");
+  const stale = !!citation && (!turnAvailable || !quoted);
   const provider = apps.find((a) => a.appId === "network.itonami.app");
   return (
     <div className="ms" onTouchStart={(e) => (start.current = e.touches[0].clientX)} onTouchEnd={swipe}>
@@ -618,10 +632,28 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     ))}
                   </div>
                 )}
+                {citation && <div className="ms-quote" role="status">
+                  <div><b>{citation.label} · {citation.excerpt ? "先頭 1,200 文字" : "今回のみ"}</b>
+                    <span>{stale ? "引用元が変わったか、質問が長すぎます。引用を選び直すか質問を短くしてください。" : citation.text}</span>
+                  </div>
+                  <button type="button" aria-label="引用を外す" onClick={()=>setCitation(undefined)}><I k="close"/></button>
+                </div>}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (busy || !loaded || !draft.trim()) return;
+                    if (citation) {
+                      if (!turnAvailable || book.items[0]!==s) return;
+                      const payload=contextQuestion(s,citation,draft);
+                      if (!payload) return;
+                      beginPlan(s,draft);
+                      native("context",payload.prompt,payload.use,payload.expected);
+                      setCitation(undefined);
+                      setDraft("");
+                      setLog(false);
+                      refresh();
+                      return;
+                    }
                     const urlInput=/https?:\/\//i.test(draft);
                     const linkInput=!!asset?.web && /(?:リンク|link)\s*[0-9０-９]/i.test(draft);
                     const local=webIntent(draft,urlInput?"WEB":"LINK "+draft.normalize("NFKC").match(/(?:リンク|link)\s*(\d+)/i)?.[1],asset?.web?.links);
@@ -651,7 +683,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <I k="plus" />
                     </button>
                   )}
+                  {turnAvailable && (s.assets.some(a=>a.kind!=="app") || s.turns.some(t=>t.by==="me")) &&
+                    <ContextPicker key={s.sessionId} session={s} disabled={busy}
+                      choose={c=>{setCitation(c);composer.current?.focus();}}/>}
                   <input
+                    ref={composer}
                     value={draft}
                     enterKeyHint="send"
                     maxLength={1500}
@@ -660,16 +696,16 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       setDraft(s.draft);
                     }}
                     aria-label="メッセージ"
-                    placeholder="Manimani に頼む"
+                    placeholder={citation?"引用について質問":"Manimani に頼む"}
                   />
-                  <button disabled={!draft.trim() || !loaded || busy} aria-label="送信">
+                  <button disabled={!draft.trim() || !loaded || busy || stale} aria-label="送信">
                     <I k="arrow" />
                   </button>
                 </form>
                 <small role="status">
                   {busy
                     ? navigation.current ? "文書の取得を確認中です…" : "営に依頼中です…"
-                    : turnAvailable
+                    : citation ? "選んだ引用と質問のみ · 回答からの操作なし" : turnAvailable
                     ? "営 · 質問ごとに端末で確認します"
                     : "端末内の操作のみ · 営の会話サービスは未接続"}
                 </small>
@@ -699,7 +735,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     </OsdkProvider>
                     {s.steps.map((r) => (
                       <div className="ms-record" key={r.stepId}>
-                        {ops[r.operation]}
+                        {ops[r.operation]}{s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId}>{({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
                         <small>
                           {r.operation === "observe" ? "端末内" : r.target} · {states[r.state]}
                         </small>

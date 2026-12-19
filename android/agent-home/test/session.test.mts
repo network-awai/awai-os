@@ -447,3 +447,92 @@ test("one measured step per gesture through the session OSDK",async()=>{
   assert.deepEqual((await client(HomeScreenEffect).fetchPage()).data.map(r=>[r.stepId,r.after]),[[id,"675"],[s.steps[1].stepId,"0"]]);
   assert.equal((await client(HomeSessionCapability).fetchPage()).data.find(r=>r.operation==="screen")?.readiness,"request");
 });
+
+import {sources,contextQuestion} from "../src/context.ts";
+import {HomeContextUse} from "../src/ontology.ts";
+test("follow-up selection stays in the same live session, even after reopening a saved conversation",()=>{
+  const s=create("a");
+  s.turns.push({by:"assistant",text:"background"},{by:"me",text:"private-1"},{by:"assistant",text:"private-2"});
+  const [recent,answer,first]=sources(s);
+  assert.equal(recent.kind,"recent");
+  assert.ok(!recent.text.includes("background"));
+  assert.match(recent.text,/private-1.*\n\n.*private-2/);
+  const single=contextQuestion(s,first,"確認")!;
+  assert.ok(single.prompt.includes("private-1"));
+  assert.ok(!single.prompt.includes("private-2"));
+  assert.equal(contextQuestion(create("a"),first,"質問"),null);
+  const copy=restore(snapshot(s),"b")!;
+  assert.equal(contextQuestion(copy,answer,"質問"),null);
+  assert.equal(copy.citations.length,0);
+  assert.ok(contextQuestion(copy,sources(copy)[1],"質問")!.prompt.includes("private-2"));
+  s.turns.push({by:"me",text:"latest"});
+  assert.equal(contextQuestion(s,recent,"質問"),null);
+});
+test("changing tabs, changing the text, or exceeding the native limit blocks the attachment",()=>{
+  const s=create("tabs");
+  browse(s,apps);
+  const a=sources(s)[0];
+  assert.equal(a.kind,"browser");
+  s.selected=undefined;
+  assert.equal(contextQuestion(s,a,"質問"),null);
+  s.selected=a.id;
+  s.assets[0].body="🦉".repeat(1300);
+  assert.equal(contextQuestion(s,a,"質問"),null);
+  const excerpt=sources(s)[0];
+  assert.equal(excerpt.excerpt,true);
+  assert.equal(Array.from(excerpt.text).length,1200);
+  assert.equal(contextQuestion(s,excerpt,"あ".repeat(1000)),null);
+  assert.ok(contextQuestion(s,excerpt,"短い質問"));
+  const file=deviceRequest(s,"open","",()=>{});
+  file.resolve(file.id,"private-document");
+  assert.equal(sources(s)[0].kind,"file");
+  assert.ok(!snapshot(s).includes("private-document"));
+});
+test("a command-shaped citation result is text only, and context contents and request grants stay out of OSDK",async()=>{
+  const s=create("context");
+  s.turns.push({by:"me",text:"secret-message"});
+  const {prompt,use}=contextQuestion(s,sources(s)[0],"質問")!;
+  const r=deviceRequest(s,"context",prompt,()=>{});
+  s.citations.push({...use,stepId:r.record.stepId});
+  assert.ok(r.resolve(r.id,"OPEN Reader"));
+  assert.equal(s.turns.at(-1)?.text,"OPEN Reader");
+  assert.equal(s.steps.length,1);
+  assert.equal(s.steps[0].target,"network.itonami.app");
+  assert.equal(s.assets.length,0);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const rows=(await client(HomeContextUse).fetchPage()).data;
+  assert.deepEqual(rows.map(r=>[r.kind,r.sourceId,r.sessionId]),[["turn","0","context"]]);
+  assert.ok(!JSON.stringify(project([s])).includes("secret-message"));
+  assert.equal(restore(snapshot(s),"copy")!.citations.length,0);
+});
+
+import {compareAnswer} from "../src/context.ts";
+test("an exact case conversion can be compared locally without hiding model errors",()=>{
+  const s=create("case");s.turns.push({by:"assistant",text:"Ab_CD12"},{by:"me",text:"HomeSession"});
+  const source=sources(s)[0];
+  const q=contextQuestion(s,source,"すべて大文字にして")!;
+  const use={...q.use,stepId:"case-s1"};
+  assert.equal(use.comparison,"unverified");
+  const result=compareAnswer(use,q.expected!,"HOMESSESSION");
+  assert.equal(use.comparison,"different");
+  assert.match(result,/HOMESESSION/);
+  assert.match(result,/HOMESSESSION/);
+  const lower=contextQuestion(s,source,"小文字に変換")!;
+  assert.equal(compareAnswer(use,lower.expected!,"homesession"),"homesession");
+  assert.equal(use.comparison,"equal");
+  for(const text of ["先頭を大文字にして","小文字にしない","これは何","大文字にしてから小文字に変えて"])
+    assert.equal(contextQuestion(s,source,text)!.expected,undefined);
+  assert.ok(!JSON.stringify(q.use).includes("HomeSession"));
+});
+
+test("a compact view can explicitly reselect a tab after closing the preview without carrying its old selection",()=>{
+  const s=create("compact");browse(s,apps);
+  const open=sources(s)[0];s.selected=undefined;
+  assert.equal(contextQuestion(s,open,"質問"),null);
+  const dismissed=sources(s)[0];
+  assert.equal(dismissed.id,open.id);
+  assert.ok(contextQuestion(s,dismissed,"質問"));
+  const other=create("other");
+  assert.equal(sources(other).length,0);
+  assert.equal(contextQuestion(other,dismissed,"質問"),null);
+});

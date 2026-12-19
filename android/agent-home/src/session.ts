@@ -29,6 +29,7 @@ export type Session = {
   assets: Asset[];
   steps: Request[];
   effects: ScreenEffect[];
+  citations: import("./context.ts").ContextUse[];
   draft: string;
   selected?: string;
   watching: boolean;
@@ -42,6 +43,7 @@ export const create = (id: string, botId = "manimani"): Session => ({
   assets: [],
   steps: [],
   effects: [],
+  citations: [],
   draft: "",
   watching: true,
 });
@@ -116,6 +118,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
     })),
     HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, ...ref }) => ref)),
+    HomeContextUse: sessions.flatMap(s => s.citations.map(use => ({...use}))),
     HomeScreenEffect: sessions.flatMap(s => s.effects.map(effect => ({...effect}))),
     HomeSessionStep: sessions.flatMap((s) => s.steps.map((r) => ({ ...r }))),
   };
@@ -371,14 +374,14 @@ export function answer(s: Session, id: string, allow: boolean, apps: App[], laun
 
 // A native result is always rendered as data. Prompts, file bytes and responses are
 // excluded from the SDK step journal. The callback captures its originating session.
-export type DeviceOperation = "plan" | "open" | "save" | "turn";
+export type DeviceOperation = "context" | "plan" | "open" | "save" | "turn";
 export type DevicePort = {
   supportsTurn(): boolean;
   request(id: string, op: DeviceOperation, input: string): void;
 };
 export function deviceRequest(s: Session, op: DeviceOperation, input: string, invoke: (id: string) => void) {
   const id = crypto.randomUUID();
-  const record = step(s, op, (op === "turn" || op === "plan") ? "network.itonami.app" : "Android Documents", "pending");
+  const record = step(s, op, (op === "turn" || op === "plan" || op === "context") ? "network.itonami.app" : "Android Documents", "pending");
   function resolve(requestId: string, value: string | null) {
     if (requestId !== id || record.state !== "pending") return false;
     const ok = typeof value === "string" && value.length <= 65536 && (op !== "save" || value === "saved");
@@ -387,7 +390,7 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
     else if (op === "open") {
       const ref = add(s, "file", "読み込んだ文書.txt", "Android Documents", value);
       s.turns.push({ by: "assistant", text: "この会話にテキストを読み込みました。", ref });
-    } else if (op !== "plan") s.turns.push({ by: "assistant", text: op === "turn" ? value : "指定された保存先に書き出しました。" });
+    } else if (op !== "plan") s.turns.push({ by: "assistant", text: (op === "turn" || op === "context") ? value : "指定された保存先に書き出しました。" });
     return true;
   }
   try {

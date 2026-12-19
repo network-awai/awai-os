@@ -88,3 +88,23 @@ test("screen evidence requires denial and read-back in both directions, scoped t
   assert.equal(assessScreen([a,b,{...c,observed:2}],900),"fail");
   assert.equal(assessScreen([a,b],900),"fail");
 });
+
+import {assessFollowUp} from "../design/experience-context.mts";
+test("a correct local comparison cannot pass model fidelity or conceal a leak",()=>{
+  const trace={tabs:[2,0,2],sources:["browser","none","turn"],attachmentSent:[true,false,true],
+    pageAnswer:"HomeSession",separateAnswer:"資料なし",previousAnswer:"HomeSession",
+    model:"HOMESSESSION",local:"HOMESESSION",displayed:"HOMESESSION 異なります HOMESSESSION"};
+  assert.deepEqual(assessFollowUp(trace),{isolation:true,exact:false,reconciled:true});
+  assert.equal(assessFollowUp({...trace,attachmentSent:[true,true,true]}).isolation,false);
+  assert.equal(assessFollowUp({...trace,separateAnswer:"HomeSession"}).isolation,false);
+  assert.equal(assessFollowUp({...trace,displayed:"HOMESESSION"}).reconciled,false);
+});
+import {compact,wide} from "../design/experience-context.mts";
+test("context runs are fixture observations, with independent model errors on both displays",()=>{
+  for (const r of [compact,wide]) {
+    assert.equal(r.scenario.fixture,"pass");
+    assert.equal(r.scenario.product,"unknown");
+    assert.deepEqual(r.checks,{isolation:true,exact:false,reconciled:true});
+    assert.deepEqual(r.scenario.evidence.filter(e=>e.kind==="reference").map(e=>e.product),["Codex","Orca"]);
+  }
+});

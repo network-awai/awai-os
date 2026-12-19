@@ -267,8 +267,8 @@
 .ms footer small{text-align:center;margin-top:10px}
 .ms form{display:flex;flex-direction:row;gap:6px;align-items:center;background:var(--fog);border-radius:23px;padding:12px;border:1px solid var(--line);box-shadow:0 6px 28px #19345c0c}
 .ms form input{flex:1;background:none;border:none;padding:8px 12px;font-size:17px}
-.ms form button,.ms-confirm button:last-child{background:var(--blue);color:var(--onPrimary,white);border-radius:25px}
-.ms form button:disabled{background:var(--tint);color:var(--blue)}
+.ms form>button,.ms-confirm button:last-child{background:var(--blue);color:var(--onPrimary,white);border-radius:25px}
+.ms form>button:disabled{background:var(--tint);color:var(--blue)}
 .ms article{width:clamp(335px,30vw,575px);border-left:1px solid var(--line);overflow:auto;background:var(--fog);padding:0 22px 30px;overflow-wrap:anywhere}
 .ms article header{background:var(--fog);padding:13px 0;position:sticky;top:0}
 .ms .ms-uri,.ms pre,.ms-record{background:var(--paper);padding:14px;border:1px solid var(--line);border-radius:14px;margin:14px 0;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -328,3 +328,22 @@
 .ms .ms-sites button{display:block;text-align:left;width:100%;background:var(--paper);border:1px solid var(--line);padding:10px 14px;margin-block:7px;overflow-wrap:anywhere}
 .ms .ms-sites button:hover{background:var(--tint)}
 .ms-sites small{margin-top:4px}
+
+/* A single, inspectable context source. Dialog content scrolls on narrow displays. */
+.ms form .ms-cite{background:var(--tint);color:var(--blue);white-space:nowrap;padding-inline:12px}
+.ms .ms-picker{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:24px;width:min(560px,94vw);max-height:86dvh;padding:22px;overflow:auto;text-align:start}
+.ms-picker::backdrop{background:#10223e66}
+.ms-picker h2{margin:0;font-size:21px}
+.ms .ms-picker p,.ms .ms-picker small{font-size:14px;color:var(--hint);text-align:start}
+.ms-sources{display:grid;gap:4px;max-height:26dvh;overflow:auto}
+.ms .ms-sources button{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--line);justify-content:stretch;text-align:start;gap:4px}
+.ms-sources b,.ms-sources span,.ms-quote span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.ms-sources b,.ms-quote b{font-size:14px;color:var(--blue)}
+.ms-sources span,.ms-quote span{font-size:14px;color:var(--hint)}
+.ms .ms-picker pre{max-height:22dvh;overflow:auto;line-height:1.55;margin-block:6px;background:var(--fog)}
+.ms-choices,.ms-quote{display:flex;align-items:center;gap:10px;justify-content:end;margin-top:14px}
+.ms-choices .ms-attach{background:var(--blue);color:var(--onPrimary,white)}
+.ms-choices .ms-attach:disabled{opacity:.5}
+.ms-quote{margin:0 0 8px;padding:6px 6px 6px 16px;border-inline-start:3px solid var(--blue);background:var(--tint);border-radius:4px 14px 14px 4px}
+.ms-quote div{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;flex:1;overflow-wrap:anywhere}
+.ms-quote button{flex:none}
