@@ -129,14 +129,14 @@ export const RECIPES: Record<string, Recipe> = {
   },
   "inspect-agent-apk": {
     kind:"function",stage:"app",
-    params:{buildTools:abs("Android build-tools"),apk:abs("APK"),abi,role:{re:/^(home|agent|model)$/,required:true}},
+    params:{buildTools:abs("Android build-tools"),apk:abs("APK"),abi,role:{re:/^(home|agent|model|store)$/,required:true}},
     steps:[{argv:["node",apkInspector,"apk","{buildTools}","{abi}","{apk}","{role}"],inputs:[publisherTable]}],
     replaces:["inspect one Agent Home APK without installing it"],
   },
   "inspect-agent-lock": {
     kind:"function",stage:"app",params:{buildTools:abs("Android build-tools"),lock:abs("APK lock"),abi},
     steps:[{argv:["node",apkInspector,"lock","{buildTools}","{abi}","{lock}"],inputs:[publisherTable]}],
-    replaces:["verify the Home, Itonami and Murakumo APK route before staging"],
+    replaces:["verify the Home, Itonami, Murakumo and Store APK routes before staging"],
   },
   "stage-standard-apps": {
     kind: "action", stage: "source", params: { source: abs("Lineage checkout"), buildTools: abs("Android build-tools"), lock: abs("APK lock") },

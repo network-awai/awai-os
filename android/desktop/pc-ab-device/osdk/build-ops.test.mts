@@ -565,12 +565,12 @@ test("Agent Home inspection functions constrain role and ABI and never stage", a
   const seen:RecipeStepRun[]=[];
   const c=ctx({runStep:s=>{seen.push(s);return '{"compatible":false}';}});
   const args=["function","inspect-agent-apk","--param","buildTools=/w/bt","--param","apk=/w/a.apk","--param"];
-  for (const [role,abi] of [["agent","x86_64"],["home","arm64-v8a"],["model","arm64-v8a"]]) {
+  for (const [role,abi] of [["agent","x86_64"],["home","arm64-v8a"],["model","arm64-v8a"],["store","x86_64"],["store","arm64-v8a"]]) {
     assert.deepEqual(await cli([...args,"role="+role,"--param","abi="+abi],c),{compatible:false});
     assert.deepEqual(seen.at(-1)?.argv.slice(2),["apk","/w/bt",abi,"/w/a.apk",role]);
   }
   await assert.rejects(cli([...args,"role=other","--param","abi=x86_64"],c),/invalid-param:role/);
   await assert.rejects(cli([...args,"role=agent","--param","abi=any"],c),/invalid-param:abi/);
-  assert.equal(seen.length,3);
+  assert.equal(seen.length,5);
   assert.equal(c.writer.journal.runs().size,0);
 });

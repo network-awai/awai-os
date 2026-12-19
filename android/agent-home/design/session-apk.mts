@@ -6,10 +6,10 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { publishers } from "./session-publishers.mts";
 
-export const roles = ["home","agent","model"] as const;
+export const roles = ["home","agent","model","store"] as const;
 type Role = typeof roles[number];
 type Abi = "x86_64" | "arm64-v8a";
-const targets = {home:"HomeActivity",agent:"ManimaniTurnActivity",model:"InferenceRequestActivity"};
+const targets = {home:"HomeActivity",agent:"ManimaniTurnActivity",model:"InferenceRequestActivity",store:"StoreActivity"};
 const permission = "network.awai.permission.LOCAL_INFERENCE";
 const android = "http://schemas.android.com/apk/res/android:";
 type Element = {tag:string; attrs:Map<string,string>; children:Element[]};
@@ -69,14 +69,19 @@ export function componentIssues(role:Role,tree:string,dex:string) {
       named(f,"action","android.intent.action.MAIN") && named(f,"category","android.intent.category.HOME") &&
       named(f,"category","android.intent.category.DEFAULT"))) issues.push("home-filter");
   }
+  if(role==="store" && (!activity || !children(activity,"intent-filter").some(f=>
+    named(f,"action","android.intent.action.MAIN") && named(f,"category","android.intent.category.LAUNCHER"))))
+    issues.push("store-launcher");
+  const duplicates=new Set<string>();
   const declarations=new Map<string,{flags:number;parent:string}>();
   const descriptor=/^  Class descriptor +: 'L([^'\n]+);'\r?\n  Access flags +: (0x[\da-f]+) [^\n]*\n  Superclass +: 'L([^'\n]+);'/gmi;
   for(const match of dex.matchAll(descriptor)){
     const name=match[1].replaceAll("/",".");
-    if(declarations.has(name) && name===fqcn) issues.push("duplicate-activity");
+    if(declarations.has(name)) duplicates.add(name);
     declarations.set(name,{flags:Number(match[2]),parent:match[3].replaceAll("/",".")});
   }
-  for(const name of role==="home"?[fqcn,pkg+".SessionBridge",pkg+".ManimaniRoute"]:[fqcn])
+  if(duplicates.has(fqcn)) issues.push("duplicate-activity");
+  for(const name of role==="home"?[fqcn,pkg+".SessionBridge",pkg+".ManimaniRoute",pkg+".AppPages"]:[fqcn])
     if(!declarations.has(name)) issues.push("dex:"+name);
   const entry=declarations.get(fqcn);
   if(entry){
@@ -89,8 +94,24 @@ export function componentIssues(role:Role,tree:string,dex:string) {
     // Android must be able to instantiate this public, concrete Activity.
     if((entry.flags & 0x401)!==1 || base!=="android.app.Activity") issues.push("activity-class");
   }
+  if(role==="store"){
+    for(const [suffix,name] of [[".mcp","network.awai.platform.StorePagesProvider"],
+                               [".mcp.screen","network.awai.platform.ScreenProvider"]]){
+      const authority=pkg+suffix;
+      // Match only providers declared on the application. A queries/provider
+      // entry only asks Android to make another app visible.
+      const owners=children(app,"provider").filter(p=>attr(p,"authorities")?.split(";").includes(authority));
+      const owner=owners[0];
+      if(owners.length!==1 || attr(owner,"name")!==name || !enabled(owner) ||
+          attr(owner,"exported")!=="true" || ["readPermission","writePermission","permission"].some(k=>attr(owner,k)))
+        issues.push("provider:"+authority);
+      const impl=declarations.get(name);
+      if(!impl || (impl.flags & 0x401)!==1 || impl.parent!=="android.content.ContentProvider" || duplicates.has(name))
+        issues.push("provider-class:"+name);
+    }
+  }
   const uses=doc.children.filter(c=>/^uses-permission(?:-sdk-?\d+)?$/.test(c.tag));
-  if(role!=="home" && uses.some(c=>attr(c,"name")==="android.permission.INTERNET")) issues.push("internet");
+  if((role==="agent" || role==="model") && uses.some(c=>attr(c,"name")==="android.permission.INTERNET")) issues.push("internet");
   if(role==="agent" && !uses.some(c=>c.tag==="uses-permission" && attr(c,"name")===permission &&
       !attr(c,"maxSdkVersion"))) issues.push("inference-grant-request");
   if(role==="model"){
@@ -98,7 +119,8 @@ export function componentIssues(role:Role,tree:string,dex:string) {
     if(defs.length!==1 || Number(attr(defs[0],"protectionLevel"))!==2) issues.push("signature-protection");
   }
   for(const peer of role==="agent"?[publishers.home[1],publishers.model[1]]:
-    role==="home"?[publishers.agent[1],publishers.model[1]]:[])
+    role==="home"?[publishers.agent[1],publishers.model[1],publishers.store[1]]:
+    role==="store"?[publishers.home[1]]:[])
     if(!children(doc,"queries").some(q=>named(q,"package",peer))) issues.push("visibility:"+peer);
   return issues;
 }
@@ -110,13 +132,14 @@ export const pilot143 = {
   incremental: "1796450143",
   targetFilesSha256: "d3ce66d297b3294b6d2cb187adae7fb40632dbe0180c790824e28732745a3cc0",
   packages: {
+    store: {versionCode:18,   sha256:"23dd1e7d99372e3526b84610d2f2eeeb1b12df249e65db9fd9c6022fd3bcdb3b"},
     home:  {versionCode:24,   sha256:"a5982fe8e065cdb086d6dff2d64b9c3bacd8556e1eb059ec7c804ecf085afd63"},
     agent: {versionCode:1004, sha256:"9ae3ae5a1ecc07197927fa685b37f9d80f0fd05f89f1882bc8d5a7923a5e9771"},
     model: {versionCode:1000, sha256:"92203413174d7a24aed93cf6471c468936e40d7759ea58e12cff7b3c610fcd36"},
   },
 } as const;
 
-// Applies to both ABIs. Updating a session build must advance all three roles
+// Applies to both ABIs. Updating a session build must advance all four roles
 // past this pilot, without assuming that a version number proves the IPC route.
 export function upgradeIssues(role:Role,versionCode:number,digest:string) {
   const prior=pilot143.packages[role];
@@ -139,7 +162,7 @@ export function inspectApk(role:Role,apk:string,tools:string,abi:Abi){
   if(!v || v[1]!==publishers[role][1] || Number(v[2])<1 || /^package: .*\bsplit='/m.test(badging)) issues.push("package-version");
   if(v) issues.push(...upgradeIssues(role,Number(v[2]),digest));
   const abis=Array.from((/^native-code:(.*)$/m.exec(badging)?.[1]??"").matchAll(/'([^']+)'/g),m=>m[1]);
-  if((abis.length || role!=="home") && !abis.includes(abi)) issues.push("abi");
+  if((abis.length || role==="agent" || role==="model") && !abis.includes(abi)) issues.push("abi");
   try {
     const certs=Array.from(run("apksigner","verify","--print-certs",apk)
       .matchAll(/^Signer #\d+ certificate SHA-256 digest: ([a-f0-9]{64})\s*$/gm),m=>m[1]);

@@ -66,6 +66,8 @@ test("the launcher's MAIN, HOME and DEFAULT must be on the same activity filter"
   A: package="network.awai.home"
     E: queries
       E: package
+        ${text("name",publishers.store[1])}
+      E: package
         ${text("name",publishers.agent[1])}
       E: package
         ${text("name",publishers.model[1])}
@@ -80,7 +82,7 @@ test("the launcher's MAIN, HOME and DEFAULT must be on the same activity filter"
             ${text("name","android.intent.category.HOME")}
           E: category
             ${text("name","android.intent.category.DEFAULT")}`;
-  const dex=["HomeActivity","SessionBridge","ManimaniRoute"].map(k=>cls(publishers.home[1]+"."+k)).join("");
+  const dex=["HomeActivity","SessionBridge","ManimaniRoute","AppPages"].map(k=>cls(publishers.home[1]+"."+k)).join("");
   assert.deepEqual(componentIssues("home",doc,dex),[]);
   assert.deepEqual(componentIssues("home",doc.replace("          E: category","        E: intent-filter\n          E: category"),dex),["home-filter"]);
   assert.deepEqual(componentIssues("home",doc,dex.replace("SessionBridge","Other")),["dex:network.awai.home.SessionBridge"]);
@@ -127,7 +129,7 @@ test("package readiness is per ABI and cannot certify boot or real replies",()=>
   assert.deepEqual(pass.map(r=>r.fixture),["pass","unknown","unknown"]);
   assert.ok(pass.every(r=>r.product==="unknown"));
   assert.throws(()=>packageAssessment({...report,checks:checks.slice(1)},observedAt));
-  assert.throws(()=>packageAssessment({...report,checks:[checks[0],checks[1],{...checks[2],abi:"arm64-v8a"}]},observedAt));
+  assert.throws(()=>packageAssessment({...report,checks:[checks[0],checks[1],{...checks[2],abi:"arm64-v8a"},checks[3]]},observedAt));
   checks[1].issues.push("activity");
   assert.throws(()=>packageAssessment(report,observedAt));
   checks[1].compatible=false;
@@ -141,5 +143,47 @@ test("session preflight identifies pilot APKs, repacks, downgrades and invalid v
     for(const code of [v-1,v]) assert.deepEqual(upgradeIssues(role,code,"a".repeat(64)),["requires-version-above:"+v]);
     for(const code of [0,NaN,1.5,2_100_000_001]) assert.deepEqual(upgradeIssues(role,code,sha256),["invalid-version-code"]);
     assert.deepEqual(upgradeIssues(role,v+1,"b".repeat(64)),[]);
+  }
+});
+
+test("signed Store route requires both MCP providers on concrete classes and a launchable Store",()=>{
+  const pages="network.awai.platform.StorePagesProvider";
+  const screen="network.awai.platform.ScreenProvider";
+  const pkg=publishers.store[1];
+  const provider=(name:string,suffix:string)=>`
+      E: provider
+        ${text("name",name)}
+        ${text("authorities",pkg+suffix)}
+        A: android:exported=true`;
+  const doc=`E: manifest
+    A: package="${pkg}"
+    E: uses-permission
+      ${text("name","android.permission.INTERNET")}
+    E: queries
+      E: package
+        ${text("name",publishers.home[1])}
+    E: application
+      E: activity
+        ${text("name",".StoreActivity")}
+        A: android:exported=true
+        E: intent-filter
+          E: action
+            ${text("name","android.intent.action.MAIN")}
+          E: category
+            ${text("name","android.intent.category.LAUNCHER")}${provider(pages,".mcp")}${provider(screen,".mcp.screen")}`;
+  const impl=(name:string)=>cls(name).replace("android/app/Activity","android/content/ContentProvider");
+  const dex=cls(pkg+".StoreActivity")+impl(pages)+impl(screen);
+  const check=(xml:string,code=dex)=>componentIssues("store",xml,code);
+  assert.deepEqual(check(doc),[]);
+  assert.deepEqual(check(doc.replace("LAUNCHER","DEFAULT")),["store-launcher"]);
+  assert.deepEqual(check(doc.replace("network.awai.home","other")),["visibility:network.awai.home"]);
+  for(const [name,suffix] of [[pages,".mcp"],[screen,".mcp.screen"]]){
+    const original=provider(name,suffix);
+    for(const alternative of ["",original.replace(name,"other.Provider"),original.replace("=true","=false"),
+      original+"\n        A: android:enabled=false",original+"\n        "+text("permission","private"),
+      original+provider("other.Provider",suffix+";other")])
+      assert.deepEqual(check(doc.replace(original,alternative)),["provider:"+pkg+suffix]);
+    for(const replacement of ["",cls(name),impl(name)+impl(name),impl(name).replace("0x0011","0x0401")])
+      assert.deepEqual(check(doc,dex.replace(impl(name),replacement)),["provider-class:"+name]);
   }
 });
