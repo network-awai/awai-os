@@ -313,6 +313,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
         query_packages = (*query_packages, 'network.awai.installer')
         if pkg == 'network.awai.store':
             query_packages = (*query_packages, 'network.awai.home')
+            extra += '<provider android:name="network.awai.platform.StorePagesProvider" android:authorities="network.awai.store.mcp" android:exported="true"/>'
             extra += '<provider android:name="network.awai.platform.ScreenProvider" android:authorities="network.awai.store.mcp.screen" android:exported="true"/>'
     if kind == 'home':
         # AWAI-4349 item 1328: setup's Agent access step and its summary row open the consent screen.

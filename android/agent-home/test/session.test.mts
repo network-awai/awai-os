@@ -572,3 +572,22 @@ test("a package probe alone is not a model receipt, and replies cannot move to a
   assert.equal(routeRow(a,installed).lastReply,"unavailable");
   assert.equal(routeRow(restore(snapshot(a),"copy")!,installed).lastReply,"none");
 });
+
+test("a Store page and its Markdown stay with the app in the requesting session", () => {
+  const store = [{appId:"network.awai.store",label:"ストア"}];
+  const s = create("catalog"), other = create("empty");
+  const proposal = ask(s,"ストアを開いて",store,[])!;
+  const commit = requestPages(s, proposal.stepId, store)!;
+  const raw = JSON.stringify({uri:"ui://network.awai.store/pages", pages:[
+    {title:"ストアのアプリ 1–6 / 12",body:"network.itonami.ki"},
+    {title:"ストアのアプリ 7–12 / 12",body:"network.itonami.shinka"}
+  ]});
+  assert.ok(commit(raw,s));
+  assert.equal(applyPlan(s,s,s.selected,"次へ","NEXT",store),"chat");
+  assert.equal(applyPlan(s,s,s.selected,"保存","SAVE",store),"chat");
+  assert.deepEqual(s.assets.map(a=>a.kind),["app","browser","file"]);
+  assert.ok(s.assets[2].body?.includes("network.itonami.shinka"));
+  assert.ok(!s.assets[2].body?.includes("network.itonami.ki"));
+  assert.equal(other.assets.length,0);
+  assert.equal(commit(raw,other),false);
+});
