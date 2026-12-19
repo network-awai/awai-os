@@ -137,7 +137,7 @@ export const webSource = defineObject({
 
 export const launchObservation = defineObject({
   apiName:"HomeLaunchObservation", displayName:"Launch observation", pluralDisplayName:"Launch observations",
-  description:"One session launch outcome. Only a focused, rendered, signed target acknowledgement establishes foreground display.",
+  description:"A launch in one chat. Evidence is signed-target for a pinned target or signed-screen for an opted-in same-signer screen provider on the requested display. Dispatch alone has no evidence.",
   primaryKeyPropertyApiName:"stepId", titlePropertyApiName:"packageId",
   properties:{stepId:string,sessionId:string,packageId:string,state:string,foregroundEvidence:string},
 });

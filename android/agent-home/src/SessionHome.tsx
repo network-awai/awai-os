@@ -276,7 +276,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }
   function launchOnce(stepId:string) {
     if (busy || window.awaiLaunchResult || !device?.launchApp) return;
-    const launch=requestLaunch(s,book.items[0],stepId,latestApps.current);
+    const launch=requestLaunch(s,book.items[0],stepId,latestApps.current,screenApps);
     if (!launch) { refresh(); return; }
     const timer=setTimeout(()=>{launch.expire();clear();},15000);
     function clear(){

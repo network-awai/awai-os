@@ -424,3 +424,19 @@ test("read needs generation, a separate approval, correct provider and same-sess
     {originalPage:1},{launched:true},{originalTabs:1}])
     assert.equal(assessModelRead({...observed,...change}),"fail");
 });
+
+import {assessLaunchReceipts,launchReceipts} from "../design/experience-launch-receipt.mts";
+test("display confirmation requires fresh and reused foreground, and a matched opt-out control",()=>{
+  const {samples,scenario}=launchReceipts;
+  assert.equal(scenario.fixture,"pass");
+  assert.equal(scenario.product,"unknown");
+  assert.deepEqual(scenario.evidence.filter(r=>r.kind==="reference").map(r=>r.product),["Codex","Orca"]);
+  const [warm,off,on]=samples;
+  assert.equal(assessLaunchReceipts([warm,off]),"blocked");
+  assert.equal(assessLaunchReceipts([warm,off,warm]),"blocked");
+  assert.equal(assessLaunchReceipts([warm,{...off,dex:"other"},on]),"blocked");
+  for(const change of [{sent:true},{received:true},{chat:"foreground"},{journal:"foreground"}])
+    assert.equal(assessLaunchReceipts([warm,{...off,...change},on]),"fail");
+  for(const change of [{focus:"other"},{drawnWithFocus:false},{sent:false},{received:false},{journal:"dispatched"},{reused:false}])
+    assert.equal(assessLaunchReceipts([{...warm,...change},off,on]),"fail");
+});

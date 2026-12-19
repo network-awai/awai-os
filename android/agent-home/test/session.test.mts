@@ -1659,3 +1659,43 @@ test("decline and invalid provider response leave a proposal without a result ta
     assert.equal(s.assets.length,1);
   }
 });
+
+test("screen acknowledgement is scoped to a launch, signed catalog entry and matching response kind",async()=>{
+  const apps=[{appId:"example.screen",label:"Reader"}], screens=new Set(["example.screen"]);
+  const {s,proposal}=launchCase("visible",apps);
+  const l=requestLaunch(s,s,proposal.stepId,apps,screens)!;
+  const send=(state:string)=>l.receipt(l.id,l.target,state);
+  assert.equal(send("screen-foreground"),false);
+  assert.equal(send("awaiting"),false);
+  assert.equal(proposal.state,"launching");
+  assert.equal(send("screen-awaiting"),false);
+  assert.equal(proposal.state,"awaiting");
+  assert.equal(send("foreground"),false);
+  assert.equal(l.receipt("old",l.target,"screen-foreground"),false);
+  assert.equal(l.receipt(l.id,"other.pkg","screen-foreground"),false);
+  assert.equal(project([s]).HomeLaunchObservation[0].foregroundEvidence,"none");
+  const other=create("second");
+  assert.ok(send("screen-foreground"));
+  assert.equal(send("screen-foreground"),false);
+  assert.equal(other.turns.length,0);
+  const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[other,s]).fetch);
+  const rows=(await api(HomeLaunchObservation).fetchPage()).data;
+  assert.deepEqual(rows.map(r=>[r.sessionId,r.packageId,r.state,r.foregroundEvidence]),
+    [["visible","example.screen","foreground","signed-screen"]]);
+  assert.equal(project([structuredClone(s)]).HomeLaunchObservation[0].foregroundEvidence,"none");
+  assert.ok(!JSON.stringify(rows).includes(l.id));
+});
+
+test("missing screen provider, pinned app, stale and late results never accept a screen acknowledgement",t=>{
+  t.mock.timers.enable({apis:["Date"],now:1000});
+  for(const kind of ["missing","pinned","timeout","dispatched"]){
+    const apps=kind==="pinned"?storeApps:[{appId:"example.screen",label:"Reader"}];
+    const {s,proposal}=launchCase(kind,apps);
+    const l=requestLaunch(s,s,proposal.stepId,apps,new Set(kind==="missing"?[]:[apps[0].appId]))!;
+    l.receipt(l.id,l.target,kind==="dispatched"?"dispatched":"screen-awaiting");
+    if(kind==="timeout") t.mock.timers.tick(15001);
+    l.receipt(l.id,l.target,"screen-foreground");
+    assert.equal(proposal.state,kind==="timeout"?"unconfirmed":kind==="dispatched"?"dispatched":"launching");
+    assert.equal(project([s]).HomeLaunchObservation[0].foregroundEvidence,"none");
+  }
+});

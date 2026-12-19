@@ -53,9 +53,19 @@ public abstract class HostActivity extends Activity {
     private boolean ready;
     private android.os.ResultReceiver launchReceipt;
     private boolean sessionResumed;
+    private boolean fixedLaunchReceiver() { return "store".equals(mode()) || "yotei".equals(mode()); }
+    private void takeLaunchReceipt(Intent intent, boolean reuse) {
+        if ("home".equals(mode())) return;
+        launchReceipt = fixedLaunchReceiver() ? SessionLaunch.take(this, intent, reuse)
+            : ScreenVisibility.take(this, intent, reuse);
+    }
     private void receiptIfVisible() {
         if (launchReceipt == null || !sessionResumed || !ready || !pageVisible || !pageDrawn
             || !SessionLaunch.visible(this, web)) return;
+        if (!fixedLaunchReceiver()) {
+            if (ScreenVisibility.report(this, web, launchReceipt)) launchReceipt = null;
+            return;
+        }
         android.os.ResultReceiver receiver = launchReceipt;
         launchReceipt = null;
         receiver.send(Activity.RESULT_OK, null);
@@ -93,7 +103,7 @@ public abstract class HostActivity extends Activity {
     protected void showAccountPreferences(Runnable afterSave) {}
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        if (saved == null && ("store".equals(mode()) || "yotei".equals(mode()))) launchReceipt = SessionLaunch.take(this, getIntent(), false);
+        if (saved == null) takeLaunchReceipt(getIntent(), false);
         if("yotei".equals(mode())||"torihiki".equals(mode()))getSplashScreen().setOnExitAnimationListener(v->{splashView=v;if(pageDrawn)dropSplash();else v.postDelayed(this::dropSplash,SPLASH_HOLD_MAX_MS);});
         shownLocales=getResources().getConfiguration().getLocales();
         // AWAI-4358 D62: carry the saved view forward until the page reports again, so a second relaunch that comes before
@@ -292,7 +302,7 @@ public abstract class HostActivity extends Activity {
     // and the Home button: at 3x nothing on Home could be read. Home returns to normal size; zoomBy stops at the minimum.
     private void resetZoom(){if(web!=null)web.zoomBy(0.02f);}
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent);
-        if ("store".equals(mode()) || "yotei".equals(mode())) launchReceipt = SessionLaunch.take(this, intent, true);
+        takeLaunchReceipt(intent, true);
         setIntent(intent);if("home".equals(mode()))resetZoom();if(ready&&"home".equals(mode()))web.evaluateJavascript("window.awaiGoHome && window.awaiGoHome()",null); }
     /** Host apps declare configChanges (AWAI-4358 D20/D21): keep the page and re-render so the layout and data follow the new size. */
     // AWAI-4358 D61: uiMode is handled too, so a dark-theme switch keeps the page; re-apply what onCreate read from it.

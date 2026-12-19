@@ -5352,7 +5352,7 @@
       "HomeLaunchObservation": {
         "objectType": {
           "displayMetadata": {
-            "description": "One session launch outcome. Only a focused, rendered, signed target acknowledgement establishes foreground display.",
+            "description": "A launch in one chat. Evidence is signed-target for a pinned target or signed-screen for an opted-in same-signer screen provider on the requested display. Dispatch alone has no evidence.",
             "displayName": "Launch observation",
             "icon": {
               "type": "blueprint",

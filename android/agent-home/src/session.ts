@@ -70,6 +70,8 @@ export const create = (id: string, botId = "manimani"): Session => ({
 export {appsFor,toolName,launcherRpc} from "./app-tools.ts";
 import {appsFor,toolName,launcherRpc,launcherUri,appToolLabels,type ProviderTool,type AppSupport} from "./app-tools.ts";
 
+// A restored log or a package name alone is not proof of a live receipt.
+const screenReceipts = new WeakSet<Request>();
 const reportsVisibility=(pkg:string)=>pkg==="network.awai.store" || pkg==="network.itonami.yotei";
 export function project(sessions: Session[], ports: Providers = {}) {
   return {
@@ -110,7 +112,8 @@ export function project(sessions: Session[], ports: Providers = {}) {
     HomeLaunchObservation: sessions.flatMap(s=>s.steps.filter(r=>r.operation==="launch" &&
       !["pending","read-requested"].includes(r.state)).map(r=>({
       stepId:r.stepId,sessionId:r.sessionId,packageId:r.target,state:r.state,
-      foregroundEvidence:r.state==="foreground" && reportsVisibility(r.target) ? "signed-target" : "none",
+      foregroundEvidence:r.state!=="foreground" ? "none" : reportsVisibility(r.target)
+        ? "signed-target" : screenReceipts.has(r) ? "signed-screen" : "none",
     }))),
     HomeScreenEffect: sessions.flatMap(s => s.effects.map(effect => ({...effect}))),
     HomeInferenceResult: sessions.flatMap(s=>s.steps.flatMap(r=>r.inference ?
@@ -449,7 +452,8 @@ export function answer(s: Session, id: string, allow: boolean, apps: App[], laun
 
 // The one-shot confirmation is consumed before entering the native bridge.
 // An acknowledgement can update only the original session, never a subsequent launch.
-export function requestLaunch(s:Session, active:Session, stepId:string, apps:App[]) {
+export function requestLaunch(s:Session, active:Session, stepId:string, apps:App[],
+    screens:ReadonlySet<string>=new Set()) {
   if (s !== active) return;
   const row = s.steps.find(r=>r.sessionId===s.sessionId && r.stepId===stepId &&
     r.operation==="launch" && r.state==="pending");
@@ -462,6 +466,8 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
     return;
   }
   const id=crypto.randomUUID(), target=row.target, label=app.label;
+  const canReportScreen=!reportsVisibility(target) && screens.has(target);
+  const deadline=Date.now()+15000;
   row.state="launching";
   const finish=(state:string,text:string)=>{
     row.state=state;
@@ -470,10 +476,17 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
   };
   const receipt=(token:string,pkg:string,result:string)=>{
     if (id!==token || target!==pkg || row.sessionId!==s.sessionId || row.target!==target) return false;
-    if (row.state==="awaiting" && result==="foreground" && reportsVisibility(target))
+    if (Date.now()>=deadline) return expire();
+    if (row.state==="awaiting") {
+      if (canReportScreen && result==="screen-foreground") screenReceipts.add(row);
+      else if (!reportsVisibility(target) || result!=="foreground") return false;
       return finish("foreground",label+" が前面に表示されたことを確認しました。");
+    }
     if (row.state!=="launching") return false;
     switch(result){
+      case "screen-awaiting":
+        if (canReportScreen) row.state="awaiting";
+        return false;
       case "awaiting":
         if (reportsVisibility(target)) row.state="awaiting";
         return false;

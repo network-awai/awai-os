@@ -13,6 +13,7 @@ import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcel;
 import android.os.ResultReceiver;
 import android.os.SystemClock;
 import android.view.Display;
@@ -39,6 +40,19 @@ public final class SessionLaunch {
             && (HostActivity.ORIGIN + "/awai/index.html").equals(web.getUrl());
     }
 
+    // The target APK cannot load Home's anonymous ResultReceiver subclass.
+    // Only the framework receiver and its one-use binder cross the process boundary.
+    private static ResultReceiver remoteReceiver(ResultReceiver local) {
+        Parcel data = Parcel.obtain();
+        try {
+            local.writeToParcel(data, 0);
+            data.setDataPosition(0);
+            return ResultReceiver.CREATOR.createFromParcel(data);
+        } finally {
+            data.recycle();
+        }
+    }
+
     public static void start(Activity home, WebView web, String pkg, Consumer<String> reply) {
         try {
             if (!HOME.equals(home.getPackageName()) || HOME.equals(pkg) || !foreground(home, web)
@@ -62,22 +76,33 @@ public final class SessionLaunch {
                 || (AccountGate.YOTEI.equals(pkg) && "network.itonami.yotei.YoteiActivity".equals(chosen.name)
                     && SessionPublishers.calendarHome(home)));
             if (STORE.equals(pkg) && !SessionPublishers.trusted(home, pkg)) { reply.accept("blocked"); return; }
-            if (observe) {
+            android.content.ComponentName component = target.getComponent();
+            boolean screen = !observe && ScreenVisibility.supports(pm, component);
+            // NEW_TASK alone may just restore the top window without delivering
+            // the new request. Do not clear or recreate the app's existing task.
+            if (screen) target.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            if (observe || screen) {
                 options.setShareIdentityEnabled(true);
                 long deadline = SystemClock.elapsedRealtime() + LIMIT;
-                target.putExtra(ACK, new ResultReceiver(new Handler(Looper.getMainLooper())) {
+                target.putExtra(screen ? ScreenVisibility.ACK : ACK, remoteReceiver(new ResultReceiver(new Handler(Looper.getMainLooper())) {
                     private boolean sent;
-                    @Override protected void onReceiveResult(int code, android.os.Bundle unused) {
+                    @Override protected void onReceiveResult(int code, android.os.Bundle result) {
                         if (sent || code != Activity.RESULT_OK || SystemClock.elapsedRealtime() >= deadline) return;
                         sent = true;
+                        if (screen) {
+                            if (result != null && result.getInt(ScreenVisibility.DISPLAY, -1) == display.getDisplayId()
+                                && display.isValid() && ScreenVisibility.supports(pm, component)
+                                && AccountGate.canLaunch(home, pkg)) reply.accept("screen-foreground");
+                            return;
+                        }
                         if (STORE.equals(pkg) ? SessionPublishers.trusted(home, STORE)
                             : SessionPublishers.calendarHome(home) && AccountGate.canLaunch(home, pkg))
                             reply.accept("foreground");
                     }
-                });
+                }));
             }
             home.startActivity(target, options.toBundle());
-            reply.accept(observe ? "awaiting" : "dispatched");
+            reply.accept(screen ? "screen-awaiting" : observe ? "awaiting" : "dispatched");
         } catch (SecurityException denied) { reply.accept("blocked"); }
         catch (RuntimeException unavailable) { reply.accept("failed"); }
     }
