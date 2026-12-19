@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  * <p>Pure Java (no Android framework or {@code org.json} dependency) so the same parser and bounds
  * enforced by {@link HostActivity} run directly in plain JVM regression tests. Keep {@link #MAX_APPS}
  * and {@link #MAX_BYTES} aligned with {@link LatestPointer#MAX_APPS}, {@code android/build.py},
- * {@code android/online-csp.mjs}, and {@code android/client/online.js}.
+ * {@code android/online-csp.mts}, and {@code android/client/online.js}.
  */
 public final class OnlinePins {
     public static final int MAX_APPS = 64;
@@ -206,7 +206,7 @@ public final class OnlinePins {
 
     /**
      * Minimal strict RFC 8259 JSON parser aligned with {@code android/build.py} and
-     * {@code android/online-csp.mjs}: rejects duplicate object keys, trailing data, container depth
+     * {@code android/online-csp.mts}: rejects duplicate object keys, trailing data, container depth
      * > 16, out-of-range int64 integers, non-finite doubles, unescaped control chars, and lone
      * UTF-16 surrogates.
      */

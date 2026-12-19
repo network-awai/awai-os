@@ -10,6 +10,10 @@ deleted with the temporary directory.
 import argparse, hashlib, json, os, pathlib, re, secrets, subprocess, sys, tempfile, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+# android/build.py runs only through its OSDK Action (run-guard, item 1336); tests call its main() in-process.
+BUILD_MAIN = ("import importlib.util, sys; s = importlib.util.spec_from_file_location('build', sys.argv[1]); "
+              "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); sys.argv = ['build.py', *sys.argv[2:]]; m.main()")
+
 ENV = 'AWAI_RELEASE_SIGNING_TEST_PASS'
 
 
@@ -25,7 +29,7 @@ def main():
         checks.append({'check': name, 'ok': bool(ok)} | ({'detail': detail} if detail and not ok else {}))
 
     def build(out, extra, env):
-        return subprocess.run([sys.executable, str(ROOT / 'android/build.py'), '--version', '1', '--skip-cljs', '--in-repo-yotei',
+        return subprocess.run([sys.executable, '-c', BUILD_MAIN, str(ROOT / 'android/build.py'), '--version', '1', '--skip-cljs', '--in-repo-yotei',
                                '--sdk', str(a.sdk), '--java', str(a.java), '--out', str(out), *extra],
                               capture_output=True, text=True, env=env)
 

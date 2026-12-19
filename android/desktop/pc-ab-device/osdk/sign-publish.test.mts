@@ -226,6 +226,14 @@ test("script specs: declared flags only, pilot feed only, hashes, new outputs, n
   assert.ok(unknown.reasons.includes("unknown-script-spec:no-such-spec"));
 });
 
+test("store.build: android/build.py runs only inside the run; the receipt pins the programs it starts", async () => {
+  const ctx = { sys: fakeSysWithPython(), audit: new Audit(tmp()), repo: REPO_ROOT };
+  const v = await validate(ctx, "script", { spec: "store.build", build: "1796450142", args: JSON.stringify([]) });
+  const file = (f: string) => createHash("sha256").update(readFileSync(join(REPO_ROOT, f))).digest("hex");
+  assert.deepEqual(v.facts.guard, { program: "android/build.py", programSha256: file("android/build.py"), argv: [] });
+  assert.deepEqual(v.facts.runs, Object.fromEntries(["android/build-identity.mts", "android/agent-home/build.mts", "android/online-csp.mts"].map((f) => [f, file(f)])));
+});
+
 test("script Action: execute runs the fixed program with the validated arguments once", async () => {
   const dir = tmp(), audit = new Audit(tmp()), sys = fakeSysWithPython();
   const ctx = { sys, audit, repo: REPO_ROOT };

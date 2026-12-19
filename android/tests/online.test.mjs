@@ -153,11 +153,11 @@ test('client.js non-Android bootstrap uses catalogTrust() and has no stale Itona
  assert(clientSrc.includes('authenticateCatalog(envelope,catalogTrust(),domain,floor)'),'non-Android bootstrap uses catalogTrust()');
 });
 
-test('online-csp.mjs and validatePins enforce OnlinePins.java parity: exact integer maxBytes, 32768-byte cap, strict URLs, and Catalog admission (AWAI-3729)',()=>{
+test('online-csp.mts and validatePins enforce OnlinePins.java parity: exact integer maxBytes, 32768-byte cap, strict URLs, and Catalog admission (AWAI-3729)',()=>{
  assert.equal(MAX_PIN_BYTES,32768);
  const onlinePinsJava=readFileSync(new URL('../shared/src/network/awai/platform/OnlinePins.java',import.meta.url),'utf8');
  const buildPy=readFileSync(new URL('../build.py',import.meta.url),'utf8');
- const cspScript=fileURLToPath(new URL('../online-csp.mjs',import.meta.url));
+ const cspScript=fileURLToPath(new URL('../online-csp.mts',import.meta.url));
  const cspSrc=readFileSync(cspScript,'utf8');
  assert.equal(Number(onlinePinsJava.match(/MAX_BYTES\s*=\s*(\d+)/)[1]),MAX_PIN_BYTES);
  assert.equal(Number(buildPy.match(/MAX_ONLINE_PIN_BYTES\s*=(\s*)(\d+)/)[2]),MAX_PIN_BYTES);
@@ -194,7 +194,7 @@ test('online-csp.mjs and validatePins enforce OnlinePins.java parity: exact inte
   assert.throws(()=>validatePins({...pins,apks:{'network.itonami.yotei':{...yotei,url:badUrl}}}),`bad URL rejected: ${badUrl}`);
  }
 
- // Stage minimal assets dir so online-csp.mjs imports online.js + runtime.js cleanly.
+ // Stage minimal assets dir so online-csp.mts imports online.js + runtime.js cleanly.
  const stage=mkdtempSync(path.join(tmpdir(),'awai-csp-test-'));
  try{
   copyFileSync(fileURLToPath(new URL('../client/online.js',import.meta.url)),path.join(stage,'online.js'));
@@ -237,7 +237,7 @@ test('online-csp.mjs and validatePins enforce OnlinePins.java parity: exact inte
    ['extra pin metadata', goodSingle.replace('"maxBytes":2097152','"maxBytes":2097152,"extra":1')],
   ]){
    const r=runCsp(payloadStr(mutated));
-   assert.notEqual(r.status,0,`online-csp.mjs must reject ${label}`);
+   assert.notEqual(r.status,0,`online-csp.mts must reject ${label}`);
   }
 
   // validatePins itself rejects extra root/pin metadata keys.
@@ -247,15 +247,15 @@ test('online-csp.mjs and validatePins enforce OnlinePins.java parity: exact inte
 
   // Kougi P1 #2: 64-APK pin JSON exceeding 32,768 bytes must be rejected.
   const overRes=runCsp(payloadStr(JSON.stringify(over64)));
-  assert.notEqual(overRes.status,0,'online-csp.mjs must reject 32769-byte 64-APK pins');
+  assert.notEqual(overRes.status,0,'online-csp.mts must reject 32769-byte 64-APK pins');
   assert.match(overRes.stderr,/size-limit/);
  }finally{
   rmSync(stage,{recursive:true,force:true});
  }
 });
 
-test('online-csp.mjs parseStrictJson enforces exact int64 bounds (BigInt), finite doubles, surrogates, and depth 16 (AWAI-3729)',async()=>{
- const {parseStrictJson}=await import('../online-csp.mjs');
+test('online-csp.mts parseStrictJson enforces exact int64 bounds (BigInt), finite doubles, surrogates, and depth 16 (AWAI-3729)',async()=>{
+ const {parseStrictJson}=await import('../online-csp.mts');
  assert.ok(parseStrictJson('{"a":9223372036854775807,"b":-9223372036854775808}',{strictRoot:true}));
  assert.ok(parseStrictJson('{"v":"\\uD83D\\uDE00"}',{strictRoot:true}));
  assert.ok(parseStrictJson('['.repeat(16)+'1'+']'.repeat(16),{strictRoot:true}));

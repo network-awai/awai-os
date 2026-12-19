@@ -256,12 +256,12 @@ public final class OnlinePinsTest {
                 "RuntimeException".equals(OnlinePins.errorSummary(new RuntimeException("secret-token=12345")))
                         && "IOException: size-limit".equals(OnlinePins.errorSummary(new IOException("size-limit"))));
 
-        // 5. Cross-file consistency: HostActivity.java, LatestPointer.java, OnlinePins.java, build.py, online-csp.mjs, and online.js agree.
+        // 5. Cross-file consistency: HostActivity.java, LatestPointer.java, OnlinePins.java, build.py, online-csp.mts, and online.js agree.
         String hostSrc = new String(Files.readAllBytes(root.resolve("android/shared/src/network/awai/platform/HostActivity.java")), StandardCharsets.UTF_8);
         String pointerSrc = new String(Files.readAllBytes(root.resolve("android/shared/src/network/awai/platform/LatestPointer.java")), StandardCharsets.UTF_8);
         String onlineJs = new String(Files.readAllBytes(root.resolve("android/client/online.js")), StandardCharsets.UTF_8);
         String buildPy = new String(Files.readAllBytes(root.resolve("android/build.py")), StandardCharsets.UTF_8);
-        String cspMjs = new String(Files.readAllBytes(root.resolve("android/online-csp.mjs")), StandardCharsets.UTF_8);
+        String cspMjs = new String(Files.readAllBytes(root.resolve("android/online-csp.mts")), StandardCharsets.UTF_8);
 
         ok("HostActivity delegates pin loading to OnlinePins (no hardcoded >16 limit)",
                 hostSrc.contains("OnlinePins.loadAllowlist")
@@ -286,7 +286,7 @@ public final class OnlinePinsTest {
                         && pyBytes.find() && Integer.parseInt(pyBytes.group(1)) == OnlinePins.MAX_BYTES);
         Matcher cspApps = Pattern.compile("MAX_PIN_APPS\\s*=\\s*(\\d+)").matcher(cspMjs);
         Matcher cspBytes = Pattern.compile("MAX_PIN_BYTES\\s*=\\s*(\\d+)").matcher(cspMjs);
-        ok("android/online-csp.mjs limits match OnlinePins (" + OnlinePins.MAX_APPS + " apps, " + OnlinePins.MAX_BYTES + " bytes)",
+        ok("android/online-csp.mts limits match OnlinePins (" + OnlinePins.MAX_APPS + " apps, " + OnlinePins.MAX_BYTES + " bytes)",
                 cspApps.find() && Integer.parseInt(cspApps.group(1)) == OnlinePins.MAX_APPS
                         && cspBytes.find() && Integer.parseInt(cspBytes.group(1)) == OnlinePins.MAX_BYTES);
 

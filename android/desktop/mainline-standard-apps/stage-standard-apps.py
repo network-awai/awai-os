@@ -395,5 +395,20 @@ def main():
         parser.exit(1, f"{error}\n")
 
 
+def run_guard():
+    """Run only inside the build-ops stage-standard-apps Action (item 1336): run-guard.mts checks the executing run's
+    receipt, this file's SHA-256 and these arguments, and the program exits 64 otherwise."""
+    import os
+    import sys
+    guard = Path(__file__).resolve().parents[3] / "android/desktop/pc-ab-device/osdk/run-guard.mts"
+    try:
+        code = subprocess.run([os.environ.get("AWAI_OSDK_NODE", "node"), str(guard), "check", "--program", "android/desktop/mainline-standard-apps/stage-standard-apps.py", "--file", __file__, "--", *sys.argv[1:]]).returncode
+    except OSError:
+        code = 64
+    if code != 0:
+        sys.exit(64)
+
+
 if __name__ == "__main__":
+    run_guard()
     main()

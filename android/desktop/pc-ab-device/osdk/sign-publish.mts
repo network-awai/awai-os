@@ -970,6 +970,7 @@ function gatherScript(ctx: Ctx, p: Record<string, string>, want: "action" | "fun
       spec: plan.spec.id, script: plan.spec.script, argv: plan.argv, env: plan.env, hashed, inputs, stdout: p.stdout || "",
       // A guarded program checks this binding itself (run-guard.mts) and exits 64 outside this run.
       ...(plan.spec.guarded ? { guard: guardBinding(plan.spec.script, [...(plan.spec.sub ?? []), ...plan.args], ctx.repo) } : {}),
+      ...(plan.spec.runs ? { runs: Object.fromEntries(plan.spec.runs.map((f) => [f, existsSync(join(ctx.repo, f)) ? fileSha256(join(ctx.repo, f)) : "missing"])) } : {}),
     },
     live: {},
   };
