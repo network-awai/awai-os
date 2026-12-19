@@ -184,9 +184,9 @@ export function observe(s: Session, apps: App[], agenda: string[]) {
     by: "assistant",
     ref,
     text:
-      (first ? "この端末で" : "アプリや予定に変更があります。今は") +
+      (first ? "この端末のアプリ一覧には" : "アプリや予定に変更があります。今の一覧には") +
       n +
-      " 件のアプリを開けます。" +
+      " 件あります。" +
       (agenda.length
         ? "次の予定は「" + agenda[0] + "」です。"
         : "一覧をメモにまとめたり、アプリを探したりできます。"),

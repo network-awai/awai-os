@@ -1,9 +1,35 @@
 // Home can verify installed components, never the presence of a usable model from
 // package names. Only a completed signed turn establishes an answer in this session.
 import type {DevicePort,Session} from "./session.ts";
+import {pilot143} from "../design/session-versions.mts";
+type Role = keyof typeof pilot143.packages;
+type Codes = Record<`${Role}Code`,string>;
+const component:Record<Role,[string,string]>={
+  home:["Home","会話で操作"],
+  agent:["営","質問の受付"],
+  model:["Murakumo","モデル名"],
+  store:["Awai Store","読取・スクロール"],
+};
+function code(value:unknown,status:Status){
+  return (status==="available" || status==="unavailable") && typeof value==="string" &&
+    /^[1-9][0-9]{0,9}$/.test(value) && Number(value)<=2_100_000_000 ? value : "";
+}
+function versions(r:Route):Codes {
+  return {homeCode:code(r.homeCode,"available"),agentCode:code(r.agentCode,r.itonami),
+    modelCode:code(r.modelCode,r.murakumo),storeCode:code(r.storeCode,r.store)};
+}
+export function updates(r:Route) {
+  const current=versions(r);
+  return (["home","agent","model","store"] as const).flatMap(role=>{
+    const version=current[`${role}Code`];
+    const minimum=pilot143.packages[role].versionCode+1;
+    const [name,feature]=component[role];
+    return version && Number(version)<minimum ? [{role,name,feature,minimum}] : [];
+  });
+}
 const states=["available","missing","disabled","untrusted","unavailable","unknown"] as const;
 type Status=typeof states[number];
-export type Route={
+export type Route=Partial<Codes> & {
   itonami:Status; murakumo:Status; store:Status;
   grant:"granted"|"denied"|"untrusted"|"unknown";
 };
@@ -12,16 +38,17 @@ export function inspect(port?:DevicePort):Route {
   try {
     const raw=port?.inferenceRoute?.();
     if (!raw || raw.length>512) return unknown;
-    const {itonami,murakumo,store,grant}=JSON.parse(raw);
+    const parsed=JSON.parse(raw);
+    const {itonami,murakumo,store,grant}=parsed;
     if (![itonami,murakumo,store].every(x=>states.includes(x)) ||
         !["granted","denied","untrusted","unknown"].includes(grant)) return unknown;
-    return {itonami,murakumo,store,grant};
+    return {itonami,murakumo,store,grant,...versions(parsed)};
   } catch {return unknown;}
 }
 export const canRequest=(r:Route)=>r.itonami==="available" && r.murakumo==="available" && r.grant==="granted";
 export function routeRow(s:Session,route:Route=unknown) {
   const last=s.steps.findLast(r=>["plan","turn","context"].includes(r.operation));
-  return {sessionId:s.sessionId,...route,lastResult:last?.inference ? describeResult(last.inference) : "",request:canRequest(route)?"available":"offline",
+  return {sessionId:s.sessionId,...route,...versions(route),lastResult:last?.inference ? describeResult(last.inference) : "",request:canRequest(route)?"available":"offline",
     lastReply:last?.state==="done"?"received":last?.state==="pending"?"waiting":last?"unavailable":"none"};
 }
 export const statusName:Record<Status,string>={

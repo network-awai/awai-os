@@ -296,7 +296,7 @@ test("a guarded recipe step gets the run receipt, and run-guard accepts only tha
   writeFileSync(lock,"{}");
   const v = await validate(c, "stage-standard-apps", { source: "/w/src", buildTools: "/w/bt", lock });
   assert.equal(v.implementationSha256["standard-apps.lock"],hex("{}"));
-  for(const f of ["session-apk.mts","session-publishers.mts"])
+  for(const f of ["session-apk.mts","session-publishers.mts","session-versions.mts"])
     assert.ok(v.implementationSha256["android/agent-home/design/"+f]);
   assert.equal(v.decision, "allow-execute");
   const r = await execute(c, v.runId, v.receipt, "AWAI-1336");

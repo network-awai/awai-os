@@ -796,3 +796,27 @@ test("a failed request cannot dispatch a command, replay, or be mistaken for a g
     assert.equal(project([s],{}).HomeInferenceResult.length,0);
   }
 });
+
+import {updates} from "../src/inference.ts";
+test("pilot-specific version guidance is advisory, sanitized, local and separate from readiness",async()=>{
+  const pilot=readRoute({...installed,itonami:"unavailable",grant:"unknown",store:"available",
+    homeCode:"24",agentCode:"1004",modelCode:"1000",storeCode:"18"});
+  assert.deepEqual(updates(pilot).map(r=>[r.role,r.minimum]),[["home",25],["agent",1005],["model",1001],["store",19]]);
+  assert.equal(canRequest(pilot),false);
+  const complete=readRoute({...pilot,homeCode:"25",agentCode:"1005",modelCode:"1001",storeCode:"19"});
+  assert.deepEqual(updates(complete),[]);
+  assert.equal(canRequest(complete),false);
+  const eligible=readRoute({...installed,modelCode:"1000"});
+  assert.equal(canRequest(eligible),true);
+  assert.deepEqual(updates(eligible).map(r=>r.role),["model"]);
+  for (const agentCode of ["private","001","1e3",1004,"-1","2100000001","0",null,true])
+    assert.equal(readRoute({...installed,agentCode}).agentCode,"");
+  for (const itonami of ["missing","untrusted","disabled","unknown"])
+    assert.equal(readRoute({...pilot,itonami}).agentCode,"");
+  const a=create("A");
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[a],{route:pilot}).fetch);
+  const row=(await client(HomeInferenceRoute).fetchPage()).data[0] as unknown as Route;
+  assert.deepEqual(updates(row),updates(pilot));
+  assert.equal(routeRow(a,pilot).lastReply,"none");
+  assert.ok(!JSON.stringify(snapshot(a)).includes("agentCode"));
+});

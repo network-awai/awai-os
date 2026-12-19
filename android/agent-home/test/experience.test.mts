@@ -173,3 +173,13 @@ test("Android Intent cases and reference interfaces cannot pass product inferenc
     assert.equal(row.evidence.some(r=>r.scenarioId==="turn"),false);
   }
 });
+
+import {updateChecks} from "../design/experience-route.mts";
+test("replayed pilot versions and a live missing-peer check do not establish an installed product",()=>{
+  assert.equal(new Set(updateChecks.map(s=>s.evidence[0].environment)).size,2);
+  for(const result of updateChecks){
+    assert.equal(result.fixture,"pass");
+    assert.equal(result.product,"unknown");
+    assert.equal(result.evidence.length,1);
+  }
+});

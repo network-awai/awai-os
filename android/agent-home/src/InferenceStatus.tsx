@@ -1,6 +1,6 @@
 import {useOsdkObjects} from "@osdk/react";
 import {HomeInferenceRoute} from "./ontology.ts";
-import {guidance,statusName,type Route} from "./inference.ts";
+import {guidance,statusName,updates,type Route} from "./inference.ts";
 
 export function InferenceStatus({sessionId,recheck,store,settings,model,busy}:{
   sessionId:string; recheck:()=>void; store:()=>void; settings:()=>void;
@@ -18,21 +18,30 @@ export function InferenceStatus({sessionId,recheck,store,settings,model,busy}:{
   const status=available ? route.lastReply==="received" ? "この会話で応答を確認" :
     route.lastReply==="waiting" ? "応答待ち" : route.lastReply==="unavailable" ?
     "前回の応答なし" : "質問可能 · モデル未確認" : "端末内ガイド";
+  const older=updates(route);
+  const label=(name:string,code?:string)=>code ? name+" · v"+code : name;
   const disabled=route.itonami==="disabled" || route.murakumo==="disabled";
   return <details className="ms-route">
-    <summary>Manimani の接続状況　{status}</summary>
+    <summary>Manimani の接続状況　{older.length>0 && !available ? "更新の案内" : status}</summary>
     <dl>
       {route.lastResult && <><dt>前回の結果</dt><dd>{route.lastResult}</dd></>}
-      <dt>営</dt><dd>{statusName[route.itonami]}</dd>
-      <dt>Murakumo</dt><dd>{statusName[route.murakumo]}</dd>
+      {route.homeCode && <><dt>Home</dt><dd>v{route.homeCode}</dd></>}
+      <dt>{label("営",route.agentCode)}</dt><dd>{statusName[route.itonami]}</dd>
+      <dt>{label("Murakumo",route.modelCode)}</dt><dd>{statusName[route.murakumo]}</dd>
       <dt>端末内推論の権限</dt><dd>{route.grant==="granted"?"確認済み":route.grant==="denied"?"未付与":route.grant==="untrusted"?"発行元が不一致":"未確認"}</dd>
-      <dt>Awai Store</dt><dd>{statusName[route.store]}</dd>
+      <dt>{label("Awai Store",route.storeCode)}</dt><dd>{statusName[route.store]}</dd>
     </dl>
-    <p>{guidance(route)}</p>
+    <p aria-live="polite">{!available && route.itonami==="unavailable" && route.murakumo==="available" &&
+      older.some(r=>r.role==="agent") ? "会話を始めるには営を更新してください。" : guidance(route)}</p>
     {disabled ? <button type="button" disabled={busy} onClick={settings}>設定を開く</button> :
       !available && route.store==="available" ?
         <button type="button" disabled={busy} onClick={store}>ストアを開く</button> :
       available && model && <button type="button" disabled={busy} onClick={model}>Murakumo を開く</button>}
     <button type="button" className="ms-recheck" disabled={busy} onClick={recheck}>再確認</button>
+    {older.length>0 && <>
+      <p><strong>機能別の必要バージョン</strong></p>
+      <ul>{older.map(({role,name,feature,minimum})=>
+        <li key={role}>{feature}　{name} v{minimum} 以降</li>)}</ul>
+    </>}
   </details>;
 }

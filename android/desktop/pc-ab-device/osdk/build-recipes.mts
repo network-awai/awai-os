@@ -13,7 +13,7 @@
 
 import {fileURLToPath} from "node:url";
 const apkInspector="android/agent-home/design/session-apk.mts";
-const publisherTable="android/agent-home/design/session-publishers.mts";
+const inspectorSources=["android/agent-home/design/session-publishers.mts","android/agent-home/design/session-versions.mts"];
 const abi={re:/^(x86_64|arm64-v8a)$/,required:true};
 
 export type RecipeParam = { re: RegExp; required?: boolean; default?: string; doc?: string };
@@ -130,19 +130,19 @@ export const RECIPES: Record<string, Recipe> = {
   "inspect-agent-apk": {
     kind:"function",stage:"app",
     params:{buildTools:abs("Android build-tools"),apk:abs("APK"),abi,role:{re:/^(home|agent|model|store)$/,required:true}},
-    steps:[{argv:["node",apkInspector,"apk","{buildTools}","{abi}","{apk}","{role}"],inputs:[publisherTable]}],
+    steps:[{argv:["node",apkInspector,"apk","{buildTools}","{abi}","{apk}","{role}"],inputs:inspectorSources}],
     replaces:["inspect one Agent Home APK without installing it"],
   },
   "inspect-agent-lock": {
     kind:"function",stage:"app",params:{buildTools:abs("Android build-tools"),lock:abs("APK lock"),abi},
-    steps:[{argv:["node",apkInspector,"lock","{buildTools}","{abi}","{lock}"],inputs:[publisherTable]}],
+    steps:[{argv:["node",apkInspector,"lock","{buildTools}","{abi}","{lock}"],inputs:inspectorSources}],
     replaces:["verify the Home, Itonami, Murakumo and Store APK routes before staging"],
   },
   "stage-standard-apps": {
     kind: "action", stage: "source", params: { source: abs("Lineage checkout"), buildTools: abs("Android build-tools"), lock: abs("APK lock") },
     steps: [
       // Before mutating Launcher3. Pure launcher locks keep their existing behavior.
-      { argv: ["node", apkInspector, "stage", "{buildTools}", "x86_64", "{lock}"], inputs: [publisherTable] },
+      { argv: ["node", apkInspector, "stage", "{buildTools}", "x86_64", "{lock}"], inputs: inspectorSources },
       { argv: ["git", "-C", "{source}/packages/apps/Launcher3", "apply", "android/desktop/pc-ab-device/patches/launcher3-home-priority-fallback.patch"] },
       { argv: ["python3", "android/desktop/mainline-standard-apps/stage-standard-apps.py", "--source-root", "{source}", "--build-tools", "{buildTools}", "--lock", "{lock}"], guarded: true },
       { argv: ["git", "-C", "{source}/device/mainline/generic", "apply", "android/desktop/mainline-standard-apps/mainline-userdebug-standard-apps.patch"] },

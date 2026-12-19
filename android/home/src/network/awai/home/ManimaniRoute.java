@@ -16,13 +16,31 @@ public final class ManimaniRoute {
     static final String APP = "network.itonami.app";
     static final String ENGINE = "network.awai.murakumo";
     private static final String INFERENCE = "network.awai.permission.LOCAL_INFERENCE";
+    private static final String STORE = "network.awai.store";
     private final String app, engine, grant, store;
+    private final String homeCode, agentCode, modelCode, storeCode;
 
-    private ManimaniRoute(String app, String engine, String grant, String store) {
+    // Advisory only. Never infer permission, a loaded model or a verified
+    // response from a version. Ignore untrusted, disabled and absent peers.
+    private static String version(PackageManager pm, String pkg, String status) {
+        if (!"available".equals(status) && !"unavailable".equals(status)) return "";
+        try {
+            long code = pm.getPackageInfo(pkg, 0).getLongVersionCode();
+            return code > 0 && code <= 2100000000L ? Long.toString(code) : "";
+        } catch (PackageManager.NameNotFoundException | RuntimeException missing) { return ""; }
+    }
+
+    private ManimaniRoute(Context context, String app, String engine, String grant, String store) {
         this.app = app;
         this.engine = engine;
         this.grant = grant;
         this.store = store;
+        PackageManager pm = context.getPackageManager();
+        String self = context.getPackageName();
+        homeCode = "network.awai.home".equals(self) ? version(pm, self, "available") : "";
+        agentCode = version(pm, APP, app);
+        modelCode = version(pm, ENGINE, engine);
+        storeCode = version(pm, STORE, store);
     }
 
     private static String component(Context context, PackageManager pm, String pkg, String activity, String permission) {
@@ -59,7 +77,7 @@ public final class ManimaniRoute {
         String app = component(context, pm, APP, "ManimaniTurnActivity", null);
         String engine = component(context, pm, ENGINE, "InferenceRequestActivity", INFERENCE);
         String grant = "available".equals(app) && "available".equals(engine) ? permission(pm) : "unknown";
-        return new ManimaniRoute(app, engine, grant, component(context, pm, "network.awai.store", null, null));
+        return new ManimaniRoute(context, app, engine, grant, component(context, pm, STORE, null, null));
     }
 
     public boolean requestable() {
@@ -69,7 +87,9 @@ public final class ManimaniRoute {
     public String json() {
         try {
             return new JSONObject().put("itonami", app).put("murakumo", engine)
-                .put("grant", grant).put("store", store).toString();
+                .put("grant", grant).put("store", store)
+                .put("homeCode",homeCode).put("agentCode",agentCode)
+                .put("modelCode",modelCode).put("storeCode",storeCode).toString();
         } catch (JSONException impossible) { return "{}"; }
     }
 }

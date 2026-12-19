@@ -28,3 +28,18 @@ export const readiness={
   product:"Unknown. Installed Home version 1. No signed Itonami or Murakumo installed. No model operation in this check."
 };
 if(import.meta.main)console.log(JSON.stringify(readiness,null,2));
+
+// The first probe replays metadata from 143. Only the refresh reads the VM.
+// The QA namespace is not Home, so its version must not appear as Home's.
+const diagnosticRevision="4da681440e581abc56a0afe902e1a9e083c18d8a3e12f9dde52a747b9b73a416";
+const phoneVideo="sha256:02df66d81e7232673018d56af228b283f7ee32799ac3e73e0d03ee6291c6872c";
+export const updateChecks=[
+  ["412x914","8db6dde26.20261219192307443537","2026-12-19T19:23:07.443Z",phoneVideo],
+  ["1440x900","6c5b6734c.20261219192320853781","2026-12-19T19:23:20.853Z","desktop view"]
+].map(([size,id,observedAt,record])=>{
+  const scope={revision:diagnosticRevision,environment:"Android 17 x86_64 private display "+size};
+  const row:Observation={...scope,scenarioId:"route",product:"Awai",kind:"fixture",outcome:"pass",
+    observedAt,observationId:"home4534-capture-4da681440e58-"+id,
+    evidence:"Replayed pilot: four version hints. Rechecked PackageManager: three missing peers, no stale version hints, panel open, no model invocation. "+record};
+  return evaluate([row],scope).find(s=>s.scenarioId==="route")!;
+});
