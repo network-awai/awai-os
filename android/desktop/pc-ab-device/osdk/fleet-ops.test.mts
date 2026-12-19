@@ -224,6 +224,44 @@ test("vm-boot-test records one observation per boot and checks paths", async () 
   assert.match((result as { summary: string }).summary, /param raw/);
 });
 
+test("vm-boot-test android boots fail without sys.boot_completed and record the build they booted (AWAI-4332)", async () => {
+  const w = writer();
+  const tf = ["--param", "targetFiles=/home/gad/github/workspaces/claude/x/tf.zip", "--param", `targetSha256=${"a".repeat(64)}`,
+    "--param", "vbmeta=/home/gad/github/workspaces/claude/x/vbmeta.img", "--param", `vbmetaSha256=${"b".repeat(64)}`];
+  const params = ["--param", "raw=/home/gad/github/workspaces/claude/x/awai.raw", "--param", "sequence=android", ...tf];
+  const out = (completed: boolean) => `COMPOSED target-files ${"a".repeat(64)} vbmeta ${"b".repeat(64)}
+== 1-android
+[1.4619] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.
+[1.5009] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd1b018
+GBL_STARTS=1
+BOOT_COMPLETED=${completed ? "yes" : "no"}
+BOOT_SECONDS=${completed ? 126 : 900}
+${completed ? "" : "BOOT_FAILURE=privileged permissions not in privileged permission allowlist: {org.lineageos.updater (/system/system_ext/priv-app/Updater): android.permission.SCHEDULE_EXACT_ALARM}"}
+`;
+  for (const completed of [false, true]) {
+    const operationId = String(await main(["plan", "--kind", "vm-boot-test", "--issue", "AWAI-4332", ...params], { writer: w }));
+    const runner: HostRunner = (_program, input) => {
+      const given = input.input as { compose?: Record<string, string>; sequence: string };
+      assert.deepEqual(given.compose, { targetFiles: "/home/gad/github/workspaces/claude/x/tf.zip", targetSha256: "a".repeat(64),
+        vbmeta: "/home/gad/github/workspaces/claude/x/vbmeta.img", vbmetaSha256: "b".repeat(64) });
+      return { ok: true, output: out(completed), log: "/home/gad/github/workspaces/claude/awai-fleet-ops/x.log" };
+    };
+    const run = await import("./fleet-ops.mts").then((m) => m.runOperation({ writer: w, runner, gate: gate([]) }, operationId, "vm only"));
+    assert.equal(run.state, completed ? "done" : "failed", run.summary);
+    const obs = w.journal.objects().get("BootObservation")?.get(`${operationId}.boot1`);
+    assert.equal(obs?.bootCompleted, completed);
+    assert.equal(obs?.targetFilesSha256, "a".repeat(64));
+    assert.equal(obs?.avbColor, "green");
+    if (!completed) assert.match(String(obs?.bootFailure), /SCHEDULE_EXACT_ALARM/);
+    assert.match(String(obs?.summary), completed ? /boot_completed in ≤126s/ : /NO boot_completed in 900s/);
+  }
+  // An android boot without a build to compose is refused before anything runs on the host.
+  const bare = String(await main(["plan", "--kind", "vm-boot-test", "--param", "raw=/home/gad/github/workspaces/claude/x/awai.raw", "--param", "sequence=android"], { writer: w }));
+  const refused = await main(["run", "--operation", bare, "--approval", "x"], { writer: w, runner: () => { throw new Error("must not run"); }, gate: gate([]) });
+  assert.equal((refused as { state: string }).state, "failed");
+  assert.match((refused as { summary: string }).summary, /targetFiles/);
+});
+
 test("the executor's state machine is the ontology's", () => {
   const source = readFileSync(new URL("./ontology.mts", import.meta.url), "utf8");
   const literal = (name: string) => {

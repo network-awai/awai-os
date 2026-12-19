@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
-  Audit, DELEGATED_KEYS, isPilotKey, isRehearsalBuild, PATHS, REHEARSAL, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus,
+  Audit, DELEGATED_KEYS, bootGateReasons, fleetBootObservations, isPilotKey, isRehearsalBuild, PATHS, REHEARSAL, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus,
   parseFlags, parseVbmeta, pilotAssetUrl, readLedger, realSys, validate, wholeFileDigest, type Sys,
 } from "./sign-publish.mts";
 import { flagsFromHelp } from "./script-actions.mts";
@@ -444,4 +444,31 @@ test("deploy gate counts only Worker bundle files outside the pilot index", asyn
   assert.deepEqual(bundleChangesOutsidePilotIndex([
     "deploy/ota-feed/src/worker.js", "deploy/ota-feed/src/report.js", "deploy/ota-feed/wrangler.jsonc", "deploy/ota-feed/src/indexes.js",
   ]), ["deploy/ota-feed/src/worker.js", "deploy/ota-feed/src/report.js", "deploy/ota-feed/wrangler.jsonc"]);
+});
+
+test("boot gate: an OTA offer needs a VM boot of its target-files that reached boot_completed (AWAI-4332)", async () => {
+  const target = "a".repeat(64), other = "b".repeat(64);
+  const base = { sys: fakeSys(), audit: new Audit(tmp()), repo: REPO_ROOT };
+  assert.deepEqual(bootGateReasons(base, target).reasons, ["boot-test-history-unavailable"]);
+  const looped = { observationId: "op1.boot1", subject: "vm", targetFilesSha256: target, bootCompleted: false, bootFailure: "SCHEDULE_EXACT_ALARM" };
+  const otherBuild = { observationId: "op2.boot1", subject: "vm", targetFilesSha256: other, bootCompleted: true };
+  assert.deepEqual(bootGateReasons({ ...base, bootObservations: [looped, otherBuild] }, target).reasons, ["no-vm-boot-completed-for-target-files"]);
+  const booted = { observationId: "op3.boot1", subject: "vm", targetFilesSha256: target, bootCompleted: true };
+  assert.deepEqual(bootGateReasons({ ...base, bootObservations: [looped, booted] }, target), { reasons: [], observationId: "op3.boot1" });
+  // A unit observation does not count: the gate is the VM boot of exactly these target-files.
+  assert.deepEqual(bootGateReasons({ ...base, bootObservations: [{ ...booted, subject: "unit" }] }, target).reasons, ["no-vm-boot-completed-for-target-files"]);
+  // The rows come from the fleet journal; a later row of the same observation wins.
+  const dir = tmp();
+  writeFileSync(join(dir, "actions.jsonl"), [
+    { seq: 1, action: "record-boot-observation", params: looped },
+    { seq: 2, action: "record-fleet-operation", params: { operationId: "x" } },
+    { seq: 3, action: "record-boot-observation", params: { observationId: "op1.boot1", bootCompleted: true } },
+  ].map((l) => JSON.stringify(l)).join("\n") + "\n");
+  assert.deepEqual(fleetBootObservations(dir), [{ ...looped, bootCompleted: true }]);
+  // publish-index refuses the offer; a withdrawal needs no boot.
+  const ctx = { ...base, bootObservations: [looped] };
+  const offer = await validate(ctx, "publish-index", { device: "Generic_x86_64", incr: "1796450143", build: "1796450143", targetSha256: target });
+  assert.ok(offer.reasons.includes("no-vm-boot-completed-for-target-files"), offer.reasons.join());
+  const withdraw = await validate(ctx, "publish-index", { device: "Generic_x86_64", incr: "1796450143", build: "1796450143", withdraw: "true" });
+  assert.ok(!withdraw.reasons.some((r) => r.includes("boot")), withdraw.reasons.join());
 });
