@@ -72,10 +72,10 @@ export type CometBackend = {
 const CREDENTIAL_SHAPED = /passw(or)?d\s*[:=]|KVM_PILOT_PASSWD|X-KVMD-Passwd|Authorization:/i;
 
 /** Runs the launcher with fixed argument lists; refuses output that looks like it carries a credential. */
-function launch(args: string[], timeoutMs = 60_000, mode: "cli" | "warm-snapshot" = "cli"): string {
+function launch(args: string[], timeoutMs = 60_000, mode: "cli" | "warm-snapshot" | "h264-snapshot" = "cli"): string {
   if (!existsSync(COMET_Q.launcher)) throw new Error("comet launcher missing");
   let out: string;
-  const argv = mode === "cli" ? [COMET_Q.launcher, "--no-hints", "--timeout", "20", ...args] : [COMET_Q.launcher, "warm-snapshot", ...args];
+  const argv = mode === "cli" ? [COMET_Q.launcher, "--no-hints", "--timeout", "20", ...args] : [COMET_Q.launcher, mode, ...args];
   try {
     out = execFileSync("/usr/bin/python3", argv, {
       encoding: "utf8", timeout: timeoutMs, env: { ...process.env, KVM_PILOT_NO_HINTS: "1" }, stdio: ["ignore", "pipe", "pipe"],
@@ -83,7 +83,7 @@ function launch(args: string[], timeoutMs = 60_000, mode: "cli" | "warm-snapshot
   } catch (error) {
     const e = error as { stdout?: string; stderr?: string; status?: number };
     // warm-snapshot exits 1 with its JSON report on stdout when no frame was taken
-    if (mode === "warm-snapshot" && e.status === 1 && e.stdout?.includes('{"warm"') && !CREDENTIAL_SHAPED.test(e.stdout)) return e.stdout;
+    if (mode !== "cli" && e.status === 1 && e.stdout?.includes('{"warm"') && !CREDENTIAL_SHAPED.test(e.stdout)) return e.stdout;
     const text = `${e.stdout ?? ""}${e.stderr ?? ""}`;
     throw new Error(CREDENTIAL_SHAPED.test(text) ? `comet launcher failed (rc ${e.status}; output withheld)` : `comet launcher failed (rc ${e.status}): ${text.trim().slice(-300)}`);
   }
@@ -118,6 +118,18 @@ function launchWarm(file: string): string {
   return launch([file, "1"], 90_000, "warm-snapshot");
 }
 
+/** GL encodes H.264 at the target's native resolution, so the JPEG snapshot fails with this (kvm_pilot #107). */
+export const H264_SNAPSHOT_ERROR = /SnapshotFormatError|non-JPEG/;
+
+/**
+ * The launcher's read-only `h264-snapshot` mode: kvmd's media WebSocket (H.264) read from the first key frame with
+ * its SPS while a stream client keeps the encoder up, decoded to one JPEG by ffmpeg on this Mac. Same report shape
+ * as warm-snapshot. No HID input and no Comet setting is changed.
+ */
+function launchH264(file: string): string {
+  return launch([file, "10"], 90_000, "h264-snapshot");
+}
+
 /** The JSON report of `kvm-pilot-keychain.py warm-snapshot`: the first frame's SHA-256, or why there was none. */
 export function parseWarmSnapshot(raw: string): { warm: boolean; sha256?: string; error?: string } {
   const line = raw.split("\n").reverse().find((l) => l.trim().startsWith("{\"warm\""));
@@ -145,7 +157,11 @@ export const launcherBackend: CometBackend = {
    */
   snapshot(file) {
     mkdirSync(path.dirname(file), { recursive: true });
-    const report = parseWarmSnapshot(launchWarm(file));
+    let report = parseWarmSnapshot(launchWarm(file));
+    if (!report.sha256 && H264_SNAPSHOT_ERROR.test(report.error ?? "")) {
+      const h264 = parseWarmSnapshot(launchH264(file));
+      report = h264.sha256 ? h264 : { ...h264, error: `${report.error}; h264: ${h264.error ?? "no frame"}` };
+    }
     if (!report.sha256) throw new Error(`no frame: ${report.error ?? "unknown"}`);
     return createHash("sha256").update(readFileSync(file)).digest("hex");
   },
