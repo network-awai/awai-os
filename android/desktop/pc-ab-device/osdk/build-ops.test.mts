@@ -1,5 +1,7 @@
 // Tests for build-ops.mts (codex:osdk-build, Orca item 1336). Fakes only: no build host, no device, no key.
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:net";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -195,6 +197,8 @@ test("stage-target-files and add-img-to-target-files: derive an RC tree, rebuild
     replacements: [{ entry: "PRODUCT/app/Home/Home.apk", source: apk, sha256: hex("new-apk") }],
   });
   assert.equal(staged.ok, true, String(staged.error));
+  assert.equal(staged.imagesDropped, 1, "the previous RC's images are left out; add-img rebuilds them");
+  assert.equal(existsSync(path.join(tree, "IMAGES")), false);
   assert.equal(readFileSync(path.join(tree, "PRODUCT/app/Home/Home.apk"), "utf8"), "new-apk");
   const sys = readFileSync(path.join(tree, "SYSTEM/build.prop"), "utf8");
   assert.match(sys, /incremental=1796450140/);
@@ -212,7 +216,10 @@ test("stage-target-files and add-img-to-target-files: derive an RC tree, rebuild
   const tool = path.join(otatools, "bin/add_img_to_target_files");
   writeFileSync(tool, `#!/usr/bin/env python3
 import os, shutil, sys
-t = sys.argv[-1]; shutil.rmtree(os.path.join(t, "IMAGES"), ignore_errors=True); os.makedirs(os.path.join(t, "IMAGES"))
+t = sys.argv[-1]
+if os.path.isdir(os.path.join(t, "IMAGES")):
+    sys.exit("target_files appears to already contain images.")  # as the real tool does
+os.makedirs(os.path.join(t, "IMAGES"))
 open(os.path.join(t, "IMAGES/system.img"), "w").write(open(os.path.join(t, "PRODUCT/app/Home/Home.apk")).read())
 `);
   chmodSync(tool, 0o755);
@@ -230,8 +237,9 @@ test("cuttlefish-boot-check: boots, stops and removes its runtime directory", ()
   const host = path.join(dir, "host");
   mkdirSync(path.join(host, "bin"), { recursive: true });
   writeFileSync(path.join(host, "bin/launch_cvd"), `#!/usr/bin/env python3
-import os
-d = os.path.join(os.environ["HOME"], "cuttlefish/instances/cvd-1/logs"); os.makedirs(d)
+import os, sys
+n = [x.split("=")[1] for x in sys.argv if x.startswith("--base_instance_num=")][0]
+d = os.path.join(os.environ["HOME"], "cuttlefish/instances/cvd-" + n + "/logs"); os.makedirs(d)
 open(os.path.join(d, "launcher.log"), "w").write("VIRTUAL_DEVICE_BOOT_COMPLETED\\n")
 `);
   writeFileSync(path.join(host, "bin/stop_cvd"), "#!/usr/bin/env python3\n");
@@ -239,10 +247,24 @@ open(os.path.join(d, "launcher.log"), "w").write("VIRTUAL_DEVICE_BOOT_COMPLETED\
   chmodSync(path.join(host, "bin/stop_cvd"), 0o755);
   const shm = path.join(dir, "shm");
   mkdirSync(shm);
-  const r = runStep(CUTTLEFISH_BOOT_STEP, { hostPackage: host, images: dir, runTag: "t1", timeoutSec: 30, shmRoot: shm, flags: ["--daemon"] });
+  const r = runStep(CUTTLEFISH_BOOT_STEP, { hostPackage: host, images: dir, runTag: "t1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "7", flags: ["--daemon"] });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.runtimeRemoved, true);
   assert.equal(existsSync(path.join(shm, "awai-build-t1")), false);
+});
+
+test("cuttlefish-boot-check refuses an instance whose adb port already listens (another session's Cuttlefish)", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cvd-"));
+  const shm = path.join(dir, "shm");
+  mkdirSync(shm);
+  const srv = createServer().listen(6519 + 9, "127.0.0.1");
+  await once(srv, "listening");
+  try {
+    const r = runStep(CUTTLEFISH_BOOT_STEP, { hostPackage: dir, images: dir, runTag: "t2", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "9", flags: [] });
+    assert.equal(r.ok, false);
+    assert.match(String(r.error), /instance 9 is in use/);
+    assert.equal(existsSync(path.join(shm, "awai-build-t2")), false);
+  } finally { srv.close(); }
 });
 
 test("recipe Actions: fixed argv steps, no shell; the receipt binds the steps and the scripts they name", async () => {

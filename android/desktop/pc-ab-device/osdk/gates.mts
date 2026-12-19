@@ -114,7 +114,9 @@ export const GATES: Gate[] = [
     install: [{ argv: ["pnpm", "install", "--frozen-lockfile"], cwd: "tests/osdk-react-qa" }],
     steps: [{ argv: ["pnpm", "run", "check"], cwd: "tests/osdk-react-qa" }, { argv: ["pnpm", "test"], cwd: "tests/osdk-react-qa" }, { argv: ["pnpm", "run", "build"], cwd: "tests/osdk-react-qa" }, { argv: ["pnpm", "run", "test:browser"], cwd: "tests/osdk-react-qa" }] },
   { id: "sanka-vm", kind: "ci", runsOn: "nix-kvm-host", migratedFrom: ".github/workflows/sanka-vm-gate.yml", description: "Sanka VM gate (Nix and /dev/kvm; writes result/evidence.json)", programs: ["scripts/ci/sanka-vm-gate.sh"], steps: [{ argv: ["bash", "scripts/ci/sanka-vm-gate.sh"] }] },
-  { id: "system-bars", kind: "ci", runsOn: "awai-ci", migratedFrom: ".github/workflows/system-bars.yml", description: "System bars unit tests and duplication, wiring and theme gate", programs: ["packages/awai-system-bars/test/run_tests.py", "scripts/check-system-bars.py"],
+  { id: "system-bars", kind: "ci", runsOn: "awai-ci", migratedFrom: ".github/workflows/system-bars.yml", description: "System bars unit tests and duplication, wiring and theme gate", guarded: true,
+    // check-system-bars.py reads these build scripts (it never runs them); they are pinned here with it.
+    programs: ["packages/awai-system-bars/test/run_tests.py", "scripts/check-system-bars.py", "android/sanka/build.py", "android/shirohan/build.py"],
     steps: [{ argv: py("packages/awai-system-bars/test/run_tests.py"), env: { PYTHONPATH: "" } }, { argv: py("scripts/check-system-bars.py") }] },
 
   // ---------- CI runner preparation (fixed host setup a gate needs on a GitHub-hosted runner) ----------
@@ -236,7 +238,7 @@ function runSteps(v: GateReceipt, out: GateReceipt, g: Gate, root: string, recei
     let guard: Record<string, string> = {};
     const at = dir ? s.argv!.findIndex(a => g.programs.includes(a)) : -1;
     if (dir && at >= 0) {
-      const journal = path.join(dir, "runs.jsonl");
+      const journal = path.join(dir, `run-${i}.jsonl`); // one row per journal: the guard matches rows by receipt
       const row = { runId: `${g.id}.${i}`, gateId: g.id, validateReceiptDigest: receiptDigest, mode: "VALIDATE_AND_EXECUTE", state: "executing", at: now().toISOString(), guard: guardBinding(s.argv![at], s.argv!.slice(at + 1), root) };
       appendFileSync(journal, JSON.stringify({ action: "record-gate-run", params: row }) + "\n", { mode: 0o600 });
       guard = guardEnv(receiptDigest, journal);

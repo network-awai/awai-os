@@ -33,7 +33,7 @@
         },
         {
           "id": "osdk-coverage",
-          "run": "node --test osdk-coverage.test.mts gates.test.mts host-ops.test.mts && node maturity.mts osdk-coverage --check osdk-coverage-baseline.json",
+          "run": "node --test osdk-coverage.test.mts run-guard.test.mts gates.test.mts host-ops.test.mts && node maturity.mts osdk-coverage --check osdk-coverage-baseline.json",
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
