@@ -375,8 +375,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       }
       if (plan && request.record.state === "done" && value !== null) {
         value=plan.resolve(value,latestApps.current);
-        if (requestedPage && (requestedVersion!==selectionVersion.current ||
-            book.items[0]!==s || !matchesBrowser(s,requestedPage))) {
+        const movingFromMemo=asset?.kind==="file" && asset.origin?.page!==undefined &&
+          /^(NEXT|PREV)$/.test(value.trim());
+        if ((requestedPage || movingFromMemo) && (requestedVersion!==selectionVersion.current ||
+            book.items[0]!==s || (requestedPage && !matchesBrowser(s,requestedPage)))) {
           request.record.state="expired";
           s.turns.push({by:"assistant",text:"対象のページが変わったため、操作を見送りました。"});
         } else if (/^(WEB|LINK)( |$)/.test(value.trim())) {

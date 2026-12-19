@@ -1383,3 +1383,42 @@ test("native confirmation uses the current planner, quote and scheduling templat
   const prompt=planPrompt("資料の2ページ目をメモにして");
   assert.ok(prompt.lastIndexOf("資料の2ページ目")>prompt.indexOf("例"));
 });
+
+test("NEXT from a memo follows its verified origin, even after tab changes and restore",()=>{
+  const {s,approve}=prepareMemo();
+  const doc=JSON.parse(pages);
+  doc.pages.push({title:"最後",body:"private-last"});
+  assert.ok(approve()!(JSON.stringify(doc),s,apps));
+  const file=s.assets[2],browser=s.assets[1];
+  assert.equal(s.selected,file.resourceId);
+  const before=file.body, count=s.steps.length;
+  assert.equal(applyPlan(s,s,s.selected,"次のページに進んで","NEXT",apps),"chat");
+  assert.equal(s.selected,browser.resourceId);
+  assert.equal(browser.document?.index,2);
+  assert.equal(file.body,before);
+  assert.deepEqual(s.steps.slice(count).map(r=>r.operation),["browse"]);
+  const other=restore(snapshot(s),"different")!;
+  other.selected=other.assets.find(a=>a.kind==="file")!.resourceId;
+  assert.ok(pageBy(other,-1));
+  assert.equal(browserTarget(other)?.page,1);
+  assert.equal(browser.document?.index,2);
+  assert.equal(other.assets.length,2); // restored snapshots omit app capabilities
+  assert.deepEqual(other.citations,[]);
+});
+test("memo navigation refuses missing or inconsistent origins and leaves selection unchanged",()=>{
+  const {s,approve}=prepareMemo();
+  assert.ok(approve()!(pages,s,apps));
+  const file=s.assets[2],browser=s.assets[1],count=s.steps.length;
+  assert.equal(pageBy(s,1),false);
+  const original=file.body;
+  file.body+=" changed";
+  assert.equal(pageBy(s,-1),false);
+  file.body=original;
+  browser.sessionId="unrelated";
+  assert.equal(pageBy(s,-1),false);
+  browser.sessionId=s.sessionId;
+  delete file.origin;
+  assert.equal(pageBy(s,-1),false);
+  assert.equal(s.selected,file.resourceId);
+  assert.equal(s.steps.length,count);
+});

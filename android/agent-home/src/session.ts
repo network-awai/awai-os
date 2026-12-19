@@ -669,8 +669,17 @@ export function openTurnResource(s:Session,active:Session,index:number) {
   return true;
 }
 export function pageBy(s: Session, offset: 1 | -1) {
-  const a = s.assets.find(a => a.resourceId === s.selected && a.kind === "browser");
-  return a?.document ? showPage(s,a.resourceId,a.document.index+offset) : false;
+  const selected=s.assets.find(a=>a.sessionId===s.sessionId && a.resourceId===s.selected);
+  if (selected?.kind==="file") {
+    // A memo points to a specific page even if its tab has since moved.
+    // Never guess from the latest tab, re-read a provider or follow a web URL.
+    const source=memoSource(s,selected);
+    const page=selected.origin?.page;
+    return !!source?.tab.document && page!==undefined &&
+      showPage(s,source.tab.resourceId,page-1+offset);
+  }
+  const target=browserTarget(s);
+  return target?.page!==undefined && showPage(s,target.browserId,target.page-1+offset);
 }
 function showPage(s:Session,resourceId:string,index:number) {
   const a=s.assets.find(a=>a.sessionId===s.sessionId && a.resourceId===resourceId && a.kind==="browser");
