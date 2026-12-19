@@ -269,6 +269,11 @@ test("readback parsers, the derived update_engine status and the OTA blackout", 
   assert.equal(parseUserState("Users:\n  UserInfo{0:Owner:c13} running\n    State: RUNNING_LOCKED\n"), "RUNNING_LOCKED");
   assert.equal(parseUserState(""), "unknown");
   assert.equal(countUpdaterNotifications("  NotificationRecord(0x1: pkg=org.lineageos.updater user=UserHandle{0} id=1)\n  NotificationRecord(0x2: pkg=android id=2)\n"), 1);
+  // 2026-12-19 on 138: the "new updates" notice is listed twice and is not update_engine activity.
+  const notice = "    NotificationRecord(0x0867ad37: pkg=org.lineageos.updater user=UserHandle{0} id=1 tag=null importance=2 key=0|org.lineageos.updater|1|null|10105: Notification(channel=new_updates_notification_channel flags=AUTO_CANCEL))";
+  assert.equal(countUpdaterNotifications(`${notice}\n${notice}\n`), 0);
+  const progress = notice.replace("0x0867ad37", "0x1234abcd").replace("new_updates_notification_channel", "ongoing_update_notification_channel");
+  assert.equal(countUpdaterNotifications(`${notice}\n${progress}\n${progress}\n`), 1);
   assert.deepEqual(deriveUpdateEngine({ published: "UPDATE_STATUS_DOWNLOADING", updaterServiceRunning: false, updaterNotifications: 0 }), { status: "UPDATE_STATUS_DOWNLOADING", source: "property" });
   assert.equal(deriveUpdateEngine({ published: "", updaterServiceRunning: true, updaterNotifications: 0 }).status, "unknown");
   assert.equal(deriveUpdateEngine({ published: "", updaterServiceRunning: false, updaterNotifications: 1 }).status, "unknown");
@@ -622,4 +627,11 @@ test("updater-install needs user 0 unlocked, an idle update_engine and the OTA w
   const v = validateAction("updater-install", "u2", factsOf(w, DEVICE), at(1), "VALIDATE_ONLY", undefined, { expectBytes: 1318883615 });
   assert.equal(v.decision, "allow-validate-only");
   assert.deepEqual(v.humanSteps.map((h) => h.stepId), ["u2.wireless-debugging-on"]);
+});
+
+test("a stale path the action does not need does not block it: adb-connect refreshes a stale wifi-adb path", async () => {
+  const w = await setup({ "wifi-adb": "confirmed", pxe: "confirmed" });
+  const f = factsOf(w, DEVICE);
+  assert.ok(!validateAction("adb-connect", "a1", f, at(45), "VALIDATE_ONLY").reasons.some((r) => r.startsWith("stale-control-path")));
+  assert.ok(validateAction("readback-device", "a2", f, at(45), "VALIDATE_ONLY").reasons.includes("stale-control-path:wifi-adb"));
 });

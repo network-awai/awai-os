@@ -306,7 +306,8 @@ export function validateAction(action: string, runId: string, f: DeviceFacts, no
   }
   if (!RE.id.test(runId)) reasons.push("run-id");
   const paths = controlPathsAvailable(f.controlPaths, now);
-  for (const k of paths.stale) reasons.push(`stale-control-path:${k}`);
+  // Only the paths this action needs count: adb-connect, which refreshes a stale wifi-adb path, needs none (2026-12-19).
+  for (const k of paths.stale) if (spec.needs.includes(k)) reasons.push(`stale-control-path:${k}`);
   if (spec.needs.length && !spec.needs.some((k) => paths.available.includes(k))) reasons.push(`no-control-path:${spec.needs.join("|")}`);
   if (spec.effect === "state-changing" && !spec.comet && !spec.adb && !fresh(f.readbackAt, now)) reasons.push("stale-or-missing-readback");
   if (spec.comet) reasons.push(...cometProblems(action, spec, f, params));
@@ -409,7 +410,14 @@ export function parseUserState(text: string): string {
 
 /** `dumpsys notification`: how many posted notifications belong to the Updater (count only; no content kept). */
 export function countUpdaterNotifications(text: string): number {
-  return text.split("\n").filter((l) => /NotificationRecord\(/.test(l) && l.includes(`pkg=${UPDATER_PACKAGE}`)).length;
+  // The "new updates" notice (channel new_updates_notification_channel) says nothing about update_engine; a record is
+  // listed more than once in the dump, so count distinct records.
+  const ids = new Set<string>();
+  for (const l of text.split("\n")) {
+    const m = /NotificationRecord\((0x[0-9a-f]+): pkg=([^ ]+) /.exec(l);
+    if (m && m[2] === UPDATER_PACKAGE && !l.includes("channel=new_updates_notification_channel")) ids.add(m[1]);
+  }
+  return ids.size;
 }
 
 /**
