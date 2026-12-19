@@ -343,7 +343,7 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
   return { id, resolve, record };
 }
 
-export type Providers = { documents?: boolean; itonami?: boolean; launcher?: boolean; pages?: boolean };
+export type Providers = { documents?: boolean; itonami?: boolean; launcher?: boolean; pages?: boolean; background?: boolean };
 function capabilities(s: Session, ports: Providers) {
   const rows = [
     ["home", "会話・画面の切り替え", "Awai Home", "local", "local", "webview"],
@@ -356,7 +356,8 @@ function capabilities(s: Session, ports: Providers) {
     ["app-tools", "アプリのページを読む", "MCP", ports.pages ? "request" : "offline", "each-operation", "single-use"],
     ["screen", "ほかの画面の操作", "営", "offline", "each-operation", "single-use"],
     ["web", "ウェブの閲覧", "ブラウザ", "offline", "each-operation", "single-use"],
-    ["background", "バックグラウンドでの情報収集", "Manimani", "offline", "each-operation", "single-use"],
+    ["background", "アプリ一覧を定期確認", "Android · Manimani",
+      ports.background && s.saved ? "request" : "offline", "explicit-watch", "until-stopped"],
   ];
   return rows.map(([operation, title, provider, readiness, consent, lifetime]) => ({
     capabilityId: s.sessionId + ":" + operation, sessionId: s.sessionId, operation,

@@ -315,3 +315,10 @@
 .ms .ms-saved-row .ms-reopen{display:block;overflow:hidden;padding:10px 6px}
 .ms-reopen span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ms-decision p{overflow-wrap:anywhere}
+.ms .ms-watch {border-block:1px solid var(--line);margin:6px 0;padding-block:4px;font-size:14px}
+.ms .ms-watch p{line-height:1.65;margin:4px 0}
+.ms .ms-watch small{line-height:1.55}
+.ms .ms-watch button,.ms .ms-notice button{color:var(--blue);background:var(--tint);justify-content:center;margin-block:8px}
+.ms .ms-notice{border:1px solid var(--line);padding:18px 20px 8px;border-radius:18px;margin:16px 0;overflow-wrap:anywhere;font-size:15px;line-height:1.65}
+.ms .ms-notice strong,.ms .ms-vault b{color:var(--blue)}
+.ms .ms-notice b{display:block;margin-block-start:10px}

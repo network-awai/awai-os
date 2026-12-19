@@ -275,3 +275,48 @@ test("failed save or stale revision cannot relabel the live session or change th
   assert.equal(project([a,b]).HomeSession[0].savedId,"id");
   assert.equal(project([a,b]).HomeSession[1].savedId,undefined);
 });
+
+import {readWatch,watchRow,change,type Watch,type WatchPort} from "../src/watch.ts";
+import {HomeLauncherWatch} from "../src/ontology.ts";
+const notice:Watch={
+  id:"10000000-1111-2222-3333-444444444444",scheduled:true,checkedAt:101,
+  report:{reportId:"20000000-1111-2222-3333-444444444444",observedAt:100,added:["org.private.app"],removed:[],changed:[]}
+};
+test("launcher watch accepts only a bounded disjoint delta and distinguishes locked from stopped",()=>{
+  assert.deepEqual(readWatch(JSON.stringify(notice)),notice);
+  assert.equal(readWatch("{}"),false);
+  for(const value of [null,"","[]",JSON.stringify({...notice,id:"bad"}),JSON.stringify({...notice,checkedAt:-1})])
+    assert.equal(readWatch(value),null);
+  for(const changed of [["org.private.app"],["https://app.invalid/"],[null],["a".repeat(256)],Array(1025).fill("a")])
+    assert.equal(readWatch(JSON.stringify({...notice,report:{...notice.report,changed}})),null);
+});
+test("a report can only be acknowledged by report ID, only a watch can be stopped",()=>{
+  const ref={savedId:"saved-a",revision:"r1"}, events:string[][]=[];
+  const port:WatchPort={hasUpdates:()=>true,watchState:()=>null,changeWatch(...args){events.push(args);return true;}};
+  assert.ok(!change(port,ref,null,"start"));
+  assert.ok(!change(port,ref,notice,"start"));
+  assert.ok(!change(port,ref,false,"stop"));
+  assert.ok(!change(port,ref,{...notice,report:undefined},"ack"));
+  assert.ok(change(port,ref,false,"start"));
+  assert.ok(change(port,ref,notice,"ack"));
+  assert.ok(change(port,ref,notice,"stop"));
+  assert.deepEqual(events,[
+    ["saved-a","r1","start",""],["saved-a","r1","ack",notice.report!.reportId],["saved-a","r1","stop",notice.id]
+  ]);
+});
+test("SDK projects only counts and saved destination, never package IDs or a second session grant",async()=>{
+  const a=create("a"),b=create("b");
+  a.saved={savedId:"a1",revision:"1"};
+  const rows=[watchRow(a.saved,notice)];
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,
+    new HomeEngine({},[a,b],{background:true},[],rows).fetch);
+  const data=(await client(HomeLauncherWatch).fetchPage()).data;
+  assert.equal(data.length,1);
+  assert.equal(data[0].pendingChanges,1);
+  assert.equal(data[0].savedId,"a1");
+  assert.ok(!JSON.stringify(data).includes("org.private.app"));
+  const capabilities=(await client(HomeSessionCapability).fetchPage()).data;
+  assert.equal(capabilities.find(c=>c.capabilityId==="a:background")?.consent,"explicit-watch");
+  assert.equal(capabilities.find(c=>c.capabilityId==="b:background")?.readiness,"offline");
+  assert.ok(!snapshot(a).includes("watch"));
+});

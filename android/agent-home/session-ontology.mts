@@ -90,7 +90,7 @@ export const saved = defineObject({
   primaryKeyPropertyApiName: "savedId", titlePropertyApiName: "title",
   properties: {
     savedId: string, title: string, revision: string,
-    savedAt: { type: "timestamp" }, tabCount: { type: "integer" },
+    savedAt: { type: "timestamp" }, updateState: string, tabCount: { type: "integer" },
   },
 });
 export const reopened = defineLink({
@@ -98,4 +98,19 @@ export const reopened = defineLink({
   one: { object: saved, metadata: { apiName: "reopenedSessions" } },
   toMany: { object: session, metadata: { apiName: "savedSource" } },
   manyForeignKeyProperty: "savedId",
+});
+
+// The destination is a saved conversation. Only Android can sample or schedule.
+// Package IDs, version baselines and the report body stay outside SDK projections.
+export const watch = defineObject({
+  apiName:"HomeLauncherWatch", displayName:"Launcher watch", pluralDisplayName:"Launcher watches",
+  primaryKeyPropertyApiName:"watchId", titlePropertyApiName:"status",
+  description:"Opt-in Android periodic job, unlocked user only. Acknowledge one report or revoke by watch ID. No remote inference.",
+  properties:{watchId:string,savedId:string,status:string,checkedAt:{type:"timestamp"},
+    pendingChanges:{type:"integer"},scope:string}
+});
+export const subscriptions = defineLink({
+  apiName:"saved-session-watches",
+  one:{object:saved,metadata:{apiName:"watches"}},
+  toMany:{object:watch,metadata:{apiName:"destination"}},manyForeignKeyProperty:"savedId"
 });

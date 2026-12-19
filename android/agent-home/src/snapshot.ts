@@ -42,8 +42,8 @@ export function restore(raw: string | null, id: string): Session | null {
 }
 
 export type SavedRef = { savedId:string; revision:string };
-export type SavedEntry = SavedRef & {title:string; savedAt:string; tabCount:number};
-export type Vault = {
+export type SavedEntry = SavedRef & {title:string; savedAt:string; tabCount:number; updateState:"new"|"clear"};
+export type Vault = Partial<import("./watch.ts").WatchPort> & {
   summaries(): string | null;
   open(id:string, revision:string): string | null;
   put(id:string, revision:string, data:string): string | null;
@@ -69,7 +69,7 @@ export function catalog(raw: string | null): SavedEntry[] | null {
       if (!isRef(value) || seen.has(value.savedId) || typeof title !== "string" ||
           !Number.isSafeInteger(savedAt) || !Number.isSafeInteger(tabCount) || tabCount < 0) return null;
       seen.add(value.savedId);
-      entries.push({savedId:value.savedId,revision:value.revision,title,tabCount,
+      entries.push({savedId:value.savedId,revision:value.revision,title,tabCount,updateState:value.hasUpdate===true?"new":"clear",
         savedAt:new Date(savedAt).toISOString()});
     }
     return entries.sort((a,b)=>b.savedAt.localeCompare(a.savedAt));

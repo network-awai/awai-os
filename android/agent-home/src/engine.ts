@@ -169,8 +169,13 @@ function matches(row: Row, where: Where): boolean | null {
 
 export class HomeEngine {
   #rows: Rows;
-  constructor(snapshot: HostSnapshot, sessions: Session[] = [], ports: Providers = {}, saved: import("./snapshot.ts").SavedEntry[] = []) {
-    this.#rows = { ...rowsFromSnapshot(snapshot), ...project(sessions, ports), HomeSavedSession: saved.map(({savedId, revision, title, savedAt, tabCount}) => ({savedId, revision, title, savedAt, tabCount})) };
+  constructor(snapshot: HostSnapshot, sessions: Session[] = [], ports: Providers = {}, saved: import("./snapshot.ts").SavedEntry[] = [],
+    watches: ReturnType<typeof import("./watch.ts").watchRow>[] = []) {
+    this.#rows = { ...rowsFromSnapshot(snapshot), ...project(sessions, ports),
+      HomeLauncherWatch: watches.map(({watchId,savedId,status,checkedAt,scope,pendingChanges})=>
+        ({watchId,savedId,status,checkedAt,scope,pendingChanges})),
+      HomeSavedSession: saved.map(({savedId, revision, title, savedAt, tabCount, updateState}) =>
+        ({savedId, revision, title, savedAt, tabCount, updateState})) };
   }
 
   #resolve(set: ObjectSet | undefined): { name: string; rows: Row[] } | null {

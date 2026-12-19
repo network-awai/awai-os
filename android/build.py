@@ -265,7 +265,9 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
         perms += ('<uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>'
                   '<permission android:name="network.awai.permission.ACCOUNT_ELIGIBILITY" android:protectionLevel="signature"/>'
                   '<permission android:name="network.awai.permission.HOST_ACCOUNT" android:protectionLevel="signature"/>')
-        extra = ('<activity android:name="network.awai.home.AppearanceActivity" android:exported="false" android:label="@string/home_appearance_title"/>'
+        perms += '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>'
+        extra = ('<service android:name="network.awai.home.LauncherWatchJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>'
+                 '<activity android:name="network.awai.home.AppearanceActivity" android:exported="false" android:label="@string/home_appearance_title"/>'
                  '<activity android:name="network.awai.home.AccountBrokerActivity" android:exported="true" android:excludeFromRecents="true" android:label="@string/home_account_title"/>'
                  '<provider android:name="network.awai.home.HostAccountProvider" android:authorities="network.awai.home.account" android:exported="true" android:permission="network.awai.permission.HOST_ACCOUNT"/>')
         # AWAI-4094: the platform has no default-HOME config (roles.xml gives HOME no

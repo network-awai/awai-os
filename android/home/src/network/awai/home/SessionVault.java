@@ -92,6 +92,88 @@ public final class SessionVault {
         return true;
     }
 
+    // The periodic worker and every UI mutation use the same lock. A stopped or deleted
+    // watch cannot be recreated by an in-flight check.
+    void checkWatches() {
+        synchronized (LOCK) {
+            try {
+                JSONObject entries=read();
+                if (!LauncherWatchJob.needed(entries)) {
+                    LauncherWatchJob.cancelIfUnused(app,entries);
+                    return;
+                }
+                if (Thread.currentThread().isInterrupted() || !unlocked()) return;
+                JSONObject current=LauncherWatchJob.sample(app);
+                long now=System.currentTimeMillis();
+                for (java.util.Iterator<String> ids=entries.keys(); ids.hasNext();) {
+                    JSONObject watch=entries.getJSONObject(ids.next()).optJSONObject("watch");
+                    if (watch!=null) LauncherWatchJob.check(watch,current,now);
+                }
+                if (!Thread.currentThread().isInterrupted() && unlocked()) write(entries);
+            } catch (Exception unavailable) { /* keep last good sample, retry at next interval */ }
+        }
+    }
+
+    // A badge on a fresh Home has no title, package names, or conversation identifiers.
+    @JavascriptInterface public boolean hasUpdates() {
+        synchronized (LOCK) {
+            try {
+                JSONObject entries=read();
+                for (java.util.Iterator<String> ids=entries.keys(); ids.hasNext();) {
+                    JSONObject watch=entries.getJSONObject(ids.next()).optJSONObject("watch");
+                    if (watch!=null && watch.has("report")) return unlocked();
+                }
+            } catch (Exception refused) { return false; }
+            return false;
+        }
+    }
+
+    @JavascriptInterface public String watchState(String id,String revision) {
+        synchronized (LOCK) {
+            try {
+                JSONObject watch=find(read(),id,revision).optJSONObject("watch");
+                if (watch==null) return "{}";
+                JSONObject state=new JSONObject().put("id",watch.getString("id"))
+                    .put("scheduled",LauncherWatchJob.scheduled(app)).put("checkedAt",watch.getLong("checkedAt"))
+                    .put("report",watch.optJSONObject("report"));
+                return unlocked() ? state.toString() : null;
+            } catch (Exception refused) { return null; }
+        }
+    }
+
+    @JavascriptInterface public boolean changeWatch(String id,String revision,String operation,String expected) {
+        synchronized (LOCK) {
+            JSONObject entries=null;
+            try {
+                entries=read();
+                JSONObject entry=find(entries,id,revision);
+                JSONObject watch=entry.optJSONObject("watch");
+                if ("start".equals(operation) && watch==null && "".equals(expected)) {
+                    JSONObject initial=LauncherWatchJob.start(app);
+                    if (!LauncherWatchJob.schedule(app)) return false;
+                    entry.put("watch",initial);
+                } else if ("stop".equals(operation) && watch!=null && watch.getString("id").equals(expected)) {
+                    entry.remove("watch");
+                } else if ("ack".equals(operation) && watch!=null &&
+                    watch.getJSONObject("report").getString("reportId").equals(expected)) {
+                    watch.put("base",watch.getJSONObject("next"));
+                    watch.remove("next");
+                    watch.remove("report");
+                } else return false;
+                if (!write(entries)) return false;
+                JSONObject verified=read();
+                JSONObject saved=find(verified,id,revision).optJSONObject("watch");
+                if ("stop".equals(operation)) return saved==null;
+                if ("ack".equals(operation)) return saved!=null && !saved.has("report");
+                return saved!=null && LauncherWatchJob.scheduled(app);
+            } catch (Exception refused) { return false; }
+            finally {
+                if (entries!=null) try { LauncherWatchJob.cancelIfUnused(app,read()); }
+                catch (Exception ignored) { /* an empty wakeup cannot sample */ }
+            }
+        }
+    }
+
     private static JSONObject find(JSONObject entries, String id, String revision) throws Exception {
         JSONObject current = entries.getJSONObject(id);
         if (!current.getString("revision").equals(revision)) throw new IllegalStateException();
@@ -110,6 +192,7 @@ public final class SessionVault {
                     JSONObject content = entry.getJSONObject("content");
                     result.put(new JSONObject().put("savedId",id).put("revision",entry.getString("revision"))
                         .put("title",content.getString("title")).put("savedAt",entry.getLong("savedAt"))
+                        .put("hasUpdate",entry.has("watch") && entry.getJSONObject("watch").has("report"))
                         .put("tabCount",content.getJSONArray("assets").length()));
                 }
                 return unlocked() ? result.toString() : null;
@@ -144,7 +227,8 @@ public final class SessionVault {
                     find(entries,id,expected);
                 }
                 String revision = UUID.randomUUID().toString();
-                entries.put(id,new JSONObject().put("revision",revision)
+                JSONObject previous=entries.optJSONObject(id);
+                entries.put(id,new JSONObject().put("watch",previous==null?null:previous.optJSONObject("watch")).put("revision",revision)
                     .put("savedAt",System.currentTimeMillis()).put("content",data));
                 if (!write(entries)) return null;
                 find(read(),id,revision);
@@ -159,13 +243,18 @@ public final class SessionVault {
                 JSONObject entries = read();
                 find(entries,id,expected);
                 entries.remove(id);
-                if (entries.length() > 0) return write(entries) && !read().has(id);
+                if (entries.length() > 0) {
+                    if (!write(entries) || read().has(id)) return false;
+                    LauncherWatchJob.cancelIfUnused(app,entries);
+                    return true;
+                }
                 if (!unlocked()) return false;
                 file.delete();
                 if (file.getBaseFile().exists()) return false;
                 KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
                 ks.load(null);
                 ks.deleteEntry(KEY);
+                LauncherWatchJob.cancelIfUnused(app,entries);
                 return !ks.containsAlias(KEY);
             } catch (Exception refused) { return false; }
         }

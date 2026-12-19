@@ -1,3 +1,5 @@
+import {WatchReport,useLauncherWatch} from "./LauncherWatch.tsx";
+import {watchRow,readWatch} from "./watch.ts";
 import { SavedConversation } from "./SavedConversation.tsx";
 import { restore } from "./snapshot.ts";
 import { applyPlan, beginPlan, planPrompt } from "./manimani.ts";
@@ -93,7 +95,7 @@ function AvailableOperations({ sessionId }: { sessionId: string }) {
             {item.provider} · {item.readiness === "local"
               ? item.lifetime === "foreground" ? "Home の表示中" : "端末内"
               : item.readiness === "request"
-              ? item.consent === "system-picker" ? "毎回ファイルを選択" : "毎回確認"
+              ? item.consent === "system-picker" ? "毎回ファイルを選択" : item.consent==="explicit-watch" ? "設定後、停止するまで" : "毎回確認"
               : item.readiness === "paused" ? "停止中" : "未接続"}
           </small>
         </div>
@@ -141,6 +143,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     asset = s.assets.find((a) => a.resourceId === s.selected);
   const refresh = () => render((i) => i + 1);
   const device = window.AwaiSession;
+  const monitoring = useLauncherWatch(s.saved);
   const turnAvailable = device?.supportsTurn() === true;
   const latestApps = useRef(apps);
   latestApps.current = apps;
@@ -207,10 +210,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         async () => "local",
         undefined,
         new HomeEngine({}, book.items, {
-          documents: !!device, itonami: turnAvailable, launcher: apps.length > 0, pages: pageApps.size > 0,
-        }).fetch
+          documents: !!device, itonami: turnAvailable, launcher: apps.length > 0, pages: pageApps.size > 0, background: monitoring.available,
+        },[],s.saved && monitoring.watch?[watchRow(s.saved,monitoring.watch)]:[]).fetch
       ),
-    [rev, device, turnAvailable, apps.length, pageApps.size]
+    [rev, device, turnAvailable, apps.length, pageApps.size, monitoring.available, monitoring.watch]
   );
   const end = useRef<HTMLDivElement>(null),
     start = useRef(0);
@@ -223,9 +226,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (n !== s.turns.length) refresh();
     }
   }, [signature]);
+  const reportId = monitoring.watch && monitoring.watch.report?.reportId;
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
-  }, [s.sessionId, s.turns.length, page]);
+  }, [s.sessionId, s.turns.length, page, reportId]);
   function close() {
     s.selected = undefined;
     setLog(false);
@@ -268,6 +272,12 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     if (!next) return;
     if (next !== s)
       for (const r of s.steps) if (r.state === "pending") answer(s, r.stepId, false, apps, actions.launch);
+    // A restored full-width tab must not hide a new report. Its tab is still available.
+    if (next.saved && monitoring.updates && matchMedia("(max-width:1199px)").matches) {
+      const raw=window.AwaiHomeVault?.watchState?.(next.saved.savedId,next.saved.revision);
+      const watch=readWatch(raw??null);
+      if (watch && watch.report) next.selected=undefined;
+    }
     book.items = [next, ...book.items.filter((a) => a !== next)];
     setDraft(next.draft);
     go("chat");
@@ -350,7 +360,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           }}
         >
           <I k="menu" />
-          履歴
+          履歴{monitoring.updates && " · 新着"}
         </button>
         <button className="ms-settings" onClick={actions.openSettings}>
           設定
@@ -384,9 +394,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
               refresh();
             }}
           />{" "}
-          変更時に一覧をまとめる
+          表示中の変更をまとめる
         </label>
-        <SavedConversation key={s.sessionId} session={s} busy={busy} changed={refresh}
+        <SavedConversation status={monitoring} key={s.sessionId} session={s} busy={busy} changed={refresh}
           forget={id => {
             for (const item of book.items) if (item.saved?.savedId === id) delete item.saved;
             refresh();
@@ -478,6 +488,12 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       </button>
                     </div>
                   )}
+                  <WatchReport status={monitoring} apps={apps} inspect={id=>{
+                    if (busy || !apps.some(a=>a.appId===id)) return;
+                    browse(s,apps,id);
+                    setLog(false);
+                    refresh();
+                  }} />
                   {pending.map((r) => (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>このアプリを開きますか？</strong>

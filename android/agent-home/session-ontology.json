@@ -4324,6 +4324,36 @@
                 "active": {}
               }
             },
+            "updateState": {
+              "apiName": "updateState",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "tabCount": {
               "apiName": "tabCount",
               "displayMetadata": {
@@ -4385,9 +4415,265 @@
                     "type": "column",
                     "column": "savedAt"
                   },
+                  "updateState": {
+                    "type": "column",
+                    "column": "updateState"
+                  },
                   "tabCount": {
                     "type": "column",
                     "column": "tabCount"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
+      "HomeLauncherWatch": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "Opt-in Android periodic job, unlocked user only. Acknowledge one report or revoke by watch ID. No remote inference.",
+            "displayName": "Launcher watch",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Launcher watches",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "watchId"
+          ],
+          "propertyTypes": {
+            "watchId": {
+              "apiName": "watchId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "savedId": {
+              "apiName": "savedId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "status": {
+              "apiName": "status",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "checkedAt": {
+              "apiName": "checkedAt",
+              "displayMetadata": {
+                "displayName": "CheckedAt",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "timestamp",
+                "timestamp": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "pendingChanges": {
+              "apiName": "pendingChanges",
+              "displayMetadata": {
+                "displayName": "PendingChanges",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "scope": {
+              "apiName": "scope",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "status",
+          "apiName": "HomeLauncherWatch",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "HomeLauncherWatch",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "HomeLauncherWatch",
+                "propertyMapping": {
+                  "watchId": {
+                    "type": "column",
+                    "column": "watchId"
+                  },
+                  "savedId": {
+                    "type": "column",
+                    "column": "savedId"
+                  },
+                  "status": {
+                    "type": "column",
+                    "column": "status"
+                  },
+                  "checkedAt": {
+                    "type": "column",
+                    "column": "checkedAt"
+                  },
+                  "pendingChanges": {
+                    "type": "column",
+                    "column": "pendingChanges"
+                  },
+                  "scope": {
+                    "type": "column",
+                    "column": "scope"
                   }
                 }
               }
@@ -4886,6 +5172,60 @@
             }
           },
           "id": "saved-session-reopens",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "saved-session-watches": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "destination",
+                "displayMetadata": {
+                  "displayName": "Destination",
+                  "pluralDisplayName": "Destinations",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "HomeLauncherWatch",
+              "objectTypeRidOneSide": "HomeSavedSession",
+              "oneToManyLinkMetadata": {
+                "apiName": "watches",
+                "displayMetadata": {
+                  "displayName": "Watches",
+                  "pluralDisplayName": "Watches",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "savedId",
+                    "object": "HomeSavedSession"
+                  },
+                  "to": {
+                    "apiName": "savedId",
+                    "object": "HomeLauncherWatch"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "saved-session-watches",
           "status": {
             "type": "active",
             "active": {}
