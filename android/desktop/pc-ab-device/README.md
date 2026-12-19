@@ -198,7 +198,8 @@ Bazel version in `.bazelversion` (the runner resolves a suitable `python3` and
 fails with a clear message when none is found, AWAI-3852):
 
 ```sh
-bazel test //android/desktop/pc-ab-device:pc_verification
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=pc-verification-bazel
 ```
 
 For a focused run, use `:installer_test` or `:ota_feed_test` in the same
@@ -211,9 +212,15 @@ on-device acceptance continue to use their documented release workflows.
 `awai-pc-install.py` adds the Awai partitions to a disk that already has partitions:
 
 ```sh
-awai-pc-install.py plan  <disk or image> <disk-vda.img from the build>
-awai-pc-install.py apply <disk or image> <verified install image> \
-  --source-sha256 "$INSTALL_IMAGE_SHA256" --record record.json
+node android/desktop/pc-ab-device/osdk/build-ops.mts function awai-pc-install-plan \
+  --param disk=/abs/disk.img \
+  --param image=/abs/disk-vda.img
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action awai-pc-install-apply \
+  --param disk=/abs/disk.img \
+  --param image=/abs/verified-install.img \
+  --param sourceSha256=INSTALL_IMAGE_SHA256 \
+  --param record=/abs/record.json
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 - `plan` writes nothing and prints every sector range it would use.
@@ -387,9 +394,13 @@ the HTTP backend, the token and the watchdog are gone, and a test asserts that n
 ### Checks
 
 ```sh
-python3 -m unittest discover -s android/desktop/pc-ab-device/installer/tests -p 'test_*.py'   # python >= 3.11
-python3 android/desktop/pc-ab-device/installer/tests/mutations.py --jobs 5                  # every guard removed in turn
-python3 android/desktop/pc-ab-device/installer/tests/shots.py OUTDIR                        # screenshots (needs PyGObject + Gtk 3)
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=installer   # python >= 3.11
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=installer-mutations   # every guard removed in turn
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=installer-shots \
+  --param out=/abs/outdir   # screenshots (needs PyGObject + Gtk 3)
 ```
 
 No root, no real disk: fake `lsblk`/`blockdev`/`wipefs`/`findmnt`/`sgdisk`/`zstd`/`sync`/`systemctl` on `PATH` and sparse temp files;
@@ -527,9 +538,10 @@ download at most 3 times. After that, a person can still press Install.
 checks the decision on a plain JVM against a patched checkout:
 
 ```sh
-javac -d "$OUT" "$UPDATER/app/src/main/java/org/lineageos/updater/controller/AbResumePolicy.java" \
-    android/desktop/pc-ab-device/updater-checks/AbResumePolicyCheck.java
-java -cp "$OUT" org.lineageos.updater.controller.AbResumePolicyCheck
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=updater-checks \
+  --param updater=/abs/patched-Updater \
+  --param out=/abs/classes
 ```
 
 `updater-unattended.patch` (AWAI-4296, applied last) removes the waits that
@@ -774,7 +786,8 @@ Checks:
 ```sh
 node android/desktop/pc-ab-device/osdk/build-ops.mts function boot-default --param mode=image --param input="$INSTALL_IMAGE"   # ESP grub.cfg + persist grubenv, read only
 node android/desktop/pc-ab-device/osdk/build-ops.mts function boot-default --param mode=cfg --param input="$PWD/grub.cfg"
-python3 -m unittest discover -s android/desktop/pc-ab-device -p 'test_*.py'
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=pc-ab-device
 ```
 
 The VM readback used `kvm/boot-default-vm.sh "$INSTALL_IMAGE" virtio|amd|amd-saved|amd-stock out/ [patch]`,

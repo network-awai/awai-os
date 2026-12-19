@@ -20,10 +20,10 @@ Kotoba の共有候補 v0.1 は固定スナップショットでの Device → I
 [Kotoba #1387 の固定版](https://github.com/kotoba-lang/kotoba/pull/1387) から生成済み Java を 1 ファイル用意する。配布 head は `5bde88fac1b1127baffc46d318828e8b8e8c9373`、[生成元](https://github.com/kotoba-lang/kotoba/tree/488e699af72bb9d01721dd3327393dd01242d802/examples/device-app-ontology/sdk) は `488e699af72bb9d01721dd3327393dd01242d802`。バイト列を SHA-256 `f245f2435b8de93f9142675245abc0a22b6dd635eedc30e6f110809fedf297ff` で検証する。取得手順と実行手順は分かれており、検証と照会はローカルで完結する。
 
 ```sh
-mkdir -p .agent-output/sdk
-sdk=https://raw.githubusercontent.com/kotoba-lang/kotoba/5bde88fac1b1127baffc46d318828e8b8e8c9373/examples/device-app-ontology/sdk
-curl -fsS "$sdk/generated/java/org/kotoba/deviceapp/v01/DeviceAppClient.java" -o .agent-output/sdk/DeviceAppClient.java
-curl -fsS "$sdk/test/WrongType.java" -o .agent-output/sdk/WrongType.java
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action fetch-device-ontology-sdk \
+  --param sdk=https://raw.githubusercontent.com/kotoba-lang/kotoba/5bde88fac1b1127baffc46d318828e8b8e8c9373/examples/device-app-ontology/sdk \
+  --param out=.agent-output/sdk
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 ```sh

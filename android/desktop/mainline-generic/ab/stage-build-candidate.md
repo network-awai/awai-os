@@ -5,11 +5,9 @@ pins the Lineage kernel configuration fragments. Add the Generic A/B
 kernel and the Debian packaging source in that checkout:
 
 ```sh
-cd "$LINEAGE_SRC"
-mkdir -p .repo/local_manifests
-cp /path/to/awai-os/android/desktop/mainline-generic/ab/kernel-manifest.xml \
-  .repo/local_manifests/awai-generic-kernel.xml
-repo sync --current-branch --optimized-fetch kernel/mainline/android-mainline external/debian-linux
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action stage-kernel-manifest \
+  --param source=/abs/lineage-src
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 The overlay pins AOSP's Android Mainline 7.3.0 source, including the x86

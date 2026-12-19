@@ -169,8 +169,8 @@ Check that the configuration evaluates, from the repository root with Nix
 2.36 or newer and flakes enabled. Neither command fetches Android sources:
 
 ```sh
-nix flake check --no-build ./android/desktop/mainline-generic/robotnix
-nix eval --json ./android/desktop/mainline-generic/robotnix#summary
+node android/desktop/pc-ab-device/osdk/build-ops.mts function robotnix-flake-check
+node android/desktop/pc-ab-device/osdk/build-ops.mts function robotnix-summary
 ```
 
 The flake also builds the GBL EFI backend profiles from the
@@ -181,7 +181,7 @@ of them. The check `efi-profiles-golden` builds them and compares each with
 profile has no golden or a golden has no profile. This needs only Python:
 
 ```sh
-nix build ./android/desktop/mainline-generic/robotnix#checks.x86_64-linux.efi-profiles-golden
+node android/desktop/pc-ab-device/osdk/build-ops.mts function robotnix-efi-profiles-golden
 ```
 
 `summary` has one entry per configuration. It lists the product and its

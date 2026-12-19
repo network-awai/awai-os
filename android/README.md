@@ -26,13 +26,14 @@ To run Awai OS on an emulator, a PC or a phone, start with [BOOT.md](BOOT.md).
 Installed macOS SDK prerequisites: platform37.0, build-tools36.1.0, OpenJDK27.0.1, Clojure CLI1.12.5.1654. The shared compiler dependencies are pinned in `client/deps.edn` (Clojure1.12.1/ClojureScript1.12.145). Local Babashka1.12.218 tests are additional evidence, not a fallback.
 
 ```sh
-bb -cp android/contracts/src:android/contracts/test -m itonami.store.domain-test
-cd android/client
-clojure -M:build
-cd ../..
-node --test android/tests/domain.test.mjs
-python3 android/build.py --version 1 --skip-cljs
-python3 android/build-tests.py --version 1
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=android-domain
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action store-client-cljs
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action android-build \
+  --param 'args=["--version","1","--skip-cljs"]'
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action android-build-tests \
+  --param 'args=["--version","1"]'
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF   # after each validate, with its run and receipt
 ```
 
 Account linking also requires the owning shell’s lockfile-pinned npm dependencies: run `npm ci` inside `otehon/shell` before building. `android/build-identity.mjs` bundles the existing awai.link.v1 verifier, device-key custody and QR renderer; the canonical runtime stays an external, digest-checked module. `--home-only` builds Home without rebuilding Store/Yotei.
@@ -42,9 +43,9 @@ Account linking also requires the owning shell’s lockfile-pinned npm dependenc
 The Store bundles Yotei from [network-awai/app-yotei](https://github.com/network-awai/app-yotei). A full or `--store-only` build needs both APKs:
 
 ```sh
-python3 android/build.py --version 3 --skip-cljs \
-  --yotei-apk <app-yotei network.awai.yotei APK> \
-  --yotei-handover-apk <app-yotei AWAI_PACKAGE_ROLE=legacy network.itonami.yotei APK>
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action android-build \
+  --param 'args=["--version","3","--skip-cljs","--yotei-apk","/abs/network.awai.yotei.apk","--yotei-handover-apk","/abs/legacy-network.itonami.yotei.apk"]'
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 The catalog lists `network.awai.yotei` (`packages/awai-yotei.apk`) and the final `network.itonami.yotei` handover build (`packages/yotei.apk`), which moves an existing install's data to the new ID. Each APK must have exactly the expected package, the development identity as its only signer, no `INTERNET` permission, the package-handover wiring for its role (`network.awai.permission.PACKAGE_HANDOVER`, `<package>.agenda`, and for the old ID `network.itonami.yotei.handover`), and at most 40 MiB. The listed version is read from the APK. The in-repo `android/yotei` build is now only the closed-QA fixture and an explicit development fallback (`--in-repo-yotei`).

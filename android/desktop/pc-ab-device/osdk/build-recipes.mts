@@ -1,0 +1,326 @@
+// build-recipes.mts: the README command blocks of the build and RC area as build-ops Actions and Functions
+// (codex:osdk-build, Orca item 1336). Imported by build-ops.mts; it runs nothing by itself.
+//
+// A recipe is a fixed list of argv steps. A step token may hold {name} placeholders for validated parameters;
+// "{...args}" expands the `args` parameter (a JSON array of plain arguments, each checked). A group
+// { if: "name", argv: [...] } is used only when that parameter is set. Steps run with execFileSync: no shell,
+// no pipes, no globbing; a step that needs a pipe is written as a fixed Python program instead. Nothing here
+// signs, publishes or reads a key: a parameter naming key material or a block device is refused by build-ops,
+// and release builds with a keystore go through the signing Actions (sign-publish.mts), not android-build.
+//
+// Read-only recipes are Functions (`build-ops.mts function NAME`); the rest are Actions (`validate` then
+// `execute` with the receipt). `run-tests` runs one named suite of TEST_SUITES.
+
+export type RecipeParam = { re: RegExp; required?: boolean; default?: string; doc?: string };
+export type Token = string | { if: string; argv: string[] };
+export type Step = { argv: Token[]; cwd?: string; env?: Record<string, string> };
+export type Recipe = {
+  kind: "action" | "function";
+  stage: "source" | "target-files" | "image" | "boot-check" | "installer" | "app" | "vm" | "test";
+  params: Record<string, RecipeParam>;
+  steps: Step[];
+  replaces: string[];
+};
+
+/** One plain argument: no shell metacharacters, no newline. */
+export const SAFE_ARG = /^[A-Za-z0-9_@%+=:,./ -]{0,400}$/;
+const ARGS: RecipeParam = { re: /^\[.{0,4000}\]$/, default: "[]", doc: "JSON array of plain arguments" };
+const abs = (doc = "", required = true): RecipeParam => ({ re: /^\/[A-Za-z0-9._/ -]{1,400}$/, required, doc });
+const sha = (doc = ""): RecipeParam => ({ re: /^[0-9a-f]{64}$/, required: true, doc });
+const https = (doc = ""): RecipeParam => ({ re: /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/[A-Za-z0-9._~%/+-]*$/, required: true, doc });
+
+const EFI = "android/desktop/mainline-generic/efi";
+const TCG2 = ["tcg2-probe.c", "tpm-nv-rollback.c", "tpm-nv-tcg2.c"];
+
+/** Prints {sha256, bytes, lines} of one target-files entry (lines: those starting with `prefix`, for a .prop). */
+export const TARGET_FILES_ENTRY_PY = String.raw`
+import hashlib, json, sys, zipfile
+path, entry, prefix = sys.argv[1], sys.argv[2], sys.argv[3]
+with zipfile.ZipFile(path) as z:
+    data = z.read(entry)
+lines = [l for l in data.decode("utf-8", "replace").splitlines() if prefix and l.startswith(prefix)] if entry.endswith(".prop") else []
+print(json.dumps({"entry": entry, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "lines": lines}))
+`;
+
+export const RECIPES: Record<string, Recipe> = {
+  // ------------------------------------------------------------------ Store / Home APK builds (android/)
+  "android-build": {
+    kind: "action", stage: "app", params: { args: ARGS },
+    steps: [{ argv: ["python3", "android/build.py", "{...args}"] }],
+    replaces: ["python3 android/build.py (development builds; release builds with a keystore are a signing Action)"],
+  },
+  "android-build-tests": {
+    kind: "action", stage: "app", params: { args: ARGS },
+    steps: [{ argv: ["python3", "android/build-tests.py", "{...args}"] }],
+    replaces: ["python3 android/build-tests.py"],
+  },
+  "store-client-cljs": {
+    kind: "action", stage: "app", params: {},
+    steps: [{ argv: ["clojure", "-M:build"], cwd: "android/client" }],
+    replaces: ["cd android/client && clojure -M:build"],
+  },
+  "provider-host-build": {
+    kind: "action", stage: "app", params: {},
+    steps: [{ argv: ["python3", "android/provider-host/build.py"] }],
+    replaces: ["python3 android/provider-host/build.py"],
+  },
+  "sanka-build": {
+    kind: "action", stage: "app", params: {},
+    steps: [{ argv: ["python3", "android/sanka/build.py"] }],
+    replaces: ["python3 android/sanka/build.py"],
+  },
+  "sanka-live-test": {
+    kind: "action", stage: "test", params: { args: ARGS },
+    steps: [{ argv: ["python3", "android/sanka/test/live_v4.py", "{...args}"] }],
+    replaces: ["python3 android/sanka/test/live_v4.py"],
+  },
+  "shirohan-build": {
+    kind: "action", stage: "app", params: { args: ARGS },
+    steps: [{ argv: ["python3", "android/shirohan/build.py", "{...args}"] }],
+    replaces: ["python3 android/shirohan/build.py"],
+  },
+  "systemui-pin-build": {
+    kind: "action", stage: "app", params: { args: ARGS },
+    steps: [{ argv: ["python3", "android/systemui-pin/build.py", "{...args}"] }],
+    replaces: ["python3 android/systemui-pin/build.py"],
+  },
+  "systemui-pin-probe-build": {
+    kind: "action", stage: "app", params: {},
+    steps: [{ argv: ["python3", "android/systemui-pin/probe/build.py"] }],
+    replaces: ["python3 android/systemui-pin/probe/build.py"],
+  },
+  "build-store-keychain": {
+    kind: "action", stage: "app", params: { out: abs("output binary") },
+    steps: [{ argv: ["swiftc", "-O", "-o", "{out}", "android/store-keychain/AwaiStoreKeychain.swift"] }],
+    replaces: ["swiftc -O -o ... android/store-keychain/AwaiStoreKeychain.swift (compiles only; reads no key)"],
+  },
+  "fetch-device-ontology-sdk": {
+    kind: "action", stage: "app", params: { sdk: https("SDK base URL"), out: abs("output directory") },
+    steps: [
+      { argv: ["mkdir", "-p", "{out}"] },
+      { argv: ["curl", "-fsS", "{sdk}/generated/java/org/kotoba/deviceapp/v01/DeviceAppClient.java", "-o", "{out}/DeviceAppClient.java"] },
+      { argv: ["curl", "-fsS", "{sdk}/test/WrongType.java", "-o", "{out}/WrongType.java"] },
+    ],
+    replaces: ["curl of the device-ontology spike SDK files"],
+  },
+  "prepare-qa": {
+    kind: "action", stage: "test", params: { target: { re: /^(aarch64|x86_64)$/, required: true } },
+    steps: [{ argv: ["node", "android/test/prepare-qa.mjs", "--target={target}"] }],
+    replaces: ["node android/test/prepare-qa.mjs"],
+  },
+  "auth-emulator-run": {
+    kind: "action", stage: "test", params: { args: ARGS },
+    steps: [{ argv: ["node", "android/test/run-auth-emulator.mjs", "{...args}"] }],
+    replaces: ["node android/test/run-auth-emulator.mjs"],
+  },
+  "android-lane-run": {
+    kind: "action", stage: "test",
+    params: { revision: { re: /^[0-9a-f]{40}$/, required: true }, model: abs("GGUF model"), javaHome: abs(), androidHome: abs(), ndkHome: abs() },
+    steps: [{ argv: ["node", "ci/android/run.mjs", "--revision={revision}", "--model={model}"], env: { JAVA_HOME: "{javaHome}", ANDROID_HOME: "{androidHome}", ANDROID_NDK_HOME: "{ndkHome}" } }],
+    replaces: ["JAVA_HOME=... ANDROID_HOME=... node ci/android/run.mjs"],
+  },
+
+  // ------------------------------------------------------------------ AOSP source and desktop image pieces
+  "lineage-source-sync": {
+    kind: "action", stage: "source", params: { source: abs("new Android checkout root") },
+    steps: [
+      { argv: ["repo", "init", "-u", "https://github.com/LineageOS/android.git", "-b", "lineage-24.0", "--no-clone-bundle"], cwd: "{source}" },
+      { argv: ["cp", "android/desktop/manifest/pinned-manifest.xml", "{source}/.repo/manifests/default.xml"] },
+      { argv: ["repo", "sync", "-m", "default.xml", "--no-manifest-update", "-c", "--no-clone-bundle", "--optimized-fetch"], cwd: "{source}" },
+    ],
+    replaces: ["repo init / cp pinned-manifest.xml / repo sync (android/avd README)"],
+  },
+  "stage-kernel-manifest": {
+    kind: "action", stage: "source", params: { source: abs("Lineage checkout") },
+    steps: [
+      { argv: ["mkdir", "-p", "{source}/.repo/local_manifests"] },
+      { argv: ["cp", "android/desktop/mainline-generic/ab/kernel-manifest.xml", "{source}/.repo/local_manifests/awai-generic-kernel.xml"] },
+      { argv: ["repo", "sync", "--current-branch", "--optimized-fetch", "kernel/mainline/android-mainline", "external/debian-linux"], cwd: "{source}" },
+    ],
+    replaces: ["cp kernel-manifest.xml + repo sync (stage-build-candidate.md)"],
+  },
+  "stage-standard-apps": {
+    kind: "action", stage: "source", params: { source: abs("Lineage checkout"), buildTools: abs("Android build-tools"), lock: abs("APK lock") },
+    steps: [
+      { argv: ["git", "-C", "{source}/packages/apps/Launcher3", "apply", "android/desktop/pc-ab-device/patches/launcher3-home-priority-fallback.patch"] },
+      { argv: ["python3", "android/desktop/mainline-standard-apps/stage-standard-apps.py", "--source-root", "{source}", "--build-tools", "{buildTools}", "--lock", "{lock}"] },
+      { argv: ["git", "-C", "{source}/device/mainline/generic", "apply", "android/desktop/mainline-standard-apps/mainline-userdebug-standard-apps.patch"] },
+    ],
+    replaces: ["git apply + stage-standard-apps.py + git apply (mainline-standard-apps README)"],
+  },
+  "avd-build": {
+    kind: "action", stage: "image", params: { source: abs("LineageOS checkout"), out: abs("new build output") },
+    steps: [{ argv: ["bash", "android/avd/build.sh", "{source}", "{out}"] }],
+    replaces: ["android/avd/build.sh (run by hand)"],
+  },
+  "build-bootanimation": {
+    kind: "action", stage: "image", params: { out: { re: /^android\/desktop\/mainline-bootanimation\/[A-Za-z0-9._-]+\.zip$/, default: "android/desktop/mainline-bootanimation/bootanimation.zip" } },
+    steps: [{ argv: ["python3", "android/desktop/mainline-bootanimation/build-bootanimation.py", "{out}"] }],
+    replaces: ["python3 android/desktop/mainline-bootanimation/build-bootanimation.py"],
+  },
+  "stage-pinned-gbl": {
+    kind: "action", stage: "image", params: { gblCheckout: abs("GBL checkout"), profile: abs("product profile .c", false), profileSha256: { re: /^[0-9a-f]{64}$/ } },
+    steps: [{ argv: ["python3", "-I", `${EFI}/stage_pinned_gbl.py`, "{gblCheckout}", { if: "profile", argv: ["{profile}", "{profileSha256}"] }] }],
+    replaces: ["python3 -I stage_pinned_gbl.py (efi README)"],
+  },
+  "render-product-profile": {
+    kind: "action", stage: "image",
+    params: { qualification: abs(), qualificationSha256: sha(), nvPlan: abs(), vbmetaInfo: abs(), factorySeed: abs(), output: abs() },
+    steps: [{ argv: ["python3", `${EFI}/render-product-profile.py`, "--qualification", "{qualification}", "--qualification-sha256", "{qualificationSha256}",
+      "--nv-plan", "{nvPlan}", "--vbmeta-info", "{vbmetaInfo}", "--factory-seed", "{factorySeed}", "--output", "{output}"] }],
+    replaces: ["python3 render-product-profile.py (efi README)"],
+  },
+  "build-tcg2-probe": {
+    kind: "action", stage: "image", params: { gblCheckout: abs("GBL checkout"), out: abs("task output directory") },
+    steps: [
+      ...[...TCG2.map((s) => `${EFI}/${s}`), "{gblCheckout}/gbl/efi/awai/gbl-efi-boot-services.c"].map((src) => ({
+        argv: ["clang", "--target=x86_64-unknown-windows", "-std=c2x", "-ffreestanding", "-fno-stack-protector", "-O2", "-Wall", "-Wextra", "-Werror",
+          "-I", "{gblCheckout}/gbl/libefi_types/include", "-I", "{gblCheckout}/gbl/efi/awai", "-c", src,
+          "-o", `{out}/${src.split("/").pop()!.replace(/\.c$/, "")}.obj`],
+      })),
+      { argv: ["lld-link", "/subsystem:efi_application", "/entry:efi_main", "/nodefaultlib", "/out:{out}/BOOTX64.EFI", "{out}/tcg2-probe.obj",
+        "{out}/tpm-nv-rollback.obj", "{out}/tpm-nv-tcg2.obj", "{out}/gbl-efi-boot-services.obj"] },
+    ],
+    replaces: ["clang / lld-link loop for the TCG2 probe EFI (efi README)"],
+  },
+  "seed-boot-state": {
+    kind: "action", stage: "image", params: { gblCheckout: abs("GBL checkout"), out: abs("task output directory"), factoryGrubenv: abs("factory grubenv") },
+    steps: [
+      { argv: ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", "{gblCheckout}/gbl/efi/awai", `${EFI}/boot-state-record.c`, `${EFI}/seed-boot-state.c`, "-o", "{out}/seed-boot-state"] },
+      { argv: ["{out}/seed-boot-state", "{factoryGrubenv}", "{out}/awai_boot_state.img"] },
+    ],
+    replaces: ["cc seed-boot-state + run (efi README)"],
+  },
+  "awai-pc-install-apply": {
+    kind: "action", stage: "installer",
+    params: { disk: abs("disk image file (never a block device)"), image: abs("verified install image"), sourceSha256: sha(), record: abs("record JSON") },
+    steps: [{ argv: ["python3", "android/desktop/pc-ab-device/awai-pc-install.py", "apply", "{disk}", "{image}", "--source-sha256", "{sourceSha256}", "--record", "{record}"] }],
+    replaces: ["awai-pc-install.py apply (on an image file; a unit disk is a device operation)"],
+  },
+
+  // ------------------------------------------------------------------ Awai VM launcher on the Mac (android/avd/mac-launcher)
+  "awai-vm-launcher-build": {
+    kind: "action", stage: "vm", params: {},
+    steps: [{ argv: ["bash", "android/avd/mac-launcher/build.sh"] }],
+    replaces: ["android/avd/mac-launcher/build.sh"],
+  },
+  "awai-vm-prepare": {
+    kind: "action", stage: "vm", params: { app: abs("AwaiVM executable"), url: https("image URL"), storage: abs(), sha256: sha() },
+    steps: [{ argv: ["{app}", "--prepare-url", "{url}", "--storage", "{storage}", "--sha256", "{sha256}"] }],
+    replaces: ["AwaiVM --prepare-url"],
+  },
+  "awai-vm-headless": {
+    kind: "action", stage: "vm", params: { app: abs("AwaiVM executable"), args: ARGS },
+    steps: [{ argv: ["{app}", "--headless", "{...args}"] }],
+    replaces: ["AwaiVM --headless"],
+  },
+
+  // ------------------------------------------------------------------ read-only Functions
+  "target-files-entry": {
+    kind: "function", stage: "target-files", params: { targetFiles: abs(), entry: { re: /^[A-Z_]+\/[A-Za-z0-9._/-]+$/, required: true }, prefix: { re: /^[A-Za-z0-9._=-]{0,120}$/, default: "" } },
+    steps: [{ argv: ["python3", "-I", "-c", TARGET_FILES_ENTRY_PY, "{targetFiles}", "{entry}", "{prefix}"] }],
+    replaces: ["unzip -p TARGET_FILES ENTRY | shasum / grep"],
+  },
+  "robotnix-flake-check": {
+    kind: "function", stage: "source", params: {},
+    steps: [{ argv: ["nix", "flake", "check", "--no-build", "./android/desktop/mainline-generic/robotnix"] }],
+    replaces: ["nix flake check --no-build ./android/desktop/mainline-generic/robotnix"],
+  },
+  "robotnix-summary": {
+    kind: "function", stage: "source", params: {},
+    steps: [{ argv: ["nix", "eval", "--json", "./android/desktop/mainline-generic/robotnix#summary"] }],
+    replaces: ["nix eval --json ...#summary"],
+  },
+  "robotnix-efi-profiles-golden": {
+    kind: "function", stage: "source", params: {},
+    steps: [{ argv: ["nix", "build", "--no-link", "./android/desktop/mainline-generic/robotnix#checks.x86_64-linux.efi-profiles-golden"] }],
+    replaces: ["nix build ...#checks.x86_64-linux.efi-profiles-golden"],
+  },
+  "plan-ab-migration": {
+    kind: "function", stage: "image", params: { args: ARGS },
+    steps: [{ argv: ["python3", "android/desktop/mainline-generic/plan-ab-migration.py", "{...args}"] }],
+    replaces: ["python3 android/desktop/mainline-generic/plan-ab-migration.py"],
+  },
+  "awai-pc-install-plan": {
+    kind: "function", stage: "installer", params: { disk: abs("disk image file"), image: abs("disk-vda.img from the build") },
+    steps: [{ argv: ["python3", "android/desktop/pc-ab-device/awai-pc-install.py", "plan", "{disk}", "{image}"] }],
+    replaces: ["awai-pc-install.py plan"],
+  },
+  "awai-vm-check": {
+    kind: "function", stage: "vm", params: { app: abs("AwaiVM executable"), mode: { re: /^(validate-image|validate-drive-storage|probe-gpu)$/, required: true }, args: ARGS },
+    steps: [{ argv: ["{app}", "--{mode}", "{...args}"] }],
+    replaces: ["AwaiVM --validate-image / --validate-drive-storage / --probe-gpu"],
+  },
+};
+
+/** Named test suites of the run-tests Function. Tests are read-only checks, not operations. */
+export const TEST_SUITES: Record<string, { params?: Record<string, RecipeParam>; steps: Step[] }> = {
+  "android-domain": { steps: [
+    { argv: ["bb", "-cp", "android/contracts/src:android/contracts/test", "-m", "itonami.store.domain-test"] },
+    { argv: ["node", "--test", "android/tests/domain.test.mjs"] },
+  ] },
+  desktop: { steps: [{ argv: ["python3", "-m", "unittest", "discover", "-s", "android/desktop", "-p", "test_*.py"] }] },
+  "pc-ab-device": { steps: [{ argv: ["python3", "-m", "unittest", "discover", "-s", "android/desktop/pc-ab-device", "-p", "test_*.py"] }] },
+  "pc-verification-bazel": { steps: [{ argv: ["bazel", "test", "//android/desktop/pc-ab-device:pc_verification"] }] },
+  installer: { steps: [{ argv: ["python3", "-m", "unittest", "discover", "-s", "android/desktop/pc-ab-device/installer/tests", "-p", "test_*.py"] }] },
+  "installer-mutations": { steps: [{ argv: ["python3", "android/desktop/pc-ab-device/installer/tests/mutations.py", "--jobs", "5"] }] },
+  "installer-shots": { params: { out: abs("screenshot directory") }, steps: [{ argv: ["python3", "android/desktop/pc-ab-device/installer/tests/shots.py", "{out}"] }] },
+  "updater-checks": {
+    params: { updater: abs("patched packages/apps/Updater checkout"), out: abs("class output directory") },
+    steps: [
+      { argv: ["javac", "-d", "{out}", "{updater}/app/src/main/java/org/lineageos/updater/controller/AbResumePolicy.java", "android/desktop/pc-ab-device/updater-checks/AbResumePolicyCheck.java"] },
+      { argv: ["java", "-cp", "{out}", "org.lineageos.updater.controller.AbResumePolicyCheck"] },
+    ],
+  },
+  bootanimation: { steps: [{ argv: ["python3", "-m", "unittest", "discover", "-s", "android/desktop/mainline-bootanimation", "-v"] }] },
+  "provider-host": { steps: [
+    { argv: ["mkdir", "-p", ".agent-output/provider-host/test-classes"] },
+    { argv: ["javac", "--release", "8", "-encoding", "UTF-8", "-d", ".agent-output/provider-host/test-classes",
+      ...["ProviderHostConfig", "ProviderHostPorts", "ProviderMailboxTransport", "MurakumoLocalInference"].map((c) => `android/provider-host/src/network/awai/providerhost/${c}.java`),
+      "android/provider-host/test/HostAdapterTest.java"] },
+    { argv: ["java", "-cp", ".agent-output/provider-host/test-classes", "network.awai.providerhost.HostAdapterTest"] },
+    { argv: ["python3", "-m", "unittest", "-v", "android/provider-host/test/contract_test.py"] },
+    { argv: ["python3", "-m", "unittest", "-v", "dapps/sanka/test/android_bridge_contract_test.py"] },
+    ...["host", "bridge", "provider", "adapter"].map((t) => ({ argv: ["nbb", "-cp", "src:host:test/host", `test/host/${t}_test.cljs`], cwd: "dapps/sanka" })),
+  ] },
+  "android-test": { steps: [
+    { argv: ["node", "--test", "android/test/emulator-scope.test.mjs"] },
+    { argv: ["npm", "run", "test:inference", "--prefix", "otehon/shell"] },
+  ] },
+  "awai-vm-launcher": {
+    params: { app: abs("built Awai VM.app") },
+    steps: [
+      { argv: ["python3", "android/avd/mac-launcher/test-image-download.py", "{app}"] },
+      { argv: ["python3", "android/avd/mac-launcher/test-inference-drive.py", "{app}"] },
+    ],
+  },
+};
+
+/** Expand one step: placeholders, optional groups and {...args}. Throws on a missing or unsafe value. */
+export function expandStep(step: Step, params: Record<string, string>): { argv: string[]; cwd?: string; env?: Record<string, string> } {
+  const sub = (t: string) => t.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (_, k: string) => {
+    if (params[k] === undefined) throw new Error(`missing-param:${k}`);
+    return params[k];
+  });
+  const argv: string[] = [];
+  const push = (tokens: Token[]) => {
+    for (const t of tokens) {
+      if (typeof t !== "string") { if (params[t.if] !== undefined && params[t.if] !== "") push(t.argv); continue; }
+      if (t === "{...args}") {
+        const extra = JSON.parse(params.args ?? "[]") as unknown[];
+        if (!Array.isArray(extra) || extra.some((a) => typeof a !== "string" || !SAFE_ARG.test(a))) throw new Error("invalid-param:args");
+        argv.push(...(extra as string[]));
+      } else argv.push(sub(t));
+    }
+  };
+  push(step.argv);
+  return { argv, cwd: step.cwd ? sub(step.cwd) : undefined, env: step.env ? Object.fromEntries(Object.entries(step.env).map(([k, v]) => [k, sub(v)])) : undefined };
+}
+
+/** Repo files a recipe names (their digests go into the receipt). */
+export function recipeFiles(steps: Step[]): string[] {
+  const out = new Set<string>();
+  const walk = (tokens: Token[]) => tokens.forEach((t) => (typeof t === "string" ? /^(android|ci|dapps|otehon)\/[A-Za-z0-9._/-]+\.[a-z]+$/.test(t) && out.add(t) : walk(t.argv)));
+  steps.forEach((s) => walk(s.argv));
+  return [...out].sort();
+}

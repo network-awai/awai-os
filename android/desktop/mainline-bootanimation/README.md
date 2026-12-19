@@ -29,8 +29,14 @@ takes precedence. Verify the installed receipt in the source build's target
 files:
 
 ```bash
-unzip -p "$TARGET_FILES" PRODUCT/media/awai-bootanimation.zip | shasum -a 256
-unzip -p "$TARGET_FILES" PRODUCT/etc/build.prop | grep '^ro.product.bootanim.file=awai-bootanimation.zip$'
+node android/desktop/pc-ab-device/osdk/build-ops.mts function target-files-entry \
+  --param targetFiles=/abs/target_files.zip \
+  --param entry=PRODUCT/media/awai-bootanimation.zip
+node android/desktop/pc-ab-device/osdk/build-ops.mts function target-files-entry \
+  --param targetFiles=/abs/target_files.zip \
+  --param entry=PRODUCT/etc/build.prop \
+  --param prefix=ro.product.bootanim.file=
+# expect the line ro.product.bootanim.file=awai-bootanimation.zip
 ```
 
 The stock development image uses `/product/media/bootanimation.zip` with a
@@ -47,7 +53,8 @@ repository, and the ZIP uses fixed member timestamps and the Android stored
 format. The trimmed frame bounds keep the renderer's texture memory small.
 
 ```bash
-python3 android/desktop/mainline-bootanimation/build-bootanimation.py \
-  android/desktop/mainline-bootanimation/bootanimation.zip
-python3 -m unittest discover -s android/desktop/mainline-bootanimation -v
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action build-bootanimation
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=bootanimation
 ```

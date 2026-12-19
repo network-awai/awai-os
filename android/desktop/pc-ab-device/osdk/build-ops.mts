@@ -19,7 +19,10 @@
 //   node build-ops.mts execute  --run ID --receipt DIGEST --approval REF [--gate PATH]           VALIDATE_AND_EXECUTE
 //   node build-ops.mts function NAME [--param key=value ...]    script-catalog | coverage | build-run-state --param run=ID
 //                                                               | check-ota-source | boot-default | pc-firmware-verify
+//                                                               | run-tests --param suite=NAME | the read-only recipes
 //   node build-ops.mts actions                                  the Actions, their parameters and what they replace
+// The README command blocks of the build and RC area (app builds, source sync, EFI pieces, the Awai VM launcher,
+// test suites) are recipes in build-recipes.mts: fixed argv steps with validated parameters, run without a shell.
 // History: --history DIR or AWAI_BUILD_HISTORY (actions.jsonl). Fleet Actions also need AWAI_FLEET_HISTORY.
 // Build host: AWAI_FLEET_HOST (default gad), as for fleet-ops.mts.
 import { execFileSync } from "node:child_process";
@@ -31,6 +34,7 @@ import { applyActionChecked, osdkRoute, summarizeOutcome } from "./osdk-client.m
 import {
   FleetError, HOSTED_PROGRAM, gateCli, hostedInput, main as fleetMain, sshRunner, type Gate, type HostRunner,
 } from "./fleet-ops.mts";
+import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, recipeFiles, type Step } from "./build-recipes.mts";
 
 export const BUILD_OPS_ONTOLOGY = "awai-build-ops";
 export const BUILD_OPS_POLICY = { scope: "codex:osdk-build", version: "2026-12-19.1", item: 1336 } as const;
@@ -66,6 +70,8 @@ export const RE = {
 /** An APK entry of a target-files tree that stage-target-files may replace. */
 export const APK_ENTRY = /^(SYSTEM|SYSTEM_EXT|PRODUCT|VENDOR)\/(app|priv-app)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/;
 /** Values that may never be an Action parameter: key material, vault paths, raw block devices. */
+/** A signing argument (release builds with a keystore are signing Actions, not build recipes). */
+const KEY_ARG = /^--?(keystore|ks|ks-key-alias|key|key-alias|storepass|keypass|store-pass(word)?|key-pass(word)?|sign|signing)(=|$)/i;
 const FORBIDDEN_VALUE = /(op:\/\/|\.pk8$|\.p12$|\.jks$|\.keystore$|private[-_]?key|\/dev\/(sd|nvme|mmcblk|disk|vd|loop))/i;
 
 // ------------------------------------------------------------------------------------------- hosted programs
@@ -374,10 +380,11 @@ type Params = Record<string, string>;
 type Impl =
   | { kind: "hosted"; step: string; user: "gad" | "root"; timeoutMs: number; tree?: readonly string[]; input: (p: Params) => Record<string, unknown> }
   | { kind: "fleet"; fleetKind: string }
-  | { kind: "local"; script: string; argv: (p: Params) => string[]; stdoutTo?: string };
+  | { kind: "local"; script: string; argv: (p: Params) => string[]; stdoutTo?: string }
+  | { kind: "recipe"; steps: Step[] };
 export type BuildActionSpec = {
   effect: "state-changing" | "read-only";
-  stage: "source" | "target-files" | "image" | "boot-check" | "installer" | "device-file";
+  stage: "source" | "target-files" | "image" | "boot-check" | "installer" | "device-file" | "app" | "vm" | "test";
   params: Record<string, ParamSpec>;
   impl: Impl;
   /** What it replaces: scripts or command lines that were run directly before 2026-12-19. */
@@ -564,10 +571,13 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     replaces: ["pc-firmware.py prepare (run by hand)"],
   },
 };
+for (const [name, r] of Object.entries(RECIPES)) {
+  if (r.kind === "action") BUILD_ACTIONS[name] = { effect: "state-changing", stage: r.stage, params: r.params, impl: { kind: "recipe", steps: r.steps }, replaces: r.replaces };
+}
 export const BUILD_ACTION_NAMES = Object.keys(BUILD_ACTIONS);
 
 /** Read-only Functions. The local ones run one fixed script and print its JSON; they record nothing. */
-export const BUILD_FUNCTIONS: Record<string, { params: Record<string, ParamSpec>; script?: string; argv?: (p: Params) => string[]; replaces: string[] }> = {
+export const BUILD_FUNCTIONS: Record<string, { params: Record<string, ParamSpec>; script?: string; argv?: (p: Params) => string[]; steps?: Step[]; replaces: string[] }> = {
   "script-catalog": { params: {}, replaces: [] },
   coverage: { params: {}, replaces: [] },
   "build-run-state": { params: { run: { re: RE.id, required: true } }, replaces: [] },
@@ -590,6 +600,14 @@ export const BUILD_FUNCTIONS: Record<string, { params: Record<string, ParamSpec>
     script: "android/desktop/pc-ab-device/pc-firmware.py",
     argv: (p) => ["verify", p.targetFiles, p.firmware, ...(truthy(p.generic) ? ["--generic"] : [])], replaces: ["pc-firmware.py verify (run by hand)"],
   },
+  "run-tests": {
+    params: {
+      suite: { re: new RegExp(`^(${Object.keys(TEST_SUITES).join("|")})$`), required: true },
+      ...Object.fromEntries(Object.values(TEST_SUITES).flatMap((t) => Object.entries(t.params ?? {})).map(([k, v]) => [k, { ...v, required: false }])),
+    },
+    replaces: ["the unittest / node --test / javac / nbb / bazel test lines of the build and RC READMEs"],
+  },
+  ...Object.fromEntries(Object.entries(RECIPES).filter(([, r]) => r.kind === "function").map(([k, r]) => [k, { params: r.params, steps: r.steps, replaces: r.replaces }])),
 };
 
 function need(v: string | undefined, re: RegExp, name: string): string {
@@ -617,6 +635,14 @@ export function checkParams(specs: Record<string, ParamSpec>, given: Params): { 
     params[key] = value;
   }
   if (params.channel !== undefined && params.channel !== "pilot") reasons.push("pilot-channel-only");
+  if (params.args !== undefined && !reasons.some((r) => r.endsWith(":args"))) {
+    try {
+      const args = JSON.parse(params.args) as unknown[];
+      if (!Array.isArray(args) || args.length > 40 || args.some((a) => typeof a !== "string" || !SAFE_ARG.test(a))) reasons.push("invalid-param:args");
+      else if (args.some((a) => FORBIDDEN_VALUE.test(a as string) || KEY_ARG.test(a as string))) reasons.push("forbidden-value:args");
+      else if (args.some((a) => (a as string).split("/").includes(".."))) reasons.push("dotdot:args");
+    } catch { reasons.push("invalid-param:args"); }
+  }
   if (params.replacements) {
     try {
       const reps = JSON.parse(params.replacements) as Array<Record<string, string>>;
@@ -635,11 +661,19 @@ export function checkParams(specs: Record<string, ParamSpec>, given: Params): { 
 export function implementationDigests(spec: BuildActionSpec, params: Params, loadTree = gitTree): Record<string, string> {
   const impl = spec.impl;
   if (impl.kind === "local") return { [impl.script]: sha256(readFileSync(repo(impl.script))) };
+  if (impl.kind === "recipe") return recipeDigests(impl.steps);
   if (impl.kind === "fleet") {
     return { [`fleet-ops:${impl.fleetKind}`]: sha256(Buffer.concat(["fleet-ops.mts", "fleet-builders.mts"].map((f) => readFileSync(path.join(HERE, f))))) };
   }
   const out: Record<string, string> = { program: sha256(impl.step) };
   if (impl.tree) out[`tree@${params.repoRev}`] = sha256(loadTree(params.repoRev, impl.tree));
+  return out;
+}
+
+/** A recipe by digest: its steps, and every repo file they name. */
+export function recipeDigests(steps: Step[]): Record<string, string> {
+  const out: Record<string, string> = { steps: sha256(canonical(steps)) };
+  for (const f of recipeFiles(steps)) out[f] = sha256(readFileSync(repo(f)));
   return out;
 }
 
@@ -727,6 +761,8 @@ export type BuildOpsContext = {
   /** fleet-ops main with this run's fleet writer (AWAI_FLEET_HISTORY). */
   fleet?: (argv: string[]) => Promise<unknown>;
   writeFile?: (file: string, data: string) => void;
+  /** Runs one expanded recipe step and returns its stdout. */
+  runStep?: (step: RecipeStepRun) => string;
 };
 
 const nowOf = (ctx: BuildOpsContext) => (ctx.now ?? (() => new Date().toISOString()))();
@@ -781,6 +817,29 @@ export async function execute(ctx: BuildOpsContext, runId: string, receipt: stri
 const defaultRunLocal = (script: string, argv: string[]) =>
   execFileSync("python3", ["-I", repo(script), ...argv], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 3600_000 });
 
+export type RecipeStepRun = { argv: string[]; cwd?: string; env?: Record<string, string> };
+/** Runs one expanded step from the repo root (or its cwd): no shell; stderr goes to the operator's terminal. */
+const defaultRunStep = (step: RecipeStepRun) =>
+  execFileSync(step.argv[0], step.argv.slice(1), {
+    cwd: step.cwd ? path.resolve(REPO_ROOT, step.cwd) : REPO_ROOT, env: { ...process.env, ...(step.env ?? {}) },
+    encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 12 * 3600_000, stdio: ["ignore", "pipe", "inherit"],
+  });
+
+/** Runs a recipe's steps in order and stops at the first failure. */
+export function runRecipe(ctx: BuildOpsContext, steps: Step[], params: Params) {
+  const run = ctx.runStep ?? defaultRunStep;
+  const done: Array<{ argv0: string; stdoutSha256: string }> = [];
+  let last = "";
+  for (const step of steps) {
+    const expanded = expandStep(step, params);
+    try { last = run(expanded); } catch (error) {
+      return { ok: false, done, failed: expanded.argv.slice(0, 3).join(" "), error: String((error as Error).message).slice(0, 600), stdout: last };
+    }
+    done.push({ argv0: expanded.argv[0], stdoutSha256: sha256(last) });
+  }
+  return { ok: true, done, stdout: last };
+}
+
 async function perform(ctx: BuildOpsContext, action: string, params: Params, runId: string, approvalRef: string) {
   const spec = BUILD_ACTIONS[action];
   const impl = spec.impl;
@@ -804,6 +863,10 @@ async function perform(ctx: BuildOpsContext, action: string, params: Params, run
     const operationId = String(await fleet(["plan", "--kind", impl.fleetKind, ...flags, "--by", `build-ops:${runId}`]));
     const r = (await fleet(["run", "--operation", operationId, "--approval", `build-ops:${runId}:${approvalRef}`])) as Record<string, unknown>;
     return { ok: r?.state === "done", summary: String(r?.summary ?? r?.state ?? "no result"), evidence: r, fleetOperationId: operationId };
+  }
+  if (impl.kind === "recipe") {
+    const r = runRecipe(ctx, impl.steps, params);
+    return { ok: r.ok, summary: r.ok ? `${action} ok (${r.done.length} steps)` : `${action} failed at ${r.failed}: ${r.error}`, evidence: { ...r, stdout: r.stdout.slice(-600) } };
   }
   const run = ctx.runLocal ?? defaultRunLocal;
   const stdout = run(impl.script, impl.argv(params));
@@ -861,6 +924,13 @@ export async function runFunction(ctx: BuildOpsContext, name: string, given: Par
   if (name === "script-catalog") return loadCatalog();
   if (name === "coverage") return coverage(loadCatalog());
   if (name === "build-run-state") return ctx.writer.journal.runs().get(params.run) ?? null;
+  const steps = name === "run-tests" ? TEST_SUITES[params.suite].steps : fn.steps;
+  if (steps) {
+    let r: ReturnType<typeof runRecipe>;
+    try { r = runRecipe(ctx, steps, params); } catch (error) { throw new FleetError("INVALID_ARGUMENT", String((error as Error).message)); }
+    if (!r.ok) throw new FleetError("FUNCTION_FAILED", `${name}: ${r.failed}: ${r.error}`);
+    try { return JSON.parse(r.stdout); } catch { return { ok: true, steps: r.done.length, stdoutTail: r.stdout.slice(-4000) }; }
+  }
   const stdout = (ctx.runLocal ?? defaultRunLocal)(fn.script!, fn.argv!(params));
   try { return JSON.parse(stdout); } catch { return { stdout: stdout.slice(-4000) }; }
 }
@@ -893,7 +963,7 @@ export async function cli(argv: string[], deps: Partial<BuildOpsContext> = {}) {
   const gatePath = flags.gate ?? process.env.AWAI_FLEET_GATE;
   const ctx: BuildOpsContext = {
     writer, runner: deps.runner ?? sshRunner(), gate: deps.gate ?? (gatePath ? gateCli(gatePath) : undefined), now: deps.now, loadTree: deps.loadTree,
-    runLocal: deps.runLocal, fleet: deps.fleet, writeFile: deps.writeFile,
+    runLocal: deps.runLocal, fleet: deps.fleet, writeFile: deps.writeFile, runStep: deps.runStep,
   };
   switch (command) {
     case "validate": return validate(ctx, need(flags.action, RE.id, "--action"), params, { runId: flags.run, issueKey: flags.issue });

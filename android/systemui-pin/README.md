@@ -8,9 +8,11 @@ Keys:80dp square, horizontal gaps24dp, vertical gaps16dp, side padding24dp. Back
 
 `upstream/` preserves the Apache-2.0 Lineage/AOSP layout source at framework revision22de88b7b8eb979c816669c7963dee66ae4953cd, obtained from the device's own `/product/etc/build-manifest.xml`, not branch HEAD. Upstream license notices remain intact. `build.py` validates the exact target APK, original artwork and upstream layout digests, then checks all view IDs/classes and native input bindings. The RRO is linked as a resource-only shared library so its internal resource IDs do not collide with the target's0x7f IDs. The device resource probe verified both layouts' native root/input IDs and internal background resolution, then rendered the native drawable.
 
-```
-python3 android/systemui-pin/build.py --systemui TARGET.apk --framework FRAMEWORK-RES.apk
-python3 android/systemui-pin/probe/build.py
+```sh
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action systemui-pin-build \
+  --param 'args=["--systemui","/abs/TARGET.apk","--framework","/abs/FRAMEWORK-RES.apk"]'
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action systemui-pin-probe-build
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 The probe is a separate temporary instrumentation APK. Resource mode reads only public OS APK resources and renders the decorative background; it does not execute SystemUI authentication. Geometry mode reads only allowlisted key resource names/classes/bounds/enabled flags and never reads node text or password nodes. It does not suppress existing accessibility services.
