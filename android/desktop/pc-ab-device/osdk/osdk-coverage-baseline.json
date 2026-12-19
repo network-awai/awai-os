@@ -24,9 +24,9 @@
       "ratio": "0.875"
     },
     "device-ops": {
-      "covered": 11,
-      "denominator": 44,
-      "ratio": "0.25"
+      "covered": 37,
+      "denominator": 38,
+      "ratio": "0.974"
     },
     "script-wrapping": {
       "covered": 65,

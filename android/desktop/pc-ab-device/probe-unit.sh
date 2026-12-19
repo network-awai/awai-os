@@ -4,7 +4,8 @@
 #   probe-unit.sh > unit.probe.json
 #
 # Read only: it reads sysfs and /proc, and runs `sgdisk -p` (print) when sgdisk exists. It writes
-# nothing to any disk or firmware variable. gen-device-json.py turns the output into a device file.
+# nothing to any disk or firmware variable. The OSDK Function unit-device-json (osdk/device-procedures.mts)
+# turns the output into a device file.
 # PROBE_ROOT prefixes every path, so tests can run it against a fake tree.
 set -u
 root=${PROBE_ROOT:-}

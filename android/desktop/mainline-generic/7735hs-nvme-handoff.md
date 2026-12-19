@@ -16,18 +16,10 @@
 | RAM Live から NVMe を探しても見えない | PCI で NVMe コントローラーを列挙。ドライバーのバインドとブロックデバイスの列挙は無し。モジュールは vendor 側にあったが、通常の ADB shell と `ro.debuggable=0` では読み込めなかった | NVMe ドライバーありの救援環境で `lsblk` と GPT を読み取り専用で取得。既存の [LAN Live 診断](../netboot/README.md) はローカルディスクが見えると停止する設計 |
 | HTTPS で OTA の応答があるが適用できない | 7735HS の Android TLS trust で pilot フィードは HTTP 200、対象の配信は 0 件。稼働中は `ro.build.ab_update=false`、スロット未設定、Verified Boot は orange、fingerprint は test-keys | 経路疎通、署名検証、受理、スロット切替を別々に記録。正式 OTA 検証は署名済み NVMe A/B ベース起動後に行う |
 
-実機識別と診断は認証済みの同一 `adb -s "$SERIAL"` で実施する。別端末も接続されるため、未指定の `adb shell` は使わない。認証情報やペア設定コードは記録に含めない。
+実機識別と診断は認証済みの同一シリアルで、OSDK の読み取り Function `nvme-handoff-readback` から実施する。別端末も接続されるため、シリアル未指定の操作はしない。`--device` は device-ops に登録済みの端末で、その adb 経路が 30 分以内にそのシリアルで確認済みであること。Function は `adb devices -l`、`getprop`（fingerprint、ab_update、slot_suffix、verifiedbootstate、service.adb.tcp.port）、`ip addr show dev eth0`、`/proc/partitions`、`/proc/mounts` を固定の引数で読む。認証情報やペア設定コードは記録に含めない。
 
 ```sh
-adb devices -l
-adb -s "$SERIAL" shell getprop ro.build.fingerprint
-adb -s "$SERIAL" shell getprop ro.build.ab_update
-adb -s "$SERIAL" shell getprop ro.boot.slot_suffix
-adb -s "$SERIAL" shell getprop ro.boot.verifiedbootstate
-adb -s "$SERIAL" shell getprop service.adb.tcp.port
-adb -s "$SERIAL" shell ip addr show dev eth0
-adb -s "$SERIAL" shell cat /proc/partitions
-adb -s "$SERIAL" shell 'grep -E " /(data|metadata) " /proc/mounts'
+node android/desktop/pc-ab-device/osdk/device-procedures.mts function nvme-handoff-readback --serial "$SERIAL" --device 7735hs-609cbf
 ```
 
 ## 書き込みと検証の再開順

@@ -42,6 +42,36 @@ export const DEVICE_ACTION_NAMES = [
 /** The read-only Functions. */
 export const DEVICE_FUNCTION_NAMES = ["device-state", "control-paths-available", "fleet-server-events", "ship-os-assess", "comet-info", "comet-snapshot", "user-state", "window-state", "adb-mdns", "updater-jobs"];
 
+/**
+ * The named device procedures (device-procedures.mts, codex:osdk-device-ops): runbook and README device steps as one
+ * fixed procedure each. A read-only one is a Function; a state-changing one is an Action whose runs are DeviceActionRun
+ * rows with actionName "procedure:<name>".
+ */
+export const DEVICE_PROCEDURE_NAMES = [
+  "nvme-handoff-readback",
+  "home-role",
+  "agent-access-lease-overlay",
+  "accessibility-state",
+  "record-audio-state",
+  "nearby-probe-log",
+  "installer-autorun",
+  "store-scheduler-instrumentation",
+  "store-install-permission",
+  "enable-accessibility-service",
+  "grant-record-audio",
+  "device-ontology-sdk-fetch",
+  "device-ontology-probe-build",
+  "device-ontology-probe-run",
+  "nearby-probe-install",
+  "nearby-probe-op",
+  "nearby-probe-uninstall",
+  "qa-device-run",
+  "fleet-server-status",
+  "unit-device-json",
+  "probe-unit-tree",
+  "fleet-server-start",
+];
+
 export const device = defineObject({
   apiName: "Device",
   displayName: "Device",
@@ -149,7 +179,7 @@ export const deviceActionRun = defineObject({
   properties: {
     runId: string,
     deviceId: string,
-    /** One of DEVICE_ACTION_NAMES. */
+    /** One of DEVICE_ACTION_NAMES, or "procedure:<name>" for one of DEVICE_PROCEDURE_NAMES. */
     actionName: string,
     /** VALIDATE_ONLY | VALIDATE_AND_EXECUTE */
     mode: string,

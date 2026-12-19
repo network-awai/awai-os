@@ -333,7 +333,7 @@ def rollback_userdata(w):
 def relocate_installed(w):
     """AWAI-4332 one-time step for installed units: keep the data, move userdata, write no image.
 
-    When the fleet server answers "userdata=rollback" (see lab/fleet-server.py), the same installer points p13
+    When the fleet server answers "userdata=rollback" (see the fleet server's /probe answer), the same installer points p13
     back at its old range instead (rollback_userdata())."""
     w("if awk -v disk=\"$disk\" '$1 ~ (\"^\" disk \"p?[0-9]*$\") {found=1} END {exit !found}' /proc/mounts /proc/swaps; then\n")
     w("    report mounted-refused; exit 1\nfi\n")

@@ -19,11 +19,11 @@ Kotoba の共有候補 v0.1 は固定スナップショットでの Device → I
 
 [Kotoba #1387 の固定版](https://github.com/kotoba-lang/kotoba/pull/1387) から生成済み Java を 1 ファイル用意する。配布 head は `5bde88fac1b1127baffc46d318828e8b8e8c9373`、[生成元](https://github.com/kotoba-lang/kotoba/tree/488e699af72bb9d01721dd3327393dd01242d802/examples/device-app-ontology/sdk) は `488e699af72bb9d01721dd3327393dd01242d802`。バイト列を SHA-256 `f245f2435b8de93f9142675245abc0a22b6dd635eedc30e6f110809fedf297ff` で検証する。取得手順と実行手順は分かれており、検証と照会はローカルで完結する。
 
+取得は OSDK Action `device-ontology-sdk-fetch`（固定 head `5bde88fa` の `examples/device-app-ontology/sdk` から `DeviceAppClient.java` と `WrongType.java` を HTTPS のみで `.agent-output/sdk/` へ取得し、前者の SHA-256 を照合）、照合は gates.mts の `device-ontology-check`。
+
 ```sh
-mkdir -p .agent-output/sdk
-sdk=https://raw.githubusercontent.com/kotoba-lang/kotoba/5bde88fac1b1127baffc46d318828e8b8e8c9373/examples/device-app-ontology/sdk
-curl -fsS "$sdk/generated/java/org/kotoba/deviceapp/v01/DeviceAppClient.java" -o .agent-output/sdk/DeviceAppClient.java
-curl -fsS "$sdk/test/WrongType.java" -o .agent-output/sdk/WrongType.java
+node android/desktop/pc-ab-device/osdk/device-procedures.mts validate --procedure device-ontology-sdk-fetch
+node android/desktop/pc-ab-device/osdk/device-procedures.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$APPROVAL_REF"
 ```
 
 ```sh
@@ -62,17 +62,13 @@ node android/desktop/pc-ab-device/osdk/gates.mts plan device-ontology-fixture --
 
 ## 隔離 Android のホスト入口試験
 
-JDK 17 以上、Android SDK 36、Build Tools 36.0.0、NDK 27.0.12077973 で `python3 -I android/spikes/device-ontology/build-android-probe.py` を実行する。成果物は `.agent-output/ontology-probe/`。Home APK は実際の `HomeActivity` と `HostActivity`、合成の最小アセット、計測用 instrumentation を含む。Home の WebView 初期化に既存の INTERNET 宣言を使う。アセットは外部リソースを参照せず、試験では隔離 AVD の Wi-Fi とモバイル通信を無効にした。合成 Yotei APK は版コード 42 のメタデータのみを持つ。
+JDK 17 以上、Android SDK 36、Build Tools 36.0.0、NDK 27.0.12077973 で OSDK Action `device-ontology-probe-build` を実行する（`validate --procedure device-ontology-probe-build`、続けて `execute`）。成果物は `.agent-output/ontology-probe/`。Home APK は実際の `HomeActivity` と `HostActivity`、合成の最小アセット、計測用 instrumentation を含む。Home の WebView 初期化に既存の INTERNET 宣言を使う。アセットは外部リソースを参照せず、試験では隔離 AVD の Wi-Fi とモバイル通信を無効にした。合成 Yotei APK は版コード 42 のメタデータのみを持つ。
 
-空の Android 35 AVD を使い、接続先をその AVD のシリアルに固定する。以下は `emulator-5586` を使用した実行例。
+空の Android 35 AVD を使い、接続先をその AVD のシリアルに固定する。OSDK Action `device-ontology-probe-run` は `emulator-NNNN` だけを受け付け、Wi-Fi とモバイル通信の無効化、`home.apk` の導入、`ABSENT` の instrument、`yotei-fixture.apk` の導入、`FOUND` の instrument を固定の引数で順に実行し、各 instrument の `INSTRUMENTATION_CODE: -1` を確認する。以下は `emulator-5586` を使用した実行例。
 
 ```sh
-adb -s emulator-5586 shell svc wifi disable
-adb -s emulator-5586 shell svc data disable
-adb -s emulator-5586 install --no-incremental .agent-output/ontology-probe/home.apk
-adb -s emulator-5586 shell am instrument -w -e expectedPackageResult ABSENT network.awai.home/network.awai.platform.AndroidReadProbe
-adb -s emulator-5586 install --no-incremental .agent-output/ontology-probe/yotei-fixture.apk
-adb -s emulator-5586 shell am instrument -w -e expectedPackageResult FOUND network.awai.home/network.awai.platform.AndroidReadProbe
+node android/desktop/pc-ab-device/osdk/device-procedures.mts validate --procedure device-ontology-probe-run --serial emulator-5586
+node android/desktop/pc-ab-device/osdk/device-procedures.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$APPROVAL_REF"
 ```
 
 両回とも `INSTRUMENTATION_CODE: -1`。同じ入口で `ABSENT` と `FOUND`（版コード 42）、各回で `PROFILE_DENIED` と `TARGET_DENIED` を観測した。別プロファイルは存在しない UserHandle を使った拒否試験。実際の複数プロファイル、実機と製品 APK、異なる呼出元・OS 権限不足・判定不能の Android 実行は範囲外。後者の判定経路は JVM の代役で確認した。
