@@ -1,0 +1,6 @@
+{
+  "identifier": "template-local",
+  "description": "Minimal local template host capability; no external service or filesystem permission.",
+  "windows": ["main"],
+  "permissions": ["allow-awai-host-info"]
+}

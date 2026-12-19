@@ -6,6 +6,10 @@
   "license": "MIT",
   "exports": {
     ".": "./dist/index.js",
+    "./react": {
+      "types": "./react/index.d.ts",
+      "default": "./react/index.js"
+    },
     "./style.css": "./dist/awai-ui.css",
     "./tokens": "./tokens/figma-android-v2.json",
     "./source": "./src/awai/ui.cljc",
@@ -16,6 +20,7 @@
     "src",
     "tokens",
     "assets",
+    "react",
     "README.md",
     "LICENSE",
     "design-map.json",
@@ -24,10 +29,24 @@
   ],
   "scripts": {
     "build": "squint compile && node .build/awai/build.mjs",
-    "test": "npm run build && node --test test/*.test.mjs"
+    "test": "npm run build && node --test test/*.test.mjs test/*.test.mts",
+    "storybook": "storybook dev --host 127.0.0.1 --port 6006 --no-open",
+    "build-storybook": "storybook build --output-dir storybook-static --disable-telemetry"
   },
   "devDependencies": {
+    "@osdk/api": "2.101.0",
+    "@osdk/client": "2.101.0",
+    "@osdk/react": "2.101.0",
+    "@osdk/react-components": "0.75.0",
+    "@storybook/react-vite": "11.0.7",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "esbuild": "0.28.2",
-    "squint-cljs": "0.16.214"
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "squint-cljs": "0.16.214",
+    "storybook": "11.0.7",
+    "vite": "8.4.2"
   }
 }
