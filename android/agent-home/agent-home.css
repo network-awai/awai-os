@@ -322,3 +322,9 @@
 .ms .ms-notice{border:1px solid var(--line);padding:18px 20px 8px;border-radius:18px;margin:16px 0;overflow-wrap:anywhere;font-size:15px;line-height:1.65}
 .ms .ms-notice strong,.ms .ms-vault b{color:var(--blue)}
 .ms .ms-notice b{display:block;margin-block-start:10px}
+.ms-sites{margin-block:16px;overflow-wrap:anywhere}
+.ms-sites summary{cursor:pointer;padding-block:12px;color:var(--blue);font-weight:600}
+.ms-sites>div{max-height:27dvh;overflow:auto}
+.ms .ms-sites button{display:block;text-align:left;width:100%;background:var(--paper);border:1px solid var(--line);padding:10px 14px;margin-block:7px;overflow-wrap:anywhere}
+.ms .ms-sites button:hover{background:var(--tint)}
+.ms-sites small{margin-top:4px}

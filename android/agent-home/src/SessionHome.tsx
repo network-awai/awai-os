@@ -1,3 +1,4 @@
+import {fetchDocument,webIntent} from "./web.ts";
 import {WatchReport,useLauncherWatch} from "./LauncherWatch.tsx";
 import {watchRow,readWatch} from "./watch.ts";
 import { SavedConversation } from "./SavedConversation.tsx";
@@ -8,9 +9,9 @@ import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
 import { AgentHome, type HomeActions } from "./AgentHome.tsx";
 import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID, type HostSnapshot } from "./engine.ts";
-import { HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeSessionCapability, HomeAgendaEvent } from "./ontology.ts";
+import { HomeWebSource, HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeSessionCapability, HomeAgendaEvent } from "./ontology.ts";
 import {
-  create,
+  requestDocument, create,
   answer,
   ask,
   appsFor,
@@ -115,6 +116,7 @@ const states: Record<string, string> = {
 };
 const ops: Record<string, string> = {
   "read-pages": "アプリから読み込み",
+  web:"Web 文書の取得",
   observe: "アプリと予定の確認",
   open: "文書を開く",
   save: "ファイルを書き出す",
@@ -128,6 +130,7 @@ const ops: Record<string, string> = {
 export function SessionHome({ actions, snapshot }: { actions: HomeActions; snapshot: HostSnapshot }) {
   const query = useOsdkObjects(HomeApp),
     tools = useOsdkObjects(HomeAppTool),
+    sites = row(useOsdkObjects(HomeWebSource)),
     pages = row(useOsdkObjects(HomePage));
   const agenda = [...row(useOsdkObjects(HomeAgendaEvent))]
     .sort((a, b) => a.at.localeCompare(b.at))
@@ -170,6 +173,29 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     try { pagesPort.read(target, id); } catch { receive(id, null); }
     refresh();
   }
+  const navigation=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{navigation.current?.abort();},[]);
+  async function openDocument(url:string) {
+    if (navigation.current || s!==book.items[0]) return;
+    const finish=requestDocument(s,url);
+    const controller=new AbortController();
+    navigation.current=controller;
+    const timeout=setTimeout(()=>controller.abort(),90000);
+    setBusy(true);
+    go("chat");
+    try {
+      const page=await fetchDocument(url,controller.signal);
+      finish(book.items[0],controller.signal.aborted?null:page);
+    } catch { finish(book.items[0],null); }
+    finally {
+      clearTimeout(timeout);
+      if (navigation.current===controller) {
+        navigation.current=null;
+        setBusy(false);
+        refresh();
+      }
+    }
+  }
   function native(op: DeviceOperation, input = "") {
     if (!device || busy) return;
     setBusy(true);
@@ -187,11 +213,22 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     function receive(id: string, value: string | null) {
       if (!request.resolve(id, value)) return;
       if (op === "plan" && request.record.state === "done" && value !== null) {
-        const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current);
-        if (route !== "ignored") {
-          go(route === "apps" ? "apps" : "chat");
-          setLog(route === "history");
-          if (route === "pending" && matchMedia("(max-width:1199px)").matches) s.selected = undefined;
+        if (/^(WEB|LINK)( |$)/.test(value.trim())) {
+          const url=webIntent(input,value.trim(),asset?.web?.links);
+          if (url && book.items[0]===s && s.selected===selected) {
+            clearTimeout(timeout);
+            delete window.awaiSessionResult;
+            void openDocument(url);
+            return;
+          }
+          s.turns.push({by:"assistant",text:"指定の文書やリンクを確認できません。Web の一覧から選んでください。"});
+        } else {
+          const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current);
+          if (route !== "ignored") {
+            go(route === "apps" ? "apps" : "chat");
+            setLog(route === "history");
+            if (route === "pending" && matchMedia("(max-width:1199px)").matches) s.selected = undefined;
+          }
         }
       }
       clearTimeout(timeout);
@@ -210,7 +247,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         async () => "local",
         undefined,
         new HomeEngine({}, book.items, {
-          documents: !!device, itonami: turnAvailable, launcher: apps.length > 0, pages: pageApps.size > 0, background: monitoring.available,
+          documents: !!device, itonami: turnAvailable, launcher: apps.length > 0, web: true, pages: pageApps.size > 0, background: monitoring.available,
         },[],s.saved && monitoring.watch?[watchRow(s.saved,monitoring.watch)]:[]).fetch
       ),
     [rev, device, turnAvailable, apps.length, pageApps.size, monitoring.available, monitoring.watch]
@@ -231,12 +268,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     end.current?.scrollIntoView({ block: "nearest" });
   }, [s.sessionId, s.turns.length, page, reportId]);
   function close() {
+    navigation.current?.abort();
     s.selected = undefined;
     setLog(false);
     setMenu(false);
     refresh();
   }
   function go(newPage: string) {
+    if (newPage!=="chat") navigation.current?.abort();
     setPage(newPage);
     setMenu(false);
     setLog(false);
@@ -270,6 +309,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   function select(id?: string) {
     const next = id ? book.items.find((a) => a.sessionId === id) : create("home-" + book.next++);
     if (!next) return;
+    if (next!==s) navigation.current?.abort();
     if (next !== s)
       for (const r of s.steps) if (r.state === "pending") answer(s, r.stepId, false, apps, actions.launch);
     // A restored full-width tab must not hide a new report. Its tab is still available.
@@ -460,6 +500,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                           <button
                             className="ms-ref"
                             onClick={() => {
+                              navigation.current?.abort();
                               s.selected = a.resourceId;
                               setLog(false);
                               refresh();
@@ -494,6 +535,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     setLog(false);
                     refresh();
                   }} />
+                  {!s.turns.some(t=>t.by==="me") && <details className="ms-sites">
+                    <summary>Web で公開文書を読む</summary>
+                    <small>取得のたびに送信先を確認します。文章と同じサイト内のリンクを表示します。</small>
+                    {sites.map(site=><button key={site.service} disabled={busy}
+                      onClick={()=>void openDocument(site.origin+site.prefix+site.start)}>
+                      {site.label}<small>{site.origin}</small>
+                    </button>)}
+                  </details>}
                   {pending.map((r) => (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>このアプリを開きますか？</strong>
@@ -527,6 +576,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         key={a.resourceId}
                         aria-pressed={asset === a}
                         onClick={() => {
+                          if (s.selected!==a.resourceId) navigation.current?.abort();
                           s.selected = a.resourceId;
                           setLog(false);
                           refresh();
@@ -541,7 +591,18 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (turnAvailable && draft.trim() && !busy && loaded) {
+                    if (busy || !loaded || !draft.trim()) return;
+                    const urlInput=/https?:\/\//i.test(draft);
+                    const linkInput=!!asset?.web && /(?:リンク|link)\s*[0-9０-９]/i.test(draft);
+                    const local=webIntent(draft,urlInput?"WEB":"LINK "+draft.normalize("NFKC").match(/(?:リンク|link)\s*(\d+)/i)?.[1],asset?.web?.links);
+                    if ((urlInput || linkInput) && !local) {
+                      s.turns.push({by:"assistant",text:"開けるのは MCP Apps、RFC Editor、W3C の登録文書と表示中のリンクです。URL やリンク番号を確認してください。"});
+                      refresh();
+                      return;
+                    }
+                    if (local && !turnAvailable) {
+                      beginPlan(s,draft); setDraft(""); void openDocument(local);
+                    } else if (turnAvailable) {
                       beginPlan(s, draft);
                       native("plan", draft);
                       setDraft("");
@@ -577,7 +638,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 </form>
                 <small role="status">
                   {busy
-                    ? "営に依頼中です…"
+                    ? navigation.current ? "文書の取得を確認中です…" : "営に依頼中です…"
                     : turnAvailable
                     ? "営 · 質問ごとに端末で確認します"
                     : "端末内の操作のみ · 営の会話サービスは未接続"}
@@ -625,7 +686,20 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                               <I k="file" />
                               メモに保存
                             </button>
-                            {asset.document ? (
+                            {asset.web ? (
+                              <>
+                                {asset.web.links.length>0 && <details className="ms-sites" open key={asset.resourceId}>
+                                  <summary>リンク · {asset.web.links.length} 件</summary>
+                                  <small>「リンク 1 を開いて」のように頼めます。</small>
+                                  <div>{asset.web.links.map((link,i)=><button disabled={busy} key={link.url}
+                                    onClick={()=>void openDocument(link.url)}>
+                                    {i+1}　{link.title}<small>{link.url}</small>
+                                  </button>)}</div>
+                                </details>}
+                                {asset.web.truncated && <small>冒頭の 24,000 文字を表示しています。メモにはこの範囲を保存します。</small>}
+                                <pre>{asset.body}</pre>
+                              </>
+                            ) : asset.document ? (
                               <>
                                 <div className="ms-paging">
                                   <button disabled={!asset.document.index} onClick={() => {pageBy(s,-1);refresh();}}>前へ</button>

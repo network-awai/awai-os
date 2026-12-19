@@ -30,3 +30,4 @@ export const HomeSessionStep = def("HomeSessionStep", "stepId");
 export const HomeSessionCapability = def("HomeSessionCapability", "capabilityId");
 export const HomeSavedSession = def("HomeSavedSession", "savedId");
 export const HomeLauncherWatch = def("HomeLauncherWatch", "watchId");
+export const HomeWebSource = def("HomeWebSource", "service");

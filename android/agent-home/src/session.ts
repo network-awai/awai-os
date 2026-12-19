@@ -8,6 +8,7 @@ export type Asset = {
   title: string;
   source: string;
   body: string;
+  web?: {links:import("./web.ts").WebLink[]; truncated:boolean};
   document?: { pages: {title: string; body: string}[]; index: number };
 };
 type Request = {
@@ -111,7 +112,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       ...(s.saved ? {savedId:s.saved.savedId} : {}),
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
     })),
-    HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, ...ref }) => ref)),
+    HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, ...ref }) => ref)),
     HomeSessionStep: sessions.flatMap((s) => s.steps.map((r) => ({ ...r }))),
   };
 }
@@ -207,6 +208,7 @@ export function save(s: Session, apps: App[]) {
     "# " +
       title.slice(0, -3) +
       "\n\n" +
+      (page && siteFor(page.source)?page.source+"\n\n":"") +
       (page?.body ??
         appsFor(apps)
           .map((a) => "- " + a.label + "  ·  " + a.appId)
@@ -343,7 +345,7 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
   return { id, resolve, record };
 }
 
-export type Providers = { documents?: boolean; itonami?: boolean; launcher?: boolean; pages?: boolean; background?: boolean };
+export type Providers = { documents?: boolean; itonami?: boolean; launcher?: boolean; pages?: boolean; background?: boolean; web?:boolean };
 function capabilities(s: Session, ports: Providers) {
   const rows = [
     ["home", "会話・画面の切り替え", "Awai Home", "local", "local", "webview"],
@@ -355,7 +357,7 @@ function capabilities(s: Session, ports: Providers) {
     ["turn", "質問を送る", "営 · Manimani", ports.itonami ? "request" : "offline", "each-operation", "single-use"],
     ["app-tools", "アプリのページを読む", "MCP", ports.pages ? "request" : "offline", "each-operation", "single-use"],
     ["screen", "ほかの画面の操作", "営", "offline", "each-operation", "single-use"],
-    ["web", "ウェブの閲覧", "ブラウザ", "offline", "each-operation", "single-use"],
+    ["web", "公開文書のリンクを開く", "ブラウザ", ports.web ? "request" : "offline", "each-operation", "single-use"],
     ["background", "アプリ一覧を定期確認", "Android · Manimani",
       ports.background && s.saved ? "request" : "offline", "explicit-watch", "until-stopped"],
   ];
@@ -409,4 +411,28 @@ export function pageBy(s: Session, offset: 1 | -1) {
   a.body = page.body;
   step(s, "browse", a.source + "#" + (index+1));
   return true;
+}
+
+import {siteFor, type WebPage} from "./web.ts";
+// One-shot completion is bound to the originating object and tab. A failed
+// operation produces a visible result, never an empty or guessed browser tab.
+export function requestDocument(s:Session,url:string) {
+  const site=siteFor(url);
+  if (!site) throw Error("Unsupported document");
+  const selected=s.selected;
+  const record=step(s,"web",url,"pending");
+  return (active:Session,page:WebPage|null)=>{
+    if (record.state!=="pending") return false;
+    if (active!==s || s.selected!==selected || page?.url!==url) {
+      record.state=active!==s || s.selected!==selected?"expired":"failed";
+      s.turns.push({by:"assistant",text:record.state==="expired"?"会話やタブが変わったため、表示しませんでした。":
+        "ページを取得できませんでした。許可、接続、文書形式をご確認ください。"});
+      return false;
+    }
+    record.state="done";
+    const ref=add(s,"browser",page.title,url,page.text);
+    s.assets[s.assets.length-1].web={links:page.links,truncated:page.truncated};
+    s.turns.push({by:"assistant",text:site.label+" の文書を開きました。",ref});
+    return true;
+  };
 }

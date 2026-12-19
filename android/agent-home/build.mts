@@ -11,6 +11,7 @@ await build({
   entryPoints: [path.join(here, "src/entry.tsx")],
   outfile: path.join(outDir, "agent-home.js"),
   bundle: true,
+  external: ["./runtime.js"],
   format: "esm",
   platform: "browser",
   target: "es2022",

@@ -320,3 +320,69 @@ test("SDK projects only counts and saved destination, never package IDs or a sec
   assert.equal(capabilities.find(c=>c.capabilityId==="b:background")?.readiness,"offline");
   assert.ok(!snapshot(a).includes("watch"));
 });
+
+import {sites,siteFor,webDescriptor,webIntent,linkTarget,readDocument} from "../src/web.ts";
+import {requestDocument} from "../src/session.ts";
+import {HomeWebSource} from "../src/ontology.ts";
+import {clientRuntimeProblems,clientRuntimeConnectSrc} from "../../../otehon/shell/vendor/kotoba-client-runtime.js";
+const indexURL="https://apps.extensions.modelcontextprotocol.io/api/index.html";
+const quickURL=indexURL.replace("index.html","documents/quickstart.html");
+test("OSDK source inventory and CSP match canonical broker routes",async()=>{
+  const origin="https://appassets.androidplatform.net";
+  assert.deepEqual(clientRuntimeProblems(webDescriptor,["home-read-page"],origin),[]);
+  const policy=clientRuntimeConnectSrc(webDescriptor,["home-read-page"],[],origin);
+  assert.deepEqual(policy.split(" ").slice(1).sort(),sites.map(s=>s.origin).sort());
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({}).fetch);
+  const sources=(await client(HomeWebSource).fetchPage()).data;
+  assert.equal(sources.length,sites.length);
+  for(const s of sources){
+    assert.equal(s.consent,"each-operation");
+    assert.ok(siteFor(s.origin+s.prefix+s.start));
+  }
+});
+test("navigation rejects authority confusion, traversal, query, cross-origin and a model-supplied URL",()=>{
+  for(const url of [indexURL.replace(".io/",".io.invalid/"),indexURL+"?a=b",indexURL+"#f",
+    indexURL.replace("api/","api/../api/"),indexURL.replace("api/","api/%2e%2e/"),
+    indexURL.replace("https://","https://user@"),indexURL.replace("https:","http:"),
+    "https://127.0.0.1/api/index.html","https://www.rfc-editor.org/private/a.html"])
+    assert.equal(siteFor(url),undefined);
+  assert.equal(linkTarget(indexURL,"documents/quickstart.html#hello"),quickURL);
+  for(const href of ["javascript:alert(1)","https://www.rfc-editor.org/rfc/rfc9110.html","//outside.invalid/a","/other/site.html"])
+    assert.equal(linkTarget(indexURL,href),undefined);
+  assert.equal(webIntent(indexURL+" を開いて","WEB"),indexURL);
+  assert.equal(webIntent(indexURL+" を開いて","WEB "+indexURL),indexURL);
+  assert.equal(webIntent(indexURL+" を開いて","WEB "+quickURL),undefined);
+  assert.equal(webIntent(indexURL+" を開いて","WEB "+indexURL+"\nSAVE"),undefined);
+  assert.equal(webIntent("見て","WEB "+indexURL),undefined);
+  assert.equal(webIntent(indexURL+" "+quickURL,"WEB"),undefined);
+  const links=[{title:"手順",url:quickURL}];
+  assert.equal(webIntent("リンク 1 を開いて","LINK 1",links),quickURL);
+  assert.equal(webIntent("リンク2","LINK 1",links),undefined);
+  assert.equal(webIntent("リンク1とリンク2","LINK 1",links),undefined);
+});
+test("tab changes, cancellation, consent refusal, duplicate delivery and foreign sessions cannot open a page",()=>{
+  const page={url:indexURL,title:"公開文書",text:"body",links:[{url:quickURL,title:"link"}],truncated:false};
+  for(const reason of ["tab","session","reject","mismatch"]){
+    const a=create("a"),b=create("b"),finish=requestDocument(a,indexURL);
+    if(reason==="tab")a.selected="changed";
+    assert.ok(!finish(reason==="session"?b:a,reason==="reject"?null:reason==="mismatch"?{...page,url:quickURL}:page));
+    assert.ok(!finish(a,page));
+    assert.equal(a.assets.length,0);assert.equal(b.assets.length,0);
+  }
+  const a=create("a"),finish=requestDocument(a,indexURL);
+  assert.ok(finish(a,page));assert.ok(!finish(a,page));
+  assert.ok(!JSON.stringify(project([a])).includes("quickstart"));
+  applyPlan(a,a,a.selected,"メモに保存","SAVE",[]);
+  const b=restore(snapshot(a),"b")!;
+  assert.equal(b.assets[0].web?.links[0].url,quickURL);
+  assert.ok(b.assets[1].body.includes(indexURL));
+  assert.equal(b.steps.length,0);
+  assert.equal(restore(snapshot(a).replaceAll(quickURL,"https://outside.invalid/"),"c"),null);
+});
+test("unexpected HTTP status and MIME are rejected and plain text remains bounded",()=>{
+  const ok={status:200,ok:true,headers:{"content-type":"text/plain"},content:"x".repeat(26000)};
+  assert.equal(readDocument(indexURL,ok).text.length,24000);
+  assert.ok(readDocument(indexURL,ok).truncated);
+  assert.throws(()=>readDocument(indexURL,{...ok,status:302}));
+  assert.throws(()=>readDocument(indexURL,{...ok,headers:{"content-type":"application/javascript"}}));
+});

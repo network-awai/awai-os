@@ -1,3 +1,4 @@
+import {siteFor,linkTarget} from "./web.ts";
 import { create, type Session, type Asset, type Turn } from "./session.ts";
 
 // This module only accepts the native vault's authenticated output. It never takes
@@ -8,7 +9,7 @@ export function snapshot(s: Session) {
   return JSON.stringify({
     version: 1, title: s.title, selected: index(s.selected),
     turns: s.turns.map(({by, text, ref}) => ({ by, text, index: index(ref) })),
-    assets: assets.map(({kind, title, source, body, document}) => ({kind, title, source, body, document})),
+    assets: assets.map(({kind, title, source, body, document, web}) => ({kind, title, source, body, document, web})),
   });
 }
 
@@ -23,13 +24,18 @@ export function restore(raw: string | null, id: string): Session | null {
     s.watching = false;
     for (const a of data.assets as Asset[]) {
       if (!["browser", "file"].includes(a.kind) || typeof a.title !== "string" || typeof a.body !== "string"
-          || typeof a.source !== "string" || !/^(awai:\/\/apps(?:\/[\w.]+)?|ui:\/\/[\w.]+\/pages)$/.test(a.source)) return null;
+          || typeof a.source !== "string" || (!siteFor(a.source) && !/^(awai:\/\/apps(?:\/[\w.]+)?|ui:\/\/[\w.]+\/pages)$/.test(a.source))) return null;
+      const web=a.web;
+      if (web && (a.kind!=="browser" || !siteFor(a.source) || a.document || typeof web.truncated!=="boolean" ||
+          !Array.isArray(web.links) || web.links.length>32 || !web.links.every(l=>l && typeof l.title==="string" &&
+            l.title.length<=100 && typeof l.url==="string" && linkTarget(a.source,l.url)===l.url))) return null;
+      if (siteFor(a.source) && a.kind==="browser" && !web) return null;
       const doc = a.document;
       if (doc && (a.kind !== "browser" || !Array.isArray(doc.pages) || !doc.pages.length || doc.pages.length > 12 ||
           !Number.isInteger(doc.index) || !doc.pages[doc.index] ||
           !doc.pages.every(p => typeof p.title === "string" && typeof p.body === "string"))) return null;
       s.assets.push({sessionId:id,resourceId:id+"-r"+s.assets.length,kind:a.kind,title:a.title,
-        source:a.source,body:a.body,document:doc});
+        source:a.source,body:a.body,document:doc,web});
     }
     const ref = (i:number) => Number.isInteger(i) ? s.assets[i]?.resourceId : undefined;
     for (const t of data.turns as (Turn & {index:number})[]) {

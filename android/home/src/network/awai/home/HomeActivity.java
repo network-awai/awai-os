@@ -6,7 +6,33 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
     private AccountPreferences preferences;
     private SessionBridge session;
     private AppPages pages;
+    private volatile java.util.Map<String,String> sessionDocuments=java.util.Collections.emptyMap();
+
+    @Override protected boolean isSessionDocument(android.net.Uri url) {
+        if (!"https".equals(url.getScheme()) || url.getPort()!=-1 || url.getUserInfo()!=null ||
+            url.getEncodedQuery()!=null || url.getEncodedFragment()!=null || url.toString().length()>512) return false;
+        String prefix=sessionDocuments.get("https://"+url.getEncodedAuthority());
+        String path=url.getEncodedPath();
+        return prefix!=null && path!=null && path.startsWith(prefix) && path.substring(prefix.length())
+            .matches("(?:[A-Za-z0-9_~-][A-Za-z0-9_~.-]*/)*[A-Za-z0-9_~-][A-Za-z0-9_~.-]*[.](?:html?|txt)");
+    }
+    private void loadDocumentRoutes() {
+        try (java.io.InputStream stream=getAssets().open("web-routes.json")) {
+            byte[] bytes=new byte[4097];
+            int count=0, size;
+            while (count<bytes.length && (size=stream.read(bytes,count,bytes.length-count))>0) count+=size;
+            if (count==bytes.length) return;
+            org.json.JSONArray routes=new org.json.JSONArray(new String(bytes,0,count,java.nio.charset.StandardCharsets.UTF_8));
+            java.util.Map<String,String> map=new java.util.HashMap<>();
+            for (int i=0;i<routes.length();i++) {
+                JSONObject row=routes.getJSONObject(i);
+                map.put(row.getString("origin"),row.getString("prefix"));
+            }
+            sessionDocuments=java.util.Collections.unmodifiableMap(map);
+        } catch (Exception unavailable) { sessionDocuments=java.util.Collections.emptyMap(); }
+    }
     @Override protected void attachSessionInterface(android.webkit.WebView view) {
+        loadDocumentRoutes();
         session = new SessionBridge(this, view);
         view.addJavascriptInterface(session, "AwaiSession");
         pages = new AppPages(this, view, ORIGIN + "/awai/index.html");

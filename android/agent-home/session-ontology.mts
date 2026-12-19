@@ -114,3 +114,11 @@ export const subscriptions = defineLink({
   one:{object:saved,metadata:{apiName:"watches"}},
   toMany:{object:watch,metadata:{apiName:"destination"}},manyForeignKeyProperty:"savedId"
 });
+
+// Public metadata only. Entries never confer permission to read an endpoint.
+export const webSource = defineObject({
+  apiName:"HomeWebSource",displayName:"Web source",pluralDisplayName:"Web sources",
+  primaryKeyPropertyApiName:"service",titlePropertyApiName:"label",
+  description:"An HTTPS documentation collection. A fresh Kotoba broker decision is required for every concrete GET.",
+  properties:{service:string,label:string,origin:string,prefix:string,start:string,consent:string}
+});

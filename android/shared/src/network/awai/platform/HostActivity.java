@@ -75,6 +75,7 @@ public abstract class HostActivity extends Activity {
     protected volatile boolean installing;
     protected abstract String mode();
     protected void attachSessionInterface(WebView view) {}
+    protected boolean isSessionDocument(Uri url) { return false; }
     protected boolean requiresAccountPreferences(String action, int stage, boolean pc) { return false; }
     protected void showAccountPreferences(Runnable afterSave) {}
     @Override public void onCreate(Bundle saved) {
@@ -204,6 +205,7 @@ public abstract class HostActivity extends Activity {
                         return KikenSaitoWebViewKanshi.blocked403Response();
                     }
                 }
+                if(!req.isForMainFrame() && "GET".equals(req.getMethod()) && isSessionDocument(u))return null;
                 if("GET".equals(req.getMethod()) && onlineUrls.contains(u.toString()))return null;
                 if("torihiki".equals(mode())&&(("GET".equals(req.getMethod())&&torihikiRead(u))||("POST".equals(req.getMethod())&&torihikiTx(u))))
                     return AccountGate.useTorihiki(HostActivity.this) ? null : denied();

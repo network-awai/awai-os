@@ -1,3 +1,4 @@
+import {sites} from "./web.ts";
 // In-process Foundry v2 engine for the Awai Home ontology (AWAI-4357).
 //
 // @osdk/client talks to it through a fetch function, the same way Syachi's local-inprocess route does
@@ -66,6 +67,7 @@ export function rowsFromSnapshot(s: HostSnapshot): Rows {
   const installed = new Set(apps.map((a) => a.id));
   const agentApps = new Set<string>(KNOWN_AGENTS.map((a) => a.appId));
   return {
+    HomeWebSource: sites.map(s=>({...s,consent:"each-operation"})),
     HomeAppTool: appsFor(apps.filter(a=>typeof a?.label==="string").map(a=>({appId:a.id,label:a.label,paused:tri(a.paused)}))).map(a=>({toolId:toolName(a),appId:a.appId,name:toolName(a),effect:"open",asksUser:"true"})),
     HomePage: ["itonami","manimani","classic","chat","apps"].map((pageId,i)=>({
       pageId,layout:i<3?"compact":"expanded",position:i%3,title:["営","会話","アプリ","会話","アプリ"][i],

@@ -702,7 +702,14 @@ def main():
                     raise SystemExit('Home build failed: agent-home.js is missing mountSetup/unmountSetup exports')
             shutil.copyfile(agent_home_bundle,staged_assets/'agent-home.js')
             shutil.copyfile(ROOT/'android/agent-home/agent-home.css',staged_assets/'agent-home.css')
-            html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://relay.awai.network")
+            routes=ROOT/'android/agent-home/web-routes.json'
+            sources=json.loads(routes.read_text())
+            if not sources or not all(re.fullmatch(r'https://[a-z0-9.-]+',s['origin']) and
+                    re.fullmatch(r'/[a-zA-Z0-9_-]+/',s['prefix']) for s in sources):
+                raise SystemExit('invalid Home document routes')
+            shutil.copyfile(routes,staged_assets/'web-routes.json')
+            connect="connect-src https://relay.awai.network "+' '.join(s['origin'] for s in sources)
+            html=(staged_assets/'index.html').read_text().replace("connect-src 'none'",connect)
             html=html.replace('<html lang="en">',f'<html lang="en" data-setup-engine="{args.setup_engine}">',1)
             html=html.replace('<script type="module" src="client.js"></script>','<link rel="stylesheet" href="agent-home.css">\n  <script type="module" src="agent-home.js"></script>\n  <script type="module" src="client.js"></script>')
             if args.setup_engine == 'react':
