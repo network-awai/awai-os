@@ -9,9 +9,9 @@
       "ratio": "1"
     },
     "build-rc": {
-      "covered": 210,
-      "denominator": 240,
-      "ratio": "0.875"
+      "covered": 211,
+      "denominator": 229,
+      "ratio": "0.921"
     },
     "signing": {
       "covered": 87,
@@ -24,14 +24,14 @@
       "ratio": "0.875"
     },
     "device-ops": {
-      "covered": 38,
-      "denominator": 38,
+      "covered": 32,
+      "denominator": 32,
       "ratio": "1"
     },
     "script-wrapping": {
-      "covered": 105,
+      "covered": 106,
       "denominator": 123,
-      "ratio": "0.854"
+      "ratio": "0.862"
     }
   }
 }

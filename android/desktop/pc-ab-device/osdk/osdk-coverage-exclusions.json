@@ -1,0 +1,22 @@
+{
+  "schema": "awai.osdk-coverage-exclusions.v1",
+  "note": "Files that leave the osdk-coverage measure. Each names the rule it matches (osdk-coverage.mts EXCLUSION_RULES); the rule is checked every run. Owner rule, item 1336: only lines that are not runnable procedures.",
+  "exclusions": [
+    {
+      "path": "android/desktop/pc-ab-device/diagnostics-default-off-20261125.md",
+      "rule": "dated-record"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/patch-applicability-20261125.md",
+      "rule": "dated-record"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/rtw8851be-20261125.md",
+      "rule": "dated-record"
+    },
+    {
+      "path": "android/spikes/nearby-probe/RESULTS-20261117.md",
+      "rule": "dated-record"
+    }
+  ]
+}
