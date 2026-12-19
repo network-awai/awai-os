@@ -545,7 +545,19 @@ node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
   --param out=/abs/classes
 ```
 
-`updater-unattended.patch` (AWAI-4296, applied last) removes the waits that
+`updater-boot-report.patch` (AWAI-4332, applied after the unattended patch)
+sends one boot report per boot to `https://ota.awai.network/v1/report`: the
+build, slot, verified boot state, `/data` size, boot count and whether the user
+is unlocked, with the serial number only as its SHA-256. A `directBootAware`
+receiver schedules it at `LOCKED_BOOT_COMPLETED` and again at `BOOT_COMPLETED`.
+The report job keeps its own state only in device-encrypted storage. An
+unattended OTA restart can therefore be read back before anyone unlocks the PC,
+and without adb. Wireless debugging is off after every restart on a user build.
+The report sends no key, credential, account or user data. It is an
+unauthenticated claim; see the feed Worker's
+[boot reports](../../../deploy/ota-feed/README.md#boot-reports).
+
+`updater-unattended.patch` (AWAI-4296) removes the waits that
 test 6 on the 7735HS found:
 
 - **Scheduling.** The Updater installs a sysconfig file,
