@@ -167,7 +167,27 @@ The token is `YATAVERSE_OSDK_TOKEN`, or one generated into `<dir>/token` (mode 0
 
 ## Signing stays outside
 
-Product signing is not an operation (`vm-sign` uses only the VM-only db key, for OVMF). `sign-efi.py` signs under the owner's 1Password approval, as before. `record-signing` then records the signed hash, the key and an approval reference. It refuses `op://` paths, so vault paths never enter the ledger.
+Product signing is not a fleet operation (`vm-sign` uses only the VM-only db key, for OVMF). It runs through the `sign-efi` Action of `sign-publish.mts` (below): the owner still approves the 1Password prompt. `record-signing` then records the signed hash, the key and an approval reference in the fleet journal. It refuses `op://` paths, so vault paths never enter the ledger.
+
+## Signing and OTA publish (awai-sign-publish, item 1336)
+
+`sign-publish-ontology.mts` defines SignPublishRun and SignedArtifact; `sign-publish.mts` holds the Actions and Functions. Each Action runs `validate` (VALIDATE_ONLY, prints a receipt) and then `execute --run RUN_ID --receipt DIGEST` (VALIDATE_AND_EXECUTE: the same facts, the same receipt, within 30 minutes). Runs and artifacts are appended to a hash-chained audit (`--audit DIR`, `AWAI_SIGN_PUBLISH_AUDIT`, default `~/github/workspaces/claude/awai-sign-publish-audit/runs.jsonl`) as `record-sign-publish-run`, `complete-sign-publish-run` and `record-signed-artifact`.
+
+| Action | Implementation | Validate checks |
+| --- | --- | --- |
+| `sign-build` | admission of one build's delegated signatures | ledger chain, STOP, room for `--slots` in the 24 h limit, build newer than any signed with `avb-release` and `ota-release` |
+| `delegated-sign` | `delegated-sign.py sign` (apk, vbmeta, ota-payload, ota-whole-file) | ledger chain, STOP, limit, key and use delegated, build not older, digest not signed before, output new; reads the new ledger line back |
+| `make-ota-manifest` | `manifest.mts make-ota` | asset named `<sha256>.zip` with that hash, under 2 GiB, revision on `origin/main`, output new |
+| `sign-ota-manifest` | Ed25519 with `release-2026-12` from the Keychain | manifest kind and key id, one `<sha256>.zip` file, signature new, Keychain item present; refuses a key that does not match `release-2026-12.pub`; `verify-ota` after |
+| `sign-efi` | `sign-efi.py` (owner approves 1Password) | input SHA-256, key version, output new; `requiresOwner: true`, a HumanStep, `--approval` needed |
+| `upload-release-asset` | `gh release create/upload`, prerelease | pilot tag `awai-meiji-*-<build>-os-ota`, `<sha256>.zip` or the manifest files, under 2 GiB, no name with other bytes; reads the asset back |
+| `publish-index` | `publish-index.py` (OTA or `--iso`, offer or `--withdraw`) | pilot device, pilot release-asset URL, manifest signature, input hashes, clean checkout; keeps the result only if the two index files and the one key changed |
+| `feed-pr` | branch, commit, PR, squash auto-merge | checkout at `origin/main`, only pilot index files and pilot keys changed |
+| `deploy-feed-worker` | `wrangler deploy` of `awai-ota-feed` | clean checkout at `origin/main`, Worker checks pass, owned account, every `deploy/ota-feed` change since the last deploy is a pilot index change; records the rollback version and reads each changed key back live |
+
+Functions (read only): `ledger-status`, `manifest-verify`, `release-asset-readback`, `feed-readback`, `manifest-key-present` (attributes only; the key value is read only inside `sign-ota-manifest` execute).
+
+No key material passes through arguments, files, logs or the audit. The delegated ledger, its STOP file and its limits stay in `delegated-sign.py` and are unchanged. There is no customer feed path: every publish Action refuses a device, URL, tag, key or file outside the pilot feed. `pnpm sign-publish`; tests in `sign-publish.test.mts` (no key, network, gh or wrangler).
 
 ## Why actions record and do not trigger
 
