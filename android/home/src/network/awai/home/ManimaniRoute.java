@@ -23,7 +23,7 @@ public final class ManimaniRoute {
     // Advisory only. Never infer permission, a loaded model or a verified
     // response from a version. Ignore untrusted, disabled and absent peers.
     private static String version(PackageManager pm, String pkg, String status) {
-        if (!"available".equals(status) && !"unavailable".equals(status)) return "";
+        if (!"available".equals(status) && !"unavailable".equals(status) && !"networked".equals(status)) return "";
         try {
             long code = pm.getPackageInfo(pkg, 0).getLongVersionCode();
             return code > 0 && code <= 2100000000L ? Long.toString(code) : "";
@@ -49,6 +49,14 @@ public final class ManimaniRoute {
             if (!a.enabled || (a.flags & ApplicationInfo.FLAG_SUSPENDED) != 0) return "disabled";
             if (!SessionPublishers.trusted(context, pkg)) return "untrusted";
             if (activity == null) return pm.getLaunchIntentForPackage(pkg) == null ? "unavailable" : "available";
+            // A signed update can change permissions without changing the package ID.
+            // Check both the manifest and the effective grant (including shared UIDs).
+            android.content.pm.PackageInfo info = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS);
+            if (!pkg.equals(info.packageName) || info.applicationInfo == null
+                    || info.applicationInfo.uid != a.uid) return "unknown";
+            String internet = android.Manifest.permission.INTERNET;
+            if ((info.requestedPermissions != null && java.util.Arrays.asList(info.requestedPermissions).contains(internet))
+                    || pm.checkPermission(internet, pkg) == PackageManager.PERMISSION_GRANTED) return "networked";
             ComponentName name = new ComponentName(pkg, pkg + "." + activity);
             ActivityInfo target;
             try {

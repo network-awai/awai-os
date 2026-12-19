@@ -167,7 +167,7 @@ const receipt=["awai.manimani.reply.v1","awai.manimani.failure.v1","reason",...r
 const request="awai.manimani.turn.v1";
 const readiness=["manimani-readiness-v1","state"];
 const turnProtocol:Record<Role,Record<string,string[]>>={
-  home:{ManimaniRoute:readiness,SessionBridge:[request,"requestId"],ManimaniReceipt:receipt},
+  home:{ManimaniRoute:[...readiness,"android.permission.INTERNET","networked"],SessionBridge:[request,"requestId"],ManimaniReceipt:receipt},
   agent:{ManimaniTurnActivity:[request,...inference,...receipt],ManimaniReadinessProvider:readiness},
   model:{InferenceRequestActivity:inference,InferenceStatusProvider:readiness},
   store:{},

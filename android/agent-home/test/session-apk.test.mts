@@ -222,7 +222,9 @@ test("Home and engine markers belong to their own protocol boundary",async()=>{
   const engine=declaration("network/awai/murakumo/InferenceRequestActivity");
   const all=[...old,...added].map(literal);
   const markers=[literal("manimani-readiness-v1"),literal("state")];
-  assert.deepEqual(await protocolIssues("home",[home,...all,receipt,...all,declaration("network/awai/home/ManimaniRoute"),...markers]),[]);
+  const previous=[home,...all,receipt,...all,declaration("network/awai/home/ManimaniRoute"),...markers];
+  assert.ok((await protocolIssues("home",previous)).some(s=>s.endsWith("ManimaniRoute:networked")));
+  assert.deepEqual(await protocolIssues("home",[...previous,literal("android.permission.INTERNET"),literal("networked")]),[]);
   assert.ok((await protocolIssues("home",[home,...all,receipt])).some(s=>s.endsWith("ManimaniReceipt:modelId")));
   assert.deepEqual(await protocolIssues("model",[engine,...all,declaration("network/awai/murakumo/InferenceStatusProvider"),...markers]),[]);
   assert.ok((await protocolIssues("model",[engine,...old.map(literal),...added,receipt,...all]))

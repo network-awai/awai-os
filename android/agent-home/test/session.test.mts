@@ -554,6 +554,20 @@ test("incomplete packages and identity mismatches never enable inference",()=>{
   assert.equal(canRequest(inspect({supportsTurn:()=>true,request:()=>assert.fail()})),false);
   assert.equal(canRequest(readRoute({...installed,untrusted:"x".repeat(512)})),false);
 });
+test("an Internet-capable inference peer suppresses readiness even with a grant and cached model",()=>{
+  for(const [key,label] of [["itonami","営"],["murakumo","Murakumo"]]) {
+    const route=readRoute({...installed,[key]:"networked",agentCode:"1004",modelCode:"9"});
+    assert.equal(canRequest(route),false);
+    const row=routeRow(create("restricted"),{...route,modelState:"loaded"});
+    assert.equal(row.request,"offline");
+    assert.equal(row.modelState,"unknown");
+    assert.equal(row.agentCode,"1004");
+    assert.equal(row.modelCode,"9");
+    assert.ok(guidance(route).startsWith(label+"にインターネット権限"));
+  }
+  assert.ok(guidance({...installed,itonami:"networked",murakumo:"networked"}).startsWith("営とMurakumo"));
+  assert.equal(canRequest(readRoute({...installed,store:"networked"})),true);
+});
 test("a package probe alone is not a model receipt, and replies cannot move to another session", async()=>{
   const a=create("A"),b=create("B");
   assert.equal(routeRow(a,installed).lastReply,"none");

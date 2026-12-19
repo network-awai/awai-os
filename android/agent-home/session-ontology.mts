@@ -167,7 +167,7 @@ export const citations = defineLink({
 
 export const inferenceRoute=defineObject({
   apiName:"HomeInferenceRoute",displayName:"Inference Route",pluralDisplayName:"Inference Routes",
-  description:"Signed Android route, read-only model readiness and latest session reply. Stored bytes and loaded weights cannot prove a generation.",
+  description:"Signed Android route, read-only model readiness and latest session reply. A networked agent or model package blocks both readiness and questions. Stored bytes and loaded weights cannot prove a generation.",
   primaryKeyPropertyApiName:"sessionId",titlePropertyApiName:"request",
   properties:{sessionId:string,itonami:string,murakumo:string,grant:string,store:string,request:string,lastReply:string,lastResult:string,
     modelState:string,homeCode:string,agentCode:string,modelCode:string,storeCode:string},

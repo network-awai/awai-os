@@ -5804,7 +5804,7 @@
       "HomeInferenceRoute": {
         "objectType": {
           "displayMetadata": {
-            "description": "Signed Android route, read-only model readiness and latest session reply. Stored bytes and loaded weights cannot prove a generation.",
+            "description": "Signed Android route, read-only model readiness and latest session reply. A networked agent or model package blocks both readiness and questions. Stored bytes and loaded weights cannot prove a generation.",
             "displayName": "Inference Route",
             "icon": {
               "type": "blueprint",

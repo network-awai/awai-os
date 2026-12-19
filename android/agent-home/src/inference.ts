@@ -11,7 +11,7 @@ const component:Record<Role,[string,string]>={
   store:["Awai Store","読取・スクロール"],
 };
 function code(value:unknown,status:Status){
-  return (status==="available" || status==="unavailable") && typeof value==="string" &&
+  return (status==="available" || status==="unavailable" || status==="networked") && typeof value==="string" &&
     /^[1-9][0-9]{0,9}$/.test(value) && Number(value)<=2_100_000_000 ? value : "";
 }
 function versions(r:Route):Codes {
@@ -27,7 +27,7 @@ export function updates(r:Route) {
     return version && Number(version)<minimum ? [{role,name,feature,minimum}] : [];
   });
 }
-const states=["available","missing","disabled","untrusted","unavailable","unknown"] as const;
+const states=["available","missing","disabled","untrusted","unavailable","networked","unknown"] as const;
 type Status=typeof states[number];
 export type ModelState="loaded"|"stored"|"missing"|"unknown";
 export function readModelState(raw:unknown):ModelState {
@@ -61,9 +61,14 @@ export function routeRow(s:Session,route:Route=unknown) {
 }
 export const statusName:Record<Status,string>={
   available:"確認済み", missing:"未インストール", disabled:"無効・一時停止中",
-  untrusted:"署名が一致しません", unavailable:"必要な機能がありません", unknown:"未確認"
+  networked:"インターネット権限あり", untrusted:"署名が一致しません", unavailable:"必要な機能がありません", unknown:"未確認"
 };
+export function networkedPeers(route:Route){
+  return [route.itonami==="networked" && "営",route.murakumo==="networked" && "Murakumo"].filter(Boolean).join("と");
+}
 export function guidance(route:Route){
+  const peers=networkedPeers(route);
+  if (peers) return peers+"にインターネット権限があります。端末内で質問に答えるには、オフライン版に切り替えて再確認してください。";
   const providers=[route.itonami,route.murakumo];
   if (canRequest(route) && route.modelState==="missing")
     return "Murakumo で標準モデルを取り込むか、別のモデルを読み込んでください。準備後に再確認できます。";

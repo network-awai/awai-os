@@ -335,3 +335,12 @@ test("phone follow-up retains the same local browser, wide Home stays split, res
   for (const change of [{cleared:false},{reopened:false},{command:"NONE"},{stopped:false},{after:4}])
     assert.equal(checkReopen({...reopenRuns[1].trace,...change}),false);
 });
+
+import {offlineCheck,replacements} from "../design/experience-route.mts";
+test("same-signer replacements block readiness until both offline peers return",()=>{
+  assert.equal(offlineCheck(replacements.previous),false);
+  assert.ok(replacements.current.every(offlineCheck));
+  assert.ok(!offlineCheck({...replacements.current[0],probes:1}));
+  assert.ok(!offlineCheck({...replacements.current[1],turns:1}));
+  assert.ok(!offlineCheck({...replacements.current[2],probes:0}));
+});

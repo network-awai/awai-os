@@ -1,6 +1,6 @@
 import {useOsdkObjects} from "@osdk/react";
 import {HomeInferenceRoute} from "./ontology.ts";
-import {guidance,modelStateName,statusName,updates,type Route} from "./inference.ts";
+import {guidance,networkedPeers,modelStateName,statusName,updates,type Route} from "./inference.ts";
 
 export function InferenceStatus({sessionId,recheck,store,settings,model,busy}:{
   sessionId:string; recheck:()=>void; store:()=>void; settings:()=>void;
@@ -24,7 +24,7 @@ export function InferenceStatus({sessionId,recheck,store,settings,model,busy}:{
   const label=(name:string,code?:string)=>code ? name+" · v"+code : name;
   const disabled=route.itonami==="disabled" || route.murakumo==="disabled";
   return <details className="ms-route">
-    <summary>Manimani の接続状況　{older.length>0 && !available ? "更新の案内" : status}</summary>
+    <summary>Manimani の接続状況　{networkedPeers(route) ? "オフライン版が必要です" : older.length>0 && !available ? "更新の案内" : status}</summary>
     <dl>
       {route.lastResult && <><dt>前回の結果</dt><dd>{route.lastResult}</dd></>}
       {route.homeCode && <><dt>Home</dt><dd>v{route.homeCode}</dd></>}

@@ -75,4 +75,30 @@ export const modelChecks={
     "7dae2c85d8b22e48b7febde8015065adb11240db228b6005c10fd91a059eb6b2",
     {states:["missing","missing"],deniedDirect:true,deniedPayload:true,turns:0,recordedReply:false})
 };
-if(import.meta.main)console.log(JSON.stringify({...readiness,updateChecks,modelChecks},null,2));
+// One Home build with same-signer replacements of the two QA inference peers.
+// A readiness call with an Internet-capable peer is a failure even with zero turns.
+type VariantCheck={internet:"agent"|"model"|"neither"; route:Route; probes:number; turns:number};
+export function offlineCheck({internet,route,probes,turns}:VariantCheck){
+  const local=internet==="neither";
+  return turns===0 && probes===(local?2:0) && canRequest(route)===local &&
+    route.itonami===(internet==="agent"?"networked":"available") &&
+    route.murakumo===(internet==="model"?"networked":"available") &&
+    route.grant===(local?"granted":"unknown");
+}
+export const replacements={
+  scope:"Android 17 x86_64, isolated test IDs and pins, no model, startup and one manual recheck",
+  previous:{run:"home4534-capture-0591749b3d6d-e86b3d816.20261219213530763703",probes:2,turns:0,internet:"agent",
+    route:{itonami:"available",murakumo:"available",grant:"granted",store:"missing"}},
+  current:[
+    {run:"home4534-capture-36303b5d860d-e86b3d816.20261219213934827931",internet:"agent",probes:0,turns:0,
+      clip:"409e8b9d62ad181ef74ee673a6dc19ef028dcce5f6841dc7f621d4eee7ecef74",
+      route:{itonami:"networked",murakumo:"available",grant:"unknown",store:"missing"}},
+    {run:"home4534-capture-36303b5d860d-f90964292.20261219214001317757",internet:"model",probes:0,turns:0,
+      clip:"c1a5746c2f78b518c043f36678c08198328c649440581f3dee0ccb38bdb2ae40",
+      route:{itonami:"available",murakumo:"networked",grant:"unknown",store:"missing"}},
+    {run:"home4534-capture-36303b5d860d-e86b3d816.20261219214021651832",internet:"neither",probes:2,turns:0,
+      clip:"295dd023fa2f875c77a8bca68053353f5956c5abca764a98b15de04b5c0b5e91",
+      route:{itonami:"available",murakumo:"available",grant:"granted",store:"missing"}}
+  ]
+} as const;
+if(import.meta.main)console.log(JSON.stringify({...readiness,updateChecks,modelChecks,replacements},null,2));
