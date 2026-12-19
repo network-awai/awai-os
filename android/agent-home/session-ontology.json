@@ -4953,6 +4953,232 @@
           "v2": {}
         }
       },
+      "HomeLaunchObservation": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "One session launch outcome. Only a focused, rendered, signed target acknowledgement establishes foreground display.",
+            "displayName": "Launch observation",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Launch observations",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "stepId"
+          ],
+          "propertyTypes": {
+            "stepId": {
+              "apiName": "stepId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "sessionId": {
+              "apiName": "sessionId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "packageId": {
+              "apiName": "packageId",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "state": {
+              "apiName": "state",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "foregroundEvidence": {
+              "apiName": "foregroundEvidence",
+              "displayMetadata": {
+                "displayName": "SessionId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "packageId",
+          "apiName": "HomeLaunchObservation",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "HomeLaunchObservation",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "HomeLaunchObservation",
+                "propertyMapping": {
+                  "stepId": {
+                    "type": "column",
+                    "column": "stepId"
+                  },
+                  "sessionId": {
+                    "type": "column",
+                    "column": "sessionId"
+                  },
+                  "packageId": {
+                    "type": "column",
+                    "column": "packageId"
+                  },
+                  "state": {
+                    "type": "column",
+                    "column": "state"
+                  },
+                  "foregroundEvidence": {
+                    "type": "column",
+                    "column": "foregroundEvidence"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
       "HomeScreenEffect": {
         "objectType": {
           "displayMetadata": {
@@ -6334,6 +6560,60 @@
             }
           },
           "id": "saved-session-watches",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "session-launch-observations": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "session",
+                "displayMetadata": {
+                  "displayName": "Session",
+                  "pluralDisplayName": "Sessions",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "HomeLaunchObservation",
+              "objectTypeRidOneSide": "HomeSession",
+              "oneToManyLinkMetadata": {
+                "apiName": "launchObservations",
+                "displayMetadata": {
+                  "displayName": "LaunchObservations",
+                  "pluralDisplayName": "LaunchObservations",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "sessionId",
+                    "object": "HomeSession"
+                  },
+                  "to": {
+                    "apiName": "sessionId",
+                    "object": "HomeLaunchObservation"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "session-launch-observations",
           "status": {
             "type": "active",
             "active": {}

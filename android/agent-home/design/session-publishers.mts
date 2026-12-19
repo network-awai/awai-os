@@ -70,7 +70,15 @@ ${roles.map(role => {
         return hex.toString();
     }
 
-    public static boolean trusted(Context context, String peer) {
+${namespace === "network.awai.platform" ? `    // Only for the calendar visibility receipt. Home still verifies the
+    // installed Yotei APK against its full offline approval via AccountGate.
+    static boolean calendarHome(Context context) {
+        String name = "network.awai.home";
+        try { return pinned(name, current(context.getPackageManager(), name)); }
+        catch (Exception unavailable) { return false; }
+    }
+
+` : ""}    public static boolean trusted(Context context, String peer) {
         try {
             String self = context.getPackageName();
             PackageManager pm = context.getPackageManager();

@@ -107,6 +107,7 @@ export function launcherRpc(
     },
   };
 }
+const reportsVisibility=(pkg:string)=>pkg==="network.awai.store" || pkg==="network.itonami.yotei";
 export function project(sessions: Session[], ports: Providers = {}) {
   return {
     HomeSessionCapability: sessions.flatMap((s) => capabilities(s, ports)),
@@ -121,6 +122,11 @@ export function project(sessions: Session[], ports: Providers = {}) {
     HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, ...ref }) => ref)),
     HomeInferenceRoute: sessions.map(s=>routeRow(s,ports.route)),
     HomeContextUse: sessions.flatMap(s => s.citations.map(use => ({...use}))),
+    HomeLaunchObservation: sessions.flatMap(s=>s.steps.filter(r=>r.operation==="launch" &&
+      !["pending","read-requested"].includes(r.state)).map(r=>({
+      stepId:r.stepId,sessionId:r.sessionId,packageId:r.target,state:r.state,
+      foregroundEvidence:r.state==="foreground" && reportsVisibility(r.target) ? "signed-target" : "none",
+    }))),
     HomeScreenEffect: sessions.flatMap(s => s.effects.map(effect => ({...effect}))),
     HomeSessionStep: sessions.flatMap((s) => s.steps.map((r) => ({ ...r }))),
   };
@@ -237,7 +243,9 @@ export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
     const { appId, label } = r.result.structuredContent;
     const request = step(s, "launch", appId, "pending");
     request.expiresAt = Date.now() + 120000;
-    const ref = add(s, "app", label, "ui://awai.local/launcher/app.html", appId);
+    const existing = s.assets.find(a=>a.kind==="app" && a.sessionId===s.sessionId && a.body===appId && a.title===label);
+    const ref = existing?.resourceId ?? add(s, "app", label, "ui://awai.local/launcher/app.html", appId);
+    s.selected = ref;
     say(label + " を開きますか？ 会話の内容は渡しません。", ref);
     return request;
 }
@@ -374,10 +382,53 @@ export function answer(s: Session, id: string, allow: boolean, apps: App[], laun
   return true;
 }
 
+// The one-shot confirmation is consumed before entering the native bridge.
+// An acknowledgement can update only the original session, never a subsequent launch.
+export function requestLaunch(s:Session, active:Session, stepId:string, apps:App[]) {
+  if (s !== active) return;
+  const row = s.steps.find(r=>r.sessionId===s.sessionId && r.stepId===stepId &&
+    r.operation==="launch" && r.state==="pending");
+  if (!row) return;
+  const app = appsFor(apps).find(a=>a.appId===row.target);
+  const expired = !row.expiresAt || Date.now()>=row.expiresAt;
+  if (expired || !app || row.target.length>200) {
+    row.state = expired ? "expired" : "unavailable";
+    s.turns.push({by:"assistant", text:row.state==="expired" ? "起動の確認期限が切れました。" : "このアプリは現在利用できません。"});
+    return;
+  }
+  const id=crypto.randomUUID(), target=row.target, label=app.label;
+  row.state="launching";
+  const finish=(state:string,text:string)=>{
+    row.state=state;
+    s.turns.push({by:"assistant",text});
+    return true;
+  };
+  const receipt=(token:string,pkg:string,result:string)=>{
+    if (id!==token || target!==pkg || row.sessionId!==s.sessionId || row.target!==target) return false;
+    if (row.state==="awaiting" && result==="foreground" && reportsVisibility(target))
+      return finish("foreground",label+" が前面に表示されたことを確認しました。");
+    if (row.state!=="launching") return false;
+    switch(result){
+      case "awaiting":
+        if (reportsVisibility(target)) row.state="awaiting";
+        return false;
+      case "blocked": return finish(result,"この画面からは "+label+" を起動できません。");
+      case "failed": return finish(result,label+" の起動に失敗しました。");
+      case "unavailable": return finish(result,label+" の起動先が見つかりません。");
+      case "dispatched": return finish(result,"Android に "+label+" の起動を依頼しました。前面表示は未確認です。");
+      default: return false;
+    }
+  };
+  const expire=()=>["launching","awaiting"].includes(row.state) &&
+    finish("unconfirmed",label+" が前面に表示されたか確認できませんでした。");
+  return {id,target,receipt,expire};
+}
+
 // A native result is always rendered as data. Prompts, file bytes and responses are
 // excluded from the SDK step journal. The callback captures its originating session.
 export type DeviceOperation = "context" | "plan" | "open" | "save" | "turn";
 export type DevicePort = {
+  launchApp?(id: string, pkg: string): void;
   inferenceRoute?(): string;
   supportsTurn(): boolean;
   request(id: string, op: DeviceOperation, input: string): void;
@@ -436,7 +487,26 @@ export function requestPages(s: Session, id: string, apps: App[]) {
   r.state = "unavailable";
   if (!appsFor(apps).some(a => a.appId === r.target)) return;
   r.state = "read-requested";
-  const read = step(s, "read-pages", r.target, "pending");
+  return readSnapshot(s,r.target);
+}
+
+// A declined launch is never a read grant. Offer a new one-shot read from
+// the same visible tab, with the original outcome left in the journal.
+export function blockedApp(s:Session, apps:App[]) {
+  const tab = s.assets.find(a=>a.resourceId===s.selected && a.sessionId===s.sessionId && a.kind==="app");
+  if (!tab || !appsFor(apps).some(a=>a.appId===tab.body && a.label===tab.title)) return;
+  const last = s.steps.findLast(r=>r.target===tab.body && ["launch","read-pages"].includes(r.operation));
+  if (last?.sessionId===s.sessionId && last.operation==="launch" && ["blocked","failed"].includes(last.state))
+    return last;
+}
+export function readAfterBlock(s:Session, active:Session, id:string, target:string, apps:App[]) {
+  if (s!==active) return;
+  const launch=blockedApp(s,apps);
+  if (launch?.stepId!==id || launch.target!==target) return;
+  return readSnapshot(s,target);
+}
+function readSnapshot(s:Session,target:string) {
+  const read = step(s, "read-pages", target, "pending");
   const selected = s.selected;
   return (raw: string | null, active: Session) => {
     if (read.state !== "pending") return false;
@@ -444,7 +514,7 @@ export function requestPages(s: Session, id: string, apps: App[]) {
     try {
       if (!raw || raw.length > 65536 || active !== s || s.selected !== selected) throw Error();
       const doc = JSON.parse(raw);
-      if (doc.uri !== "ui://" + r.target + "/pages" || !Array.isArray(doc.pages) ||
+      if (doc.uri !== "ui://" + target + "/pages" || !Array.isArray(doc.pages) ||
           doc.pages.length < 1 || doc.pages.length > 12 || !doc.pages.every((p: Record<string, unknown>) =>
             p && typeof p.title === "string" && p.title.length > 0 && p.title.length <= 80 &&
             typeof p.body === "string" && p.body.length <= 8192)) throw Error();

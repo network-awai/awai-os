@@ -144,3 +144,10 @@ test("the session APK lock requires three distinct publisher roles and four exac
   assert.equal(checkSessionPublishers({...lock, apps:apps.slice(1)}), false);
   assert.equal(checkSessionPublishers({...lock, apps:apps.map(a => ({...a, signerSha256:home.signerSha256}))}), false);
 });
+
+import {launchReport} from "../design/experience-launch.mts";
+test("reading in the conversation after a refusal does not establish foreground launch",()=>{
+  assert.equal(launchReport.scope.find(s=>s.scenarioId==="launch")?.fixture,"blocked");
+  assert.equal(launchReport.scope.find(s=>s.scenarioId==="launch-recovery")?.fixture,"pass");
+  assert.ok(launchReport.scope.every(s=>s.product==="unknown"));
+});

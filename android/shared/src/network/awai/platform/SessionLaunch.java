@@ -1,0 +1,107 @@
+package network.awai.platform;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.ActivityOptions;
+import android.app.KeyguardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ResultReceiver;
+import android.os.SystemClock;
+import android.view.Display;
+import android.webkit.WebView;
+import java.util.function.Consumer;
+
+/** Launcher handoff. A successful startActivity call alone never confirms foreground use. */
+public final class SessionLaunch {
+    private static final String HOME = "network.awai.home", STORE = "network.awai.store";
+    private static final String ACK = "network.awai.home.extra.APP_VISIBLE";
+    private static final long LIMIT = 12000;
+    private SessionLaunch() {}
+
+    static boolean allowed(Context source, Display display, Intent target) {
+        return display != null && display.isValid() && display.getState() == Display.STATE_ON
+            && source.getSystemService(ActivityManager.class)
+                .isActivityStartAllowedOnDisplay(source, display.getDisplayId(), target);
+    }
+
+    private static boolean foreground(Activity owner, WebView web) {
+        return web != null && web.isAttachedToWindow() && web.isShown() && web.hasWindowFocus()
+            && !owner.isFinishing() && !owner.isDestroyed() && owner.hasWindowFocus()
+            && !owner.getSystemService(KeyguardManager.class).isKeyguardLocked()
+            && (HostActivity.ORIGIN + "/awai/index.html").equals(web.getUrl());
+    }
+
+    public static void start(Activity home, WebView web, String pkg, Consumer<String> reply) {
+        try {
+            if (!HOME.equals(home.getPackageName()) || HOME.equals(pkg) || !foreground(home, web)
+                || !AccountGate.canLaunch(home, pkg)) { reply.accept("blocked"); return; }
+            PackageManager pm = home.getPackageManager();
+            // Only the exported MAIN/LAUNCHER component, never a supplied intent or deep link.
+            Intent target = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg);
+            ActivityInfo chosen = null;
+            for (ResolveInfo info : pm.queryIntentActivities(target, 0)) {
+                ActivityInfo a = info.activityInfo;
+                if (a != null && pkg.equals(a.packageName) && a.enabled && a.exported && a.applicationInfo.enabled
+                    && (a.applicationInfo.flags & ApplicationInfo.FLAG_SUSPENDED) == 0) { chosen = a; break; }
+            }
+            if (chosen == null) { reply.accept("unavailable"); return; }
+            target.setClassName(pkg, chosen.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            Display display = home.getDisplay();
+            if (!allowed(home, display, target)) { reply.accept("blocked"); return; }
+            ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId());
+            boolean observe = Build.VERSION.SDK_INT >= 35 && (
+                (STORE.equals(pkg) && "network.awai.store.StoreActivity".equals(chosen.name))
+                || (AccountGate.YOTEI.equals(pkg) && "network.itonami.yotei.YoteiActivity".equals(chosen.name)
+                    && SessionPublishers.calendarHome(home)));
+            if (STORE.equals(pkg) && !SessionPublishers.trusted(home, pkg)) { reply.accept("blocked"); return; }
+            if (observe) {
+                options.setShareIdentityEnabled(true);
+                long deadline = SystemClock.elapsedRealtime() + LIMIT;
+                target.putExtra(ACK, new ResultReceiver(new Handler(Looper.getMainLooper())) {
+                    private boolean sent;
+                    @Override protected void onReceiveResult(int code, android.os.Bundle unused) {
+                        if (sent || code != Activity.RESULT_OK || SystemClock.elapsedRealtime() >= deadline) return;
+                        sent = true;
+                        if (STORE.equals(pkg) ? SessionPublishers.trusted(home, STORE)
+                            : SessionPublishers.calendarHome(home) && AccountGate.canLaunch(home, pkg))
+                            reply.accept("foreground");
+                    }
+                });
+            }
+            home.startActivity(target, options.toBundle());
+            reply.accept(observe ? "awaiting" : "dispatched");
+        } catch (SecurityException denied) { reply.accept("blocked"); }
+        catch (RuntimeException unavailable) { reply.accept("failed"); }
+    }
+
+    // Consume only a fresh binder from the OS-identified launcher. A reused singleTask
+    // activity must use the current caller, never the first caller of the old intent.
+    static ResultReceiver take(Activity activity, Intent intent, boolean reuse) {
+        boolean calendar = AccountGate.YOTEI.equals(activity.getPackageName());
+        if (Build.VERSION.SDK_INT < 35 || (!calendar && !STORE.equals(activity.getPackageName())) || intent == null
+            || !Intent.ACTION_MAIN.equals(intent.getAction()) || !intent.hasCategory(Intent.CATEGORY_LAUNCHER))
+            return null;
+        try {
+            String caller = reuse ? activity.getCurrentCaller().getPackage() : activity.getLaunchedFromPackage();
+            if (!HOME.equals(caller)) return null;
+            if (calendar ? !SessionPublishers.calendarHome(activity) : !SessionPublishers.trusted(activity, caller)) return null;
+            ResultReceiver receiver = intent.getParcelableExtra(ACK, ResultReceiver.class);
+            intent.removeExtra(ACK);
+            return receiver;
+        } catch (RuntimeException invalid) { return null; }
+    }
+
+    static boolean visible(Activity activity, WebView web) {
+        Display display = activity.getDisplay();
+        return foreground(activity, web) && display != null && display.getState() == Display.STATE_ON
+            && web.getWidth() > 0 && web.getHeight() > 0;
+    }
+}

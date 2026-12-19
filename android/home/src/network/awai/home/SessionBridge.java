@@ -39,6 +39,20 @@ public final class SessionBridge {
     private boolean local() {
         return !destroyed && !owner.isFinishing() && (ORIGIN+"/awai/index.html").equals(view.getUrl());
     }
+    @JavascriptInterface public void launchApp(String id, String pkg) {
+        if (id == null || !id.matches("[0-9a-f-]{36}") || pkg == null || pkg.length() > 200
+            || !pkg.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")) return;
+        owner.runOnUiThread(() -> {
+            if (!local()) return;
+            java.util.function.Consumer<String> reply = state -> {
+                if (local() && !owner.isDestroyed()) view.evaluateJavascript(
+                    "window.awaiLaunchResult && window.awaiLaunchResult(" + JSONObject.quote(id) + ","
+                    + JSONObject.quote(pkg) + "," + JSONObject.quote(state) + ")", null);
+            };
+            if (pending != null) { reply.accept("blocked"); return; }
+            network.awai.platform.SessionLaunch.start(owner, view, pkg, reply);
+        });
+    }
     @JavascriptInterface public boolean supportsTurn() { return trusted(); }
     @JavascriptInterface public void request(String id,String operation,String input) {
         if (id==null || !id.matches("[a-f0-9-]{36}") || input==null || input.length()>65536) return;

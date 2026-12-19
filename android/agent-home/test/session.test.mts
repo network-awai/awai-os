@@ -591,3 +591,108 @@ test("a Store page and its Markdown stay with the app in the requesting session"
   assert.equal(other.assets.length,0);
   assert.equal(commit(raw,other),false);
 });
+
+import {requestLaunch} from "../src/session.ts";
+import {HomeLaunchObservation} from "../src/ontology.ts";
+const storeApps = [{label:"ストア",appId:"network.awai.store"}];
+function launchCase(name:string, list=storeApps) {
+  const s=create(name);
+  const proposal=ask(s,list[0].label+"を開いて",list,[])!;
+  return {s,proposal,start:()=>requestLaunch(s,s,proposal.stepId,list)!};
+}
+test("a single dispatch needs the bound Store acknowledgement before foreground is projected",async()=>{
+  const {s,proposal,start}=launchCase("store");
+  const other=create("unrelated");
+  assert.equal(requestLaunch(s,other,proposal.stepId,storeApps),undefined);
+  const l=start();
+  assert.equal(start(),undefined);
+  assert.equal(l.receipt(l.id,l.target,"foreground"),false);
+  assert.equal(l.receipt(l.id,l.target,"awaiting"),false);
+  assert.equal(proposal.state,"awaiting");
+  assert.equal(project([s]).HomeLaunchObservation[0].foregroundEvidence,"none");
+  assert.equal(l.receipt("another",l.target,"foreground"),false);
+  assert.equal(l.receipt(l.id,"network.itonami.app","foreground"),false);
+  assert.equal(l.receipt(l.id,l.target,"foreground"),true);
+  assert.equal(l.receipt(l.id,l.target,"foreground"),false);
+  assert.equal(l.expire(),false);
+  const engine=new HomeEngine({},[other,s],{launcher:true});
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,engine.fetch);
+  const rows=(await client(HomeLaunchObservation).fetchPage()).data;
+  assert.deepEqual(rows.map(o=>[o.sessionId,o.packageId,o.state,o.foregroundEvidence]),
+    [["store","network.awai.store","foreground","signed-target"]]);
+  assert.ok(!JSON.stringify(rows).includes(l.id));
+  assert.equal(other.turns.length,0);
+});
+test("blocked, failed, unavailable, dispatch and missing acknowledgement never assert foreground",()=>{
+  for (const result of ["blocked","failed","unavailable","dispatched","awaiting","unknown"]) {
+    const {start,s,proposal}=launchCase(result);
+    const l=start();
+    l.receipt(l.id,l.target,result);
+    l.expire();
+    assert.equal(proposal.state,["awaiting","unknown"].includes(result)?"unconfirmed":result);
+    assert.equal(l.receipt(l.id,l.target,"foreground"),false);
+    assert.equal(project([s]).HomeLaunchObservation[0].foregroundEvidence,"none");
+  }
+  const {start,proposal}=launchCase("other",[{label:"例",appId:"example.other"}]);
+  const l=start();
+  assert.equal(l.receipt(l.id,l.target,"awaiting"),false);
+  assert.equal(l.receipt(l.id,l.target,"foreground"),false);
+  assert.equal(l.receipt(l.id,l.target,"dispatched"),true);
+  assert.equal(proposal.state,"dispatched");
+});
+test("expired, denied, page-only and suspended targets cannot invoke an Activity",()=>{
+  for (const action of ["expired","denied","pages","paused"]) {
+    const {s,proposal,start}=launchCase(action);
+    if (action==="expired") proposal.expiresAt=1;
+    if (action==="denied") answer(s,proposal.stepId,false,storeApps,()=>assert.fail());
+    if (action==="pages") requestPages(s,proposal.stepId,storeApps);
+    if (action==="paused") requestLaunch(s,s,proposal.stepId,[{...storeApps[0],paused:"true"}]);
+    assert.equal(start(),undefined);
+    assert.equal(proposal.state,action==="pages"?"read-requested":action==="paused"?"unavailable":action);
+  }
+});
+
+import {blockedApp,readAfterBlock} from "../src/session.ts";
+test("a blocked launch offers one separate in-session read and preserves the negative result",()=>{
+  const {s,proposal,start}=launchCase("recover");
+  const l=start();
+  l.receipt(l.id,l.target,"blocked");
+  assert.equal(blockedApp(s,storeApps)?.stepId,proposal.stepId);
+  assert.equal(s.steps.length,1);
+  const recover=(active=s)=>readAfterBlock(s,active,proposal.stepId,l.target,storeApps);
+  assert.equal(recover(create("other")),undefined);
+  assert.equal(readAfterBlock(s,s,proposal.stepId,l.target,[]),undefined);
+  const app=s.selected;
+  s.selected=undefined;
+  assert.equal(recover(),undefined);
+  s.selected=app;
+  const result=recover()!;
+  assert.equal(recover(),undefined);
+  const snapshot=JSON.stringify({uri:"ui://network.awai.store/pages",pages:[{title:"確認",body:"sample"}]});
+  assert.ok(result(snapshot,s));
+  assert.equal(result(snapshot,s),false);
+  assert.deepEqual(s.steps.map(r=>r.state),["blocked","done"]);
+  assert.deepEqual(s.assets.map(r=>r.kind),["app","browser"]);
+  assert.equal(project([s]).HomeLaunchObservation[0].state,"blocked");
+});
+test("repeated app requests reuse a tab but never a launch decision",()=>{
+  const {s,proposal,start}=launchCase("retry");
+  const l=start();
+  l.receipt(l.id,l.target,"blocked");
+  const next=ask(s,"ストアを開いて",storeApps,[])!;
+  assert.notEqual(proposal.stepId,next.stepId);
+  assert.equal(s.assets.length,1);
+  assert.equal(blockedApp(s,storeApps),undefined);
+  assert.equal(start(),undefined);
+  assert.equal(next.state,"pending");
+});
+test("a cooperating approved calendar can acknowledge visibility once without sending agenda entries",()=>{
+  const {start,s}=launchCase("calendar",apps);
+  const l=start();
+  assert.equal(l.receipt(l.id,l.target,"awaiting"),false);
+  assert.equal(l.receipt(l.id,l.target,"foreground"),true);
+  assert.equal(l.receipt(l.id,l.target,"foreground"),false);
+  assert.deepEqual(project([s]).HomeLaunchObservation[0],{
+    sessionId:"calendar",stepId:"calendar-s0",packageId:"network.itonami.yotei",state:"foreground",foregroundEvidence:"signed-target",
+  });
+});

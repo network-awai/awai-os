@@ -15,7 +15,7 @@ import { AgentHome, type HomeActions } from "./AgentHome.tsx";
 import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID, type HostSnapshot } from "./engine.ts";
 import { HomeWebSource, HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeSessionCapability, HomeAgendaEvent } from "./ontology.ts";
 import {
-  requestDocument, create,
+  requestDocument, requestLaunch, blockedApp, readAfterBlock, create,
   answer,
   ask,
   appsFor,
@@ -33,6 +33,7 @@ import {
 declare global {
   interface Window {
     AwaiSession?: DevicePort;
+    awaiLaunchResult?: (id:string, pkg:string, state:string)=>void;
     awaiScreenResult?: (id: string, raw: string | null) => void;
     AwaiAppPages?: { supportsScreen?(name: string): boolean; scroll(name:string,id:string,tool:string):void; supports(name: string): boolean; read(name: string, id: string): void };
     awaiPageResult?: (id: string, raw: string | null) => void;
@@ -116,6 +117,8 @@ const states: Record<string, string> = {
   denied: "取りやめ",
   failed: "失敗",
   dispatched: "起動を依頼",
+  launching:"起動を確認中", awaiting:"前面表示を確認中", foreground:"前面表示を確認",
+  blocked:"起動不可", unconfirmed:"前面表示は未確認",
   done: "完了",
   unavailable: "利用不可",
 };
@@ -191,9 +194,33 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     try { pagesPort.scroll(target, id, tool); } catch { receive(id, null); }
     refresh();
   }
-  function readPages(stepId: string, target: string) {
-    if (!pagesPort || busy || !pageApps.has(target)) return;
-    const resolve = requestPages(s, stepId, apps);
+  function launchOnce(stepId:string) {
+    if (busy || window.awaiLaunchResult || !device?.launchApp) return;
+    const launch=requestLaunch(s,book.items[0],stepId,latestApps.current);
+    if (!launch) { refresh(); return; }
+    const timer=setTimeout(()=>{launch.expire();clear();},15000);
+    function clear(){
+      clearTimeout(timer);
+      if (window.awaiLaunchResult===receive) delete window.awaiLaunchResult;
+      window.dispatchEvent(new Event("awai-launch-change"));
+    }
+    function receive(id:string,pkg:string,state:string){
+      if (launch!.receipt(id,pkg,state)) clear();
+      else refresh();
+    }
+    window.awaiLaunchResult=receive;
+    try { device.launchApp(launch.id,launch.target); }
+    catch { receive(launch.id,launch.target,"failed"); }
+    refresh();
+  }
+  useEffect(()=>{
+    window.addEventListener("awai-launch-change",refresh);
+    return ()=>window.removeEventListener("awai-launch-change",refresh);
+  },[]);
+  function readPages(stepId: string, target: string, afterBlock=false) {
+    if (!pagesPort || busy || !pageApps.has(target) || book.items[0]!==s) return;
+    const resolve = afterBlock ? readAfterBlock(s,book.items[0],stepId,target,latestApps.current)
+      : requestPages(s, stepId, latestApps.current);
     if (!resolve) { refresh(); return; }
     setBusy(true);
     const id = crypto.randomUUID();
@@ -421,6 +448,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const quoted = citation && contextQuestion(s,citation,draft.trim() || "?");
   const stale = !!citation && (!turnAvailable || !quoted);
   const model=apps.find(a=>a.appId==="network.awai.murakumo");
+  const blocked = blockedApp(s,apps);
   const provider = apps.find((a) => a.appId === "network.itonami.app");
   return (
     <div className="ms" onTouchStart={(e) => (start.current = e.touches[0].clientX)} onTouchEnd={swipe}>
@@ -596,6 +624,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       {site.label}<small>{site.origin}</small>
                     </button>)}
                   </details>}
+                  {blocked && !pending.length && pageApps.has(blocked.target) && (
+                    <div className="ms-confirm">
+                      <strong>この会話でページを読みますか？</strong>
+                      <p>{blocked.target} · アプリを起動せずに、今回だけ読み込みます。</p>
+                      <button type="button" className="ms-read-after-block" disabled={busy}
+                        onClick={()=>readPages(blocked.stepId,blocked.target,true)}>会話内で読む（今回のみ）</button>
+                    </div>
+                  )}
                   {pending.map((r) => isScroll(r) ? (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{apps.find(a => a.appId === r.target)?.label} を{r.operation === "scroll_down" ? "下" : "上"}にスクロールしますか？</strong>
@@ -616,7 +652,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       {[false, true].map((allow) => (
                         <button
                           key={String(allow)}
+                          disabled={allow && (busy || !!window.awaiLaunchResult)}
                           onClick={() => {
+                            if (allow && device?.launchApp) return launchOnce(r.stepId);
                             answer(s, r.stepId, allow, apps, actions.launch);
                             refresh();
                           }}

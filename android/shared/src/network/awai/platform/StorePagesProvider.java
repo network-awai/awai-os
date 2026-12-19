@@ -23,7 +23,8 @@ public final class StorePagesProvider extends ContentProvider {
             String id = requestId(new JSONObject(request));
             if (id == null) return null;
             Catalog catalog = new Catalog(getContext(), true);
-            JSONObject document = pages(new JSONObject(catalog.json()));
+            JSONObject document = pages(new JSONObject(catalog.json()), pkg ->
+                AccountGate.store(getContext(), catalog, pkg, AccountGate.Action.DISPLAY) == AccountGate.Decision.ALLOW);
             JSONObject result = new JSONObject().put("structuredContent", document)
                 .put("content", new JSONArray().put(new JSONObject().put("type", "text")
                     .put("text", document.getJSONArray("pages").getJSONObject(0).getString("title"))));
@@ -45,8 +46,14 @@ public final class StorePagesProvider extends ContentProvider {
             && params.getJSONObject("arguments").length() == 0 ? id : null;
     }
 
-    static JSONObject pages(JSONObject catalog) throws Exception {
-        JSONArray apps = catalog.getJSONArray("apps"), pages = new JSONArray();
+    static JSONObject pages(JSONObject catalog, java.util.function.Predicate<String> canDisplay) throws Exception {
+        // Filter before paginating. Even totals, page counts and continuation hints
+        // must not disclose the presence of a restricted listing.
+        JSONArray known = catalog.getJSONArray("apps"), apps = new JSONArray(), pages = new JSONArray();
+        for (int i = 0; i < known.length(); i++) {
+            JSONObject entry = known.getJSONObject(i);
+            if (canDisplay.test(entry.getString("id"))) apps.put(entry);
+        }
         int count = Math.min(apps.length(), LIMIT);
         if (count == 0) throw new IllegalArgumentException();
         for (int start = 0; start < count; start += PER_PAGE) {

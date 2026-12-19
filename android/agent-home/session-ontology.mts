@@ -123,6 +123,19 @@ export const webSource = defineObject({
   properties:{service:string,label:string,origin:string,prefix:string,start:string,consent:string}
 });
 
+export const launchObservation = defineObject({
+  apiName:"HomeLaunchObservation", displayName:"Launch observation", pluralDisplayName:"Launch observations",
+  description:"One session launch outcome. Only a focused, rendered, signed target acknowledgement establishes foreground display.",
+  primaryKeyPropertyApiName:"stepId", titlePropertyApiName:"packageId",
+  properties:{stepId:string,sessionId:string,packageId:string,state:string,foregroundEvidence:string},
+});
+export const launchObservations = defineLink({
+  apiName:"session-launch-observations",
+  one:{object:session,metadata:{apiName:"launchObservations"}},
+  toMany:{object:launchObservation,metadata:{apiName:"session"}},
+  manyForeignKeyProperty:"sessionId",
+});
+
 export const screenEffect = defineObject({
   apiName: "HomeScreenEffect",
   displayName: "Screen Effect",
