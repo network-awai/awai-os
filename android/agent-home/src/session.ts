@@ -210,6 +210,24 @@ export function save(s: Session, apps: App[]) {
           .join("\n"))
   );
 }
+export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
+    const say = (text: string, ref?: string) => { s.turns.push({ by: "assistant", text, ref }); };
+    const r = launcherRpc(s, apps, {
+      jsonrpc: "2.0",
+      id: s.steps.length,
+      method: "tools/call",
+      params: { name: toolName(candidate) },
+    });
+    if (!("result" in r) || !("structuredContent" in r.result) || !r.result.structuredContent)
+      { say("このアプリは現在利用できません。"); return; }
+    const { appId, label } = r.result.structuredContent;
+    const request = step(s, "launch", appId, "pending");
+    request.expiresAt = Date.now() + 120000;
+    const ref = add(s, "app", label, "ui://awai.local/launcher/app.html", appId);
+    say(label + " を開きますか？ 会話の内容は渡しません。", ref);
+    return request;
+}
+
 export function ask(s: Session, prompt: string, apps: App[], agenda: string[], chosen?: App) {
   const text = prompt.trim().slice(0, 1500);
   if (!text) return;
@@ -234,20 +252,7 @@ export function ask(s: Session, prompt: string, apps: App[], agenda: string[], c
   }
   const candidate = chosen ?? list.find((a) => a.label && text.toLowerCase().includes(a.label.toLowerCase()));
   if (candidate && (chosen || (!/アプリ一覧|ブラウザで/.test(text) && /開いて|起動|open\s/i.test(text)))) {
-    const r = launcherRpc(s, list, {
-      jsonrpc: "2.0",
-      id: s.steps.length,
-      method: "tools/call",
-      params: { name: toolName(candidate) },
-    });
-    if (!("result" in r) || !("structuredContent" in r.result) || !r.result.structuredContent)
-      return say("このアプリは現在利用できません。");
-    const { appId, label } = r.result.structuredContent;
-    const request = step(s, "launch", appId, "pending");
-    request.expiresAt = Date.now() + 120000;
-    const ref = add(s, "app", label, "ui://awai.local/launcher/app.html", appId);
-    say(label + " を開きますか？ 会話の内容は渡しません。", ref);
-    return request;
+    return proposeLaunch(s, candidate, list);
   }
   if (/保存|メモ|まとめ|ファイルに|save/i.test(text)) {
     const ref = save(s, list);
@@ -308,14 +313,14 @@ export function answer(s: Session, id: string, allow: boolean, apps: App[], laun
 
 // A native result is always rendered as data. Prompts, file bytes and responses are
 // excluded from the SDK step journal. The callback captures its originating session.
-export type DeviceOperation = "open" | "save" | "turn";
+export type DeviceOperation = "plan" | "open" | "save" | "turn";
 export type DevicePort = {
   supportsTurn(): boolean;
   request(id: string, op: DeviceOperation, input: string): void;
 };
 export function deviceRequest(s: Session, op: DeviceOperation, input: string, invoke: (id: string) => void) {
   const id = crypto.randomUUID();
-  const record = step(s, op, op === "turn" ? "network.itonami.app" : "Android Documents", "pending");
+  const record = step(s, op, (op === "turn" || op === "plan") ? "network.itonami.app" : "Android Documents", "pending");
   function resolve(requestId: string, value: string | null) {
     if (requestId !== id || record.state !== "pending") return false;
     const ok = typeof value === "string" && value.length <= 65536 && (op !== "save" || value === "saved");
@@ -324,7 +329,7 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
     else if (op === "open") {
       const ref = add(s, "file", "読み込んだ文書.txt", "Android Documents", value);
       s.turns.push({ by: "assistant", text: "この会話にテキストを読み込みました。", ref });
-    } else s.turns.push({ by: "assistant", text: op === "turn" ? value : "指定された保存先に書き出しました。" });
+    } else if (op !== "plan") s.turns.push({ by: "assistant", text: op === "turn" ? value : "指定された保存先に書き出しました。" });
     return true;
   }
   try {

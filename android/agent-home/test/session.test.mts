@@ -158,3 +158,28 @@ test("an admitted launcher tool has a readable local MCP resource and no implici
   assert.ok("result" in call("tools/call",{name:tool.name,arguments:{}}));
   assert.equal(s.steps.length,0);
 });
+
+import {applyPlan, beginPlan, planPrompt} from "../src/manimani.ts";
+test("typed Manimani proposals select local pages, memo, screen or confirmation", () => {
+  const s = create("a");
+  beginPlan(s, "一覧");
+  assert.equal(applyPlan(s,s,undefined,"一覧","BROWSE",apps),"chat");
+  const tab = s.selected;
+  assert.ok(tab);
+  assert.equal(applyPlan(s,s,tab,"まとめて","SAVE",apps),"chat");
+  assert.equal(s.assets[1].kind,"file");
+  assert.equal(applyPlan(s,s,s.selected,"履歴","HISTORY",apps),"history");
+  assert.equal(applyPlan(s,s,s.selected,"アプリ画面","APPS",apps),"apps");
+  assert.equal(applyPlan(s,s,s.selected,launch,"OPEN 予定",apps),"pending");
+  assert.equal(s.steps.at(-1)?.state,"pending");
+  assert.ok(!planPrompt(launch).includes(apps[0].appId));
+});
+test("no late turn, extra line, changed target or ambiguous label can dispatch", () => {
+  const a = create("a"), b = create("b");
+  assert.equal(applyPlan(a,b,undefined,launch,"BROWSE",apps),"ignored");
+  assert.equal(applyPlan(a,a,"a-r3",launch,"OPEN 予定",apps),"ignored");
+  assert.equal(applyPlan(a,a,undefined,launch,"OPEN 予定",[...apps,{...apps[0],appId:"other.app"}]),"ignored");
+  assert.equal(applyPlan(a,a,undefined,"一覧","OPEN 予定",apps),"ignored");
+  assert.equal(applyPlan(a,a,undefined,launch,"OPEN 予定\nBROWSE",apps),"ignored");
+  assert.equal(a.steps.length,0);
+});

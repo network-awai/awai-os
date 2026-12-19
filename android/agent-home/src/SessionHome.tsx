@@ -1,3 +1,4 @@
+import { applyPlan, beginPlan, planPrompt } from "./manimani.ts";
 import { useEffect, useRef, useState, useMemo, type TouchEvent } from "react";
 import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
@@ -110,6 +111,7 @@ const ops: Record<string, string> = {
   open: "文書を開く",
   save: "ファイルを書き出す",
   turn: "営に質問",
+  plan: "Manimani に操作を依頼",
   browse: "ページを表示",
   write: "メモ作成",
   launch: "アプリ起動",
@@ -134,11 +136,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const refresh = () => render((i) => i + 1);
   const device = window.AwaiSession;
   const turnAvailable = device?.supportsTurn() === true;
+  const latestApps = useRef(apps);
+  latestApps.current = apps;
   const [busy, setBusy] = useState(false);
   function native(op: DeviceOperation, input = "") {
     if (!device || busy) return;
     setBusy(true);
-    const request = deviceRequest(s, op, input, (id) => device.request(id, op, input));
+    const selected = s.selected;
+    const request = deviceRequest(s, op, input, (id) => {
+      if (op === "plan") device.request(id, "turn", planPrompt(input));
+      else device.request(id, op, input);
+    });
     if (request.record.state !== "pending") {
       setBusy(false);
       refresh();
@@ -147,6 +155,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     const timeout = window.setTimeout(() => receive(request.id, null), 180000);
     function receive(id: string, value: string | null) {
       if (!request.resolve(id, value)) return;
+      if (op === "plan" && request.record.state === "done" && value !== null) {
+        const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current);
+        if (route !== "ignored") {
+          go(route === "apps" ? "apps" : "chat");
+          setLog(route === "history");
+          if (route === "pending" && matchMedia("(max-width:1199px)").matches) s.selected = undefined;
+        }
+      }
       clearTimeout(timeout);
       delete window.awaiSessionResult;
       setBusy(false);
@@ -317,7 +333,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         <button className="ms-bot" onClick={() => go("chat")}>
           <b>M</b>
           <span>
-            Manimani<small>営 · 端末内ガイド</small>
+            Manimani<small>{turnAvailable ? "営 · Manimani" : "営 · 端末内ガイド"}</small>
           </span>
           <i />
         </button>
@@ -352,7 +368,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         <main>
           <header>
             <strong>Manimani</strong>
-            <span>端末内</span>
+            <span>{turnAvailable ? "営" : "端末内"}</span>
             <div />
             {provider && <button onClick={() => send("営を開いて", provider)}>営を開く</button>}
             <button
@@ -461,7 +477,13 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    send(draft);
+                    if (turnAvailable && draft.trim() && !busy && loaded) {
+                      beginPlan(s, draft);
+                      native("plan", draft);
+                      setDraft("");
+                      setLog(false);
+                      refresh();
+                    } else send(draft);
                   }}
                 >
                   {device && (
@@ -491,7 +513,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 </form>
                 <small role="status">
                   {busy
-                    ? "Android での確認を待っています…"
+                    ? "営に依頼中です…"
                     : turnAvailable
                     ? "営 · 質問ごとに端末で確認します"
                     : "端末内の操作のみ · 営の会話サービスは未接続"}
