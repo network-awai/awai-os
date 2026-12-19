@@ -60,3 +60,24 @@ export const requestTool = defineCreateObjectAction({
   parameterConfiguration: { stepId: { required: true, displayName: "stepId" } },
   excludedProperties: ["state"],
 });
+
+// Describes the actual boundary of each session, including unconnected providers.
+// No capability row or client-supplied flag grants permission to invoke an operation.
+export const capability = defineObject({
+  apiName: "HomeSessionCapability",
+  displayName: "Session Capability",
+  pluralDisplayName: "Session Capabilities",
+  description: "A session-scoped route, its provider, current readiness and consent boundary after Android setup.",
+  primaryKeyPropertyApiName: "capabilityId",
+  titlePropertyApiName: "title",
+  properties: {
+    capabilityId: string, sessionId: string, title: string, operation: string,
+    provider: string, readiness: string, consent: string, lifetime: string,
+  },
+});
+export const capabilities = defineLink({
+  apiName: "session-capabilities",
+  one: { object: session, metadata: { apiName: "capabilities" } },
+  toMany: { object: capability, metadata: { apiName: "session" } },
+  manyForeignKeyProperty: "sessionId",
+});

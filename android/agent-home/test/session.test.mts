@@ -127,3 +127,34 @@ test("browser history never resolves pages from a different conversation", () =>
   ask(b, "前のページ", apps, []);
   assert.equal(b.selected, undefined);
 });
+
+import { HomeSessionCapability } from "../src/ontology.ts";
+test("session capability rows describe actual routes and never imply unrestricted MCP or screen access", async () => {
+  const a = create("a"), b = create("b");
+  b.watching = false;
+  const engine = new HomeEngine({}, [a, b], { launcher: true, documents: true });
+  const client = createClient(HOME_OSDK_URL, HOME_ONTOLOGY_RID, async () => "local", undefined, engine.fetch);
+  const rows = (await client(HomeSessionCapability).fetchPage()).data;
+  assert.equal(rows.length, 22);
+  const get = (key: string) => rows.find((r) => r.capabilityId === key);
+  assert.equal(get("a:observe")?.readiness, "local");
+  assert.equal(get("b:observe")?.readiness, "paused");
+  assert.equal(get("a:documents")?.consent, "system-picker");
+  assert.equal(get("a:launch")?.readiness, "request");
+  for (const op of ["turn", "app-tools", "screen", "web", "background"])
+    assert.equal(get("a:" + op)?.readiness, "offline");
+});
+test("an admitted launcher tool has a readable local MCP resource and no implicit execution", () => {
+  const s = create("a");
+  const call = (method: string, params = {}) => launcherRpc(s, apps, {jsonrpc:"2.0", id:1, method, params});
+  const listing = call("tools/list");
+  assert.ok("result" in listing && "tools" in listing.result && listing.result.tools);
+  const tool = listing.result.tools[0];
+  const resource = call("resources/read", {uri:tool._meta.ui.resourceUri});
+  assert.ok("result" in resource && "contents" in resource.result && resource.result.contents);
+  assert.equal(resource.result.contents[0].mimeType,"text/html;profile=mcp-app");
+  assert.ok("error" in call("resources/read",{uri:"https://example.invalid/"}));
+  assert.ok("error" in call("tools/call",{name:tool.name,arguments:{intent:"bad"}}));
+  assert.ok("result" in call("tools/call",{name:tool.name,arguments:{}}));
+  assert.equal(s.steps.length,0);
+});

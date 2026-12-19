@@ -296,3 +296,5 @@
 .ms article header{padding-top:6px}
 .ms .ms-apps .ah-dock{bottom:64px}
 }
+.ms-capabilities summary{cursor:pointer;padding:14px 0;color:var(--blue);font-weight:600}
+.ms-capabilities[open]{margin-bottom:16px}

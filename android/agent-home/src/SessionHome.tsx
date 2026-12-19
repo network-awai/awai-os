@@ -3,7 +3,7 @@ import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
 import { AgentHome, type HomeActions } from "./AgentHome.tsx";
 import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID, type HostSnapshot } from "./engine.ts";
-import { HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeAgendaEvent } from "./ontology.ts";
+import { HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeSessionCapability, HomeAgendaEvent } from "./ontology.ts";
 import {
   create,
   answer,
@@ -74,6 +74,28 @@ function History({ onSelect, selected }: { onSelect: (id: string) => void; selec
     </>
   );
 }
+function AvailableOperations({ sessionId }: { sessionId: string }) {
+  const query = useOsdkObjects(HomeSessionCapability);
+  const rows = row(query).filter((item) => item.sessionId === sessionId);
+  return (
+    <details className="ms-capabilities">
+      <summary>この会話でできること</summary>
+      {query.error && <p role="alert">接続状態を確認できません。</p>}
+      {rows.map((item) => (
+        <div className="ms-record" key={item.capabilityId}>
+          {item.title}
+          <small>
+            {item.provider} · {item.readiness === "local"
+              ? item.lifetime === "foreground" ? "Home の表示中" : "端末内"
+              : item.readiness === "request"
+              ? item.consent === "system-picker" ? "毎回ファイルを選択" : "毎回確認"
+              : item.readiness === "paused" ? "停止中" : "未接続"}
+          </small>
+        </div>
+      ))}
+    </details>
+  );
+}
 const states: Record<string, string> = {
   pending: "確認待ち",
   expired: "期限切れ",
@@ -140,9 +162,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         HOME_ONTOLOGY_RID,
         async () => "local",
         undefined,
-        new HomeEngine({}, book.items).fetch
+        new HomeEngine({}, book.items, {
+          documents: !!device, itonami: turnAvailable, launcher: apps.length > 0,
+        }).fetch
       ),
-    [rev]
+    [rev, device, turnAvailable, apps.length]
   );
   const end = useRef<HTMLDivElement>(null),
     start = useRef(0);
@@ -492,14 +516,19 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   </button>
                 </header>
                 {log
-                  ? s.steps.map((r) => (
+                  ? <>
+                    <OsdkProvider client={sessions}>
+                      <AvailableOperations sessionId={s.sessionId} />
+                    </OsdkProvider>
+                    {s.steps.map((r) => (
                       <div className="ms-record" key={r.stepId}>
                         {ops[r.operation]}
                         <small>
                           {r.operation === "observe" ? "端末内" : r.target} · {states[r.state]}
                         </small>
                       </div>
-                    ))
+                    ))}
+                  </>
                   : asset && (
                       <>
                         <small className="ms-uri">{asset.source}</small>

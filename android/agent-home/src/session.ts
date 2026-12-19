@@ -98,8 +98,9 @@ export function launcherRpc(
     },
   };
 }
-export function project(sessions: Session[]) {
+export function project(sessions: Session[], ports: Providers = {}) {
   return {
+    HomeSessionCapability: sessions.flatMap((s) => capabilities(s, ports)),
     HomeSession: sessions.map((s) => ({
       sessionId: s.sessionId,
       botId: s.botId,
@@ -332,4 +333,25 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
     resolve(id, null);
   }
   return { id, resolve, record };
+}
+
+export type Providers = { documents?: boolean; itonami?: boolean; launcher?: boolean };
+function capabilities(s: Session, ports: Providers) {
+  const rows = [
+    ["home", "会話・画面の切り替え", "Awai Home", "local", "local", "webview"],
+    ["browser", "アプリ一覧・詳細の閲覧", "awai://apps", "local", "local", "webview"],
+    ["memo", "会話のメモ作成", "Markdown", "local", "local", "webview"],
+    ["observe", "アプリと予定の変更を通知", "Awai Home", s.watching ? "local" : "paused", "session-toggle", "foreground"],
+    ["launch", "アプリの起動依頼", "Android", ports.launcher ? "request" : "offline", "each-operation", "single-use"],
+    ["documents", "ファイルの読み書き", "Android", ports.documents ? "request" : "offline", "system-picker", "single-use"],
+    ["turn", "質問を送る", "営 · Manimani", ports.itonami ? "request" : "offline", "each-operation", "single-use"],
+    ["app-tools", "アプリ内の操作", "MCP Apps", "offline", "each-operation", "single-use"],
+    ["screen", "ほかの画面の操作", "営", "offline", "each-operation", "single-use"],
+    ["web", "ウェブの閲覧", "ブラウザ", "offline", "each-operation", "single-use"],
+    ["background", "バックグラウンドでの情報収集", "Manimani", "offline", "each-operation", "single-use"],
+  ];
+  return rows.map(([operation, title, provider, readiness, consent, lifetime]) => ({
+    capabilityId: s.sessionId + ":" + operation, sessionId: s.sessionId, operation,
+    title, provider, readiness, consent, lifetime,
+  }));
 }

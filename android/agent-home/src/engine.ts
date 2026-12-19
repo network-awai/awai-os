@@ -5,7 +5,7 @@
 // snapshot passed in; the engine never makes a network request, and any URL outside its own origin or
 // ontology fails closed. It is read-only: Home's actions are host operations (launch an app, open the
 // store), not ontology edits.
-import { appsFor, toolName, type Session, project } from "./session.ts";
+import { appsFor, toolName, type Session, type Providers, project } from "./session.ts";
 import ontologyBundle from "../session-ontology.json" with { type: "json" };
 
 export const HOME_OSDK_URL = "https://awai-home.invalid";
@@ -169,7 +169,9 @@ function matches(row: Row, where: Where): boolean | null {
 
 export class HomeEngine {
   #rows: Rows;
-  constructor(snapshot: HostSnapshot, sessions: Session[] = []) { this.#rows = {...rowsFromSnapshot(snapshot), ...project(sessions)}; }
+  constructor(snapshot: HostSnapshot, sessions: Session[] = [], ports: Providers = {}) {
+    this.#rows = { ...rowsFromSnapshot(snapshot), ...project(sessions, ports) };
+  }
 
   #resolve(set: ObjectSet | undefined): { name: string; rows: Row[] } | null {
     if (set?.type === "base" && OBJECT_TYPES[String(set.objectType)]) {
