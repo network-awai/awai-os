@@ -60,3 +60,17 @@ test("a forced job alone, an incomplete stop check or duplicate receipt cannot p
   assert.equal(scenario.product,"unknown");
   assert.deepEqual(scenario.evidence.filter(r=>r.kind==="reference").map(r=>r.product),["Codex","Orca"]);
 });
+
+import {assessWebRun,webReview} from "../design/experience-web.mts";
+test("offline pages and cancellation cannot combine into an approved web journey",()=>{
+  const [denied,fixture]=webReview.controls;
+  assert.equal(denied.result.refusal,"pass");
+  assert.equal(fixture.result.offline,"pass");
+  assert.ok(webReview.controls.every(c=>c.result.live==="unknown"));
+  assert.equal(webReview.comparison?.product,"unknown");
+  assert.equal(assessWebRun({...denied,requests:1}).refusal,"fail");
+  assert.equal(assessWebRun({...fixture,kind:"live",requests:2}).live,"fail");
+  assert.equal(assessWebRun({...fixture,kind:"live",requests:2,hops:fixture.hops.map(h=>({...h,consentRef:"same"}))}).live,"fail");
+  assert.equal(assessWebRun({...fixture,hops:fixture.hops.map((h,i)=>({...h,sessionId:String(i)}))}).offline,"fail");
+  assert.equal(assessWebRun({...fixture,tabs:[3,1,3]}).offline,"fail");
+});
