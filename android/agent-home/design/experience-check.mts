@@ -48,7 +48,7 @@ export function evaluate(rows:Observation[],scope?:BuildScope) {
       .sort((a,b)=>Date.parse(b.observedAt)-Date.parse(a.observedAt) ||
         // When clocks tie, a simultaneous failure cannot be hidden by input order.
         Number(a.outcome==="pass")-Number(b.outcome==="pass") ||
-        Number(b.outcome==="fail")-Number(a.outcome==="fail"))[0]?.outcome??"unknown";
+        Number(b.outcome==="fail")-Number(a.outcome==="fail")).at(0)?.outcome??"unknown";
     return {scenarioId,title,precondition,intent,postcondition,stopCondition,
       fixture:latest("fixture"),product:latest("product"),evidence};
   });

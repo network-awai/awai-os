@@ -39,7 +39,7 @@ reference("Orca","proactive","orca automations run / automations runs");
 export const baseline = {
   version:"2026-12-19.1", fixtureVideo:clip, revision,
   core:{model:"qwen4-35b-a3b",endpoint:"/v1/chat/turn",
-    turns:[["OPEN",1026],["NEXT",848],["SAVE",989],["HISTORY",824],["CLOSE",1038],["answer",2087]]
+    turns:([["OPEN",1026],["NEXT",848],["SAVE",989],["HISTORY",824],["CLOSE",1038],["answer",2087]] as const)
       .map(([operation,durationMs])=>({operation,durationMs}))},
   scenarios:evaluate(observations)
 };

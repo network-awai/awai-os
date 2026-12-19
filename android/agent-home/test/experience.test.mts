@@ -166,7 +166,7 @@ test("two sources need correct order, visibility, exact result and zero actions 
 
 import {resultReport} from "../design/experience-results.mts";
 test("Android Intent cases and reference interfaces cannot pass product inference",()=>{
-  for (const row of [resultReport.desktop,resultReport.phone]) {
+  for (const row of [resultReport.desktop,resultReport.phone,resultReport.osRelay.desktop]) {
     assert.equal(row.fixture,"pass");
     assert.equal(row.product,"unknown");
     assert.deepEqual(row.evidence.map(r=>r.kind),["reference","reference","fixture"]);
@@ -199,4 +199,13 @@ test("one prompt keeps the review and produces the expected page note on both pr
   }
   assert.equal(desktop.result.browserPage,2);
   assert.equal(phone.result.browserPage,undefined);
+});
+
+import {createHash} from "node:crypto";
+test("OS relay matches the Android source in cloud-itonami/itonami aea8f846",()=>{
+  // Pin this small boundary across repositories. Advance with the matching Android
+  // source and its relay cases, independently of the rest of the app and its grants.
+  const activity=new URL("../../../apps/itonami/src-tauri/gen/android/app/src/main/java/network/itonami/app/ManimaniTurnActivity.java",import.meta.url);
+  assert.equal(createHash("sha256").update(readFileSync(activity)).digest("hex"),
+    "f0b65ad7208068d629b8d80fe1c7a07b7d8d2ad4fd4361cd2b805489b91db469");
 });

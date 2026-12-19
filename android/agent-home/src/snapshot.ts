@@ -56,7 +56,7 @@ export type Vault = Partial<import("./watch.ts").WatchPort> & {
   remove(id:string, revision:string): boolean;
 };
 
-function isRef(value: any): value is SavedRef {
+function isRef(value: any): value is SavedRef & {hasUpdate?:unknown} {
   return typeof value?.savedId === "string" && value.savedId.length > 0 &&
     typeof value.revision === "string" && value.revision.length > 0;
 }

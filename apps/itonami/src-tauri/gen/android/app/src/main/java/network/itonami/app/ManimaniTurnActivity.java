@@ -52,16 +52,43 @@ public final class ManimaniTurnActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         try {
-            if (request != GENERATE || result != RESULT_OK || pending == null || data == null
+            if (request != GENERATE || pending == null || data == null
                 || !trusted("network.awai.home") || !trusted(MODEL)) return;
-            String answer = data.getStringExtra("text");
-            int tokens = data.getIntExtra("outputTokens",-1);
-            if (!pending.equals(data.getStringExtra("requestId")) || tokens < 0 || tokens > 256 ||
-                !"awai.inference.result.v1".equals(data.getStringExtra("schema")) ||
-                !"llama.cpp".equals(data.getStringExtra("engine")) || !"text".equals(data.getStringExtra("modality")) ||
-                answer == null || answer.trim().isEmpty() || answer.getBytes(StandardCharsets.UTF_8).length > 65536) return;
-            setResult(RESULT_OK,new Intent("awai.manimani.reply.v1").putExtra("requestId",pending).putExtra("text",answer));
+            Intent reply = relay(pending, result, data);
+            if (reply != null) setResult(result, reply);
         } catch (RuntimeException invalid) { setResult(RESULT_CANCELED); }
         finally { pending=null; finish(); }
+    }
+
+    // Only freshly built intents cross into Home. Never forward provider extras or free-form errors.
+    static Intent relay(String pending, int result, Intent data) {
+        if (!pending.equals(data.getStringExtra("requestId"))) return null;
+        if (result == RESULT_CANCELED && "awai.inference.failure.v1".equals(data.getStringExtra("schema"))) {
+            String error = data.getStringExtra("error");
+            if (error == null) return null;
+            String reason;
+            switch (error) {
+                case "denied": case "cancelled": reason = "cancelled"; break;
+                case "model-not-loaded": reason = "model-needed"; break;
+                case "model-digest-mismatch": case "model-load-failed": reason = "model-failed"; break;
+                case "context-limit": case "prompt-limit": reason = "too-long"; break;
+                case "busy": case "timeout": reason = error; break;
+                default: return null;
+            }
+            return new Intent("awai.manimani.failure.v1").putExtra("requestId",pending).putExtra("reason",reason);
+        }
+        if (result != RESULT_OK) return null;
+        String answer = data.getStringExtra("text");
+        int tokens = data.getIntExtra("outputTokens",-1);
+        if (tokens < 0 || tokens > 256 || !"awai.inference.result.v1".equals(data.getStringExtra("schema")) ||
+            !"llama.cpp".equals(data.getStringExtra("engine")) || !"text".equals(data.getStringExtra("modality")) ||
+            answer == null || answer.trim().isEmpty() || answer.getBytes(StandardCharsets.UTF_8).length > 65536) return null;
+        Intent out = new Intent("awai.manimani.reply.v1").putExtra("requestId",pending).putExtra("text",answer);
+        if (data.hasExtra("modelId")) {
+            String model = data.getStringExtra("modelId");
+            if (model == null || !model.matches("[a-z0-9][a-z0-9._-]{0,63}")) return null;
+            out.putExtra("modelId",model).putExtra("outputTokens",tokens).putExtra("engine","llama.cpp");
+        }
+        return out;
     }
 }

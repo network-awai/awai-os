@@ -4,7 +4,7 @@ import {roles, upgradeIssues, type inspectLock} from "./session-apk.mts";
 
 // This is a build-side task. Do not promote a local preflight or a successful
 // code/manifest match to an installed product observation.
-export function packageAssessment(report:ReturnType<typeof inspectLock>,observedAt:string) {
+export function packageAssessment(report:Awaited<ReturnType<typeof inspectLock>>,observedAt:string) {
   const checks=report.checks;
   if (report.scope!=="agent-home" || checks.length!==roles.length ||
       checks.some((r,i)=>r.role!==roles[i] || r.abi!==checks[0].abi ||

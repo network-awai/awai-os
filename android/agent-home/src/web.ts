@@ -57,7 +57,7 @@ export function webIntent(input:string,answer:string,links:WebLink[]=[]):string|
   }
 }
 
-type Result={ok:boolean;status:number;headers:Record<string,string>;content:string};
+export type Result={ok:boolean;status:number;headers:Record<string,string>;content:string};
 const clean=(text:string)=>text.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ").replace(/\s+/g," ").trim();
 
 // Sanitized detached document only. No remote markup, images, styles, frames, event

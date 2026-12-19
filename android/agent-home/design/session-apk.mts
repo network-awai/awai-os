@@ -1,7 +1,9 @@
 // Read-only inspection of the compiled route. A successful inspection says nothing
 // about the user's account, the loaded model, the foreground window or a completed turn.
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import { execFileSync, spawn } from "node:child_process";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { publishers } from "./session-publishers.mts";
@@ -138,7 +140,64 @@ export function upgradeIssues(role:Role,versionCode:number,digest:string) {
   return versionCode<=prior.versionCode ? ["requires-version-above:"+prior.versionCode] : [];
 }
 
-export function inspectApk(role:Role,apk:string,tools:string,abi:Abi){
+// Require the wire literals in the actual handoff classes. A test helper, another
+// Activity or a string table entry cannot establish this. Presence is necessary
+// for these builds, never evidence of a successful generation or a valid caller.
+const resultFields=["requestId","modelId","outputTokens","engine"];
+const inference=["awai.inference.request.v1","awai.inference.result.v1","awai.inference.failure.v1",...resultFields];
+const receipt=["awai.manimani.reply.v1","awai.manimani.failure.v1","reason",...resultFields];
+const request="awai.manimani.turn.v1";
+const turnProtocol:Record<Role,Record<string,string[]>>={
+  home:{SessionBridge:[request,"requestId"],ManimaniReceipt:receipt},
+  agent:{ManimaniTurnActivity:[request,...inference,...receipt]},
+  model:{InferenceRequestActivity:inference},
+  store:{},
+};
+
+export async function protocolIssues(role:Role,lines:AsyncIterable<string>|Iterable<string>) {
+  const classes=new Map(Object.entries(turnProtocol[role]).map(([name,fields])=>
+    [publishers[role][1].replaceAll(".","/")+"/"+name,new Set(fields)] as const));
+  const seen=new Set<string>();
+  const issues:string[]=[];
+  let current:Set<string>|undefined;
+  for await(const line of lines) {
+    if(line.startsWith("Class #") || line.startsWith("  Class descriptor")) {
+      current=undefined;
+      const name=/^  Class descriptor +: 'L([^']+);'$/.exec(line)?.[1];
+      if(!name || !classes.has(name)) continue;
+      if(seen.has(name)) issues.push("duplicate-protocol:"+name);
+      seen.add(name);
+      current=classes.get(name);
+    } else if(current?.size && line.includes("const-string")) {
+      const use=/^[\da-f]+: [\da-f ]+\|[\da-f]+: const-string(?:\/jumbo)? v\d+, "([a-zA-Z0-9.]+)" \/\/ string@[\da-f]+$/i.exec(line);
+      if(use) current.delete(use[1]);
+    }
+  }
+  for(const [name,missing] of classes)
+    for(const field of missing) issues.push("protocol:"+name+":"+field);
+  return issues;
+}
+
+// Disassembly of a multidex APK can be hundreds of MB. Keep only the required
+// field sets and reject a failed or timed-out inspection even after all matches.
+async function inspectProtocol(role:Role,tools:string,apk:string) {
+  if(role==="store") return [];
+  const child=spawn(join(tools,"dexdump"),["-n","-d",apk],{
+    stdio:["ignore","pipe","ignore"],timeout:120000
+  });
+  const closed=once(child,"close");
+  const lines=createInterface({input:child.stdout,crlfDelay:Infinity});
+  try {
+    const [issues,[code]]=await Promise.all([protocolIssues(role,lines),closed]);
+    if(code!==0) throw Error("failed to inspect turn protocol");
+    return issues;
+  } finally {
+    lines.close();
+    if(child.exitCode===null && child.signalCode===null) child.kill();
+  }
+}
+
+export async function inspectApk(role:Role,apk:string,tools:string,abi:Abi){
   if(!roles.includes(role) || !["x86_64","arm64-v8a"].includes(abi)) throw Error("unknown role or ABI");
   if(!isAbsolute(apk) || !isAbsolute(tools) || !statSync(apk).isFile()) throw Error("absolute paths required");
   const run=(tool:string,...args:string[])=>execFileSync(join(tools,tool),args,{encoding:"utf8",
@@ -147,6 +206,7 @@ export function inspectApk(role:Role,apk:string,tools:string,abi:Abi){
   const xml=run("aapt2","dump","xmltree","--file","AndroidManifest.xml",apk);
   const badging=run("aapt2","dump","badging",apk);
   const issues=componentIssues(role,xml,run("dexdump","-n",apk));
+  issues.push(...await inspectProtocol(role,tools,apk));
   const v=/^package: name='([^']+)' versionCode='(\d+)'/m.exec(badging);
   if(!v || v[1]!==publishers[role][1] || Number(v[2])<1 || /^package: .*\bsplit='/m.test(badging)) issues.push("package-version");
   if(v) issues.push(...upgradeIssues(role,Number(v[2]),digest));
@@ -162,14 +222,15 @@ export function inspectApk(role:Role,apk:string,tools:string,abi:Abi){
 }
 
 type Pin={id:string;package:string;versionCode:number;sha256:string;signerSha256:string;path:string};
-export function inspectLock(file:string,tools:string,abi:Abi,allowLauncherOnly=false){
+export async function inspectLock(file:string,tools:string,abi:Abi,allowLauncherOnly=false){
   const lock=JSON.parse(readFileSync(file,"utf8")) as {schema:string;home:Pin;apps:Pin[]};
   if(lock.schema!=="awai.desktop.standard-apps.v1" || lock.home?.id!=="home" || !Array.isArray(lock.apps) || !lock.apps.length)
     throw Error("invalid standard-apps lock");
   if(allowLauncherOnly && !lock.apps.some(p=>p.id==="itonami" || p.package===publishers.agent[1] || p.package==="network.itonami.syachi"))
     return {scope:"launcher-only",compatible:null,checks:[]};
   const base=dirname(realpathSync(file));
-  const checks=roles.map(role=>{
+  const checks=[];
+  for(const role of roles){
     const [id,pkg,publisher]=publishers[role];
     const pins=[lock.home,...lock.apps].filter(p=>p.id===id || p.package===pkg);
     const pin=pins[0];
@@ -177,18 +238,18 @@ export function inspectLock(file:string,tools:string,abi:Abi,allowLauncherOnly=f
        pin.signerSha256!==publisher || !/^[a-f0-9]{64}$/.test(pin.sha256) || isAbsolute(pin.path)) throw Error("invalid pin: "+role);
     const apk=realpathSync(resolve(base,pin.path));
     if(relative(base,apk).split("/")[0]===".." || sha(apk)!==pin.sha256) throw Error("invalid APK input: "+role);
-    const check=inspectApk(role,apk,tools,abi);
+    const check=await inspectApk(role,apk,tools,abi);
     if(check.versionCode!==pin.versionCode || check.sha256!==pin.sha256) throw Error("lock mismatch: "+role);
-    return check;
-  });
+    checks.push(check);
+  }
   return {scope:"agent-home",compatible:checks.every(check=>check.compatible),checks};
 }
 
 if(import.meta.main){
   const [mode,tools,abi,file,role]=process.argv.slice(2);
-  if(mode==="apk") console.log(JSON.stringify(inspectApk(role as Role,file,tools,abi as Abi)));
+  if(mode==="apk") console.log(JSON.stringify(await inspectApk(role as Role,file,tools,abi as Abi)));
   else if(mode==="stage" || mode==="lock"){
-    const report=inspectLock(file,tools,abi as Abi,mode==="stage");
+    const report=await inspectLock(file,tools,abi as Abi,mode==="stage");
     console.log(JSON.stringify(report));
     if(mode==="stage" && report.compatible===false){
       console.error("Incompatible Agent Home",report.checks.map(c=>[c.role,c.issues]));

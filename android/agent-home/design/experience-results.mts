@@ -25,6 +25,17 @@ function assess(display:string,run:string,observedAt:string,sha:string){
 
 export const resultReport={
   scope:"ManimaniTurnActivity.relay and ManimaniReceipt.decode on Android, Home JS 9e0f10d17cbb. Synthetic Intents, one QA process, no model execution, Activity transition, boot or release verification.",
+  osRelay:{
+    source:"apps/itonami ManimaniTurnActivity.java matched cloud-itonami/itonami aea8f846 (Git blob 7b306a5e7ed7d2063e8f5b0f1500338859d42905). No replacement of the installed app.",
+    scope:"Offline OS relay and Home decoder, synthetic Intents in one Android process, Home JS 86b561ea9a99. No live model or signature pairing.",
+    desktop:evaluate([...references,{
+      scenarioId:"inference-result",product:"Awai",kind:"fixture",outcome:"pass",
+      revision:"39cd3600964d93f93e7cefe1c3e53d29363e894dc99ed95c51e03b326d39f6d1",
+      environment:"Android 17 x86_64 private display 1440x900, OS relay",
+      observedAt:"2026-12-19T19:40:51Z",observationId:"home4534-capture-39cd3600964d-a82dbcf3f.20261219194031835998",
+      evidence:"sha256:de2fd64cae135b65ceb872b3e21156af9ef37c0e910c7426dd05bdceba45d511 / model-needed, cancelled, generated with model, engine, output count. Invalid and stale results rejected."
+    }]).find(s=>s.scenarioId==="inference-result")!
+  },
   firstAttempt:"5912add5379c: the check counted the welcome message as the first reply. Reviewed capture, corrected test index and reran.",
   desktop:assess("1440x900","home4534-capture-1649a1922670-a82dbcf3f.20261219184633866605","2026-12-19T18:46:53Z",
     "4da1bad1a0df6e8b87a1f026b681d464a0218a872fa6919084df02b49e1e196f"),

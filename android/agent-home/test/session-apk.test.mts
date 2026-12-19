@@ -92,7 +92,7 @@ import {mkdtempSync,writeFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {inspectLock} from "../design/session-apk.mts";
-test("a launcher-only lock is scoped, never proof of inference. Old or incomplete Itonami cannot opt out",()=>{
+test("a launcher-only lock is scoped, never proof of inference. Old or incomplete Itonami cannot opt out",async()=>{
   const dir=mkdtempSync(join(tmpdir(),"session-lock-"));
   try {
     const file=join(dir,"lock.json");
@@ -101,10 +101,10 @@ test("a launcher-only lock is scoped, never proof of inference. Old or incomplet
       return inspectLock(file,"/unused","x86_64",optional);
     };
     const store={id:"itonami-store",package:publishers.store[1]};
-    assert.deepEqual(check(store),{scope:"launcher-only",compatible:null,checks:[]});
-    assert.throws(()=>check(store,false),/invalid pin/);
+    assert.deepEqual(await check(store),{scope:"launcher-only",compatible:null,checks:[]});
+    await assert.rejects(()=>check(store,false),/invalid pin/);
     for(const entry of [{id:"itonami"},{package:publishers.agent[1]},{package:"network.itonami.syachi"}])
-      assert.throws(()=>check(entry),/invalid pin/);
+      await assert.rejects(()=>check(entry),/invalid pin/);
   } finally {rmSync(dir,{recursive:true});}
 });
 
@@ -186,4 +186,34 @@ test("signed Store route requires both MCP providers on concrete classes and a l
     for(const replacement of ["",cls(name),impl(name)+impl(name),impl(name).replace("0x0011","0x0401")])
       assert.deepEqual(check(doc,dex.replace(impl(name),replacement)),["provider-class:"+name]);
   }
+});
+
+import {protocolIssues} from "../design/session-apk.mts";
+const relay="network/itonami/app/ManimaniTurnActivity";
+const declaration=(name:string)=>"  Class descriptor  : 'L"+name+";'";
+const literal=(key:string)=>'000f60: 1a08 5100                              |0100: const-string v8, "'+key+'" // string@0051';
+const old=["awai.manimani.turn.v1","awai.inference.request.v1","awai.inference.result.v1",
+  "awai.manimani.reply.v1","engine","outputTokens","requestId"];
+const added=["awai.inference.failure.v1","modelId","awai.manimani.failure.v1","reason"];
+test("the old relay drops four fields even when a bundled helper exercises them",async()=>{
+  const legacy=[declaration(relay),...old.map(literal)];
+  const helper=[declaration(relay+"Tests"),...added.map(literal)];
+  const expected=added.map(key=>"protocol:"+relay+":"+key);
+  assert.deepEqual(await protocolIssues("agent",[...legacy,...helper]),expected);
+  assert.deepEqual(await protocolIssues("agent",[...helper,...legacy]),expected);
+  assert.deepEqual(await protocolIssues("agent",[...legacy,...added.map(k=>literal(k).replace("string v","string/jumbo v"))]),[]);
+  assert.deepEqual(await protocolIssues("agent",[...legacy,...added.map(literal),declaration(relay)]),
+    ["duplicate-protocol:"+relay]);
+});
+test("Home and engine markers belong to their own protocol boundary",async()=>{
+  const home=declaration("network/awai/home/SessionBridge");
+  const receipt=declaration("network/awai/home/ManimaniReceipt");
+  const engine=declaration("network/awai/murakumo/InferenceRequestActivity");
+  const all=[...old,...added].map(literal);
+  assert.deepEqual(await protocolIssues("home",[home,...all,receipt,...all]),[]);
+  assert.ok((await protocolIssues("home",[home,...all,receipt])).some(s=>s.endsWith("ManimaniReceipt:modelId")));
+  assert.deepEqual(await protocolIssues("model",[engine,...all]),[]);
+  assert.ok((await protocolIssues("model",[engine,...old.map(literal),...added,receipt,...all]))
+    .some(s=>s.endsWith("InferenceRequestActivity:modelId")));
+  assert.deepEqual(await protocolIssues("store",[]),[]);
 });
