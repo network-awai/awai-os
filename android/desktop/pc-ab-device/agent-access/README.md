@@ -68,7 +68,7 @@ consent screen. System consent dialogs hide it on their own.
 Readback without UI (no keys, codes or addresses):
 
 ```
-adb shell dumpsys activity service network.awai.agentaccess/.LeaseOverlayService
+node android/desktop/pc-ab-device/osdk/device-procedures.mts function agent-access-lease-overlay --serial "$SERIAL"
 ```
 
 Lease state is kept in device-protected preferences: the end time, a flag, the boot count and the last
@@ -104,8 +104,11 @@ mark to reach the hidden `IAdbManager`.
 ## Building and staging
 
 ```sh
-python3 android/desktop/pc-ab-device/apply-agent-access.py --check <tree>   # then without --check
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action apply-source-patches --param profile=agent-access --param srcRoot=<tree> --param checkOnly=1   # then without checkOnly
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
+
+`apply-agent-access.py` is the profile's implementation; it is not run directly.
 
 Then add `AwaiAgentAccess` to the product's `PRODUCT_PACKAGES`, and run `m AwaiAgentAccess services`.
 

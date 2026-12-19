@@ -1,0 +1,16 @@
+# AWAI-4332: grow the mounted ext4 /data to the size of its partition.
+# Runs after boot completes and again when a block checkpoint is committed. While a checkpoint
+# is pending it does nothing, so an OTA can still roll back. It never formats or repartitions.
+service vendor.awai_userdata_grow /vendor/bin/awai_userdata_grow /data/vendor
+    user root
+    group root
+    capabilities SYS_RESOURCE
+    oneshot
+    disabled
+    stdio_to_kmsg
+
+on property:sys.boot_completed=1
+    start vendor.awai_userdata_grow
+
+on property:vold.checkpoint_committed=1
+    start vendor.awai_userdata_grow

@@ -7,7 +7,8 @@
       "install": [
         "pnpm --dir android/desktop/pc-ab-device/osdk install --frozen-lockfile",
         "npm ci --prefix packages/awai-ui --no-audit --no-fund",
-        "pnpm --dir packages/awai-storybook install --frozen-lockfile"
+        "pnpm --dir packages/awai-storybook install --frozen-lockfile",
+        "pnpm --dir android/agent-home install --frozen-lockfile"
       ],
       "steps": [
         {
@@ -22,7 +23,7 @@
         },
         {
           "id": "fleet-host-programs",
-          "run": "node --test fleet-ops.test.mts disk-control.test.mts",
+          "run": "node --test fleet-ops.test.mts disk-control.test.mts device-procedures.test.mts",
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
@@ -31,50 +32,65 @@
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {
+          "id": "osdk-coverage",
+          "run": "node --test osdk-coverage.test.mts run-guard.test.mts gates.test.mts host-ops.test.mts && node maturity.mts osdk-coverage --check osdk-coverage-baseline.json",
+          "workdir": "android/desktop/pc-ab-device/osdk"
+        },
+        {
           "id": "android-qa-scope",
-          "run": "node scripts/ci/android-qa-scope.mts"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci android-qa-scope"
         },
         {
           "id": "kiken-saito-webview157",
-          "run": "node scripts/ci/kiken-saito-webview157-gate.mts --offline"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-webview157"
         },
         {
           "id": "sagi-bougyo-v2",
-          "run": "node scripts/ci/sagi-bougyo-v2-gate.mts --offline"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci sagi-bougyo-v2"
         },
         {
           "id": "kiken-saito-delta",
-          "run": "node scripts/ci/kiken-saito-delta-gate.mts --offline"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-delta"
         },
         {
           "id": "kiken-saito-device-preflight",
-          "run": "node --test android/tests/kiken-saito/kiken-saito-device-preflight.test.mts && python3 -I android/tests/build-identity.py"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci kiken-saito-device-preflight"
         },
         {
           "id": "operator-unit",
-          "run": "node --test scripts/operator/*.test.mts scripts/operator/virtio-dryrun/virtio-dryrun.test.mts"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci operator-unit"
         },
         {
           "id": "awai-esim-ntn",
-          "run": "node --test packages/awai-esim-ntn/test/esim-ntn.test.mts && node packages/awai-esim-ntn/src/cuttlefish-harness.mts --check"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci awai-esim-ntn"
         },
         {
           "id": "murakumo-phi-path",
-          "run": "node --test apps/murakumo/test/phi-path.test.mts && python3 apps/murakumo/scripts/check-release.py --source && python3 -m unittest -v apps/murakumo/test/release_check_test.py"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci murakumo-phi-path"
         },
         {
           "id": "otehon-yotei-fast",
-          "run": "node scripts/ci/otehon-yotei.mts --mode fast"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci otehon-yotei-fast"
+        },
+        {
+          "id": "bengoshi",
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci bengoshi"
+        },
+        {
+          "id": "system-bars",
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci system-bars"
+        },
+        {
+          "id": "agent-home",
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci agent-home"
         },
         {
           "id": "awai-storybook-unit",
-          "run": "pnpm run check && pnpm test",
-          "workdir": "packages/awai-storybook"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci awai-storybook-unit"
         },
         {
           "id": "awai-storybook-build",
-          "run": "pnpm run build && pnpm run check:consumer && pnpm run build-storybook",
-          "workdir": "packages/awai-storybook"
+          "run": "node android/desktop/pc-ab-device/osdk/gates.mts ci awai-storybook-build"
         },
         {
           "id": "pipeline-run-all",

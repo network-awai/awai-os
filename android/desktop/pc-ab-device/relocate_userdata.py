@@ -13,6 +13,13 @@ Deterministic, fail-closed GPT relocation utility:
   triggering `init_user0_failed` -> recovery. Pass --no-format for zero-only relocation.
 - Does NOT modify p5 (awai_ab_metadata) or p14 (awai_boot_state).
 - Re-reads GPT, ext4 superblock (when formatted), and p14 bytes after mutation and fails closed on any drift.
+
+--copy keeps the data instead (AWAI-4332, installed units): it saves the GPT, moves only the backup GPT
+to the disk end, copies the 16 GiB of p13 byte for byte to LBA 60434432, reads the copy back against the
+source, and only then points p13 at the new range. Nothing is zeroed or formatted and the old range is
+left as it was, so --rollback BACKUP restores the old GPT and with it the old /data. With metadata
+encryption the copy stays readable (dm-default-key IVs count from the start of the partition); the
+filesystem keeps its 16 GiB until the build's awai_userdata_grow step grows it online on the next boot.
 """
 from __future__ import annotations
 
@@ -296,6 +303,61 @@ def zero_range(target: str, start_lba: int, num_bytes: int) -> None:
         os.fsync(f.fileno())
 
 
+COPY_CHUNK_BYTES = 4 * 1024 * 1024
+
+
+def _drop_cache(f) -> None:
+    try:
+        os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+    except (AttributeError, OSError):
+        pass
+
+
+def copy_range(target: str, src_lba: int, dst_lba: int, sectors: int) -> str:
+    """Copy sectors from src_lba to dst_lba (non-overlapping), fsync, then read the copy back and compare.
+
+    An all-zero source chunk is not written when the destination chunk already reads as zero, so a
+    sparse test image stays sparse; on a disk the comparison still covers every byte. Returns the
+    SHA-256 of the copied range."""
+    total = sectors * SECTOR_SIZE
+    if src_lba < dst_lba < src_lba + sectors or dst_lba < src_lba < dst_lba + sectors:
+        raise RelocateError("copy source and destination overlap")
+    zero = bytes(COPY_CHUNK_BYTES)
+    h = hashlib.sha256()
+    with open(target, "r+b", buffering=0) as f:
+        done = 0
+        while done < total:
+            n = min(COPY_CHUNK_BYTES, total - done)
+            f.seek(src_lba * SECTOR_SIZE + done)
+            chunk = f.read(n)
+            if len(chunk) != n:
+                raise RelocateError(f"short read at source LBA {src_lba} + {done} bytes")
+            h.update(chunk)
+            f.seek(dst_lba * SECTOR_SIZE + done)
+            if chunk == zero[:n]:
+                current = f.read(n)
+                if current == chunk:
+                    done += n
+                    continue
+                f.seek(dst_lba * SECTOR_SIZE + done)
+            if f.write(chunk) != n:
+                raise RelocateError(f"short write at destination LBA {dst_lba} + {done} bytes")
+            done += n
+        os.fsync(f.fileno())
+        _drop_cache(f)
+        done = 0
+        while done < total:
+            n = min(COPY_CHUNK_BYTES, total - done)
+            f.seek(src_lba * SECTOR_SIZE + done)
+            a = f.read(n)
+            f.seek(dst_lba * SECTOR_SIZE + done)
+            b = f.read(n)
+            if a != b or len(a) != n:
+                raise RelocateError(f"copy verification failed at offset {done} of the userdata range")
+            done += n
+    return h.hexdigest()
+
+
 def aligned_end_lba(last_usable_lba: int) -> int:
     # Inclusive end LBA such that (end + 1) is 2048-sector (1 MiB) aligned and <= last_usable_lba + 1.
     return ((last_usable_lba + 1) // ALIGN_SECTORS) * ALIGN_SECTORS - 1
@@ -306,8 +368,16 @@ def relocate_userdata(
     *,
     allow_any_guid: bool = False,
     format_ext4: bool = True,
+    copy_data: bool = False,
+    gpt_backup: str | None = None,
     env: dict[str, str] | None = None,
 ) -> dict[str, Any]:
+    if copy_data:
+        format_ext4 = False
+        if not gpt_backup:
+            raise RelocateError("--copy needs --gpt-backup PATH so the move can be rolled back")
+    if gpt_backup and os.path.exists(gpt_backup):
+        raise RelocateError(f"GPT backup already exists, refusing to overwrite: {gpt_backup}")
     target_path = pathlib.Path(target)
     if not target_path.exists():
         raise RelocateError(f"target does not exist: {target}")
@@ -379,8 +449,18 @@ def relocate_userdata(
     preserved_before = {num: details[num] for num in sorted(details) if num != 13}
     p14_sha_before = read_range_sha256(target, P14_START, P14_SECTORS)
 
-    # 1. Relocate backup GPT header to disk end
+    # 0. Keep the current GPT for --rollback (copy mode).
+    if gpt_backup:
+        run_sgdisk(sgdisk_bin, [f"--backup={gpt_backup}", target], env=env)
+
+    # 1. Relocate backup GPT header to disk end (the old backup GPT lies inside the new p13 range)
     run_sgdisk(sgdisk_bin, ["-e", target], env=env)
+
+    # 1b. Copy mode: copy the data before the GPT points at it; a stop before step 2 leaves the old
+    #     layout in use and the copy unused.
+    copy_sha256: str | None = None
+    if copy_data:
+        copy_sha256 = copy_range(target, OLD_P13_START, NEW_P13_START, OLD_P13_SECTORS)
 
     # 2. Delete p13 and recreate p13 at 60434432..new_end preserving type GUID, unique GUID, and name
     run_sgdisk(
@@ -401,9 +481,11 @@ def relocate_userdata(
         env=env,
     )
 
-    # 3. Zero first 16 MiB of new p13 and first 1 MiB of old p13 (never touching p5 or p14)
-    zero_range(target, NEW_P13_START, NEW_HEAD_ZERO_BYTES)
-    zero_range(target, OLD_P13_START, OLD_HEAD_ZERO_BYTES)
+    # 3. Zero first 16 MiB of new p13 and first 1 MiB of old p13 (never touching p5 or p14).
+    #    Copy mode zeroes nothing: the new head holds the copied data and the old range is the rollback.
+    if not copy_data:
+        zero_range(target, NEW_P13_START, NEW_HEAD_ZERO_BYTES)
+        zero_range(target, OLD_P13_START, OLD_HEAD_ZERO_BYTES)
 
     # 3b. Format new p13 as Android-compatible ext4 (encrypt, quota, metadata_csum) so unmodified
     #     shipped 7735HS images (whose fstab omits `formattable`) mount /data on first boot.
@@ -474,8 +556,86 @@ def relocate_userdata(
         "p14Sha256After": p14_sha_after,
         "p14Unchanged": True,
         "preservedPartitions": sorted(preserved_after.keys()),
-        "zeroedNewHeadBytes": NEW_HEAD_ZERO_BYTES,
-        "zeroedOldHeadBytes": OLD_HEAD_ZERO_BYTES,
+        "zeroedNewHeadBytes": 0 if copy_data else NEW_HEAD_ZERO_BYTES,
+        "zeroedOldHeadBytes": 0 if copy_data else OLD_HEAD_ZERO_BYTES,
+        "copiedData": copy_data,
+        "copiedSha256": copy_sha256,
+        "gptBackup": gpt_backup,
+    }
+
+
+def rollback_userdata(
+    target: str,
+    gpt_backup: str | None,
+    *,
+    allow_any_guid: bool = False,
+    env: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Undo a --copy move: p13 is the old 16 GiB range again.
+
+    With a saved GPT it is restored as saved. Without one (the installer's move keeps no file), p13
+    is recreated at the old range with its current type and unique GUIDs, which is the same entry.
+    The old range was never written by --copy, so /data returns as it was at the move. Anything
+    written to /data after the move is not carried back. p14 bytes must not change."""
+    if gpt_backup is not None and not os.path.isfile(gpt_backup):
+        raise RelocateError(f"GPT backup not found: {gpt_backup}")
+    sgdisk_bin = find_sgdisk(env)
+    current = read_snapshot(sgdisk_bin, target, env=env)
+    if not allow_any_guid and current["diskGuid"] != EXPECTED_DISK_GUID:
+        raise RelocateError(f"Disk GUID mismatch: got {current['diskGuid']}, expected {EXPECTED_DISK_GUID}")
+    p13 = current["details"].get(13)
+    if not p13 or p13["name"] != "userdata" or p13["start"] != NEW_P13_START:
+        raise RelocateError(f"p13 is not the relocated userdata, nothing to roll back: {p13}")
+    p14_sha_before = read_range_sha256(target, P14_START, P14_SECTORS)
+    preserved_before = {n: i for n, i in current["details"].items() if n != 13}
+
+    if gpt_backup is not None:
+        run_sgdisk(sgdisk_bin, [f"--load-backup={gpt_backup}", target], env=env)
+        run_sgdisk(sgdisk_bin, ["-e", target], env=env)
+    else:
+        run_sgdisk(
+            sgdisk_bin,
+            [
+                "-d",
+                "13",
+                "-n",
+                f"13:{OLD_P13_START}:{OLD_P13_END}",
+                "-t",
+                f"13:{p13['typeGuid']}",
+                "-u",
+                f"13:{p13['partGuid']}",
+                "-c",
+                "13:userdata",
+                target,
+            ],
+            env=env,
+        )
+
+    after = read_snapshot(sgdisk_bin, target, env=env)
+    if after["diskGuid"] != current["diskGuid"]:
+        raise RelocateError("post-check failed: Disk GUID changed during rollback")
+    old = after["details"].get(13)
+    if (
+        not old
+        or old["name"] != "userdata"
+        or old["start"] != OLD_P13_START
+        or old["end"] != OLD_P13_END
+        or old["partGuid"] != p13["partGuid"]
+        or old["typeGuid"] != p13["typeGuid"]
+    ):
+        raise RelocateError(f"post-check failed: restored p13 is not the old userdata range: {old}")
+    if {n: i for n, i in after["details"].items() if n != 13} != preserved_before:
+        raise RelocateError("post-check failed: rollback changed partitions other than p13")
+    p14_sha_after = read_range_sha256(target, P14_START, P14_SECTORS)
+    if p14_sha_after != p14_sha_before:
+        raise RelocateError("post-check failed: p14 awai_boot_state changed during rollback")
+    return {
+        "ok": True,
+        "rolledBack": True,
+        "target": str(target),
+        "diskGuid": after["diskGuid"],
+        "userdata": {"start": old["start"], "end": old["end"], "sectors": old["sectors"]},
+        "p14Sha256": p14_sha_after,
     }
 
 
@@ -495,6 +655,23 @@ def main(argv: list[str] | None = None) -> int:
         help="Skip mke2fs ext4 formatting of relocated p13 (zero heads only)",
     )
     parser.add_argument(
+        "--copy",
+        action="store_true",
+        help="Keep the data: copy old p13 to the new range, no zeroing or formatting (needs --gpt-backup)",
+    )
+    parser.add_argument(
+        "--gpt-backup",
+        metavar="PATH",
+        help="Save the GPT here before the move (sgdisk --backup); required with --copy",
+    )
+    parser.add_argument(
+        "--rollback",
+        metavar="GPT_BACKUP",
+        nargs="?",
+        const="",
+        help="Undo a --copy move: restore this saved GPT, or without a file recreate p13 at the old range",
+    )
+    parser.add_argument(
         "--json",
         dest="emit_json",
         action="store_true",
@@ -502,10 +679,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     try:
+        if args.rollback is not None:
+            if args.copy or args.no_format or args.gpt_backup:
+                raise RelocateError("--rollback cannot be combined with --copy, --no-format or --gpt-backup")
+            receipt = rollback_userdata(args.target, args.rollback or None, allow_any_guid=args.allow_any_guid)
+            if args.emit_json:
+                print(json.dumps(receipt, sort_keys=True))
+            else:
+                print(f"Restored p13 userdata to {receipt['userdata']['start']}..{receipt['userdata']['end']}.")
+            return 0
+        if args.copy and args.no_format:
+            raise RelocateError("--copy already skips formatting; do not combine it with --no-format")
         receipt = relocate_userdata(
             args.target,
             allow_any_guid=args.allow_any_guid,
             format_ext4=not args.no_format,
+            copy_data=args.copy,
+            gpt_backup=args.gpt_backup,
         )
     except (RelocateError, OSError) as exc:
         if args.emit_json:

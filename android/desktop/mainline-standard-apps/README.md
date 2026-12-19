@@ -44,13 +44,12 @@ revisions, with Android SDK build tools available, apply the AWAI-4094
 Launcher3 fallback patch before staging:
 
 ```sh
-git -C "$LINEAGE_SRC/packages/apps/Launcher3" apply \
-    "$AWAI_OS/android/desktop/pc-ab-device/patches/launcher3-home-priority-fallback.patch"
-python3 "$AWAI_OS/android/desktop/mainline-standard-apps/stage-standard-apps.py" \
-    --source-root "$LINEAGE_SRC" --build-tools "$ANDROID_BUILD_TOOLS" \
-    --lock "$APK_LOCK"
-git -C "$LINEAGE_SRC/device/mainline/generic" apply \
-    "$AWAI_OS/android/desktop/mainline-standard-apps/mainline-userdebug-standard-apps.patch"
+# applies the Launcher3 fallback patch, stages the APKs, then applies the userdebug standard-apps patch
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action stage-standard-apps \
+  --param source=/abs/lineage-src \
+  --param buildTools=/abs/android-build-tools \
+  --param lock=/abs/apk-lock.json
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 The stage verifies each APK's SHA-256, signer (rejecting debug builds and the
@@ -95,10 +94,11 @@ After building an image with the staged directory and booting a VM on a fresh
 `/data` (and completing SetupWizard without manually picking a home app):
 
 ```sh
-adb shell cmd package resolve-activity --brief \
-    -c android.intent.category.HOME -a android.intent.action.MAIN
-adb shell cmd role get-role-holders --user 0 android.app.role.HOME
+node android/desktop/pc-ab-device/osdk/device-procedures.mts function home-role --serial "$SERIAL"
 ```
+
+The Function runs `cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN`
+and `cmd role get-role-holders --user 0 android.app.role.HOME` on that serial only.
 
 - `resolve-activity` must print `network.awai.home/...` (e.g.
   `network.awai.home/.HomeActivity` or `network.awai.home/network.awai.home.HomeActivity`).

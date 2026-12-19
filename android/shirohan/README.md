@@ -9,8 +9,9 @@ optional. The packaged client declares zero external operations and the APK
 requests zero Android permissions.
 
 ```sh
-python3 android/shirohan/build.py --source-repo /path/to/app-itonami-shirohan \
-  --out .agent-output/shirohan-build
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action shirohan-build \
+  --param 'args=["--source-repo","/path/to/app-itonami-shirohan","--out",".agent-output/shirohan-build"]'
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 Use an empty output directory, a source checkout containing the pinned commit,

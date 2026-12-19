@@ -3305,6 +3305,118 @@
                 "active": {}
               }
             },
+            "bootCompleted": {
+              "apiName": "bootCompleted",
+              "displayMetadata": {
+                "displayName": "TpmCommissioned",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "bootSeconds": {
+              "apiName": "bootSeconds",
+              "displayMetadata": {
+                "displayName": "LastTransitionSeq",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "bootFailure": {
+              "apiName": "bootFailure",
+              "displayMetadata": {
+                "displayName": "UnitId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "targetFilesSha256": {
+              "apiName": "targetFilesSha256",
+              "displayMetadata": {
+                "displayName": "UnitId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "pcr4Sha256": {
               "apiName": "pcr4Sha256",
               "displayMetadata": {
@@ -3653,6 +3765,22 @@
                   "gblStarts": {
                     "type": "column",
                     "column": "gblStarts"
+                  },
+                  "bootCompleted": {
+                    "type": "column",
+                    "column": "bootCompleted"
+                  },
+                  "bootSeconds": {
+                    "type": "column",
+                    "column": "bootSeconds"
+                  },
+                  "bootFailure": {
+                    "type": "column",
+                    "column": "bootFailure"
+                  },
+                  "targetFilesSha256": {
+                    "type": "column",
+                    "column": "targetFilesSha256"
                   },
                   "pcr4Sha256": {
                     "type": "column",
@@ -8274,6 +8402,7 @@
                             "stringList": {
                               "strings": [
                                 "arm-pxe-install",
+                                "arm-pxe-relocate",
                                 "disarm-pxe",
                                 "approve-wipe",
                                 "sync-install-steps",
@@ -10466,6 +10595,22 @@
                         "type": "parameterId",
                         "parameterId": "gblStarts"
                       },
+                      "bootCompleted": {
+                        "type": "parameterId",
+                        "parameterId": "bootCompleted"
+                      },
+                      "bootSeconds": {
+                        "type": "parameterId",
+                        "parameterId": "bootSeconds"
+                      },
+                      "bootFailure": {
+                        "type": "parameterId",
+                        "parameterId": "bootFailure"
+                      },
+                      "targetFilesSha256": {
+                        "type": "parameterId",
+                        "parameterId": "targetFilesSha256"
+                      },
                       "pcr4Sha256": {
                         "type": "parameterId",
                         "parameterId": "pcr4Sha256"
@@ -10990,6 +11135,118 @@
                   },
                   "conditionalOverrides": []
                 },
+                "bootCompleted": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "checkbox",
+                        "checkbox": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "boolean",
+                        "boolean": {
+                          "type": "boolean",
+                          "boolean": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "bootSeconds": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "numericInput",
+                        "numericInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "range",
+                        "range": {
+                          "type": "range",
+                          "range": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "bootFailure": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "targetFilesSha256": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
                 "pcr4Sha256": {
                   "defaultValidation": {
                     "display": {
@@ -11292,6 +11549,10 @@
               "kernelHandoff",
               "returnedToFirmware",
               "gblStarts",
+              "bootCompleted",
+              "bootSeconds",
+              "bootFailure",
+              "targetFilesSha256",
               "pcr4Sha256",
               "pcr7Sha256",
               "pcr13Sha256",
@@ -11492,6 +11753,54 @@
                 },
                 "displayMetadata": {
                   "displayName": "LastTransitionSeq",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "bootCompleted": {
+                "id": "bootCompleted",
+                "type": {
+                  "type": "boolean",
+                  "boolean": {}
+                },
+                "displayMetadata": {
+                  "displayName": "TpmCommissioned",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "bootSeconds": {
+                "id": "bootSeconds",
+                "type": {
+                  "type": "integer",
+                  "integer": {}
+                },
+                "displayMetadata": {
+                  "displayName": "LastTransitionSeq",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "bootFailure": {
+                "id": "bootFailure",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UnitId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "targetFilesSha256": {
+                "id": "targetFilesSha256",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "UnitId",
                   "description": "",
                   "typeClasses": []
                 }

@@ -20,9 +20,6 @@ jobs:
   agent-home:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: android/agent-home
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -30,10 +27,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: corepack enable && pnpm install --frozen-lockfile
-      - name: Ontology JSON matches home-ontology.mts
-        run: pnpm run compile && git diff --exit-code home-ontology.json
-      - name: Generated Java / Python Home clients match home-ontology.json (codex:awaios-polyglot-osdk)
-        run: node ../desktop/pc-ab-device/osdk/polyglot/generate.mts --check
-      - run: pnpm test
-      - run: pnpm run build
+      - uses: pnpm/action-setup@v4
+      - name: Agent Home gate (ontology drift, polyglot check, tests, build) through gates.mts
+        run: node android/desktop/pc-ab-device/osdk/gates.mts ci agent-home --install

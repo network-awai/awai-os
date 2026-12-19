@@ -236,6 +236,24 @@
       "at": "2026-12-11T02:33:20Z",
       "text": "RC 1796450132 (AwaiHome v24 from main 1d377c0a, with the D95 and D96 fixes; otherwise RC 131) installed on 609cbf under rc-pilot-ota-609cbf (15 guards held; suite 76 PASS 0 FAIL). Full OTA 0c046f97 applied 02:31:50Z; slot _b; verified boot green, locked; slot marked booted 02:32:38Z; marker kept; Home versionCode 24; HomeActivity on top; crash buffer empty. Screen is setup step 9: screen lock unset and account 'set up later', so neither the Home screen itself nor D95 and D96 were seen on the unit. Fallback slot _a holds RC 131. The owner unlocked 1Password at about 02:17Z.",
       "evidence": "gad awai-4349-rc-132/home-132b.png; release awai-meiji-7735hs-1796450132-os-ota; offer PR #1113; feed version b740783b; ledger #52-#56"
+    },
+    {
+      "factId": "owner-platform-key-updater",
+      "at": "2026-12-18T22:55:00Z",
+      "text": "Owner 2026-12-19 (about 07:55 JST, item 1329, AWAI-4296): the delegated platform key may sign org.lineageos.updater (delegated-sign.py platform-apk packages: org.lineageos.setupwizard, org.lineageos.updater). Same answer: the release-2026-12 manifest key may be held in the 21mbp macOS Keychain for agent use, and 250 GB of build space may be made on gad. Follow-up to AWAI-4357.",
+      "source": "owner answer to the coordinator on item 1329, 2026-12-19"
+    },
+    {
+      "factId": "userdata-full-disk-design",
+      "at": "2026-12-19T03:10:00Z",
+      "text": "AWAI-4332 design: (1) the build grows the mounted ext4 /data online to its partition with awai_userdata_grow (vendor init service after sys.boot_completed and after vold.checkpoint_committed; skipped while a dm-bow checkpoint is pending; never formats or repartitions). (2) Once per unit the installer copies the 16 GiB p13 byte for byte to LBA 60434432, reads it back, and only then moves the p13 entry there (same GUIDs); the old range stays as the rollback. Fresh installs do the same move right after the image readback ('relocateUserdata': 'copy'). GBL, p14, PCRs, TPM NV and the metadata key do not change.",
+      "evidence": "android/desktop/pc-ab-device/README.md '/data on the whole disk'; patches/virtio-common-awai-userdata-grow.patch; relocate_userdata.py --copy/--rollback; gen-installer-autorun.py --fleet-relocate-userdata"
+    },
+    {
+      "factId": "userdata-grow-cuttlefish",
+      "at": "2026-12-19T03:10:00Z",
+      "text": "On gad Cuttlefish (AOSP 17, metadata encryption, checkpoint=block) a 2 GiB ext4 on a 4 GiB userdata partition was encrypted in place by Android, stayed 2 GiB across a reboot without the tool, and grew online to 4 GiB with awai_userdata_grow; a 64 MiB marker kept its SHA-256 and the next boot's e2fsck was clean (1048576 blocks). With bow/state=1 the tool skipped; after the commit it ran. Not yet run: an Android build with the patch, and any 7735HS.",
+      "evidence": "android/desktop/pc-ab-device/evidence/userdata-grow-cuttlefish-20261219.json"
     }
   ],
   "tasks": [

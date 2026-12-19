@@ -12,6 +12,9 @@ It answers the fleet installer (gen-installer-autorun.py --fleet):
                        GUID the probe read, the answer adds "wipe=<GUID>": the installer may then overwrite
                        a disk carrying exactly that GUID. Nothing else widens what the installer writes.
                        A unit gen-device-json.py refuses (another CPU, a small disk, ...) gets 409.
+                       When userdata-rollbacks.json approves the unit and its fleet disk GUID, and the unit
+                       reported userdata-copied-<sha256>, the answer adds "userdata=rollback" and
+                       "userdata_sha256=<sha256>" for the userdata relocate installer (AWAI-4332).
   GET  /report/<step>[?unit=<id>]  progress, recorded with the unit the installer names, or else the
                        unit holding the sender's address.
   GET  /status         every unit with its last step, as JSON (for the OSDK and remote checks).
@@ -174,6 +177,34 @@ class Fleet:
                 return guid
         return None
 
+    def userdata_rollback(self, unit_id, raw):
+        """The SHA-256 the userdata relocate installer must find in the old p13 range before it points p13 back
+        there (AWAI-4332), or None.
+
+        It answers only when userdata-rollbacks.json in --state lists this unit with the fleet disk GUID the probe
+        read and a decision, and this server recorded the unit's userdata-copied-<sha256> step (the hash of the 16 GiB
+        the installer copied). Without both, the answer has no rollback line and the installer moves userdata."""
+        path = self.state / "userdata-rollbacks.json"
+        log = self.state / "events.jsonl"
+        if not path.exists() or not log.exists():
+            return None
+        disk_guid = str((json.loads(raw).get("disk") or {}).get("diskGuid", "")).upper()
+        if disk_guid != self.config["image"]["diskGuid"].upper():
+            return None
+        if not any(r.get("unit") == unit_id and str(r.get("diskGuid", "")).upper() == disk_guid and r.get("decision")
+                   for r in json.loads(path.read_text())):
+            return None
+        copied = None
+        for line in log.read_text().splitlines():
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            m = re.fullmatch(r"userdata-copied-([0-9a-f]{64})", str(e.get("step", "")))
+            if e.get("unit") == unit_id and m:
+                copied = m.group(1)
+        return copied
+
     def register(self, raw, sender):
         """Return (id, address, wipe GUID or None) for a probe, or raise gen.Refused."""
         try:
@@ -290,7 +321,11 @@ def handler_for(fleet):
             except gen.Refused as error:
                 fleet.event(step="probe-refused", sender=self.client_address[0], reason=str(error))
                 return self._send(409, f"REFUSED {error}\n")
-            self._send(200, f"id={unit_id}\naddress={address}\n" + (f"wipe={wipe}\n" if wipe else ""))
+            rollback = fleet.userdata_rollback(unit_id, raw)
+            if rollback:
+                fleet.event(unit=unit_id, step="userdata-rollback-offered", sender=self.client_address[0])
+            self._send(200, f"id={unit_id}\naddress={address}\n" + (f"wipe={wipe}\n" if wipe else "")
+                       + (f"userdata=rollback\nuserdata_sha256={rollback}\n" if rollback else ""))
 
         def do_GET(self):
             path, _, query = self.path.partition("?")

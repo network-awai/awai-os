@@ -1,6 +1,7 @@
 // Awai OS maturity loader (AWAI-4356). See maturity-ontology.mts.
 //
 //   node maturity.mts probe-unit --unit 609cbf --serial 10.10.10.98:5555 [--ssh gad] [--receipt SHA256SUMS] [--launch] --out FILE
+//   node maturity.mts osdk-coverage [--root DIR] [--items] [--objects] [--check BASELINE | --write-baseline BASELINE]
 //   node maturity.mts objects [--unit-probe F] [--apps-probe F] [--bot-ledger F] [--gateway URL] [--blockers F] [--route F]... [--at ISO]
 //
 // probe-unit reads a unit over adb (read-only, except --launch, which opens each standard app and returns Home).
@@ -10,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { plan, type Route } from "./route.mts";
+import { baselineOf, checkCoverage, coverageObjects, fsTree, osdkCoverage, REPO_ROOT, type CoverageBaseline } from "./osdk-coverage.mts";
 
 export type Tri = "true" | "false" | "unknown";
 const tri = (v: boolean | undefined | null): Tri => (v === undefined || v === null ? "unknown" : v ? "true" : "false");
@@ -302,7 +304,27 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     );
     o.MaturityAssessment = assess(o, at, { unit: !!up, apps: !!ap, ledger: !!bl, gateway: !!gwUrl });
     process.stdout.write(JSON.stringify(o, null, 2) + "\n");
+  } else if (cmd === "osdk-coverage") {
+    // Read-only Function (osdk-coverage.mts): per-area coverage and the uncovered paths.
+    const r = osdkCoverage(fsTree(one("--root") ?? REPO_ROOT));
+    const check = one("--check"), write = one("--write-baseline");
+    if (write) {
+      let enforce = false;
+      try { enforce = (JSON.parse(readFileSync(write, "utf8")) as CoverageBaseline).enforceTarget === true; } catch { /* new baseline */ }
+      writeFileSync(write, JSON.stringify(baselineOf(r, enforce), null, 2) + "\n");
+    }
+    if (argv.includes("--objects")) process.stdout.write(JSON.stringify(coverageObjects(r, at, one("--commit")), null, 2) + "\n");
+    else if (argv.includes("--json")) process.stdout.write(JSON.stringify(argv.includes("--items") ? r : { ...r, items: undefined }, null, 2) + "\n");
+    else {
+      for (const a of r.areas) console.log(`${a.area.padEnd(16)} ${String(a.covered).padStart(4)}/${String(a.denominator).padEnd(4)} ${a.ratio}`);
+      if (argv.includes("--items")) for (const i of r.items.filter(x => !x.covered)) console.log(`  [${i.area}] ${i.path}${i.line ? `:${i.line}` : ""} ${i.reason}${i.text ? ` | ${i.text}` : ""}`);
+    }
+    if (check) {
+      const fails = checkCoverage(r, JSON.parse(readFileSync(check, "utf8")) as CoverageBaseline);
+      for (const f of fails) console.error(`osdk-coverage: ${f}`);
+      if (fails.length) process.exit(1);
+    }
   } else {
-    console.error("usage: maturity.mts probe-unit ... | objects ..."); process.exit(2);
+    console.error("usage: maturity.mts probe-unit ... | objects ... | osdk-coverage ..."); process.exit(2);
   }
 }

@@ -99,7 +99,8 @@ and [pc-evaluation-pins.json](desktop/pc-evaluation-pins.json). Verify a candida
 ISO without modifying it:
 
 ```sh
-python3 android/desktop/verify-pc-image.py /absolute/path/candidate.iso
+node android/desktop/pc-ab-device/osdk/gates.mts plan verify-pc-image -- /absolute/path/candidate.iso
+# then: node android/desktop/pc-ab-device/osdk/gates.mts run verify-pc-image --receipt <receiptDigest from plan> -- <the same arguments>
 ```
 
 Assembling the initrd overlay is described in prose and is not scripted.

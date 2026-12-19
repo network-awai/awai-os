@@ -3,8 +3,10 @@
 `ota_cycle.py` applies an already signed OTA ZIP to a lab device and checks the result, with no
 person at the device:
 
-```
-python3 ota_cycle.py --zip Awai-Meiji-7735HS-<build>-full.zip --expect-build <build> --log run-<date>
+```sh
+node android/desktop/pc-ab-device/osdk/sign-publish.mts validate --action script --spec ota-cycle -- \
+  --zip Awai-Meiji-7735HS-<build>-full.zip --expect-build <build> --log run-<date>
+node android/desktop/pc-ab-device/osdk/sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
 ```
 
 It finds the device with `adb mdns services`, pushes the ZIP to `/sdcard/Download`, drives the

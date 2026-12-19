@@ -18,6 +18,14 @@ bd6b765d9ddbae857525c1778dfe286fd01f52f824e031f565babc40a52575b1  android/deskto
 1cdb1b49fc0bcfd553a886d58f98f7fd2952be034d2527575fcb11077b01ff35  android/desktop/pc-ab-device/patches/updater-empty-feed-withdrawal.patch
 600b2685208ab2cf0305cf763eeb772e2c44cb2d71ed3bb9f7778785cba0a9b2  android/desktop/pc-ab-device/patches/updater-pc-maintenance.patch
 825a5e82ad4e09c9fd3410f2fe51f316f45c8cc13c55d5f02dfba28e3dd114e9  android/desktop/pc-ab-device/patches/updater-serialize-ab-preparation.patch
+dca15560a23884cd324f3e0b8d0cb2e4df7394aa6ab274fc4f30ee4150369d8c  android/desktop/pc-ab-device/patches/updater-generic-auto-maintenance.patch
+e29cd68068dafa3c9244c444ebdd95c9771b25397cf8a2503d6ac3859247005d  android/desktop/pc-ab-device/patches/updater-pc-default-on.patch
+e371b03dead474c1f57ad990e2c847b6436155e170533033065778b6cdfd5855  android/desktop/pc-ab-device/patches/updater-current-local-build.patch
+c633522cc012397afcd7a6c25959ab7f30d5399ad5ee1fd6ef270a162b0987df  android/desktop/pc-ab-device/patches/updater-ab-auto-resume.patch
+588a56c2dfc7d1ad3cc0c75e21f555e65411745480faa0df4a00bec14ee43999  android/desktop/pc-ab-device/patches/updater-signed-release-manifest.patch
+9f2ff2bce71e95c0ddc6fa5df69512055a7f40396f2b5a54d0833cd9549bac51  android/desktop/pc-ab-device/patches/updater-restart-deadline.patch
+79b70ea5be9cab0933d74b8a1cd005ce07be670aff9ae5165abe5acb645d8926  android/desktop/pc-ab-device/patches/updater-unattended.patch
+4b0fe4c74ef8828e613c1df782e5e9a0fcfbdd0eafed169beade2cebdd152c2f  android/desktop/pc-ab-device/patches/updater-boot-report.patch
 7e3073b68f625c1d5b596ba85e7fa9f2cdc07b92b01fee34586362aaef04a033  android/desktop/pc-ab-device/patches/vendor-lineage-kernel-output-prefix.patch
 dc018af33da42827f1b9d21f16e44e99d5b4923009173eb7585658bea03d926d  android/desktop/pc-ab-device/patches/vendor-lineage-no-ota-downgrade.patch
 ed9eacea16b97901f32aec688cf10a404490803b551e1b06b414a27036f98d60  android/desktop/pc-ab-device/patches/virt-common-awai-boot-name.patch

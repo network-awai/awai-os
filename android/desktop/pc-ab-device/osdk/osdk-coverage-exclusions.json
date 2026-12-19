@@ -1,0 +1,60 @@
+{
+  "schema": "awai.osdk-coverage-exclusions.v1",
+  "note": "Files that leave the osdk-coverage measure, and lines that name a program without running it. Each names the rule it matches (osdk-coverage.mts EXCLUSION_RULES, LINE_RULES); every rule is checked every run. Owner rule, item 1336: only lines that are not runnable procedures.",
+  "exclusions": [
+    {
+      "path": "android/desktop/pc-ab-device/diagnostics-default-off-20261125.md",
+      "rule": "dated-record"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/patch-applicability-20261125.md",
+      "rule": "dated-record"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/rtw8851be-20261125.md",
+      "rule": "dated-record"
+    },
+    {
+      "path": "android/spikes/nearby-probe/RESULTS-20261117.md",
+      "rule": "dated-record"
+    }
+  ],
+  "lines": [
+    {
+      "path": "android/agent-home/build.mts",
+      "line": 2,
+      "rule": "comment-mention",
+      "names": "android/build.py"
+    },
+    {
+      "path": "android/build-identity.mts",
+      "line": 8,
+      "rule": "comment-mention",
+      "names": "android/build.py"
+    },
+    {
+      "path": "android/online-csp.mts",
+      "line": 95,
+      "rule": "comment-mention",
+      "names": "android/build.py"
+    },
+    {
+      "path": "scripts/ci/kiken-saito-device-preflight.mts",
+      "line": 36,
+      "rule": "comment-mention",
+      "names": "android/build.py"
+    },
+    {
+      "path": "deploy/fdroid/stage-installer.py",
+      "line": 25,
+      "rule": "module-import",
+      "names": "android/desktop/mainline-standard-apps/stage-standard-apps.py"
+    },
+    {
+      "path": "deploy/fdroid/verify-standard-apps.py",
+      "line": 39,
+      "rule": "module-import",
+      "names": "android/desktop/mainline-standard-apps/stage-standard-apps.py"
+    }
+  ]
+}

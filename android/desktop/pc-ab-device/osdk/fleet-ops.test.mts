@@ -17,7 +17,7 @@ import {
   UEFI_KEYS_UKI_BASE_DEFAULT, VM_INSTALLER_STEP, VM_LIVE_ISO_STEP, VM_MISC_RECOVERY_STEP, VM_SIGN_STEP,
   VM_STEP, VM_UEFI_STEP, WIPE_PROGRAM, escalationRefusal, main, osdkParams, parseBoot, runOperation,
   shellQuote, splitVmBoots, transition,
-  type Gate, type HostRunner, type Writer,
+  act, type Gate, type HostRunner, type Writer,
 } from "./fleet-ops.mts";
 
 const writer = (): Writer & { mirrored: string[] } => {
@@ -37,9 +37,28 @@ const gate = (log: string[], refuse = false): Gate => ({
 
 const UNIT = ["register-unit", "--unit", "7735hs-609cbf", "--mac", "0c:47:a9:60:9c:bf", "--pxe-address", "10.77.0.31"];
 
+/** A DeviceActionRun admitted for VALIDATE_AND_EXECUTE of one PXE operation (what device-ops.mts records). */
+async function admitted(w: Writer, operationId: string, runId = `run-${operationId.slice(-8)}`): Promise<string[]> {
+  await act(w, "record-device-action-run", {
+    runId, deviceId: "7735hs-609cbf", actionName: "arm-pxe-relocate", mode: "VALIDATE_AND_EXECUTE", decision: "allow-execute",
+    reasons: "[]", validateReceiptDigest: "d".repeat(64), remainingControlPaths: "[\"pxe\"]", fleetOperationId: operationId,
+    state: "executing", policyVersion: "2026-12-19.1", requiresOwner: false, at: new Date().toISOString(),
+  });
+  return ["--device-action-run", runId];
+}
+
 async function rejects(promise: Promise<unknown>, code: string) {
   await assert.rejects(promise, (error: unknown) => error instanceof FleetError && error.code === code);
 }
+
+test("the fold skips rows of actions this build does not know (a newer writer shares the journal)", () => {
+  const j = new Journal(mkdtempSync(path.join(tmpdir(), "fleet-fold-")));
+  j.append("register-fleet-unit", { unitId: "u1", mac: "0c:47:a9:00:00:01" }, "local:test");
+  j.append("record-something-newer", { someId: "x", value: 1 }, "local:test");
+  const o = j.objects();
+  assert.equal(o.get("FleetUnit")?.get("u1")?.mac, "0c:47:a9:00:00:01");
+  assert.equal(j.lines().length, 2);
+});
 
 test("register, refuse a duplicate, update, and fold the journal", async () => {
   const w = writer();
@@ -76,7 +95,9 @@ test("run arms PXE under a gate admission and walks planned -> admitted -> runni
     return { ok: true, before: "0c:47:a9:60:9c:bf,ignore", after: input.line, fleetUnit: { unitId: input.unitId, pxeState: "installrc" } };
   };
   const log: string[] = [];
-  const result = await main(["run", "--operation", operationId, "--approval", "standing fleet approval"], { writer: w, runner, gate: gate(log) });
+  await rejects(main(["run", "--operation", operationId, "--approval", "standing fleet approval"], { writer: w, runner, gate: gate(log) }), "DEVICE_ACTION_REQUIRED");
+  assert.deepEqual(calls, []);
+  const result = await main(["run", "--operation", operationId, "--approval", "standing fleet approval", ...await admitted(w, operationId)], { writer: w, runner, gate: gate(log) });
   assert.deepEqual(result, { operationId, state: "done", summary: "pxe line now 0c:47:a9:60:9c:bf,set:installrc,10.77.0.31" });
   assert.equal(calls[0][0], PXE_PROGRAM);
   assert.equal(calls[0][1].line, "0c:47:a9:60:9c:bf,set:installrc,10.77.0.31");
@@ -93,12 +114,28 @@ test("run arms PXE under a gate admission and walks planned -> admitted -> runni
   await rejects(main(["run", "--operation", operationId, "--approval", "again"], { writer: w, runner, gate: gate([]) }), "NOT_PLANNED");
 });
 
+test("arm-pxe-relocate points the unit at the userdata relocate installer (AWAI-4332)", async () => {
+  const w = writer();
+  await main(UNIT, { writer: w });
+  const operationId = String(await main(["plan", "--kind", "arm-pxe-relocate", "--unit", "7735hs-609cbf", "--issue", "AWAI-4332"], { writer: w }));
+  const calls: Array<[string, Record<string, unknown>]> = [];
+  const runner: HostRunner = (program, input) => {
+    calls.push([program, input]);
+    return { ok: true, before: "0c:47:a9:60:9c:bf,set:inet,10.77.0.31", after: input.line, fleetUnit: { unitId: input.unitId, pxeState: "relocate" } };
+  };
+  const result = await main(["run", "--operation", operationId, "--approval", "standing fleet approval", ...await admitted(w, operationId)], { writer: w, runner, gate: gate([]) });
+  assert.deepEqual(result, { operationId, state: "done", summary: "pxe line now 0c:47:a9:60:9c:bf,set:relocate,10.77.0.31" });
+  assert.equal(calls[0][0], PXE_PROGRAM);
+  assert.match(PXE_PROGRAM, /set:\(installrc\|relocate\)/);
+  assert.equal(w.journal.objects().get("FleetUnit")?.get("7735hs-609cbf")?.pxeState, "relocate");
+});
+
 test("a gate refusal moves the operation to refused without touching the host", async () => {
   const w = writer();
   await main(UNIT, { writer: w });
   const operationId = String(await main(["plan", "--kind", "disarm-pxe", "--unit", "7735hs-609cbf"], { writer: w }));
   let ran = false;
-  await rejects(main(["run", "--operation", operationId, "--approval", "x"], { writer: w, runner: () => ((ran = true), {}), gate: gate([], true) }), "GATE_REFUSED");
+  await rejects(main(["run", "--operation", operationId, "--approval", "x", ...await admitted(w, operationId)], { writer: w, runner: () => ((ran = true), {}), gate: gate([], true) }), "GATE_REFUSED");
   assert.equal(ran, false);
   assert.equal(w.journal.objects().get("FleetOperation")?.get(operationId)?.state, "refused");
 });
@@ -185,6 +222,44 @@ test("vm-boot-test records one observation per boot and checks paths", async () 
   const result = await main(["run", "--operation", bad, "--approval", "x"], { writer: w, runner, gate: gate([]) });
   assert.equal((result as { state: string }).state, "failed");
   assert.match((result as { summary: string }).summary, /param raw/);
+});
+
+test("vm-boot-test android boots fail without sys.boot_completed and record the build they booted (AWAI-4332)", async () => {
+  const w = writer();
+  const tf = ["--param", "targetFiles=/home/gad/github/workspaces/claude/x/tf.zip", "--param", `targetSha256=${"a".repeat(64)}`,
+    "--param", "vbmeta=/home/gad/github/workspaces/claude/x/vbmeta.img", "--param", `vbmetaSha256=${"b".repeat(64)}`];
+  const params = ["--param", "raw=/home/gad/github/workspaces/claude/x/awai.raw", "--param", "sequence=android", ...tf];
+  const out = (completed: boolean) => `COMPOSED target-files ${"a".repeat(64)} vbmeta ${"b".repeat(64)}
+== 1-android
+[1.4619] AVB verification passed. Device is unlocked: false. Missed partitions: 0. Color: green.
+[1.5009] Booting kernel @ 0x72e00000, ramdisk @ 0x6ccdd000, fdt @ 0x7bd1b018
+GBL_STARTS=1
+BOOT_COMPLETED=${completed ? "yes" : "no"}
+BOOT_SECONDS=${completed ? 126 : 900}
+${completed ? "" : "BOOT_FAILURE=privileged permissions not in privileged permission allowlist: {org.lineageos.updater (/system/system_ext/priv-app/Updater): android.permission.SCHEDULE_EXACT_ALARM}"}
+`;
+  for (const completed of [false, true]) {
+    const operationId = String(await main(["plan", "--kind", "vm-boot-test", "--issue", "AWAI-4332", ...params], { writer: w }));
+    const runner: HostRunner = (_program, input) => {
+      const given = input.input as { compose?: Record<string, string>; sequence: string };
+      assert.deepEqual(given.compose, { targetFiles: "/home/gad/github/workspaces/claude/x/tf.zip", targetSha256: "a".repeat(64),
+        vbmeta: "/home/gad/github/workspaces/claude/x/vbmeta.img", vbmetaSha256: "b".repeat(64) });
+      return { ok: true, output: out(completed), log: "/home/gad/github/workspaces/claude/awai-fleet-ops/x.log" };
+    };
+    const run = await import("./fleet-ops.mts").then((m) => m.runOperation({ writer: w, runner, gate: gate([]) }, operationId, "vm only"));
+    assert.equal(run.state, completed ? "done" : "failed", run.summary);
+    const obs = w.journal.objects().get("BootObservation")?.get(`${operationId}.boot1`);
+    assert.equal(obs?.bootCompleted, completed);
+    assert.equal(obs?.targetFilesSha256, "a".repeat(64));
+    assert.equal(obs?.avbColor, "green");
+    if (!completed) assert.match(String(obs?.bootFailure), /SCHEDULE_EXACT_ALARM/);
+    assert.match(String(obs?.summary), completed ? /boot_completed in ≤126s/ : /NO boot_completed in 900s/);
+  }
+  // An android boot without a build to compose is refused before anything runs on the host.
+  const bare = String(await main(["plan", "--kind", "vm-boot-test", "--param", "raw=/home/gad/github/workspaces/claude/x/awai.raw", "--param", "sequence=android"], { writer: w }));
+  const refused = await main(["run", "--operation", bare, "--approval", "x"], { writer: w, runner: () => { throw new Error("must not run"); }, gate: gate([]) });
+  assert.equal((refused as { state: string }).state, "failed");
+  assert.match((refused as { summary: string }).summary, /targetFiles/);
 });
 
 test("the executor's state machine is the ontology's", () => {

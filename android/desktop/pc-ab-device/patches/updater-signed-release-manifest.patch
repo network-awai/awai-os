@@ -1,0 +1,384 @@
+diff --git a/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt b/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
+index 499839b..50a22d0 100644
+--- a/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
++++ b/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
+@@ -13,6 +13,7 @@ import kotlinx.serialization.SerializationException
+ import org.lineageos.updater.controller.PcMaintenance
+ import org.lineageos.updater.data.source.local.UpdatesLocalDataSource
+ import org.lineageos.updater.data.source.network.UpdatesNetworkDataSource
++import org.lineageos.updater.data.source.network.isSignedRelease
+ import org.lineageos.updater.data.source.network.toUpdate
+ import org.lineageos.updater.deviceinfo.DeviceInfoUtils
+ import org.lineageos.updater.notifications.NotificationHelper
+@@ -55,7 +56,8 @@ class UpdatesRepository(
+         }
+ 
+         val networkUpdates = withContext(Dispatchers.IO) {
+-            networkDataSource.fetchUpdates().map { it.toUpdate() }.filter { filterUpdates(it) }
++            networkDataSource.fetchUpdates().filter { it.isSignedRelease() }
++                .map { it.toUpdate() }.filter { filterUpdates(it) }
+         }
+ 
+         if (networkUpdates.isEmpty()) {
+diff --git a/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt b/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
+index 8e2ff5b..e693485 100644
+--- a/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
++++ b/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
+@@ -7,12 +7,14 @@
+ 
+ package org.lineageos.updater.data.source.network
+ 
++import android.util.Log
+ import kotlinx.serialization.ExperimentalSerializationApi
+ import kotlinx.serialization.SerialName
+ import kotlinx.serialization.Serializable
+ import kotlinx.serialization.json.JsonIgnoreUnknownKeys
+ import org.lineageos.updater.data.Update
+ import org.lineageos.updater.misc.Constants
++import org.lineageos.updater.misc.ReleaseManifestVerifier
+ 
+ // Commented out fields below are available in production, but not needed in runtime.
+ // If you wish to uncomment any of them, please update the README.md to indicate that.
+@@ -26,6 +28,9 @@ data class NetworkUpdate(
+     @SerialName("files") val files: List<NetworkUpdateFile>,
+     @SerialName("type") val type: String,
+     @SerialName("version") val version: String,
++    // AWAI-4294: the exact signed Awai release manifest and its Ed25519 signature, base64.
++    @SerialName("awai_manifest") val awaiManifest: String? = null,
++    @SerialName("awai_manifest_signature") val awaiManifestSignature: String? = null,
+ )
+ 
+ @Suppress("PROVIDED_RUNTIME_TOO_LOW")
+@@ -60,6 +65,18 @@ private fun String.parsePackageFileRanges() =
+         )
+     }
+ 
++/** AWAI-4294: true only for an offer whose signed release manifest pins this exact file. */
++fun NetworkUpdate.isSignedRelease(): Boolean {
++    val file = files.singleOrNull() ?: return false
++    val result = ReleaseManifestVerifier.verify(
++        awaiManifest, awaiManifestSignature, file.filename, file.sha256, file.size
++    )
++    if (!result.verified) {
++        Log.w("UpdatesFeed", "Ignoring offer ${file.filename}: ${result.reason}")
++    }
++    return result.verified
++}
++
+ fun NetworkUpdate.toUpdate(): Update {
+     val file = files[0]
+     val packageFileRanges = file.otaPropertyFiles?.parsePackageFileRanges().orEmpty()
+diff --git a/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java b/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java
+new file mode 100644
+index 0000000..d28cd1c
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java
+@@ -0,0 +1,308 @@
++/*
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package org.lineageos.updater.misc;
++
++import java.nio.charset.StandardCharsets;
++import java.security.GeneralSecurityException;
++import java.security.KeyFactory;
++import java.security.PublicKey;
++import java.security.Signature;
++import java.security.spec.X509EncodedKeySpec;
++import java.util.ArrayList;
++import java.util.Base64;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.regex.Pattern;
++
++/**
++ * AWAI-4294: an OTA offer is used only when it carries an Awai release manifest signed with a pinned
++ * Ed25519 release key, and that manifest names the offered ZIP with the same size and SHA-256.
++ * The update policy (minimum build, deadline, mandatory) is read only from such a manifest.
++ * Plain Java with no Android dependency, so it can be checked on a JVM.
++ */
++public final class ReleaseManifestVerifier {
++    /** Raw Ed25519 public keys from android/release-signing/keys, by key id. */
++    static final Map<String, String> RELEASE_KEYS = Map.of(
++            "release-2026-11", "RGv1eWiw0J2Y4P689Yxp34cFzdUYjSP9cFXr5ryDTAs=",
++            "release-2026-12", "ZnLmC0of2jQTlC6eO8cCa5WNv1ia+p0+v0v3IL8f3Qw=");
++    private static final byte[] SPKI_PREFIX = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
++    private static final int MANIFEST_LIMIT = 16 * 1024;
++    private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
++    private static final Pattern BUILD = Pattern.compile("[0-9]{1,20}");
++    private static final Pattern DEADLINE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
++
++    public static final class Policy {
++        public final String minimumBuild;
++        public final String deadline;
++        public final boolean mandatory;
++
++        Policy(String minimumBuild, String deadline, boolean mandatory) {
++            this.minimumBuild = minimumBuild;
++            this.deadline = deadline;
++            this.mandatory = mandatory;
++        }
++    }
++
++    public static final class Result {
++        public final boolean verified;
++        public final String reason;
++        public final Policy policy;
++
++        private Result(boolean verified, String reason, Policy policy) {
++            this.verified = verified;
++            this.reason = reason;
++            this.policy = policy;
++        }
++    }
++
++    private ReleaseManifestVerifier() {
++    }
++
++    public static Result verify(String manifestBase64, String signatureBase64, String filename,
++            String sha256, long size) {
++        return verify(manifestBase64, signatureBase64, filename, sha256, size, RELEASE_KEYS);
++    }
++
++    static Result verify(String manifestBase64, String signatureBase64, String filename, String sha256,
++            long size, Map<String, String> keys) {
++        if (manifestBase64 == null || signatureBase64 == null) {
++            return reject("unsigned offer");
++        }
++        byte[] manifest;
++        byte[] signature;
++        try {
++            manifest = Base64.getDecoder().decode(manifestBase64);
++            signature = Base64.getDecoder().decode(signatureBase64);
++        } catch (IllegalArgumentException e) {
++            return reject("manifest or signature is not base64");
++        }
++        if (manifest.length == 0 || manifest.length > MANIFEST_LIMIT || signature.length != 64) {
++            return reject("manifest or signature has the wrong size");
++        }
++        String signer = null;
++        for (Map.Entry<String, String> key : keys.entrySet()) {
++            if (signedBy(key.getValue(), manifest, signature)) {
++                signer = key.getKey();
++                break;
++            }
++        }
++        if (signer == null) {
++            return reject("signature does not verify with a release key");
++        }
++        Object parsed;
++        try {
++            parsed = new Parser(new String(manifest, StandardCharsets.UTF_8)).document();
++        } catch (IllegalArgumentException e) {
++            return reject("manifest is not JSON");
++        }
++        if (!(parsed instanceof Map)) {
++            return reject("manifest is not an object");
++        }
++        Map<?, ?> root = (Map<?, ?>) parsed;
++        if (!"awai.os.release-manifest.v1".equals(root.get("schema")) || !"pc-ab-ota".equals(root.get("kind"))
++                || !"pc-x86_64".equals(root.get("target")) || !signer.equals(root.get("keyId"))) {
++            return reject("not a PC A/B OTA manifest of the signing key");
++        }
++        if (!(root.get("files") instanceof Map) || ((Map<?, ?>) root.get("files")).size() != 1) {
++            return reject("manifest must pin exactly one file");
++        }
++        Object pin = ((Map<?, ?>) root.get("files")).get(filename);
++        if (!(pin instanceof Map) || sha256 == null || !SHA256.matcher(sha256).matches()) {
++            return reject("manifest does not name the offered file");
++        }
++        Map<?, ?> file = (Map<?, ?>) pin;
++        if (!sha256.equals(file.get("sha256")) || !(file.get("bytes") instanceof Long)
++                || (Long) file.get("bytes") != size) {
++            return reject("manifest size or SHA-256 differs from the offer");
++        }
++        Object policy = root.get("policy");
++        if (policy == null) {
++            return new Result(true, "verified", null);
++        }
++        if (!(policy instanceof Map)) {
++            return reject("policy is not an object");
++        }
++        Map<?, ?> fields = (Map<?, ?>) policy;
++        for (Object name : fields.keySet()) {
++            if (!List.of("minimumBuild", "deadline", "mandatory").contains(name)) {
++                return reject("unknown policy field");
++            }
++        }
++        Object minimum = fields.get("minimumBuild");
++        Object deadline = fields.get("deadline");
++        Object mandatory = fields.get("mandatory");
++        if ((minimum != null && !(minimum instanceof String && BUILD.matcher((String) minimum).matches()))
++                || (deadline != null && !(deadline instanceof String
++                        && DEADLINE.matcher((String) deadline).matches()))
++                || (mandatory != null && !(mandatory instanceof Boolean))) {
++            return reject("malformed policy");
++        }
++        return new Result(true, "verified", new Policy((String) minimum, (String) deadline,
++                Boolean.TRUE.equals(mandatory)));
++    }
++
++    private static boolean signedBy(String rawKeyBase64, byte[] data, byte[] signature) {
++        try {
++            byte[] raw = Base64.getDecoder().decode(rawKeyBase64);
++            byte[] spki = new byte[SPKI_PREFIX.length + raw.length];
++            System.arraycopy(SPKI_PREFIX, 0, spki, 0, SPKI_PREFIX.length);
++            System.arraycopy(raw, 0, spki, SPKI_PREFIX.length, raw.length);
++            PublicKey key = KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(spki));
++            Signature verifier = Signature.getInstance("Ed25519");
++            verifier.initVerify(key);
++            verifier.update(data);
++            return verifier.verify(signature);
++        } catch (GeneralSecurityException | IllegalArgumentException e) {
++            return false;
++        }
++    }
++
++    private static Result reject(String reason) {
++        return new Result(false, reason, null);
++    }
++
++    /** Strict JSON reader for the signed manifest: objects, arrays, strings, integers, booleans, null. */
++    private static final class Parser {
++        private final String text;
++        private int at;
++
++        Parser(String text) {
++            this.text = text;
++        }
++
++        Object document() {
++            Object value = value(0);
++            space();
++            if (at != text.length()) {
++                throw new IllegalArgumentException("trailing data");
++            }
++            return value;
++        }
++
++        private Object value(int depth) {
++            if (depth > 8) {
++                throw new IllegalArgumentException("too deep");
++            }
++            space();
++            if (at >= text.length()) {
++                throw new IllegalArgumentException("end of input");
++            }
++            char c = text.charAt(at);
++            if (c == '{') {
++                at++;
++                Map<String, Object> map = new LinkedHashMap<>();
++                space();
++                if (peek('}')) {
++                    return map;
++                }
++                do {
++                    space();
++                    String key = string();
++                    space();
++                    expect(':');
++                    if (map.put(key, value(depth + 1)) != null) {
++                        throw new IllegalArgumentException("duplicate key");
++                    }
++                    space();
++                } while (peek(','));
++                expect('}');
++                return map;
++            }
++            if (c == '[') {
++                at++;
++                List<Object> list = new ArrayList<>();
++                space();
++                if (peek(']')) {
++                    return list;
++                }
++                do {
++                    list.add(value(depth + 1));
++                    space();
++                } while (peek(','));
++                expect(']');
++                return list;
++            }
++            if (c == '"') {
++                return string();
++            }
++            for (String word : new String[] {"true", "false", "null"}) {
++                if (text.startsWith(word, at)) {
++                    at += word.length();
++                    return word.equals("null") ? null : Boolean.valueOf(word.equals("true"));
++                }
++            }
++            int start = at;
++            if (c == '-') {
++                at++;
++            }
++            while (at < text.length() && Character.isDigit(text.charAt(at))) {
++                at++;
++            }
++            if (at == start || (at - start > 1 && text.charAt(start) == '0')) {
++                throw new IllegalArgumentException("unsupported number");
++            }
++            return Long.parseLong(text.substring(start, at));
++        }
++
++        private String string() {
++            expect('"');
++            StringBuilder out = new StringBuilder();
++            while (at < text.length()) {
++                char c = text.charAt(at++);
++                if (c == '"') {
++                    return out.toString();
++                }
++                if (c < 0x20) {
++                    throw new IllegalArgumentException("control character");
++                }
++                if (c == '\\') {
++                    if (at >= text.length()) {
++                        break;
++                    }
++                    char e = text.charAt(at++);
++                    switch (e) {
++                        case '"': case '\\': case '/': out.append(e); break;
++                        case 'n': out.append('\n'); break;
++                        case 't': out.append('\t'); break;
++                        case 'r': out.append('\r'); break;
++                        case 'b': out.append('\b'); break;
++                        case 'f': out.append('\f'); break;
++                        case 'u':
++                            if (at + 4 > text.length()) {
++                                throw new IllegalArgumentException("short escape");
++                            }
++                            out.append((char) Integer.parseInt(text.substring(at, at + 4), 16));
++                            at += 4;
++                            break;
++                        default: throw new IllegalArgumentException("bad escape");
++                    }
++                } else {
++                    out.append(c);
++                }
++            }
++            throw new IllegalArgumentException("unterminated string");
++        }
++
++        private void space() {
++            while (at < text.length() && " \t\r\n".indexOf(text.charAt(at)) >= 0) {
++                at++;
++            }
++        }
++
++        private boolean peek(char c) {
++            if (at < text.length() && text.charAt(at) == c) {
++                at++;
++                return true;
++            }
++            return false;
++        }
++
++        private void expect(char c) {
++            if (!peek(c)) {
++                throw new IllegalArgumentException("expected " + c);
++            }
++        }
++    }
++}

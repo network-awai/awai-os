@@ -1626,6 +1626,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
       "android/desktop/pc-ab-device/patches/virtio-common-aw-mesa-drm-labels.patch",
       "android/desktop/pc-ab-device/patches/virtio-common-awai-pc-gpu-sysfs.patch",
       "android/desktop/pc-ab-device/patches/virtio-common-awai-apps.patch",
+      "android/desktop/pc-ab-device/patches/virtio-common-awai-userdata-grow.patch",
       "android/desktop/pc-ab-device/patches/launcher3-home-priority-fallback.patch",
       "android/desktop/pc-ab-device/patches/launcher3-taskbar-single-app-without-recents.patch",
       "android/desktop/pc-ab-device/patches/settings-internet-skip-keyboard.patch",
@@ -1800,6 +1801,13 @@ const AB_STANDARD_FILES = [
   "android/desktop/mainline-generic/ab/generic-init-first-stage.patch",
   "android/desktop/mainline-generic/ab/first_stage_awai_ab.h",
   "android/desktop/mainline-generic/ab/first_stage_awai_ab_persist.h",
+  // AWAI-4332: stage-build-candidate.py stages these into both profiles.
+  "android/desktop/pc-ab-device/userdata-grow/Android.bp",
+  "android/desktop/pc-ab-device/userdata-grow/awai_userdata_grow.c",
+  "android/desktop/pc-ab-device/userdata-grow/awai_userdata_grow.rc",
+  "android/desktop/pc-ab-device/userdata-grow/sepolicy/awai_userdata_grow.te",
+  "android/desktop/pc-ab-device/userdata-grow/sepolicy/file_contexts",
+  "android/desktop/pc-ab-device/userdata-grow/sepolicy/property_contexts",
 ] as const;
 
 const AB_V3_FILES = [
@@ -1817,6 +1825,13 @@ const AB_V3_FILES = [
   "android/desktop/mainline-generic/efi/boot-state-record.h",
   "android/desktop/mainline-generic/efi/boot-state-android.c",
   "android/desktop/mainline-generic/efi/boot-state-android.h",
+  // AWAI-4332: stage-build-candidate.py stages these into both profiles.
+  "android/desktop/pc-ab-device/userdata-grow/Android.bp",
+  "android/desktop/pc-ab-device/userdata-grow/awai_userdata_grow.c",
+  "android/desktop/pc-ab-device/userdata-grow/awai_userdata_grow.rc",
+  "android/desktop/pc-ab-device/userdata-grow/sepolicy/awai_userdata_grow.te",
+  "android/desktop/pc-ab-device/userdata-grow/sepolicy/file_contexts",
+  "android/desktop/pc-ab-device/userdata-grow/sepolicy/property_contexts",
 ] as const;
 
 const MAKE_TF_DISK_FILES = [

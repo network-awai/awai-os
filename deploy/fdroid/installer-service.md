@@ -116,7 +116,8 @@ python3 deploy/fdroid/stage-installer.py \
   --repository-latest-ms "$REPOSITORY_LATEST_MS" \
   --catalog-revision-floor "$CATALOG_REVISION_FLOOR"
 python3 android/desktop/mainline-generic/ab/stage-build-candidate.py \
-  stage "$LINEAGE_SRC" "$BOARD_CONFIG" --ota-layout --standard-apps --update-installer
+  stage "$LINEAGE_SRC" "$BOARD_CONFIG" --ota-layout --standard-apps --update-installer \
+  --updater-feed "$AWAI_OTA_FEED"
 ```
 
 The installer and its `INSTALL_PACKAGES` allowlist are placed on the product

@@ -19,7 +19,10 @@
 //                   --gbl ARTIFACT [--source R] [--issue KEY]
 //   plan            --kind KIND [--unit ID] [--artifact ID] [--image ID] [--param key=value ...] [--issue KEY]
 //                   [--by WHO]                                 prints the new operationId
-//   run             --operation ID --approval REF [--gate PATH/gate.mts] [--dry-run]
+//   run             --operation ID --approval REF [--gate PATH/gate.mts] [--dry-run] [--device-action-run ID]
+//                   arm-pxe-install, arm-pxe-relocate and disarm-pxe change a device's next boot: they run only for a
+//                   DeviceActionRun that device-ops.mts admitted (owner directive 2026-12-19, codex:device-ops-ontology);
+//                   use `node device-ops.mts validate|execute` instead of planning them by hand
 //   record-boot     --subject unit|vm (--unit ID | --vm-run R) --boot-index N --boot-path P --serial FILE
 //                   [--gbl ARTIFACT] [--image ID] [--issue KEY]
 //   show            [FleetUnit|EfiArtifact|FactoryImage|FleetOperation|...]   the journal's current objects
@@ -27,13 +30,17 @@
 // Operation kinds and what `run` does on the factory host (ssh alias AWAI_FLEET_HOST, default "gad"), with
 // fixed scripts and validated arguments only:
 //   arm-pxe-install    the unit's existing PXE hosts line -> "<mac>,set:installrc,<address>", dnsmasq re-reads it
+//   arm-pxe-relocate   the same line -> "<mac>,set:relocate,<address>": the next PXE start runs the userdata relocate
+//                      installer (installer-relocate-userdata.efi, AWAI-4332), which keeps /data and writes no image
 //   disarm-pxe         the same line -> "<mac>,ignore" (the unit then boots from its disk)
 //   approve-wipe       param diskGuid (and decision): adds the approval only when the fleet server's own probe of
 //                      the unit read exactly that disk GUID
 //   sync-install-steps copies the unit's fleet-server events as FleetInstallStep rows
-//   vm-boot-test       params raw, [cert], sequence (disk|pxe|swap), [label], [secs], [swapArtifact]; optional --artifact
-//                      (vm-only signed): copies raw, puts the artifact on the copy's ESP, boots it under OVMF + swtpm
-//                      once per word ("swap" puts swapArtifact there instead), removes the copy; one BootObservation per boot
+//   vm-boot-test       params raw, [cert], sequence (disk|pxe|swap|android), [label], [secs], [swapArtifact],
+//                      [targetFiles, targetSha256, vbmeta, vbmetaSha256]; optional --artifact (vm-only signed): copies raw,
+//                      writes the build onto both slots when targetFiles is given, puts the artifact on the copy's ESP,
+//                      boots it under OVMF + swtpm once per word ("swap" puts swapArtifact there instead), removes the
+//                      copy; one BootObservation per boot. An "android" boot fails without sys.boot_completed=1.
 //   gbl-build          --artifact NEW, params efiRev (awai-os commit), [profile, profileSha256]: sends the efi tree of
 //                      efiRev, stages it into the pinned GBL (stage_pinned_gbl.py), runs check_host.py and the bazel
 //                      product build as user gad, stores the EFI by SHA-256 and records the EfiArtifact
@@ -69,7 +76,7 @@ export const ONTOLOGY = "awai-7735hs-fleet";
 
 // The same values as ontology.mts, which only @osdk/maker can load; fleet-ops.test.mts checks that they agree.
 export const FLEET_OPERATION_KINDS = [
-  "arm-pxe-install", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check",
+  "arm-pxe-install", "arm-pxe-relocate", "disarm-pxe", "approve-wipe", "sync-install-steps", "vm-boot-test", "network-check",
   "gbl-build", "vm-sign", "vm-uefi-keys-test", "vm-live-iso-check", "vm-misc-recovery-test", "vm-installer-test",
   ...BUILDER_OPERATION_KINDS,
 ] as const;
@@ -98,7 +105,7 @@ const RE = {
   guid: /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/,
   ipv4: /^(\d{1,3}\.){3}\d{1,3}$/,
   hostPath: /^\/home\/gad\/github\/workspaces\/[A-Za-z0-9._/-]+$/,
-  sequence: /^(disk|pxe|swap)( (disk|pxe|swap)){0,7}$/,
+  sequence: /^(disk|pxe|swap|android)( (disk|pxe|swap|android)){0,7}$/,
   rev: /^[0-9a-f]{40}$/,
   label: /^[a-z0-9-]{1,32}$/,
   text: /^[^\n\r]{0,500}$/,
@@ -137,9 +144,29 @@ const PRIMARY: Record<string, [string, string]> = {
   "apply-fleet-operation-transition": ["FleetOperationTransition", "transitionId"],
   "record-fleet-install-step": ["FleetInstallStep", "stepId"],
   "record-boot-observation": ["BootObservation", "observationId"],
+  // awai-device-ops (device-ops-ontology.mts, codex:device-ops-ontology): mirrored to that ontology.
+  "register-device": ["Device", "deviceId"],
+  "update-device": ["Device", "deviceId"],
+  "record-control-path": ["ControlPath", "pathId"],
+  "update-control-path": ["ControlPath", "pathId"],
+  "record-human-step": ["HumanStep", "stepId"],
+  "advance-human-step": ["HumanStep", "stepId"],
+  "record-device-action-run": ["DeviceActionRun", "runId"],
+  "complete-device-action-run": ["DeviceActionRun", "runId"],
+  "record-test-credential": ["TestCredential", "credentialRef"],
 };
 const CREATES = new Set(["register-fleet-unit", "record-efi-artifact", "record-factory-image", "plan-fleet-operation",
-  "apply-fleet-operation-transition", "record-fleet-install-step", "record-boot-observation"]);
+  "apply-fleet-operation-transition", "record-fleet-install-step", "record-boot-observation",
+  "register-device", "record-control-path", "record-human-step", "record-device-action-run", "record-test-credential"]);
+/** The ontology whose Actions these are (device-ops-ontology.mts). */
+export const DEVICE_OPS_ONTOLOGY = "awai-device-ops";
+const DEVICE_OPS_ACTIONS = new Set(["register-device", "update-device", "record-control-path", "update-control-path",
+  "record-human-step", "advance-human-step", "record-device-action-run", "complete-device-action-run", "record-test-credential"]);
+/**
+ * Fleet operation kinds that change a device's next boot. Owner directive 2026-12-19: they run only for a
+ * DeviceActionRun admitted by device-ops.mts (VALIDATE_AND_EXECUTE with its control-path and human-step checks).
+ */
+export const DEVICE_GUARDED_KINDS = ["arm-pxe-install", "arm-pxe-relocate", "disarm-pxe"] as const;
 
 export class Journal {
   readonly file: string;
@@ -165,7 +192,11 @@ export class Journal {
 }
 
 function apply(store: Map<string, Map<string, Record<string, unknown>>>, action: string, params: Record<string, unknown>) {
-  const [type, key] = PRIMARY[action];
+  // A row written by a newer executor (an action this build does not know) is kept in the journal and left out of
+  // the fold, so an older reader never fails on a journal shared with a newer writer.
+  const primary = PRIMARY[action];
+  if (!primary) return;
+  const [type, key] = primary;
   const table = store.get(type) ?? new Map();
   store.set(type, table);
   const id = String(params[key === "transitionId" ? "transitionId" : key]);
@@ -188,7 +219,10 @@ function apply(store: Map<string, Map<string, Record<string, unknown>>>, action:
 export type Writer = { journal: Journal; mirror: (action: string, params: Record<string, unknown>) => Promise<string> };
 
 /** Modify actions take the object's primary key as objectToModifyParameter. */
-const MODIFY_KEY: Record<string, string> = { "update-fleet-unit": "unitId", "record-efi-signing": "artifactId" };
+const MODIFY_KEY: Record<string, string> = {
+  "update-fleet-unit": "unitId", "record-efi-signing": "artifactId",
+  "update-device": "deviceId", "update-control-path": "pathId", "advance-human-step": "stepId", "complete-device-action-run": "runId",
+};
 
 /** The journal's parameters as the ontology's action expects them. */
 export function osdkParams(action: string, params: Record<string, unknown>): Record<string, unknown> {
@@ -199,7 +233,7 @@ export function osdkParams(action: string, params: Record<string, unknown>): Rec
 }
 
 export async function osdkMirror(action: string, params: Record<string, unknown>): Promise<string> {
-  const route = await osdkRoute(ONTOLOGY);
+  const route = await osdkRoute(DEVICE_OPS_ACTIONS.has(action) ? DEVICE_OPS_ONTOLOGY : ONTOLOGY);
   if (route.route !== "osdk") return `local:${route.reason}`;
   const outcome = await applyActionChecked(route.client, { type: "action", apiName: action }, osdkParams(action, params));
   console.error(summarizeOutcome(outcome));
@@ -291,8 +325,9 @@ import json, os, re, shutil, signal, sys, time
 a = json.load(sys.stdin)
 hosts, mac, line = a["hosts"], a["mac"], a["line"]
 assert re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac)
-assert re.fullmatch(re.escape(mac) + r"(,set:installrc,(\d{1,3}\.){3}\d{1,3}|,ignore)", line)
-unit = osdk.FleetUnit(unit_id=a["unitId"], pxe_state="ignore" if line.endswith(",ignore") else "installrc")
+tagged = re.fullmatch(re.escape(mac) + r"(?:,set:(installrc|relocate),(?:\d{1,3}\.){3}\d{1,3}|,ignore)", line)
+assert tagged
+unit = osdk.FleetUnit(unit_id=a["unitId"], pxe_state=tagged.group(1) or "ignore")
 problems = validated("update_fleet_unit", object_to_modify_parameter=unit.unit_id, pxe_state=unit.pxe_state)
 if problems:
     print(json.dumps({"ok": False, "error": "AWAI_OSDK_INVALID", "problems": problems})); sys.exit(0)
@@ -388,7 +423,7 @@ import json, os, pwd, re, subprocess, sys
 a = json.load(sys.stdin)
 w = a["workdir"]
 assert re.fullmatch(r"/home/gad/github/workspaces/claude/awai-fleet-ops/op-[0-9-]+-[0-9a-f]{8}", w)
-assert re.fullmatch(r"awai-fleet-op-[0-9a-f]{12}", a["unit"]) and a["user"] in ("root", "gad")
+assert re.fullmatch(r"awai-fleet-op-[0-9a-f]{12}", a["unit"]) and a["user"] in ("root", "gad", "gad-cvd")
 store = "/home/gad/github/workspaces/claude/awai-fleet-ops/efi"
 os.makedirs(w, exist_ok=True); os.makedirs(store, exist_ok=True)
 step, given, result = os.path.join(w, "step.py"), os.path.join(w, "input.json"), os.path.join(w, "result.json")
@@ -396,13 +431,18 @@ open(step, "w").write(a["program"])
 json.dump(dict(a["input"], workdir=w, store=store), open(given, "w"))
 if os.path.exists(result): os.remove(result)
 cmd = ["systemd-run", "--unit=" + a["unit"], "--collect", "--wait", "--quiet", "--property=WorkingDirectory=" + w]
-if a["user"] == "gad":
+if a["user"] in ("gad", "gad-cvd"):
     user = pwd.getpwnam("gad")
     for top in (w, store):
         os.chown(top, user.pw_uid, user.pw_gid)
     for root, dirs, files in os.walk(w):
         for name in dirs + files: os.lchown(os.path.join(root, name), user.pw_uid, user.pw_gid)
     cmd += ["--uid=gad", "--gid=gad", "--setenv=HOME=/home/gad", "--setenv=PATH=/home/gad/.cargo/bin:/usr/local/bin:/usr/bin:/bin"]
+    if a["user"] == "gad-cvd":
+        # Cuttlefish's host check needs these groups; this unit gets them, the gad account is not changed.
+        # and its own /var/tmp/cvd: another session's instance database is neither read nor written.
+        cvdtmp = os.path.join(w, "cvdtmp"); os.makedirs(cvdtmp, exist_ok=True); os.chown(cvdtmp, user.pw_uid, user.pw_gid)
+        cmd += ["--property=SupplementaryGroups=kvm render cvdnetwork video", "--property=BindPaths=" + cvdtmp + ":/var/tmp/cvd"]
 done = subprocess.run(cmd + ["/usr/bin/python3", "-I", step, given, result], capture_output=True, text=True)
 out = json.load(open(result)) if os.path.exists(result) else {"ok": False, "error": "the step wrote no result", "stderr": done.stderr[-2000:]}
 out["unitRc"] = done.returncode
@@ -484,10 +524,15 @@ finish({"ok": True, "signedSha256": digest, "signedBytes": len(data), "efiSignin
  *   disk  the NVMe is the only boot option
  *   pxe   a virtio-net PXE option comes first on a restricted network with no boot file, as the 7735HS's shipped order
  *   swap  no boot: the swap EFI replaces EFI/BOOT/BOOTX64.EFI and AWAI-NVME-V4.EFI on the copy's ESP
+ *   android  the NVMe only, with virtio-vga-gl at the 7735HS iGPU PCI path so the vendor graphics HALs start as on the
+ *         unit; guest memory is scanned every 60 s and the boot passes only when init processed sys.boot_completed=1
+ *         (BOOT_COMPLETED, BOOT_SECONDS and any system_server BOOT_FAILURE lines; AWAI-4332)
+ * With "compose", a target-files ZIP and its signed product vbmeta (both pinned by SHA-256) are written to both
+ * slots of the copy first (super from build_super_image, boot, vendor_boot, vbmeta; each write read back).
  * Prints "== N-kind", the GBL/AVB/kernel lines and GBL_STARTS per boot; the copy is always removed.
  */
 export const VM_STEP = String.raw`
-import hashlib, json, os, re, subprocess, sys
+import hashlib, json, os, re, socket, struct, subprocess, sys, time, zipfile
 a = json.load(open(sys.argv[1])); result = sys.argv[2]
 AGENT = "/home/gad/github/workspaces/codex/awai-3064-mainline-real-build/.agent-output"
 TOOLS = AGENT + "/awai-3612-gbl-normal-backend.owgjkj2A/swtpm-deps/tools"
@@ -500,6 +545,110 @@ os.chdir(a["workdir"])
 lines = []
 def run(argv):
     return subprocess.run(argv, env=env, check=True, capture_output=True, text=True).stdout
+OTA_TOOLS = AGENT + "/dev-ota-native-1796280975.Kq895owe/tools"
+# The vendor policy labels sysfs_gpu only at the 7735HS iGPU path 0000:00:08.1/0000:05:00.0. Anywhere else
+# hardware_detect cannot read the card, picks composer.empty and SurfaceFlinger dies, so no build ever reaches
+# boot_completed. Four root ports before 00:08.1 give its bus number 05 (AWAI-4332).
+ANDROID_GPU = ["-device", "pcie-root-port,id=rp1,bus=pcie.0,addr=0x2.0x0,multifunction=on,chassis=1",
+               "-device", "pcie-root-port,id=rp2,bus=pcie.0,addr=0x2.0x1,chassis=2",
+               "-device", "pcie-root-port,id=rp3,bus=pcie.0,addr=0x2.0x2,chassis=3",
+               "-device", "pcie-root-port,id=rp4,bus=pcie.0,addr=0x8.0x0,multifunction=on,chassis=4",
+               "-device", "pcie-root-port,id=rp5,bus=pcie.0,addr=0x8.0x1,chassis=5",
+               "-device", "virtio-vga-gl,bus=rp5,addr=0x0", "-display", "egl-headless,rendernode=/dev/dri/renderD128"]
+BOOTED = re.compile(rb"processing action \(sys\.boot_completed=1")
+FAILURES = re.compile(rb"privileged permissions not in privileged permission allowlist: \{[^}\x00\n]{1,300}\}|"
+                      rb"\*\*\* FATAL EXCEPTION IN SYSTEM PROCESS: [^\x00\n]{1,80}")
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 24), b""): h.update(chunk)
+    return h.hexdigest()
+def gpt(path):
+    """name -> (first LBA, sectors) from the primary GPT of a 512-byte-sector disk image."""
+    with open(path, "rb") as d:
+        d.seek(512); header = d.read(92)
+        assert header[:8] == b"EFI PART", "disk has no GPT"
+        start, count, size = struct.unpack_from("<QII", header, 72)
+        d.seek(start * 512); table = d.read(count * size)
+    parts = {}
+    for i in range(count):
+        e = table[i * size:(i + 1) * size]
+        if e[:16] == bytes(16): continue
+        first, last = struct.unpack_from("<QQ", e, 32)
+        parts[e[56:128].decode("utf-16-le").split(chr(0))[0]] = (first, last - first + 1)
+    return parts
+def compose(c):
+    """Write a build (target-files ZIP and signed product vbmeta, both pinned by SHA-256) onto both slots of the copy."""
+    assert sha256_file(c["targetFiles"]) == c["targetSha256"], "target-files digest"
+    assert sha256_file(c["vbmeta"]) == c["vbmetaSha256"], "vbmeta digest"
+    with zipfile.ZipFile(c["targetFiles"]) as z:
+        for name in ("boot", "vendor_boot"):
+            with z.open("IMAGES/%s.img" % name) as src, open(name + ".img", "wb") as dst:
+                for chunk in iter(lambda: src.read(1 << 24), b""): dst.write(chunk)
+    tools = dict(env, PATH=OTA_TOOLS + "/bin:" + env["PATH"], LD_LIBRARY_PATH=OTA_TOOLS + "/lib64", TMPDIR=a["workdir"])
+    subprocess.run(["build_super_image", c["targetFiles"], "super.img"], env=tools, check=True, capture_output=True)
+    parts = gpt("disk.raw")
+    writes = [("super", "super.img")] + [(p + s, p + ".img") for p in ("vendor_boot", "boot") for s in ("_a", "_b")] + \
+             [("vbmeta" + s, c["vbmeta"]) for s in ("_a", "_b")]
+    with open("disk.raw", "r+b") as d:
+        for part, image in writes:
+            assert part in parts, "the disk has no partition " + part
+            first, sectors = parts[part]; size = os.path.getsize(image)
+            assert size <= sectors * 512, image + " is larger than " + part
+            d.seek(first * 512)
+            with open(image, "rb") as src:
+                for chunk in iter(lambda: src.read(1 << 24), b""): d.write(chunk)
+            d.flush(); os.fsync(d.fileno()); d.seek(first * 512); h = hashlib.sha256(); left = size
+            while left:
+                chunk = d.read(min(1 << 24, left)); h.update(chunk); left -= len(chunk)
+            assert h.hexdigest() == sha256_file(image), "readback of " + part
+    for f in ("super.img", "boot.img", "vendor_boot.img"): os.remove(f)
+    lines.append("COMPOSED target-files %s vbmeta %s" % (c["targetSha256"], c["vbmetaSha256"]))
+class Qmp:
+    def __init__(self, path):
+        for _ in range(100):
+            try:
+                self.s = socket.socket(socket.AF_UNIX); self.s.connect(path); break
+            except OSError: time.sleep(0.2)
+        self.f = self.s.makefile("rw"); self.f.readline(); self.cmd("qmp_capabilities")
+    def cmd(self, name, **args):
+        self.f.write(json.dumps({"execute": name, "arguments": args} if args else {"execute": name}) + chr(10)); self.f.flush()
+        while True:
+            reply = json.loads(self.f.readline())
+            if "return" in reply or "error" in reply: return reply
+def scan(qmp, name):
+    """Search guest memory for init's boot_completed action and system_server's fatal lines; the dump is deleted."""
+    dump = os.path.join(a["workdir"], "mem-" + name + ".elf")
+    qmp.cmd("dump-guest-memory", paging=False, protocol="file:" + dump)
+    booted, failures, tail = False, set(), b""
+    try:
+        with open(dump, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 26), b""):
+                window = tail + chunk
+                booted = booted or bool(BOOTED.search(window))
+                failures.update(m.group(0)[:300].decode("latin-1") for m in FAILURES.finditer(window))
+                tail = window[-4096:]
+    finally:
+        os.remove(dump)
+    return booted, sorted(failures)
+def android_boot(qemu, name):
+    """Boot until init processes sys.boot_completed=1 (memory scanned every 60 s) or the time limit."""
+    qmp_path = os.path.join(a["workdir"], "qmp-" + name + ".sock")
+    qemu = qemu + ["-qmp", "unix:" + qmp_path + ",server=on,wait=off"]
+    start = time.time(); booted, failures = False, []
+    with open("qemu-" + name + ".log", "w") as log:
+        proc = subprocess.Popen(qemu, env=env, stdout=log, stderr=subprocess.STDOUT)
+        time.sleep(3)
+        qmp = Qmp(qmp_path)
+        try:
+            while proc.poll() is None and time.time() - start < int(a["secs"]) and not booted:
+                time.sleep(60)
+                if proc.poll() is None: booted, failures = scan(qmp, name)
+        finally:
+            if proc.poll() is None: qmp.cmd("quit")
+            proc.wait(timeout=60)
+    out = ["BOOT_COMPLETED=" + ("yes" if booted else "no"), "BOOT_SECONDS=%d" % int(time.time() - start)]
+    return out + ["BOOT_FAILURE=" + f for f in failures]
 def place(digest):
     data = open(os.path.join(a["store"], digest + ".efi"), "rb").read()
     assert hashlib.sha256(data).hexdigest() == digest, "store file digest"
@@ -527,13 +676,15 @@ try:
     run([ENROLL + "/usr/bin/virt-fw-vars", "--input", "/usr/share/OVMF/OVMF_VARS_4M.fd", "--output", "vars.fd",
          "--set-pk", owner, "k.crt", "--add-kek", owner, "k.crt", "--add-db", owner, a["cert"], "--secure-boot"])
     run(["cp", "--sparse=always", a["raw"], "disk.raw"])
+    if a.get("compose"): compose(a["compose"])
     if a.get("efi"): place(a["efi"])
     os.makedirs("tpm", exist_ok=True)
     for n, kind in enumerate(a["sequence"].split(), 1):
         name = "%d-%s" % (n, kind)
         if kind == "swap":
             lines.append("== " + name); place(a["swapEfi"]); continue
-        net = [] if kind == "disk" else ["-netdev", "user,id=n0,restrict=on", "-device", "virtio-net-pci,netdev=n0,bootindex=0"]
+        net = ["-netdev", "user,id=n0,restrict=on", "-device", "virtio-net-pci,netdev=n0,bootindex=0"] if kind == "pxe" else []
+        gpu = ANDROID_GPU if kind == "android" else ["-device", "virtio-vga", "-display", "none"]
         run(["swtpm", "socket", "--tpm2", "--tpmstate", "dir=tpm", "--ctrl", "type=unixio,path=tpm.sock", "--pid", "file=tpm.pid", "--daemon"])
         serial = "serial-" + name + ".log"
         qemu = ["qemu-system-x86_64", "-nodefaults", "-machine", "q35,accel=kvm,smm=on", "-cpu", "host", "-smp", "4", "-m", "6144",
@@ -544,21 +695,27 @@ try:
                 "-drive", "if=none,id=disk,format=raw,file=disk.raw",
                 "-device", "nvme,id=awai,serial=LAB-PRODUCT,addr=0x6,bootindex=1",
                 "-device", "nvme-ns,drive=disk,bus=awai,nsid=1,eui64=0x9c84c9aa4d619cbf", *net,
-                "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd", "-device", "virtio-vga",
+                "-object", "rng-random,id=rnd,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rnd", *gpu,
                 "-chardev", "socket,id=ctpm,path=tpm.sock", "-tpmdev", "emulator,id=tpm0,chardev=ctpm", "-device", "tpm-tis,tpmdev=tpm0",
-                "-display", "none", "-no-reboot", "-serial", "file:" + serial]
-        with open("qemu-" + name + ".log", "w") as log:
-            try: subprocess.run(qemu, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=int(a["secs"]))
-            except subprocess.TimeoutExpired: pass
+                "-no-reboot", "-serial", "file:" + serial]
+        android = []
+        if kind == "android":
+            android = android_boot(qemu, name)
+        else:
+            with open("qemu-" + name + ".log", "w") as log:
+                try: subprocess.run(qemu, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=int(a["secs"]))
+                except subprocess.TimeoutExpired: pass
         subprocess.run(["swtpm_ioctl", "--unix", "tpm.sock", "-s"], env=env, capture_output=True)
         text = open(serial, "rb").read().decode("utf-8", "replace").replace("\r", "") if os.path.exists(serial) else ""
         lines.append("== " + name)
         lines.extend(line[:150] for line in text.split("\n") if MARKERS.search(line))
         lines.append("GBL_STARTS=%d" % text.count("Generic Bootloader (GBL)"))
-except (subprocess.CalledProcessError, AssertionError, OSError) as failure:
+        lines.extend(android)
+except (subprocess.CalledProcessError, AssertionError, OSError, KeyError, zipfile.BadZipFile) as failure:
     ok, error = False, (str(failure) + " " + str(getattr(failure, "stderr", "") or ""))[-2000:]
 finally:
-    if os.path.exists("disk.raw"): os.remove("disk.raw")
+    for leftover in ("disk.raw", "super.img", "boot.img", "vendor_boot.img"):
+        if os.path.exists(leftover): os.remove(leftover)
 log = os.path.join(a["workdir"], a["label"] + ".log")
 open(log, "w").write("\n".join(lines) + "\n")
 json.dump({"ok": ok, "error": error, "output": "\n".join(lines), "log": log}, open(result, "w"))
@@ -1026,7 +1183,7 @@ export function gitInstallerTree(rev: string): Buffer {
 }
 
 /** Program, input, user and unit name for one hosted step of an operation. */
-export function hostedInput(operationId: string, program: string, user: "root" | "gad", input: Record<string, unknown>) {
+export function hostedInput(operationId: string, program: string, user: "root" | "gad" | "gad-cvd", input: Record<string, unknown>) {
   return { program, user, input, workdir: `${OPS_ROOT}/${operationId}`, unit: `awai-fleet-op-${sha256(operationId).slice(0, 12)}` };
 }
 
@@ -1083,7 +1240,7 @@ export type ParsedBoot = { bootIndex: number; bootKind: string; lines: string[] 
 export function splitVmBoots(output: string): ParsedBoot[] {
   const boots: ParsedBoot[] = [];
   for (const line of output.split("\n")) {
-    const header = /^== (\d+)-(disk|pxe|swap)$/.exec(line.trim());
+    const header = /^== (\d+)-(disk|pxe|swap|android)$/.exec(line.trim());
     if (header) boots.push({ bootIndex: Number(header[1]), bootKind: header[2], lines: [] });
     else if (boots.length) boots[boots.length - 1].lines.push(line);
   }
@@ -1101,9 +1258,16 @@ export function parseBoot(lines: string[]) {
   const providersRegistered = /AWAI_EFI_BOOT_PROVIDERS=REGISTERED/.test(text);
   const returnedToFirmware = /AWAI_EFI_RETURN_TO_FIRMWARE/.test(text);
   const starts = pick(/GBL_STARTS=(\d+)/);
-  const summary = refusal ? `refused ${refusal}` : kernelHandoff ? `kernel handoff, AVB ${avbColor || "unknown"}` : "no GBL outcome";
+  // An "android" boot (AWAI-4332): did init process sys.boot_completed=1, after how long, and what stopped it.
+  const completed = pick(/^BOOT_COMPLETED=(yes|no)$/m);
+  const seconds = pick(/^BOOT_SECONDS=(\d+)$/m);
+  const failure = pick(/^BOOT_FAILURE=(.+)$/m);
+  const base = refusal ? `refused ${refusal}` : kernelHandoff ? `kernel handoff, AVB ${avbColor || "unknown"}` : "no GBL outcome";
+  const summary = completed === undefined ? base
+    : `${base}; ${completed === "yes" ? `boot_completed in ≤${seconds}s` : `NO boot_completed in ${seconds}s${failure ? `: ${failure.slice(0, 160)}` : ""}`}`;
   return {
     summary: tpmCommissioned ? `commissioned; ${summary}` : summary,
+    ...(completed !== undefined ? { bootCompleted: completed === "yes", bootSeconds: Number(seconds ?? 0), bootFailure: failure ?? "" } : {}),
     refusal, avbColor, kernelHandoff, tpmCommissioned, providersRegistered, returnedToFirmware,
     ...(starts !== undefined ? { gblStarts: Number(starts) } : {}),
     pcr4Sha256: pick(/AWAI_EFI_TPM2_PCR4_SHA256=([0-9a-f]{64})/),
@@ -1116,6 +1280,8 @@ export function parseBoot(lines: string[]) {
 
 export type RunContext = {
   writer: Writer; runner: HostRunner; gate?: Gate; dryRun?: boolean;
+  /** The admitted DeviceActionRun a DEVICE_GUARDED_KINDS operation runs for (device-ops.mts). */
+  deviceActionRunId?: string;
   efiTree?: (rev: string) => Buffer; installerTree?: (rev: string) => Buffer;
   loadFiles?: (relPaths: readonly string[], rev?: string) => { files: Record<string, string>; filesSha256: Record<string, string> };
 };
@@ -1190,10 +1356,12 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
   const unitId = op.unitId ? need(String(op.unitId), RE.id, "unitId") : undefined;
   switch (op.kind) {
     case "arm-pxe-install":
+    case "arm-pxe-relocate":
     case "disarm-pxe": {
       const unit = unitOf(ctx.writer, unitId!);
       const mac = need(String(unit.wiredMac ?? ""), RE.mac, "the unit's wiredMac");
-      const line = op.kind === "disarm-pxe" ? `${mac},ignore` : `${mac},set:installrc,${need(String(unit.pxeAddress ?? ""), RE.ipv4, "the unit's pxeAddress")}`;
+      const tag = op.kind === "arm-pxe-relocate" ? "relocate" : "installrc";
+      const line = op.kind === "disarm-pxe" ? `${mac},ignore` : `${mac},set:${tag},${need(String(unit.pxeAddress ?? ""), RE.ipv4, "the unit's pxeAddress")}`;
       const result = ctx.runner(PXE_PROGRAM, { hosts: PXE_HOSTS, mac, line, unitId }, 60_000);
       if (result.ok) {
         const typed = typedRow(result, "fleetUnit", { unitId });
@@ -1232,11 +1400,17 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
       const swapEfi = sequence.split(" ").includes("swap") ? vmSigned(ctx.writer, need(params.swapArtifact, RE.id, "param swapArtifact")) : undefined;
       if (swapEfi && !efi) throw new FleetError("INVALID_ARGUMENT", "a swap needs --artifact for the first boots");
       const runId = String(op.operationId);
+      // A build to boot (AWAI-4332): its target-files ZIP and signed product vbmeta go onto both slots of the copy.
+      const compose = params.targetFiles === undefined ? undefined : {
+        targetFiles: need(params.targetFiles, RE.hostPath, "param targetFiles"), targetSha256: need(params.targetSha256, RE.sha256, "param targetSha256"),
+        vbmeta: need(params.vbmeta, RE.hostPath, "param vbmeta"), vbmetaSha256: need(params.vbmetaSha256, RE.sha256, "param vbmetaSha256"),
+      };
+      const kinds = sequence.split(" ");
+      if (kinds.includes("android") && !compose) throw new FleetError("INVALID_ARGUMENT", "an android boot needs targetFiles, targetSha256, vbmeta and vbmetaSha256");
       const result = ctx.runner(HOSTED_PROGRAM, hostedInput(runId, VM_STEP, "root",
-        { raw, cert, sequence, label, efi, swapEfi, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")) }), 6 * 3600_000);
+        { raw, cert, sequence, label, efi, swapEfi, compose, secs: Number(need(params.secs ?? "420", /^\d{2,4}$/, "param secs")) }), 6 * 3600_000);
       const output = String(result.output ?? "");
       const boots = splitVmBoots(output);
-      const kinds = sequence.split(" ");
       for (const boot of boots.filter((b) => b.bootKind !== "swap")) {
         const parsed = parseBoot(boot.lines);
         const swapped = boots.some((b) => b.bootKind === "swap" && b.bootIndex < boot.bootIndex);
@@ -1245,9 +1419,11 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
           bootPath: boot.bootKind === "pxe" ? "pxe-ipv4,pxe-ipv6,disk" : "disk", gblArtifactId: swapped ? params.swapArtifact : op.artifactId,
           imageId: op.imageId, source: "vm-serial", evidenceRef: String(result.log ?? ""), evidenceSha256: sha256(boot.lines.join("\n")),
           observedAt: new Date().toISOString(), operationId: op.operationId, issueKey: op.issueKey, ...parsed,
+          ...(compose ? { targetFilesSha256: compose.targetSha256 } : {}),
         });
       }
-      const complete = boots.length === kinds.length;
+      // Every android boot must reach sys.boot_completed; an AVB-green kernel handoff is not a boot (AWAI-4332).
+      const complete = boots.length === kinds.length && boots.filter((b) => b.bootKind === "android").every((b) => parseBoot(b.lines).bootCompleted === true);
       const summary = boots.filter((b) => b.bootKind !== "swap").map((b) => `${b.bootIndex}-${b.bootKind}: ${parseBoot(b.lines).summary}`).join("; ");
       return { ok: Boolean(result.ok) && complete, summary: (result.error ? `${result.error}; ` : "") + (summary || "no boots"), evidence: output };
     }
@@ -1365,12 +1541,28 @@ async function execute(ctx: RunContext, op: Record<string, unknown>): Promise<{ 
   }
 }
 
+/**
+ * A PXE operation that changes a device's next boot runs only for a DeviceActionRun of device-ops.mts that was
+ * admitted for VALIDATE_AND_EXECUTE (decision allow-execute, state executing) and planned exactly this operation.
+ */
+function deviceActionRefusal(ctx: RunContext, operationId: string): void {
+  if (!ctx.deviceActionRunId) {
+    throw new FleetError("DEVICE_ACTION_REQUIRED", "this operation changes a device's next boot: run it through device-ops.mts (validate, then execute)");
+  }
+  const run = ctx.writer.journal.objects().get("DeviceActionRun")?.get(ctx.deviceActionRunId);
+  if (!run) throw new FleetError("DEVICE_ACTION_REQUIRED", `DeviceActionRun ${ctx.deviceActionRunId} is not recorded`);
+  if (run.decision !== "allow-execute" || run.mode !== "VALIDATE_AND_EXECUTE" || run.state !== "executing" || run.fleetOperationId !== operationId) {
+    throw new FleetError("DEVICE_ACTION_REQUIRED", `DeviceActionRun ${ctx.deviceActionRunId} does not admit ${operationId}`);
+  }
+}
+
 /** admitted -> running -> done|failed, under a gate admission. A refusal before admission moves it to refused. */
 export async function runOperation(ctx: RunContext, operationId: string, approvalRef: string) {
   need(approvalRef, RE.text, "--approval");
   const op = ctx.writer.journal.objects().get("FleetOperation")?.get(operationId);
   if (!op) throw new FleetError("NOT_FOUND", `FleetOperation ${operationId}`);
   if (op.state !== "planned") throw new FleetError("NOT_PLANNED", `${operationId} is ${op.state}`);
+  if ((DEVICE_GUARDED_KINDS as readonly string[]).includes(String(op.kind))) deviceActionRefusal(ctx, operationId);
   if (ctx.dryRun) return { operationId, state: "planned", summary: `dry run: would admit and run ${op.kind}` };
   if (!ctx.gate) throw new FleetError("GATE_REQUIRED", "run needs --gate (bot-execution gate.mts)");
   let admission: { admissionId: string; leaseId?: string };
@@ -1418,7 +1610,7 @@ function parseArgs(argv: string[]) {
 const UNIT_FIELDS: Array<[string, string, RegExp]> = [
   ["fleet", "fleetId", RE.id], ["smbios-uuid", "smbiosUuid", /^[0-9A-Fa-f-]{36}$/], ["disk-eui", "diskEui", /^[A-Za-z0-9.:_-]{1,80}$/],
   ["disk-model", "diskModel", RE.text], ["lan", "lanAddress", /^[0-9./]{7,18}$/], ["pxe-address", "pxeAddress", RE.ipv4],
-  ["keys", "secureBootKeys", /^(setup-mode|product-v1|product-v1\+db-v2|other)$/], ["pxe-state", "pxeState", /^(none|enroll|dbappend|installrc|ignore)$/],
+  ["keys", "secureBootKeys", /^(setup-mode|product-v1|product-v1\+db-v2|other)$/], ["pxe-state", "pxeState", /^(none|enroll|dbappend|installrc|relocate|ignore)$/],
   ["boot-order", "bootOrder", RE.text], ["notes", "notes", RE.text], ["image", "installedImageId", RE.id],
 ];
 
@@ -1471,7 +1663,8 @@ export async function main(argv: string[], deps: { writer?: Writer; runner?: Hos
     }
     case "run": {
       const gatePath = flags.gate ?? process.env.AWAI_FLEET_GATE;
-      return runOperation({ writer, runner: deps.runner ?? sshRunner(), gate: deps.gate ?? (gatePath ? gateCli(gatePath) : undefined), dryRun: Boolean(flags["dry-run"]) },
+      return runOperation({ writer, runner: deps.runner ?? sshRunner(), gate: deps.gate ?? (gatePath ? gateCli(gatePath) : undefined), dryRun: Boolean(flags["dry-run"]),
+        deviceActionRunId: opt(flags["device-action-run"], RE.id, "--device-action-run") },
         need(flags.operation, /^op-[0-9-]+-[0-9a-f]{8}$/, "--operation"), need(flags.approval, RE.text, "--approval"));
     }
     case "record-boot": {

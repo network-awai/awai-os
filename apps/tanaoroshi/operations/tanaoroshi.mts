@@ -7,6 +7,8 @@ import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import * as domain from "../src/domain.js";
 import { buildScreen } from "./screen.mts";
+import * as dc from "../supervisor/consumers.mts";
+import * as placement from "../supervisor/placement.mts";
 
 export const app = { appId: "network.itonami.tanaoroshi", title: "Tanaoroshi", version: "0.1.0",
   description: "Inventory of disks: where every file and directory came from, and the evidence. Stays on this device." };
@@ -105,6 +107,16 @@ export const operations = [
   { ...read, name: "volumes", title: "ディスクの棚卸しを見る", input: obj({}) },
   { ...read, name: "supervise", title: "worktree と空き容量の状態を見る", input: obj({}) },
   { ...read, name: "activity", title: "Mac の CPU・メモリ・ディスク・ネットワーク・エネルギーを見る", input: obj({}) },
+  // Placement and disk-consumer rules (codex:folder-worktree-ontology): callers use these instead of ad-hoc scripts. All read
+  // only; creating or removing a worktree runs only through supervisor/placement.mts create --execute and supervisor.mts finish --execute.
+  { ...read, name: "zones", title: "フォルダーの置き場所の規則を見る", input: obj({}) },
+  { ...read, name: "placement", title: "パスの置き場所を判定する", input: obj({ host: text(80), path: text(4096), kind: text(40) }, ["path"]) },
+  { ...read, name: "placement-report", title: "worktree とフォルダーの配置を見る", input: obj({}) },
+  { ...read, name: "create-worktree", title: "新しい worktree を作れるか確かめる（VALIDATE_ONLY）",
+    input: obj({ host: text(80), org: text(80), repo: text(100), branch: text(200), agent: text(80), task: text(80) }, ["org", "repo", "branch", "agent", "task"]) },
+  { ...read, name: "finish-check", title: "worktree を片付けられるか見る", input: obj({ path: text(4096) }, ["path"]) },
+  { ...read, name: "classify-consumer", title: "ディスクを使うものの種類と置き場所を見る", input: obj({ host: text(80), path: text(4096) }, ["path"]) },
+  { ...read, name: "decide-consumer", title: "ディスクを使うものの判定を見る", input: obj({ id: text(4200) }, ["id"]) },
   { ...read, name: "list", title: "フォルダーの中を見る", input: obj({ volume: text(200), path: text(4096) }, ["volume"]) },
   { ...read, name: "why", title: "来歴を調べる", input: obj({ volume: text(200), path: text(4096) }, ["volume", "path"]) },
   { ...read, name: "find", title: "名前で探す", input: obj({ volume: text(200), name: text(200) }, ["volume", "name"]) },
@@ -135,6 +147,8 @@ export function call(name: string, a: any): { text: string; structured: any } {
     return { text: [`制約: ${r.plan.constraint ? NAMES[r.plan.constraint] : "なし"}（${r.at}）`, `CPU: 空き ${r.cpu.free === null ? "不明" : domain.percent(r.cpu.free)}。使用の多い順に ${top("cpu")}`,
       `メモリ: ${top("memory")}`, `ディスク: ${top("disk")}`, `ネットワーク: ${top("network")}`].join("\n"), structured: { reading: r } };
   }
+  const placed = placementCall(name, a);
+  if (placed) return placed;
   const v = volume(a?.volume);
   if (name === "list") {
     const { row, path } = lookup(v, a.path);
@@ -172,4 +186,50 @@ export function call(name: string, a: any): { text: string; structured: any } {
     return { text: `書き足しました: ${basename(path)}`, structured: why(v, path) };
   }
   return fail("unknown-operation", `unknown operation ${name}`);
+}
+
+const supervisorFile = (n: string) => { const f = join(home(), "supervisor", n); return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null; };
+/** The placement and consumer operations. null when the name is not one of them. */
+function placementCall(name: string, a: any): { text: string; structured: any } | null {
+  if (name === "zones") {
+    const zones = placement.FOLDER_ZONES.map(placement.zoneRow);
+    return { text: zones.map((z) => `${z.zoneId}\t${z.status}\t${z.rootPattern}`).join("\n"), structured: { zones, limits: placement.LIMITS } };
+  }
+  if (name === "placement") {
+    const p = placement.classifyPlacement(String(a.host ?? "mac"), String(a.path), a.kind as placement.PlacementKind | undefined);
+    return { text: `${p.path}: ${p.zoneId}（${p.verdict}）${p.reason}`, structured: p };
+  }
+  if (name === "placement-report") {
+    const r = supervisorFile("placement.json");
+    if (!r) return { text: "まだ配置を調べていません（node supervisor/placement.mts report）。", structured: { report: null } };
+    const { items, ...report } = r;
+    return { text: [`worktree ${report.worktrees.counted} 件（${report.worktrees.level}）`, ...Object.entries(report.counts).flatMap(([h, z]: any) => Object.entries(z).map(([id, c]: any) => `${h} ${id}: worktree ${c.worktrees}, フォルダー ${c.folders}`)), `移す候補 ${report.migrate.length} 件`].join("\n"), structured: { report } };
+  }
+  if (name === "create-worktree") {
+    // The plan only: VALIDATE_ONLY. Facts come from the last supervisor reading; an old or missing one fails closed.
+    const r = supervisorFile("latest.json"), fresh = r && Date.now() - Date.parse(r.at) < 30 * 60000, host = String(a.host ?? "mac");
+    const facts = { home: homedir(), worktrees: fresh ? r.levels?.worktrees?.count ?? null : null, freeGiB: fresh ? r.disks?.find((d: any) => d.id === (host === "gad" ? "gad" : "mac"))?.freeGiB ?? null : null,
+      exists: false, at: new Date().toISOString() };
+    const plan = placement.planCreateWorktree({ host, org: String(a.org), repo: String(a.repo), branch: String(a.branch), agent: String(a.agent), task: String(a.task) }, facts, "VALIDATE_ONLY");
+    if (!plan.valid) return { text: `作れません: ${plan.failures.join("、")}`, structured: plan };
+    if (host !== "gad" && existsSync(plan.path)) return { text: `作れません: path-exists: ${plan.path}`, structured: { ...plan, valid: false, failures: [`path-exists: ${plan.path}`] } };
+    return { text: `作れます: ${plan.path}${plan.warnings.length ? `（${plan.warnings.join("、")}）` : ""}`, structured: plan };
+  }
+  if (name === "finish-check") {
+    const r = supervisorFile("latest.json"), path = String(a.path).replace(homedir(), "~");
+    const q = (r?.queue ?? []).find((x: any) => x.path === path) ?? (r?.heldFor ?? []).find((x: any) => x.path === path) ?? null;
+    return { text: q ? `${q.path}: ${q.stage}${q.hold ? `（${q.hold}）` : ""}。片付けは node supervisor/supervisor.mts finish <path> で確かめ直してから --execute。` : "最新の測定にこの worktree はありません。",
+      structured: { entry: q, at: r?.at ?? null, zone: placement.classifyPlacement("mac", String(a.path), "worktree") } };
+  }
+  if (name === "classify-consumer") {
+    const host = String(a.host ?? "mac"), path = String(a.path), c = dc.classify(path);
+    const out = { ...c, zone: dc.zoneOf({ kind: c.kind, path, host }), placement: placement.classifyPlacement(host, path) };
+    return { text: `${path}: ${c.kind}、${out.zone}${c.protectedBy ? `（${c.protectedBy}）` : ""}`, structured: out };
+  }
+  if (name === "decide-consumer") {
+    const s = supervisorFile("consumers.json"), c = s?.consumers?.find((x: any) => x.id === String(a.id));
+    if (!c) return { text: "最新の採点にありません（node supervisor/supervisor.mts score）。", structured: { consumer: null } };
+    return { text: `${c.id}: ${c.decision?.action ?? "unknown"}（${c.decision?.rule ?? ""}: ${c.decision?.reason ?? ""}）`, structured: { consumer: c, at: s.at } };
+  }
+  return null;
 }

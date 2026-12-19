@@ -592,6 +592,7 @@ class PcAbDeviceAppliersTest(unittest.TestCase):
             p / "virtio-common-awai-pc.patch",
             p / "virtio-common-awai-pc-gpu-sysfs.patch",
             p / "virtio-common-awai-apps.patch",
+            p / "virtio-common-awai-userdata-grow.patch",
             p / fstab_patch_name,
         ]
         init_git_repo(root / "device/virt/virtio-common", virtio_base_patches)

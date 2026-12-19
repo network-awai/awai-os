@@ -51,22 +51,11 @@ endpoint is accepted as a substitute.
 ## Build and checks
 
 ```bash
-python3 android/provider-host/build.py
-mkdir -p .agent-output/provider-host/test-classes
-javac --release 8 -encoding UTF-8 -d .agent-output/provider-host/test-classes \
-  android/provider-host/src/network/awai/providerhost/ProviderHostConfig.java \
-  android/provider-host/src/network/awai/providerhost/ProviderHostPorts.java \
-  android/provider-host/src/network/awai/providerhost/ProviderMailboxTransport.java \
-  android/provider-host/src/network/awai/providerhost/MurakumoLocalInference.java \
-  android/provider-host/test/HostAdapterTest.java
-java -cp .agent-output/provider-host/test-classes network.awai.providerhost.HostAdapterTest
-python3 -m unittest -v android/provider-host/test/contract_test.py
-python3 -m unittest -v dapps/sanka/test/android_bridge_contract_test.py
-cd dapps/sanka
-nbb -cp src:host:test/host test/host/host_test.cljs
-nbb -cp src:host:test/host test/host/bridge_test.cljs
-nbb -cp src:host:test/host test/host/provider_test.cljs
-nbb -cp src:host:test/host test/host/adapter_test.cljs
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action provider-host-build
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+# javac + java HostAdapterTest, the two contract unittests, then the four nbb host tests in dapps/sanka
+node android/desktop/pc-ab-device/osdk/build-ops.mts function run-tests \
+  --param suite=provider-host
 ```
 
 The build script uses installed SDK build tools and signs a debug APK under

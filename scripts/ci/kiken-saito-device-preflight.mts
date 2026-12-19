@@ -295,7 +295,7 @@ export function parseBuildIdentity(text: string, pkg: string): ApkBuildIdentity 
   try {
     record = JSON.parse(text) as Record<string, unknown>;
   } catch {
-    return { detail: "build record is not JSON (APK built before item 1301 or not by android/build.py)" };
+    return { detail: "build record is not JSON (APK built before item 1301 or not by the Android build, build.py)" };
   }
   if (record === null || typeof record !== "object") return { detail: "build record is not an object" };
   if (record.schema !== BUILD_IDENTITY_SCHEMA) return { detail: `build record schema ${String(record.schema)}` };

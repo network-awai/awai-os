@@ -4,7 +4,7 @@
   gui.py [--work-dir DIR] [--media-dir DIR]
 
 It renders controller.Controller.view() and forwards events. The install itself runs in the detached core.py worker, so
-closing or killing this process never stops a write; start.sh starts it again and it shows the true state.
+closing or killing this process never stops a write; the launcher starts it again and it shows the true state.
 Proportions follow design/installer-rev2.png (the revised Figma board): one unit u = min(W/1280, H/720) (compact layout: W/800, H/600) for the monitor that is really there
 (the primary monitor's geometry, never the virtual screen), then reduced until the measured natural height fits. Everything sits
 inside a safe area (3% on every side: TVs and portable monitors overscan); backgrounds still reach the edges.

@@ -79,6 +79,9 @@ def verify_manifest(manifest, signature, filename, sha256, size):
     if result.returncode:
         raise ValueError("OTA release manifest signature or format verification failed")
     verified = json.loads(result.stdout)
+    # codex:rehearsal-signing (item 1341): a rehearsal build never goes on a feed, pilot or customer.
+    if verified.get("rehearsal") is not False:
+        raise ValueError("the release manifest is marked as a rehearsal build; rehearsal builds are never published")
     if verified.get("files") != {filename: {"bytes": size, "sha256": sha256}}:
         raise ValueError("signed OTA manifest differs from the ZIP name, size or signing-record digest")
     # AWAI-4294: the offer carries the exact signed manifest and its signature for the device to verify.
@@ -251,5 +254,20 @@ def main():
     print(DEPLOY)
 
 
+def run_guard():
+    """Run only inside the sign-publish publish-index Action (item 1336): run-guard.mts checks the executing
+    run's receipt, this file's SHA-256 and these arguments, and the program exits 64 otherwise."""
+    import os
+    import sys
+    guard = Path(__file__).resolve().parents[3] / "android/desktop/pc-ab-device/osdk/run-guard.mts"
+    try:
+        code = subprocess.run([os.environ.get("AWAI_OSDK_NODE", "node"), str(guard), "check", "--program", "deploy/ota-feed/scripts/publish-index.py", "--file", __file__, "--", *sys.argv[1:]]).returncode
+    except OSError:
+        code = 64
+    if code != 0:
+        sys.exit(64)
+
+
 if __name__ == "__main__":
+    run_guard()
     main()

@@ -55,7 +55,8 @@ test('PC manifest verification requires authentic metadata and matching image by
   assert.deepEqual(JSON.parse(verifiedOta.stdout).files, {
     'candidate.zip': {bytes:3, sha256:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'},
   });
-  assert.equal(JSON.parse(verifiedOta.stdout).policy, null);
+  // AWAI-4295: every OTA manifest signs its restart window; without a policy file it is the normal one.
+  assert.deepEqual(JSON.parse(verifiedOta.stdout).policy, {deferHours: 168});
 });
 
 test('historical derived manifest still verifies with the existing public key', () => {
@@ -109,14 +110,14 @@ test('OTA manifest signs an optional update policy and returns the signed bytes 
   const made = cli('make-ota', zip, revision, manifest, policy);
   assert.equal(made.status, 0, made.stderr);
   const bytes = await readFile(manifest);
-  assert.deepEqual(JSON.parse(bytes).policy, {minimumBuild: '1796450130', deadline: '2027-01-31T00:00:00Z', mandatory: true});
+  assert.deepEqual(JSON.parse(bytes).policy, {minimumBuild: '1796450130', deadline: '2027-01-31T00:00:00Z', mandatory: true, deferHours: 72});
   const pair = generateKeyPairSync('ed25519');
   await writeFile(key, pair.publicKey.export({format: 'der', type: 'spki'}).subarray(-32).toString('base64'));
   await writeFile(signature, sign(null, bytes, pair.privateKey).toString('base64'));
   const verified = cli('verify-ota', manifest, signature, key);
   assert.equal(verified.status, 0, verified.stderr);
   const out = JSON.parse(verified.stdout);
-  assert.deepEqual(out.policy, {minimumBuild: '1796450130', deadline: '2027-01-31T00:00:00Z', mandatory: true});
+  assert.deepEqual(out.policy, {minimumBuild: '1796450130', deadline: '2027-01-31T00:00:00Z', mandatory: true, deferHours: 72});
   assert.equal(Buffer.from(out.manifest, 'base64').toString(), bytes.toString());
   assert.equal(out.signature, (await readFile(signature, 'utf8')).trim());
 
@@ -126,11 +127,30 @@ test('OTA manifest signs an optional update policy and returns the signed bytes 
     [{deadline: '2027-02-30T00:00:00Z'}, /deadline/],
     [{mandatory: 'yes'}, /mandatory/],
     [{forceReboot: true}, /unknown policy field/],
+    [{deferHours: 0}, /deferHours/],
+    [{deferHours: 721}, /deferHours/],
+    [{deferHours: 1.5}, /deferHours/],
+    [{deferHours: '72'}, /deferHours/],
     [{}, /empty policy/],
   ]) {
     await writeFile(policy, JSON.stringify(bad));
     assert.match(cli('make-ota', zip, revision, join(folder, `bad-${Math.random()}.json`), policy).stderr, message);
   }
+});
+
+test('a signed deferHours from the policy file is kept (AWAI-4295)', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'awai-ota-defer-'));
+  t.after(() => rm(folder, {recursive:true, force:true}));
+  const zip = join(folder, 'test.zip');
+  const policy = join(folder, 'policy.json');
+  const manifest = join(folder, 'ota-manifest.json');
+  await writeFile(zip, 'abc');
+  await writeFile(policy, JSON.stringify({mandatory: true, deferHours: 24}));
+  const made = cli('make-ota', zip, revision, manifest, policy);
+  assert.equal(made.status, 0, made.stderr);
+  assert.deepEqual(JSON.parse(await readFile(manifest, 'utf8')).policy, {mandatory: true, deferHours: 24});
+  const window = JSON.parse(await readFile(new URL('./ota-restart-window.json', import.meta.url), 'utf8'));
+  assert.deepEqual(window, {normalDeferHours: 168, importantDeferHours: 72});
 });
 
 test('installer manifests authenticate the device and exact ISO bytes', async t => {

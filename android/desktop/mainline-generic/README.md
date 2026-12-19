@@ -5,18 +5,20 @@ in an isolated source checkout for the 7735HS. Apply the Launcher3 taskbar
 default and the Awai SetupWizard changes before building the Generic x86_64
 development target.
 
+Each patch is a profile of the `apply-source-patches` Action (codex:osdk-build); the `apply-*.py`
+scripts are its implementation and are not run directly. Validate, then execute with the receipt:
+
 ```sh
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-taskbar-default.py "$LINEAGE_SRC"
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-setupwizard-welcome.py "$LINEAGE_SRC"
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-graphics-mapper-labels.py "$LINEAGE_SRC"
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-swcodec-seccomp.py "$LINEAGE_SRC"
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-wifi-sta-overlay.py "$LINEAGE_SRC"
-python3 /path/to/awai-os/android/desktop/mainline-generic/apply-gralloc-keep-stdio.py "$LINEAGE_SRC"
-cd "$LINEAGE_SRC"
-source build/envsetup.sh
-lunch lineage_Generic_x86_64-userdebug
-m Launcher3QuickStep LineageSetupWizard
+for p in taskbar-default setupwizard-welcome graphics-mapper-labels swcodec-seccomp wifi-sta-overlay gralloc-keep-stdio; do
+  node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action apply-source-patches --param profile=$p --param srcRoot="$LINEAGE_SRC"
+  node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+done
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action source-build --param source="$LINEAGE_SRC" --param product=lineage_Generic_x86_64 --param variant=userdebug
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
+
+`source-build` runs Soong (`target-files-package otatools`) on the build host; a module-only build such as
+`m Launcher3QuickStep LineageSetupWizard` is part of that build.
 
 Build the image from that same checkout so the rebuilt Launcher3 is included.
 Launcher3's **Always show Taskbar** preference starts enabled for profiles
@@ -58,8 +60,8 @@ device check is still to be done; it needs a new image.
 The navigation uses the agent-first sidebar and separate workspace pattern in
 [Orca's renderer](https://github.com/stablyai/orca/tree/5dc5548b4570b276f231d81fbb51f8f7a066e40d/src/renderer/src/components/bots).
 
-To opt into this pilot, run `python3 ./apply-itonami-launcher.py "$LINEAGE_SRC"`
-from this directory before building `Launcher3QuickStep`. The script
+To opt into this pilot, run the `apply-source-patches` Action with `--param profile=itonami-launcher`
+(`build-ops.mts`, as above) before building `Launcher3QuickStep`. The script
 expects the same pinned Generic device and Launcher3 sources as the taskbar
 default patch. It applies the Quickstep UI and label while preserving the
 package ID and Home role routing. The script also applies
@@ -139,7 +141,7 @@ ZIP_ENTRY SHA256` pair for each APK to the existing `verify-target-files`
 command. For example:
 
 ```sh
-python3 android/desktop/pc-ab-device/updater-feed.py verify-target-files \
+node android/desktop/pc-ab-device/osdk/sign-publish.mts function script --spec updater-feed.verify-target-files -- \
     "$SIGNED_TARGET_FILES" "$AWAI_OTA_FEED" \
     --sha256 "$SIGNED_TARGET_FILES_SHA256" --device "$GENERIC_OTA_DEVICE" \
     --avb-public-key "$AVB_PUBLIC_KEY_PEM" \
@@ -167,8 +169,8 @@ Check that the configuration evaluates, from the repository root with Nix
 2.36 or newer and flakes enabled. Neither command fetches Android sources:
 
 ```sh
-nix flake check --no-build ./android/desktop/mainline-generic/robotnix
-nix eval --json ./android/desktop/mainline-generic/robotnix#summary
+node android/desktop/pc-ab-device/osdk/build-ops.mts function robotnix-flake-check
+node android/desktop/pc-ab-device/osdk/build-ops.mts function robotnix-summary
 ```
 
 The flake also builds the GBL EFI backend profiles from the
@@ -179,7 +181,7 @@ of them. The check `efi-profiles-golden` builds them and compares each with
 profile has no golden or a golden has no profile. This needs only Python:
 
 ```sh
-nix build ./android/desktop/mainline-generic/robotnix#checks.x86_64-linux.efi-profiles-golden
+node android/desktop/pc-ab-device/osdk/build-ops.mts function robotnix-efi-profiles-golden
 ```
 
 `summary` has one entry per configuration. It lists the product and its

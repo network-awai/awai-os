@@ -4,6 +4,8 @@
 
 次の作業は NVMe から起動する A/B ベースの導入。RAM Live のデータは検証用で、移行先への復元は不要。NVMe の既存 GPT と内容は、実ディスクを読み取ってから判断する。現時点で NVMe への書き込み、A/B の冷間起動、実機 OTA は未実施。[現行作業と実機証跡](https://linear.app/kotobalabs/issue/AWAI-3064)
 
+> **2026-12-18 の状態（この文書の後に進んだこと）。** 実機は NVMe の A/B（スロット `_a` と `_b`）、製品鍵、検証起動 green、locked、user ビルドで動いている。OTA は 2026-12-06 の 1796450118 → 1796450119 から何度も適用し、2026-12-18 には署名の検査、電源断からの復旧、起動しない版からの自動の戻りを実機で確かめた（[AWAI-4296](https://linear.app/kotobalabs/issue/AWAI-4296)）。下の表と手順は 2026-12-03 の RAM Live の記録で、今の実機の状態ではない。
+
 ## 実機で詰まった箇所
 
 | 症状 | 確認したこと | 次の切り分け |
@@ -14,18 +16,10 @@
 | RAM Live から NVMe を探しても見えない | PCI で NVMe コントローラーを列挙。ドライバーのバインドとブロックデバイスの列挙は無し。モジュールは vendor 側にあったが、通常の ADB shell と `ro.debuggable=0` では読み込めなかった | NVMe ドライバーありの救援環境で `lsblk` と GPT を読み取り専用で取得。既存の [LAN Live 診断](../netboot/README.md) はローカルディスクが見えると停止する設計 |
 | HTTPS で OTA の応答があるが適用できない | 7735HS の Android TLS trust で pilot フィードは HTTP 200、対象の配信は 0 件。稼働中は `ro.build.ab_update=false`、スロット未設定、Verified Boot は orange、fingerprint は test-keys | 経路疎通、署名検証、受理、スロット切替を別々に記録。正式 OTA 検証は署名済み NVMe A/B ベース起動後に行う |
 
-実機識別と診断は認証済みの同一 `adb -s "$SERIAL"` で実施する。別端末も接続されるため、未指定の `adb shell` は使わない。認証情報やペア設定コードは記録に含めない。
+実機識別と診断は認証済みの同一シリアルで、OSDK の読み取り Function `nvme-handoff-readback` から実施する。別端末も接続されるため、シリアル未指定の操作はしない。`--device` は device-ops に登録済みの端末で、その adb 経路が 30 分以内にそのシリアルで確認済みであること。Function は `adb devices -l`、`getprop`（fingerprint、ab_update、slot_suffix、verifiedbootstate、service.adb.tcp.port）、`ip addr show dev eth0`、`/proc/partitions`、`/proc/mounts` を固定の引数で読む。認証情報やペア設定コードは記録に含めない。
 
 ```sh
-adb devices -l
-adb -s "$SERIAL" shell getprop ro.build.fingerprint
-adb -s "$SERIAL" shell getprop ro.build.ab_update
-adb -s "$SERIAL" shell getprop ro.boot.slot_suffix
-adb -s "$SERIAL" shell getprop ro.boot.verifiedbootstate
-adb -s "$SERIAL" shell getprop service.adb.tcp.port
-adb -s "$SERIAL" shell ip addr show dev eth0
-adb -s "$SERIAL" shell cat /proc/partitions
-adb -s "$SERIAL" shell 'grep -E " /(data|metadata) " /proc/mounts'
+node android/desktop/pc-ab-device/osdk/device-procedures.mts function nvme-handoff-readback --serial "$SERIAL" --device 7735hs-609cbf
 ```
 
 ## 書き込みと検証の再開順

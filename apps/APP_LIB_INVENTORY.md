@@ -8,7 +8,8 @@ default is device-dark-mode follow (`uiMode`); no app locks the system theme.
 The shell theme mapping (dark → dark, Asa → light, Hiru → light) lives in
 `SystemBarAppearance.isLightForShellTheme`.
 
-Gates: `python3 scripts/check-system-bars.py` (fails if direct bar-color
+Gates: `node android/desktop/pc-ab-device/osdk/gates.mts ci system-bars` runs
+`scripts/check-system-bars.py` (fails if direct bar-color
 logic remains outside the library, or an app is not wired to it) and
 `python3 packages/awai-system-bars/test/run_tests.py` (38 unit tests).
 
@@ -107,7 +108,7 @@ Notes per app:
 - `python3 packages/awai-system-bars/test/run_tests.py` — 38 unit tests
   (light/dark outputs, icon-contrast flip, uiMode + shell-theme mapping,
   accent override). All pass; no emulator, no device.
-- `python3 scripts/check-system-bars.py` — duplication gate (negative
+- `scripts/check-system-bars.py`, through `gates.mts ci system-bars` — duplication gate (negative
   control verified: injecting `setStatusBarColor` into x402 fails the gate),
   per-app wiring checks, per-app theme-match checks (page `--bg` == lib
   canonical backgrounds; palette/shell constants re-asserted).

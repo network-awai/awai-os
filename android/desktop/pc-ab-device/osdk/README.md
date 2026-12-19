@@ -5,8 +5,140 @@
 ```bash
 pnpm install
 pnpm compile                      # ontology.mts -> ontology.json
-ONTOLOGY_OSDK_MODE=off pnpm test
+export ONTOLOGY_OSDK_MODE=off
+pnpm test
 ```
+
+## Device operations only through Actions and Functions (codex:device-ops-ontology)
+
+Owner directive 2026-12-19: device debug steps, commands and operations run only through Ontology SDK Actions and Functions. The canonical rule is `com-junkawasaki/west-manifest` `docs/process-cycle/ontology/device-operations-policy.mts`. `device-ops-ontology.mts` (`awai-device-ops`) holds `Device`, `ControlPath`, `HumanStep` and `DeviceActionRun`; `device-ops.mts` is its executor.
+
+```bash
+node device-ops.mts seed                                           # device-ops.json facts (serial as sha256 only)
+node device-ops.mts function control-paths-available --device 7735hs-609cbf
+node device-ops.mts validate --action relocate-userdata --device 7735hs-609cbf --issue AWAI-4332   # VALIDATE_ONLY
+node device-ops.mts execute --run RUN_ID --receipt DIGEST --approval REF --gate PATH/gate.mts         # VALIDATE_AND_EXECUTE
+node device-ops.mts human-next --run RUN_ID                         # the one step to tell the owner, or the signal awaited
+```
+
+- Actions: `arm-pxe-relocate`, `disarm-pxe`, `reboot-device`, `relocate-userdata`, `readback-device`, `trigger-ota-check`, `adb-connect`. Validation checks a fresh (30 min) readback, `update_engine` idle where it matters, the OTA window for `trigger-ota-check`, and a confirmed control path. Execute needs the receipt digest of the validate run; any change of facts or plan needs a new validate run.
+- An Action that removes the agent's last control path (for example the Ethernet plug of `relocate-userdata`, which stops Wireless debugging on a user build) carries the `HumanStep` that restores it; without one it is refused.
+- `arm-pxe-install`, `arm-pxe-relocate` and `disarm-pxe` in `fleet-ops.mts run` now need `--device-action-run` naming a `DeviceActionRun` admitted for exactly that operation (`DEVICE_ACTION_REQUIRED` otherwise).
+- `human-next` shows one step at a time. A step completes only on its own signal observed after it was shown: `dhcp-lease` (fleet dnsmasq lease, read only), `fleet-server-event` (events.jsonl, by event time), `adb-mdns` (the adb-tls service whose serial hashes to the device's `serialSha256`). For the relocate, the cable stays in until the fleet server reports `done`; the TFTP load is not a completion signal.
+- Functions: `device-state`, `control-paths-available`, `fleet-server-events`, `ship-os-assess`.
+- `readback-device` reads the build, slot, verified boot state, user 0 state, the block device behind `by-name/userdata` and `df -k /data`. The shell cannot read a partition's start and size on a user build (`/sys/block` and `/proc/partitions` are denied), so the p13 range comes from the fleet server's `userdata-relocated-<last LBA>` event and the grown `/data` size. It also records `otaWindow`, which is closed from 23:20 to 01:20 UTC, 1 hour either side of the scheduled daily check.
+- `update_engine` has no shell-readable status on a user build. `sys.awai.update_engine.status` is used when the Updater publishes it. Otherwise the status is derived and `updateEngineSource` says so (`indirect:...`). It is `UPDATE_STATUS_IDLE` only when the Updater runs no foreground service and has posted no notification other than its "new updates" notice. Its screen alone starts UpdaterService outside the foreground, which does not count. Download, install and "restart to finish" each post a notification. Anything else is `unknown`, and Actions that need an idle update_engine fail closed.
+- `trigger-ota-check` force-runs the Updater's own periodic `UpdatesCheckWorker` job once, as a hand-started run (`cmd jobscheduler run -f`). Download, install and restart then follow the same unattended path as the daily run. The job id comes from WorkManager's diagnostics broadcast. Exactly one enqueued periodic check job must exist, otherwise the action is refused, and the follow-up work is never forced. The action needs user 0 `RUNNING_UNLOCKED`, because the Updater keeps its schedule in credential-encrypted storage and has no job before the first unlock after a boot.
+  On 138 (2026-12-19) WorkManager answered the forced run with "Delaying execution ... before schedule": a periodic work is not run before its schedule, so the action now reads the WorkManager log after the run and fails in that case.
+- `updater-install --expect-bytes N` is a hand-started install through the Updater's own screen. It wakes the screen and is refused while the keyguard shows. It opens `UpdatesActivity`, presses **Check for updates**, opens **See N more** and opens every row. For each row it reads the shown size ("Update size: 1.3 GB", formatShortFileSize) and opens the row's overflow menu only to read where the row comes from: a feed offer lists **View on … Downloads**, a local import lists **Delete**. BACK closes the menu. It installs only when exactly one row is a feed offer whose shown size fits `N` within the displayed precision. Otherwise it fails closed with the screen texts. Then it presses the Updater's **OK**, waits for "Update pending reboot" and presses the Updater's **Reboot**. It matches the Updater's English and Japanese strings and never presses Delete, Cancel, Pause or a menu item. It fails on an install or check error and stops after 24 taps. It needs user 0 unlocked, an idle update_engine and the OTA window, and plans the Wireless debugging step for after the restart. `updater-jobs` also reports each Updater job's earliest run time.
+
+- Comet Q (`comet.mts`, GL-RMQ1 at `glkvm.local`, wired to `7735hs-609cbf`): keyboard reliable, mouse `usb_touch` with an offset (never used), ATX not wired. Backend: `kvm-pilot-keychain.py` (Keychain credentials, no 1Password, no MCP HID gate; output with credential-shaped text is withheld). Functions `comet-info` (kvmd hid / atx events; records the `comet-hid` observation) and `comet-snapshot`; Actions `comet-wake`, `comet-key`, `comet-type`, validated for target, procedure and allowlist (`COMET_PROCEDURES`), each with a snapshot before and after in its receipt (recorded as unavailable when the GL encoder gives no frame, for example while the display sleeps).
+- Procedures built from those Actions: `unlock-device` (wake, Space, the test PIN by `TestCredential` reference `7735hs-609cbf.test-pin`, Enter; one PIN attempt; completion `user-state` = `RUNNING_UNLOCKED` over Wi-Fi adb) and `enable-wireless-debugging` (does nothing when adb mDNS already lists the serial and only runs `adb-connect`; otherwise wakes and asks for keyboard navigation under the procedure). Functions `user-state` (`dumpsys user`) and `adb-mdns` (endpoint for the serial, compared by SHA-256). Function `boot-reports` lists the newest reports the unit sent to the feed Worker's `POST /v1/report` (`BOOT_REPORTS` KV, `boot/<unit>/<receivedAt>`, read with `wrangler kv key list/get --remote`; `--limit N`, default 5). A report is an unauthenticated claim of the unit, read after an unattended restart before adb is back (AWAI-4332).
+- `unlock-device` prefers the adb control path whenever Wi-Fi or wired adb is confirmed (`--via adb|comet` overrides): Function `window-state` (`dumpsys window`) must show the keyguard, then child Actions `adb-key` `KEYCODE_WAKEUP` (the PIN is not sent unless the screen is then on with the keyguard showing), `adb-key` `KEYCODE_MENU`, `adb-type` with the `TestCredential` reference, `adb-key` `KEYCODE_ENTER`. `adb-key` accepts only the keycodes in `ADB_PROCEDURES`; `adb-type` accepts only a credential reference (no free text), and each records `window-state` before and after.
+- Comet keys and text are sent only after a live frame (`comet-key` / `comet-type` fail with nothing sent when the before-snapshot has no frame; only `comet-wake` may be sent blind). `comet-snapshot` goes through the launcher's read-only `warm-snapshot` mode, which holds a kvmd stream client open while the frame is read so GL's on-demand encoder is running; a missing HDMI signal is reported as the reason. When GL encodes H.264 at the target's resolution (1920x1080 on the 7735HS, kvm_pilot #107) the JPEG snapshot fails with `SnapshotFormatError`, and the Function falls back to the launcher's read-only `h264-snapshot` mode: kvmd's `/api/media/ws` H.264 from the first key frame with its SPS, decoded to one JPEG by ffmpeg on the Mac. No HID input is sent and no Comet setting changes.
+
+## OSDK coverage (item 1336, codex:osdk-coverage)
+
+`osdk-coverage.mts` is a read-only Function that measures, per area, how much of Awai OS development is
+reachable solely through an OSDK Action or Function. It reads the source tree and runs nothing.
+
+```sh
+node maturity.mts osdk-coverage                    # per-area numbers
+node maturity.mts osdk-coverage --items            # and every uncovered path with the reason
+node maturity.mts osdk-coverage --objects          # OsdkCoverageArea / OsdkCoverageItem objects
+node maturity.mts osdk-coverage --check osdk-coverage-baseline.json
+```
+
+- Denominators. `script-wrapping`: every operation script under `android/` (each `.sh`, a `.py` with a
+  `__main__` block, a `.mjs` that reads `process.argv`; tests and libraries excluded). `decisions-gates`:
+  every `.awai/ci.json` step and `.github/workflows` run command, and scripts named as gates. `signing`,
+  `ota-publish`, `device-ops` and `build-rc`: operation scripts and the command lines in shell code blocks
+  of `android/**/*.md` and `docs/**/*runbook*.md`, each in one area (`AREA_BASIS` has the exact rule).
+- Covered. A script counts when an Action module (an osdk `.mts` with `VALIDATE_ONLY`, or one it imports)
+  names it and no doc block, CI step, workflow or non-test program outside osdk/ invokes it directly; a
+  script called only by covered scripts counts as part of their Action. A runbook or CI command counts when
+  it enters through an osdk program, an osdk package script or the osdk workdir.
+- CI. The `osdk-coverage` step of `.awai/ci.json` fails when any area falls below
+  `osdk-coverage-baseline.json`, and holds an area at 0.95 once its baseline reaches it. Setting
+  `enforceTarget: true` holds every area at 0.95. After covering more, raise the baseline with
+  `--write-baseline osdk-coverage-baseline.json`; it keeps `enforceTarget`.
+
+## Build and RC Actions (build-ops.mts)
+
+`build-ops.mts` (ontology `awai-build-ops`, `build-ops-ontology.mts`; scope codex:osdk-build, item 1336) is the
+only way to run the build and RC path: source staging and patching, the Soong build on gad (agent workspaces or
+the Extreme scratch mounts `/mnt/awai-*`), the RC target-files derivation, `add_img_to_target_files`, disk and
+factory image composition, QEMU / Cuttlefish boot checks, installer UKI and USB builds, and the device-file
+generators. Every Action is VALIDATE_ONLY first (a `BuildActionRun` with a receipt digest over the action, the run,
+the parameters, the implementation digests and the policy version), then VALIDATE_AND_EXECUTE with that receipt
+within 30 minutes and an approval reference; the run ends with an evidence SHA-256.
+
+```sh
+node build-ops.mts actions                                   # the Actions, their parameters and what each replaces
+node build-ops.mts validate --action stage-target-files --param previousTargetFiles=/home/gad/github/workspaces/... \
+  --param previousSha256=... --param tree=/home/gad/github/workspaces/.../rc-tree --param incremental=1796450141 \
+  --param replacements='[{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/github/workspaces/.../X.apk","sha256":"..."}]'
+node build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
+node build-ops.mts function coverage                         # before/after of every .py / .sh under pc-ab-device
+```
+
+- Implementations. A hosted Action (`source-build`, `stage-build-candidate`, `stage-target-files`,
+  `add-img-to-target-files`, `cuttlefish-boot-check`, `rebuild-uki`, `build-installer-usb`) sends a fixed Python
+  step, and for repo code a `git archive` of a pinned 40-character `repoRev` checked by SHA-256, to the build host
+  through fleet-ops' `HOSTED_PROGRAM` (transient systemd unit, no shell). A fleet Action (`make-tf-disk`,
+  `compose-rc-factory`, `qemu-boot-check`, `installer-vm-check`, `apply-source-patches`, ...) plans and runs the
+  fleet-ops kind of the same name. A local Action (`gen-device-json`, `gen-installer-autorun`, `gen-efi-profile`,
+  `axml-home-priority`, `pc-firmware-prepare`) runs one repo script with `python3 -I` and validated arguments.
+- Recipes (`build-recipes.mts`) are the README command blocks of the build area as Actions and Functions:
+  app builders (Store / Home builds are the `sign-publish.mts` spec `store.build`), Lineage source sync, the EFI
+  pieces, the Awai VM launcher, `awai-pc-install` on an image file; a signing argument is refused. Each is a fixed list of argv steps with `{param}` values and an `args` JSON array of plain
+  arguments, run in order without a shell; the receipt binds the steps and the SHA-256 of every repo file they
+  name. `function run-tests --param suite=NAME` runs one named test suite (`pc-ab-device`, `installer`,
+  `provider-host`, `android-domain`, ...).
+- `build-installer-usb` checks that every on-device installer file (`INSTALLER_PAYLOAD`: `start.sh`, `gui.py`,
+  `core.py`, ...) is in the shipped tree and records its SHA-256; the unit runs them from the medium.
+- Refused: any parameter that names key material (`op://`, `.pk8`, keystores) or a block device, an Updater feed
+  outside `https://ota.awai.network/v1/pc/pilot/`, an unknown parameter, `..` in a path, and an execute whose
+  receipt is stale (parameters, script or pinned tree changed) or older than 30 minutes. Nothing here signs,
+  publishes or touches a device: signing stays with the delegated signer (ledger, STOP file and limits
+  unchanged), device operations with `device-ops.mts`.
+- `build-scripts.json` classifies every `.py` / `.sh` under `android/desktop/pc-ab-device` (action, function,
+  fleet operation, shipped helper, on-device payload, generated, test, retired, other scope) with how it was reached
+  before 2026-12-19; `build-ops.test.mts` fails when a new script is not listed or a doc runs a wrapped script
+  directly. `kvm/con.py` is retired (removed).
+- History: `--history DIR` or `AWAI_BUILD_HISTORY`; fleet Actions also need `AWAI_FLEET_HISTORY`.
+
+## Gates: every check through one Action (item 1336, decisions-gates)
+
+`gates.mts` holds every CI gate, verifier and audit program as a gate with a fixed program list.
+`.awai/ci.json` steps and the GitHub workflows call `node gates.mts ci <gate>`; runbooks call a verifier
+with `plan`, then `run` with the receipt digest `plan` printed:
+
+```sh
+node gates.mts list
+node gates.mts plan verify-pc-image -- /absolute/path/candidate.iso         # VALIDATE_ONLY: argv and program digests
+node gates.mts run verify-pc-image --receipt <receiptDigest> -- /absolute/path/candidate.iso   # VALIDATE_AND_EXECUTE
+node gates.mts ci bengoshi                                                  # both phases, fixed gates only
+```
+
+- No shell: each step runs with execFile semantics. A verifier passes its own arguments after `--`;
+  a `ci` gate takes none, and named parameters must match the gate's pattern.
+- The receipt binds the gate, the resolved argv and the SHA-256 of each program, so a changed program
+  or other arguments need a new `plan`. Receipts go to stderr (`--ledger FILE` appends them as JSONL).
+- Payload gates (`persistence-*-initrd`) are programs that run inside a device initrd. The host never
+  runs them; `plan` reports their digests for the image that carries them.
+- `runsOn` says where a gate can run. Gates for a Nix, KVM or Android SDK host run on demand there;
+  GitHub Actions is disabled for this repository, so the workflows only record the same gate calls.
+
+## Host operations (host-ops.mts, item 1336, script-wrapping)
+
+`host-ops.mts` reaches the operator programs of the persistence and PXE install route
+(`android/desktop/persistence`), the LAN netboot, and a few repository and SDK tools that no other
+module owns, with the same engine as `gates.mts`: `plan <op> -- <program arguments>` (VALIDATE_ONLY,
+receipt over the argv and the program digests), then `run <op> --receipt <digest> -- <same arguments>`.
+`list` shows each operation, whether it is an action or a read-only verifier, and where it runs. The
+initrd programs (`netboot/init.sh`, `init-install.sh`, `stream-boot-log.sh`) are payload operations:
+the host never runs them, and `plan` reports their digests.
 
 ## How a change is made
 
@@ -28,7 +160,7 @@ ONTOLOGY_OSDK_MODE=off pnpm test
 | `disarm-pxe` | the same line becomes `<mac>,ignore` |
 | `approve-wipe` | adds a wipe approval only when the fleet server's own probe of the unit read exactly the given disk GUID |
 | `sync-install-steps` | read only: copies the unit's fleet-server events as `FleetInstallStep` rows, once each |
-| `vm-boot-test` | copies the raw image, puts the VM-signed `--artifact` on the copy's ESP, boots it under OVMF (Secure Boot, VM-only PK/KEK) and a fresh swtpm once per word of `sequence` (`disk`, `pxe`, or `swap`, which places `swapArtifact` instead), removes the copy, and records one `BootObservation` per boot, including `returnedToFirmware` and `gblStarts` |
+| `vm-boot-test` | copies the raw image, puts the VM-signed `--artifact` on the copy's ESP, boots it under OVMF (Secure Boot, VM-only PK/KEK) and a fresh swtpm once per word of `sequence` (`disk`, `pxe`, `android`, or `swap`, which places `swapArtifact` instead), removes the copy, and records one `BootObservation` per boot, including `returnedToFirmware` and `gblStarts`. With `targetFiles`, `targetSha256`, `vbmeta` and `vbmetaSha256` it first writes that build onto both slots of the copy. An `android` boot puts a virtio GPU at the 7735HS iGPU PCI path, so the vendor graphics HALs start as on the unit. It passes only when guest memory shows init processing `sys.boot_completed=1`, and it records `bootCompleted`, `bootSeconds`, `bootFailure` and `targetFilesSha256` (AWAI-4332) |
 | `gbl-build` | as user gad: unpacks the `android/desktop/mainline-generic/efi` tree of `efiRev` (sent by `git archive`), stages it into the pinned GBL with `stage_pinned_gbl.py` (with `profile` and `profileSha256` for a product backend), runs `check_host.py` and the bazel product build, stores the EFI under its SHA-256 and records the `EfiArtifact` |
 | `vm-sign` | signs the `--artifact` EFI with the VM-only db key (`sbsign`, `sbverify`) into the new artifact `as`, recorded with signer key `vm-only` |
 | `vm-uefi-keys-test` | OVMF boots of UEFI key UKIs from a USB stick, each checked against an expected verdict (`runs`: printed `AWAI_UEFI done`; `refused`; `starts`). `scenario=enroll` (`uki`, optional `signed`): empty store, enroll, the same UKI refused, the signed EFI starts. `scenario=append` (`dbUki`, `dbxUki`, `v2`, `v1`): product PK/KEK/db v1 plus a VM-only db key that signs the two UKIs; v2 refused, db append, v2 and v1 start, dbx append, v1 refused, v2 starts. Replaces `uefi-keys/vm-enroll.sh` and `vm-append.sh` (AWAI-4375) |
@@ -58,6 +190,10 @@ node fleet-ops.mts plan --kind gbl-build --artifact gbl-v4p-<rev> --issue AWAI-4
   --param profile=<host path of v4-profile.c> --param profileSha256=<sha256>
 node fleet-ops.mts plan --kind vm-sign --artifact gbl-v4p-<rev> --param as=gbl-v4p-<rev>-vm
 node fleet-ops.mts plan --kind vm-boot-test --artifact gbl-v4p-<rev>-vm --param raw=<host path of the RC raw> --param sequence="pxe disk pxe disk"
+# Before any OTA offer: boot the build to sys.boot_completed (AWAI-4332).
+node fleet-ops.mts plan --kind vm-boot-test --param raw=<host path of the RC raw> --param sequence=android --param secs=900 \
+  --param targetFiles=<host path of the target-files ZIP> --param targetSha256=<its SHA-256> \
+  --param vbmeta=<host path of the signed product vbmeta> --param vbmetaSha256=<its SHA-256>
 node fleet-ops.mts run --operation <id> --approval <reference> --gate <bot-execution-ontology>/gate.mts   # for each
 ```
 
@@ -66,9 +202,10 @@ node fleet-ops.mts run --operation <id> --approval <reference> --gate <bot-execu
 Until the resident Yataverse server carries `awai-7735hs-fleet` (AWAI-4331), run it on a local loopback server. `local-server.mts` starts Yataverse's own server (`src/osdk/server.mts`) with this folder's `ontology.json`, through Yataverse's maker IR loader, on 127.0.0.1 only, with no synthetic rows:
 
 ```bash
-AWAI_FLEET_YATAVERSE=<app-itonami-yataverse checkout with node_modules> pnpm serve --data <absolute dir> --port 8790
+export AWAI_FLEET_YATAVERSE=<app-itonami-yataverse checkout with node_modules>
+pnpm serve --data <absolute dir> --port 8790
 YATAVERSE_OSDK_URL=http://127.0.0.1:8790 YATAVERSE_OSDK_TOKEN="$(cat <dir>/token)" ONTOLOGY_OSDK_MODE=require node fleet-ops.mts ...
-AWAI_FLEET_YATAVERSE=<checkout> pnpm test:e2e
+pnpm test:e2e                     # AWAI_FLEET_YATAVERSE as above
 ```
 
 The token is `YATAVERSE_OSDK_TOKEN`, or one generated into `<dir>/token` (mode 0600) on the first start. It is never printed. `fleet-ops.e2e.test.mts` checks two things through `@osdk/client`:
@@ -78,7 +215,39 @@ The token is `YATAVERSE_OSDK_TOKEN`, or one generated into `<dir>/token` (mode 0
 
 ## Signing stays outside
 
-Product signing is not an operation (`vm-sign` uses only the VM-only db key, for OVMF). `sign-efi.py` signs under the owner's 1Password approval, as before. `record-signing` then records the signed hash, the key and an approval reference. It refuses `op://` paths, so vault paths never enter the ledger.
+Product signing is not a fleet operation (`vm-sign` uses only the VM-only db key, for OVMF). It runs through the `sign-efi` Action of `sign-publish.mts` (below): the owner still approves the 1Password prompt. `record-signing` then records the signed hash, the key and an approval reference in the fleet journal. It refuses `op://` paths, so vault paths never enter the ledger.
+
+## Signing and OTA publish (awai-sign-publish, item 1336)
+
+`sign-publish-ontology.mts` defines SignPublishRun and SignedArtifact; `sign-publish.mts` holds the Actions and Functions. Each Action runs `validate` (VALIDATE_ONLY, prints a receipt) and then `execute --run RUN_ID --receipt DIGEST` (VALIDATE_AND_EXECUTE: the same facts, the same receipt, within 30 minutes). Runs and artifacts are appended to a hash-chained audit (`--audit DIR`, `AWAI_SIGN_PUBLISH_AUDIT`, default `~/github/workspaces/claude/awai-sign-publish-audit/runs.jsonl`) as `record-sign-publish-run`, `complete-sign-publish-run` and `record-signed-artifact`.
+
+| Action | Implementation | Validate checks |
+| --- | --- | --- |
+| `sign-build` | admission of one build's delegated signatures | ledger chain, STOP, room for `--slots` in the 24 h limit, build newer than any signed with `avb-release` and `ota-release` |
+| `delegated-sign` | `delegated-sign.py sign` (apk, vbmeta, ota-payload, ota-whole-file; `--stream rehearsal`: vbmeta-image only, item 1341) | ledger chain, STOP, limit, key and use delegated, build not older, digest not signed before, output new; reads the new ledger line back |
+| `make-ota-manifest` | `manifest.mts make-ota` | asset named `<sha256>.zip` with that hash, under 2 GiB, revision on `origin/main`, output new |
+| `sign-ota-manifest` | Ed25519 with `release-2026-12` from the Keychain | manifest kind and key id, one `<sha256>.zip` file, signature new, Keychain item present; refuses a key that does not match `release-2026-12.pub`; `verify-ota` after |
+| `sign-efi` | `sign-efi.py` (owner approves 1Password) | input SHA-256, key version, output new; `requiresOwner: true`, a HumanStep, `--approval` needed |
+| `upload-release-asset` | `gh release create/upload`, prerelease | pilot tag `awai-meiji-*-<build>-os-ota`, `<sha256>.zip` or the manifest files, under 2 GiB, no name with other bytes; reads the asset back |
+| `publish-index` | `publish-index.py` (OTA or `--iso`, offer or `--withdraw`) | pilot device, pilot release-asset URL, manifest signature, input hashes, clean checkout; an OTA offer also needs a fleet `BootObservation` (from `AWAI_FLEET_HISTORY`) of a `vm-boot-test` `android` boot of the same target-files with `bootCompleted` (AWAI-4332); keeps the result only if the two index files and the one key changed |
+| `feed-pr` | branch, commit, PR, squash auto-merge | checkout at `origin/main`, only pilot index files and pilot keys changed |
+| `deploy-feed-worker` | `wrangler deploy` of `awai-ota-feed` | clean checkout at `origin/main`, Worker checks pass, owned account, every `deploy/ota-feed` change since the last deploy is a pilot index change; records the rollback version and reads each changed key back live. With `--workerChange true` a merged Worker code change may ship too: the whole `deploy/ota-feed/test` suite must pass, each route in `WORKER_PROBES` is read back live after the deploy (AWAI-4332: `GET /v1/report` gets 405 with `allow: POST`), and a failed probe rolls the Worker back to the recorded version |
+
+| `sign-manifest-owner` | `op read` (owner approves) piped to `AwaiReleaseSigner sign` | manifest and signer present, signature new, the key reference set in the named env var (only its SHA-256 is recorded); `requiresOwner: true`; verifies after |
+| `script` | one entry of `SCRIPT_SPECS` in `script-actions.mts` | fixed program and subcommand; only the flags the script's own `--help` declares (or a fixed list); stated SHA-256 of inputs; outputs new; pilot feed values only; no key material or `op://` reference in an argument; owner gate per spec |
+
+Functions (read only): `ledger-status`, `manifest-verify`, `release-asset-readback`, `feed-readback`, `manifest-key-present` (attributes only; the key value is read only inside `sign-ota-manifest` execute), and `script` for the read-only specs (the verify/check scripts).
+
+`SCRIPT_SPECS` covers the Updater feed and OTA steps (`updater-feed.py`, `lab/ota_cycle.py`; staging, `check-ota-source.py`, `make-tf-disk.py` and `pc-firmware.py` are `build-ops.mts` Actions), the release-signing checks and preparation (`prepare-target-files.py`, `reuse-lz4-ramdisk.py`; the policy and payload verifiers are `gates.mts` work, `manifest.mts`, the signer build, the delegated signer tests, `create-apk-key.py`), the UEFI keys (`uefi-auth.py`, `sign-request.py`, `gen-db-key.py`, `vm-chain-609d34.sh`), the EFI profile (`render-product-profile.py`), the Store (`build.py`, `build-tests.py`, `key-list.py`, `sign-catalog-envelope.py`, `series-catalog.py`, `isco-source-add.py`, `publish-latest-pointer.py`) and the ARM64 VM catalog (`export-orca-catalog.py`, the Awai VM app). Example:
+
+```sh
+node sign-publish.mts validate --action script --spec updater-feed.generate-ota --stdout record.json -- \
+  "$SIGNED_TARGET_FILES" "$OTA_ZIP" --key "$OTA_KEY_BASENAME" \
+  --certificate-sha256 "$OTA_CERTIFICATE_SHA256" --target-sha256 "$SIGNED_TARGET_FILES_SHA256"
+node sign-publish.mts execute --run "$RUN_ID" --receipt "$RECEIPT"
+```
+
+No key material passes through arguments, files, logs or the audit. The delegated ledger, its STOP file and its limits stay in `delegated-sign.py` and are unchanged. There is no customer feed path: every publish Action refuses a device, URL, tag, key or file outside the pilot feed. `pnpm sign-publish`; tests in `sign-publish.test.mts` (no key, network, gh or wrangler).
 
 ## Why actions record and do not trigger
 

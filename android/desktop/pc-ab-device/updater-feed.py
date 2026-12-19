@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 from urllib.parse import urlsplit
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape, unescape
 from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
 
@@ -56,33 +56,78 @@ def configure(checkout, url):
         path.write_text(content[:match.start(2)] + replacement + content[match.end(2):], encoding="utf-8")
 
 
-def configure_release(checkout, url):
-    revision = "1445c6104ffb33123d4e449a60e3c054ed5a9ee0"
+UPDATER_REVISION = "1445c6104ffb33123d4e449a60e3c054ed5a9ee0"
+# Every Updater patch a release carries, in the order configure_release applies them on a pristine checkout.
+RELEASE_PATCHES = (
+    "updater-empty-feed-withdrawal.patch",
+    "updater-serialize-ab-preparation.patch",
+    "updater-pc-maintenance.patch",
+    "updater-generic-auto-maintenance.patch",
+    "updater-pc-default-on.patch",
+    "updater-current-local-build.patch",
+    "updater-ab-auto-resume.patch",
+    "updater-signed-release-manifest.patch",
+    "updater-restart-deadline.patch",
+    "updater-unattended.patch",
+    "updater-boot-report.patch",
+)
+# A configured checkout passes the reverse check of these. The unattended patch edits lines that
+# restart-deadline adds, which in turn edits lines that default-on, ab-auto-resume and
+# signed-release-manifest add, so its passing check proves those too.
+RELEASE_PROOF = (
+    "updater-generic-auto-maintenance.patch",
+    "updater-current-local-build.patch",
+    "updater-unattended.patch",
+    # Adds new files and lines of its own; its reverse check proves only itself.
+    "updater-boot-report.patch",
+)
+
+
+def release_missing(checkout):
+    """Return what a release Updater checkout still lacks; empty when configure_release has run on it.
+
+    The proof patches (RELEASE_PROOF) edit lines the other patches add, so their reverse check passing
+    also proves the other patches are in.
+    """
     git = ["git", "-C", str(checkout)]
-    actual = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
-    if actual != revision:
-        raise ValueError("unexpected Updater source revision")
+    head = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True)
+    if head.returncode != 0 or head.stdout.strip() != UPDATER_REVISION:
+        return ["Updater source revision"]
     patch_dir = Path(__file__).resolve().parent / "patches"
-    apply = [*git, "apply", "--unidiff-zero"]
+    missing = [name for name in RELEASE_PROOF
+               if subprocess.run([*git, "apply", "--unidiff-zero", "--reverse", "--check", str(patch_dir / name)],
+                                 capture_output=True).returncode != 0]
+    try:
+        matches = RESOURCE.findall((checkout / STRINGS).read_text(encoding="utf-8"))
+        if len(matches) != 1:
+            raise ValueError
+        feed_url(unescape(matches[0][1]))
+    except (OSError, ValueError, argparse.ArgumentTypeError):
+        missing.append("release feed URL")
+    return missing
+
+
+
+def configure_release_chain(apply, patch_dir, restart_deadline, unattended):
+    """The patches a checkout without the restart deadline still needs, in order."""
     generic = str(patch_dir / "updater-generic-auto-maintenance.patch")
     maintenance = str(patch_dir / "updater-pc-maintenance.patch")
-    # Applied last: it edits lines the maintenance patch adds, so once it is in, the
-    # reverse checks of the earlier patches no longer pass.
+    # Applied after the maintenance patch: it edits lines that patch adds, so once it is in,
+    # the reverse checks of the earlier patches no longer pass.
     default_on = str(patch_dir / "updater-pc-default-on.patch")
     current_build = str(patch_dir / "updater-current-local-build.patch")
-    # AWAI-4295: resume an A/B apply cut off by a reboot; applied after all the others.
+    # AWAI-4295: resume an A/B apply cut off by a reboot.
     auto_resume = str(patch_dir / "updater-ab-auto-resume.patch")
-
+    # AWAI-4294: use only offers whose signed release manifest pins the offered ZIP.
+    signed_manifest = str(patch_dir / "updater-signed-release-manifest.patch")
     has_default_on = subprocess.run([*apply, "--reverse", "--check", default_on],
                                     capture_output=True).returncode == 0
     has_current_build = subprocess.run([*apply, "--reverse", "--check", current_build],
                                        capture_output=True).returncode == 0
     has_auto_resume = subprocess.run([*apply, "--reverse", "--check", auto_resume],
                                      capture_output=True).returncode == 0
-    if has_default_on and has_current_build and has_auto_resume:
-        configure(checkout, url)
-        return
-
+    has_signed_manifest = subprocess.run([*apply, "--reverse", "--check", signed_manifest],
+                                         capture_output=True).returncode == 0
     pending = []
     if not has_default_on:
         pending = [default_on]
@@ -102,6 +147,40 @@ def configure_release(checkout, url):
         pending.append(current_build)
     if not has_auto_resume:
         pending.append(auto_resume)
+    if not has_signed_manifest:
+        pending.append(signed_manifest)
+    pending.append(restart_deadline)
+    pending.append(unattended)
+    return pending
+
+
+def configure_release(checkout, url):
+    revision = UPDATER_REVISION
+    git = ["git", "-C", str(checkout)]
+    actual = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+    if actual != revision:
+        raise ValueError("unexpected Updater source revision")
+    patch_dir = Path(__file__).resolve().parent / "patches"
+    apply = [*git, "apply", "--unidiff-zero"]
+    # AWAI-4295: restart notice, defer and deadline; applied after the signed manifest check.
+    restart_deadline = str(patch_dir / "updater-restart-deadline.patch")
+    # AWAI-4296: unattended updates (power-save allowlist, expedited resume, exact restart timer,
+    # no failure notice for an interrupted apply); applied after the restart deadline.
+    unattended = str(patch_dir / "updater-unattended.patch")
+    # AWAI-4332: one boot report per boot, sent before the first unlock; applied last.
+    boot_report = str(patch_dir / "updater-boot-report.patch")
+    if subprocess.run([*apply, "--reverse", "--check", boot_report],
+                      capture_output=True).returncode == 0:
+        configure(checkout, url)
+        return
+    if subprocess.run([*apply, "--reverse", "--check", unattended],
+                      capture_output=True).returncode == 0:
+        pending = [boot_report]
+    elif subprocess.run([*apply, "--reverse", "--check", restart_deadline],
+                        capture_output=True).returncode == 0:
+        pending = [unattended, boot_report]
+    else:
+        pending = [*configure_release_chain(apply, patch_dir, restart_deadline, unattended), boot_report]
 
     applied = []
     try:
@@ -126,6 +205,102 @@ def apk_resources(apk, aapt2):
 def verify_apk(apk, url, aapt2):
     if APK_DEFAULT.findall(apk_resources(apk, aapt2)) != [url]:
         raise ValueError("built Updater default feed does not match the configured release URL")
+
+
+PRIVILEGED = 0x10
+PERMISSION_NAME = re.compile(r':name\(0x01010003\)="([^"]+)"')
+PROTECTION_LEVEL = re.compile(r':protectionLevel\(0x01010009\)=(?:\(type 0x[0-9a-f]+\))?0x([0-9a-f]+)')
+# Only the platform package ("android", framework-res) has its privileged permissions enforced against the
+# allowlist; permissions other packages define (lineageos.permission.*) are not checked by system_server.
+FRAMEWORK_RES = re.compile(r"SYSTEM/framework/framework-res\.apk")
+PRIV_APP = re.compile(r"(?:SYSTEM|SYSTEM_EXT|PRODUCT)/(?:[^/]+/)*priv-app/[^/]+/[^/]+\.apk")
+PERMISSION_FILE = re.compile(r"(?:SYSTEM|SYSTEM_EXT|PRODUCT|VENDOR)/(?:[^/]+/)*etc/permissions/[^/]+\.xml")
+
+
+def privileged_permissions(apk, aapt2):
+    """Names of the permissions an APK defines with the privileged protection flag."""
+    tree = subprocess.run([aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", str(apk)],
+                          capture_output=True, text=True, check=True).stdout
+    found = set()
+    for element in re.split(r"\n\s*E: ", tree):
+        if not element.startswith("permission ("):
+            continue
+        name, level = PERMISSION_NAME.search(element), PROTECTION_LEVEL.search(element)
+        if name and level and int(level.group(1), 16) & PRIVILEGED:
+            found.add(name.group(1))
+    return found
+
+
+def privapp_decisions(xml_files):
+    """Per package, the permissions a privapp-permissions file grants or denies."""
+    decided = {}
+    for text in xml_files:
+        for block in re.finditer(r'<privapp-permissions\s+package="([^"]+)"\s*>(.*?)</privapp-permissions>', text, re.S):
+            names = re.findall(r'<(?:deny-)?permission\s+name="([^"]+)"', block.group(2))
+            decided.setdefault(block.group(1), set()).update(names)
+    return decided
+
+
+def privapp_violations(names, read, stage, aapt2):
+    """Privileged permissions a priv-app requests without an allowlist decision.
+
+    With ro.control_privapp_permissions=enforce, system_server throws IllegalStateException at boot for
+    each of these, zygote restarts it and the device never leaves the boot animation (AWAI-4332, build
+    1796450140: the Updater requested SCHEDULE_EXACT_ALARM). Platform signing does not exempt the app.
+    """
+    def extract(name):
+        path = Path(stage) / "privapp" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(read(name))
+        return path
+
+    framework = sorted(n for n in names if FRAMEWORK_RES.fullmatch(n))
+    if not framework:
+        raise ValueError("target-files have no SYSTEM/framework/framework-res.apk to read permission levels from")
+    privileged = set()
+    for name in framework:
+        privileged |= privileged_permissions(extract(name), aapt2)
+    decided = privapp_decisions(read(n).decode("utf-8") for n in sorted(names) if PERMISSION_FILE.fullmatch(n))
+    violations = {}
+    for name in sorted(n for n in names if PRIV_APP.fullmatch(n)):
+        apk = extract(name)
+        listing = subprocess.run([aapt2, "dump", "permissions", str(apk)], capture_output=True, text=True,
+                                 check=True).stdout
+        package = re.search(r"^package: (\S+)$", listing, re.M)
+        if not package:
+            raise ValueError(f"cannot read the package name of {name}")
+        requested = set(re.findall(r"^uses-permission: name='([^']+)'", listing, re.M))
+        missing = sorted((requested & privileged) - decided.get(package.group(1), set()))
+        if missing:
+            violations[package.group(1)] = missing
+    return violations
+
+
+def check_privapp(names, read, props, aapt2):
+    """Raise unless every privileged permission of every priv-app is allowlisted (when enforced)."""
+    if {p.get("ro.control_privapp_permissions") for p in props} - {None} != {"enforce"}:
+        return False
+    with tempfile.TemporaryDirectory() as stage:
+        violations = privapp_violations(names, read, stage, aapt2)
+    if violations:
+        detail = "; ".join(f"{package}: {', '.join(missing)}" for package, missing in sorted(violations.items()))
+        raise ValueError(f"privileged permissions not in the privapp allowlist (system_server fails at boot): {detail}")
+    return True
+
+
+def check_privapp_path(target_files, aapt2):
+    """check-privapp: the same check on a target-files ZIP or an extracted target-files directory."""
+    def run(names, read):
+        props = [properties(read(n).decode("utf-8")) for n in names if n.endswith("/build.prop")]
+        with tempfile.TemporaryDirectory() as stage:
+            violations = privapp_violations(names, read, stage, aapt2)
+        enforce = {p.get("ro.control_privapp_permissions") for p in props} - {None}
+        return {"enforce": sorted(enforce), "violations": violations}
+    if target_files.is_dir():
+        names = [p.relative_to(target_files).as_posix() for p in target_files.rglob("*") if p.is_file()]
+        return run(names, lambda name: (target_files / name).read_bytes())
+    with ZipFile(target_files) as archive:
+        return run(archive.namelist(), archive.read)
 
 
 def verified_sha256(file, expected, label="ZIP"):
@@ -300,8 +475,9 @@ def verify_target_files(package, expected_sha256, url, device, aapt2, expected_a
             if not re.search(r"\bresource \S+ layout/awai_welcome_activity\b",
                              apk_resources(apk_paths["LineageSetupWizard"], aapt2)):
                 raise ValueError("built SetupWizard does not include Awai Welcome")
+            privapp = check_privapp(archive.namelist(), archive.read, props, aapt2)
     result = {"targetFilesSha256": expected_sha256, "device": device,
-              "feed": url, "abPartitions": sorted(partitions), "welcome": True}
+              "feed": url, "abPartitions": sorted(partitions), "welcome": True, "privappAllowlistChecked": privapp}
     if standard_apks:
         result["standardApkSha256"] = standard_apks
     if device == MAINLINE_GENERIC_DEVICE:
@@ -606,6 +782,9 @@ def main():
     generate.add_argument("--source-sha256")
     generate.add_argument("--checker", default="check_ota_package_signature")
     generate.add_argument("--generator", default="ota_from_target_files")
+    privapp = subcommands.add_parser("check-privapp", help="check the privapp allowlist of target-files (zip or extracted)")
+    privapp.add_argument("target_files", type=Path)
+    privapp.add_argument("--aapt2", default="aapt2")
     index = subcommands.add_parser("make-index")
     index.add_argument("ota_zip", type=Path)
     index.add_argument("artifact_url", type=feed_url)
@@ -634,6 +813,8 @@ def main():
                 args.target_files, args.target_sha256, args.source_target_files,
                 args.source_sha256, args.checker, require_streaming=args.require_streaming,
             ), indent=2))
+        elif args.command == "check-privapp":
+            print(json.dumps(check_privapp_path(args.target_files, args.aapt2), indent=2))
         elif args.command == "generate-ota":
             print(json.dumps(generate_ota(args), indent=2))
         else:

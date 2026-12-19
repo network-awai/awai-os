@@ -42,8 +42,10 @@ users.
 ## Build and run
 
 ```bash
-python3 android/sanka/build.py                  # .agent-output/sanka/sanka-debug.apk
-python3 android/sanka/test/live_v4.py --serial emulator-NNNN --apk $PWD/.agent-output/sanka/sanka-debug.apk --out $PWD/.agent-output/sanka/run
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action sanka-build   # .agent-output/sanka/sanka-debug.apk
+node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action sanka-live-test \
+  --param 'args=["--serial","emulator-NNNN","--apk","/abs/awai-os/.agent-output/sanka/sanka-debug.apk","--out","/abs/awai-os/.agent-output/sanka/run"]'
+node android/desktop/pc-ab-device/osdk/build-ops.mts execute --run RUN_ID --receipt RECEIPT --approval REF
 ```
 
 Run it only on an emulator this run owns. The harness installs the APK, writes requests with

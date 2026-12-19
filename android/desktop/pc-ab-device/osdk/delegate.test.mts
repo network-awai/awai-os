@@ -48,7 +48,7 @@ test("signer-limit: a raise for an allowed RC run passes; above the ceiling, wit
   const p = D.policies.find(x => x.policyId === "signer-limit")!;
   const ok = { requestedLimit: 17, rcAllowedExceptWindow: true, limitSlack: 0, ledgerChainOk: true, unexplainedSignatures: 0, stopFile: false, raisesLast24h: 0 };
   assert.equal(evaluate(p, ok).allowed, true);
-  assert.equal(evaluate(p, { ...ok, requestedLimit: 30 }).allowed, false);
+  assert.equal(evaluate(p, { ...ok, requestedLimit: 101 }).allowed, false);
   assert.equal(evaluate(p, { ...ok, limitSlack: 5 }).allowed, false);
   assert.equal(evaluate(p, { ...ok, unexplainedSignatures: 1 }).allowed, false);
   assert.equal(evaluate(p, { ...ok, rcAllowedExceptWindow: false }).allowed, false);
