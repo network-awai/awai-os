@@ -33,6 +33,7 @@ const boolean = { type: "boolean" } as const;
  */
 export const FLEET_OPERATION_KINDS = [
   "arm-pxe-install",
+  "arm-pxe-relocate",
   "disarm-pxe",
   "approve-wipe",
   "sync-install-steps",
@@ -89,7 +90,7 @@ export const fleetUnit = defineObject({
     pxeAddress: string,
     /** setup-mode | product-v1 | product-v1+db-v2 | other: the UEFI key state last observed. */
     secureBootKeys: string,
-    /** none | enroll | dbappend | installrc | ignore: the unit's line in the PXE hosts file. */
+    /** none | enroll | dbappend | installrc | relocate | ignore: the unit's line in the PXE hosts file. */
     pxeState: string,
     installedImageId: string,
     bootOrder: string,

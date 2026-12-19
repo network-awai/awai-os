@@ -818,8 +818,11 @@ it at LBA 60432384, and the GBL has that position compiled in, so p13 cannot gro
 220 GB of a 256 GB disk stay unused. The fix has two parts. Neither changes the GBL, p14, the PCRs,
 the TPM state or the metadata key.
 
-**1. The build grows the filesystem (`awai_userdata_grow`, OTA).** `patches/virtio-common-awai-userdata-grow.patch`
-adds a vendor binary, an init service and its policy. After `sys.boot_completed=1`, and again after
+**1. The build grows the filesystem (`awai_userdata_grow`, OTA).** The 7735HS release product
+`lineage_Generic_x86_64_awai_ab` gets it from `mainline-generic/ab/stage-build-candidate.py`, which stages
+`userdata-grow/` as `device/mainline/generic/awai-userdata-grow` in both the standard and the protected-v3
+profile (the deprecated `virtio_x86_64` build gets the same files from `patches/virtio-common-awai-userdata-grow.patch`).
+It adds a vendor binary, an init service and its policy. After `sys.boot_completed=1`, and again after
 `vold.checkpoint_committed=1`, it grows the mounted ext4 `/data` online (`EXT4_IOC_RESIZE_FS`) to the
 size of the device under it. With metadata encryption that device is the dm-default-key mapping of the
 whole partition. It does nothing while a block checkpoint is pending (a dm-bow below `/data` whose
@@ -857,7 +860,11 @@ to an older build leaves the grown filesystem, which mounts on any build.
 | Fresh install | the fleet image sets `"relocateUserdata": "copy"`; the installer moves p13 right after the readback; `/data` grows on the first boot |
 
 The installer step is new code in a signed installer UKI, so it needs the owner's db signature, and
-a unit runs it only under the fleet's installer approval. Without part 1 in the build, a moved p13 keeps
+a unit runs it only under the fleet's installer approval. The same UKI also rolls back: when the fleet
+server's answer carries `userdata=rollback` and `userdata_sha256=<sha256>` (it does only when
+`userdata-rollbacks.json` in its state lists the unit with the fleet disk GUID and a decision, and the unit
+reported `userdata-copied-<sha256>`), the installer hashes the old range, refuses if it changed, and points
+p13 back at it. Without part 1 in the build, a moved p13 keeps
 a 16 GiB `/data` on the larger partition (no regression).
 
 **Checked.** On gad Cuttlefish (AOSP 17, metadata encryption, `checkpoint=block`): a 2 GiB ext4 on a
