@@ -26,7 +26,7 @@
 // History: --history DIR or AWAI_BUILD_HISTORY (actions.jsonl). Fleet Actions also need AWAI_FLEET_HISTORY.
 // Build host: AWAI_FLEET_HOST (default gad), as for fleet-ops.mts.
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, createPublicKey } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -45,6 +45,22 @@ export const PILOT_FEED_PREFIX = "https://ota.awai.network/v1/pc/pilot/";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PC_AB = path.resolve(HERE, "..");
 export const REPO_ROOT = path.resolve(HERE, "../../../..");
+
+/** The 7735HS production AVB public key (delegated-sign.py KEYS["avb-release"] pins its DER SHA-256). Public only. */
+export const AVB_RELEASE_PUBLIC_KEY = { file: "android/release-signing/delegated/avb-release-v2-public.pem", derSha256: "d8fef036ae1197e2b0489e77760a292bad21f0b8ac670189bab4f968969616e8" } as const;
+export function productionAvbPublicKey(): string {
+  const pem = readFileSync(path.join(REPO_ROOT, AVB_RELEASE_PUBLIC_KEY.file), "utf8");
+  if (sha256(createPublicKey(pem).export({ format: "der", type: "spki" })) !== AVB_RELEASE_PUBLIC_KEY.derSha256) throw new FleetError("AVB_PUBLIC_KEY", "the committed AVB public key differs from the pin");
+  return pem;
+}
+/** add-img vbmeta=rehearsal-placeholder: writes the returned zero-signed vbmeta.img to vbmetaOut (new file only). */
+export function saveVbmeta(p: Params, res: Record<string, unknown>): Record<string, unknown> {
+  if (p.vbmeta !== "rehearsal-placeholder" || typeof res.vbmetaImage !== "string") return {};
+  const data = Buffer.from(res.vbmetaImage, "base64");
+  if (sha256(data) !== res.vbmetaSha256) return { ok: false, error: "returned vbmeta digest mismatch" };
+  writeFileSync(p.vbmetaOut, data, { flag: "wx" });
+  return { vbmetaOut: p.vbmetaOut };
+}
 
 const sha256 = (v: unknown) => createHash("sha256").update(typeof v === "string" || Buffer.isBuffer(v) ? v : JSON.stringify(v)).digest("hex");
 const canonical = (v: unknown): unknown =>
@@ -351,27 +367,9 @@ except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
 
-/**
- * add-img-to-target-files (as gad): runs otatools' add_img_to_target_files on a staged tree (it rebuilds IMAGES/),
- * then packs the tree into a new target-files zip (sorted, fixed timestamps; images stored) and records digests.
- */
-export const ADD_IMG_STEP = PRELUDE_PY + String.raw`
-try:
-    tree = host_path(a["tree"], "tree")
-    if not os.path.isfile(os.path.join(tree, "META/misc_info.txt")):
-        raise ValueError("tree has no META/misc_info.txt")
-    otatools = host_path(a["otatools"], "otatools")
-    tool = os.path.join(otatools, "bin/add_img_to_target_files")
-    if not os.path.isfile(tool):
-        raise ValueError("otatools has no bin/add_img_to_target_files")
-    out_zip = host_path(a["outZip"], "outZip")
-    if os.path.exists(out_zip):
-        raise ValueError("outZip already exists")
-    env = dict(os.environ, PATH=os.path.join(otatools, "bin") + ":" + os.environ.get("PATH", "/usr/bin:/bin"))
-    rc, tail = logged([tool, tree], os.path.join(w, "add_img.log"), env=env)
-    if rc:
-        finish({"ok": False, "error": "add_img_to_target_files exited %d" % rc, "logTail": tail})
-    images = {os.path.basename(p): sha256_file(p) for p in sorted(glob.glob(os.path.join(tree, "IMAGES/*.img")))}
+/** Packs a target-files tree into a zip (sorted, fixed timestamps; images stored), through a .partial file. */
+const PACK_TREE_PY = String.raw`
+def pack_tree(tree, out_zip):
     tmp = out_zip + ".partial"
     with zipfile.ZipFile(tmp, "w", allowZip64=True) as z:
         for root, dirs, files in os.walk(tree):
@@ -384,7 +382,127 @@ try:
                 with open(full, "rb") as src, z.open(info, "w", force_zip64=True) as dst:
                     shutil.copyfileobj(src, dst, 1 << 20)
     os.replace(tmp, out_zip)
+def avb_blocks(data):
+    """(header, auxiliary block, hash offset, signature offset, rollback index) of a SHA256_RSA4096 vbmeta image."""
+    import struct
+    if len(data) < 256 or data[:4] != b"AVB0":
+        raise ValueError("not a vbmeta image")
+    auth, aux, alg = struct.unpack_from(">QQI", data, 12)
+    hash_off, hash_size, sig_off, sig_size = struct.unpack_from(">QQQQ", data, 32)
+    if alg != 2 or hash_size != 32 or sig_size != 512 or 256 + auth + aux > len(data):
+        raise ValueError("vbmeta is not a complete SHA256_RSA4096 image")
+    return data[:256], data[256 + auth:256 + auth + aux], 256 + hash_off, 256 + sig_off, struct.unpack_from(">Q", data, 112)[0]
+`;
+
+/**
+ * The rehearsal vbmeta (codex:rehearsal-signing, item 1341): instead of the build-time key named in META/misc_info.txt,
+ * avbtool gets the production AVB public key and a placeholder signing helper that returns 512 zero bytes, with the
+ * rollback index given. No key is read or generated here. The zero-signed vbmeta.img is returned, and the delegated
+ * signer's rehearsal stream signs it on the Mac (sign-publish delegated-sign --stream rehearsal). pack-target-files then
+ * puts the signed image in place and packs the zip. misc_info.txt is restored after add_img_to_target_files.
+ */
+const REHEARSAL_VBMETA_PY = String.raw`
+PLACEHOLDER_SIGNER = "#!/usr/bin/env python3\n# rehearsal placeholder (item 1341): 512 zero bytes; the delegated signer signs later\nimport sys\nopen(sys.argv[3], 'wb').write(bytes(512))\n"
+def rehearsal_misc_info(misc, original, pub, helper, rollback):
+    out, args_seen = [], False
+    for line in original.split("\n"):
+        if line.startswith("avb_vbmeta_key_path="):
+            line = "avb_vbmeta_key_path=" + pub
+        elif line.startswith("avb_vbmeta_algorithm="):
+            line = "avb_vbmeta_algorithm=SHA256_RSA4096"
+        elif line.startswith("avb_vbmeta_args="):
+            args = re.sub(r"--rollback_index(_location)?\s+\S+|--signing_helper(_with_files)?\s+\S+", " ", line.split("=", 1)[1]).split()
+            line = "avb_vbmeta_args=" + " ".join(args + ["--rollback_index", str(rollback), "--signing_helper_with_files", helper])
+            args_seen = True
+        out.append(line)
+    if not args_seen:
+        raise ValueError("misc_info.txt has no avb_vbmeta_args")
+    open(misc, "w").write("\n".join(out))
+`;
+
+/**
+ * add-img-to-target-files (as gad): runs otatools' add_img_to_target_files on a staged tree (it rebuilds IMAGES/),
+ * then packs the tree into a new target-files zip (sorted, fixed timestamps; images stored) and records digests.
+ * With vbmeta=rehearsal-placeholder the vbmeta is zero-signed and the zip is not packed (see REHEARSAL_VBMETA_PY).
+ */
+export const ADD_IMG_STEP = PRELUDE_PY + PACK_TREE_PY + REHEARSAL_VBMETA_PY + String.raw`
+try:
+    tree = host_path(a["tree"], "tree")
+    if not os.path.isfile(os.path.join(tree, "META/misc_info.txt")):
+        raise ValueError("tree has no META/misc_info.txt")
+    otatools = host_path(a["otatools"], "otatools")
+    tool = os.path.join(otatools, "bin/add_img_to_target_files")
+    if not os.path.isfile(tool):
+        raise ValueError("otatools has no bin/add_img_to_target_files")
+    out_zip = host_path(a["outZip"], "outZip")
+    if os.path.exists(out_zip):
+        raise ValueError("outZip already exists")
+    env = dict(os.environ, PATH=os.path.join(otatools, "bin") + ":" + os.environ.get("PATH", "/usr/bin:/bin"))
+    misc = os.path.join(tree, "META/misc_info.txt")
+    original = open(misc).read()
+    avb_lines = [l for l in original.split("\n") if l.startswith("avb_") and ("key_path" in l or l.startswith("avb_vbmeta_args"))]
+    rehearsal = a.get("vbmeta") == "rehearsal-placeholder"
+    if rehearsal:
+        if not re.fullmatch(r"[0-9]{1,6}", str(a.get("rollbackIndex", ""))):
+            raise ValueError("rehearsal-placeholder needs rollbackIndex")
+        pem = a["avbPublicKeyPem"]
+        if "PRIVATE" in pem or not pem.startswith("-----BEGIN PUBLIC KEY-----"):
+            raise ValueError("avbPublicKeyPem must be a public key")
+        pub, helper = os.path.join(w, "avb-release-v2-public.pem"), os.path.join(w, "rehearsal_placeholder_signer.py")
+        open(pub, "w").write(pem)
+        open(helper, "w").write(PLACEHOLDER_SIGNER); os.chmod(helper, 0o755)
+        rehearsal_misc_info(misc, original, pub, helper, int(a["rollbackIndex"]))
+    try:
+        rc, tail = logged([tool, tree], os.path.join(w, "add_img.log"), env=env)
+    finally:
+        if rehearsal:
+            open(misc, "w").write(original)
+    if rc:
+        finish({"ok": False, "error": "add_img_to_target_files exited %d" % rc, "logTail": tail, "avbMiscInfo": avb_lines})
+    images = {os.path.basename(p): sha256_file(p) for p in sorted(glob.glob(os.path.join(tree, "IMAGES/*.img")))}
+    if rehearsal:
+        data = open(os.path.join(tree, "IMAGES/vbmeta.img"), "rb").read()
+        header, aux, hash_at, sig_at, rollback = avb_blocks(data)
+        if rollback != int(a["rollbackIndex"]) or data[sig_at:sig_at + 512] != bytes(512):
+            raise ValueError("the vbmeta is not the zero-signed placeholder at the given rollback index")
+        finish({"ok": True, "vbmeta": "rehearsal-placeholder", "packed": False, "images": images, "rollbackIndex": rollback,
+                "vbmetaSha256": hashlib.sha256(data).hexdigest(), "vbmetaAvbDigest": hashlib.sha256(header + aux).hexdigest(),
+                "vbmetaImage": base64.b64encode(data).decode(), "avbMiscInfo": avb_lines, "logTail": tail[-600:]})
+    pack_tree(tree, out_zip)
     finish({"ok": True, "outZip": out_zip, "outZipSha256": sha256_file(out_zip), "outZipBytes": os.path.getsize(out_zip), "images": images, "logTail": tail[-600:]})
+except (OSError, ValueError, KeyError) as exc:
+    finish({"ok": False, "error": str(exc)[-2000:]})
+`;
+
+/**
+ * pack-target-files (as gad), after a rehearsal add-img: checks that the signed vbmeta has the same header and
+ * auxiliary block as the zero-signed placeholder in the tree (only the hash and signature differ), puts it in place and
+ * packs the zip. The signature itself is checked by the signer; this step only refuses a different image.
+ */
+export const PACK_TARGET_FILES_STEP = PRELUDE_PY + PACK_TREE_PY + String.raw`
+try:
+    tree = host_path(a["tree"], "tree")
+    out_zip = host_path(a["outZip"], "outZip")
+    if os.path.exists(out_zip):
+        raise ValueError("outZip already exists")
+    signed = base64.b64decode(a["signedVbmeta"])
+    if hashlib.sha256(signed).hexdigest() != a["signedVbmetaSha256"]:
+        raise ValueError("signed vbmeta digest mismatch")
+    target = os.path.join(tree, "IMAGES/vbmeta.img")
+    placeholder = open(target, "rb").read()
+    p_header, p_aux, hash_at, sig_at, _ = avb_blocks(placeholder)
+    s_header, s_aux, _, _, rollback = avb_blocks(signed)
+    if (p_header, p_aux, len(placeholder)) != (s_header, s_aux, len(signed)) or placeholder[sig_at:sig_at + 512] != bytes(512):
+        raise ValueError("the signed vbmeta is not the placeholder in this tree")
+    if signed[hash_at:hash_at + 32] != hashlib.sha256(s_header + s_aux).digest() or signed[sig_at:sig_at + 512] == bytes(512):
+        raise ValueError("the signed vbmeta carries no hash or signature")
+    with open(target + ".partial", "wb") as f:
+        f.write(signed)
+    os.replace(target + ".partial", target)
+    images = {os.path.basename(p): sha256_file(p) for p in sorted(glob.glob(os.path.join(tree, "IMAGES/*.img")))}
+    pack_tree(tree, out_zip)
+    finish({"ok": True, "outZip": out_zip, "outZipSha256": sha256_file(out_zip), "outZipBytes": os.path.getsize(out_zip), "images": images,
+            "vbmetaSha256": a["signedVbmetaSha256"], "rollbackIndex": rollback})
 except (OSError, ValueError, KeyError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
@@ -534,7 +652,7 @@ export const INSTALLER_PAYLOAD = [
 ].map((f) => `android/desktop/pc-ab-device/installer/${f}`);
 
 export const BUILD_HOST_PROGRAMS = {
-  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, CUTTLEFISH_BOOT_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
+  SOURCE_BUILD_STEP, SOURCE_BUILD_OVERLAY_STEP, STAGE_TARGET_FILES_STEP, ADD_IMG_STEP, PACK_TARGET_FILES_STEP, CUTTLEFISH_BOOT_STEP, REBUILD_UKI_STEP, INSTALLER_USB_STEP, STAGE_BUILD_CANDIDATE_STEP,
 };
 
 // ---------------------------------------------------------------------------------------------- the Actions
@@ -542,7 +660,11 @@ export const BUILD_HOST_PROGRAMS = {
 type ParamSpec = { re: RegExp; required?: boolean; default?: string; doc?: string };
 type Params = Record<string, string>;
 type Impl =
-  | { kind: "hosted"; step: string; user: "gad" | "root" | "gad-cvd"; timeoutMs: number; tree?: readonly string[]; input: (p: Params) => Record<string, unknown> }
+  | {
+    kind: "hosted"; step: string; user: "gad" | "root" | "gad-cvd"; timeoutMs: number; tree?: readonly string[]; input: (p: Params) => Record<string, unknown>;
+    /** Local follow-up on the hosted result (writes only files the parameters name, and never over an existing one). */
+    after?: (p: Params, res: Record<string, unknown>) => Record<string, unknown>;
+  }
   | { kind: "fleet"; fleetKind: string }
   | { kind: "local"; script: string; argv: (p: Params) => string[]; stdoutTo?: string }
   | { kind: "recipe"; steps: Step[] };
@@ -683,9 +805,30 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
   },
   "add-img-to-target-files": {
     effect: "state-changing", stage: "target-files",
-    params: { tree: host("staged tree"), otatools: host("otatools directory (bin/add_img_to_target_files)"), outZip: host("new target-files zip") },
-    impl: { kind: "hosted", step: ADD_IMG_STEP, user: "gad", timeoutMs: 4 * 3600_000, input: (p) => ({ tree: p.tree, otatools: p.otatools, outZip: p.outZip }) },
+    params: {
+      tree: host("staged tree"), otatools: host("otatools directory (bin/add_img_to_target_files)"), outZip: host("new target-files zip"),
+      vbmeta: { re: /^(build-key|rehearsal-placeholder)$/, default: "build-key", doc: "rehearsal-placeholder: zero-signed vbmeta with the production AVB public key, for the delegated rehearsal stream (item 1341); the zip is packed by pack-target-files" },
+      rollbackIndex: { re: /^\d{1,6}$/, doc: "rehearsal-placeholder: the root AVB rollback index (the delegated signer refuses one above the production value)" },
+      vbmetaOut: local("rehearsal-placeholder: local path for the zero-signed vbmeta.img (must not exist)", false),
+    },
+    impl: {
+      kind: "hosted", step: ADD_IMG_STEP, user: "gad", timeoutMs: 4 * 3600_000,
+      input: (p) => ({ tree: p.tree, otatools: p.otatools, outZip: p.outZip, vbmeta: p.vbmeta, rollbackIndex: p.rollbackIndex, avbPublicKeyPem: p.vbmeta === "rehearsal-placeholder" ? productionAvbPublicKey() : undefined }),
+      after: (p, res) => saveVbmeta(p, res),
+    },
     replaces: ["add_img_to_target_files (typed in a shell on gad)"],
+  },
+  "pack-target-files": {
+    effect: "state-changing", stage: "target-files",
+    params: {
+      tree: host("tree after add-img vbmeta=rehearsal-placeholder"), outZip: host("new target-files zip"),
+      signedVbmeta: local("the vbmeta.img the delegated rehearsal stream signed"), signedVbmetaSha256: digest("its SHA-256"),
+    },
+    impl: {
+      kind: "hosted", step: PACK_TARGET_FILES_STEP, user: "gad", timeoutMs: 2 * 3600_000,
+      input: (p) => ({ tree: p.tree, outZip: p.outZip, signedVbmeta: readFileSync(p.signedVbmeta).toString("base64"), signedVbmetaSha256: p.signedVbmetaSha256 }),
+    },
+    replaces: ["putting a signed vbmeta.img back into a target-files tree and zipping it (typed in a shell on gad)"],
   },
   "cuttlefish-boot-check": {
     effect: "read-only", stage: "boot-check",
@@ -890,6 +1033,16 @@ export function validateBuildAction(action: string, runId: string, given: Params
   const spec = BUILD_ACTIONS[action];
   if (!spec) return { decision: "fail-closed-block", reasons: [`unknown-action:${action}`], receipt: "", params: {}, implementationSha256: {} };
   const { params, reasons } = checkParams(spec.params, given);
+  if (action === "add-img-to-target-files") {
+    const rehearsal = params.vbmeta === "rehearsal-placeholder";
+    if (rehearsal && (!params.rollbackIndex || !params.vbmetaOut)) reasons.push("rehearsal-placeholder-needs-rollbackIndex-and-vbmetaOut");
+    if (!rehearsal && (params.rollbackIndex || params.vbmetaOut)) reasons.push("rollbackIndex-and-vbmetaOut-only-with-rehearsal-placeholder");
+    if (rehearsal && params.vbmetaOut && existsSync(params.vbmetaOut)) reasons.push("vbmetaOut-exists");
+  }
+  if (action === "pack-target-files" && params.signedVbmeta) {
+    if (!existsSync(params.signedVbmeta)) reasons.push("signedVbmeta-missing");
+    else if (sha256(readFileSync(params.signedVbmeta)) !== params.signedVbmetaSha256) reasons.push("signedVbmeta-sha256-mismatch");
+  }
   let impl: Record<string, string> = {};
   if (!reasons.length) {
     try { impl = implementationDigests(spec, params, loadTree); } catch (error) { reasons.push(`implementation-unavailable:${String((error as Error).message).slice(0, 120)}`); }
@@ -1052,7 +1205,8 @@ async function perform(ctx: BuildOpsContext, action: string, params: Params, run
     // The hosted workdir follows fleet-ops' operation id shape, so HOSTED_PROGRAM accepts it.
     const operationId = `op-${nowOf(ctx).slice(0, 10)}-${sha256(runId).slice(0, 8)}`;
     const res = ctx.runner(HOSTED_PROGRAM, hostedInput(operationId, impl.step, impl.user, input), impl.timeoutMs);
-    const { tree: _t, ...shown } = res as Record<string, unknown>;
+    if (res.ok && impl.after) Object.assign(res, impl.after(params, res as Record<string, unknown>));
+    const { tree: _t, vbmetaImage: _v, ...shown } = res as Record<string, unknown>;
     return { ok: Boolean(res.ok), summary: res.ok ? `${action} ok` + digestNote(res) : `${action} failed: ${String(res.error ?? res.logTail ?? "").slice(0, 400)}`, evidence: shown };
   }
   if (impl.kind === "fleet") {

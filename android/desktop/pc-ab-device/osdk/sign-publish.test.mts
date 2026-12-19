@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
-  Audit, DELEGATED_KEYS, isPilotKey, PATHS, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus, parseFlags, pilotAssetUrl,
-  readLedger, realSys, validate, wholeFileDigest, type Sys,
+  Audit, DELEGATED_KEYS, isPilotKey, isRehearsalBuild, PATHS, REHEARSAL, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus,
+  parseFlags, parseVbmeta, pilotAssetUrl, readLedger, realSys, validate, wholeFileDigest, type Sys,
 } from "./sign-publish.mts";
 import { flagsFromHelp } from "./script-actions.mts";
 
@@ -245,3 +245,177 @@ test("flagsFromHelp reads argparse arity", () => {
 function fakeSysWithPython() {
   return fakeSys({ python: (args) => (args.includes("--help") ? realSys.run("python3", args) : { status: 0, stdout: "", stderr: "" }) });
 }
+
+// ------------------------------------------------------------------ codex:rehearsal-signing (item 1341)
+
+/** A SHA256_RSA4096 vbmeta image as avbtool lays it out (header, 576-byte authentication block, auxiliary block). */
+function vbmeta(rollbackIndex: number, opts: { key?: Buffer; desc?: string; location?: number } = {}): Buffer {
+  const key = opts.key ?? Buffer.alloc(1032, 0x4b), desc = Buffer.from(opts.desc ?? "D".repeat(64));
+  let aux = Buffer.concat([key, desc]);
+  aux = Buffer.concat([aux, Buffer.alloc((64 - (aux.length % 64)) % 64)]);
+  const h = Buffer.alloc(256);
+  h.write("AVB0", 0, "latin1");
+  h.writeBigUInt64BE(576n, 12); h.writeBigUInt64BE(BigInt(aux.length), 20); h.writeUInt32BE(2, 28);
+  [0, 32, 32, 512, 0, key.length].forEach((v, i) => h.writeBigUInt64BE(BigInt(v), 32 + 8 * i));
+  h.writeBigUInt64BE(BigInt(rollbackIndex), 112); h.writeUInt32BE(opts.location ?? 0, 124);
+  return Buffer.concat([h, Buffer.alloc(576), aux]);
+}
+const avbDigest = (img: Buffer) => sha(Buffer.concat([img.subarray(0, 256), img.subarray(256 + 576)]));
+
+function rehearsalFixture() {
+  const state = tmp(), work = tmp(), audit = new Audit(tmp());
+  const reference = join(work, "production-vbmeta.img"), image = join(work, "rehearsal-vbmeta.img");
+  writeFileSync(reference, vbmeta(5, { desc: "P".repeat(64) }));
+  writeFileSync(image, vbmeta(5, { desc: "R".repeat(64) }));
+  // the production stream: RC 1796450141's vbmeta (the reference) and its OTA
+  ledgerLine(state, { key: "avb-release", kind: "vbmeta", build: 1796450141, issue: "AWAI-4296", digest: avbDigest(readFileSync(reference)), time: "2026-12-18T00:00:00+00:00" });
+  ledgerLine(state, { key: "ota-release", kind: "ota-payload", build: 1796450141, issue: "AWAI-4296", digest: "ab".repeat(32), time: "2026-12-18T00:00:00+00:00" });
+  const cert = join(REPO_ROOT, "android/release-signing/delegated/platform-apk.x509.pem");
+  const params = { key: "avb-release", kind: "vbmeta-image", stream: "rehearsal", build: "1796450901", artifact: image, reference, cert, out: join(work, "signed.img"), state };
+  return { state, work, audit, reference, image, params };
+}
+
+test("rehearsal: the reserved range is the signer's (python check agrees)", () => {
+  const r = realSys.run("python3", ["-I", join(REPO_ROOT, PATHS.delegatedSign), "check", "--state", tmp()]);
+  const py = JSON.parse(r.stdout).rehearsal;
+  assert.deepEqual(py.builds, [...REHEARSAL.builds]);
+  assert.deepEqual(py.uses, REHEARSAL.uses);
+  assert.equal(isRehearsalBuild("1796450901"), true);
+  assert.equal(isRehearsalBuild("1796450142"), false);
+  assert.equal(isRehearsalBuild("1796451000"), false);
+});
+
+test("rehearsal: parseVbmeta reads the rollback index and the signed digest", () => {
+  const img = vbmeta(7);
+  const v = parseVbmeta(img);
+  assert.ok(!("error" in v));
+  if (!("error" in v)) { assert.equal(v.rollbackIndex, 7); assert.equal(v.digest, avbDigest(img)); }
+  assert.deepEqual(parseVbmeta(Buffer.alloc(300)), { error: "not-a-vbmeta-image" });
+});
+
+test("rehearsal: a vbmeta-image in range, at the production rollback index, validates; the production stream refuses the range", async () => {
+  const f = rehearsalFixture();
+  const ctx = { sys: fakeSys(), audit: f.audit, repo: REPO_ROOT };
+  const v = await validate(ctx, "delegated-sign", f.params, { issueKey: "AWAI-1336" });
+  assert.equal(v.decision, "allow-validate-only", v.reasons.join());
+  assert.equal(v.facts.rollbackIndex, 5);
+  assert.equal(v.facts.referenceBuild, 1796450141);
+  // out of range, or the production stream asked to sign the range
+  const out = await validate(ctx, "delegated-sign", { ...f.params, build: "1796450142" }, { issueKey: "AWAI-1336" });
+  assert.ok(out.reasons.some((r) => r.startsWith("rehearsal-build-out-of-range")));
+  const prod = await validate(ctx, "delegated-sign", { key: "avb-release", kind: "vbmeta", build: "1796450901", digest: f.image, cert: f.params.cert, out: join(f.work, "p.sig"), state: f.state }, { issueKey: "AWAI-1336" });
+  assert.ok(prod.reasons.includes("production-build-in-rehearsal-range"));
+  const sb = await validate(ctx, "sign-build", { build: "1796450901", state: f.state }, { issueKey: "AWAI-1336" });
+  assert.ok(sb.reasons.includes("production-build-in-rehearsal-range"));
+  const rsb = await validate(ctx, "sign-build", { build: "1796450901", state: f.state, stream: "rehearsal" }, { issueKey: "AWAI-1336" });
+  assert.equal(rsb.decision, "allow-validate-only", rsb.reasons.join());
+  const rsbOta = await validate(ctx, "sign-build", { build: "1796450901", state: f.state, stream: "rehearsal", keys: "avb-release,ota-release" }, { issueKey: "AWAI-1336" });
+  assert.ok(rsbOta.reasons.includes("not-delegated:ota-release:rehearsal"));
+});
+
+test("rehearsal: the rollback index never rises above the production value, and the reference must be a production signature", async () => {
+  const f = rehearsalFixture();
+  const ctx = { sys: fakeSys(), audit: f.audit, repo: REPO_ROOT };
+  writeFileSync(f.image, vbmeta(6, { desc: "R".repeat(64) }));
+  const high = await validate(ctx, "delegated-sign", f.params, { issueKey: "AWAI-1336" });
+  assert.ok(high.reasons.includes("rollback-index-above-production:6>5"));
+  writeFileSync(f.image, vbmeta(5, { desc: "R".repeat(64), key: Buffer.alloc(1032, 0x4c) }));
+  const otherKey = await validate(ctx, "delegated-sign", f.params, { issueKey: "AWAI-1336" });
+  assert.ok(otherKey.reasons.includes("public-key-differs-from-reference"));
+  writeFileSync(f.image, vbmeta(5, { desc: "R".repeat(64) }));
+  writeFileSync(f.reference, vbmeta(5, { desc: "Q".repeat(64) }));
+  const unknownRef = await validate(ctx, "delegated-sign", f.params, { issueKey: "AWAI-1336" });
+  assert.ok(unknownRef.reasons.includes("reference-not-signed-by-production-stream"));
+  const ota = await validate(ctx, "delegated-sign", { ...f.params, key: "ota-release", kind: "ota-payload" }, { issueKey: "AWAI-1336" });
+  assert.ok(ota.reasons.includes("not-a-rehearsal-use:ota-release/ota-payload"));
+});
+
+test("rehearsal: STOP and the shared 24 h limit still refuse", async () => {
+  const f = rehearsalFixture();
+  const ctx = { sys: fakeSys(), audit: f.audit, repo: REPO_ROOT };
+  writeFileSync(join(f.state, "STOP"), "");
+  const stopped = await validate(ctx, "delegated-sign", f.params, { issueKey: "AWAI-1336" });
+  assert.ok(stopped.reasons.includes("ledger-stopped"));
+  const g = rehearsalFixture();
+  for (let i = 0; i < 100; i++) ledgerLine(g.state, { key: "ota-release", kind: "ota-payload", build: 1796450141, issue: "AWAI-1", digest: i.toString(16).padStart(64, "0"), time: new Date().toISOString() });
+  const full = await validate({ ...ctx, audit: g.audit }, "delegated-sign", g.params, { issueKey: "AWAI-1336" });
+  assert.ok(full.reasons.some((r) => r.startsWith("limit:")));
+});
+
+test("rehearsal: execute signs in its own stream; the production counter does not move and real RCs stay newer", async () => {
+  const f = rehearsalFixture();
+  const python = (args: string[]) => {
+    const g = (k: string) => args[args.indexOf(k) + 1];
+    assert.equal(g("--stream"), "rehearsal");
+    assert.equal(g("--reference"), f.reference);
+    ledgerLine(f.state, { key: "avb-release", kind: "vbmeta-image", build: Number(g("--build")), issue: g("--issue"), digest: avbDigest(readFileSync(g("--artifact"))), stream: "rehearsal", rollback_index: 5, time: new Date().toISOString(), signature_sha256: "ee".repeat(32) });
+    writeFileSync(g("--out"), readFileSync(g("--artifact")));
+    return { status: 0, stdout: "signed", stderr: "" };
+  };
+  const sys = fakeSys({ python });
+  const ctx = { sys, audit: f.audit, repo: REPO_ROOT };
+  const v = await validate(ctx, "delegated-sign", f.params, { issueKey: "AWAI-1336" });
+  const r = await execute(ctx, v.runId, v.receipt);
+  assert.equal(r.state, "done", r.summary);
+  const s = ledgerStatus(f.state, new Date().toISOString());
+  assert.equal(s.newestBuild["avb-release"], 1796450141);
+  assert.equal(s.newestRehearsalBuild["avb-release"], 1796450901);
+  // a real RC after the rehearsal is admitted in the production stream
+  const next = await validate(ctx, "sign-build", { build: "1796450142", state: f.state }, { issueKey: "AWAI-4296" });
+  assert.equal(next.decision, "allow-validate-only", next.reasons.join());
+  // the artifact is recorded as a rehearsal artifact, and nothing may publish its bytes
+  const art = f.audit.lines().find((l) => l.action === "record-signed-artifact");
+  assert.equal(art?.object.rehearsal, true);
+  assert.equal(art?.object.kind, "vbmeta-image");
+});
+
+test("rehearsal: publish Actions refuse rehearsal builds, marked manifests and rehearsal bytes", async () => {
+  const f = rehearsalFixture(), audit = f.audit;
+  const ctx = { sys: fakeSys(), audit, repo: REPO_ROOT };
+  const dir = tmp();
+  const zipBytes = Buffer.from("rehearsal ota"), zipSha = sha(zipBytes), asset = join(dir, `${zipSha}.zip`);
+  writeFileSync(asset, zipBytes);
+  audit.append("record-signed-artifact", { sha256: zipSha, name: `${zipSha}.zip`, size: zipBytes.length, kind: "ota-zip", build: "1796450901", producedByRunId: "x", pilotOnly: true, at: "t", rehearsal: true });
+  const up = await validate(ctx, "upload-release-asset", { tag: "awai-meiji-7735hs-1796450901-os-ota", asset, build: "1796450901" });
+  assert.ok(up.reasons.includes("rehearsal-build-never-published:1796450901"));
+  assert.ok(up.reasons.some((r) => r.startsWith("rehearsal-artifact-never-published:")));
+  const manifest = join(dir, "ota-manifest.json");
+  writeFileSync(manifest, JSON.stringify({ kind: "pc-ab-ota", keyId: "release-2026-12", rehearsal: true, files: {} }));
+  const upM = await validate(ctx, "upload-release-asset", { tag: "awai-meiji-7735hs-1796450142-os-ota", asset: manifest, build: "1796450142" });
+  assert.ok(upM.reasons.includes("manifest-marked-rehearsal"));
+  const pub = await validate(ctx, "publish-index", {
+    device: "Generic_x86_64", incr: "1796450901", build: "1796450901", asset, sha256: zipSha, manifest, manifestSignature: manifest,
+    artifactUrl: `https://github.com/network-awai/awai-os/releases/download/awai-meiji-7735hs-1796450901-os-ota/${zipSha}.zip`,
+  });
+  for (const r of ["rehearsal-build-never-published:1796450901", "manifest-marked-rehearsal"]) assert.ok(pub.reasons.includes(r), r);
+  assert.ok(pub.reasons.some((r) => r.startsWith("rehearsal-artifact-never-published:")));
+  const pr = await validate(ctx, "feed-pr", { build: "1796450901", incr: "1796450901", branch: "x/rehearsal", title: "t", issue: "AWAI-1336" });
+  assert.ok(pr.reasons.includes("rehearsal-build-never-published:1796450901"));
+  const dep = await validate(ctx, "deploy-feed-worker", { build: "1796450901", since: "0".repeat(40) });
+  assert.ok(dep.reasons.includes("rehearsal-build-never-published:1796450901"));
+});
+
+test("rehearsal: make-ota-manifest marks a rehearsal build's manifest and verify-ota reports it", async () => {
+  const dir = tmp(), audit = new Audit(tmp());
+  const bytes = Buffer.from("ota"), name = `${sha(bytes)}.zip`, asset = join(dir, name);
+  writeFileSync(asset, bytes);
+  const rev = realSys.run("git", ["rev-parse", "origin/main"], { cwd: REPO_ROOT }).stdout.trim();
+  const ctx = { sys: fakeSys(), audit, repo: REPO_ROOT };
+  const out = join(dir, "ota-manifest.json");
+  const v = await validate(ctx, "make-ota-manifest", { asset, revision: rev, out, build: "1796450901" });
+  assert.equal(v.decision, "allow-validate-only", v.reasons.join());
+  assert.equal(v.facts.rehearsal, true);
+  const r = await execute(ctx, v.runId, v.receipt);
+  assert.equal(r.state, "done", r.summary);
+  assert.equal(JSON.parse(readFileSync(out, "utf8")).rehearsal, true);
+  const wrong = await validate(ctx, "make-ota-manifest", { asset, revision: rev, out: join(dir, "b.json"), build: "1796450142", rehearsal: "true" });
+  assert.ok(wrong.reasons.includes("rehearsal-build-out-of-range"));
+  // a signed rehearsal manifest verifies, and says it is one
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const { sign } = await import("node:crypto");
+  writeFileSync(join(dir, "m.sig"), sign(null, readFileSync(out), privateKey).toString("base64"));
+  writeFileSync(join(dir, "k.pub"), publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("base64"));
+  const ver = realSys.run(process.execPath, [join(REPO_ROOT, PATHS.manifest), "verify-ota", out, join(dir, "m.sig"), join(dir, "k.pub")]);
+  assert.equal(ver.status, 0, ver.stderr);
+  assert.equal(JSON.parse(ver.stdout).rehearsal, true);
+});

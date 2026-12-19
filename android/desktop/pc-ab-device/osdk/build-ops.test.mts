@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  ADD_IMG_STEP, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
+  ADD_IMG_STEP, AVB_RELEASE_PUBLIC_KEY, PACK_TARGET_FILES_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
   STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, trackedScripts, validate, type BuildOpsContext,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
@@ -360,4 +360,117 @@ open(os.path.join(d, os.environ["TARGET_PRODUCT"] + "-target_files.zip"), "w").w
   for (const bad of [{ lowerSource: "/home/gad/github/workspaces/x/src" }, { hide: "vendor/../etc" }, { binds: ".awai-qa-inputs=/etc" }, { lowerLayers: "/srv/x" }]) {
     assert.equal((await validate(c, "source-build-overlay", { ...base, ...bad })).decision, "fail-closed-block", JSON.stringify(bad));
   }
+});
+
+// ---------------------------------------------------------------- codex:rehearsal-signing (item 1341)
+
+/** A stand-in add_img_to_target_files: builds IMAGES/vbmeta.img the way avbtool lays it out, signing through the helper. */
+const FAKE_AVB_ADD_IMG = `#!/usr/bin/env python3
+import hashlib, os, re, struct, subprocess, sys, tempfile
+t = sys.argv[-1]
+info = dict(l.split("=", 1) for l in open(os.path.join(t, "META/misc_info.txt")).read().split("\\n") if "=" in l)
+key = info["avb_vbmeta_key_path"]
+if not os.path.isfile(key):
+    sys.exit("Failed to read key " + key)
+args = info["avb_vbmeta_args"].split()
+rollback = int(args[args.index("--rollback_index") + 1])
+helper = args[args.index("--signing_helper_with_files") + 1] if "--signing_helper_with_files" in args else None
+if not helper:
+    sys.exit("would need the private key")
+pub = open(key, "rb").read()
+aux = pub[:1032].ljust(1032, b"K") + b"D" * 64
+header = bytearray(256); header[:4] = b"AVB0"
+struct.pack_into(">QQI", header, 12, 576, len(aux), 2)
+struct.pack_into(">QQQQQQ", header, 32, 0, 32, 32, 512, 0, 1032)
+struct.pack_into(">QII", header, 112, rollback, 0, 0)
+with tempfile.NamedTemporaryFile() as f:
+    f.write(b"padding+hash"); f.flush()
+    subprocess.run([helper, "SHA256_RSA4096", key, f.name], check=True)
+    sig = open(f.name, "rb").read()
+auth = bytearray(576); auth[0:32] = hashlib.sha256(bytes(header) + aux).digest(); auth[32:544] = sig
+os.makedirs(os.path.join(t, "IMAGES"))
+open(os.path.join(t, "IMAGES/vbmeta.img"), "wb").write(bytes(header) + bytes(auth) + aux)
+open(os.path.join(t, "IMAGES/system.img"), "w").write("system")
+`;
+
+function rehearsalTree() {
+  const dir = mkdtempSync(path.join(tmpdir(), "rehearsal-"));
+  const tree = path.join(dir, "tree");
+  mkdirSync(path.join(tree, "META"), { recursive: true });
+  const misc = "avb_enable=true\navb_vbmeta_key_path=/gone/awai-3612-rc-seinfo.ExafMG/qa-only-avb.pem\navb_vbmeta_algorithm=SHA256_RSA4096\navb_vbmeta_args=--padding_size 4096 --rollback_index 5\n";
+  writeFileSync(path.join(tree, "META/misc_info.txt"), misc);
+  const otatools = path.join(dir, "otatools");
+  mkdirSync(path.join(otatools, "bin"), { recursive: true });
+  writeFileSync(path.join(otatools, "bin/add_img_to_target_files"), FAKE_AVB_ADD_IMG);
+  chmodSync(path.join(otatools, "bin/add_img_to_target_files"), 0o755);
+  return { dir, tree, otatools, misc };
+}
+
+test("rehearsal: the committed AVB public key is the pinned production key (public part only)", () => {
+  const pem = productionAvbPublicKey();
+  assert.match(pem, /^-----BEGIN PUBLIC KEY-----/);
+  assert.doesNotMatch(pem, /PRIVATE/);
+  const py = execFileSync("python3", ["-I", "-c", "import sys,importlib.util as u; s=u.spec_from_file_location('d', sys.argv[1]); m=u.module_from_spec(s); s.loader.exec_module(m); print(m.KEYS['avb-release']['public_key_sha256'])",
+    path.join(REPO_ROOT, "android/release-signing/delegated/delegated-sign.py")], { encoding: "utf8" }).trim();
+  assert.equal(py, AVB_RELEASE_PUBLIC_KEY.derSha256);
+});
+
+test("rehearsal: add-img zero-signs vbmeta with the production public key at the given rollback index, restores misc_info and does not pack", () => {
+  const t = rehearsalTree();
+  const res = runStep(ADD_IMG_STEP, { tree: t.tree, otatools: t.otatools, outZip: path.join(t.dir, "tf.zip"), vbmeta: "rehearsal-placeholder", rollbackIndex: "5", avbPublicKeyPem: productionAvbPublicKey() });
+  assert.equal(res.ok, true, String(res.error ?? res.logTail));
+  assert.equal(res.packed, false);
+  assert.equal(existsSync(path.join(t.dir, "tf.zip")), false);
+  assert.equal(res.rollbackIndex, 5);
+  const img = Buffer.from(String(res.vbmetaImage), "base64");
+  assert.equal(hex(img), res.vbmetaSha256);
+  assert.ok(img.subarray(256 + 32, 256 + 544).equals(Buffer.alloc(512)), "the placeholder signature is zeros");
+  assert.equal(readFileSync(path.join(t.tree, "META/misc_info.txt"), "utf8"), t.misc, "misc_info.txt is restored");
+  // the build-key mode still stops at the missing build-time key, as osdk-1336-add-img-2 did
+  const t2 = rehearsalTree();
+  const plain = runStep(ADD_IMG_STEP, { tree: t2.tree, otatools: t2.otatools, outZip: path.join(t2.dir, "tf.zip") });
+  assert.equal(plain.ok, false);
+  assert.ok((plain.avbMiscInfo as string[]).some((l) => l.includes("qa-only-avb.pem")));
+  // a private key is never accepted as the public key
+  const t3 = rehearsalTree();
+  const priv = runStep(ADD_IMG_STEP, { tree: t3.tree, otatools: t3.otatools, outZip: path.join(t3.dir, "tf.zip"), vbmeta: "rehearsal-placeholder", rollbackIndex: "5", avbPublicKeyPem: `${["-----BEGIN", "PRIVATE", "KEY-----"].join(" ")}\n` }); // a header only, no key (the repo secret scan flags the literal)
+  assert.match(String(priv.error), /public key/);
+});
+
+test("rehearsal: pack-target-files takes only the signed form of the tree's placeholder", () => {
+  const t = rehearsalTree();
+  const res = runStep(ADD_IMG_STEP, { tree: t.tree, otatools: t.otatools, outZip: path.join(t.dir, "tf.zip"), vbmeta: "rehearsal-placeholder", rollbackIndex: "5", avbPublicKeyPem: productionAvbPublicKey() });
+  const img = Buffer.from(String(res.vbmetaImage), "base64");
+  const signed = Buffer.from(img); signed.fill(7, 256 + 32, 256 + 544);
+  const other = Buffer.from(signed); other[200] ^= 1;
+  const bad = runStep(PACK_TARGET_FILES_STEP, { tree: t.tree, outZip: path.join(t.dir, "tf.zip"), signedVbmeta: other.toString("base64"), signedVbmetaSha256: hex(other) });
+  assert.match(String(bad.error), /not the placeholder/);
+  const unsigned = runStep(PACK_TARGET_FILES_STEP, { tree: t.tree, outZip: path.join(t.dir, "tf.zip"), signedVbmeta: img.toString("base64"), signedVbmetaSha256: hex(img) });
+  assert.match(String(unsigned.error), /no hash or signature/);
+  const ok = runStep(PACK_TARGET_FILES_STEP, { tree: t.tree, outZip: path.join(t.dir, "tf.zip"), signedVbmeta: signed.toString("base64"), signedVbmetaSha256: hex(signed) });
+  assert.equal(ok.ok, true, String(ok.error));
+  assert.equal(ok.outZipSha256, hex(readFileSync(path.join(t.dir, "tf.zip"))));
+  assert.equal((ok.images as Record<string, string>)["vbmeta.img"], hex(signed));
+});
+
+test("rehearsal: add-img validation needs rollbackIndex and a new vbmetaOut, and execute writes the returned image there", async () => {
+  const host = "/home/gad/github/workspaces/claude/r";
+  const base = { tree: `${host}/tree`, otatools: `${host}/tools`, outZip: `${host}/tf.zip` };
+  const c0 = ctx();
+  const missing = await validate(c0, "add-img-to-target-files", { ...base, vbmeta: "rehearsal-placeholder" }, { runId: "img-r0" });
+  assert.ok(missing.reasons.includes("rehearsal-placeholder-needs-rollbackIndex-and-vbmetaOut"));
+  const stray = await validate(c0, "add-img-to-target-files", { ...base, rollbackIndex: "5" }, { runId: "img-r1" });
+  assert.ok(stray.reasons.includes("rollbackIndex-and-vbmetaOut-only-with-rehearsal-placeholder"));
+  const img = Buffer.from("AVB0 placeholder");
+  const out = path.join(mkdtempSync(path.join(tmpdir(), "vb-")), "vbmeta.img");
+  const c = ctx({ runner: (program, input, timeoutMs) => { c.calls.push({ program, input, timeoutMs }); return { ok: true, vbmetaImage: img.toString("base64"), vbmetaSha256: hex(img), packed: false }; } });
+  const v = await validate(c, "add-img-to-target-files", { ...base, vbmeta: "rehearsal-placeholder", rollbackIndex: "5", vbmetaOut: out }, { runId: "img-r2" });
+  assert.equal(v.decision, "allow-execute", v.reasons.join());
+  const r = await execute(c, "img-r2", v.receipt, "orca:1341");
+  assert.equal(r.state, "done", r.summary);
+  assert.ok(readFileSync(out).equals(img));
+  assert.equal((r.evidence as Record<string, unknown>).vbmetaImage, undefined, "the image bytes stay out of the journal evidence");
+  const sent = JSON.stringify((c.calls[0] as { input: { input: Record<string, unknown> } }).input.input);
+  assert.match(sent, /BEGIN PUBLIC KEY/);
+  assert.doesNotMatch(sent, /PRIVATE KEY-----/);
 });
