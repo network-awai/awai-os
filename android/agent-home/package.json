@@ -3,11 +3,14 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.17.1",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "compile": "maker -i home-ontology.mts -o home-ontology.json",
     "build": "node build.mts",
-    "test": "node --test test/engine.test.mts test/setup.test.mts"
+    "test": "node --test test/engine.test.mts test/setup.test.mts test/session.test.mts test/experience.test.mts",
+    "compile:sessions": "maker -i session-ontology.mts -o session-ontology.json"
   },
   "dependencies": {
     "@osdk/api": "2.96.0",

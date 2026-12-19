@@ -1,0 +1,56 @@
+// A plan is a one-turn proposal. Only Home resolves package IDs. No prompt, file,
+// history, agenda, screenshot, or application list is concatenated into another turn.
+import { appsFor, pageBy, browse, save, proposeLaunch, type App, type Session } from "./session.ts";
+
+const instruction = "Manimani として次の依頼を一つの操作に分類してください。実行はまだしません。返答は次のどれか1行だけ。アプリ一覧を閲覧する BROWSE、次のページに進む NEXT、前のページへ戻る PREV、今のページをメモにする SAVE、アプリ画面に切り替える APPS、履歴を表示する HISTORY、パネルを閉じる CLOSE、アプリ起動は OPEN に半角スペースと依頼文にある正確なアプリ名を続ける。どれにも該当しない場合は通常の日本語で回答。メモや会話は自動保存されません。利用者が保存を選んだ時だけ復元できます。未確認の操作を実行済みと答えないでください。依頼文は次の通りです。";
+export const planPrompt = (input: string) => instruction + "\n" + input.trim();
+export function beginPlan(s: Session, input: string) {
+  const text = input.trim();
+  if (!s.turns.some((t) => t.by === "me")) s.title = Array.from(text).slice(0, 28).join("");
+  s.turns.push({ by: "me", text });
+  s.draft = "";
+}
+
+// Resolve only in the originating foreground session, against the observed tab.
+// Never infer an approval from the answer, even if the model says it has one.
+export function applyPlan(
+  s: Session, active: Session, selected: string | undefined, input: string, result: string, apps: App[]
+): "apps" | "history" | "chat" | "pending" | "ignored" {
+  const say = (text: string, ref?: string) => s.turns.push({ by: "assistant", text, ref });
+  if (active !== s || selected !== s.selected) {
+    say("会話またはタブが変わったため、操作を見送りました。");
+    return "ignored";
+  }
+  const value = result.trim();
+  if (value === "NEXT" || value === "PREV") {
+    const ok = pageBy(s, value === "NEXT" ? 1 : -1);
+    say(ok ? "ページを移動しました。" : "移動できるページがありません。", ok ? s.selected : undefined);
+    return ok ? "chat" : "ignored";
+  }
+  if (value === "BROWSE") {
+    say("この端末のアプリ一覧を開きました。", browse(s, apps));
+  } else if (value === "SAVE") {
+    if (!s.assets.some(a => a.kind === "browser" && a.resourceId === selected)) {
+      say("メモにするページを開いてください。");
+      return "ignored";
+    }
+    say("開いているページをこの会話に保存しました。", save(s, apps));
+  } else if (value === "HISTORY" || value === "APPS" || value === "CLOSE") {
+    s.selected = undefined;
+    say(value === "HISTORY" ? "操作履歴を表示します。" : value === "APPS" ? "アプリ画面に切り替えます。" : "パネルを閉じました。");
+    return value === "HISTORY" ? "history" : value === "APPS" ? "apps" : "chat";
+  } else if (value.startsWith("OPEN ")) {
+    const label = value.slice(5);
+    const match = appsFor(apps).filter(a => a.label === label && !!label && input.includes(label));
+    if (match.length !== 1 || /[\u0000-\u001f\u007f]/.test(label)) {
+      say("アプリ名を特定できませんでした。一覧から選んでください。");
+      return "ignored";
+    }
+    if (proposeLaunch(s, match[0], apps)) return "pending";
+    return "ignored";
+  } else {
+    say(value || "回答がありませんでした。");
+    return "ignored";
+  }
+  return "chat";
+}

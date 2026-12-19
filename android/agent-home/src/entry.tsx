@@ -5,7 +5,8 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { createClient } from "@osdk/client";
 import { OsdkProvider } from "@osdk/react";
-import { AgentHome, type HomeActions } from "./AgentHome.tsx";
+import type { HomeActions } from "./AgentHome.tsx";
+import { SessionHome } from "./SessionHome.tsx";
 import { AgentSetup, type AgentSetupProps } from "./AgentSetup.tsx";
 import { HOME_ONTOLOGY_RID, HOME_OSDK_URL, HomeEngine, homeSnapshotKey, type HostSnapshot } from "./engine.ts";
 import { createSetupController } from "./setup-state.ts";
@@ -27,7 +28,7 @@ export function mount(element: Element, snapshot: HostSnapshot, actions: HomeAct
     current.client = createClient(HOME_OSDK_URL, HOME_ONTOLOGY_RID, async () => "awai-home-inprocess", undefined, engine.fetch);
     current.snapshotKey = snapshotKey;
   }
-  const tree = <OsdkProvider client={current.client}><AgentHome actions={actions} pcHint={Boolean(snapshot.isPC)} is24HourHint={snapshot.is24Hour === undefined ? undefined : String(snapshot.is24Hour)} /></OsdkProvider>;
+  const tree = <OsdkProvider client={current.client}><SessionHome actions={actions} snapshot={snapshot} /></OsdkProvider>;
   // AWAI-4358 (D6): the first Home render also commits synchronously into the freshly appended container.
   const root = current.root;
   if (first) flushSync(() => root.render(tree));

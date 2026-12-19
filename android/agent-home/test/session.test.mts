@@ -1,0 +1,234 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { create, ask, answer, observe, launcherRpc, browse, project } from "../src/session.ts";
+import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID } from "../src/engine.ts";
+import { HomeSession, HomeSessionResource, HomePage, HomeAppTool } from "../src/ontology.ts";
+import { createClient } from "@osdk/client";
+const apps = [{ label: "予定", appId: "network.itonami.yotei" }],
+  launch = "予定を開いて";
+test("local operation approval is session scoped and single-use", () => {
+  const a = create("a"),
+    b = create("b");
+  ask(a, launch, apps, []); const id = a.steps[0].stepId;
+  const log: string[] = [];
+  for (const [s, ok] of [
+    [b, false],
+    [a, true],
+    [a, false],
+  ] as const)
+    assert.equal(
+      answer(s, id, true, apps, (p) => log.push(p)),
+      ok
+    );
+  assert.deepEqual(log, [apps[0].appId]);
+  assert.equal(b.assets.length, 0);
+});
+test("refusals, uninstalled and paused apps cannot launch", () => {
+  for (const list of [apps, [], [{ ...apps[0], paused: "true" }]]) {
+    const s = create("a");
+    ask(s, launch, apps, []); const id = s.steps[0].stepId;
+    let calls = 0;
+    answer(s, id, list !== apps, list, () => calls++);
+    assert.equal(calls, 0);
+    assert.notEqual(s.steps[0].state, "dispatched");
+  }
+});
+test("observation deduplicates and respects pause", () => {
+  const s = create("a");
+  observe(s, apps, []);
+  observe(s, apps, []);
+  s.watching = false;
+  observe(s, [], []);
+  assert.equal(s.turns.length, 1);
+  s.watching = true;
+  observe(s, [], []);
+  assert.equal(s.turns.length, 2);
+});
+test("local APK tools never grant access to unlisted operations", () => {
+  const s = create("a");
+  const req = { jsonrpc: "2.0", id: 1, method: "tools/call" };
+  for (const name of ["shell", "open.network.other"])
+    assert.ok("error" in launcherRpc(s, apps, { ...req, params: { name } }));
+});
+test("SDK session and file projections carry no messages or file contents", async () => {
+  const s = create("a");
+  browse(s, apps);
+  ask(s, "メモに保存", apps, []);
+  s.assets[1].body = "private-file";
+  s.turns.push({ by: "me", text: "private-turn" });
+  assert.ok(!JSON.stringify(project([s])).includes("private-"));
+  const engine = new HomeEngine({ apps: [{ id: apps[0].appId, label: "予定" }] }, [s, create("b")]);
+  const client = createClient(HOME_OSDK_URL, HOME_ONTOLOGY_RID, async () => "local", undefined, engine.fetch);
+  for (const [obj, n] of [
+    [HomeSession, 2],
+    [HomeSessionResource, 2],
+    [HomePage, 5],
+    [HomeAppTool, 1],
+  ] as const)
+    assert.equal((await client(obj).fetchPage()).data.length, n);
+});
+
+import { deviceRequest } from "../src/session.ts";
+test("late Android delivery stays with its owner and a reply never dispatches another tool", () => {
+  const a = create("a"),
+    b = create("b");
+  const r = deviceRequest(a, "turn", "private-turn", () => {});
+  assert.equal(r.resolve("foreign", "not ours"), false);
+  assert.ok(r.resolve(r.id, "予定を開いて"));
+  assert.equal(a.steps.length, 1);
+  assert.equal(b.turns.length, 0);
+  assert.equal(r.resolve(r.id, "duplicate"), false);
+  const file = deviceRequest(a, "open", "", () => {});
+  file.resolve(file.id, "private-file");
+  assert.equal(a.assets[0].body, "private-file");
+  assert.equal(b.assets.length, 0);
+  assert.ok(!JSON.stringify(project([a, b])).includes("private-"));
+});
+test("refused document and malformed export do not report success", () => {
+  const s = create("session");
+  const r = deviceRequest(s, "save", "only here", () => {});
+  r.resolve(r.id, "bad");
+  assert.equal(r.record.state, "unavailable");
+  assert.equal(
+    deviceRequest(s, "open", "", () => {
+      throw Error();
+    }).record.state,
+    "unavailable"
+  );
+  assert.equal(s.assets.length, 0);
+});
+test("expired app requests cannot launch and changes create a local note without stealing focus", () => {
+  const s = create("a");
+  observe(s, apps, []);
+  ask(s, launch, apps, []);
+  const req = s.steps.find((x) => x.operation === "launch")!;
+  req.expiresAt = 1;
+  let n = 0;
+  assert.equal(
+    answer(s, req.stepId, true, apps, () => n++),
+    false
+  );
+  assert.equal(n, 0);
+  const selected = s.selected;
+  observe(s, [], []);
+  observe(s, apps, []);
+  assert.equal(s.assets.filter((a) => a.kind === "file").length, 2);
+  assert.equal(s.selected, selected);
+});
+test("browser history never resolves pages from a different conversation", () => {
+  const s = create("a"),
+    b = create("b");
+  ask(s, "アプリ一覧", apps, []);
+  const id = s.selected;
+  ask(s, "先頭のアプリを調べて", apps, []);
+  assert.notEqual(s.selected, id);
+  ask(s, "前のページ", apps, []);
+  assert.equal(s.selected, id);
+  ask(b, "前のページ", apps, []);
+  assert.equal(b.selected, undefined);
+});
+
+import { HomeSessionCapability } from "../src/ontology.ts";
+test("session capability rows describe actual routes and never imply unrestricted MCP or screen access", async () => {
+  const a = create("a"), b = create("b");
+  b.watching = false;
+  const engine = new HomeEngine({}, [a, b], { launcher: true, documents: true });
+  const client = createClient(HOME_OSDK_URL, HOME_ONTOLOGY_RID, async () => "local", undefined, engine.fetch);
+  const rows = (await client(HomeSessionCapability).fetchPage()).data;
+  assert.equal(rows.length, 22);
+  const get = (key: string) => rows.find((r) => r.capabilityId === key);
+  assert.equal(get("a:observe")?.readiness, "local");
+  assert.equal(get("b:observe")?.readiness, "paused");
+  assert.equal(get("a:documents")?.consent, "system-picker");
+  assert.equal(get("a:launch")?.readiness, "request");
+  for (const op of ["turn", "app-tools", "screen", "web", "background"])
+    assert.equal(get("a:" + op)?.readiness, "offline");
+});
+test("an admitted launcher tool has a readable local MCP resource and no implicit execution", () => {
+  const s = create("a");
+  const call = (method: string, params = {}) => launcherRpc(s, apps, {jsonrpc:"2.0", id:1, method, params});
+  const listing = call("tools/list");
+  assert.ok("result" in listing && "tools" in listing.result && listing.result.tools);
+  const tool = listing.result.tools[0];
+  const resource = call("resources/read", {uri:tool._meta.ui.resourceUri});
+  assert.ok("result" in resource && "contents" in resource.result && resource.result.contents);
+  assert.equal(resource.result.contents[0].mimeType,"text/html;profile=mcp-app");
+  assert.ok("error" in call("resources/read",{uri:"https://example.invalid/"}));
+  assert.ok("error" in call("tools/call",{name:tool.name,arguments:{intent:"bad"}}));
+  assert.ok("result" in call("tools/call",{name:tool.name,arguments:{}}));
+  assert.equal(s.steps.length,0);
+});
+
+import {applyPlan, beginPlan, planPrompt} from "../src/manimani.ts";
+test("typed Manimani proposals select local pages, memo, screen or confirmation", () => {
+  const s = create("a");
+  beginPlan(s, "一覧");
+  assert.equal(applyPlan(s,s,undefined,"一覧","BROWSE",apps),"chat");
+  const tab = s.selected;
+  assert.ok(tab);
+  assert.equal(applyPlan(s,s,tab,"まとめて","SAVE",apps),"chat");
+  assert.equal(s.assets[1].kind,"file");
+  assert.equal(applyPlan(s,s,s.selected,"履歴","HISTORY",apps),"history");
+  assert.equal(applyPlan(s,s,s.selected,"アプリ画面","APPS",apps),"apps");
+  assert.equal(applyPlan(s,s,s.selected,launch,"OPEN 予定",apps),"pending");
+  assert.equal(s.steps.at(-1)?.state,"pending");
+  assert.ok(!planPrompt(launch).includes(apps[0].appId));
+});
+test("no late turn, extra line, changed target or ambiguous label can dispatch", () => {
+  const a = create("a"), b = create("b");
+  assert.equal(applyPlan(a,b,undefined,launch,"BROWSE",apps),"ignored");
+  assert.equal(applyPlan(a,a,"a-r3",launch,"OPEN 予定",apps),"ignored");
+  assert.equal(applyPlan(a,a,undefined,launch,"OPEN 予定",[...apps,{...apps[0],appId:"other.app"}]),"ignored");
+  assert.equal(applyPlan(a,a,undefined,"一覧","OPEN 予定",apps),"ignored");
+  assert.equal(applyPlan(a,a,undefined,launch,"OPEN 予定\nBROWSE",apps),"ignored");
+  assert.equal(a.steps.length,0);
+});
+
+import {requestPages, pageBy} from "../src/session.ts";
+const pages = JSON.stringify({uri:"ui://network.itonami.yotei/pages",pages:[
+  {title:"目次",body:"private-intro"},{title:"次",body:"private-next"}
+]});
+test("one approval loads a bounded signed APK snapshot, then NEXT and SAVE operate locally",()=>{
+  const s = create("read");
+  const r = ask(s,launch,apps,[])!;
+  const receive = requestPages(s,r.stepId,apps)!;
+  assert.ok(receive(pages,s));
+  assert.equal(receive(pages,s),false);
+  assert.equal(answer(s,r.stepId,true,apps,()=>assert.fail()),false);
+  assert.equal(applyPlan(s,s,s.selected,"次へ","NEXT",apps),"chat");
+  assert.equal(s.assets.at(-1)?.body,"private-next");
+  assert.equal(pageBy(s,1),false);
+  assert.equal(applyPlan(s,s,s.selected,"保存","SAVE",apps),"chat");
+  assert.match(s.assets.at(-1)!.body,/private-next/);
+  assert.ok(!JSON.stringify(project([s])).includes("private-"));
+});
+test("cross-package, oversized or late content never mounts",()=>{
+  for (const raw of [null,pages.replace("yotei","other"),"x".repeat(65537),pages]){
+    const s=create("read"),r=ask(s,launch,apps,[])!;
+    assert.equal(requestPages(s,r.stepId,apps)!(raw,raw===pages?create("other"):s),false);
+    assert.equal(s.assets.length,1);
+    assert.equal(s.steps.at(-1)!.state,"failed");
+  }
+});
+
+import {snapshot,restore} from "../src/snapshot.ts";
+test("encrypted store payload omits imported files and grants, restore creates fresh handles",()=>{
+ const a=create("before");
+ deviceRequest(a,"open","",()=>{});
+ const f=deviceRequest(a,"open","",()=>{});
+ f.resolve(f.id,"private-document");
+ const r=ask(a,launch,apps,[])!;
+ requestPages(a,r.stepId,apps)!(pages,a);
+ pageBy(a,1);
+ ask(a,launch,apps,[]);
+ const raw=snapshot(a);
+ for(const secret of ["private-document","expiresAt","pending","before-r"])assert.ok(!raw.includes(secret));
+ const b=restore(raw,"after")!;
+ assert.equal(b.assets.length,1);
+ assert.equal(b.assets[0].body,"private-next");
+ assert.equal(b.assets[0].resourceId,"after-r0");
+ assert.equal(b.steps.length,0);
+ assert.equal(b.watching,false);
+ assert.equal(restore(null,"invalid"),null);
+ assert.equal(restore('{"version":1,"assets":[{"kind":"app"}],"turns":[],"title":"a"}',"a"),null);
+});

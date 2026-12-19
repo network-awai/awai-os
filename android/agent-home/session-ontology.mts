@@ -1,0 +1,83 @@
+// AWAI-4534. Home owns these volatile projections. Private chat turns, credentials and grants
+// never enter Home's ontology. A reference cannot be used to read another session's contents.
+import { defineObject, defineLink, defineCreateObjectAction } from "@osdk/maker";
+export * from "./home-ontology.mts";
+export * from "./design/agent-os-ontology.mts";
+const string = { type: "string" } as const;
+export const session = defineObject({
+  apiName: "HomeSession",
+  displayName: "Home Session",
+  pluralDisplayName: "Home Sessions",
+  description: "One conversation workspace in the current unlocked WebView. A new launch starts on Manimani.",
+  primaryKeyPropertyApiName: "sessionId",
+  titlePropertyApiName: "title",
+  properties: { sessionId: string, botId: string, title: string, state: string, lifetime: string },
+});
+export const resource = defineObject({
+  apiName: "HomeSessionResource",
+  displayName: "Session Resource",
+  pluralDisplayName: "Session Resources",
+  description: "Session-owned tab, file or MCP App result. Only its creator can resolve the handle.",
+  primaryKeyPropertyApiName: "resourceId",
+  titlePropertyApiName: "title",
+  properties: { resourceId: string, sessionId: string, kind: string, title: string, source: string },
+});
+export const step = defineObject({
+  apiName: "HomeSessionStep",
+  displayName: "Session Step",
+  pluralDisplayName: "Session Steps",
+  description:
+    "A local observation, one-shot proposed operation, denial or dispatch. Dispatch is not proof of completion.",
+  primaryKeyPropertyApiName: "stepId",
+  titlePropertyApiName: "operation",
+  properties: { stepId: string, sessionId: string, operation: string, target: string, state: string },
+});
+export const resources = defineLink({
+  apiName: "session-resources",
+  one: { object: session, metadata: { apiName: "resources" } },
+  toMany: { object: resource, metadata: { apiName: "session" } },
+  manyForeignKeyProperty: "sessionId",
+});
+export const steps = defineLink({
+  apiName: "session-steps",
+  one: { object: session, metadata: { apiName: "steps" } },
+  toMany: { object: step, metadata: { apiName: "session" } },
+  manyForeignKeyProperty: "sessionId",
+});
+export const startSession = defineCreateObjectAction({
+  objectType: session,
+  apiName: "start-session",
+  displayName: "Start Session",
+  primaryKeyOption: "userInput",
+  parameterConfiguration: { sessionId: { required: true, displayName: "sessionId" } },
+  excludedProperties: ["state", "lifetime"],
+});
+export const requestTool = defineCreateObjectAction({
+  objectType: step,
+  apiName: "request-session-tool",
+  displayName: "Request Session Tool",
+  primaryKeyOption: "userInput",
+  parameterConfiguration: { stepId: { required: true, displayName: "stepId" } },
+  excludedProperties: ["state"],
+});
+
+// Describes the actual boundary of each session, including unconnected providers.
+// No capability row or client-supplied flag grants permission to invoke an operation.
+export const capability = defineObject({
+  apiName: "HomeSessionCapability",
+  displayName: "Session Capability",
+  pluralDisplayName: "Session Capabilities",
+  description: "A session-scoped route, its provider, current readiness and consent boundary after Android setup.",
+  primaryKeyPropertyApiName: "capabilityId",
+  titlePropertyApiName: "title",
+  properties: {
+    capabilityId: string, sessionId: string, title: string, operation: string,
+    provider: string, readiness: string, consent: string, lifetime: string,
+  },
+});
+export const capabilities = defineLink({
+  apiName: "session-capabilities",
+  one: { object: session, metadata: { apiName: "capabilities" } },
+  toMany: { object: capability, metadata: { apiName: "session" } },
+  manyForeignKeyProperty: "sessionId",
+});

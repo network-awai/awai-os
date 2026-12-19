@@ -37,7 +37,8 @@ public final class InstallReceiver extends BroadcastReceiver {
                     if (confirm != null && canConfirm(context, session, id))
                         context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     else {
-                        context.getPackageManager().getPackageInstaller().abandonSession(session);
+                        try { context.getPackageManager().getPackageInstaller().abandonSession(session); }
+                        catch (RuntimeException alreadyClosed) { /* Still clear our own matching record. */ }
                         clearManualSession(context, session, false, id);
                         context.getSharedPreferences("host",0).edit().putString("message",
                                 "このアプリの利用条件を確認できません。追加を停止しました。").apply();
@@ -47,10 +48,29 @@ public final class InstallReceiver extends BroadcastReceiver {
                 }
             }, "awai-installer-eligibility").start();
         }else{
-            AutoInstall.finished(context,session,result==PackageInstaller.STATUS_SUCCESS,id);
-            context.getSharedPreferences("host",0).edit().remove("install-session").putString("message", Strings.get(context, result==PackageInstaller.STATUS_SUCCESS ? "store_msg_install_complete" : "store_msg_install_incomplete")).apply();
+            clearManualSession(context,session,result==PackageInstaller.STATUS_SUCCESS,id);
+            context.getSharedPreferences("host",0).edit().putString("message", Strings.get(context, result==PackageInstaller.STATUS_SUCCESS ? "store_msg_install_complete" : "store_msg_install_incomplete")).apply();
             Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());if(launch!=null)context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
+    }
+
+    private static boolean canConfirm(Context context, int session, String id) {
+        try {
+            SharedPreferences state = context.getSharedPreferences("host", 0);
+            Catalog catalog = new Catalog(context, true);
+            PackageInstaller.SessionInfo info = context.getPackageManager().getPackageInstaller().getSessionInfo(session);
+            return id != null && info != null && id.equals(info.getAppPackageName()) &&
+                    catalog.artifact(id).getString("sha256").equals(state.getString("install-digest", null)) &&
+                    AccountGate.store(context, catalog, id, AccountGate.Action.INSTALL) == AccountGate.Decision.ALLOW &&
+                    session == state.getInt("install-session", -1);
+        } catch (Exception unavailable) { return false; }
+    }
+
+    private static void clearManualSession(Context context, int session, boolean success, String id) {
+        AutoInstall.finished(context, session, success, id);
+        SharedPreferences state = context.getSharedPreferences("host", 0);
+        if (session == state.getInt("install-session", -1))
+            state.edit().remove("install-session").remove("install-digest").apply();
     }
 
     private static void automaticResult(Context context, int session, Integer result, String id) {

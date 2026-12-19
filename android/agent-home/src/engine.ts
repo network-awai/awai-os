@@ -5,7 +5,8 @@
 // snapshot passed in; the engine never makes a network request, and any URL outside its own origin or
 // ontology fails closed. It is read-only: Home's actions are host operations (launch an app, open the
 // store), not ontology edits.
-import ontologyBundle from "../home-ontology.json" with { type: "json" };
+import { appsFor, toolName, type Session, type Providers, project } from "./session.ts";
+import ontologyBundle from "../session-ontology.json" with { type: "json" };
 
 export const HOME_OSDK_URL = "https://awai-home.invalid";
 export const HOME_ONTOLOGY_RID = "ri.awai-home";
@@ -65,6 +66,12 @@ export function rowsFromSnapshot(s: HostSnapshot): Rows {
   const installed = new Set(apps.map((a) => a.id));
   const agentApps = new Set<string>(KNOWN_AGENTS.map((a) => a.appId));
   return {
+    HomeAppTool: appsFor(apps.filter(a=>typeof a?.label==="string").map(a=>({appId:a.id,label:a.label,paused:tri(a.paused)}))).map(a=>({toolId:toolName(a),appId:a.appId,name:toolName(a),effect:"open",asksUser:"true"})),
+    HomePage: ["itonami","manimani","classic","chat","apps"].map((pageId,i)=>({
+      pageId,layout:i<3?"compact":"expanded",position:i%3,title:["営","会話","アプリ","会話","アプリ"][i],
+      isDefault:tri(i===1||i===3),providerAppId:i===1||i===3?"network.itonami.app":HOME_PACKAGE,
+      surface:i===1||i===3?"embedded":"home-drawn",status:i===1||i===3?"not-connected":"ready"
+    })),
     HomeAgent: KNOWN_AGENTS.map((a) => ({
       ...a,
       availability: installed.has(a.appId) ? "ready" : "not-installed",
@@ -162,7 +169,9 @@ function matches(row: Row, where: Where): boolean | null {
 
 export class HomeEngine {
   #rows: Rows;
-  constructor(snapshot: HostSnapshot) { this.#rows = rowsFromSnapshot(snapshot); }
+  constructor(snapshot: HostSnapshot, sessions: Session[] = [], ports: Providers = {}) {
+    this.#rows = { ...rowsFromSnapshot(snapshot), ...project(sessions, ports) };
+  }
 
   #resolve(set: ObjectSet | undefined): { name: string; rows: Row[] } | null {
     if (set?.type === "base" && OBJECT_TYPES[String(set.objectType)]) {

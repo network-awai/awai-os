@@ -74,6 +74,7 @@ public abstract class HostActivity extends Activity {
     private android.os.LocaleList shownLocales;
     protected volatile boolean installing;
     protected abstract String mode();
+    protected void attachSessionInterface(WebView view) {}
     protected boolean requiresAccountPreferences(String action, int stage, boolean pc) { return false; }
     protected void showAccountPreferences(Runnable afterSave) {}
     @Override public void onCreate(Bundle saved) {
@@ -167,6 +168,7 @@ public abstract class HostActivity extends Activity {
         }
         startKikenSaitoDeltaPull();
         web.addJavascriptInterface(new Bridge(), "AwaiHost");
+        attachSessionInterface(web);
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
@@ -339,6 +341,10 @@ public abstract class HostActivity extends Activity {
     }
     private String storageKind(){
         try{return StorageProfile.kind(getFilesDir().getCanonicalPath(),new String(Integrity.read(new FileInputStream("/proc/self/mounts"),1048576),StandardCharsets.UTF_8));}catch(Exception unavailable){return "unknown";}
+    }
+    private void requireInstallEligibility(Catalog catalog, String id) {
+        if (AccountGate.store(this, catalog, id, AccountGate.Action.INSTALL) != AccountGate.Decision.ALLOW)
+            throw new SecurityException("install-eligibility");
     }
     private Catalog trustedCatalog() throws Exception { return new Catalog(this); }
     protected final void message(String msg) { getSharedPreferences("host",0).edit().putString("message",msg).apply();runOnUiThread(()->{if(ready)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null);}); }
@@ -820,6 +826,7 @@ public abstract class HostActivity extends Activity {
     }
 
     protected final void commitConfirmedApk(Catalog catalog, String id, File verified) throws Exception {
+        requireInstallEligibility(catalog, id);
         PackageInstaller installer = getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(id);
@@ -832,7 +839,8 @@ public abstract class HostActivity extends Activity {
                 for (int n; (n = input.read(buffer)) != -1;) output.write(buffer, 0, n);
                 session.fsync(output);
             }
-            getSharedPreferences("host", 0).edit().putInt("install-session", sessionId).apply();
+            getSharedPreferences("host", 0).edit().putInt("install-session", sessionId)
+                    .putString("install-digest", catalog.artifact(id).getString("sha256")).apply();
             AutoInstall.rememberPending(this, sessionId, catalog.app(id), verified);
             Intent callback = new Intent(this, InstallReceiver.class).setAction(getPackageName() + ".INSTALL_RESULT").putExtra("package", id);
             PendingIntent status = PendingIntent.getBroadcast(this, sessionId, callback,
