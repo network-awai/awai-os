@@ -7,6 +7,10 @@ description: Find what takes and what is eating disk space on the Mac (internal 
 
 Issue AWAI-4393. Node is `/opt/homebrew/opt/node@24/bin/node`. Run from `apps/tanaoroshi` of an up-to-date awai-os checkout.
 
+## Where things belong
+
+Every consumer carries a `zone` from the placement rules (`supervisor/placement.mts` `FOLDER_ZONES`, the same rules the worktree-finish skill lists). Task worktrees go to `~/github/wt/<agent>/<task>` on a Mac and to `/home/gad/github/workspaces/<agent>/<task>` on gad; VM images and build output belong inside the owning task folder, not at a host root; evidence goes to `~/github/workspaces/worktree-evidence/<repo>/<task>`. `~/orca/workspaces` and `/home/gad/workspaces` are legacy zones and `/home/gad/awai-desktop-*` is protected. `node supervisor/placement.mts classify <host> <path> [kind]` says the zone and verdict of one path, and `node supervisor/placement.mts report` the migrate candidates. The operations `placement`, `classify-consumer` and `decide-consumer` (`operations/tanaoroshi.mts`) give the same answers to the Itonami app; use them, not a script of your own. Create and remove worktrees only with `placement.mts create` and `supervisor.mts finish` or `collect`.
+
 ## Targets
 
 Each internal disk should have 300 GiB free; that is the ideal (owner decision 2026-12-18, Bot item 1324). 30 GiB free is the hard floor: at 30 GiB or less, cleanup comes before all other work. Under 300 GiB, the rule may remove old, large build output. The levels are in `src/tanaoroshi/control.cljc`.

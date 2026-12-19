@@ -3,6 +3,7 @@
 //
 //   node supervisor/supervisor.mts measure            measure, decide, write latest.json and one history line
 //   node supervisor/supervisor.mts collect [--apply]  list, or remove, the worktrees that may go; every check runs again first
+//   node supervisor/supervisor.mts finish <path> [--execute]  finishWorktree for one worktree: refusals, or removal with --execute
 //   node supervisor/supervisor.mts tick               what the launch agent runs: both, from one look at the worktrees
 //   node supervisor/supervisor.mts activity           what the Mac's CPU, memory, disk, network and energy go to, then keep its CPU free (every 2 minutes)
 //   node supervisor/supervisor.mts cpu [--release]    the second half alone: CPU-drawn headless Chrome goes to the low-power cores
@@ -20,9 +21,10 @@ import { pathToFileURL } from "node:url";
 import * as control from "../src/control.js";
 import * as dc from "./consumers.mts";
 import { SECRET_NAME } from "./offload.mts";
+import * as placement from "./placement.mts";
 
 const HOME = homedir(), FOREST = join(HOME, "github");
-export const ORGS = ["network-awai", "kotoba-lang", "cloud-itonami", "com-junkawasaki"];
+export const ORGS = placement.ORGS;
 /** Regenerable content a removal may take with it. Everything else keeps the worktree. */
 export const JUNK = /(^|\/)(__pycache__|\.wrangler|node_modules|\.DS_Store|\.pytest_cache)(\/|$)|\.pyc$/;
 const IDLE_HOURS = 6;
@@ -47,8 +49,9 @@ export function holdReason(w: Worktree, keep: string[]): string | undefined {
   const [org, name] = w.repo.replace(FOREST + "/", "").split("/");
   if (!ORGS.includes(org)) return "所有していない組織のリポジトリ";
   if (name === "hikari-baito-ludo") return "一括処理の対象外のリポジトリ";
-  if (w.path.startsWith("/Volumes/")) return "外付けディスク（Decision #511 で読み取りのみ）";
-  if (w.path.startsWith(join(HOME, "orca"))) return "Orca が管理している";
+  const zone = placement.classifyPlacement("mac", w.path, "worktree").zoneId;
+  if (zone === "mac/external") return "外付けディスク（Decision #511 で読み取りのみ）";
+  if (zone === "mac/orca-legacy" || w.path.startsWith(join(HOME, "orca") + "/")) return "Orca が管理している";
   if (w.broken) return "Git の情報が壊れている";
   if (w.locked) return "ロック中";
   if (keep.some((k) => w.path === k || w.path.startsWith(k + "/"))) return "残す一覧に入っている";
@@ -65,7 +68,21 @@ export const pushed = (w: Worktree) => !!w.branch && w.unpushed === 0;
 /** Shipped = done: merged, or pushed. Neither says anything about what is not committed; removable checks that. */
 export const shipped = (w: Worktree) => merged(w) || pushed(w);
 /** Removal also deletes ignored files without a word, so they must be regenerable. Untracked files count as dirty. */
-export const removable = (w: Worktree) => !w.hold && w.dirty === 0 && shipped(w) && w.ignored.length === 0;
+export const removable = (w: Worktree) => finishVerdict(w).ok;
+
+/** finishWorktree's checks, each with its own refusal code: shipped (merged or pushed), clean, nothing ignored, no running
+ *  process, no key material, and no other hold (lock, idle window, owned org, unreadable Git state, ...). */
+export function finishVerdict(w: Worktree): { ok: boolean; refusals: string[] } {
+  const refusals: string[] = [];
+  if (w.busy) refusals.push("running-process");
+  if (w.left.some((f) => SECRET_NAME.test(f.replace(/\/$/, "")))) refusals.push("secret-left");
+  if (w.dirty === null) refusals.push("state-unknown"); else if (w.dirty > 0) refusals.push("dirty");
+  if (!shipped(w)) refusals.push(w.unpushed === null ? "push-state-unknown" : "unpushed");
+  if (w.ignored.length) refusals.push("ignored-files");
+  // holds that one of the codes above already names
+  if (w.hold && !["使用中のプロセスがある", "鍵の素材が残っている", "Git が無視するファイルが残っている"].includes(w.hold)) refusals.push(`held: ${w.hold}`);
+  return { ok: refusals.length === 0, refusals };
+}
 
 /** The bot-evidence rule: nothing is left but evidence, so it moves out and the worktree goes. Untracked source is not evidence. */
 export const evidenceOnly = (w: Worktree, tracked: number) => !w.hold?.match(/^(?!Git が無視)/) && shipped(w) && w.idleHours >= 24 && tracked === 0 && w.left.length > 0 &&
@@ -108,7 +125,7 @@ async function inspect(w: Worktree, cwds: string[], commands: string): Promise<W
 }
 
 async function worktrees(only?: string): Promise<{ list: Worktree[]; stashes: number }> {
-  const repos = readdirSync(FOREST).filter((o) => !["wt", "workspaces"].includes(o)).flatMap((o) => { try { return readdirSync(join(FOREST, o)).map((r) => join(FOREST, o, r)); } catch { return []; } })
+  const repos = readdirSync(FOREST).filter((o) => !placement.NON_ORG_DIRS.includes(o)).flatMap((o) => { try { return readdirSync(join(FOREST, o)).map((r) => join(FOREST, o, r)); } catch { return []; } })
     .filter((r) => { try { return statSync(join(r, ".git")).isDirectory(); } catch { return false; } });
   let list: Worktree[] = [], stashes = 0;
   await pool(repos, 6, async (repo) => {
@@ -231,7 +248,7 @@ function files(p: string): string[] {
 }
 /** Move what is left to workspaces, with checksums taken before and checked after. Same disk, so it is a rename. */
 async function moveEvidence(w: Worktree): Promise<string> {
-  const dest = join(FOREST, "workspaces/worktree-evidence", w.path.replace(FOREST + "/wt/", "").replace(/^\//, ""));
+  const dest = placement.evidencePath(HOME, w.path, w.repo);
   if (existsSync(dest)) throw new Error(`already there: ${dest}`);
   const sums: string[] = [];
   for (const rel of w.left) for (const f of files(join(w.path, rel))) sums.push(`${await sha256(f)}  ${f.slice(w.path.length + 1)}`);
@@ -263,11 +280,25 @@ async function collect(apply: boolean, seen?: Worktree[]) {
     if (!again || !removable(again) || again.head !== w.head) { out.push({ path: w.path, removed: false, why: again?.hold ?? "状態が変わった", evidence: moved }); continue; }
     const r = await run("git", ["-C", w.repo, "worktree", "remove", w.path], 300000);
     const b = r.ok && w.branch ? await run("git", ["-C", w.repo, "branch", "-D", w.branch]) : null; // allowed: every commit of HEAD is on origin (JUN-1596, owner 2026-12-18)
-    out.push({ path: w.path, branch: w.branch, head: w.head, removed: r.ok, branchRemoved: b?.ok ?? null, evidence: moved });
+    out.push({ path: w.path, repository: w.repo.replace(FOREST + "/", ""), branch: w.branch, head: w.head, removed: r.ok, branchRemoved: b?.ok ?? null, evidence: moved, evidenceSums: moved ? join(moved, "SHA256SUMS") : undefined });
     mkdirSync(state(), { recursive: true });
     appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ at: new Date().toISOString(), ...out.at(-1) }) + "\n", { mode: 0o600 });
   }
   return out;
+}
+
+/** finishWorktree (ontology action finish-worktree). VALIDATE_ONLY: inspect the one worktree and say whether it may go and
+ *  why not. VALIDATE_AND_EXECUTE: the same, then collect it, which checks everything again just before removal, moves evidence
+ *  with checksums and records the WorktreeRemoval in removed.jsonl. */
+export async function finish(path: string, mode: placement.Mode) {
+  const at = new Date().toISOString(), [w] = (await worktrees(path)).list;
+  if (!w) return { at, path, mode, ok: false, refusals: ["not-a-linked-worktree"], removed: false };
+  const v = finishVerdict(w), tracked = await git(w.path, "status", "--porcelain", "-uno");
+  const evidence = !v.ok && !w.broken && w.left.length > 0 && evidenceOnly(w, tracked.ok ? tracked.out.split("\n").filter(Boolean).length : -1);
+  const base = { at, path, mode, zone: placement.classifyPlacement("mac", path, "worktree").zoneId, stage: w.stage, ok: v.ok || evidence, refusals: evidence ? [] : v.refusals, evidenceOnly: evidence };
+  if (mode !== "VALIDATE_AND_EXECUTE" || !base.ok) return { ...base, removed: false };
+  const [r] = await collect(true, [w]);
+  return { ...base, ...(r ?? { removed: false, why: "collect skipped it" }) };
 }
 
 /** Run the probe on a host: locally with sh, or over SSH with the script on standard input. */
@@ -449,6 +480,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.log(JSON.stringify({ at: r.at, worktrees: r.levels.worktrees.count, disks: r.disks.map((d) => `${d.id} ${d.freeGiB}`), constraint: r.constraint, removed: [...gone] }));
   } else if (cmd === "activity") { const r = await activity(); console.log(JSON.stringify({ at: r.at, constraint: r.plan.constraint ?? null, free: r.cpu.free, cpu: r.plan.users.cpu.slice(0, 2).map((g: any) => `${g.name} ${g.cores}`), background: r.backgrounded, osdk: !r.osdkError })); }
   else if (cmd === "cpu") console.log(JSON.stringify(await cpu(process.argv.includes("--release"))));
+  else if (cmd === "finish") { const p = process.argv[3]; if (!p || p.startsWith("--")) { console.error("usage: supervisor.mts finish <worktree path> [--execute]"); process.exit(2); }
+    const r = await finish(resolve(p), process.argv.includes("--execute") ? "VALIDATE_AND_EXECUTE" : "VALIDATE_ONLY"); console.log(JSON.stringify(r, null, 1)); if (!r.ok) process.exitCode = 1; }
   else if (cmd === "collect") for (const r of await collect(process.argv.includes("--apply"))) console.log(JSON.stringify(r));
   else if (cmd === "score") {
     const i = process.argv.indexOf("--host"), only = i > 0 ? process.argv[i + 1].split(",") : undefined;
@@ -462,5 +495,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       growth: d.growth.slice(0, 15).map((g) => ({ deltaGiB: gib(g.deltaBytes), GiB: gib(g.bytes), id: g.id })), gone: d.gone.length }, null, 1));
   }
   else if (cmd === "decide") { const i = process.argv.indexOf("--host"), r = await decideCmd(process.argv.includes("--apply"), i > 0 ? process.argv[i + 1].split(",") : undefined); console.log(JSON.stringify({ ...r, removals: r.removals.map((x) => ({ ...x, GiB: gib(x.bytes) })) }, null, 1)); }
-  else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply] | score [--host a,b] | diff | decide [--apply]"); process.exit(2); }
+  else { console.error("usage: supervisor.mts tick | activity | cpu [--release] | measure | collect [--apply] | finish <path> [--execute] | score [--host a,b] | diff | decide [--apply]"); process.exit(2); }
 }

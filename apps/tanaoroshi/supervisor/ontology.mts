@@ -1,5 +1,8 @@
 // Worktree and free-space supervision (tanaoroshi-supervisor), AWAI-4393. The rule is src/tanaoroshi/control.cljc and the
-// executor is supervisor.mts; this says what they record. Recording never removes anything.
+// executor is supervisor.mts; this says what they record. Recording never removes anything. Placement (FolderZone,
+// WorktreePlacement, WorktreeCreation; codex:folder-worktree-ontology, Bot item 1334): the zone rules are placement.mts
+// FOLDER_ZONES, and new or finished worktrees go only through create-worktree and finish-worktree (VALIDATE_ONLY first,
+// VALIDATE_AND_EXECUTE only as a separate, audited run of placement.mts create --execute or supervisor.mts finish --execute).
 //   pnpm --dir ../../../android/desktop/pc-ab-device/osdk exec maker -i <this file> -o ontology.json
 import { defineCreateObjectAction, defineLink, defineObject } from "@osdk/maker";
 
@@ -21,6 +24,8 @@ export const supervisionReading = defineObject({
     priorities: string,
     /** Subordinate: what other work must wait for. */
     admitNewWorktree: boolean, admitHeavyBuild: boolean,
+    /** Placement report of the same round (placement.mts report): folders outside their canonical zone, and hosts not seen. */
+    migrateCandidates: integer, placementUnreachable: string,
   },
 });
 
@@ -48,7 +53,64 @@ export const worktreeRemoval = defineObject({
   apiName: "WorktreeRemoval", displayName: "Worktree Removal", pluralDisplayName: "Worktree Removals",
   description: "One worktree removed under the collection rule, with the commit that proves nothing was lost.",
   primaryKeyPropertyApiName: "removalId", titlePropertyApiName: "path",
-  properties: { removalId: string, path: string, branch: string, head: string, evidencePath: string, removedAt: timestamp },
+  properties: { removalId: string, path: string, branch: string, head: string, evidencePath: string, removedAt: timestamp,
+    /** finish-worktree: the host, repository and zone, the mode it ran in, what refused it (JSON list, empty when removed), and
+     *  the SHA256SUMS file of the evidence it moved. */
+    host: string, repository: string, zoneId: string, mode: string, removed: boolean, refusals: string, evidenceSums: string },
+});
+
+export const folderZone = defineObject({
+  apiName: "FolderZone", displayName: "Folder Zone", pluralDisplayName: "Folder Zones",
+  description: "Where one kind of folder belongs on one class of host (mac: this Mac and the Lab LAN Mac minis; gad). The rules are placement.mts FOLDER_ZONES; zone is the Zone vocabulary of consumers.mts.",
+  primaryKeyPropertyApiName: "zoneId", titlePropertyApiName: "zoneId",
+  properties: { zoneId: string,
+    /** mac | gad */
+    host: string,
+    /** canonical-checkout | task-worktree | workspace | evidence | ... (consumers.mts Zone) */
+    zone: string,
+    /** canonical (new work goes here) | legacy (report, migrate, nothing new) | protected (leave) */
+    status: string,
+    /** ~ is the home folder, <x> one path segment. */
+    rootPattern: string,
+    /** JSON list: worktree | checkout | workspace | evidence | vm | build | scratch */
+    allowedKinds: string,
+    /** Whether create-worktree may put a new worktree here. */
+    createWorktree: boolean,
+    /** -1 when only the host-wide limits apply. */
+    maxCount: integer, maxBytes: double, description: string },
+});
+
+export const worktreePlacement = defineObject({
+  apiName: "WorktreePlacement", displayName: "Worktree Placement", pluralDisplayName: "Worktree Placements",
+  description: "One worktree or task folder on one host in one reading, its zone and verdict (classifyPlacement), and where it is in its life.",
+  primaryKeyPropertyApiName: "placementId", titlePropertyApiName: "path",
+  properties: { placementId: string, readingId: string, host: string, repository: string, branch: string, path: string, zoneId: string, zone: string,
+    /** canonical | legacy | protected | misplaced */
+    status: string,
+    /** ok | container | migrate | misplaced | protected */
+    verdict: string,
+    /** planned | listed | folder, or a supervisor stage: remove | merge | finish-pr | open-pr | push | commit | held */
+    stage: string,
+    /** merged | pushed | unpushed | unknown */
+    shipState: string,
+    agent: string, task: string, idleHours: integer,
+    /** Why it must stay, or why create-worktree refused it; empty otherwise. */
+    holdReason: string },
+});
+
+export const worktreeCreation = defineObject({
+  apiName: "WorktreeCreation", displayName: "Worktree Creation", pluralDisplayName: "Worktree Creations",
+  description: "One request to create a task worktree: the checks of create-worktree, the planned command, and, only after a separate VALIDATE_AND_EXECUTE run, its outcome.",
+  primaryKeyPropertyApiName: "creationId", titlePropertyApiName: "path",
+  properties: { creationId: string, requestedAt: timestamp, host: string, repository: string, branch: string, path: string, agent: string, task: string,
+    /** VALIDATE_ONLY | VALIDATE_AND_EXECUTE */
+    mode: string, valid: boolean,
+    /** JSON lists: org-not-owned, non-canonical-path, zone-refuses, secret-path, path-exists, worktree-count-unknown, worktree-limit, free-space-unknown, disk-floor, bad-* */
+    failures: string, warnings: string,
+    /** JSON argv of the git command it would run. */
+    command: string,
+    /** planned | refused | executing | created | failed */
+    outcome: string },
 });
 
 export const activityReading = defineObject({
@@ -147,6 +209,10 @@ const link = (apiName: string, object: any, many: string, one = supervisionReadi
   toMany: { object, metadata: { apiName: many, displayName: many, pluralDisplayName: many, visibility: "NORMAL" } }, manyForeignKeyProperty: "readingId" } as never);
 export const readingDisks = link("supervision-reading-disks", diskReading, "disks");
 export const readingWorktrees = link("supervision-reading-worktrees", supervisedWorktree, "worktreeItems");
+export const readingPlacements = link("supervision-reading-placements", worktreePlacement, "placements");
+export const zonePlacements = defineLink({
+  apiName: "folder-zone-placements", one: { object: folderZone, metadata: { apiName: "folderZone", displayName: "Folder Zone", pluralDisplayName: "Folder Zones", visibility: "NORMAL" } },
+  toMany: { object: worktreePlacement, metadata: { apiName: "placements", displayName: "Placements", pluralDisplayName: "Placements", visibility: "NORMAL" } }, manyForeignKeyProperty: "zoneId" } as never);
 
 const record = (objectType: any, apiName: string, displayName: string) => defineCreateObjectAction({ objectType, apiName, displayName, description: `${displayName}. Adds a record only.`, primaryKeyOption: "userInput" });
 export const recordReading = record(supervisionReading, "record-supervision-reading", "Record Supervision Reading");
@@ -158,3 +224,11 @@ export const recordUse = record(activityUse, "record-activity-use", "Record Acti
 export const recordVolume = record(diskVolume, "record-disk-volume", "Record Disk Volume");
 export const recordConsumer = record(diskConsumer, "record-disk-consumer", "Record Disk Consumer");
 export const recordSecondCopy = record(evidenceSecondCopy, "record-evidence-second-copy", "Record Evidence Second Copy");
+export const recordZone = record(folderZone, "record-folder-zone", "Record Folder Zone");
+export const recordPlacement = record(worktreePlacement, "record-worktree-placement", "Record Worktree Placement");
+export const recordCreation = record(worktreeCreation, "record-worktree-creation", "Record Worktree Creation");
+/** The development lifecycle. Each adds its record; the git work is done only by the executor named in the description. */
+export const createWorktree = defineCreateObjectAction({ objectType: worktreeCreation, apiName: "create-worktree", displayName: "Create Worktree", primaryKeyOption: "userInput",
+  description: "createWorktree (placement.mts planCreateWorktree). VALIDATE_ONLY by default: owned org, canonical path, worktree limit (30 at most), disk floor (30 GiB), no secret path; records the plan. git worktree add runs only in a separate VALIDATE_AND_EXECUTE run (placement.mts create --execute) that validates again with fresh facts and is audited." });
+export const finishWorktree = defineCreateObjectAction({ objectType: worktreeRemoval, apiName: "finish-worktree", displayName: "Finish Worktree", primaryKeyOption: "userInput",
+  description: "finishWorktree (supervisor.mts finish). Rechecks shipped, clean, idle, no running process and no key material; VALIDATE_ONLY records the refusals; VALIDATE_AND_EXECUTE removes the worktree through collect, moving evidence with SHA-256 sums to ~/github/workspaces/worktree-evidence/<repo>/<task>." });
