@@ -179,6 +179,15 @@ export function pemSha256(path: string): string {
 const git = (sys: Sys, cwd: string, ...args: string[]) => sys.run("git", args, { cwd, timeoutMs: 120_000 });
 const gitOut = (sys: Sys, cwd: string, ...args: string[]) => { const r = git(sys, cwd, ...args); return r.status === 0 ? r.stdout.trim() : ""; };
 const isAncestor = (sys: Sys, cwd: string, rev: string, of: string) => git(sys, cwd, "merge-base", "--is-ancestor", rev, of).status === 0;
+/**
+ * Changes since the last deploy that would reach the Worker and are not the pilot index. Only the Worker bundle
+ * counts: wrangler builds `deploy/ota-feed/src/` with `wrangler.jsonc`; README, scripts, tests and the audit JSON
+ * (`indexes/indexes.json`, which a Worker test compares with `src/indexes.js`) are not deployed.
+ */
+export function bundleChangesOutsidePilotIndex(changed: readonly string[]): string[] {
+  const inBundle = (f: string) => f.startsWith("deploy/ota-feed/src/") || f === PATHS.wrangler;
+  return changed.filter((f) => inBundle(f) && !(PILOT.files as readonly string[]).includes(f));
+}
 /** Paths git reports as changed or untracked (porcelain v1). */
 export function dirtyPaths(sys: Sys, cwd: string): string[] {
   // Untrimmed: each porcelain line starts with a two-column status (" M path"); trimming the output would cut the
@@ -815,7 +824,7 @@ export const SPECS: Record<ActionName, Spec> = {
       if (!since || !RE.rev.test(since)) reasons.push("since-unknown:pass --since <commit of the last deploy>");
       else {
         changed = gitOut(ctx.sys, ctx.repo, "diff", "--name-only", `${since}..${head}`, "--", "deploy/ota-feed").split("\n").filter(Boolean);
-        const outside = changed.filter((f) => !(PILOT.files as readonly string[]).includes(f));
+        const outside = bundleChangesOutsidePilotIndex(changed);
         if (outside.length) reasons.push(`deploy-changes-outside-pilot-index:${outside.slice(0, 5).join(",")}`);
       }
       const cfg = readFileSync(join(ctx.repo, PATHS.wrangler), "utf8");
