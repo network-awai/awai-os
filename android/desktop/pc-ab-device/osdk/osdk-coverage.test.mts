@@ -161,3 +161,39 @@ test("a program outside android/ is an Action-only caller only when it carries t
   const guarded = osdkCoverage(tree({ ...mod, ...child, [kit]: '#!/bin/sh\n"${AWAI_OSDK_NODE:-node}" android/desktop/pc-ab-device/osdk/run-guard.mts check --program ' + kit + ' --file "$0" -- "$@" || exit 64\npython3 android/desktop/a/inner-op.py\n' }));
   assert.equal(guarded.items.find(i => i.path === "android/desktop/a/inner-op.py")!.covered, true);
 });
+
+test("line exclusions: a listed comment or module load no longer counts as a call; a line that runs it is refused", () => {
+  const caller = "android/desktop/a/tool.py";
+  const lines = (entries: { path: string; line: number; rule: string; names: string }[]) => ({ [EXCLUSIONS_FILE]: JSON.stringify({ exclusions: [], lines: entries }) });
+  const raw = "android/desktop/a/build-raw.py";
+  const loader = [
+    "from importlib.util import spec_from_file_location, module_from_spec",
+    "import pathlib",
+    `stager_path = pathlib.Path("${raw}")`,
+    "spec = spec_from_file_location('s', stager_path)",
+    "m = module_from_spec(spec); spec.loader.exec_module(m)",
+    "# see android/desktop/a/build-raw.py",
+    "",
+  ].join("\n");
+  const doc = { "android/desktop/a/README.md": "# A\n" };
+  const base = { ...doc, [caller]: loader };
+  const before = osdkCoverage(tree(base)).items.find(i => i.path === raw)!;
+  assert.equal(before.covered, false);
+  const ok = osdkCoverage(tree({ ...base, ...lines([{ path: caller, line: 3, rule: "module-import", names: raw }, { path: caller, line: 6, rule: "comment-mention", names: raw }]) }));
+  assert.deepEqual(ok.exclusionErrors, []);
+  assert.equal(ok.lineExclusions.length, 2);
+  // A loader that also starts the path as a process does not match module-import; a code line is not a comment.
+  const runs = loader + "import subprocess\nsubprocess.run(['python3', stager_path])\n";
+  const bad = osdkCoverage(tree({ ...doc, [caller]: runs, ...lines([{ path: caller, line: 3, rule: "module-import", names: raw }, { path: caller, line: 4, rule: "comment-mention", names: raw }]) }));
+  assert.equal(bad.exclusionErrors.length, 2);
+  assert.equal(bad.items.find(i => i.path === raw)!.covered, false);
+});
+
+test("a script called only by a device initrd payload (#!/awai/...) is recorded as unable to run on a host", () => {
+  const mod = { [`${OSDK}/fleet-builders.mts`]: 'const script = "android/desktop/a/apply-wrapped.py";\nconst payload = "android/desktop/a/inner.sh";\n' };
+  const inner = (shebang: string) => osdkCoverage(tree({ ...mod, "android/desktop/a/init-x.sh": `${shebang}\nsh /android/desktop/a/inner.sh\n` })).items.find(i => i.path === "android/desktop/a/inner.sh")!;
+  assert.equal(inner("#!/bin/sh").covered, false, "a host shell caller is a direct path");
+  const r = inner("#!/awai/bin/sh");
+  assert.equal(r.covered, true);
+  assert.match(r.reason, /inside the device initrd by .*init-x\.sh \(cannot run on a host\)/);
+});

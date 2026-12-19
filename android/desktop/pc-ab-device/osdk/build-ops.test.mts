@@ -10,9 +10,10 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   ADD_IMG_STEP, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
-  STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, trackedScripts, validate, type BuildOpsContext,
+  STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
+import { cli as guardCli } from "./run-guard.mts";
 import { TARGET_FILES_ENTRY_PY } from "./build-recipes.mts";
 
 const hex = (b: string | Buffer) => createHash("sha256").update(b).digest("hex");
@@ -286,6 +287,31 @@ test("recipe Actions: fixed argv steps, no shell; the receipt binds the steps an
     const b = await validate(ctx(), "shirohan-build", { args: JSON.stringify(bad) });
     assert.equal(b.decision, "fail-closed-block", JSON.stringify(bad));
   }
+});
+
+test("a guarded recipe step gets the run receipt, and run-guard accepts only that run's program and argv", async () => {
+  const steps: RecipeStepRun[] = [];
+  const c = ctx({ runStep: (s) => { steps.push(s); return "ok\n"; } });
+  const v = await validate(c, "stage-standard-apps", { source: "/w/src", buildTools: "/w/bt", lock: "/w/lock.json" });
+  assert.equal(v.decision, "allow-execute");
+  const r = await execute(c, v.runId, v.receipt, "AWAI-1336");
+  assert.equal(r.state, "done");
+  assert.equal(steps.length, 3);
+  assert.equal(steps[0].env?.AWAI_OSDK_RUN_RECEIPT, undefined, "only the guarded step gets the receipt");
+  const g = steps[1];
+  const program = "android/desktop/mainline-standard-apps/stage-standard-apps.py";
+  assert.deepEqual(g.argv.slice(0, 2), ["python3", program]);
+  assert.equal(g.env?.AWAI_OSDK_RUN_RECEIPT, v.receipt);
+  const file = path.join(REPO_ROOT, program);
+  const now = Date.parse(T0) + 60_000;
+  // The run is done now; while it was executing the same binding was valid. Rebuild that moment from the journal.
+  const text = readFileSync(String(g.env?.AWAI_OSDK_RUN_JOURNAL), "utf8").split("\n").filter((l) => !l.includes('"state":"done"')).join("\n");
+  const tmp = path.join(mkdtempSync(path.join(tmpdir(), "guard-")), "actions.jsonl");
+  writeFileSync(tmp, text);
+  const env = { ...g.env, AWAI_OSDK_RUN_JOURNAL: tmp };
+  assert.deepEqual(guardCli(["check", "--program", program, "--file", file, "--", ...g.argv.slice(2)], env, now), { code: 0, reasons: [] });
+  assert.equal(guardCli(["check", "--program", program, "--file", file, "--", "--lock", "/other"], env, now).code, 64);
+  assert.equal(guardCli(["check", "--program", program, "--file", file, "--", ...g.argv.slice(2)], {}, now).code, 64);
 });
 
 test("a failing recipe step stops the run and records failed", async () => {

@@ -5,13 +5,17 @@ Verifies that android/build.py rejects every pin document that Android's OnlineP
 would reject (including decimal-formatted integer maxBytes like 1024.0, bool/out-of-range maxBytes,
 duplicate keys, > 32,768-byte serialized JSON, preview/unadmitted app IDs, and malformed URLs) BEFORE
 building any APK, and verifies round-trip acceptance of build.py's exact serialized bytes through
-android/online-csp.mjs and JVM CatalogOnlinePinsCheck (Integrity.read + OnlinePins + Catalog).
+android/online-csp.mts and JVM CatalogOnlinePinsCheck (Integrity.read + OnlinePins + Catalog).
 
   python3 -I android/tests/online-pins-build.py
 """
 import importlib.util, json, os, pathlib, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+# android/build.py runs only through its OSDK Action (run-guard, item 1336); tests call its main() in-process.
+BUILD_MAIN = ("import importlib.util, sys; s = importlib.util.spec_from_file_location('build', sys.argv[1]); "
+              "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); sys.argv = ['build.py', *sys.argv[2:]]; m.main()")
+
 spec = importlib.util.spec_from_file_location('build', ROOT / 'android/build.py')
 assert spec is not None and spec.loader is not None
 build = importlib.util.module_from_spec(spec)
@@ -191,7 +195,7 @@ def main():
             out_dir = tmp_path / f'out_{label}'
             pin_file.write_bytes(bad_raw)
             r = subprocess.run(
-                [sys.executable, str(ROOT / 'android/build.py'), '--store-only', '--skip-cljs', '--in-repo-yotei',
+                [sys.executable, '-c', BUILD_MAIN, str(ROOT / 'android/build.py'), '--store-only', '--skip-cljs', '--in-repo-yotei',
                  '--online-pins', str(pin_file), '--out', str(out_dir)],
                 capture_output=True, text=True,
             )
@@ -200,10 +204,10 @@ def main():
                   r.returncode != 0 and len(apks_created) == 0,
                   f'rc={r.returncode} apks={apks_created} stderr={r.stderr.strip()}')
 
-            # Feed the exact same bytes to online-csp.mjs and JVM OnlinePins+Catalog.
+            # Feed the exact same bytes to online-csp.mts and JVM OnlinePins+Catalog.
             csp_stdin = '{"assets":' + json.dumps(str(stage)) + ',"pins":' + bad_raw.decode('utf-8') + ',"descriptor":' + json.dumps(descriptor) + '}'
-            csp = subprocess.run(['node', str(ROOT / 'android/online-csp.mjs')], input=csp_stdin, capture_output=True, text=True)
-            check(f'same-bytes online-csp.mjs rejects {label}', csp.returncode != 0, f'rc={csp.returncode} out={csp.stdout.strip()}')
+            csp = subprocess.run(['node', str(ROOT / 'android/online-csp.mts')], input=csp_stdin, capture_output=True, text=True)
+            check(f'same-bytes online-csp.mts rejects {label}', csp.returncode != 0, f'rc={csp.returncode} out={csp.stdout.strip()}')
 
             if jvm_classes is not None:
                 jvm = subprocess.run([
@@ -214,7 +218,7 @@ def main():
                       f'rc={jvm.returncode} out={jvm.stdout.strip()} err={jvm.stderr.strip()}')
 
         # 5. Exact-byte parser-layer parity across Python build.parse_strict_pins_json,
-        # Node online-csp.mjs parseStrictJson, and Java OnlinePins.parseJson.
+        # Node online-csp.mts parseStrictJson, and Java OnlinePins.parseJson.
         parser_cases = [
             ('int64_max', b'{"v":9223372036854775807}', True),
             ('int64_min', b'{"v":-9223372036854775808}', True),
@@ -242,7 +246,7 @@ def main():
 
             js_probe = (
                 "import {readFileSync} from 'node:fs';"
-                f"import {{parseStrictJson}} from {json.dumps((ROOT / 'android/online-csp.mjs').as_uri())};"
+                f"import {{parseStrictJson}} from {json.dumps((ROOT / 'android/online-csp.mts').as_uri())};"
                 f"parseStrictJson(readFileSync({json.dumps(str(raw_file))},'utf8'),{{strictRoot:true}});"
             )
             js_r = subprocess.run(['node', '--input-type=module', '-e', js_probe], capture_output=True, text=True)
@@ -257,7 +261,7 @@ def main():
                       f'rc={jvm_r.returncode} out={jvm_r.stdout.strip()} err={jvm_r.stderr.strip()}')
 
         # 6. Round-trip: exact bytes emitted by build.py for both online-pins.dev.json and exact 32,768-byte
-        # 64-APK pins pass BOTH online-csp.mjs AND Java OnlinePins + Integrity.read + Catalog.
+        # 64-APK pins pass BOTH online-csp.mts AND Java OnlinePins + Integrity.read + Catalog.
         for label, serialized, expected_count in [
             ('online-pins.dev.json', dev_serialized, len(dev_pins['apks'])),
             ('exact 32,768-byte 64-APK pins', exact64_serialized, 64),
@@ -269,8 +273,8 @@ def main():
                 'pinsJson': serialized,
                 'descriptor': descriptor,
             })
-            csp = subprocess.run(['node', str(ROOT / 'android/online-csp.mjs')], input=csp_in, capture_output=True, text=True)
-            check(f'round-trip online-csp.mjs accepts build.py bytes for {label}',
+            csp = subprocess.run(['node', str(ROOT / 'android/online-csp.mts')], input=csp_in, capture_output=True, text=True)
+            check(f'round-trip online-csp.mts accepts build.py bytes for {label}',
                   csp.returncode == 0 and csp.stdout.strip() == 'connect-src https://raw.githubusercontent.com',
                   f'rc={csp.returncode} out={csp.stdout.strip()} err={csp.stderr.strip()}')
 

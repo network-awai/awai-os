@@ -586,7 +586,7 @@ def main():
     if not args.skip_cljs:run(['clojure','-M:build'],cwd=ROOT/'android/client')
     if not (ROOT/'otehon/shell/node_modules/esbuild').is_dir():raise SystemExit('missing build prerequisite: run `npm ci` in otehon/shell (esbuild for the identity bundle)')
     generated=out/'generated';generated.mkdir(exist_ok=True)
-    run(['node',ROOT/'android/build-identity.mjs',generated],cwd=ROOT)
+    run(['node',ROOT/'android/build-identity.mts',generated],cwd=ROOT)
     # Agent home v1 (AWAI-4357): React + @osdk/react bundle, Home APK only. Needs `pnpm install` in android/agent-home.
     if not (ROOT/'android/agent-home/node_modules/@osdk/react').is_dir():raise SystemExit('missing build prerequisite: run `pnpm install` in android/agent-home')
     run(['node',ROOT/'android/agent-home/build.mts',generated],cwd=ROOT)
@@ -611,7 +611,7 @@ def main():
     )
     (assets/'online-data.js').write_text('window.ItonamiOnlinePins='+pins_serialized+';\n', encoding='utf-8')
     if pins_online:
-        connect=run(['node',ROOT/'android/online-csp.mjs'],input=json.dumps({'assets':str(assets),'pins':pins_online,'pinsJson':pins_serialized,'descriptor':common['descriptor']}),capture_output=True).stdout.strip()
+        connect=run(['node',ROOT/'android/online-csp.mts'],input=json.dumps({'assets':str(assets),'pins':pins_online,'pinsJson':pins_serialized,'descriptor':common['descriptor']}),capture_output=True).stdout.strip()
         html=(assets/'index.html').read_text().replace("connect-src 'none'",connect)
         (assets/'index.html').write_text(html)
     (assets/'catalog-data.js').write_text('window.ItonamiCatalog={apps:[]};\n')
@@ -1038,4 +1038,19 @@ def main():
         report['closedQa'] = {'origin': 'https://' + CLOSED_QA_HOST, 'httpsCaSha256': digest(args.closed_qa_tls_ca)}
     if args.qa_itonami_only:report['profile']='qa-itonami-only'
     (out/f'build-v{args.version}.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
-if __name__=='__main__':main()
+def run_guard():
+    """Run only inside the sign-publish store.build Action (item 1336): run-guard.mts checks the executing run's
+    receipt, this file's SHA-256 and these arguments, and the program exits 64 otherwise."""
+    import sys
+    guard = ROOT / "android/desktop/pc-ab-device/osdk/run-guard.mts"
+    try:
+        code = subprocess.run([os.environ.get("AWAI_OSDK_NODE", "node"), str(guard), "check", "--program", "android/build.py", "--file", __file__, "--", *sys.argv[1:]]).returncode
+    except OSError:
+        code = 64
+    if code != 0:
+        sys.exit(64)
+
+
+if __name__=='__main__':
+    run_guard()
+    main()
