@@ -234,7 +234,7 @@ class UpdaterFeedTest(unittest.TestCase):
             self.assertEqual(root.find("./string[@name='updater_server_url']").text, FEED)
             self.assertEqual(root.find("./string[@name='app_name']").text, "Updater")
 
-    def test_configure_release_applies_the_restart_deadline_last(self):
+    def test_configure_release_applies_the_unattended_patch_last(self):
         revision = "1445c6104ffb33123d4e449a60e3c054ed5a9ee0"
         chain = [
             "updater-empty-feed-withdrawal.patch",
@@ -246,8 +246,11 @@ class UpdaterFeedTest(unittest.TestCase):
             "updater-ab-auto-resume.patch",
             "updater-signed-release-manifest.patch",
             "updater-restart-deadline.patch",
+            "updater-unattended.patch",
         ]
-        for present, expected in ((set(), chain), (set(chain[:-1]), chain[-1:]), (set(chain), [])):
+        self.assertEqual(list(updater.RELEASE_PATCHES), chain)
+        for present, expected in ((set(), chain), (set(chain[:-1]), chain[-1:]),
+                                  (set(chain[:-2]), chain[-2:]), (set(chain), [])):
             applied = []
 
             def run(cmd, **_):
@@ -266,6 +269,27 @@ class UpdaterFeedTest(unittest.TestCase):
                 configure.assert_called_once()
         for name in chain:
             self.assertTrue((Path(__file__).with_name("patches") / name).is_file(), name)
+
+    def test_unattended_patch_allowlists_the_updater_and_keeps_its_fixes(self):
+        text = (Path(__file__).with_name("patches") / "updater-unattended.patch").read_text()
+        added = "\n".join(line[1:] for line in text.splitlines()
+                          if line.startswith("+") and not line.startswith("+++"))
+        # Power-save allowlist, installed with the Updater.
+        self.assertIn('<allow-in-power-save package="org.lineageos.updater" />', added)
+        self.assertIn('sub_dir: "sysconfig"', added)
+        self.assertIn('"sysconfig_awai_updater",', added)
+        # Exact restart timer, expedited resume and restart check.
+        self.assertIn("setExactAndAllowWhileIdle", added)
+        self.assertIn("android.permission.SCHEDULE_EXACT_ALARM", added)
+        self.assertEqual(added.count("setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)"), 2)
+        # No failure notice for an interrupted apply; a resumed or applied update clears it.
+        self.assertIn("!UpdaterService.hasInterruptedAbInstall(context)", added)
+        self.assertEqual(added.count("cancelUpdateFailedNotification()"), 3)
+        # Maintenance does not depend on the streaming switch.
+        removed = "\n".join(line[1:] for line in text.splitlines()
+                            if line.startswith("-") and not line.startswith("---"))
+        self.assertIn("it[UserPreferencesKeys.STREAM_UPDATES] != false", removed)
+        self.assertNotIn("STREAM_UPDATES", added)
 
     def test_rejects_unsafe_or_upstream_feed_values(self):
         for url in (UPSTREAM, "https://lineageos.org./feed", "http://release.example/feed",
