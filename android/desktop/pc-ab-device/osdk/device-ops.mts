@@ -72,6 +72,8 @@ export type HumanStep = {
 export type DeviceFacts = {
   deviceId: string; unitId: string; wiredMac: string; buildType: string; serialSha256: string;
   updateEngineStatus: string; otaWindowOpen: boolean | "unknown"; readbackAt: string;
+  /** user 0 state last read back; the Updater keeps its schedule in credential-encrypted storage. */
+  userState: string;
   controlPaths: ControlPathFact[];
 };
 
@@ -190,6 +192,7 @@ export function factsOf(writer: Writer, deviceId: string): DeviceFacts {
   return {
     deviceId, unitId: String(d.unitId ?? ""), wiredMac: String(d.wiredMac ?? ""), buildType: String(d.buildType ?? ""), serialSha256: String(d.serialSha256 ?? ""),
     updateEngineStatus: String(d.updateEngineStatus ?? "unknown"), otaWindowOpen, readbackAt: String(d.readbackAt ?? ""),
+    userState: String(d.userState ?? "unknown"),
     controlPaths: s.controlPaths.map((p) => ({ kind: p.kind as ControlPathKind, availability: p.availability as ControlPathFact["availability"], observedAt: String(p.observedAt ?? ""), endpoint: p.endpoint ? String(p.endpoint) : undefined })),
   };
 }
@@ -240,6 +243,8 @@ export function validateAction(action: string, runId: string, f: DeviceFacts, no
     reasons.push(`update-engine-busy:${f.updateEngineStatus}`);
   }
   if (spec.otaWindow === "open" && f.otaWindowOpen !== true) reasons.push(`ota-window-not-open:${f.otaWindowOpen}`);
+  // The Updater's WorkManager schedule lives in credential-encrypted storage: before the first unlock it has no job to run.
+  if (action === "trigger-ota-check" && f.userState !== "RUNNING_UNLOCKED") reasons.push(`user-not-unlocked:${f.userState}`);
   if (spec.fleetKind && !RE.id.test(f.unitId)) reasons.push("no-fleet-unit");
 
   const remaining = paths.available.filter((k) => !spec.removes.includes(k));
@@ -265,13 +270,94 @@ export type DevicePort = {
   adbConnect(endpoint: string): { ok: boolean; detail: string };
   reboot(endpoint: string): { ok: boolean; detail: string };
   /** getprop readback; serial is returned only as sha256. */
-  readback(endpoint: string): { ok: boolean; build?: string; buildType?: string; abi?: string; slot?: string; serialSha256?: string; updateEngineStatus?: string; detail: string };
-  triggerOtaCheck(endpoint: string): { ok: boolean; detail: string };
+  readback(endpoint: string): Readback;
+  /** Force-runs the Updater's own periodic check job once (hand-started); never another job. */
+  triggerOtaCheck(endpoint: string): { ok: boolean; detail: string; jobId?: number; workSpecId?: string };
   /** adb mDNS service names currently seen (read only). */
   mdnsServices(): string[];
 };
 
-const adb = (args: string[], timeout = 30_000) => execFileSync("adb", args, { encoding: "utf8", timeout });
+
+export type Readback = {
+  ok: boolean; build?: string; buildType?: string; abi?: string; slot?: string; serialSha256?: string;
+  updateEngineStatus?: string; updateEngineSource?: string; verifiedBootState?: string; userState?: string;
+  userdataBlock?: string; dataSizeKib?: string; otaWindowOpen?: boolean; detail: string;
+};
+
+/** The Updater package and the WorkManager worker whose periodic run is the unattended maintenance check. */
+export const UPDATER_PACKAGE = "org.lineageos.updater";
+export const UPDATER_CHECK_WORKER = "org.lineageos.updater.updatescheck.UpdatesCheckWorker";
+/** The one-time follow-up work of the same worker (updater-pc-maintenance.patch); never the one to force. */
+export const UPDATER_FOLLOW_UP_WORK = "maintenance_follow_up";
+/**
+ * No hand-started check within 1 hour of the scheduled daily check (about 00:20 UTC on the 7735HS pilot, coordinator
+ * rule 2026-12-19, item 1329): the window is closed from 23:20 to 01:20 UTC.
+ */
+export const OTA_BLACKOUT_UTC = { fromMinute: 23 * 60 + 20, toMinute: 1 * 60 + 20 } as const;
+
+export function otaWindowOpenAt(iso: string): boolean {
+  const d = new Date(iso);
+  const m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const { fromMinute, toMinute } = OTA_BLACKOUT_UTC;
+  return !(m >= fromMinute || m < toMinute);
+}
+
+/** `df -k /data`: the total of the last row, KiB. */
+export function parseDfKib(text: string): string | undefined {
+  const rows = text.trim().split("\n").filter((l) => l.trim());
+  const f = rows.at(-1)?.trim().split(/\s+/) ?? [];
+  return f.length >= 4 && /^\d+$/.test(f[1]) ? f[1] : undefined;
+}
+
+/** `dumpsys user`: the state of user 0 ("State: RUNNING_UNLOCKED"). */
+export function parseUserState(text: string): string {
+  return /State:\s+(RUNNING_[A-Z_]+|BOOTING|SHUTDOWN|STOPPING)/.exec(text)?.[1] ?? "unknown";
+}
+
+/** `dumpsys notification`: how many posted notifications belong to the Updater (count only; no content kept). */
+export function countUpdaterNotifications(text: string): number {
+  return text.split("\n").filter((l) => /NotificationRecord\(/.test(l) && l.includes(`pkg=${UPDATER_PACKAGE}`)).length;
+}
+
+/**
+ * update_engine has no shell-readable status on a user build (no binder dump, no client). The Awai updater may
+ * publish sys.awai.update_engine.status; until it does, the status is derived from what the shell can read and the
+ * source says so: idle only when the Updater runs no service (UpdaterService drives update_engine) and has no
+ * notification posted (download, install, "restart to finish" all post one). Anything else stays unknown.
+ */
+export function deriveUpdateEngine(r: { published: string; updaterServiceRunning: boolean; updaterNotifications: number }): { status: string; source: string } {
+  if (r.published) return { status: r.published, source: "property" };
+  if (r.updaterServiceRunning) return { status: "unknown", source: "indirect:updater-service-running" };
+  if (r.updaterNotifications > 0) return { status: "unknown", source: `indirect:updater-notifications=${r.updaterNotifications}` };
+  return { status: "UPDATE_STATUS_IDLE", source: "indirect:no-updater-service,no-updater-notification" };
+}
+
+export type WorkRow = { id: string; className: string; jobId: string; state: string; uniqueName: string };
+
+/** WorkManager diagnostics (logcat tag WM-DiagnosticsWrkr): the tab-separated work rows after the header. */
+export function parseWorkDiagnostics(text: string): WorkRow[] {
+  const rows: WorkRow[] = [];
+  for (const line of text.split("\n")) {
+    const body = line.includes("WM-DiagnosticsWrkr") ? line.slice(line.indexOf("WM-DiagnosticsWrkr")).replace(/^WM-DiagnosticsWrkr[^:]*:\s?/, "") : line;
+    const f = body.split("\t").map((x) => x.trim());
+    if (f.length < 4 || !/^[0-9a-f-]{36}$/.test(f[0])) continue;
+    rows.push({ id: f[0], className: f[1] ?? "", jobId: f[2] ?? "", state: f[3] ?? "", uniqueName: f[4] ?? "" });
+  }
+  return rows;
+}
+
+/** The single enqueued periodic UpdatesCheckWorker job; anything else (none, several, no job id) is refused. */
+export function pickUpdaterCheckJob(rows: WorkRow[]): { ok: true; jobId: number; workSpecId: string } | { ok: false; detail: string } {
+  const byId = new Map<string, WorkRow>();
+  for (const r of rows) byId.set(r.id, r);
+  const hits = [...byId.values()].filter((r) => r.className === UPDATER_CHECK_WORKER && r.state === "ENQUEUED" && r.uniqueName !== UPDATER_FOLLOW_UP_WORK && /^\d+$/.test(r.jobId));
+  if (hits.length !== 1) return { ok: false, detail: `expected one enqueued periodic ${UPDATER_CHECK_WORKER} job, found ${hits.length}` };
+  return { ok: true, jobId: Number(hits[0].jobId), workSpecId: hits[0].id };
+}
+
+const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+const adb = (args: string[], timeout = 30_000) => execFileSync("adb", args, { encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
 
 /** The real port: fixed adb argument lists only (no shell strings). */
 export const adbPort: DevicePort = {
@@ -287,19 +373,39 @@ export const adbPort: DevicePort = {
   },
   readback(endpoint) {
     if (!RE.endpoint.test(endpoint)) return { ok: false, detail: "endpoint" };
-    const prop = (name: string) => adb(["-s", endpoint, "shell", "getprop", name]).trim();
+    const sh = (...args: string[]) => adb(["-s", endpoint, "shell", ...args]);
+    const prop = (name: string) => sh("getprop", name).trim();
     const serial = prop("ro.serialno");
-    // update_engine has no shell-readable status on a user build; the Awai updater publishes it as a property.
-    // Without it the status stays unknown and every Action that needs an idle update_engine fails closed.
-    const status = prop("sys.awai.update_engine.status") || "unknown";
+    const services = sh("dumpsys", "activity", "services", UPDATER_PACKAGE);
+    const ue = deriveUpdateEngine({
+      published: prop("sys.awai.update_engine.status"),
+      updaterServiceRunning: /ServiceRecord\{/.test(services),
+      updaterNotifications: countUpdaterNotifications(sh("dumpsys", "notification")),
+    });
     return {
       ok: true, build: prop("ro.build.fingerprint"), buildType: prop("ro.build.type"), abi: prop("ro.product.cpu.abi"),
-      slot: prop("ro.boot.slot_suffix").replace(/^_/, ""), serialSha256: serial ? sha256(serial) : undefined, updateEngineStatus: status, detail: "getprop",
+      slot: prop("ro.boot.slot_suffix").replace(/^_/, ""), serialSha256: serial ? sha256(serial) : undefined,
+      updateEngineStatus: ue.status, updateEngineSource: ue.source, verifiedBootState: prop("ro.boot.verifiedbootstate"),
+      userState: parseUserState(sh("dumpsys", "user")),
+      // the partition range itself is not readable by the shell on a user build (/sys/block, /proc/partitions denied)
+      userdataBlock: sh("readlink", "/dev/block/by-name/userdata").trim().replace(/^\/dev\/block\//, ""),
+      dataSizeKib: parseDfKib(sh("df", "-k", "/data")), detail: "getprop, dumpsys, df",
     };
   },
-  triggerOtaCheck() {
-    // No admitted device command starts an update check yet; refuse rather than guess an intent.
-    return { ok: false, detail: "trigger-ota-check has no admitted device command yet (Awai updater check intent pending)" };
+  triggerOtaCheck(endpoint) {
+    if (!RE.endpoint.test(endpoint)) return { ok: false, detail: "endpoint" };
+    const sh = (...args: string[]) => adb(["-s", endpoint, "shell", ...args]);
+    const since = sh("date", "+%s").trim();
+    if (!/^\d+$/.test(since)) return { ok: false, detail: "device clock" };
+    // WorkManager prints its work rows (worker class, JobScheduler id, state, unique name) on this broadcast.
+    sh("am", "broadcast", "-a", "androidx.work.diagnostics.REQUEST_DIAGNOSTICS", "-p", UPDATER_PACKAGE);
+    pause(4000);
+    const log = sh("logcat", "-d", "-v", "epoch", "-s", "WM-DiagnosticsWrkr:*");
+    const recent = log.split("\n").filter((l) => Number(/^\s*(\d+)\./.exec(l)?.[1] ?? 0) >= Number(since)).join("\n");
+    const pick = pickUpdaterCheckJob(parseWorkDiagnostics(recent));
+    if (!pick.ok) return { ok: false, detail: pick.detail };
+    const out = sh("cmd", "jobscheduler", "run", "-f", "-u", "0", UPDATER_PACKAGE, String(pick.jobId)).trim();
+    return { ok: /Running job/i.test(out), detail: `hand-started ${UPDATER_CHECK_WORKER} job ${pick.jobId}: ${out.slice(0, 160)}`, jobId: pick.jobId, workSpecId: pick.workSpecId };
   },
   mdnsServices() {
     return adb(["mdns", "services"]).split("\n").map((l) => l.trim()).filter(Boolean);
@@ -404,18 +510,27 @@ async function perform(ctx: DeviceOpsContext, action: DeviceActionName, f: Devic
       return { ok: r.ok, summary: r.detail, evidence: r };
     }
     case "trigger-ota-check": {
+      // A hand-started run of the Updater's own periodic check: download, install and restart follow its unattended path.
       const r = ctx.port.triggerOtaCheck(endpointOf(f, ["wired-adb", "wifi-adb"]));
-      return { ok: r.ok, summary: r.detail, evidence: r };
+      return { ok: r.ok, summary: r.detail, evidence: { ...r, startedBy: "hand" } };
     }
     case "readback-device": {
       const r = ctx.port.readback(endpointOf(f, ["wired-adb", "wifi-adb"]));
       if (r.ok) {
         await act(ctx.writer, "update-device", {
           deviceId: f.deviceId, build: r.build, buildType: r.buildType, abi: r.abi, slot: r.slot, serialSha256: r.serialSha256,
-          updateEngineStatus: r.updateEngineStatus ?? "unknown", readbackAt: now,
+          updateEngineStatus: r.updateEngineStatus ?? "unknown", updateEngineSource: r.updateEngineSource ?? "unknown",
+          verifiedBootState: r.verifiedBootState, userState: r.userState, userdataBlock: r.userdataBlock, dataSizeKib: r.dataSizeKib,
+          otaWindow: JSON.stringify({ open: otaWindowOpenAt(now), blackoutUtc: "23:20-01:20" }), readbackAt: now,
         });
       }
-      return { ok: r.ok, summary: r.ok ? `readback ${r.build} slot ${r.slot} update_engine ${r.updateEngineStatus}` : r.detail, evidence: { ...r } };
+      return {
+        ok: r.ok,
+        summary: r.ok
+          ? `readback ${r.build} slot ${r.slot} vbstate ${r.verifiedBootState} user ${r.userState} userdata ${r.userdataBlock} /data ${r.dataSizeKib} KiB update_engine ${r.updateEngineStatus} (${r.updateEngineSource})`
+          : r.detail,
+        evidence: { ...r },
+      };
     }
     case "adb-connect": {
       const path = f.controlPaths.find((c) => c.kind === "wifi-adb");

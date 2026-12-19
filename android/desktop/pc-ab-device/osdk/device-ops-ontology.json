@@ -350,6 +350,156 @@
                 "active": {}
               }
             },
+            "updateEngineSource": {
+              "apiName": "updateEngineSource",
+              "displayMetadata": {
+                "displayName": "DeviceId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "verifiedBootState": {
+              "apiName": "verifiedBootState",
+              "displayMetadata": {
+                "displayName": "DeviceId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "userState": {
+              "apiName": "userState",
+              "displayMetadata": {
+                "displayName": "DeviceId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "userdataBlock": {
+              "apiName": "userdataBlock",
+              "displayMetadata": {
+                "displayName": "DeviceId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "dataSizeKib": {
+              "apiName": "dataSizeKib",
+              "displayMetadata": {
+                "displayName": "DeviceId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "readbackAt": {
               "apiName": "readbackAt",
               "displayMetadata": {
@@ -468,6 +618,26 @@
                   "otaWindow": {
                     "type": "column",
                     "column": "otaWindow"
+                  },
+                  "updateEngineSource": {
+                    "type": "column",
+                    "column": "updateEngineSource"
+                  },
+                  "verifiedBootState": {
+                    "type": "column",
+                    "column": "verifiedBootState"
+                  },
+                  "userState": {
+                    "type": "column",
+                    "column": "userState"
+                  },
+                  "userdataBlock": {
+                    "type": "column",
+                    "column": "userdataBlock"
+                  },
+                  "dataSizeKib": {
+                    "type": "column",
+                    "column": "dataSizeKib"
                   },
                   "readbackAt": {
                     "type": "column",
@@ -2058,6 +2228,26 @@
                         "type": "parameterId",
                         "parameterId": "otaWindow"
                       },
+                      "updateEngineSource": {
+                        "type": "parameterId",
+                        "parameterId": "updateEngineSource"
+                      },
+                      "verifiedBootState": {
+                        "type": "parameterId",
+                        "parameterId": "verifiedBootState"
+                      },
+                      "userState": {
+                        "type": "parameterId",
+                        "parameterId": "userState"
+                      },
+                      "userdataBlock": {
+                        "type": "parameterId",
+                        "parameterId": "userdataBlock"
+                      },
+                      "dataSizeKib": {
+                        "type": "parameterId",
+                        "parameterId": "dataSizeKib"
+                      },
                       "readbackAt": {
                         "type": "parameterId",
                         "parameterId": "readbackAt"
@@ -2396,6 +2586,146 @@
                   },
                   "conditionalOverrides": []
                 },
+                "updateEngineSource": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "verifiedBootState": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "userState": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "userdataBlock": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "dataSizeKib": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
                 "readbackAt": {
                   "defaultValidation": {
                     "display": {
@@ -2497,6 +2827,11 @@
               "wiredMac",
               "updateEngineStatus",
               "otaWindow",
+              "updateEngineSource",
+              "verifiedBootState",
+              "userState",
+              "userdataBlock",
+              "dataSizeKib",
               "readbackAt",
               "notes"
             ],
@@ -2634,6 +2969,66 @@
                   "typeClasses": []
                 }
               },
+              "updateEngineSource": {
+                "id": "updateEngineSource",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeviceId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "verifiedBootState": {
+                "id": "verifiedBootState",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeviceId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "userState": {
+                "id": "userState",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeviceId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "userdataBlock": {
+                "id": "userdataBlock",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeviceId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "dataSizeKib": {
+                "id": "dataSizeKib",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeviceId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
               "readbackAt": {
                 "id": "readbackAt",
                 "type": {
@@ -2724,6 +3119,26 @@
                       "otaWindow": {
                         "type": "parameterId",
                         "parameterId": "otaWindow"
+                      },
+                      "updateEngineSource": {
+                        "type": "parameterId",
+                        "parameterId": "updateEngineSource"
+                      },
+                      "verifiedBootState": {
+                        "type": "parameterId",
+                        "parameterId": "verifiedBootState"
+                      },
+                      "userState": {
+                        "type": "parameterId",
+                        "parameterId": "userState"
+                      },
+                      "userdataBlock": {
+                        "type": "parameterId",
+                        "parameterId": "userdataBlock"
+                      },
+                      "dataSizeKib": {
+                        "type": "parameterId",
+                        "parameterId": "dataSizeKib"
                       },
                       "readbackAt": {
                         "type": "parameterId",
@@ -3133,6 +3548,181 @@
                   },
                   "conditionalOverrides": []
                 },
+                "updateEngineSource": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "updateEngineSource"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "verifiedBootState": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "verifiedBootState"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "userState": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "userState"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "userdataBlock": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "userdataBlock"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "dataSizeKib": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      },
+                      "prefill": {
+                        "type": "objectParameterPropertyValue",
+                        "objectParameterPropertyValue": {
+                          "parameterId": "objectToModifyParameter",
+                          "propertyTypeId": "dataSizeKib"
+                        }
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
                 "readbackAt": {
                   "defaultValidation": {
                     "display": {
@@ -3248,6 +3838,11 @@
               "wiredMac",
               "updateEngineStatus",
               "otaWindow",
+              "updateEngineSource",
+              "verifiedBootState",
+              "userState",
+              "userdataBlock",
+              "dataSizeKib",
               "readbackAt",
               "notes"
             ],
@@ -3377,6 +3972,66 @@
               },
               "otaWindow": {
                 "id": "otaWindow",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeviceId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "updateEngineSource": {
+                "id": "updateEngineSource",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeviceId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "verifiedBootState": {
+                "id": "verifiedBootState",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeviceId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "userState": {
+                "id": "userState",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeviceId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "userdataBlock": {
+                "id": "userdataBlock",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeviceId",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "dataSizeKib": {
+                "id": "dataSizeKib",
                 "type": {
                   "type": "string",
                   "string": {}

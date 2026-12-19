@@ -9,7 +9,8 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
-  controlPathsAvailable, deviceState, execute, factsOf, humanNext, mdnsSeesDevice, seed, shipOsAssess, validate, validateAction,
+  UPDATER_CHECK_WORKER, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, deviceState, execute, factsOf, humanNext,
+  mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseWorkDiagnostics, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -31,8 +32,12 @@ const pxeRunner = (calls: string[]): HostRunner => (program, input) => {
 const port = (log: string[], mdns: string[] = []): DevicePort => ({
   adbConnect: (e) => (log.push(`connect ${e}`), { ok: true, detail: `connected to ${e}` }),
   reboot: (e) => (log.push(`reboot ${e}`), { ok: true, detail: "adb reboot sent" }),
-  readback: (e) => (log.push(`readback ${e}`), { ok: true, build: "awai/7735hs:17/RC", buildType: "user", abi: "x86_64", slot: "a", serialSha256: sha(SERIAL), updateEngineStatus: "UPDATE_STATUS_IDLE", detail: "getprop" }),
-  triggerOtaCheck: () => ({ ok: false, detail: "no admitted command" }),
+  readback: (e) => (log.push(`readback ${e}`), {
+    ok: true, build: "awai/7735hs:17/RC", buildType: "user", abi: "x86_64", slot: "a", serialSha256: sha(SERIAL),
+    updateEngineStatus: "UPDATE_STATUS_IDLE", updateEngineSource: "indirect:no-updater-service,no-updater-notification",
+    verifiedBootState: "green", userState: "RUNNING_UNLOCKED", userdataBlock: "nvme0n1p13", dataSizeKib: "16337788", detail: "getprop",
+  }),
+  triggerOtaCheck: (e) => (log.push(`ota ${e}`), { ok: true, detail: "hand-started job 7: Running job [FORCED]", jobId: 7 }),
   mdnsServices: () => mdns,
 });
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -228,12 +233,56 @@ test("Functions: control paths, adb mDNS by serial hash only, readback through t
   assert.equal(d.serialSha256, sha(SERIAL));
   assert.ok(!JSON.stringify(w.journal.lines()).includes(SERIAL));
 
-  const ota = await setup({ "wifi-adb": "confirmed" }, { otaWindow: JSON.stringify({ open: true }) });
+  assert.equal(d.verifiedBootState, "green");
+  assert.equal(d.userdataBlock, "nvme0n1p13");
+  assert.equal(d.dataSizeKib, "16337788");
+  assert.equal(d.userState, "RUNNING_UNLOCKED");
+  assert.match(String(d.updateEngineSource), /^indirect:/);
+  assert.deepEqual(JSON.parse(String(d.otaWindow)), { open: true, blackoutUtc: "23:20-01:20" });
+
+  const locked = await setup({ "wifi-adb": "confirmed" }, { otaWindow: JSON.stringify({ open: true }), userState: "RUNNING_LOCKED" });
+  assert.ok((await validate({ ...ctx, writer: locked }, "trigger-ota-check", DEVICE, { runId: "ota-l" })).reasons.includes("user-not-unlocked:RUNNING_LOCKED"));
+  const ota = await setup({ "wifi-adb": "confirmed" }, { otaWindow: JSON.stringify({ open: true }), userState: "RUNNING_UNLOCKED" });
   const octx = { ...ctx, writer: ota };
   const vo = await validate(octx, "trigger-ota-check", DEVICE, { runId: "ota" });
   assert.equal(vo.decision, "allow-validate-only");
-  assert.equal((await execute(octx, "ota", vo.receipt, "x")).state, "failed");
+  assert.equal((await execute(octx, "ota", vo.receipt, "x")).state, "done");
+  assert.match(String(ota.journal.objects().get("DeviceActionRun")?.get("ota")?.resultSummary), /hand-started job 7/);
 
   const profile = JSON.parse(readFileSync(new URL("./ship-os-7735hs.json", import.meta.url), "utf8"));
   assert.ok(shipOsAssess(profile).length >= 1);
+});
+
+test("readback parsers, the derived update_engine status and the OTA blackout", () => {
+  assert.equal(parseDfKib("Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/block/dm-12  16337788 7114732   8367812  46% /data/user/0\n"), "16337788");
+  assert.equal(parseDfKib("df: /data: Permission denied\n"), undefined);
+  assert.equal(parseUserState("Users:\n  UserInfo{0:Owner:c13} running\n    State: RUNNING_LOCKED\n"), "RUNNING_LOCKED");
+  assert.equal(parseUserState(""), "unknown");
+  assert.equal(countUpdaterNotifications("  NotificationRecord(0x1: pkg=org.lineageos.updater user=UserHandle{0} id=1)\n  NotificationRecord(0x2: pkg=android id=2)\n"), 1);
+  assert.deepEqual(deriveUpdateEngine({ published: "UPDATE_STATUS_DOWNLOADING", updaterServiceRunning: false, updaterNotifications: 0 }), { status: "UPDATE_STATUS_DOWNLOADING", source: "property" });
+  assert.equal(deriveUpdateEngine({ published: "", updaterServiceRunning: true, updaterNotifications: 0 }).status, "unknown");
+  assert.equal(deriveUpdateEngine({ published: "", updaterServiceRunning: false, updaterNotifications: 1 }).status, "unknown");
+  assert.equal(deriveUpdateEngine({ published: "", updaterServiceRunning: false, updaterNotifications: 0 }).status, "UPDATE_STATUS_IDLE");
+  assert.equal(otaWindowOpenAt("2026-12-19T08:30:00Z"), true);
+  assert.equal(otaWindowOpenAt("2026-12-19T23:20:00Z"), false);
+  assert.equal(otaWindowOpenAt("2026-12-20T00:20:00Z"), false);
+  assert.equal(otaWindowOpenAt("2026-12-20T01:19:00Z"), false);
+  assert.equal(otaWindowOpenAt("2026-12-20T01:20:00Z"), true);
+});
+
+test("trigger-ota-check picks only the single enqueued periodic UpdatesCheckWorker job", () => {
+  const id1 = "0f6c7c3e-1111-4a5b-9c2d-000000000001", id2 = "0f6c7c3e-2222-4a5b-9c2d-000000000002", id3 = "0f6c7c3e-3333-4a5b-9c2d-000000000003";
+  const log = [
+    "1766131200.100  900  950 I WM-DiagnosticsWrkr: Enqueued work",
+    "1766131200.100  900  950 I WM-DiagnosticsWrkr:  Id \t Class Name\t Job Id\t State\t Unique Name\t Tags\t",
+    `1766131200.100  900  950 I WM-DiagnosticsWrkr: ${id1}\t ${UPDATER_CHECK_WORKER}\t 7\t ENQUEUED\t updates_check\t ${UPDATER_CHECK_WORKER}\t`,
+    `1766131200.100  900  950 I WM-DiagnosticsWrkr: ${id2}\t ${UPDATER_CHECK_WORKER}\t 9\t ENQUEUED\t maintenance_follow_up\t ${UPDATER_CHECK_WORKER}\t`,
+    `1766131200.100  900  950 I WM-DiagnosticsWrkr: ${id3}\t org.lineageos.updater.RestartWorker\t 11\t ENQUEUED\t awai_restart\t x\t`,
+  ].join("\n");
+  const rows = parseWorkDiagnostics(log);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(pickUpdaterCheckJob(rows), { ok: true, jobId: 7, workSpecId: id1 });
+  assert.equal(pickUpdaterCheckJob(rows.filter((r) => r.id !== id1)).ok, false);
+  assert.equal(pickUpdaterCheckJob([...rows, { ...rows[0], id: id3.replace("3333", "4444"), jobId: "12" }]).ok, false);
+  assert.equal(pickUpdaterCheckJob([]).ok, false);
 });
