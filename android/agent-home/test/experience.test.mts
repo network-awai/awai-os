@@ -243,3 +243,24 @@ test("Android local generation separates model output, exact plan, reviewed effe
     assert.equal(checkNote(pending),false);
   }
 });
+
+import {localSession,checkLocalSession,scorePlans} from "../design/experience-local-session.mts";
+test("a single local session requires the note, page round trip, observed effects and history",()=>{
+  const {trace,scenario,samples}=localSession;
+  assert.equal(scenario.fixture,"pass");
+  assert.equal(scenario.product,"unknown");
+  assert.deepEqual(scenario.evidence.filter(r=>r.kind==="reference").map(r=>r.product).sort(),["Codex","Orca"]);
+  assert.deepEqual(samples.slice(0,4).map(s=>s.result.exact),[1,2,5,7]);
+  assert.equal(samples[3].alternate?.exact,5);
+  assert.equal(samples[4].result.exact,7);
+  assert.equal(samples[4].alternate?.exact,7);
+  assert.throws(()=>scorePlans(["NEXT"],[]));
+  for(const change of [{history:false},{tabCounts:[]},{tabCounts:[2,...trace.tabCounts.slice(1)]},
+    {reopened:""},{pages:[2,2,2]},{note:{...trace.note,confirmations:0}}])
+    assert.equal(checkLocalSession({...trace,...change}),false);
+  for(const index of [0,1,2]){
+    const copy=structuredClone(trace);
+    copy.gestures[index].observed++;
+    assert.equal(checkLocalSession(copy),false);
+  }
+});

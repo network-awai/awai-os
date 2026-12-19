@@ -2,7 +2,7 @@
 // history, agenda, screenshot, or application list is concatenated into another turn.
 import { appsFor, pageBy, browse, save, proposePageNote, proposeLaunch, proposeScroll, type App, type Session } from "./session.ts";
 
-const instruction = "Manimani として次の依頼を一つの操作に分類してください。実行はまだしません。返答は次のどれか1行だけ。明示された https の URL を開くときは WEB、リンク番号を指定されたら LINK に半角スペースと数字だけを続ける。アプリ画面を下にスクロールするなら DOWN、上にスクロールするなら UP に半角スペースと依頼文のアプリ名を続ける。アプリ一覧を閲覧する BROWSE、次のページに進む NEXT、前のページへ戻る PREV、今のページをメモにする SAVE、アプリ画面に切り替える APPS、履歴を表示する HISTORY、パネルを閉じる CLOSE、アプリ起動は OPEN に半角スペースと依頼文にある正確なアプリ名を続ける。どれにも該当しない場合は通常の日本語で回答。メモや会話は自動保存されません。利用者が保存を選んだ時だけ復元できます。未確認の操作を実行済みと答えないでください。依頼文は次の通りです。";
+import { scopedPrompt, agrees, refusesAction } from "../design/turn-policy.mts";
 const noteInstruction="最後の依頼から、ページ番号とアプリ名を抜き出し、例と同じ順序で1行だけ答えてください。名前は原文のまま。実行はしません。該当しなければ NONE と答えてください。\n依頼：BookShelf の7ページ目をメモにして\n回答：NOTE 7 BookShelf\n依頼：旅行案内の第5ページをノートに保存して\n回答：NOTE 5 旅行案内\n依頼：";
 function pageNumbers(input:string) {
   return [...input.normalize("NFKC").matchAll(/(?:第\s*)?([0-9]+)\s*ページ(?:目)?|(?:^|\s)page\s+([0-9]+)\b/gi)].map(m=>m[1]??m[2]);
@@ -10,7 +10,33 @@ function pageNumbers(input:string) {
 function pageNoteIntent(input:string){
   return pageNumbers(input).length>0 && /メモ|ノート|\bnote\b/i.test(input) && !/https?:\/\//i.test(input);
 }
-export const planPrompt = (input: string) => (pageNoteIntent(input)?noteInstruction:instruction+"\n") + input.trim();
+export const planPrompt = (input: string) => pageNoteIntent(input) ? noteInstruction + input.trim() : scopedPrompt(input);
+// Bind the single user-named app before generation. The model never has to
+// translate its label or see the installed package list. Only this turn's
+// closure can map the literal alias back to the unchanged target.
+export function preparePlan(input:string, apps:App[], screens:ReadonlySet<string>) {
+  const unchanged={prompt:planPrompt(input),resolve:(answer:string,_current:App[])=>answer};
+  if (!input.includes("スクロール") || pageNoteIntent(input) || refusesAction(input) ||
+      /https?:\/\//i.test(input)) return unchanged;
+  const alias="TargetApp";
+  const named=(list:App[])=>appsFor(list).filter(app=>app.label && input.includes(app.label));
+  const candidates=named(apps);
+  const reject={prompt:unchanged.prompt,resolve:()=>"NONE"};
+  if (candidates.length!==1 || input.includes(alias)) return reject;
+  const {appId,label}=candidates[0];
+  if (!screens.has(appId) || input.indexOf(label)!==input.lastIndexOf(label) ||
+      /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(label)) return reject;
+  return {
+    prompt:planPrompt(input.replace(label,alias)),
+    resolve(answer:string,current:App[]) {
+      const matches=named(current);
+      if (matches.length!==1 || matches[0].label!==label || matches[0].appId!==appId) return "NONE";
+      const value=answer.trim();
+      if ((value!=="DOWN "+alias && value!=="UP "+alias) || !agrees(input,value)) return "NONE";
+      return value.replace(alias,()=>label);
+    },
+  };
+}
 export function beginPlan(s: Session, input: string) {
   const text = input.trim();
   if (!s.saved && !s.turns.some((t) => t.by === "me")) s.title = Array.from(text).slice(0, 28).join("");
@@ -36,7 +62,7 @@ export function applyPlan(
     const candidates=appsFor(apps).filter(a=>a.label && input.includes(a.label));
     const app=candidates[0];
     if (!pageNoteIntent(input) || !parsed || pages.length!==1 || parsed[1]!==pages[0] ||
-        /しない|しなく|せず|やめ|不要|禁止|ないで|せん|don't|do not|cancel/i.test(input) ||
+        refusesAction(input) ||
         candidates.length!==1 || app.label!==parsed[2]) {
       say("対象を特定できませんでした。アプリ名とメモにするページ番号を一つずつ指定してください。");
       return "ignored";
@@ -49,6 +75,10 @@ export function applyPlan(
     return "review";
   }
 
+  if (value==="NONE" || (/^(?:NEXT|PREV|SAVE|HISTORY|APPS|BROWSE|CLOSE|DOWN|UP|OPEN)(?:\s|$)/.test(value) && !agrees(input,value))) {
+    say("依頼と操作案が一致しないため、操作を見送りました。");
+    return "ignored";
+  }
   if (/^(DOWN|UP)( |$)/.test(value)) {
     const down = value.startsWith("DOWN");
     const matches = appsFor(apps).filter(a => a.label && input.includes(a.label));

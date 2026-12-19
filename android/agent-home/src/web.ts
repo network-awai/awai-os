@@ -1,3 +1,4 @@
+import {agrees} from "../design/turn-policy.mts";
 import routes from "../web-routes.json" with {type:"json"};
 
 export const sites=routes;
@@ -45,6 +46,7 @@ export function linkTarget(parent:string,href:string) {
 // Model output can select an explicit target only. Never concatenate returned
 // text, page content or an inferred URL into a request.
 export function webIntent(input:string,answer:string,links:WebLink[]=[]):string|undefined {
+  if (!agrees(input,answer)) return;
   if (answer==="WEB" || answer.startsWith("WEB ")) {
     const found=input.match(/https?:\/\/[^\s、。「」]+/g);
     if (found?.length===1 && siteFor(found[0]) && (answer==="WEB" || answer==="WEB "+found[0])) return found[0];

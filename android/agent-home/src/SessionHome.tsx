@@ -7,7 +7,7 @@ import {WatchReport,useLauncherWatch} from "./LauncherWatch.tsx";
 import {watchRow,readWatch} from "./watch.ts";
 import { SavedConversation } from "./SavedConversation.tsx";
 import { restore } from "./snapshot.ts";
-import { applyPlan, beginPlan, planPrompt } from "./manimani.ts";
+import { applyPlan, beginPlan, preparePlan } from "./manimani.ts";
 import { useEffect, useRef, useState, useMemo, type TouchEvent } from "react";
 import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
@@ -288,8 +288,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     if (!device || busy) return;
     setBusy(true);
     const selected = s.selected;
+    const plan=op==="plan" ? preparePlan(input,latestApps.current,screenApps) : undefined;
     const request = deviceRequest(s, op, input, (id) => {
-      if (op === "plan") device.request(id, "turn", planPrompt(input));
+      if (plan) device.request(id, "turn", plan.prompt);
       else device.request(id, op, input);
     });
     const uses=op==="context" && bundle ? bundle.uses.map(use=>({...use,stepId:request.record.stepId})) : [];
@@ -301,7 +302,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }
     const timeout = window.setTimeout(() => receive(request.id, null, {outcome:"timeout"}), 180000);
     function receive(id: string, value: string | null, metadata?:unknown) {
-      if (id!==request.id || request.record.state!=="pending") return;
+      // resolve() updates the same record. Keep the initial state separate.
+      const before=request.record.state;
+      if (id!==request.id || before!=="pending") return;
       if (uses[0] && bundle?.expected && value && value.length<=65000)
         value=compareAnswer(uses[0],bundle.expected,value);
       if (!request.resolve(id, value, metadata)) return;
@@ -312,7 +315,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         const answer=s.turns.at(-1);
         if (answer?.by==="assistant") answer.quotes=bundle.quotes;
       }
-      if (op === "plan" && request.record.state === "done" && value !== null) {
+      if (plan && request.record.state === "done" && value !== null) {
+        value=plan.resolve(value,latestApps.current);
         if (/^(WEB|LINK)( |$)/.test(value.trim())) {
           const url=webIntent(input,value.trim(),asset?.web?.links);
           if (url && book.items[0]===s && s.selected===selected) {

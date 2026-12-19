@@ -936,3 +936,60 @@ test("a literal placeholder or copied prompt example cannot choose an Android ap
     assert.equal(s.assets.length,0);
   }
 });
+
+test("offline commands must agree with the requested action before any local change",()=>{
+  const s=create("directions");
+  const r=ask(s,launch,apps,[])!;
+  requestPages(s,r.stepId,apps)!(pages,s);
+  const original=JSON.stringify(s.assets);
+  const tab=s.selected,steps=s.steps.length;
+  for(const [input,answer] of [
+    ["次のページに進んで","PREV"],["前のページに戻って","NEXT"],
+    ["前のページと次のページ","NEXT"],["操作履歴を表示して","SAVE"],
+    ["メモを残さないで","SAVE"],["保存する方法を教えて","SAVE"],
+    ["こんにちは","CLOSE"],["一覧を開かないで","BROWSE"],
+    ["予定を起動しないで","OPEN 予定"],[down,"UP AwaiReader"],[down,"DOWN"],
+    [down.replace("して","しないで"),"DOWN AwaiReader"],
+  ]){
+    assert.equal(applyPlan(s,s,tab,input,answer,[...apps,reader],screens),"ignored");
+    assert.equal(s.selected,tab);
+    assert.equal(s.steps.length,steps);
+    assert.equal(JSON.stringify(s.assets),original);
+  }
+  assert.equal(webIntent(indexURL+" は開かないで","WEB"),undefined);
+  assert.equal(webIntent("リンク1を開かないで","LINK 1",[{title:"test",url:indexURL}]),undefined);
+  assert.doesNotMatch(planPrompt("おはよう"),/NEXT|DOWN|SAVE|HISTORY|WEB/);
+  assert.doesNotMatch(planPrompt(down),/NEXT|SAVE|WEB|network\.awai/);
+});
+
+import {preparePlan} from "../src/manimani.ts";
+test("one screen alias keeps app identity local and cannot be rebound by a model or package change",()=>{
+  for(const label of ["ニュース","時刻表","あわい","AwaiReader","ストア"]){
+    const app={...reader,label};
+    const input=label+" の画面を下にスクロールして";
+    const plan=preparePlan(input,[app],screens);
+    assert.ok(!plan.prompt.includes(label) && !plan.prompt.includes(app.appId));
+    assert.match(plan.prompt,/TargetApp の画面を下に/);
+    const reply="DOWN TargetApp";
+    for(const bad of ["UP TargetApp","DOWN News","DOWN","OPEN TargetApp","SAVE",reply+"\nSAVE"])
+      assert.equal(plan.resolve(bad,[app]),"NONE");
+    for(const stale of [[],[app,app],[{...app,appId:"network.other"}],[{...app,label:"News"}],[{...app,paused:"true"}]])
+      assert.equal(plan.resolve(reply,stale),"NONE");
+    for(const text of [input+" TargetApp",input+label])
+      assert.equal(preparePlan(text,[app],screens).resolve(reply,[app]),"NONE");
+    assert.equal(preparePlan(input,[app],new Set()).resolve(reply,[app]),"NONE");
+    const s=create("alias");
+    assert.equal(applyPlan(s,s,undefined,input,plan.resolve(reply,[app]),[app],screens),"pending");
+    assert.equal(s.steps[0].target,app.appId);
+    assert.equal(s.effects.length,0);
+  }
+});
+
+test("the two measured Japanese command sets reduce to 12 distinct model prompts",()=>{
+  const samples=["AwaiReader の2ページ目をメモにして","AwaiReader の画面を下にスクロールして","AwaiReader の画面を上にスクロールして","次のページに進んで","前のページに戻って","操作履歴を表示して","このページをメモにして","時刻表 の第3ページをノートに残して","ニュース の画面を下にスクロールして","ニュース の画面を上にスクロールして","次のページを表示して","前のページを表示して","操作の履歴を見せて","今のページを保存して"];
+  const prompts=samples.map(text=>preparePlan(text,[reader,{...reader,label:"ニュース",appId:"network.awai.news"}],
+    new Set([...screens,"network.awai.news"])).prompt);
+  assert.equal(new Set(prompts).size,12);
+  assert.equal(prompts[1],prompts[8]);
+  assert.equal(prompts[2],prompts[9]);
+});
