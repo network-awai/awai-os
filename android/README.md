@@ -80,9 +80,11 @@ python3 android/build-tests.py --target-classes /path/to/store-classes-online \
 
 Install the matched QA Store and signed test APK on an approved disposable guest with its network disconnected. Verify the SDK version on that serial, then run the test with the matching API argument.
 
+The run is the OSDK Action `store-scheduler-instrumentation` (`$SERIAL` must be an `emulator-NNNN` or loopback guest). `validate` prints the run ID and receipt; `execute` needs both.
+
 ```sh
-adb -s "$SERIAL" shell am instrument -w -e disposable true -e api 33 \
-  network.awai.tests/.StoreSchedulerInstrumentation
+node android/desktop/pc-ab-device/osdk/device-procedures.mts validate --procedure store-scheduler-instrumentation --serial "$SERIAL" --api 33
+node android/desktop/pc-ab-device/osdk/device-procedures.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$APPROVAL_REF"
 ```
 
 The test requires a debuggable online Store with no standing approval or pending job. It verifies that approval schedules job 3668 with the expected network constraint, changing the approval changes the constraint, and revocation removes the job. It restores the prior approval on exit. Capture the result and the target APK digest together. The test covers scheduler registration and revocation. Use the closed-feed QA to measure connection cancellation and PackageInstaller outcomes.

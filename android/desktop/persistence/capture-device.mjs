@@ -7,6 +7,12 @@ import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const run=promisify(execFile),[serial,keychain,out]=process.argv.slice(2);
+// codex:osdk-device-ops: runs only inside the device-procedures.mts Action capture-device-checkpoint (VALIDATE_AND_EXECUTE).
+// The executing DeviceActionRun in the device-ops journal must carry exactly the receipt handed over; otherwise refuse.
+{const {AWAI_DEVICE_PROCEDURE_RUN:runId='',AWAI_DEVICE_PROCEDURE_RECEIPT:receipt='',AWAI_FLEET_HISTORY:history=''}=process.env;
+ let row;try{for(const l of (await readFile(resolve(history,'actions.jsonl'),'utf8')).split('\n').filter(Boolean)){const {action,params}=JSON.parse(l);if((action==='record-device-action-run'||action==='complete-device-action-run')&&params.runId===runId)row={...row,...params};}}catch{}
+ assert(history&&/^[0-9a-f]{64}$/.test(receipt)&&row&&row.actionName==='procedure:capture-device-checkpoint'&&row.state==='executing'&&row.validateReceiptDigest===receipt,
+  'capture-device runs only through the OSDK Action: device-procedures.mts validate --procedure capture-device-checkpoint, then execute');}
 assert(serial==='10.77.0.2:5555'&&keychain&&out,'capture-device <Desktop serial> <Keychain helper> <new output directory>');
 const adb=(...args)=>run('adb',['-s',serial,...args],{timeout:600000,maxBuffer:1048576});
 assert.equal((await adb('shell','cat','/sys/class/net/eth0/address')).stdout.trim(),'0c:47:a9:60:9d:34');

@@ -95,10 +95,11 @@ After building an image with the staged directory and booting a VM on a fresh
 `/data` (and completing SetupWizard without manually picking a home app):
 
 ```sh
-adb shell cmd package resolve-activity --brief \
-    -c android.intent.category.HOME -a android.intent.action.MAIN
-adb shell cmd role get-role-holders --user 0 android.app.role.HOME
+node android/desktop/pc-ab-device/osdk/device-procedures.mts function home-role --serial "$SERIAL"
 ```
+
+The Function runs `cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN`
+and `cmd role get-role-holders --user 0 android.app.role.HOME` on that serial only.
 
 - `resolve-activity` must print `network.awai.home/...` (e.g.
   `network.awai.home/.HomeActivity` or `network.awai.home/network.awai.home.HomeActivity`).

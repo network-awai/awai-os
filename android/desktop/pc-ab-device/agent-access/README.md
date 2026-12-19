@@ -68,7 +68,7 @@ consent screen. System consent dialogs hide it on their own.
 Readback without UI (no keys, codes or addresses):
 
 ```
-adb shell dumpsys activity service network.awai.agentaccess/.LeaseOverlayService
+node android/desktop/pc-ab-device/osdk/device-procedures.mts function agent-access-lease-overlay --serial "$SERIAL"
 ```
 
 Lease state is kept in device-protected preferences: the end time, a flag, the boot count and the last

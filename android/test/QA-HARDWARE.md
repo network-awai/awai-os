@@ -33,7 +33,8 @@ marker via `--resume=/absolute/isolated-qa-...`.
 First run an independently created disposable ARM64 emulator:
 
 ```sh
-node android/test/run-qa-device.mjs --serial=emulator-5574 --mode=owned-emulator --manifest=/absolute/ARM64/manifest.json --model=/absolute/Qwen3-0.6B-Q8_0.gguf
+node android/desktop/pc-ab-device/osdk/device-procedures.mts validate --procedure qa-device-run --serial emulator-5574 --mode owned-emulator --manifest /absolute/ARM64/manifest.json --model /absolute/Qwen3-0.6B-Q8_0.gguf
+node android/desktop/pc-ab-device/osdk/device-procedures.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$APPROVAL_REF"
 ```
 
 The runner refuses an occupied serial and creates a new AVD; it never reuses the
@@ -42,8 +43,13 @@ state before baseline capture; no shell write to provisioning flags is used.
 
 After exclusive physical handoff and preserving real app data:
 
+The OSDK Action `qa-device-run` runs `android/test/run-qa-device.mjs` with the same arguments. On the physical unit
+`--device` names its registered device-ops Device; the Action refuses unless its adb path at that serial was confirmed
+within 30 minutes and update_engine is idle.
+
 ```sh
-node android/test/run-qa-device.mjs --serial=10.77.0.2:5555 --mode=physical-6600h --manifest=/absolute/X86_64/manifest.json --model=/absolute/Qwen3-0.6B-Q8_0.gguf --boot-route=/absolute/active-route.json --boot-manifest=/absolute/artifacts.json
+node android/desktop/pc-ab-device/osdk/device-procedures.mts validate --procedure qa-device-run --serial 10.77.0.2:5555 --device "$DEVICE_ID" --mode physical-6600h --manifest /absolute/X86_64/manifest.json --model /absolute/Qwen3-0.6B-Q8_0.gguf --boot-route /absolute/active-route.json --boot-manifest /absolute/artifacts.json
+node android/desktop/pc-ab-device/osdk/device-procedures.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$APPROVAL_REF"
 ```
 
 Since 2026-11-17 (AWAI-3049) the live 6600H route serves an `ipxe.efi` that adds

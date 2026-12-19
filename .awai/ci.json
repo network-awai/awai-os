@@ -22,7 +22,7 @@
         },
         {
           "id": "fleet-host-programs",
-          "run": "node --test fleet-ops.test.mts disk-control.test.mts",
+          "run": "node --test fleet-ops.test.mts disk-control.test.mts device-procedures.test.mts",
           "workdir": "android/desktop/pc-ab-device/osdk"
         },
         {

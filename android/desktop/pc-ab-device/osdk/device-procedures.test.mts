@@ -1,0 +1,197 @@
+// Tests of device-procedures.mts (codex:osdk-device-ops): target classes, parameter allowlists, VALIDATE_ONLY ->
+// VALIDATE_AND_EXECUTE receipts bound to scripts and device facts, DeviceActionRun audit rows, and the capture-device
+// guard. Fakes only: nothing here reaches adb, a device, the network or an OSDK server.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { seed, type DeviceSeed } from "./device-ops.mts";
+import {
+  DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, admittedRun, classOf, cli, execute, realPort, runFunction, validate,
+  type ProcedurePort, type Step,
+} from "./device-procedures.mts";
+import { FleetError, Journal, act, main as fleetMain, type Writer } from "./fleet-ops.mts";
+
+const T0 = "2026-12-19T06:00:00.000Z";
+const at = (min: number) => new Date(Date.parse(T0) + min * 60_000).toISOString();
+const DEVICE = "7735hs-609cbf";
+const ENDPOINT = "10.10.10.31:37123";
+
+const writer = (): Writer & { dir: string } => {
+  const dir = mkdtempSync(path.join(tmpdir(), "device-procedures-"));
+  return { journal: new Journal(dir), mirror: async () => "local:test", dir };
+};
+const fakePort = (calls: Step[], out: (s: Step) => string = () => "", scripts: Record<string, string> = {}): ProcedurePort => ({
+  run: (s) => (calls.push(s), { ok: true, status: 0, stdout: out(s), stderr: "" }),
+  sha256File: (p) => scripts[p] ?? "a".repeat(64),
+  readFile: (p) => (p.endsWith(".sh") ? "# Do not edit; change the fleet file and regenerate.\n" : undefined),
+});
+
+async function withDevice(device: Record<string, unknown> = {}, adb: "confirmed" | "unavailable" = "confirmed") {
+  const w = writer();
+  await fleetMain(["register-unit", "--unit", DEVICE, "--mac", "0c:47:a9:60:9c:bf", "--pxe-address", "10.77.0.31"], { writer: w });
+  await seed(w, JSON.parse(readFileSync(new URL("./device-ops.json", import.meta.url), "utf8")).devices as DeviceSeed[]);
+  await act(w, "update-device", { deviceId: DEVICE, updateEngineStatus: "UPDATE_STATUS_IDLE", readbackAt: T0, ...device });
+  await act(w, "update-control-path", { pathId: `${DEVICE}.wifi-adb`, availability: adb, observedAt: T0, endpoint: ENDPOINT });
+  return w;
+}
+
+test("the ontology lists the executor's procedures", () => {
+  const source = readFileSync(new URL("./device-ops-ontology.mts", import.meta.url), "utf8");
+  const list = JSON.parse(/export const DEVICE_PROCEDURE_NAMES = (\[[^\]]*\])/.exec(source)![1].replace(/,(\s*\])/g, "$1"));
+  assert.deepEqual(list, DEVICE_PROCEDURE_NAMES);
+});
+
+test("every procedure's scripts and autoruns exist in the tree", () => {
+  const port = realPort();
+  for (const p of Object.values(PROCEDURES)) for (const s of p.scripts ?? []) assert.ok(port.sha256File(s), s);
+  for (const f of Object.values(INSTALLER_AUTORUNS)) assert.match(port.readFile(f) ?? "", /Do not edit; change the (fleet|device) file and regenerate/, f);
+});
+
+test("serial classes: emulator, loopback VM, and everything else is a device", () => {
+  assert.equal(classOf("emulator-5586"), "emulator");
+  assert.equal(classOf("127.0.0.1:15585"), "local-vm");
+  assert.equal(classOf("localhost:6520"), "local-vm");
+  assert.equal(classOf("10.77.0.2:5555"), "device");
+  assert.equal(classOf("LXYMQR720265220"), "device");
+});
+
+test("a Function on an unregistered device serial is refused before any command runs", () => {
+  const calls: Step[] = [];
+  assert.throws(() => runFunction({ port: fakePort(calls), now: () => at(1) }, "home-role", "10.10.10.31:5555", undefined, {}), /device-target-needs-registered-device/);
+  assert.throws(() => runFunction({ port: fakePort(calls), now: () => at(1) }, "store-install-permission", "emulator-5554", undefined, {}), /NOT_A_FUNCTION|changes state/);
+  assert.equal(calls.length, 0);
+});
+
+test("a read-only Function runs fixed argument vectors on the confirmed endpoint of a registered device", async () => {
+  const w = await withDevice();
+  const calls: Step[] = [];
+  const r = runFunction({ writer: w, port: fakePort(calls), now: () => at(5) }, "nvme-handoff-readback", ENDPOINT, DEVICE, {});
+  assert.equal(r.ok, true);
+  assert.deepEqual(calls[0].args, ["devices", "-l"]);
+  assert.ok(calls.slice(1).every((c) => c.cmd === "adb" && c.args[0] === "-s" && c.args[1] === ENDPOINT));
+  // another endpoint than the confirmed one, or a stale path, is refused
+  assert.throws(() => runFunction({ writer: w, port: fakePort([]), now: () => at(5) }, "home-role", "10.10.10.99:5555", DEVICE, {}), /no-confirmed-adb-path-at/);
+  assert.throws(() => runFunction({ writer: w, port: fakePort([]), now: () => at(45) }, "home-role", ENDPOINT, DEVICE, {}), /no-confirmed-adb-path-at/);
+});
+
+test("installer-autorun names the PXE autorun scripts and reads them without running them", () => {
+  const calls: Step[] = [];
+  const r = runFunction({ port: fakePort(calls), now: () => at(0) }, "installer-autorun", undefined, undefined, { unit: "lab-6600h-1.factory-v4-lab" });
+  assert.equal(r.ok, true);
+  assert.equal(calls.length, 0);
+  assert.match(r.results[0].stdout, /"generated":true/);
+  assert.throws(() => runFunction({ port: fakePort([]) }, "installer-autorun", undefined, undefined, { unit: "other" }), /param-not-allowed:unit/);
+});
+
+test("Action: VALIDATE_ONLY records the run; VALIDATE_AND_EXECUTE needs its receipt and records the outcome", async () => {
+  const w = writer();
+  const calls: Step[] = [];
+  const ctx = { writer: w, port: fakePort(calls, () => "INSTRUMENTATION_CODE: -1"), now: () => at(0), history: w.dir };
+  const v = await validate(ctx, "store-scheduler-instrumentation", "emulator-5574", undefined, { api: "33" }, { runId: "store-1" });
+  assert.equal(v.decision, "allow-validate-only");
+  assert.equal(calls.length, 0);
+  const row = w.journal.objects().get("DeviceActionRun")!.get("store-1")!;
+  assert.equal(row.actionName, "procedure:store-scheduler-instrumentation");
+  assert.equal(row.state, "validated");
+  await assert.rejects(execute(ctx, "store-1", "b".repeat(64), "owner:test"), /validate-receipt-missing-or-stale/);
+  assert.equal(calls.length, 0);
+  assert.equal(w.journal.objects().get("DeviceActionRun")!.get("store-1")!.state, "refused");
+
+  const v2 = await validate(ctx, "store-scheduler-instrumentation", "emulator-5574", undefined, { api: "33" }, { runId: "store-2" });
+  const done = await execute(ctx, "store-2", v2.receipt, "owner:test");
+  assert.equal(done.state, "done");
+  assert.deepEqual(calls[0].args, ["-s", "emulator-5574", "shell", "am", "instrument", "-w", "-e", "disposable", "true", "-e", "api", "33", "network.awai.tests/.StoreSchedulerInstrumentation"]);
+  const fin = w.journal.objects().get("DeviceActionRun")!.get("store-2")!;
+  assert.equal(fin.state, "done");
+  assert.match(String(fin.evidenceSha256), /^[0-9a-f]{64}$/);
+  await assert.rejects(execute(ctx, "store-2", v2.receipt, "owner:test"), /NOT_VALIDATED/);
+});
+
+test("a missing instrumentation success marker fails the run", async () => {
+  const w = writer();
+  const calls: Step[] = [];
+  const ctx = { writer: w, port: fakePort(calls, () => "INSTRUMENTATION_CODE: 0"), now: () => at(0), history: w.dir };
+  const v = await validate(ctx, "device-ontology-probe-run", "emulator-5586", undefined, {}, { runId: "probe-1" });
+  const r = await execute(ctx, "probe-1", v.receipt, "owner:test");
+  assert.equal(r.state, "failed");
+  assert.equal(calls.length, 4); // wifi, data, install, the ABSENT instrument; stops there
+});
+
+test("a changed script after VALIDATE_ONLY invalidates the receipt", async () => {
+  const w = writer();
+  const scripts: Record<string, string> = {};
+  const ctx = { writer: w, port: fakePort([], () => "", scripts), now: () => at(0), history: w.dir };
+  const v = await validate(ctx, "device-ontology-probe-build", undefined, undefined, {}, { runId: "build-1" });
+  assert.equal(v.decision, "allow-validate-only");
+  scripts["android/spikes/device-ontology/build-android-probe.py"] = "c".repeat(64);
+  await assert.rejects(execute(ctx, "build-1", v.receipt, "owner:test"), /validate-receipt-missing-or-stale/);
+});
+
+test("targets and parameters fail closed", async () => {
+  const w = writer();
+  const ctx = { writer: w, port: fakePort([]), now: () => at(0), history: w.dir };
+  const refused = async (name: string, serial: string | undefined, p: Record<string, string>, re: RegExp) => {
+    const v = await validate(ctx, name, serial, undefined, p);
+    assert.equal(v.decision, "fail-closed-block", name);
+    assert.match(v.reasons.join(","), re);
+  };
+  await refused("device-ontology-probe-run", "127.0.0.1:6520", {}, /target-class-not-allowed:local-vm/);
+  await refused("store-scheduler-instrumentation", "emulator-5554", { api: "33; reboot" }, /param:api/);
+  await refused("nearby-probe-op", "emulator-5554", { op: "wipe" }, /param-not-allowed:op=wipe/);
+  await refused("verify-vm-install", "emulator-5554", { "build-report": "../../etc/passwd" }, /param:build-report/);
+  await refused("qa-device-run", "emulator-5574", { mode: "physical-6600h", manifest: "/m.json", model: "/q.gguf" }, /physical-6600h-needs-device/);
+  await refused("store-install-permission", "emulator-5554", { extra: "1" }, /unknown-param:extra/);
+  await refused("device-ontology-check", "emulator-5554", {}, /target-class-not-allowed:emulator/);
+  await refused("home-role", "emulator-5554", {}, /read-only-procedure-is-a-function/);
+  await refused("no-such", "emulator-5554", {}, /unknown-procedure/);
+});
+
+test("a state-changing procedure on a device refuses while update_engine is not idle (an OTA is being applied)", async () => {
+  const w = await withDevice({ updateEngineStatus: "UPDATE_STATUS_DOWNLOADING" });
+  const ctx = { writer: w, port: fakePort([]), now: () => at(5), history: w.dir };
+  const v = await validate(ctx, "store-install-permission", ENDPOINT, DEVICE, {});
+  assert.equal(v.decision, "fail-closed-block");
+  assert.match(v.reasons.join(","), /update-engine-not-idle:UPDATE_STATUS_DOWNLOADING/);
+  const ok = await withDevice();
+  const v2 = await validate({ ...ctx, writer: ok, history: ok.dir }, "store-install-permission", ENDPOINT, DEVICE, {});
+  assert.equal(v2.decision, "allow-validate-only");
+  // a readback after VALIDATE_ONLY changes the bound facts: the receipt no longer matches
+  await act(ok, "update-device", { deviceId: DEVICE, updateEngineStatus: "UPDATE_STATUS_IDLE", readbackAt: at(4) });
+  await assert.rejects(execute({ ...ctx, writer: ok, history: ok.dir }, v2.runId, v2.receipt, "owner:test"), /validate-receipt-missing-or-stale/);
+});
+
+test("capture-device is handed the executing run and receipt, and admittedRun accepts only that", async () => {
+  const w = await withDevice();
+  const calls: Step[] = [];
+  const port = fakePort(calls);
+  port.run = (s) => {
+    calls.push(s);
+    assert.equal(admittedRun(String(s.env?.AWAI_FLEET_HISTORY), String(s.env?.AWAI_DEVICE_PROCEDURE_RUN), String(s.env?.AWAI_DEVICE_PROCEDURE_RECEIPT), "capture-device-checkpoint"), true);
+    return { ok: true, status: 0, stdout: "{}", stderr: "" };
+  };
+  const ctx = { writer: w, port, now: () => at(5), history: w.dir };
+  const v = await validate(ctx, "capture-device-checkpoint", ENDPOINT, DEVICE, { keychain: "/opt/kc", out: "/tmp/new-out" }, { runId: "cap-1" });
+  assert.equal(v.decision, "allow-validate-only");
+  assert.equal(admittedRun(w.dir, "cap-1", v.receipt, "capture-device-checkpoint"), false); // validated, not executing
+  const r = await execute(ctx, "cap-1", v.receipt, "owner:test");
+  assert.equal(r.state, "done");
+  assert.equal(calls[0].args[0], "android/desktop/persistence/capture-device.mjs");
+  assert.equal(admittedRun(w.dir, "cap-1", v.receipt, "capture-device-checkpoint"), false); // done, no longer executing
+  // the script's own guard (inline, same journal rule) is present
+  const script = readFileSync(path.join(REPO_ROOT, "android/desktop/persistence/capture-device.mjs"), "utf8");
+  assert.match(script, /AWAI_DEVICE_PROCEDURE_RECEIPT/);
+  assert.match(script, /procedure:capture-device-checkpoint/);
+});
+
+test("CLI: list, and execute without a history refuses", async () => {
+  const list = (await cli(["list"], { port: fakePort([]) })) as Array<{ name: string; kind: string }>;
+  assert.equal(list.length, DEVICE_PROCEDURE_NAMES.length);
+  assert.ok(list.some((p) => p.kind === "function") && list.some((p) => p.kind === "action"));
+  const saved = process.env.AWAI_FLEET_HISTORY;
+  delete process.env.AWAI_FLEET_HISTORY;
+  try {
+    await assert.rejects(cli(["validate", "--procedure", "store-install-permission", "--serial", "emulator-5554"], { port: fakePort([]) }), (e: unknown) => e instanceof FleetError && /history/.test((e as Error).message));
+  } finally { if (saved !== undefined) process.env.AWAI_FLEET_HISTORY = saved; }
+});

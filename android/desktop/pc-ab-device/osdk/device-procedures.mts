@@ -1,0 +1,469 @@
+// device-procedures.mts: the named device procedures of the awai-device-ops ontology (codex:osdk-device-ops, item 1336).
+//
+// Owner directive 2026-12-19 (codex:device-ops-ontology): every device debug step, command and operation runs only
+// through Ontology SDK Actions and Functions. device-ops.mts holds the Actions on a registered Device (PXE, reboot,
+// readback, Comet Q, adb input). This module holds the remaining device steps of the runbooks and READMEs, each as
+// one fixed procedure:
+//
+//   Function (read-only probe)   node device-procedures.mts function NAME --serial S [--device ID] [params]
+//   Action   (state-changing)    node device-procedures.mts validate --procedure NAME [--serial S] [--device ID] [params] [--issue KEY]
+//                                node device-procedures.mts execute  --run RUN_ID --receipt DIGEST --approval REF
+//   Catalog                      node device-procedures.mts list
+//
+// Rules (device-operations-policy.mts, same version as device-ops.mts):
+//   - a procedure is a fixed list of argument vectors (no shell strings); its parameters are checked against fixed
+//     patterns and allowlists before anything runs;
+//   - an Action runs VALIDATE_ONLY first. The receipt binds the procedure, run, target, parameters, the exact argument
+//     vectors and the SHA-256 of every repository script the procedure runs. VALIDATE_AND_EXECUTE recomputes it and
+//     refuses on any difference (a changed script, parameter or device fact needs a new VALIDATE_ONLY run);
+//   - every Action run is a DeviceActionRun row (actionName "procedure:NAME") in the device-ops journal, with its
+//     decision, receipt, state and the SHA-256 of its output as evidence;
+//   - a target is explicit. emulator-NNNN and a loopback endpoint (Cuttlefish / QEMU forwarded adb) are disposable
+//     VMs; any other serial is a registered Device (--device) whose wifi-adb or wired-adb path a Function confirmed
+//     within 30 minutes at exactly that endpoint. A state-changing procedure on a Device also needs a fresh readback
+//     and update_engine idle, so it never runs while an OTA is being applied;
+//   - scripts that act on a device by themselves (capture-device.mjs) refuse to run without the executing run and
+//     receipt this module hands them.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { DEVICE_OPS_POLICY, MAX_FACT_AGE_MS, controlPathsAvailable, factsOf } from "./device-ops.mts";
+import { FleetError, Journal, act, osdkMirror, type Writer } from "./fleet-ops.mts";
+
+export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
+const sha256 = (v: unknown) => createHash("sha256").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex");
+
+/** Where a procedure may run. host: this machine only, no device. */
+export const TARGET_CLASSES = ["host", "emulator", "local-vm", "device"] as const;
+export type TargetClass = (typeof TARGET_CLASSES)[number];
+
+const RE = {
+  id: /^[a-z0-9][a-z0-9._-]{0,79}$/,
+  sha256: /^[0-9a-f]{64}$/,
+  serial: /^[A-Za-z0-9._:-]{1,64}$/,
+  emulator: /^emulator-\d{4,5}$/,
+  localVm: /^(127\.0\.0\.1|localhost):\d{1,5}$/,
+  text: /^[^\n\r]{1,500}$/,
+  /** Repository-relative or absolute path without `..` segments or shell metacharacters. */
+  path: /^(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9_./+@-]{1,400}$/,
+};
+
+/** The target class of an explicit adb serial. */
+export function classOf(serial: string): TargetClass {
+  if (RE.emulator.test(serial)) return "emulator";
+  if (RE.localVm.test(serial)) return "local-vm";
+  return "device";
+}
+
+export type Step = { cmd: string; args: string[]; env?: Record<string, string>; timeoutMs?: number; expect?: RegExp };
+type Param = { re: RegExp; required?: boolean; allowed?: readonly string[] };
+export type Target = { class: TargetClass; serial?: string; deviceId?: string };
+export type Procedure = {
+  effect: "read-only" | "state-changing";
+  targets: readonly TargetClass[];
+  purpose: string;
+  /** Repository scripts the procedure runs; their SHA-256 is bound into the receipt. */
+  scripts?: readonly string[];
+  params?: Record<string, Param>;
+  /** Extra checks of parameters against the target. */
+  check?: (p: Record<string, string>, t: Target) => string[];
+  steps: (p: Record<string, string>, t: Target, run?: { runId: string; receipt: string; history: string }) => Step[];
+};
+
+const adbS = (t: Target, ...args: string[]): Step => ({ cmd: "adb", args: ["-s", String(t.serial), ...args], timeoutMs: 120_000 });
+const instrumentOk = /INSTRUMENTATION_CODE: -1/;
+const pathParam = (required = true): Param => ({ re: RE.path, required });
+
+const SCRIPTS = {
+  verifyVm: "android/desktop/verify-vm.py",
+  ontologyCheck: "android/spikes/device-ontology/check.sh",
+  ontologyFixture: "android/spikes/device-ontology/check-fixture.py",
+  ontologyProbeBuild: "android/spikes/device-ontology/build-android-probe.py",
+  qaDevice: "android/test/run-qa-device.mjs",
+  captureDevice: "android/desktop/persistence/capture-device.mjs",
+} as const;
+
+/**
+ * The PXE installer autorun scripts. The fleet server renders them (gen-installer-autorun.py) and serves them to a
+ * unit only for an admitted arm-pxe-* run (device-ops.mts); nothing runs them by hand. installer-autorun reads one.
+ */
+export const INSTALLER_AUTORUNS: Record<string, string> = {
+  "7735hs-fleet-1": "android/desktop/pc-ab-device/devices/fleets/golden/7735hs-fleet-1.autorun.sh",
+  "lab-6600h-1.factory-v4-lab": "android/desktop/pc-ab-device/devices/golden/lab-6600h-1.factory-v4-lab.autorun.sh",
+};
+
+/** The Kotoba DeviceAppClient pin of the device-ontology spike (KOTOBA-1000). */
+export const DEVICE_ONTOLOGY_SDK = {
+  base: "https://raw.githubusercontent.com/kotoba-lang/kotoba/5bde88fac1b1127baffc46d318828e8b8e8c9373/examples/device-app-ontology/sdk",
+  files: [
+    { from: "generated/java/org/kotoba/deviceapp/v01/DeviceAppClient.java", to: ".agent-output/sdk/DeviceAppClient.java", sha256: "f245f2435b8de93f9142675245abc0a22b6dd635eedc30e6f110809fedf297ff" },
+    { from: "test/WrongType.java", to: ".agent-output/sdk/WrongType.java" },
+  ],
+} as const;
+
+export const NEARBY_PROBE_OPS = ["state", "perms", "nsd-adv", "nsd-browse", "ble-adv", "ble-scan", "p2p", "stop"] as const;
+const NEARBY_PACKAGE = "network.awai.nearbyprobe";
+const ANY_ADB: readonly TargetClass[] = ["emulator", "local-vm", "device"];
+const VMS: readonly TargetClass[] = ["emulator", "local-vm"];
+
+export const PROCEDURES: Record<string, Procedure> = {
+  // ---------------------------------------------------------------------------------------- Functions (read-only)
+  "nvme-handoff-readback": {
+    effect: "read-only", targets: ANY_ADB, purpose: "7735HS NVMe handoff identity: build, A/B, slot, verified boot, adb tcp port, eth0, partitions, /data and /metadata mounts",
+    steps: (_p, t) => [
+      { cmd: "adb", args: ["devices", "-l"], timeoutMs: 30_000 },
+      ...["ro.build.fingerprint", "ro.build.ab_update", "ro.boot.slot_suffix", "ro.boot.verifiedbootstate", "service.adb.tcp.port"].map((p) => adbS(t, "shell", "getprop", p)),
+      adbS(t, "shell", "ip", "addr", "show", "dev", "eth0"),
+      adbS(t, "shell", "cat", "/proc/partitions"),
+      adbS(t, "shell", "cat", "/proc/mounts"),
+    ],
+  },
+  "home-role": {
+    effect: "read-only", targets: ANY_ADB, purpose: "Which activity resolves HOME and who holds android.app.role.HOME (must be network.awai.home)",
+    steps: (_p, t) => [
+      adbS(t, "shell", "cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.HOME", "-a", "android.intent.action.MAIN"),
+      adbS(t, "shell", "cmd", "role", "get-role-holders", "--user", "0", "android.app.role.HOME"),
+    ],
+  },
+  "agent-access-lease-overlay": {
+    effect: "read-only", targets: ANY_ADB, purpose: "Agent access LeaseOverlayService state (no keys, codes or addresses)",
+    steps: (_p, t) => [adbS(t, "shell", "dumpsys", "activity", "service", "network.awai.agentaccess/.LeaseOverlayService")],
+  },
+  "verify-vm": {
+    effect: "read-only", targets: VMS, purpose: "Inspect an explicit Android VM (verify-vm.py without --install)", scripts: [SCRIPTS.verifyVm],
+    params: { adb: { re: RE.path } },
+    steps: (p, t) => [{ cmd: "python3", args: [SCRIPTS.verifyVm, "--adb", p.adb ?? "adb", "--serial", String(t.serial)], timeoutMs: 300_000 }],
+  },
+  "nearby-probe-log": {
+    effect: "read-only", targets: ANY_ADB, purpose: "The nearby probe's AwaiProbe log lines (logcat dump, not a stream)",
+    steps: (_p, t) => [adbS(t, "logcat", "-d", "-s", "AwaiProbe:I")],
+  },
+  "device-ontology-fixture-check": {
+    effect: "read-only", targets: ["host"], purpose: "Offline Kotoba device-app-ontology v0.1 fixture check", scripts: [SCRIPTS.ontologyFixture],
+    params: { dir: pathParam() },
+    steps: (p) => [{ cmd: "python3", args: ["-I", SCRIPTS.ontologyFixture, p.dir], timeoutMs: 120_000 }],
+  },
+  "installer-autorun": {
+    effect: "read-only", targets: ["host"], purpose: "One fleet installer autorun script (path, SHA-256, generated header); the PXE Actions serve it",
+    params: { unit: { re: RE.id, required: true, allowed: Object.keys(INSTALLER_AUTORUNS) } },
+    steps: (p) => [{ cmd: "read-file", args: [INSTALLER_AUTORUNS[p.unit]] }],
+  },
+
+  // ------------------------------------------------------------------------------------- Actions (state-changing)
+  "store-scheduler-instrumentation": {
+    effect: "state-changing", targets: VMS, purpose: "Store scheduler instrumentation on a disposable guest (approval schedules job 3668, revocation removes it)",
+    params: { api: { re: /^\d{2}$/, required: true } },
+    steps: (p, t) => [{ ...adbS(t, "shell", "am", "instrument", "-w", "-e", "disposable", "true", "-e", "api", p.api, "network.awai.tests/.StoreSchedulerInstrumentation"), timeoutMs: 600_000, expect: instrumentOk }],
+  },
+  "verify-vm-install": {
+    effect: "state-changing", targets: VMS, purpose: "verify-vm.py --install: install this task's verified APKs on an explicit Android VM", scripts: [SCRIPTS.verifyVm],
+    params: { adb: { re: RE.path }, "build-report": pathParam() },
+    steps: (p, t) => [{ cmd: "python3", args: [SCRIPTS.verifyVm, "--adb", p.adb ?? "adb", "--serial", String(t.serial), "--build-report", p["build-report"], "--install"], timeoutMs: 900_000 }],
+  },
+  "store-install-permission": {
+    effect: "state-changing", targets: ANY_ADB, purpose: "Allow REQUEST_INSTALL_PACKAGES for network.awai.store (runbook §7 step 1)",
+    steps: (_p, t) => [adbS(t, "shell", "appops", "set", "network.awai.store", "REQUEST_INSTALL_PACKAGES", "allow")],
+  },
+  "device-ontology-sdk-fetch": {
+    effect: "state-changing", targets: ["host"], purpose: "Fetch the pinned Kotoba DeviceAppClient and WrongType sources into .agent-output/sdk and check the client's SHA-256",
+    steps: () => DEVICE_ONTOLOGY_SDK.files.flatMap((f) => [
+      { cmd: "curl", args: ["-fsS", "--proto", "=https", "--create-dirs", `${DEVICE_ONTOLOGY_SDK.base}/${f.from}`, "-o", f.to], timeoutMs: 120_000 },
+      ...("sha256" in f ? [{ cmd: "sha256-check", args: [f.to, f.sha256] }] : []),
+    ]),
+  },
+  "device-ontology-check": {
+    effect: "state-changing", targets: ["host"], purpose: "JVM authorization check of the device-ontology spike, and with an android.jar the SDK 36 compile", scripts: [SCRIPTS.ontologyCheck],
+    params: { "android-jar": pathParam(false) },
+    steps: (p) => [{ cmd: "bash", args: [SCRIPTS.ontologyCheck, ...(p["android-jar"] ? [p["android-jar"]] : [])], timeoutMs: 600_000 }],
+  },
+  "device-ontology-probe-build": {
+    effect: "state-changing", targets: ["host"], purpose: "Build the Home and Yotei fixture probe APKs into .agent-output/ontology-probe", scripts: [SCRIPTS.ontologyProbeBuild],
+    steps: () => [{ cmd: "python3", args: ["-I", SCRIPTS.ontologyProbeBuild], timeoutMs: 1_800_000 }],
+  },
+  "device-ontology-probe-run": {
+    effect: "state-changing", targets: ["emulator"], purpose: "Isolated AVD host entry test: networks off, Home probe ABSENT, Yotei fixture, probe FOUND",
+    steps: (_p, t) => [
+      adbS(t, "shell", "svc", "wifi", "disable"),
+      adbS(t, "shell", "svc", "data", "disable"),
+      adbS(t, "install", "--no-incremental", ".agent-output/ontology-probe/home.apk"),
+      { ...adbS(t, "shell", "am", "instrument", "-w", "-e", "expectedPackageResult", "ABSENT", "network.awai.home/network.awai.platform.AndroidReadProbe"), expect: instrumentOk },
+      adbS(t, "install", "--no-incremental", ".agent-output/ontology-probe/yotei-fixture.apk"),
+      { ...adbS(t, "shell", "am", "instrument", "-w", "-e", "expectedPackageResult", "FOUND", "network.awai.home/network.awai.platform.AndroidReadProbe"), expect: instrumentOk },
+    ],
+  },
+  "nearby-probe-install": {
+    effect: "state-changing", targets: ANY_ADB, purpose: "Install the nearby probe APK (test-only package)",
+    steps: (_p, t) => [adbS(t, "install", "-t", "-r", "--no-incremental", ".agent-output/nearby-probe/nearby-probe.apk")],
+  },
+  "nearby-probe-op": {
+    effect: "state-changing", targets: ANY_ADB, purpose: "Start one nearby probe operation",
+    params: { op: { re: /^[a-z0-9-]{1,20}$/, required: true, allowed: NEARBY_PROBE_OPS } },
+    steps: (p, t) => [adbS(t, "shell", "am", "start", "-n", `${NEARBY_PACKAGE}/.ProbeActivity`, "--es", "op", p.op)],
+  },
+  "nearby-probe-uninstall": {
+    effect: "state-changing", targets: ANY_ADB, purpose: "Remove the nearby probe package",
+    steps: (_p, t) => [adbS(t, "uninstall", NEARBY_PACKAGE)],
+  },
+  "qa-device-run": {
+    effect: "state-changing", targets: ["emulator", "device"], purpose: "Isolated QA run (run-qa-device.mjs) on a new owned emulator or the handed-off physical 6600H", scripts: [SCRIPTS.qaDevice],
+    params: {
+      mode: { re: /^[a-z0-9-]{1,40}$/, required: true, allowed: ["owned-emulator", "physical-6600h"] },
+      manifest: pathParam(), model: pathParam(), "boot-route": pathParam(false), "boot-manifest": pathParam(false),
+    },
+    check: (p, t) => {
+      const out: string[] = [];
+      if (p.mode === "owned-emulator" && t.class !== "emulator") out.push("mode-target-mismatch:owned-emulator");
+      if (p.mode === "physical-6600h" && (t.class !== "device" || !p["boot-route"] || !p["boot-manifest"])) out.push("physical-6600h-needs-device-boot-route-and-manifest");
+      return out;
+    },
+    steps: (p, t) => [{
+      cmd: "node", timeoutMs: 3_600_000,
+      args: [SCRIPTS.qaDevice, `--serial=${t.serial}`, `--mode=${p.mode}`, `--manifest=${p.manifest}`, `--model=${p.model}`,
+        ...(p["boot-route"] ? [`--boot-route=${p["boot-route"]}`] : []), ...(p["boot-manifest"] ? [`--boot-manifest=${p["boot-manifest"]}`] : [])],
+    }],
+  },
+  "capture-device-checkpoint": {
+    effect: "state-changing", targets: ["device"], purpose: "Encrypted /data + /metadata checkpoint of the fixed 6600H desktop (framework stopped and restarted)", scripts: [SCRIPTS.captureDevice],
+    params: { keychain: pathParam(), out: pathParam() },
+    steps: (p, t, run) => [{
+      cmd: "node", timeoutMs: 1_200_000, args: [SCRIPTS.captureDevice, String(t.serial), p.keychain, p.out],
+      env: run ? { AWAI_DEVICE_PROCEDURE_RUN: run.runId, AWAI_DEVICE_PROCEDURE_RECEIPT: run.receipt, AWAI_FLEET_HISTORY: run.history } : {},
+    }],
+  },
+};
+export const DEVICE_PROCEDURE_NAMES = Object.keys(PROCEDURES);
+export const procedureActionName = (name: string) => `procedure:${name}`;
+
+// ------------------------------------------------------------------------------------------------------ port
+
+export type StepResult = { ok: boolean; status: number; stdout: string; stderr: string };
+/** The only way a procedure reaches a process or a file. Tests pass a fake. */
+export type ProcedurePort = {
+  run(step: Step): StepResult;
+  /** SHA-256 of a repository file, or undefined when it is missing. */
+  sha256File(repoPath: string): string | undefined;
+  readFile(repoPath: string): string | undefined;
+};
+
+export const realPort = (root = REPO_ROOT): ProcedurePort => ({
+  run(step) {
+    try {
+      const stdout = execFileSync(step.cmd, step.args, {
+        cwd: root, encoding: "utf8", timeout: step.timeoutMs ?? 120_000, maxBuffer: 64 * 1024 * 1024,
+        env: { ...process.env, ...(step.env ?? {}) }, stdio: ["ignore", "pipe", "pipe"],
+      });
+      return { ok: true, status: 0, stdout, stderr: "" };
+    } catch (e) {
+      const err = e as { status?: number; stdout?: string; stderr?: string; message: string };
+      return { ok: false, status: err.status ?? -1, stdout: String(err.stdout ?? ""), stderr: String(err.stderr ?? err.message).slice(0, 4000) };
+    }
+  },
+  sha256File(p) { try { return createHash("sha256").update(readFileSync(path.join(root, p))).digest("hex"); } catch { return undefined; } },
+  readFile(p) { try { return readFileSync(path.join(root, p), "utf8"); } catch { return undefined; } },
+});
+
+/** In-process steps: file reads and hash checks need no process. */
+function runStep(port: ProcedurePort, step: Step): StepResult {
+  if (step.cmd === "read-file") {
+    const text = port.readFile(step.args[0]);
+    if (text === undefined) return { ok: false, status: 1, stdout: "", stderr: `missing ${step.args[0]}` };
+    return { ok: true, status: 0, stdout: JSON.stringify({ path: step.args[0], sha256: sha256(text), bytes: Buffer.byteLength(text), generated: /Do not edit; change the (fleet|device) file and regenerate/.test(text) }), stderr: "" };
+  }
+  if (step.cmd === "sha256-check") {
+    const got = port.sha256File(step.args[0]);
+    return got === step.args[1] ? { ok: true, status: 0, stdout: `${got}  ${step.args[0]}`, stderr: "" } : { ok: false, status: 1, stdout: "", stderr: `sha256 mismatch ${step.args[0]}: ${got ?? "missing"}` };
+  }
+  const r = port.run(step);
+  if (r.ok && step.expect && !step.expect.test(r.stdout)) return { ...r, ok: false, stderr: `expected ${step.expect} in the output` };
+  return r;
+}
+
+// ------------------------------------------------------------------------------------------------ validation
+
+export type ProcedureValidation = {
+  decision: "allow-validate-only" | "allow-execute" | "fail-closed-block";
+  reasons: string[]; receipt: string; steps: Array<{ cmd: string; args: string[] }>; scripts: Record<string, string>;
+  requiresOwner: false; policyVersion: string;
+};
+
+const fresh = (at: string, now: string) => {
+  const a = Date.parse(at), n = Date.parse(now);
+  return Number.isFinite(a) && Number.isFinite(n) && a <= n && n - a <= MAX_FACT_AGE_MS;
+};
+
+/** Target checks: the class is allowed, and a Device target is reachable at exactly the given serial. */
+export function targetProblems(proc: Procedure, t: Target, writer: Writer | undefined, now: string): string[] {
+  const out: string[] = [];
+  if (!proc.targets.includes(t.class)) out.push(`target-class-not-allowed:${t.class}`);
+  if (t.class === "host") { if (t.serial || t.deviceId) out.push("host-procedure-takes-no-target"); return out; }
+  if (!t.serial || !RE.serial.test(t.serial)) { out.push("serial"); return out; }
+  if (t.class !== "device") { if (t.deviceId) out.push("device-id-on-vm-target"); return out; }
+  if (!t.deviceId || !RE.id.test(t.deviceId)) { out.push("device-target-needs-registered-device"); return out; }
+  if (!writer) { out.push("device-target-needs-history"); return out; }
+  let f;
+  try { f = factsOf(writer, t.deviceId); } catch { out.push(`unknown-device:${t.deviceId}`); return out; }
+  const paths = controlPathsAvailable(f.controlPaths, now);
+  const match = f.controlPaths.find((p) => (p.kind === "wifi-adb" || p.kind === "wired-adb") && p.endpoint === t.serial && paths.available.includes(p.kind));
+  if (!match) out.push(`no-confirmed-adb-path-at:${t.serial}`);
+  if (proc.effect === "state-changing") {
+    if (!fresh(f.readbackAt, now)) out.push("stale-or-missing-readback");
+    if (f.updateEngineStatus !== "UPDATE_STATUS_IDLE") out.push(`update-engine-not-idle:${f.updateEngineStatus}`);
+  }
+  return out;
+}
+
+export function paramProblems(proc: Procedure, p: Record<string, string>, t: Target): string[] {
+  const out: string[] = [];
+  const spec = proc.params ?? {};
+  for (const k of Object.keys(p)) if (!spec[k]) out.push(`unknown-param:${k}`);
+  for (const [k, s] of Object.entries(spec)) {
+    const v = p[k];
+    if (v === undefined) { if (s.required) out.push(`missing-param:${k}`); continue; }
+    if (!s.re.test(v)) out.push(`param:${k}`);
+    else if (s.allowed && !s.allowed.includes(v)) out.push(`param-not-allowed:${k}=${v}`);
+  }
+  if (!out.length && proc.check) out.push(...proc.check(p, t));
+  return out;
+}
+
+/** The facts of a Device target that the receipt binds (so a changed readback needs a new VALIDATE_ONLY run). */
+function boundFacts(t: Target, writer: Writer | undefined) {
+  if (t.class !== "device" || !writer || !t.deviceId) return undefined;
+  try { const f = factsOf(writer, t.deviceId); return { readbackAt: f.readbackAt, updateEngineStatus: f.updateEngineStatus, controlPaths: f.controlPaths }; } catch { return undefined; }
+}
+
+export function validateProcedure(
+  name: string, runId: string, t: Target, params: Record<string, string>, port: ProcedurePort, writer: Writer | undefined, now: string,
+  mode: "VALIDATE_ONLY" | "VALIDATE_AND_EXECUTE", receipt?: string,
+): ProcedureValidation {
+  const base = { requiresOwner: false as const, policyVersion: DEVICE_OPS_POLICY.version };
+  const proc = PROCEDURES[name];
+  if (!proc) return { ...base, decision: "fail-closed-block", reasons: [`unknown-procedure:${name}`], receipt: "", steps: [], scripts: {} };
+  const reasons: string[] = [];
+  if (!RE.id.test(runId)) reasons.push("run-id");
+  if (proc.effect !== "state-changing") reasons.push("read-only-procedure-is-a-function");
+  reasons.push(...targetProblems(proc, t, writer, now), ...paramProblems(proc, params, t));
+  const scripts: Record<string, string> = {};
+  for (const s of proc.scripts ?? []) {
+    const h = port.sha256File(s);
+    if (!h) reasons.push(`missing-script:${s}`); else scripts[s] = h;
+  }
+  const steps = reasons.length ? [] : proc.steps(params, t).map((s) => ({ cmd: s.cmd, args: s.args }));
+  const digest = sha256({ policy: DEVICE_OPS_POLICY, procedure: name, runId, target: t, params, steps, scripts, facts: boundFacts(t, writer) });
+  if (mode === "VALIDATE_AND_EXECUTE" && receipt !== digest) reasons.push("validate-receipt-missing-or-stale");
+  const decision = reasons.length ? "fail-closed-block" : mode === "VALIDATE_ONLY" ? "allow-validate-only" : "allow-execute";
+  return { ...base, decision, reasons, receipt: digest, steps, scripts };
+}
+
+// ------------------------------------------------------------------------------------------ Function, Actions
+
+export type ProcedureContext = { writer?: Writer; port: ProcedurePort; history?: string; now?: () => string };
+const nowOf = (ctx: ProcedureContext) => (ctx.now ?? (() => new Date().toISOString()))();
+const targetOf = (serial?: string, deviceId?: string): Target => (serial ? { class: classOf(serial), serial, deviceId } : { class: "host", deviceId });
+const trim = (r: StepResult) => ({ ok: r.ok, status: r.status, stdout: r.stdout.slice(0, 20_000), stderr: r.stderr.slice(0, 2000) });
+
+/** Function NAME: a read-only procedure, run directly after the same target and parameter checks. Nothing is journaled. */
+export function runFunction(ctx: ProcedureContext, name: string, serial: string | undefined, deviceId: string | undefined, params: Record<string, string>) {
+  const proc = PROCEDURES[name];
+  if (!proc) throw new FleetError("UNKNOWN_FUNCTION", name);
+  if (proc.effect !== "read-only") throw new FleetError("NOT_A_FUNCTION", `${name} changes state: validate, then execute`);
+  const t = targetOf(serial, deviceId);
+  const problems = [...targetProblems(proc, t, ctx.writer, nowOf(ctx)), ...paramProblems(proc, params, t)];
+  for (const s of proc.scripts ?? []) if (!ctx.port.sha256File(s)) problems.push(`missing-script:${s}`);
+  if (problems.length) throw new FleetError("FUNCTION_REFUSED", problems.join(", "));
+  const results = [];
+  for (const step of proc.steps(params, t)) {
+    const r = runStep(ctx.port, step);
+    results.push({ cmd: step.cmd, args: step.args, ...trim(r) });
+    if (!r.ok) break;
+  }
+  return { function: name, target: t, ok: results.every((r) => r.ok), results };
+}
+
+const needWriter = (ctx: ProcedureContext): Writer => {
+  if (!ctx.writer) throw new FleetError("INVALID_ARGUMENT", "--history or AWAI_FLEET_HISTORY (absolute path)");
+  return ctx.writer;
+};
+
+/** VALIDATE_ONLY: records a DeviceActionRun (validated or refused) and returns its receipt. */
+export async function validate(ctx: ProcedureContext, name: string, serial: string | undefined, deviceId: string | undefined, params: Record<string, string>, opts: { runId?: string; issueKey?: string } = {}) {
+  const writer = needWriter(ctx);
+  const now = nowOf(ctx);
+  const runId = opts.runId ?? `${name}.${now.replace(/[^0-9]/g, "").slice(0, 14)}${Math.floor(Math.random() * 1e6).toString().padStart(6, "0")}`;
+  const t = targetOf(serial, deviceId);
+  const v = validateProcedure(name, runId, t, params, ctx.port, writer, now, "VALIDATE_ONLY");
+  await act(writer, "record-device-action-run", {
+    runId, deviceId: t.deviceId ?? (t.serial ? `${t.class}:${t.serial}` : "host"), actionName: procedureActionName(name), mode: "VALIDATE_ONLY",
+    decision: v.decision, reasons: JSON.stringify(v.reasons), validateReceiptDigest: v.receipt, remainingControlPaths: "[]",
+    parametersJson: JSON.stringify({ target: t, params }), state: v.decision === "fail-closed-block" ? "refused" : "validated",
+    policyVersion: v.policyVersion, issueKey: opts.issueKey, requiresOwner: false, at: now, updatedAt: now,
+  });
+  return { runId, ...v };
+}
+
+/** VALIDATE_AND_EXECUTE: re-validates with the receipt, runs the steps in order (stops at the first failure), completes the run. */
+export async function execute(ctx: ProcedureContext, runId: string, receipt: string, approvalRef: string) {
+  const writer = needWriter(ctx);
+  const now = nowOf(ctx);
+  const run = writer.journal.objects().get("DeviceActionRun")?.get(runId);
+  if (!run || !String(run.actionName ?? "").startsWith("procedure:")) throw new FleetError("NOT_FOUND", `procedure run ${runId}`);
+  if (run.state !== "validated" || run.mode !== "VALIDATE_ONLY") throw new FleetError("NOT_VALIDATED", `${runId} is ${run.state}`);
+  if (!RE.sha256.test(receipt)) throw new FleetError("INVALID_ARGUMENT", "--receipt");
+  if (!RE.text.test(approvalRef)) throw new FleetError("INVALID_ARGUMENT", "--approval");
+  const name = String(run.actionName).slice("procedure:".length);
+  const { target, params } = JSON.parse(String(run.parametersJson)) as { target: Target; params: Record<string, string> };
+  const v = validateProcedure(name, runId, target, params, ctx.port, writer, now, "VALIDATE_AND_EXECUTE", receipt);
+  const complete = (fields: Record<string, unknown>) => act(writer, "complete-device-action-run", { runId, updatedAt: nowOf(ctx), ...fields });
+  if (v.decision !== "allow-execute") {
+    await complete({ mode: "VALIDATE_AND_EXECUTE", decision: v.decision, reasons: JSON.stringify(v.reasons), state: "refused" });
+    throw new FleetError("DEVICE_ACTION_REFUSED", v.reasons.join(", "));
+  }
+  await complete({ mode: "VALIDATE_AND_EXECUTE", decision: "allow-execute", state: "executing" });
+  const results = [];
+  for (const step of PROCEDURES[name].steps(params, target, { runId, receipt, history: ctx.history ?? "" })) {
+    const r = runStep(ctx.port, step);
+    results.push({ cmd: step.cmd, args: step.args, ...trim(r) });
+    if (!r.ok) break;
+  }
+  const ok = results.length > 0 && results.every((r) => r.ok);
+  const last = results[results.length - 1];
+  const summary = `${name}: ${results.filter((r) => r.ok).length}/${results.length} steps ok${ok ? "" : `; failed ${last?.cmd} ${last?.args.slice(0, 4).join(" ")}: ${last?.stderr.slice(0, 200)}`} (approval ${approvalRef})`;
+  await complete({ state: ok ? "done" : "failed", resultSummary: summary.slice(0, 1000), evidenceSha256: sha256(results) });
+  return { runId, state: ok ? "done" : "failed", summary, results };
+}
+
+/** Read by scripts that act on a device by themselves: the run must be executing with exactly this receipt. */
+export function admittedRun(history: string, runId: string, receipt: string, name: string): boolean {
+  if (!history || !RE.id.test(runId) || !RE.sha256.test(receipt)) return false;
+  const run = new Journal(history).objects().get("DeviceActionRun")?.get(runId);
+  return !!run && run.actionName === procedureActionName(name) && run.state === "executing" && run.validateReceiptDigest === receipt;
+}
+
+// ------------------------------------------------------------------------------------------------------- CLI
+
+const CONTROL_FLAGS = new Set(["procedure", "serial", "device", "issue", "run", "receipt", "approval", "history"]);
+
+export async function cli(argv: string[], deps: Partial<ProcedureContext> = {}) {
+  const [command, ...rest] = argv;
+  const flags: Record<string, string> = {};
+  const positional: string[] = [];
+  for (let i = 0; i < rest.length; i += 1) rest[i].startsWith("--") ? (flags[rest[i].slice(2)] = rest[++i] ?? "") : positional.push(rest[i]);
+  const history = flags.history ?? process.env.AWAI_FLEET_HISTORY ?? deps.history;
+  const writer = deps.writer ?? (history && /^\/.+/.test(history) ? { journal: new Journal(history), mirror: osdkMirror } : undefined);
+  const ctx: ProcedureContext = { writer, port: deps.port ?? realPort(), history, now: deps.now };
+  const params = Object.fromEntries(Object.entries(flags).filter(([k]) => !CONTROL_FLAGS.has(k)));
+  switch (command) {
+    case "list":
+      return Object.entries(PROCEDURES).map(([name, p]) => ({ name, kind: p.effect === "read-only" ? "function" : "action", targets: p.targets, purpose: p.purpose, params: Object.keys(p.params ?? {}), scripts: p.scripts ?? [] }));
+    case "function": return runFunction(ctx, String(positional[0] ?? ""), flags.serial, flags.device, params);
+    case "validate": return validate(ctx, String(flags.procedure ?? ""), flags.serial, flags.device, params, { issueKey: flags.issue, runId: flags.run });
+    case "execute": return execute(ctx, String(flags.run ?? ""), String(flags.receipt ?? ""), String(flags.approval ?? ""));
+    default: throw new FleetError("UNKNOWN_COMMAND", `${command}: list | function | validate | execute`);
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  cli(process.argv.slice(2)).then((r) => console.log(JSON.stringify(r, null, 2)), (e) => { console.error(String((e as Error).message)); process.exit(1); });
+}

@@ -41,10 +41,11 @@ Build with the existing documented SDK prerequisites:
 
 ```sh
 python3 android/build.py --skip-cljs --version 5
-python3 android/desktop/verify-vm.py --adb /absolute/path/to/adb \
+node android/desktop/pc-ab-device/osdk/device-procedures.mts function verify-vm --adb /absolute/path/to/adb \
   --serial 127.0.0.1:15585
-python3 android/desktop/verify-vm.py --adb /absolute/path/to/adb \
-  --serial 127.0.0.1:15585 --build-report .agent-output/android/build-v5.json --install
+node android/desktop/pc-ab-device/osdk/device-procedures.mts validate --procedure verify-vm-install --adb /absolute/path/to/adb \
+  --serial 127.0.0.1:15585 --build-report .agent-output/android/build-v5.json
+node android/desktop/pc-ab-device/osdk/device-procedures.mts execute --run "$RUN_ID" --receipt "$RECEIPT" --approval "$APPROVAL_REF"
 python3 -m unittest discover -s android/desktop -p 'test_*.py'
 ```
 
