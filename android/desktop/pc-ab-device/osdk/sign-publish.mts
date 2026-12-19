@@ -189,6 +189,9 @@ export function bundleChangesOutsidePilotIndex(changed: readonly string[]): stri
   const inBundle = (f: string) => f.startsWith("deploy/ota-feed/src/") || f === PATHS.wrangler;
   return changed.filter((f) => inBundle(f) && !(PILOT.files as readonly string[]).includes(f));
 }
+/** How long deploy-feed-worker reads back a new version before it counts as failed (and, for a code change, rolls back). */
+export const PROBE_WAIT_MS = 90_000;
+const PROBE_INTERVAL_MS = 5_000;
 /**
  * Live probes of Worker routes that a merged Worker code change adds (deploy-feed-worker with workerChange=true).
  * Each is a GET that writes nothing; the expected status and headers prove the new code serves the route.
@@ -925,10 +928,16 @@ export const SPECS: Record<ActionName, Spec> = {
       if (!rollbackVersion) return { ok: false, summary: "no current version to roll back to; deploy refused", result: { before: before.stderr.slice(0, 200) } };
       const d = wr(["deploy", "-c", PATHS.wrangler]);
       const version = /Current Version ID:\s*([0-9a-f-]{36})/.exec(d.stdout)?.[1] ?? "";
-      const probes = [];
-      for (const key of g.bound.keys as string[]) probes.push(key.startsWith("iso:") ? await feedReadback(ctx, key.slice(4), "iso") : await feedReadback(ctx, key.split("/")[0], key.split("/")[1]));
-      const routeProbes = [];
-      if (g.bound.workerChange === true) for (const probe of WORKER_PROBES) routeProbes.push(await workerProbe(ctx, probe));
+      // A new version takes a few seconds to reach the edge: read back until every probe matches or PROBE_WAIT_MS ends.
+      let probes: Awaited<ReturnType<typeof feedReadback>>[] = [], routeProbes: Awaited<ReturnType<typeof workerProbe>>[] = [], attempts = 0;
+      const deadline = Date.now() + (d.status === 0 && version ? PROBE_WAIT_MS : 0);
+      do {
+        if (attempts++) await new Promise((r) => setTimeout(r, PROBE_INTERVAL_MS));
+        probes = [];
+        for (const key of g.bound.keys as string[]) probes.push(key.startsWith("iso:") ? await feedReadback(ctx, key.slice(4), "iso") : await feedReadback(ctx, key.split("/")[0], key.split("/")[1]));
+        routeProbes = [];
+        if (g.bound.workerChange === true) for (const probe of WORKER_PROBES) routeProbes.push(await workerProbe(ctx, probe));
+      } while (![...probes, ...routeProbes].every((x) => x.matches) && Date.now() < deadline);
       const ok = d.status === 0 && Boolean(version) && probes.every((x) => x.matches) && routeProbes.every((x) => x.matches);
       let rolledBack: boolean | undefined;
       if (!ok && version && g.bound.workerChange === true) {
@@ -941,7 +950,7 @@ export const SPECS: Record<ActionName, Spec> = {
         summary: ok ? `deployed ${PILOT.worker} version ${version}; ${probes.length} pilot keys and ${routeProbes.length} routes read back`
           : rolledBack === true ? `deploy or readback failed; rolled back to ${rollbackVersion}`
           : `deploy or readback failed (rollback: wrangler rollback --name ${PILOT.worker} ${rollbackVersion})`,
-        result: { version, rollbackVersion, probes, routeProbes, ...(rolledBack === undefined ? {} : { rolledBack }) },
+        result: { version, rollbackVersion, probes, routeProbes, probeAttempts: attempts, ...(rolledBack === undefined ? {} : { rolledBack }) },
       };
     },
   },
