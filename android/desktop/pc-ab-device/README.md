@@ -822,9 +822,12 @@ the TPM state or the metadata key.
 `lineage_Generic_x86_64_awai_ab` gets it from `mainline-generic/ab/stage-build-candidate.py`, which stages
 `userdata-grow/` as `device/mainline/generic/awai-userdata-grow` in both the standard and the protected-v3
 profile (the deprecated `virtio_x86_64` build gets the same files from `patches/virtio-common-awai-userdata-grow.patch`).
-It adds a vendor binary, an init service and its policy. After `sys.boot_completed=1`, and again after
-`vold.checkpoint_committed=1`, it grows the mounted ext4 `/data` online (`EXT4_IOC_RESIZE_FS`) to the
-size of the device under it. With metadata encryption that device is the dm-default-key mapping of the
+It adds a vendor binary, an init service and its policy. At every boot, after `sys.boot_completed=1`, it
+grows the mounted ext4 `/data` online (`EXT4_IOC_RESIZE_FS`) to the size of the device under it. The init
+file also lists `vold.checkpoint_committed=1` as a trigger, but vendor init on the Generic product rejects
+it ("unexported property trigger", non-fatal; seen in the QEMU boot of 1796450140). So on the first boot
+after an OTA, when the checkpoint is still pending at `sys.boot_completed`, the step skips and grows on
+the next boot. With metadata encryption that device is the dm-default-key mapping of the
 whole partition. It does nothing while a block checkpoint is pending (a dm-bow below `/data` whose
 `bow/state` is not 2), so an OTA can still roll back. It never formats, never repartitions and never
 opens the block device. The kernel never shrinks and never grows past the device. The result is in
@@ -885,6 +888,9 @@ followed by an Android boot with AVB green, `/data` mounted from the moved or re
 the grow step itself does not run there, and vold's checkpoint rolls back each boot's `/data` writes (no
 slot is marked successful); the boots show the copied ciphertext mounting, not data written after it.
 Record: [evidence/userdata-relocate-qemu-20261219.json](evidence/userdata-relocate-qemu-20261219.json).
+Build 1796450140 (1796450139 plus the grow step, pilot feed) booted the same way in QEMU from the factory
+layout with its product-signed vbmeta: AVB green, init parses the grow service, `/data` mounted, no init
+fatal reboot, no denials (same record).
 Not yet run: any 7735HS.
 
 ## Known gaps

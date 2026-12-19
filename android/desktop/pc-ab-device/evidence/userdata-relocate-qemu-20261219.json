@@ -2,7 +2,7 @@
   "schema": "awai.evidence.v1",
   "issue": "AWAI-4332",
   "title": "Generic A/B build with awai_userdata_grow, and the userdata move and rollback in QEMU on the 7735HS layout",
-  "measuredAt": "2026-12-19T03:20:00Z/2026-12-19T04:28:00Z",
+  "measuredAt": "2026-12-19T03:20:00Z/2026-12-19T04:58:00Z",
   "host": "gad (KVM), files on the Extreme scratch (scratch/awai-4332), removed afterwards; nothing in /dev/shm",
   "build": {
     "product": "lineage_Generic_x86_64_awai_ab, user, cp2a; QA keys (not a release)",
@@ -29,11 +29,26 @@
     {
       "name": "relocate_userdata.py on the image",
       "steps": [
-        {"step": "A-before", "result": "AVB green, first boot encryptFstab (in-place metadata encryption), /data mounted, misc BCB empty"},
-        {"step": "--copy", "result": "p13 26877952..60432383 -> 60434432..500117503 (209.66 GiB), disk GUID DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D and p14 sha256 efb2d1422b96 unchanged"},
-        {"step": "B-after-copy", "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"},
-        {"step": "--rollback GPT backup", "result": "p13 back at 26877952..60432383"},
-        {"step": "C-after-rollback", "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"}
+        {
+          "step": "A-before",
+          "result": "AVB green, first boot encryptFstab (in-place metadata encryption), /data mounted, misc BCB empty"
+        },
+        {
+          "step": "--copy",
+          "result": "p13 26877952..60432383 -> 60434432..500117503 (209.66 GiB), disk GUID DE8E770F-775E-4D96-8ACD-E3AF4ED8DF1D and p14 sha256 efb2d1422b96 unchanged"
+        },
+        {
+          "step": "B-after-copy",
+          "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"
+        },
+        {
+          "step": "--rollback GPT backup",
+          "result": "p13 back at 26877952..60432383"
+        },
+        {
+          "step": "C-after-rollback",
+          "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"
+        }
       ]
     },
     {
@@ -45,12 +60,48 @@
         "baseUkiSha256": "feda14f6a1c4f3b13700ff4beda936b700f38ad8cd172d1fd9c6b57031a349f3"
       },
       "steps": [
-        {"step": "J1-before", "result": "AVB green, encryptFstab, init_user0 status 0, misc BCB empty"},
-        {"step": "installer move", "result": "events userdata-copying, userdata-copied-f9613903e5862cae4a4b7c744ec04723a3c49919848fea8c847428ee1d24eaf2, userdata-relocated-500117503, done; p13 60434432..500117503, p14 60432384..60434431"},
-        {"step": "J2-after-move", "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"},
-        {"step": "rollback approval", "result": "state/userdata-rollbacks.json lists the unit, the fleet disk GUID and a decision"},
-        {"step": "installer rollback", "result": "events userdata-rollback-offered, userdata-rollback-checking, userdata-rolled-back, done; p13 26877952..60432383"},
-        {"step": "J3-after-rollback", "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"}
+        {
+          "step": "J1-before",
+          "result": "AVB green, encryptFstab, init_user0 status 0, misc BCB empty"
+        },
+        {
+          "step": "installer move",
+          "result": "events userdata-copying, userdata-copied-f9613903e5862cae4a4b7c744ec04723a3c49919848fea8c847428ee1d24eaf2, userdata-relocated-500117503, done; p13 60434432..500117503, p14 60432384..60434431"
+        },
+        {
+          "step": "J2-after-move",
+          "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"
+        },
+        {
+          "step": "rollback approval",
+          "result": "state/userdata-rollbacks.json lists the unit, the fleet disk GUID and a decision"
+        },
+        {
+          "step": "installer rollback",
+          "result": "events userdata-rollback-offered, userdata-rollback-checking, userdata-rolled-back, done; p13 26877952..60432383"
+        },
+        {
+          "step": "J3-after-rollback",
+          "result": "AVB green, mountFstab, init_user0 status 0, misc BCB empty"
+        }
+      ]
+    },
+    {
+      "name": "build 1796450140 (pilot feed) on the factory layout",
+      "build": {
+        "otaSha256": "d6ade8ac3e48700da2385f57e2bc14439f8bfc55b2b12eb56d6d089e7e11d0a0",
+        "productVbmetaSha256": "fb42a08605d4440182cb7eb5ee45895f4ca4d4a4725a67e04afc67d09e523bc6",
+        "content": "tf-1796450139 plus vendor/bin/awai_userdata_grow (da2c1259...), its init file, vendor policy merged into 139's (precompiled_sepolicy 70890fe8..., compiled with the command that reproduces 139's own byte for byte, neverallow checks on) and META/file_contexts.bin (all 12878 paths labelled as in 139 except the new binary, awai_userdata_grow_exec, read back from the vendor EROFS image)"
+      },
+      "steps": [
+        {
+          "step": "compose",
+          "result": "RC 1796450117 factory raw with 140's super (build_super_image), boot, vendor_boot and product vbmeta at the factory offsets, each read back"
+        },
+        {
+          "step": "K1-140",
+          "result": "AVB green; init parses /vendor/etc/init/awai_userdata_grow.rc and rejects its vold.checkpoint_committed trigger (unexported property trigger, non-fatal); first-boot encryptFstab, init_user0 status 0; no init fatal reboot, no avc denials; misc BCB empty"
+        }
       ]
     }
   ],

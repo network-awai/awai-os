@@ -93,6 +93,7 @@ reached its session log. db v1 is treated as compromised. Never read a key docum
 | 2026-12-07 | fresh-TPM fleet GBL `Awai-7735HS-GBL-V4p-v2key` (V4 TPM profile = `7735hs-shipment-1.factory-v4.c`, v2 AVB key), for the RC factory image | `adf5094b…288a` | `fa58f262…2645` | owner, 1Password prompt |
 | 2026-12-07 | RC fleet installer UKI `installer-fleet-rc.efi` (`7735hs-fleet-1.autorun.sh` for RC 1796450117) | `4ff68bc8…fc8c` | `fc5651ce…f331` | owner, 1Password prompt |
 | 2026-12-07 | RC fleet installer UKI, restarts itself 60 s after any stop (served as `installer-fleet-rc.efi`) | `18b7e3c7…c4c6` | `fcaed594…5d24` | owner, 1Password prompt |
+| 2026-12-19 | userdata relocate installer UKI `installer-relocate-userdata.efi` (AWAI-4332; autorun `cf3f3d6f…`, moves or, on the fleet server's approval, rolls back p13) | `c19908eb…cc89` | `00ff3eaf…120a` | owner, 1Password prompt (item 1329) |
 
 ## Recovery chain for 7735hs-609d34 (#2), VM rehearsal (2026-12-07)
 
