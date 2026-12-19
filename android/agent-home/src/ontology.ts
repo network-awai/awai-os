@@ -41,3 +41,4 @@ export const HomeInferenceResult = def("HomeInferenceResult", "stepId");
 export const HomePageNote = def("HomePageNote", "stepId");
 export const HomePageReference = def("HomePageReference", "referenceId");
 export const HomeForegroundChange = def("HomeForegroundChange", "resourceId");
+export const HomeAgendaReview = def("HomeAgendaReview", "sourceId");

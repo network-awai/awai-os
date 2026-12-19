@@ -1,3 +1,4 @@
+import {startReview, finishReview, type Review} from "./agenda.ts";
 import {changeSource, describeEvent} from "./changes.ts";
 import {InferenceStatus} from "./InferenceStatus.tsx";
 import {readModelState, type Route, type ModelState, inspect, canRequest, routeRow, describeResult} from "./inference.ts";
@@ -147,6 +148,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const schedule = row(events).map(({eventId, title, at}) => ({eventId, title, at}))
     .sort((a, b) => a.at.localeCompare(b.at) || a.eventId.localeCompare(b.eventId));
   const agenda = schedule.map(describeEvent);
+  const liveSchedule = useRef<typeof schedule | undefined>(undefined);
+  liveSchedule.current = events.error || events.data === undefined ? undefined : schedule;
   const permitted = new Set(row(tools).map((a) => a.appId));
   const apps = appsFor((row(query) as App[]).filter((a) => permitted.has(a.appId)));
   const [rev, render] = useState(0),
@@ -286,15 +289,20 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       }
     }
   }
-  function native(op: DeviceOperation, input = "", bundle?:QuestionBundle) {
+  function native(op: DeviceOperation, input = "", bundle?:QuestionBundle, review?:Review) {
     if (!device || busy) return;
     setBusy(true);
     const selected = s.selected;
-    const plan=op==="plan" ? preparePlan(input,latestApps.current,screenApps) : undefined;
+    const plan=op==="plan" && !review ? preparePlan(input,latestApps.current,screenApps) : undefined;
     const request = deviceRequest(s, op, input, (id) => {
-      if (plan) device.request(id, "turn", plan.prompt);
+      if (review) device.request(id, "turn", input);
+      else if (plan) device.request(id, "turn", plan.prompt);
       else device.request(id, op, input);
     });
+    if (review) {
+      review.stepId = request.record.stepId;
+      if (request.record.state!=="pending") review.status="cancelled";
+    }
     const uses=op==="context" && bundle ? bundle.uses.map(use=>({...use,stepId:request.record.stepId})) : [];
     s.citations.push(...uses);
     if (request.record.state !== "pending") {
@@ -316,6 +324,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (op==="context" && request.record.state==="done" && bundle) {
         const answer=s.turns.at(-1);
         if (answer?.by==="assistant") answer.quotes=bundle.quotes;
+      }
+      if (review) {
+        if (request.record.state!=="done") review.status="cancelled";
+        else finishReview(s,book.items[0],review,liveSchedule.current,request.record.stepId,value,request.record.inference);
       }
       if (plan && request.record.state === "done" && value !== null) {
         value=plan.resolve(value,latestApps.current);
@@ -426,6 +438,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   function select(id?: string) {
     const next = id ? book.items.find((a) => a.sessionId === id) : create("home-" + book.next++);
     if (!next) return;
+    if (next!==s && s.review?.status==="requested") s.review.status="stale";
     if (next!==s) {leavePageNotes(s);navigation.current?.abort();setAttached([]);}
     if (next !== s)
       for (const r of s.steps) if (r.state === "pending") answer(s, r.stepId, false, apps, actions.launch);
@@ -552,6 +565,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
             checked={s.watching}
             onChange={() => {
               s.watching = !s.watching;
+              if (!s.watching) delete s.review;
               refresh();
             }}
           />{" "}
@@ -618,6 +632,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   ) : null}
                   {s.turns.map((t, i) => {
                     const a = turnResource(s,i);
+                    const review = s.review;
                     return (
                       <div key={i} className={"ms-line " + t.by}>
                         {t.by === "assistant" && <strong>Manimani</strong>}
@@ -643,6 +658,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                             <I k={a.kind === "browser" ? "web" : a.kind === "file" ? "file" : "grid"} />
                             {a.title}
                           </button>
+                        )}
+                        {review?.status==="offered" && t.ref===review.sourceId && turnAvailable && (
+                          <div>
+                            <small>30分刻みで90分後まで。予定名は渡さず、開始時刻の重なりだけを端末内で調べます。</small>
+                            <button type="button" className="ms-ref ms-propose-time" disabled={busy || !ready || !s.watching}
+                              onClick={()=>{
+                                if (busy || !device || !ready || !turnAvailable) return;
+                                const prompt=startReview(s,book.items[0],review,liveSchedule.current);
+                                if (prompt) native("plan", prompt, undefined, review);
+                              }}>別の開始時刻を提案してメモにする</button>
+                          </div>
                         )}
                       </div>
                     );
@@ -863,7 +889,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   </>
                   : asset && (
                       <>
-                        <small className="ms-uri">{asset.source === changeSource ? "Awai Home · 表示中に確認した変更" : asset.source}</small>
+                        <small className="ms-uri">{asset.source === changeSource ? "Awai Home · 表示中に確認した変更" : asset.source === "awai://home/agenda-draft" ? "Manimani · 予定の下書き" : asset.source}</small>
                         <h2>{asset.title}</h2>
                         {asset.kind === "browser" ? (
                           <>

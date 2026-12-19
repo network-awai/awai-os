@@ -24,7 +24,7 @@ export function restore(raw: string | null, id: string): Session | null {
     s.title = data.title;
     s.watching = false;
     for (const a of data.assets as Asset[]) {
-      const changeNote = a.kind === "file" && a.source === changeSource;
+      const changeNote = a.kind === "file" && (a.source === changeSource || a.source === "awai://home/agenda-draft");
       if (!["browser", "file"].includes(a.kind) || typeof a.title !== "string" || typeof a.body !== "string"
           || typeof a.source !== "string" || (!changeNote && !siteFor(a.source) && !/^(awai:\/\/apps(?:\/[\w.]+)?|ui:\/\/[\w.]+\/pages)$/.test(a.source))) return null;
       const web=a.web;

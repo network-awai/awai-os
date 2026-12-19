@@ -231,3 +231,17 @@ export const foregroundChanges = defineLink({
   toMany:{object:foregroundChange,metadata:{apiName:"session"}},
   manyForeignKeyProperty:"sessionId",
 });
+
+export const agendaReview = defineObject({
+  apiName:"HomeAgendaReview",displayName:"Agenda review",pluralDisplayName:"Agenda reviews",
+  description:"Review of coincident start minutes, linked to a session change note. No event identity, titles, dates, prompt, appointment edits or grant.",
+  primaryKeyPropertyApiName:"sourceId",titlePropertyApiName:"sourceId",
+  properties:{sourceId:string,sessionId:string,count:{type:"integer"},status:string,
+    stepId:{type:"string",nullable:true},draftId:{type:"string",nullable:true}},
+});
+export const agendaReviews=defineLink({
+  apiName:"session-agenda-reviews",
+  one:{object:session,metadata:{apiName:"agendaReviews"}},
+  toMany:{object:agendaReview,metadata:{apiName:"session"}},
+  manyForeignKeyProperty:"sessionId",
+});

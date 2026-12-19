@@ -294,3 +294,16 @@ test("a foreground change must be timely, deduplicated, additive and leave selec
     assert.equal(checkChanges({...checkpoints,[stage]:{...checkpoints[stage],...change}}),false);
   }
 });
+
+import {agendaRuns,checkAgenda,replay} from "../design/experience-agenda.mts";
+test("calendar QA requires actual output, a matching reread and rejection of late proposals",()=>{
+  assert.deepEqual([replay.size,replay.letterOnly,replay.exact],[7,2,7]);
+  assert.deepEqual(agendaRuns.map(r=>r.trace.stale),[false,false,true]);
+  for (const {scope,trace} of agendaRuns) {
+    assert.equal(scope.product,"unknown");
+    assert.equal(scope.fixture,"pass");
+    for (const change of [{noticeBeforeRequest:false},{requestCount:2},{outputTokens:0},{readsMatch:false},
+      {answer:"A"},{tabs:1},{drafts:2},{discarded:!trace.discarded},{opened:!trace.opened}])
+      assert.equal(checkAgenda({...trace,...change}),false);
+  }
+});

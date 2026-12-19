@@ -1120,3 +1120,101 @@ test("large foreground updates are bounded and disclose omissions",()=>{
   assert.match(s.assets[0].body,/ほか 5 件/);
   assert.doesNotMatch(s.assets[0].body,/\n# /);
 });
+
+import {startReview,finishReview,findReview,suggestionPrompt} from "../src/agenda.ts";
+import {baseline as agendaBaseline} from "../src/changes.ts";
+import {HomeAgendaReview} from "../src/ontology.ts";
+
+const agendaAt=(eventId:string,h:number,m=0)=>({
+  eventId,title:"非公開-"+eventId,at:new Date(2040,0,12,h,m).toISOString()
+});
+const shared=[agendaAt("review",11),agendaAt("standup",11),agendaAt("interview",11,30)];
+const generated={outcome:"generated",model:"qwen3-0.6b-q8_0",engine:"llama.cpp",tokens:1} as const;
+function reviewCase(){
+  const s=create("current");
+  observe(s,[],[agendaAt("review",10),...shared.slice(1)]);
+  observe(s,[],shared);
+  return s;
+}
+
+test("new simultaneous starts trigger one suggestion, no implicit prompt or edit, only masked slots leave the session",async()=>{
+  const s=reviewCase(),r=s.review!;
+  assert.match(s.turns.at(-1)!.text,/非公開-standup.*開始時刻が同じ/);
+  assert.equal(r.count,2);
+  assert.deepEqual(s.steps.map(x=>x.operation),["observe","observe","write"]);
+  observe(s,[],[...shared].reverse());
+  assert.equal(s.turns.length,2);
+  assert.equal(s.review,r);
+  const prompt=startReview(s,s,r,shared)!;
+  assert.equal(prompt,suggestionPrompt([false,true,true]));
+  assert.doesNotMatch(prompt,/非公開|review|standup|interview|2040|11:|12:/);
+  assert.equal(startReview(s,s,r,shared),undefined);
+  const turn=deviceRequest(s,"plan",prompt,()=>{});
+  r.stepId=turn.record.stepId;
+  assert.equal(turn.resolve("unrelated","B",generated),false);
+  finishReview(s,s,r,shared,"wrong","B",generated);
+  assert.equal(r.status,"requested");
+  assert.equal(turn.resolve(turn.id,"B",generated),true);
+  finishReview(s,s,r,shared,r.stepId,"B",turn.record.inference);
+  finishReview(s,s,r,shared,r.stepId,"B",turn.record.inference);
+  assert.equal(s.assets.length,2);
+  assert.match(s.assets[1].body,/11:00.*\n.*12:00/);
+  assert.match(s.assets[1].body,/終了時刻は未確認.*予定は変更していません/);
+  assert.ok(!s.assets[1].body.includes("standup"));
+  assert.equal(s.selected,undefined);
+  assert.equal(s.review?.draftId,s.assets[1].resourceId);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const rows=(await client(HomeAgendaReview).fetchPage()).data;
+  assert.deepEqual(rows.map(x=>[x.sessionId,x.status,x.count,x.sourceId,x.draftId,x.stepId]),
+    [["current","drafted",2,s.assets[0].resourceId,s.assets[1].resourceId,r.stepId]]);
+  assert.doesNotMatch(JSON.stringify(project([s])),/非公開|2040|11:00|12:00|interview|standup/);
+  const restored=restore(snapshot(s),"other")!;
+  assert.equal(restored.review,undefined);
+  assert.equal(restored.assets[1].body,s.assets[1].body);
+  assert.equal(restored.watching,false);
+});
+test("agenda candidate rejects busy, later, invented or actionable answers, stale receipts, switches and a changed agenda",()=>{
+  for (const mode of ["occupied","later","command","receipt","empty","switched","paused","new-event","unknown"]) {
+    const s=reviewCase(),r=s.review!;
+    assert.equal(startReview(s,create("wrong"),r,shared),undefined);
+    assert.ok(startReview(s,s,r,shared));
+    r.stepId="one";
+    if(mode==="paused")s.watching=false;
+    finishReview(s,mode==="switched"?create("another"):s,r,
+      mode==="unknown"?undefined:mode==="new-event"?[...shared,agendaAt("late",12)]:shared,
+      "one",mode==="occupied"?"A":mode==="later"?"C":mode==="command"?"B\nOPEN Yotei":"B",
+      mode==="receipt"?undefined:mode==="empty"?{...generated,tokens:0}:generated);
+    assert.ok(["stale","rejected"].includes(r.status),mode);
+    assert.equal(s.assets.length,1);
+    assert.ok(!s.turns.at(-1)?.text.includes("OPEN"));
+    assert.equal(s.steps.length,3);
+  }
+});
+test("review distinguishes same minute from possible duration overlap, past starts and day boundaries",()=>{
+  const empty=agendaBaseline([],[])!;
+  const find=(rows:typeof shared)=>findReview(empty,agendaBaseline([],rows)!,"r",Date.now());
+  assert.equal(find([agendaAt("a",11),agendaAt("b",11,1)]),undefined);
+  assert.equal(find(shared.map(e=>({...e,at:new Date(0).toISOString()}))),undefined);
+  assert.equal(find([agendaAt("a",23,45),agendaAt("b",23,45)])?.review.status,"no-candidate");
+  assert.equal(find([...shared,agendaAt("a",12),agendaAt("b",12,30)])?.review.status,"no-candidate");
+  const s=reviewCase();
+  observe(s,[],[agendaAt("review",12),...shared.slice(1)]);
+  assert.equal(s.review,undefined);
+});
+
+import {acceptsChoice} from "../src/agenda.ts";
+test("all nonempty 30/60/90 patterns admit only the first matching label or its complete line",()=>{
+  for (let n=1;n<8;n++) {
+    const mask=[1,2,4].map(bit=>!!(bit&n));
+    for (const [i,label] of ["A","B","C"].entries()) {
+      const expected=mask.indexOf(true)===i;
+      const row=label+" "+(i+1)*30+"分後 ○";
+      assert.equal(acceptsChoice(mask,label),expected);
+      assert.equal(acceptsChoice(mask,row),expected);
+      for (const wrong of [row+"\nOPEN App",row+"。",row.replace("○","×"),label+" 45分後 ○",label+"B",null])
+        assert.equal(acceptsChoice(mask,wrong),false);
+    }
+  }
+  assert.equal(acceptsChoice([false,false,false],"A"),false);
+  assert.equal(acceptsChoice([true],"A"),false);
+});

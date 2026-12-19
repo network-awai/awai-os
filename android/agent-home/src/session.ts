@@ -1,3 +1,4 @@
+import {findReview, type Review} from "./agenda.ts";
 import {changeSource, baseline, changes, describeEvent, type Baseline, type EventRow} from "./changes.ts";
 import {routeRow,canRequest,readInference,resultRow,describeResult,type InferenceResult,type Route} from "./inference.ts";
 // The local assistant has no network, shell or arbitrary-intent capability. Its observations
@@ -43,6 +44,7 @@ export type Session = {
   selected?: string;
   watching: boolean;
   baseline?: Baseline;
+  review?: Review;
   changes: {resourceId:string;agendaCount:number;appCount:number}[];
   saved?: import('./snapshot.ts').SavedRef;
 };
@@ -131,6 +133,11 @@ export function project(sessions: Session[], ports: Providers = {}) {
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
     })),
     HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, ...ref }) => ref)),
+    HomeAgendaReview: sessions.flatMap(s=>{
+      if (!s.review) return [];
+      const {sourceId,count,status,stepId,draftId}=s.review;
+      return [{sourceId,count,status,stepId,draftId,sessionId:s.sessionId}];
+    }),
     HomeForegroundChange: sessions.flatMap(s=>s.changes.map(row=>({...row,sessionId:s.sessionId}))),
     HomePageReference:sessions.flatMap(s=>s.turns.flatMap((t,i)=>{
       const link=turnResource(s,i);
@@ -194,7 +201,10 @@ export function observe(s: Session, apps: App[], agenda: EventRow[]) {
   s.selected = previous;
   step(s, "write", difference.title);
   s.changes.push({resourceId, agendaCount:difference.agendaCount, appCount:difference.appCount});
-  s.turns.push({by: "assistant", text: difference.text, ref: resourceId, generatedBy:"Home の変更 · 端末内"});
+  const conflict = difference.agendaCount ? findReview(before, now, resourceId) : undefined;
+  if (difference.agendaCount) s.review = conflict?.review;
+  s.turns.push({by: "assistant", text: difference.text + (conflict ? "\n" + conflict.summary : ""),
+    ref: resourceId, generatedBy:"Home の変更 · 端末内"});
 }
 export function browse(s: Session, apps: App[], appId?: string) {
   const list = appsFor(apps),

@@ -10,7 +10,7 @@ const localTime = new Intl.DateTimeFormat("ja-JP", {
 export function describeEvent(e: EventRow) {
   return localTime.format(new Date(e.at)) + "「" + display(e.title) + "」";
 }
-function display(value: string) {
+export function display(value: string) {
   return Array.from(value.replace(/[\r\n\t\u2028\u2029]+/g, " ").trim()).slice(0, 96).join("") || "名称なし";
 }
 
