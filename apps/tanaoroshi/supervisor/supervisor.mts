@@ -14,7 +14,7 @@
 // It never commits, pushes, merges or deletes anything else. Those are the worker's steps (skill worktree-finish).
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { cpus, homedir, platform } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -27,13 +27,17 @@ const HOME = homedir(), FOREST = join(HOME, "github");
 export const ORGS = placement.ORGS;
 /** Regenerable content a removal may take with it. Everything else keeps the worktree. */
 export const JUNK = /(^|\/)(__pycache__|\.wrangler|node_modules|\.DS_Store|\.pytest_cache)(\/|$)|\.pyc$/;
+/** The regenerable junk paths in one `git status --porcelain -z` result; never a path escaping the worktree. */
+export function junkPaths(status: string): string[] {
+  return status.split("\0").filter(Boolean).map((l) => l.slice(3)).filter((p) => JUNK.test(p) && !p.startsWith("/") && !p.split("/").includes(".."));
+}
 const IDLE_HOURS = 6;
 const state = () => join(process.env.TANAOROSHI_HOME ?? join(HOME, "Library/Application Support/network.itonami.tanaoroshi"), "supervisor");
 
 type Run = { ok: boolean; out: string };
 export type RunFn = (cmd: string, args: string[], ms?: number) => Promise<Run>;
 const run = (cmd: string, args: string[], ms = 60000): Promise<Run> => new Promise((done) =>
-  execFile(cmd, args, { timeout: ms, maxBuffer: 64 << 20, encoding: "utf8" }, (e, out) => done({ ok: !e, out: String(out ?? "").trimEnd() })));
+  execFile(cmd, args, { timeout: ms, maxBuffer: 64 << 20, encoding: "utf8" }, (e, out, err) => done({ ok: !e, out: (String(out ?? "") + (e ? String(err ?? "") : "")).trimEnd() })));
 const git = (dir: string, ...a: string[]) => run("git", ["--no-optional-locks", "-C", dir, ...a]);
 /** The command runner used by the ship executors and tests. */
 export const runCommand = run;
@@ -350,9 +354,14 @@ async function collect(apply: boolean, seen?: Worktree[]) {
     const [again] = (await worktrees(w.path)).list; // the state may have changed since the list was made
     if (again && moved && again.hold?.startsWith(`${IDLE_HOURS} 時間`)) again.hold = undefined; // the move itself touched it
     if (!again || !removable(again) || again.head !== w.head) { out.push({ path: w.path, removed: false, why: again?.hold ?? "状態が変わった", evidence: moved }); continue; }
+    // Known regenerable junk is not evidence or a tracked change, but plain `git worktree remove` still refuses it.
+    // Delete only the named junk entries after the fresh recheck; anything else remains and makes Git refuse.
+    const junkStatus = await git(w.path, "status", "--porcelain", "-z", "--no-renames", "--ignored=traditional", "-uall");
+    if (junkStatus.ok) for (const rel of junkPaths(junkStatus.out)) { try { rmSync(join(w.path, rel), { recursive: true, force: true }); } catch { /* Git will report the refusal */ } }
     const r = await run("git", ["-C", w.repo, "worktree", "remove", w.path], 300000);
     const b = r.ok && w.branch ? await run("git", ["-C", w.repo, "branch", "-D", w.branch]) : null; // allowed: every commit of HEAD is on origin (JUN-1596, owner 2026-12-18)
-    out.push({ path: w.path, repository: w.repo.replace(FOREST + "/", ""), branch: w.branch, head: w.head, removed: r.ok, branchRemoved: b?.ok ?? null, evidence: moved, evidenceSums: moved ? join(moved, "SHA256SUMS") : undefined });
+    out.push({ path: w.path, repository: w.repo.replace(FOREST + "/", ""), branch: w.branch, head: w.head, removed: r.ok, branchRemoved: b?.ok ?? null, evidence: moved, evidenceSums: moved ? join(moved, "SHA256SUMS") : undefined,
+      ...(r.ok ? {} : { why: r.out.split("\n").slice(-2).join(" ").slice(0, 500) }) });
     mkdirSync(state(), { recursive: true });
     appendFileSync(join(state(), "removed.jsonl"), JSON.stringify({ at: new Date().toISOString(), ...out.at(-1) }) + "\n", { mode: 0o600 });
   }

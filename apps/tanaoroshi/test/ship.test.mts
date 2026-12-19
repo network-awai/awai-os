@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cleanupPlan, executeShip, shipPlan, shipState, type ShipFacts } from "../supervisor/ship.mts";
-import { finishVerdict, type Worktree } from "../supervisor/supervisor.mts";
+import { finishVerdict, junkPaths, type Worktree } from "../supervisor/supervisor.mts";
 
 const H = "/Users/a", HEAD = "a".repeat(40), OTHER = "b".repeat(40);
 const facts = (o: Partial<ShipFacts> = {}): ShipFacts => ({ path: `${H}/github/wt/codex/task`, repoPath: `${H}/github/network-awai/awai-os`, host: "mac", repository: "network-awai/awai-os", org: "network-awai", repo: "awai-os", branch: "codex/task", head: HEAD,
@@ -101,6 +101,10 @@ test("cleanupPlan and finish still refuse unshipped, dirty and running worktrees
   assert.ok(finishVerdict(wt({ busy: true })).refusals.includes("running-process"));
   const plan = cleanupPlan([wt({ unpushed: 0 }), wt({ path: `${H}/github/wt/codex/other`, unpushed: 1 })]);
   assert.deepEqual([plan.finishable.length, plan.refused.length, plan.refused[0].refusals], [1, 1, ["unpushed"]]);
+});
+
+test("collect treats only known regenerable junk as removable and never a path outside the worktree", () => {
+  assert.deepEqual(junkPaths("?? node_modules\0?? out/cache.pyc\0?? src/new.ts\0!! .pytest_cache\0?? ../outside\0"), ["node_modules", "out/cache.pyc", ".pytest_cache"]);
 });
 
 test("audit rows contain the ontology's WorktreeShip properties", async () => {
