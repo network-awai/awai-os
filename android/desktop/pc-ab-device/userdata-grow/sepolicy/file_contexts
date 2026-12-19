@@ -1,0 +1,2 @@
+# AWAI-4332
+/vendor/bin/awai_userdata_grow		u:object_r:awai_userdata_grow_exec:s0

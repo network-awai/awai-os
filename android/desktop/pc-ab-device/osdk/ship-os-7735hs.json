@@ -54,10 +54,10 @@
     },
     {
       "id": "data-full-disk",
-      "label": "/data uses the whole disk in the factory layout",
+      "label": "/data uses the whole disk on the unit",
       "required": true,
-      "probe": "factory image GPT: p13 userdata size against the disk",
-      "basis": "decisions-7735hs goal; facts userdata-16g and p14-after-userdata"
+      "probe": "unit readback: sgdisk -i 13 starts at LBA 60434432 and ends at the last 1 MiB boundary before the backup GPT; getprop vendor.awai.userdata_grow.result is grown:/full: with device equal to p13; df /data near the p13 size",
+      "basis": "decisions-7735hs goal; facts userdata-16g and p14-after-userdata. AWAI-4332: the factory image stays 16 GiB; the build grows /data online (awai_userdata_grow, OTA) and the installer moves p13 behind p14 keeping its data (fact userdata-full-disk-design)"
     }
   ],
   "candidates": [
@@ -240,8 +240,8 @@
         },
         "data-full-disk": {
           "value": "fail",
-          "at": "2026-12-12T05:32:33Z",
-          "source": "fact userdata-16g: p13 userdata is 16 GiB on a 256 GB disk; RC OTAs do not relocate p13 (AWAI-4332 4332-relocate not wired in fleet-builders.mts:358 or VM-tested)"
+          "at": "2026-12-19T03:10:00Z",
+          "source": "RC 132 carries no awai_userdata_grow (patch virtio-common-awai-userdata-grow.patch merged after it) and the installed units are still on the 16 GiB p13 at LBA 26877952 (fact userdata-16g); pass needs a build with the patch and the one-time installer move on the unit"
         }
       }
     }
@@ -261,6 +261,11 @@
       "id": "no-gms",
       "statement": "Awai OS ships without Google Mobile Services.",
       "evidence": "decisions-7735hs fact no-gms"
+    },
+    {
+      "id": "userdata-behind-p14",
+      "statement": "p13 userdata can only grow behind p14 awai_boot_state, whose position the GBL has compiled in. Move it once with the installer step that copies the 16 GiB and keeps the data; the build then grows the filesystem online. Do not move p14 or rebuild the GBL for this.",
+      "evidence": "decisions-7735hs facts gbl-pins-p14, gbl-pins-not-userdata, userdata-full-disk-design; README '/data on the whole disk'"
     }
   ]
 }

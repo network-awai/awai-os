@@ -242,6 +242,18 @@
       "at": "2026-12-18T22:55:00Z",
       "text": "Owner 2026-12-19 (about 07:55 JST, item 1329, AWAI-4296): the delegated platform key may sign org.lineageos.updater (delegated-sign.py platform-apk packages: org.lineageos.setupwizard, org.lineageos.updater). Same answer: the release-2026-12 manifest key may be held in the 21mbp macOS Keychain for agent use, and 250 GB of build space may be made on gad. Follow-up to AWAI-4357.",
       "source": "owner answer to the coordinator on item 1329, 2026-12-19"
+    },
+    {
+      "factId": "userdata-full-disk-design",
+      "at": "2026-12-19T03:10:00Z",
+      "text": "AWAI-4332 design: (1) the build grows the mounted ext4 /data online to its partition with awai_userdata_grow (vendor init service after sys.boot_completed and after vold.checkpoint_committed; skipped while a dm-bow checkpoint is pending; never formats or repartitions). (2) Once per unit the installer copies the 16 GiB p13 byte for byte to LBA 60434432, reads it back, and only then moves the p13 entry there (same GUIDs); the old range stays as the rollback. Fresh installs do the same move right after the image readback ('relocateUserdata': 'copy'). GBL, p14, PCRs, TPM NV and the metadata key do not change.",
+      "evidence": "android/desktop/pc-ab-device/README.md '/data on the whole disk'; patches/virtio-common-awai-userdata-grow.patch; relocate_userdata.py --copy/--rollback; gen-installer-autorun.py --fleet-relocate-userdata"
+    },
+    {
+      "factId": "userdata-grow-cuttlefish",
+      "at": "2026-12-19T03:10:00Z",
+      "text": "On gad Cuttlefish (AOSP 17, metadata encryption, checkpoint=block) a 2 GiB ext4 on a 4 GiB userdata partition was encrypted in place by Android, stayed 2 GiB across a reboot without the tool, and grew online to 4 GiB with awai_userdata_grow; a 64 MiB marker kept its SHA-256 and the next boot's e2fsck was clean (1048576 blocks). With bow/state=1 the tool skipped; after the commit it ran. Not yet run: an Android build with the patch, and any 7735HS.",
+      "evidence": "android/desktop/pc-ab-device/evidence/userdata-grow-cuttlefish-20261219.json"
     }
   ],
   "tasks": [

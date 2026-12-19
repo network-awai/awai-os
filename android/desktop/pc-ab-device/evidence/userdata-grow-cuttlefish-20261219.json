@@ -1,0 +1,59 @@
+{
+  "schema": "awai.evidence.v1",
+  "issue": "AWAI-4332",
+  "title": "awai_userdata_grow on Cuttlefish: encrypted ext4 /data grown online to its partition",
+  "measuredAt": "2026-12-19T02:47:00Z/2026-12-19T02:50:00Z",
+  "host": "gad (Ryzen AI Max+ 395, KVM, cvd 1.57.15), instance 7, crosvm, use_overlay default, files under /dev/shm/awai4332 (removed afterwards)",
+  "guest": {
+    "fingerprint": "generic/aosp_cf_x86_64_only_phone/vsoc_x86_64_only:17/CP4A.261205.010/eng:userdebug/test-keys",
+    "kernel": "6.18.32-android17-5-g7db742ad9d16-ab16041044",
+    "fstab": "/vendor/etc/fstab.cf.ext4.cts: /dev/block/by-name/userdata /data ext4 ... latemount,wait,check,quota,formattable,keydirectory=/metadata/vold/metadata_encryption,checkpoint=block,fileencryption=aes-256-xts:aes-256-cts",
+    "note": "AOSP 17 Cuttlefish, not Awai OS. It qualifies the grow step's kernel, fs_mgr, metadata-encryption and checkpoint behaviour, not the 7735HS build, its sepolicy or init wiring."
+  },
+  "setup": "userdata.img is a 4 GiB file holding a 2 GiB ext4 made with the Cuttlefish host mke2fs and the 7735HS factory feature set (has_journal,ext_attr,resize_inode,dir_index,filetype,extent,64bit,flex_bg,encrypt,sparse_super,large_file,huge_file,dir_nlink,extra_isize,quota,metadata_csum; 4 KiB blocks, 256 B inodes; 524288 blocks). Launched with --data_policy=use_existing --userdata_format=ext4. This is the shape of a 7735HS unit after the 16 GiB userdata is copied behind p14: a filesystem smaller than its partition.",
+  "binary": "android/desktop/pc-ab-device/userdata-grow/awai_userdata_grow.c built with gcc -static -O2 -Wall -Werror on gad, pushed to /data/local/tmp and run as root (adb root). The init service and sepolicy were not part of this run.",
+  "runs": [
+    {
+      "step": "first boot",
+      "result": "Android kept the 2 GiB filesystem and encrypted it in place: /data on /dev/block/dm-17 (default-key aes-xts-plain64, sector_size:4096, iv_large_sectors, 8388608 sectors = 4 GiB), df 1992552 KiB; ro.crypto.metadata.enabled=true; by-name/userdata -> vda11, 8388608 sectors."
+    },
+    {
+      "step": "marker",
+      "result": "64 MiB random /data/local/tmp/awai4332.marker sha256 ba5aa82513735793457396b3072c8b8d8f425666aa0879e3ffe33065b41957d2"
+    },
+    {
+      "step": "negative control: reboot without the tool",
+      "result": "df /data still 1992552 KiB; marker sha256 unchanged. Android does not grow the filesystem by itself."
+    },
+    {
+      "step": "dry run",
+      "result": "awai_userdata_grow: dry-run:device=1048576,fs=498138"
+    },
+    {
+      "step": "grow",
+      "result": "awai_userdata_grow: grown:device=1048576,fs=498138->1013688; kernel: EXT4-fs (dm-17): resizing filesystem from 524288 to 1048576 blocks / resized filesystem to 1048576; df 4054752 KiB; marker sha256 unchanged"
+    },
+    {
+      "step": "second run",
+      "result": "awai_userdata_grow: full:device=1048576,fs=1013688 (kernel no-op: resizing filesystem from 1048576 to 1048576 blocks)"
+    },
+    {
+      "step": "reboot after the grow",
+      "result": "boot-time e2fsck: /dev/block/mapper/userdata: clean, 3099/262144 files, 80340/1048576 blocks; df 4054752 KiB; marker sha256 unchanged"
+    },
+    {
+      "step": "checkpoint guard",
+      "result": "setprop persist.vold.dont_commit_checkpoint 1; vdc checkpoint startCheckpoint 1; reboot: /data's slave dm device 'bow' with bow/state=1 -> awai_userdata_grow: skip:checkpoint-pending. vdc checkpoint commitChanges -> bow/state=2 -> awai_userdata_grow: full:device=1048576,fs=1013688. Marker sha256 unchanged."
+    }
+  ],
+  "alsoRun": [
+    "gad loop device (Linux 7.0.0-38): ext4 64 MiB in 512 MiB grown to 131072 blocks; e2fsck -fn clean; marker unchanged; fake-sysfs bow state 1 -> skip, 'x' -> error:checkpoint-state-unreadable; a device size larger than the real device -> kernel refuses (error:resize:No space left on device), filesystem unchanged.",
+    "clang (LineageOS prebuilts clang-r596125) -Wall -Wextra -Werror: clean.",
+    "patches/virtio-common-awai-userdata-grow.patch: git apply --check passes on pristine device/virt/virtio-common 9d5c930 and after all Awai virtio-common patches; reverse check passes after applying."
+  ],
+  "notVerified": [
+    "an Android build with the patch (sepolicy compile, init service start, the property) - first in the next RC build",
+    "the 7735HS: the unit was not touched (unattended OTA test until 2026-12-20 10:00 JST)"
+  ],
+  "incident": "A relocate test on gad filled /dev/shm at 02:56:42 UTC and another session's Cuttlefish (awai-home-recovery-1273) stopped with ENOSPC. It was restarted with its owner's cycle script at 03:04 UTC (HomeActivity focused, user 0 RUNNING_UNLOCKED). The test now punches the target range so it stays sparse."
+}

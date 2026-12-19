@@ -272,6 +272,128 @@ class RelocateUserdataIntegrationTests(unittest.TestCase):
         with self.assertRaisesRegex(ru.RelocateError, "p13 pre-check failed"):
             ru.relocate_userdata(str(img_bad_name))
 
+    def test_copy_keeps_data_and_old_range_then_rollback_restores_old_layout(self) -> None:
+        img = self.dir / "copy256.raw"
+        p14_sha, p13_guid = _create_factory_sparse_disk(img)
+        tail = b"AWAI4332_TAIL_OF_OLD_USERDATA" + bytes(512 - 29)
+        mid = b"AWAI4332_MIDDLE" * 100
+        with open(img, "r+b") as f:
+            f.seek((ru.OLD_P13_END) * ru.SECTOR_SIZE)
+            f.write(tail)
+            f.seek((ru.OLD_P13_START + 12_345_678) * ru.SECTOR_SIZE)
+            f.write(mid)
+        old_sha = ru.read_range_sha256(str(img), ru.OLD_P13_START, ru.OLD_P13_SECTORS)
+        backup = self.dir / "gpt-before.bin"
+
+        with self.assertRaisesRegex(ru.RelocateError, "needs --gpt-backup"):
+            ru.relocate_userdata(str(img), copy_data=True)
+
+        receipt = ru.relocate_userdata(str(img), copy_data=True, gpt_backup=str(backup))
+        self.assertTrue(receipt["ok"])
+        self.assertTrue(receipt["copiedData"])
+        self.assertFalse(receipt["formattedExt4"])
+        self.assertEqual(receipt["copiedSha256"], old_sha)
+        self.assertEqual(receipt["zeroedNewHeadBytes"], 0)
+        self.assertEqual(receipt["zeroedOldHeadBytes"], 0)
+        self.assertEqual(receipt["newUserdata"]["start"], ru.NEW_P13_START)
+        self.assertEqual(receipt["newUserdata"]["end"], 500_117_503)
+        self.assertEqual(receipt["newUserdata"]["partGuid"], p13_guid)
+        self.assertEqual(receipt["p14Sha256After"], p14_sha)
+        self.assertTrue(backup.is_file())
+        # The copy is byte for byte, and the old range is untouched (it is the rollback).
+        self.assertEqual(ru.read_range_sha256(str(img), ru.NEW_P13_START, ru.OLD_P13_SECTORS), old_sha)
+        self.assertEqual(ru.read_range_sha256(str(img), ru.OLD_P13_START, ru.OLD_P13_SECTORS), old_sha)
+        with open(img, "rb") as f:
+            f.seek(ru.NEW_P13_START * ru.SECTOR_SIZE)
+            self.assertEqual(f.read(4), b"\x53\xef\x53\xef")
+            f.seek((ru.NEW_P13_START + ru.OLD_P13_SECTORS - 1) * ru.SECTOR_SIZE)
+            self.assertEqual(f.read(512), tail)
+            f.seek(25563136 * ru.SECTOR_SIZE)
+            self.assertEqual(f.read(30), b"AWAI_METADATA_UNTOUCHED_MARKER")
+
+        with self.assertRaisesRegex(ru.RelocateError, "already exists"):
+            ru.relocate_userdata(str(img), copy_data=True, gpt_backup=str(backup))
+
+        back = ru.rollback_userdata(str(img), str(backup))
+        self.assertTrue(back["rolledBack"])
+        self.assertEqual(back["userdata"], {"start": ru.OLD_P13_START, "end": ru.OLD_P13_END, "sectors": ru.OLD_P13_SECTORS})
+        self.assertEqual(back["p14Sha256"], p14_sha)
+        self.assertEqual(ru.read_range_sha256(str(img), ru.OLD_P13_START, ru.OLD_P13_SECTORS), old_sha)
+        with self.assertRaisesRegex(ru.RelocateError, "nothing to roll back"):
+            ru.rollback_userdata(str(img), str(backup))
+
+        # After the rollback the move can be made again (same pre-checks as a fresh unit).
+        again = ru.relocate_userdata(str(img), copy_data=True, gpt_backup=str(self.dir / "gpt-2.bin"))
+        self.assertEqual(again["copiedSha256"], old_sha)
+
+    def test_installer_shell_move_matches_python_and_rolls_back_without_backup(self) -> None:
+        """The installer's busybox relocate_userdata() (gen-installer-autorun.py) on a loop-free image file."""
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "gen_installer_autorun", pathlib.Path(ru.__file__).resolve().parent / "gen-installer-autorun.py"
+        )
+        gen = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gen)
+        out: list[str] = []
+        gen.relocate_userdata(out.append)
+        # Test-only: keep the sparse image sparse (GNU dd conv=sparse) and leave the host page cache alone.
+        func = "".join(out).replace("/proc/sys/vm/drop_caches", "/dev/null").replace(
+            "conv=notrunc,fsync", "conv=notrunc,fsync,sparse"
+        )
+        self.assertIn("conv=notrunc,fsync,sparse", func)
+        img = self.dir / "shell256.raw"
+        p14_sha, p13_guid = _create_factory_sparse_disk(img)
+        with open(img, "r+b") as f:
+            f.seek(ru.OLD_P13_END * ru.SECTOR_SIZE)
+            f.write(b"SHELL_TAIL")
+        old_sha = ru.read_range_sha256(str(img), ru.OLD_P13_START, ru.OLD_P13_SECTORS)
+        size = img.stat().st_size
+        # conv=sparse skips zero source blocks, so the destination must read as zero first: move the
+        # backup GPT out of the range and punch the range (on a disk, plain dd writes every block).
+        fallocate = shutil.which("fallocate")
+        if not fallocate:
+            self.skipTest("fallocate required")
+        subprocess.run([REAL_SGDISK, "-e", str(img)], check=True, capture_output=True)
+        subprocess.run(
+            [fallocate, "-p", "-o", str(ru.NEW_P13_START * ru.SECTOR_SIZE), "-l",
+             str(ru.OLD_P13_SECTORS * ru.SECTOR_SIZE), str(img)],
+            check=True,
+        )
+        # blockdev only works on block devices; give the function the image size the same way.
+        script = (
+            "set -eu\nset -o pipefail\n"
+            f"disk={img}\n"
+            "report() { echo \"REPORT $1\"; }\n"
+            f"blockdev() {{ echo {size}; }}\n"
+            + func
+            + "relocate_userdata\nrelocate_userdata\n"
+        )
+        env = dict(os.environ, PATH=f"{pathlib.Path(REAL_SGDISK).parent}:{os.environ.get('PATH', '')}")
+        proc = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn(f"REPORT userdata-copied-{old_sha}", proc.stdout)
+        self.assertIn("REPORT userdata-relocated-500117503", proc.stdout)
+        self.assertIn("REPORT userdata-already-relocated", proc.stdout)
+        snap = ru.read_snapshot(REAL_SGDISK, str(img))
+        p13 = snap["details"][13]
+        self.assertEqual((p13["start"], p13["end"], p13["partGuid"]), (ru.NEW_P13_START, 500_117_503, p13_guid))
+        self.assertEqual(ru.read_range_sha256(str(img), ru.NEW_P13_START, ru.OLD_P13_SECTORS), old_sha)
+        self.assertEqual(ru.read_range_sha256(str(img), ru.OLD_P13_START, ru.OLD_P13_SECTORS), old_sha)
+        self.assertEqual(ru.read_range_sha256(str(img), ru.P14_START, ru.P14_SECTORS), p14_sha)
+
+        back = ru.rollback_userdata(str(img), None)
+        self.assertEqual(back["userdata"]["start"], ru.OLD_P13_START)
+        self.assertEqual(ru.read_snapshot(REAL_SGDISK, str(img))["details"][13]["partGuid"], p13_guid)
+        self.assertEqual(ru.read_range_sha256(str(img), ru.OLD_P13_START, ru.OLD_P13_SECTORS), old_sha)
+
+    def test_copy_range_refuses_overlap(self) -> None:
+        img = self.dir / "overlap.raw"
+        with open(img, "wb") as f:
+            f.truncate(8 * 1024 * 1024)
+        with self.assertRaisesRegex(ru.RelocateError, "overlap"):
+            ru.copy_range(str(img), 0, 100, 1000)
+
     def test_cli_json_receipt_default_and_no_format(self) -> None:
         img = self.dir / "cli256.raw"
         _create_factory_sparse_disk(img)

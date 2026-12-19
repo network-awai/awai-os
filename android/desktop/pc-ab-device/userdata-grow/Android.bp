@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+// AWAI-4332: grow the mounted ext4 /data to the size of its partition.
+cc_binary {
+    name: "awai_userdata_grow",
+    srcs: ["awai_userdata_grow.c"],
+    cflags: ["-Wall", "-Werror"],
+    shared_libs: ["libcutils"],
+    init_rc: ["awai_userdata_grow.rc"],
+    vendor: true,
+}

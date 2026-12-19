@@ -187,6 +187,8 @@ test_suite(
         ":screen_installer_controller_test",
         ":screen_installer_gui_test",
         ":screen_installer_layout_test",
+        ":userdata_grow_test",
+        ":relocate_userdata_test",
     ],
 )
 
@@ -198,5 +200,36 @@ sh_test(
         ":test_uefi_auth.py",
     ] + glob(["uefi-keys/**"]),
     size = "small",
+    tags = ["no-remote"],
+)
+
+# AWAI-4332: the awai_userdata_grow vendor step (sources, virtio-common patch, policy); on Linux it
+# also compiles the tool, and as root grows a loop-mounted ext4.
+sh_test(
+    name = "userdata_grow_test",
+    srcs = ["run-python-test.py"],
+    args = ["test_userdata_grow.py"],
+    data = [
+        "apply.py",
+        "osdk/fleet-builders.mts",
+        "patches/virtio-common-awai-userdata-grow.patch",
+        "test_userdata_grow.py",
+    ] + glob(["userdata-grow/**"]),
+    size = "small",
+    tags = ["no-remote"],
+)
+
+# AWAI-4332: the userdata move behind p14 (format, copy and rollback) and the installer's busybox
+# copy; skipped without sgdisk and mke2fs.
+sh_test(
+    name = "relocate_userdata_test",
+    srcs = ["run-python-test.py"],
+    args = ["test_relocate_userdata.py"],
+    data = [
+        "gen-installer-autorun.py",
+        "relocate_userdata.py",
+        "test_relocate_userdata.py",
+    ],
+    size = "large",
     tags = ["no-remote"],
 )
