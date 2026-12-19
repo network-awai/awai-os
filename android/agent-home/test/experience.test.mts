@@ -307,3 +307,16 @@ test("calendar QA requires actual output, a matching reread and rejection of lat
       assert.equal(checkAgenda({...trace,...change}),false);
   }
 });
+
+import {checkDocumentComparison,comparisonRuns} from "../design/experience-revisions.mts";
+test("the page comparison keeps old and new reads distinct and restores without a provider",()=>{
+  assert.deepEqual(comparisonRuns.map(r=>r.trace.mode),["read","restore"]);
+  for (const {trace,result} of comparisonRuns) {
+    assert.equal(result.product,"unknown");
+    assert.equal(result.fixture,"pass");
+    assert.deepEqual(result.evidence.map(r=>r.kind),["product","reference","fixture"]);
+    for (const change of [{page:1},{before:trace.after},{after:trace.before},{otherPageVisible:true},
+      {reads:trace.reads+1},{approvals:1},{opened:trace.selected},{selected:"集合案内.md"},{tabs:3}])
+      assert.equal(checkDocumentComparison({...trace,...change}),false);
+  }
+});

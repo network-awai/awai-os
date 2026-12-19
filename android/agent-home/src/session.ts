@@ -1,3 +1,4 @@
+import {resourceTitle, memoSource, checkedRead, revision, memoText, type Origin} from "./revisions.ts";
 import {findReview, type Review} from "./agenda.ts";
 import {changeSource, baseline, changes, describeEvent, type Baseline, type EventRow} from "./changes.ts";
 import {routeRow,canRequest,readInference,resultRow,describeResult,type InferenceResult,type Route} from "./inference.ts";
@@ -11,6 +12,7 @@ export type Asset = {
   title: string;
   source: string;
   body: string;
+  origin?: Origin;
   web?: {links:import("./web.ts").WebLink[]; truncated:boolean};
   document?: { pages: {title: string; body: string}[]; index: number };
 };
@@ -26,7 +28,7 @@ type Request = {
   state: string;
 };
 export type Turn = {
-  by: "me" | "assistant"; text: string; ref?: string; page?: number;
+  by: "me" | "assistant"; text: string; ref?: string; page?: number; priorMemo?:string;
   // Exact local excerpts for the answer inspector. Never projected, replayed or saved.
   generatedBy?: string;
   quotes?: import("./context.ts").SubmittedQuote[];
@@ -132,7 +134,14 @@ export function project(sessions: Session[], ports: Providers = {}) {
       ...(s.saved ? {savedId:s.saved.savedId} : {}),
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
     })),
-    HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, ...ref }) => ref)),
+    HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, origin, ...ref }) => ref)),
+    HomeMemoOrigin: sessions.flatMap(s=>s.assets.flatMap(a=>a.origin && memoSource(s,a)
+      ? [{sessionId:s.sessionId,fileId:a.resourceId,...a.origin}] : [])),
+    HomeSourceRevision: sessions.flatMap(s=>s.turns.flatMap(t=>{
+      const d=revision(s,t);
+      return d?[{sessionId:s.sessionId,fileId:d.fileId,browserId:d.browserId,page:d.page,
+        titleChanged:String(d.titleChanged),bodyChanged:String(d.bodyChanged),partial:String(d.partial)}]:[];
+    })),
     HomeAgendaReview: sessions.flatMap(s=>{
       if (!s.review) return [];
       const {sourceId,count,status,stepId,draftId}=s.review;
@@ -226,20 +235,12 @@ export function save(s: Session, apps: App[]) {
   const page = s.assets.find((a) => a.resourceId === s.selected && a.kind === "browser");
   const title = (page?.title ?? "端末のアプリ") + ".md";
   step(s, "write", title);
-  return add(
-    s,
-    "file",
-    title,
-    page?.source ?? "awai://apps",
-    "# " +
-      title.slice(0, -3) +
-      "\n\n" +
-      (page && siteFor(page.source)?page.source+"\n\n":"") +
-      (page?.body ??
-        appsFor(apps)
-          .map((a) => "- " + a.label + "  ·  " + a.appId)
-          .join("\n"))
-  );
+  const body=page ? memoText(page.source,page) : "# 端末のアプリ\n\n"+
+    appsFor(apps).map(a=>"- "+a.label+"  ·  "+a.appId).join("\n");
+  const file=add(s,"file",title,page?.source ?? "awai://apps",body);
+  if (page?.document || page?.web)
+    s.assets.at(-1)!.origin={browserId:page.resourceId,page:page.document ? page.document.index+1 : undefined};
+  return file;
 }
 export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
     const say = (text: string, ref?: string) => { s.turns.push(assistantTurn(s,text,ref)); };
@@ -612,7 +613,7 @@ export function requestPageNote(s:Session, active:Session, id:string, target:str
     s.assets.at(-1)!.document={pages:doc.pages,index};
     note.file=save(s,[]);
     r.state="done";
-    s.turns.push({by:"assistant",text:note.label+" の "+note.page+" ページ目を開きました。",ref:note.browser,page:note.page},
+    s.turns.push(checkedRead(s,{by:"assistant",text:note.label+" の "+note.page+" ページ目を開きました。",ref:note.browser,page:note.page}),
       {by:"assistant",text:"このページのメモを作成しました。",ref:note.file});
     return true;
   };
@@ -630,7 +631,7 @@ function readSnapshot(s:Session,target:string) {
       const ref = add(s, "browser", pages[0].title, doc.uri, pages[0].body);
       s.assets.at(-1)!.document = { pages, index: 0 };
       read.state = "done";
-      s.turns.push({by:"assistant", text:"アプリから " + pages.length + " ページを読み込みました。", ref,page:1});
+      s.turns.push(checkedRead(s,{by:"assistant", text:"アプリから " + pages.length + " ページを読み込みました。", ref,page:1}));
       return true;
     } catch {
       s.turns.push({by:"assistant", text:"ページを取得できなかったか、会話が変わりました。"});
@@ -653,7 +654,7 @@ export function turnResource(s:Session,index:number) {
   if (page!==undefined && (!Number.isInteger(page) || a.kind!=="browser" || !pinned)) return;
   // Old snapshots only identified a tab. Never invent a historical page for them.
   const title=pinned ? pinned.title+" · "+page+"ページ" : a.document ? "文書タブを開く" : a.title;
-  return {resourceId:a.resourceId,kind:a.kind,title,page};
+  return {resourceId:a.resourceId,kind:a.kind,title:resourceTitle(s,a,title),page};
 }
 export function openTurnResource(s:Session,active:Session,index:number) {
   if (s!==active) return false;
@@ -699,7 +700,7 @@ export function requestDocument(s:Session,url:string) {
     record.state="done";
     const ref=add(s,"browser",page.title,url,page.text);
     s.assets[s.assets.length-1].web={links:page.links,truncated:page.truncated};
-    s.turns.push({by:"assistant",text:site.label+" の文書を開きました。",ref});
+    s.turns.push(checkedRead(s,{by:"assistant",text:site.label+" の文書を開きました。",ref}));
     return true;
   };
 }

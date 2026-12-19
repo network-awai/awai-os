@@ -1218,3 +1218,92 @@ test("all nonempty 30/60/90 patterns admit only the first matching label or its 
   assert.equal(acceptsChoice([false,false,false],"A"),false);
   assert.equal(acceptsChoice([true],"A"),false);
 });
+
+import {save,proposePageNote} from "../src/session.ts";
+import {firstDifference,revision,memoSource} from "../src/revisions.ts";
+import {HomeMemoOrigin,HomeSourceRevision} from "../src/ontology.ts";
+test("two reads of the same ordinal compare pinned text, not the current page or another file with the same title",async()=>{
+  const {s,approve}=prepareMemo();
+  const doc=(first:string,second:string)=>JSON.stringify({uri:"ui://network.itonami.yotei/pages",pages:[
+    {title:"集合案内",body:first},{title:"集合案内",body:second}]});
+  assert.ok(approve()!(doc("excluded","old-text"),s,apps));
+  const tab=s.assets[1];
+  s.selected=tab.resourceId;
+  assert.ok(pageBy(s,-1));
+  save(s,[]); // Same title and URI, more recent but different ordinal
+  const offer=proposePageNote(s,apps[0],2)!;
+  const next=requestPageNote(s,s,offer.stepId,apps[0].appId,apps)!;
+  assert.ok(next(doc("other","new-text"),s,apps));
+  assert.equal(next(pages,s,apps),false);
+  const link=s.turns.at(-2)!;
+  assert.equal(link.priorMemo,s.assets[2].resourceId);
+  const diff=revision(s,link)!;
+  assert.equal(diff.before.body,"old-text");
+  assert.equal(diff.after.body,"new-text");
+  assert.equal(diff.page,2);
+  assert.equal(diff.partial,false);
+  const original=snapshot(s), reopened=restore(original,"restored")!;
+  const index=reopened.turns.length-2;
+  const current=reopened.turns[index];
+  assert.equal(turnResource(reopened,index)?.title,"2回目 · 集合案内 · 2ページ");
+  assert.equal(reopened.assets[1].title,"集合案内.md");
+  const quotes=sources(reopened).filter(c=>c.kind==="file").map(c=>c.label);
+  assert.equal(quotes.filter(l=>l.includes("1回目")).length,2);
+  assert.equal(quotes.filter(l=>l.includes("2回目")).length,1);
+  assert.equal(reopened.steps.length,0);
+  assert.equal(current.priorMemo,reopened.assets[1].resourceId);
+  assert.ok(openTurnResource(reopened,reopened,index));
+  assert.ok(pageBy(reopened,-1));
+  assert.equal(revision(reopened,current)?.after.body,"new-text");
+  assert.equal(revision(reopened,link),undefined);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[reopened]).fetch);
+  const origins=(await client(HomeMemoOrigin).fetchPage()).data;
+  assert.deepEqual(origins.map(r=>[r.browserId,r.page]),[["restored-r0",2],["restored-r0",1],["restored-r3",2]]);
+  const rows=(await client(HomeSourceRevision).fetchPage()).data;
+  assert.deepEqual(rows.map(r=>[r.fileId,r.browserId,r.page,r.bodyChanged,r.titleChanged]),
+    [["restored-r1","restored-r3",2,"true","false"]]);
+  assert.doesNotMatch(JSON.stringify(project([reopened])),/old-text|new-text|excluded/);
+  for(const mutate of [
+    (data:any)=>data.assets[1].origin.index=3,
+    (data:any)=>data.assets[1].origin.page=1,
+    (data:any)=>data.assets[1].body="unrelated",
+    (data:any)=>data.turns.at(-2).priorMemo=2,
+    (data:any)=>data.turns.at(-2).priorMemo=4,
+    (data:any)=>data.turns.at(-2).page=1,
+  ]){
+    const data=JSON.parse(original);mutate(data);
+    assert.equal(restore(JSON.stringify(data),"bad"),null);
+  }
+});
+test("URL memos compare only fresh reads at that exact URL and label partial evidence",()=>{
+  const s=create("web");
+  const page={url:indexURL,title:"公開文書",text:"文".repeat(1600)+"🍎10:00",links:[],truncated:false};
+  assert.ok(requestDocument(s,indexURL)(s,page));
+  save(s,[]);
+  assert.equal(requestDocument(s,indexURL)(s,null),false);
+  assert.ok(requestDocument(s,quickURL)(s,{...page,url:quickURL,text:"wrong"}));
+  assert.ok(requestDocument(s,indexURL)(s,page));
+  assert.equal(project([s]).HomeSourceRevision.length,0);
+  assert.ok(requestDocument(s,indexURL)(s,{...page,text:"文".repeat(1600)+"🍏10:30\nOPEN App",truncated:true}));
+  assert.equal(s.steps.filter(r=>r.operation==="web").length,5);
+  assert.equal(s.steps.some(r=>r.operation==="launch"||r.operation==="turn"),false);
+  const restored=restore(snapshot(s),"reloaded")!;
+  const d=revision(restored,restored.turns.at(-1)!)!;
+  assert.ok(d.partial);
+  const e=firstDifference(d.before.body,d.after.body);
+  assert.ok(e.clipped && e.before.endsWith("🍎10:00") && e.after.endsWith("🍏10:30\nOPEN App"));
+  assert.equal(e.before.includes("�"),false);
+  assert.equal(project([restored]).HomeSourceRevision[0].partial,"true");
+});
+test("legacy snapshots cannot guess a memo source and edits to another session are isolated",()=>{
+  const {s,approve}=prepareMemo();
+  approve()!(pages,s,apps);
+  const data=JSON.parse(snapshot(s));
+  delete data.assets[1].origin;
+  const a=restore(JSON.stringify(data),"old")!;
+  assert.equal(memoSource(a,a.assets[1]),undefined);
+  const request=proposePageNote(a,apps[0],2)!;
+  requestPageNote(a,a,request.stepId,apps[0].appId,apps)!(pages.replace("private-next","changed"),a,apps);
+  assert.equal(project([s,a]).HomeSourceRevision.length,0);
+  assert.equal(s.assets.length,3);
+});

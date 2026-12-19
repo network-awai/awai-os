@@ -245,3 +245,29 @@ export const agendaReviews=defineLink({
   toMany:{object:agendaReview,metadata:{apiName:"session"}},
   manyForeignKeyProperty:"sessionId",
 });
+
+export const memoOrigin=defineObject({
+  apiName:"HomeMemoOrigin",displayName:"Memo origin",pluralDisplayName:"Memo origins",
+  description:"The immutable tab and optional one-based app page from which a Markdown file was created. No content or permission.",
+  primaryKeyPropertyApiName:"fileId",titlePropertyApiName:"fileId",
+  properties:{fileId:string,sessionId:string,browserId:string,page:{type:"integer",nullable:true}},
+});
+export const memoOrigins=defineLink({
+  apiName:"resource-memo-origins",
+  one:{object:resource,metadata:{apiName:"memoOrigins"}},
+  toMany:{object:memoOrigin,metadata:{apiName:"browser"}},
+  manyForeignKeyProperty:"browserId",
+});
+export const sourceRevision=defineObject({
+  apiName:"HomeSourceRevision",displayName:"Source comparison",pluralDisplayName:"Source comparisons",
+  description:"Changed content in a later permitted read at the same session address and ordinal. Partial means at least one Web extraction was truncated.",
+  primaryKeyPropertyApiName:"browserId",titlePropertyApiName:"browserId",
+  properties:{fileId:string,sessionId:string,browserId:string,page:{type:"integer",nullable:true},
+    partial:string,titleChanged:string,bodyChanged:string},
+});
+export const sourceRevisions=defineLink({
+  apiName:"memo-source-revisions",
+  one:{object:memoOrigin,metadata:{apiName:"comparisons"}},
+  toMany:{object:sourceRevision,metadata:{apiName:"memo"}},
+  manyForeignKeyProperty:"fileId",
+});

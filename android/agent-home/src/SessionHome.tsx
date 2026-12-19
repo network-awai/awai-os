@@ -1,3 +1,4 @@
+import {firstDifference,revision,resourceTitle} from "./revisions.ts";
 import {startReview, finishReview, type Review} from "./agenda.ts";
 import {changeSource, describeEvent} from "./changes.ts";
 import {InferenceStatus} from "./InferenceStatus.tsx";
@@ -73,6 +74,35 @@ function I({ k }: { k: keyof typeof paths }) {
       <path d={paths[k]} />
     </svg>
   );
+}
+function SourceChange({session,index,busy,onOpen}:{
+  session:Session;index:number;busy:boolean;onOpen:()=>void;
+}) {
+  const t=session.turns[index];
+  const d=t && revision(session,t);
+  if (!d) return null;
+  const excerpt=firstDifference(d.before.body,d.after.body);
+  return <details className="ms-evidence ms-changes" onToggle={e=>{
+    if (e.currentTarget.open) e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"});
+  }}>
+    <summary>前のメモと比較{d.page ? " · "+d.page+"ページ" : ""}</summary>
+    {d.partial && <small>表示できた範囲だけを比較しました。</small>}
+    {d.bodyChanged && excerpt.clipped && <small>最初の変更箇所の前後を抜粋しました。</small>}
+    <div className="ms-excerpts">
+      {([["前のメモ",d.before.title,excerpt.before],["今回のページ",d.after.title,excerpt.after]] as const)
+        .map(([label,title,text],i)=><section key={label}>
+          <b>{label}</b>
+          {d.titleChanged && <small>{title}</small>}
+          {d.bodyChanged && <pre>{text || "（本文なし）"}</pre>}
+          <button type="button" disabled={busy} className="ms-ref" onClick={()=>{
+            if (busy || book.items[0]!==session || !revision(session,t)) return;
+            if (i===0) session.selected=d.fileId;
+            else if (!openTurnResource(session,book.items[0],index)) return;
+            onOpen();
+          }}>{i===0?"メモを開く":"ページを開く"}</button>
+        </section>)}
+    </div>
+  </details>;
 }
 function History({ onSelect, selected }: { onSelect: (id: string) => void; selected: string }) {
   const sessions = row(useOsdkObjects(HomeSession)),
@@ -507,6 +537,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const stale = !!citation && (!turnAvailable || !quoted);
   const model=apps.find(a=>a.appId==="network.awai.murakumo");
   const blocked = blockedApp(s,apps);
+  const compared = asset?.origin ? s.turns.findLastIndex(t=>t.priorMemo &&
+    t.ref===asset.origin?.browserId && t.page===asset.origin?.page) : -1;
+  const showSource = () => { setLog(false); refresh(); };
   const provider = apps.find((a) => a.appId === "network.itonami.app");
   return (
     <div className="ms" onTouchStart={(e) => (start.current = e.touches[0].clientX)} onTouchEnd={swipe}>
@@ -637,6 +670,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <div key={i} className={"ms-line " + t.by}>
                         {t.by === "assistant" && <strong>Manimani</strong>}
                         <p>{t.text}</p>
+                        {t.priorMemo && <SourceChange session={s} index={i} busy={busy} onOpen={showSource}/>}
                         {t.generatedBy && <small className="ms-origin">{t.generatedBy}</small>}
                         {t.quotes && <details className="ms-evidence" onToggle={e=>{
                           const panel=e.currentTarget;
@@ -769,7 +803,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         }}
                       >
                         <I k={a.kind === "file" ? "file" : a.kind === "browser" ? "web" : "grid"} />
-                        {a.title}
+                        {resourceTitle(s,a)}
                       </button>
                     ))}
                   </div>
@@ -890,7 +924,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   : asset && (
                       <>
                         <small className="ms-uri">{asset.source === changeSource ? "Awai Home · 表示中に確認した変更" : asset.source === "awai://home/agenda-draft" ? "Manimani · 予定の下書き" : asset.source}</small>
-                        <h2>{asset.title}</h2>
+                        <h2>{resourceTitle(s,asset)}</h2>
                         {asset.kind === "browser" ? (
                           <>
                             <button className="ms-save" onClick={() => send("このページをメモに保存")}>
@@ -953,6 +987,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                           </>
                         ) : (
                           <>
+                            {compared>=0 && <SourceChange key={asset.resourceId} session={s} index={compared} busy={busy} onOpen={showSource}/>}
                             {asset.kind === "file" && device && (
                               <button
                                 className="ms-save"

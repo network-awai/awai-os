@@ -1,3 +1,4 @@
+import {resourceTitle} from "./revisions.ts";
 import type {Session} from "./session.ts";
 
 // No body, message text or durable model handle enters the OSDK projection.
@@ -19,7 +20,7 @@ export function sources(s:Session): Citation[] {
   const tabs=[...s.assets].reverse().sort((a,b)=>Number(b.resourceId===s.selected)-Number(a.resourceId===s.selected));
   for (const tab of tabs) {
     if (tab.sessionId===s.sessionId && tab.kind!=="app" && tab.body.trim())
-      list.push(quote(s,tab.kind,tab.resourceId,(tab.kind==="browser"?"ページ":"ファイル")+" · "+tab.title,tab.body));
+      list.push(quote(s,tab.kind,tab.resourceId,(tab.kind==="browser"?"ページ":"ファイル")+" · "+resourceTitle(s,tab),tab.body));
   }
   if (!s.turns.some(t=>t.by==="me")) return list;
   const who=(by:string)=>by==="me"?"あなた":"Manimani";

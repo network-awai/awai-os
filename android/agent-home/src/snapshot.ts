@@ -1,3 +1,4 @@
+import {memoSource,revision} from "./revisions.ts";
 import {changeSource} from "./changes.ts";
 import {siteFor,linkTarget} from "./web.ts";
 import { turnResource, create, type Session, type Asset, type Turn } from "./session.ts";
@@ -9,8 +10,10 @@ export function snapshot(s: Session) {
   const index = (ref?: string) => assets.findIndex(a => a.resourceId === ref);
   return JSON.stringify({
     version: 1, title: s.title, selected: index(s.selected),
-    turns: s.turns.map(({by, text, ref, page}) => ({ by, text, index: index(ref), page })),
-    assets: assets.map(({kind, title, source, body, document, web}) => ({kind, title, source, body, document, web})),
+    turns: s.turns.map(({by, text, ref, page, priorMemo}) => ({ by, text, index: index(ref), page,
+      priorMemo:priorMemo ? index(priorMemo) : undefined })),
+    assets: assets.map(({kind, title, source, body, document, web, origin}) => ({kind, title, source, body, document, web,
+      origin:origin ? {index:index(origin.browserId),page:origin.page} : undefined })),
   });
 }
 
@@ -23,7 +26,7 @@ export function restore(raw: string | null, id: string): Session | null {
     const s = create(id);
     s.title = data.title;
     s.watching = false;
-    for (const a of data.assets as Asset[]) {
+    for (const a of data.assets as (Omit<Asset,"origin"> & {origin?:{index:number;page?:number}})[]) {
       const changeNote = a.kind === "file" && (a.source === changeSource || a.source === "awai://home/agenda-draft");
       if (!["browser", "file"].includes(a.kind) || typeof a.title !== "string" || typeof a.body !== "string"
           || typeof a.source !== "string" || (!changeNote && !siteFor(a.source) && !/^(awai:\/\/apps(?:\/[\w.]+)?|ui:\/\/[\w.]+\/pages)$/.test(a.source))) return null;
@@ -38,11 +41,22 @@ export function restore(raw: string | null, id: string): Session | null {
           !doc.pages.every(p => typeof p.title === "string" && typeof p.body === "string"))) return null;
       s.assets.push({sessionId:id,resourceId:id+"-r"+s.assets.length,kind:a.kind,title:a.title,
         source:a.source,body:a.body,document:doc,web});
+      if (a.origin!==undefined) {
+        const file=s.assets.at(-1)!;
+        if (!a.origin || !Number.isInteger(a.origin.index) || !s.assets[a.origin.index]) return null;
+        file.origin={browserId:s.assets[a.origin.index].resourceId,page:a.origin.page};
+        if (!memoSource(s,file)) return null;
+      }
     }
     const ref = (i:number) => Number.isInteger(i) ? s.assets[i]?.resourceId : undefined;
-    for (const t of data.turns as (Turn & {index:number})[]) {
+    for (const t of data.turns as (Omit<Turn,"priorMemo"> & {index:number;priorMemo?:number})[]) {
       if (!["me","assistant"].includes(t.by) || typeof t.text !== "string") return null;
       s.turns.push({by:t.by,text:t.text,ref:ref(t.index),...(t.page===undefined?{}:{page:t.page})});
+      if (t.priorMemo!==undefined) {
+        const turn=s.turns.at(-1)!;
+        turn.priorMemo=ref(t.priorMemo);
+        if (!revision(s,turn)) return null;
+      }
       if (t.page!==undefined && !turnResource(s,s.turns.length-1)) return null;
     }
     s.selected = ref(data.selected);
