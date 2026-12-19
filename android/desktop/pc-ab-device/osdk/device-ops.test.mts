@@ -10,7 +10,7 @@ import { test } from "node:test";
 import {
   CONTROL_PATH_KINDS, DEVICE_ACTION_NAMES, DEVICE_FUNCTION_NAMES, HUMAN_STEP_SIGNALS, RELOCATE_DONE_STEP,
   UPDATER_CHECK_WORKER, controlPathsAvailable, countUpdaterNotifications, deriveUpdateEngine, deviceState, execute, factsOf, humanNext,
-  mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseWorkDiagnostics, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
+  mdnsSeesDevice, otaWindowOpenAt, parseDfKib, parseUserState, parseSchedulerJobIds, parseWorkDiagnostics, pickUpdaterCheckJob, seed, shipOsAssess, validate, validateAction,
   type DevicePort, type DeviceSeed, type ObservedSignal, type SignalSource,
 } from "./device-ops.mts";
 import { FleetError, Journal, PXE_PROGRAM, act, main as fleetMain, runOperation, type Gate, type HostRunner, type Writer } from "./fleet-ops.mts";
@@ -39,6 +39,7 @@ const port = (log: string[], mdns: string[] = []): DevicePort => ({
   }),
   triggerOtaCheck: (e) => (log.push(`ota ${e}`), { ok: true, detail: "hand-started job 7: Running job [FORCED]", jobId: 7 }),
   mdnsServices: () => mdns,
+  updaterJobs: () => ({ ok: true, rows: [], scheduledJobIds: [], detail: "none" }),
   userState: () => ({ ok: true, state: "RUNNING_UNLOCKED", detail: "user 0 RUNNING_UNLOCKED" }),
   windowState: () => ({ ok: true, keyguardShowing: true, screenOn: true, detail: "keyguard true screen true" }),
   inputKey: (e, k) => (log.push(`keyevent ${k}`), { ok: true, detail: `keyevent ${k}` }),
@@ -287,6 +288,20 @@ test("trigger-ota-check picks only the single enqueued periodic UpdatesCheckWork
   const rows = parseWorkDiagnostics(log);
   assert.equal(rows.length, 3);
   assert.deepEqual(pickUpdaterCheckJob(rows), { ok: true, jobId: 7, workSpecId: id1 });
+  // 2026-12-19 on 138: WorkManager named job 19, JobScheduler held no such job; forcing it failed.
+  assert.deepEqual(pickUpdaterCheckJob(rows, [7, 9, 11]), { ok: true, jobId: 7, workSpecId: id1 });
+  const unscheduled = pickUpdaterCheckJob(rows, [9, 11]);
+  assert.equal(unscheduled.ok, false);
+  assert.match(String((unscheduled as { detail: string }).detail), /job 7 is not scheduled in JobScheduler \(scheduled updater jobs: 9,11\)/);
+  assert.match(String((pickUpdaterCheckJob(rows, []) as { detail: string }).detail), /scheduled updater jobs: none/);
+  const dump = [
+    "    JobStatus{6e39991 #u0a137/3 com.android.permissioncontroller/.permission.service.PermissionEventCleanupJobService u=0 s=10137 PERSISTED}",
+    "    JobStatus{1a2b3c4 #u0a121/7 org.lineageos.updater/androidx.work.impl.background.systemjob.SystemJobService u=0 s=10121 TIME=+5h}",
+    "  JOB #u0a121/9: 5d6e7f org.lineageos.updater/androidx.work.impl.background.systemjob.SystemJobService",
+    "  JOB #u0a121/7: 1a2b3c4 org.lineageos.updater/androidx.work.impl.background.systemjob.SystemJobService",
+  ].join("\n");
+  assert.deepEqual(parseSchedulerJobIds(dump), [7, 9]);
+  assert.deepEqual(parseSchedulerJobIds("JobStatus{1 #u0a99/4 org.lineageos.updaterx/.Svc}"), []);
   assert.equal(pickUpdaterCheckJob(rows.filter((r) => r.id !== id1)).ok, false);
   assert.equal(pickUpdaterCheckJob([...rows, { ...rows[0], id: id3.replace("3333", "4444"), jobId: "12" }]).ok, false);
   assert.equal(pickUpdaterCheckJob([]).ok, false);
