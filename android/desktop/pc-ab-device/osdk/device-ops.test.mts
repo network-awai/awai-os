@@ -337,7 +337,7 @@ test("trigger-ota-check picks only the single enqueued periodic UpdatesCheckWork
 
 // ---------------------------------------------------------------------------------------- Comet Q (HID keyboard)
 
-import { COMET_Q, parseEvents, parseWarmSnapshot, type CometBackend } from "./comet.mts";
+import { COMET_Q, H264_SNAPSHOT_ERROR, parseEvents, parseWarmSnapshot, type CometBackend } from "./comet.mts";
 import { mdnsEndpoint, parseWindowState } from "./device-ops.mts";
 
 const fakeComet = (log: string[], hid = true): CometBackend => ({
@@ -528,6 +528,11 @@ test("unlock-device over adb sends no PIN when the screen is not on with the key
 test("parsers: warm-snapshot report (stream client held; frame or the reason there is none)", () => {
   assert.deepEqual(parseWarmSnapshot('noise\n{"warm": true, "frames": [{"file": "a.jpg", "sha256": "ab", "bytes": 9}]}'), { warm: true, sha256: "ab", error: undefined });
   assert.deepEqual(parseWarmSnapshot('{"warm": true, "frames": [{"file": "a.jpg", "error": "UnavailableError: no video signal"}]}'), { warm: true, sha256: undefined, error: "UnavailableError: no video signal" });
+  // 2026-12-19: GL sends H.264 at 1920x1080; the JPEG snapshot fails and the h264-snapshot mode is used instead
+  const h264Error = "SnapshotFormatError: snapshot returned non-JPEG bytes (header 00 00 00 01)";
+  assert.ok(H264_SNAPSHOT_ERROR.test(parseWarmSnapshot(`{"warm": true, "frames": [{"file": "a.jpg", "error": "${h264Error}"}]}`).error ?? ""));
+  assert.ok(!H264_SNAPSHOT_ERROR.test("UnavailableError: no video signal"));
+  assert.deepEqual(parseWarmSnapshot('{"warm": true, "decoder": "ffmpeg-h264", "frames": [{"file": "a.jpg", "sha256": "cd", "bytes": 13683, "h264Bytes": 4662, "accessUnits": 30}], "messages": 31}'), { warm: true, sha256: "cd", error: undefined });
   assert.equal(parseWarmSnapshot("").error, "no warm-snapshot report");
 });
 
