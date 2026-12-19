@@ -28,7 +28,7 @@
 // hash-chained runs.jsonl of record-sign-publish-run / complete-sign-publish-run / record-signed-artifact actions.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createPrivateKey, randomBytes, createPublicKey, sign as edSign, verify as edVerify } from "node:crypto";
-import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -188,6 +188,20 @@ const isAncestor = (sys: Sys, cwd: string, rev: string, of: string) => git(sys, 
 export function bundleChangesOutsidePilotIndex(changed: readonly string[]): string[] {
   const inBundle = (f: string) => f.startsWith("deploy/ota-feed/src/") || f === PATHS.wrangler;
   return changed.filter((f) => inBundle(f) && !(PILOT.files as readonly string[]).includes(f));
+}
+/**
+ * Live probes of Worker routes that a merged Worker code change adds (deploy-feed-worker with workerChange=true).
+ * Each is a GET that writes nothing; the expected status and headers prove the new code serves the route.
+ * AWAI-4332: the boot report endpoint takes only POST, so a GET must get 405 with allow: POST.
+ */
+export const WORKER_PROBES: readonly { path: string; status: number; headers: Record<string, string> }[] = [
+  { path: "/v1/report", status: 405, headers: { allow: "POST", "cache-control": "no-store" } },
+];
+export async function workerProbe(ctx: Ctx, probe: (typeof WORKER_PROBES)[number]) {
+  const url = `https://${PILOT.route}${probe.path}`;
+  const r = await ctx.sys.fetch(url);
+  const matches = r.status === probe.status && Object.entries(probe.headers).every(([k, v]) => (r.headers[k] ?? "").includes(v));
+  return { url, status: r.status, bodySha256: sha256(r.body), matches };
 }
 /** Paths git reports as changed or untracked (porcelain v1). */
 export function dirtyPaths(sys: Sys, cwd: string): string[] {
@@ -866,6 +880,8 @@ export const SPECS: Record<ActionName, Spec> = {
     required: ["build"],
     async gather(ctx, p) {
       const reasons: string[] = [];
+      const workerChange = p.workerChange === "true";
+      if (p.workerChange && !workerChange) reasons.push("worker-change-takes-true");
       git(ctx.sys, ctx.repo, "fetch", "-q", "origin", "main");
       const head = gitOut(ctx.sys, ctx.repo, "rev-parse", "HEAD"), main = gitOut(ctx.sys, ctx.repo, "rev-parse", "origin/main");
       if (!head || head !== main) reasons.push("head-not-merged-origin-main");
@@ -878,14 +894,20 @@ export const SPECS: Record<ActionName, Spec> = {
       else {
         changed = gitOut(ctx.sys, ctx.repo, "diff", "--name-only", `${since}..${head}`, "--", "deploy/ota-feed").split("\n").filter(Boolean);
         const outside = bundleChangesOutsidePilotIndex(changed);
-        if (outside.length) reasons.push(`deploy-changes-outside-pilot-index:${outside.slice(0, 5).join(",")}`);
+        // A merged Worker code change ships only when asked for by name, with the full feed test suite and the
+        // live probes of WORKER_PROBES after the deploy (rolled back automatically when one fails).
+        if (outside.length && !workerChange) reasons.push(`deploy-changes-outside-pilot-index:${outside.slice(0, 5).join(",")}`);
+        if (workerChange && !outside.length) reasons.push("worker-change-without-worker-code-change");
       }
       const cfg = readFileSync(join(ctx.repo, PATHS.wrangler), "utf8");
       if (!new RegExp(`"name":\\s*"${PILOT.worker}"`).test(cfg) || !cfg.includes(`"pattern": "${PILOT.route}"`)) reasons.push("wrangler-config");
       const account = p.account || process.env.CLOUDFLARE_ACCOUNT_ID || PILOT.cloudflareAccount;
       if (account !== PILOT.cloudflareAccount) reasons.push("cloudflare-account-not-owned-feed-account");
       const syntax = ctx.sys.run(process.execPath, ["--check", "deploy/ota-feed/src/worker.js"], { cwd: ctx.repo });
-      const tests = ctx.sys.run(process.execPath, ["--test", "deploy/ota-feed/test/worker.test.js", "deploy/ota-feed/test/fdroid.test.js"], { cwd: ctx.repo, timeoutMs: 300_000 });
+      const suite = workerChange
+        ? readdirSync(join(ctx.repo, "deploy/ota-feed/test")).filter((f) => f.endsWith(".test.js")).sort().map((f) => `deploy/ota-feed/test/${f}`)
+        : ["deploy/ota-feed/test/worker.test.js", "deploy/ota-feed/test/fdroid.test.js"];
+      const tests = ctx.sys.run(process.execPath, ["--test", ...suite], { cwd: ctx.repo, timeoutMs: 300_000 });
       if (syntax.status !== 0) reasons.push("deploy-gate:worker-syntax");
       if (tests.status !== 0) reasons.push("deploy-gate:worker-tests");
       const keys = pilotKeysBetween(ctx.sys, ctx.repo, since, head);
@@ -893,7 +915,7 @@ export const SPECS: Record<ActionName, Spec> = {
       const off = keys.filter((k) => !isPilotKey(k));
       if (off.length) reasons.push(`index-keys-not-pilot:${off.join(",")}`);
       reasons.push(...publishRehearsalReasons(ctx, { builds: [p.build], indexKeys: keys, sha256s: indexSha256s(join(ctx.repo, PILOT.files[0]), keys) }));
-      return { build: p.build, reasons, bound: { head, since, changed, account, keys }, live: {} };
+      return { build: p.build, reasons, bound: { head, since, changed, account, keys, workerChange, suite }, live: {} };
     },
     async execute(ctx, _p, g) {
       const env = { CLOUDFLARE_ACCOUNT_ID: String(g.bound.account) };
@@ -905,10 +927,21 @@ export const SPECS: Record<ActionName, Spec> = {
       const version = /Current Version ID:\s*([0-9a-f-]{36})/.exec(d.stdout)?.[1] ?? "";
       const probes = [];
       for (const key of g.bound.keys as string[]) probes.push(key.startsWith("iso:") ? await feedReadback(ctx, key.slice(4), "iso") : await feedReadback(ctx, key.split("/")[0], key.split("/")[1]));
-      const ok = d.status === 0 && Boolean(version) && probes.every((x) => x.matches);
+      const routeProbes = [];
+      if (g.bound.workerChange === true) for (const probe of WORKER_PROBES) routeProbes.push(await workerProbe(ctx, probe));
+      const ok = d.status === 0 && Boolean(version) && probes.every((x) => x.matches) && routeProbes.every((x) => x.matches);
+      let rolledBack: boolean | undefined;
+      if (!ok && version && g.bound.workerChange === true) {
+        // A Worker code change that fails its probes does not stay live.
+        const rb = wr(["rollback", "--name", PILOT.worker, rollbackVersion, "--message", "deploy-feed-worker probe failed", "-y"]);
+        rolledBack = rb.status === 0;
+      }
       return {
-        ok, summary: ok ? `deployed ${PILOT.worker} version ${version}; ${probes.length} pilot keys read back` : `deploy or readback failed (rollback: wrangler rollback --name ${PILOT.worker} ${rollbackVersion})`,
-        result: { version, rollbackVersion, probes },
+        ok,
+        summary: ok ? `deployed ${PILOT.worker} version ${version}; ${probes.length} pilot keys and ${routeProbes.length} routes read back`
+          : rolledBack === true ? `deploy or readback failed; rolled back to ${rollbackVersion}`
+          : `deploy or readback failed (rollback: wrangler rollback --name ${PILOT.worker} ${rollbackVersion})`,
+        result: { version, rollbackVersion, probes, routeProbes, ...(rolledBack === undefined ? {} : { rolledBack }) },
       };
     },
   },

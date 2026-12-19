@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
-  Audit, DELEGATED_KEYS, bootGateReasons, fleetBootObservations, unshippableReasons, isPilotKey, isRehearsalBuild, PATHS, REHEARSAL, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus,
+  Audit, DELEGATED_KEYS, bootGateReasons, fleetBootObservations, unshippableReasons, WORKER_PROBES, workerProbe, isPilotKey, isRehearsalBuild, PATHS, REHEARSAL, REPO_ROOT, SPECS, SIGN_PUBLISH_ACTIONS, diffKeys, execute, ledgerStatus,
   parseFlags, parseVbmeta, pilotAssetUrl, readLedger, realSys, validate, wholeFileDigest, type Sys,
 } from "./sign-publish.mts";
 import { flagsFromHelp } from "./script-actions.mts";
@@ -478,4 +478,28 @@ test("unshippable builds: 1796450140 to 1796450142 get no manifest, asset or off
   assert.deepEqual(unshippableReasons("1796450138"), []);
   assert.deepEqual(unshippableReasons("1796450143"), []);
   assert.deepEqual(unshippableReasons(undefined), []);
+});
+
+test("deploy-feed-worker: a Worker code change ships only with workerChange=true, the full suite and route probes (AWAI-4332)", async () => {
+  const ctx = { sys: fakeSys(), audit: new Audit(tmp()), repo: REPO_ROOT };
+  // bf548549 is the last deploy before the boot report Worker code (src/report.js, worker.js, wrangler.jsonc).
+  const since = "bf548549e53023d120c6bcd53ec22cb24b2d790b";
+  const plain = await validate(ctx, "deploy-feed-worker", { build: "1796450143", since });
+  assert.ok(plain.reasons.some((r) => r.startsWith("deploy-changes-outside-pilot-index:")), plain.reasons.join());
+  const code = await validate(ctx, "deploy-feed-worker", { build: "1796450143", since, workerChange: "true" });
+  assert.ok(!code.reasons.some((r) => r.startsWith("deploy-changes-outside-pilot-index:")), code.reasons.join());
+  assert.ok(!code.reasons.includes("deploy-gate:worker-tests"), code.reasons.join());
+  assert.ok((code.facts.suite as string[]).includes("deploy/ota-feed/test/report.test.js"));
+  const bad = await validate(ctx, "deploy-feed-worker", { build: "1796450143", since, workerChange: "yes" });
+  assert.ok(bad.reasons.includes("worker-change-takes-true"));
+});
+
+test("workerProbe: the boot report route must answer a GET with 405 and allow: POST", async () => {
+  const probe = WORKER_PROBES[0];
+  assert.equal(probe.path, "/v1/report");
+  const live = { sys: { ...fakeSys(), async fetch() { return { status: 405, headers: { allow: "POST", "cache-control": "no-store" }, body: "{}" }; } } } as never;
+  assert.equal((await workerProbe(live, probe)).matches, true);
+  const old = { sys: { ...fakeSys(), async fetch() { return { status: 404, headers: { "cache-control": "no-store" }, body: "" }; } } } as never;
+  assert.equal((await workerProbe(old, probe)).matches, false);
+  assert.equal((await workerProbe(live, probe)).url, "https://ota.awai.network/v1/report");
 });
