@@ -1,5 +1,6 @@
 package network.awai.home;
 
+import network.awai.platform.SessionPublishers;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
@@ -24,11 +25,11 @@ public final class ManimaniRoute {
         this.store = store;
     }
 
-    private static String component(PackageManager pm, String home, String pkg, String activity, String permission) {
+    private static String component(Context context, PackageManager pm, String pkg, String activity, String permission) {
         try {
             ApplicationInfo a = pm.getApplicationInfo(pkg, PackageManager.MATCH_DISABLED_COMPONENTS);
             if (!a.enabled || (a.flags & ApplicationInfo.FLAG_SUSPENDED) != 0) return "disabled";
-            if (pm.checkSignatures(home, pkg) != PackageManager.SIGNATURE_MATCH) return "untrusted";
+            if (!SessionPublishers.trusted(context, pkg)) return "untrusted";
             if (activity == null) return pm.getLaunchIntentForPackage(pkg) == null ? "unavailable" : "available";
             ComponentName name = new ComponentName(pkg, pkg + "." + activity);
             ActivityInfo target;
@@ -45,7 +46,8 @@ public final class ManimaniRoute {
     private static String permission(PackageManager pm) {
         try {
             PermissionInfo p = pm.getPermissionInfo(INFERENCE, 0);
-            if (!ENGINE.equals(p.packageName) || p.getProtection() != PermissionInfo.PROTECTION_SIGNATURE
+            if (pm.checkSignatures(APP, ENGINE) != PackageManager.SIGNATURE_MATCH
+                    || !ENGINE.equals(p.packageName) || p.getProtection() != PermissionInfo.PROTECTION_SIGNATURE
                     || p.getProtectionFlags() != 0) return "untrusted";
             return pm.checkPermission(INFERENCE, APP) == PackageManager.PERMISSION_GRANTED ? "granted" : "denied";
         } catch (PackageManager.NameNotFoundException missing) { return "denied"; }
@@ -54,11 +56,10 @@ public final class ManimaniRoute {
 
     public static ManimaniRoute inspect(Context context) {
         PackageManager pm = context.getPackageManager();
-        String home = context.getPackageName();
-        String app = component(pm, home, APP, "ManimaniTurnActivity", null);
-        String engine = component(pm, home, ENGINE, "InferenceRequestActivity", INFERENCE);
+        String app = component(context, pm, APP, "ManimaniTurnActivity", null);
+        String engine = component(context, pm, ENGINE, "InferenceRequestActivity", INFERENCE);
         String grant = "available".equals(app) && "available".equals(engine) ? permission(pm) : "unknown";
-        return new ManimaniRoute(app, engine, grant, component(pm, home, "network.awai.store", null, null));
+        return new ManimaniRoute(app, engine, grant, component(context, pm, "network.awai.store", null, null));
     }
 
     public boolean requestable() {

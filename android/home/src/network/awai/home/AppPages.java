@@ -1,5 +1,6 @@
 package network.awai.home;
 
+import network.awai.platform.SessionPublishers;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
@@ -37,7 +38,9 @@ public final class AppPages {
             return p != null && p.enabled && p.exported && p.applicationInfo.enabled
                 && (p.applicationInfo.flags & android.content.pm.ApplicationInfo.FLAG_SUSPENDED) == 0 && name.equals(p.packageName)
                 && pm.getLaunchIntentForPackage(name) != null
-                && pm.checkSignatures(context.getPackageName(), name) == PackageManager.SIGNATURE_MATCH;
+                && (".mcp.screen".equals(suffix) && "network.awai.store".equals(name)
+                    ? SessionPublishers.trusted(context, name)
+                    : pm.checkSignatures(context.getPackageName(), name) == PackageManager.SIGNATURE_MATCH);
         } catch (RuntimeException e) { return false; }
     }
 

@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.ContentProvider;
 import android.content.ContentValues;
-import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
@@ -47,8 +46,7 @@ public class ScreenProvider extends ContentProvider {
 
     @Override public Bundle call(String method, String request, Bundle extras) {
         String caller = getCallingPackage();
-        if (!homePackage().equals(caller) || getContext().getPackageManager().checkSignatures(
-                caller, getContext().getPackageName()) != PackageManager.SIGNATURE_MATCH
+        if (!homePackage().equals(caller) || !SessionPublishers.trusted(getContext(), caller)
             || !"mcp".equals(method) || request == null || request.length() > 1024
             || Looper.myLooper() == Looper.getMainLooper() || !busy.compareAndSet(false, true)) return null;
         CompletableFuture<int[]> readback = new CompletableFuture<>();

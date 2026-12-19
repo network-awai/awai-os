@@ -16,7 +16,8 @@ public final class ManimaniTurnActivity extends Activity {
     private String pending;
 
     private boolean trusted(String name) {
-        return getPackageManager().checkSignatures(getPackageName(), name) == PackageManager.SIGNATURE_MATCH;
+        return SessionPublishers.trusted(this, name)
+            && (!MODEL.equals(name) || getPackageManager().checkSignatures(getPackageName(), MODEL) == PackageManager.SIGNATURE_MATCH);
     }
 
     @Override protected void onCreate(Bundle state) {
@@ -30,7 +31,8 @@ public final class ManimaniTurnActivity extends Activity {
                 !"network.itonami.app".equals(getPackageName()) || state != null) { finish(); return; }
             PermissionInfo permission = getPackageManager().getPermissionInfo("network.awai.permission.LOCAL_INFERENCE", 0);
             if (!MODEL.equals(permission.packageName) ||
-                (permission.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE) != PermissionInfo.PROTECTION_SIGNATURE) {
+                permission.protectionLevel != PermissionInfo.PROTECTION_SIGNATURE ||
+                checkSelfPermission("network.awai.permission.LOCAL_INFERENCE") != PackageManager.PERMISSION_GRANTED) {
                 finish(); return;
             }
             Intent in = getIntent();
@@ -50,7 +52,8 @@ public final class ManimaniTurnActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         try {
-            if (request != GENERATE || result != RESULT_OK || pending == null || data == null || !trusted(MODEL)) return;
+            if (request != GENERATE || result != RESULT_OK || pending == null || data == null
+                || !trusted("network.awai.home") || !trusted(MODEL)) return;
             String answer = data.getStringExtra("text");
             int tokens = data.getIntExtra("outputTokens",-1);
             if (!pending.equals(data.getStringExtra("requestId")) || tokens < 0 || tokens > 256 ||

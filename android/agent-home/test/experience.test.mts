@@ -116,3 +116,31 @@ test("Home route agrees with Android package inspection and records no inference
   assert.equal(readiness.display.fixture,"pass");
   assert.equal(readiness.display.product,"unknown");
 });
+
+import {readFileSync} from "node:fs";
+import {checkSessionPublishers, publishers, javaSource} from "../design/session-publishers.mts";
+test("native trust tables match the role model across the Home, Store and Itonami projects", () => {
+  for (const [path, namespace] of [
+    ["android/shared/src/network/awai/platform", "network.awai.platform"],
+    ["apps/itonami/src-tauri/gen/android/app/src/main/java/network/itonami/app", "network.itonami.app"]
+  ] as const) {
+    const file = new URL("../../../" + path + "/SessionPublishers.java", import.meta.url);
+    assert.equal(readFileSync(file, "utf8"), javaSource(namespace));
+  }
+});
+test("the session APK lock requires three distinct publisher roles and four exact package IDs", () => {
+  const [home, ...apps] = Object.values(publishers).map(([id, pkg, signerSha256]) => ({id, package:pkg, signerSha256}));
+  const lock = {schema:"awai.desktop.standard-apps.v1", home, apps};
+  assert.equal(checkSessionPublishers(lock), true);
+  assert.equal(checkSessionPublishers({...lock, schema:"unknown"}), false);
+  assert.equal(checkSessionPublishers({...lock, home:apps[0], apps:[home, ...apps.slice(1)]}), false);
+  for (const entry of [home, ...apps]) {
+    const bad = {...entry, signerSha256:"0".repeat(64)};
+    assert.equal(checkSessionPublishers({...lock, apps:[...apps, bad]}), false);
+    assert.equal(checkSessionPublishers({...lock, apps:[...apps, {...bad, id:"other"}]}), false);
+    assert.equal(checkSessionPublishers({...lock, home:entry === home ? bad : home,
+      apps:apps.map(app => app === entry ? bad : app)}), false);
+  }
+  assert.equal(checkSessionPublishers({...lock, apps:apps.slice(1)}), false);
+  assert.equal(checkSessionPublishers({...lock, apps:apps.map(a => ({...a, signerSha256:home.signerSha256}))}), false);
+});
