@@ -1472,3 +1472,110 @@ test("memo navigation refuses missing or inconsistent origins and leaves selecti
   assert.equal(s.selected,file.resourceId);
   assert.equal(s.steps.length,count);
 });
+
+import {discover,toolCatalog} from "../src/app-tools.ts";
+import {proposeTool,requestDirectRead} from "../src/session.ts";
+import {HomeToolProposal} from "../src/ontology.ts";
+
+test("app RPC and OSDK list the same signature-gated operations without implied screen access",async()=>{
+  const reader={appId:"a.reader",label:"資料"}, plain={appId:"a.plain",label:"資料"};
+  const list=[reader,plain,{appId:"a.off",label:"停止",paused:"true"},{appId:"network.awai.home",label:"Home"}];
+  const calls:string[]=[];
+  const appSupport=discover(list,{
+    supports(id){calls.push(id);if (id===plain.appId) throw Error("refused");return true;},
+    supportsScreen(id){return id===reader.appId;}
+  });
+  assert.deepEqual(calls,["a.reader","a.plain"]);
+  const session=create("one");
+  const listing=launcherRpc(session,list,{jsonrpc:"2.0",id:1,method:"tools/list"},appSupport);
+  assert.ok("result" in listing && listing.result.tools);
+  const expected=["open.a.reader","read_pages.a.reader","scroll_down.a.reader","scroll_up.a.reader","open.a.plain"];
+  assert.deepEqual(listing.result.tools.map(t=>t.name),expected);
+  const snapshot={apps:list.map(a=>({id:a.appId,label:a.label,paused:"paused" in a}))};
+  const osdk=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,
+    new HomeEngine(snapshot,[session],{appSupport}).fetch);
+  const result=(await osdk(HomeAppTool).fetchPage()).data;
+  assert.deepEqual(result.map(r=>r.name),expected);
+  assert.deepEqual(result.map(r=>r.effect),["open","read","write","write","open"]);
+  const read=listing.result.tools[1];
+  const resource=launcherRpc(session,list,{jsonrpc:"2.0",id:2,method:"resources/read",
+    params:{uri:read._meta.ui.resourceUri}},appSupport);
+  assert.ok("result" in resource && resource.result.contents);
+  assert.match(resource.result.contents[0].text,/起動せず/);
+  assert.equal(toolCatalog([reader,reader],appSupport).length,0);
+  assert.equal(toolCatalog([reader],{pages:appSupport.pages,screen:new Set()}).length,2);
+  assert.equal(session.steps.length,0);
+});
+test("local app tool calls reject undeclared operations, malformed arguments and stale support",()=>{
+  const s=create("a"),app=apps[0],support=discover(apps,{supports:()=>true});
+  const call=(name:string,args:unknown)=>launcherRpc(s,apps,{jsonrpc:"2.0",id:42,method:"tools/call",
+    params:{name:name+"."+app.appId,arguments:args}},support);
+  for(const args of [null,false,0,[],1,"",{url:"private"}]) assert.ok("error" in call("read_pages",args));
+  for(const name of ["scroll_up","send","read","write","delete"]) assert.ok("error" in call(name,{}));
+  assert.ok("result" in call("read_pages",{}));
+  assert.equal(proposeTool(s,create("other"),apps,support,app,"read_pages"),false);
+  assert.equal(proposeTool(s,s,apps,discover(apps),app,"read_pages"),false);
+  assert.equal(proposeTool(s,s,apps,support,app,"scroll_up"),false);
+  assert.equal(proposeTool(s,s,apps,support,app,"open" as never),false);
+  assert.equal(s.steps.length,0);
+});
+test("direct tools cannot authorize launches, duplicate reads or cross-session replies",async()=>{
+  const s=create("direct"),other=create("b"), app=apps[0], target=app.appId;
+  const support=discover(apps,{supports:()=>true,supportsScreen:()=>true});
+  const start=()=>{
+    assert.equal(proposeTool(s,s,apps,support,app,"read_pages"),true);
+    assert.equal(proposeTool(s,s,apps,support,app,"scroll_down"),false);
+    return s.steps.at(-1)!.stepId;
+  };
+  const approve=(id:string)=>requestDirectRead(s,s,id,target,apps,support.pages);
+  const first=start();
+  assert.equal(answer(s,first,true,apps,()=>assert.fail()),false);
+  assert.equal(requestLaunch(s,s,first,apps),undefined);
+  assert.equal(requestDirectRead(s,other,first,target,apps,support.pages),undefined);
+  assert.equal(requestDirectRead(s,s,first,"wrong",apps,support.pages),undefined);
+  assert.ok(answer(s,first,false,apps,()=>assert.fail()));
+  assert.equal(approve(first),undefined);
+  assert.equal(requestDirectRead(s,s,start(),target,apps,new Set()),undefined);
+  const data=JSON.stringify({uri:"ui://"+target+"/pages",pages:[{title:"one",body:"local only"}]});
+  assert.equal(approve(start())!(data,other,apps),false);
+  assert.equal(approve(start())!(data,s,[]),false);
+  assert.equal(s.assets.length,0);
+  const id=start(),finish=approve(id)!;
+  assert.equal(approve(id),undefined);
+  assert.ok(finish(data,s,apps));
+  assert.equal(finish(data,s,apps),false);
+  assert.equal(s.assets.length,1);
+  assert.equal(s.assets[0].kind,"browser");
+  assert.ok(proposeTool(s,s,apps,support,app,"scroll_up"));
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,
+    new HomeEngine({},[s,other]).fetch);
+  const rows=(await client(HomeToolProposal).fetchPage()).data;
+  assert.ok(rows.every(r=>r.sessionId==="direct"));
+  assert.equal(rows.at(-1)?.toolId,"scroll_up."+target);
+  assert.equal(rows.at(-2)?.toolId,"read_pages."+target);
+  assert.equal(rows.at(-2)?.state,"read-requested");
+  assert.doesNotMatch(JSON.stringify(rows),/local only|toolLabel/);
+});
+
+import {askTools} from "../src/session.ts";
+test("tool questions answer from the current chat and exact reads cannot launch or guess a duplicate label",()=>{
+  const s=create("a"),a={appId:"a.reader",label:"資料"},b={appId:"b.reader",label:"資料"},c={appId:"a.find",label:"検索"};
+  const list=[a,b,c],support=discover(list,{supports:id=>id===a.appId});
+  const submit=(text:string)=>askTools(s,s,text,list,support);
+  assert.ok(!askTools(s,create("b"),"資料のページを読んで",list,support));
+  assert.ok(!submit("資料のページを読んで、連絡して"));
+  assert.ok(!submit("資料のページを読まないで"));
+  assert.ok(submit("会話で読めるアプリは？"));
+  assert.match(s.turns.at(-1)!.text,/1件.*資料/);
+  assert.equal(s.assets.at(-1)?.source,"awai://apps/a.reader");
+  assert.ok(submit("スクロールできるアプリは？"));
+  assert.match(s.turns.at(-1)!.text,/対応したアプリはありません/);
+  assert.ok(submit("資料 のページを読んで"));
+  assert.match(s.turns.at(-1)!.text,/同じ名前/);
+  assert.ok(submit("検索 のページを読んで"));
+  assert.match(s.turns.at(-1)!.text,/起動していません/);
+  assert.equal(s.steps.length,1);
+  assert.ok(submit("a.reader のページを読んで"));
+  assert.equal(s.steps.at(-1)?.operation,"page-request");
+  assert.ok(!s.steps.some(r=>r.operation==="launch" || r.operation==="read-pages"));
+});

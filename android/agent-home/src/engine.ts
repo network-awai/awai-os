@@ -6,7 +6,8 @@ import {sites} from "./web.ts";
 // snapshot passed in; the engine never makes a network request, and any URL outside its own origin or
 // ontology fails closed. It is read-only: Home's actions are host operations (launch an app, open the
 // store), not ontology edits.
-import { appsFor, toolName, type Session, type Providers, project } from "./session.ts";
+import {toolCatalog,type AppSupport} from "./app-tools.ts";
+import { type Session, type Providers, project } from "./session.ts";
 import ontologyBundle from "../session-ontology.json" with { type: "json" };
 
 export const HOME_OSDK_URL = "https://awai-home.invalid";
@@ -52,7 +53,7 @@ export const HOME_SNAPSHOT_FIELDS = [
  * AWAI-4358 (D9): identity of the snapshot for Home's OSDK client. Only the fields Home reads count, so a host
  * refresh that only adds a transient field (a launch-failure `message`) keeps the client and the loaded objects.
  */
-export function homeSnapshotKey(s: HostSnapshot & Record<string, unknown>): string {
+export function homeSnapshotKey<T extends HostSnapshot>(s: T): string {
   return JSON.stringify(HOME_SNAPSHOT_FIELDS.map((k) => [k, s[k] ?? null]));
 }
 
@@ -61,14 +62,19 @@ type Rows = Record<string, Row[]>;
 
 const tri = (v: unknown): string => (v === true ? "true" : v === false ? "false" : "unknown");
 
+export function snapshotApps(s:HostSnapshot) {
+  return (Array.isArray(s.apps)?s.apps:[]).filter(a=>typeof a?.label==="string")
+    .map(a=>({appId:a.id,label:a.label,paused:tri(a.paused)}));
+}
+
 /** Maps a host snapshot to rows per object type. Missing host values become "unknown". */
-export function rowsFromSnapshot(s: HostSnapshot): Rows {
+export function rowsFromSnapshot(s: HostSnapshot,support?:AppSupport): Rows {
   const apps = Array.isArray(s.apps) ? s.apps : [];
   const installed = new Set(apps.map((a) => a.id));
   const agentApps = new Set<string>(KNOWN_AGENTS.map((a) => a.appId));
   return {
     HomeWebSource: sites.map(s=>({...s,consent:"each-operation"})),
-    HomeAppTool: appsFor(apps.filter(a=>typeof a?.label==="string").map(a=>({appId:a.id,label:a.label,paused:tri(a.paused)}))).map(a=>({toolId:toolName(a),appId:a.appId,name:toolName(a),effect:"open",asksUser:"true"})),
+    HomeAppTool: toolCatalog(snapshotApps(s),support).map(t=>t.row),
     HomePage: ["itonami","manimani","classic","chat","apps"].map((pageId,i)=>({
       pageId,layout:i<3?"compact":"expanded",position:i%3,title:["営","会話","アプリ","会話","アプリ"][i],
       isDefault:tri(i===1||i===3),providerAppId:i===1||i===3?"network.itonami.app":HOME_PACKAGE,
@@ -173,7 +179,7 @@ export class HomeEngine {
   #rows: Rows;
   constructor(snapshot: HostSnapshot, sessions: Session[] = [], ports: Providers = {}, saved: import("./snapshot.ts").SavedEntry[] = [],
     watches: ReturnType<typeof import("./watch.ts").watchRow>[] = []) {
-    this.#rows = { ...rowsFromSnapshot(snapshot), ...project(sessions, ports),
+    this.#rows = { ...rowsFromSnapshot(snapshot,ports.appSupport), ...project(sessions, ports),
       HomeLauncherWatch: watches.map(({watchId,savedId,status,checkedAt,scope,pendingChanges,eventMode,reportSource})=>
         ({watchId,savedId,status,checkedAt,scope,pendingChanges,eventMode,reportSource})),
       HomeSavedSession: saved.map(({savedId, revision, title, savedAt, tabCount, updateState}) =>

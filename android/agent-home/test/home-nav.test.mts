@@ -135,7 +135,11 @@ test("the clock follows the Android 12/24-hour setting and redraws on a time cha
   assert.match(home, /formatClock\(now, t\.locale, is24Hour\)/);
   assert.match(home, /window\.addEventListener\("awai:time", changed\)/);
   const host = fs.readFileSync(new URL("../../shared/src/network/awai/platform/HostActivity.java", import.meta.url), "utf8");
-  assert.match(host, /o\.put\("is24Hour",android\.text\.format\.DateFormat\.is24HourFormat\(HostActivity\.this\)\)/);
+  const adapter = fs.readFileSync(new URL("../../shared/src/network/awai/platform/HomeObjects.java", import.meta.url), "utf8");
+  assert.match(adapter, /\.is24Hour\(tri\(s\.get\("is24Hour"\)\)\)/);
+  assert.match(adapter, /putTri\(m, "is24Hour", d\.is24Hour\(\)\.orElse\("unknown"\)\)/);
+  assert.match(host, /HomeObjects\.deviceWire\(HomeObjects\.device\(device\)\)\.entrySet\(\)\)o\.put\(f\.getKey\(\),f\.getValue\(\)\)/);
+  assert.match(host, /device\.put\("is24Hour",android\.text\.format\.DateFormat\.is24HourFormat\(HostActivity\.this\)\)/);
   assert.match(host, /Intent\.ACTION_TIMEZONE_CHANGED\);tf\.addAction\(Intent\.ACTION_TIME_CHANGED\)/);
   assert.match(host, /new Event\('awai:time'\)/);
 });

@@ -397,3 +397,15 @@ test("a resident package-event capture does not promote periodic or product acce
   assert.notEqual(packageEvents.revision,proactive.revision);
   assert.deepEqual(packageEvents.scenario.evidence.filter(r=>r.kind==="reference").map(r=>r.product),["Codex","Orca"]);
 });
+
+import {appToolsReport,assessDiscovery} from "../design/experience-app-tools.mts";
+test("inventory alone cannot pass provider discovery or prove a competing product's session result",()=>{
+  const {scenario,observed}=appToolsReport;
+  assert.equal(scenario.fixture,"pass");
+  assert.equal(scenario.product,"unknown");
+  assert.deepEqual(scenario.evidence.filter(r=>r.kind==="reference").map(r=>r.product),["Codex","Orca"]);
+  assert.equal(assessDiscovery({eligible:14,readable:observed.readable}),"blocked");
+  for(const change of [{cancelledPageCount:1},{unsupportedLaunched:true},{readable:["wrong"]},
+    {confirmed:false},{returnedBy:"wrong"},{pageCount:0},{pageCount:13}])
+    assert.equal(assessDiscovery({...observed,...change}),"fail");
+});

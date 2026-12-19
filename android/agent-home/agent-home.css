@@ -387,3 +387,8 @@
 .ms .ms-follow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ms .ms-follow b{flex:none}
 .ms .ms-follow+.ms-tabs{display:none}
+
+.ms .ms-tool-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ms .ms-tool-actions small{flex-basis:100%;margin-top:8px}
+.ms .ms-tool-actions button{color:var(--blue);background:var(--tint);min-height:44px;padding:10px 14px}
+.ms .ms-tool-actions button:disabled{opacity:.55}

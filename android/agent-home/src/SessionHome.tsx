@@ -14,11 +14,12 @@ import { applyPlan, beginPlan, preparePlan } from "./manimani.ts";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo, type TouchEvent } from "react";
 import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
+import {appToolLabels, type ProviderTool} from "./app-tools.ts";
 import { AgentHome, type HomeActions } from "./AgentHome.tsx";
 import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID, type HostSnapshot } from "./engine.ts";
 import { HomeWebSource, HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeSessionCapability, HomeAgendaEvent } from "./ontology.ts";
 import {
-  browserTarget, matchesBrowser, requestDocument, requestPageNote, leavePageNotes, requestLaunch, blockedApp, readAfterBlock, create,
+  askTools, proposeTool, requestDirectRead, browserTarget, matchesBrowser, requestDocument, requestPageNote, leavePageNotes, requestLaunch, blockedApp, readAfterBlock, create,
   answer,
   ask, changeQuestion,
   appsFor,
@@ -157,6 +158,7 @@ const states: Record<string, string> = {
 };
 const ops: Record<string, string> = {
   "page-note": "指定ページのメモ作成",
+  "page-request": "ページの読み込みを確認",
   "read-pages": "アプリから読み込み",
   web:"Web 文書の取得",
   observe: "アプリと予定の確認",
@@ -170,8 +172,8 @@ const ops: Record<string, string> = {
   close: "パネルを閉じる",
 };
 export function SessionHome({ actions, snapshot }: { actions: HomeActions; snapshot: HostSnapshot }) {
-  const query = useOsdkObjects(HomeApp),
-    tools = useOsdkObjects(HomeAppTool),
+  const query = useOsdkObjects(HomeApp,{pageSize:1024}),
+    tools = useOsdkObjects(HomeAppTool,{pageSize:4096}),
     sites = row(useOsdkObjects(HomeWebSource)),
     pages = row(useOsdkObjects(HomePage));
   const events = useOsdkObjects(HomeAgendaEvent);
@@ -180,7 +182,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const agenda = schedule.map(describeEvent);
   const liveSchedule = useRef<typeof schedule | undefined>(undefined);
   liveSchedule.current = events.error || events.data === undefined ? undefined : schedule;
-  const permitted = new Set(row(tools).map((a) => a.appId));
+  const catalog = row(tools);
+  const permitted = new Set(catalog.filter(t=>t.name==="open."+t.appId).map(t=>t.appId));
   const apps = appsFor((row(query) as App[]).filter((a) => permitted.has(a.appId)));
   const [rev, render] = useState(0),
     [menu, setMenu] = useState(false),
@@ -241,10 +244,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   latestApps.current = apps;
   const [busy, setBusy] = useState(false);
   const pagesPort = window.AwaiAppPages;
-  const pageApps = useMemo(() => new Set(apps.filter(a => pagesPort?.supports(a.appId)).map(a => a.appId)),
-    [pagesPort, query.data, tools.data]);
-  const screenApps = useMemo(() => new Set(apps.filter(a => pagesPort?.supportsScreen?.(a.appId)).map(a => a.appId)),
-    [pagesPort, query.data, tools.data]);
+  const pageApps = new Set(catalog.filter(t=>t.name==="read_pages."+t.appId).map(t=>t.appId));
+  const screenApps = new Set(catalog.filter(t=>t.name==="scroll_down."+t.appId).map(t=>t.appId));
+  function suggest(app:App, operation:ProviderTool) {
+    if (busy || !proposeTool(s,book.items[0],apps,{pages:pageApps,screen:screenApps},app,operation)) return;
+    if (matchMedia("(max-width:1199px)").matches) s.selected=undefined;
+    setLog(false);
+    refresh();
+  }
   function scrollOnce(stepId:string, target:string, tool:string) {
     if (!pagesPort || busy || !screenApps.has(target)) return;
     const resolve = requestScroll(s, stepId, latestApps.current, book.items[0]);
@@ -287,9 +294,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     window.addEventListener("awai-launch-change",refresh);
     return ()=>window.removeEventListener("awai-launch-change",refresh);
   },[]);
-  function readPages(stepId: string, target: string, mode:"launch"|"blocked"|"note"="launch") {
+  function readPages(stepId: string, target: string, mode:"launch"|"blocked"|"note"|"direct"="launch") {
     if (!pagesPort || busy || !pageApps.has(target) || book.items[0]!==s) return;
     const resolve = mode==="note" ? requestPageNote(s,book.items[0],stepId,target,latestApps.current)
+      : mode==="direct" ? requestDirectRead(s,book.items[0],stepId,target,latestApps.current,pageApps)
       : mode==="blocked" ? readAfterBlock(s,book.items[0],stepId,target,latestApps.current)
       : requestPages(s, stepId, latestApps.current);
     if (!resolve) { refresh(); return; }
@@ -442,7 +450,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (n !== s.turns.length) refresh();
     }
   }, [signature]);
-  const pending = s.steps.filter((r) => r.state === "pending" && (r.operation === "launch" || r.note || isScroll(r)));
+  const pending = s.steps.filter((r) => r.state === "pending" && (r.operation === "launch" || r.operation === "page-request" || r.note || isScroll(r)));
   const reportId = monitoring.watch && monitoring.watch.report?.reportId;
   // The Android host detaches and reattaches the same React tree on resume.
   // Restore only this thread's scroll box. A new turn still reveals its confirmation.
@@ -663,7 +671,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       </aside>
       {page === "apps" ? (
         <div className="ms-apps">
-          <AgentHome actions={actions} pcHint={!!snapshot.isPC} />
+          <AgentHome actions={actions} pcHint={Boolean(snapshot.isPC)}
+            is24HourHint={snapshot.is24Hour===undefined ? undefined : String(snapshot.is24Hour)} />
         </div>
       ) : (
         <main>
@@ -795,6 +804,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <button type="button" className="ms-read-note" disabled={busy || !pageApps.has(r.target)}
                         onClick={()=>readPages(r.stepId,r.target,"note")}>読み取ってメモを作る</button>
                     </div>
+                  ) : r.operation==="page-request" ? (
+                    <div key={r.stepId} className="ms-confirm">
+                      <strong>{r.toolLabel} のページを読みますか？</strong>
+                      <p>{r.target} を起動せずに、この会話だけに読み込みます。会話の内容は渡しません。</p>
+                      <button type="button" onClick={()=>{answer(s,r.stepId,false,apps,actions.launch);refresh();}}>やめる</button>
+                      <button type="button" disabled={busy || !pageApps.has(r.target)}
+                        onClick={()=>readPages(r.stepId,r.target,"direct")}>今回だけ読み込む</button>
+                    </div>
                   ) : isScroll(r) ? (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{apps.find(a => a.appId === r.target)?.label} を{r.operation === "scroll_down" ? "下" : "上"}にスクロールしますか？</strong>
@@ -880,6 +897,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       beginPlan(s,draft);
                       native("context",payload.prompt,payload);
                       setAttached([]);
+                      setDraft("");
+                      setLog(false);
+                      refresh();
+                      return;
+                    }
+                    if (askTools(s,book.items[0],draft,apps,{pages:pageApps,screen:screenApps})) {
+                      if (matchMedia("(max-width:1199px)").matches && s.steps.at(-1)?.operation==="page-request")
+                        s.selected=undefined;
                       setDraft("");
                       setLog(false);
                       refresh();
@@ -1030,6 +1055,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                                   <span>
                                     {a.label}
                                     <small>{a.appId}</small>
+                                    <small>{["起動",pageApps.has(a.appId) && "読取",screenApps.has(a.appId) && "スクロール"].filter(Boolean).join(" · ")}</small>
                                   </span>
                                   ›
                                 </button>
@@ -1037,14 +1063,21 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                             ) : (
                               <>
                                 <pre>{asset.body}</pre>
-                                <button
-                                  onClick={() => {
-                                    const a = apps.find((a) => asset.source === "awai://apps/" + a.appId);
-                                    if (a) send(a.label + " を開いて", a);
-                                  }}
-                                >
-                                  起動を依頼
-                                </button>
+                                {apps.filter(a=>asset.source==="awai://apps/"+a.appId).map(a=>(
+                                  <div key={a.appId} className="ms-tool-actions" role="group" aria-label={a.label+" の操作"}>
+                                    {pageApps.has(a.appId) && <button type="button" disabled={busy || !!pending.length}
+                                      onClick={()=>suggest(a,"read_pages")}>会話で読む</button>}
+                                    <button type="button" disabled={busy || !!pending.length}
+                                      onClick={()=>send(a.label+" を開いて",a)}>起動を依頼</button>
+                                    {screenApps.has(a.appId) && <>
+                                      <small>画面に表示中の一覧を操作できます。</small>
+                                      {(["scroll_up","scroll_down"] as const).map(op=>
+                                        <button type="button" key={op} disabled={busy || !!pending.length}
+                                          onClick={()=>suggest(a,op)}>{appToolLabels[op]}</button>)}
+                                    </>}
+                                  </div>
+                                ))}
+                                {!apps.some(a=>asset.source==="awai://apps/"+a.appId) && <small>現在このアプリは利用できません。</small>}
                               </>
                             )}
                           </>

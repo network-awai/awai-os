@@ -13,6 +13,17 @@ export const session = defineObject({
   titlePropertyApiName: "title",
   properties: { sessionId: string, botId: string, title: string, state: string, lifetime: string, savedId: { type: "string", nullable: true } },
 });
+export const toolProposal = defineObject({
+  apiName:"HomeToolProposal",displayName:"App tool proposal",pluralDisplayName:"App tool proposals",
+  primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"toolId",
+  description:"One provider operation proposed from the session's HomeAppTool catalog. A read proposal cannot launch. A request alone proves neither a delivered page nor a moved screen.",
+  properties:{stepId:string,sessionId:string,appId:string,toolId:string,state:string}
+});
+export const toolProposals=defineLink({
+  apiName:"session-tool-proposals",
+  one:{object:session,metadata:{apiName:"toolProposals"}},
+  toMany:{object:toolProposal,metadata:{apiName:"conversation"}},manyForeignKeyProperty:"sessionId"
+});
 export const resource = defineObject({
   apiName: "HomeSessionResource",
   displayName: "Session Resource",

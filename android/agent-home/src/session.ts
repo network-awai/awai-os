@@ -18,6 +18,7 @@ export type Asset = {
 };
 type ScreenEffect = {stepId:string; sessionId:string; target:string; tool:string; before:string; after:string; height:string};
 type Request = {
+  toolLabel?:string;
   note?: {page:number; label:string; selected?:string; browser?:string; file?:string};
   inference?: InferenceResult;
   expiresAt?: number;
@@ -63,65 +64,9 @@ export const create = (id: string, botId = "manimani"): Session => ({
   watching: true,
   changes: [],
 });
-export const appsFor = (apps: App[]) =>
-  apps.filter(
-    (a) =>
-      /^[A-Za-z][\w]*(\.[A-Za-z][\w]*)+$/.test(a.appId) && a.appId !== "network.awai.home" && a.paused !== "true"
-  );
-export const toolName = (app: App) => "open." + app.appId;
-const uri = "ui://awai.local/launcher/app.html";
-// JSON-RPC subset for the built-in APK launcher adapter. ui:// contains only a local
-// description. No third-party code or bridge is loaded into the privileged Home WebView.
-export function launcherRpc(
-  s: Session,
-  apps: App[],
-  req: { jsonrpc: string; id: number; method: string; params?: { name?: string; uri?: string } }
-) {
-  const base = { jsonrpc: "2.0", id: req.id };
-  const error = (code: number) => ({ ...base, error: { code, message: "Unsupported launcher request" } });
-  if (req.jsonrpc !== "2.0" || !Number.isSafeInteger(req.id)) return error(-32600);
-  const available = appsFor(apps);
-  if (req.method === "tools/list")
-    return {
-      ...base,
-      result: {
-        tools: available.map((a) => ({
-          name: toolName(a),
-          description: "Android · " + a.label,
-          inputSchema: { type: "object", properties: {}, additionalProperties: false },
-          _meta: { ui: { resourceUri: uri } },
-        })),
-      },
-    };
-  if (req.method === "resources/read" && req.params?.uri === uri)
-    return {
-      ...base,
-      result: {
-        contents: [
-          {
-            uri,
-            mimeType: "text/html;profile=mcp-app",
-            text: '<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><p>Android で開きます。会話はアプリに渡しません。実行には Home の確認が必要です。</p></html>',
-          },
-        ],
-      },
-    };
-  if (req.method !== "tools/call") return error(-32601);
-  const app = available.find((a) => toolName(a) === req.params?.name);
-  if (
-    !app ||
-    Object.keys(req.params ?? {}).some((k) => k !== "name" && k !== "arguments") ||
-    Object.keys((req.params as any)?.arguments ?? {}).length
-  )
-    return error(-32602);
-  return {
-    ...base,
-    result: {
-      content: [{ type: "text", text: "起動の確認が必要です" }],
-      structuredContent: { sessionId: s.sessionId, appId: app.appId, label: app.label },
-    },
-  };
-}
+export {appsFor,toolName,launcherRpc} from "./app-tools.ts";
+import {appsFor,toolName,launcherRpc,launcherUri,appToolLabels,type ProviderTool,type AppSupport} from "./app-tools.ts";
+
 const reportsVisibility=(pkg:string)=>pkg==="network.awai.store" || pkg==="network.itonami.yotei";
 export function project(sessions: Session[], ports: Providers = {}) {
   return {
@@ -171,7 +116,11 @@ export function project(sessions: Session[], ports: Providers = {}) {
       stepId:r.stepId,sessionId:s.sessionId,packageId:r.target,page:r.note.page,state:r.state,
       ...(r.note.browser?{browserId:r.note.browser,fileId:r.note.file}:{})
     }]:[])),
-    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({inference,note,...r}) => r)),
+    HomeToolProposal:sessions.flatMap(s=>s.steps.flatMap(r=>r.toolLabel===undefined ? [] : [{
+      stepId:r.stepId,sessionId:s.sessionId,appId:r.target,state:r.state,
+      toolId:(r.operation==="page-request"?"read_pages":r.operation)+"."+r.target
+    }])),
+    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({inference,note,toolLabel,...r}) => r)),
   };
 }
 function step(s: Session, operation: string, target: string, state = "done") {
@@ -259,7 +208,7 @@ export function proposeLaunch(s: Session, candidate: App, apps: App[]) {
     const request = step(s, "launch", appId, "pending");
     request.expiresAt = Date.now() + 120000;
     const existing = s.assets.find(a=>a.kind==="app" && a.sessionId===s.sessionId && a.body===appId && a.title===label);
-    const ref = existing?.resourceId ?? add(s, "app", label, "ui://awai.local/launcher/app.html", appId);
+    const ref = existing?.resourceId ?? add(s, "app", label, launcherUri, appId);
     s.selected = ref;
     say(label + " を開きますか？ 会話の内容は渡しません。", ref);
     return request;
@@ -320,6 +269,58 @@ export function ask(s: Session, prompt: string, apps: App[], agenda: string[], c
   }
   return false;
 }
+// A direct read never creates a launch step. Keep proposal and approval distinct.
+export function proposeTool(s:Session,active:Session,apps:App[],support:AppSupport,app:App,operation:ProviderTool) {
+  if (!["read_pages","scroll_up","scroll_down"].includes(operation) || s!==active || s.steps.some(r=>r.state==="pending")) return false;
+  const packet=launcherRpc(s,apps,{jsonrpc:"2.0",id:s.steps.length,method:"tools/call",
+    params:{name:toolName(app,operation),arguments:{}}},support);
+  const proposal="result" in packet ? packet.result.structuredContent : undefined;
+  if (!proposal || proposal.sessionId!==s.sessionId || proposal.appId!==app.appId ||
+      proposal.label!==app.label || proposal.operation!==operation) return false;
+  const r=step(s,operation==="read_pages"?"page-request":operation,app.appId,"pending");
+  r.toolLabel=app.label;
+  r.expiresAt=Date.now()+(operation==="read_pages"?120000:30000);
+  s.turns.push({by:"me",text:app.label+" · "+appToolLabels[operation]});
+  return true;
+}
+
+// Exact requests about the local catalog can be answered without sending
+// app names to inference. No substring-fuzzy dispatch on similar app names.
+export function askTools(s:Session,active:Session,prompt:string,apps:App[],support:AppSupport) {
+  const text=prompt.trim();
+  if (active!==s || !text || text.length>300) return false;
+  const query=/^(?:この)?(?:会話で)?(読める|スクロールできる)アプリ(?:は|を教えて|を見せて)?[？?。]?$/.exec(text);
+  const read=/^([^\r\n]+?)\s*のページを(?:この会話で|会話で)?(?:読んで|読み込んで)[。！!]?$/.exec(text);
+  if (!query && !read) return false;
+  const selected=appsFor(apps);
+  const matches=read ? selected.filter(a=>a.label===read[1] || a.appId===read[1]) : [];
+  const title=!s.saved && !s.turns.some(t=>t.by==="me");
+  if (title) s.title=Array.from(text).slice(0,28).join("");
+  s.draft="";
+  if (read && matches.length===1 && proposeTool(s,active,apps,support,matches[0],"read_pages")) {
+    s.turns.at(-1)!.text=text;
+    return true;
+  }
+  s.turns.push({by:"me",text});
+  if (query) {
+    const pages=query[1]==="読める";
+    const ids=pages?support.pages:support.screen;
+    const found=selected.filter(a=>ids.has(a.appId));
+    const labels=found.slice(0,8).map(a=>a.label).join("、");
+    const message=found.length ? (pages?"会話で読める":"スクロールできる")+"アプリは"+found.length+
+      "件です。"+labels+(found.length>8?" ほか":"")+"。"+(pages?"読み込む前に確認します。":"対象の一覧を画面に表示してください。")
+      : "現在、この操作に対応したアプリはありません。";
+    const ref=found.length ? browse(s,selected,found.length===1?found[0].appId:undefined) : undefined;
+    s.turns.push(assistantTurn(s,message,ref));
+  } else {
+    const message=matches.length>1?"同じ名前のアプリがあります。アプリ一覧から選んでください。":
+      matches.length===1 && support.pages.has(matches[0].appId)?"先に確認待ちの操作を完了してください。":
+      "このアプリのページは会話で読み込めません。アプリは起動していません。";
+    s.turns.push({by:"assistant",text:message});
+  }
+  return true;
+}
+
 export function proposeScroll(s: Session, app: App, tool: "scroll_down" | "scroll_up") {
   const r = step(s, tool, app.appId, "pending");
   r.expiresAt = Date.now() + 30000;
@@ -336,7 +337,7 @@ export function requestScroll(s: Session, id: string, apps: App[], active: Sessi
   r.state = "expired";
   if (!r.expiresAt || r.expiresAt <= Date.now()) return;
   r.state = "unavailable";
-  if (!appsFor(apps).some(a => a.appId === r.target)) return;
+  if (!appsFor(apps).some(a => a.appId === r.target && (r.toolLabel===undefined || r.toolLabel===a.label))) return;
   r.state = "executing";
   const deadline = Date.now() + 6000;
   const selected = s.selected;
@@ -365,9 +366,16 @@ export function requestScroll(s: Session, id: string, apps: App[], active: Sessi
 // Approvals expire on session change. Explicitly target the exact step, never the latest request.
 export function answer(s: Session, id: string, allow: boolean, apps: App[], launch: (id: string) => void) {
   const r = s.steps.find(
-    (r) => r.stepId === id && r.sessionId === s.sessionId && (r.operation === "launch" || r.operation==="page-note" || isScroll(r)) && r.state === "pending"
+    (r) => r.stepId === id && r.sessionId === s.sessionId && (r.operation === "launch" || r.operation==="page-note" || r.operation==="page-request" || isScroll(r)) && r.state === "pending"
   );
   if (!r) return false;
+  if (r.operation==="page-request") {
+    if (allow) return false;
+    const expired=!r.expiresAt || r.expiresAt<=Date.now();
+    r.state=expired?"expired":"denied";
+    s.turns.push({by:"assistant",text:expired?"読み込みの確認期限が切れました。":"読み込みを取りやめました。"});
+    return true;
+  }
   if (r.note) {
     if(allow) return false;
     r.state=!r.expiresAt || Date.now()>=r.expiresAt?"expired":"denied";
@@ -492,7 +500,7 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
   return { id, resolve, record };
 }
 
-export type Providers = { documents?: boolean; route?:Route; launcher?: boolean; pages?: boolean; background?: boolean; screen?:boolean; web?:boolean };
+export type Providers = { appSupport?:AppSupport; documents?: boolean; route?:Route; launcher?: boolean; pages?: boolean; background?: boolean; screen?:boolean; web?:boolean };
 function capabilities(s: Session, ports: Providers) {
   const rows = [
     ["home", "会話・画面の切り替え", "Awai Home", "local", "local", "webview"],
@@ -512,6 +520,24 @@ function capabilities(s: Session, ports: Providers) {
     capabilityId: s.sessionId + ":" + operation, sessionId: s.sessionId, operation,
     title, provider, readiness, consent, lifetime,
   }));
+}
+
+export function requestDirectRead(s:Session,active:Session,id:string,target:string,apps:App[],pages:ReadonlySet<string>) {
+  if (s!==active) return;
+  const r=s.steps.find(x=>x.stepId===id && x.sessionId===s.sessionId && x.operation==="page-request" &&
+    x.state==="pending" && x.target===target);
+  if(!r) return;
+  r.state="expired";
+  if (!r.expiresAt || r.expiresAt<=Date.now()) return;
+  r.state="unavailable";
+  const matches=(list:App[])=>{
+    const found=appsFor(list).filter(a=>a.appId===target);
+    return found.length===1 && found[0].label===r.toolLabel;
+  };
+  if (!pages.has(target) || !matches(apps)) return;
+  r.state="read-requested";
+  const finish=readSnapshot(s,target);
+  return (raw:string|null,current:Session,latest:App[])=>finish(matches(latest)?raw:null,current);
 }
 
 // A pages permission reads one bounded document. Following a link in the
@@ -610,7 +636,7 @@ export function requestPageNote(s:Session, active:Session, id:string, target:str
     if (!page || !page.body.trim())
       return stop("unavailable",note.page+" ページ目に読める本文がありません。メモは作成しませんでした。");
     const app=s.assets.find(a=>a.sessionId===s.sessionId && a.kind==="app" && a.body===target && a.title===note.label);
-    if(!app) add(s,"app",note.label,uri,target);
+    if(!app) add(s,"app",note.label,launcherUri,target);
     step(s,"browse",doc.uri+"#"+note.page);
     note.browser=add(s,"browser",page.title,doc.uri,page.body);
     s.assets.at(-1)!.document={pages:doc.pages,index};

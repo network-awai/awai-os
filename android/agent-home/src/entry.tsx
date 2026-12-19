@@ -8,12 +8,13 @@ import { OsdkProvider } from "@osdk/react";
 import type { HomeActions } from "./AgentHome.tsx";
 import { SessionHome } from "./SessionHome.tsx";
 import { AgentSetup, type AgentSetupProps } from "./AgentSetup.tsx";
-import { HOME_ONTOLOGY_RID, HOME_OSDK_URL, HomeEngine, homeSnapshotKey, type HostSnapshot } from "./engine.ts";
+import {discover} from "./app-tools.ts";
+import { snapshotApps, HOME_ONTOLOGY_RID, HOME_OSDK_URL, HomeEngine, homeSnapshotKey, type HostSnapshot } from "./engine.ts";
 import { createSetupController } from "./setup-state.ts";
 
 // client.js replaces the whole page on every render, so Home keeps one root: mounting into a new element
 // unmounts the previous tree first (its clock interval and OSDK subscriptions end with it).
-let current: { element: Element; root: Root; snapshotKey?: string; client?: ReturnType<typeof createClient> } | null = null;
+let current: { element: Element; root: Root; snapshotKey?: string; supportKey?: string; client?: ReturnType<typeof createClient> } | null = null;
 let setupCurrent: { element: Element; root: Root; revision: number } | null = null;
 
 export function mount(element: Element, snapshot: HostSnapshot, actions: HomeActions): void {
@@ -22,9 +23,12 @@ export function mount(element: Element, snapshot: HostSnapshot, actions: HomeAct
   if (!current) current = { element, root: createRoot(element) };
   // AWAI-4358: a refresh with an unchanged host snapshot keeps the same OSDK client, so the loaded objects stay on
   // screen. A new client on every refresh reset the queries and flashed the loading state on each resume.
+  const appSupport=discover(snapshotApps(snapshot),window.AwaiAppPages);
   const snapshotKey = homeSnapshotKey(snapshot);
-  if (!current.client || current.snapshotKey !== snapshotKey) {
-    const engine = new HomeEngine(snapshot);
+  const supportKey=JSON.stringify([[...appSupport.pages],[...appSupport.screen]]);
+  if (!current.client || current.snapshotKey !== snapshotKey || current.supportKey !== supportKey) {
+    current.supportKey=supportKey;
+    const engine = new HomeEngine(snapshot,[],{appSupport});
     current.client = createClient(HOME_OSDK_URL, HOME_ONTOLOGY_RID, async () => "awai-home-inprocess", undefined, engine.fetch);
     current.snapshotKey = snapshotKey;
   }

@@ -22,6 +22,7 @@ export const HomeApp = def("HomeApp", "appId");
 export const HomeDevice = def("HomeDevice", "deviceId");
 export const HomeAgendaEvent = def("HomeAgendaEvent", "eventId");
 export { HOME_ONTOLOGY_RID };
+export const HomeToolProposal = def("HomeToolProposal", "stepId");
 export const HomeAppTool = def("HomeAppTool", "toolId");
 export const HomePage = def("HomePage", "pageId");
 export const HomeSession = def("HomeSession", "sessionId");

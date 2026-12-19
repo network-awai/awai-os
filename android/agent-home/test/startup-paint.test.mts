@@ -26,6 +26,6 @@ test("the host keeps the splash until the WebView commits visible content, with 
   assert.match(host, /addOnPreDrawListener\(/);
   assert.match(host, /if \(!pageVisible && held < SPLASH_HOLD_MAX_MS\) return false;/);
   assert.match(host, /removeOnPreDrawListener\(this\)/);
-  assert.match(host, /onPageCommitVisible\(WebView view,String url\) \{ pageVisible=true; \}/);
+  assert.match(host, /onPageCommitVisible\(WebView view,String url\) \{ pageVisible=true; receiptIfVisible\(\); \}/);
   assert.match(host, /splash hold timed out after /);
 });
