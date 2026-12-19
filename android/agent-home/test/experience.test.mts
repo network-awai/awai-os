@@ -74,3 +74,17 @@ test("offline pages and cancellation cannot combine into an approved web journey
   assert.equal(assessWebRun({...fixture,hops:fixture.hops.map((h,i)=>({...h,sessionId:String(i)}))}).offline,"fail");
   assert.equal(assessWebRun({...fixture,tabs:[3,1,3]}).offline,"fail");
 });
+
+import {screen,assessScreen} from "../design/experience-screen.mts";
+test("screen evidence requires denial and read-back in both directions, scoped to the two test packages",()=>{
+  const scenario=screen.scenarios.find(s=>s.scenarioId==="cross-app")!;
+  assert.equal(scenario.fixture,"pass");
+  assert.equal(scenario.product,"unknown");
+  assert.equal(screen.scenarios.find(s=>s.scenarioId==="launch")!.fixture,"unknown");
+  assert.deepEqual(scenario.evidence.filter(r=>r.kind==="reference").map(r=>r.product).sort(),["Codex","Orca"]);
+  const [a,b,c]=screen.gestures;
+  assert.equal(assessScreen([{...a,observed:1},b,c],900),"fail");
+  assert.equal(assessScreen([a,{...b,readback:670},c],900),"fail");
+  assert.equal(assessScreen([a,b,{...c,observed:2}],900),"fail");
+  assert.equal(assessScreen([a,b],900),"fail");
+});

@@ -31,3 +31,4 @@ export const HomeSessionCapability = def("HomeSessionCapability", "capabilityId"
 export const HomeSavedSession = def("HomeSavedSession", "savedId");
 export const HomeLauncherWatch = def("HomeLauncherWatch", "watchId");
 export const HomeWebSource = def("HomeWebSource", "service");
+export const HomeScreenEffect = def("HomeScreenEffect", "stepId");

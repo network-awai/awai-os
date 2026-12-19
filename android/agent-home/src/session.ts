@@ -11,6 +11,7 @@ export type Asset = {
   web?: {links:import("./web.ts").WebLink[]; truncated:boolean};
   document?: { pages: {title: string; body: string}[]; index: number };
 };
+type ScreenEffect = {stepId:string; sessionId:string; target:string; tool:string; before:string; after:string; height:string};
 type Request = {
   expiresAt?: number;
   stepId: string;
@@ -27,6 +28,7 @@ export type Session = {
   turns: Turn[];
   assets: Asset[];
   steps: Request[];
+  effects: ScreenEffect[];
   draft: string;
   selected?: string;
   watching: boolean;
@@ -39,6 +41,7 @@ export const create = (id: string, botId = "manimani"): Session => ({
   turns: [],
   assets: [],
   steps: [],
+  effects: [],
   draft: "",
   watching: true,
 });
@@ -113,6 +116,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       state: s.steps.some((r) => r.state === "pending") ? "needs-you" : "waiting",
     })),
     HomeSessionResource: sessions.flatMap((s) => s.assets.map(({ body, document, web, ...ref }) => ref)),
+    HomeScreenEffect: sessions.flatMap(s => s.effects.map(effect => ({...effect}))),
     HomeSessionStep: sessions.flatMap((s) => s.steps.map((r) => ({ ...r }))),
   };
 }
@@ -281,12 +285,61 @@ export function ask(s: Session, prompt: string, apps: App[], agenda: string[], c
   }
   return false;
 }
+export function proposeScroll(s: Session, app: App, tool: "scroll_down" | "scroll_up") {
+  const r = step(s, tool, app.appId, "pending");
+  r.expiresAt = Date.now() + 30000;
+}
+
+export function isScroll(r: Request) {
+  return r.operation === "scroll_down" || r.operation === "scroll_up";
+}
+
+// Consume one explicit gesture. Only trust a signed, correlated response from the native port.
+export function requestScroll(s: Session, id: string, apps: App[], active: Session) {
+  const r = s.steps.find(x => x.stepId === id && x.sessionId === s.sessionId && isScroll(x) && x.state === "pending");
+  if (!r || s !== active) return;
+  r.state = "expired";
+  if (!r.expiresAt || r.expiresAt <= Date.now()) return;
+  r.state = "unavailable";
+  if (!appsFor(apps).some(a => a.appId === r.target)) return;
+  r.state = "executing";
+  const deadline = Date.now() + 6000;
+  const selected = s.selected;
+  return (raw: string | null, current: Session) => {
+    if (r.state !== "executing") return false;
+    r.state = "failed";
+    try {
+      if (!raw || raw.length > 1024 || s !== current || selected !== s.selected || Date.now() >= deadline) throw Error();
+      const {target, tool, before, after, height} = JSON.parse(raw);
+      const delta = (after - before) * (tool === "scroll_down" ? 1 : -1);
+      if (target !== r.target || tool !== r.operation || ![before,after,height].every(n => Number.isSafeInteger(n) && n >= 0)
+          || height > 32768 || delta <= 0 || delta > Math.floor(height * 3 / 4)) throw Error();
+      s.effects.push({stepId:id, sessionId:s.sessionId, target, tool,
+        before:String(before), after:String(after), height:String(height)});
+      r.state = "done";
+      s.turns.push({by:"assistant", text:(tool === "scroll_down" ? "下" : "上") +
+        "にスクロールしました。表示位置 " + before + " → " + after + " px"});
+      return true;
+    } catch {
+      s.turns.push({by:"assistant", text:"画面の移動を確認できませんでした。対象の一覧を並べて表示してください。"});
+      return false;
+    }
+  };
+}
+
 // Approvals expire on session change. Explicitly target the exact step, never the latest request.
 export function answer(s: Session, id: string, allow: boolean, apps: App[], launch: (id: string) => void) {
   const r = s.steps.find(
-    (r) => r.stepId === id && r.sessionId === s.sessionId && r.operation === "launch" && r.state === "pending"
+    (r) => r.stepId === id && r.sessionId === s.sessionId && (r.operation === "launch" || isScroll(r)) && r.state === "pending"
   );
   if (!r) return false;
+  if (isScroll(r)) {
+    if (allow) return false;
+    const expired = !r.expiresAt || Date.now() >= r.expiresAt;
+    r.state = expired ? "expired" : "denied";
+    s.turns.push({by:"assistant",text:expired ? "スクロールの確認期限が切れました。" : "スクロールを取りやめました。"});
+    return true;
+  }
   if (!r.expiresAt || Date.now() >= r.expiresAt) {
     r.state = "expired";
     s.turns.push({ by: "assistant", text: "起動の確認期限が切れました。" });
@@ -345,7 +398,7 @@ export function deviceRequest(s: Session, op: DeviceOperation, input: string, in
   return { id, resolve, record };
 }
 
-export type Providers = { documents?: boolean; itonami?: boolean; launcher?: boolean; pages?: boolean; background?: boolean; web?:boolean };
+export type Providers = { documents?: boolean; itonami?: boolean; launcher?: boolean; pages?: boolean; background?: boolean; screen?:boolean; web?:boolean };
 function capabilities(s: Session, ports: Providers) {
   const rows = [
     ["home", "会話・画面の切り替え", "Awai Home", "local", "local", "webview"],
@@ -356,7 +409,7 @@ function capabilities(s: Session, ports: Providers) {
     ["documents", "ファイルの読み書き", "Android", ports.documents ? "request" : "offline", "system-picker", "single-use"],
     ["turn", "質問を送る", "営 · Manimani", ports.itonami ? "request" : "offline", "each-operation", "single-use"],
     ["app-tools", "アプリのページを読む", "MCP", ports.pages ? "request" : "offline", "each-operation", "single-use"],
-    ["screen", "ほかの画面の操作", "営", "offline", "each-operation", "single-use"],
+    ["screen", "表示中の対応アプリをスクロール", "MCP", ports.screen ? "request" : "offline", "each-operation", "single-use"],
     ["web", "公開文書のリンクを開く", "ブラウザ", ports.web ? "request" : "offline", "each-operation", "single-use"],
     ["background", "アプリ一覧を定期確認", "Android · Manimani",
       ports.background && s.saved ? "request" : "offline", "explicit-watch", "until-stopped"],

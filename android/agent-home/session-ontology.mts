@@ -122,3 +122,19 @@ export const webSource = defineObject({
   description:"An HTTPS documentation collection. A fresh Kotoba broker decision is required for every concrete GET.",
   properties:{service:string,label:string,origin:string,prefix:string,start:string,consent:string}
 });
+
+export const screenEffect = defineObject({
+  apiName: "HomeScreenEffect",
+  displayName: "Screen Effect",
+  pluralDisplayName: "Screen Effects",
+  description: "Read-back on the visible signed app after one scroll. No screenshot or control grant.",
+  primaryKeyPropertyApiName: "stepId",
+  titlePropertyApiName: "tool",
+  properties: {stepId:string,sessionId:string,target:string,tool:string,before:string,after:string,height:string},
+});
+export const effects = defineLink({
+  apiName: "session-screen-effects",
+  one: { object: session, metadata: { apiName: "screenEffects" } },
+  toMany: { object: screenEffect, metadata: { apiName: "session" } },
+  manyForeignKeyProperty: "sessionId",
+});

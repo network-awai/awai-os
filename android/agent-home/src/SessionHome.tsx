@@ -17,7 +17,7 @@ import {
   appsFor,
   observe,
   browse,
-  deviceRequest, pageBy, requestPages,
+  deviceRequest, pageBy, requestPages, requestScroll, isScroll,
   type DeviceOperation,
   type DevicePort,
   type App,
@@ -29,7 +29,8 @@ import {
 declare global {
   interface Window {
     AwaiSession?: DevicePort;
-    AwaiAppPages?: { supports(name: string): boolean; read(name: string, id: string): void };
+    awaiScreenResult?: (id: string, raw: string | null) => void;
+    AwaiAppPages?: { supportsScreen?(name: string): boolean; scroll(name:string,id:string,tool:string):void; supports(name: string): boolean; read(name: string, id: string): void };
     awaiPageResult?: (id: string, raw: string | null) => void;
     awaiSessionResult?: (id: string, value: string | null) => void;
   }
@@ -106,7 +107,7 @@ function AvailableOperations({ sessionId }: { sessionId: string }) {
 }
 const states: Record<string, string> = {
   "read-requested": "ページの読み込みを依頼",
-  pending: "確認待ち",
+  pending: "確認待ち", executing: "移動を確認中",
   expired: "期限切れ",
   denied: "取りやめ",
   failed: "失敗",
@@ -124,7 +125,7 @@ const ops: Record<string, string> = {
   plan: "Manimani に操作を依頼",
   browse: "ページを表示",
   write: "メモ作成",
-  launch: "アプリ起動",
+  launch: "アプリ起動", scroll_down: "下へスクロール", scroll_up: "上へスクロール",
   close: "パネルを閉じる",
 };
 export function SessionHome({ actions, snapshot }: { actions: HomeActions; snapshot: HostSnapshot }) {
@@ -154,6 +155,27 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const pagesPort = window.AwaiAppPages;
   const pageApps = useMemo(() => new Set(apps.filter(a => pagesPort?.supports(a.appId)).map(a => a.appId)),
     [pagesPort, query.data, tools.data]);
+  const screenApps = useMemo(() => new Set(apps.filter(a => pagesPort?.supportsScreen?.(a.appId)).map(a => a.appId)),
+    [pagesPort, query.data, tools.data]);
+  function scrollOnce(stepId:string, target:string, tool:string) {
+    if (!pagesPort || busy || !screenApps.has(target)) return;
+    const resolve = requestScroll(s, stepId, latestApps.current, book.items[0]);
+    if (!resolve) { refresh(); return; }
+    setBusy(true);
+    const id = crypto.randomUUID();
+    const timer = setTimeout(() => receive(id, null), 6000);
+    function receive(token:string, raw:string | null) {
+      if (id !== token) return;
+      clearTimeout(timer);
+      if (window.awaiScreenResult === receive) delete window.awaiScreenResult;
+      resolve!(raw, book.items[0]);
+      setBusy(false);
+      refresh();
+    }
+    window.awaiScreenResult = receive;
+    try { pagesPort.scroll(target, id, tool); } catch { receive(id, null); }
+    refresh();
+  }
   function readPages(stepId: string, target: string) {
     if (!pagesPort || busy || !pageApps.has(target)) return;
     const resolve = requestPages(s, stepId, apps);
@@ -223,7 +245,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           }
           s.turns.push({by:"assistant",text:"指定の文書やリンクを確認できません。Web の一覧から選んでください。"});
         } else {
-          const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current);
+          const route = applyPlan(s, book.items[0], selected, input, value, latestApps.current, screenApps);
           if (route !== "ignored") {
             go(route === "apps" ? "apps" : "chat");
             setLog(route === "history");
@@ -247,10 +269,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         async () => "local",
         undefined,
         new HomeEngine({}, book.items, {
-          documents: !!device, itonami: turnAvailable, launcher: apps.length > 0, web: true, pages: pageApps.size > 0, background: monitoring.available,
+          documents: !!device, itonami: turnAvailable, launcher: apps.length > 0, web: true, screen: screenApps.size > 0, pages: pageApps.size > 0, background: monitoring.available,
         },[],s.saved && monitoring.watch?[watchRow(s.saved,monitoring.watch)]:[]).fetch
       ),
-    [rev, device, turnAvailable, apps.length, pageApps.size, monitoring.available, monitoring.watch]
+    [rev, device, turnAvailable, apps.length, screenApps.size, pageApps.size, monitoring.available, monitoring.watch]
   );
   const end = useRef<HTMLDivElement>(null),
     start = useRef(0);
@@ -363,14 +385,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }
   }
 
-  const pending = s.steps.filter((r) => r.state === "pending" && r.operation === "launch");
+  const pending = s.steps.filter((r) => r.state === "pending" && (r.operation === "launch" || isScroll(r)));
   useEffect(() => {
     if (!pending.length) return;
     const id = setTimeout(() => {
       for (const r of pending)
         if (r.expiresAt && r.expiresAt <= Date.now()) answer(s, r.stepId, false, apps, actions.launch);
       refresh();
-    }, Math.max(0, (pending[0].expiresAt ?? Date.now()) - Date.now()) + 20);
+    }, Math.max(0, Math.min(...pending.map(r => r.expiresAt ?? Date.now())) - Date.now()) + 20);
     return () => clearTimeout(id);
   }, [s.sessionId, pending.length]);
   const provider = apps.find((a) => a.appId === "network.itonami.app");
@@ -543,7 +565,15 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       {site.label}<small>{site.origin}</small>
                     </button>)}
                   </details>}
-                  {pending.map((r) => (
+                  {pending.map((r) => isScroll(r) ? (
+                    <div key={r.stepId} className="ms-confirm">
+                      <strong>{apps.find(a => a.appId === r.target)?.label} を{r.operation === "scroll_down" ? "下" : "上"}にスクロールしますか？</strong>
+                      <p>{r.target} · 表示中の一覧だけを動かし、移動量を確認します。</p>
+                      <button type="button" onClick={() => { answer(s, r.stepId, false, apps, actions.launch); refresh(); }}>やめる</button>
+                      <button type="button" disabled={busy || !screenApps.has(r.target)} className="ms-scroll-once"
+                        onClick={() => scrollOnce(r.stepId, r.target, r.operation)}>今回だけスクロール</button>
+                    </div>
+                  ) : (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>このアプリを開きますか？</strong>
                       <p>{r.target} · 今回のみ</p>

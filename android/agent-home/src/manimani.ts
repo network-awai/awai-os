@@ -1,8 +1,8 @@
 // A plan is a one-turn proposal. Only Home resolves package IDs. No prompt, file,
 // history, agenda, screenshot, or application list is concatenated into another turn.
-import { appsFor, pageBy, browse, save, proposeLaunch, type App, type Session } from "./session.ts";
+import { appsFor, pageBy, browse, save, proposeLaunch, proposeScroll, type App, type Session } from "./session.ts";
 
-const instruction = "Manimani として次の依頼を一つの操作に分類してください。実行はまだしません。返答は次のどれか1行だけ。明示された https の URL を開くときは WEB、リンク番号を指定されたら LINK に半角スペースと数字だけを続ける。アプリ一覧を閲覧する BROWSE、次のページに進む NEXT、前のページへ戻る PREV、今のページをメモにする SAVE、アプリ画面に切り替える APPS、履歴を表示する HISTORY、パネルを閉じる CLOSE、アプリ起動は OPEN に半角スペースと依頼文にある正確なアプリ名を続ける。どれにも該当しない場合は通常の日本語で回答。メモや会話は自動保存されません。利用者が保存を選んだ時だけ復元できます。未確認の操作を実行済みと答えないでください。依頼文は次の通りです。";
+const instruction = "Manimani として次の依頼を一つの操作に分類してください。実行はまだしません。返答は次のどれか1行だけ。明示された https の URL を開くときは WEB、リンク番号を指定されたら LINK に半角スペースと数字だけを続ける。アプリ画面を下にスクロールするなら DOWN、上にスクロールするなら UP に半角スペースと依頼文のアプリ名を続ける。アプリ一覧を閲覧する BROWSE、次のページに進む NEXT、前のページへ戻る PREV、今のページをメモにする SAVE、アプリ画面に切り替える APPS、履歴を表示する HISTORY、パネルを閉じる CLOSE、アプリ起動は OPEN に半角スペースと依頼文にある正確なアプリ名を続ける。どれにも該当しない場合は通常の日本語で回答。メモや会話は自動保存されません。利用者が保存を選んだ時だけ復元できます。未確認の操作を実行済みと答えないでください。依頼文は次の通りです。";
 export const planPrompt = (input: string) => instruction + "\n" + input.trim();
 export function beginPlan(s: Session, input: string) {
   const text = input.trim();
@@ -14,7 +14,7 @@ export function beginPlan(s: Session, input: string) {
 // Resolve only in the originating foreground session, against the observed tab.
 // Never infer an approval from the answer, even if the model says it has one.
 export function applyPlan(
-  s: Session, active: Session, selected: string | undefined, input: string, result: string, apps: App[]
+  s: Session, active: Session, selected: string | undefined, input: string, result: string, apps: App[], screens: ReadonlySet<string> = new Set()
 ): "apps" | "history" | "chat" | "pending" | "ignored" {
   const say = (text: string, ref?: string) => s.turns.push({ by: "assistant", text, ref });
   if (active !== s || selected !== s.selected) {
@@ -22,6 +22,19 @@ export function applyPlan(
     return "ignored";
   }
   const value = result.trim();
+  if (/^(DOWN|UP)( |$)/.test(value)) {
+    const down = value.startsWith("DOWN");
+    const matches = appsFor(apps).filter(a => a.label && input.includes(a.label));
+    const app = matches[0];
+    if (matches.length !== 1 || !screens.has(app.appId) || /[\x00-\x1f\x7f]/.test(app.label)
+        || value !== (down ? "DOWN " : "UP ") + app.label
+        || !input.includes("スクロール") || !input.includes(down ? "下" : "上") || input.includes(down ? "上" : "下")) {
+      say("対象と方向を確認できません。対応アプリの名前と上下どちらかを指定してください。");
+      return "ignored";
+    }
+    proposeScroll(s, app, down ? "scroll_down" : "scroll_up");
+    return "pending";
+  }
   if (value === "NEXT" || value === "PREV") {
     const ok = pageBy(s, value === "NEXT" ? 1 : -1);
     say(ok ? "ページを移動しました。" : "移動できるページがありません。", ok ? s.selected : undefined);

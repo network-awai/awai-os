@@ -386,3 +386,64 @@ test("unexpected HTTP status and MIME are rejected and plain text remains bounde
   assert.throws(()=>readDocument(indexURL,{...ok,status:302}));
   assert.throws(()=>readDocument(indexURL,{...ok,headers:{"content-type":"application/javascript"}}));
 });
+
+import {requestScroll} from "../src/session.ts";
+import {HomeScreenEffect} from "../src/ontology.ts";
+const reader = {appId:"network.awai.reader",label:"AwaiReader"};
+const scrollApps = [reader], screens = new Set([reader.appId]);
+const down = "AwaiReader の画面を下にスクロールして";
+const receipt = {target:reader.appId,tool:"scroll_down",before:0,after:675,height:900};
+function propose() {
+  const s = create("reader");
+  assert.equal(applyPlan(s,s,undefined,down,"DOWN AwaiReader",scrollApps,screens),"pending");
+  return s;
+}
+test("scroll requires a unique, enabled and explicitly named provider and direction", () => {
+  for (const [input,model,list,available] of [
+    [down,"UP AwaiReader",scrollApps,screens], [down,"DOWN Other",scrollApps,screens],
+    ["下にスクロールして","DOWN AwaiReader",scrollApps,screens],
+    [down,"DOWN AwaiReader",scrollApps,new Set<string>()],
+    [down,"DOWN AwaiReader",[reader,reader],screens],
+    [down,"DOWN AwaiReader",[{...reader,paused:"true"}],screens],
+  ] as const) {
+    const s=create("deny");
+    assert.equal(applyPlan(s,s,undefined,input,model,[...list],available),"ignored");
+    assert.equal(s.steps.length,0);
+  }
+});
+test("screen gestures cannot launch, replay, survive cancellation or outlive the target", () => {
+  const s=propose(), id=s.steps[0].stepId;
+  assert.equal(answer(s,id,true,scrollApps,()=>assert.fail()),false);
+  assert.equal(answer(s,id,false,scrollApps,()=>assert.fail()),true);
+  assert.equal(requestScroll(s,id,scrollApps,s),undefined);
+  const t=propose();
+  t.steps[0].expiresAt=1;
+  assert.equal(requestScroll(t,id,scrollApps,t),undefined);
+  assert.equal(t.steps[0].state,"expired");
+  const u=propose();
+  assert.equal(requestScroll(u,id,[],u),undefined);
+  const v=propose();
+  assert.equal(requestScroll(v,id,scrollApps,t),undefined);
+  const done=requestScroll(v,id,scrollApps,v)!;
+  assert.equal(done(JSON.stringify(receipt),u),false);
+  assert.equal(done(JSON.stringify(receipt),v),false);
+});
+test("no effect on wrong package, direction, excessive travel, unchanged or malformed read-back",()=>{
+  for(const patch of [{after:0},{after:676},{target:"other.app"},{tool:"scroll_up"},{before:-1},{after:"5"},{after:0.5}]){
+    const s=propose();
+    assert.equal(requestScroll(s,s.steps[0].stepId,scrollApps,s)!(JSON.stringify({...receipt,...patch}),s),false);
+    assert.equal(s.effects.length,0);
+  }
+});
+test("one measured step per gesture through the session OSDK",async()=>{
+  const s=propose(),id=s.steps[0].stepId;
+  const complete=requestScroll(s,id,scrollApps,s)!;
+  assert.equal(requestScroll(s,id,scrollApps,s),undefined);
+  assert.equal(complete(JSON.stringify(receipt),s),true);
+  assert.equal(complete(JSON.stringify(receipt),s),false);
+  assert.equal(applyPlan(s,s,undefined,down.replace("下","上"),"UP AwaiReader",scrollApps,screens),"pending");
+  assert.equal(requestScroll(s,s.steps[1].stepId,scrollApps,s)!(JSON.stringify({...receipt,tool:"scroll_up",before:675,after:0}),s),true);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s],{screen:true}).fetch);
+  assert.deepEqual((await client(HomeScreenEffect).fetchPage()).data.map(r=>[r.stepId,r.after]),[[id,"675"],[s.steps[1].stepId,"0"]]);
+  assert.equal((await client(HomeSessionCapability).fetchPage()).data.find(r=>r.operation==="screen")?.readiness,"request");
+});
