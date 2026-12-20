@@ -338,6 +338,19 @@ export const inferenceResults=defineLink({
   manyForeignKeyProperty:"sessionId",
 });
 
+export const questionEdit=defineObject({
+  apiName:"HomeQuestionEdit",displayName:"Question edit",pluralDisplayName:"Question edits",
+  description:"One-based message addresses for the latest recoverable local inference failure per live session. Only the original visible text can be edited in an empty composer. No text, attachments, grants or replay.",
+  primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"outcome",
+  properties:{stepId:textField(),sessionId:textField(),questionOrdinal:{type:"integer"},resultOrdinal:{type:"integer"},outcome:textField()},
+});
+export const questionEdits=defineLink({
+  apiName:"session-question-edits",
+  one:{object:session,metadata:{apiName:"questionEdits"}},
+  toMany:{object:questionEdit,metadata:{apiName:"session"}},
+  manyForeignKeyProperty:"sessionId",
+});
+
 export const pageNote=defineObject({
   apiName:"HomePageNote",displayName:"App page note",pluralDisplayName:"App page notes",
   description:"One reviewed app read, page selection and volatile Markdown note. Completed rows link both resources. No prompt, content or durable grant.",

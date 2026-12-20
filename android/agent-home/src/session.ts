@@ -4,6 +4,7 @@ import {observedReviews,observeChoice,observeTurn} from "./reviews.ts";
 import {forkRow} from "./fork.ts";
 import {transcriptPage} from "./transcript.ts";
 import {replyPosition} from "./reply-position.ts";
+import {questionEdit} from "./question-edit.ts";
 import {changeSource, baseline, changes, describeEvent, type Baseline, type EventRow} from "./changes.ts";
 import {routeRow,canRequest,readInference,resultRow,describeResult,type InferenceResult,type Route} from "./inference.ts";
 // The local assistant has no network, shell or arbitrary-intent capability. Its observations
@@ -235,6 +236,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       })):[];
     })),
     HomeScreenEffect: sessions.flatMap(s => s.effects.map(effect => ({...effect}))),
+    HomeQuestionEdit: sessions.flatMap(s=>questionEdit(s)??[]),
     HomeInferenceResult: sessions.flatMap(s=>s.steps.flatMap(r=>r.inference ?
       [{stepId:r.stepId,sessionId:s.sessionId,...resultRow(r.inference)}] : [])),
     HomePageNote:sessions.flatMap(s=>s.steps.flatMap(r=>r.note?[{

@@ -19,6 +19,7 @@ import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
 import {ConversationSearch} from "./ConversationSearch.tsx";
 import {locked,type Landing} from "./lookup.ts";
+import {editQuestion,questionEdit,trackQuestion} from "./question-edit.ts";
 import {forkAt,forkLanding,forkRow,forkTargets} from "./fork.ts";
 import {HomeSessionFork} from "./ontology.ts";
 import {appMovementExample,continueWorkflow,interruptWorkflows} from "./workflow.ts";
@@ -642,7 +643,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }
   }
   type SourcePlan=Extract<ReturnType<typeof prepareSourceAction>,{prompt:string}>;
-  function native(op: DeviceOperation, input = "", bundle?:QuestionBundle, review?:Review, readPlan?:ReturnType<typeof prepareReadPlan>, sourcePlan?:SourcePlan, retainedTopic?:string) {
+  function native(op: DeviceOperation, input = "", options:{
+    bundle?:QuestionBundle;review?:Review;readPlan?:ReturnType<typeof prepareReadPlan>;
+    sourcePlan?:SourcePlan;retainedTopic?:string;submitted?:string;
+  }={}) {
+    const {bundle,review,readPlan,sourcePlan,retainedTopic,submitted}=options;
     if (!device || busy) return;
     setBusy(true);
     const selected = s.selected;
@@ -659,6 +664,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         else device.request(id,"turn",prompt);
       } else device.request(id, op, input);
     },retainedTopic);
+    const recordFailure=submitted && !review ? trackQuestion(s,request.record,submitted) : undefined;
     if (review) {
       review.stepId = request.record.stepId;
       if (request.record.state!=="pending") review.status="cancelled";
@@ -681,6 +687,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
         value=compareAnswer(uses[0],bundle.expected,value);
       const previousLength=s.turns.length;
       if (!request.resolve(id, value, metadata, handoff)) return;
+      recordFailure?.();
       // First generation can load the stored model. Refresh the advisory status
       // independently, never infer a current loaded state from an earlier reply.
       if (request.record.inference && device?.checkModel) recheck();
@@ -919,6 +926,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   const branch=forkRow(book.items,s);
   const branches=forkTargets(book.items,s);
   const branchBusy=busy || locked(s) || !!attached.length || !!material;
+  const editable=questionEdit(s);
   function branchHere(i:number,answer:Session["turns"][number]){
     if(branchBusy) return;
     const child=forkAt(book.items,s,i,answer,"home-"+book.next);
@@ -1040,7 +1048,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     if (message.kind==="question") {
       if (!turnAvailable) return;
       beginPlan(s,input);
-      native("context",message.payload.prompt,message.payload);
+      native("context",message.payload.prompt,{bundle:message.payload,submitted:input});
       setAttached([]);
       setMaterial(undefined);
       setDraft("");
@@ -1049,7 +1057,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       return;
     }
     const plan=(read?:ReturnType<typeof prepareReadPlan>,source?:SourcePlan)=>
-      native("plan",input,undefined,undefined,read,source,message.retainedTopic);
+      native("plan",input,{readPlan:read,sourcePlan:source,retainedTopic:message.retainedTopic,submitted:input});
     const request=submitRoute(s,input,apps,available,turnAvailable,!!device?.launchApp,asset);
     if(request.kind==="correction"){
       setCorrection(request.text);
@@ -1267,6 +1275,19 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         </p>
                         {t.priorMemo && <SourceChange session={s} index={i} busy={busy} onOpen={showSource}/>}
                         {t.generatedBy && <small className="ms-origin">{t.generatedBy}</small>}
+                        {editable?.resultOrdinal===i+1 && (
+                          <div className="ms-reply-options">
+                            <button type="button" className="ms-ref" disabled={branchBusy || !!topic || !!draft}
+                              onClick={()=>{
+                                if(branchBusy || topic || draft || !editQuestion(book.items[0],s,editable)) return;
+                                setCorrection(undefined);
+                                setDraft(s.draft);
+                                composer.current?.focus();
+                              }}>依頼文を編集</button>
+                            <small>{draft?"入力中の下書きがあります。":topic || attached.length || material
+                              ?"話題や引用を外すと編集できます。":"本文だけを入力欄に戻します。自動送信はしません。"}</small>
+                          </div>
+                        )}
                         {t.quotes && <details className="ms-evidence" onToggle={e=>{
                           const panel=e.currentTarget;
                           if (panel.open) panel.scrollIntoView({block:"nearest",inline:"nearest"});
@@ -1334,7 +1355,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                               onClick={()=>{
                                 if (busy || !device || !ready || !turnAvailable) return;
                                 const prompt=startReview(s,book.items[0],review,liveSchedule.current);
-                                if (prompt) native("plan", prompt, undefined, review);
+                                if (prompt) native("plan",prompt,{review});
                               }}>別の開始時刻を提案してメモにする</button>
                           </div>
                         )}

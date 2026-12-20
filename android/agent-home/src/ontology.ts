@@ -46,6 +46,7 @@ export const HomeReviewSummary = def("HomeReviewSummary", "sessionId");
 export const HomeInferenceRoute = def("HomeInferenceRoute", "sessionId");
 
 export const HomeInferenceResult = def("HomeInferenceResult", "stepId");
+export const HomeQuestionEdit = def("HomeQuestionEdit", "stepId");
 
 export const HomePageNote = def("HomePageNote", "stepId");
 export const HomePageReference = def("HomePageReference", "referenceId");
