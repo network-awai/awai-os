@@ -1829,6 +1829,7 @@ test("a requested distance produces one proposal with separately verified local 
   assert.equal(start(),undefined);
   assert.ok(action.accept(0,null,s,scrollApps,screens));
   for(let i=1;i<=3;i++){
+    if(i>1) assert.ok(action.continueAt(i-1,s,scrollApps,screens));
     assert.ok(action.accept(i,movement(i),s,scrollApps,screens));
     assert.equal(record.sequence?.confirmed,i);
     assert.equal(record.state,i===3?"done":"executing");
@@ -1853,12 +1854,35 @@ test("invalid, unsupported or unauthenticated sequences never degrade to a singl
   assert.equal(start(),undefined);
   assert.equal(record.state,"expired");
 });
+test("post-pause continuation must consume the latest position once and recheck the live request",()=>{
+  for(const change of ["skipped","stale","replay","session","tab","stop","target","count","direction","provider"]){
+    const {s,record,start}=sequenceProposal();
+    const run=start()!;
+    assert.ok(run.accept(0,null,s,scrollApps,screens));
+    assert.ok(run.accept(1,movement(1),s,scrollApps,screens));
+    if(change==="tab") s.selected="elsewhere";
+    if(change==="stop") run.stop();
+    if(change==="target") record.target="another.app";
+    if(change==="direction") record.sequence!.direction="up";
+    if(change==="count") record.sequence!.requested=5;
+    if(change==="replay") assert.ok(run.continueAt(1,s,scrollApps,screens));
+    if(change!=="skipped")
+      assert.equal(run.continueAt(change==="stale"?2:1,change==="session"?create("other"):s,
+        scrollApps,change==="provider"?new Set():screens),false,change);
+    assert.equal(run.accept(2,movement(2),s,scrollApps,screens),false,change);
+    assert.equal(run.continueAt(1,s,scrollApps,screens),false,change);
+    assert.equal(record.state,change==="stop"?"stopped":"failed",change);
+    assert.equal(project([s]).HomeScreenMovement.length,1);
+  }
+});
+
 test("stop, provider or session changes, gaps and invalid effects prevent subsequent moves",()=>{
   for(const reason of ["stop","session","provider","rename","repeat","gap","direction","jump","stuck","resize","target","tool"]){
     const {s,record,start}=sequenceProposal();
     const action=start()!;
     assert.ok(action.accept(0,null,s,scrollApps,screens));
     assert.ok(action.accept(1,movement(1),s,scrollApps,screens));
+    assert.ok(action.continueAt(1,s,scrollApps,screens));
     if(reason==="stop")action.stop();
     const patch=reason==="gap"?{before:31}:reason==="direction"?{direction:"up"}:
       reason==="jump"?{after:61}:reason==="stuck"?{after:30}:reason==="resize"?{height:42}:
@@ -1930,6 +1954,7 @@ test("reach either edge without a gesture quota, decline, stop and detect no-op 
       assert.equal(run.count,undefined);
       assert.ok(run.accept(0,null,s,scrollApps,screens));
       for (let i=1;i<=8;i++) {
+        if(i>1) assert.ok(run.continueAt(i-1,s,scrollApps,screens));
         const was=observed;
         observed=reverse?Math.max(0,observed-30):Math.min(193,observed+30);
         if(was!==observed) inputs++;
@@ -1972,6 +1997,7 @@ test("end-of-list cannot be inferred from a stall or incomplete final callback",
     const run=start()!;
     assert.ok(run.accept(0,null,s,scrollApps,screens));
     assert.ok(run.accept(1,edgeReceipt(1,false),s,scrollApps,screens));
+    assert.ok(run.continueAt(1,s,scrollApps,screens));
     const patch=kind==="gap"?{before:31}:kind==="wrong-edge"?{edge:"start"}:kind==="stall"?{after:30}:
       kind==="wrong-tool"?{tool:"scroll_sequence"}:kind==="bad-index"?{index:7}:{};
     const raw=kind==="timeout"?null:edgeReceipt(2,kind!=="unverified",patch);
@@ -2137,7 +2163,10 @@ test("one reviewed source batch binds a live memo, one model plan and three meas
   observeChoice(s,s,r,"approved","scroll");
   const run=startSequence(s,r.stepId,s,scrollApps,screens)!;
   assert.ok(run.accept(0,null,s,scrollApps,screens));
-  for(let i=1;i<=3;i++) assert.ok(run.accept(i,movement(i),s,scrollApps,screens,i===3));
+  for(let i=1;i<=3;i++) {
+    if(i>1) assert.ok(run.continueAt(i-1,s,scrollApps,screens));
+    assert.ok(run.accept(i,movement(i),s,scrollApps,screens,i===3));
+  }
   assert.equal(run.accept(4,movement(4),s,scrollApps,screens),false);
   assert.equal(startSequence(s,r.stepId,s,scrollApps,screens),undefined);
   const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
@@ -2185,6 +2214,7 @@ test("changing a memo in place halts both source counts and source edge requests
     assert.ok(run.accept(1,edge?edgeReceipt(1,false):movement(1),s,scrollApps,screens));
     const memo=sourceApp(s,scrollApps)!.item;
     memo.body+="changed";
+    assert.equal(run.continueAt(1,s,scrollApps,screens),false);
     assert.equal(run.accept(2,edge?edgeReceipt(2,true):movement(2),s,scrollApps,screens,edge),false);
     assert.equal(r.state,"failed");
     assert.equal(project([s]).HomeScreenMovement.length,1);
@@ -2489,6 +2519,7 @@ test("a Store batch stays in Home for review and its final readback must match a
     const run=startSequence(s,stepId,s,storeApps,set)!;
     assert.ok(run.accept(0,null,s,storeApps,set));
     for(let i=1;i<=3;i++){
+      if(i>1) assert.ok(run.continueAt(i-1,s,storeApps,set));
       const raw=movement(i,goal===3?{target}:{target,tool:"scroll_to_edge",edge:"end",atEdge:i===3});
       assert.ok(run.accept(i,raw,s,storeApps,set,i===3));
     }
@@ -2525,6 +2556,7 @@ test("one generated plan can open and run a counted MCP sequence only after a ne
   assert.equal(startSequence(s,move.stepId,s,scrollApps,screens),undefined);
   assert.equal(run.count,3);
   for(let index=0;index<=3;index++){
+    if(index>1) assert.ok(run.continueAt(index-1,s,scrollApps,screens));
     assert.ok(run.accept(index,index?movement(index):null,s,scrollApps,screens,index===3));
     assert.equal(row().state,index===3?"done":"running");
   }
@@ -2588,6 +2620,7 @@ test("mismatched scope, missing opt-in, explicit refusal and interruption never 
     else{
       assert.ok(run && run.accept(0,null,s,scrollApps,screens));
       assert.ok(run.accept(1,movement(1),s,scrollApps,screens));
+      assert.ok(run.continueAt(1,s,scrollApps,screens));
       if(scenario==="tab") s.selected="different";
       if(scenario==="stop") run.stop();
       const apps=scenario==="rename"?[{...reader,label:"other"}]:scrollApps;

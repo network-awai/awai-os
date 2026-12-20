@@ -86,11 +86,23 @@ public final class AppPages {
                 }
                 // Let the initiating conversation validate the readback. The
                 // stop button remains available before each subsequent move.
-                view.evaluateJavascript("window.awaiSequenceProgress?.("+JSONObject.quote(id)+","+index+","+receipt+")",
-                    result -> view.postDelayed(() -> {
-                        boolean proceed="true".equals(result) && current() && next==index+1 && supported();
-                        reply.send(proceed?1:0,null);
-                    },index==0?0:edge==null?400:100));
+                String args = JSONObject.quote(id)+","+index;
+                view.evaluateJavascript("window.awaiSequenceProgress?.("+args+","+receipt+")", result -> {
+                    if (!"true".equals(result) || !current() || next!=index+1 || !supported()) {
+                        reply.send(0,null);
+                        return;
+                    }
+                    if (index==0) { reply.send(1,null); return; }
+                    // A progress receipt cannot release the next motion. Recheck
+                    // the conversation and source after the user can intervene.
+                    view.postDelayed(() -> {
+                        if (!current() || next!=index+1 || !supported()) { reply.send(0,null); return; }
+                        view.evaluateJavascript("window.awaiSequenceContinue?.("+args+")", live -> {
+                            boolean proceed="true".equals(live) && current() && next==index+1 && supported();
+                            reply.send(proceed?1:0,null);
+                        });
+                    },edge==null?400:100);
+                });
             } catch (Exception invalid) { running.compareAndSet(this,null); }
         }
     }

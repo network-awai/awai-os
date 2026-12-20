@@ -59,6 +59,7 @@ declare global {
     awaiStoreReview?: (id:string,pkg:string,tool:string,phase:string,position:unknown)=>boolean;
     awaiScreenResult?: (id: string, raw: string | null) => void;
     awaiSequenceProgress?: (id:string,index:number,raw:string|null)=>boolean;
+    awaiSequenceContinue?: (id:string,index:number)=>boolean;
     AwaiAppPages?: { supportsEdge?(name:string):boolean; scrollToEdge?(name:string,id:string,edge:"start"|"end"):void;
       supportsSequence?(name:string):boolean; scrollSequence?(name:string,id:string,direction:string,count:number):void;
       stopSequence?(id:string):void; supportsScreenLaunch?(name:string):boolean; supportsScreen?(name: string): boolean; scroll(name:string,id:string,tool:string):void; supports(name: string): boolean; read(name: string, id: string): void };
@@ -429,17 +430,26 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       window.clearTimeout(timer);
       if (window.awaiScreenResult===finish) delete window.awaiScreenResult;
       if (window.awaiSequenceProgress===progress) delete window.awaiSequenceProgress;
+      if (window.awaiSequenceContinue===resume) delete window.awaiSequenceContinue;
       try { pagesPort.stopSequence?.(id); } catch { /* no continuation without a live callback */ }
       setBusy(false);
       refresh();
     };
     const interrupt=()=>{action.stop();closeRun();};
     let next=0;
-    const check=(index:number,raw:string|null,final=false)=>{
+    const foreground=()=>{
       if (document.hidden || !document.hasFocus() ||
           (move?.sourceRef && !latestReadable.current.has(move.target))) {interrupt();return false;}
-      return action.accept(index,raw,book.items[0],latestApps.current,support.current,final);
+      return true;
     };
+    const check=(index:number,raw:string|null,final=false)=>foreground() &&
+      action.accept(index,raw,book.items[0],latestApps.current,support.current,final);
+    function resume(token:string,index:number){
+      if(token!==id || stop.current!==interrupt || !foreground()) return false;
+      const ok=action!.continueAt(index,book.items[0],latestApps.current,support.current);
+      if(!ok) closeRun();
+      return ok;
+    }
     function progress(token:string,index:number,raw:string|null) {
       if(token!==id || stop.current!==interrupt) return false;
       const ok=check(index,action!.edge || index<action!.count! ? raw : null);
@@ -455,6 +465,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }
     stop.current=interrupt;
     window.awaiSequenceProgress=progress;
+    window.awaiSequenceContinue=resume;
     window.awaiScreenResult=finish;
     setBusy(true);
     try {

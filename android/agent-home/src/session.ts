@@ -519,6 +519,7 @@ function beginSequence(s:Session,id:string,active:Session,apps:App[],available:R
   r.state="expired";
   if (!r.expiresAt || r.expiresAt<=Date.now() || r!==s.steps.at(-1)) return;
   const seq=r.sequence, selected=s.selected;
+  const {direction,requested,edge}=seq, target=r.target, label=r.toolLabel;
   const flow=r.workflow;
   const launch=flow && s.steps.at(-2);
   const bound=()=>!flow || (!!launch && launch.workflow===flow && launch.stepId===flow.launchId &&
@@ -535,6 +536,12 @@ function beginSequence(s:Session,id:string,active:Session,apps:App[],available:R
   const rows:Movement[]=[];
   movements.set(r,{owner:s,rows});
   let expected=0;
+  let awaiting:number|undefined;
+  const live=(current:Session,list:App[],set:ReadonlySet<string>)=>{
+    return current===s && selected===s.selected && r===s.steps.at(-1) && Date.now()<deadline &&
+      r.target===target && r.toolLabel===label && r.sequence===seq && seq.direction===direction &&
+      seq.requested===requested && seq.edge===edge && bound() && currentSource(s,r,list) && matches(list,set);
+  };
   function end(state:"stopped"|"failed"|"done") {
     if(r!.state!=="executing") return;
     r!.state=state;
@@ -552,11 +559,20 @@ function beginSequence(s:Session,id:string,active:Session,apps:App[],available:R
       (seq.confirmed ? " · "+seq.startPx+" → "+seq.lastPx+" px" : "")});
   }
   return {target:r.target,direction:seq.direction,edge:seq.edge,count:seq.requested,stop:()=>end("stopped"),fail:()=>end("failed"),
+    // Progress acknowledges the previous movement only. After the interruption
+    // window, consume exactly that position before the provider can move again.
+    continueAt(index:number,current:Session,list:App[],set:ReadonlySet<string>){
+      if(r.state!=="executing") return false;
+      if(awaiting===undefined || awaiting!==index || seq.confirmed!==index || !live(current,list,set)){
+        end("failed");return false;
+      }
+      awaiting=undefined;
+      return true;
+    },
     accept(index:number,raw:string|null,current:Session,list:App[],set:ReadonlySet<string>,final=false) {
       if(r.state!=="executing") return false;
-      if(current!==s || selected!==s.selected || r!==s.steps.at(-1) || Date.now()>=deadline ||
-          !bound() || !currentSource(s,r,list) ||
-          !matches(list,set) || index!==expected || (seq.requested!==undefined && index>seq.requested)) { end("failed");return false; }
+      if(awaiting!==undefined || !live(current,list,set) || index!==expected ||
+          (seq.requested!==undefined && index>seq.requested)) { end("failed");return false; }
       expected++;
       if (index===0 && raw===null && !final) return true;
       try {
@@ -576,6 +592,7 @@ function beginSequence(s:Session,id:string,active:Session,apps:App[],available:R
         seq.confirmed=already?0:index;
         if(!already) rows.push({ordinal:index,beforePx:before,afterPx:after,heightPx:height});
         if(seq.edge?final:index===seq.requested) end("done");
+        else awaiting=index;
         return true;
       } catch {end("failed");return false;}
     }
@@ -665,7 +682,7 @@ function storeSequenceReview(s:Session,move:Request,flow:Workflow,token:string){
       }else if(phase==="stopped"){
         close();return false;
       }else if(phase==="continue" && run && awaiting!==undefined && position===awaiting &&
-          move.state==="executing" && move.sequence?.confirmed===awaiting){
+          run.continueAt(awaiting,active,apps,available)){
         awaiting=undefined;
         return true;
       }else if(run && awaiting===undefined && (phase==="progress" || phase==="moved") && Array.isArray(position) &&
