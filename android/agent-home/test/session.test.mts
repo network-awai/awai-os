@@ -3109,6 +3109,23 @@ test("a topic with no previous follow-up needs only two native slots when a file
 });
 
 import {draftReview,requestRoute} from "../src/draft-review.ts";
+test("each Home object exposes distinct field names through SDK metadata",()=>{
+  const response=new HomeEngine({}).handle("GET",HOME_OSDK_URL+"/api/v2/ontologies/"+HOME_ONTOLOGY_RID+"/fullMetadata");
+  assert.equal(response.status,200);
+  type Meta={objectType:{properties:Record<string,{displayName:string}>}};
+  const {objectTypes}=response.body as {objectTypes:Record<string,Meta>};
+  for(const name of ["HomeAgent","HomeApp","HomeOperationRequest","HomeSession","HomeActionPlan"])
+    assert.ok(objectTypes[name],name);
+  for(const [name,{objectType}] of Object.entries(objectTypes)){
+    const labels=Object.values(objectType.properties).map(p=>p.displayName);
+    assert.equal(new Set(labels).size,labels.length,name);
+    for(const [key,{displayName}] of Object.entries(objectType.properties)){
+      assert.ok(displayName.trim(),name+"."+key);
+      if(displayName==="SessionId") assert.equal(key,"sessionId",name);
+    }
+  }
+});
+
 test("Home metadata distinguishes fixed, other and generation review labels",()=>{
   const response=new HomeEngine({}).handle("GET",HOME_OSDK_URL+"/api/v2/ontologies/"+HOME_ONTOLOGY_RID+"/objectTypes/HomePlannerMandate");
   assert.equal(response.status,200);

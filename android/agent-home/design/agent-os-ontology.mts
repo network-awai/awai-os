@@ -18,9 +18,10 @@
 import { defineCreateObjectAction, defineLink, defineModifyObjectAction, defineObject } from "@osdk/maker";
 import { agent, app } from "../home-ontology.mts";
 
-const string = { type: "string" } as const;
-const integer = { type: "integer" } as const;
-const timestamp = { type: "timestamp" } as const;
+// Maker adds display metadata in place. Give every property its own descriptor.
+const textField = () => ({ type: "string" } as const);
+const integerField = () => ({ type: "integer" } as const);
+const timeField = () => ({ type: "timestamp" } as const);
 
 // ---------------------------------------------------------------- pages (Figma: Home / ページ位置)
 
@@ -43,20 +44,20 @@ export const page = defineObject({
   titlePropertyApiName: "title",
   properties: {
     /** compact: itonami | manimani | classic. expanded: chat | apps. */
-    pageId: string,
+    pageId: textField(),
     /** compact | expanded: the layout this page belongs to. */
-    layout: string,
-    title: string,
+    layout: textField(),
+    title: textField(),
     /** 0-based position, left to right. */
-    position: integer,
+    position: integerField(),
     /** true for the page Home opens on (manimani in compact, chat in expanded). */
-    isDefault: string,
+    isDefault: textField(),
     /** Package that draws the page: network.awai.home or network.itonami.app. */
-    providerAppId: string,
+    providerAppId: textField(),
     /** home-drawn | embedded | unknown. Show not-connected until the provider attaches. */
-    surface: string,
+    surface: textField(),
     /** ready | not-connected | unknown. not-connected: the provider is not running; swiping away still works. */
-    status: string,
+    status: textField(),
   },
 });
 
@@ -69,17 +70,17 @@ export const view = defineObject({
   primaryKeyPropertyApiName: "viewId",
   titlePropertyApiName: "viewId",
   properties: {
-    viewId: string,
+    viewId: textField(),
     /** compact | expanded, from the current window width (840dp breakpoint). */
-    layout: string,
+    layout: textField(),
     /** Window width in dp the layout was chosen from. */
-    widthDp: integer,
+    widthDp: integerField(),
     /** HomeBotStatus.botId of the conversation partner (expanded: chosen in the side panel). */
-    currentBotId: string,
+    currentBotId: textField(),
     /** Bots in state needs-you, from the latest read; drawn as a badge on 会話 in the expanded rail. */
-    needsYouCount: integer,
-    currentPageId: string,
-    updatedAt: timestamp,
+    needsYouCount: integerField(),
+    currentPageId: textField(),
+    updatedAt: timeField(),
   },
 });
 
@@ -99,15 +100,15 @@ export const hostRequest = defineObject({
   primaryKeyPropertyApiName: "requestId",
   titlePropertyApiName: "kind",
   properties: {
-    requestId: string,
+    requestId: textField(),
     /** launch-app | launch-category | open-all-apps | open-store | open-settings | open-agenda | choose-default-home |
      *  link-account | search-device (new, not in v1) */
-    kind: string,
+    kind: textField(),
     /** appId for launch-app; phone | browser | camera for launch-category; query text is not stored for search-device. */
-    target: string,
+    target: textField(),
     /** ok | failed | unknown, as the host reports it. */
-    result: string,
-    requestedAt: timestamp,
+    result: textField(),
+    requestedAt: timeField(),
   },
 });
 
@@ -126,12 +127,12 @@ export const botStatusRead = defineObject({
   primaryKeyPropertyApiName: "readId",
   titlePropertyApiName: "readId",
   properties: {
-    readId: string,
+    readId: textField(),
     /** sha256 of the artifact as fetched, or "unknown". */
-    artifactDigest: string,
+    artifactDigest: textField(),
     /** verified | unverified | unreachable | denied (the user declined; no request was sent). */
-    result: string,
-    readAt: timestamp,
+    result: textField(),
+    readAt: timeField(),
   },
 });
 
@@ -145,14 +146,14 @@ export const botStatus = defineObject({
   titlePropertyApiName: "botName",
   properties: {
     /** readId + ":" + botId */
-    statusId: string,
-    readId: string,
-    botId: string,
-    botName: string,
+    statusId: textField(),
+    readId: textField(),
+    botId: textField(),
+    botName: textField(),
     /** running | waiting | needs-you | unknown */
-    state: string,
+    state: textField(),
     /** The agent that hosts the bot (HomeAgent.agentId, normally Itonami). */
-    hostAgentId: string,
+    hostAgentId: textField(),
   },
 });
 
@@ -167,14 +168,14 @@ export const agentEndpoint = defineObject({
   primaryKeyPropertyApiName: "endpointId",
   titlePropertyApiName: "origin",
   properties: {
-    endpointId: string,
-    agentId: string,
+    endpointId: textField(),
+    agentId: textField(),
     /** Proposal of this design, not part of decision 7: an origin only (scheme, host, port), no path and no
      *  credentials. Decision 7 says only that the user sets it. */
-    origin: string,
+    origin: textField(),
     /** user (decision 7). account is a later option, not decided. */
-    setBy: string,
-    updatedAt: timestamp,
+    setBy: textField(),
+    updatedAt: timeField(),
   },
 });
 
@@ -195,21 +196,21 @@ export const operationRequest = defineObject({
   primaryKeyPropertyApiName: "requestId",
   titlePropertyApiName: "operation",
   properties: {
-    requestId: string,
-    requesterAgentId: string,
+    requestId: textField(),
+    requesterAgentId: textField(),
     /** A closed operation name from the OS interface (decision 3), e.g. settings.wifi.set. */
-    operation: string,
-    target: string,
+    operation: textField(),
+    target: textField(),
     /** Endpoint origin the operation reaches, or "device" for on-device only. */
-    endpoint: string,
+    endpoint: textField(),
     /** Data categories the operation sends; "" when none. */
-    dataCategories: string,
+    dataCategories: textField(),
     /** once. Nothing broader exists. */
-    scope: string,
+    scope: textField(),
     /** pending | approved | denied | expired */
-    status: string,
-    createdAt: timestamp,
-    expiresAt: timestamp,
+    status: textField(),
+    createdAt: timeField(),
+    expiresAt: timeField(),
   },
 });
 
@@ -228,15 +229,15 @@ export const appTool = defineObject({
   primaryKeyPropertyApiName: "toolId",
   titlePropertyApiName: "name",
   properties: {
-    toolId: string,
-    appId: string,
-    name: string,
+    toolId: textField(),
+    appId: textField(),
+    name: textField(),
     /** read | write | open (open only launches the app, carrying no conversation data). */
-    effect: string,
+    effect: textField(),
     /** true when the app asks the user before it acts. */
-    asksUser: string,
+    asksUser: textField(),
     /** signed for open with a screen provider and an opt-in launcher. Never evidence of visibility. */
-    screenLaunch: string,
+    screenLaunch: textField(),
   },
 });
 
