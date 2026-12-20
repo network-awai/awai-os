@@ -1630,11 +1630,18 @@
         "ui://network.itonami.explorer/workspace"
       ],
       "actions": [
-        "ws_explorer_3ef70517d5_put_state"
+        "ws_explorer_3ef70517d5_put_state",
+        "ws_explorer_3ef70517d5_run_importLog",
+        "ws_explorer_3ef70517d5_run_verifyLog",
+        "ws_explorer_3ef70517d5_run_listEntities",
+        "ws_explorer_3ef70517d5_run_browseEntity",
+        "ws_explorer_3ef70517d5_run_queryDatoms",
+        "ws_explorer_3ef70517d5_run_listLogs"
       ],
       "functions": [
         "ws_explorer_3ef70517d5_open",
-        "ws_explorer_3ef70517d5_get_state"
+        "ws_explorer_3ef70517d5_get_state",
+        "ws_explorer_3ef70517d5_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -1720,11 +1727,18 @@
         "ui://network.itonami.hakkou/workspace"
       ],
       "actions": [
-        "ws_hakkou_0e7d028715_put_state"
+        "ws_hakkou_0e7d028715_put_state",
+        "ws_hakkou_0e7d028715_run_registerBatch",
+        "ws_hakkou_0e7d028715_run_getBatch",
+        "ws_hakkou_0e7d028715_run_listBatches",
+        "ws_hakkou_0e7d028715_run_updateFermentStatus",
+        "ws_hakkou_0e7d028715_run_startFerment",
+        "ws_hakkou_0e7d028715_run_getFerment"
       ],
       "functions": [
         "ws_hakkou_0e7d028715_open",
-        "ws_hakkou_0e7d028715_get_state"
+        "ws_hakkou_0e7d028715_get_state",
+        "ws_hakkou_0e7d028715_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -2280,11 +2294,17 @@
         "ui://network.itonami.kabi/workspace"
       ],
       "actions": [
-        "ws_kabi_28cd6f18cb_put_state"
+        "ws_kabi_28cd6f18cb_put_state",
+        "ws_kabi_28cd6f18cb_run_extendHypha",
+        "ws_kabi_28cd6f18cb_run_pruneHypha",
+        "ws_kabi_28cd6f18cb_run_fusionProbe",
+        "ws_kabi_28cd6f18cb_run_getNetwork",
+        "ws_kabi_28cd6f18cb_run_getNutrientFlow"
       ],
       "functions": [
         "ws_kabi_28cd6f18cb_open",
-        "ws_kabi_28cd6f18cb_get_state"
+        "ws_kabi_28cd6f18cb_get_state",
+        "ws_kabi_28cd6f18cb_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -2381,11 +2401,18 @@
         "ui://network.itonami.ki/workspace"
       ],
       "actions": [
-        "ws_ki_583da835ab_put_state"
+        "ws_ki_583da835ab_put_state",
+        "ws_ki_583da835ab_run_absorb",
+        "ws_ki_583da835ab_run_synthesize",
+        "ws_ki_583da835ab_run_bloom",
+        "ws_ki_583da835ab_run_ring",
+        "ws_ki_583da835ab_run_mapRoute",
+        "ws_ki_583da835ab_run_getStatus"
       ],
       "functions": [
         "ws_ki_583da835ab_open",
-        "ws_ki_583da835ab_get_state"
+        "ws_ki_583da835ab_get_state",
+        "ws_ki_583da835ab_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -2414,11 +2441,17 @@
         "ui://network.itonami.kinoko/workspace"
       ],
       "actions": [
-        "ws_kinoko_48ddf826c7_put_state"
+        "ws_kinoko_48ddf826c7_put_state",
+        "ws_kinoko_48ddf826c7_run_recordFlow",
+        "ws_kinoko_48ddf826c7_run_checkFlowThreshold",
+        "ws_kinoko_48ddf826c7_run_formBlock",
+        "ws_kinoko_48ddf826c7_run_getBlock",
+        "ws_kinoko_48ddf826c7_run_verifyChain"
       ],
       "functions": [
         "ws_kinoko_48ddf826c7_open",
-        "ws_kinoko_48ddf826c7_get_state"
+        "ws_kinoko_48ddf826c7_get_state",
+        "ws_kinoko_48ddf826c7_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -2447,11 +2480,20 @@
         "ui://network.itonami.kiyome/workspace"
       ],
       "actions": [
-        "ws_kiyome_8c28591c7c_put_state"
+        "ws_kiyome_8c28591c7c_put_state",
+        "ws_kiyome_8c28591c7c_run_submitClearance",
+        "ws_kiyome_8c28591c7c_run_listClearances",
+        "ws_kiyome_8c28591c7c_run_approveClearance",
+        "ws_kiyome_8c28591c7c_run_rejectClearance",
+        "ws_kiyome_8c28591c7c_run_createAuditLog",
+        "ws_kiyome_8c28591c7c_run_listAuditLogs",
+        "ws_kiyome_8c28591c7c_run_getComplianceStatus",
+        "ws_kiyome_8c28591c7c_run_runPurification"
       ],
       "functions": [
         "ws_kiyome_8c28591c7c_open",
-        "ws_kiyome_8c28591c7c_get_state"
+        "ws_kiyome_8c28591c7c_get_state",
+        "ws_kiyome_8c28591c7c_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -2480,11 +2522,17 @@
         "ui://network.itonami.kobo/workspace"
       ],
       "actions": [
-        "ws_kobo_60c26b5ca7_put_state"
+        "ws_kobo_60c26b5ca7_put_state",
+        "ws_kobo_60c26b5ca7_run_spawnAgent",
+        "ws_kobo_60c26b5ca7_run_budAgent",
+        "ws_kobo_60c26b5ca7_run_sporulate",
+        "ws_kobo_60c26b5ca7_run_ferment",
+        "ws_kobo_60c26b5ca7_run_getAgent"
       ],
       "functions": [
         "ws_kobo_60c26b5ca7_open",
-        "ws_kobo_60c26b5ca7_get_state"
+        "ws_kobo_60c26b5ca7_get_state",
+        "ws_kobo_60c26b5ca7_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -2513,11 +2561,16 @@
         "ui://network.itonami.koke/workspace"
       ],
       "actions": [
-        "ws_koke_1f67e84109_put_state"
+        "ws_koke_1f67e84109_put_state",
+        "ws_koke_1f67e84109_run_registerCarbon",
+        "ws_koke_1f67e84109_run_releaseCarbon",
+        "ws_koke_1f67e84109_run_recordOffset",
+        "ws_koke_1f67e84109_run_listOffsets"
       ],
       "functions": [
         "ws_koke_1f67e84109_open",
-        "ws_koke_1f67e84109_get_state"
+        "ws_koke_1f67e84109_get_state",
+        "ws_koke_1f67e84109_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -2723,11 +2776,18 @@
         "ui://network.itonami.moldallergy/workspace"
       ],
       "actions": [
-        "ws_moldallergy_22be29d92f_put_state"
+        "ws_moldallergy_22be29d92f_put_state",
+        "ws_moldallergy_22be29d92f_run_registerAllergen",
+        "ws_moldallergy_22be29d92f_run_listAllergens",
+        "ws_moldallergy_22be29d92f_run_designFormulation",
+        "ws_moldallergy_22be29d92f_run_recordSafetyObservation",
+        "ws_moldallergy_22be29d92f_run_getFormulation",
+        "ws_moldallergy_22be29d92f_run_loadPresetAllergens"
       ],
       "functions": [
         "ws_moldallergy_22be29d92f_open",
-        "ws_moldallergy_22be29d92f_get_state"
+        "ws_moldallergy_22be29d92f_get_state",
+        "ws_moldallergy_22be29d92f_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -2818,11 +2878,20 @@
         "ui://network.itonami.omikuji/workspace"
       ],
       "actions": [
-        "ws_omikuji_6a0d03a1cf_put_state"
+        "ws_omikuji_6a0d03a1cf_put_state",
+        "ws_omikuji_6a0d03a1cf_run_createShrine",
+        "ws_omikuji_6a0d03a1cf_run_updateShrine",
+        "ws_omikuji_6a0d03a1cf_run_getShrine",
+        "ws_omikuji_6a0d03a1cf_run_drawFortune",
+        "ws_omikuji_6a0d03a1cf_run_listFortunes",
+        "ws_omikuji_6a0d03a1cf_run_getFortune",
+        "ws_omikuji_6a0d03a1cf_run_resetFortune",
+        "ws_omikuji_6a0d03a1cf_run_listShrines"
       ],
       "functions": [
         "ws_omikuji_6a0d03a1cf_open",
-        "ws_omikuji_6a0d03a1cf_get_state"
+        "ws_omikuji_6a0d03a1cf_get_state",
+        "ws_omikuji_6a0d03a1cf_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -2879,11 +2948,19 @@
         "ui://network.itonami.openossekai/workspace"
       ],
       "actions": [
-        "ws_openossekai_ee56526faf_put_state"
+        "ws_openossekai_ee56526faf_put_state",
+        "ws_openossekai_ee56526faf_run_registerArbitrage",
+        "ws_openossekai_ee56526faf_run_getArbitrage",
+        "ws_openossekai_ee56526faf_run_listArbitrage",
+        "ws_openossekai_ee56526faf_run_recordJocho",
+        "ws_openossekai_ee56526faf_run_listJocho",
+        "ws_openossekai_ee56526faf_run_getJocho",
+        "ws_openossekai_ee56526faf_run_coverage"
       ],
       "functions": [
         "ws_openossekai_ee56526faf_open",
-        "ws_openossekai_ee56526faf_get_state"
+        "ws_openossekai_ee56526faf_get_state",
+        "ws_openossekai_ee56526faf_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -2911,11 +2988,19 @@
         "ui://network.itonami.organismviz/workspace"
       ],
       "actions": [
-        "ws_organismviz_25ad90ff57_put_state"
+        "ws_organismviz_25ad90ff57_put_state",
+        "ws_organismviz_25ad90ff57_run_recordCycle",
+        "ws_organismviz_25ad90ff57_run_computeAliveness",
+        "ws_organismviz_25ad90ff57_run_checkIdealState",
+        "ws_organismviz_25ad90ff57_run_assessCell",
+        "ws_organismviz_25ad90ff57_run_assessApp",
+        "ws_organismviz_25ad90ff57_run_listRanges",
+        "ws_organismviz_25ad90ff57_run_pruningReport"
       ],
       "functions": [
         "ws_organismviz_25ad90ff57_open",
-        "ws_organismviz_25ad90ff57_get_state"
+        "ws_organismviz_25ad90ff57_get_state",
+        "ws_organismviz_25ad90ff57_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -2944,11 +3029,25 @@
         "ui://network.itonami.otakiage/workspace"
       ],
       "actions": [
-        "ws_otakiage_09cdd048b4_put_state"
+        "ws_otakiage_09cdd048b4_put_state",
+        "ws_otakiage_09cdd048b4_run_issueCertificate",
+        "ws_otakiage_09cdd048b4_run_anchorCertificate",
+        "ws_otakiage_09cdd048b4_run_scheduleMatsuri",
+        "ws_otakiage_09cdd048b4_run_coverage",
+        "ws_otakiage_09cdd048b4_run_agentChat",
+        "ws_otakiage_09cdd048b4_run_submitItem",
+        "ws_otakiage_09cdd048b4_run_getItem",
+        "ws_otakiage_09cdd048b4_run_listItems",
+        "ws_otakiage_09cdd048b4_run_requestReuse",
+        "ws_otakiage_09cdd048b4_run_handover",
+        "ws_otakiage_09cdd048b4_run_expire",
+        "ws_otakiage_09cdd048b4_run_requestRitual",
+        "ws_otakiage_09cdd048b4_run_ritualize"
       ],
       "functions": [
         "ws_otakiage_09cdd048b4_open",
-        "ws_otakiage_09cdd048b4_get_state"
+        "ws_otakiage_09cdd048b4_get_state",
+        "ws_otakiage_09cdd048b4_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -3183,11 +3282,17 @@
         "ui://network.itonami.saikin/workspace"
       ],
       "actions": [
-        "ws_saikin_a226d31d8b_put_state"
+        "ws_saikin_a226d31d8b_put_state",
+        "ws_saikin_a226d31d8b_run_probeEnvironment",
+        "ws_saikin_a226d31d8b_run_formColony",
+        "ws_saikin_a226d31d8b_run_transferSignal",
+        "ws_saikin_a226d31d8b_run_handoffToKi",
+        "ws_saikin_a226d31d8b_run_lyse"
       ],
       "functions": [
         "ws_saikin_a226d31d8b_open",
-        "ws_saikin_a226d31d8b_get_state"
+        "ws_saikin_a226d31d8b_get_state",
+        "ws_saikin_a226d31d8b_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -3256,11 +3361,21 @@
         "ui://network.itonami.seibutsu/workspace"
       ],
       "actions": [
-        "ws_seibutsu_dba900d53d_put_state"
+        "ws_seibutsu_dba900d53d_put_state",
+        "ws_seibutsu_dba900d53d_run_registerTaxon",
+        "ws_seibutsu_dba900d53d_run_getTaxon",
+        "ws_seibutsu_dba900d53d_run_listTaxa",
+        "ws_seibutsu_dba900d53d_run_deriveTraits",
+        "ws_seibutsu_dba900d53d_run_listTraits",
+        "ws_seibutsu_dba900d53d_run_ingestObservation",
+        "ws_seibutsu_dba900d53d_run_listObservations",
+        "ws_seibutsu_dba900d53d_run_coverage",
+        "ws_seibutsu_dba900d53d_run_loadPresetTaxa"
       ],
       "functions": [
         "ws_seibutsu_dba900d53d_open",
-        "ws_seibutsu_dba900d53d_get_state"
+        "ws_seibutsu_dba900d53d_get_state",
+        "ws_seibutsu_dba900d53d_read_records"
       ],
       "binding": "workspace",
       "kinds": [
@@ -3316,11 +3431,18 @@
         "ui://network.itonami.shinka/workspace"
       ],
       "actions": [
-        "ws_shinka_d41d5730b9_put_state"
+        "ws_shinka_d41d5730b9_put_state",
+        "ws_shinka_d41d5730b9_run_seedEvent",
+        "ws_shinka_d41d5730b9_run_listEvents",
+        "ws_shinka_d41d5730b9_run_recordJoucho",
+        "ws_shinka_d41d5730b9_run_listJoucho",
+        "ws_shinka_d41d5730b9_run_getJoucho",
+        "ws_shinka_d41d5730b9_run_coverage"
       ],
       "functions": [
         "ws_shinka_d41d5730b9_open",
-        "ws_shinka_d41d5730b9_get_state"
+        "ws_shinka_d41d5730b9_get_state",
+        "ws_shinka_d41d5730b9_read_records"
       ],
       "binding": "workspace",
       "kinds": [

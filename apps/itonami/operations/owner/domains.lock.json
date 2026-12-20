@@ -1,0 +1,191 @@
+{
+  "network.itonami.explorer": {
+    "repo": "network-awai/app-itonami-explorer",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "8318ab95fce9ffcbcad25707c7f1c7d3795398a3",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "c10128f201afc533e2d93476b6ae4d57395c3cd43737ccb352cfad23f5a265a3",
+      "src/domain/index.ts": "a083bb08c11e826506e45c9f9b9703941b2ac3e879225e13dfd282e6e6f37701",
+      "src/domain/datom.ts": "4b38d2d1d0228fe516fb450557ca467e2a7e13dec12060a6596460fd73e3d1a1",
+      "src/domain/records.ts": "82c30d357966a3cd708ab598a52a86c4d4aa460b749886c7bec12a34b37b83e5"
+    }
+  },
+  "network.itonami.hakkou": {
+    "repo": "network-awai/app-itonami-hakkou",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "3802ceaf1e79e4a5b41d44d737558dc2e672c269",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "047ab057b4ec30250c842d00f6b74ff64ff747ce6e88ffd73ce0562439306f03",
+      "src/domain/index.ts": "64b50ecf7340423dd1ccef046cbcdff08a159bf58f6f5108674fc3b92160905b",
+      "src/domain/batches.ts": "24b23009cd37aa1067f0661e4e33a7077a1ef557eb99e44e5d71b7f8934f0a76",
+      "src/domain/types.ts": "5cea6b8f84269b7b49cff1b4afbeb7a6f20311b80ff07134c832775591e61e20",
+      "src/domain/ferment.ts": "600f584d4de7b4aa1c67db49138203afada84640c589ade9502635d902b42d79"
+    }
+  },
+  "network.itonami.kabi": {
+    "repo": "network-awai/app-itonami-kabi",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "028fc33f37e8cb0273ef0ed6e807818b76c0beb0",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "faac7d05120cc481110f0880d42f8d76c3a120847db3f75eec31535ce73192ae",
+      "src/domain/index.ts": "5f729e418f495ed59c179e7605eb80fa8717512256571cc6c0699d64650cdab3",
+      "src/domain/records.ts": "82c30d357966a3cd708ab598a52a86c4d4aa460b749886c7bec12a34b37b83e5"
+    }
+  },
+  "network.itonami.ki": {
+    "repo": "network-awai/app-itonami-ki",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "297397a812dab32bd2f91f7df045edfc4a606ca0",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "7462ae3d6543568cd5a2031b0a2ca023b7d4a8e9d7fb13816bda83434497c80d",
+      "src/domain/index.ts": "c7c929817247207f27bf0d85a2b260c9e58233fdaebbaf696a12d266d111b696",
+      "src/domain/types.ts": "4fbecea20a78da8bd120c6d5a733ef40db8784b876500ea5e01f667ab1e1463a",
+      "src/domain/vascular.ts": "1e707524b22d2963973bcc269cd1303d2626bb480c09da0f4b76cc2b0309ece9"
+    }
+  },
+  "network.itonami.kinoko": {
+    "repo": "network-awai/app-itonami-kinoko",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "1d2ddb52142fe072b5c477138f2f7e9e9fa43648",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "17f238c40d193c38cc3c343811743bca4eb8847d15f03c003ebd05192a3ea0ce",
+      "src/domain/index.ts": "0a803ad77404000f937bb644f499378c51334cb24da2f37986ed3c9e16632f6a",
+      "src/domain/records.ts": "82c30d357966a3cd708ab598a52a86c4d4aa460b749886c7bec12a34b37b83e5"
+    }
+  },
+  "network.itonami.kiyome": {
+    "repo": "network-awai/app-itonami-kiyome",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "539dc34c1eb0ee76ce23c6c4c12b1bb468896b27",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "8aab37a61966562de9c60872ba1a952815b4229986661132e82f5287fb4d1c1e",
+      "src/domain/index.ts": "d42a9d9efd4d032d7df22a224aab6494d6314845b52ee980e89130984ca25258",
+      "src/domain/records.ts": "82c30d357966a3cd708ab598a52a86c4d4aa460b749886c7bec12a34b37b83e5"
+    }
+  },
+  "network.itonami.kobo": {
+    "repo": "network-awai/app-itonami-kobo",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "411e4ae8cd61d1f6209f3c411c43ba017532b33f",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "f4c01a8f446b41cc35c35c71e3707dfdf24ef1fe79124bcdb34813cd7ccf53ac",
+      "src/domain/index.ts": "9cbc8f6081f3b04f1937c2f1f0fac1fc08894c6aeac2cc57001e39edbd02e5db",
+      "src/domain/records.ts": "82c30d357966a3cd708ab598a52a86c4d4aa460b749886c7bec12a34b37b83e5"
+    }
+  },
+  "network.itonami.koke": {
+    "repo": "network-awai/app-itonami-koke",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "b5c8fbd6247efc8e53dc8df121db47cfea13cc10",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "2956ce03810fe5afe54cdfe6be9a08d111671a7a54a414db70df71003c0ef7d8",
+      "src/domain/index.ts": "b60df82fa3cc91102ff63557060164365425745eecf75c43afe06cac81f40f1d",
+      "src/domain/fixation.ts": "eedf2c3dc44789284673160019f425fb450d6572dc7ae8f32512c6a1cae76695",
+      "src/domain/types.ts": "e47426c010715be1ff3fdab2535cabcc1d608cf872535ae33ba546736897aec4"
+    }
+  },
+  "network.itonami.moldallergy": {
+    "repo": "network-awai/app-itonami-mold-allergy",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "2a16ba03eccf957ff3d136b7a9fc1c0ab9d53f9a",
+    "files": {
+      "src/app-def.js": "36aed0dfa9d9e6e0ed3c91e14f75941953cf0b8078a304fc08ebd8cc8feee638",
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/domain/index.ts": "c878eb5384df38266cd7fe6b07a955d45781632261e7f087a305d0a20f8ad9cd",
+      "src/domain/records.ts": "82c30d357966a3cd708ab598a52a86c4d4aa460b749886c7bec12a34b37b83e5"
+    }
+  },
+  "network.itonami.omikuji": {
+    "repo": "network-awai/app-itonami-omikuji",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "60247c8356e904554adc984e1dca82684fd6fa09",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "5380e288d735ad020344ca3be319da8221425c130156c1ad5f9db159626a99da",
+      "src/domain/index.ts": "f15c8f7eeda550235c497d9008b21455a7d90733dbf77a7fd942f7103a7cca9c",
+      "src/domain/records.ts": "82c30d357966a3cd708ab598a52a86c4d4aa460b749886c7bec12a34b37b83e5"
+    }
+  },
+  "network.itonami.openossekai": {
+    "repo": "network-awai/app-itonami-open-ossekai",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "922ce215af75d12c76bc787c3d64b5f6cb81e4ac",
+    "files": {
+      "src/local-store.js": "ae2a823b33dc7342991a7e1f358c8a6f7a3c6de8d2d6e3f1125910f2560eb113",
+      "src/app-def.js": "74e9e95926dc78bcfd7b9166f9101a442bf203efebbb3ed6f788964766d8f952",
+      "src/domain/index.ts": "80a64f50a3e19258fee6cc61d1da1d55ab5a67902a85485298e9ec0cfca51139",
+      "src/domain/registry.ts": "767f7f08c7c6444350705d39e295d57f8fa7b4e5651a05bf416ca140110d8949",
+      "src/domain/types.ts": "f20d1c645fb61f26415efef20e06307eec35d9b5697f25b63fd24c906062f3b5"
+    }
+  },
+  "network.itonami.organismviz": {
+    "repo": "network-awai/app-itonami-organism-viz",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "a816cb72302103a494f0fb293f39bd874464b03e",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "c348c11a9b20f251faa1587266a5cfe99c8cbed645abda57d77b7c839fe72104",
+      "src/domain/index.ts": "8c377955f3f92d3af5e4050a6461547eb4a8f63fbcd88f0b69acbd475d22dfc5",
+      "src/domain/organism.ts": "1175b150486759ded17a20443413171b4750b7040cf4f227e326d331ae7f5de8",
+      "src/domain/records.ts": "82c30d357966a3cd708ab598a52a86c4d4aa460b749886c7bec12a34b37b83e5"
+    }
+  },
+  "network.itonami.otakiage": {
+    "repo": "network-awai/app-itonami-otakiage",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "a6b81a045c7648773e556f32e52b3df667f37bac",
+    "files": {
+      "src/app-def.js": "b79229d7b55482647452767fd21605afafe75e2d2e6e18a5f9862e6a8dc21211",
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/domain/index.ts": "c008f363945ba0d250d45c3c8cfae818c4bf2d3bceb81810dd5cd0b45d39ed57",
+      "src/domain/final.ts": "05b956442980b3b22192a5dcc90ee942734461f1db4c0b60a7ae1082e2f5a8ad",
+      "src/domain/itemRegistry.ts": "204d1e57db77f1c189fa0ce24e507d8a02a89610b26de968431ecc2001328fc7",
+      "src/domain/types.ts": "dce342d127352b143741b67326d04e08a9c541a348ab229d3bcf0c33acc0f417",
+      "src/domain/transitions.ts": "a6658565d6fdf10c94c81c7163ea203ca50cff683171133af8dbda35b61fdc2b"
+    }
+  },
+  "network.itonami.saikin": {
+    "repo": "network-awai/app-itonami-saikin",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "dbd00e278bc9a6e1eaf47a35e67899d830fd63ad",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "b26f7712f5135b2c16b159321877d070f8c95d259c756b1c359bac6ccf4a9ba5",
+      "src/domain/index.ts": "b12d5e76143e332110247a159c63743931ddcbf1aaf89300f83466f57efaba9f",
+      "src/domain/records.ts": "82c30d357966a3cd708ab598a52a86c4d4aa460b749886c7bec12a34b37b83e5"
+    }
+  },
+  "network.itonami.seibutsu": {
+    "repo": "network-awai/app-itonami-seibutsu",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "2d6e947a2e6071665416e5ba4158ab9c34df4b1f",
+    "files": {
+      "src/local-store.js": "a3020f083dc6e5def3b8142003895e6c26ce7273993577da6ff3206aff447ef7",
+      "src/app-def.js": "50174d27f30d5f81de74031144255a15b37187528666082d14b31cd7810eb24a",
+      "src/domain/preset-taxa.js": "f0204fd6515a7f8d1eb20426eec9d46327082b2426165b61f8e5abe0f4af2ce8",
+      "src/domain/index.ts": "57b9f968cbf3ffdb3cb3dcce27a4d3cf30df888afdeab43901ac0654426bd263",
+      "src/domain/registry.ts": "8e02e44a86821c12517752978bfd085907f7de027d37e4a1d90eb1be32bcf9fd",
+      "src/domain/types.ts": "6abbce8a8180f83815107bf4b46564b7b3a4ebc3780371d169a188cc7c5ee486"
+    }
+  },
+  "network.itonami.shinka": {
+    "repo": "network-awai/app-itonami-shinka",
+    "path": "src-tauri/tauri.conf.json",
+    "revision": "275adff3a66f9fea6f19c0d3f7b1c3bc7490bc8c",
+    "files": {
+      "src/local-store.js": "ae2a823b33dc7342991a7e1f358c8a6f7a3c6de8d2d6e3f1125910f2560eb113",
+      "src/app-def.js": "228f962c55848666c255c439a09f613240b7ef34eee082a83186207538af7222",
+      "src/domain/index.ts": "8a6ba3babdcd6840b2ae26d8173f9e73ac5b94b6f20b782c9a1222e60b71f5eb",
+      "src/domain/registry.ts": "0e72baab438c0b34a3958ddc9c68ea84534cbcb7c6554c189d3b340015a87f44",
+      "src/domain/types.ts": "523e1013c696098c4d0816f2fc964835d4dff19266a258945de3d7e0b179f631"
+    }
+  }
+}
