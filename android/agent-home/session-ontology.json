@@ -7638,7 +7638,7 @@
       "HomeContextUse": {
         "objectType": {
           "displayMetadata": {
-            "description": "User selected source for a single answer-only request. Transient metadata, no body or permission.",
+            "description": "User selected source for a single answer-only request. An adjacent question and answer in transcript order share stepId and have exchangeRole question and answer, otherwise none. Transient metadata, no body or permission.",
             "displayName": "Context Use",
             "icon": {
               "type": "blueprint",
@@ -7834,6 +7834,36 @@
                 "active": {}
               }
             },
+            "exchangeRole": {
+              "apiName": "exchangeRole",
+              "displayMetadata": {
+                "displayName": "Exchange Role",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "excerpt": {
               "apiName": "excerpt",
               "displayMetadata": {
@@ -7936,6 +7966,10 @@
                   "sourceId": {
                     "type": "column",
                     "column": "sourceId"
+                  },
+                  "exchangeRole": {
+                    "type": "column",
+                    "column": "exchangeRole"
                   },
                   "excerpt": {
                     "type": "column",

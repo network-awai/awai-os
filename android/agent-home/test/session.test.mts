@@ -2698,3 +2698,60 @@ test("hide, reset, superseded pages and wrong request IDs suppress saved snippet
   assert.equal(seen.length,2);
   assert.equal(seen[1],undefined);
 });
+
+import {isExchange,selectExchange} from "../src/context.ts";
+test("continue an older restored exchange in transcript order without quoting later turns or replaying commands",async()=>{
+  const original=create("original");
+  original.turns.push({by:"me",text:"西の予定"},{by:"assistant",text:"OPEN Reader"},
+    ...Array.from({length:6},()=>({by:"assistant" as const,text:"unrelated"})));
+  const s=restore(snapshot(original),"resumed")!;
+  s.draft="続きは？";
+  const selected=selectExchange(s,s,1,[])!;
+  assert.equal(s.steps.length,0);
+  assert.equal(s.draft,"続きは？");
+  assert.ok(!sources(s).find(x=>x.kind==="recent")!.text.includes("西"));
+  const bundle=contextBundle(s,selected,s.draft)!;
+  assert.deepEqual(JSON.parse(bundle.prompt.split("\n")[1]),{資料A:"前の質問　西の予定",資料B:"前の回答　OPEN Reader",質問:s.draft});
+  assert.deepEqual(bundle.quotes,preview(selected));
+  assert.ok(!bundle.prompt.includes("unrelated"));
+  const r=deviceRequest(s,"context",bundle.prompt,()=>{});
+  s.citations.push(...bundle.uses.map(use=>({...use,stepId:r.record.stepId})));
+  assert.ok(r.resolve(r.id,"OPEN Reader"));
+  assert.deepEqual(s.steps.map(step=>step.operation),["context"]);
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const rows=(await client(HomeContextUse).fetchPage()).data;
+  assert.deepEqual(rows.map(x=>[x.sessionId,x.sourceId,x.exchangeRole,x.stepId]),
+    [["resumed","0","question",r.record.stepId],["resumed","1","answer",r.record.stepId]]);
+  assert.ok(!JSON.stringify(rows).includes("西の予定"));
+  assert.deepEqual(restore(snapshot(s),"again")!.citations,[]);
+});
+test("exchange selection cannot replace quotes, cross sessions, survive edits or infer missing roles",()=>{
+  const s=create("chat");
+  s.turns.push({by:"assistant",text:"background"},{by:"me",text:"Q"},{by:"assistant",text:"A"},
+    {by:"assistant",text:"other"},{by:"me",text:" "},{by:"assistant",text:"A2"});
+  const other=restore(snapshot(s),s.sessionId)!;
+  for(const i of [-1,0,1,2.5,3,4,5,6]) assert.equal(isExchange(s,i),false);
+  const pair=selectExchange(s,s,2,[])!;
+  assert.equal(selectExchange(other,s,2,[]),null);
+  assert.equal(selectExchange(s,s,2,[pair[0]]),null);
+  assert.equal(contextBundle(other,pair,"Q2"),null);
+  for (const items of [[pair[1],pair[0]],[pair[0],sources(s).find(x=>x.id==="3")!]])
+    assert.deepEqual(contextBundle(s,items,"Q2")!.uses.map(u=>u.exchangeRole),["none","none"]);
+  s.selected="different";
+  assert.equal(contextBundle(s,pair,"Q2"),null);
+  s.selected=undefined;
+  s.turns[2].by="me";
+  assert.equal(contextBundle(s,pair,"Q2"),null);
+  s.turns[2].by="assistant";
+  s.turns[1].text="changed";
+  assert.equal(contextBundle(s,pair,"Q2"),null);
+});
+test("exchange preview and wire excerpts agree on Unicode boundaries and reject oversized requests",()=>{
+  const s=create("chat");
+  s.turns.push({by:"me",text:"🌏".repeat(801)},{by:"assistant",text:"答".repeat(801)});
+  const pair=selectExchange(s,s,1,[])!;
+  const bundle=contextBundle(s,pair,"Q")!;
+  assert.deepEqual(bundle.quotes.map(x=>[x.excerpt,x.sourceLength]),[[true,800],[true,800]]);
+  assert.equal(JSON.parse(bundle.prompt.split("\n")[1]).資料A,"前の質問　"+"🌏".repeat(800));
+  assert.equal(contextBundle(s,pair,"続".repeat(220)),null);
+});

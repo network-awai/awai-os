@@ -5,7 +5,7 @@ import {bindPlanner,type PlannerState} from "./planner.ts";
 import {InferenceStatus} from "./InferenceStatus.tsx";
 import {readModelState, type Route, type ModelState, inspect, canRequest, routeRow, describeResult} from "./inference.ts";
 import {ContextPicker, Quotes} from "./ContextPicker.tsx";
-import {contextBundle, preview, compareAnswer, type QuestionBundle, type Citation} from "./context.ts";
+import {isExchange, selectExchange, contextBundle, preview, compareAnswer, type QuestionBundle, type Citation} from "./context.ts";
 import {fetchDocument,webIntent} from "./web.ts";
 import {WatchReport,useLauncherWatch} from "./LauncherWatch.tsx";
 import {watchRow,readWatch} from "./watch.ts";
@@ -145,7 +145,7 @@ function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean
           {r.sourceRef.page}ページ目の{r.sourceRef.resourceId===r.sourceRef.browserId?"資料":"メモ"}に戻る
         </button>
       )}
-      {s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}　{({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
+      {s.citations.filter(c=>c.stepId===r.stepId).map(c=><small key={c.stepId+c.slot}>{c.slot}　{c.exchangeRole==="question"?"前の質問":c.exchangeRole==="answer"?"前の回答":({recent:"直近の会話",turn:"メッセージ",file:"ファイル",browser:"ページ"})[c.kind]} · {c.excerpt==="true"?"一部":"全文"}</small>)}
       {r.sequence && <small>{r.sequence.edge ? (r.sequence.edge==="start"?"先頭":"末尾")+"へ · "+r.sequence.confirmed+" 回" :
         (r.sequence.direction==="down"?"下":"上")+"へ · "+r.sequence.confirmed+" / "+r.sequence.requested+" 回"}
         {r.sequence.confirmed>0 && " · "+r.sequence.startPx+" → "+r.sequence.lastPx+" px"}</small>}
@@ -1012,6 +1012,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                           <summary>この回答に添えた資料 · {t.quotes.length} 件</summary>
                           <Quotes items={t.quotes}/>
                         </details>}
+                        {turnAvailable && isExchange(s,i) && (
+                          <button type="button" className="ms-ref" disabled={busy || citation}
+                            aria-label={"このやりとりを引用して続ける · メッセージ "+i+" と "+(i+1)}
+                            onClick={()=>{
+                              if (busy) return;
+                              const pair=selectExchange(book.items[0],s,i,attached);
+                              if (!pair) return;
+                              setAttached(pair);
+                              composer.current?.focus();
+                            }}>このやりとりを引用して続ける</button>
+                        )}
                         {a && (
                           <button
                             type="button" className="ms-ref" disabled={busy}

@@ -6,7 +6,7 @@ export function Quotes({items}:{items:SubmittedQuote[]}) {
   return <div className="ms-excerpts">
     {items.map(item=><section key={item.slot}>
       <b>{item.slot}　{item.label}</b>
-      <small>{item.excerpt?"先頭 "+Array.from(item.text).length.toLocaleString("ja-JP")+" 文字":"全文"}</small>
+      <small>{item.excerpt?"先頭 "+(item.sourceLength??Array.from(item.text).length).toLocaleString("ja-JP")+" 文字":"全文"}</small>
       <pre>{item.text}</pre>
     </section>)}
   </div>;
