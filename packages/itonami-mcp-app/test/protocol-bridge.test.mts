@@ -29,33 +29,33 @@ test("the pinned standard 13 fixture is complete and derives honest statuses", a
   assert.ok(yotei);
   assert.equal(yotei.mcpApp, "connected");
   assert.equal(yotei.agentPlugin, "connected");
-  assert.equal(yotei.agUi, "adapter-ready");
-  assert.equal(yotei.a2ui, "adapter-ready");
+  assert.equal(yotei.agUi, "connected");
+  assert.equal(yotei.a2ui, "connected");
 
   const shashin = registry.compatibility.find((row) => row.appId === "shashin");
   assert.ok(shashin);
-  assert.equal(shashin.mcpApp, "adapter-ready");
-  assert.equal(shashin.agUi, "adapter-ready");
-  assert.equal(shashin.a2ui, "adapter-ready");
-  assert.equal(shashin.agentPlugin, "missing");
+  assert.equal(shashin.mcpApp, "connected");
+  assert.equal(shashin.agUi, "connected");
+  assert.equal(shashin.a2ui, "connected");
+  assert.equal(shashin.agentPlugin, "connected");
 
   const summary = summarizeMatrix(registry);
   assert.equal(summary.total, 13);
-  assert.equal(summary.mcpApp.connected, 1);
-  assert.equal(summary.mcpApp["adapter-ready"], 12);
-  assert.equal(summary.agentPlugin.connected, 1);
-  assert.equal(summary.agentPlugin.missing, 12);
-  assert.equal(summary.agUi.connected, 0);
-  assert.equal(summary.agUi["adapter-ready"], 13);
-  assert.equal(summary.a2ui.connected, 0);
-  assert.equal(summary.a2ui["adapter-ready"], 13);
-  assert.equal(summary.overall.connected, 1);
-  assert.equal(summary.overall["adapter-ready"], 12);
+  assert.equal(summary.mcpApp.connected, 13);
+  assert.equal(summary.mcpApp["adapter-ready"], 0);
+  assert.equal(summary.agentPlugin.connected, 13);
+  assert.equal(summary.agentPlugin.missing, 0);
+  assert.equal(summary.agUi.connected, 13);
+  assert.equal(summary.agUi["adapter-ready"], 0);
+  assert.equal(summary.a2ui.connected, 13);
+  assert.equal(summary.a2ui["adapter-ready"], 0);
+  assert.equal(summary.overall.connected, 13);
+  assert.equal(summary.overall["adapter-ready"], 0);
 
   const matrix = renderCompatibilityMatrix(registry);
-  assert.match(matrix, /\| yotei \| network\.itonami\.yotei \| 9948ec26752c \| connected \| adapter-ready \| adapter-ready \| connected \| connected \|/);
-  assert.match(matrix, /\| renrakusaki \| network\.awai\.renrakusaki \| 3404e3a56230 \| adapter-ready \| adapter-ready \| adapter-ready \| missing \| adapter-ready \|/);
-  assert.match(matrix, /\| otegami \| network\.awai\.otegami \| 663ff37ae315 \| adapter-ready \| adapter-ready \| adapter-ready \| missing \| adapter-ready \|/);
+  assert.match(matrix, /\| yotei \| network\.itonami\.yotei \| 7939149a1ad6 \| connected \| connected \| connected \| connected \| connected \|/);
+  assert.match(matrix, /\| renrakusaki \| network\.awai\.renrakusaki \| 9371a2c89c1d \| connected \| connected \| connected \| connected \| connected \|/);
+  assert.match(matrix, /\| otegami \| network\.awai\.otegami \| 6baf012be469 \| connected \| connected \| connected \| connected \| connected \|/);
 });
 
 test("no fake connected status without a bridge or plugin manifests", () => {
@@ -65,6 +65,7 @@ test("no fake connected status without a bridge or plugin manifests", () => {
   registry.compatibility.find((row) => row.appId === "shashin")!.mcpApp = "connected";
   assert.ok(validateProtocolRegistry(registry).some((error) => error.includes("connected mcp-app without bridge: shashin")));
 
+  registry.capabilities.find((capability) => capability.packageId === "network.awai.shashin" && capability.protocol === "agent-plugin")!.bridgeRegistration = "";
   registry.compatibility.find((row) => row.appId === "shashin")!.agentPlugin = "connected";
   assert.ok(validateProtocolRegistry(registry).some((error) => error.includes("connected agent-plugin without bridge registration: shashin")));
 });
@@ -161,10 +162,11 @@ test("mapping records cover MCP tools, AG-UI, A2UI, and plugin targets", async (
   assert.equal(registry.a2UiMappings[0].componentType, "List");
   assert.equal(registry.agentPluginTargets[0].specVersion, "1.0.0");
   assert.ok(registry.mcpTools.every((mapping) => mapping.mappingStatus === "planned"));
-  assert.ok(registry.agUiMappings.every((mapping) => mapping.mappingStatus === "planned"));
-  assert.ok(registry.a2UiMappings.every((mapping) => mapping.mappingStatus === "planned"));
-  assert.ok(registry.mcpTools.every((mapping) => !mapping.resourceUri || mapping.packageId === "network.itonami.yotei"));
+  assert.ok(registry.agUiMappings.some((mapping) => mapping.mappingStatus === "implemented"));
+  assert.ok(registry.a2UiMappings.some((mapping) => mapping.mappingStatus === "implemented"));
+  assert.ok(registry.mcpTools.every((mapping) => !mapping.resourceUri || mapping.resourceUri.startsWith(`ui://${mapping.packageId}/`)));
   assert.ok(registry.mcpTools.some((mapping) => mapping.resourceUri === "ui://network.itonami.yotei/app"));
+  assert.ok(registry.mcpTools.some((mapping) => mapping.resourceUri === "ui://network.awai.shashin/app"));
   assert.equal(registry.agentPluginTargets.length, 1);
   assert.equal(registry.agentPluginTargets[0].packageId, "itonami-mcp-app");
   assert.equal(registry.agentPluginTargets[0].manifestPath, "packages/itonami-mcp-app/plugin.json");
@@ -202,8 +204,8 @@ test("a status/read adapter is read-only and reports the same matrix row", async
   assert.equal(result.structuredContent.appId, "yotei");
   assert.deepEqual(result.structuredContent.statuses, {
     mcpApp: "connected",
-    agUi: "adapter-ready",
-    a2ui: "adapter-ready",
+    agUi: "connected",
+    a2ui: "connected",
     agentPlugin: "connected",
   });
   assert.match(result.content[0].text, /yotei: connected/);

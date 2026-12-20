@@ -1,0 +1,1008 @@
+{
+  "schema": "awai.app.operations.v1",
+  "appId": "network.awai.renrakusaki",
+  "packageId": "network.awai.renrakusaki",
+  "app": {
+    "appId": "network.awai.renrakusaki",
+    "title": "Renrakusaki",
+    "version": "0.1.0",
+    "description": "Renrakusaki is a local contacts app. Its operations stay on this device and writes ask for operation-specific consent."
+  },
+  "screen": {
+    "id": "app",
+    "title": "Renrakusaki",
+    "displayModes": [
+      "inline",
+      "fullscreen"
+    ],
+    "connectDomains": []
+  },
+  "operationsModule": "operations/renrakusaki.mts",
+  "bridgeRegistration": {
+    "registry": "packages/itonami-mcp-app/apps.json",
+    "appId": "network.awai.renrakusaki",
+    "prefix": "renrakusaki",
+    "operations": "../../apps/renrakusaki/operations/renrakusaki.mts"
+  },
+  "operations": [
+    {
+      "name": "list_contact_identity",
+      "title": "ContactIdentity を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_organization",
+      "title": "Organization を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_contact_group",
+      "title": "ContactGroup を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_transmission_consent",
+      "title": "TransmissionConsent を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_follow_relationship",
+      "title": "FollowRelationship を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_contact_share",
+      "title": "ContactShare を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_contact_identity",
+      "title": "Create Contact Identity",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "trustLevel": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "displayName",
+          "egressPermitted",
+          "entityId",
+          "executionMode",
+          "governanceStatus",
+          "isActive",
+          "trustLevel",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_contact_identity",
+      "title": "Update Contact Identity",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "trustLevel": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "displayName",
+          "egressPermitted",
+          "entityId",
+          "executionMode",
+          "governanceStatus",
+          "isActive",
+          "trustLevel",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grant_transmission_consent",
+      "title": "Grant Transmission Consent",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "consentScope": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "grantedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isRevoked": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "consentScope",
+          "createdAt",
+          "egressPermitted",
+          "entityId",
+          "executionMode",
+          "expiresAt",
+          "governanceStatus",
+          "grantedAt",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "revoke_transmission_consent",
+      "title": "Revoke Transmission Consent",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "consentScope": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "grantedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isRevoked": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "consentScope",
+          "createdAt",
+          "egressPermitted",
+          "entityId",
+          "executionMode",
+          "expiresAt",
+          "governanceStatus",
+          "grantedAt",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "share_contact_identity",
+      "title": "Share Contact Identity",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isRevoked": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "sharedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sharedBy": {
+            "type": "string"
+          },
+          "sharedWith": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "egressPermitted",
+          "entityId",
+          "executionMode",
+          "governanceStatus",
+          "sharedAt",
+          "sharedBy",
+          "sharedWith",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "revoke_contact_share",
+      "title": "Revoke Contact Share",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "egressPermitted": {
+            "type": "boolean"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string",
+            "enum": [
+              "VALIDATE_ONLY",
+              "VALIDATE_AND_EXECUTE"
+            ]
+          },
+          "governanceStatus": {
+            "type": "string",
+            "enum": [
+              "admitted",
+              "passed",
+              "recorded",
+              "blocked"
+            ]
+          },
+          "isRevoked": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "sharedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sharedBy": {
+            "type": "string"
+          },
+          "sharedWith": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validationDigest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "egressPermitted",
+          "entityId",
+          "executionMode",
+          "governanceStatus",
+          "sharedAt",
+          "sharedBy",
+          "sharedWith",
+          "validationDigest"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "screenTools": [
+    {
+      "name": "get_state",
+      "title": "Renrakusaki の画面が状態を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    },
+    {
+      "name": "put_state",
+      "title": "Renrakusaki の画面が状態を保存する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    }
+  ],
+  "mcpTools": [
+    {
+      "toolName": "renrakusaki_list_contact_identity",
+      "operationId": "list_contact_identity",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    },
+    {
+      "toolName": "renrakusaki_list_organization",
+      "operationId": "list_organization",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    },
+    {
+      "toolName": "renrakusaki_list_contact_group",
+      "operationId": "list_contact_group",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    },
+    {
+      "toolName": "renrakusaki_list_transmission_consent",
+      "operationId": "list_transmission_consent",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    },
+    {
+      "toolName": "renrakusaki_list_follow_relationship",
+      "operationId": "list_follow_relationship",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    },
+    {
+      "toolName": "renrakusaki_list_contact_share",
+      "operationId": "list_contact_share",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    },
+    {
+      "toolName": "renrakusaki_create_contact_identity",
+      "operationId": "create_contact_identity",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    },
+    {
+      "toolName": "renrakusaki_update_contact_identity",
+      "operationId": "update_contact_identity",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    },
+    {
+      "toolName": "renrakusaki_grant_transmission_consent",
+      "operationId": "grant_transmission_consent",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    },
+    {
+      "toolName": "renrakusaki_revoke_transmission_consent",
+      "operationId": "revoke_transmission_consent",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    },
+    {
+      "toolName": "renrakusaki_share_contact_identity",
+      "operationId": "share_contact_identity",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    },
+    {
+      "toolName": "renrakusaki_revoke_contact_share",
+      "operationId": "revoke_contact_share",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.renrakusaki/app"
+    }
+  ],
+  "agUiMappings": [
+    {
+      "operationId": "list_contact_identity",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "ContactIdentity",
+      "sourceKind": "object",
+      "sourceApiName": "ContactIdentity",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_organization",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Organization",
+      "sourceKind": "object",
+      "sourceApiName": "Organization",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_contact_group",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "ContactGroup",
+      "sourceKind": "object",
+      "sourceApiName": "ContactGroup",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_transmission_consent",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "TransmissionConsent",
+      "sourceKind": "object",
+      "sourceApiName": "TransmissionConsent",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_follow_relationship",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "FollowRelationship",
+      "sourceKind": "object",
+      "sourceApiName": "FollowRelationship",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_contact_share",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "ContactShare",
+      "sourceKind": "object",
+      "sourceApiName": "ContactShare",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_contact_identity",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "create-contact-identity",
+      "sourceKind": "action",
+      "sourceApiName": "create-contact-identity",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_contact_identity",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "update-contact-identity",
+      "sourceKind": "action",
+      "sourceApiName": "update-contact-identity",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "grant_transmission_consent",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "grant-transmission-consent",
+      "sourceKind": "action",
+      "sourceApiName": "grant-transmission-consent",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revoke_transmission_consent",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "revoke-transmission-consent",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-transmission-consent",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "share_contact_identity",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "share-contact-identity",
+      "sourceKind": "action",
+      "sourceApiName": "share-contact-identity",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revoke_contact_share",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "revoke-contact-share",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-contact-share",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    }
+  ],
+  "a2UiMappings": [
+    {
+      "operationId": "list_contact_identity",
+      "surfaceId": "renrakusaki-contactidentity",
+      "componentType": "List",
+      "dataField": "ContactIdentity",
+      "sourceKind": "object",
+      "sourceApiName": "ContactIdentity",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_organization",
+      "surfaceId": "renrakusaki-organization",
+      "componentType": "List",
+      "dataField": "Organization",
+      "sourceKind": "object",
+      "sourceApiName": "Organization",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_contact_group",
+      "surfaceId": "renrakusaki-contactgroup",
+      "componentType": "List",
+      "dataField": "ContactGroup",
+      "sourceKind": "object",
+      "sourceApiName": "ContactGroup",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_transmission_consent",
+      "surfaceId": "renrakusaki-transmissionconsent",
+      "componentType": "List",
+      "dataField": "TransmissionConsent",
+      "sourceKind": "object",
+      "sourceApiName": "TransmissionConsent",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_follow_relationship",
+      "surfaceId": "renrakusaki-followrelationship",
+      "componentType": "List",
+      "dataField": "FollowRelationship",
+      "sourceKind": "object",
+      "sourceApiName": "FollowRelationship",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_contact_share",
+      "surfaceId": "renrakusaki-contactshare",
+      "componentType": "List",
+      "dataField": "ContactShare",
+      "sourceKind": "object",
+      "sourceApiName": "ContactShare",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_contact_identity",
+      "surfaceId": "renrakusaki-actions",
+      "componentType": "Button",
+      "dataField": "create_contact_identity",
+      "actionName": "create-contact-identity",
+      "sourceKind": "action",
+      "sourceApiName": "create-contact-identity",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "update_contact_identity",
+      "surfaceId": "renrakusaki-actions",
+      "componentType": "Button",
+      "dataField": "update_contact_identity",
+      "actionName": "update-contact-identity",
+      "sourceKind": "action",
+      "sourceApiName": "update-contact-identity",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "grant_transmission_consent",
+      "surfaceId": "renrakusaki-actions",
+      "componentType": "Button",
+      "dataField": "grant_transmission_consent",
+      "actionName": "grant-transmission-consent",
+      "sourceKind": "action",
+      "sourceApiName": "grant-transmission-consent",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revoke_transmission_consent",
+      "surfaceId": "renrakusaki-actions",
+      "componentType": "Button",
+      "dataField": "revoke_transmission_consent",
+      "actionName": "revoke-transmission-consent",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-transmission-consent",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "share_contact_identity",
+      "surfaceId": "renrakusaki-actions",
+      "componentType": "Button",
+      "dataField": "share_contact_identity",
+      "actionName": "share-contact-identity",
+      "sourceKind": "action",
+      "sourceApiName": "share-contact-identity",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revoke_contact_share",
+      "surfaceId": "renrakusaki-actions",
+      "componentType": "Button",
+      "dataField": "revoke_contact_share",
+      "actionName": "revoke-contact-share",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-contact-share",
+      "mappingStatus": "implemented"
+    }
+  ],
+  "catalog": {
+    "source": "osdk/ontology.json",
+    "objects": [
+      "ContactIdentity",
+      "Organization",
+      "ContactGroup",
+      "TransmissionConsent",
+      "FollowRelationship",
+      "ContactShare"
+    ],
+    "actions": [
+      "create-contact-identity",
+      "update-contact-identity",
+      "grant-transmission-consent",
+      "revoke-transmission-consent",
+      "share-contact-identity",
+      "revoke-contact-share"
+    ],
+    "functions": [],
+    "toolCount": 12
+  },
+  "protocolAdapters": {
+    "agUi": "1.0",
+    "a2ui": "1.0"
+  }
+}

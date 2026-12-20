@@ -1,0 +1,934 @@
+{
+  "schema": "awai.app.operations.v1",
+  "appId": "network.awai.ongaku",
+  "packageId": "network.awai.ongaku",
+  "app": {
+    "appId": "network.awai.ongaku",
+    "title": "Ongaku",
+    "version": "0.1.0",
+    "description": "A local music library on Palantir OSDK and Kotoba OaC. Songs, playlists, sessions and grants stay on this device; writes ask for operation-specific consent."
+  },
+  "screen": {
+    "id": "app",
+    "title": "Ongaku",
+    "displayModes": [
+      "inline",
+      "fullscreen"
+    ],
+    "connectDomains": []
+  },
+  "operationsModule": "operations/ongaku.mts",
+  "bridgeRegistration": {
+    "registry": "packages/itonami-mcp-app/apps.json",
+    "appId": "network.awai.ongaku",
+    "prefix": "ongaku",
+    "operations": "../../apps/ongaku/operations/ongaku.mts"
+  },
+  "operations": [
+    {
+      "name": "list_artist",
+      "title": "Artist を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Artist",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_album",
+      "title": "Album を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Album",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_track",
+      "title": "Track を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Track",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_playlist",
+      "title": "Playlist を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "Playlist",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_playback_session",
+      "title": "PlaybackSession を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "PlaybackSession",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_library_grant",
+      "title": "LibraryGrant を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "object",
+      "sourceApiName": "LibraryGrant",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "register_artist",
+      "title": "Register Artist",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "register-artist",
+      "input": {
+        "type": "object",
+        "properties": {
+          "artistId": {
+            "type": "string"
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "grantId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "sortName": {
+            "type": "string"
+          },
+          "statusLabel": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "artistId",
+          "createdAt",
+          "name",
+          "sortName",
+          "statusLabel"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog_album",
+      "title": "Catalog Album",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "catalog-album",
+      "input": {
+        "type": "object",
+        "properties": {
+          "albumId": {
+            "type": "string"
+          },
+          "artistId": {
+            "type": "string"
+          },
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "releaseYear": {
+            "type": "integer"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "totalTracks": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "albumId",
+          "artistId",
+          "createdAt",
+          "kind",
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_playlist",
+      "title": "Create Playlist",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "create-playlist",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "playlistId": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "trackCount": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "visibility": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "name",
+          "playlistId",
+          "trackCount",
+          "visibility"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "start_playback_session",
+      "title": "Start Playback Session",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "start-playback-session",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currentTrackId": {
+            "type": "string"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string"
+          },
+          "totalPlayCount": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "createdAt",
+          "currentTrackId",
+          "sessionId",
+          "startedAt",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grant_library_access",
+      "title": "Grant Library Access",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "grant-library-access",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "capability": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "grantId": {
+            "type": "string"
+          },
+          "grantedBy": {
+            "type": "string"
+          },
+          "grantedTo": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "capability",
+          "createdAt",
+          "grantId",
+          "grantedBy",
+          "grantedTo"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "revoke_library_grant",
+      "title": "Revoke Library Grant",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "screen": "app",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-library-grant",
+      "input": {
+        "type": "object",
+        "properties": {
+          "canonicalTargetId": {
+            "type": "string"
+          },
+          "capability": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "grantId": {
+            "type": "string"
+          },
+          "grantedBy": {
+            "type": "string"
+          },
+          "grantedTo": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "ontologyVerificationState": {
+            "type": "string"
+          },
+          "repositoryAnchorId": {
+            "type": "string"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "capability",
+          "createdAt",
+          "grantId",
+          "grantedBy",
+          "grantedTo"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "screenTools": [
+    {
+      "name": "get_state",
+      "title": "Ongaku の画面が状態を読む",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    },
+    {
+      "name": "put_state",
+      "title": "Ongaku の画面が状態を保存する",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "visibility": [
+        "app"
+      ],
+      "screen": "app"
+    }
+  ],
+  "mcpTools": [
+    {
+      "toolName": "ongaku_list_artist",
+      "operationId": "list_artist",
+      "sourceKind": "object",
+      "sourceApiName": "Artist",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    },
+    {
+      "toolName": "ongaku_list_album",
+      "operationId": "list_album",
+      "sourceKind": "object",
+      "sourceApiName": "Album",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    },
+    {
+      "toolName": "ongaku_list_track",
+      "operationId": "list_track",
+      "sourceKind": "object",
+      "sourceApiName": "Track",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    },
+    {
+      "toolName": "ongaku_list_playlist",
+      "operationId": "list_playlist",
+      "sourceKind": "object",
+      "sourceApiName": "Playlist",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    },
+    {
+      "toolName": "ongaku_list_playback_session",
+      "operationId": "list_playback_session",
+      "sourceKind": "object",
+      "sourceApiName": "PlaybackSession",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    },
+    {
+      "toolName": "ongaku_list_library_grant",
+      "operationId": "list_library_grant",
+      "sourceKind": "object",
+      "sourceApiName": "LibraryGrant",
+      "readOnly": true,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": false,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    },
+    {
+      "toolName": "ongaku_register_artist",
+      "operationId": "register_artist",
+      "sourceKind": "action",
+      "sourceApiName": "register-artist",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    },
+    {
+      "toolName": "ongaku_catalog_album",
+      "operationId": "catalog_album",
+      "sourceKind": "action",
+      "sourceApiName": "catalog-album",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    },
+    {
+      "toolName": "ongaku_create_playlist",
+      "operationId": "create_playlist",
+      "sourceKind": "action",
+      "sourceApiName": "create-playlist",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    },
+    {
+      "toolName": "ongaku_start_playback_session",
+      "operationId": "start_playback_session",
+      "sourceKind": "action",
+      "sourceApiName": "start-playback-session",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    },
+    {
+      "toolName": "ongaku_grant_library_access",
+      "operationId": "grant_library_access",
+      "sourceKind": "action",
+      "sourceApiName": "grant-library-access",
+      "readOnly": false,
+      "destructive": false,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    },
+    {
+      "toolName": "ongaku_revoke_library_grant",
+      "operationId": "revoke_library_grant",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-library-grant",
+      "readOnly": false,
+      "destructive": true,
+      "openWorld": false,
+      "consentRequired": true,
+      "resourceUri": "ui://network.awai.ongaku/app",
+      "screenId": "app",
+      "mappingStatus": "implemented"
+    }
+  ],
+  "agUiMappings": [
+    {
+      "operationId": "list_artist",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Artist",
+      "sourceKind": "object",
+      "sourceApiName": "Artist",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_album",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Album",
+      "sourceKind": "object",
+      "sourceApiName": "Album",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_track",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Track",
+      "sourceKind": "object",
+      "sourceApiName": "Track",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_playlist",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "Playlist",
+      "sourceKind": "object",
+      "sourceApiName": "Playlist",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_playback_session",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "PlaybackSession",
+      "sourceKind": "object",
+      "sourceApiName": "PlaybackSession",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_library_grant",
+      "eventName": "STATE_SNAPSHOT",
+      "stateField": "LibraryGrant",
+      "sourceKind": "object",
+      "sourceApiName": "LibraryGrant",
+      "direction": "state",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "register_artist",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "register-artist",
+      "sourceKind": "action",
+      "sourceApiName": "register-artist",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "catalog_album",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "catalog-album",
+      "sourceKind": "action",
+      "sourceApiName": "catalog-album",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_playlist",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "create-playlist",
+      "sourceKind": "action",
+      "sourceApiName": "create-playlist",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "start_playback_session",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "start-playback-session",
+      "sourceKind": "action",
+      "sourceApiName": "start-playback-session",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "grant_library_access",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "grant-library-access",
+      "sourceKind": "action",
+      "sourceApiName": "grant-library-access",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revoke_library_grant",
+      "eventName": "ACTION_REQUEST",
+      "actionName": "revoke-library-grant",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-library-grant",
+      "direction": "action",
+      "consentRequired": true,
+      "mappingStatus": "implemented"
+    }
+  ],
+  "a2UiMappings": [
+    {
+      "operationId": "list_artist",
+      "surfaceId": "ongaku-artist",
+      "componentType": "List",
+      "dataField": "Artist",
+      "sourceKind": "object",
+      "sourceApiName": "Artist",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_album",
+      "surfaceId": "ongaku-album",
+      "componentType": "List",
+      "dataField": "Album",
+      "sourceKind": "object",
+      "sourceApiName": "Album",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_track",
+      "surfaceId": "ongaku-track",
+      "componentType": "List",
+      "dataField": "Track",
+      "sourceKind": "object",
+      "sourceApiName": "Track",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_playlist",
+      "surfaceId": "ongaku-playlist",
+      "componentType": "List",
+      "dataField": "Playlist",
+      "sourceKind": "object",
+      "sourceApiName": "Playlist",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_playback_session",
+      "surfaceId": "ongaku-playback-session",
+      "componentType": "List",
+      "dataField": "PlaybackSession",
+      "sourceKind": "object",
+      "sourceApiName": "PlaybackSession",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "list_library_grant",
+      "surfaceId": "ongaku-library-grant",
+      "componentType": "List",
+      "dataField": "LibraryGrant",
+      "sourceKind": "object",
+      "sourceApiName": "LibraryGrant",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "register_artist",
+      "surfaceId": "ongaku-actions",
+      "componentType": "Button",
+      "dataField": "register-artist",
+      "actionName": "register-artist",
+      "sourceKind": "action",
+      "sourceApiName": "register-artist",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "catalog_album",
+      "surfaceId": "ongaku-actions",
+      "componentType": "Button",
+      "dataField": "catalog-album",
+      "actionName": "catalog-album",
+      "sourceKind": "action",
+      "sourceApiName": "catalog-album",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "create_playlist",
+      "surfaceId": "ongaku-actions",
+      "componentType": "Button",
+      "dataField": "create-playlist",
+      "actionName": "create-playlist",
+      "sourceKind": "action",
+      "sourceApiName": "create-playlist",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "start_playback_session",
+      "surfaceId": "ongaku-actions",
+      "componentType": "Button",
+      "dataField": "start-playback-session",
+      "actionName": "start-playback-session",
+      "sourceKind": "action",
+      "sourceApiName": "start-playback-session",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "grant_library_access",
+      "surfaceId": "ongaku-actions",
+      "componentType": "Button",
+      "dataField": "grant-library-access",
+      "actionName": "grant-library-access",
+      "sourceKind": "action",
+      "sourceApiName": "grant-library-access",
+      "mappingStatus": "implemented"
+    },
+    {
+      "operationId": "revoke_library_grant",
+      "surfaceId": "ongaku-actions",
+      "componentType": "Button",
+      "dataField": "revoke-library-grant",
+      "actionName": "revoke-library-grant",
+      "sourceKind": "action",
+      "sourceApiName": "revoke-library-grant",
+      "mappingStatus": "implemented"
+    }
+  ],
+  "catalog": {
+    "source": "osdk/ontology.json",
+    "metadataSource": "osdk/ontology-metadata.json",
+    "objects": [
+      "Artist",
+      "Album",
+      "Track",
+      "Playlist",
+      "PlaybackSession",
+      "LibraryGrant"
+    ],
+    "actions": [
+      "register-artist",
+      "catalog-album",
+      "create-playlist",
+      "start-playback-session",
+      "grant-library-access",
+      "revoke-library-grant"
+    ],
+    "functions": [],
+    "toolCount": 12
+  }
+}

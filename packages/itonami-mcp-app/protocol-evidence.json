@@ -1,6 +1,6 @@
 {
   "schema": "awai.standard13.protocol-evidence.v1",
-  "capturedAt": "2026-12-20T02:51:59Z",
+  "capturedAt": "2026-12-20T06:35:00Z",
   "note": "Pinned source evidence for the standard 13 apps. No live runtime compatibility is implied. The 2026-12-10 owner premise is the baseline: one Itonami MCP app bridges Awai apps through their operations modules and screens, with MCP Apps, AG-UI, A2UI, and agent plugin compatibility as distinct contracts over the same source.",
   "apps": [
     {
@@ -8,31 +8,40 @@
       "repo": "network-awai/app-shashin",
       "appId": "shashin",
       "packageId": "network.awai.shashin",
-      "sourceRevision": "3f9c43be01a92b528a82b5e222f4e4fb7725058a",
+      "sourceRevision": "ba2c5d1d95dc3a009311832938b4c1acbdef8827",
       "tauriConf": "src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
         "objects": 8,
         "actions": 25,
-        "functions": 0
+        "functions": 6
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/shashin/operations/shashin.mts",
+      "descriptorPath": "apps/shashin/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@3f9c43be01a9",
-        "src-tauri/tauri.conf.json@3f9c43be01a9"
-      ]
+        "osdk/ontology.json@ba2c5d1d95dc",
+        "src-tauri/tauri.conf.json@ba2c5d1d95dc",
+        "apps/shashin/operations/shashin.mts",
+        "apps/shashin/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "renrakusaki",
       "repo": "network-awai/app-renrakusaki",
       "appId": "renrakusaki",
       "packageId": "network.awai.renrakusaki",
-      "sourceRevision": "3404e3a5623098c621a7dec94618bbd24ea8c9bf",
+      "sourceRevision": "9371a2c89c1dd4353eb97209127029d4e24f67d0",
       "tauriConf": "src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
@@ -40,23 +49,32 @@
         "actions": 6,
         "functions": 0
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/renrakusaki/operations/renrakusaki.mts",
+      "descriptorPath": "apps/renrakusaki/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@3404e3a56230",
-        "src-tauri/tauri.conf.json@3404e3a56230"
-      ]
+        "osdk/ontology.json@9371a2c89c1d",
+        "src-tauri/tauri.conf.json@9371a2c89c1d",
+        "apps/renrakusaki/operations/renrakusaki.mts",
+        "apps/renrakusaki/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "burauza",
       "repo": "network-awai/app-burauza",
       "appId": "burauza",
       "packageId": "network.awai.burauza",
-      "sourceRevision": "8df0d55c9b72fa8c974cf061e9962d6eff97ce1f",
+      "sourceRevision": "6b25d94d5502db1af15911afe4595fe49571fdad",
       "tauriConf": "src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
@@ -64,23 +82,32 @@
         "actions": 6,
         "functions": 0
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/burauza/operations/burauza.mts",
+      "descriptorPath": "apps/burauza/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@8df0d55c9b72",
-        "src-tauri/tauri.conf.json@8df0d55c9b72"
-      ]
+        "osdk/ontology.json@6b25d94d5502",
+        "src-tauri/tauri.conf.json@6b25d94d5502",
+        "apps/burauza/operations/burauza.mts",
+        "apps/burauza/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "memo",
       "repo": "network-awai/app-memo",
       "appId": "memo",
       "packageId": "network.awai.memo",
-      "sourceRevision": "7a6025a672716082fe815077cf3bb6e9eb7e0b63",
+      "sourceRevision": "833e4ddb04f8641a5ba058eb1053ddc8f6e895d7",
       "tauriConf": "ui/src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
@@ -88,23 +115,32 @@
         "actions": 6,
         "functions": 0
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/memo/operations/memo.mts",
+      "descriptorPath": "apps/memo/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@7a6025a67271",
-        "ui/src-tauri/tauri.conf.json@7a6025a67271"
-      ]
+        "osdk/ontology.json@833e4ddb04f8",
+        "ui/src-tauri/tauri.conf.json@833e4ddb04f8",
+        "apps/memo/operations/memo.mts",
+        "apps/memo/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "ongaku",
       "repo": "network-awai/app-ongaku",
       "appId": "ongaku",
       "packageId": "network.awai.ongaku",
-      "sourceRevision": "5f448dd091ed0c7a89b2692375e2e04007c15145",
+      "sourceRevision": "fd7475664394bba1f9322e026bf5736f1f9e1ebe",
       "tauriConf": "ui/src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
@@ -112,23 +148,32 @@
         "actions": 6,
         "functions": 0
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/ongaku/operations/ongaku.mts",
+      "descriptorPath": "apps/ongaku/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@5f448dd091ed",
-        "ui/src-tauri/tauri.conf.json@5f448dd091ed"
-      ]
+        "osdk/ontology.json@fd7475664394",
+        "ui/src-tauri/tauri.conf.json@fd7475664394",
+        "apps/ongaku/operations/ongaku.mts",
+        "apps/ongaku/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "yotei",
       "repo": "network-awai/app-yotei",
       "appId": "yotei",
       "packageId": "network.itonami.yotei",
-      "sourceRevision": "9948ec26752c1c5520edd7e9b4414af3dfc9cb3a",
+      "sourceRevision": "7939149a1ad6315c6f52e10600087c0737e6e2f8",
       "tauriConf": "src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
@@ -145,21 +190,23 @@
       "mcpManifest": "packages/itonami-mcp-app/mcp.json",
       "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@9948ec26752c",
-        "src-tauri/tauri.conf.json@9948ec26752c",
+        "osdk/ontology.json@7939149a1ad6",
+        "src-tauri/tauri.conf.json@7939149a1ad6",
         "apps/yotei/operations/yotei.mts",
         "apps/yotei/operations/screen.mts",
         "packages/itonami-mcp-app/apps.json",
         "packages/itonami-mcp-app/server.mts"
       ],
-      "bridgeRegistration": "packages/itonami-mcp-app/apps.json"
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "chosei",
       "repo": "network-awai/app-chosei",
       "appId": "chosei",
       "packageId": "network.awai.chosei",
-      "sourceRevision": "77e68f88a08845f7b566466e48d68b3e1a4312fc",
+      "sourceRevision": "3b4e58a6dcbaadceec1cd681f52cdbe2d6c3c741",
       "tauriConf": "ui/src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
@@ -167,23 +214,32 @@
         "actions": 6,
         "functions": 0
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/chosei/operations/chosei.mts",
+      "descriptorPath": "apps/chosei/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@77e68f88a088",
-        "ui/src-tauri/tauri.conf.json@77e68f88a088"
-      ]
+        "osdk/ontology.json@3b4e58a6dcba",
+        "ui/src-tauri/tauri.conf.json@3b4e58a6dcba",
+        "apps/chosei/operations/chosei.mts",
+        "apps/chosei/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "bunsho",
       "repo": "cloud-itonami/app-itonami-bunsho",
       "appId": "bunsho",
       "packageId": "network.awai.bunsho",
-      "sourceRevision": "356d25ea0e64a506dc644c21bd00ff51c86654f5",
+      "sourceRevision": "31bbeb13d7212f4f76fdcbd95c761acc378296da",
       "tauriConf": "ui/src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
@@ -191,23 +247,32 @@
         "actions": 5,
         "functions": 0
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/bunsho/operations/bunsho.mts",
+      "descriptorPath": "apps/bunsho/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@356d25ea0e64",
-        "ui/src-tauri/tauri.conf.json@356d25ea0e64"
-      ]
+        "osdk/ontology.json@31bbeb13d721",
+        "ui/src-tauri/tauri.conf.json@31bbeb13d721",
+        "apps/bunsho/operations/bunsho.mts",
+        "apps/bunsho/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "otegami",
       "repo": "network-awai/app-otegami",
       "appId": "otegami",
       "packageId": "network.awai.otegami",
-      "sourceRevision": "663ff37ae315b49fb8f726a37459995a4c37e97a",
+      "sourceRevision": "6baf012be4694f47864245d03ce0131051f8538b",
       "tauriConf": "src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
@@ -215,15 +280,21 @@
         "actions": 6,
         "functions": 0
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/otegami/operations/otegami.mts",
+      "descriptorPath": "apps/otegami/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@663ff37ae315",
-        "src-tauri/tauri.conf.json@663ff37ae315"
+        "osdk/ontology.json@6baf012be469",
+        "src-tauri/tauri.conf.json@6baf012be469",
+        "apps/otegami/operations/otegami.mts",
+        "apps/otegami/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
       ],
       "touchEvidence": {
         "searchInputMinBlockSizePx": 44,
@@ -234,38 +305,50 @@
         "mergedPr": "https://github.com/network-awai/app-otegami/pull/13",
         "mergeCommit": "663ff37ae315b49fb8f726a37459995a4c37e97a",
         "mcpAppsPremise": "same OtegamiScreen app body; operations module and ui:// registration remain absent"
-      }
+      },
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "hozon",
       "repo": "network-awai/app-hozon",
       "appId": "hozon",
       "packageId": "network.awai.drive",
-      "sourceRevision": "42dba4804ebd20bc68862d44dd74d06f3aa1c1ef",
+      "sourceRevision": "5d1887e14bdc07176d7321d304c883d1a763fea6",
       "tauriConf": "tauri/src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
         "objects": 9,
         "actions": 28,
-        "functions": 0
+        "functions": 9
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/hozon/operations/hozon.mts",
+      "descriptorPath": "apps/hozon/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@42dba4804ebd",
-        "tauri/src-tauri/tauri.conf.json@42dba4804ebd"
-      ]
+        "osdk/ontology.json@5d1887e14bdc",
+        "tauri/src-tauri/tauri.conf.json@5d1887e14bdc",
+        "apps/hozon/operations/hozon.mts",
+        "apps/hozon/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "yoro",
       "repo": "network-awai/app-yoro",
       "appId": "yoro",
       "packageId": "network.awai.yoro",
-      "sourceRevision": "9c7b8528ce7e358bd3c98069bcecb9207e234392",
+      "sourceRevision": "5e6d9b78430269aa40935cf708780f87ae619963",
       "tauriConf": "ui/src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
@@ -273,47 +356,65 @@
         "actions": 6,
         "functions": 0
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/yoro/operations/yoro.mts",
+      "descriptorPath": "apps/yoro/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@9c7b8528ce7e",
-        "ui/src-tauri/tauri.conf.json@9c7b8528ce7e"
-      ]
+        "osdk/ontology.json@5e6d9b784302",
+        "ui/src-tauri/tauri.conf.json@5e6d9b784302",
+        "apps/yoro/operations/yoro.mts",
+        "apps/yoro/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "fairu",
       "repo": "network-awai/app-fairu",
       "appId": "fairu",
       "packageId": "network.awai.fairu",
-      "sourceRevision": "0bf873c2bcafbad3c2a2431dd446d5831f548353",
+      "sourceRevision": "44fa38b2dddc4222364923e7f78c5e365acb23ff",
       "tauriConf": "src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
         "objects": 5,
         "actions": 19,
-        "functions": 0
+        "functions": 5
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/fairu/operations/fairu.mts",
+      "descriptorPath": "apps/fairu/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@0bf873c2bcaf",
-        "src-tauri/tauri.conf.json@0bf873c2bcaf"
-      ]
+        "osdk/ontology.json@44fa38b2dddc",
+        "src-tauri/tauri.conf.json@44fa38b2dddc",
+        "apps/fairu/operations/fairu.mts",
+        "apps/fairu/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     },
     {
       "app": "kensaku",
       "repo": "network-awai/app-kensaku",
       "appId": "kensaku",
       "packageId": "network.awai.kensaku",
-      "sourceRevision": "921b0cca3b9490fe7807cb2891bc145bc1b943fb",
+      "sourceRevision": "66f12dc41b30d1f446c76141678d9eccf16be42d",
       "tauriConf": "src-tauri/tauri.conf.json",
       "ontologyPath": "osdk/ontology.json",
       "ontologyCounts": {
@@ -321,16 +422,25 @@
         "actions": 5,
         "functions": 0
       },
-      "operationsModule": null,
-      "descriptorPath": null,
-      "screens": [],
-      "pluginManifest": null,
-      "mcpManifest": null,
-      "bridgeModule": null,
+      "operationsModule": "../../apps/kensaku/operations/kensaku.mts",
+      "descriptorPath": "apps/kensaku/operations/screen.mts",
+      "screens": [
+        "app"
+      ],
+      "pluginManifest": "packages/itonami-mcp-app/plugin.json",
+      "mcpManifest": "packages/itonami-mcp-app/mcp.json",
+      "bridgeModule": "packages/itonami-mcp-app/server.mts",
       "evidencePaths": [
-        "osdk/ontology.json@921b0cca3b94",
-        "src-tauri/tauri.conf.json@921b0cca3b94"
-      ]
+        "osdk/ontology.json@66f12dc41b30",
+        "src-tauri/tauri.conf.json@66f12dc41b30",
+        "apps/kensaku/operations/kensaku.mts",
+        "apps/kensaku/operations/screen.mts",
+        "packages/itonami-mcp-app/apps.json",
+        "packages/itonami-mcp-app/server.mts"
+      ],
+      "bridgeRegistration": "packages/itonami-mcp-app/apps.json",
+      "agUiMappingImplemented": true,
+      "a2uiMappingImplemented": true
     }
   ],
   "ontologyCatalog": {

@@ -2,7 +2,19 @@
   "schema": "itonami.mcp-app.apps.v1",
   "note": "Awai apps this Itonami MCP app connects. Each entry is an operations module the Awai app ships (AWAI-4389).",
   "apps": [
+    { "appId": "network.awai.shashin", "prefix": "shashin", "operations": "../../apps/shashin/operations/shashin.mts" },
+    { "appId": "network.awai.renrakusaki", "prefix": "renrakusaki", "operations": "../../apps/renrakusaki/operations/renrakusaki.mts" },
+    { "appId": "network.awai.burauza", "prefix": "burauza", "operations": "../../apps/burauza/operations/burauza.mts" },
+    { "appId": "network.awai.memo", "prefix": "memo", "operations": "../../apps/memo/operations/memo.mts" },
+    { "appId": "network.awai.ongaku", "prefix": "ongaku", "operations": "../../apps/ongaku/operations/ongaku.mts" },
     { "appId": "network.itonami.yotei", "prefix": "yotei", "operations": "../../apps/yotei/operations/yotei.mts" },
-    { "appId": "network.itonami.tanaoroshi", "prefix": "tanaoroshi", "operations": "../../apps/tanaoroshi/operations/tanaoroshi.mts" }
+    { "appId": "network.itonami.tanaoroshi", "prefix": "tanaoroshi", "operations": "../../apps/tanaoroshi/operations/tanaoroshi.mts" },
+    { "appId": "network.awai.chosei", "prefix": "chosei", "operations": "../../apps/chosei/operations/chosei.mts" },
+    { "appId": "network.awai.bunsho", "prefix": "bunsho", "operations": "../../apps/bunsho/operations/bunsho.mts" },
+    { "appId": "network.awai.otegami", "prefix": "otegami", "operations": "../../apps/otegami/operations/otegami.mts" },
+    { "appId": "network.awai.drive", "prefix": "hozon", "operations": "../../apps/hozon/operations/hozon.mts" },
+    { "appId": "network.awai.yoro", "prefix": "yoro", "operations": "../../apps/yoro/operations/yoro.mts" },
+    { "appId": "network.awai.fairu", "prefix": "fairu", "operations": "../../apps/fairu/operations/fairu.mts" },
+    { "appId": "network.awai.kensaku", "prefix": "kensaku", "operations": "../../apps/kensaku/operations/kensaku.mts" }
   ]
 }
