@@ -31,6 +31,8 @@ import { createHash, createPrivateKey, randomBytes, createPublicKey, sign as edS
 import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { pilot143 } from "../../../agent-home/design/session-versions.mts";
+import { publishers } from "../../../agent-home/design/session-publishers.mts";
 import { fileURLToPath } from "node:url";
 import { guardBinding, guardEnv } from "./run-guard.mts";
 import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
@@ -1007,11 +1009,26 @@ export const SPECS: Record<ActionName, Spec> = {
 type ScriptPlan = { spec: ScriptSpec; args: string[]; env: Record<string, string>; parsed: ParsedArgs; cmd: string; argv: string[]; cwd: string };
 
 function scriptPlan(ctx: Ctx, p: Record<string, string>): { plan?: ScriptPlan; reasons: string[] } {
-  const spec = specById(p.spec);
+  let spec = specById(p.spec);
   if (!spec) return { reasons: [`unknown-script-spec:${p.spec}`] };
   const reasons: string[] = [];
   let args: string[] = [], env: Record<string, string> = {};
   try { args = JSON.parse(p.args || "[]"); env = JSON.parse(p.env || "{}"); } catch { return { reasons: ["args-or-env-not-json"] }; }
+  // The guard on build.py covers --help too. For the documented pilot update
+  // fix the entire flag set here, keeping the existing receipt and hash checks.
+  const base = pilot143.packages.store;
+  const pilotUpdate = spec.id === "store.build" && Array.isArray(args) &&
+    args.some(a => a === "--unsigned-store-update" || String(a).startsWith("--unsigned-store-update=")) &&
+    (args.includes(base.sha256) || args.includes("--store-base-sha256=" + base.sha256));
+  if (pilotUpdate) {
+    const required = ["--version", "--out", "--unsigned-store-update", "--store-base-sha256", "--store-base-signer-sha256"];
+    spec = { ...spec, flags: [...required.map(f => f + "="), "--skip-cljs"], require: required,
+      positional: [0, 0], outputs: ["--out"], values: {
+        "--version": /^[1-9][0-9]{0,8}$/, "--out": /^\/[^\r\n\0]+$/, "--unsigned-store-update": /^\/[^\r\n\0]+\.apk$/,
+        "--store-base-sha256": new RegExp("^" + base.sha256 + "$"),
+        "--store-base-signer-sha256": new RegExp("^" + publishers.store[2] + "$"),
+      } };
+  }
   const prog = programArgv(spec, ctx.repo, p.binary);
   if (spec.run === "exec" && !spec.program) {
     if (!p.binary || !existsSync(p.binary) || basename(p.binary) !== "AwaiVM") reasons.push("binary:AwaiVM");
@@ -1024,6 +1041,12 @@ function scriptPlan(ctx: Ctx, p: Record<string, string>): { plan?: ScriptPlan; r
     if (h.status !== 0 || !/usage:/i.test(h.stdout + h.stderr)) reasons.push("script-help-unreadable");
   } else allowed = fixedFlags(spec.flags);
   const parsed = parseArgs(args, allowed);
+  if (pilotUpdate) {
+    // refValue sees the first occurrence while argparse uses the last.
+    for (const [flag, values] of parsed.flags) if (values.length !== 1) reasons.push("duplicate-flag:" + flag);
+    if (Number(refValue("--version", parsed, env)) <= base.versionCode) reasons.push("store-version-not-newer");
+    if (refValue("--skip-cljs", parsed, env)) reasons.push("unexpected-value:--skip-cljs");
+  }
   for (const u of parsed.unknown) reasons.push(`flag-not-declared:${u}`);
   for (const f of spec.forbid ?? []) if (parsed.flags.has(f)) reasons.push(`flag-forbidden:${f}`);
   for (const f of spec.require ?? []) if (!parsed.flags.has(f)) reasons.push(`flag-required:${f}`);
