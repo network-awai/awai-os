@@ -4,17 +4,18 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
   ADD_IMG_STEP, AVB_RELEASE_PUBLIC_KEY, PACK_TARGET_FILES_STEP, REMOVE_BUILD_OUTPUT_STEP, productionAvbPublicKey, SOURCE_BUILD_OVERLAY_STEP, BUILD_ACTIONS, INSTALLER_PAYLOAD, BUILD_FUNCTIONS, BUILD_HOST_PROGRAMS, BuildJournal, CUTTLEFISH_BOOT_STEP, MAX_RECEIPT_AGE_MS, REPO_ROOT,
-  STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
+  STAGE_TARGET_FILES_STEP, cli, coverage, execute, loadCatalog, readPilotStore, trackedScripts, validate, type BuildOpsContext, type RecipeStepRun,
 } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
 import { cli as guardCli } from "./run-guard.mts";
 import { TARGET_FILES_ENTRY_PY } from "./build-recipes.mts";
+import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 
 const hex = (b: string | Buffer) => createHash("sha256").update(b).digest("hex");
 const REV = "0".repeat(40);
@@ -343,6 +344,53 @@ test("run-tests and recipe Functions run read-only steps and record nothing", as
   await assert.rejects(cli(["function", "run-tests", "--param", "suite=installer-shots"], deps), /missing-param:out/);
   assert.deepEqual(await cli(["function", "target-files-entry", "--param", "targetFiles=/w/tf.zip", "--param", "entry=SYSTEM/build.prop"], deps), { sha256: "x" });
   assert.equal(c.writer.journal.lines().length, 0);
+});
+
+test("pilot Store read pins both layers, never writes or prints the APK and rejects transfer substitution", async () => {
+  const tf="/home/gad/github/workspaces/test/tf-1796450143.zip";
+  const sha256=pilot143.packages.store.sha256;
+  const c=ctx({runner:(_program,input)=>{
+    assert.equal(input.targetFiles,tf);
+    assert.equal(input.archiveSha256,pilot143.targetFilesSha256);
+    assert.equal(input.apkSha256,sha256);
+    assert.equal(input.entry,"SYSTEM/product/app/AwaiStandardItonamiStore/AwaiStandardItonamiStore.apk");
+    return {sha256,bytes:3,data:input.payload?"YWJj":""};
+  }});
+  const args=["function","pilot-store-base","--param","targetFiles="+tf];
+  assert.deepEqual(JSON.parse(JSON.stringify(await cli(args,c))),{sha256,bytes:3,transferable:true});
+  await assert.rejects(cli([...args,"--param","entry=other"],c),/unknown-param/);
+  for(const path of [tf.replace("143","142"),tf.replace("test",".."),"/tmp/tf-1796450143.zip"])
+    assert.throws(()=>readPilotStore(c.runner,path),/expected pilot/);
+  assert.throws(()=>readPilotStore(c.runner,tf,true),/transfer mismatch/);
+  for(const reply of [{sha256:REV,bytes:3,data:""},{sha256,bytes:3,data:"YWJj"},{sha256,bytes:0,data:""}])
+    assert.throws(()=>readPilotStore(()=>reply,tf),/invalid pilot/);
+  assert.throws(()=>readPilotStore(()=>({sha256,bytes:64*1024*1024,data:""}),tf,true),/invalid pilot/);
+  assert.equal(c.writer.journal.lines().length,0);
+});
+
+test("pilot Store host reader rejects changed ZIP, duplicate entry, wrong digest and excessive transfers",()=>{
+  const dir=mkdtempSync(path.join(tmpdir(),"tf-store-"));
+  const file=path.join(dir,"tf.zip");
+  const make=(count:number)=>execFileSync("python3",["-I","-c",
+    "import sys,zipfile,warnings\nwarnings.simplefilter('ignore',UserWarning)\nwith zipfile.ZipFile(sys.argv[1],'w') as z:\n for i in range(int(sys.argv[2])): z.writestr('sample.apk',b'abc')",file,String(count)]);
+  const probe=(change:Record<string,unknown>={})=>{
+    let response:Record<string,unknown>={};
+    const runner=(program:string,input:Record<string,unknown>)=>{
+      const request={...input,targetFiles:realpathSync(file),entry:"sample.apk",archiveSha256:hex(readFileSync(file)),
+        apkSha256:hex("abc"),...change};
+      response=JSON.parse(execFileSync("python3",["-I","-c",program],{input:JSON.stringify(request),encoding:"utf8"}));
+      return response;
+    };
+    assert.throws(()=>readPilotStore(runner,"/home/gad/github/workspaces/test/tf-1796450143.zip",true),/pilot/i);
+    return response;
+  };
+  make(1);
+  assert.deepEqual(probe(),{sha256:hex("abc"),bytes:3,data:"YWJj"});
+  assert.deepEqual(probe({archiveSha256:REV}),{error:"archive-mismatch"});
+  assert.deepEqual(probe({apkSha256:REV}),{error:"apk-mismatch"});
+  assert.deepEqual(probe({limit:2}),{error:"transfer-limit"});
+  make(2);
+  assert.deepEqual(probe(),{error:"invalid-entry"});
 });
 
 test("target-files-entry program reads one entry", () => {

@@ -36,6 +36,7 @@ import {
 } from "./fleet-ops.mts";
 import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, guardedStep, recipeFiles, type Step } from "./build-recipes.mts";
 import { guardBinding, guardEnv } from "./run-guard.mts";
+import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 
 export const BUILD_OPS_ONTOLOGY = "awai-build-ops";
 export const BUILD_OPS_POLICY = { scope: "codex:osdk-build", version: "2026-12-19.1", item: 1336 } as const;
@@ -965,9 +966,87 @@ for (const [name, r] of Object.entries(RECIPES)) {
 }
 export const BUILD_ACTION_NAMES = Object.keys(BUILD_ACTIONS);
 
+// A release boot record identifies the host archive, not a standalone download.
+// Pin both layers before returning anything. No caller-selected entry, command,
+// output path or digest. The public CLI emits metadata only.
+const STORE_ENTRY = "SYSTEM/product/app/AwaiStandardItonamiStore/AwaiStandardItonamiStore.apk";
+const STORE_READ_LIMIT = 45 * 1024 * 1024; // base64 plus JSON fits HostRunner's 64 MiB
+const PILOT_STORE_READ = String.raw`
+import base64, hashlib, json, os, stat, sys, zipfile
+a = json.load(sys.stdin)
+def stop(reason):
+    print(json.dumps({"error": reason}))
+    sys.exit(0)
+try:
+    path = a["targetFiles"]
+    if os.path.realpath(path) != path or not stat.S_ISREG(os.lstat(path).st_mode):
+        stop("not-regular")
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or not 0 < st.st_size <= 16 * 1024**3:
+            stop("invalid-archive")
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: f.read(1024**2), b""):
+            digest.update(chunk)
+        if digest.hexdigest() != a["archiveSha256"]:
+            stop("archive-mismatch")
+        with zipfile.ZipFile(f) as z:
+            entries = [e for e in z.infolist() if e.filename == a["entry"]]
+            if len(entries) != 1 or not 0 < entries[0].file_size <= 256 * 1024**2:
+                stop("invalid-entry")
+            size = entries[0].file_size
+            if a["payload"] and size > a["limit"]:
+                stop("transfer-limit")
+            h = hashlib.sha256()
+            data = bytearray()
+            with z.open(entries[0]) as src:
+                for chunk in iter(lambda: src.read(1024**2), b""):
+                    h.update(chunk)
+                    if a["payload"]:
+                        data.extend(chunk)
+            if h.hexdigest() != a["apkSha256"]:
+                stop("apk-mismatch")
+        after = os.fstat(f.fileno())
+        if (st.st_size, st.st_ctime_ns) != (after.st_size, after.st_ctime_ns):
+            stop("input-changed")
+    print(json.dumps({"sha256": h.hexdigest(), "bytes": size, "data": base64.b64encode(data).decode("ascii")}))
+except FileNotFoundError:
+    stop("not-found")
+except (OSError, zipfile.BadZipFile, RuntimeError):
+    stop("unreadable")
+`;
+
+/**
+ * Typed SDK callers can read the signed base into memory. Persisting an APK,
+ * checking its publisher and building an update stay with the build workflow.
+ */
+export function readPilotStore(runner: HostRunner, targetFiles: string, payload = false) {
+  const spec = BUILD_FUNCTIONS["pilot-store-base"];
+  if (checkParams(spec.params, { targetFiles }).reasons.length ||
+      !targetFiles.endsWith("/tf-" + pilot143.incremental + ".zip"))
+    throw new FleetError("INVALID_ARGUMENT", "expected pilot target-files");
+  const apkSha256 = pilot143.packages.store.sha256;
+  const result = runner(PILOT_STORE_READ, {
+    targetFiles, entry: STORE_ENTRY, archiveSha256: pilot143.targetFilesSha256, apkSha256, payload, limit: STORE_READ_LIMIT,
+  }, 180_000);
+  if (typeof result.error === "string" && /^[a-z-]{1,32}$/.test(result.error))
+    throw new FleetError("FUNCTION_FAILED", "pilot-store-base: " + result.error);
+  const size = result.bytes;
+  if (result.sha256 !== apkSha256 || typeof size !== "number" || !Number.isSafeInteger(size) ||
+      size < 1 || size > 256 * 1024 ** 2 || typeof result.data !== "string" ||
+      (payload ? size > STORE_READ_LIMIT || result.data.length !== 4 * Math.ceil(size / 3) : result.data !== ""))
+    throw new FleetError("FUNCTION_FAILED", "invalid pilot Store response");
+  const data = payload ? Buffer.from(result.data, "base64") : undefined;
+  if (data && (data.length !== size || sha256(data) !== apkSha256))
+    throw new FleetError("FUNCTION_FAILED", "pilot Store transfer mismatch");
+  return { sha256: apkSha256, bytes: size, transferable: size <= STORE_READ_LIMIT, data };
+}
+
 /** Read-only Functions. The local ones run one fixed script and print its JSON; they record nothing. */
 export const BUILD_FUNCTIONS: Record<string, { params: Record<string, ParamSpec>; script?: string; argv?: (p: Params) => string[]; steps?: Step[]; replaces: string[] }> = {
   "script-catalog": { params: {}, replaces: [] },
+  "pilot-store-base": { params: { targetFiles: host("pilot 143 target-files from the boot record") },
+    replaces: ["Manual extraction of the signed pilot Store base on the build host"] },
   coverage: { params: {}, replaces: [] },
   "build-run-state": { params: { run: { re: RE.id, required: true } }, replaces: [] },
   "check-ota-source": {
@@ -1342,6 +1421,7 @@ export async function runFunction(ctx: BuildOpsContext, name: string, given: Par
   const { params, reasons } = checkParams(fn.params, given);
   if (reasons.length) throw new FleetError("INVALID_ARGUMENT", reasons.join(", "));
   if (name === "script-catalog") return loadCatalog();
+  if (name === "pilot-store-base") return readPilotStore(ctx.runner, params.targetFiles);
   if (name === "coverage") return coverage(loadCatalog());
   if (name === "build-run-state") return ctx.writer.journal.runs().get(params.run) ?? null;
   const steps = name === "run-tests" ? TEST_SUITES[params.suite].steps : fn.steps;
