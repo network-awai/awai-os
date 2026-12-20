@@ -61,6 +61,114 @@
       "reachedBy": "function:check-ota-source"
     },
     {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/ad.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/adbp.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/audit-archives.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical tar archive inventory validator preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/audit-archives10.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical tar archive inventory validator preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/check-loopback.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical loopback OTA feed range check preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/fc.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/gr.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/gr2.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/ident.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/ik.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/ik2.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/make-ota-media.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical FAT32 OTA media helper preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/mkdbg.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/mods.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/sw.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/tests/test_cleanup_tools.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit test verifying syntax and behavior of preserved AWAI-4558 home cleanup diagnostics; runs under unittest, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/undeb.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/cleanup-tools/xb.py",
+      "disposition": "retired",
+      "before": "not-an-operation",
+      "reason": "historical Android image/partition diagnostic preserved from held home directories in item 1375 (AWAI-4558, PR #1307); kept as a record, not an operation and not run by any release or device path"
+    },
+    {
       "path": "android/desktop/pc-ab-device/devices/fleets/golden/7735hs-fleet-1.autorun.sh",
       "disposition": "generated",
       "before": "not-an-operation",
