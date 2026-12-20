@@ -290,6 +290,52 @@
           "source": "boot-reports dataKiB 216198876 on nvme0n1p13 (device-state userdataBlock nvme0n1p13, dataSizeKib 216198876, verbatim full-disk size vs 16337788 KiB on 138)"
         }
       }
+    },
+    {
+      "build": "1796450144",
+      "label": "RC 1796450144 (awai-meiji-7735hs-1796450144-os-ota; pilot only, ship decision HOLD)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "pass",
+          "at": "2026-12-20T14:31:00Z",
+          "source": "gad read-only zipfile inspection of tf-1796450144.zip (sha256 f4d9c11cff855d1f5070684cc611d5fb92ab4bc90f01eecb3a374462e1963ffa, 12759 entries): SYSTEM/build.prop ro.build.type=user, ro.build.tags=release-keys, ro.build.version.incremental=1796450144, fingerprint Generic/lineage_Generic_x86_64_awai_ab/Generic_x86_64:17/CP2A.260605.016/1796450144:user/release-keys; Updater.apk bafe6a10... (#1321) platform-signed via ledger #101"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-20T14:14:12Z",
+          "source": "tf-1796450144.zip META/misc_info.txt avb_enable=true, ab_update=true, avb_vbmeta_algorithm=SHA256_RSA4096; delegated ledger #106 vbmeta c9a5a4a2dcbf8dd594d40e766e05bf596fd932c9ba05899a2eb0aa4a2e3180f3 (rollback index 5, flags 0); avbtool verify_image --follow_chain_partitions passed all 7 partitions; QEMU gate144prod (op-2026-12-20-bec4d174, rcpt-2026-12-20T14-14-12-544Z-20b0b4831460) AVB green"
+        },
+        "standard-apps": {
+          "value": "pass",
+          "at": "2026-12-20T14:31:00Z",
+          "source": "gad read-only zipfile inspection of tf-1796450144.zip: all six SYSTEM/product/app/AwaiStandard{Murakumo 37029925 sha256 92203413..., Itonami 88803347 sha256 9ae3ae5a..., Gaka 16450264 sha256 c918c565..., Dougaka 11376899 sha256 aaaec712..., Drive 9296578 sha256 714fb49e..., ItonamiStore 13219942 sha256 23dd1e7d...}.apk present at probe paths"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-20T14:31:00Z",
+          "source": "tf-1796450144.zip: SYSTEM/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk 74117 B sha256 169e7345dcfb7274495e6ac2cf175284f1c76b1575c1c1820ed1313fc30f4890 (v2, versionName 1.1, PR #1325 085c70ee, ledger #104), privapp_allowlist_network.awai.agentaccess.xml 505 B (807f7f32...), default-permissions_network.awai.agentaccess.xml 411 B (b65c2a69...), hiddenapi_allowlist_network.awai.agentaccess.xml; check-privapp enforce 0 violations"
+        },
+        "product-signed-ota": {
+          "value": "pass",
+          "at": "2026-12-20T14:32:04Z",
+          "source": "prerelease awai-meiji-7735hs-1796450144-os-ota asset 5ca8c0b21f86957e935d8ce2e9c0a409859093d5411ffea8fff9b711b5ce84a7.zip (1318908620 B, ledger #107/#108 payload, #109 whole-file), ota-manifest.json 046d2f92... (deferHours 168, sourceRevision 085c70ee), Ed25519 release-2026-12 sig 1845b315...; pilot feed PR #1326 (e0015ace), Worker 50a6505f-cb0a-49ea-bf68-9e63b6e4c2c8 (rollback 9da1327a-eca6-450c-852e-ff3e9cc5fc88); live probes 2026-12-20T14:32:04Z confirm pilot 143->144 signed, 144->[], 138->143 intact, customer 143/144 404, /v1/report 405"
+        },
+        "boots-on-fleet-unit": {
+          "value": "unknown",
+          "at": "2026-12-20T14:32:04Z",
+          "source": "QEMU gate144prod (op-2026-12-20-bec4d174) passed AVB green, sys.boot_completed=1 in 113s, zero crashes, 4 Direct Boot clues; real fleet unit 7735hs-609cbf boot is pending (unit untouched)"
+        },
+        "ota-from-installed": {
+          "value": "unknown",
+          "at": "2026-12-20T14:32:04Z",
+          "source": "pilot feed now offers 1796450144 to 1796450143; unattended 143 -> 144 update on 7735hs-609cbf (job 44 ~22:36 JST Dec 21) and user-data retention have not run yet"
+        },
+        "data-full-disk": {
+          "value": "unknown",
+          "at": "2026-12-20T14:32:04Z",
+          "source": "on-unit readback of 1796450144 /data partition and vendor.awai.userdata_grow.result is pending until 1796450144 boots on 7735hs-609cbf"
+        }
+      }
     }
   ],
   "platformConstraints": [

@@ -62,4 +62,8 @@ test("the 7735HS profile: no candidate ships yet, RC 143 is closest", () => {
   const c132 = r.find(a => a.build === "1796450132")!;
   assert.deepEqual(c132.failed, ["data-full-disk"]);
   assert.deepEqual(c132.unknown, ["ota-from-installed"]);
+  const c144 = r.find(a => a.build === "1796450144")!;
+  assert.equal(c144.passed, 5);
+  assert.deepEqual(c144.failed, []);
+  assert.deepEqual(c144.unknown, ["boots-on-fleet-unit", "ota-from-installed", "data-full-disk"]);
 });
