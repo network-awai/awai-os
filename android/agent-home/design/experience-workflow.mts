@@ -54,6 +54,44 @@ export function assessMotionFollowUp(p:ReturnType<typeof project>,screens:EdgeRe
   }
   return first.startPx===0 && p.HomeScreenMovement.length===first.confirmed+second.confirmed?"pass":"fail";
 }
+// Count observed replies within two completed tasks. The delegated trial
+// starts after setup. This cannot measure taps, setup cost or elapsed time.
+type MotionTrial={p:ReturnType<typeof project>;screens:EdgeReadback[]};
+function motionReplies({p,screens}:MotionTrial,delegated:0|1){
+  const motion=assessMotionFollowUp(p,screens);
+  if(motion!=="pass") return motion;
+  const [role]=p.HomePlannerMandate,[r]=p.HomeReviewSummary;
+  const plans=p.HomeSessionStep.filter(s=>s.operation==="plan");
+  if(!role) return "incomplete";
+  if(p.HomeSession.length!==1 || p.HomeSession[0].sessionId!==r.sessionId ||
+     p.HomePlannerMandate.length!==1 || role.sessionId!==r.sessionId || role.actor!=="network.itonami.app" ||
+     role.role!=="home.local-planner.v1" || role.resource!=="fixed-offline-templates" ||
+     role.lifetime!=="foreground-conversation" || role.toolAuthority!==false ||
+     role.state!==(delegated?"active":"ask") || role.delegatedHandoffs!==delegated ||
+     role.fixedHandoffReview!==(delegated?"delegated":"each-operation") ||
+     role.generationReview!=="each-operation" || role.otherHandoffReview!=="each-operation" ||
+     r.homeDeclined!==0 || r.generationDeclined!==0 ||
+     p.HomeInferenceResult.some(m=>!m.model || !/^[1-9]\d*$/.test(m.outputTokens))) return "fail";
+  if(r.homeUnknown || r.generationUnknown || plans.some(p=>!p.handoff)) return "incomplete";
+  if(r.homeUnknown!==0 || r.generationUnknown!==0 || r.delegated!==delegated ||
+     r.homeApproved!==2-delegated || r.generationApproved!==2 ||
+     plans[0].handoff!=="reviewed" || plans[1].handoff!==(delegated?"delegated":"reviewed")) return "fail";
+  return {home:r.homeApproved,generation:r.generationApproved,action:r.actionApproved,
+    replies:r.homeApproved+r.generationApproved+r.actionApproved};
+}
+
+export function compareMotionReplies(baseline:MotionTrial,delegated:MotionTrial){
+  const a=motionReplies(baseline,0),b=motionReplies(delegated,1);
+  if(a==="fail" || b==="fail") return {outcome:"fail"} as const;
+  if(a==="incomplete" || b==="incomplete") return {outcome:"incomplete"} as const;
+  const path=({p}:MotionTrial)=>JSON.stringify([p.HomeAppTarget[0].appId,
+    p.HomeInferenceResult.map(m=>m.model),
+    p.HomeScreenMovement.map(m=>[m.ordinal,m.beforePx,m.afterPx,m.heightPx])]);
+  if(baseline.p.HomeSession[0].sessionId===delegated.p.HomeSession[0].sessionId ||
+     path(baseline)!==path(delegated)) return {outcome:"fail"} as const;
+  return {outcome:"pass",baseline:a,delegated:b,fewerRepliesAfterSetup:a.replies-b.replies} as const;
+}
+
 export const tabSequenceComparison=evaluate(controls.map(r=>({...r,scenarioId:"tab-sequence" as const,
   observationId:"tab-sequence-help-"+r.product}))).find(s=>s.scenarioId==="tab-sequence")!;
 

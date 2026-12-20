@@ -2655,10 +2655,10 @@ function selectedMovement(){
   return {s,prior,resourceId:s.selected};
 }
 const selectedEnd="このアプリを開いて末尾までスクロールして";
-import {assessMotionFollowUp,followUpComparison} from "../design/experience-workflow.mts";
-function finishVisibleMotion(stop=false) {
-  const s=create("app-motion");
-  const c=workflowCase("AwaiReaderを開いて末尾までスクロールして","OPEN END",s);
+import {assessMotionFollowUp,compareMotionReplies,followUpComparison} from "../design/experience-workflow.mts";
+function finishVisibleMotion(stop=false,id="app-motion",metadata:unknown=classification) {
+  const s=create(id);
+  const c=workflowCase("AwaiReaderを開いて末尾までスクロールして","OPEN END",s,metadata);
   assert.ok(c.offer());
   observeChoice(s,s,s.steps.at(-1)!,"approved","launch");
   const launch=c.open();
@@ -2671,7 +2671,8 @@ function finishVisibleMotion(stop=false) {
   else assert.ok(run.accept(1,movement(1,{tool:"scroll_to_edge",edge:"end",atEdge:true}),s,scrollApps,screens,true));
   return {s,launch,first};
 }
-function continueVisibleMotion(s:ReturnType<typeof create>,input="今度は先頭まで",reply="START TargetApp"){
+function continueVisibleMotion(s:ReturnType<typeof create>,input="今度は先頭まで",reply="START TargetApp",
+    metadata:unknown=classification,handoff:"reviewed"|"delegated"="reviewed"){
   const route=requestRoute(s,input,scrollApps,sequenceSupport,true);
   assert.ok(route.kind==="action" && !route.workflow);
   const p=route.action;
@@ -2679,10 +2680,48 @@ function continueVisibleMotion(s:ReturnType<typeof create>,input="今度は先�
   assert.doesNotMatch(p.prompt,/AwaiReader|network\.awai|app-motion|30 px/);
   beginPlan(s,input);
   const turn=deviceRequest(s,"plan",input,()=>{});
-  assert.ok(turn.resolve(turn.id,reply,classification,"reviewed"));
+  assert.ok(turn.resolve(turn.id,reply,metadata,handoff));
   return {prompt:p.prompt,turn:turn.record,offer:(active=s,unchanged=true,tools=sequenceSupport)=>
     p.finish(active,unchanged,turn.record.stepId,reply,scrollApps,tools)};
 }
+test("matched movement trials count only recorded replies after setup and keep generation reviews separate",()=>{
+  function trial(mode:"ask"|"active",legacy=false,id="review-"+mode){
+    const data=legacy?classification:{...classification,generationReview:"approved"};
+    const {s,first}=finishVisibleMotion(false,id,data);
+    const active=mode==="active";
+    const next=continueVisibleMotion(s,undefined,undefined,data,active?"delegated":"reviewed");
+    assert.ok(fixedPlans.includes(next.prompt));
+    assert.ok(next.offer());
+    const second=s.steps.at(-1)!;
+    observeChoice(s,s,second,"approved","scroll");
+    const run=startSequence(s,second.stepId,s,scrollApps,screens)!;
+    assert.ok(run.accept(0,null,s,scrollApps,screens));
+    assert.ok(run.accept(1,movement(1,{tool:"scroll_to_edge",direction:"up",edge:"start",atEdge:true,
+      before:30,after:0}),s,scrollApps,screens,true));
+    const p=project([s],{route:installed,planner:{mode,sessionId:s.sessionId,sent:active?1:0}});
+    const end={stepId:first.stepId,sessionId:s.sessionId,appId:reader.appId,edge:"end" as const,offset:30};
+    return {p,screens:[end,{...end,stepId:second.stepId,edge:"start" as const,offset:0}]};
+  }
+  const base=trial("ask"),delegated=trial("active");
+  assert.deepEqual(compareMotionReplies(base,delegated),{outcome:"pass",
+    baseline:{home:2,generation:2,action:3,replies:7},delegated:{home:1,generation:2,action:3,replies:6},fewerRepliesAfterSetup:1});
+  assert.deepEqual(compareMotionReplies(base,trial("active",false,"review-ask")),{outcome:"fail"});
+  assert.deepEqual(compareMotionReplies(base,{...delegated,screens:[]}),{outcome:"incomplete"});
+  assert.deepEqual(compareMotionReplies(base,trial("active",true)),{outcome:"incomplete"});
+  for(const mutate of [
+    (p:typeof base.p)=>{p.HomePlannerMandate[0].toolAuthority=true;},
+    (p:typeof base.p)=>{p.HomePlannerMandate[0].otherHandoffReview="delegated";},
+    (p:typeof base.p)=>{p.HomeReviewSummary[0].generationApproved=1;},
+    (p:typeof base.p)=>{p.HomeSessionStep.filter(s=>s.operation==="plan")[0].handoff="delegated";},
+    (p:typeof base.p)=>{p.HomeInferenceResult[1].model="another";},
+    (p:typeof base.p)=>{p.HomeScreenMovement[0].heightPx++;},
+  ]){
+    const changed=structuredClone(delegated);
+    mutate(changed.p);
+    assert.deepEqual(compareMotionReplies(base,changed),{outcome:"fail"});
+  }
+});
+
 test("a new destination uses the selected app's previous receipt without a second launch",async()=>{
   const {s,first,launch}=finishVisibleMotion();
   const example=appMovementExample(s,scrollApps,sequenceSupport);
