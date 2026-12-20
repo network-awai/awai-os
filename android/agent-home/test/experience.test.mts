@@ -460,3 +460,21 @@ test("one offline build and one session keep MCP actions separate from the Freef
   for(const change of [{foreground:"other"},{restoredMemo:false},{restoredPage:1},{tabs:2}])
     assert.equal(assessIntegrated(turns,{...context,...change}),"fail");
 });
+
+import {assessLookup,lookupComparison,retrievalProbes,type LookupTrace} from "../design/experience-lookup.mts";
+test("search reference probes and SDK results alone never stand in for Android navigation",()=>{
+  assert.deepEqual(retrievalProbes.map(p=>[p.product,p.termInTitle,p.conversationReturned]),
+    [["Codex",false,false],["Orca",false,true]]);
+  assert.deepEqual([lookupComparison.product,lookupComparison.fixture],["unknown","unknown"]);
+  const cases=["turn","tab","stale","busy","absent"] as const;
+  const trace:LookupTrace[]=cases.map((kind,index)=>({
+    case:kind,trial:"synthetic",source:"step-"+index,expectedSession:index<2?"B":"A",visibleSession:index<2?"B":"A",
+    expectedLocation:index<2?kind:"initial",visibleLocation:index<2?kind:"initial",observedMatches:index===4?0:2,
+    focused:index<2,draftKept:true,tabsKept:true,vaultReads:0,modelCalls:0,deviceActions:0,privateFields:0}));
+  assert.equal(assessLookup(trace),"pass");
+  assert.equal(assessLookup(trace.slice(1)),"incomplete");
+  for(const patch of [{source:"step-1"},{trial:"other"},{visibleSession:"A"},{visibleLocation:"tab"},{focused:false},
+    {draftKept:false},{tabsKept:false},{observedMatches:0},{vaultReads:1},{deviceActions:1},{privateFields:1},{modelCalls:1}]){
+    assert.notEqual(assessLookup([{...trace[0],...patch},...trace.slice(1)]),"pass");
+  }
+});

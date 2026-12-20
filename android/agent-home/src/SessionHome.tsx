@@ -15,6 +15,8 @@ import { applyPlan, beginPlan, preparePlan } from "./manimani.ts";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo, type TouchEvent } from "react";
 import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
+import {ConversationSearch} from "./ConversationSearch.tsx";
+import type {Landing} from "./lookup.ts";
 import {prepareSourceAction} from "./source-app.ts";
 import {sourceApp,currentSource,returnToSource} from "./session.ts";
 import {prepareReadPlan} from "./manimani.ts";
@@ -640,6 +642,28 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     rememberScroll(node);
   // A scroll proposal adds a step without adding an assistant message.
   }, [s, s.turns.length, page, reportId, pending.at(-1)?.stepId]);
+  const [landing,land]=useState<Landing>();
+  const match=landing?.session===s && page==="chat" ? landing : undefined;
+  const panelTitle=useRef<HTMLElement>(null);
+  function highlight(text:string) {
+    if(!match) return text;
+    return <>{text.slice(0,match.start)}<mark tabIndex={-1} className="ms-found">
+      {text.slice(match.start,match.end)}</mark>{text.slice(match.end)}</>;
+  }
+  // Run after the normal scroll-to-latest effect. Opening a hit never sends a
+  // message, replays a tool or adds any of the search text to the composer.
+  useLayoutEffect(()=>{
+    if(!match) return;
+    const item=match.resourceId ? panelTitle.current : transcript.current?.querySelector<HTMLElement>(".ms-found");
+    if(!item) return;
+    item.focus({preventScroll:true});
+    if(match.resourceId) {
+      // The tab heading is sticky even when its document is scrolled.
+      const panel=item.closest("article");
+      if(panel) panel.scrollTop=0;
+    } else item.scrollIntoView({block:"center",inline:"nearest"});
+    if(transcript.current) rememberScroll(transcript.current);
+  },[match]);
   function close() {
     navigation.current?.abort();
     collapse(undefined);
@@ -649,6 +673,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     refresh();
   }
   function go(newPage: string) {
+    land(undefined);
     if (newPage!=="chat") navigation.current?.abort();
     setPage(newPage);
     setMenu(false);
@@ -685,16 +710,16 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       window.removeEventListener("keydown", key);
     };
   });
-  function select(id?: string) {
+  function select(id?: string, destination?:Landing) {
     const next = id ? book.items.find((a) => a.sessionId === id) : create("home-" + book.next++);
-    if (!next) return;
+    if (!next || (destination && (destination.session!==next || busy || running || pending.length))) return;
     if (next!==s) {stop.current?.();planner.current?.close();}
     if (next!==s && s.review?.status==="requested") s.review.status="stale";
     if (next!==s) {collapse(undefined);leavePageNotes(s);navigation.current?.abort();setAttached([]);}
     if (next !== s)
       for (const r of s.steps) if (r.state === "pending") answer(s, r.stepId, false, apps, actions.launch);
     // A restored full-width tab must not hide a new report. Its tab is still available.
-    if (next.saved && monitoring.updates && matchMedia("(max-width:1199px)").matches) {
+    if (!destination && next.saved && monitoring.updates && matchMedia("(max-width:1199px)").matches) {
       const raw=window.AwaiHomeVault?.watchState?.(next.saved.savedId,next.saved.revision);
       const watch=readWatch(raw??null);
       if (watch && watch.report) next.selected=undefined;
@@ -702,6 +727,11 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     book.items = [next, ...book.items.filter((a) => a !== next)];
     setDraft(next.draft);
     go("chat");
+    if(destination){
+      collapse(undefined);
+      next.selected=destination.resourceId;
+      land(destination);
+    }
     refresh();
   }
   function send(text: string, app?: App) {
@@ -807,11 +837,15 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           <I k="plus" />
           新しい会話
         </button>
-        <div className="ms-history">
-          <OsdkProvider client={sessions}>
-            <History selected={s.sessionId} onSelect={select} />
-          </OsdkProvider>
-        </div>
+        <ConversationSearch key={s.sessionId+"-"+page+"-"+menu} items={book.items}
+          disabled={busy || !!running || !!pending.length}
+          open={target=>select(target.session.sessionId,target)}>
+          <div className="ms-history">
+            <OsdkProvider client={sessions}>
+              <History selected={s.sessionId} onSelect={select} />
+            </OsdkProvider>
+          </div>
+        </ConversationSearch>
         <label>
           <input
             type="checkbox"
@@ -872,7 +906,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   <div className="ms-mark">
                     <I k="spark" />
                   </div>
-                  <h1>{s.turns.some((t) => t.by === "me") ? s.title : "今日は何をしましょう？"}</h1>
+                  <h1>{match?.location.kind==="title" ? highlight(s.title) : s.turns.some((t) => t.by === "me") ? s.title : "今日は何をしましょう？"}</h1>
                   {device && <OsdkProvider client={sessions}>
                     <InferenceStatus sessionId={s.sessionId} busy={busy} recheck={recheck} changePlanner={changePlanner}
                       store={actions.openStore} settings={actions.openSettings}
@@ -891,7 +925,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     return (
                       <div key={i} className={"ms-line " + t.by}>
                         {t.by === "assistant" && <strong>Manimani</strong>}
-                        <p>{t.text}</p>
+                        <p>{match?.location.kind===t.by && match.location.ordinal===i+1 ? highlight(t.text) : t.text}</p>
                         {t.priorMemo && <SourceChange session={s} index={i} busy={busy} onOpen={showSource}/>}
                         {t.generatedBy && <small className="ms-origin">{t.generatedBy}</small>}
                         {t.quotes && <details className="ms-evidence" onToggle={e=>{
@@ -1197,9 +1231,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
             {(log || (asset && !folded)) && (
               <article>
                 <header>
-                  <strong>
+                  <strong ref={panelTitle} tabIndex={-1}>
                     {log
                       ? "操作履歴"
+                      : match?.resourceId && match.resourceId===asset?.resourceId ? asset.title
                       : asset?.kind === "file"
                       ? "ファイル"
                       : asset?.kind === "app"

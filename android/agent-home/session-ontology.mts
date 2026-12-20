@@ -13,6 +13,17 @@ export const session = defineObject({
   titlePropertyApiName: "title",
   properties: { sessionId: string, botId: string, title: string, state: string, lifetime: string, savedId: { type: "string", nullable: true } },
 });
+export const searchHit=defineObject({
+  apiName:"HomeSearchHit",displayName:"Conversation match",pluralDisplayName:"Conversation matches",
+  primaryKeyPropertyApiName:"hitId",titlePropertyApiName:"kind",
+  description:"Ephemeral address from an explicit local search. Live title (0), turn or tab title (1-based). No term, excerpt, stored index, permissions or content.",
+  properties:{hitId:string,sessionId:string,kind:string,ordinal:{type:"integer"}}
+});
+export const searchHits=defineLink({
+  apiName:"session-search-hits",
+  one:{object:session,metadata:{apiName:"searchHits"}},
+  toMany:{object:searchHit,metadata:{apiName:"conversation"}},manyForeignKeyProperty:"sessionId"
+});
 export const sourceAction=defineObject({
   apiName:"HomeSourceAction",displayName:"Source app action",pluralDisplayName:"Source app actions",
   primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"operation",

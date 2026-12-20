@@ -2142,3 +2142,104 @@ test("the single-request page-note flow also supports a source follow-up without
   assert.ok(sourceApp(s,apps));
   assert.equal(sourceApp(s,apps)!.ref.page,2);
 });
+
+import {lookup} from "../src/lookup.ts";
+import {HomeSearchHit} from "../src/ontology.ts";
+test("explicit local search binds the exact turn and tab even with duplicate session names",async()=>{
+  const first=create("home-A"),second=create("home-B");
+  first.title=second.title="反省会";
+  first.draft="unsent draft";
+  second.draft="other draft";
+  first.turns.push({by:"me",text:"予定を変更した"});
+  second.turns.push({by:"me",text:"予定を変更した"},{by:"assistant",text:"元の予定を変更しました"});
+  const file={sessionId:second.sessionId,kind:"file" as const,resourceId:"note",title:"予定のメモ",body:"private-file-body",source:"awai://apps"};
+  second.assets.push(file);
+  const live=[first,second],before=JSON.stringify(live);
+  const found=lookup(live,"予定")!;
+  const rows=found.page(0);
+  assert.equal(found.count,4);
+  assert.deepEqual(rows.map(r=>[r.sessionId,r.kind,r.ordinal]),[
+    ["home-A","me",1],["home-B","assistant",2],["home-B","me",1],["home-B","file",1]]);
+  const sdk=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[],{hits:rows}).fetch);
+  const pointers=(await sdk(HomeSearchHit).fetchPage()).data;
+  assert.equal(pointers.length,4);
+  assert.doesNotMatch(JSON.stringify(pointers),/予定|変更|反省会|private-file|draft|メモ/);
+  const hit=found.land(live,pointers[1] as unknown as typeof rows[number])!;
+  assert.equal(hit.session,second);
+  assert.equal(second.turns[hit.location.ordinal-1].text.slice(hit.start,hit.end),"予定");
+  assert.equal(found.land(live,rows[3])?.resourceId,"note");
+  assert.deepEqual(lookup(live,"反省会")!.page(0).map(r=>r.kind),["title","title"]);
+  assert.deepEqual(project(live).HomeSearchHit,[]);
+  assert.equal(JSON.stringify(live),before);
+});
+test("search handles full-width, half-width kana, composed accents, literal syntax and long turns",()=>{
+  const s=create("japanese");
+  for(const [needle,original] of [["agent","ＡＧＥＮＴ"],["ガイド","ｶﾞｲﾄﾞ"],["é","e\u0301"],["[a.*]","[a.*]"],["🚢","🚢"]]){
+    s.turns=[{by:"assistant",text:"初".repeat(500)+"🌕"+original+"終".repeat(48)}];
+    const results=lookup([s],needle)!;
+    const hit=results.page(0)[0];
+    const sample=results.preview([s],hit)!;
+    assert.equal(sample.match,original);
+    assert.ok(sample.before.startsWith("…") && sample.after.endsWith("…"));
+    const target=results.land([s],hit)!;
+    assert.equal(s.turns[0].text.slice(target.start,target.end),original);
+  }
+  for(const q of ["","　","x".repeat(121)]) assert.equal(lookup([s],q),undefined);
+});
+test("search skips inactive vault content, attachments, tool metadata, page bodies and drafts",()=>{
+  const s=activeSource();
+  s.turns.push({by:"assistant",text:"ordinary",generatedBy:"secret-provider"});
+  s.draft="secret-draft";
+  for(const q of ["secret-draft","private-page","OPEN OtherApp","secret-provider","network.itonami.app"]){
+    assert.equal(lookup([s],q)!.count,0);
+  }
+  const saved=snapshot(s);
+  const live=create("second");
+  assert.equal(lookup([live],"two.md")!.count,0);
+  const resumed=restore(saved,"third")!;
+  const q=lookup([live,resumed],"two.md")!;
+  assert.equal(q.land([live,resumed],q.page(0)[0])?.resourceId,resumed.selected);
+  assert.equal(q.land([live],q.page(0)[0]),undefined);
+  assert.equal(sourceApp(resumed,scrollApps),undefined);
+});
+test("stale or swapped pointers never redirect a match or cancel an unfinished action",()=>{
+  const s=create("home-A"),other=create("home-B");
+  s.turns.push({by:"me",text:"find me"});
+  const results=lookup([s],"find")!,row=results.page(0)[0];
+  assert.ok(!lookup([s,s],"find"));
+  assert.ok(!results.land([s],{...row,ordinal:2}));
+  assert.ok(!results.land([s],{...row,kind:"assistant"}));
+  assert.ok(!results.land([s,other],{...row,sessionId:other.sessionId}));
+  assert.ok(!results.land([structuredClone(s)],row));
+  const blocked=deviceRequest(other,"plan","test",()=>{});
+  assert.ok(!results.land([other,s],row));
+  assert.equal(blocked.record.state,"pending");
+  blocked.resolve(blocked.id,null);
+  assert.equal(results.land([other,s],row)?.session,s);
+  s.turns[0].text="find something else";
+  assert.ok(!results.land([s],row));
+  assert.ok(!results.preview([s],row));
+  s.turns[0]={by:"me",text:"find me"};
+  assert.ok(!results.land([s],row));
+});
+test("pagination never loses a turn and results contain no duplicate addresses",()=>{
+  const s=create("home-A");
+  for(let i=0;i<29;i++)s.turns.push({by:"assistant",text:"match "+i});
+  const q=lookup([s],"match")!;
+  assert.equal(q.pages,3);
+  const rows=Array.from({length:q.pages},(_,i)=>q.page(i)).flat();
+  assert.equal(new Set(rows.map(r=>r.hitId)).size,29);
+  assert.equal(rows.at(-1)?.ordinal,1);
+  assert.equal(q.page(3).length+q.page(-1).length,0);
+});
+test("a tab whose page changed under the same caption cannot substitute for the original hit",()=>{
+  const s=activeSource(false);
+  const tab=s.assets.at(-1)!;
+  tab.document!.pages[0].title=tab.title;
+  const search=lookup([s],tab.title)!;
+  const hit=search.page(0).find(r=>r.kind==="browser")!;
+  assert.equal(search.land([s],hit)?.resourceId,tab.resourceId);
+  assert.ok(pageBy(s,-1));
+  assert.equal(search.preview([s],hit),undefined);
+  assert.equal(search.land([s],hit),undefined);
+});

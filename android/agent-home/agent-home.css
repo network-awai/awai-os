@@ -235,7 +235,22 @@
 .ms .ms-bot b{background:var(--blue);color:var(--onPrimary,white)}
 .ms .ms-bot i{width:8px;height:8px;border-radius:50%;background:#34896c;margin-left:auto}
 .ms .ms-new{background:var(--blue);color:var(--onPrimary,white);margin-bottom:7px}
-.ms-history{flex:1;overflow:auto}
+.ms-history,.ms-results{flex:1;overflow:auto;min-block-size:8rem}
+.ms .ms-find form{background:var(--paper);padding:3px;border-radius:16px;box-shadow:none}
+.ms .ms-find form:focus-within{border-color:var(--blue)}
+.ms .ms-find input{inline-size:100%;block-size:48px;padding-inline:9px;font-size:1rem}
+.ms .ms-find button,.ms .ms-find-count button{inline-size:auto;min-block-size:48px;justify-content:center;font-size:14px;padding-inline:12px}
+.ms .ms-find button{border-radius:13px}
+.ms .ms-find small{margin-block-start:6px}
+.ms .ms-find-count{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.ms .ms-find-count button{color:var(--blue)}
+.ms .ms-hit{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin-block:4px;padding:10px 12px;background:var(--paper)}
+.ms .ms-hit span:first-of-type{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.ms .ms-hit span:last-child{white-space:normal;overflow-wrap:anywhere;font-size:14px;font-weight:400}
+.ms .ms-results button:disabled{opacity:.6}
+.ms mark{color:var(--ink);background:color-mix(in srgb,#ffbf24 34%,var(--paper));border-radius:3px}
+.ms .ms-found{outline:2px solid var(--blue);outline-offset:2px;scroll-margin-block:24px}
+.ms article header strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ms-history button{display:block;margin:4px 0;background:transparent}
 .ms-history span,.ms-item span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .ms>aside label{font-size:14px;display:flex;align-items:center;gap:6px;min-height:44px}
