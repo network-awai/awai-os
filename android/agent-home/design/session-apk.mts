@@ -199,15 +199,14 @@ export async function protocolIssues(role:Role,lines:AsyncIterable<string>|Itera
 
 // Disassembly of a multidex APK can be hundreds of MB. Keep only the required
 // field sets and reject a failed or timed-out inspection even after all matches.
-async function inspectProtocol(role:Role,tools:string,apk:string) {
-  if(role==="store") return [];
+export async function inspectDex(tools:string,apk:string,check:(lines:AsyncIterable<string>)=>Promise<string[]>) {
   const child=spawn(join(tools,"dexdump"),["-n","-d",apk],{
     stdio:["ignore","pipe","ignore"],timeout:120000
   });
   const closed=once(child,"close");
   const lines=createInterface({input:child.stdout,crlfDelay:Infinity});
   try {
-    const [issues,[code]]=await Promise.all([protocolIssues(role,lines),closed]);
+    const [issues,[code]]=await Promise.all([check(lines),closed]);
     if(code!==0) throw Error("failed to inspect turn protocol");
     return issues;
   } finally {
@@ -225,7 +224,7 @@ export async function inspectApk(role:Role,apk:string,tools:string,abi:Abi){
   const xml=run("aapt2","dump","xmltree","--file","AndroidManifest.xml",apk);
   const badging=run("aapt2","dump","badging",apk);
   const issues=componentIssues(role,xml,run("dexdump","-n",apk));
-  issues.push(...await inspectProtocol(role,tools,apk));
+  if(role!=="store") issues.push(...await inspectDex(tools,apk,lines=>protocolIssues(role,lines)));
   const v=/^package: name='([^']+)' versionCode='(\d+)'/m.exec(badging);
   if(!v || v[1]!==publishers[role][1] || Number(v[2])<1 || /^package: .*\bsplit='/m.test(badging)) issues.push("package-version");
   if(v) issues.push(...upgradeIssues(role,Number(v[2]),digest));

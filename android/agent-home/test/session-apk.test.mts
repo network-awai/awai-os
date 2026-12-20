@@ -239,3 +239,40 @@ test("the readiness provider must be the exact class and authority and have no U
   for(const replacement of ["",agentProvider+agentProvider,agentProvider.replace("android/content/ContentProvider","java/lang/Object")])
     assert.ok(componentIssues("agent",agent,code.replace(agentProvider,replacement)).includes("readiness-class:network.itonami.app.ManimaniReadinessProvider"));
 });
+
+import {homeIssues,reviewIssues} from "../design/experience-bundle.mts";
+import {quoteSample} from "../design/turn-review.mts";
+
+test("the third citation must survive both compiled review paths in the recording pair",async()=>{
+  const review=declaration("network/awai/review/ManimaniReview");
+  const templates=declaration("network/awai/review/ManimaniTemplates");
+  const prefix=literal(quoteSample(3,"question").split("\n")[0]+"\\n");
+  const fields=["資料A","資料B","資料C","質問"].map(literal);
+  for(const role of ["home","model"] as const){
+    const caller=declaration(role==="home"?"network/awai/home/SessionBridge":"network/awai/murakumo/InferenceRequestActivity");
+    const call="01ff8c: 7120 f60b 1900 |007e: invoke-static {v9, v1}, Lnetwork/awai/review/ManimaniReview;."+
+      role+":(Ljava/lang/String;"+(role==="home"?"Z":"")+")Ljava/lang/CharSequence; // method@0bf6";
+    const valid=[caller,call,review,...fields,templates,prefix];
+    assert.deepEqual(await reviewIssues(role,valid),[]);
+    for(const absent of valid){
+      assert.ok((await reviewIssues(role,valid.filter(l=>l!==absent))).length,absent);
+    }
+    for(const cls of [caller,review,templates]){
+      assert.ok((await reviewIssues(role,[...valid,cls])).some(i=>i.startsWith("duplicate:")));
+    }
+    assert.deepEqual(await reviewIssues(role,[...valid.filter(l=>l!==fields[2]),fields[2]]),["review-field:資料C"]);
+    assert.deepEqual(await reviewIssues(role,[...valid.slice(0,-1),prefix.replace("資料C","資料Z")]),["three-source-template"]);
+    assert.deepEqual(await reviewIssues(role==="home"?"model":"home",valid),["review-call"]);
+  }
+});
+
+test("Home recording inputs need current script and stylesheet bytes and a single entry for each",()=>{
+  const js=Buffer.from("current script"),css=Buffer.from("current css");
+  const html='<link rel="stylesheet" href="agent-home.css"><script type="module" src="agent-home.js"></script>';
+  const read=(name:string)=>name==="agent-home.js"?js:name==="agent-home.css"?css:Buffer.from(html);
+  assert.deepEqual(homeIssues(read,js,css),[]);
+  assert.deepEqual(homeIssues(read,css,js),["stale:agent-home.js","stale:agent-home.css"]);
+  for(const body of ["",html+html]){
+    assert.deepEqual(homeIssues(n=>n==="index.html"?Buffer.from(body):read(n),js,css),["entry:css","entry:js"]);
+  }
+});

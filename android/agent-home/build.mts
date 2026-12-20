@@ -3,13 +3,11 @@
 // never rewrites tracked files), or ./dist.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
+import { build, type BuildOptions } from "esbuild";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const outDir = path.resolve(process.argv[2] ?? path.join(here, "dist"));
-await build({
+const options = {
   entryPoints: [path.join(here, "src/entry.tsx")],
-  outfile: path.join(outDir, "agent-home.js"),
   bundle: true,
   external: ["./runtime.js"],
   format: "esm",
@@ -20,5 +18,17 @@ await build({
   legalComments: "none",
   define: { "process.env.NODE_ENV": '"production"' },
   logLevel: "warning",
-});
-console.log(path.join(outDir, "agent-home.js"));
+} satisfies BuildOptions;
+
+export async function expectedHomeScript() {
+  const {outputFiles} = await build({...options, outfile: "agent-home.js", write: false});
+  if (outputFiles.length !== 1) throw Error("Expected one Home script");
+  return outputFiles[0].contents;
+}
+
+if (import.meta.main) {
+  const outDir = path.resolve(process.argv[2] ?? path.join(here, "dist"));
+  const outfile = path.join(outDir, "agent-home.js");
+  await build({...options, outfile});
+  console.log(outfile);
+}
