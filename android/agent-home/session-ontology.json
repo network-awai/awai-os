@@ -9402,6 +9402,58 @@
                 "active": {}
               }
             },
+            "setupApproved": {
+              "apiName": "setupApproved",
+              "displayMetadata": {
+                "displayName": "Accepted role setups in this binding",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "setupDeclined": {
+              "apiName": "setupDeclined",
+              "displayMetadata": {
+                "displayName": "Explicitly declined role setups in this binding",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "fixedHandoffReview": {
               "apiName": "fixedHandoffReview",
               "displayMetadata": {
@@ -9564,6 +9616,14 @@
                   "delegatedHandoffs": {
                     "type": "column",
                     "column": "delegatedHandoffs"
+                  },
+                  "setupApproved": {
+                    "type": "column",
+                    "column": "setupApproved"
+                  },
+                  "setupDeclined": {
+                    "type": "column",
+                    "column": "setupDeclined"
                   },
                   "fixedHandoffReview": {
                     "type": "column",

@@ -16,10 +16,18 @@ public final class PlannerHandoffCases {
         String route="trusted-route", first=role.begin();
         Runnable deliver=()->sent++;
         check(role.status(first,route).equals("ask:0"));
+        check(role.statusWithReviews(first,route).equals("ask:0:0:0"));
+        PlannerHandoff.Review refused=role.propose(first,route);
+        role.decline(refused);
+        role.decline(refused);
+        check(!role.approve(refused,route));
+        check(role.statusWithReviews(first,route).equals("ask:0:0:1"));
         check(!role.approve(null,route));
         check(!role.approve(role.propose(first,route),"different"));
         PlannerHandoff.Review stale=role.propose(first,route);
         role.revoke(first);
+        role.decline(stale);
+        check(role.statusWithReviews(first,route).equals("revoked:0:0:1"));
         check(!role.approve(stale,route));
         PlannerHandoff.Review decision=role.propose(first,route);
         BufferedReader in=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8));
@@ -46,11 +54,13 @@ public final class PlannerHandoffCases {
             throw new AssertionError();
         } catch (IllegalStateException expected) {}
         check(role.status(first,route).equals("active:"+n));
+        check(role.statusWithReviews(first,route).equals("active:"+n+":1:1"));
         check(!role.dispatch("other",route,sample,deliver));
         check(!role.dispatch(first,"updated-peer",sample,deliver));
         check(!role.dispatch(first,route,sample,deliver));
         check(role.status(first,route).equals("revoked:"+n));
         check(role.approve(role.propose(first,route),route));
+        check(role.statusWithReviews(first,route).equals("active:"+n+":2:1"));
         role.routeLost();
         check(!role.dispatch(first,route,sample,deliver));
         PlannerHandoff.Review interrupted=role.propose(first,route);
@@ -63,6 +73,9 @@ public final class PlannerHandoffCases {
         check(!role.dispatch(first,route,sample,deliver));
         PlannerHandoff.Review abandoned=role.propose(first,route);
         String next=role.begin();
+        role.decline(abandoned);
+        check(role.statusWithReviews(first,route).isEmpty());
+        check(role.statusWithReviews(next,route).equals("ask:0:0:0"));
         check(!role.approve(abandoned,route));
         check(!role.dispatch(next,route,sample,deliver));
         check(role.approve(role.propose(next,route),route));

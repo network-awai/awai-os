@@ -2155,6 +2155,33 @@ test("native readback controls the visible session role and snapshots never tran
   assert.equal(broken.status(),undefined);
   assert.throws(()=>broken.submit(s.sessionId,"one",fixedPlans[0]));
 });
+test("role setup replies come from the current native binding only, never from the active flag",async()=>{
+  const id="11111111-1111-1111-1111-111111111111",s=create("setup");
+  let status="active:2:1:1";
+  const port:PlannerPort={beginPlanner:()=>id,endPlanner:()=>{},requestPlan:()=>{},reviewPlanner:()=>{},
+    revokePlanner:()=>{},plannerStatus:()=>"active:2",plannerStatusWithReviews:key=>{assert.equal(key,id);return status;}};
+  const binding=bindPlanner(port,s.sessionId)!;
+  const ports={route:installed,planner:binding.status()};
+  const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s],ports).fetch);
+  const [row]=(await api(HomePlannerMandate).fetchPage()).data;
+  assert.deepEqual([row.setupApproved,row.setupDeclined,row.delegatedHandoffs],[1,1,2]);
+  assert.doesNotMatch(JSON.stringify(row),/11111111-/);
+  status="revoked:2:1:1";
+  assert.deepEqual(binding.status()?.setup,{approved:1,declined:1});
+  binding.close();
+  assert.equal(binding.status(),undefined);
+  const legacy=bindPlanner({...port,plannerStatusWithReviews:undefined},s.sessionId)!;
+  assert.equal(legacy.status()?.setup,undefined);
+  const [unknown]=project([s],{route:installed,planner:legacy.status()}).HomePlannerMandate;
+  assert.equal(unknown.setupApproved,undefined);
+  assert.equal(unknown.setupDeclined,undefined);
+  assert.doesNotMatch(snapshot(s),/setupApproved|setupDeclined/);
+  for(status of ["active:1:0:0","ask:1:0:0","active:1:1:-1","active:0:2147483648:0","active:0","revoked:0:0:0:0"]){
+    const malformed=bindPlanner(port,s.sessionId)!;
+    assert.equal(malformed.status(),undefined);
+    assert.throws(()=>malformed.submit(s.sessionId,"one",fixedPlans[0]));
+  }
+});
 test("role comparison counts each screen separately and rejects accidental authority or missing evidence",()=>{
   const kinds:PlannerTrace["kind"][]=["default","declined","active","active","free-text","quote","revoked","switched","restored","peer-changed"];
   const fixture=kinds.map((kind,i)=>{
@@ -2655,7 +2682,7 @@ function selectedMovement(){
   return {s,prior,resourceId:s.selected};
 }
 const selectedEnd="このアプリを開いて末尾までスクロールして";
-import {assessMotionFollowUp,compareMotionReplies,followUpComparison} from "../design/experience-workflow.mts";
+import {assessMotionFollowUp,compareMotionReplies,compareWithSetup,followUpComparison} from "../design/experience-workflow.mts";
 function finishVisibleMotion(stop=false,id="app-motion",metadata:unknown=classification) {
   const s=create(id);
   const c=workflowCase("AwaiReaderを開いて末尾までスクロールして","OPEN END",s,metadata);
@@ -2685,7 +2712,7 @@ function continueVisibleMotion(s:ReturnType<typeof create>,input="今度は先�
     p.finish(active,unchanged,turn.record.stepId,reply,scrollApps,tools)};
 }
 test("matched movement trials count only recorded replies after setup and keep generation reviews separate",()=>{
-  function trial(mode:"ask"|"active",legacy=false,id="review-"+mode){
+  function trial(mode:"ask"|"active",legacy=false,id="review-"+mode,repeat=false){
     const data=legacy?classification:{...classification,generationReview:"approved"};
     const {s,first}=finishVisibleMotion(false,id,data);
     const active=mode==="active";
@@ -2698,9 +2725,21 @@ test("matched movement trials count only recorded replies after setup and keep g
     assert.ok(run.accept(0,null,s,scrollApps,screens));
     assert.ok(run.accept(1,movement(1,{tool:"scroll_to_edge",direction:"up",edge:"start",atEdge:true,
       before:30,after:0}),s,scrollApps,screens,true));
-    const p=project([s],{route:installed,planner:{mode,sessionId:s.sessionId,sent:active?1:0}});
     const end={stepId:first.stepId,sessionId:s.sessionId,appId:reader.appId,edge:"end" as const,offset:30};
-    return {p,screens:[end,{...end,stepId:second.stepId,edge:"start" as const,offset:0}]};
+    const edges=[end,{...end,stepId:second.stepId,edge:"start" as const,offset:0}];
+    if(repeat){
+      const again=continueVisibleMotion(s,"今度は末尾まで","END TargetApp",data,active?"delegated":"reviewed");
+      assert.ok(fixedPlans.includes(again.prompt) && again.offer());
+      const third=s.steps.at(-1)!;
+      observeChoice(s,s,third,"approved","scroll");
+      const last=startSequence(s,third.stepId,s,scrollApps,screens)!;
+      assert.ok(last.accept(0,null,s,scrollApps,screens));
+      assert.ok(last.accept(1,movement(1,{tool:"scroll_to_edge",edge:"end",atEdge:true}),s,scrollApps,screens,true));
+      edges.push({...end,stepId:third.stepId});
+    }
+    const p=project([s],{route:installed,planner:{mode,sessionId:s.sessionId,sent:active?edges.length-1:0,
+      setup:{approved:active?1:0,declined:0}}});
+    return {p,screens:edges};
   }
   const base=trial("ask"),delegated=trial("active");
   assert.deepEqual(compareMotionReplies(base,delegated),{outcome:"pass",
@@ -2708,6 +2747,24 @@ test("matched movement trials count only recorded replies after setup and keep g
   assert.deepEqual(compareMotionReplies(base,trial("active",false,"review-ask")),{outcome:"fail"});
   assert.deepEqual(compareMotionReplies(base,{...delegated,screens:[]}),{outcome:"incomplete"});
   assert.deepEqual(compareMotionReplies(base,trial("active",true)),{outcome:"incomplete"});
+  assert.deepEqual(compareWithSetup(base,delegated,2),{outcome:"pass",ordinary:7,withRole:7,fewerReplies:0});
+  const longer=trial("ask",false,"ordinary",true),repeated=trial("active",false,"delegated",true);
+  assert.deepEqual(compareWithSetup(longer,repeated,3),{outcome:"pass",ordinary:10,withRole:9,fewerReplies:1});
+  const role=repeated.p.HomePlannerMandate[0];
+  role.setupDeclined=1;
+  assert.deepEqual(compareWithSetup(longer,repeated,3),{outcome:"pass",ordinary:10,withRole:10,fewerReplies:0});
+  role.setupApproved=2;
+  assert.deepEqual(compareWithSetup(longer,repeated,3),{outcome:"pass",ordinary:10,withRole:11,fewerReplies:-1});
+  role.setupApproved=undefined;
+  assert.deepEqual(compareWithSetup(longer,repeated,3),{outcome:"incomplete"});
+  role.setupApproved=0;
+  assert.deepEqual(compareWithSetup(longer,repeated,3),{outcome:"fail"});
+  role.setupApproved=1;
+  const lost=structuredClone(repeated);
+  lost.screens.pop();
+  assert.deepEqual(compareWithSetup(longer,lost,3),{outcome:"incomplete"});
+  repeated.p.HomeScreenSequence[2].priorStepId=repeated.p.HomeScreenSequence[0].stepId;
+  assert.deepEqual(compareWithSetup(longer,repeated,3),{outcome:"fail"});
   for(const mutate of [
     (p:typeof base.p)=>{p.HomePlannerMandate[0].toolAuthority=true;},
     (p:typeof base.p)=>{p.HomePlannerMandate[0].otherHandoffReview="delegated";},

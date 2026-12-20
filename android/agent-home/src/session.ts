@@ -154,6 +154,7 @@ export function plannerMandate(s:Session|undefined,{planner,route}:Providers) {
   return [{
     sessionId:s.sessionId,role:"home.local-planner.v1",actor:"network.itonami.app",
     state:planner.mode,delegatedHandoffs:planner.sent,resource:"fixed-offline-templates",
+    setupApproved:planner.setup?.approved,setupDeclined:planner.setup?.declined,
     fixedHandoffReview:planner.mode==="active"?"delegated":"each-operation",
     otherHandoffReview:"each-operation",lifetime:"foreground-conversation",
     generationReview:"each-operation",toolAuthority:false,

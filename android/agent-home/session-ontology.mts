@@ -285,6 +285,8 @@ export const plannerMandate=defineObject({
   properties:{sessionId:textField(),role:textField(),actor:textField(),
     state:textField(),resource:textField(),lifetime:textField(),
     delegatedHandoffs:{type:"integer"},
+    setupApproved:{type:"integer",nullable:true,displayName:"Accepted role setups in this binding"},
+    setupDeclined:{type:"integer",nullable:true,displayName:"Explicitly declined role setups in this binding"},
     fixedHandoffReview:{type:"string",displayName:"Fixed template handoff review"},
     otherHandoffReview:{type:"string",displayName:"Other handoff review"},
     generationReview:{type:"string",displayName:"Generation review"},toolAuthority:{type:"boolean"}},

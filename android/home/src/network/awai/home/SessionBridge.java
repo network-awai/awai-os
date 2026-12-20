@@ -179,6 +179,10 @@ public final class SessionBridge {
         if (destroyed || !planner.current(binding)) return "";
         return planner.status(binding,ManimaniRoute.plannerRoute(owner));
     }
+    @JavascriptInterface public String plannerStatusWithReviews(String binding) {
+        if (destroyed || !planner.current(binding)) return "";
+        return planner.statusWithReviews(binding,ManimaniRoute.plannerRoute(owner));
+    }
     @JavascriptInterface public void revokePlanner(String binding) { planner.revoke(binding); }
     @JavascriptInterface public void reviewPlanner(String binding) {
         owner.runOnUiThread(()->{
@@ -190,7 +194,9 @@ public final class SessionBridge {
                     .setMessage("この会話では、ページ移動・メモ作成・アプリ一覧・履歴・資料の読み込み・スクロールの定型依頼を、Home で毎回確認せずに端末内の営へ渡します。\n\n"
                         +"入力は決められた文だけです。対象アプリは仮名にし、資料の本文、会話履歴、自由な質問は含めません。外部には送信しません。\n\n"
                         +"Murakumo での生成確認と、アプリを操作する際の確認は残ります。Home で解除でき、会話を切り替えるか Home を終了すると解除されます。")
-                    .setNegativeButton("やめる",null)
+                    .setNegativeButton("やめる",(d,w)->{
+                        if (local() && review==d) planner.decline(proposal);
+                    })
                     .setPositiveButton("この会話で任せる",(d,w)->{
                         if (local() && pending==null && review==d)
                             planner.approve(proposal,ManimaniRoute.plannerRoute(owner));

@@ -10,6 +10,7 @@ import java.util.UUID;
 final class PlannerHandoff {
     private String binding, approvedRoute;
     private int sent;
+    private int approved, declined;
     private long revision;
     private String mode="ask";
 
@@ -27,6 +28,7 @@ final class PlannerHandoff {
         revision++;
         approvedRoute=null;
         sent=0;
+        approved=declined=0;
         mode="ask";
         binding=UUID.randomUUID().toString();
         return binding;
@@ -40,6 +42,7 @@ final class PlannerHandoff {
         binding=null;
         approvedRoute=null;
         sent=0;
+        approved=declined=0;
         mode="ask";
     }
     synchronized void clear() { end(binding); }
@@ -58,10 +61,20 @@ final class PlannerHandoff {
         if (!current(id) || route==null || route.isEmpty() || approvedRoute!=null) return null;
         return new Review(route,id,++revision);
     }
-    synchronized boolean approve(Review proposal,String route) {
-        if (proposal==null || proposal.revision!=revision || !current(proposal.binding)
-            || !proposal.route.equals(route)) return false;
+    private boolean pending(Review proposal) {
+        return proposal!=null && proposal.revision==revision && current(proposal.binding);
+    }
+    // Count only explicit, current dialog choices. Dismissing the dialog,
+    // losing the route and revoking a role are not negative button clicks.
+    synchronized void decline(Review proposal) {
+        if (!pending(proposal)) return;
         revision++;
+        declined++;
+    }
+    synchronized boolean approve(Review proposal,String route) {
+        if (!pending(proposal) || !proposal.route.equals(route)) return false;
+        revision++;
+        approved++;
         approvedRoute=route;
         mode="active";
         return true;
@@ -76,6 +89,10 @@ final class PlannerHandoff {
         if (!current(id)) return "";
         active(id,route);
         return mode+":"+sent;
+    }
+    synchronized String statusWithReviews(String id,String route) {
+        String state=status(id,route);
+        return state.isEmpty() ? "" : state+":"+approved+":"+declined;
     }
     // No denial fallback to another recipient. If the caller is still current,
     // out-of-scope text can only take the regular fresh review path.

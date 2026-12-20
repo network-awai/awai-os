@@ -17,48 +17,56 @@ export const followUpComparison=evaluate(controls.map(r=>({...r,scenarioId:"moti
 // nor the prior offset can substitute for either app-side observation.
 type EdgeReadback={stepId:string;sessionId:string;appId:string;edge:"start"|"end";offset:number};
 export function assessMotionFollowUp(p:ReturnType<typeof project>,screens:EdgeReadback[]){
-  const [first,second]=p.HomeScreenSequence,[launch]=p.HomeLaunchObservation,[tab]=p.HomeAppTarget,
+  return assessMovements(p,screens,2);
+}
+function assessMovements(p:ReturnType<typeof project>,screens:EdgeReadback[],turns:2|3){
+  const [first]=p.HomeScreenSequence,[launch]=p.HomeLaunchObservation,[tab]=p.HomeAppTarget,
     [review]=p.HomeReviewSummary,[flow]=p.HomeActionPlan;
-  if(!first || !second || !launch || !tab || !flow || !review || screens.length<2) return "incomplete";
+  if(!first || p.HomeScreenSequence.length<turns || !launch || !tab || !flow || !review || screens.length<turns) return "incomplete";
   const id=tab.sessionId, app=tab.appId, steps=p.HomeSessionStep.filter(r=>r.operation!=="observe");
-  if(!id || !app || !tab.resourceId || screens.length!==2 || p.HomeScreenSequence.length!==2 ||
+  if(!id || !app || !tab.resourceId || screens.length!==turns || p.HomeScreenSequence.length!==turns ||
      p.HomeAppTarget.length!==1 || p.HomeActionPlan.length!==1 || p.HomeLaunchObservation.length!==1 ||
-     p.HomeInferenceResult.length!==2 || p.HomeReviewSummary.length!==1 || p.HomeScreenEffect.length ||
-     steps.length!==5 || new Set(steps.map(r=>r.stepId)).size!==5 ||
+     p.HomeInferenceResult.length!==turns || p.HomeReviewSummary.length!==1 || p.HomeScreenEffect.length ||
+     steps.length!==2*turns+1 || new Set(steps.map(r=>r.stepId)).size!==steps.length ||
      [launch,review,flow,...steps].some(r=>r.sessionId!==id) ||
      launch.packageId!==app || launch.state!=="foreground" || tab.state!=="foreground" ||
      !["signed-target","signed-screen"].includes(launch.foregroundEvidence) ||
-     tab.launchStepId!==launch.stepId || second.launchStepId!==launch.stepId ||
-     second.appTabId!==tab.resourceId || second.priorStepId!==first.stepId || second.priorOffset!==first.lastPx ||
+     tab.launchStepId!==launch.stepId ||
      flow.appId!==app || flow.state!=="done" || flow.destination!=="end" || flow.scrollStepId!==first.stepId ||
      flow.launchStepId!==launch.stepId || flow.planId!==first.inferenceStepId ||
      steps[1].operation!=="launch" || steps[1].stepId!==launch.stepId || steps[1].target!==app ||
-     steps[1].state!=="foreground" || review.actionApproved!==3 || review.actionDeclined!==0) return "fail";
-  for(const [i,m] of [first,second].entries()){
-    const model=p.HomeInferenceResult[i],screen=screens[i],turn=steps[i?3:0],move=steps[i?4:2];
+     steps[1].state!=="foreground" || review.actionApproved!==turns+1 || review.actionDeclined!==0) return "fail";
+  let movements=0;
+  for(const [i,m] of p.HomeScreenSequence.entries()){
+    const previous=p.HomeScreenSequence[i-1],up=i%2===1;
+    if(i && (m.launchStepId!==launch.stepId || m.appTabId!==tab.resourceId ||
+       m.priorStepId!==previous.stepId || m.priorOffset!==previous.lastPx)) return "fail";
+    const model=p.HomeInferenceResult[i],screen=screens[i],turn=steps[i?2*i+1:0],move=steps[2*i+2];
     if(turn.operation!=="plan" || turn.state!=="done" || turn.target!=="network.itonami.app" ||
        model.stepId!==turn.stepId || model.sessionId!==id || model.outcome!=="generated" ||
        model.engine!=="llama.cpp" || !(Number(model.outputTokens)>0) || m.inferenceStepId!==model.stepId ||
        move.operation!=="scroll_to_edge" || move.state!=="done" || move.target!==app || move.stepId!==m.stepId ||
        m.sessionId!==id || m.target!==app || m.state!=="done" || !m.edgeVerified || m.requested!=null ||
-       m.direction!==(i?"up":"down") || m.destination!==(i?"start":"end") ||
+       m.direction!==(up?"up":"down") || m.destination!==(up?"start":"end") ||
        screen.sessionId!==id || screen.appId!==app || screen.stepId!==m.stepId || screen.edge!==m.destination ||
-       screen.offset!==m.lastPx || !Number.isSafeInteger(screen.offset) || (i?screen.offset!==0:screen.offset<=0))
+       screen.offset!==m.lastPx || !Number.isSafeInteger(screen.offset) || (up?screen.offset!==0:screen.offset<=0))
       return "fail";
     const rows=p.HomeScreenMovement.filter(r=>r.stepId===m.stepId);
+    movements+=rows.length;
     if(!rows.length || rows.length!==m.confirmed || rows.at(-1)?.afterPx!==screen.offset ||
        rows.some((r,j)=>r.sessionId!==id || r.ordinal!==j+1 || r.beforePx!==(j?rows[j-1].afterPx:m.startPx) ||
          ![r.beforePx,r.afterPx,r.heightPx].every(n=>Number.isSafeInteger(n) && n>=0) ||
-         r.heightPx!==rows[0].heightPx || r.heightPx>32768 || (r.afterPx-r.beforePx)*(i?-1:1)<=0 ||
+         r.heightPx!==rows[0].heightPx || r.heightPx>32768 || (r.afterPx-r.beforePx)*(up?-1:1)<=0 ||
          Math.abs(r.afterPx-r.beforePx)>Math.floor(r.heightPx*3/4))) return "fail";
   }
-  return first.startPx===0 && p.HomeScreenMovement.length===first.confirmed+second.confirmed?"pass":"fail";
+  return first.startPx===0 && p.HomeScreenMovement.length===movements?"pass":"fail";
 }
 // Count observed replies within two completed tasks. The delegated trial
 // starts after setup. This cannot measure taps, setup cost or elapsed time.
 type MotionTrial={p:ReturnType<typeof project>;screens:EdgeReadback[]};
-function motionReplies({p,screens}:MotionTrial,delegated:0|1){
-  const motion=assessMotionFollowUp(p,screens);
+function motionReplies({p,screens}:MotionTrial,turns:2|3,active:boolean){
+  const delegated=active?turns-1:0;
+  const motion=assessMovements(p,screens,turns);
   if(motion!=="pass") return motion;
   const [role]=p.HomePlannerMandate,[r]=p.HomeReviewSummary;
   const plans=p.HomeSessionStep.filter(s=>s.operation==="plan");
@@ -74,14 +82,14 @@ function motionReplies({p,screens}:MotionTrial,delegated:0|1){
      p.HomeInferenceResult.some(m=>!m.model || !/^[1-9]\d*$/.test(m.outputTokens))) return "fail";
   if(r.homeUnknown || r.generationUnknown || plans.some(p=>!p.handoff)) return "incomplete";
   if(r.homeUnknown!==0 || r.generationUnknown!==0 || r.delegated!==delegated ||
-     r.homeApproved!==2-delegated || r.generationApproved!==2 ||
-     plans[0].handoff!=="reviewed" || plans[1].handoff!==(delegated?"delegated":"reviewed")) return "fail";
+     r.homeApproved!==turns-delegated || r.generationApproved!==turns ||
+     plans[0].handoff!=="reviewed" || plans.slice(1).some(p=>p.handoff!==(active?"delegated":"reviewed"))) return "fail";
   return {home:r.homeApproved,generation:r.generationApproved,action:r.actionApproved,
     replies:r.homeApproved+r.generationApproved+r.actionApproved};
 }
 
-export function compareMotionReplies(baseline:MotionTrial,delegated:MotionTrial){
-  const a=motionReplies(baseline,0),b=motionReplies(delegated,1);
+export function compareMotionReplies(baseline:MotionTrial,delegated:MotionTrial,turns:2|3=2){
+  const a=motionReplies(baseline,turns,false),b=motionReplies(delegated,turns,true);
   if(a==="fail" || b==="fail") return {outcome:"fail"} as const;
   if(a==="incomplete" || b==="incomplete") return {outcome:"incomplete"} as const;
   const path=({p}:MotionTrial)=>JSON.stringify([p.HomeAppTarget[0].appId,
@@ -90,6 +98,22 @@ export function compareMotionReplies(baseline:MotionTrial,delegated:MotionTrial)
   if(baseline.p.HomeSession[0].sessionId===delegated.p.HomeSession[0].sessionId ||
      path(baseline)!==path(delegated)) return {outcome:"fail"} as const;
   return {outcome:"pass",baseline:a,delegated:b,fewerRepliesAfterSetup:a.replies-b.replies} as const;
+}
+
+// Isolated trials start on a fresh binding and never leave the conversation.
+// Include answered setup dialogs, not taps, dismissals, revocations or time.
+export function compareWithSetup(baseline:MotionTrial,delegated:MotionTrial,turns:2|3){
+  const pair=compareMotionReplies(baseline,delegated,turns);
+  if(pair.outcome!=="pass") return pair;
+  const [a]=baseline.p.HomePlannerMandate,[b]=delegated.p.HomePlannerMandate;
+  if(a.setupApproved==null || a.setupDeclined==null || b.setupApproved==null || b.setupDeclined==null)
+    return {outcome:"incomplete"} as const;
+  if(a.setupApproved!==0 || b.setupApproved<1 ||
+     ![a.setupDeclined,b.setupApproved,b.setupDeclined].every(n=>Number.isSafeInteger(n) && n>=0 && n<=2147483647))
+    return {outcome:"fail"} as const;
+  const ordinary=pair.baseline.replies+a.setupDeclined;
+  const withRole=pair.delegated.replies+b.setupApproved+b.setupDeclined;
+  return {outcome:"pass",ordinary,withRole,fewerReplies:ordinary-withRole} as const;
 }
 
 export const tabSequenceComparison=evaluate(controls.map(r=>({...r,scenarioId:"tab-sequence" as const,
