@@ -227,6 +227,7 @@ export const screenSequence = defineObject({
   primaryKeyPropertyApiName:"stepId",titlePropertyApiName:"target",
   properties:{stepId:textField(),sessionId:textField(),target:textField(),direction:textField(),state:textField(),
     priorStepId:{type:"string",nullable:true},priorOffset:{type:"integer",nullable:true},
+    stopReason:{type:"string",nullable:true},
     appTabId:{type:"string",nullable:true},launchStepId:{type:"string",nullable:true},
     destination:textField(),edgeVerified:{type:"boolean"},requested:{type:"integer",nullable:true},confirmed:{type:"integer"},startPx:{type:"integer",nullable:true},
     lastPx:{type:"integer",nullable:true},inferenceStepId:textField()}

@@ -1,3 +1,4 @@
+import {stopReachable} from "./stop-control.ts";
 import {firstDifference,revision,resourceTitle} from "./revisions.ts";
 import {startReview, finishReview, type Review} from "./agenda.ts";
 import {changeSource, describeEvent} from "./changes.ts";
@@ -458,14 +459,16 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     if(!action) { refresh();return; }
     const id=crypto.randomUUID();
     const timer=window.setTimeout(()=>finish(id,null),9000);
+    let frame:number|undefined,dispatched=false;
     const closeRun=()=>{
       if (stop.current!==interrupt) return;
       stop.current=null;
+      if(frame!==undefined) window.cancelAnimationFrame(frame);
       window.clearTimeout(timer);
       if (window.awaiScreenResult===finish) delete window.awaiScreenResult;
       if (window.awaiSequenceProgress===progress) delete window.awaiSequenceProgress;
       if (window.awaiSequenceContinue===resume) delete window.awaiSequenceContinue;
-      try { pagesPort.stopSequence?.(id); } catch { /* no continuation without a live callback */ }
+      try { if(dispatched) pagesPort.stopSequence?.(id); } catch { /* no continuation without a live callback */ }
       setBusy(false);
       refresh();
     };
@@ -476,16 +479,23 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
           (move?.sourceRef && !latestReadable.current.has(move.target))) {interrupt();return false;}
       return true;
     };
+    const canRelease=()=>{
+      if(stop.current!==interrupt || !foreground()) return false;
+      if(stopReachable(stopButton.current,stepId)) return true;
+      action.stop("control-unavailable");
+      closeRun();
+      return false;
+    };
     const check=(index:number,raw:string|null,final=false)=>foreground() &&
       action.accept(index,raw,book.items[0],latestApps.current,support.current,final);
     function resume(token:string,index:number){
-      if(token!==id || stop.current!==interrupt || !foreground()) return false;
+      if(token!==id || !dispatched || !canRelease()) return false;
       const ok=action!.continueAt(index,book.items[0],latestApps.current,support.current);
       if(!ok) closeRun();
       return ok;
     }
     function progress(token:string,index:number,raw:string|null) {
-      if(token!==id || stop.current!==interrupt) return false;
+      if(token!==id || !dispatched || stop.current!==interrupt || (index===0 && !canRelease())) return false;
       const ok=check(index,action!.edge || index<action!.count! ? raw : null);
       if (ok) next=index+1;
       if(!ok) closeRun();
@@ -502,12 +512,19 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     window.awaiSequenceContinue=resume;
     window.awaiScreenResult=finish;
     setBusy(true);
-    try {
-      if(action.edge) pagesPort.scrollToEdge!(action.target,id,action.edge);
-      else pagesPort.scrollSequence!(action.target,id,action.direction,action.count!);
-    }
-    catch { finish(id,null); }
     refresh();
+    // Give React and the WebView a paint opportunity before the native call.
+    frame=window.requestAnimationFrame(()=>{
+      frame=window.requestAnimationFrame(()=>{
+        if(!canRelease()) return;
+        if(!action.canDispatch(book.items[0],latestApps.current,support.current)){interrupt();return;}
+        dispatched=true;
+        try {
+          if(action.edge) pagesPort.scrollToEdge!(action.target,id,action.edge);
+          else pagesPort.scrollSequence!(action.target,id,action.direction,action.count!);
+        } catch { finish(id,null); }
+      });
+    });
   }
   const latestScreens=useRef(screenApps);
   latestScreens.current=screenApps;
@@ -1566,7 +1583,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         </label>
                       </>}
                     </div>
-                    <button type="button" ref={stopButton} aria-label={running.toolLabel+" のスクロールを停止"}
+                    <button type="button" ref={stopButton} data-step-id={running.stepId} aria-label={running.toolLabel+" のスクロールを停止"}
                       onClick={()=>{if(stopStoreReview.current){stopStoreReview.current();refresh();}else stop.current?.();}}>停止</button>
                   </div>
                 ) : <form className={topic?"ms-topic-form":undefined} aria-label="Manimani へのメッセージ"

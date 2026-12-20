@@ -1999,6 +1999,31 @@ function destination(input="AwaiReader の一覧を最後まで移動して",rep
 function edgeReceipt(index:number,atEdge:boolean,patch:Record<string,unknown>={}){
   return movement(index,{tool:"scroll_to_edge",edge:"end",atEdge,...patch});
 }
+test("losing the Home stop control preserves only verified motion and invalidates further permits",()=>{
+  for(const edge of [false,true]) for(const moved of [false,true]){
+    const {s,start}=edge?destination():sequenceProposal();
+    const run=start()!;
+    assert.equal(run.canDispatch(create("other"),scrollApps,screens),false);
+    assert.ok(run.canDispatch(s,scrollApps,screens));
+    if(moved){
+      assert.ok(run.accept(0,null,s,scrollApps,screens));
+      assert.equal(run.canDispatch(s,scrollApps,screens),false);
+      assert.ok(run.accept(1,edge?edgeReceipt(1,false):movement(1),s,scrollApps,screens));
+    }
+    run.stop("control-unavailable");
+    assert.equal(run.canDispatch(s,scrollApps,screens),false);
+    assert.equal(run.continueAt(1,s,scrollApps,screens),false);
+    assert.equal(run.accept(2,edgeReceipt(2,true),s,scrollApps,screens,true),false);
+    assert.equal(start(),undefined);
+    const {HomeScreenSequence:[row],HomeScreenMovement:proof}=project([s]);
+    assert.equal(row.state,"stopped");
+    assert.equal(row.stopReason,"control-unavailable");
+    assert.equal(row.edgeVerified,false);
+    assert.equal(row.confirmed,Number(moved));
+    assert.equal(proof.length,Number(moved));
+    assert.match(s.turns.at(-1)!.text,/停止ボタン/);
+  }
+});
 test("an app must advertise the destination tool independently and its RPC accepts only the named edge",()=>{
   const support=discover(scrollApps,{supports:()=>false,supportsScreen:()=>true,supportsEdge:()=>true});
   const name="scroll_to_edge."+reader.appId;

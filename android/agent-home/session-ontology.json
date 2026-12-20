@@ -7852,6 +7852,36 @@
                 "active": {}
               }
             },
+            "stopReason": {
+              "apiName": "stopReason",
+              "displayMetadata": {
+                "displayName": "StopReason",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "appTabId": {
               "apiName": "appTabId",
               "displayMetadata": {
@@ -8148,6 +8178,10 @@
                   "priorOffset": {
                     "type": "column",
                     "column": "priorOffset"
+                  },
+                  "stopReason": {
+                    "type": "column",
+                    "column": "stopReason"
                   },
                   "appTabId": {
                     "type": "column",

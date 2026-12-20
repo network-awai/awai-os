@@ -24,6 +24,7 @@ export type Asset = {
 };
 type ScreenEffect = {stepId:string; sessionId:string; target:string; tool:string; before:string; after:string; height:string};
 type Sequence = {
+  stopReason?:"control-unavailable";
   priorStepId?:string;
   direction:"up"|"down"; requested?:number; edge?:"start"|"end"; confirmed:number; startPx?:number; lastPx?:number; height?:number;
 };
@@ -229,6 +230,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       direction:r.sequence.direction,destination:r.sequence.edge??"count",edgeVerified:!!r.sequence.edge && r.state==="done" &&
         completedSequences.has(r) && movements.get(r)?.owner===s,
       requested:r.sequence.requested,confirmed:r.sequence.confirmed,
+      ...(r.sequence.stopReason?{stopReason:r.sequence.stopReason}:{}),
       startPx:r.sequence.startPx,lastPx:r.sequence.lastPx
     }]:[])),
     HomeScreenMovement:sessions.flatMap(s=>s.steps.flatMap(r=>{
@@ -638,9 +640,15 @@ function beginSequence(s:Session,id:string,active:Session,apps:App[],available:R
       r.target===target && r.toolLabel===label && r.sequence===seq && seq.direction===direction &&
       seq.requested===requested && seq.edge===edge && bound() && currentSource(s,r,list) && matches(list,set);
   };
-  function end(state:"stopped"|"failed"|"done") {
+  function end(state:"stopped"|"failed"|"done",reason?:Sequence["stopReason"]) {
     if(r!.state!=="executing") return;
     r!.state=state;
+    if(reason) {
+      seq.stopReason=reason;
+      const count=seq.requested===undefined?seq.confirmed+"回":seq.requested+"回のうち"+seq.confirmed+"回";
+      s.turns.push({by:"assistant",text:label+" · 停止ボタンを使えるか確認できず、スクロールを止めました。確認できた移動は"+count+"です。"});
+      return;
+    }
     if(state==="done") completedSequences.add(r!);
     if (seq.edge) {
       const label=seq.edge==="start"?"先頭":"末尾";
@@ -656,7 +664,10 @@ function beginSequence(s:Session,id:string,active:Session,apps:App[],available:R
       (seq.confirmed ? " · "+seq.startPx+" → "+seq.lastPx+" px" : "")});
     if(state==="done") recordMotion(s,r!);
   }
-  return {target:r.target,direction:seq.direction,edge:seq.edge,count:seq.requested,stop:()=>end("stopped"),fail:()=>end("failed"),
+  return {target:r.target,direction:seq.direction,edge:seq.edge,count:seq.requested,
+    stop:(reason?:Sequence["stopReason"])=>end("stopped",reason),fail:()=>end("failed"),
+    canDispatch:(current:Session,list:App[],set:ReadonlySet<string>)=>
+      r.state==="executing" && expected===0 && live(current,list,set),
     // Progress acknowledges the previous movement only. After the interruption
     // window, consume exactly that position before the provider can move again.
     continueAt(index:number,current:Session,list:App[],set:ReadonlySet<string>){
