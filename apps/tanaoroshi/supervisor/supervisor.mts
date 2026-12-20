@@ -68,6 +68,9 @@ export function holdReason(w: Worktree, keep: string[]): string | undefined {
 }
 /** The rule: clean, and HEAD is a merged PR's head or already in the default branch. */
 export const merged = (w: Worktree) => w.ancestor || (w.prs ?? []).some((p) => p.state === "MERGED" && p.headRefOid === w.head) && !(w.prs ?? []).some((p) => p.state === "OPEN");
+/** Closed without merging is terminal only for the exact pushed head with no open PR (prune on merge or close). */
+export const closedTerminal = (w: Worktree) => w.unpushed === 0 && (w.prs ?? []).some((p) => p.state === "CLOSED" && p.headRefOid === w.head) && !(w.prs ?? []).some((p) => p.state === "OPEN");
+export const terminal = (w: Worktree) => merged(w) || closedTerminal(w);
 /** Pushed (owner 2026-12-18, Bot item 1324): on a branch, and every commit of HEAD is on origin, so the code is on GitHub and
  *  the local copy may go before its PR merges. Only measured facts count: unknown (null) unpushed is not pushed, and a detached
  *  HEAD is shipped only when it is in the default branch (merged above), never because its commit happens to be on origin. */
@@ -97,7 +100,7 @@ export const evidenceOnly = (w: Worktree, tracked: number) => !w.hold?.match(/^(
 
 export function classify(w: Worktree, keep: string[]): Worktree {
   const open = (w.prs ?? []).find((p) => p.state === "OPEN");
-  w.hold = holdReason(w, keep); w.merged = merged(w); w.shipped = shipped(w);
+  w.hold = holdReason(w, keep); w.merged = terminal(w); w.shipped = shipped(w) || closedTerminal(w);
   w.pr = open ? (!open.isDraft && open.mergeable === "MERGEABLE" ? "ready" : "open") : null;
   // Key material is never removed with a worktree, whatever Git says about it.
   if (!w.hold && w.left.some((f) => SECRET_NAME.test(f.replace(/\/$/, "")))) w.hold = "鍵の素材が残っている";

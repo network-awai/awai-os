@@ -53,7 +53,7 @@ Placement (Bot item 1334): new task worktrees go only to `~/github/wt/<agent>/<t
 migrate candidates, never a target. gad's source trees such as `/home/gad/awai-desktop-e0b6e768` are protected and stay.
 
 `collect` removes a worktree only if it is clean (untracked files count), its code is shipped, nothing has used it for 6 hours, no
-process names it, no ignored file would be lost and no key material is left. Shipped means its HEAD is a merged PR's head or is in
+process names it, no ignored file would be lost and no key material is left. Shipped means its HEAD is a merged PR's head, is the exact pushed head of a closed PR with no PR open, or is in
 the default branch, or, since the owner's decision of 2026-12-18, it is on a branch whose every commit is on origin: a PR need not be
 merged, and no second copy (B2) is made. If only evidence is left (`.agent-output/`), that moves to
 `~/github/workspaces/worktree-evidence/` with checksums first. Paths in `supervisor/keep.txt` under `TANAOROSHI_HOME` are never removed.

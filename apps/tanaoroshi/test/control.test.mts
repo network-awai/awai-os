@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as control from "../src/control.js";
-import { activityRows, classify, cpuPlan, evidenceOnly, postpone, removable, REMOVE_CHECK, removeOutcome, type Worktree } from "../supervisor/supervisor.mts";
+import { activityRows, classify, closedTerminal, cpuPlan, evidenceOnly, postpone, removable, REMOVE_CHECK, removeOutcome, type Worktree } from "../supervisor/supervisor.mts";
 import { execFileSync, spawnSync } from "node:child_process";
 import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -43,6 +43,7 @@ test("only a clean worktree whose head is merged may go, when its commits are no
     { ancestor: true, repo: `${homedir()}/github/someone/else` }, { ancestor: true, path: "/Volumes/X/wt" }, { ancestor: true, path: `${homedir()}/orca/workspaces/a/b` }] as Partial<Worktree>[]) assert.equal(can(o), false, JSON.stringify(o));
   assert.equal(removable(classify(base({ ancestor: true }), [`${homedir()}/github/wt/a`])), false, "keep list");
 });
+test("closed exact-head pushed prunes, dirty or unpushed closed does not", () => { assert.equal(can({ prs: [pr("CLOSED")] }), true); assert.equal(classify(base({ prs: [pr("CLOSED")] }), []).stage, "remove"); assert.equal(closedTerminal(base({ prs: [pr("CLOSED")] })), true); assert.equal(closedTerminal(base({ prs: [pr("CLOSED"), pr("OPEN", "h2")] })), false, "open PR blocks terminal"); assert.equal(closedTerminal(base({ prs: [pr("CLOSED", "other")] })), false, "exact head only"); for (const o of [{ prs: [pr("CLOSED")], dirty: 1 }, { prs: [pr("CLOSED")], unpushed: 1 }] as Partial<Worktree>[]) assert.equal(can(o), false, JSON.stringify(o)); });
 test("pushed code is shipped: a clean worktree on a pushed branch may go before its PR merges (owner 2026-12-18)", () => {
   assert.equal(can({}), true, "pushed, no PR");
   assert.equal(can({ prs: [pr("OPEN")] }), true, "pushed, PR still open");
