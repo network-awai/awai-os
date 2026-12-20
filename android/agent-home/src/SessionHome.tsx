@@ -18,7 +18,9 @@ import { useEffect, useLayoutEffect, useRef, useState, useMemo, type TouchEvent 
 import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
 import {ConversationSearch} from "./ConversationSearch.tsx";
-import type {Landing} from "./lookup.ts";
+import {locked,type Landing} from "./lookup.ts";
+import {forkAt,forkLanding,forkRow,forkTargets} from "./fork.ts";
+import {HomeSessionFork} from "./ontology.ts";
 import {continueWorkflow,interruptWorkflows} from "./workflow.ts";
 import {draftReview,requestRoute} from "./draft-review.ts";
 import {actionReviewText,observeChoice,type ReviewSummary} from "./reviews.ts";
@@ -200,20 +202,26 @@ function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean
   ));
 }
 
+const branchName=(id:string)=>"分岐 "+id.replace(/^home-/,"");
 function History({ onSelect, selected }: { onSelect: (id: string) => void; selected: string }) {
   const sessions = row(useOsdkObjects(HomeSession)),
+    branches = row(useOsdkObjects(HomeSessionFork)),
     files = row(useOsdkObjects(HomeSessionResource));
   return (
     <>
-      {sessions.map((s) => (
-        <button key={s.sessionId} aria-current={selected === s.sessionId} onClick={() => onSelect(s.sessionId)}>
-          <span>{s.title}</span>
-          <small>
-            {s.state === "needs-you" ? "確認待ち" : s.savedId ? "保存あり" : "Manimani"} ·{" "}
-            {files.filter((f) => f.sessionId === s.sessionId).length} 件
-          </small>
-        </button>
-      ))}
+      {sessions.map((s) => {
+        const branch=branches.find(b=>b.sessionId===s.sessionId);
+        return (
+          <button key={s.sessionId} aria-current={selected === s.sessionId} onClick={() => onSelect(s.sessionId)}>
+            <span>{s.title}</span>
+            <small>
+              {branch && branchName(s.sessionId)+" · 発言 "+branch.answerOrdinal+" から · "}
+              {s.state === "needs-you" ? "確認待ち" : s.savedId ? "保存あり" : "Manimani"} ·{" "}
+              {files.filter((f) => f.sessionId === s.sessionId).length} 件
+            </small>
+          </button>
+        );
+      })}
     </>
   );
 }
@@ -831,7 +839,30 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       window.removeEventListener("keydown", key);
     };
   });
-  function select(id?: string, destination?:Landing) {
+  const forkFocus=useRef<Session|undefined>(undefined);
+  useLayoutEffect(()=>{
+    if(forkFocus.current===s) composer.current?.focus();
+    forkFocus.current=undefined;
+  },[s]);
+  const branch=forkRow(book.items,s);
+  const branches=forkTargets(book.items,s);
+  const branchBusy=busy || locked(s) || !!attached.length || !!material;
+  function branchHere(i:number,answer:Session["turns"][number]){
+    if(branchBusy) return;
+    const child=forkAt(book.items,s,i,answer,"home-"+book.next);
+    if(!child) return;
+    book.next++;
+    book.items.push(child);
+    forkFocus.current=child;
+    select(child.sessionId);
+    if(turnAvailable) setTopic(startTopic(book.items[0],child,i));
+  }
+  function showBranch(child:Session){
+    if(branchBusy) return;
+    const target=forkLanding(book.items,s,child);
+    if(target) select(target.session.sessionId,target,true);
+  }
+  function select(id?: string, destination?:Landing, keepSidePanel=false) {
     const next = id ? book.items.find((a) => a.sessionId === id) : create("home-" + book.next++);
     if (!next || (destination && (destination.session!==next || busy || running || pending.length))) return;
     if (next!==s) {stop.current?.();planner.current?.close();interruptWorkflows(s);}
@@ -850,7 +881,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     go("chat");
     if(destination){
       collapse(undefined);
-      next.selected=destination.resourceId;
+      if(!keepSidePanel || matchMedia("(max-width:1199px)").matches) next.selected=destination.resourceId;
       land(destination);
     }
     refresh();
@@ -1135,7 +1166,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     const a = turnResource(s,i);
                     const review = s.review;
                     return (
-                      <div key={i} className={"ms-line " + t.by}>
+                      <div key={s.sessionId+"-"+i} className={"ms-line " + t.by}>
                         {t.by === "assistant" && <strong>Manimani</strong>}
                         <p>{match?.location.kind===t.by && match.location.ordinal===i+1 ? highlight(t.text) : t.text}</p>
                         {t.priorMemo && <SourceChange session={s} index={i} busy={busy} onOpen={showSource}/>}
@@ -1147,8 +1178,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                           <summary>この回答に添えた資料 · {t.quotes.length} 件</summary>
                           <Quotes items={t.quotes}/>
                         </details>}
-                        {turnAvailable && isExchange(s,i) && (
+                        {isExchange(s,i) && (
                           <div className="ms-reply-options">
+                            {turnAvailable && <>
                             <button type="button" className="ms-ref" disabled={busy || citation}
                               aria-label={"この話題を続ける · メッセージ "+i+" と "+(i+1)}
                               onClick={()=>{
@@ -1167,8 +1199,23 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                                 setAttached(pair);
                                 composer.current?.focus();
                               }}>一度だけ引用</button>
+                            </>}
+                            <button type="button" className="ms-ref" disabled={branchBusy}
+                              aria-label={"ここまでを分岐 · 発言 "+(i+1)+" までの本文だけを新しい会話にコピー"}
+                              onClick={()=>branchHere(i,t)}>ここまでを分岐</button>
+                            {branches.get(i+1)?.map(child=>(
+                              <button type="button" key={child.sessionId} className="ms-ref"
+                                disabled={branchBusy || locked(child)}
+                                aria-label={branchName(child.sessionId)+" を開く · 発言 "+(i+1)}
+                                onClick={()=>showBranch(child)}>{branchName(child.sessionId)} を開く</button>
+                            ))}
                           </div>
                         )}
+                        {branch?.answerOrdinal===i+1 && <div className="ms-fork">
+                          <small>ここまでの発言だけを引き継ぎました。タブ、操作の許可、変更の通知は引き継ぎません。</small>
+                          <button type="button" className="ms-ref" disabled={branchBusy || !forkLanding(book.items,s,s)}
+                            onClick={()=>showBranch(s)}>元の回答に戻る</button>
+                        </div>}
                         {a && (
                           <button
                             type="button" className="ms-ref" disabled={busy}

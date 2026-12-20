@@ -69,6 +69,105 @@ test("SDK session and file projections carry no messages or file contents", asyn
 });
 
 import { deviceRequest } from "../src/session.ts";
+import {HomeSessionFork} from "../src/ontology.ts";
+import {forkAt,forkRow,forkLanding,forkTargets} from "../src/fork.ts";
+const forkOrigin=(items:ReturnType<typeof create>[],child:ReturnType<typeof create>)=>forkLanding(items,child,child);
+import {assessFork,forkComparison} from "../design/experience-fork.mts";
+
+function exampleFork(){
+  const parent=create("source");
+  parent.title="旅行";
+  parent.draft="private-draft";
+  parent.turns.push({by:"me",text:"private-earlier"},{by:"assistant",text:"first"},
+    {by:"me",text:"private-question"},{by:"assistant",text:"private-reply",generatedBy:"private-model",
+      ref:"source-r0",page:1,quotes:[{label:"private-label",text:"private-quote",slot:"A",excerpt:false}]},
+    {by:"me",text:"private-later"},{by:"assistant",text:"last"});
+  parent.assets.push({sessionId:parent.sessionId,resourceId:"source-r0",title:"ページ",kind:"browser",body:"private-body",source:"app"});
+  parent.selected="source-r0";
+  parent.saved={savedId:"saved",revision:"1"};
+  parent.steps.push({sessionId:parent.sessionId,stepId:"old",operation:"launch",target:"app",state:"foreground"});
+  const child=forkAt([parent],parent,3,parent.turns[3],"child")!;
+  return {parent,child,items:[child,parent]};
+}
+test("a branch exposes a live edge but only copies visible text through the chosen reply",async()=>{
+  const {parent,child,items}=exampleFork(), before=structuredClone(parent);
+  assert.deepEqual(child.turns,parent.turns.slice(0,4).map(({by,text})=>({by,text})));
+  assert.equal(child.turns.some((t,i)=>t===parent.turns[i]),false);
+  assert.doesNotMatch(JSON.stringify(child),/private-(?:later|model|quote|body|draft|label)/);
+  assert.deepEqual([child.watching,child.draft,child.saved,child.selected,child.steps,child.citations,child.assets],
+    [false,"",undefined,undefined,[],[],[]]);
+  observe(child,apps,[]);
+  const p=project(items);
+  assert.equal(assessFork(p,"source","child",4),"pass");
+  assert.equal(assessFork(p,"source","child",2),"fail");
+  assert.equal(forkComparison.product,"unknown");
+  assert.equal(forkComparison.evidence.length,2);
+  assert.doesNotMatch(JSON.stringify(p),/private-/);
+  const client=createClient(HOME_OSDK_URL, HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},items).fetch);
+  const rows=(await client(HomeSessionFork).fetchPage()).data;
+  assert.deepEqual(rows.map(r=>[r.sessionId,r.parentSessionId,r.answerOrdinal]),[["child","source",4]]);
+  const topic=startTopic(child,child,3);
+  child.draft="別案は？";
+  const request=composerRequest(child,child,child.draft,[],topic,"send");
+  assert.ok(request?.kind==="question");
+  assert.match(request.payload.prompt,/private-question.*private-reply/);
+  assert.doesNotMatch(request.payload.prompt,/private-(?:earlier|later|model|quote|body|draft|label)/);
+  child.turns.push({by:"me",text:child.draft},{by:"assistant",text:"an alternative"});
+  const target=forkOrigin(items,child)!;
+  assert.equal(target.session,parent);
+  assert.deepEqual([target.location.ordinal,target.location.kind,target.start,target.end],[4,"assistant",0,"private-reply".length]);
+  assert.deepEqual(parent,before);
+  assert.equal(forkOrigin(items,parent),undefined);
+  assert.deepEqual(project([restore(snapshot(child),"restored")!,parent]).HomeSessionFork,[]);
+  assert.deepEqual(project([structuredClone(child),parent]).HomeSessionFork,[]);
+  p.HomeSessionResource[0].sessionId="child";
+  assert.equal(assessFork(p,"source","child",4),"fail");
+});
+
+test("sibling branches link back to the right answer without crossing into each other",()=>{
+  const {parent,child}=exampleFork();
+  const second=forkAt([parent,child],parent,3,parent.turns[3],"second")!;
+  const later=forkAt([parent,child,second],parent,5,parent.turns[5],"later")!;
+  const items=[parent,child,second,later];
+  const links=forkTargets(items,parent);
+  assert.deepEqual(links.get(4),[child,second]);
+  assert.deepEqual(links.get(6),[later]);
+  assert.equal(forkLanding(items,parent,second)?.session,second);
+  assert.equal(forkLanding(items,parent,later)?.location.ordinal,6);
+  assert.equal(forkLanding([child,parent,second],child,second),undefined);
+  assert.equal(forkLanding([second,parent,child],parent,second),undefined);
+  assert.equal(forkTargets([child,parent],parent).size,0);
+  second.turns[3].text="different";
+  assert.deepEqual(forkTargets(items,parent).get(4),[child]);
+  assert.equal(forkLanding(items,parent,second),undefined);
+});
+
+test("fork navigation rejects stale identities and live operations in either direction",()=>{
+  const {parent,child,items}=exampleFork(), reply=parent.turns[3];
+  assert.equal(forkAt(items,parent,3,reply,"wrong"),undefined);
+  assert.equal(forkAt([parent],parent,3,reply,"source"),undefined);
+  assert.equal(forkAt([parent],parent,3,{...reply},"wrong"),undefined);
+  assert.equal(forkAt([parent],parent,2,parent.turns[2],"wrong"),undefined);
+  assert.equal(forkOrigin([child,structuredClone(parent)],child),undefined);
+  assert.equal(forkOrigin([...items,create("source")],child),undefined);
+  assert.equal(forkRow([child],child),undefined);
+  for(const state of ["pending","executing","awaiting","launching"]){
+    parent.steps[0].state=state;
+    assert.equal(forkAt([parent],parent,3,reply,"wrong"),undefined);
+    assert.equal(forkOrigin(items,child),undefined);
+  }
+  parent.steps[0].state="done";
+  const r=deviceRequest(child,"open","",()=>{});
+  assert.equal(forkOrigin(items,child),undefined);
+  r.resolve(r.id,null);
+  parent.turns.push({by:"assistant",text:"later"});
+  assert.ok(forkOrigin(items,child));
+  reply.text="changed";
+  assert.equal(forkOrigin(items,child),undefined);
+  reply.text="private-reply";
+  child.turns[3]={...reply};
+  assert.deepEqual(project(items).HomeSessionFork,[]);
+});
 test("late Android delivery stays with its owner and a reply never dispatches another tool", () => {
   const a = create("a"),
     b = create("b");

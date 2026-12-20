@@ -14,6 +14,16 @@ export const session = defineObject({
   titlePropertyApiName: "title",
   properties: { sessionId: textField(), botId: textField(), title: textField(), state: textField(), lifetime: textField(), savedId: { type: "string", nullable: true } },
 });
+export const sessionFork=defineObject({
+  apiName:"HomeSessionFork", displayName:"Conversation branch", pluralDisplayName:"Conversation branches",
+  description:"Live text-only branch through the one-based answer ordinal. Navigation only. No tool rights, tabs or watch state transfer.",
+  primaryKeyPropertyApiName:"sessionId",titlePropertyApiName:"sessionId",
+  properties:{sessionId:textField(),parentSessionId:textField(),answerOrdinal:{type:"integer"}}
+});
+export const sessionForks=defineLink({
+  apiName:"session-forks",one:{object:session,metadata:{apiName:"branches"}},
+  toMany:{object:sessionFork,metadata:{apiName:"sourceConversation"}},manyForeignKeyProperty:"parentSessionId"
+});
 export const actionPlan=defineObject({
   apiName:"HomeActionPlan",displayName:"Manimani action plan",pluralDisplayName:"Manimani action plans",
   primaryKeyPropertyApiName:"planId",titlePropertyApiName:"appId",

@@ -406,6 +406,9 @@
 .ms-reply-options{display:flex;gap:6px;flex-wrap:wrap;margin-block:6px}
 .ms .ms-reply-options button{min-height:48px;padding-inline:12px}
 .ms .ms-reply-options button+button{border-color:transparent}
+.ms-fork{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-block-start:1px solid var(--line);padding-block-start:12px;margin-block-start:16px}
+.ms-fork small{flex:1 1 15rem;text-align:start}
+.ms .ms-fork button{min-height:48px}
 .ms-topic{display:flex;align-items:center;gap:4px;margin-block-end:8px;border-radius:16px;background:var(--tint)}
 .ms .ms-topic button{min-height:48px;color:var(--blue);font-size:14px}
 .ms .ms-topic button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;text-align:start}
