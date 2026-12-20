@@ -1,4 +1,5 @@
 import {contextBundle, isExchange, quotePrompt, type Citation, type ContextUse, type QuestionBundle, type SubmittedQuote} from "./context.ts";
+import {currentMaterial,type Material} from "./topic-material.ts";
 import type {Session, Turn} from "./session.ts";
 
 function capture(s:Session,i:number) {
@@ -19,14 +20,14 @@ function matches(s:Session,p:Exchange) {
 
 // Reserve room for both speakers even when the first answer is long.
 // The exact excerpts below are also the ones displayed before and after review.
-export function topicSources(active:Session,topic:Topic) {
+export function topicSources(active:Session,topic:Topic,material?:Material) {
   const {owner,anchor,latest}=topic;
   if (owner!==active || !matches(active,anchor) || (latest && !matches(active,latest))) return null;
   const quotes:SubmittedQuote[]=[], uses:Omit<ContextUse,"stepId">[]=[];
   for (const p of latest?[anchor,latest]:[anchor]) {
     const slot=p===anchor?"A":"B", title=p===anchor?"話題の起点":"直前のやりとり";
     const q=Array.from(p.q), a=Array.from(p.a);
-    const limit=latest?330:540;
+    const limit=material ? (latest?160:320) : latest?330:540;
     const excerpt=q.length>limit || a.length>limit;
     const clip=(chars:string[])=>chars.slice(0,limit).join("")+(chars.length>limit?"…":"");
     quotes.push({slot,perSpeakerLimit:limit,label:title+" · "+p.i+"–"+(p.i+1),excerpt,
@@ -34,12 +35,22 @@ export function topicSources(active:Session,topic:Topic) {
     uses.push({sessionId:owner.sessionId,kind:"exchange",sourceId:(p.i-1)+"-"+p.i,slot,
       exchangeRole:p===anchor?"anchor":"latest",excerpt:String(excerpt),comparison:"none"});
   }
+  if (material) {
+    const source=currentMaterial(active,topic,material);
+    if (!source || !source.text.trim()) return null;
+    const slot=latest?"C":"B";
+    quotes.push({slot,label:source.label,excerpt:source.excerpt,text:source.text,
+      range:(source.start+1)+"–"+source.end+" 文字目"});
+    uses.push({sessionId:active.sessionId,kind:source.kind,slot,sourceId:source.id,exchangeRole:"none",
+      rangeStart:source.start,rangeEnd:source.end,...(source.page?{sourcePage:source.page}:{}),
+      excerpt:String(source.excerpt),comparison:"none"});
+  }
   return {quotes,uses};
 }
-export function topicBundle(active:Session,topic:Topic,question:string):QuestionBundle|null {
-  const sources=topicSources(active,topic);
+export function topicBundle(active:Session,topic:Topic,question:string,material?:Material):QuestionBundle|null {
+  const sources=topicSources(active,topic,material);
   if (!question.trim() || !sources) return null;
-  const prompt=quotePrompt(sources.quotes[0].text,question,sources.quotes[1]?.text);
+  const prompt=quotePrompt(sources.quotes[0].text,question,sources.quotes[1]?.text,sources.quotes[2]?.text);
   if (new TextEncoder().encode(prompt).length>6144) return null;
   return {...sources,prompt,expected:undefined};
 }
@@ -48,8 +59,8 @@ export function topicBundle(active:Session,topic:Topic,question:string):Question
 // exchange is selected. Only the separate action button can take the draft
 // to the existing planner. A retained topic is an address, never its text.
 export function composerRequest(active:Session,s:Session,draft:string,attached:Citation[],
-    topic:Topic|undefined,intent:"send"|"action") {
-  if (active!==s || !draft.trim() || draft!==s.draft) return null;
+    topic:Topic|undefined,intent:"send"|"action",material?:Material) {
+  if (active!==s || !draft.trim() || draft!==s.draft || (material && material.topic!==topic)) return null;
   if (intent==="action") {
     if (!topic || attached.length || !topicSources(active,topic) ||
         s.steps.some(r=>["pending","executing","launching","awaiting"].includes(r.state))) return null;
@@ -57,7 +68,7 @@ export function composerRequest(active:Session,s:Session,draft:string,attached:C
   }
   if (!topic && !attached.length) return {kind:"request" as const,input:draft};
   if (topic && attached.length) return null;
-  const payload=topic ? topicBundle(active,topic,draft) : contextBundle(active,attached,draft);
+  const payload=topic ? topicBundle(active,topic,draft,material) : contextBundle(active,attached,draft);
   return payload ? {kind:"question" as const,input:draft,payload} : null;
 }
 

@@ -7672,7 +7672,7 @@
       "HomeContextUse": {
         "objectType": {
           "displayMetadata": {
-            "description": "User selected source for a single answer-only request. An adjacent question and answer selected as two turns have roles question and answer. A topic uses an anchor exchange plus at most the latest reviewed generated exchange in the same chat. Each exchange references a zero-based inclusive turn range. Other sources have role none. Removing the topic or switching chat clears future selection. Transient metadata, no body or permission.",
+            "description": "User selected source for a single answer-only request. An adjacent question and answer selected as two turns have roles question and answer. A topic uses an anchor exchange plus at most the latest reviewed generated exchange in the same chat. Each exchange references a zero-based inclusive turn range. A selected page or file can accompany both exchanges once. sourcePage is one-based when present. rangeStart and rangeEnd bound a zero-based half-open Unicode code point range in the local resource. Other sources have role none. Removing the topic or switching chat clears future selection. Transient metadata, no body or permission.",
             "displayName": "Context Use",
             "icon": {
               "type": "blueprint",
@@ -7957,6 +7957,84 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "sourcePage": {
+              "apiName": "sourcePage",
+              "displayMetadata": {
+                "displayName": "SourcePage",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "rangeStart": {
+              "apiName": "rangeStart",
+              "displayMetadata": {
+                "displayName": "RangeStart",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "rangeEnd": {
+              "apiName": "rangeEnd",
+              "displayMetadata": {
+                "displayName": "RangeEnd",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "kind",
@@ -8012,6 +8090,18 @@
                   "comparison": {
                     "type": "column",
                     "column": "comparison"
+                  },
+                  "sourcePage": {
+                    "type": "column",
+                    "column": "sourcePage"
+                  },
+                  "rangeStart": {
+                    "type": "column",
+                    "column": "rangeStart"
+                  },
+                  "rangeEnd": {
+                    "type": "column",
+                    "column": "rangeEnd"
                   }
                 }
               }

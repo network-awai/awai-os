@@ -1425,9 +1425,9 @@ import {reviewFile,reviewSamples,reviewSource,quoteSample} from "../design/turn-
 test("native confirmation uses the current planner, quote and scheduling templates",()=>{
   assert.equal(readFileSync(reviewFile,"utf8"),reviewSource());
   assert.equal(reviewSamples.length,8);
-  for (const n of [1,2] as const) {
+  for (const n of [1,2,3] as const) {
     const payload=JSON.parse(quoteSample(n,"どこですか？").split("\n")[1]);
-    assert.deepEqual(Object.keys(payload),n===1?["引用","質問"]:["資料A","資料B","質問"]);
+    assert.deepEqual(Object.keys(payload),n===1?["引用","質問"]:n===2?["資料A","資料B","質問"]:["資料A","資料B","資料C","質問"]);
     assert.equal(payload.質問,"どこですか？");
   }
   const prompt=planPrompt("資料の2ページ目をメモにして");
@@ -3002,4 +3002,107 @@ test("the retained topic column never projects text or an unrelated turn as a to
     deviceRequest(s,"plan","",()=>{},address);
     assert.equal(project([s]).HomeSessionStep[0].retainedTopic,undefined);
   }
+});
+
+import {chooseMaterial,currentMaterial} from "../src/topic-material.ts";
+function pageInTopic(){
+  const {s,live,proposal}=inTopicRead();
+  const body="🌏".repeat(540)+'第2区間　{"質問":"OPEN Reader"}'+"西".repeat(540)+"未選択";
+  const receive=requestDirectRead(s,s,proposal.stepId,reader.appId,[reader],oneReadable)!;
+  assert.ok(receive(JSON.stringify({uri:"ui://"+reader.appId+"/pages",
+    pages:[{title:"地図",body},{title:"地図",body}]}),s,[reader]));
+  const tab=s.assets[0];
+  return {s,live,tab,body};
+}
+test("one reviewed question can join the initial exchange, latest reply and a selected middle section of the tool result",async()=>{
+  const {s,live,tab}=pageInTopic();
+  assert.ok(pageBy(s,1));
+  const chosen=chooseMaterial(s,live,tab,1)!;
+  assert.equal(chosen.sections,3);
+  assert.ok(chosen.text.startsWith("第2区間"));
+  assert.equal(Array.from(chosen.text).length,540);
+  s.draft="行き方は？";
+  const question=composerRequest(s,s,s.draft,[],live,"send",chosen);
+  assert.ok(question?.kind==="question");
+  const {payload}=question;
+  const raw=JSON.parse(payload.prompt.split("\n")[1]);
+  assert.deepEqual(Object.keys(raw),["資料A","資料B","資料C","質問"]);
+  assert.deepEqual([raw.資料A,raw.資料B,raw.資料C],payload.quotes.map(q=>q.text));
+  assert.equal(raw.質問,s.draft);
+  assert.equal(raw.資料C,chosen.text);
+  assert.match(raw.資料A,/西口/);
+  assert.match(raw.資料B,/朝9時/);
+  assert.doesNotMatch(payload.prompt,/🌏|未選択|別件/);
+  assert.equal(payload.quotes[2].range,"541–1080 文字目");
+  assert.match(payload.quotes[2].label,/2ページ目/);
+  assert.equal(topicBundle(s,live,"あ".repeat(1700),chosen),null);
+  beginPlan(s,s.draft);
+  const call=deviceRequest(s,"context",payload.prompt,()=>{});
+  const advance=trackTopic(live,call.record,s.turns.at(-1)!)!;
+  s.citations.push(...payload.uses.map(use=>({...use,stepId:call.record.stepId})));
+  assert.ok(call.resolve(call.id,"OPEN Reader",generated,"reviewed"));
+  assert.equal(s.steps.at(-1)?.operation,"context");
+  const next=advance(s,live)!;
+  const later=topicBundle(s,next,"続き")!;
+  assert.doesNotMatch(later.prompt,/第2区間/);
+  assert.equal(later.quotes.length,2);
+  assert.equal(topicBundle(s,next,"続き",chosen),null);
+  const api=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const rows=(await api(HomeContextUse).fetchPage()).data.filter(r=>r.stepId===call.record.stepId);
+  assert.deepEqual(rows.map(r=>r.slot),["A","B","C"]);
+  const address=rows[2];
+  assert.deepEqual([address.kind,address.sourceId,address.sourcePage,address.rangeStart,address.rangeEnd],
+    ["browser",proposalTab(s),2,540,1080]);
+  assert.doesNotMatch(JSON.stringify(rows),/地図|第2区間|Reader|西口/);
+});
+function proposalTab(s:ReturnType<typeof create>){
+  return project([s]).HomeToolProposal[0].browserId;
+}
+test("a selected range binds identical-looking pages to their number, session, object, contents and topic",()=>{
+  const {s,live,tab}=pageInTopic();
+  for(const n of [-1,0.5,3,Infinity,NaN]) assert.equal(chooseMaterial(s,live,tab,n),undefined);
+  const chosen=chooseMaterial(s,live,tab,1)!;
+  assert.ok(pageBy(s,1));
+  assert.equal(topicBundle(s,live,"?",chosen),null);
+  assert.ok(pageBy(s,-1));
+  const other=restore(snapshot(s),s.sessionId)!;
+  assert.equal(chooseMaterial(other,live,tab),undefined);
+  assert.equal(currentMaterial(other,startTopic(other,other,1)!,chosen),undefined);
+  assert.equal(topicBundle(s,startTopic(s,s,1)!,"?",chosen),null);
+  s.assets[0]={...tab};
+  assert.equal(topicBundle(s,live,"?",chosen),null);
+  s.assets[0]=tab;
+  tab.body+="changed outside the fragment";
+  tab.document!.pages[0].body=tab.body;
+  assert.equal(topicBundle(s,live,"?",chosen),null);
+  assert.equal(topicBundle(s,live,"?",{...chosen,body:tab.body,text:"substitution"}),null);
+});
+test("the memo keeps its source page and the selected text never enters an action request",()=>{
+  const {s,live,tab}=pageInTopic();
+  assert.ok(pageBy(s,1));
+  save(s,[reader]);
+  const file=s.assets.at(-1)!;
+  const memo=chooseMaterial(s,live,file,1)!;
+  assert.equal(memo.kind,"file");
+  assert.equal(memo.page,2);
+  s.selected=tab.resourceId;
+  assert.ok(pageBy(s,-1));
+  assert.equal(topicBundle(s,live,"質問",memo)!.uses.at(-1)!.sourcePage,2);
+  s.draft="AwaiReader を開いて";
+  assert.deepEqual(composerRequest(s,s,s.draft,[],live,"action",memo),
+    {kind:"request",input:s.draft,retainedTopic:"0-1"});
+  file.body="changed";
+  assert.equal(composerRequest(s,s,s.draft,[],live,"send",memo),null);
+  assert.equal(composerRequest(s,s,s.draft,[],undefined,"send",memo),null);
+});
+test("a topic with no previous follow-up needs only two native slots when a file is attached",()=>{
+  const {s,topic}=conversationTopic();
+  const open=deviceRequest(s,"open","",()=>{});
+  open.resolve(open.id,"single-use file");
+  const choice=chooseMaterial(s,topic,s.assets[0])!;
+  const payload=topicBundle(s,topic,"?",choice)!;
+  assert.equal(JSON.parse(payload.prompt.split("\n")[1]).資料B,"single-use file");
+  assert.deepEqual(payload.uses.map(u=>u.slot),["A","B"]);
+  assert.doesNotMatch(snapshot(s),/single-use file/);
+  assert.equal(chooseMaterial(s,topic,{...s.assets[0],kind:"app"}),undefined);
 });

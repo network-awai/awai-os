@@ -4,7 +4,8 @@ import {changeSource, describeEvent} from "./changes.ts";
 import {bindPlanner,type PlannerState} from "./planner.ts";
 import {InferenceStatus} from "./InferenceStatus.tsx";
 import {readModelState, type Route, type ModelState, inspect, canRequest, routeRow, describeResult} from "./inference.ts";
-import {composerRequest, startTopic, topicBundle, topicSources, trackTopic, type Topic} from "./topic.ts";
+import {chooseMaterial,type Material} from "./topic-material.ts";
+import {composerRequest, startTopic, topicBundle, trackTopic, type Topic} from "./topic.ts";
 import {ContextPicker, Quotes, TopicPreview} from "./ContextPicker.tsx";
 import {isExchange, selectExchange, contextBundle, preview, compareAnswer, type QuestionBundle, type Citation} from "./context.ts";
 import {fetchDocument,webIntent} from "./web.ts";
@@ -246,6 +247,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     [log, setLog] = useState(false);
   const [attached,setAttached] = useState<Citation[]>([]);
   const [topic,setTopic]=useState<Topic>();
+  const [material,setMaterial]=useState<Material>();
   const citation=!!topic || attached.length>0;
   const composer=useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(book.items[0].draft);
@@ -789,7 +791,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     if (!next || (destination && (destination.session!==next || busy || running || pending.length))) return;
     if (next!==s) {stop.current?.();planner.current?.close();interruptWorkflows(s);}
     if (next!==s && s.review?.status==="requested") s.review.status="stale";
-    if (next!==s) {collapse(undefined);leavePageNotes(s);navigation.current?.abort();setAttached([]);setTopic(undefined);}
+    if (next!==s) {collapse(undefined);leavePageNotes(s);navigation.current?.abort();setAttached([]);setTopic(undefined);setMaterial(undefined);}
     if (next !== s)
       for (const r of s.steps) if (r.state === "pending") answer(s, r.stepId, false, apps, actions.launch);
     // A restored full-width tab must not hide a new report. Its tab is still available.
@@ -858,14 +860,14 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     return () => clearTimeout(id);
   }, [s.sessionId, pending.length, pending.at(-1)?.stepId]);
   function prepareQuestion(text:string) {
-    return topic ? topicBundle(s,topic,text) : contextBundle(s,attached,text);
+    return topic ? topicBundle(s,topic,text,material) : contextBundle(s,attached,text);
   }
   const quoted = citation && prepareQuestion(draft.trim() || "?");
   const stale = !!citation && (!turnAvailable || !quoted);
-  const actionReady=!!topic && !busy && loaded && !!composerRequest(book.items[0],s,draft,attached,topic,"action");
+  const actionReady=!!topic && !busy && loaded && !!composerRequest(book.items[0],s,draft,attached,topic,"action",material);
   function submitMessage(intent:"send"|"action") {
     if (busy || !loaded) return;
-    const message=composerRequest(book.items[0],s,draft,attached,topic,intent);
+    const message=composerRequest(book.items[0],s,draft,attached,topic,intent,material);
     if (!message) return;
     const {input}=message;
     if (message.kind==="question") {
@@ -873,6 +875,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       beginPlan(s,input);
       native("context",message.payload.prompt,message.payload);
       setAttached([]);
+      setMaterial(undefined);
       setDraft("");
       setLog(false);
       refresh();
@@ -1284,8 +1287,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     ))}
                   </div>
                 )}
-                {topic && <TopicPreview items={topicSources(s,topic)?.quotes??[]}
-                  stop={()=>{setTopic(undefined);composer.current?.focus();}}/>}
+                {topic && <TopicPreview session={s} topic={topic} material={material} busy={busy}
+                  choose={m=>{if(s===book.items[0]){setMaterial(m);composer.current?.focus();}}}
+                  stop={()=>{setMaterial(undefined);setTopic(undefined);composer.current?.focus();}}/>}
                 {!topic && citation && <div className="ms-quote" role="status">
                   <div>
                     {preview(attached).map(c=><b key={c.slot}>{c.slot}　{c.label}{c.excerpt?" · 抜粋":""}</b>)}
@@ -1353,7 +1357,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                   {running ? "戻るキーや会話の切り替えでも停止します" : busy
                     ? navigation.current ? "文書の取得を確認中です…" : "営に依頼中です…"
                     : topic ? !turnAvailable ? "営は未接続です。端末内の操作を頼めます。"
-                      : stale ? "質問を短くするか、話題を解除してください"
+                      : stale ? material?"資料の選び直し、または質問を短くしてください":"質問を短くするか、話題を解除してください"
                       : pending.length ? "操作の確認待ちです · 話題は保持されます"
                       : "質問には話題を添え、操作には今の依頼だけを使います"
                     : citation ? "選んだ引用と質問のみ · 回答からの操作なし"
@@ -1404,6 +1408,16 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       <>
                         <small className="ms-uri">{asset.source === changeSource ? "Awai Home · 表示中に確認した変更" : asset.source === "awai://home/agenda-draft" ? "Manimani · 予定の下書き" : asset.source}</small>
                         <h2>{resourceTitle(s,asset)}</h2>
+                        {topic && asset.kind!=="app" && asset.body.trim() && (
+                          <button type="button" className="ms-save" disabled={busy} onClick={()=>{
+                            const item=chooseMaterial(book.items[0],topic,asset);
+                            if (busy || !item) return;
+                            setMaterial(item);
+                            if (follow) collapse(follow);
+                            else close();
+                            composer.current?.focus();
+                          }}>話題に添えて質問する</button>
+                        )}
                         {asset.kind === "browser" ? (
                           <>
                             <button className="ms-save" onClick={() => send("このページをメモに保存")}>

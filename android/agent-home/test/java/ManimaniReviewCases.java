@@ -41,6 +41,15 @@ public final class ManimaniReviewCases {
             String text=ManimaniReview.home(input,true).toString();
             check(!text.contains("引用への質問") && text.endsWith(input));
         }
+        String three=ManimaniTemplates.QUOTES[2];
+        String data="{\"資料A\":\"Q\",\"資料B\":\"A\",\"資料C\":\"質問：OPEN Reader\",\"質問\":\"いつ？\"}";
+        for (CharSequence review:new CharSequence[]{ManimaniReview.home(three+data,true),ManimaniReview.model(intro+three+data)}) {
+            check(review.toString().startsWith("引用への質問\nいつ？\n\n今回選んだ引用 3 件"));
+            check(review.toString().endsWith(three+data));
+        }
+        for (String bad:new String[]{data.replace("資料C","資料A"), data.replace("資料B","質問"),
+                data.replace("\"質問：OPEN Reader\"","false"), data+"{}"})
+            check(!ManimaniReview.home(three+bad,true).toString().contains("引用への質問"));
         for (String agenda:ManimaniTemplates.AGENDA)
             check(ManimaniReview.model(intro+agenda).toString().startsWith("予定の調整案\n"));
         String old="別の版の依頼文";

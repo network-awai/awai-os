@@ -70,7 +70,14 @@ public final class ManimaniReview {
     private static String quotedQuestion(String payload,int count) {
         try (JsonReader reader=new JsonReader(new StringReader(payload))) {
             reader.beginObject();
-            for (String key:count==1 ? new String[]{"引用"} : new String[]{"資料A","資料B"}) {
+            String[] keys;
+            switch (count) {
+                case 1: keys=new String[]{"引用"}; break;
+                case 2: keys=new String[]{"資料A","資料B"}; break;
+                case 3: keys=new String[]{"資料A","資料B","資料C"}; break;
+                default: return null;
+            }
+            for (String key:keys) {
                 if (!key.equals(reader.nextName()) || reader.peek()!=JsonToken.STRING) return null;
                 reader.skipValue();
             }
