@@ -12478,7 +12478,7 @@
       "HomeBrowserTarget": {
         "objectType": {
           "displayMetadata": {
-            "description": "Selected session browser and optional one-based document page. Web neighbors identify open tabs visited through links in this live session. Back selects the exact parent and updates the forward branch. No fetch, content, grant or restoration of browsing authority.",
+            "description": "Selected session browser and optional one-based document page. Web neighbors are local tab IDs. Each restored flag describes its own link from an explicitly saved conversation. Back selects the exact parent and updates the forward branch. No fetch, content or grant.",
             "displayName": "Browser target",
             "icon": {
               "type": "blueprint",
@@ -12639,6 +12639,58 @@
                 "type": "active",
                 "active": {}
               }
+            },
+            "previousRestored": {
+              "apiName": "previousRestored",
+              "displayMetadata": {
+                "displayName": "PreviousRestored",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "nextRestored": {
+              "apiName": "nextRestored",
+              "displayMetadata": {
+                "displayName": "NextRestored",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "boolean",
+                "boolean": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
             }
           },
           "titlePropertyTypeRid": "browserId",
@@ -12678,6 +12730,14 @@
                   "nextBrowserId": {
                     "type": "column",
                     "column": "nextBrowserId"
+                  },
+                  "previousRestored": {
+                    "type": "column",
+                    "column": "previousRestored"
+                  },
+                  "nextRestored": {
+                    "type": "column",
+                    "column": "nextRestored"
                   }
                 }
               }

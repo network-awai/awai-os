@@ -93,8 +93,8 @@ export function SavedConversation({session,status,busy,reopen,forget,changed}:Pr
     {choice ? <div className="ms-decision">
       {choice.kind==="save" ? <>
         <label htmlFor="save-name">会話の名前</label>
-        <input id="save-name" value={title} onChange={e=>setTitle(e.target.value)} maxLength={80} />
-        <small>会話・ページ・メモをこの端末に暗号化して保存します。読み込んだ文書、下書き、操作の許可は保存しません。</small>
+        <input id="save-name" aria-describedby="save-scope" value={title} onChange={e=>setTitle(e.target.value)} maxLength={80} />
+        <small id="save-scope">会話、ページ、メモと、この会話でたどった Web 文書のリンクを端末に暗号化して保存します。端末から読み込んだファイルのタブ、下書き、操作の許可は保存しません。</small>
         {choice.expected && <p>この会話の保存分を更新しますか？</p>}
       </> : <p>「{choice.entry.title}」の保存分を削除しますか？ この会話の定期確認も停止します。開いている会話は残ります。</p>}
       <button onClick={()=>choose(null)}>やめる</button>

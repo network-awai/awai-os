@@ -1,15 +1,16 @@
 import {memoSource,revision} from "./revisions.ts";
 import {changeSource} from "./changes.ts";
 import {siteFor,linkTarget} from "./web.ts";
+import {savedVisits,restoreVisits} from "./web-history.ts";
 import { turnResource, create, type Session, type Asset, type Turn } from "./session.ts";
 
 // This module only accepts the native vault's authenticated output. It never takes
 // imported file content. References are rebound. No request, capability or grant survives.
-export function snapshot(s: Session) {
+export function snapshot(s: Session,title=s.title) {
   const assets = s.assets.filter(a => a.kind !== "app" && a.source !== "Android Documents");
   const index = (ref?: string) => assets.findIndex(a => a.resourceId === ref);
   return JSON.stringify({
-    version: 1, title: s.title, selected: index(s.selected),
+    version: 1, title, selected: index(s.selected), webVisits:savedVisits(s,assets),
     turns: s.turns.map(({by, text, ref, page, priorMemo}) => ({ by, text, index: index(ref), page,
       priorMemo:priorMemo ? index(priorMemo) : undefined })),
     assets: assets.map(({kind, title, source, body, document, web, origin}) => ({kind, title, source, body, document, web,
@@ -60,7 +61,7 @@ export function restore(raw: string | null, id: string): Session | null {
       if (t.page!==undefined && !turnResource(s,s.turns.length-1)) return null;
     }
     s.selected = ref(data.selected);
-    return s;
+    return restoreVisits(s,data.webVisits)?s:null;
   } catch { return null; }
 }
 
@@ -102,7 +103,7 @@ export function storeSession(vault:Vault, session:Session, title:string, expecte
   const name = title.trim();
   if (!name || name.length>80) return false;
   try {
-    const raw = vault.put(expected?.savedId ?? "", expected?.revision ?? "", snapshot({...session,title:name}));
+    const raw = vault.put(expected?.savedId ?? "", expected?.revision ?? "", snapshot(session,name));
     if (!raw) return false;
     const ref = JSON.parse(raw);
     if (!isRef(ref) || (expected && (ref.savedId!==expected.savedId || ref.revision===expected.revision))) return false;
