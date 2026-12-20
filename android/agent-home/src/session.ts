@@ -21,7 +21,12 @@ type Sequence = {
   direction:"up"|"down"; requested?:number; edge?:"start"|"end"; confirmed:number; startPx?:number; lastPx?:number; height?:number;
 };
 type SourceRef={resourceId:string;browserId:string;readStepId:string;page:number};
+export type Workflow = {
+  planId:string; appId:string; label:string; direction:"up"|"down"; page?:number;
+  selected?:string; noteId?:string; launchId?:string; scrollId?:string; stopped?:boolean;
+};
 type Request = {
+  workflow?:Workflow;
   sourceRef?:SourceRef;
   sequence?:Sequence;
   handoff?:"delegated"|"reviewed";
@@ -79,6 +84,28 @@ import {appsFor,toolName,launcherRpc,launcherUri,appToolLabels,type ProviderTool
 
 // A restored log or a package name alone is not proof of a live receipt.
 const screenReceipts = new WeakSet<Request>();
+const foregroundReceipts = new WeakSet<Request>();
+export function verifiedForeground(r:Request) {
+  return r.operation==="launch" && r.state==="foreground" && foregroundReceipts.has(r);
+}
+export function workflowStatus(s:Session,flow:Workflow) {
+  const row=(id?:string)=>id ? s.steps.find(r=>r.stepId===id && r.sessionId===s.sessionId &&
+    r.workflow===flow && r.target===flow.appId) : undefined;
+  const note=row(flow.noteId),launch=row(flow.launchId),scroll=row(flow.scrollId);
+  const written=!!(note?.state==="done" && note.note?.page===flow.page && note.note?.file);
+  const shown=!!launch && verifiedForeground(launch);
+  const moved=!!scroll && scroll.state==="done" && s.effects.some(e=>e.stepId===scroll.stepId &&
+    e.sessionId===s.sessionId && e.target===flow.appId && e.tool==="scroll_"+flow.direction);
+  const completed=Number(written)+Number(shown)+Number(moved);
+  const total=flow.page ? 3 : 2;
+  const last=scroll??launch??note;
+  const state=flow.stopped ? "stopped" : completed===total ? "done" :
+    last?.state==="pending" ? "review" : ["launching","awaiting","executing"].includes(last?.state??"") ? "running" : "stopped";
+  return {planId:flow.planId,sessionId:s.sessionId,appId:flow.appId,direction:flow.direction,
+    ...(flow.page ? {page:flow.page,noteStepId:flow.noteId}:{}),
+    ...(flow.launchId ? {launchStepId:flow.launchId}:{}),...(flow.scrollId ? {scrollStepId:flow.scrollId}:{}),
+    state,completed,total};
+}
 const reportsVisibility=(pkg:string)=>pkg==="network.awai.store" || pkg==="network.itonami.yotei";
 export function project(sessions: Session[], ports: Providers = {}) {
   return {
@@ -143,6 +170,8 @@ export function project(sessions: Session[], ports: Providers = {}) {
       stepId:r.stepId,sessionId:s.sessionId,packageId:r.target,page:r.note.page,state:r.state,
       ...(r.note.browser?{browserId:r.note.browser,fileId:r.note.file}:{})
     }]:[])),
+    HomeActionPlan:sessions.flatMap(s=>s.steps.flatMap(r=>r.workflow &&
+      r.stepId===(r.workflow.noteId??r.workflow.launchId) ? [workflowStatus(s,r.workflow)] : [])),
     HomeSourceAction:sessions.flatMap(s=>s.steps.flatMap(r=>r.sourceRef && r.inferenceStepId ? [{
       sessionId:s.sessionId,stepId:r.stepId,inferenceStepId:r.inferenceStepId,appId:r.target,
       operation:r.operation,state:r.state,...r.sourceRef
@@ -154,7 +183,7 @@ export function project(sessions: Session[], ports: Providers = {}) {
       ...(r.resultBrowserId?{browserId:r.resultBrowserId}:{}),
       toolId:(r.operation==="page-request"?"read_pages":r.operation==="launch"?"open":r.operation)+"."+r.target
     }])),
-    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({sequence,inference,note,sourceRef,toolLabel,inferenceStepId,readStepId,resultBrowserId,...r}) => r)),
+    HomeSessionStep: sessions.flatMap((s) => s.steps.map(({sequence,inference,note,sourceRef,workflow,toolLabel,inferenceStepId,readStepId,resultBrowserId,...r}) => r)),
   };
 }
 function step(s: Session, operation: string, target: string, state = "done") {
@@ -509,7 +538,7 @@ export function answer(s: Session, id: string, allow: boolean, apps: App[], laun
   const r = s.steps.find(
     (r) => r.stepId === id && r.sessionId === s.sessionId && (r.operation === "launch" || r.operation==="page-note" || r.operation==="page-request" || isScroll(r)) && r.state === "pending"
   );
-  if (!r || (allow && !currentSource(s,r,apps))) return false;
+  if (!r || (allow && (r.workflow || !currentSource(s,r,apps)))) return false;
   if (r.operation==="page-request") {
     if (allow) return false;
     const expired=!r.expiresAt || r.expiresAt<=Date.now();
@@ -589,6 +618,7 @@ export function requestLaunch(s:Session, active:Session, stepId:string, apps:App
     if (row.state==="awaiting") {
       if (canReportScreen && result==="screen-foreground") screenReceipts.add(row);
       else if (!reportsVisibility(target) || result!=="foreground") return false;
+      foregroundReceipts.add(row);
       return finish("foreground",label+" が前面に表示されたことを確認しました。");
     }
     if (row.state!=="launching") return false;
@@ -697,7 +727,7 @@ export function requestDirectRead(s:Session,active:Session,id:string,target:stri
 // returned snapshot never invokes the provider again.
 export function requestPages(s: Session, id: string, apps: App[]) {
   const r = s.steps.find(x => x.stepId === id && x.sessionId === s.sessionId && x.operation === "launch" && x.state === "pending");
-  if (!r || r.sourceRef) return;
+  if (!r || r.sourceRef || r.workflow) return;
   r.state = "expired";
   if (!r.expiresAt || r.expiresAt <= Date.now()) return;
   r.state = "unavailable";
@@ -753,7 +783,7 @@ export function leavePageNotes(s:Session){
 export function requestPageNote(s:Session, active:Session, id:string, target:string, apps:App[]) {
   const r=s.steps.find(x=>x.stepId===id && x.sessionId===s.sessionId && x.operation==="page-note" &&
     x.target===target && x.state==="pending");
-  if(!r?.note || active!==s) return;
+  if(!r?.note || active!==s || !currentSource(s,r,apps)) return;
   const note=r.note;
   const matches=(available:App[])=>appsFor(available).filter(a=>a.label===note.label);
   const sameApp=(available:App[])=>{
@@ -962,6 +992,17 @@ export function returnToSource(s:Session,active:Session,stepId:string) {
 }
 export function currentSource(s:Session,r:Request,apps:App[]) {
   const ref=r.sourceRef;
+  const flow=r.workflow;
+  if(flow) {
+    const targets=appsFor(apps).filter(a=>a.label===flow.label || a.appId===flow.appId);
+    if(flow.stopped || r.sessionId!==s.sessionId || s.selected!==flow.selected || s.steps.at(-1)!==r ||
+        r.target!==flow.appId || targets.length!==1 || targets[0].label!==flow.label || targets[0].appId!==flow.appId) {
+      flow.stopped=true;
+      if(r.state==="pending") r.state="expired";
+      s.turns.push({by:"assistant",text:"操作対象が変わったため、残りの手順を取りやめました。"});
+      return false;
+    }
+  }
   if(!ref) return true;
   const now=sourceApp(s,apps);
   if(now && r===s.steps.at(-1) && now.app.appId===r.target && now.app.label===r.toolLabel &&

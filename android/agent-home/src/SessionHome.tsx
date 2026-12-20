@@ -17,13 +17,15 @@ import { createClient } from "@osdk/client";
 import { OsdkProvider, useOsdkObjects } from "@osdk/react";
 import {ConversationSearch} from "./ConversationSearch.tsx";
 import type {Landing} from "./lookup.ts";
+import {prepareWorkflow,continueWorkflow,interruptWorkflows} from "./workflow.ts";
+import {workflowStatus,type Workflow} from "./session.ts";
 import {prepareSourceAction} from "./source-app.ts";
 import {sourceApp,currentSource,returnToSource} from "./session.ts";
 import {prepareReadPlan} from "./manimani.ts";
 import {appToolLabels, type ProviderTool} from "./app-tools.ts";
 import { AgentHome, type HomeActions } from "./AgentHome.tsx";
 import { HomeEngine, HOME_OSDK_URL, HOME_ONTOLOGY_RID, type HostSnapshot } from "./engine.ts";
-import { HomeSourceAction, HomeWebSource, HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeSessionCapability, HomeAgendaEvent } from "./ontology.ts";
+import { HomeActionPlan, HomeSourceAction, HomeWebSource, HomeApp, HomePage, HomeSession, HomeSessionResource, HomeAppTool, HomeSessionCapability, HomeAgendaEvent } from "./ontology.ts";
 import {
   askTools, proposeTool, requestDirectRead, browserTarget, matchesBrowser, requestDocument, requestPageNote, leavePageNotes, requestLaunch, blockedApp, readAfterBlock, create,
   answer,
@@ -115,12 +117,28 @@ function SourceChange({session,index,busy,onOpen}:{
     </div>
   </details>;
 }
+function PlanProgress({session,flow}:{session:Session;flow:Workflow}){
+  const {completed,total,state}=workflowStatus(session,flow);
+  const stages=[...(flow.page?[flow.page+"ページ目をメモ"]:[]),"起動",flow.direction==="down"?"下へスクロール":"上へスクロール"];
+  return <div className="ms-plan" role="status">
+    <strong>{flow.label} · {state==="done"?"完了":state==="stopped"?"中止":state==="running"?"実行中":"確認待ち"}</strong>
+    <ol>{stages.map((stage,index)=><li key={stage} data-complete={index<completed}
+      aria-current={index===completed && state!=="stopped"?"step":undefined}>
+      {index<completed?"✓ ":index+1+". "}{stage}</li>)}</ol>
+    <label>結果を確認済み {completed} / {total}<progress value={completed} max={total}/></label>
+  </div>;
+}
+
 function Journal({session:s,disabled,onReturn}:{session:Session;disabled:boolean;onReturn:(id:string)=>void}){
   const actions=row(useOsdkObjects(HomeSourceAction,{pageSize:1024}));
+  const plans=row(useOsdkObjects(HomeActionPlan,{pageSize:1024}));
   const linked=new Set(actions.filter(a=>a.sessionId===s.sessionId).map(a=>a.stepId));
   return s.steps.map((r) => (
     <div className="ms-record" key={r.stepId}>
       {ops[r.operation]}
+      {r.workflow && (r.workflow.noteId??r.workflow.launchId)===r.stepId &&
+        plans.some(p=>p.sessionId===s.sessionId && p.planId===r.workflow?.planId) &&
+        <PlanProgress session={s} flow={r.workflow}/>}
       {r.sourceRef && linked.has(r.stepId) && (
         <button type="button" disabled={disabled} onClick={()=>onReturn(r.stepId)}>
           {r.sourceRef.page}ページ目の{r.sourceRef.resourceId===r.sourceRef.browserId?"資料":"メモ"}に戻る
@@ -414,6 +432,10 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     try { pagesPort.scroll(target, id, tool); } catch { receive(id, null); }
     refresh();
   }
+  function advance(stepId:string){
+    continueWorkflow(s,book.items[0],stepId,latestApps.current,
+      {pages:latestReadable.current,screen:latestScreens.current});
+  }
   function launchOnce(stepId:string) {
     if (busy || window.awaiLaunchResult || !device?.launchApp) return;
     const launch=requestLaunch(s,book.items[0],stepId,latestApps.current,screenApps);
@@ -425,7 +447,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       window.dispatchEvent(new Event("awai-launch-change"));
     }
     function receive(id:string,pkg:string,state:string){
-      if (launch!.receipt(id,pkg,state)) clear();
+      if (launch!.receipt(id,pkg,state)) {advance(stepId);clear();refresh();}
       else refresh();
     }
     window.awaiLaunchResult=receive;
@@ -451,7 +473,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
       if (id !== token) return;
       clearTimeout(timer);
       delete window.awaiPageResult;
-      resolve!(raw, book.items[0], latestApps.current);
+      if(resolve!(raw, book.items[0], latestApps.current) && mode==="note") advance(stepId);
       setBusy(false);
       refresh();
     }
@@ -612,9 +634,12 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   }, [signature]);
   useLayoutEffect(()=>{
     for (const r of s.steps) {
-      if(!r.sourceRef || r.state!=="pending") continue;
+      if(r.workflow && (r.state==="launching" || r.state==="awaiting") && !r.workflow.stopped &&
+         r.workflow.selected!==s.selected) {interruptWorkflows(s);refresh();continue;}
+      if(!(r.sourceRef || r.workflow) || r.state!=="pending") continue;
       if(!currentSource(s,r,apps)) {refresh();continue;}
-      if(!pageApps.has(r.target) || (isScroll(r) && !screenApps.has(r.target)) ||
+      if(((r.sourceRef || r.note) && !pageApps.has(r.target)) ||
+         ((isScroll(r) || r.workflow) && !screenApps.has(r.target)) ||
          (r.sequence?.edge && !edgeApps.has(r.target))) {
         r.state="unavailable";
         s.turns.push({by:"assistant",text:"元のアプリの対応状況が変わったため、操作を取りやめました。"});
@@ -623,6 +648,8 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
     }
   });
   const pending = s.steps.filter((r) => r.state === "pending" && (r.operation === "launch" || r.operation === "page-request" || r.note || isScroll(r)));
+  const activeFlow=s.steps.findLast(r=>r.workflow)?.workflow;
+  const reviewing=!!activeFlow && pending.some(r=>r.workflow===activeFlow);
   const reportId = monitoring.watch && monitoring.watch.report?.reportId;
   // The Android host detaches and reattaches the same React tree on resume.
   // Restore only this thread's scroll box. A new turn still reveals its confirmation.
@@ -713,7 +740,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
   function select(id?: string, destination?:Landing) {
     const next = id ? book.items.find((a) => a.sessionId === id) : create("home-" + book.next++);
     if (!next || (destination && (destination.session!==next || busy || running || pending.length))) return;
-    if (next!==s) {stop.current?.();planner.current?.close();}
+    if (next!==s) {stop.current?.();planner.current?.close();interruptWorkflows(s);}
     if (next!==s && s.review?.status==="requested") s.review.status="stale";
     if (next!==s) {collapse(undefined);leavePageNotes(s);navigation.current?.abort();setAttached([]);}
     if (next !== s)
@@ -1002,6 +1029,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                         onClick={()=>readPages(blocked.stepId,blocked.target,"blocked")}>会話内で読む（今回のみ）</button>
                     </div>
                   )}
+                  {activeFlow && (reviewing || s.steps.at(-1)?.workflow===activeFlow ||
+                     workflowStatus(s,activeFlow).state==="running") &&
+                    <PlanProgress session={s} flow={activeFlow}/>}
                   {pending.map((r) => r.note ? (
                     <div key={r.stepId} className="ms-confirm">
                       <strong>{r.note.label} の {r.note.page} ページ目をメモにしますか？</strong>
@@ -1038,9 +1068,9 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                     </div>
                   ) : (
                     <div key={r.stepId} className="ms-confirm">
-                      <strong>{r.sourceRef?"元のアプリ「"+r.toolLabel+"」を開きますか？":"このアプリを開きますか？"}</strong>
+                      <strong>{r.sourceRef?"元のアプリ「"+r.toolLabel+"」を開きますか？":r.workflow?r.workflow.label+" を開きますか？":"このアプリを開きますか？"}</strong>
                       <p>{r.target} · 今回のみ</p>
-                      {!r.sourceRef && pageApps.has(r.target) && (
+                      {!r.sourceRef && !r.workflow && pageApps.has(r.target) && (
                         <button disabled={busy} className="ms-read-pages" onClick={() => readPages(r.stepId, r.target)}>
                           会話内で読む（今回のみ）
                         </button>
@@ -1048,7 +1078,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       {[false, true].map((allow) => (
                         <button
                           key={String(allow)}
-                          disabled={allow && (busy || !!window.awaiLaunchResult)}
+                          disabled={allow && (busy || !!window.awaiLaunchResult || (!!r.workflow && !device?.launchApp))}
                           onClick={() => {
                             if (allow && device?.launchApp) return launchOnce(r.stepId);
                             answer(s, r.stepId, allow, apps, actions.launch);
@@ -1135,12 +1165,17 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                       refresh();
                       return;
                     }
-                    const followup=prepareSourceAction(s,draft,apps,{pages:pageApps,screen:screenApps,edge:edgeApps});
+                    const available={pages:pageApps,screen:screenApps,edge:edgeApps};
+                    const workflow=prepareWorkflow(s,draft,apps,available);
+                    const followup=workflow ?? prepareSourceAction(s,draft,apps,available);
                     if(followup) {
                       beginPlan(s,draft);
-                      if(!turnAvailable || !followup.prompt) s.turns.push({by:"assistant",
-                        text:followup.error ?? "営に接続してからもう一度お試しください。"});
-                      else native("plan",draft,undefined,undefined,undefined,followup);
+                      if(workflow && !device?.launchApp)
+                        s.turns.push({by:"assistant",text:"アプリの起動結果を確認できないため、操作は始めていません。"});
+                      else if(turnAvailable && "prompt" in followup && followup.prompt)
+                        native("plan",draft,undefined,undefined,undefined,followup);
+                      else s.turns.push({by:"assistant",text:("error" in followup && followup.error) ||
+                        "営に接続してからもう一度お試しください。"});
                       setDraft("");
                       setLog(false);
                       refresh();
@@ -1228,7 +1263,7 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                 </small>}
               </footer>
             </section>
-            {(log || (asset && !folded)) && (
+            {(log || (asset && !folded && !reviewing)) && (
               <article>
                 <header>
                   <strong ref={panelTitle} tabIndex={-1}>
@@ -1329,6 +1364,18 @@ export function SessionHome({ actions, snapshot }: { actions: HomeActions; snaps
                                       {(["scroll_up","scroll_down"] as const).map(op=>
                                         <button type="button" key={op} disabled={busy || !!pending.length}
                                           onClick={()=>suggest(a,op)}>{appToolLabels[op]}</button>)}
+                                      {turnAvailable && !!device?.launchApp && (
+                                        <button type="button" disabled={busy || !!pending.length || !!draft || citation}
+                                          onClick={()=>{
+                                            if(s!==book.items[0] || s.draft || busy || citation) return;
+                                            s.draft=a.label+(pageApps.has(a.appId)
+                                              ? " の2ページ目をメモにして、アプリを開いて下にスクロールして"
+                                              : " を開いて下にスクロールして");
+                                            setDraft(s.draft);
+                                            close();
+                                            composer.current?.focus();
+                                          }}>まとめて頼む例を入力</button>
+                                      )}
                                       {edgeApps.has(a.appId) && turnAvailable && ["先頭","末尾"].map(edge=>
                                         <button type="button" key={edge} disabled={busy || !!pending.length || !!draft || citation}
                                           onClick={()=>{

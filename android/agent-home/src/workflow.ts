@@ -1,0 +1,136 @@
+import {
+  appsFor,currentSource,launcherRpc,proposeLaunch,proposePageNote,proposeScroll,
+  sourceApp,toolName,verifiedForeground,workflowStatus,type App,type Session,type Workflow
+} from "./session.ts";
+import {describeResult} from "./inference.ts";
+import type {AppSupport} from "./app-tools.ts";
+
+export function workflowPrompt(masked:string) {
+  return [
+    "依頼された手順を順に1行で答えてください。メモは NOTE とページ番号、起動は OPEN、下へは DOWN、上へは UP。実行しません。該当しなければ NONE。",
+    "依頼：TargetApp の5ページ目をメモにして、アプリを開いて上にスクロールして","回答：NOTE 5 OPEN UP",
+    "依頼：TargetApp を開いて下にスクロールして","回答：OPEN DOWN",
+    "依頼：TargetApp を開いて上にスクロールして","回答：OPEN UP",
+    "依頼：TargetApp の3ページ目をメモにして、アプリを開いて下にスクロールして","回答：NOTE 3 OPEN DOWN",
+    "依頼："+masked,"回答："
+  ].join("\n");
+}
+
+function eligible(app:App,apps:App[],tools:AppSupport,needsRead:boolean){
+  const matches=appsFor(apps).filter(a=>a.appId===app.appId || a.label===app.label);
+  return matches.length===1 && matches[0].appId===app.appId && matches[0].label===app.label &&
+    tools.screen.has(app.appId) && (!needsRead || tools.pages.has(app.appId));
+}
+function idle(s:Session){
+  return !s.steps.some(r=>["pending","executing","launching","awaiting"].includes(r.state));
+}
+function offerLaunch(s:Session,flow:Workflow,apps:App[],source?:ReturnType<typeof sourceApp>) {
+  const row=proposeLaunch(s,flow,apps);
+  if(!row) return false;
+  s.selected=flow.selected;
+  flow.launchId=row.stepId;
+  row.workflow=flow;
+  row.sourceRef=source?.ref;
+  row.toolLabel=flow.label;
+  row.inferenceStepId=flow.planId;
+  return true;
+}
+
+// The user identifies one provider, an optional exact page, and a single
+// direction. The model receives only the masked command and no provider data.
+export function prepareWorkflow(s:Session,input:string,apps:App[],tools:AppSupport) {
+  const text=input.trim();
+  if(!/(開いて|起動して)/.test(text) || !text.includes("スクロール")) return;
+  const invalid={error:"一つのアプリと上下どちらかを指定してください。例「元のアプリを開いて下にスクロールして」"};
+  if(text.length>300 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text)) return invalid;
+  const match=/^(.+?)(?:\s*の(?:第)?([0-9０-９]{1,2})ページ(?:目)?をメモにして[、,，]?\s*(?:元の|その)?アプリ)?\s*を(?:開いて|起動して)[、,，]?\s*(?:画面を)?(下|上)(?:に|へ)スクロールして(?:ください)?[。！!]?$/u.exec(text);
+  if(!match) return invalid;
+  const label=match[1].trim(),page=match[2] ? Number(match[2].normalize("NFKC")) : undefined;
+  if(page!==undefined && (page<1 || page>12 || /^0/.test(match[2].normalize("NFKC")))) return invalid;
+  const relative=label==="元のアプリ";
+  const source=relative ? sourceApp(s,apps) : undefined;
+  const named=appsFor(apps).filter(a=>a.label===label);
+  const provider=relative ? source?.app : named.length===1 ? named[0] : undefined;
+  if(!provider || (relative && (page || named.length)) || !eligible(provider,apps,tools,!!page || relative))
+    return {error:"対象のアプリと、資料の読み取り・画面操作への対応を確認してください。"};
+  if(!idle(s)) return {error:"進行中の操作を完了するか、取り消してから依頼してください。"};
+  const app={appId:provider.appId,label:provider.label};
+  const direction=match[3]==="下"?"down":"up";
+  const expected=(page ? "NOTE "+page+" " : "")+"OPEN "+direction.toUpperCase();
+  const masked="TargetApp "+(page ? "の"+page+"ページ目をメモにして、アプリ" : "")+"を開いて"+match[3]+"にスクロールして";
+  const index=s.steps.length,selected=s.selected;
+  let consumed=false;
+  return {prompt:workflowPrompt(masked),finish(active:Session,unchanged:boolean,stepId:string,answer:string,current:App[],available:AppSupport){
+    if(consumed) return false;
+    consumed=true;
+    const plan=s.steps[index],live=relative ? sourceApp(s,current) : undefined;
+    if(active!==s || !unchanged || s.selected!==selected || !idle(s) ||
+       !eligible(app,current,available,!!page || relative) ||
+       (source && (!live || source.tab!==live.tab || source.item!==live.item || source.ref.page!==live.ref.page)) ||
+       !plan || plan!==s.steps.at(-1) || plan.stepId!==stepId || plan.sessionId!==s.sessionId ||
+       plan.operation!=="plan" || plan.state!=="done" || plan.inference?.outcome!=="generated" ||
+       plan.inference.tokens<1 || answer.trim()!==expected) {
+      s.turns.push({by:"assistant",text:"対象または手順が依頼と一致しないため、操作は始めていません。"});
+      return false;
+    }
+    const flow:Workflow={...app,planId:stepId,page,direction,selected};
+    if(page){
+      const note=proposePageNote(s,app,page)!;
+      flow.noteId=note.stepId;
+      note.workflow=flow;
+      note.inferenceStepId=stepId;
+    } else if(!offerLaunch(s,flow,current,source)) return false;
+    s.turns.at(-1)!.generatedBy=describeResult(plan.inference);
+    return true;
+  }};
+}
+
+// Only a verified completion callback can prepare the next review. This
+// function never invokes a device adapter and never consumes a user decision.
+export function continueWorkflow(s:Session,active:Session,id:string,apps:App[],tools:AppSupport){
+  const row=s.steps.find(r=>r.sessionId===s.sessionId && r.stepId===id);
+  const flow=row?.workflow;
+  if(!row || !flow || flow.stopped || flow.scrollId || id!==(flow.launchId??flow.noteId)) return false;
+  const stop=()=>{
+    flow.stopped=true;
+    s.turns.push({by:"assistant",text:"次の操作に必要な結果か対象を確認できなかったため、ここで止めました。"});
+    return false;
+  };
+  if(s!==active || !idle(s) || !eligible(flow,apps,tools,!!(flow.page || row.sourceRef))) return stop();
+  if(row.operation==="page-note"){
+    const source=sourceApp(s,apps);
+    const after=s.steps.slice(s.steps.indexOf(row)+1);
+    if(row.state!=="done" || !source || source.app.appId!==flow.appId || source.ref.page!==flow.page ||
+       source.ref.resourceId!==row.note?.file || source.ref.browserId!==row.note?.browser ||
+       after.length!==3 || after[0].stepId!==source.ref.readStepId || after[1].operation!=="browse" ||
+       after[2].operation!=="write" || after.some(r=>r.state!=="done")) return stop();
+    flow.selected=s.selected;
+    return offerLaunch(s,flow,apps,source) || stop();
+  }
+  if(!verifiedForeground(row)) return stop();
+  if(!currentSource(s,row,apps)) {flow.stopped=true;return false;}
+  const tool=flow.direction==="down"?"scroll_down":"scroll_up";
+  const packet=launcherRpc(s,apps,{jsonrpc:"2.0",id:s.steps.length,method:"tools/call",
+    params:{name:toolName(flow,tool),arguments:{}}},tools);
+  if(!("result" in packet) || packet.result.structuredContent?.appId!==flow.appId ||
+     packet.result.structuredContent.operation!==tool) return stop();
+  proposeScroll(s,flow,tool);
+  const next=s.steps.at(-1)!;
+  flow.scrollId=next.stepId;
+  next.workflow=flow;
+  next.sourceRef=row.sourceRef;
+  next.toolLabel=flow.label;
+  next.inferenceStepId=flow.planId;
+  s.turns.push({by:"assistant",text:flow.label+" を"+(flow.direction==="down"?"下":"上")+"にスクロールできます。"});
+  return true;
+}
+
+export function interruptWorkflows(s:Session){
+  for(const r of s.steps){
+    const flow=r.workflow;
+    if(!flow || flow.stopped || !["review","running"].includes(workflowStatus(s,flow).state)) continue;
+    flow.stopped=true;
+    s.turns.push({by:"assistant",text:"会話かタブが変わったため、後続の操作を取りやめました。"});
+    for(const step of s.steps) if(step.workflow===flow && step.state==="pending") step.state="expired";
+  }
+}

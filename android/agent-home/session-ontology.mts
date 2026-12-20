@@ -13,6 +13,18 @@ export const session = defineObject({
   titlePropertyApiName: "title",
   properties: { sessionId: string, botId: string, title: string, state: string, lifetime: string, savedId: { type: "string", nullable: true } },
 });
+export const actionPlan=defineObject({
+  apiName:"HomeActionPlan",displayName:"Manimani action plan",pluralDisplayName:"Manimani action plans",
+  primaryKeyPropertyApiName:"planId",titlePropertyApiName:"appId",
+  description:"One verified generation, one app and an ordered chain of separately confirmed operations. Only observed effects advance progress. Volatile and never an authorization.",
+  properties:{planId:string,sessionId:string,appId:string,state:string,direction:string,
+    total:{type:"integer"},completed:{type:"integer"},page:{type:"integer",nullable:true},
+    noteStepId:{type:"string",nullable:true},launchStepId:{type:"string",nullable:true},scrollStepId:{type:"string",nullable:true}}
+});
+export const actionPlans=defineLink({
+  apiName:"session-action-plans",one:{object:session,metadata:{apiName:"actionPlans"}},
+  toMany:{object:actionPlan,metadata:{apiName:"conversation"}},manyForeignKeyProperty:"sessionId"
+});
 export const searchHit=defineObject({
   apiName:"HomeSearchHit",displayName:"Conversation match",pluralDisplayName:"Conversation matches",
   primaryKeyPropertyApiName:"hitId",titlePropertyApiName:"kind",

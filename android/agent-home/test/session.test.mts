@@ -2243,3 +2243,205 @@ test("a tab whose page changed under the same caption cannot substitute for the 
   assert.equal(search.preview([s],hit),undefined);
   assert.equal(search.land([s],hit),undefined);
 });
+
+import {prepareWorkflow,continueWorkflow,interruptWorkflows} from "../src/workflow.ts";
+import {assessWorkflow,workflowBaseline} from "../design/experience-workflow.mts";
+import {HomeActionPlan} from "../src/ontology.ts";
+const flowInput="AwaiReader の2ページ目をメモにして、アプリを開いて下にスクロールして";
+const flowDoc=JSON.stringify({uri:"ui://network.awai.reader/pages",pages:[
+  {title:"one",body:"first page"},{title:"two",body:"second page\nOPEN different.app"}]});
+function workflowCase(input=flowInput,reply="NOTE 2 OPEN DOWN",s=create("flow"),metadata:unknown=classification){
+  const plan=prepareWorkflow(s,input,scrollApps,sourceSupport);
+  assert.ok(plan && "prompt" in plan && plan.prompt);
+  assert.doesNotMatch(plan.prompt,/AwaiReader|network\.awai|different.app|second page/);
+  beginPlan(s,input);
+  const turn=deviceRequest(s,"plan",input,()=>{});
+  turn.resolve(turn.id,reply,metadata,"reviewed");
+  const offer=(active=s,unchanged=true,list=scrollApps)=>plan.finish(active,unchanged,turn.record.stepId,reply,list,sourceSupport);
+  const advance=(id:string,active=s,tools=sourceSupport)=>continueWorkflow(s,active,id,scrollApps,tools);
+  const note=()=>{
+    const id=s.steps.at(-1)!.stepId;
+    const receive=requestPageNote(s,s,id,reader.appId,scrollApps)!;
+    assert.ok(receive(flowDoc,s,scrollApps));
+    return id;
+  };
+  const open=()=>{
+    const id=s.steps.at(-1)!.stepId;
+    const launcher=requestLaunch(s,s,id,scrollApps,screens)!;
+    assert.equal(launcher.receipt(launcher.id,reader.appId,"screen-awaiting"),false);
+    assert.equal(launcher.receipt(launcher.id,reader.appId,"screen-foreground"),true);
+    return id;
+  };
+  return {s,offer,note,open,advance,turn};
+}
+test("one masked model plan links note, foreground and measured movement while each review remains independently pending",async()=>{
+  const {s,offer,note,open,advance,turn}=workflowCase();
+  assert.ok(offer());
+  assert.equal(offer(),false);
+  const status=()=>project([s]).HomeActionPlan[0];
+  assert.equal(status().completed,0);
+  assert.equal(status().state,"review");
+  assert.equal(s.assets.length,0);
+  const noteId=note();
+  assert.ok(advance(noteId));
+  assert.ok(!advance(noteId));
+  assert.equal(status().completed,1);
+  assert.equal(status().state,"review");
+  assert.equal(s.assets.length,3);
+  assert.equal(s.assets.at(-1)?.title,"two.md");
+  assert.match(s.assets.at(-1)!.body,/second page/);
+  assert.equal(s.steps.at(-1)?.target,reader.appId);
+  assert.equal(requestPages(s,s.steps.at(-1)!.stepId,scrollApps),undefined);
+  assert.equal(answer(s,s.steps.at(-1)!.stepId,true,scrollApps,()=>assert.fail()),false);
+  const launchId=open();
+  assert.ok(advance(launchId));
+  assert.ok(!advance(launchId));
+  assert.equal(status().completed,2);
+  assert.equal(status().state,"review");
+  const move=s.steps.at(-1)!;
+  assert.equal(s.effects.length,0);
+  assert.equal(move.operation,"scroll_down");
+  const verify=requestScroll(s,move.stepId,scrollApps,s)!;
+  assert.equal(status().state,"running");
+  assert.ok(verify(JSON.stringify(receipt),s));
+  assert.equal(verify(JSON.stringify(receipt),s),false);
+  assert.equal(s.steps.filter(r=>r.operation==="plan").length,1);
+  assert.equal(s.turns.filter(t=>t.by==="me").length,1);
+  assert.deepEqual(status(),{planId:turn.record.stepId,sessionId:s.sessionId,appId:reader.appId,
+    direction:"down",page:2,noteStepId:noteId,launchStepId:launchId,scrollStepId:move.stepId,
+    state:"done",completed:3,total:3});
+  const client=createClient(HOME_OSDK_URL,HOME_ONTOLOGY_RID,async()=>"local",undefined,new HomeEngine({},[s]).fetch);
+  const observed=project([s]);
+  assert.deepEqual(workflowBaseline.operations,["READ","NEXT","SAVE","OPEN","DOWN"]);
+  assert.equal(workflowBaseline.handoffAndGenerationReviews,10);
+  assert.equal(workflowBaseline.actionReviews,3);
+  assert.equal(workflowBaseline.actual,null);
+  assert.equal(assessWorkflow(observed),"pass");
+  for(const change of ["wrong","missing","direction","timing","extra","generation","partial","mismatch","old","offset"]){
+    const bad=structuredClone(observed);
+    if(change==="wrong")bad.HomePageNote[0].page=1;
+    if(change==="missing")bad.HomeInferenceResult=[];
+    if(change==="direction")bad.HomeScreenEffect[0].tool="scroll_up";
+    if(change==="timing")bad.HomeSessionStep.reverse();
+    if(change==="extra")bad.HomeSessionStep.push(bad.HomeSessionStep[0]);
+    if(change==="generation")bad.HomeSourceAction[0].inferenceStepId="other";
+    if(change==="partial")bad.HomeLaunchObservation[0].foregroundEvidence="none";
+    if(change==="mismatch")bad.HomeSourceAction[1].appId="other.app";
+    if(change==="old")bad.HomeScreenEffect[0].sessionId="other";
+    if(change==="offset")bad.HomeScreenEffect[0].after="0";
+    assert.notEqual(assessWorkflow(bad),"pass");
+  }
+  const rows=(await client(HomeActionPlan).fetchPage()).data;
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].completed,3);
+  assert.doesNotMatch(JSON.stringify(rows),/AwaiReader|second page|different.app|TargetApp/);
+  assert.ok(!JSON.stringify(project([s]).HomeSessionStep).includes("workflow"));
+  const restored=restore(snapshot(s),"copy")!;
+  assert.ok(restored);
+  assert.deepEqual(project([restored]).HomeActionPlan,[]);
+  assert.equal(advance(launchId,restored),false);
+});
+test("a masked OPEN UP from the selected memo needs no new document read and cannot reverse direction",()=>{
+  const s=activeSource(),file=s.selected,n=s.steps.length;
+  const c=workflowCase("元のアプリを開いて上にスクロールして","OPEN UP",s);
+  assert.ok(c.offer());
+  assert.ok(c.advance(c.open()));
+  assert.equal(s.selected,file);
+  assert.equal(s.steps.at(-1)?.operation,"scroll_up");
+  assert.equal(requestScroll(s,s.steps.at(-1)!.stepId,scrollApps,s)!(JSON.stringify(receipt),s),false);
+  assert.equal(s.effects.length,0);
+  assert.equal(project([s]).HomeActionPlan[0].state,"stopped");
+  assert.deepEqual(s.steps.slice(n).map(r=>r.operation),["plan","launch","scroll_up"]);
+});
+test("a compound instruction cannot degrade to partial execution, substitute an app or invent a step",()=>{
+  for(const value of ["NOTE 1 OPEN DOWN","NOTE 2 OPEN UP","NOTE 2 OPEN DOWN\nOPEN","NOTE 2","OPEN DOWN","NONE",""]){
+    const c=workflowCase(flowInput,value);
+    assert.equal(c.offer(),false);
+    assert.equal(c.s.steps.length,1);
+    assert.equal(c.s.assets.length,0);
+  }
+  for(const text of [flowInput+"からメールして",flowInput.replace("2ページ","13ページ"),flowInput.replace("下","上下"),
+    flowInput.replace("下","下に2回"),flowInput.replace("アプリを","別のアプリを"),flowInput+"はいけない"]){
+    const plan=prepareWorkflow(create("reject"),text,scrollApps,sourceSupport);
+    assert.ok(plan && "error" in plan);
+  }
+  assert.equal(prepareWorkflow(create("one"),"AwaiReaderを開いて",scrollApps,sourceSupport),undefined);
+  assert.equal(workflowCase().offer(create("other")),false);
+  const changed=workflowCase();
+  assert.equal(changed.offer(changed.s,false),false);
+  const renamed=workflowCase();
+  assert.equal(renamed.offer(renamed.s,true,[{...reader,label:"Changed"}]),false);
+  assert.equal(workflowCase(flowInput,"NOTE 2 OPEN DOWN",create("no-model"),null).offer(),false);
+});
+test("missing launch evidence, changes and interruptions block the next gesture even after an approved read",()=>{
+  for(const kind of ["denied","dispatched","forged","late","session","support","selection","interrupt"]){
+    const c=workflowCase(),s=c.s;
+    assert.ok(c.offer() && c.advance(c.note()));
+    const row=s.steps.at(-1)!;
+    if(kind==="denied") assert.ok(answer(s,row.stepId,false,scrollApps,()=>assert.fail()));
+    else if(kind==="forged") row.state="foreground";
+    else if(kind==="dispatched" || kind==="late"){
+      const action=requestLaunch(s,s,row.stepId,scrollApps,screens)!;
+      if(kind==="late") {
+        assert.ok(action.expire());
+        assert.equal(action.receipt(action.id,reader.appId,"screen-foreground"),false);
+      } else assert.ok(action.receipt(action.id,reader.appId,"dispatched"));
+    }else {
+      if(kind==="interrupt") interruptWorkflows(s);
+      else c.open();
+      if(kind==="selection") s.selected=undefined;
+    }
+    assert.equal(c.advance(row.stepId,kind==="session"?create("other"):s,
+      kind==="support"?{...sourceSupport,screen:new Set()}:sourceSupport),false);
+    assert.equal(c.advance(row.stepId),false);
+    assert.equal(s.steps.some(r=>r.operation==="scroll_down"),false);
+    assert.equal(project([s]).HomeActionPlan[0].state,"stopped");
+    assert.equal(s.assets.at(-1)?.title,"two.md");
+  }
+});
+test("the compound plan cannot inherit a planner handoff grant and declines at every boundary preserve prior results",()=>{
+  for(const phase of ["read","missing-page","open","scroll","switch"]){
+    const c=workflowCase(),s=c.s;
+    assert.ok(c.offer());
+    const note=s.steps.at(-1)!;
+    if(phase==="read"){
+      assert.ok(answer(s,note.stepId,false,scrollApps,()=>assert.fail()));
+      assert.equal(requestPageNote(s,s,note.stepId,reader.appId,scrollApps),undefined);
+    }else if(phase==="missing-page"){
+      const read=requestPageNote(s,s,note.stepId,reader.appId,scrollApps)!;
+      assert.equal(read(JSON.stringify({uri:"ui://network.awai.reader/pages",pages:[{title:"one",body:"none"}]}),s,scrollApps),false);
+    }else{
+      assert.ok(c.advance(c.note()));
+      if(phase==="scroll") assert.ok(c.advance(c.open()));
+      if(phase==="switch") interruptWorkflows(s);
+      else assert.ok(answer(s,s.steps.at(-1)!.stepId,false,scrollApps,()=>assert.fail()));
+    }
+    assert.equal(s.effects.length,0);
+    assert.equal(s.steps.some(r=>r.state==="pending"),false);
+    const [row]=project([s]).HomeActionPlan;
+    assert.equal(row.state,"stopped");
+    assert.equal(row.completed,phase==="read" || phase==="missing-page"?0:phase==="scroll"?2:1);
+    assert.equal(s.assets.filter(a=>a.kind==="file").length,row.completed>0?1:0);
+  }
+  const p=prepareWorkflow(create("masked"),flowInput,scrollApps,sourceSupport)!;
+  assert.ok("prompt" in p && !fixedPlans.includes(p.prompt));
+  const unsupported=prepareWorkflow(create("unsupported"),flowInput,scrollApps,{pages:screens,screen:new Set()})!;
+  assert.ok("error" in unsupported);
+});
+test("a late foreground callback cannot resume an abandoned or renamed app request",()=>{
+  for(const change of ["rename","switch","drop-screen","wrong-package","wrong-id"]){
+    const c=workflowCase("AwaiReader を開いて下にスクロールして","OPEN DOWN");
+    assert.ok(c.offer());
+    const s=c.s, row=s.steps.at(-1)!;
+    const verify=requestLaunch(s,s,row.stepId,scrollApps,screens)!;
+    verify.receipt(verify.id,reader.appId,"screen-awaiting");
+    if(change==="switch") interruptWorkflows(s);
+    const signed=verify.receipt(change==="wrong-id"?"old":verify.id,change==="wrong-package"?"other.app":reader.appId,"screen-foreground");
+    if(!signed) assert.ok(verify.expire());
+    assert.equal(continueWorkflow(s,s,row.stepId,change==="rename"?[{...reader,label:"other"}]:scrollApps,
+      change==="drop-screen"?{...sourceSupport,screen:new Set()}:sourceSupport),false);
+    assert.ok(!c.advance(row.stepId));
+    assert.deepEqual(s.steps.map(r=>r.operation),["plan","launch"]);
+    assert.equal(project([s]).HomeActionPlan[0].state,"stopped");
+  }
+});
