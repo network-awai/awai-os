@@ -260,14 +260,14 @@
           "source": "7735hs-609cbf on slot b 1796450143 vbstate green (Function boot-reports boot/7735hs-609cbf/2026-12-19T14:30:50.949Z and device-state readback); manifest sourceRevision ed3692f8 is ancestor-including the A/B fixes #1288 #1289 #1290 merged 2026-12-19"
         },
         "standard-apps": {
-          "value": "unknown",
-          "at": "2026-12-20T11:01:30Z",
-          "source": "no target-files-1796450143 app inventory readback recorded this tick; do not inherit RC 132 pass"
+          "value": "pass",
+          "at": "2026-12-20T11:09:52Z",
+          "source": "gad read-only zip listing (no extraction) of pub143/tf-1796450143.zip 5475120110 bytes, 11905 entries: SYSTEM/product/app/AwaiStandard{Murakumo 37029925 sha256 92203413..., Itonami 88803347 sha256 9ae3ae5a..., Gaka 16450264 sha256 c918c565..., Dougaka 11376899 sha256 aaaec712..., Drive 9296578 sha256 714fb49e..., ItonamiStore 13219942 sha256 23dd1e7d...}.apk at probe paths; SYSTEM/build.prop fingerprint 1796450143:user/release-keys"
         },
         "agent-access": {
-          "value": "unknown",
-          "at": "2026-12-20T11:01:30Z",
-          "source": "sourceRevision ed3692f88b121d9e00709072100bff872aa12b07 includes merge commits 21fa3c51 (#1233 pairing code) and 20ed89c3 (#1234 pairing resume), but no target-files AwaiAgentAccess inventory or on-unit pairing readback recorded this tick"
+          "value": "pass",
+          "at": "2026-12-20T11:09:52Z",
+          "source": "gad read-only zip listing of tf-1796450143.zip: SYSTEM/system_ext/priv-app/AwaiAgentAccess/AwaiAgentAccess.apk 24989 sha256 ecdbab0a00c868dfd04c73f5147fb6cc98995a3a2ec368038b43bba0287e8b28 plus SYSTEM/system_ext/etc/permissions/privapp_allowlist_network.awai.agentaccess.xml granting MANAGE_DEBUGGING and WRITE_SECURE_SETTINGS to network.awai.agentaccess; sourceRevision ed3692f8 includes #1233 (21fa3c51) and #1234 (20ed89c3). Criterion probe is target-files presence; on-unit pairing UI runtime remains a separate unmeasured check and is not claimed by this pass"
         },
         "product-signed-ota": {
           "value": "pass",
