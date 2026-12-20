@@ -252,6 +252,8 @@ export const TEST_SUITES: Record<string, { params?: Record<string, RecipeParam>;
       { argv: ["java", "-cp", "{out}", "org.lineageos.updater.controller.RebootScheduleCheck"] },
       { argv: ["javac", "-d", "{out}", "{updater}/app/src/main/java/org/lineageos/updater/controller/PcPackagePolicy.java", "deploy/ota-feed/test/PcPackagePolicyTest.java"] },
       { argv: ["java", "-cp", "{out}", "org.lineageos.updater.controller.PcPackagePolicyTest"] },
+      { argv: ["javac", "-d", "{out}", "{updater}/app/src/main/java/org/lineageos/updater/misc/DirectBootPolicy.java", "android/desktop/pc-ab-device/updater-checks/DirectBootPolicyCheck.java"] },
+      { argv: ["java", "-cp", "{out}", "org.lineageos.updater.misc.DirectBootPolicyCheck"] },
     ],
   },
   bootanimation: { steps: [{ argv: ["python3", "-m", "unittest", "discover", "-s", "android/desktop/mainline-bootanimation", "-v"] }] },

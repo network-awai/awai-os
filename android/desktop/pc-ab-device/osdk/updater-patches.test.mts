@@ -84,11 +84,16 @@ test("every privileged permission added across RELEASE_PATCHES is explicitly all
   assert.ok(allowlisted.has("android.permission.SCHEDULE_EXACT_ALARM"));
   assert.ok(requested.has("android.permission.READ_PRIVILEGED_PHONE_STATE"));
   assert.ok(allowlisted.has("android.permission.READ_PRIVILEGED_PHONE_STATE"));
+  for (const name of ["updater-policy-minimum-build.patch", "updater-direct-boot-storage.patch"]) {
+    const text = readFileSync(path.join(PATCHES_DIR, name), "utf8");
+    const addedPerms = text.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++") && l.includes("<uses-permission"));
+    assert.deepEqual(addedPerms, [], `${name} must not add any <uses-permission>`);
+  }
   const missing = [...requested].filter((p) => !notPrivileged.has(p) && !allowlisted.has(p));
   assert.deepEqual(missing, []);
 });
 
-test("all four standalone plain-JVM Updater checks compile and pass directly from committed patches", (t) => {
+test("all five standalone plain-JVM Updater checks compile and pass directly from committed patches", (t) => {
   assert.ok(hasJavacAndJava(), "javac/java required for standalone Updater JVM checks");
   const work = mkdtempSync(path.join(tmpdir(), "awai-updater-jvm-"));
   t.after(() => rmSync(work, { recursive: true, force: true }));
@@ -97,6 +102,7 @@ test("all four standalone plain-JVM Updater checks compile and pass directly fro
   const resumeJava = "app/src/main/java/org/lineageos/updater/controller/AbResumePolicy.java";
   const verifierJava = "app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java";
   const rebootJava = "app/src/main/java/org/lineageos/updater/controller/RebootSchedule.java";
+  const directBootJava = "app/src/main/java/org/lineageos/updater/misc/DirectBootPolicy.java";
 
   extractPatchedFiles(work, [
     { include: policyJava, patch: "updater-pc-maintenance.patch" },
@@ -104,7 +110,9 @@ test("all four standalone plain-JVM Updater checks compile and pass directly fro
     { include: resumeJava, patch: "updater-ab-auto-resume.patch" },
     { include: verifierJava, patch: "updater-signed-release-manifest.patch" },
     { include: verifierJava, patch: "updater-restart-deadline.patch" },
+    { include: verifierJava, patch: "updater-policy-minimum-build.patch" },
     { include: rebootJava, patch: "updater-restart-deadline.patch" },
+    { include: directBootJava, patch: "updater-direct-boot-storage.patch" },
   ]);
 
   const out = path.join(work, "classes");
@@ -126,6 +134,10 @@ test("all four standalone plain-JVM Updater checks compile and pass directly fro
       sources: [path.join(work, rebootJava), path.join(PC_AB, "updater-checks/RebootScheduleCheck.java")],
       mainClass: "org.lineageos.updater.controller.RebootScheduleCheck",
     },
+    {
+      sources: [path.join(work, directBootJava), path.join(PC_AB, "updater-checks/DirectBootPolicyCheck.java")],
+      mainClass: "org.lineageos.updater.misc.DirectBootPolicyCheck",
+    },
   ];
   for (const suite of suites) {
     execFileSync("javac", ["-d", out, ...suite.sources], { stdio: "pipe" });
@@ -144,6 +156,7 @@ test("manifest.mts and ReleaseManifestVerifier/RebootSchedule agree on signed po
   extractPatchedFiles(work, [
     { include: verifierJava, patch: "updater-signed-release-manifest.patch" },
     { include: verifierJava, patch: "updater-restart-deadline.patch" },
+    { include: verifierJava, patch: "updater-policy-minimum-build.patch" },
     { include: rebootJava, patch: "updater-restart-deadline.patch" },
   ]);
 
@@ -257,6 +270,13 @@ public final class PolicyInteropDriver {
         long d2 = RebootSchedule.deadline(ready, m2.policy.mandatory, m2.policy.deferHours, m2.policy.deadlineMillis(), 168, 72, warning);
         if (d2 != ready + 48 * RebootSchedule.HOUR) {
             throw new AssertionError("custom deferHours not honored: " + d2);
+        }
+        if (!m2.policy.isRequiredFor("1796450139") || m2.policy.isRequiredFor("1796450140")) {
+            throw new AssertionError("minimumBuild isRequiredFor mismatch");
+        }
+        long dMin = RebootSchedule.deadline(ready, m2.policy.isRequiredFor("1796450139"), null, 0L, 168, 72, warning);
+        if (dMin != ready + 72 * RebootSchedule.HOUR) {
+            throw new AssertionError("minimumBuild did not select 72h window: " + dMin);
         }
         if (ReleaseManifestVerifier.verify(args[8], args[5], name, sha, size, keys).verified) {
             throw new AssertionError("tampered manifest accepted");

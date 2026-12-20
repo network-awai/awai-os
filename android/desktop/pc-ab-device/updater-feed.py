@@ -70,16 +70,17 @@ RELEASE_PATCHES = (
     "updater-restart-deadline.patch",
     "updater-unattended.patch",
     "updater-boot-report.patch",
+    "updater-policy-minimum-build.patch",
+    "updater-direct-boot-storage.patch",
 )
-# A configured checkout passes the reverse check of these. The unattended patch edits lines that
-# restart-deadline adds, which in turn edits lines that default-on, ab-auto-resume and
-# signed-release-manifest add, so its passing check proves those too.
+# A configured checkout passes the reverse check of these. The two 144 patches edit lines that
+# boot-report, unattended, restart-deadline, default-on, ab-auto-resume and signed-release-manifest
+# add, so RELEASE_MARKERS below verifies every patch in RELEASE_PATCHES alongside RELEASE_PROOF.
 RELEASE_PROOF = (
     "updater-generic-auto-maintenance.patch",
     "updater-current-local-build.patch",
-    "updater-unattended.patch",
-    # Adds new files and lines of its own; its reverse check proves only itself.
-    "updater-boot-report.patch",
+    "updater-policy-minimum-build.patch",
+    "updater-direct-boot-storage.patch",
 )
 
 
@@ -106,6 +107,11 @@ RELEASE_MARKERS = (
     ("updater-unattended.patch", "app/org.lineageos.updater.xml", ("android.permission.SCHEDULE_EXACT_ALARM",)),
     ("updater-boot-report.patch", "app/org.lineageos.updater.xml", ("android.permission.READ_PRIVILEGED_PHONE_STATE",)),
     ("updater-boot-report.patch", "app/src/main/java/org/lineageos/updater/bootreport/BootReport.java", ("createDeviceProtectedStorageContext()",)),
+    ("updater-policy-minimum-build.patch", "app/src/main/java/org/lineageos/updater/misc/ReleaseManifestVerifier.java", ("requiresUpdateFor(String installedBuild)", "isRequiredFor(String installedBuild)")),
+    ("updater-policy-minimum-build.patch", "app/src/main/java/org/lineageos/updater/controller/PcMaintenance.kt", ("isRequiredFor(DeviceInfoUtils.buildVersionIncremental)", "!(offer.isMandatory || prefs.canRunAutomaticPcMaintenance())")),
+    ("updater-direct-boot-storage.patch", "app/src/main/AndroidManifest.xml", ('android:defaultToDeviceProtectedStorage="true"', "androidx.work.impl.background.systemjob.SystemJobService")),
+    ("updater-direct-boot-storage.patch", "app/src/main/java/org/lineageos/updater/misc/DirectBootPolicy.java", ("class DirectBootPolicy", "shouldMigrateCeToDe(")),
+    ("updater-direct-boot-storage.patch", "app/src/main/java/org/lineageos/updater/misc/DirectBootStorage.java", ("migrateFromCredentialEncryptedOnce(",)),
 )
 
 
@@ -204,20 +210,31 @@ def configure_release(checkout, url):
     # AWAI-4296: unattended updates (power-save allowlist, expedited resume, exact restart timer,
     # no failure notice for an interrupted apply); applied after the restart deadline.
     unattended = str(patch_dir / "updater-unattended.patch")
-    # AWAI-4332: one boot report per boot, sent before the first unlock; applied last.
+    # AWAI-4332: one boot report per boot, sent before the first unlock.
     boot_report = str(patch_dir / "updater-boot-report.patch")
-    if subprocess.run([*apply, "--reverse", "--check", boot_report],
+    # AWAI-4294/4295: enforce minimumBuild and mandatory resumeInterrupted bypass.
+    policy_min_build = str(patch_dir / "updater-policy-minimum-build.patch")
+    # AWAI-4296: Direct Boot DE storage for WorkManager/Room/DataStore/prefs; applied last.
+    direct_boot = str(patch_dir / "updater-direct-boot-storage.patch")
+    if subprocess.run([*apply, "--reverse", "--check", direct_boot],
                       capture_output=True).returncode == 0:
         configure(checkout, url)
         return
-    if subprocess.run([*apply, "--reverse", "--check", unattended],
+    if subprocess.run([*apply, "--reverse", "--check", policy_min_build],
                       capture_output=True).returncode == 0:
-        pending = [boot_report]
+        pending = [direct_boot]
+    elif subprocess.run([*apply, "--reverse", "--check", boot_report],
+                        capture_output=True).returncode == 0:
+        pending = [policy_min_build, direct_boot]
+    elif subprocess.run([*apply, "--reverse", "--check", unattended],
+                        capture_output=True).returncode == 0:
+        pending = [boot_report, policy_min_build, direct_boot]
     elif subprocess.run([*apply, "--reverse", "--check", restart_deadline],
                         capture_output=True).returncode == 0:
-        pending = [unattended, boot_report]
+        pending = [unattended, boot_report, policy_min_build, direct_boot]
     else:
-        pending = [*configure_release_chain(apply, patch_dir, restart_deadline, unattended), boot_report]
+        pending = [*configure_release_chain(apply, patch_dir, restart_deadline, unattended),
+                   boot_report, policy_min_build, direct_boot]
 
     applied = []
     try:
